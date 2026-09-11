@@ -24,6 +24,7 @@ import asyncio
 import pathlib
 
 import pytest
+from brain.context.emotion_tags import spoken_len, strip_tags
 from brain.gateway import TextDelta, TierUnavailable, UsageDelta
 from brain.gateway_voice.tts import (
     FIRST_CUT_MAX_CHARS,
@@ -42,6 +43,11 @@ from brain.turn import (
     cut_at_sentence_end,
 )
 from brain.turn.engine import PACING_POLL_S
+from brain.turn.pacing import (
+    DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED,
+    DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL,
+    DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR,
+)
 
 #: Not a module-level mark: this file has synchronous unit tests over
 #: `pacing.py` beside the engine's async ones, and `asyncio_mode = "strict"`
@@ -2159,27 +2165,228 @@ FLOOR_CLAUSE = "Ryan. I think the answer is in the garden,"
 FLOOR_CLAUSE_ZERO = "Ryan."
 
 
-def test_the_floor_is_seconds_and_the_property_is_the_only_arithmetic():
-    """`BRAIN_FIRST_CLAUSE_MIN_S` x `BRAIN_PACING_CHARS_PER_S`, rounded up,
-    and nowhere else. Both inputs move the answer, which is what makes this a
-    conversion rather than a second knob."""
-    assert PacingConfig(first_clause_min_s=2.0).first_clause_min_chars == 30, (
-        "2 s at the default 15 chars/s"
+def test_the_floor_is_the_fits_lower_bound_and_the_property_is_the_only_arithmetic():
+    """Results 29, fitted 2026-09-11 over 833 clauses::
+
+        audio_ms = 697.80 + 60.146 * spoken_chars      (p5 residual -913.9)
+        n        = ceil((min_s * 1000 - (a + p5)) / b)
+
+    At `min_s = 2.0` that is `(2000 - (697.80 - 913.9)) / 60.146 = 2216.1 /
+    60.146 = 36.845`, so **37 characters** -- the number this test exists to
+    pin, and the arithmetic spelled out beside it so a changed constant cannot
+    quietly change the answer.
+
+    Three values feed it and all three move the answer, which is what makes
+    this a conversion and not a knob; `chars_per_s` no longer does, which is
+    the half of the change that had to happen at the same time as the spoken
+    count or it would have halved the floor.
+    """
+    a, b, p5 = 697.80, 60.146, -913.9
+    assert (a, b, p5) == (
+        DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED,
+        DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR,
+        DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL,
+    ), "the fit, as shipped"
+    print(f"2000 - ({a} + {p5}) = {2000.0 - (a + p5)}")
+    print(f"{2000.0 - (a + p5)} / {b} = {(2000.0 - (a + p5)) / b}")
+    assert (2000.0 - (a + p5)) / b == pytest.approx(36.845, abs=0.001)
+    assert PacingConfig(first_clause_min_s=2.0).first_clause_min_chars == 37
+
+    # The three landmarks the brief names, from the same expression.
+    mean = PacingConfig(first_clause_min_s=2.0, first_clause_audio_ms_p5_residual=0.0)
+    assert mean.first_clause_min_chars == 22, "the fit's MEAN: 21.65, and a floor half the time"
+    retired = PacingConfig(
+        first_clause_min_s=2.0,
+        first_clause_audio_ms_fixed=0.0,
+        first_clause_audio_ms_p5_residual=0.0,
+        first_clause_audio_ms_per_char=1000.0 / 15.0,
     )
-    assert PacingConfig(first_clause_min_s=2.0, chars_per_s=13.0).first_clause_min_chars == 26
-    assert PacingConfig(first_clause_min_s=1.0, chars_per_s=20.0).first_clause_min_chars == 20
+    assert retired.first_clause_min_chars == 30, "the retired constant, reproduced from the fit"
+    print("lower bound 37, mean 22, retired chars_per_s 30")
+
     # Rounded UP: a floor that lands between two characters buys the longer
     # clause, because the shorter one is what failed to cover the decode.
-    assert PacingConfig(first_clause_min_s=1.5, chars_per_s=13.0).first_clause_min_chars == 20
-    # And the rate reaches the CUT, not just the config: same seconds, two
-    # rates, two different opening clauses out of the same reply.
-    fast = PacingConfig(first_clause_min_s=2.0, chars_per_s=10.0)
-    slow = PacingConfig(first_clause_min_s=2.0, chars_per_s=1.0)
+    assert PacingConfig(first_clause_min_s=1.0).first_clause_min_chars == 21  # 20.219
+    assert PacingConfig(first_clause_min_s=3.0).first_clause_min_chars == 54  # 53.47
+
+    # `chars_per_s` is retired FROM THIS PATH and from nowhere else: it no
+    # longer moves the floor, and it still sizes the unspoken buffer.
+    for rate in (1.0, 10.0, 15.0, 20.0):
+        assert PacingConfig(first_clause_min_s=2.0, chars_per_s=rate).first_clause_min_chars == 37
+    assert SpeechProgress(chars_per_s=15.0).unspoken_seconds() == 0.0
+
+    # And the fit reaches the CUT, not just the config: same seconds, two
+    # slopes, two different opening clauses out of the same reply.
+    fast = PacingConfig(first_clause_min_s=2.0, first_clause_audio_ms_per_char=100.0)
+    slow = PacingConfig(first_clause_min_s=2.0, first_clause_audio_ms_per_char=1000.0)
+    assert (fast.first_clause_min_chars, slow.first_clause_min_chars) == (23, 3)
     assert cut_at_first_clause(FLOOR_REPLY, fast.first_clause_min_chars)[0].strip() == FLOOR_CLAUSE
     assert (
         cut_at_first_clause(FLOOR_REPLY, slow.first_clause_min_chars)[0].strip()
         == FLOOR_CLAUSE_ZERO
     )
+
+
+# ---------------------------------------------------------------------------
+# Results 29: the floor is measured on what is SPOKEN, not on what was written
+# ---------------------------------------------------------------------------
+#
+# Run `r9823dacd9764` (2026-09-11): the turn engine counted 78 characters into
+# the opening-clause floor and the speaker received 15. Sixty-three were tags
+# and whitespace, eighteen of them a single `[EMOTION:thinking]`. Tags buy no
+# audio, so a floor that counts them buys none either -- it was spending a
+# budget in one currency and paying in another.
+#
+# The tag block below is 63 characters, exactly what the run carried, with
+# `[EMOTION:thinking]`'s 18 among them. The trace records the two lengths and
+# not the text, so the text is reconstructed to that shape rather than quoted:
+# `test_tonights_head_is_the_measured_shape` pins 78 and 15 to the character.
+
+#: 63 characters of tags and newlines. Not one of them reaches the speaker.
+TONIGHTS_TAGS = "[EMOTION:thinking]\n[LOOK:ryan]\n[FACE_TRACKING:on]\n[DANCE:sway]\n"
+#: The head as the engine counted it: 78 raw characters, 15 spoken.
+TONIGHTS_HEAD = TONIGHTS_TAGS + "Ryan. Honestly,"
+#: The same tag block in front of the reply the floor tests already use, so
+#: the two halves of the defect can be read against a cut that is already
+#: pinned: `FLOOR_CLAUSE_ZERO` is the starve, `FLOOR_CLAUSE` is the fix.
+TAGGED_FLOOR_REPLY = TONIGHTS_TAGS + FLOOR_REPLY
+
+
+def test_tonights_head_is_the_measured_shape():
+    """78 and 15, to the character, and 18 of the difference in one tag."""
+    print(f"raw={len(TONIGHTS_HEAD)} spoken={spoken_len(TONIGHTS_HEAD, head=True)} "
+          f"tags+space={len(TONIGHTS_HEAD) - spoken_len(TONIGHTS_HEAD, head=True)}")
+    assert len(TONIGHTS_HEAD) == 78
+    assert spoken_len(TONIGHTS_HEAD, head=True) == 15
+    assert len(TONIGHTS_HEAD) - spoken_len(TONIGHTS_HEAD, head=True) == 63
+    assert len("[EMOTION:thinking]") == 18
+    assert "[EMOTION:thinking]" in TONIGHTS_TAGS
+
+
+def test_the_engine_cutter_floors_on_the_spoken_characters():
+    """The turn engine cuts RAW model text, so the floor has to measure the
+    STRIPPED length of the candidate head or the tags spend it.
+
+    The head up to the vocative's full stop is 68 raw characters and 5 spoken.
+    At a 37-character floor the raw length clears it and the spoken length does
+    not, so this text is the whole defect in one line: before the change the
+    floor was satisfied by `[EMOTION:thinking]` and cut "Ryan.".
+    """
+    floor = PacingConfig(first_clause_min_s=2.0).first_clause_min_chars
+    assert floor == 37
+    to_the_period = TONIGHTS_TAGS + "Ryan."
+    print(f"candidate head: raw={len(to_the_period)} spoken="
+          f"{spoken_len(to_the_period, head=True)} floor={floor}")
+    assert len(to_the_period) == 68 >= floor, "raw: the tags clear the floor on their own"
+    assert spoken_len(to_the_period, head=True) == 5 < floor, "spoken: five characters of audio"
+
+    head, tail = cut_at_first_clause(TAGGED_FLOOR_REPLY, floor)
+    print(f"floored cut: {head!r}")
+    print(f"   raw={len(head)} spoken={spoken_len(head, head=True)}")
+    assert head + tail == TAGGED_FLOOR_REPLY, "and nothing is lost or duplicated"
+    assert spoken_len(head, head=True) >= floor, "the floor bought the audio it was set for"
+    assert strip_tags(head, head=True).strip() == FLOOR_CLAUSE
+    assert strip_tags(head, head=True).strip() != FLOOR_CLAUSE_ZERO
+
+    # The same text with the floor unset is still the vocative: the change is
+    # in WHAT is counted, not in where the boundaries are.
+    bare, _ = cut_at_first_clause(TAGGED_FLOOR_REPLY, 0)
+    print(f"unfloored cut: {bare!r}")
+    assert strip_tags(bare, head=True).strip() == FLOOR_CLAUSE_ZERO
+
+
+def test_the_session_cutter_floors_on_the_spoken_characters_too():
+    r"""The session cutter is handed text `parse_tags` has already stripped, so
+    its tags are gone -- but the whitespace they left behind is not, and that
+    whitespace is not audio either.
+
+    `[EMOTION:thinking]` on its own line leaves the newline: the head the
+    session weighs is "\n\n\n\nRyan.", 9 raw characters and 5 spoken. A
+    7-character floor is cleared by the raw count and not by the spoken one,
+    which is the same defect one layer down.
+    """
+    speech = strip_tags(TAGGED_FLOOR_REPLY, head=True)
+    to_the_period = speech[: speech.index(".") + 1]
+    print(f"session head: {to_the_period!r} raw={len(to_the_period)} "
+          f"spoken={spoken_len(to_the_period)}")
+    assert (len(to_the_period), spoken_len(to_the_period)) == (9, 5)
+
+    at_seven = cut_all(speech, first_min_chars=7)
+    print(f"floor 7: {at_seven}")
+    assert at_seven[0] != FLOOR_CLAUSE_ZERO, "the four newlines do not buy the floor"
+    assert at_seven[0] == FLOOR_CLAUSE
+    # Below the spoken length the mark is a boundary again, so the floor is a
+    # floor on audio and not a blanket ban on a short opening.
+    assert cut_all(speech, first_min_chars=5)[0] == FLOOR_CLAUSE_ZERO
+
+
+@pytest.mark.parametrize("text", [TONIGHTS_HEAD, TAGGED_FLOOR_REPLY])
+def test_the_unset_floor_is_todays_cut_on_tagged_text_too(text):
+    """Requirement 6, on the texts the change is about: floor 0 is the cut it
+    is today, byte for byte, whatever the fit's three values say."""
+    assert PacingConfig.from_env({}).first_clause_min_chars == 0
+    assert cut_at_first_clause(text, 0) == cut_at_first_clause(text)
+    assert cut_all(text, first_min_chars=0) == cut_all(text)
+    head, tail = cut_at_first_clause(text)
+    assert head + tail == text
+
+
+def test_the_fit_reaches_the_cut_from_the_environment():
+    """Trap 1, the one task 28 shipped: a knob that reaches a config object and
+    not the deciding code. So this goes env -> `PacingConfig` -> the CUT, and
+    the two arms differ only in the three `BRAIN_FIRST_CLAUSE_AUDIO_MS_*`
+    values -- same seconds, same reply, two different opening clauses.
+    """
+    env = {"BRAIN_DECODE_PACING": "first_clause_hold", "BRAIN_FIRST_CLAUSE_MIN_S": "2.0"}
+    shipped = PacingConfig.from_env(env)
+    assert (
+        shipped.first_clause_audio_ms_fixed,
+        shipped.first_clause_audio_ms_per_char,
+        shipped.first_clause_audio_ms_p5_residual,
+    ) == (697.80, 60.146, -913.9), "the fit, off the environment's defaults"
+    assert shipped.first_clause_min_chars == 37
+
+    # A box whose clauses cost ten times as much per character: same 2.0 s,
+    # a floor small enough that the vocative is legal audio again.
+    refit = PacingConfig.from_env(
+        {
+            **env,
+            "BRAIN_FIRST_CLAUSE_AUDIO_MS_FIXED": "0",
+            "BRAIN_FIRST_CLAUSE_AUDIO_MS_PER_CHAR": "1000",
+            "BRAIN_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL": "0",
+        }
+    )
+    assert refit.first_clause_min_chars == 2
+    rows = [
+        ("shipped fit", shipped.first_clause_min_chars,
+         cut_at_first_clause(FLOOR_REPLY, shipped.first_clause_min_chars)[0].strip()),
+        ("re-fitted", refit.first_clause_min_chars,
+         cut_at_first_clause(FLOOR_REPLY, refit.first_clause_min_chars)[0].strip()),
+    ]
+    for row in rows:
+        print(row)
+    assert [r[2] for r in rows] == [FLOOR_CLAUSE, FLOOR_CLAUSE_ZERO]
+    # A junk value in the env file is the shipped fit, not a crash and not a
+    # silently different floor -- `_flag_float`'s rule, on the new three.
+    junk = PacingConfig.from_env({**env, "BRAIN_FIRST_CLAUSE_AUDIO_MS_PER_CHAR": "fast"})
+    assert junk.first_clause_min_chars == 37
+
+
+def test_an_unusable_fit_is_refused_rather_than_divided_by():
+    """A zero or negative slope is not a conversion. It must read as "no
+    floor", not as an unbounded one -- a division by zero in the property
+    would take the turn engine down on a typo in the env file."""
+    for per_char in (0.0, -1.0):
+        cfg = PacingConfig(first_clause_min_s=2.0, first_clause_audio_ms_per_char=per_char)
+        assert cfg.first_clause_min_chars == 0
+    # And a fit whose fixed lead-in already covers the ask floors at 0, never
+    # at a negative number the cutter would read as "any mark will do".
+    generous = PacingConfig(
+        first_clause_min_s=0.1,
+        first_clause_audio_ms_fixed=5_000.0,
+        first_clause_audio_ms_p5_residual=0.0,
+    )
+    assert generous.first_clause_min_chars == 0
 
 
 def test_the_unset_floor_is_todays_cut_byte_for_byte():
@@ -2263,10 +2470,11 @@ async def test_the_floor_moves_the_aborted_opening_clause_end_to_end(store, cloc
     of 5 -- which is the underrun task 28 Part G measured, fixed at the site
     that actually decides it.
 
-    The floor arrives as SECONDS: 1.0 s at 20 chars/s. Nothing in this test
-    names 20 characters except the assertion on the property itself.
+    The floor arrives as SECONDS: 0.95 s through results 29's fit, which is
+    `ceil((950 + 216.1) / 60.146) = 20`. Nothing in this test names 20
+    characters except the assertion on the property itself.
     """
-    pacing = hold(burst_tokens=40, hold_max_s=4.0, first_clause_min_s=1.0, chars_per_s=20.0)
+    pacing = hold(burst_tokens=40, hold_max_s=4.0, first_clause_min_s=0.95)
     assert pacing.first_clause_min_chars == 20
     rest = " It is behind the pots."
     gateway = LaggingGateway(
@@ -2337,6 +2545,70 @@ async def test_the_unset_floor_still_aborts_at_the_vocative(store, clock):
     # not a missing one: the columns exist on every turn that continued.
     assert row["continuation_sent_ms"] is not None
     assert row["continuation_first_token_ms"] == 0
+
+
+@asyncio_test
+async def test_the_pacing_row_records_the_raw_and_the_spoken_first_clause(store, clock):
+    """Results 29 item 2: tonight's 78-vs-15 must be visible in ONE row.
+
+    The reply opens with 63 characters of tags. The engine cuts it, aborts
+    request 1 at the boundary, and writes `decode_pacing`: `first_clause_chars`
+    is what the model wrote and `first_clause_spoken_chars` is what the speaker
+    is handed. Without the second column the row says the floor bought 106
+    characters of audio, and 64 of them were never spoken.
+    """
+    pacing = hold(burst_tokens=60, hold_max_s=4.0, first_clause_min_s=2.0)
+    assert pacing.first_clause_min_chars == 37
+    gateway = BurstGateway(
+        [(TAGGED_FLOOR_REPLY, 60), (" It is behind the pots.", 6)], chunk=1, prompt=1000
+    )
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress, pacing=pacing, max_tokens=60,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    row = _pacing_rows(store)[-1]
+    for key in ("first_clause_chars", "first_clause_spoken_chars"):
+        print(f"{key}: {row[key]}")
+    print(f"what the Pi was handed first: {gateway.sent[0]!r}")
+    print(f"   ... as speech: {strip_tags(gateway.sent[0], head=True).strip()!r}")
+
+    assert row["abort_used"] is True
+    assert row["first_clause_chars"] == 106, "the head as the model wrote it"
+    assert row["first_clause_spoken_chars"] == 42, "the head as the speaker gets it"
+    # The gap IS the tag block, and the row says so without the trace beside it.
+    assert row["first_clause_chars"] - row["first_clause_spoken_chars"] == 64
+    # And the floor was met in the currency it is written in.
+    assert row["first_clause_spoken_chars"] >= pacing.first_clause_min_chars
+    assert row["first_clause_chars"] > row["first_clause_spoken_chars"]
+    assert strip_tags(gateway.sent[0], head=True).strip() == FLOOR_CLAUSE
+    assert sink.reply().startswith(gateway.sent[0]), "one reply, in order"
+
+
+@asyncio_test
+async def test_the_pacing_row_carries_both_lengths_on_an_untagged_reply(store, clock):
+    """A reply with no tags in it: the two columns agree, which is what makes
+    a disagreement elsewhere mean something. `first_clause_chars` keeps its old
+    value exactly, so a query written against task 11's rows still reads."""
+    gateway = BurstGateway([(OPENING, 40), (" Done.", 2)], chunk=6, prompt=1000)
+    progress = SpeechProgress()
+    engine, _sink = make_engine(
+        store, gateway, clock, progress=progress, pacing=hold(burst_tokens=40), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+    row = _pacing_rows(store)[-1]
+    print({k: row[k] for k in ("first_clause_chars", "first_clause_spoken_chars")})
+    assert row["first_clause_chars"] == len(OPENING_CLAUSE)
+    assert row["first_clause_spoken_chars"] == len(OPENING_CLAUSE.strip())
 
 
 @asyncio_test
@@ -2473,7 +2745,7 @@ async def test_the_session_does_not_re_cut_the_engines_head_with_its_own_knob_un
 
     # The engine's floor, and nothing else: the session knob is not in the env.
     pacing = hold(first_clause_min_s=2.0)
-    assert pacing.first_clause_min_chars == 30, "2.0 s at the default 15 chars/s"
+    assert pacing.first_clause_min_chars == 37, "2.0 s at results 29's fitted lower bound"
     session, observer, tts = driven_session(pacing)
     assert session.config.tts_first_cut_min_chars == 0, "fd29951's knob is unset"
     floored = await clauses_spoken(session, observer, HOLD_HEAD)
@@ -2556,7 +2828,7 @@ def test_which_knob_governs_which_path():
     driven or drive-mode, each of the four decode modes, each floor set alone
     and both together."""
     engine_floor = hold(first_clause_min_s=2.0)
-    assert engine_floor.first_clause_min_chars == 30
+    assert engine_floor.first_clause_min_chars == 37
     rows = []
     for mode in ("off", "paced", "paced_first_clause", "first_clause_hold"):
         pacing = PacingConfig(mode=mode, first_clause_min_s=2.0)
@@ -2571,10 +2843,10 @@ def test_which_knob_governs_which_path():
     # Only a driven socket under `first_clause_hold` takes the engine's floor,
     # and there it is the larger of the two.
     assert [r for r in rows if r[3] != r[2]] == [
-        ("first_clause_hold", True, 0, 30),
-        ("first_clause_hold", True, 20, 30),
+        ("first_clause_hold", True, 0, 37),
+        ("first_clause_hold", True, 20, 37),
     ], "the engine's floor reaches exactly one path, and never lowers the other knob"
-    # 40 is above the engine's 30 and survives: neither knob is discarded.
+    # 40 is above the engine's 37 and survives: neither knob is discarded.
     assert PacingConfig(mode="first_clause_hold", first_clause_min_s=2.0).first_cut_min_chars(
         40, driven=True
     ) == 40

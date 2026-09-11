@@ -62,6 +62,7 @@ __all__ = [
     "instruct_for",
     "parse_reply",
     "parse_tags",
+    "spoken_len",
     "strip_tags",
 ]
 
@@ -297,6 +298,26 @@ def parse_tags(text: str, *, head: bool = False) -> tuple[str, list[ActionTag]]:
 def strip_tags(text: str, *, head: bool = False) -> str:
     """`parse_tags(text)[0]`, for callers that only want the speech."""
     return parse_reply(text, head=head)[0]
+
+
+def spoken_len(text: str, *, head: bool = False) -> int:
+    """How many characters of `text` the speaker will actually SAY.
+
+    Results 29: the opening-clause floor was measured on raw model text and
+    spent on stripped text. Run `r9823dacd9764` cut a head the turn engine
+    counted at 78 characters and the speaker received 15 of -- 63 were tags
+    and whitespace, 18 of them a single `[EMOTION:thinking]`. Tags buy no
+    audio, so a floor that counts them buys none either, and the two cutters
+    that decide an opening (`turn.pacing.cut_at_first_clause` and the voice
+    session's `ClauseCutter`) both measure their candidate head with this.
+
+    It is `strip_tags` plus the whitespace strip `ClauseCutter._cut` performs
+    when it emits a clause (`self.buffer[: index + 1].strip()`), because the
+    run of whitespace at a cut point is a cut point and not speech. `head` is
+    the reply's head, which is what a FIRST boundary always is: the anchored
+    `SAY:` prefix is not spoken either.
+    """
+    return len(strip_tags(text, head=head).strip())
 
 
 def instruct_for(tag: str | None, register: str = DEFAULT_REGISTER) -> str | None:

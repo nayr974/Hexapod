@@ -77,6 +77,7 @@ from .emotion_tags import (
     instruct_for,
     parse_reply,
     parse_tags,
+    spoken_len,
     strip_tags,
 )
 from .history import (
@@ -211,6 +212,7 @@ __all__ = [
     "render_self",
     "render_self_view",
     "render_tail",
+    "spoken_len",
     "strip_tags",
     "tier_a_counter",
 

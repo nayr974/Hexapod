@@ -112,6 +112,17 @@ no state machine:
    at 7 characters three runs out of three: the knob was real, the path was
    not. `brain.env` sets the turn engine's.
 
+   **What the floor COUNTS** (results 29). Both cutters are the same object --
+   `cut_at_first_clause` builds a `ClauseCutter` -- and that object now
+   measures a candidate head with `spoken_len`: `parse_tags` plus the
+   whitespace strip `_cut` applies when it emits the clause. The engine cuts
+   RAW model text, so measuring its length was measuring tags: run
+   `r9823dacd9764` counted 78 characters into a floor and handed the speaker
+   15, 63 of them tags and whitespace and 18 of them one `[EMOTION:thinking]`.
+   Tags buy no audio, so they buy no floor. `decode_pacing` carries both
+   numbers (`first_clause_chars`, `first_clause_spoken_chars`) so the gap is
+   readable from one row.
+
 **The deadlock this module used to have.** Task 10 Part D's paced arm hung on
 turn 3 of ten (`bench/10/runs/d-paced/BLOCK.md`): the release threshold is
 `buffer_s x chars_per_s` = 90 characters at the defaults, but the speaker's
@@ -182,6 +193,9 @@ __all__ = [
     "DEFAULT_BURST_TOKENS",
     "DEFAULT_CHARS_PER_S",
     "DEFAULT_FIRST_BURST_TOKENS",
+    "DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED",
+    "DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL",
+    "DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR",
     "DEFAULT_FIRST_CLAUSE_MIN_S",
     "DEFAULT_HOLD_ABORT",
     "DEFAULT_HOLD_MAX_S",
@@ -277,8 +291,41 @@ DEFAULT_FIRST_BURST_TOKENS = 24
 #: continuation's first token, plus one synthesis -- and a wait is seconds.
 #: The characters are only how the cutter, which is looking at text before any
 #: audio exists, spends them: `first_clause_min_chars` is the one place that
-#: conversion happens.
+#: conversion happens, and results 29 makes that conversion the fit's affine
+#: form at its p5 lower bound rather than a fixed chars-per-second rate.
 DEFAULT_FIRST_CLAUSE_MIN_S = 0.0
+#: **Results 29, fitted 2026-09-11 over 833 clauses** of one day's `tts_trace`
+#: (characters already through `parse_tags`, audio from
+#: `bytes / (24000 * 2) * 1000`): the opening clause's audio is AFFINE in its
+#: spoken characters, not proportional to them.
+#:
+#:     audio_ms = 697.80 + 60.146 * spoken_chars
+#:     residuals: p5 -913.9, p50 -38.5, p95 +1405.5, sd 840.0, chars 1..196
+#:
+#: The fixed term is the lead-in and the trailing pause -- audio every clause
+#: pays for whatever it says, and a five-character clause is nearly all of
+#: it. It is what results 28 recorded as "a 2.8x varying
+#: exchange rate" -- 5 chars -> 999 ms -> 199.7 ms/char (recorded 192), 63
+#: chars -> 4,487 ms -> 71.2 ms/char (recorded ~77). The rate was never
+#: varying; it is `a + b*n` read as if it were `b*n`, which is why
+#: `BRAIN_PACING_CHARS_PER_S` is retired FROM THIS PATH (it still sizes the
+#: burst loop's unspoken buffer, `SpeechProgress.unspoken_seconds`, and is
+#: still on the `decode_pacing` row).
+DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED = 697.80
+#: Results 29, fitted 2026-09-11 over 833 clauses: `b`, the marginal cost of
+#: one SPOKEN character. `chars_per_s = 15.0` claimed 66.7 ms/char with no
+#: fixed term at all, which is why the old floor and the raw-character count
+#: cancelled: the floor under-bought and the count over-measured.
+DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR = 60.146
+#: Results 29, fitted 2026-09-11 over 833 clauses: the p5 residual, and the
+#: reason the floor is derived from the fit's LOWER BOUND rather than its mean.
+#: A floor sized on `a + b*n` buys the clause its EXPECTED audio, and one
+#: clause in twenty comes back 913.9 ms shorter than that -- so half the time
+#: the floor is not a floor. `a + p5` is the pessimistic lead-in, and a floor
+#: derived from it cannot under-buy on a clause the fit already knows about.
+#: At `min_s = 2.0` it is 37 characters, against the retired constant's 30 and
+#: the fit's own mean of 21.7.
+DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL = -913.9
 #: `first_clause_hold`: the longest decode is held waiting for the first audio
 #: chunk. The hold exists to keep the opening clause's TTS off the engine, and
 #: task 10 measured the driven first chunk at 2.1 s (Part A), so 4 s is "the
@@ -347,6 +394,15 @@ class PacingConfig:
     #: `paced_first_clause` and `first_clause_hold` both cut their opening with
     #: `cut_at_first_clause`, so both take it; 0.0 is the byte-identical path.
     first_clause_min_s: float = DEFAULT_FIRST_CLAUSE_MIN_S
+    #: Results 29's fit, `audio_ms = a + b * spoken_chars`, and the p5 residual
+    #: the floor is derived from. `BRAIN_FIRST_CLAUSE_AUDIO_MS_FIXED`,
+    #: `BRAIN_FIRST_CLAUSE_AUDIO_MS_PER_CHAR` and
+    #: `BRAIN_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL`. They are read by
+    #: `first_clause_min_chars` and by nothing else; changing any of the three
+    #: moves the floor, which is what makes this a conversion and not a knob.
+    first_clause_audio_ms_fixed: float = DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED
+    first_clause_audio_ms_per_char: float = DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR
+    first_clause_audio_ms_p5_residual: float = DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL
     #: `first_clause_hold` only: the safety cap on the hold.
     hold_max_s: float = DEFAULT_HOLD_MAX_S
     #: `first_clause_hold` only: end request 1 by aborting the stream at the
@@ -362,7 +418,8 @@ class PacingConfig:
 
     @property
     def first_clause_min_chars(self) -> int:
-        """The opening clause's floor in CHARACTERS. **The only arithmetic.**
+        """The opening clause's floor in SPOKEN CHARACTERS. **The only
+        arithmetic.**
 
         `first_clause_min_s` is a duration and `ClauseCutter._first_boundary`
         counts characters, so exactly one expression in the brain converts
@@ -370,16 +427,43 @@ class PacingConfig:
         multiplying for itself. Task 29's brief: "One property,
         `first_clause_min_chars`, is the only place the arithmetic lives."
 
-        `chars_per_s` is the existing `BRAIN_PACING_CHARS_PER_S` (15.0), and
-        the conversion rounds UP: a floor that lands between two characters
+        **The conversion is results 29's affine fit, inverted at its p5 lower
+        bound** (fitted 2026-09-11 over 833 clauses)::
+
+            audio_ms  = a + b * n                      a = 697.80, b = 60.146
+            worst_ms  = a + p5_residual + b * n        p5_residual = -913.9
+            n         = ceil((min_s * 1000 - (a + p5_residual)) / b)
+
+        At `min_s = 2.0`: `(2000 - (697.80 - 913.9)) / 60.146 = 2216.1 /
+        60.146 = 36.85`, so **37 characters** -- against the 30 that the
+        retired `min_s * chars_per_s` gave and the 21.7 the fit's own MEAN
+        would give. The floor is derived from the lower bound precisely so it
+        cannot under-buy: sized on the mean, one clause in twenty is 913.9 ms
+        short of what was asked for, and a floor that misses one time in
+        twenty is what the underrun was made of.
+
+        `chars_per_s` is NOT read here any more. It described a proportional
+        exchange rate that does not exist (see
+        `DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED`); it keeps its other job, sizing
+        the burst loop's unspoken buffer.
+
+        The conversion rounds UP: a floor that lands between two characters
         must buy the longer clause, because the whole point of the floor is
         that the shorter one did not cover the next decode. 0.0 s is 0
         characters, which is `FIRST_CUT_MIN_CHARS`'s own default and therefore
-        the unchanged cut.
+        the unchanged cut -- and the `<= 0.0` return below is what makes an
+        unset `BRAIN_FIRST_CLAUSE_MIN_S` byte-identical no matter what the
+        three fit values are set to.
         """
         if self.first_clause_min_s <= 0.0:
             return 0
-        return math.ceil(self.first_clause_min_s * self.chars_per_s)
+        per_char = self.first_clause_audio_ms_per_char
+        if per_char <= 0.0:
+            # A zero or negative slope is not a conversion. Refuse it rather
+            # than divide: an unusable fit must not become an unbounded floor.
+            return 0
+        floor_ms = self.first_clause_audio_ms_fixed + self.first_clause_audio_ms_p5_residual
+        return max(0, math.ceil((self.first_clause_min_s * 1000.0 - floor_ms) / per_char))
 
     def first_cut_min_chars(self, session_min_chars: int, *, driven: bool) -> int:
         """The floor the **session** cutter takes. **The only place the two
@@ -480,6 +564,31 @@ class PacingConfig:
             first_clause_min_s=max(
                 0.0,
                 _flag_float(get("BRAIN_FIRST_CLAUSE_MIN_S"), DEFAULT_FIRST_CLAUSE_MIN_S),
+            ),
+            # Results 29's fit, as three values rather than one rate, because
+            # the audio a clause buys is affine in its spoken characters and
+            # not proportional to them. Re-fitting the box moves these three
+            # and nothing else.
+            first_clause_audio_ms_fixed=max(
+                0.0,
+                _flag_float(
+                    get("BRAIN_FIRST_CLAUSE_AUDIO_MS_FIXED"),
+                    DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED,
+                ),
+            ),
+            first_clause_audio_ms_per_char=max(
+                0.0,
+                _flag_float(
+                    get("BRAIN_FIRST_CLAUSE_AUDIO_MS_PER_CHAR"),
+                    DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR,
+                ),
+            ),
+            # A residual, so it is signed and NOT clamped: the p5 of a fit
+            # whose clauses come in short is negative, and clamping it at 0
+            # would quietly turn the lower bound back into the mean.
+            first_clause_audio_ms_p5_residual=_flag_float(
+                get("BRAIN_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL"),
+                DEFAULT_FIRST_CLAUSE_AUDIO_MS_P5_RESIDUAL,
             ),
             hold_max_s=max(
                 0.0, _flag_float(get("BRAIN_FIRST_CLAUSE_HOLD_MAX_S"), DEFAULT_HOLD_MAX_S)

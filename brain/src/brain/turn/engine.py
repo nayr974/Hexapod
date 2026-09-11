@@ -89,7 +89,7 @@ from typing import Any
 
 from ..body import frames
 from ..context.assembly import apply_system_context
-from ..context.emotion_tags import parse_reply
+from ..context.emotion_tags import parse_reply, spoken_len
 from ..context.recall import DEADLINE_S as RECALL_DEADLINE_S
 from ..gateway import (
     GatewayError,
@@ -1470,7 +1470,13 @@ class RunEngine:
             if text is None:
                 return RunState.ERROR, str(run.error)
             head, _tail = cut_at_first_clause(text, self.pacing.first_clause_min_chars)
-            run.first_clause_chars = len(head or text)
+            clause = head or text
+            # Results 29: BOTH lengths. `first_clause_chars` is what the model
+            # wrote, `first_clause_spoken_chars` what the speaker is handed --
+            # `parse_tags` plus the cutter's whitespace strip. On run
+            # `r9823dacd9764` those were 78 and 15.
+            run.first_clause_chars = len(clause)
+            run.first_clause_spoken_chars = spoken_len(clause, head=True)
             run.first_clause_tokens = produced
             run.abort_used = aborted
             budget -= produced
@@ -2742,6 +2748,7 @@ class RunEngine:
 
             "requests": 2,                    # what `bursts` counts here
             "first_clause_chars": 47,         # the clause, as the cutter cuts
+            "first_clause_spoken_chars": 44,  # ... and as the speaker gets it
             "first_clause_tokens": 11,        # request 1's decoded tokens
             "abort_used": true,               # request 1 ended AT the clause
             "request1_max_tokens": 40,        # the ceiling it was issued with
@@ -2762,13 +2769,19 @@ class RunEngine:
         floor on its p95 and a p95 should not be a subtraction in every query.
         All three are `None` on a turn that never issued a continuation.
 
-        `first_clause_chars` is the clause itself. `first_clause_tokens` is
-        request 1's whole decode -- which, with the abort on, IS about the
-        clause, and is an ESTIMATE (`len(text) // 3`) rather than the tier's
-        own count, because a request cut off at the boundary never delivers
-        the usage chunk that carries it. `request1_max_tokens` is the ceiling
-        request 1 was issued with, so the two together say whether the clause
-        or the ceiling ended it; `abort_used` says which mechanism did.
+        `first_clause_chars` is the clause itself, RAW -- every character the
+        model wrote, tags included. `first_clause_spoken_chars` is the same
+        clause through `parse_tags` and the cutter's whitespace strip, which is
+        what actually becomes audio, and the floor is compared against THAT
+        (results 29). Run `r9823dacd9764` is the reason both are here: 78 and
+        15, and the gap was invisible on this row until it had two columns.
+        `first_clause_tokens` is request 1's whole decode -- which, with the
+        abort on, IS about the clause, and is an ESTIMATE (`len(text) // 3`)
+        rather than the tier's own count, because a request cut off at the
+        boundary never delivers the usage chunk that carries it.
+        `request1_max_tokens` is the ceiling request 1 was issued with, so the
+        two together say whether the clause or the ceiling ended it;
+        `abort_used` says which mechanism did.
 
         The same missing usage chunk is why an aborted turn's `prompt_tokens`
         and `cached_tokens` price request 2 only, and why
@@ -2790,6 +2803,7 @@ class RunEngine:
             extra = {
                 "requests": run.bursts,
                 "first_clause_chars": run.first_clause_chars,
+                "first_clause_spoken_chars": run.first_clause_spoken_chars,
                 "first_clause_tokens": run.first_clause_tokens,
                 "abort_used": bool(run.abort_used),
                 "request1_max_tokens": run.request1_max_tokens,

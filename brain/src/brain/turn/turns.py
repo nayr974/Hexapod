@@ -121,6 +121,15 @@ class Run:
     #: and why the hold ended (`audio_sent` | `cap` | `no_session`). All four
     #: are ledger-only, on the same `decode_pacing` row.
     first_clause_chars: int = 0
+    #: Results 29: the SAME clause, measured as the speaker gets it -- through
+    #: `parse_tags` and the cutter's own whitespace strip (`spoken_len`). Run
+    #: `r9823dacd9764` is why both are on the row: the engine counted 78
+    #: characters and the speaker received 15, 63 of them tags and whitespace
+    #: and 18 of them one `[EMOTION:thinking]`. Tags buy no audio, so the two
+    #: numbers side by side say whether a floor bought the audio it was set
+    #: for -- and that has to be readable from one row, without the
+    #: `tts_trace` beside it. Ledger only, same `decode_pacing` row.
+    first_clause_spoken_chars: int = 0
     first_clause_tokens: int | None = None
     hold_s: float = 0.0
     hold_reason: str = ""

@@ -56,6 +56,7 @@ import time
 from collections.abc import Callable
 from typing import Any, Protocol, runtime_checkable
 
+from ..context.emotion_tags import spoken_len
 from .protocol import TTS_FRAME_MS, TTS_SAMPLE_RATE
 
 log = logging.getLogger(__name__)
@@ -133,6 +134,16 @@ FIRST_CUT_MIN_WORDS = 8
 #: deliberate model choice" -- so this floor moves only the cut point and never
 #: a character of the spoken text. 0 is today's behaviour, byte-identical, until
 #: `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` sets it.
+#:
+#: RESULTS 29 changes WHAT IS COUNTED and nothing else. The floor is a floor on
+#: AUDIO, and `[EMOTION:thinking]` is eighteen characters of no audio at all:
+#: run `r9823dacd9764` had the turn engine count a 78-character head that
+#: reached the speaker as 15 characters, 63 of them tags and whitespace. So the
+#: candidate head is measured with `spoken_len` -- `parse_tags` plus the same
+#: whitespace strip `_cut` applies when it emits the clause -- and a tag buys
+#: nothing. Both cutters that can decide an opening are this one object
+#: (`pacing.cut_at_first_clause` builds one), so both floor on the same
+#: quantity by construction.
 FIRST_CUT_MIN_CHARS = 0
 #: The first cut's clause marks: `CLAUSE_MARKS` plus the dashes the task names.
 #: `shape_text` rewrites a spaced dash to ", " *after* the cut, so the mark is
@@ -651,21 +662,36 @@ class ClauseCutter:
         self.cuts += 1
         return clause
 
+    def _spoken_head_len(self, text: str, index: int) -> int:
+        """How many characters of the candidate head `text[: index + 1]` the
+        speaker will actually say -- results 29, and the quantity the character
+        floor is compared against.
+
+        With no floor set (`first_min_chars <= 0`) the comparison is `>= 0` and
+        cannot fail, so the raw length is returned and `spoken_len` is never
+        called: the default path does not even do the work, which is half of
+        why it is byte-identical.
+        """
+        if self.first_min_chars <= 0:
+            return index + 1
+        return spoken_len(text[: index + 1], head=True)
+
     def _first_boundary(self, text: str) -> int | None:
-        """The first cut: a sentence end after `first_min_chars` characters, a
-        clause mark after eight words. `FIRST_CUT_MIN_WORDS` has the reason for
-        the word floor; `FIRST_CUT_MIN_CHARS` has turn 2's trace for the
-        character floor, which is why a sentence end is no longer unconditional
-        -- below the floor the mark is skipped and the scan takes a later one.
-        Nothing can hang on that: when no boundary is found at all, `_cut`
-        forces a cut at `first_max_chars` exactly as before."""
+        """The first cut: a sentence end after `first_min_chars` SPOKEN
+        characters, a clause mark after eight words. `FIRST_CUT_MIN_WORDS` has
+        the reason for the word floor; `FIRST_CUT_MIN_CHARS` has turn 2's trace
+        for the character floor and results 29's for why it counts what the
+        speaker gets rather than what the model wrote -- below the floor the
+        mark is skipped and the scan takes a later one. Nothing can hang on
+        that: when no boundary is found at all, `_cut` forces a cut at
+        `first_max_chars` exactly as before."""
         for i, ch in enumerate(text):
             if ch not in SENTENCE_MARKS and ch not in FIRST_CLAUSE_MARKS:
                 continue
             if i + 1 < len(text) and not text[i + 1].isspace():
                 continue  # "1.5", "e.g." -- the same guard as `_first_mark`
             if ch in SENTENCE_MARKS:
-                if i + 1 >= self.first_min_chars:
+                if self._spoken_head_len(text, i) >= self.first_min_chars:
                     return i
                 continue  # too little audio to cover the next decode; keep scanning
             if len(text[:i].split()) >= self.first_min_words:
