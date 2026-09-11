@@ -55,6 +55,37 @@ and clauses 1+ are mostly where tags are not. gx10-2's six clause-0 outliers spl
 +2.82 sd (tag-bearing, n=4) against +1.61 sd (clean, n=2). **Refit with tag-bearing
 clauses excluded before quoting these again.**
 
+**A second contamination, in the OPPOSITE direction (added 2026-09-11T19:47Z).**
+Clause rows are written for work that was never performed. Across the ledger's
+history **32 clauses carry zero audio**, one of them 117 characters — and every one
+sits in a row whose terminal `reason` is `tts_cancel` (29) or `closed` (3), never
+`audio_end`. They are cancelled turns, not silent speech.
+
+Truncation is the part that touches the fit. Today: of 898 clauses, 795 are in
+`audio_end` rows and **14 are incomplete** — `t_end_ms` unset, audio cut off
+mid-clause. Median audio per character runs **69.8 ms** in `closed` rows against
+**74.0 ms** in `audio_end` ones. The fit took **833**, and since only 795 clean
+clauses exist, **at least 38 came from rows that did not end in `audio_end`.**
+Truncated clauses carry less audio than their characters earned, so they bias `a`
+and `b` **down**, the fit **under**-predicts, and a floor inverted from it
+**over**-asks.
+
+**So the two biases oppose each other and neither is quantified**: tag text pushes
+the floor to under-ask, truncation pushes it to over-ask. The earlier claim that 37
+is conservative "under both fits" rested on the tag bias alone and does not survive
+this — the margin is unestablished in *direction*, not merely in size. A refit must
+exclude both: clauses whose reconstruction contains `[`, and clauses with `t_end_ms`
+unset. The second filter is available now and needs no text.
+
+**The engine has a minimum emission, and it explains the 160 ms spike.** 138 clauses
+measure exactly 7,680 bytes — 160.0 ms — and **136 of them are 1-character clauses
+delivered in exactly one chunk**. Chunk sizes elsewhere are 14,474 / 16,246 / 30,720,
+so 7,680 is not the generic chunk: it is the floor a minimal input produces. The
+affine model predicts 758 ms at one character against a measured median of 160. **Its
+low end is extrapolation**, and nothing below about five characters should be read
+off it. gx10-2 found the spike in the export and declined to multiply by the
+intercept until it had checked it.
+
 **`audio_ms = a + b × stripped_chars` explains every per-character figure recorded
 in results 28 as evidence of a varying rate:**
 
