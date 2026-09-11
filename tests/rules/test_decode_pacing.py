@@ -19,7 +19,9 @@ message and really does hit Tier A's prefix cache -- is
 
 from __future__ import annotations
 
+import ast
 import asyncio
+import pathlib
 
 import pytest
 from brain.gateway import TextDelta, TierUnavailable, UsageDelta
@@ -2127,3 +2129,350 @@ async def test_the_first_cut_floor_knob_reaches_the_cutter():
     assert session._cutter.first_min_chars == 20
     # The unset environment is still byte-identical to today.
     assert VoiceConfig.from_env({}).tts_first_cut_min_chars == FIRST_CUT_MIN_CHARS
+
+
+# ---------------------------------------------------------------------------
+# Task 29 Part A: the opening clause's floor, where the opening is CUT
+# ---------------------------------------------------------------------------
+#
+# fd29951 put a character floor on the SESSION cutter. Under
+# `first_clause_hold` -- the mode the robot runs -- that cutter never sees the
+# opening: `engine._one_request` aborts request 1 on the delta that completes
+# `pacing.cut_at_first_clause`'s boundary, and that call built a bare
+# `ClauseCutter()` at floor 0. With `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS=20`
+# live, the opener came back at 7 characters in three runs of three
+# (`docs/results/28-qwen-single-box.md` G): the knob was real and the path was
+# not. Task 29's rule, and the reason for the source scan below: "a knob is
+# verified when a live trace shows it decided the thing at every site that can
+# decide it, not when it reaches one site and a config object agrees."
+#
+# The floor is expressed in SECONDS here and not in characters, because what
+# it has to cover is a wait (the hold, plus the continuation's first token,
+# plus one synthesis) and a fixed character count is a race against a
+# continuation whose tail lengthens with every sample.
+
+#: Task 29 Part A item 5's reply, verbatim: a vocative that starves, and a
+#: real clause boundary 42 characters in.
+FLOOR_REPLY = "Ryan. I think the answer is in the garden, near the shed."
+#: What a 20-character floor cuts, and what floor 0 cuts.
+FLOOR_CLAUSE = "Ryan. I think the answer is in the garden,"
+FLOOR_CLAUSE_ZERO = "Ryan."
+
+
+def test_the_floor_is_seconds_and_the_property_is_the_only_arithmetic():
+    """`BRAIN_FIRST_CLAUSE_MIN_S` x `BRAIN_PACING_CHARS_PER_S`, rounded up,
+    and nowhere else. Both inputs move the answer, which is what makes this a
+    conversion rather than a second knob."""
+    assert PacingConfig(first_clause_min_s=2.0).first_clause_min_chars == 30, (
+        "2 s at the default 15 chars/s"
+    )
+    assert PacingConfig(first_clause_min_s=2.0, chars_per_s=13.0).first_clause_min_chars == 26
+    assert PacingConfig(first_clause_min_s=1.0, chars_per_s=20.0).first_clause_min_chars == 20
+    # Rounded UP: a floor that lands between two characters buys the longer
+    # clause, because the shorter one is what failed to cover the decode.
+    assert PacingConfig(first_clause_min_s=1.5, chars_per_s=13.0).first_clause_min_chars == 20
+    # And the rate reaches the CUT, not just the config: same seconds, two
+    # rates, two different opening clauses out of the same reply.
+    fast = PacingConfig(first_clause_min_s=2.0, chars_per_s=10.0)
+    slow = PacingConfig(first_clause_min_s=2.0, chars_per_s=1.0)
+    assert cut_at_first_clause(FLOOR_REPLY, fast.first_clause_min_chars)[0].strip() == FLOOR_CLAUSE
+    assert (
+        cut_at_first_clause(FLOOR_REPLY, slow.first_clause_min_chars)[0].strip()
+        == FLOOR_CLAUSE_ZERO
+    )
+
+
+def test_the_unset_floor_is_todays_cut_byte_for_byte():
+    """`BRAIN_FIRST_CLAUSE_MIN_S` unset must change nothing, anywhere.
+
+    The default is 0.0 s, which is 0 characters, which is
+    `FIRST_CUT_MIN_CHARS` -- so the floored call and the bare call are the
+    same call, on every text in this file's two corpora. The end-to-end half
+    of this proof is that every pre-existing test in this file, all of which
+    build a `PacingConfig` without a floor and assert exact wire bytes, is
+    unchanged.
+    """
+    default = PacingConfig.from_env({})
+    assert default.first_clause_min_s == 0.0
+    assert default.first_clause_min_chars == 0 == FIRST_CUT_MIN_CHARS
+    assert PacingConfig().first_clause_min_chars == 0
+    corpus = [
+        *FLOOR_CORPUS,
+        *STARVING_OPENINGS,
+        FLOOR_REPLY,
+        OPENING,
+        OPENING_ABORTED,
+        "Sure, I can absolutely take care of all of that, right now",
+        "Sure, I can do that. Anything else?",
+        "Sure, I can",
+        "no boundary at all in this one",
+        "Sure, I can do that.",
+        "",
+    ]
+    for text in corpus:
+        assert cut_at_first_clause(text, default.first_clause_min_chars) == (
+            cut_at_first_clause(text)
+        ), text
+        head, tail = cut_at_first_clause(text, 0)
+        assert head + tail == text, "and it still loses and duplicates nothing"
+
+
+def test_the_floor_keeps_fd29951s_three_rules():
+    """The floor passed through `cut_at_first_clause` is the same rule the
+    session cutter got in fd29951, not a second one: a sentence mark under the
+    floor is not a boundary, a short whole reply still ends at end of stream,
+    and the forced cut still fires at the ceiling."""
+    # 1. A sentence mark under the floor is skipped; the scan takes a later one.
+    assert cut_at_first_clause(FLOOR_REPLY, 20)[0].strip() == FLOOR_CLAUSE
+    assert cut_at_first_clause(FLOOR_REPLY, 0)[0].strip() == FLOOR_CLAUSE_ZERO
+    # 2. A reply shorter than the floor has no boundary at all -- `("", text)`,
+    #    which is the engine's "keep going", and the run's end emits it whole.
+    assert cut_at_first_clause("Yes.", 20) == ("", "Yes.")
+    assert cut_all("Yes.", first_min_chars=20) == ["Yes."], "the flush still speaks it"
+    # 3. And when no boundary is ever found, the session cutter's forced cut at
+    #    `first_max_chars` is untouched by the floor.
+    run_on = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike"
+    assert cut_at_first_clause("Ryan. " + run_on, 500) == ("", "Ryan. " + run_on)
+    forced = cut_all("Ryan. " + run_on, first_min_chars=500)[0]
+    assert 0 < len(forced) <= FIRST_CUT_MAX_CHARS
+
+
+class LaggingGateway(BurstGateway):
+    """A `BurstGateway` that takes `lag_s` on the manual clock to answer one
+    request, so the continuation's first-token time is a number this test
+    chose rather than zero."""
+
+    def __init__(self, bursts, *, clock, lag_s, lag_on=1, **kwargs) -> None:
+        super().__init__(bursts, **kwargs)
+        self._clock, self._lag_s, self._lag_on = clock, lag_s, lag_on
+
+    async def _run(self, index):
+        if index == self._lag_on:
+            # Inside the generator: the engine has already stamped the send
+            # time and is now sitting in `async for`, which is the wait.
+            self._clock.advance(self._lag_s)
+        async for delta in super()._run(index):
+            yield delta
+
+
+@asyncio_test
+async def test_the_floor_moves_the_aborted_opening_clause_end_to_end(store, clock):
+    """Part A item 5, the whole of it: a fake tier streaming turn 2's shape at
+    a 20-character floor. The abort fires at the garden comma, NOT at the
+    vocative, so the clause the Pi is handed is 42 characters of audio instead
+    of 5 -- which is the underrun task 28 Part G measured, fixed at the site
+    that actually decides it.
+
+    The floor arrives as SECONDS: 1.0 s at 20 chars/s. Nothing in this test
+    names 20 characters except the assertion on the property itself.
+    """
+    pacing = hold(burst_tokens=40, hold_max_s=4.0, first_clause_min_s=1.0, chars_per_s=20.0)
+    assert pacing.first_clause_min_chars == 20
+    rest = " It is behind the pots."
+    gateway = LaggingGateway(
+        [(FLOOR_REPLY, 40), (rest, 6)], clock=clock, lag_s=0.6, chunk=1, prompt=1000
+    )
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress, pacing=pacing, max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    # The tier was cut off at the garden comma and nowhere else.
+    assert gateway.sent[0].strip() == FLOOR_CLAUSE
+    assert gateway.sent[0].strip() != FLOOR_CLAUSE_ZERO, "the vocative is not the cut"
+    assert gateway.completed[0] is False, "it was aborted, not finished"
+    assert gateway.closed == 1
+    assert "near the shed" not in gateway.sent[0], "and the rest was never decoded"
+    assert sink.reply().strip() == FLOOR_CLAUSE, "what the Pi is handed first"
+
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+
+    assert gateway.opened == 2, "one continuation, after the clause is audible"
+    assert sink.reply() == gateway.sent[0] + rest, "one reply, in order"
+    row = _pacing_rows(store)[-1]
+    assert row["abort_used"] is True
+    assert row["first_clause_chars"] >= 20, "the floor bought the audio it was set for"
+    assert row["first_clause_chars"] == len(FLOOR_CLAUSE) + 1, (
+        "the clause plus the space that separates it from the next one"
+    )
+    # Part A item 6: the continuation's first-token time, measured.
+    assert row["continuation_first_token_ms"] == 600
+    assert (
+        row["continuation_first_delta_ms"] - row["continuation_sent_ms"]
+        == row["continuation_first_token_ms"]
+    ), "the third column is the difference of the two measured ones"
+
+
+@asyncio_test
+async def test_the_unset_floor_still_aborts_at_the_vocative(store, clock):
+    """The same reply, the same engine, no floor: "Ryan." -- turn 2's own cut,
+    byte for byte. This is the default's proof at the call site rather than on
+    the config object, and it is deliberately the BAD behaviour: an unset
+    `BRAIN_FIRST_CLAUSE_MIN_S` must not quietly become a fix."""
+    pacing = hold(burst_tokens=40, hold_max_s=4.0)
+    assert pacing.first_clause_min_chars == 0, "the default, as shipped"
+    gateway = BurstGateway([(FLOOR_REPLY, 40), ("Done.", 2)], chunk=1, prompt=1000)
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress, pacing=pacing, max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+
+    assert gateway.sent[0].strip() == FLOOR_CLAUSE_ZERO, "five characters, as today"
+    assert sink.reply().strip() == FLOOR_CLAUSE_ZERO
+    assert gateway.completed[0] is False
+
+    progress.note_first_audio_sent()
+    clock.advance(0.25)
+    await settle(engine)
+    row = _pacing_rows(store)[-1]
+    assert row["first_clause_chars"] == len(FLOOR_CLAUSE_ZERO) + 1
+    assert row["abort_used"] is True
+    # No continuation lag was scripted, so the measured wait is a real zero and
+    # not a missing one: the columns exist on every turn that continued.
+    assert row["continuation_sent_ms"] is not None
+    assert row["continuation_first_token_ms"] == 0
+
+
+@asyncio_test
+async def test_a_turn_with_no_continuation_has_no_continuation_time(store, clock):
+    """`None`, not 0: a reply that ended inside request 1 never waited on a
+    continuation, and a 0 there would read as "instant" in the p95 Part B
+    takes of exactly this column."""
+    gateway = BurstGateway([("Yes.", 2)], chunk=6)
+    engine, _sink = make_engine(
+        store, gateway, clock, progress=SpeechProgress(),
+        pacing=hold(burst_tokens=40), max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    row = _pacing_rows(store)[-1]
+    assert row["continuation_sent_ms"] is None
+    assert row["continuation_first_delta_ms"] is None
+    assert row["continuation_first_token_ms"] is None
+
+
+# -- the scan: there is no fourth call site -------------------------------
+
+
+def _package_sources() -> list[pathlib.Path]:
+    """Every `.py` file of the installed `brain` package."""
+    import brain
+
+    root = pathlib.Path(brain.__file__).resolve().parent
+    return sorted(root.rglob("*.py"))
+
+
+def opening_cut_decisions(source: str, where: str) -> tuple[list[str], list[str]]:
+    """(every site that decides an opening clause, the ones with no floor).
+
+    Two shapes can decide where a reply's FIRST clause ends:
+
+    * `cut_at_first_clause(text)` -- the turn engine's cut, and in
+      `first_clause_hold` also the abort that ends request 1. Its floor is the
+      second positional argument.
+    * `ClauseCutter(...)` -- a cutter object whose first `_cut` is a first
+      boundary. Its floor is `first_min_chars`.
+
+    A call of either shape that passes no floor is a site the knob does not
+    reach, which is the exact failure task 28 shipped and task 29 exists to
+    stop repeating. `ClauseCutter._first_mark` and friends are attribute
+    accesses on the class, not constructions, and are not decisions.
+    """
+    sites: list[str] = []
+    bare: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        keywords = {kw.arg for kw in node.keywords}
+        if name == "cut_at_first_clause":
+            floored = len(node.args) >= 2 or "first_min_chars" in keywords
+        elif name == "ClauseCutter":
+            floored = "first_min_chars" in keywords
+        else:
+            continue
+        site = f"{where}:{node.lineno}: {name}"
+        sites.append(site)
+        if not floored:
+            bare.append(site)
+    return sites, bare
+
+
+#: A module somebody adds next month: a fourth cut and a fresh cutter, both
+#: without the floor. The scan below has to fail on this, or it is decoration.
+A_FOURTH_BARE_CALL = """
+from ..gateway_voice.tts import ClauseCutter
+from .pacing import cut_at_first_clause
+
+
+def decide_the_opening(text):
+    head, tail = cut_at_first_clause(text)
+    cutter = ClauseCutter(first_max_chars=70)
+    return head, tail, cutter
+"""
+
+#: The same module written correctly.
+A_FOURTH_FLOORED_CALL = """
+from ..gateway_voice.tts import ClauseCutter
+from .pacing import cut_at_first_clause
+
+
+def decide_the_opening(text, pacing):
+    head, tail = cut_at_first_clause(text, pacing.first_clause_min_chars)
+    cutter = ClauseCutter(first_max_chars=70, first_min_chars=pacing.first_clause_min_chars)
+    return head, tail, cutter
+"""
+
+
+def test_the_scan_would_catch_a_fourth_bare_call():
+    """The detector, on the regression it exists for. Without this the scan
+    below could pass by finding nothing at all."""
+    sites, bare = opening_cut_decisions(A_FOURTH_BARE_CALL, "brain/turn/newmod.py")
+    assert len(sites) == 2
+    assert [s.split(": ")[1] for s in bare] == ["cut_at_first_clause", "ClauseCutter"]
+    # And it does not cry wolf on the same code written with the floor.
+    sites, bare = opening_cut_decisions(A_FOURTH_FLOORED_CALL, "brain/turn/newmod.py")
+    assert len(sites) == 2
+    assert bare == []
+
+
+def test_no_site_in_the_package_decides_an_opening_without_the_floor():
+    """Part A item 2's "a test asserts there is no fourth".
+
+    The scan is over the whole package, not a list of files, so a NEW module
+    that cuts an opening is covered the day it is written. It is an AST walk
+    rather than a grep: `cut_at_first_clause(text)` and
+    `cut_at_first_clause(text, floor)` differ by an argument, not by a string.
+    """
+    sites: list[str] = []
+    bare: list[str] = []
+    files = _package_sources()
+    assert len(files) > 20, "the package was not found; the scan must not pass empty"
+    for path in files:
+        found, missing = opening_cut_decisions(path.read_text(), path.name)
+        sites += found
+        bare += missing
+    assert bare == [], f"these decide an opening clause with no floor: {bare}"
+    # The positive control: the sites the brief names are all present, so a
+    # scan that silently stopped matching would fail here rather than pass.
+    engine_sites = [s for s in sites if s.startswith("engine.py")]
+    assert len(engine_sites) == 3, engine_sites
+    assert len([s for s in sites if s.startswith("session.py")]) == 3
+    assert len([s for s in sites if s.startswith("pacing.py")]) == 1
+
+
+def test_the_seconds_to_characters_conversion_lives_in_one_module():
+    """"One property, `first_clause_min_chars`, is the only place the
+    arithmetic lives." So `first_clause_min_s` is readable only where it is
+    defined: every other module asks the property."""
+    readers = sorted(
+        path.name for path in _package_sources() if "first_clause_min_s" in path.read_text()
+    )
+    assert readers == ["pacing.py"], readers

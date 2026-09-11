@@ -1330,7 +1330,9 @@ class RunEngine:
                 done = not text or produced < take
                 if opening:
                     opening_left -= take
-                    head, tail = cut_at_first_clause(carry + text)
+                    head, tail = cut_at_first_clause(
+                        carry + text, self.pacing.first_clause_min_chars
+                    )
                     if head:
                         # The opening clause is complete: burst 2 waits for it
                         # to be heard.
@@ -1435,7 +1437,7 @@ class RunEngine:
             )
             if text is None:
                 return RunState.ERROR, str(run.error)
-            head, _tail = cut_at_first_clause(text)
+            head, _tail = cut_at_first_clause(text, self.pacing.first_clause_min_chars)
             run.first_clause_chars = len(head or text)
             run.first_clause_tokens = produced
             run.abort_used = aborted
@@ -1459,7 +1461,9 @@ class RunEngine:
             # was emitted, whole -- the clause AND anything the abort did not
             # beat out of the engine -- so the model resumes exactly where the
             # Pi's transcript stops.
-            await self._one_request(session, run, base, text, max(1, budget))
+            await self._one_request(
+                session, run, base, text, max(1, budget), continuation=True
+            )
             if run.error:
                 return RunState.ERROR, str(run.error)
         finally:
@@ -1470,6 +1474,7 @@ class RunEngine:
     async def _one_request(
         self, session: _Session, run: Run, base: list[dict[str, Any]],
         text_so_far: str, max_tokens: int, *, stop_at_first_clause: bool = False,
+        continuation: bool = False,
     ) -> tuple[str | None, int, bool]:
         """One request of the hold path: its text, its tokens, and whether the
         engine was cut off at the first clause.
@@ -1499,6 +1504,17 @@ class RunEngine:
         close looks like from inside `stream_turn`. Both are the price of
         request 1 ending where the clause does, and the ledger's `abort_used`
         is what lets a query tell this shape from a failure.
+
+        **`continuation` is task 29 Part A item 6**, and it only times: with it
+        set, the request's send time and the arrival of its FIRST delta are
+        stamped on the run (`continuation_sent_at`,
+        `continuation_first_delta_at`) and land on the `decode_pacing` row.
+        Their difference is the continuation's first-token time, which results
+        28 could only derive from the turn's totals and which Part B has to
+        take a p95 of. The stamp is on the first delta of any kind, not on the
+        first delta that survives the echo guard: what is being measured is
+        when Tier A started answering, and a delta the guard swallowed still
+        came off the wire.
         """
         request = self._burst_request(run, base, text_so_far, max_tokens)
         run.bursts += 1
@@ -1514,15 +1530,22 @@ class RunEngine:
         parts: list[str] = []
         text = ""
         aborted = False
+        if continuation:
+            # The request as it goes out. `stream_turn` is a generator, so the
+            # HTTP request is made on the first `__anext__` below; this is the
+            # last instant the engine controls before the wait begins.
+            run.continuation_sent_at = self.clock.now()
         try:
             async for delta in stream:
+                if continuation and run.continuation_first_delta_at is None:
+                    run.continuation_first_delta_at = self.clock.now()
                 self._arm_watchdog(session, run)
                 emitted = self._consume(session, run, delta, add_usage=True)
                 if emitted:
                     parts.append(emitted)
                     if stop_at_first_clause:
                         text += emitted
-                        if cut_at_first_clause(text)[0]:
+                        if cut_at_first_clause(text, self.pacing.first_clause_min_chars)[0]:
                             aborted = True
                             break
             if aborted:
@@ -2692,7 +2715,18 @@ class RunEngine:
             "hold_release": "audio_sent",     # audio_sent | cap | no_session
             "hold_release_mode": "poll",      # poll | event: how it noticed
             "hold_max_s": 4.0,
-            "continuation_prompt_tokens": 16087
+            "continuation_prompt_tokens": 16087,
+            "continuation_sent_ms": 3021,      # task 29: measured, not derived
+            "continuation_first_delta_ms": 3628,
+            "continuation_first_token_ms": 607
+
+        The three `continuation_*` times are task 29 Part A item 6. The first
+        two are milliseconds from `run.started_at` -- the same origin as the
+        `runs` row's `ttft_ms` and `total_ms`, so the four read on one
+        timeline -- and the third is their difference, the continuation's
+        first-token time, on the row because Part B sizes the opening clause's
+        floor on its p95 and a p95 should not be a subtraction in every query.
+        All three are `None` on a turn that never issued a continuation.
 
         `first_clause_chars` is the clause itself. `first_clause_tokens` is
         request 1's whole decode -- which, with the abort on, IS about the
@@ -2735,6 +2769,13 @@ class RunEngine:
                 "hold_max_s": self.pacing.hold_max_s,
                 "continuation_prompt_tokens": (
                     run.burst_prompt_tokens[1] if len(run.burst_prompt_tokens) > 1 else None
+                ),
+                "continuation_sent_ms": _ms_from(run.started_at, run.continuation_sent_at),
+                "continuation_first_delta_ms": _ms_from(
+                    run.started_at, run.continuation_first_delta_at
+                ),
+                "continuation_first_token_ms": _ms_from(
+                    run.continuation_sent_at, run.continuation_first_delta_at
                 ),
             }
         try:
@@ -2813,6 +2854,18 @@ class RunEngine:
         self._background.add(task)
         task.add_done_callback(self._background.discard)
         return task
+
+
+def _ms_from(start: float | None, end: float | None) -> int | None:
+    """`end - start` in whole milliseconds, or `None` if either never happened.
+
+    Task 29 Part A item 6. A turn that ended before its continuation has no
+    continuation time, and 0 would read as "instant" in exactly the query that
+    is about to take a p95 of it, so it is `None`.
+    """
+    if start is None or end is None:
+        return None
+    return int(round((end - start) * 1000))
 
 
 def _add(total: int | None, delta: int | None) -> int | None:

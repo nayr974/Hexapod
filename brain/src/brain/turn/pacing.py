@@ -87,6 +87,25 @@ no state machine:
    never re-spelled: a second copy of "what ends a sentence" is a bug waiting
    for a decimal point.
 
+   **Which knob governs which opening** (task 29 Part A). Two cutters can
+   decide a reply's FIRST clause and they are not the same object:
+
+   * The turn engine's, here. `cut_at_first_clause` cuts the opening in
+     `paced_first_clause` and `first_clause_hold`, and in the hold mode the
+     boundary it finds also ABORTS request 1 -- so on the robot's own
+     `first_clause_hold` path this is the cut, and the session cutter only
+     ever sees clauses after it. Its floor is `BRAIN_FIRST_CLAUSE_MIN_S`,
+     seconds, through `PacingConfig.first_clause_min_chars`.
+   * The voice session's (`gateway_voice/session.py`, one `ClauseCutter` per
+     run). It cuts its own opening on any path where the engine did not --
+     drive-mode sockets and every mode other than `first_clause_hold` /
+     `paced_first_clause`. Its floor is fd29951's
+     `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, characters, unchanged by task 29.
+
+   Task 28 set the second one and measured the first one's opener coming back
+   at 7 characters three runs out of three: the knob was real, the path was
+   not. `brain.env` sets the turn engine's.
+
 **The deadlock this module used to have.** Task 10 Part D's paced arm hung on
 turn 3 of ten (`bench/10/runs/d-paced/BLOCK.md`): the release threshold is
 `buffer_s x chars_per_s` = 90 characters at the defaults, but the speaker's
@@ -143,6 +162,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import math
 import os
 import threading
 from collections.abc import Callable, Mapping
@@ -156,6 +176,7 @@ __all__ = [
     "DEFAULT_BURST_TOKENS",
     "DEFAULT_CHARS_PER_S",
     "DEFAULT_FIRST_BURST_TOKENS",
+    "DEFAULT_FIRST_CLAUSE_MIN_S",
     "DEFAULT_HOLD_ABORT",
     "DEFAULT_HOLD_MAX_S",
     "DEFAULT_HOLD_RELEASE",
@@ -234,6 +255,24 @@ DEFAULT_CHARS_PER_S = 15.0
 #: carried -- and it is extended once, up to `burst_tokens` in total, when the
 #: model has not reached a boundary yet.
 DEFAULT_FIRST_BURST_TOKENS = 24
+#: Task 29: the opening clause's floor, **in seconds of speech**, for the
+#: clause the turn engine cuts (`cut_at_first_clause`, `paced_first_clause`'s
+#: burst 1 and `first_clause_hold`'s request 1). 0.0 is today's behaviour,
+#: byte-identical, until `BRAIN_FIRST_CLAUSE_MIN_S` sets it.
+#:
+#: WHY SECONDS AND NOT CHARACTERS. Task 28 shipped the same floor on the
+#: *session* cutter as a character count (`FIRST_CUT_MIN_CHARS`,
+#: `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`) and task 29's brief retires that
+#: spelling for this path: "A fixed character count is also a race: run 1 of
+#: `elicit-min20` waited 1,594 ms on Tier A's continuation against the 1,540
+#: ms that 20 characters buys at the worst measured playback rate, and the
+#: continuation's tail lengthens with every sample. The floor is expressed as
+#: time." What the floor has to cover is a WAIT -- the hold, plus the
+#: continuation's first token, plus one synthesis -- and a wait is seconds.
+#: The characters are only how the cutter, which is looking at text before any
+#: audio exists, spends them: `first_clause_min_chars` is the one place that
+#: conversion happens.
+DEFAULT_FIRST_CLAUSE_MIN_S = 0.0
 #: `first_clause_hold`: the longest decode is held waiting for the first audio
 #: chunk. The hold exists to keep the opening clause's TTS off the engine, and
 #: task 10 measured the driven first chunk at 2.1 s (Part A), so 4 s is "the
@@ -297,6 +336,11 @@ class PacingConfig:
     chars_per_s: float = DEFAULT_CHARS_PER_S
     #: `paced_first_clause` only: the opening burst's ceiling.
     first_burst_tokens: int = DEFAULT_FIRST_BURST_TOKENS
+    #: Task 29: the opening clause's floor in SECONDS of speech, converted to
+    #: characters by `first_clause_min_chars` below and by nothing else.
+    #: `paced_first_clause` and `first_clause_hold` both cut their opening with
+    #: `cut_at_first_clause`, so both take it; 0.0 is the byte-identical path.
+    first_clause_min_s: float = DEFAULT_FIRST_CLAUSE_MIN_S
     #: `first_clause_hold` only: the safety cap on the hold.
     hold_max_s: float = DEFAULT_HOLD_MAX_S
     #: `first_clause_hold` only: end request 1 by aborting the stream at the
@@ -309,6 +353,27 @@ class PacingConfig:
     #: `first_clause_hold` only: `poll` (the 0.25 s wait, as measured) or
     #: `event` (wake on `note_first_audio_sent`). See `RELEASE_MODES`.
     hold_release: str = DEFAULT_HOLD_RELEASE
+
+    @property
+    def first_clause_min_chars(self) -> int:
+        """The opening clause's floor in CHARACTERS. **The only arithmetic.**
+
+        `first_clause_min_s` is a duration and `ClauseCutter._first_boundary`
+        counts characters, so exactly one expression in the brain converts
+        between them and every call site reads this property rather than
+        multiplying for itself. Task 29's brief: "One property,
+        `first_clause_min_chars`, is the only place the arithmetic lives."
+
+        `chars_per_s` is the existing `BRAIN_PACING_CHARS_PER_S` (15.0), and
+        the conversion rounds UP: a floor that lands between two characters
+        must buy the longer clause, because the whole point of the floor is
+        that the shorter one did not cover the next decode. 0.0 s is 0
+        characters, which is `FIRST_CUT_MIN_CHARS`'s own default and therefore
+        the unchanged cut.
+        """
+        if self.first_clause_min_s <= 0.0:
+            return 0
+        return math.ceil(self.first_clause_min_s * self.chars_per_s)
 
     @property
     def paced(self) -> bool:
@@ -363,6 +428,10 @@ class PacingConfig:
             first_burst_tokens=max(
                 1,
                 _flag_int(get("BRAIN_PACING_FIRST_BURST_TOKENS"), DEFAULT_FIRST_BURST_TOKENS),
+            ),
+            first_clause_min_s=max(
+                0.0,
+                _flag_float(get("BRAIN_FIRST_CLAUSE_MIN_S"), DEFAULT_FIRST_CLAUSE_MIN_S),
             ),
             hold_max_s=max(
                 0.0, _flag_float(get("BRAIN_FIRST_CLAUSE_HOLD_MAX_S"), DEFAULT_HOLD_MAX_S)
@@ -649,7 +718,7 @@ def cut_at_sentence_end(text: str) -> tuple[str, str]:
     return text[:cut], text[cut:]
 
 
-def cut_at_first_clause(text: str) -> tuple[str, str]:
+def cut_at_first_clause(text: str, first_min_chars: int = 0) -> tuple[str, str]:
     """Split at the **first clause** boundary: (the opening clause, the rest).
 
     `paced_first_clause`'s burst 1. The rule is `ClauseCutter._first_boundary`,
@@ -664,10 +733,26 @@ def cut_at_first_clause(text: str) -> tuple[str, str]:
     the last character of `text` is not a boundary: a burst truncated by
     `max_tokens` may have stopped inside "3." or "e.g.", and the next request
     finishes it.
+
+    **`first_min_chars` is task 29's floor**, fd29951's rule applied to the
+    clause the TURN ENGINE cuts rather than the one the session cutter cuts: a
+    sentence mark below the floor is not a boundary and the scan takes a later
+    one. Nothing else about the rule changes, and the two ways out of a floor
+    that is never reached are the ones fd29951 already has -- a reply shorter
+    than the floor ends at end of stream (here: `("", text)`, and the engine's
+    own `done` branch emits it), and `ClauseCutter._cut`'s forced cut at
+    `first_max_chars` still fires for the session's copy.
+
+    The default is 0, which is `FIRST_CUT_MIN_CHARS` and therefore today's cut
+    byte for byte. Callers inside the engine pass
+    `self.pacing.first_clause_min_chars` and never a number of their own:
+    `PacingConfig.first_clause_min_chars` is the only place the seconds are
+    converted, and `test_no_call_site_cuts_the_opening_without_the_floor`
+    fails on a call site that forgets it.
     """
     if not text:
         return "", ""
-    index = ClauseCutter()._first_boundary(text)
+    index = ClauseCutter(first_min_chars=first_min_chars)._first_boundary(text)
     if index is None or index + 1 >= len(text):
         return "", text
     off = index + 1

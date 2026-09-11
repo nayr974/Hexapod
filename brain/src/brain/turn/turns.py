@@ -115,6 +115,18 @@ class Run:
     #: the abort path is not expected to reach. Ledger only, same row.
     abort_used: bool = False
     request1_max_tokens: int | None = None
+    #: Task 29 Part A item 6, `first_clause_hold` only: WHEN the continuation
+    #: was sent and WHEN its first delta came back, both on the engine's clock
+    #: (`Clock.now()`, seconds). Results 28 could only derive the continuation's
+    #: first-token time -- "about 607 ms, derived" -- by subtracting the hold
+    #: and the request 1 window from the turn's total, and Part B has to size a
+    #: floor on that number's p95: a derived p95 is a stack of three error
+    #: bars. These two are measured at the two events themselves, and the
+    #: difference is the wait. `None` on a turn that never reached the
+    #: continuation (a reply shorter than one clause, an error, an abort of the
+    #: run). Ledger only, on the same `decode_pacing` row.
+    continuation_sent_at: float | None = None
+    continuation_first_delta_at: float | None = None
     #: Task 12 Part B, the tool loop. `tool_specs` is the turn's OpenAI
     #: function definitions, rendered ONCE from the registry at the start of
     #: the turn and `None` for a turn that offered no tools (a family that is
