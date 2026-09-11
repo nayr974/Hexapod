@@ -24,6 +24,16 @@ import re, subprocess, sys, time
 
 PORTS = {"8004": "tierb", "8013": "tts", "18801": "stt"}
 
+# TTS CANNOT BE COUNTED THIS WAY AND MUST NOT REPORT 0.
+# It is a bridge-network container published with -p 192.168.200.2:8013:8000.
+# The listening socket belongs to docker's proxy/DNAT, not to us, so an
+# unprivileged `ss` sees the LISTEN but no established sockets -- and therefore
+# returned 0 bytes while the engine was demonstrably serving 25 syntheses.
+# A silent 0 that means "cannot see" is the exact failure class this week keeps
+# producing, so it now reports -1 = UNOBSERVABLE instead.
+# Tier B (:8004) and STT (:18801) are bare processes owned by us and count fine.
+UNOBSERVABLE = {"8013"}
+
 if "--header" in sys.argv:
     cols = []
     for n in PORTS.values():
@@ -33,6 +43,9 @@ if "--header" in sys.argv:
 
 out = {}
 for port, name in PORTS.items():
+    if port in UNOBSERVABLE:
+        out[name] = (-1, -1, -1)      # -1 = cannot observe, NOT zero traffic
+        continue
     tx = rx = socks = 0
     try:
         r = subprocess.run(

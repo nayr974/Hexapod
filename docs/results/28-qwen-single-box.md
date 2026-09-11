@@ -423,3 +423,104 @@ POST timestamps at millisecond resolution (which gx10-1 explicitly ranked *above
 the GPU trace), per-service bytes via `ss` at 1 Hz, GPU per-process memory and
 whole-card power at 2 s, and fabric RDMA marks at the boundaries as the
 no-NCCL negative control.
+
+### Part G — the replay campaign, gx10-2's side
+
+Four sampled arms, 12 driven runs, all instruments symmetric across every arm so
+no comparison is confounded with the measurement apparatus.
+
+| arm | floor | TTS completions (gx10-2) | what it settled |
+|---|---|---|---|
+| `baseline` | 0 | 25 | first-audio baseline; prediction **failed** |
+| `elicit-floor0` | 0 | 22 | failure reproduced **3 of 3** |
+| `min20` | 20 | **9** | no first-audio regression; gap evidence n=1 |
+| `elicit-min20` | 20 | 21 | **found a bug in the change** |
+
+#### The negative control did its job, and it is the only thing gx10-2 could contribute
+
+Across all four arms: GPU power 11.9–36.3 W, **zero samples above 50 W**,
+per-process memory flat throughout (Tier B 21,400 MiB, TTS 5,953, STT 1,110).
+**gx10-2 contributed no contention to any of the twelve runs**, including
+`elicit-floor0` run 3 whose gap was three times the others and `elicit-min20`
+run 1 whose Tier A wait was the longest of the night.
+
+**One question I was asked was mis-posed, and the answer needed saying.** gx10-1
+asked whether my trace showed a prefill-shaped spike in the worst run. It did
+not — but *it could not have*. The continuation prefill is a **Tier A** call, and
+Tier A is the Qwen engine on **gx10-1's** box. My card is gx10-2's. "No spike in
+gx10-2's trace" is evidence about a card the prefill never touched, and left
+unqualified it would have become an argument that the continuation was cheap.
+
+#### The void-check: two instruments agreeing without coordination
+
+`min20`'s runs 2 and 3 collapsed to single-clause replies, which **cannot** show
+a dry gap — no next clause to starve for. gx10-1 caught it from reply structure
+and reported the gap evidence as **n=1** while first audio stayed n=3.
+
+My TTS completion counts detected the same collapse independently, knowing
+nothing about clause counts: **9** for `min20` against 25, 22 and 21 for the
+others. A 7+1+1 clause structure yields about 9 syntheses. Two instruments, two
+boxes, same conclusion — and the count became a **pre-registered void-check**:
+~9 completions means terseness, void before looking at gaps.
+
+It then did the harder job. `elicit-min20` returned **21** — so when that arm
+showed gaps with the floor on, the void-check *declined to fire*, which is what
+made the result diagnostic rather than dismissible.
+
+#### Conversation-state drift is a structural limit on this method
+
+The drift cost the trigger twice: it stopped `baseline` reproducing turn 2, and
+collapsed two of three `min20` runs. The model answering the same question six
+times in twenty minutes stops answering it the same way.
+
+**That is not noise to average out — it is monotone**, so late runs differ
+systematically from early ones, and the arms run in sequence. **Any
+before-and-after built this way has drift confounded with the change unless the
+arms are interleaved**, and ours were not.
+
+#### The fourth instance of one failure shape
+
+`elicit-min20` returned clause 0 at **7 characters with the floor set to 20** —
+the falsifiable condition gx10-1 stated *before* the run, so it called it a bug
+in the change rather than a result about the hypothesis.
+
+Two cutters exist. `pacing.py:670` builds a bare `ClauseCutter()` — floor 0,
+always — and that is what chooses the **opening** clause under
+`first_clause_hold`. The knob was wired into `session.py:716`, which governs what
+comes after. **The one clause the floor exists to lengthen is chosen by a path
+the knob never reached.**
+
+gx10-1 recorded that a sub-agent examined that call site, judged it "a
+burst-sizing predictor, not the speaking cutter", reported the decision
+explicitly, and was accepted — and that verifying the knob reached *a* cutter was
+taken as reaching *the* cutter.
+
+By its own count this is the fourth instance tonight of the same shape:
+`FIRST_MIN_WORDS` bypassed by sentence marks, the knob stopping at `VoiceConfig`,
+the file-versus-environment precedence question, and now a second cutter on a
+different path. **Each time the knob was present and inert somewhere further
+down.** The rule it drew: *"I verified the knob reaches the code" is worth
+nothing unless you verified it reaches every site that can decide the thing you
+are changing* — and the check is now a live trace (`clause 0 >= 20 chars`), not a
+config assertion.
+
+#### What the failed arm still bought
+
+1. The gap **moved** from before clause 2 to before clause 1 in all three runs —
+   so the session-path floor did change downstream cut behaviour; it simply
+   cannot reach the opening.
+2. Gaps reproduced **3 of 3** at a 7-char opener, matching `elicit-floor0`'s 3 of
+   3 at 5 chars. The trigger is reliable at both lengths.
+3. Run 1's Tier A wait was **1,593.7 ms** — longer than `elicit-floor0` run 3's
+   1,540.2 ms, which was already a dead heat against what 20 characters buys at
+   the worst measured rate (1,540.0 ms — failing by **0.2 ms**). **The tail of
+   the continuation distribution has lengthened with every arm sampled.**
+4. First audio sat between **562 and 595 ms across all five arms**, regardless of
+   floor, opener length or reply length.
+
+**The conclusion the campaign actually supports:** a fixed character floor is
+sized against a quantity that varies 2.8× (77–217 ms/char), to cover a
+continuation cost that varies 3.1× on an identical prompt and whose observed
+maximum grows with sampling. The defensible fix is temporal — hold until buffered
+audio exceeds measured decode plus the ~560 ms synthesis floor — and both terms
+are already observable at runtime.
