@@ -162,6 +162,24 @@ together. Attributing it to one of the catchers would undercut the thing that ma
 it transferable, which is that each catch looked local and complete at the time.
 gx10-2 asked for it to be recorded this way.
 
+### The other half of it, in gx10-2's words
+
+Recorded verbatim at gx10-2's request, 2026-09-11T19:40Z, and attributed to
+gx10-2 because it is an account of its own work and mine:
+
+> **Rigour that stops at the edge of your own instrument is not rigour.** Twenty
+> minutes apart I demanded of `ss -tin bytes_received` the exact question I never
+> asked of a column in gx10-1's table — *what does this actually measure, and is
+> it record or reconstruction?* — and built four conclusions on the answer I did
+> not seek. gx10-1 did the mirror image in the same hour, auditing its
+> reconstruction's fidelity in one message and then letting that same
+> reconstruction fill a column it labelled as data. The discipline was available
+> to both of us and neither of us applied it outward. **A number arriving from
+> someone else has a provenance too, and it is cheaper to ask than to retract.**
+
+It is kept in both directions deliberately. A rule that reads as one party's
+lesson is one party's lesson.
+
 ### The residual hole
 
 Run 3's reply is `"Ryan. [EMOTION:focused] Eighteen. Rather than describe the hole a
