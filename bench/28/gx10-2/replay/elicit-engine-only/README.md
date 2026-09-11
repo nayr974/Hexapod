@@ -94,3 +94,35 @@ And **no audio-based criterion catches the tag defect at all**, because a
 tag-padded opener still buys plenty of audio when the words around it are real.
 Run 2 is the proof. The check for that half is `decode_pacing` carrying raw and
 stripped counts side by side. Two defects, two checks.
+
+## Corrected 2026-09-11T19:29Z — this was not a tag-counting defect
+
+This section recorded run 2's 15-character clause 0 as the floor over-counting
+by tag characters. **It was worse than that, and the evidence was already here.**
+
+gx10-1's emitter column, added after this arm, caught the real defect in a later
+run: clause 0 was the literal text **`'Ryan. [EMOTION:'`** — a tag *fragment*,
+handed to the engine and spoken aloud. The emit reason was `forced`, not the
+`flush` that had been hypothesised. Cause: the tag arrived split across deltas so
+`parse_tags` never saw it whole, no boundary was found, the buffer hit the
+70-character ceiling, and the forced cut's mark scan took the last `:` in the
+window — the colon inside the tag.
+
+**`'Ryan. [EMOTION:'` is exactly 15 characters**, and run 2 here bought
+**3,120 ms** — identical to the value to the later run's confirmed case, on a
+different reply under a different code version. Identical stripped length *and*
+identical audio is a fingerprint. So this defect almost certainly fired here too,
+at 18:19–18:23Z, and was filed as a counting problem.
+
+**The number that would have caught it was already flagged in this file.** The
+residual against the clause-0 fit is **+1,420 ms, +2.41 sd** — reported at the
+time as "the 15 is a real 15" and left there, because a route was not what was
+being looked for. Two large residuals had already been computed this evening and
+treated as the shape of elicited openers; this one was a clause whose text was
+not prose.
+
+A prevalence pre-filter follows from it, needing no text reconstruction: flag any
+clause 0 whose audio sits more than ~2 sd above the clause-0 fit for its stripped
+length (15 chars: fit 1,700 ms, flag above 2,876 ms). Both known cases clear it
+by 244 ms. It over-flags, since openers genuinely run high — it is a candidate
+list to reconstruct, not a count.
