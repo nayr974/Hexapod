@@ -104,6 +104,34 @@ WebSocket upgrade. The whole evidence trail for Part A lives on gx10-1. Anyone
 looking here for the 15:16Z failure will find nothing, which is worth knowing
 before someone spends time looking.
 
+**A second constraint on the same socket, which bounds A.2's options.**
+`server.md:180-182` states the 30-second socket read and write timeouts in the
+same paragraph as the cumulative cap: "Socket reads and writes time out after 30
+seconds by default (`--read-timeout` and `--write-timeout`)." Neither is
+overridden here, so both are 30 s. That makes the design space three-cornered,
+not two:
+
+| shape | cap behaviour | what bounds it |
+|---|---|---|
+| socket only during an utterance | never approached | first word pays one socket open |
+| socket persists, streams continuously | grows at 32,000 B/s | must reopen on a **clock**; a turn-end trigger does not fire during the fault |
+| socket persists, streams nothing while silent | never approached | `--read-timeout` 30 s kills the idle socket unless a keepalive holds it |
+
+The binary contains a `pong timeout` string, so a ping/pong keepalive exists,
+but whether the server pings or expects the client to is not determinable from
+outside and I did not open a session against the live engine to find out.
+
+The middle row is worth stating plainly because it is the tempting one. A reset
+at **turn end** fires at 06:44:33Z and then never again, because the fault is
+defined by the absence of turns: the clock runs 30,734 s = 8 h 32 m after that
+reset, reaching 937.9 MiB — **1.83x the cap** — and crossing it at 11:24:10Z,
+nine minutes later than it actually did. It would have failed on Ryan's first
+word exactly as it did. A turn-end reset helps precisely when it is not needed.
+
+(gx10-1's stream is continuous through silence, and its own figures show it:
+955.3 MiB over 31,303 s is 32,000 B/s to four decimal places, which is 16 kHz
+mono PCM16 with no gaps.)
+
 **Out of scope, found while reading, flagged not fixed.** The STT API key is
 passed as `--api-key <value>` in argv, so it is readable by any local account
 in `/proc/<pid>/cmdline` (mode 444, `/proc` mounted without `hidepid`). Task 22
