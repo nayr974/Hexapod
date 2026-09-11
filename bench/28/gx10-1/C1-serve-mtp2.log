@@ -1,0 +1,4 @@
+ce701e9a824f76e648feab83db3873fa133ffd515e81ebb591f038828ac3f9a1
+>> qwen38-flash starting on :18300 (model 'qwen3.8-flash-next', mode=hybrid, ctx 131072, yarn=0, mtp=2, seqs=8, prefix_cache=1, det_topk=1, exact_topk=0, pad_m4=0, draft_vocab=1, madvise=random)
+>> first boot loads ~76 GiB of weights (~8-13 min). Follow:  docker logs -f qwen38-flash
+>> ready when the log says 'Application startup complete'. Then: scripts/smoke-test.sh

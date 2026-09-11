@@ -1724,3 +1724,131 @@ that unprompted, named the one conclusion the hole could damage (an idle GPU
 baseline), and confirmed from a backfilled TTS log that the gap contained zero
 syntheses. Idle run 1's own numbers sit inside the spread of runs 2 and 3, so it is
 kept.
+
+## Part F — the state, and how to bring it back
+
+### The Tier A launch line, in full
+
+**Do not reconstruct this from the container's banner.** The banner records
+`mode`, `ctx`, `yarn`, `mtp`, `seqs`, `prefix_cache`, `det_topk`, `exact_topk`,
+`pad_m4`, `draft_vocab` and `madvise` — and **not** `HF_CACHE`, which on this box
+is not the default. Reconstructing from the banner on 2026-09-11 produced a
+command that was right in every visible respect and failed on the invisible one,
+*after* the running container had already been removed.
+
+```bash
+cd ~/Repos/qwen3.8-Flash-DGX && \
+HF_CACHE=/var/tmp/hf-qwen28 MODE=hybrid CTX=131072 YARN=0 MTP=0 SEQS=8 GPU_MEM=0.70 \
+PREFIX_CACHE=1 DET_TOPK=1 EXACT_TOPK=0 PAD_M4=0 DRAFT_VOCAB=1 MADVISE=random \
+  ./scripts/serve.sh
+```
+
+`MTP=2` is the only change for the drafter arm; everything else is identical.
+Note `MTP="${MTP:-2}"` in `serve.sh` — **the recipe's default is 2, so MTP=0 is
+the deviation and must be passed explicitly.**
+
+**Verify before stopping anything**, since a failed launch after a successful stop
+leaves the robot with no brain:
+
+| check | expected |
+|---|---|
+| `/var/tmp/hf-qwen28` | exists |
+| `…/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/refs/main` | `7b719225242aacd3dbd3f9407468c2ee9a9d2594` |
+| `…/snapshots/<rev>-fp8hybrid/config.json` | exists |
+| `…/snapshots/<rev>-fp8hybrid/*.safetensors` | **206** shards |
+| `…/snapshots/<rev>/` (base, no suffix) | exists — `serve.sh` picks the newest non-`-fp8hybrid` |
+| `docker images` | `qwen38-flash-dgx:latest`, 20.7 GB |
+| port 18300 | free |
+
+Boot is ~76 GiB over 8–13 minutes; readiness is `Application startup complete`
+in the container log **and** a real completion returning tokens — not `/health`,
+which returned 200 during task 25 while the pair had no worker at all.
+
+### What a reboot returns
+
+`serve.sh` runs `docker run -d --name qwen38-flash --restart unless-stopped`. So
+**a reboot brings back whichever arm was last launched**, not a chosen default. If
+this box is found on MTP=2 after a restart, that is why: the arm was left mid-swap.
+The resting state intended by task 28 is **MTP off**.
+
+### Verifying which arm is actually running
+
+Configuration asserts; behaviour demonstrates. Two checks, both of which this task
+used rather than trusting the banner:
+
+1. **The running container's arguments** — MTP off carries no `--speculative-config`,
+   no `--num-speculative-tokens`, no draft flags of any kind.
+2. **`/metrics`** — MTP off carries **zero** spec-decode counters. Absent, not
+   zero-valued.
+
+`VLLM_MTP_DRAFT_VOCAB=/opt/llm/draft_vocab_65536.npy` is present in the container
+environment **in both arms**, including MTP=0 where there is no drafter at all. It
+is the fourth entry in this task's instruments-that-lie table and must not be used
+to tell the arms apart.
+
+### The MTP=2 arm: did not boot, and failed in a way designed to go unnoticed
+
+**Part C.3's MTP=2 column: did not boot at `CTX=131072`, `GPU_MEM=0.70` — 4.05 GiB
+of KV cache needed for one max-length request, none available with the drafter
+resident.**
+
+The engine's own words, as far as they were captured:
+
+    ValueError: To serve at least one request with the model's max seq len (131072),
+    (4.05 GiB KV cache is needed, which is larger than the available KV …
+
+*That line is truncated at 170 characters and the remainder is lost.* The container
+was removed to break the restart loop below before its log was extracted, and
+`docker logs` does not outlive `docker rm`. The tee'd launch file holds only the
+banner. **A running service's log should be captured before the container is
+destroyed, even when the destruction is urgent** — the urgency is exactly when it
+gets skipped.
+
+#### It looped, and nothing at a glance showed it
+
+`serve.sh` runs `--restart unless-stopped`, so each failure restarted the container
+and began the ~76 GiB load again. The log carried **six** fresh
+`Loading safetensors checkpoint shards: 0%` starts, `RestartCount=1`, and roughly
+**twelve minutes per cycle** — load the weights, fail on KV, restart, load again.
+
+Left alone it would have cycled indefinitely with Ryan's Tier A down throughout.
+And it presented as healthy: the banner said `mtp=2`, `docker ps` said `Up`, the
+log showed shards loading. The only visible tell was that the **EngineCore pid
+changed (373 → 176) and the shard counter went backwards, 21 % → 1 %**. Progress
+running backwards was the whole signal.
+
+`--restart unless-stopped` turns a fast, loud failure into a silent permanent
+outage. It is the same policy noted above for what a reboot returns, in its other
+and worse mode.
+
+#### The recipe's own default does not boot here
+
+`serve.sh` has `MTP="${MTP:-2}"`. **The recipe's default is the arm that does not
+start in this deployment.** Anyone following it on a GB10 at `CTX=131072` and
+`GPU_MEM=0.70` gets twelve minutes of loading, a `ValueError`, and a silent retry
+forever. MTP=0 is the deviation this task ran, and it is the only arm that works
+at these settings.
+
+#### Not attempted, and why
+
+Lowering `CTX` or raising `GPU_MEM` would start it. Neither was done: the arms
+would then differ by **two** variables, and the number the brief exists for — *the
+cost of turning the drafter off, measured here rather than quoted from the recipe* —
+requires them to differ by one. The brief specifies the recipe's MTP=2 unchanged,
+and unchanged is what does not fit.
+
+A matched pair at a lower context on **both** sides would answer it, and is docked
+work: Ryan's robot was without a brain from 15:38:55Z for a number his
+configuration does not need. **Not done, deliberately.**
+
+So **Part C.3 stands alone.** MTP off: 24.941 / 24.882 / 24.660 tok/s. The recipe's
+"about 37 with MTP, about 31 without the reduced vocabulary" has no measured
+counterpart from this box, and the ~20 % gap between our 24.8 and its 31 remains
+unattributed.
+
+#### The resting state
+
+The container left running is **MTP=0**, launched with the line in the restore
+section above, and it carries `--restart unless-stopped`. **That is therefore what
+a reboot returns** — which is the intended resting state for task 28, and is only
+correct because the swap was completed rather than abandoned midway.
