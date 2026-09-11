@@ -16,7 +16,12 @@ the session cutter's knob unset, the tag hold-back, the emitter and
 clause text in `tts_trace`, gate and abort reasons in the ledger, and
 the heard-text fields on every aborted run (337aedc; no production row
 yet). Tier B, TTS, STT on gx10-2 under their units. Nothing in flight
-on either box; no bench touches reachy. Task 28 closed (results 28),
+on either box; no bench touches reachy; origin/main 532384b, both
+workers' trees clean. Last correction of the night: the elicit arm
+never reached three of three because its driver's `--row-wait` (30 s)
+expired before replies of 34 to 82 s of audio wrote their trace row;
+every run produced a valid row moments later; raise the bound above
+the longest expected reply before that arm runs again. Task 28 closed (results 28),
 task 29 closed (results 29; production check 1.8 % gaps, zero
 brackets), task 30 A and B done (results 30); **task 30 C, the queue
 with a barge clearing it, waits for one live day of heard-text rows
