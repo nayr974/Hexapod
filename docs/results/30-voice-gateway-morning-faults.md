@@ -697,3 +697,49 @@ re-attach on `audio.end`; the benchmark rig does, which is its third artefact of
 night after the overlapping sockets and the 30 s row-wait. **Re-checked against
 tomorrow's production rows for any run with two trace rows; fixed only if production
 shows it.**
+
+
+## Incident: the camera was dark for about fourteen hours (2026-09-11T23:04Z)
+
+Found during Phase 4 reconnaissance, fixed by a daemon-API restart of the Pi app.
+
+| | |
+|---|---|
+| symptom | `GET 192.168.88.2:8765/camera/latest.jpg` → **503** `{"error": "no camera frame available"}` |
+| the app | `/api/apps/current-app-status` → `{"name":"rrrobot","state":"running","error":null}` |
+| uptime | `rrrobot.main` pid 13777 up **1-02:21:42** (since ~2026-09-10T20:23Z); coral sidecar pid 13855 alongside it |
+| the link | `ping 192.168.88.2` → **0 % loss, 1.761/2.015/2.153 ms** |
+| dark since | **~06:45Z, and this is the robot's own word, not a measurement** — it told Ryan at 21:15Z that its eyes had been dark "fourteen and a half hours" |
+
+**The pipeline died inside a process that stayed up and kept reporting healthy.**
+The app had been running 26 hours; the camera stopped somewhere around hour 10.
+
+**The cause is not recorded and cannot be recovered.** The app writes no log file
+and `journalctl _PID=13777` returns **no entries** — its stdout is captured nowhere
+readable as `pollen`. So there is no line naming the moment the frames stopped, and
+the incident is dated only by what the robot said about itself.
+
+### The fix, and the times
+
+    23:02:42Z   POST http://192.168.88.2:8000/api/apps/restart-current-app
+                -> HTTP 200, {"state":"starting"}
+    23:03:33Z   GET  :8765/camera/latest.jpg -> 200, 190 944 B, ETag "6aa488c3-j359"
+                51 seconds
+    23:03:5xZ   ETag j417 -> j426 -> j437 over three samples a second apart
+
+**Frames are live, not one stuck frame** — the `j` prefix is the hardware encoder's
+capture sequence and it advances ~10/s, consistent with results 15 §E.2's `jpeg_sink`
+at ~8 Hz. No sudo on the Reachy was needed: the daemon's own HTTP API over the head
+link, as `pollen`.
+
+**The precedent is real but was cited wrongly.** There is no camera addendum in
+results 21; the record is the handoff's 2026-09-07 entry, where the same fault — the
+Pi app's camera pipeline dead while the app reported running, taking the face-gated
+transcript path with it — was cleared by `make robot-deploy` with the same wheel. The
+daemon restart used here is the lighter equivalent and was sufficient.
+
+**What this costs Phase 4 if it recurs:** a gaze loop cannot be measured against a
+camera that reports healthy and produces nothing, and nothing in the system noticed
+for fourteen hours. **The brain already models `camera_ok` and `SIGHT_DARK_S`
+(results 11, 14) — it knew it was blind and said so to Ryan, and no alert existed
+above that.** That gap is worth a brief of its own before gaze is built on top.
