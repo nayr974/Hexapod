@@ -105,7 +105,14 @@ as time.
    with its arithmetic. Leave it on. `chars_per_s` stays in the
    arithmetic for one reason only: the floor is decided on text before
    any audio exists, and the audio a clause buys scales with its
-   characters while its synthesis cost does not.
+   characters while its synthesis cost does not. Convert at the least
+   audio per character observed, 77 ms per character (13 chars/s, the
+   long-clause rate; results 28 G), never at the mean: the rate spans
+   77 to 217 ms per character, and a floor converted at the mean
+   under-buys in the tail, which is how the 20-character floor came to
+   buy 1,540.0 ms against a 1,540.2 ms wait. Three terms, stated once:
+   continuation wait at p95 (measured), plus 575 ms (baked), converted
+   at 13 chars/s (baked).
    Results 28 G notes the exchange rate is not stable at these lengths
    (a 5-character opener bought 192 ms per character, substantial
    clauses about 77), so a floor derived at 13 to 15 chars/s is
