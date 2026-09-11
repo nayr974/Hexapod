@@ -94,6 +94,15 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    unit, with the same env-file pattern, a `uv` venv, no system
    Python; started by hand for the measurements and `enable`d only
    in Part E.
+4. The store socket (added 2026-09-11 23:55Z after Part A found it
+   absent): the brain's unit does not create `/run/hexapod` and
+   `/health` reports `store_socket` null, so nothing can write
+   `room_now` by the designed path. This brief authorises the deploy/
+   edit: `deploy/brain.service` gains `RuntimeDirectory=hexapod` and
+   `BRAIN_STORE_SOCKET` as `brain.env.example` already shows, one
+   restart by the unit announced before and after, `/health` showing
+   the socket, the diff in results 31. Part B.3 then writes through
+   the socket ledger Part A proved against a real store server.
 
 ## Part B: faces, persons and the room model
 

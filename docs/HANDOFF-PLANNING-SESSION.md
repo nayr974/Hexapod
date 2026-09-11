@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 Part A done (2026-09-11 23:53Z): ingest and tick at 20 ms
+
+21d9a44, 3,132 tests. Live 60 s at 8 Hz: 480 ticks, 5.55 fps fresh
+(aliasing against the Pi's ~8 Hz sink; results 15 had 6.76 at 15 fps,
+so more pull buys little), fetch p50 16.5 ms, nvJPEG decode 3.9 ms on
+device (nvimgcodec 0.9.0, 2.1 ms warm against cv2 5.7; first decode
+544 ms of CUDA context, warmed on an embedded JPEG), tick total p50
+20.4 and p95 28.1 ms against the 97 ms gate, headroom to spend on Part
+B. Per-frame TCP connections proved by local port (HTTP/1.0,
+will_close). Three camera faults never merged: dark (503), frozen
+(200/304 with the encoder sequence still), error; the freeze is tick
+state and a frozen frame ages tracks as no frame does. The automatic
+restart is gated on `under_test()`, which no variable lifts, tested by
+300 s of 503 with the production knob armed and no POST; idle is
+proved, not assumed. Blocked and recorded: the brain's unit creates no
+`/run/hexapod` and `/health` reports no store socket, so `room_now`
+cannot be written by the designed path; decision: wire it (unit edit,
+RuntimeDirectory, one announced restart; the brief now authorises the
+deploy/ edit), not HTTP. Policy change by gx10-1: the secrets gate now
+exempts values already committed in HEAD and prints them each run
+(`BRAIN_STORE_SOCKET`, a path in eleven tracked files, had blocked the
+push). Part B under way.
+
 ## Task 31 briefed (2026-09-11 23:15Z): head perception, slice 1, on gx10-1
 
 `docs/tasks/31-head-perception-slice-1.md` with `docs/rules/perception.md`
