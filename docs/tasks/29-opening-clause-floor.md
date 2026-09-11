@@ -138,6 +138,13 @@ answer before the fix; if the mechanism is another, fix that one.
    turn whose spoken window overlaps another run's on the same engine,
    and the flag is a column in every per-turn table from here on. No
    per-turn number is quoted without it.
+3. The instruments that outlived their tasks move to `bench/tools/`:
+   `mic_feed.py` (task 10), `speak_trace.py` (task 19, with task 28's
+   `--busy-count` copy folded back in), and the per-turn table builder.
+   The originals stay where they are as the records of their tasks;
+   the copies carry a header naming their origin, and every path
+   constant is re-rooted so nothing writes under another task's
+   directory (results 26 and 28 each found one that did).
 
 ## Part D: what caused a run to exist
 
