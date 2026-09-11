@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-11 21:15Z
+
+Robot: Qwen3.8-Flash-Next hybrid NVFP4, MTP off, on gx10-1 :18300
+(launch line in results 28 Part F; `--restart unless-stopped`); the
+brain under its unit, PID 1955489 since 21:12:10Z, with
+`BRAIN_FIRST_CLAUSE_MIN_S=2.0`, `BRAIN_VOICE_STT_MAX_SESSION_S=1800`,
+the session cutter's knob unset, the tag hold-back, the emitter and
+clause text in `tts_trace`, gate and abort reasons in the ledger, and
+the heard-text fields on every aborted run (337aedc; no production row
+yet). Tier B, TTS, STT on gx10-2 under their units. Nothing in flight
+on either box; no bench touches reachy. Task 28 closed (results 28),
+task 29 closed (results 29; production check 1.8 % gaps, zero
+brackets), task 30 A and B done (results 30); **task 30 C, the queue
+with a barge clearing it, waits for one live day of heard-text rows
+and is the next code**. The acceptance for 30 A is the next morning's
+first word after the night. Open and carried, not urgent: clause-0
+audio about 1,100 ms above the affine fit with brackets gone; `forced`
+and `flush` still producing clause 0 with the floor live; the fit
+refit at about 800 post-fix clauses; `speaking` and
+`heard_while_speaking` disagree by design (count self-echo from the
+second). Deferred on Ryan's word until the complete stack:
+addressed-or-overheard without perception. Ryan's own items: the
+thirteen replay rows (kept), the STT key in argv on gx10-2, the
+container removal on gx10-1. After 30 C: perception when the OAK 4
+arrives (Phase 4), the locomotion policy in simulation, the Phase 3
+gate's console views for Ryan's judgement.
+
 ## 20:57Z: results 29 closed; 76 % of Ryan's replies tonight were aborted by the body; 30 C waits for one field
 
 Results 29 closed (69d5975). Config e3fe4e7 changes no constant: the
