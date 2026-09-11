@@ -23,10 +23,33 @@ latest.jpg`, results 15) and no H.264 tee exists, so the stream ingest
 is this phase's first work; `docs/rules/` has no perception file, so
 the rules are being extracted from RRRobot's `service` now (agent on
 the Windows box, into `docs/rules/perception.md`); `perception/` is an
-empty package; the OAK 4 is Phase 6's, not this phase's. Reads
-requested: gx10-2's headroom beside its three engines and whether the
-head link is reachable from it; gx10-1's account of the stream, the
-gaze frame as deployed, and the forwarding. Brief 31 follows those.
+empty package; the OAK 4 is Phase 6's, not this phase's. The reads
+(22:42Z gx10-1, 22:59Z gx10-2), all three less than the plan assumed:
+the Reachy has no video stream at all (its three-way tee is all
+appsinks in RRRobot's own process; WebRTC deliberately fakesinked
+because `v4l2h264enc` cannot take the 2304x1296 sensor mode), only
+the JPEG pull at 1080p whose fresh-frame rate saturates near 6.8 fps
+(results 15 E.2) and which nobody consumes (zero camera tool calls in
+the ledger, ever); the camera is dark right now (503 "no camera frame
+available", the link itself perfect at 1.8 ms), the same fault as
+results 21's addendum, gx10-1 restoring it by the deploy-path app
+restart under Ryan's standing word; there is no gaze frame in body
+protocol v1 (eleven brain-to-body frames, `camera_look` only an
+example in `tool_call`), the Pi runs its own Coral tracker closed-loop
+and the brain cannot steer it; the head link 192.168.88.0/24 is
+gx10-1's private point-to-point and gx10-2 has no route to it (the
+masquerade runs the other way), so consuming the camera on gx10-2
+needs a route plus NAT on gx10-1 (script being written for Ryan's
+sudo) or a relay; task 16's ROS 2 and DepthAI were on gx10-1 as one
+docker image, never on gx10-2; gx10-2's GPU while the robot speaks is
+busy 58 % of the time at a median 96 % (TTS), 28.9 GiB resident, 57
+GiB host free, load 0.1 on 20 cores. Placement therefore by
+measurement: slice 1 where the link terminates, beside Tier A,
+measured with task 19's instrument and E.1's TTFT; the gx10-2 arm
+when the route exists. Ingest for slice 1 is the JPEG pull at its
+fresh rate; an H.264 branch is a Pi patch (results 15 E.3 says what it
+needs) for a later slice. Gaze stays the Pi's Coral tracker (the
+plan's fallback) until the contract carries a gaze frame.
 
 ## State at rest, 2026-09-11 22:40Z (supersedes the 21:15Z section)
 
