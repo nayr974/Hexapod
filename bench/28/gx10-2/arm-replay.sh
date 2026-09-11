@@ -52,7 +52,8 @@ start)
   sleep 1   # let each write its pidfile before we read them back
   "$HOME/repos/Hexapod/bench/28/gx10-2/rdma_mark.sh" "$D/rdma-marks.tsv" "$LBL:start" >/dev/null
   sleep 2
-  echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) ARMED $LBL  tts=$(cat $P/tts.pid) gpu=$(cat $P/gpu.pid) ports=$(cat $P/ports.pid)"
+  date -u +%Y-%m-%dT%H:%M:%S.%3NZ > "$P/armed.utc"
+  echo "$(cat "$P/armed.utc") ARMED $LBL  tts=$(cat $P/tts.pid) gpu=$(cat $P/gpu.pid) ports=$(cat $P/ports.pid)"
   ;;
 stop)
   "$HOME/repos/Hexapod/bench/28/gx10-2/rdma_mark.sh" "$D/rdma-marks.tsv" "$LBL:stop" >/dev/null
@@ -67,7 +68,30 @@ stop)
   done
   sleep 1
   grep -E 'POST /v1/audio/speech' "$P/tts-raw.txt" > "$P/tts-posts.txt" 2>/dev/null || true
-  echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) STOPPED $LBL  tts_posts=$(wc -l < "$P/tts-posts.txt" 2>/dev/null || echo 0) gpu_rows=$(wc -l < "$P/gpu.tsv" 2>/dev/null || echo 0) port_rows=$(wc -l < "$P/ports.tsv" 2>/dev/null || echo 0)"
+
+  # BACKFILL, and report the difference rather than hide it.
+  # The live follower starts at `--since 0s`, so anything synthesised between the
+  # window's true start and the moment this script armed is NOT in tts-raw.txt.
+  # In task 28 Part E.2 that cost three completions at the head of a cell, and the
+  # empty capture was indistinguishable from a quiet gap until the container log was
+  # queried separately -- a 0-byte harvest read as "nothing happened". The container
+  # keeps its own history, so ask it for the whole window and merge. A NON-ZERO
+  # `backfilled_extra` means the live capture alone was incomplete: that is a
+  # finding to report, not a warning to silence.
+  A="$(cat "$P/armed.utc" 2>/dev/null)"
+  if [ -n "$A" ]; then
+    SINCE="$(date -u -d "$A - 30 seconds" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null)"
+    if [ -n "$SINCE" ]; then
+      docker logs -t --since "$SINCE" qwen3-tts-vc 2>&1 \
+        | grep -E 'POST /v1/audio/speech' > "$P/tts-posts-backfilled.txt" || true
+      cat "$P/tts-posts.txt" "$P/tts-posts-backfilled.txt" 2>/dev/null \
+        | awk '{print $1}' | sort -u > "$P/tts-posts-merged.txt"
+    fi
+  fi
+  LIVE=$(wc -l < "$P/tts-posts.txt" 2>/dev/null || echo 0)
+  MERGED=$(wc -l < "$P/tts-posts-merged.txt" 2>/dev/null || echo "$LIVE")
+  echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) STOPPED $LBL  tts_posts_live=$LIVE tts_posts_merged=$MERGED backfilled_extra=$((MERGED-LIVE)) gpu_rows=$(wc -l < "$P/gpu.tsv" 2>/dev/null || echo 0) port_rows=$(wc -l < "$P/ports.tsv" 2>/dev/null || echo 0)"
+  echo "  NOTE: gpu.tsv and ports.tsv are point-in-time reads and CANNOT be backfilled."
   ;;
 *) echo "usage: arm-replay.sh start|stop <label>" >&2; exit 2 ;;
 esac
