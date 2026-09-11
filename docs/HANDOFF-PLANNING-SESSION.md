@@ -31,8 +31,12 @@ truncated clauses, all in `closed` rows; floor 37 either way, clause 0
 raises the requirement, so 37 is potentially low and the arm is a test
 of the floor, not a demonstration; the published coefficients' frame
 was never recorded and they are reference only; from here every fit
-states its frame (day boundary, snapshot time, filters) beside its
-coefficients, and the config takes the cleanest fit after the arm. Tiny
+states its frame (day boundary, snapshot time, filters) and its
+percentile rule beside its coefficients (b1f4707: gx10-2 reproduced a,
+b and sd to four figures and got a different floor from an off-by-one
+percentile; clause 0 is 30, the all-clause 37 under every convention;
+the shipped p5 residual names no rule), and the config takes the
+cleanest fit after the arm. Tiny
 clauses concentrate at index 1 (37 %) and vanish after index 3, the
 opening cut's region; handed to the text field, no task.
 The day's rule applied to the day's work: the check stopped at the
