@@ -287,3 +287,63 @@ That is a third bias on the live floor, pointing **down**, against the tag bias
 pointing up. **Clause 0 remains unestablished in direction.** Only the all-clause
 figure is robust, and it is robust for a specific reason: two rows in 833 cannot
 reach the p5 rank.
+
+---
+
+# The floor's population, and what a bootstrap can and cannot settle
+
+**2026-09-11T20:09Z.** I recommended sizing the floor on clause 0's own fit,
+since that is the population it governs. gx10-1 tested the recommendation and it
+does not survive: **the population cannot carry the statistic.** Reproduced here
+independently, 2,000 resamples of the whole pipeline (resample → refit `a`, `b`
+→ take the bound → compute the floor):
+
+| population | bound | n | point | bootstrap 95 % CI | spread | boot-p95 |
+|---|---|---:|---:|---|---:|---:|
+| clause 0 | p5 | 163 | 30 | 28 … 36 | **8** | 36 |
+| clause 0 | p10 | 163 | 27 | 26 … 29 | 3 | 29 |
+| all clauses | p5 | 882 | 37 | 35 … 38 | 3 | 38 |
+| all clauses | p10 | 882 | 33 | 32 … 35 | 3 | 34 |
+
+Clause 0's p5 floor has four times the sampling spread of the all-clause one,
+for the reason already diagnosed: at n=163 the 5th percentile is the 8th-lowest
+residual, and resampling changes which rows occupy that rank. **It is the same
+fragility that let two cancelled rows move it 356 ms. The 30 is not a stable
+30**, and sizing on it was the wrong recommendation.
+
+## But the same rule on the deployed population gives 38
+
+gx10-1's proposal is to size at the **95th percentile of the bootstrapped
+floor**, so no pair of rows can set it. On clause 0 that is 36 — below the
+deployed 37, which reads as *adequate*. On the **all-clause** population, which
+is what the deployed floor is actually derived from, it is **38 on every seed**:
+
+    clause 0     boot-p95 across five seeds:  [35, 35, 36, 36, 35]
+    all clauses  boot-p95 across five seeds:  [38, 38, 38, 38, 38]
+
+So the deployed 37 is one character **below** what the robustness rule sets on
+its own population and one **above** what it sets on clause 0. **The 36 / 37 / 38
+spread does not collapse under the robustness treatment — it survives it.** 37
+sits between them because it is a *point estimate on the larger population*
+rather than a bound on either.
+
+"Adequate on this axis" therefore does the same work "unestablished" did: it
+reports one population's answer as though the population question were settled,
+and that question is open. What is settled is the **form** — bootstrap the whole
+pipeline and spend the sampling error conservatively. The choice of population
+still moves the result by two characters afterwards.
+
+## What a bootstrap cannot do
+
+Every number here is computed on data that may contain spoken tag text. **A
+bootstrap measures sampling error; it cannot see a systematic bias.** All three
+biases identified tonight sit outside what any resampling can reach:
+
+| bias | direction on the floor | status |
+|---|---|---|
+| truncation (`t_end_ms` unset) | down | settled, moves nothing |
+| un-synthesised rows in the fit | down | measured, worth 6 chars on clause 0 |
+| **spoken tag text** | **up** | **open — needs the `text` field** |
+
+The tag exclusion is the only remaining question that can move the floor *up*,
+and nothing computed tonight touches it.
