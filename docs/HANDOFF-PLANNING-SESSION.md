@@ -60,9 +60,16 @@ clause). The fixes, in order and neither done tonight: `mic_feed.py`
 paces on the session's spoken terminal (no run on the session with an
 unwritten `speech_outcome`) or drives a session the Pi does not speak;
 then the brain's one-voice-per-output admission rule, its own brief,
-with Ryan deciding who is cut off. Open detail: what started the
-driven-only member of each pair (no drive row, not STT) is not
-identified. Recorded in 6.1. Arms: `min20` shows no first-audio
+with Ryan deciding who is cut off. The driven-only member of each pair was attributed
+three ways in twelve minutes (from the log alone: not STT; from the
+`turns` table alone: a person's STT utterance; from
+`bench/10/inputs.tsv`: the harness's own LibriSpeech feed, inputs 1,
+2, 7 and 8 in the harness's order, arriving through its `?drive=1`
+microphone socket as `voice` rows the VAD ended). So class 2 is the
+harness on both sides, utterance N+1 sent while reply N still played,
+most likely because `wait_for_turn` takes the previous reply's
+still-draining driven row as its own and gaps early. A `trigger` field
+on the run would have said `harness` once; it is owed. Recorded in 6.1. Arms: `min20` shows no first-audio
 regression (p50 585 to 576 ms, floor inert on openers of 24 to 47
 characters; its gap evidence is n=1 because two replies collapsed to one
 clause); `elicit-min20`, the decisive arm, driving since 06:30Z. gx10-2
@@ -80,8 +87,9 @@ Fourth knob-inert instance of the night; the rule: a knob is verified
 when a live trace shows it decided the thing at every site that can
 decide it. Decision: stop, the brain restarts with the knob unset so
 the ambient baseline stays honest, fd29951 stays (inert at 0, costs
-nothing at 20), and the completion is the next brief for gx10-1 in
-`brain/turn/`: a floor parameter on `cut_at_first_clause` threaded from
+nothing at 20), and the completion is task 29 for gx10-1
+(`docs/tasks/29-opening-clause-floor.md`, written 06:45Z, to start
+after task 28 closes) in `brain/turn/`: a floor parameter on `cut_at_first_clause` threaded from
 config, an end-to-end test on the first_clause_hold path asserting the
 opening length, and the floor expressed as milliseconds of audio rather
 than characters, because run 1's Tier A wait was 1,594 ms against the
@@ -89,6 +97,12 @@ than characters, because run 1's Tier A wait was 1,594 ms against the
 continuation tail lengthens with every sample, so a fixed count is a
 race. First audio sat between 562 and 595 ms across all five arms
 regardless of floor, opener or reply length.
+Task 29 also fixes the harness's pacing (next utterance only when no
+run on the session has an unwritten `speech_outcome`, and an overlap
+column in every per-turn table) and adds the run's `trigger`. It
+leaves one question for Ryan: when a new reply is admitted while the
+robot is still speaking, queue, cancel, or drop? The Pi's own barge-in
+covers his microphone path; the rule is for the robot's own runs.
 The `cached_tokens` column is null on this image; the engine's counters
 show 93.6 % hits. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun
