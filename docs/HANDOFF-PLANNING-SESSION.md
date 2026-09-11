@@ -39,6 +39,21 @@ robot's replies (N barges in M seconds, quiet until named or a
 pause); the Tier B appraiser's `addressed` judgement on the
 transcript; or perception, which is Phase 4. 30 C's queue stands for
 genuine collisions after one live day with the heard-text field.
+How often before (c6aecbe, 218 five-minute buckets since 09-06): at
+eight finals a minute, never before tonight; at six, seven earlier
+buckets (09-07 03:40Z and 18:35Z the closest, about 34 runs answered
+each); tonight's three buckets are the busiest in the store by a clear
+margin. So not the first stream of speech the robot answered without a
+pause, but the most extreme, and whether the earlier ones were
+overheard cannot be told from the store: nothing in the pipeline
+represents addressed against overheard, which is the brief's point.
+The robot behaved as specified; the specification had no phone call.
+Ryan, 21:10Z: "these are problems to solve at a future time when we
+have completed the complete stack." Deferred: no brief on
+addressed-or-overheard, the name gate, or a back-off until perception
+and the rest of the stack exist; the record stands in results 30 and
+here. The heard-text field lands anyway (cheap, in flight); 30 C after
+a live day.
 
 ## Task 29 (2026-09-11 20:50Z): production confirms the fix; the alarms were the rig
 
