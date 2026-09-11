@@ -25,8 +25,14 @@ spoken tag text contaminates the clause-0 fit upward, so a floor
 inverted from it under-asks; and (19:45Z) truncated clauses bias it
 the other way (38 or more fitted rows did not end in `audio_end`), so
 the fit's error is unestablished in direction; the arm measures audio
-directly and settles it; a truncation-excluded refit is reported
-before the arm and the config takes the cleanest fit after. Tiny
+directly and settles it; the truncation-excluded refit (1414559: 14
+truncated clauses, all in `closed` rows; floor 37 either way, clause 0
+32 to 30, residual sd 828 to 690) leaves only the tag bias, which
+raises the requirement, so 37 is potentially low and the arm is a test
+of the floor, not a demonstration; the published coefficients' frame
+was never recorded and they are reference only; from here every fit
+states its frame (day boundary, snapshot time, filters) beside its
+coefficients, and the config takes the cleanest fit after the arm. Tiny
 clauses concentrate at index 1 (37 %) and vanish after index 3, the
 opening cut's region; handed to the text field, no task.
 The day's rule applied to the day's work: the check stopped at the
