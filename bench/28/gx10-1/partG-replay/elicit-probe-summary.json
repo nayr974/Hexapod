@@ -1,0 +1,63 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "elicit-probe",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "session": "reachy",
+  "generated_utc": "2026-09-11T06:21:27.163Z",
+  "require_clean": false,
+  "runs_wanted": 1,
+  "max_attempts": 1,
+  "attempts_made": 1,
+  "clean_runs": 1,
+  "discarded_runs": 0,
+  "complete": true,
+  "statistics_population": "p50/min/max below are computed over the 1 CLEAN run(s) ONLY; the 0 discarded run(s) are recorded in full but excluded",
+  "discards": [],
+  "windows_json": "elicit-probe-windows.json",
+  "windows_tsv": "elicit-probe-windows.tsv",
+  "first_audio_ms": {
+    "n": 1,
+    "p50": 567.637,
+    "min": 567.637,
+    "max": 567.637
+  },
+  "largest_dry_gap_ms": {
+    "n": 1,
+    "p50": 0.0,
+    "min": 0.0,
+    "max": 0.0
+  },
+  "max_send_lag_ms": {
+    "n": 1,
+    "p50": 2.329,
+    "min": 2.329,
+    "max": 2.329
+  },
+  "max_wait_for_tier_a_ms": {
+    "n": 1,
+    "p50": 0.085,
+    "min": 0.085,
+    "max": 0.085
+  },
+  "clean_run_rows": [
+    {
+      "run": 1,
+      "attempt": 1,
+      "run_id": "rd69ce8d62e65",
+      "started_utc": "2026-09-11T06:21:00.880Z",
+      "ended_utc": "2026-09-11T06:21:27.100Z",
+      "clean": true,
+      "reply_chars": 466,
+      "clauses": 9,
+      "clause_0_chars": 7,
+      "first_audio_ms": 567.637,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.085,
+      "max_send_lag_ms": 2.329,
+      "file": "/home/ryan/Repos/Hexapod/bench/28/gx10-1/partG-replay/elicit-probe-attempt01-run01.json"
+    }
+  ]
+}

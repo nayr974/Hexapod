@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+min20	1	1	r1ab27921f61d	true	false	2026-09-11T06:27:37.007Z	2026-09-11T06:28:06.779Z	
+min20	2	2	r6bcb75a80878	true	false	2026-09-11T06:28:21.848Z	2026-09-11T06:28:25.271Z	
+min20	3	3	r7ba387face04	true	false	2026-09-11T06:28:40.322Z	2026-09-11T06:28:43.700Z	

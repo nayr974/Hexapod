@@ -1,0 +1,101 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "baseline",
+  "utterance": "I don't think this is in your long.",
+  "session": "reachy",
+  "generated_utc": "2026-09-11T06:09:23.352Z",
+  "require_clean": true,
+  "runs_wanted": 3,
+  "max_attempts": 8,
+  "attempts_made": 3,
+  "clean_runs": 3,
+  "discarded_runs": 0,
+  "complete": true,
+  "statistics_population": "p50/min/max below are computed over the 3 CLEAN run(s) ONLY; the 0 discarded run(s) are recorded in full but excluded",
+  "discards": [],
+  "windows_json": "baseline-windows.json",
+  "windows_tsv": "baseline-windows.tsv",
+  "first_audio_ms": {
+    "n": 3,
+    "p50": 585.426,
+    "min": 566.417,
+    "max": 591.258
+  },
+  "largest_dry_gap_ms": {
+    "n": 3,
+    "p50": 0.0,
+    "min": 0.0,
+    "max": 0.0
+  },
+  "max_send_lag_ms": {
+    "n": 3,
+    "p50": 2.292,
+    "min": 2.013,
+    "max": 2.346
+  },
+  "max_wait_for_tier_a_ms": {
+    "n": 3,
+    "p50": 0.127,
+    "min": 0.11,
+    "max": 0.64
+  },
+  "clean_run_rows": [
+    {
+      "run": 1,
+      "attempt": 1,
+      "run_id": "rea044b2a6109",
+      "started_utc": "2026-09-11T06:07:31.231Z",
+      "ended_utc": "2026-09-11T06:08:00.530Z",
+      "clean": true,
+      "reply_chars": 449,
+      "clauses": 9,
+      "clause_0_chars": 28,
+      "first_audio_ms": 585.426,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.127,
+      "max_send_lag_ms": 2.292,
+      "file": "/home/ryan/Repos/Hexapod/bench/28/gx10-1/partG-replay/baseline-attempt01-run01.json"
+    },
+    {
+      "run": 2,
+      "attempt": 2,
+      "run_id": "rf557ec7c7750",
+      "started_utc": "2026-09-11T06:08:15.588Z",
+      "ended_utc": "2026-09-11T06:08:44.103Z",
+      "clean": true,
+      "reply_chars": 447,
+      "clauses": 9,
+      "clause_0_chars": 28,
+      "first_audio_ms": 566.417,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.64,
+      "max_send_lag_ms": 2.013,
+      "file": "/home/ryan/Repos/Hexapod/bench/28/gx10-1/partG-replay/baseline-attempt02-run02.json"
+    },
+    {
+      "run": 3,
+      "attempt": 3,
+      "run_id": "rdb7d3d06f2f6",
+      "started_utc": "2026-09-11T06:08:59.162Z",
+      "ended_utc": "2026-09-11T06:09:23.285Z",
+      "clean": true,
+      "reply_chars": 404,
+      "clauses": 7,
+      "clause_0_chars": 31,
+      "first_audio_ms": 591.258,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.11,
+      "max_send_lag_ms": 2.346,
+      "file": "/home/ryan/Repos/Hexapod/bench/28/gx10-1/partG-replay/baseline-attempt03-run03.json"
+    }
+  ]
+}

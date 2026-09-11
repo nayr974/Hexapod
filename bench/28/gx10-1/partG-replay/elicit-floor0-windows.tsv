@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+elicit-floor0	1	1	r4ca309d89e92	true	false	2026-09-11T06:23:19.402Z	2026-09-11T06:23:44.270Z	
+elicit-floor0	2	2	r4f6f22815a34	true	false	2026-09-11T06:23:59.335Z	2026-09-11T06:24:24.409Z	
+elicit-floor0	3	3	r6a9d527c39b7	true	false	2026-09-11T06:24:39.475Z	2026-09-11T06:25:00.106Z	

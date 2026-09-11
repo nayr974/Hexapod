@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+elicit-min20	1	1	ra84dd3b91956	true	false	2026-09-11T06:30:36.000Z	2026-09-11T06:30:57.099Z	
+elicit-min20	2	2	r654129004fd7	true	false	2026-09-11T06:31:12.164Z	2026-09-11T06:31:35.115Z	
+elicit-min20	3	3	r131021ece3f0	true	false	2026-09-11T06:31:50.176Z	2026-09-11T06:32:11.842Z	

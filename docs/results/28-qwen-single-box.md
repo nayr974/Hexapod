@@ -524,3 +524,291 @@ continuation cost that varies 3.1× on an identical prompt and whose observed
 maximum grows with sampling. The defensible fix is temporal — hold until buffered
 audio exceeds measured decode plus the ~560 ms synthesis floor — and both terms
 are already observable at runtime.
+## gx10-1 (the language box)
+
+### Part G — the 1,338 ms gap in Ryan's turn 2, and what it turned out to be
+
+Ryan heard one turn stutter. This part is the reconstruction of that turn, the
+two failure classes it exposed, a fix that ships **inert**, and four separate
+occasions on which a knob was present and doing nothing.
+
+#### The turn, decomposed
+
+Turn 2, run `r8a8a7a3760f4`, 2026-09-11T04:36Z. The Pi's own summary says
+`underrun_chunks=2 max_gap=1338ms`. From the brain's per-chunk TTS trace
+(`BRAIN_TTS_TRACE=1`, ledger id 21078):
+
+| clause | chars | wait for Tier A | synthesis | audio |
+|---:|---:|---:|---:|---:|
+| 0 | 5 | 0.0 ms | 561.5 ms | 960 ms |
+| 1 | 1 | 0.1 ms | 240.6 ms | 160 ms |
+| 2 | 85 | **815.6 ms** | 570.7 ms | 6,560 ms |
+| 3 | 82 | 0.1 ms | 563.5 ms | 4,480 ms |
+| 4 | 45 | 0.1 ms | 557.6 ms | 3,120 ms |
+| 5 | 119 | 0.1 ms | 557.5 ms | 8,000 ms |
+| 6 | 140 | 0.1 ms | 560.2 ms | 9,520 ms |
+
+Three things fall out at once. **Transport is not involved**: the largest
+brain-send lag is 2.51 ms across all 90 chunks (`truncated: false`, the cap is
+4,000; the Pi's 1,736 are its own 20 ms output frames, a different granularity of
+the same audio). **Synthesis is a flat floor**, 557–571 ms on every clause
+carrying real text, including the one that failed — the 240.6 ms is the
+degenerate single-character case and should never be quoted as the low end of a
+range. **The only anomalous term is the 815.6 ms wait**, and the audible silence
+computed from the audio budget at 24 kHz/16-bit mono is 815.3 ms. The silence
+*is* the wait, to 0.4 ms.
+
+The reply opened with the vocative `"Ryan."` — a complete 5-character sentence,
+confirmed in the Pi journal. `ClauseCutter._first_boundary` returned on a
+`SENTENCE_MARKS` character unconditionally, **before** consulting
+`first_min_words`, which only ever guarded clause marks. So the first two clauses
+were 5 and 1 characters: 1,120 ms of audio bought with 1,109 ms of synthesis.
+The Pi began speaking with no reserve.
+
+#### What the 815 ms actually is, and why it is task 27's number
+
+Not the model decoding slowly. `decode_pacing` shows `mode: first_clause_hold`,
+`requests: 2`, `abort_used: true`. The brain issues a small first request, aborts
+it, and re-issues a continuation carrying the full prompt, **held** until the
+first clause's audio has been sent. Measured at the Pi, nothing arrives between
+t=74 ms and t=1,154 ms:
+
+    hold before re-issue              547 ms   (deliberate, released on `audio_sent`)
+    continuation TTFT after re-issue ~607 ms   (17,157-token prompt)  [DERIVED, not measured]
+    total dead air in the stream    1,080 ms   (measured at the Pi)
+    steady decode after re-issue      ~42 ms/token
+
+The ~607 ms is a remainder, not an independent measurement; measuring it needs a
+timestamp at continuation-request send, which the brain does not log. `hold_s`
+across today's turns is mostly 0.48–0.56 s but reaches 1.17 s, so this is one
+sample at one prompt size, not a constant.
+
+#### Two failure classes, and the split is exhaustive
+
+Across 86 traces today, computing dry gaps from the audio budget:
+
+| population | opener < 20 chars | opener >= 20 chars |
+|---|---|---|
+| all turns | 20/41 = 48.8 % | 4/45 = 8.9 % |
+| excluding every overlapped turn | 15/34 = 44.1 % | 1/40 = 2.5 % |
+| **non-overlapped AND >1 clause** | **15/31 = 48.4 %** | **1/33 = 3.0 %** |
+
+The third row is the one to quote: it also drops single-clause replies, which
+cannot show a gap because there is no next clause to starve for, and which were
+padding the "no gap" count in both columns.
+
+The ratio *improves* from 5.5x to 16x when contaminated turns are removed —
+class 1's evidence was being diluted by class 2, not supported by it.
+
+* **Class 1** — one gap at the opening, caused by a short first clause.
+* **Class 2** — many gaps through the reply, an order of magnitude more dead
+  air, caused by two runs being spoken concurrently into the one TTS engine.
+
+Every multi-gap turn today (6 of 6) overlapped another spoken run, against a
+6.8 % background rate; after excluding overlapped turns, **zero** multi-gap turns
+remain out of 74. The split is exhaustive on today's data, not a heuristic.
+
+Turn 2 — the one Ryan noticed — is class 1, and only the twelfth worst turn of
+the day by dry time.
+
+#### Class 2 is the harness on both sides, and it took three reversals to say so
+
+Three pairs, each one harness drive-mode turn plus one turn that *looks* like a
+microphone utterance:
+
+| harness member (drive=True, then also spoken) | second member | text heard |
+|---|---|---|
+| `r81fa630414e3` 04:30:02.575 sock 9919c261 -> 04:30:46.875 sock ab02b2f8 | `re8416f161107` 04:30:42.517 sock aae130b9 | "Seeing that I am so fine." |
+| `r4361531d6b15` 02:51:07.778 sock bb025813 -> 02:51:43.635 sock 27590ac8 | `r472bc1fe0ba3` 02:51:28.045 sock 1324ffa2 | "Seeing that I am so fine." |
+| `r0636adb38d09` 04:26:13.436 sock 9919c261 -> 04:26:29.766 sock 181e0358 | `rb0835fb93c86` 04:26:26.239 sock f3e0dad0 | "Why should I rust and be stupid?" |
+
+Those texts are `bench/10/inputs.tsv` verbatim — inputs **#8**, **#8** and **#2**
+of the ten LibriSpeech WAVs, arriving in the harness's own order. `mic_feed`
+plays them through a `?drive=1` microphone socket, the VAD ends the turn and STT
+transcribes it, so **every harness turn on this path produces a `voice` user row
+with a `speech_end`**. Class 2 is the harness on both sides: utterance *N+1* was
+sent while reply *N* was still playing.
+
+STT transcribed only 6 of 15, 6 of 15 and 7 of 16 words of those inputs — the
+utterances were cut short, which is itself consistent with a turn ending while
+the robot was already speaking over it.
+
+**This took three reversals, and all three are worth recording because each was
+a confident reading of a real source:**
+
+1. *From the log alone* — WRONG. I saw `drive=True` on one member of each pair
+   and no drive row on the other, and concluded harness-versus-ambient.
+2. *From the `turns` table alone* — WRONG, and worse, because it overturned a
+   correct conclusion. `source=voice` with a matching VAD `speech_end` looked
+   decisive for a human at the microphone, so I corrected myself in the wrong
+   direction and had to correct back.
+3. *The inputs file settled it.* Only comparing the transcribed text against
+   `bench/10/inputs.tsv` showed the "utterances" were our own WAVs.
+
+`source=voice` does not mean "a person spoke". It means "this arrived through the
+microphone path", which the harness also uses. **A `trigger` field of `harness`
+on the run would have said it once**, and is now owed.
+
+The driven-only member is a harness turn whose drive row went missing or was
+stamped onto its neighbour — `on_run_text`'s docstring describes exactly that
+misattribution.
+
+Two sockets on one session is the Pi's design (one socket per reply, reply *n*
+still draining when *n+1* is acked) and is not itself the defect. The defect is
+that run *n+1* was **started and acked while run *n*'s audio was still playing**.
+`session.py:716` already implements "last speaker wins" — but only for the
+*observer* that paces decode (`self._observer.claim(self)`). Each socket keeps
+its own `_open_tts()` connection and its own `_run_queue` worker, so the previous
+socket goes on speaking. Extending last-speaker-wins from observation to
+emission would be the fix in the brain, and it lives in `gateway_voice`'s driven
+path, not `mind_loop`.
+
+Scope, stated carefully: the Pi's own barge-in (a final during playback clobbers
+or drops) covers the microphone path **Ryan** uses; the harness bypasses it. So
+nothing here shows Ryan experiencing class 2, and the one-voice rule goes to him
+as a question about barge-in semantics rather than as a defect to be fixed
+unasked.
+
+At 04:29, assistant rows 3450 and 3452 carry **identical text** 47 seconds apart
+on two sockets — the harness reply spoken twice, once per socket, as a listener
+would have experienced it.
+
+#### The fix ships inert, and the arms are what proved it
+
+`fd29951` adds `first_min_chars` to `ClauseCutter`, the
+`BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` knob, and wires it through the three
+`ClauseCutter(...)` sites in `session.py`. Default 0, so behaviour is unchanged
+unless set. **It does not fix the opening clause.** The opening is cut by
+`pacing.cut_at_first_clause` (`brain/turn/pacing.py:670`), which builds a bare
+`ClauseCutter()` at floor 0, called from `engine.py:1333`, `:1438` and `:1525`.
+The knob reaches only the session cutter, which governs what follows.
+
+Four arms, run in this order — and the order matters, because conversation-state
+drift is monotone and is therefore confounded with the change:
+
+| arm | floor | clause 0 chars | first audio p50 | dry gaps |
+|---|---:|---|---:|---|
+| `baseline` | 0 | 28, 28, 31 | 585.4 ms | 0 of 3 |
+| `elicit-floor0` | 0 | 5, 5, 5 | 572.0 ms | **3 of 3** (519, 500, 1,549 ms) |
+| `min20` | 20 | 24, 47, 47 | 575.8 ms | 0 of 3 — **gap evidence is n=1** |
+| `elicit-min20` | 20 | **7, 7, 7** | 590.5 ms | 3 of 3 (1,456, 403, 412 ms) |
+
+* `baseline` **failed its prediction**. I predicted a dry gap in all three; there
+  were none, because the model opened at 28–31 characters instead of 5. Replaying
+  the utterance does not replay the reply — the 17,157-token state that produced
+  `"Ryan."` is gone. Consistent with the mechanism; evidence for nothing.
+* `elicit-floor0` reproduced turn 2 **3 of 3** on demand: 5-char opener, one gap,
+  before clause 2, with gap equal to the Tier A wait to within 21, 5 and 8 ms.
+  Four independent instances now where the silence *is* the wait.
+* `min20` shows **no first-audio regression** — p50 585.4 → 575.8 ms, 9.6 ms
+  *faster*, 40x inside the 400 ms threshold. But two of its three replies
+  collapsed to 47 chars and a single clause, which cannot gap, so its first-audio
+  evidence is n=3 and its **gap evidence is n=1**. gx10-2 corroborated the
+  collapse independently: 9 TTS completions against 25 for `baseline`.
+* `elicit-min20` is **the most valuable arm** and is neither void nor a negative
+  result: it proved the fix incomplete. Clause 0 came back at 7 characters with
+  the floor at 20. Its replies were 346–357 chars against `elicit-floor0`'s
+  356–409, so the terseness check does not fire and the comparison is real. The
+  gap **moved from before clause 2 to before clause 1**, which is the proof that
+  the session floor does work downstream and simply cannot reach the opening.
+
+**The floor was never tested on the opening clause.** Every positive statement
+about it here is either observational (48 % vs 3 %) or about its cost (no
+first-audio regression). No arm demonstrated it removing a gap.
+
+Across all five arms, **first audio sat between 562 and 595 ms** regardless of
+floor, opener length or reply length. A 5-character opener buys nothing in
+first-audio terms and costs a gap two seconds later — so a minimum is strictly
+beneficial, not a tuning trade-off.
+
+#### Why the next floor should be milliseconds, not characters
+
+The character-to-audio exchange rate is not stable at the lengths the floor
+operates on:
+
+    turn 2   5 chars ->   960 ms of audio  = 192 ms/char
+    probe    7 chars -> 1,520 ms           = 217 ms/char
+    substantial clauses                    ~ 77 ms/char
+
+Two openers two characters apart bought audio differing by 560 ms — and 560 ms
+was the entire margin; that probe cleared its next clause by 97 ms. Worse, the
+continuation cost is a *distribution*, not a property: same prompt, same 5-char
+opener, Tier A waits of 495 / 499 / 1,540 ms, and `elicit-min20` then produced
+1,594 ms. At the worst measured rate, 20 characters buys 1,540.0 ms — against
+that 1,540.2 ms wait it fails by 0.2 ms. A floor sized against a tail that grows
+with every arm sampled will be wrong again.
+
+Both terms of the correct test are already observable at runtime: the brain knows
+when it requested a clause and when the first byte came back, and the synthesis
+floor is ~560 ms and flat. **Hold the opening until buffered audio exceeds
+measured decode plus one synthesis.**
+
+#### A knob is verified by a live trace, not by a config assertion
+
+Four times in one night a knob was present and inert somewhere further down:
+
+1. `BRAIN_VOICE_TTS_FIRST_MIN_WORDS` was already 8 and **bypassed by design** —
+   `_first_boundary` returns on any sentence mark before consulting it.
+2. `BRAIN_VOICE_TTS_FIRST_CUT_CHARS` is a **maximum**, not a minimum; raising it
+   cannot prevent an early cut.
+3. The new knob reached `VoiceConfig` and **stopped there** — none of the three
+   `ClauseCutter(...)` sites in `session.py` threaded it. Caught before shipping.
+4. Wired into `session.py`, it still **never reached the opening clause**,
+   because a second cutter in `pacing.cut_at_first_clause` decides that one.
+   Caught only by a live arm.
+
+A fifth near-miss: `config_from` does `env.update(os.environ)`, so the process
+environment wins over `brain.env`. Had the precedence run the other way, the
+ARM 2 knob would have been silently ignored and read as the fix failing.
+
+The lesson, and the rule going forward: **a knob is verified when a live trace
+shows it decided the thing, at every site that can decide it.** A config
+assertion proves the knob reaches *a* cutter and is silent on whether another
+cutter decides the same thing. This is the same shape as the `/metrics`
+block-size trap — configuration asserts, behaviour demonstrates.
+
+#### Instruments that lied, and one that could not see
+
+* **`cached_tokens` measures nothing on this image.** Part E's tables print
+  `cached 0` on every turn and `decode_pacing` carries `cached_tokens: null`,
+  because vLLM does not populate `prompt_tokens_details.cached_tokens` here. The
+  engine counters are the truth: **3,170,400 hits on 3,386,189 queries = 93.6 %**
+  in tokens. Prefix caching is working. Those counters are cumulative and
+  box-wide, so they confirm the mechanism and say nothing about any single turn;
+  reading `/metrics` per turn for a delta is the right fix.
+* **Neither speech engine on gx10-2 is fully observable, and they fail in
+  opposite directions.** TTS is containerised, so `docker logs -t` supplies
+  millisecond timestamps the application never wrote — but the port mapping means
+  an unprivileged `ss` sees no established sockets, so byte counts are
+  unavailable. Tier B and STT are bare processes we own, so byte counts work —
+  but `StandardOutput=append:` leaves journald with nothing and only the minute
+  can be bracketed. Tonight's analysis needed exactly the one capability each
+  could supply, which was luck. That is a property of how each was launched, not
+  of the engines. **All TTS byte figures from gx10-2 are withdrawn**; its counter
+  returned 0 for "cannot see", now changed to report -1 = UNOBSERVABLE.
+* gx10-2's GPU trace across all four arms: 11.9–36.3 W, **zero samples above
+  50 W**, Tier B flat at 21,400 MiB, TTS and STT flat. It contributed no
+  contention to any of the twelve runs. Note this cannot say anything about the
+  continuation prefill — Tier A is the Qwen engine on gx10-1.
+
+#### Owed
+
+* Thread a floor into `cut_at_first_clause` as a parameter defaulting to 0, with
+  a test that drives the `first_clause_hold` path end to end and asserts the
+  **opening clause length**; express the floor as milliseconds of audio.
+* The harness first, since it is the only party shown to trigger class 2: pace
+  `wait_for_turn` on the session's spoken terminal rather than on a row that may
+  be the previous reply's still-draining driven row, or drive a session the Pi
+  does not speak. Its anchor filter admits any row after `started_wall - 1 s`,
+  which is the suspected path by which it takes the previous reply as its own,
+  gaps early and cascades into the clusters seen at 02:51 and 04:26–04:31 —
+  **suspected, not verified**; that read was not done tonight.
+* The brain's one-voice rule (emission, not just observation) goes to **Ryan as a
+  question**, not into a fix: the Pi's own barge-in already covers the microphone
+  path he uses, and the harness bypasses it, so the semantics — clobber, drop, or
+  queue — are his call rather than ours.
+* A `trigger` field on the run — user utterance, harness drive, proactive,
+  ambient, re-delivery. The store records that a run was spoken and on which
+  socket, but **not what caused it to exist**. Answering it tonight took the log,
+  then the `turns` table, then an inputs file, and the first two each produced a
+  confident wrong answer. One field would have said it once.

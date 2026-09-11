@@ -1,0 +1,32 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "arm": "elicit-probe",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "session": "reachy",
+  "generated_utc": "2026-09-11T06:21:27.163Z",
+  "note": "one row per attempt, discards included. Slice a passive sampler to [t_start_utc, t_end_utc] of the rows with discarded=false; EXCLUDE the windows of the rows with discarded=true. Stamps are UTC to the millisecond.",
+  "fields": [
+    "arm",
+    "run_index",
+    "attempt",
+    "run_id",
+    "clean",
+    "discarded",
+    "t_start_utc",
+    "t_end_utc",
+    "contaminants"
+  ],
+  "runs": [
+    {
+      "arm": "elicit-probe",
+      "run_index": 1,
+      "attempt": 1,
+      "run_id": "rd69ce8d62e65",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T06:21:00.880Z",
+      "t_end_utc": "2026-09-11T06:21:27.100Z",
+      "contaminants": []
+    }
+  ]
+}

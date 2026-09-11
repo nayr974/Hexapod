@@ -1,0 +1,181 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "min20",
+  "attempt": 3,
+  "max_attempts": 8,
+  "runs_wanted": 3,
+  "require_clean": true,
+  "session": "reachy",
+  "utterance": "I don't think this is in your long.",
+  "utterance_chars": 35,
+  "robot_url": "ws://127.0.0.1:18792/robot",
+  "auth": "Bearer header",
+  "started_utc": "2026-09-11T06:28:40.322Z",
+  "t_start_utc": "2026-09-11T06:28:40.322Z",
+  "first_delta_seen": true,
+  "reached_terminal": true,
+  "turn": {
+    "session": "reachy",
+    "run_id": "r7ba387face04",
+    "client_msg_id": "f3414045bb3441b18f2e8bdd7e057a15",
+    "deltas": 10,
+    "reply_chars": 47,
+    "state": "final",
+    "reason": "",
+    "ack_ms": 41.099,
+    "first_delta_ms": 398.921,
+    "terminal_ms": 799.575
+  },
+  "run_id": "r7ba387face04",
+  "reply_text_chars": 47,
+  "decomposition": {
+    "sample_rate": 24000,
+    "t0_ts": "2026-09-11T06:28:41.075Z",
+    "run_id": "r7ba387face04",
+    "session_id": "reachy",
+    "ledger_id": 21830,
+    "ledger_ts": "2026-09-11T06:28:43.350Z",
+    "totals": {
+      "clauses": 1,
+      "chunks": 8,
+      "chunks_recorded": 8,
+      "truncated": false,
+      "bytes": 126720,
+      "audio_seconds": 2.64,
+      "t_first_request_ms": 0.054,
+      "t_engine_first_byte_ms": 579.788,
+      "t_first_chunk_ms": 579.82,
+      "t_last_chunk_ms": 2247.273,
+      "t_last_sent_ms": 2247.556,
+      "produce_ms": 2247.219,
+      "audio_s_per_wall_s": 1.1748,
+      "wall_s_per_audio_s": 0.8512
+    },
+    "clause_count": 1,
+    "clauses": [
+      {
+        "index": 0,
+        "chars": 47,
+        "bytes": 126720,
+        "t_request_ms": 0.054,
+        "t_engine_first_byte_ms": 579.788,
+        "t_end_ms": 2248.09,
+        "wait_for_tier_a_ms": 0.0,
+        "synthesis_ms": 579.734,
+        "audio_ms": 2640.0,
+        "playback_start_ms": 579.788,
+        "playback_end_ms": 3219.788,
+        "slack_to_next_ms": null,
+        "pause_ms": 200
+      }
+    ],
+    "first_audio_ms": 579.788,
+    "first_clause_chars": 47,
+    "first_clause_audio_ms": 2640.0,
+    "dry_gaps": [],
+    "dry_gap_count": 0,
+    "largest_dry_gap_ms": null,
+    "largest_dry_gap_before_clause": null,
+    "dry_gap_total_ms": 0,
+    "send_lag_ms_max": 2.131,
+    "send_lag_ms_p50": 1.161,
+    "send_lag_ms_p90": 1.867,
+    "send_lag_ms_min": 0.283,
+    "send_lag_chunks": 8,
+    "send_lag_worst_chunk": {
+      "index": 6,
+      "lag_ms": 2.131,
+      "t_chunk_received_ms": 2169.868,
+      "t_sent_to_pi_ms": 2171.999
+    },
+    "max_wait_for_tier_a_ms": 0.0
+  },
+  "chunk_fields": [
+    "index",
+    "bytes",
+    "t_chunk_received_ms",
+    "t_sent_to_pi_ms"
+  ],
+  "chunks": [
+    [
+      0,
+      14474,
+      579.82,
+      580.909
+    ],
+    [
+      1,
+      16246,
+      581.107,
+      582.004
+    ],
+    [
+      2,
+      14474,
+      1099.153,
+      1100.455
+    ],
+    [
+      3,
+      16246,
+      1100.648,
+      1101.809
+    ],
+    [
+      4,
+      24610,
+      1631.613,
+      1633.48
+    ],
+    [
+      5,
+      6110,
+      1633.63,
+      1634.093
+    ],
+    [
+      6,
+      30720,
+      2169.868,
+      2171.999
+    ],
+    [
+      7,
+      3840,
+      2247.273,
+      2247.556
+    ]
+  ],
+  "ended_utc": "2026-09-11T06:28:43.700Z",
+  "t_end_utc": "2026-09-11T06:28:43.700Z",
+  "window": {
+    "t_start_utc": "2026-09-11T06:28:40.322Z",
+    "t_end_utc": "2026-09-11T06:28:43.700Z",
+    "seconds": 3.378
+  },
+  "contamination": {
+    "log": "/home/ryan/.local/state/hexapod/log/brain.log",
+    "log_error": "",
+    "pattern": "yield: ambient jobs held (first token of <run id>)",
+    "window": {
+      "t_start_utc": "2026-09-11T06:28:40.322Z",
+      "t_end_utc": "2026-09-11T06:28:43.700Z",
+      "seconds": 3.378
+    },
+    "my_run_id": "r7ba387face04",
+    "my_first_token": {
+      "run_id": "r7ba387face04",
+      "ts": "2026-09-11T06:28:40.722Z",
+      "epoch": 1789108120.722,
+      "line": "2026-09-11 06:28:40,722 INFO    brain.scheduler: yield: ambient jobs held (first token of r7ba387face04)"
+    },
+    "other_run_ids_in_window": [],
+    "clean": true,
+    "note": ""
+  },
+  "clean": true,
+  "discarded": false,
+  "discard_reason": null,
+  "run": 3,
+  "file": "/home/ryan/Repos/Hexapod/bench/28/gx10-1/partG-replay/min20-attempt03-run03.json"
+}

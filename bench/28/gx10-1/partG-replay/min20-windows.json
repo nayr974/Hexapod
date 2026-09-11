@@ -1,0 +1,54 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "arm": "min20",
+  "utterance": "I don't think this is in your long.",
+  "session": "reachy",
+  "generated_utc": "2026-09-11T06:28:43.731Z",
+  "note": "one row per attempt, discards included. Slice a passive sampler to [t_start_utc, t_end_utc] of the rows with discarded=false; EXCLUDE the windows of the rows with discarded=true. Stamps are UTC to the millisecond.",
+  "fields": [
+    "arm",
+    "run_index",
+    "attempt",
+    "run_id",
+    "clean",
+    "discarded",
+    "t_start_utc",
+    "t_end_utc",
+    "contaminants"
+  ],
+  "runs": [
+    {
+      "arm": "min20",
+      "run_index": 1,
+      "attempt": 1,
+      "run_id": "r1ab27921f61d",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T06:27:37.007Z",
+      "t_end_utc": "2026-09-11T06:28:06.779Z",
+      "contaminants": []
+    },
+    {
+      "arm": "min20",
+      "run_index": 2,
+      "attempt": 2,
+      "run_id": "r6bcb75a80878",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T06:28:21.848Z",
+      "t_end_utc": "2026-09-11T06:28:25.271Z",
+      "contaminants": []
+    },
+    {
+      "arm": "min20",
+      "run_index": 3,
+      "attempt": 3,
+      "run_id": "r7ba387face04",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T06:28:40.322Z",
+      "t_end_utc": "2026-09-11T06:28:43.700Z",
+      "contaminants": []
+    }
+  ]
+}

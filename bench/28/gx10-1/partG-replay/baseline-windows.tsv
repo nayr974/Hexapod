@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+baseline	1	1	rea044b2a6109	true	false	2026-09-11T06:07:31.231Z	2026-09-11T06:08:00.530Z	
+baseline	2	2	rf557ec7c7750	true	false	2026-09-11T06:08:15.588Z	2026-09-11T06:08:44.103Z	
+baseline	3	3	rdb7d3d06f2f6	true	false	2026-09-11T06:08:59.162Z	2026-09-11T06:09:23.285Z	
