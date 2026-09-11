@@ -60,10 +60,25 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     # comparable to each other.
     rendered = [dict(spec) for spec in tools] if tools else None
 
-    def count(text: str) -> int:
+    # Task 28: some chat templates REFUSE a system-only message list. Qwen3.8-
+    # Flash-Next answers 400 "No user query found in messages." to exactly the
+    # body below, which silently disabled prefix alignment on that engine --
+    # the brain logged one warning and served an unaligned prefix, and the cost
+    # showed up as a slow TTFT that read as the model being slow.
+    #
+    # The fallback appends a MINIMAL EMPTY USER TURN and subtracts its constant
+    # overhead, calibrated once against this same endpoint. It is only used when
+    # the system-only form is rejected, so every engine that accepts the
+    # original body keeps byte-identical behaviour and byte-identical counts.
+    state: dict[str, Any] = {"needs_user": False, "overhead": 0}
+
+    def _body(text: str, with_user: bool) -> dict[str, Any]:
+        messages: list[dict[str, str]] = [{"role": "system", "content": text}]
+        if with_user:
+            messages.append({"role": "user", "content": ""})
         body: dict[str, Any] = {
             "model": model,
-            "messages": [{"role": "system", "content": text}],
+            "messages": messages,
             "add_generation_prompt": False,
             "add_special_tokens": False,
             "chat_template_kwargs": {"enable_thinking": enable_thinking},
@@ -72,9 +87,52 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
             # `gateway._body`'s own rule: a falsy `tools` is no field at all,
             # never `[]`.
             body["tools"] = rendered
+        return body
+
+    def _post(body: dict[str, Any]) -> httpx.Response:
         with httpx.Client(timeout=timeout) as client:
-            response = client.post(url, json=body, headers=headers)
+            return client.post(url, json=body, headers=headers)
+
+    def _calibrate() -> int:
+        """Tokens the wrapper adds, measured on this engine, not assumed.
+
+        Takes one non-trivial probe two ways: through the chat form used above,
+        and through the plain `prompt` form, whose count is the bare text. The
+        difference is the whole constant overhead -- system wrapper plus the
+        empty user turn.
+
+        A DIFFERENCE-OF-TWO-CHAT-PROBES METHOD WAS TRIED FIRST AND IS WRONG:
+        it assumes tokens(t+t) == 2*tokens(t), and on this tokenizer "x" and
+        "xx" are both a single token, so it returned 11 where the true overhead
+        is 10. Measured against the engine rather than reasoned about.
+
+        If the plain form is unavailable the overhead stays 0 and counts carry
+        it: wrong by a constant, but visibly and identically for every call,
+        which is better than a silently wrong calibration.
+        """
+        probe = "The quick brown fox jumps over the lazy dog."
+        chat = int(_post(_body(probe, True)).json()["count"])
+        body = {"model": model, "prompt": probe, "add_special_tokens": False}
+        try:
+            plain_response = _post(body)
+            plain_response.raise_for_status()
+            bare = int(plain_response.json()["count"])
+        except Exception:
+            return 0
+        return max(0, chat - bare)
+
+    def count(text: str) -> int:
+        if not state["needs_user"]:
+            response = _post(_body(text, False))
+            if response.status_code != 400:
+                response.raise_for_status()
+                return int(response.json()["count"])
+            # 400 here is the template refusing a system-only list. Switch once,
+            # calibrate once, and never probe the rejected form again.
+            state["needs_user"] = True
+            state["overhead"] = _calibrate()
+        response = _post(_body(text, True))
         response.raise_for_status()
-        return int(response.json()["count"])
+        return int(response.json()["count"]) - int(state["overhead"])
 
     return count

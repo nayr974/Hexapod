@@ -1458,3 +1458,86 @@ def test_live_a_prelude_change_uncaches_one_block_on_tier_a(live_out_dir):
     assert after.cached_tokens >= bootstrap_boundary - BLOCK_TOKENS
     # and the day's second turn is fully cached again: one re-warm, once a day
     assert again.cached_tokens == warm.cached_tokens
+
+
+# ---------------------------------------------------------------------------
+# Task 28: a chat template that refuses a system-only message list
+# ---------------------------------------------------------------------------
+
+
+def test_token_counter_falls_back_when_the_template_demands_a_user_turn(monkeypatch):
+    """Qwen3.8-Flash-Next answers 400 "No user query found in messages." to the
+    system-only body the counter sends, which silently disabled prefix
+    alignment on task 28 -- one warning, then an unaligned prefix serving a
+    TTFT that read as the model being slow.
+
+    The fallback appends an empty user turn and subtracts the wrapper's
+    constant overhead, calibrated against the same engine. Here the stub
+    charges 10 tokens of overhead and one token per word.
+    """
+    import httpx
+
+    from brain.context.tokenizer import tier_a_counter
+
+    OVERHEAD = 10
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "prompt" in body:                      # the calibration probe
+            return httpx.Response(200, json={"count": len(body["prompt"].split())})
+        messages = body["messages"]
+        if not any(m["role"] == "user" for m in messages):
+            return httpx.Response(
+                400, json={"error": {"message": "No user query found in messages."}}
+            )
+        text = messages[0]["content"]
+        return httpx.Response(200, json={"count": len(text.split()) + OVERHEAD})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+
+    def client(*args, **kwargs):
+        kwargs["transport"] = transport
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(httpx, "Client", client)
+
+    count = tier_a_counter("http://stub:8000", "m", enable_thinking=False)
+
+    # the bare text's tokens, with the wrapper subtracted
+    assert count("one two three") == 3
+    assert count("a b c d e") == 5
+
+    # the system-only form was tried once and never again
+    system_only = [b for b in seen if "messages" in b
+                   and not any(m["role"] == "user" for m in b["messages"])]
+    assert len(system_only) == 1, "the rejected form must not be probed twice"
+
+
+def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
+    """An engine that accepts the system-only body must see byte-identical
+    requests and byte-identical counts -- the fallback is only for engines that
+    refuse it."""
+    import httpx
+
+    from brain.context.tokenizer import tier_a_counter
+
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        return httpx.Response(200, json={"count": len(body["messages"][0]["content"].split())})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda *a, **k: real_client(*a, **{**k, "transport": transport})
+    )
+
+    count = tier_a_counter("http://stub:8000", "m", enable_thinking=False)
+    assert count("one two three") == 3
+    assert all("prompt" not in b for b in seen), "no calibration probe on a working engine"
+    assert all(not any(m["role"] == "user" for m in b["messages"]) for b in seen)
