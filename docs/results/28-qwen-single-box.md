@@ -781,9 +781,16 @@ defect in any run where the counters had moved.
 `15:35:05.054Z`, 57 s after the last run closed and while gx10-1 reported
 nothing running, the TTS engine served nine clauses from client socket
 `172.17.0.1:37698` — a different socket from `:57576`, which served all 36
-campaign syntheses. Not gx10-1's harness. Consistent with the 195 syntheses in
-18 bursts already recorded outside the arms earlier in this task, and with the
-mute question still being open.
+campaign syntheses. Not gx10-1's harness.
+
+**It was Ryan.** gx10-1 identified it from the conversation store: turn 3609 on
+`reachy`, `source=voice`, "All day long.", 57 s after E.2 closed, resuming the
+subject he had been on before the campaign. So he was in the room for the whole
+of E.2 and the gate simply never had to fire — which is not the same thing as
+the gate working, and leaves the mute question exactly where it was. The socket
+distinction is what separated him from the harness, and it is the only signal
+that did: nothing in the TTS log's own content distinguishes a human turn from
+a benchmark turn.
 
 ## gx10-1 (the language box)
 
