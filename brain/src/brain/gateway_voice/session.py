@@ -252,7 +252,7 @@ class VoiceSession:
             first_max_chars=config.tts_first_cut_chars,
             later_max_chars=config.tts_later_cut_chars,
             first_min_words=config.tts_first_min_words,
-            first_min_chars=config.tts_first_cut_min_chars,
+            first_min_chars=self._first_cut_min_chars(driven=False),
         )
         self._span = EmotionSpan()
         #: True until the first non-blank delta of the run has been seen. The
@@ -525,6 +525,40 @@ class VoiceSession:
         """
         rate = int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
         return int(self._pcm_bytes * 1000 // (rate * 2)) if rate else 0
+
+    def _first_cut_min_chars(self, *, driven: bool) -> int:
+        """This socket's first-cut floor. **Which knob governs which path.**
+
+        `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` (fd29951, `VoiceConfig.
+        tts_first_cut_min_chars`) is still the floor for every path this
+        cutter decides an opening on by itself: **drive-mode sockets**, which
+        sit between the model and the TTS with no engine-side cut in front of
+        them, and **every decode mode that is not `first_clause_hold`**.
+
+        On a **driven socket under `first_clause_hold`** -- the robot's live
+        path -- the engine has already cut this reply's opening and, with the
+        abort on, request 1 ENDED there, so the text this cutter is handed is
+        that clause. Its floor is `BRAIN_FIRST_CLAUSE_MIN_S`, in seconds, and
+        it now reaches here: `PacingConfig.first_cut_min_chars` is the one
+        place the two are resolved (the larger wins), so setting either one by
+        itself is enough and neither can be silently undone by the other.
+        Run `rbca4b25d2703` is what a mismatched pair costs -- the engine cut
+        51 characters, this cutter re-cut them to `"Ryan."`, 5 characters and
+        a 351 ms dry gap before clause 1.
+
+        The pacing config is read from the RUN ENGINE, not from the
+        environment a second time: it is the same object the engine's own cut
+        consulted, so the two cannot drift. A socket with no engine (a driven
+        socket on a brain with no run watcher, a test stub) gets the default
+        `PacingConfig` -- mode `off` -- and therefore fd29951's knob alone,
+        which is the unchanged path.
+        """
+        from ..turn.pacing import PacingConfig
+
+        pacing = getattr(self.engine, "pacing", None)
+        if not isinstance(pacing, PacingConfig):
+            pacing = PacingConfig()
+        return pacing.first_cut_min_chars(self.config.tts_first_cut_min_chars, driven=driven)
 
     def _flush_cutter(self) -> bool:
         """`SpeechProgress.request_flush`: cut what the cutter is holding.
@@ -824,7 +858,7 @@ class VoiceSession:
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
             first_min_words=self.config.tts_first_min_words,
-            first_min_chars=self.config.tts_first_cut_min_chars,
+            first_min_chars=self._first_cut_min_chars(driven=True),
         )
         self._span = EmotionSpan()
         self._at_head = True
@@ -1198,7 +1232,7 @@ class VoiceSession:
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
             first_min_words=self.config.tts_first_min_words,
-            first_min_chars=self.config.tts_first_cut_min_chars,
+            first_min_chars=self._first_cut_min_chars(driven=False),
         )
         self._span = EmotionSpan()
         self._at_head = True

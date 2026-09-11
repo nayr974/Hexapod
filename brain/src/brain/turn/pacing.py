@@ -98,9 +98,15 @@ no state machine:
      seconds, through `PacingConfig.first_clause_min_chars`.
    * The voice session's (`gateway_voice/session.py`, one `ClauseCutter` per
      run). It cuts its own opening on any path where the engine did not --
-     drive-mode sockets and every mode other than `first_clause_hold` /
-     `paced_first_clause`. Its floor is fd29951's
-     `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, characters, unchanged by task 29.
+     drive-mode sockets and every mode other than `first_clause_hold`. Its
+     floor is fd29951's `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, characters.
+
+     **Task 30 Part C**: on the one path where the engine DID cut it -- a
+     driven socket under `first_clause_hold` -- the session cutter no longer
+     takes that floor alone. It takes `PacingConfig.first_cut_min_chars`,
+     which is the larger of the two, so the engine's seconds reach the
+     session and one knob sets both cutters. Run `rbca4b25d2703` is why: the
+     engine cut a 51-character head and the session re-cut it to `"Ryan."`.
 
    Task 28 set the second one and measured the first one's opener coming back
    at 7 characters three runs out of three: the knob was real, the path was
@@ -374,6 +380,48 @@ class PacingConfig:
         if self.first_clause_min_s <= 0.0:
             return 0
         return math.ceil(self.first_clause_min_s * self.chars_per_s)
+
+    def first_cut_min_chars(self, session_min_chars: int, *, driven: bool) -> int:
+        """The floor the **session** cutter takes. **The only place the two
+        knobs meet**, and the reason there is no longer a pair to set by hand.
+
+        **Which knob governs which path**, now that the engine's floor reaches
+        the session:
+
+        * **A driven socket under `first_clause_hold`** -- the robot's own
+          path. The engine has already cut this reply's opening
+          (`cut_at_first_clause` at `first_clause_min_chars`, and with the
+          abort on that cut also ended request 1), so the text the session
+          cutter is handed IS that clause and re-cutting it is the session
+          deciding an opening the engine already decided. Both floors apply
+          here and the larger wins: `BRAIN_FIRST_CLAUSE_MIN_S` alone is now
+          enough, and `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` alone still is.
+        * **Every other path** -- drive-mode sockets (`?drive=1`, which cut
+          their own opening because their socket, not the engine, is the
+          first thing between the model and the TTS), and any mode that is
+          not `first_clause_hold` (`off`, `paced`, and `paced_first_clause`,
+          whose opening burst is EMITTED whole and only cut for the next
+          request's prompt, so the engine's head is not what the Pi hears
+          first). `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, fd29951's, alone and
+          unchanged.
+
+        **Why both and not "the engine's wins".** Run `rbca4b25d2703`: the
+        engine cut a 51-character head and the session, with its own knob
+        unset, cut it back to `"Ryan."` -- 5 characters, 960 ms of audio and a
+        +351 ms dry gap. One knob set and one unset did not fail cleanly; it
+        produced a plausible wrong diagnosis (`elicit-min20` returned
+        7-character openers with the session knob at 20, and that was read as
+        "the knob never reached the cut" when it had). `max` is what makes
+        either knob alone sufficient and neither one silently discarded.
+
+        At the defaults both are 0 and this returns 0, which is
+        `FIRST_CUT_MIN_CHARS` and therefore today's cut byte for byte --
+        `test_the_driven_session_default_is_todays_cut_byte_for_byte` proves
+        that from the clauses the session actually speaks, not from here.
+        """
+        if not (driven and self.hold):
+            return session_min_chars
+        return max(session_min_chars, self.first_clause_min_chars)
 
     @property
     def paced(self) -> bool:

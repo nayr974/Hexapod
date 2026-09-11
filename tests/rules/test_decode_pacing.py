@@ -2357,6 +2357,261 @@ async def test_a_turn_with_no_continuation_has_no_continuation_time(store, clock
     assert row["continuation_first_token_ms"] is None
 
 
+# ---------------------------------------------------------------------------
+# Task 30 Part C: the floor reaches the SESSION cutter, so there is ONE knob
+# ---------------------------------------------------------------------------
+#
+# Measured on run `rbca4b25d2703`. Under `first_clause_hold` the turn engine
+# cut the opening with `pacing.cut_at_first_clause`, floored by task 29 Part A
+# (`BRAIN_FIRST_CLAUSE_MIN_S` through `PacingConfig.first_clause_min_chars`),
+# and handed the Pi a 51-character head. The voice session's own
+# `ClauseCutter`, whose `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` (fd29951) was
+# unset, then RE-CUT that head down to "Ryan." -- 5 characters, 960 ms of
+# audio, and a +351 ms dry gap before clause 1. With both floors set by hand
+# (engine 2.0 s, session 30) three runs gave clause 0 of 33 / 36 / 38
+# characters and no gaps at all.
+#
+# Two knobs that must agree BY HAND is the defect, not the fix. One set and
+# one unset does not fail cleanly: it produces a plausible wrong diagnosis.
+# `elicit-min20` returned 7-character openers with the session knob at 20 and
+# that was read as "the knob never reached the cut"; it had reached it, and
+# the engine had handed it a short head to re-cut.
+#
+# So `PacingConfig.first_cut_min_chars` is the one place the two are resolved
+# -- the larger wins -- and the driven session cutter is the one site that
+# takes it. Every other path (a drive-mode socket, and any mode that is not
+# `first_clause_hold`) still takes fd29951's knob alone, because on those the
+# session cutter really is the thing deciding the opening.
+
+#: Request 1's emitted head on `rbca4b25d2703`, at its measured length: the
+#: vocative that starves five characters in, and the clause boundary 51
+#: characters in that the engine's floor made it stop at.
+HOLD_HEAD = "Ryan. I had another look at the garden shed today, "
+#: What the session cutter did to that head with its own knob unset.
+HOLD_RECUT = "Ryan."
+#: The head as a clause: `ClauseCutter._cut` strips the boundary whitespace.
+HOLD_CLAUSE = HOLD_HEAD.strip()
+
+
+def driven_session(pacing, *, env=None):
+    """A driven `VoiceSession` on a run engine paced by `pacing`.
+
+    The deployed shape (contract 2.3 / v1.1): the Pi opens one socket per
+    reply and sends `{"type": "tts", "driven": true}`, so `attach_driven`
+    builds the cutter under test. The engine is a stand-in for the run engine
+    the session reads its pacing off -- a driven socket submits nothing and
+    touches nothing else on it.
+    """
+    from types import SimpleNamespace
+
+    from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
+    from brain.gateway_voice.driven import RunObserver
+    from brain.gateway_voice.session import VoiceSession
+
+    async def send_json(_payload):
+        pass
+
+    async def send_bytes(_payload):
+        pass
+
+    tts = StubTtsEngine(ms_per_char=1.0)
+    observer = RunObserver(hub=None, session_id="reachy")
+    observer.progress = SpeechProgress()
+    session = VoiceSession(
+        send_json=send_json,
+        send_bytes=send_bytes,
+        config=VoiceConfig.from_env(dict(env or {})),
+        stt_engine=StubSttEngine(),
+        tts_engine=tts,
+        engine=SimpleNamespace(pacing=pacing),
+        observers=None,
+        drive=False,
+    )
+    session._observer = observer
+    return session, observer, tts
+
+
+async def clauses_spoken(session, observer, text, *, run_id="rbca4b25d2703"):
+    """Attach the socket, hand it `text` as the run's delta, and return the
+    clauses it cut -- in order, exactly as the Pi was handed them.
+
+    The recording wraps `_speak_clause`, which is the first thing downstream
+    of the cut, and calls through: the clauses still reach the TTS engine, so
+    `tts.requests` is the same list seen from the other end.
+    """
+    spoken: list[str] = []
+    speak_clause = session._speak_clause
+
+    async def record(clause):
+        spoken.append(clause)
+        await speak_clause(clause)
+
+    session._speak_clause = record
+    await observer.on_frame({"type": "user_message_ack", "run_id": run_id})
+    await session.attach_driven()
+    await observer.on_frame({"type": "assistant_delta", "run_id": run_id, "text": text})
+    await observer.on_frame({"type": "run_state", "run_id": run_id, "state": "final"})
+    for _ in range(10_000):
+        if session._current is None and session._queue.empty():
+            break
+        await asyncio.sleep(0.001)
+    await session.aclose()
+    return spoken
+
+
+@asyncio_test
+async def test_the_session_does_not_re_cut_the_engines_head_with_its_own_knob_unset():
+    """`rbca4b25d2703`, both halves, with `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`
+    UNSET in both -- which is the state the box was in when it was measured.
+
+    The 51 characters the engine cut arrive at a driven socket under
+    `first_clause_hold`. Before task 30 Part C the session cut them back to
+    "Ryan."; now the engine's 2.0 s floor reaches this cutter and the clause
+    the Pi is handed is the head the engine chose.
+    """
+    assert len(HOLD_HEAD) == 51, "the head as measured, to the character"
+
+    # The engine's floor, and nothing else: the session knob is not in the env.
+    pacing = hold(first_clause_min_s=2.0)
+    assert pacing.first_clause_min_chars == 30, "2.0 s at the default 15 chars/s"
+    session, observer, tts = driven_session(pacing)
+    assert session.config.tts_first_cut_min_chars == 0, "fd29951's knob is unset"
+    floored = await clauses_spoken(session, observer, HOLD_HEAD)
+    print("floor from the engine's seconds:", floored)
+    print("   what the TTS engine was asked for:", tts.requests)
+
+    # The same head, the same unset session knob, and the engine's floor unset
+    # too: this is the re-cut that was measured, reproduced.
+    session, observer, tts_bare = driven_session(hold())
+    bare = await clauses_spoken(session, observer, HOLD_HEAD)
+    print("both floors unset (the measured defect):", bare)
+    print("   what the TTS engine was asked for:", tts_bare.requests)
+
+    assert bare[0] == HOLD_RECUT, "the defect: 5 characters out of the engine's 51"
+    assert floored[0] == HOLD_CLAUSE, floored
+    assert len(floored[0]) == 50, "the 51 the engine cut, less the boundary space"
+    assert floored[0].startswith(HOLD_RECUT), "the vocative is still spoken, in clause 0"
+    # The floor moved a cut; it did not eat, add or reorder a character.
+    assert " ".join(" ".join(floored).split()) == " ".join(HOLD_HEAD.split())
+    assert " ".join(" ".join(bare).split()) == " ".join(HOLD_HEAD.split())
+
+
+@asyncio_test
+async def test_the_session_knob_alone_still_floors_the_driven_cut():
+    """Requirement 4: `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` is not retired.
+
+    With the ENGINE's floor unset and fd29951's knob at 30, the driven cutter
+    floors the same head at the same place -- so the two knobs are now
+    interchangeable on this path rather than conjoined, and setting either one
+    alone gives the same clause.
+    """
+    session, observer, _tts = driven_session(
+        hold(), env={"BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS": "30"}
+    )
+    rows = await clauses_spoken(session, observer, HOLD_HEAD)
+    print("floor from fd29951's knob alone:", rows)
+    assert rows[0] == HOLD_CLAUSE, rows
+
+
+@asyncio_test
+async def test_a_drive_mode_socket_keeps_fd29951s_knob_and_only_that():
+    """The path the engine's floor must NOT reach.
+
+    A `?drive=1` socket cuts its own opening -- it is what sits between the
+    model and the TTS, and nothing has cut the reply in front of it -- so the
+    floor there is fd29951's knob, whatever the decode mode is. Both cutters a
+    drive-mode socket builds (the one in `__init__` and the one `submit_turn`
+    rebuilds) take it.
+    """
+    from types import SimpleNamespace
+
+    from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    async def send_json(_payload):
+        pass
+
+    async def send_bytes(_payload):
+        pass
+
+    def socket(env):
+        return VoiceSession(
+            send_json=send_json,
+            send_bytes=send_bytes,
+            config=VoiceConfig.from_env(dict(env)),
+            stt_engine=StubSttEngine(),
+            tts_engine=StubTtsEngine(),
+            engine=SimpleNamespace(pacing=hold(first_clause_min_s=2.0)),
+            drive=True,
+        )
+
+    # The engine's 30 characters do not reach a drive-mode cutter...
+    assert socket({})._cutter.first_min_chars == 0
+    # ... and its own knob still does.
+    assert socket({"BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS": "20"})._cutter.first_min_chars == 20
+
+
+def test_which_knob_governs_which_path():
+    """The resolver itself, as a table. Every cell is a path that exists:
+    driven or drive-mode, each of the four decode modes, each floor set alone
+    and both together."""
+    engine_floor = hold(first_clause_min_s=2.0)
+    assert engine_floor.first_clause_min_chars == 30
+    rows = []
+    for mode in ("off", "paced", "paced_first_clause", "first_clause_hold"):
+        pacing = PacingConfig(mode=mode, first_clause_min_s=2.0)
+        for driven in (True, False):
+            for session_knob in (0, 20, 40):
+                rows.append(
+                    (mode, driven, session_knob,
+                     pacing.first_cut_min_chars(session_knob, driven=driven))
+                )
+    for row in rows:
+        print(row)
+    # Only a driven socket under `first_clause_hold` takes the engine's floor,
+    # and there it is the larger of the two.
+    assert [r for r in rows if r[3] != r[2]] == [
+        ("first_clause_hold", True, 0, 30),
+        ("first_clause_hold", True, 20, 30),
+    ], "the engine's floor reaches exactly one path, and never lowers the other knob"
+    # 40 is above the engine's 30 and survives: neither knob is discarded.
+    assert PacingConfig(mode="first_clause_hold", first_clause_min_s=2.0).first_cut_min_chars(
+        40, driven=True
+    ) == 40
+
+
+@asyncio_test
+async def test_the_driven_session_default_is_todays_cut_byte_for_byte():
+    """Requirement 1, proved from the clauses the session SPEAKS.
+
+    Every knob unset -- `BRAIN_FIRST_CLAUSE_MIN_S`, `BRAIN_DECODE_PACING` and
+    `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` -- and the clauses a driven socket
+    cuts are exactly the ones a bare `ClauseCutter()` cuts, on every reply in
+    this file's corpora. The expected side is computed with the cutter's own
+    defaults and does not mention the floor at all, so it is today's cut by
+    construction rather than by a number copied out of the new code.
+
+    The hold mode with its floor unset is in the table too, and it is the
+    important row: that is the mode the robot runs, and it must still cut at
+    the vocative when nobody has asked for anything else.
+    """
+    corpus = [
+        *FLOOR_CORPUS,
+        *STARVING_OPENINGS,
+        FLOOR_REPLY,
+        HOLD_HEAD,
+        "Sure, I can do that. Anything else?",
+        "no boundary at all in this one",
+    ]
+    for pacing in (PacingConfig(), hold(), PacingConfig(mode="paced_first_clause")):
+        for text in corpus:
+            session, observer, _tts = driven_session(pacing)
+            assert session._cutter.first_min_chars == FIRST_CUT_MIN_CHARS
+            rows = await clauses_spoken(session, observer, text)
+            print(f"{pacing.mode:19} {rows}")
+            assert rows == cut_all(text), (pacing.mode, text, rows)
+
+
 # -- the scan: there is no fourth call site -------------------------------
 
 
@@ -2368,8 +2623,45 @@ def _package_sources() -> list[pathlib.Path]:
     return sorted(root.rglob("*.py"))
 
 
-def opening_cut_decisions(source: str, where: str) -> tuple[list[str], list[str]]:
-    """(every site that decides an opening clause, the ones with no floor).
+#: The expressions a first-cut floor is allowed to BE (task 30 Part C). The
+#: floor has to reach the call site, which is what task 29's scan checks, and
+#: its VALUE has to come from the one property, which is what these are:
+#:
+#: * `<anything>.first_clause_min_chars` -- `PacingConfig`'s property, the only
+#:   place `BRAIN_FIRST_CLAUSE_MIN_S` is turned into characters.
+#: * `first_cut_min_chars(...)` / `_first_cut_min_chars(...)` -- the one
+#:   resolver, `PacingConfig.first_cut_min_chars`, and the one session method
+#:   that calls it. It reads the property and folds fd29951's session knob into
+#:   it, and `test_the_floor_has_one_resolver_and_it_reads_the_property` pins
+#:   that chain, so a call of either is a read of the property once removed.
+#: * `first_min_chars` as a bare name, in `pacing.py` only -- the parameter
+#:   `cut_at_first_clause` hands straight to the cutter it builds. A
+#:   pass-through is not a source.
+#:
+#: Anything else -- a literal, `os.environ`, a second config attribute, a fresh
+#: `min_s * chars_per_s` -- is a second source for a number that has one, which
+#: is the defect run `rbca4b25d2703` is made of.
+FLOOR_PROPERTY = "first_clause_min_chars"
+FLOOR_RESOLVERS = ("first_cut_min_chars", "_first_cut_min_chars")
+
+
+def _floor_source_is_the_property(node: ast.expr, where: str) -> bool:
+    if isinstance(node, ast.Attribute):
+        return node.attr == FLOOR_PROPERTY
+    if isinstance(node, ast.Call):
+        func = node.func
+        name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
+        return name in FLOOR_RESOLVERS
+    if isinstance(node, ast.Name):
+        # The pass-through inside `cut_at_first_clause` itself, and nowhere
+        # else: a local named `first_min_chars` in another module would be a
+        # number that came from somewhere this scan cannot see.
+        return node.id == "first_min_chars" and where.endswith("pacing.py")
+    return False
+
+
+def opening_cut_decisions(source: str, where: str) -> tuple[list[str], list[str], list[str]]:
+    """(every site that decides an opening clause, the unfloored, the foreign).
 
     Two shapes can decide where a reply's FIRST clause ends:
 
@@ -2383,26 +2675,36 @@ def opening_cut_decisions(source: str, where: str) -> tuple[list[str], list[str]
     reach, which is the exact failure task 28 shipped and task 29 exists to
     stop repeating. `ClauseCutter._first_mark` and friends are attribute
     accesses on the class, not constructions, and are not decisions.
+
+    **Task 30 Part C adds the third list.** A floor that is passed but comes
+    from somewhere other than `PacingConfig.first_clause_min_chars` (through
+    the one resolver, `FLOOR_PROPERTY` / `FLOOR_RESOLVERS`) is *foreign*: the
+    site is floored and the suite must still fail, because a second source for
+    the number is how the engine came to cut 51 characters and the session to
+    re-cut them to five.
     """
     sites: list[str] = []
     bare: list[str] = []
+    foreign: list[str] = []
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Call):
             continue
         func = node.func
         name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", None)
-        keywords = {kw.arg for kw in node.keywords}
+        keywords = {kw.arg: kw.value for kw in node.keywords}
         if name == "cut_at_first_clause":
-            floored = len(node.args) >= 2 or "first_min_chars" in keywords
+            floor = node.args[1] if len(node.args) >= 2 else keywords.get("first_min_chars")
         elif name == "ClauseCutter":
-            floored = "first_min_chars" in keywords
+            floor = keywords.get("first_min_chars")
         else:
             continue
         site = f"{where}:{node.lineno}: {name}"
         sites.append(site)
-        if not floored:
+        if floor is None:
             bare.append(site)
-    return sites, bare
+        elif not _floor_source_is_the_property(floor, where):
+            foreign.append(f"{site}({ast.unparse(floor)})")
+    return sites, bare, foreign
 
 
 #: A module somebody adds next month: a fourth cut and a fresh cutter, both
@@ -2418,6 +2720,26 @@ def decide_the_opening(text):
     return head, tail, cutter
 """
 
+#: The regression task 30 Part C exists for, and the one task 29's scan lets
+#: through: both sites ARE floored, so the `bare` list stays empty, and the
+#: floor is a second knob read straight off a config object and an environment
+#: variable. This is `session.py` as it was tonight, transplanted into a module
+#: somebody adds next month.
+A_FLOOR_FROM_A_SECOND_KNOB = """
+import os
+
+from ..gateway_voice.tts import ClauseCutter
+from .pacing import cut_at_first_clause
+
+
+def decide_the_opening(text, config, pacing):
+    head, tail = cut_at_first_clause(text, int(os.environ.get("BRAIN_FLOOR", "0")))
+    cutter = ClauseCutter(first_min_chars=config.tts_first_cut_min_chars)
+    literal = ClauseCutter(first_min_chars=30)
+    arithmetic = ClauseCutter(first_min_chars=int(pacing.first_clause_min_s * 15.0))
+    return head, tail, cutter, literal, arithmetic
+"""
+
 #: The same module written correctly.
 A_FOURTH_FLOORED_CALL = """
 from ..gateway_voice.tts import ClauseCutter
@@ -2430,17 +2752,60 @@ def decide_the_opening(text, pacing):
     return head, tail, cutter
 """
 
+#: And the way the session writes it: through the one resolver, which is a
+#: read of the same property once removed.
+A_SESSION_STYLE_CALL = """
+from .tts import ClauseCutter
+
+
+class Socket:
+    def cut(self):
+        return ClauseCutter(first_min_chars=self._first_cut_min_chars(driven=True))
+"""
+
 
 def test_the_scan_would_catch_a_fourth_bare_call():
     """The detector, on the regression it exists for. Without this the scan
     below could pass by finding nothing at all."""
-    sites, bare = opening_cut_decisions(A_FOURTH_BARE_CALL, "brain/turn/newmod.py")
+    sites, bare, foreign = opening_cut_decisions(A_FOURTH_BARE_CALL, "brain/turn/newmod.py")
     assert len(sites) == 2
     assert [s.split(": ")[1] for s in bare] == ["cut_at_first_clause", "ClauseCutter"]
+    assert foreign == [], "an unfloored site is not also a foreign source"
     # And it does not cry wolf on the same code written with the floor.
-    sites, bare = opening_cut_decisions(A_FOURTH_FLOORED_CALL, "brain/turn/newmod.py")
+    sites, bare, foreign = opening_cut_decisions(A_FOURTH_FLOORED_CALL, "brain/turn/newmod.py")
     assert len(sites) == 2
     assert bare == []
+    assert foreign == []
+
+
+def test_the_scan_would_catch_a_floor_that_came_from_a_second_knob():
+    """Task 30 Part C's own regression, and the reason the scan needed
+    extending: every site here passes a floor, so task 29's scan was satisfied
+    by exactly this code -- and every one of those floors is a second source
+    for a number that has one place to come from.
+
+    The four shapes are the four ways it has actually been written or nearly
+    written: an environment read, another config object's knob (this is
+    `session.py` before tonight, verbatim), a literal, and the seconds
+    multiplied out at the call site.
+    """
+    sites, bare, foreign = opening_cut_decisions(
+        A_FLOOR_FROM_A_SECOND_KNOB, "brain/turn/newmod.py"
+    )
+    for row in foreign:
+        print(row)
+    assert len(sites) == 4
+    assert bare == [], "the old rule passes this module, which is the point"
+    assert [row.split(": ")[1] for row in foreign] == [
+        "cut_at_first_clause(int(os.environ.get('BRAIN_FLOOR', '0')))",
+        "ClauseCutter(config.tts_first_cut_min_chars)",
+        "ClauseCutter(30)",
+        "ClauseCutter(int(pacing.first_clause_min_s * 15.0))",
+    ]
+    # And the correctly written module is not foreign, in either spelling.
+    for good in (A_FOURTH_FLOORED_CALL, A_SESSION_STYLE_CALL):
+        _sites, _bare, clean = opening_cut_decisions(good, "brain/gateway_voice/newmod.py")
+        assert clean == [], good
 
 
 def test_no_site_in_the_package_decides_an_opening_without_the_floor():
@@ -2453,13 +2818,21 @@ def test_no_site_in_the_package_decides_an_opening_without_the_floor():
     """
     sites: list[str] = []
     bare: list[str] = []
+    foreign: list[str] = []
     files = _package_sources()
     assert len(files) > 20, "the package was not found; the scan must not pass empty"
     for path in files:
-        found, missing = opening_cut_decisions(path.read_text(), path.name)
+        found, missing, elsewhere = opening_cut_decisions(path.read_text(), path.name)
         sites += found
         bare += missing
+        foreign += elsewhere
+    for site in sites:
+        print(site)
     assert bare == [], f"these decide an opening clause with no floor: {bare}"
+    assert foreign == [], (
+        "these floor an opening from something other than "
+        f"PacingConfig.{FLOOR_PROPERTY}: {foreign}"
+    )
     # The positive control: the sites the brief names are all present, so a
     # scan that silently stopped matching would fail here rather than pass.
     engine_sites = [s for s in sites if s.startswith("engine.py")]
@@ -2476,3 +2849,74 @@ def test_the_seconds_to_characters_conversion_lives_in_one_module():
         path.name for path in _package_sources() if "first_clause_min_s" in path.read_text()
     )
     assert readers == ["pacing.py"], readers
+
+
+class _Reads(ast.NodeVisitor):
+    """Every read of one attribute name, with the function it happens in."""
+
+    def __init__(self, name: str) -> None:
+        self.name = name
+        self.stack: list[str] = []
+        self.found: list[tuple[int, str]] = []
+
+    def visit_FunctionDef(self, node):  # noqa: N802 - ast's own spelling
+        self.stack.append(node.name)
+        self.generic_visit(node)
+        self.stack.pop()
+
+    visit_AsyncFunctionDef = visit_FunctionDef
+
+    def visit_Attribute(self, node):  # noqa: N802
+        if node.attr == self.name:
+            self.found.append((node.lineno, self.stack[-1] if self.stack else "<module>"))
+        self.generic_visit(node)
+
+
+def _definitions(name: str) -> list[tuple[str, ast.FunctionDef]]:
+    out = []
+    for path in _package_sources():
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef) and node.name == name:
+                out.append((path.name, node))
+    return out
+
+
+def test_the_floor_has_one_resolver_and_it_reads_the_property():
+    """`FLOOR_RESOLVERS` is why the scan above accepts a call as a read of the
+    property, so the chain those two names stand for is pinned here: the
+    session's method exists once and calls the pacing one, the pacing one
+    exists once and reads `first_clause_min_chars`. Break either link and a
+    floored call site stops meaning what the scan says it means.
+    """
+    pacing_defs = _definitions("first_cut_min_chars")
+    session_defs = _definitions("_first_cut_min_chars")
+    print([(where, node.lineno) for where, node in pacing_defs + session_defs])
+    assert [where for where, _ in pacing_defs] == ["pacing.py"]
+    assert [where for where, _ in session_defs] == ["session.py"]
+
+    resolver = ast.unparse(pacing_defs[0][1])
+    assert FLOOR_PROPERTY in resolver, "the resolver must read the one property"
+    assert "session_min_chars" in resolver, "and fold fd29951's knob into it"
+    caller = ast.unparse(session_defs[0][1])
+    assert "first_cut_min_chars(" in caller, "the session asks the resolver"
+
+
+def test_fd29951s_knob_is_read_in_exactly_one_place():
+    """`BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` is not deleted -- requirement 4 --
+    but it is no longer read at a cut site. The one read is the resolver, which
+    is where it meets the engine's floor; `config.py` only parses the
+    environment into the field (a keyword and an annotation, neither of them an
+    attribute read, which is why it does not appear here).
+
+    A new `ClauseCutter(first_min_chars=self.config.tts_first_cut_min_chars)`
+    anywhere in the package fails this test AND the foreign-source scan above:
+    that line is exactly the defect of run `rbca4b25d2703`.
+    """
+    rows: list[str] = []
+    for path in _package_sources():
+        reads = _Reads("tts_first_cut_min_chars")
+        reads.visit(ast.parse(path.read_text()))
+        rows += [f"{path.name}:{line}: in {func}" for line, func in reads.found]
+    for row in rows:
+        print(row)
+    assert [row.split(": ", 1)[1] for row in rows] == ["in _first_cut_min_chars"], rows
