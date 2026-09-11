@@ -740,13 +740,33 @@ indistinguishable from its siblings (first completion +3.70 s vs +3.43/+3.70).
 So the run is an idle run wearing a busy label — the probe had not loaded the
 engine yet, as gx10-1 suspected — and the 808 ms did not come from synthesis.
 
-**An arithmetic check handed back to gx10-1.** Taking `audio_s = rtf x wall_s`
-from gx10-1's own two columns gives 18.76 / 18.78 / 18.76 s for the idle cell
-and 22.75-23.33 s for the six busy runs: ~23 % more audio in the busy cells,
-while agreeing to 0.1 % within the idle cell. If that reading is right the cells
-are not like-for-like and the monotone RTF fall is partly a denominator that
-grew. gx10-1 holds the actual audio durations and can settle it; it is recorded
-here as a question, not a finding.
+**An arithmetic check I got wrong, and what it turned into.** I first computed
+`audio_s = rtf x wall_s` using the wall span from the windows file and got
+18.76 s for the idle cell against 22.75-23.33 s for the busy runs, and sent
+gx10-1 a question about whether its cells were like-for-like. They are. The
+error was mine: `rtf` is `audio_seconds / produce_wall_s`, and `produce_wall_s`
+is not the window span — it is shorter by a constant 2.00 s in every one of the
+nine runs. gx10-1's own `run.json` files settle it: `audio_seconds = 18.72` and
+`text.chars = 278` in all nine runs, identical. Same script, same audio, every
+cell. (I caught this from gx10-1's committed raw data a few minutes after
+sending the question, and retracted it before it was acted on.)
+
+What that leaves is better than the question was. With the audio held exactly
+constant, the two boxes measured the same stretch independently and agree:
+
+| | idle -> busy1 | idle -> busy2 |
+|---|---|---|
+| gx10-1 `produce_wall_s` | +1.16 s | +2.33 s |
+| gx10-2 clause span | +1.17 s | +2.33 s |
+
+Agreement to about 10 ms, from a Python driver's own wall clock on one box and
+a container's HTTP access log on the other. The whole of the real-time-ratio
+fall is this stretch and nothing else — no part of it is a workload difference,
+and no part of it is on the speech box.
+
+One minor disagreement inside gx10-1's own file, noted in passing and not
+chased: `driver.audio_seconds` reads 19.52 s while `summary.audio_seconds`
+reads 18.72 s, in all nine runs. Constant, so it changes nothing here.
 
 **RoCE: zero, and the cell is over-wide.** I stopped the collectors by PID
 rather than through `arm-replay.sh`, so the `e2:stop` marks were taken at
