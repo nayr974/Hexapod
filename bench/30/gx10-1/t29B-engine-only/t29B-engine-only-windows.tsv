@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+t29B-engine-only	1	1	r29ae8a0e0a45	true	false	2026-09-11T18:19:20.207Z	2026-09-11T18:20:02.213Z	
+t29B-engine-only	2	2	r9823dacd9764	true	false	2026-09-11T18:20:17.273Z	2026-09-11T18:21:11.055Z	
+t29B-engine-only	3	3	r41a92effbd46	true	false	2026-09-11T18:21:26.123Z	2026-09-11T18:22:32.388Z	

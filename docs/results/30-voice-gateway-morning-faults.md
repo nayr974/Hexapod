@@ -193,3 +193,73 @@ silence**, so the rotation fires 1800 s after the restart whether or not anyone
 speaks — no quiet is required to trigger it. The mechanism that makes the window
 cheap is the mechanism that makes the fix correct: if quiet were needed to trigger
 the rotation, the rotation would have the turn-end defect it was built to avoid.
+
+### Task 29's floor: one knob now sets both cutters, and two defects are cancelling
+
+`578d1f9` makes the driven session cutter derive its floor from
+`PacingConfig.first_cut_min_chars`, so `BRAIN_FIRST_CLAUSE_MIN_S` reaches both
+cutters and the pair can no longer be set by halves. Measured with **only** the
+engine knob set, session knob removed, three runs on `bench19-speak` through the
+stand-in speaker, 18:19:20Z–18:22:39Z:
+
+| run | clause 0 chars | audio | slack to clause 1 | dry gaps |
+|---|---:|---:|---:|---:|
+| `r29ae8a0e0a45` | 33 | 3,680 ms | −711.2 ms | 0 |
+| `r9823dacd9764` | **15** | 3,120 ms | −546.7 ms | 0 |
+| `r41a92effbd46` | 30 | 4,560 ms | −1,260.6 ms | 0 |
+
+**The underrun is gone and the acceptance criterion failed.** It required three of
+three at or above 30 characters; run 2 returned 15. Both statements are the result.
+
+#### Defect 1 — the floor counts characters that are never spoken
+
+    run 2   engine `first_clause_chars` = **78** (raw model text)
+            `tts_trace` clause 0        = **15** (post-`parse_tags`)
+            "Ryan. [EMOTION:thinking] I'm not going to answer that with another diagnosis…"
+
+**Sixty-three characters were tags and whitespace.** The floor is measured on raw
+model text and spent on stripped text, so `[EMOTION:thinking]` — 18 characters —
+counts toward a floor whose only purpose is buying audio, and buys none. Runs 1 and
+3 lost one character each (34→33, 31→30) because their tags fell after the cut;
+run 2's fell inside it.
+
+It fails **silently**: `decode_pacing` records 78 and nothing in it reveals the
+shortfall. Only `tts_trace` beside it shows the 78-vs-15, and gx10-2 cannot see it
+at all — the TTS access log carries no payload or length, and port 8013 is the one
+service its byte sampler marks `UNOBSERVABLE` because docker owns the socket.
+
+#### Defect 2 — the conversion rate is 1.7× to 3.1× wrong, in the opposite direction
+
+| run | chars | audio | ms/char | **chars/s** | chars for 2,000 ms |
+|---|---:|---:|---:|---:|---:|
+| 1 | 33 | 3,680 ms | 111.5 | **8.97** | 17.9 |
+| 2 | 15 | 3,120 ms | 208.0 | **4.81** | 9.6 |
+| 3 | 30 | 4,560 ms | 152.0 | **6.58** | 13.2 |
+
+The floor converts 2.0 s at an assumed **15 chars/s**. The measured rate in this
+arm is **4.81–8.97**. So 30 characters buys **3,120–4,560 ms against a 2,000 ms
+target**.
+
+#### The two cancel, and fixing the obvious one first makes the hidden one live
+
+Run 2's 15 stripped characters bought 3,120 ms — **56 % above the floor's target —
+not because the floor worked but because the conversion is wrong in the
+compensating direction.**
+
+**Correcting `chars_per_s` alone, from 15 to the measured ~6, halves the floor to
+about 12 characters and removes the margin that is currently hiding defect 1.**
+Run 2 would then be a 15-character opener against a ~12-character floor, with 18 of
+its raw characters being a tag that buys no audio — passing while buying almost
+nothing.
+
+**So the two changes are coupled and must land together: count post-`parse_tags`
+characters, and convert at a measured rate. Either alone is worse than neither.**
+This is gx10-2's finding; it is visible only with this box's character counts beside
+that box's audio durations, which is the join neither has alone.
+
+#### What this run does and does not show
+
+It shows **one knob now reaches both cutters** — the change works, and the
+underrun did not occur in any of the three. It does **not** show the floor
+enforcing what it claims. That is task 29's to fix properly rather than something to
+bolt on, and the coupling above is the reason it is not a one-line change.

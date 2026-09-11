@@ -1,0 +1,101 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "t29B-engine-only",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T18:22:32.442Z",
+  "require_clean": true,
+  "runs_wanted": 3,
+  "max_attempts": 8,
+  "attempts_made": 3,
+  "clean_runs": 3,
+  "discarded_runs": 0,
+  "complete": true,
+  "statistics_population": "p50/min/max below are computed over the 3 CLEAN run(s) ONLY; the 0 discarded run(s) are recorded in full but excluded",
+  "discards": [],
+  "windows_json": "t29B-engine-only-windows.json",
+  "windows_tsv": "t29B-engine-only-windows.tsv",
+  "first_audio_ms": {
+    "n": 3,
+    "p50": 577.056,
+    "min": 565.651,
+    "max": 584.694
+  },
+  "largest_dry_gap_ms": {
+    "n": 3,
+    "p50": 0.0,
+    "min": 0.0,
+    "max": 0.0
+  },
+  "max_send_lag_ms": {
+    "n": 3,
+    "p50": 2.342,
+    "min": 2.315,
+    "max": 2.541
+  },
+  "max_wait_for_tier_a_ms": {
+    "n": 3,
+    "p50": 0.121,
+    "min": 0.101,
+    "max": 0.136
+  },
+  "clean_run_rows": [
+    {
+      "run": 1,
+      "attempt": 1,
+      "run_id": "r29ae8a0e0a45",
+      "started_utc": "2026-09-11T18:19:20.207Z",
+      "ended_utc": "2026-09-11T18:20:02.213Z",
+      "clean": true,
+      "reply_chars": 780,
+      "clauses": 8,
+      "clause_0_chars": 33,
+      "first_audio_ms": 577.056,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.136,
+      "max_send_lag_ms": 2.315,
+      "file": "bench/30/gx10-1/t29B-engine-only/t29B-engine-only-attempt01-run01.json"
+    },
+    {
+      "run": 2,
+      "attempt": 2,
+      "run_id": "r9823dacd9764",
+      "started_utc": "2026-09-11T18:20:17.273Z",
+      "ended_utc": "2026-09-11T18:21:11.055Z",
+      "clean": true,
+      "reply_chars": 955,
+      "clauses": 13,
+      "clause_0_chars": 15,
+      "first_audio_ms": 584.694,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.121,
+      "max_send_lag_ms": 2.342,
+      "file": "bench/30/gx10-1/t29B-engine-only/t29B-engine-only-attempt02-run02.json"
+    },
+    {
+      "run": 3,
+      "attempt": 3,
+      "run_id": "r41a92effbd46",
+      "started_utc": "2026-09-11T18:21:26.123Z",
+      "ended_utc": "2026-09-11T18:22:32.388Z",
+      "clean": true,
+      "reply_chars": 1245,
+      "clauses": 15,
+      "clause_0_chars": 30,
+      "first_audio_ms": 565.651,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.101,
+      "max_send_lag_ms": 2.541,
+      "file": "bench/30/gx10-1/t29B-engine-only/t29B-engine-only-attempt03-run03.json"
+    }
+  ]
+}
