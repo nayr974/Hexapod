@@ -1,0 +1,126 @@
+"""`deploy/perception.service`: what task 31 Part A.3 asked the unit to be.
+
+The brief: "the unit: `deploy/perception.service` on gx10-1, after the brain's
+unit, with the same env-file pattern, a `uv` venv, no system Python; started by
+hand for the measurements and `enable`d only in Part E."
+
+Each of those five is one assertion here, plus the two that matter more than the
+shape: the unit must not be able to raise the pull rate past what the Pi was
+measured tolerating, and the key that arms the app-restart POST must ship OFF in
+the committed template. Offline; no systemd, no robot.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+UNIT = REPO_ROOT / "deploy" / "perception.service"
+ENV_EXAMPLE = REPO_ROOT / "deploy" / "perception.env.example"
+BRAIN_UNIT = REPO_ROOT / "deploy" / "brain.service"
+
+
+def directives(text: str, key: str) -> list[str]:
+    return [
+        line.split("=", 1)[1].strip()
+        for line in text.splitlines()
+        if line.startswith(f"{key}=")
+    ]
+
+
+def test_the_unit_ships_and_systemd_would_parse_its_sections():
+    text = UNIT.read_text()
+    for section in ("[Unit]", "[Service]", "[Install]"):
+        assert f"\n{section}\n" in text, section
+
+
+def test_it_is_ordered_after_the_brains_unit_but_does_not_depend_on_it():
+    """After=, never Requires=.
+
+    The fault line's whole purpose is to record a dark camera that nothing else
+    notices; a perception that only runs when the brain is healthy would have
+    been silent through the fourteen-hour fault of 2026-09-11. And perception
+    must never be able to take the brain down.
+    """
+    text = UNIT.read_text()
+    after = " ".join(directives(text, "After"))
+    assert "brain.service" in after
+    assert not directives(text, "Requires")
+    assert not directives(text, "BindsTo")
+    assert not directives(text, "PartOf")
+
+
+def test_it_runs_under_uv_and_never_the_system_python():
+    """CLAUDE.md: "Use `uv` virtual environments ... Never install into the
+    system Python"."""
+    exec_start = directives(UNIT.read_text(), "ExecStart")
+    assert len(exec_start) == 1
+    command = exec_start[0]
+    assert command.startswith("/home/ryan/.local/bin/uv run ")
+    assert command.endswith(" perception-tick")
+    assert "/usr/bin/python" not in command
+    assert "python3" not in command
+
+
+def test_the_decoders_are_a_pinned_overlay_and_not_a_workspace_dependency():
+    """`--with`, so the live brain's .venv and uv.lock are not changed.
+
+    perception/pyproject.toml declares no runtime dependencies for this reason;
+    the extras there name the same wheels, and the two must agree.
+    """
+    command = directives(UNIT.read_text(), "ExecStart")[0]
+    withs = re.findall(r"--with (\S+)", command)
+    assert withs, "the decoders come in as an overlay"
+    names = {w.split("==")[0] for w in withs}
+    assert names == {"nvidia-nvimgcodec-cu13", "opencv-python-headless"}
+    assert all("==" in w for w in withs), "pinned to what was measured"
+
+    pyproject = (REPO_ROOT / "perception" / "pyproject.toml").read_text()
+    assert "dependencies = []" in pyproject
+    for name in names:
+        assert name in pyproject, f"{name} is not named in perception's extras"
+
+
+def test_it_reads_its_env_file_the_way_the_brains_unit_does():
+    unit = UNIT.read_text()
+    files = directives(unit, "EnvironmentFile")
+    assert files == ["-/home/ryan/.config/hexapod/perception.env"]
+    # The same shape as the brain's, outside the repository, optional.
+    brain_files = directives(BRAIN_UNIT.read_text(), "EnvironmentFile")
+    assert brain_files[0].startswith("-/home/ryan/.config/hexapod/")
+    assert ENV_EXAMPLE.is_file()
+
+
+def test_the_committed_template_ships_the_restart_disarmed():
+    """The one key that lets this process change the robot is off by default."""
+    env = ENV_EXAMPLE.read_text()
+    assert "PERCEPTION_ALLOW_APP_RESTART=0" in env
+    assert "PERCEPTION_ALLOW_APP_RESTART=1" not in env
+    assert "PERCEPTION_PULL_HZ=8" in env
+    assert "PERCEPTION_PULL_HZ=15" not in env
+
+
+def test_the_env_example_holds_no_secret():
+    env = ENV_EXAMPLE.read_text()
+    for key in ("TOKEN", "SECRET", "PASSWORD", "API_KEY"):
+        assert key not in env.upper().replace("BRAIN_TOKEN", ""), key
+
+
+def test_the_unit_logs_beside_the_others_and_says_the_directory_must_exist():
+    unit = UNIT.read_text()
+    out = directives(unit, "StandardOutput")
+    err = directives(unit, "StandardError")
+    assert out == ["append:%h/.local/state/hexapod/log/perception.log"]
+    assert err == out
+    assert "ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log" in unit
+
+
+def test_the_unit_records_that_it_is_neither_enabled_nor_started():
+    """Part A.3: "started by hand for the measurements and `enable`d only in
+    Part E"."""
+    unit = UNIT.read_text()
+    assert "NOT ENABLED, NOT STARTED" in unit
+    # `make units-install` copies and enables nothing; the unit says so too.
+    makefile = (REPO_ROOT / "Makefile").read_text()
+    assert "does NOT enable, start, or edit anything" in makefile

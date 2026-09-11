@@ -1,0 +1,189 @@
+# Hexapod perception on gx10-1: the head-camera tick.
+#
+# Task 31 Part A.3 (`docs/tasks/31-head-perception-slice-1.md`): "the unit:
+# `deploy/perception.service` on gx10-1, after the brain's unit, with the same
+# env-file pattern, a `uv` venv, no system Python; started by hand for the
+# measurements and `enable`d only in Part E."
+#
+# ===================== NOT ENABLED, NOT STARTED ==================
+# THIS UNIT HAS NEVER BEEN STARTED AND IS NOT ENABLED. `make units-install`
+# copies it and enables nothing. Part C starts it BY HAND for the latency and
+# cost measurements; Part E enables it, and only if Part C's numbers hold the
+# gate (tick p50 under 97 ms, TTS's first chunk and real-time ratio within task
+# 19's spread, TTFT within 100 ms of results 28's).
+#
+#     systemctl --user start perception      # Part C, by hand
+#     systemctl --user enable perception     # Part E, and not before
+# =================================================================
+#
+# ================== THE ABSOLUTE PATHS ARE THIS BOX'S =============
+# gx10-1's checkout, /home/ryan/Repos/Hexapod, spelled out on the
+# WorkingDirectory and Exec* lines, exactly as deploy/brain.service does and for
+# the same reason: systemd expands no `~`, resolves no relative path, and `%h`
+# only ever reaches the home directory. `make units-install` rewrites that
+# prefix to `$(CURDIR)` in the COPY it installs, so a checkout at another path
+# gets a unit that points at itself. Edit the path here only to move gx10-1's
+# checkout; never edit the installed copy. Pinned by
+# tests/deploy/test_unit_barriers.py, which installs every deploy/*.service into
+# a temp directory from a temp checkout at a DIFFERENT path and reads the result.
+# =================================================================
+#
+# ====================== WHY After=brain.service ==================
+# The brain owns the store file and serves the unix socket every other writer
+# uses (docs/contracts/store.md, Scope). Perception is that socket's only
+# planned client, so it starts after the brain.
+#
+# `After=` and NOT `Requires=`. Two reasons, both deliberate:
+#   * A brain that is down must not stop perception from pulling frames and
+#     writing its fault line. The whole point of the fault line is that on
+#     2026-09-11 the camera was dark about fourteen hours and NOTHING recorded
+#     when the frames stopped -- the Pi writes no log and `journalctl
+#     _PID=<app>` has no entries. A perception that only runs when everything
+#     else is healthy would have been silent through exactly that fault.
+#   * Perception must never be able to take the brain down. `Requires=` binds
+#     in one direction but `BindsTo=`/`PartOf=` chains do not, and the brain is
+#     the thing the robot is.
+# With no socket the tick logs its ledger rows instead and says so on its first
+# line; nothing is dropped and nothing blocks.
+#
+# THE STORE SOCKET DOES NOT EXIST ON THIS BOX YET, and that is recorded rather
+# than fixed here. `BRAIN_STORE_SOCKET` defaults to /run/hexapod/store.sock, the
+# brain skips the socket with a warning when that directory is absent, and
+# `GET /health.store_socket` is null today. deploy/brain.service's own closing
+# note names the two ways out -- `RuntimeDirectory=hexapod` on the BRAIN's unit
+# (which gives /run/user/<uid>/hexapod, not /run/hexapod) or moving the socket
+# under `%t` and changing both units. Either is a change to the brain's unit and
+# a brain restart, and the brain is live on this box serving Ryan from this
+# working tree, so task 31 Part A leaves it alone. Set PERCEPTION_STORE_SOCKET in
+# the env file when it lands.
+# =================================================================
+#
+# ==================== uv, AND WHY --with ==========================
+# No system Python: `uv run` from the repo root, exactly as the brain's unit
+# does, so this process gets the workspace .venv (CLAUDE.md, "Rules for the GX10
+# session").
+#
+# THE TWO DECODERS ARE AN OVERLAY, NOT A WORKSPACE DEPENDENCY. perception's
+# pyproject.toml declares NO runtime dependencies on purpose: the workspace .venv
+# is the one `brain.service` runs from, and `uv run brain` syncs it on every
+# start, so anything added to perception's dependencies would be installed into
+# the live brain's environment at its next restart. `--with` layers an ephemeral
+# environment on top of the project's instead, leaving .venv and uv.lock alone.
+# The versions are pinned to what was measured on 2026-09-11 on this box:
+#
+#   nvidia-nvimgcodec-cu13 0.9.0.20   nvJPEG on the GB10, decode p50 2.148 ms
+#                                     for a 1920x1080 q65 frame, buffer left on
+#                                     the device (STRIDED_DEVICE)
+#   opencv-python-headless 5.0.0.93   the recorded CPU fallback, cv2.imdecode,
+#                                     p50 5.654 ms at 20 threads
+#
+# (bench/31/gx10-1/decode-probe.json and decode-probe-cpu-only.json; the table is
+# in docs/results/31-head-perception-slice-1.md.) If neither wheel resolves the
+# tick still starts: `perception.ingest_head.probe_decoders` falls through to
+# Pillow, which brain/pyproject.toml already carries, and the minute summary
+# says which path it got.
+# =================================================================
+#
+# ================== THE ENVIRONMENT FILE ==========================
+# ~/.config/hexapod/perception.env, OUTSIDE THE REPOSITORY -- the same pattern
+# and the same reason as brain.service's ~/.config/hexapod/brain.env: `.gitignore`
+# holds `.env` and `.env.*`, and neither pattern matches a file under deploy/
+# (`git check-ignore -v deploy/brain.env` exits 1), so a settings file that lives
+# in the repo is a tracked file. Copy deploy/perception.env.example there and
+# edit the copy:
+#
+#     mkdir -p ~/.local/state/hexapod/log ~/.config/hexapod
+#     cp deploy/perception.env.example ~/.config/hexapod/perception.env
+#     chmod 600 ~/.config/hexapod/perception.env
+#     make units-install
+#
+# `-` so a missing file is not a failure: every setting has a default.
+#
+# ONE KEY IN THAT FILE ARMS THE ONLY REQUEST THIS PROCESS MAKES THAT CHANGES THE
+# ROBOT. `PERCEPTION_ALLOW_APP_RESTART=1` is what lets the tick POST
+# /api/apps/restart-current-app after 120 s of continuous 503 with the robot
+# idle. It is off in the .example and it is off unless this file turns it on,
+# which is what keeps the request out of every dev run; a test run cannot issue
+# it at all, whatever the environment says
+# (perception.ingest_head.under_test, and
+# tests/rules/test_perception_ingest.py::test_a_test_run_can_never_issue_the_restart_post).
+# =================================================================
+#
+# ==================== WHERE THIS LOGS =============================
+#     tail -f ~/.local/state/hexapod/log/perception.log
+# systemd's own lines are in `journalctl --user -u perception -f`.
+#
+# THE DIRECTORY MUST ALREADY EXIST: systemd opens the StandardOutput file BEFORE
+# the first ExecStartPre, so the mkdir below cannot create its own log directory
+# and a box where it has never existed dies with `status=209/STDOUT` (measured in
+# task 07 on the TTS unit, hit again on gx10-2 in task 17). `make units-install`
+# creates it. `append:` never truncates and nothing here rotates it.
+# =================================================================
+
+[Unit]
+Description=Hexapod perception: the head-camera tick, its fault line and its per-stage timing
+Documentation=file:///home/ryan/Repos/Hexapod/docs/tasks/31-head-perception-slice-1.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/rules/perception.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/contracts/store.md
+Documentation=file:///home/ryan/Repos/Hexapod/docs/results/15-head-link-direct.md
+After=network.target brain.service
+Wants=network.target
+
+[Service]
+Type=simple
+
+WorkingDirectory=/home/ryan/Repos/Hexapod
+
+ExecStartPre=/bin/mkdir -p %h/.local/state/hexapod/log
+
+EnvironmentFile=-/home/ryan/.config/hexapod/perception.env
+
+# `uv` is not on a non-login PATH, so the absolute path, the same way the
+# Makefile and brain.service resolve it. No flag on the command line on purpose:
+# every setting comes from the EnvironmentFile above, so there is exactly one
+# place to change one.
+ExecStart=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 perception-tick
+
+# SIGTERM is the stop. `perception.tick.main` installs a handler that sets the
+# loop's stop flag, so the loop finishes its tick, writes a final `tick_summary`
+# and a `tick_stopped` row, closes the store socket (an asyncio StoreServer
+# cannot finish `wait_closed()` while a client connection is open) and the HTTP
+# connection, and returns 0. One tick is 125 ms at 8 Hz; 15 s is generous.
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# uv resolves the `--with` overlay on the first start after a cache miss, which
+# is a download. 120 s is far past the 22 MB + 40 MB measured here and is a
+# refusal to start rather than a slow start.
+TimeoutStartSec=120
+
+Restart=on-failure
+RestartSec=10s
+
+# Below the brain (-100) and below the engines. This process holds no weights
+# and no conversation: if the box is out of memory, perception is the right
+# thing to lose, and losing it costs the room model and not the robot.
+OOMScoreAdjust=0
+
+StandardOutput=append:%h/.local/state/hexapod/log/perception.log
+StandardError=append:%h/.local/state/hexapod/log/perception.log
+
+[Install]
+WantedBy=default.target
+
+# ================= WHAT THIS UNIT DOES NOT DO ====================
+# * No readiness barrier. The brain's two ExecStartPre barriers exist because a
+#   brain that starts before its engines answers /health with nothing behind it.
+#   Perception has no such dependency: it pulls from the robot, not from an
+#   engine, and it is deliberately useful while the brain is down (see WHY
+#   After=brain.service). A barrier here would make the fault line stop working
+#   in exactly the conditions it exists to record.
+# * No GPU reservation, no model, no weights. Part A decodes and times; the
+#   detector and the tracker are Part B and their cost is Part C's measurement.
+# * It does NOT raise the pull rate. `PERCEPTION_PULL_HZ` is capped at 8 in code
+#   (perception.ingest_head.MAX_PULL_HZ) and Config.from_env refuses a higher
+#   value, because results 15 E.2 measured the Pi's face inference drifting
+#   57.8 -> 62.8 ms/frame (+8.6 %) at 15 fps and its fresh-frame rate saturating
+#   near 6.8 fps whatever the pull rate. Raising it needs a new measurement,
+#   not an env file.
+# =================================================================

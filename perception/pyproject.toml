@@ -3,7 +3,37 @@ name = "perception"
 version = "0.0.0"
 description = "Ingest (head stream, body depth), faces, tracker, room model, objects, depth, spatial (map frame), gaze, wakes."
 requires-python = ">=3.12,<3.13"
+
+# NO RUNTIME DEPENDENCIES, ON PURPOSE (task 31 Part A).
+#
+# `perception` is a member of the root `uv` workspace, and the workspace .venv
+# is the one `brain.service` runs from -- the brain is live on this box and
+# `uv run brain` syncs that venv on every start, so a dependency added here is
+# installed into a live process's environment at its next restart. The ingest
+# module needs a JPEG decoder and nothing else, and it probes for one at import
+# time instead (`ingest_head.probe_decoders`): nvJPEG through
+# `nvidia.nvimgcodec` or `torchvision`, then `cv2.imdecode`, then Pillow, which
+# `brain/pyproject.toml` already carries. Whichever built is recorded on every
+# minute summary, and a box with none of them still runs the loop, the fetch and
+# the fault line.
+#
+# The deployed unit supplies the decoders as an OVERLAY --
+# `uv run --with nvidia-nvimgcodec-cu13 ...` in `deploy/perception.service` --
+# which leaves the workspace .venv and `uv.lock` untouched. The extras below
+# name the same wheels so the overlay has one place to be read from; `uv sync`
+# does not install an extra unless it is asked for.
 dependencies = []
+
+[project.optional-dependencies]
+# nvJPEG on the GB10. Measured 2026-09-11 on gx10-1: 2.134 ms p50 for a
+# 1920x1080 q65 frame, decoded buffer left on the device (STRIDED_DEVICE).
+gpu = ["nvidia-nvimgcodec-cu13>=0.9,<1"]
+# The CPU fallback the brief names. Measured the same minute, same frame:
+# 3.084 ms p50 at 20 threads.
+cpu = ["opencv-python-headless>=4.10"]
+
+[project.scripts]
+perception-tick = "perception.tick:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -1,0 +1,68 @@
+{
+  "at": "2026-09-11T23:16:57.637Z",
+  "endpoint": "http://192.168.88.2:8765/camera/latest.jpg",
+  "client": "python http.client (HTTP/1.1 request line, Connection: keep-alive)",
+  "requests": [
+    {
+      "attempt": 1,
+      "at": "2026-09-11T23:16:57.637Z",
+      "local_port": 48602,
+      "status": 200,
+      "http_version": "HTTP/1.0",
+      "will_close": true,
+      "connection_header": null,
+      "server": "BaseHTTP/0.6 Python/3.12.12",
+      "etag": "\"6aa488c3-j6495\"",
+      "content_length": "165608",
+      "body_bytes": 165608,
+      "ms": 15.602
+    },
+    {
+      "attempt": 2,
+      "at": "2026-09-11T23:16:57.652Z",
+      "local_port": 48604,
+      "status": 200,
+      "http_version": "HTTP/1.0",
+      "will_close": true,
+      "connection_header": null,
+      "server": "BaseHTTP/0.6 Python/3.12.12",
+      "etag": "\"6aa488c3-j6495\"",
+      "content_length": "165608",
+      "body_bytes": 165608,
+      "ms": 16.57
+    }
+  ],
+  "verdict": {
+    "server_http_version": "HTTP/1.0",
+    "server_banner": "BaseHTTP/0.6 Python/3.12.12",
+    "will_close_after_first": true,
+    "second_request_served": true,
+    "first_local_port": 48602,
+    "second_local_port": 48604,
+    "same_socket": false,
+    "connection_mode": "per-frame"
+  },
+  "conditional_get": {
+    "at": "2026-09-11T23:16:57.669Z",
+    "tries": [
+      {
+        "attempt": 0,
+        "if_none_match": null,
+        "status": 200,
+        "etag": "\"6aa488c3-j6495\"",
+        "body_bytes": 165608,
+        "ms": 13.222
+      },
+      {
+        "attempt": 1,
+        "if_none_match": "\"6aa488c3-j6495\"",
+        "status": 304,
+        "etag": "\"6aa488c3-j6495\"",
+        "body_bytes": 0,
+        "ms": 5.293
+      }
+    ],
+    "saw_304": true,
+    "tries_to_first_304": 1
+  }
+}

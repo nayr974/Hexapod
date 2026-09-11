@@ -1,0 +1,73 @@
+{
+  "versions": {
+    "at": "2026-09-11T23:24:03.425Z",
+    "python": "3.12.14",
+    "machine": "aarch64",
+    "kernel": "6.17.0-1032-nvidia",
+    "driver": "NVIDIA GB10, 580.173.02",
+    "nvcc": "Build cuda_13.0.r13.0/compiler.36424714_0",
+    "uv": "uv 0.12.9 (aarch64-unknown-linux-gnu)"
+  },
+  "frame": {
+    "file": "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/probe-frame.jpg",
+    "bytes": 203095
+  },
+  "backends": [
+    {
+      "backend": "nvimgcodec",
+      "attempts": [
+        "nvimgcodec: ModuleNotFoundError: No module named 'nvidia'",
+        "PERCEPTION_DECODER=nvimgcodec did not build"
+      ],
+      "built": false
+    },
+    {
+      "backend": "torchvision",
+      "attempts": [
+        "torchvision: ModuleNotFoundError: No module named 'torch'",
+        "PERCEPTION_DECODER=torchvision did not build"
+      ],
+      "built": false
+    },
+    {
+      "backend": "cv2",
+      "attempts": [
+        "cv2: ok (5.0.0)"
+      ],
+      "built": true,
+      "info": {
+        "name": "cv2",
+        "device": "cpu",
+        "version": "5.0.0",
+        "detail": "cv2.imdecode, 20 threads"
+      },
+      "decode_ms": {
+        "p50": 5.654,
+        "p95": 5.841,
+        "max": 5.954,
+        "mean": 5.663,
+        "n": 50
+      }
+    },
+    {
+      "backend": "pillow",
+      "attempts": [
+        "pillow: ok (12.3.0)"
+      ],
+      "built": true,
+      "info": {
+        "name": "pillow",
+        "device": "cpu",
+        "version": "12.3.0",
+        "detail": "PIL.Image.open + load"
+      },
+      "decode_ms": {
+        "p50": 3.192,
+        "p95": 3.218,
+        "max": 3.319,
+        "mean": 3.198,
+        "n": 50
+      }
+    }
+  ]
+}

@@ -1,0 +1,1259 @@
+"""Head-camera ingest: the JPEG pull off the Pi, and the fault line under it.
+
+Task 31 Part A.1 (`docs/tasks/31-head-perception-slice-1.md`), built against
+`docs/rules/perception.md` section 10 ("Ingest as it exists") and caveat 8.
+
+WHAT THE ROBOT SERVES. One HTTP GET, `http://192.168.88.2:8765/camera/latest.jpg`,
+off the Pi app's debug API: a hardware-encoded 1920x1080 JPEG at quality 65 from
+the GStreamer tee's `v4l2video31jpegenc` branch (rules 10, "What the robot
+serves"). There is no stream, no RTSP and no H.264; polling is the whole
+interface. `docs/results/15-head-link-direct.md` E.2 measured what the branch can
+actually give: **the fresh-frame rate saturates near 6.8 fps whatever the pull
+rate** -- 15 requests a second returned 15.01 responses a second and only 6.76
+distinct ETags -- so the default pull rate here is 8 Hz and `MAX_PULL_HZ` is 8.
+That ceiling is not a style preference: the same table shows the Pi's own face
+inference drifting 57.8 -> 62.8 ms per frame (+8.6 %) as the pull rate went to
+15, which is the only sign in the whole record that the pull is felt at all.
+`Config.from_env` refuses a higher rate rather than letting an env file quietly
+lean on Ryan's robot.
+
+THE CONNECTION IS PER FRAME, AND IT WAS MEASURED, NOT ASSUMED.
+`bench/31/gx10-1/http_persistence_probe.py` asked the endpoint for HTTP/1.1
+keep-alive and read back the local TCP port of each request's socket:
+
+    HTTP/1.0, Server: BaseHTTP/0.6 Python/3.12.12, will_close=true,
+    request 1 local port 48602, request 2 local port 48604  -> two connections
+
+(`bench/31/gx10-1/http-persistence.json`, 2026-09-11T23:16:57Z.) `http.client`
+re-opens a closed connection transparently, so "the second request was served"
+proves nothing; the port pair is what settles it. `HeadFetcher` therefore opens
+one connection per frame, records that it measured this rather than assumed it
+(`HeadFetcher.connection_evidence`), and **re-probes on the first response of
+every run**: if a future Pi patch serves HTTP/1.1 the fetcher keeps the socket.
+
+CONDITIONAL GET. The ETag is salted per boot and carries the encoder's capture
+sequence, `"<salt>-j<seq>"` (rules 10, "Conditional GET"; RRRobot
+`debug_api.py:227-241`). Every request after the first carries `If-None-Match`,
+so a stale frame comes back 304 with no body and is never decoded twice. Same
+probe, same minute: a 200 was 165,608 bytes in 13.2 ms, the 304 behind it was
+0 bytes in 5.3 ms.
+
+THE FAULT LINE IS THE POINT OF THIS MODULE. `docs/rules/perception.md` caveat 8:
+"A 304 streak looks like presence." In the old service the unchanged branch
+returned early -- tracks untouched, room model not ticked -- and `camera_ok`
+counted only fetch *failures*, so a camera frozen on one frame kept everyone
+present forever. On 2026-09-11 the camera was dark about fourteen hours while
+the app reported `running, error: null`, and **the Pi writes no log**
+(`journalctl _PID=<app>` has no entries), so nothing on the robot records when
+frames stop. `CameraHealth` below is the only thing that will ever date the next
+occurrence, and it distinguishes the two faults the old one merged:
+
+    dark    -- HTTP 503 "no camera frame available": no frame at all.
+    frozen  -- HTTP 200/304 underneath, but the encoder's sequence has not
+               advanced for FROZEN_AFTER_S. A healthy socket serving one dead
+               frame. This is caveat 8's fault and it had no name before.
+
+Both are exported as a *state* on every tick (`FrameSlot.camera`), not merely as
+a log row, because a frozen frame must age tracks exactly as no frame does --
+which is the early return the old service took and the reason the freeze was
+invisible. `tick.py` calls every stage on every tick; Part B's tracker reads
+`FrameSlot.fresh` and `FrameSlot.age_s` and ages on both faults.
+
+DECODE. `probe_decoders()` tries nvJPEG on the GPU first and falls back to the
+CPU, and whichever it gets is recorded with its version and its measured cost
+(`bench/31/gx10-1/decode_probe.py`, and the table in the results file). No
+decoder is a hard dependency of this package: the brain's `uv` workspace venv is
+live and shared, so the unit supplies them with `uv run --with` instead (see
+`deploy/perception.service`). A box with neither binding still runs the loop,
+the fetch and the fault line, and says so.
+
+THE RESTART PATH, AND THE GATE ON IT. After `RESTART_AFTER_DARK_S` of continuous
+503 **and** the robot idle, the tick asks the Reachy daemon to restart the app --
+the same `POST :8000/api/apps/restart-current-app` that closed the fourteen-hour
+hole by hand in 51 s (`docs/results/30-voice-gateway-morning-faults.md`, 23:02:42Z)
+-- once, records it, and does not ask again for an hour. **A dev or test run
+cannot issue that POST.** `restart_block_reason()` is checked immediately before
+the request, and being under pytest blocks it unconditionally: no environment
+variable lifts that, so a test cannot arm it even deliberately. Outside a test
+the arming env var must be set, and it is set in the deployed unit's env file and
+nowhere else. Pinned by
+`tests/rules/test_perception_ingest.py::test_a_test_run_can_never_issue_the_restart_post`.
+"""
+
+from __future__ import annotations
+
+import base64
+import datetime as _dt
+import http.client
+import importlib
+import logging
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+log = logging.getLogger(__name__)
+
+# ----------------------------------------------------------------- constants
+
+#: The head link. `docs/results/15-head-link-direct.md` D.1: gx10-1 is
+#: 192.168.88.1/24 on `enP7s7`, the robot's eth1 is 192.168.88.2/24.
+DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"
+
+#: The reachy-mini-daemon, on the same link. `body/deploy/daemon_api.py` uses
+#: port 8000 and the same route family; this is the one route that acts.
+DEFAULT_DAEMON_BASE = "http://192.168.88.2:8000"
+RESTART_ROUTE = "/api/apps/restart-current-app"
+
+#: Start at 8 Hz. Results 15 E.2: the fresh-frame rate saturates near 6.8 fps
+#: whatever the pull rate, and 15 fps moved the Pi's face inference +8.6 %.
+DEFAULT_PULL_HZ = 8.0
+#: The ceiling a config may not cross without a measurement saying it may.
+MAX_PULL_HZ = 8.0
+
+#: Per-request timeout. Results 15 E.2 saw RTT p50 21 ms and one 1.04 s outlier
+#: in 1,800 requests on this link; 3 s is RRRobot's own figure (rules 10,
+#: "Fetch pipeline": "3 s per-request timeout") and is far past the tail.
+DEFAULT_TIMEOUT_S = 3.0
+
+#: How long without a NEW frame before the camera is called frozen. Re-derived,
+#: not carried: RRRobot's `camera_ok` was `dark_s < 15` counting fetch FAILURES
+#: only (rules 10, "Camera health"), which is exactly the blindness caveat 8
+#: describes. The same 15 s horizon is applied here to "no new frame" rather
+#: than "no response", so `camera_ok` means what its readers always assumed it
+#: meant: a new frame within 15 s.
+FROZEN_AFTER_S = 15.0
+
+#: How long the camera may be dark before `camera_ok` goes false. Same horizon,
+#: same reason.
+DARK_AFTER_S = 15.0
+
+#: The brief: "report it to the ledger every 10 s".
+FAULT_REPORT_EVERY_S = 10.0
+
+#: The brief: "After 120 s of continuous 503 AND the robot idle ... request the
+#: daemon's restart once ... and do not request again for an hour."
+RESTART_AFTER_DARK_S = 120.0
+RESTART_COOLDOWN_S = 3600.0
+
+#: The env var that arms the restart POST outside a test. Off unless the
+#: deployed unit's env file sets it; see `deploy/perception.service`.
+ARM_ENV = "PERCEPTION_ALLOW_APP_RESTART"
+
+#: `ledger.source`. Verified against the live schema, not assumed: the value is
+#: in `brain/src/brain/store/schema.sql`'s CHECK since migration 0001 and is
+#: re-declared by `brain/src/brain/store/migrations/0005_ledger_sources.sql:107`.
+#: The column is CHECK-constrained, so a wrong value is an IntegrityError at the
+#: insert and not a typo that survives in the store.
+LEDGER_SOURCE = "perception"
+
+
+def utcnow() -> str:
+    """The store contract's timestamp: UTC ISO 8601 with milliseconds."""
+    return _dt.datetime.now(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _iso(epoch: float | None) -> str | None:
+    if epoch is None:
+        return None
+    return (
+        _dt.datetime.fromtimestamp(epoch, _dt.UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def _env_flag(name: str, default: bool = False) -> bool:
+    raw = os.environ.get(name)
+    if raw is None:
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
+# ------------------------------------------------------------------- config
+
+
+@dataclass(frozen=True)
+class Config:
+    """Everything tunable, from the environment, with the brief's defaults."""
+
+    camera_url: str = DEFAULT_CAMERA_URL
+    daemon_base: str = DEFAULT_DAEMON_BASE
+    pull_hz: float = DEFAULT_PULL_HZ
+    timeout_s: float = DEFAULT_TIMEOUT_S
+    frozen_after_s: float = FROZEN_AFTER_S
+    dark_after_s: float = DARK_AFTER_S
+    fault_report_every_s: float = FAULT_REPORT_EVERY_S
+    restart_after_dark_s: float = RESTART_AFTER_DARK_S
+    restart_cooldown_s: float = RESTART_COOLDOWN_S
+    decoder: str = "auto"
+
+    @property
+    def period_s(self) -> float:
+        return 1.0 / self.pull_hz
+
+    @classmethod
+    def from_env(cls, env: dict[str, str] | None = None) -> Config:
+        e = os.environ if env is None else env
+
+        def f(name: str, default: float) -> float:
+            raw = e.get(name)
+            return default if raw is None or not raw.strip() else float(raw)
+
+        hz = f("PERCEPTION_PULL_HZ", DEFAULT_PULL_HZ)
+        if hz > MAX_PULL_HZ:
+            raise ValueError(
+                f"PERCEPTION_PULL_HZ={hz} exceeds MAX_PULL_HZ={MAX_PULL_HZ}. "
+                "The pull rate never goes above what docs/results/15-head-link-direct.md "
+                "E.2 measured the Pi tolerating (15 fps moved its face inference "
+                "57.8 -> 62.8 ms, +8.6 %), and the fresh-frame rate saturates near "
+                "6.8 fps anyway. Raise MAX_PULL_HZ only with a new measurement."
+            )
+        if hz <= 0:
+            raise ValueError(f"PERCEPTION_PULL_HZ={hz} must be positive")
+        return cls(
+            camera_url=e.get("PERCEPTION_CAMERA_URL", DEFAULT_CAMERA_URL),
+            daemon_base=e.get("PERCEPTION_DAEMON_BASE", DEFAULT_DAEMON_BASE),
+            pull_hz=hz,
+            timeout_s=f("PERCEPTION_HTTP_TIMEOUT_S", DEFAULT_TIMEOUT_S),
+            frozen_after_s=f("PERCEPTION_FROZEN_AFTER_S", FROZEN_AFTER_S),
+            dark_after_s=f("PERCEPTION_DARK_AFTER_S", DARK_AFTER_S),
+            fault_report_every_s=f("PERCEPTION_FAULT_REPORT_EVERY_S", FAULT_REPORT_EVERY_S),
+            restart_after_dark_s=f("PERCEPTION_RESTART_AFTER_DARK_S", RESTART_AFTER_DARK_S),
+            restart_cooldown_s=f("PERCEPTION_RESTART_COOLDOWN_S", RESTART_COOLDOWN_S),
+            decoder=e.get("PERCEPTION_DECODER", "auto"),
+        )
+
+
+# ------------------------------------------------------------------- decode
+
+
+@dataclass(frozen=True)
+class DecoderInfo:
+    """Which decode path built, and what it is. Recorded, never guessed."""
+
+    name: str           # "nvimgcodec" | "torchvision" | "cv2" | "pillow" | "none"
+    device: str         # "gpu" | "cpu" | "-"
+    version: str
+    detail: str = ""
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "device": self.device, "version": self.version,
+                "detail": self.detail}
+
+
+class Decoder(Protocol):
+    info: DecoderInfo
+
+    def decode(self, payload: bytes) -> Any:
+        """Return a decoded image handle. Shape is the backend's own."""
+
+
+class _NvImgCodecDecoder:
+    """nvJPEG through NVIDIA's own binding. The decoded frame stays on device.
+
+    `nvidia.nvimgcodec` (pip `nvidia-nvimgcodec-cu13`) is the official nvJPEG
+    wrapper; `Decoder.decode` returns an image whose `buffer_kind` is
+    `STRIDED_DEVICE`, so Part B's detector gets a CUDA buffer with no host round
+    trip. The nvJPEG2000 and nvTIFF extension warnings it prints on import are
+    for codecs this path never uses (baseline JPEG only) and are harmless.
+    """
+
+    def __init__(self) -> None:
+        mod = importlib.import_module("nvidia.nvimgcodec")
+        self._dec = mod.Decoder()
+        self.info = DecoderInfo(
+            name="nvimgcodec",
+            device="gpu",
+            version=getattr(mod, "__version__", "?"),
+            detail="nvJPEG; decoded buffer stays on the device (STRIDED_DEVICE)",
+        )
+
+    def decode(self, payload: bytes) -> Any:
+        return self._dec.decode(payload)
+
+
+class _TorchvisionDecoder:
+    """nvJPEG through torchvision's `decode_jpeg(device="cuda")`.
+
+    The second GPU binding tried, because torchvision is a much heavier
+    dependency than nvimgcodec for the same nvJPEG call.
+    """
+
+    def __init__(self) -> None:
+        torch = importlib.import_module("torch")
+        tvio = importlib.import_module("torchvision.io")
+        if not torch.cuda.is_available():
+            raise RuntimeError("torch.cuda.is_available() is False")
+        self._torch = torch
+        self._decode = tvio.decode_jpeg
+        tv = importlib.import_module("torchvision")
+        self.info = DecoderInfo(
+            name="torchvision",
+            device="gpu",
+            version=f"torchvision {tv.__version__} / torch {torch.__version__}",
+            detail="nvJPEG via torchvision.io.decode_jpeg(device='cuda')",
+        )
+
+    def decode(self, payload: bytes) -> Any:
+        buf = self._torch.frombuffer(bytearray(payload), dtype=self._torch.uint8)
+        return self._decode(buf, device="cuda")
+
+
+class _Cv2Decoder:
+    """The recorded CPU fallback the brief names: `cv2.imdecode`.
+
+    NOTE FOR THE MEASUREMENTS. OpenCV takes every core it is given
+    (`cv2.getNumThreads()` is 20 on this box), and this loop runs beside Tier A
+    and the TTS engine. `PERCEPTION_CV2_THREADS` caps it; the cost of both
+    settings is in the results file.
+    """
+
+    def __init__(self) -> None:
+        cv2 = importlib.import_module("cv2")
+        np = importlib.import_module("numpy")
+        threads = os.environ.get("PERCEPTION_CV2_THREADS", "").strip()
+        if threads:
+            cv2.setNumThreads(int(threads))
+        self._cv2 = cv2
+        self._np = np
+        self.info = DecoderInfo(
+            name="cv2",
+            device="cpu",
+            version=cv2.__version__,
+            detail=f"cv2.imdecode, {cv2.getNumThreads()} threads",
+        )
+
+    def decode(self, payload: bytes) -> Any:
+        buf = self._np.frombuffer(payload, dtype=self._np.uint8)
+        return self._cv2.imdecode(buf, self._cv2.IMREAD_COLOR)
+
+
+class _PillowDecoder:
+    """Last resort, and the one binding this repo already depends on.
+
+    `brain/pyproject.toml` carries `pillow>=11.0` for the camera tool's
+    downscale, so a box with neither nvimgcodec nor OpenCV still decodes.
+    Results 15 E.2 measured this path at 3.9-5.2 ms p50 on the same frames.
+    """
+
+    def __init__(self) -> None:
+        PIL = importlib.import_module("PIL")
+        self._Image = importlib.import_module("PIL.Image")
+        self._io = importlib.import_module("io")
+        self.info = DecoderInfo(
+            name="pillow",
+            device="cpu",
+            version=getattr(PIL, "__version__", "?"),
+            detail="PIL.Image.open + load",
+        )
+
+    def decode(self, payload: bytes) -> Any:
+        img = self._Image.open(self._io.BytesIO(payload))
+        img.load()
+        return img
+
+
+#: A 16x16 baseline JPEG, 630 bytes, used once at start to pay the decoder's
+#: first-call cost outside the loop. The GPU path's first `decode()` creates the
+#: CUDA context: measured 547.6 ms on gx10-1 on 2026-09-11, against a 4.0 ms p50
+#: for every call after it. Without this warm-up that half-second lands on the
+#: first tick, and it lands in Part C's p95 and max columns.
+WARMUP_JPEG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkz"
+    "ODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2Nj"
+    "Y2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAQABADASIA"
+    "AhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQA"
+    "AAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3"
+    "ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWm"
+    "p6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEA"
+    "AwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSEx"
+    "BhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElK"
+    "U1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3"
+    "uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDg6KKK"
+    "AP/Z"
+)
+
+
+class _NullDecoder:
+    """No binding built. The loop, the fetch and the fault line still run.
+
+    This is a recorded outcome, not a silent one: `DecoderInfo.detail` carries
+    every binding that was tried and why each failed, and `tick.py` puts it on
+    the minute summary.
+    """
+
+    def __init__(self, tried: list[str]) -> None:
+        self.info = DecoderInfo(
+            name="none", device="-", version="-",
+            detail="no decode binding built: " + "; ".join(tried),
+        )
+
+    def decode(self, payload: bytes) -> Any:
+        return None
+
+
+#: Tried in this order: GPU first, then the CPU fallback the brief names, then
+#: the binding the repo already has. `PERCEPTION_DECODER` forces one.
+DECODER_ORDER: tuple[tuple[str, Callable[[], Any]], ...] = (
+    ("nvimgcodec", _NvImgCodecDecoder),
+    ("torchvision", _TorchvisionDecoder),
+    ("cv2", _Cv2Decoder),
+    ("pillow", _PillowDecoder),
+)
+
+
+def probe_decoders(prefer: str = "auto") -> tuple[Decoder, list[str]]:
+    """Build the first decoder that imports. Returns it and the attempt log.
+
+    Every failure is kept with its exception text, because "no GPU binding
+    built" is a result the brief asks to be recorded with what was tried.
+    """
+    tried: list[str] = []
+    for name, factory in DECODER_ORDER:
+        if prefer not in ("auto", name):
+            continue
+        try:
+            dec = factory()
+        except Exception as exc:  # noqa: BLE001 -- a binding that will not build IS the record
+            tried.append(f"{name}: {type(exc).__name__}: {exc}")
+            continue
+        tried.append(f"{name}: ok ({dec.info.version})")
+        return dec, tried
+    if prefer not in ("auto", "none"):
+        tried.append(f"PERCEPTION_DECODER={prefer} did not build")
+    return _NullDecoder(tried), tried
+
+
+# -------------------------------------------------------------------- fetch
+
+
+#: The four things one request can be. `dark` is HTTP 503 ("no camera frame
+#: available"), which is a fault and not silence; `error` is the transport
+#: (the link, a timeout), which results 15 keeps as its own row and never
+#: merges with a 503.
+FRESH, UNCHANGED, DARK, ERROR = "fresh", "unchanged", "dark", "error"
+
+
+@dataclass
+class FetchResult:
+    kind: str
+    status: int | None = None
+    etag: str | None = None
+    seq: int | None = None
+    salt: str | None = None
+    payload: bytes | None = None
+    fetch_ms: float = 0.0
+    recv_ts: str = ""
+    recv_monotonic: float = 0.0
+    error: str | None = None
+    http_version: str | None = None
+    connection_reused: bool = False
+
+
+def parse_etag(etag: str | None) -> tuple[str | None, int | None]:
+    """`"<salt>-j<seq>"` -> (salt, seq). Rules 10, "Conditional GET".
+
+    The salt is per boot of the Pi app, so a salt change is the app having
+    restarted underneath us; the sequence is the hardware encoder's capture
+    counter and is what makes a *frozen* camera detectable at all.
+    """
+    if not etag:
+        return None, None
+    raw = etag.strip().strip('"')
+    if "-j" not in raw:
+        return raw or None, None
+    salt, _, tail = raw.rpartition("-j")
+    try:
+        return (salt or None), int(tail)
+    except ValueError:
+        return (salt or None), None
+
+
+class HeadFetcher:
+    """One conditional GET per tick, on the connection mode the Pi allows.
+
+    The mode is re-probed on the first response of every run rather than
+    hard-coded, so this keeps working if the Pi's `BaseHTTPServer` is ever
+    replaced with something that speaks HTTP/1.1.
+    """
+
+    def __init__(self, config: Config) -> None:
+        self._cfg = config
+        host, port, path = _split_url(config.camera_url)
+        self._host, self._port, self._path = host, port, path
+        self._conn: http.client.HTTPConnection | None = None
+        self._last_etag: str | None = None
+        self._persistent: bool | None = None
+        self._evidence: dict[str, Any] = {"probed": False}
+
+    # ---- what the endpoint turned out to allow -----------------------------
+
+    @property
+    def connection_mode(self) -> str:
+        """`persistent`, `per-frame`, or `unprobed` before the first response."""
+        if self._persistent is None:
+            return "unprobed"
+        return "persistent" if self._persistent else "per-frame"
+
+    @property
+    def connection_evidence(self) -> dict[str, Any]:
+        return dict(self._evidence)
+
+    @property
+    def last_etag(self) -> str | None:
+        return self._last_etag
+
+    # ---- the request -------------------------------------------------------
+
+    def fetch(self) -> FetchResult:
+        t0 = time.perf_counter()
+        recv_mono = time.monotonic()
+        reused = self._conn is not None
+        try:
+            if self._conn is None:
+                self._conn = http.client.HTTPConnection(
+                    self._host, self._port, timeout=self._cfg.timeout_s
+                )
+            headers = {"Accept": "image/jpeg", "Connection": "keep-alive"}
+            if self._last_etag:
+                headers["If-None-Match"] = self._last_etag
+            self._conn.request("GET", self._path, headers=headers)
+            local_port = self._conn.sock.getsockname()[1] if self._conn.sock else None
+            resp = self._conn.getresponse()
+            body = resp.read()
+        except Exception as exc:  # noqa: BLE001 -- a failed pull is a result
+            self._drop()
+            return FetchResult(
+                kind=ERROR,
+                error=f"{type(exc).__name__}: {exc}",
+                fetch_ms=(time.perf_counter() - t0) * 1000.0,
+                recv_ts=utcnow(),
+                recv_monotonic=recv_mono,
+                connection_reused=reused,
+            )
+
+        self._note_connection(resp, local_port)
+        if resp.will_close or not self._persistent:
+            self._drop()
+
+        version = f"HTTP/{resp.version // 10}.{resp.version % 10}"
+        ms = (time.perf_counter() - t0) * 1000.0
+        result = FetchResult(
+            status=resp.status,
+            fetch_ms=ms,
+            recv_ts=utcnow(),
+            recv_monotonic=recv_mono,
+            http_version=version,
+            connection_reused=reused and self._persistent is True,
+            kind=ERROR,
+        )
+
+        if resp.status == 304:
+            result.kind = UNCHANGED
+            result.etag = self._last_etag
+            result.salt, result.seq = parse_etag(self._last_etag)
+            return result
+        if resp.status == 503:
+            # "no camera frame available" -- the app is up, the pipeline is not.
+            result.kind = DARK
+            return result
+        if resp.status != 200:
+            result.error = f"HTTP {resp.status}"
+            return result
+
+        etag = resp.headers.get("ETag")
+        result.etag = etag
+        result.salt, result.seq = parse_etag(etag)
+        result.payload = body
+        # A byte-identical repeat with no ETag change is unchanged, the same
+        # bargain RRRobot made (rules 10, "Fetch pipeline"). With an ETag the
+        # comparison is the ETag's, which is cheaper and is the encoder's own
+        # opinion about whether this is a new capture.
+        if etag and etag == self._last_etag:
+            result.kind = UNCHANGED
+        else:
+            result.kind = FRESH
+            self._last_etag = etag or self._last_etag
+        return result
+
+    def close(self) -> None:
+        self._drop()
+
+    # ---- internals ---------------------------------------------------------
+
+    def _note_connection(self, resp: http.client.HTTPResponse, local_port: int | None) -> None:
+        if self._evidence.get("probed"):
+            if local_port is not None:
+                seen = self._evidence.setdefault("local_ports", [])
+                if len(seen) < 8 and local_port not in seen:
+                    seen.append(local_port)
+            return
+        persistent = resp.version >= 11 and not resp.will_close
+        self._persistent = persistent
+        self._evidence = {
+            "probed": True,
+            "at": utcnow(),
+            "http_version": f"HTTP/{resp.version // 10}.{resp.version % 10}",
+            "server": resp.headers.get("Server"),
+            "will_close": bool(resp.will_close),
+            "connection_header": resp.headers.get("Connection"),
+            "mode": "persistent" if persistent else "per-frame",
+            "local_ports": [local_port] if local_port is not None else [],
+            "note": (
+                "asked for HTTP/1.1 keep-alive; the endpoint's own response decides. "
+                "See bench/31/gx10-1/http-persistence.json for the standalone probe."
+            ),
+        }
+        log.info(
+            "head camera: %s connection (%s, Server: %s, will_close=%s)",
+            self._evidence["mode"], self._evidence["http_version"],
+            self._evidence["server"], self._evidence["will_close"],
+        )
+
+    def _drop(self) -> None:
+        if self._conn is not None:
+            try:
+                self._conn.close()
+            except Exception:  # noqa: BLE001
+                pass
+            self._conn = None
+
+
+def _split_url(url: str) -> tuple[str, int, str]:
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(url)
+    if parts.scheme != "http":
+        raise ValueError(f"only http is supported for the camera pull, got {parts.scheme!r}")
+    path = parts.path or "/"
+    if parts.query:
+        path += "?" + parts.query
+    return parts.hostname or "", parts.port or 80, path
+
+
+# -------------------------------------------------------------------- frames
+
+
+@dataclass
+class Frame:
+    """One decoded frame. The brief: the Pi's ETag, the receive and decode time."""
+
+    etag: str | None
+    seq: int | None
+    salt: str | None
+    recv_ts: str                 # UTC ISO 8601 ms, when the body finished arriving
+    recv_monotonic: float        # the same instant on the monotonic clock
+    fetch_ms: float
+    decode_ms: float
+    bytes_len: int
+    image: Any = None
+    decoder: str = "none"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "etag": self.etag, "seq": self.seq, "recv_ts": self.recv_ts,
+            "fetch_ms": round(self.fetch_ms, 3), "decode_ms": round(self.decode_ms, 3),
+            "bytes": self.bytes_len, "decoder": self.decoder,
+        }
+
+
+#: The camera's four states, in the order of how bad they are.
+CAMERA_OK, CAMERA_FROZEN, CAMERA_DARK, CAMERA_ERROR = "ok", "frozen", "dark", "error"
+
+
+@dataclass
+class FrameSlot:
+    """What the tick hands every stage, every tick, fault or no fault.
+
+    THIS IS CAVEAT 8'S FIX AND IT IS A STATE, NOT A LOG ROW. The old service
+    early-returned on 304 and never aged a track, so a camera frozen on one
+    frame kept everyone present. Here every stage is called on every tick with
+    `fresh=False` and a real `age_s`, so Part B's tracker ages a frozen camera
+    exactly as it ages a dark one.
+    """
+
+    frame: Frame | None          # the last DECODED frame, fresh or not
+    fresh: bool                  # a new ETag arrived and was decoded THIS tick
+    age_s: float                 # seconds since the last fresh frame; inf if never
+    camera: str                  # ok | frozen | dark | error
+    camera_ok: bool
+    dark_s: float
+    frozen_s: float
+
+
+# --------------------------------------------------------------- the fault line
+
+
+@dataclass
+class Fault:
+    """A fault the tick should report. `state` is the ledger row's `state`."""
+
+    state: str
+    since: float                 # monotonic
+    since_ts: str                # UTC ISO 8601
+    seconds: float
+    detail: dict[str, Any] = field(default_factory=dict)
+
+
+class CameraHealth:
+    """Dark, frozen, or fine -- and the ledger cadence for saying so.
+
+    Two fault lines, never merged, because they have different causes and
+    different fixes:
+
+      * **dark** -- HTTP 503. The app is answering and has no frame. This is
+        the fourteen-hour fault of 2026-09-11, and it is what the daemon's
+        `restart-current-app` fixes.
+      * **frozen** -- 200/304 with the encoder's sequence standing still for
+        `frozen_after_s`. Caveat 8's fault: a healthy socket serving one dead
+        frame. A restart is NOT automatically the fix here and this class does
+        not ask for one.
+
+    `error` (the transport: the link, a timeout) is a third row and is never
+    merged with a 503 -- `docs/tasks/31-head-perception-slice-1.md`: "exit 28,
+    the link; a 503 is the camera; two rows, never merged".
+    """
+
+    def __init__(self, config: Config, *, clock: Callable[[], float] = time.monotonic) -> None:
+        self._cfg = config
+        self._clock = clock
+        self.last_fresh_mono: float | None = None
+        self.last_fresh_ts: str | None = None
+        self.last_fresh_etag: str | None = None
+        self.last_fresh_seq: int | None = None
+        self._dark_since: float | None = None
+        self._error_since: float | None = None
+        self._state: str = CAMERA_OK
+        self._fault_since: float | None = None
+        self._fault_since_ts: str | None = None
+        self._last_report: float | None = None
+        self._consecutive = 0
+        self._last_status: int | None = None
+        self._last_error: str | None = None
+
+    # ---- reading -----------------------------------------------------------
+
+    @property
+    def state(self) -> str:
+        return self._state
+
+    @property
+    def dark_s(self) -> float:
+        if self._dark_since is None:
+            return 0.0
+        return max(0.0, self._clock() - self._dark_since)
+
+    @property
+    def frozen_s(self) -> float:
+        """Seconds since the last NEW frame. 0 before the first frame ever."""
+        if self.last_fresh_mono is None:
+            return 0.0
+        return max(0.0, self._clock() - self.last_fresh_mono)
+
+    @property
+    def age_s(self) -> float:
+        if self.last_fresh_mono is None:
+            return float("inf")
+        return max(0.0, self._clock() - self.last_fresh_mono)
+
+    @property
+    def camera_ok(self) -> bool:
+        """`state.room_now.camera_ok`, and it means what its readers assumed.
+
+        Rules 13: the brain's gate reads `camera_ok` off `state.room_now`.
+        RRRobot computed it as `dark_s < 15` over fetch failures alone, which
+        is caveat 8's blindness. Here it is false for a dark camera AND for a
+        frozen one, on the same 15 s horizon: a new frame within 15 s.
+        """
+        return self._state == CAMERA_OK
+
+    # ---- writing -----------------------------------------------------------
+
+    def observe(self, result: FetchResult) -> None:
+        now = self._clock()
+        if result.kind == FRESH:
+            self.last_fresh_mono = now
+            self.last_fresh_ts = result.recv_ts
+            self.last_fresh_etag = result.etag
+            self.last_fresh_seq = result.seq
+            self._dark_since = None
+            self._error_since = None
+            self._consecutive = 0
+        elif result.kind == DARK:
+            if self._dark_since is None:
+                self._dark_since = now
+            self._error_since = None
+            self._consecutive += 1
+            self._last_status = result.status
+        elif result.kind == ERROR:
+            if self._error_since is None:
+                self._error_since = now
+            self._dark_since = None
+            self._consecutive += 1
+            self._last_error = result.error
+            self._last_status = result.status
+        else:  # UNCHANGED: the socket is healthy; only the encoder is silent.
+            self._dark_since = None
+            self._error_since = None
+            self._consecutive = 0
+        self._recompute(now)
+
+    def _recompute(self, now: float) -> None:
+        """Pick the state. Dark beats error beats frozen; anything else is ok.
+
+        Each fault needs its own window to have elapsed: a single 503 between
+        good frames is a hiccup, not a dark camera, and the same 15 s horizon
+        RRRobot used for `camera_ok` is the grace for all three.
+
+        **Frozen requires that nothing else is wrong.** A camera going dark
+        also stops producing new frames, so without this a dark camera would
+        be called frozen for the one tick between the two windows elapsing --
+        a fault row naming the wrong fault, which is exactly the confusion this
+        class exists to end. Frozen means a healthy 200/304 underneath and
+        only the encoder standing still.
+        """
+        state, since = CAMERA_OK, None
+        if self._dark_since is not None and (now - self._dark_since) >= self._cfg.dark_after_s:
+            state, since = CAMERA_DARK, self._dark_since
+        elif self._error_since is not None and (now - self._error_since) >= self._cfg.dark_after_s:
+            state, since = CAMERA_ERROR, self._error_since
+        elif (
+            self.last_fresh_mono is not None
+            and self._dark_since is None
+            and self._error_since is None
+            and (now - self.last_fresh_mono) >= self._cfg.frozen_after_s
+        ):
+            # A 304 streak with a healthy 200 underneath is a FROZEN camera and
+            # is not the same fault as a dark one (caveat 8).
+            state, since = CAMERA_FROZEN, self.last_fresh_mono
+        if state == self._state:
+            return
+        self._state = state
+        self._fault_since = since
+        self._fault_since_ts = None if since is None else _iso(time.time() - (now - since))
+        self._last_report = None
+
+    # ---- the ledger cadence ------------------------------------------------
+
+    def due_report(self) -> Fault | None:
+        """The fault to report now, or None. Every `fault_report_every_s`.
+
+        Returns a row the first time a fault is seen and then once per cadence
+        while it lasts; nothing at all while the camera is fine.
+        """
+        if self._state == CAMERA_OK:
+            return None
+        now = self._clock()
+        if self._last_report is not None and (now - self._last_report) < (
+            self._cfg.fault_report_every_s
+        ):
+            return None
+        self._last_report = now
+        since = self._fault_since if self._fault_since is not None else now
+        return Fault(
+            state=self._state,
+            since=since,
+            since_ts=self._fault_since_ts or utcnow(),
+            seconds=max(0.0, now - since),
+            detail={
+                "dark_s": round(self.dark_s, 3),
+                "frozen_s": round(self.frozen_s, 3),
+                "last_fresh_ts": self.last_fresh_ts,
+                "last_etag": self.last_fresh_etag,
+                "last_seq": self.last_fresh_seq,
+                "consecutive": self._consecutive,
+                "http_status": self._last_status,
+                "error": self._last_error,
+            },
+        )
+
+
+# --------------------------------------------------- the restart, and its gate
+
+
+class RestartBlocked(RuntimeError):
+    """The dev/test gate refused the POST. Never caught and never bypassed."""
+
+
+def under_test() -> bool:
+    """Is this process a test run? Deliberately generous, deliberately unlift-able.
+
+    Three independent signals, any of which is enough:
+      * `PYTEST_CURRENT_TEST` -- set by pytest around every test it runs;
+      * `pytest` imported into this interpreter at all;
+      * argv[0] is a pytest entry point.
+
+    No environment variable turns this off. That is the point: the brief asks
+    that a dev or test run *cannot* issue the restart POST, and a gate a test
+    can arm is not that gate.
+    """
+    if os.environ.get("PYTEST_CURRENT_TEST"):
+        return True
+    if "pytest" in sys.modules:
+        return True
+    argv0 = os.path.basename(sys.argv[0] or "")
+    return argv0 in {"pytest", "py.test", "_jb_pytest_runner.py"}
+
+
+def restart_block_reason() -> str | None:
+    """Why the restart POST must not be issued now, or None if it may be.
+
+    Checked immediately before the request, not at construction: a long-running
+    process must not carry an arming decision taken minutes earlier.
+    """
+    if under_test():
+        return (
+            "this is a test run (pytest); the restart POST is never issued from one, "
+            "and no environment variable lifts this"
+        )
+    if not _env_flag(ARM_ENV):
+        return (
+            f"{ARM_ENV} is not set; the restart POST is armed only by the deployed "
+            "unit's env file (deploy/perception.service)"
+        )
+    return None
+
+
+class IdleProbe(Protocol):
+    def idle(self) -> tuple[bool, str]:
+        """(is the robot idle, why)."""
+
+
+class NeverIdle:
+    """The default when nothing can answer: the robot is never assumed idle.
+
+    A restart that cannot be proved safe is not issued. The brief's condition is
+    "no run in flight, nothing speaking"; with no store socket there is no way
+    to know either, and guessing would interrupt Ryan mid-sentence.
+    """
+
+    def idle(self) -> tuple[bool, str]:
+        return False, "no idle probe: the robot cannot be shown to be idle"
+
+
+class StoreIdleProbe:
+    """Idle from the store: no run in flight, and no reply still unspoken.
+
+    Reads only. `runs.state` is `REWRITE-PLAN.md` 6.1's machine, whose
+    non-terminal states are PENDING and STREAMING (`docs/contracts/store.md`);
+    a `turns` row whose `speech_outcome` is still null is a reply whose audio
+    has not ended (migration 0009, `set_speech_outcome`), which is the closest
+    the store gets to "nothing speaking".
+
+    Takes a `query(table, where=..., order=..., limit=...)` callable so the
+    socket client, an in-process `Store` and a test stub all fit.
+    """
+
+    #: A reply that has been unspoken for longer than this is a lost
+    #: annotation, not a robot still talking. Task 21 Part B: `audio.end`
+    #: arrives seconds after the row lands, not minutes.
+    UNSPOKEN_GRACE_S = 120.0
+
+    def __init__(self, query: Callable[..., list[dict]], *,
+                 now: Callable[[], float] = time.time) -> None:
+        self._query = query
+        self._now = now
+
+    def idle(self) -> tuple[bool, str]:
+        try:
+            live = self._query(
+                "runs", where={"state": ["PENDING", "STREAMING"]}, order="id desc", limit=1
+            )
+        except Exception as exc:  # noqa: BLE001 -- unknown is not idle
+            return False, f"runs query failed ({type(exc).__name__}); not assumed idle"
+        if live:
+            return False, f"a run is in flight ({live[0].get('run_id')})"
+        try:
+            recent = self._query(
+                "turns", where={"role": "assistant"}, order="id desc", limit=5
+            )
+        except Exception as exc:  # noqa: BLE001
+            return False, f"turns query failed ({type(exc).__name__}); not assumed idle"
+        for row in recent:
+            if row.get("speech_outcome") is not None:
+                continue
+            age = _age_s(row.get("ts"), self._now())
+            if age is not None and age <= self.UNSPOKEN_GRACE_S:
+                return False, "a reply is still speaking (turn has no speech_outcome)"
+        return True, "no run in flight, nothing speaking"
+
+
+def _age_s(ts: str | None, now: float) -> float | None:
+    if not ts:
+        return None
+    try:
+        when = _dt.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return now - when.timestamp()
+
+
+@dataclass
+class RestartOutcome:
+    requested: bool
+    why: str
+    at: str
+    status: int | None = None
+    error: str | None = None
+    next_allowed_at: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "requested": self.requested, "why": self.why, "at": self.at,
+            "status": self.status, "error": self.error,
+            "next_allowed_at": self.next_allowed_at,
+        }
+
+
+class AppRestarter:
+    """One `POST /api/apps/restart-current-app`, at most, per cooldown.
+
+    The same command that closed the fourteen-hour hole by hand in 51 s on
+    2026-09-11 at 23:02:42Z (`docs/results/30-voice-gateway-morning-faults.md`).
+    Four conditions, all required, checked in this order so the *first* thing
+    that stops it is what gets recorded:
+
+      1. the camera has been dark (503, not a transport error) continuously for
+         `restart_after_dark_s`;
+      2. the robot is idle -- no run in flight, nothing speaking;
+      3. the cooldown has expired (`restart_cooldown_s`, one hour);
+      4. `restart_block_reason()` is None -- the dev/test gate.
+
+    (4) is deliberately last, so a blocked dev run still records "this is where
+    a restart would have fired", which dates the fault the Pi's absent log
+    cannot.
+    """
+
+    def __init__(
+        self,
+        config: Config,
+        idle: IdleProbe | None = None,
+        *,
+        clock: Callable[[], float] = time.monotonic,
+        opener: Callable[[str, float], tuple[int | None, str | None]] | None = None,
+    ) -> None:
+        self._cfg = config
+        self._idle = idle or NeverIdle()
+        self._clock = clock
+        self._opener = opener or _post
+        self._last_request: float | None = None
+
+    @property
+    def url(self) -> str:
+        return self._cfg.daemon_base.rstrip("/") + RESTART_ROUTE
+
+    def consider(self, health: CameraHealth) -> RestartOutcome | None:
+        """Decide, and act if every condition holds. None means "not yet".
+
+        Returns a non-None outcome whenever the *dark* condition is met, so a
+        refusal is recorded as well as a request.
+        """
+        if health.state != CAMERA_DARK:
+            return None
+        if health.dark_s < self._cfg.restart_after_dark_s:
+            return None
+        now = self._clock()
+        if self._last_request is not None and (
+            now - self._last_request
+        ) < self._cfg.restart_cooldown_s:
+            left = self._cfg.restart_cooldown_s - (now - self._last_request)
+            return RestartOutcome(
+                requested=False,
+                why=f"cooldown: {left:.0f} s left of {self._cfg.restart_cooldown_s:.0f} s",
+                at=utcnow(),
+            )
+        is_idle, why_idle = self._idle.idle()
+        if not is_idle:
+            return RestartOutcome(requested=False, why=f"robot not idle: {why_idle}", at=utcnow())
+        blocked = restart_block_reason()
+        if blocked is not None:
+            return RestartOutcome(requested=False, why=f"blocked: {blocked}", at=utcnow())
+        return self._issue(now, why_idle)
+
+    def _issue(self, now: float, why_idle: str) -> RestartOutcome:
+        # Re-checked here, one statement before the socket is opened, because
+        # this is the only line in the module that changes the robot.
+        blocked = restart_block_reason()
+        if blocked is not None:
+            raise RestartBlocked(blocked)
+        self._last_request = now
+        status, error = self._opener(self.url, self._cfg.timeout_s)
+        log.warning(
+            "head camera dark %.0f s and the robot is idle: requested %s -> %s%s",
+            self._cfg.restart_after_dark_s, self.url, status, f" ({error})" if error else "",
+        )
+        return RestartOutcome(
+            requested=True,
+            why=f"camera dark >= {self._cfg.restart_after_dark_s:.0f} s; {why_idle}",
+            at=utcnow(),
+            status=status,
+            error=error,
+            next_allowed_at=_iso(time.time() + self._cfg.restart_cooldown_s),
+        )
+
+
+def _post(url: str, timeout: float) -> tuple[int | None, str | None]:
+    """The one request in this package that is not a GET."""
+    req = urllib.request.Request(url, data=b"", method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            resp.read()
+            return resp.status, None
+    except urllib.error.HTTPError as exc:
+        return exc.code, f"HTTPError: {exc.reason}"
+    except (TimeoutError, urllib.error.URLError, OSError) as exc:
+        return None, f"{type(exc).__name__}: {exc}"
+
+
+# ------------------------------------------------------------------- ingest
+
+
+class HeadIngest:
+    """Fetch, decode, and the camera's health -- one `poll()` per tick.
+
+    Holds no loop and no clock of its own beyond the health window; `tick.py`
+    owns the cadence. `poll()` always returns a `FrameSlot`, fault or no fault,
+    because a stage that is not called cannot age a track (caveat 8).
+    """
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        *,
+        fetcher: HeadFetcher | None = None,
+        decoder: Decoder | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self._cfg = config or Config.from_env()
+        self._fetcher = fetcher or HeadFetcher(self._cfg)
+        if decoder is None:
+            decoder, tried = probe_decoders(self._cfg.decoder)
+            self.decoder_attempts = tried
+        else:
+            self.decoder_attempts = [f"{decoder.info.name}: supplied by the caller"]
+        self._decoder = decoder
+        self.health = CameraHealth(self._cfg, clock=clock)
+        self._clock = clock
+        self._last_frame: Frame | None = None
+        self.last_fetch: FetchResult | None = None
+        self.warmup_ms: float | None = None
+        self.warmup()
+
+    def warmup(self) -> None:
+        """Pay the decoder's first-call cost before the loop starts.
+
+        On the GPU path the first `decode()` creates the CUDA context and cost
+        547.6 ms when measured on gx10-1 on 2026-09-11, against 4.0 ms p50
+        afterwards. Left unpaid it lands on the first tick and in every p95 and
+        max column a short measurement window reports.
+        """
+        t0 = time.perf_counter()
+        try:
+            self._decoder.decode(WARMUP_JPEG)
+        except Exception as exc:  # noqa: BLE001 -- a warm-up failure is not fatal
+            log.warning("head camera: decoder warm-up failed (%s): %s",
+                        self._decoder.info.name, exc)
+            return
+        self.warmup_ms = (time.perf_counter() - t0) * 1000.0
+        log.info("head camera: %s warmed in %.1f ms",
+                 self._decoder.info.name, self.warmup_ms)
+
+    @property
+    def config(self) -> Config:
+        return self._cfg
+
+    @property
+    def decoder_info(self) -> DecoderInfo:
+        return self._decoder.info
+
+    @property
+    def connection_mode(self) -> str:
+        return self._fetcher.connection_mode
+
+    @property
+    def connection_evidence(self) -> dict[str, Any]:
+        return self._fetcher.connection_evidence
+
+    def poll(self) -> tuple[FrameSlot, FetchResult]:
+        result = self._fetcher.fetch()
+        self.last_fetch = result
+        decode_ms = 0.0
+        fresh = False
+        if result.kind == FRESH and result.payload is not None:
+            t0 = time.perf_counter()
+            try:
+                image = self._decoder.decode(result.payload)
+            except Exception as exc:  # noqa: BLE001 -- a decode failure is a fetch error
+                decode_ms = (time.perf_counter() - t0) * 1000.0
+                log.warning("head camera: decode failed (%s): %s", self._decoder.info.name, exc)
+                result = FetchResult(
+                    kind=ERROR, status=result.status, etag=result.etag,
+                    fetch_ms=result.fetch_ms, recv_ts=result.recv_ts,
+                    recv_monotonic=result.recv_monotonic,
+                    error=f"decode {type(exc).__name__}: {exc}",
+                )
+            else:
+                decode_ms = (time.perf_counter() - t0) * 1000.0
+                fresh = True
+                self._last_frame = Frame(
+                    etag=result.etag, seq=result.seq, salt=result.salt,
+                    recv_ts=result.recv_ts, recv_monotonic=result.recv_monotonic,
+                    fetch_ms=result.fetch_ms, decode_ms=decode_ms,
+                    bytes_len=len(result.payload), image=image,
+                    decoder=self._decoder.info.name,
+                )
+        self.health.observe(result)
+        return (
+            FrameSlot(
+                frame=self._last_frame,
+                fresh=fresh,
+                age_s=self.health.age_s,
+                camera=self.health.state,
+                camera_ok=self.health.camera_ok,
+                dark_s=self.health.dark_s,
+                frozen_s=self.health.frozen_s,
+            ),
+            result,
+        )
+
+    def close(self) -> None:
+        self._fetcher.close()
+
+
+def describe(ingest: HeadIngest) -> dict[str, Any]:
+    """What a run should record about itself, once, at start."""
+    cfg = ingest.config
+    return {
+        "camera_url": cfg.camera_url,
+        "pull_hz": cfg.pull_hz,
+        "max_pull_hz": MAX_PULL_HZ,
+        "connection_mode": ingest.connection_mode,
+        "connection_evidence": ingest.connection_evidence,
+        "decoder": ingest.decoder_info.as_dict(),
+        "decoder_attempts": ingest.decoder_attempts,
+        "frozen_after_s": cfg.frozen_after_s,
+        "dark_after_s": cfg.dark_after_s,
+        "restart_after_dark_s": cfg.restart_after_dark_s,
+        "restart_armed": restart_block_reason() is None,
+        "restart_block_reason": restart_block_reason(),
+        "decoder_warmup_ms": (
+            None if ingest.warmup_ms is None else round(ingest.warmup_ms, 3)
+        ),
+    }
+
+
+__all__ = [
+    "ARM_ENV", "CAMERA_DARK", "CAMERA_ERROR", "CAMERA_FROZEN", "CAMERA_OK",
+    "DARK", "DEFAULT_CAMERA_URL", "DEFAULT_DAEMON_BASE", "DEFAULT_PULL_HZ",
+    "ERROR", "FRESH", "LEDGER_SOURCE", "MAX_PULL_HZ", "RESTART_ROUTE", "UNCHANGED",
+    "AppRestarter", "CameraHealth", "Config", "Decoder", "DecoderInfo", "Fault",
+    "FetchResult", "Frame", "FrameSlot", "HeadFetcher", "HeadIngest", "IdleProbe",
+    "NeverIdle", "RestartBlocked", "RestartOutcome", "StoreIdleProbe",
+    "describe", "parse_etag", "probe_decoders", "restart_block_reason",
+    "under_test", "utcnow",
+]

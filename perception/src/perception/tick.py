@@ -1,0 +1,611 @@
+"""The perception tick: the loop `REWRITE-PLAN.md` 6.3 names, and nothing else.
+
+Task 31 Part A.2 (`docs/tasks/31-head-perception-slice-1.md`): "the 40-line loop
+6.3 names over the modules built here, with per-stage timing on every tick
+written to a ring and summarised to the ledger once a minute (p50 and p95 per
+stage, frames in, frames fresh, faults). Nothing else is in the loop."
+
+WHAT IS IN THE LOOP, AND WHAT IS DELIBERATELY NOT. This slice owns three stages:
+`fetch`, `decode` (both inside `ingest_head.HeadIngest.poll`) and `publish` (the
+fault line and the minute summary). The detector, the tracker and the room model
+are Part B's and they are not here. They attach as `Stage` objects -- a name and
+a call that takes the tick's `FrameSlot` -- and the ring times them by name the
+moment they exist, with no change to this file.
+
+EVERY STAGE IS CALLED ON EVERY TICK. `docs/rules/perception.md` caveat 8: the old
+service's unchanged branch returned early, so a 304 streak "looked like
+presence" -- tracks were never aged and the room model never ticked, and a camera
+frozen on one frame kept everyone in the room forever. There is no early return
+in this loop. A frozen camera and a dark camera both reach every stage with
+`FrameSlot.fresh=False`, a real `age_s` and a `camera` state, which is the only
+shape in which Part B's tracker can age them identically.
+`test_the_tick_calls_every_stage_on_a_frozen_camera` pins that.
+
+THE RING. `docs/rules/perception.md` section 10 ("Tick phases") records RRRobot
+keeping per-phase milliseconds in a 200-sample window. The same here, sized to
+the pull rate so the window is about a minute at 8 Hz, and drained into one
+`ledger` row a minute rather than read over a debug HTTP server (which
+`REWRITE-PLAN.md` 6.3 drops).
+
+THE LEDGER. `source` is `perception`, the value `brain/store/schema.sql` has
+CHECK-constrained since migration 0001 and
+`brain/src/brain/store/migrations/0005_ledger_sources.sql:107` re-declares --
+verified in the live schema before anything here relied on it. Writes go over the
+store's unix socket (`docs/contracts/store.md`, "The socket form is the same four
+calls as JSON lines ... Perception is the only planned client"), which
+`StoreSocketLedger` below speaks directly rather than by importing the brain: the
+wire format is four JSON lines and perception must stay able to run in its own
+venv on its own box (Part C.4's second arm).
+
+**The brain on this box is not serving that socket today.** `/health.store_socket`
+is null because `BRAIN_STORE_SOCKET` defaults to `/run/hexapod/store.sock` and
+that directory does not exist, and `deploy/brain.service` says so explicitly
+("No /run/hexapod ... perception is a later slice"). So the default sink falls
+back to the log with a warning and the loop runs; wiring the socket is a brain
+unit change and is recorded as blocked rather than done here, because the brain
+is live and a restart of it is out of scope for this part.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import socket
+import statistics
+import sys
+import time
+from collections import deque
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+from .ingest_head import (
+    CAMERA_OK,
+    DARK,
+    ERROR,
+    FRESH,
+    LEDGER_SOURCE,
+    UNCHANGED,
+    AppRestarter,
+    Config,
+    FrameSlot,
+    HeadIngest,
+    NeverIdle,
+    StoreIdleProbe,
+    describe,
+    utcnow,
+)
+
+log = logging.getLogger(__name__)
+
+#: Summarise to the ledger once a minute (the brief).
+SUMMARY_EVERY_S = 60.0
+
+#: The per-stage timing ring. RRRobot kept 200 samples (rules 10, "Tick
+#: phases"); at the 8 Hz default that is 25 s, so this is sized to hold a whole
+#: summary window plus slack -- the summary must never report a p95 drawn from
+#: fewer ticks than the window had.
+RING_TICKS = 1024
+
+#: The writer name on every row. `docs/contracts/store.md`: "`writer` is the
+#: process or module name". `perception.room` is reserved for Part B's room
+#: writes (store.md, `state.room_now`), so the tick uses its own.
+WRITER = "perception.tick"
+
+DEFAULT_SOCKET_PATH = "/run/hexapod/store.sock"
+
+
+# ------------------------------------------------------------ the timing ring
+
+
+def _pct(values: list[float], q: float) -> float:
+    if not values:
+        return float("nan")
+    s = sorted(values)
+    if len(s) == 1:
+        return s[0]
+    idx = (len(s) - 1) * q
+    lo = int(idx)
+    hi = min(lo + 1, len(s) - 1)
+    return s[lo] + (s[hi] - s[lo]) * (idx - lo)
+
+
+class StageRing:
+    """Per-stage milliseconds for the last `size` ticks, and their percentiles.
+
+    One dict per tick, keyed by stage name, plus `total`. Stages that did not
+    run on a tick simply have no key for it, so adding Part B's detector does
+    not invalidate the ring -- its percentiles just start when it does.
+    """
+
+    def __init__(self, size: int = RING_TICKS) -> None:
+        self._ring: deque[dict[str, float]] = deque(maxlen=size)
+
+    def __len__(self) -> int:
+        return len(self._ring)
+
+    def add(self, sample: dict[str, float]) -> None:
+        self._ring.append(sample)
+
+    def clear(self) -> None:
+        self._ring.clear()
+
+    def stages(self) -> list[str]:
+        seen: dict[str, None] = {}
+        for sample in self._ring:
+            for name in sample:
+                seen.setdefault(name, None)
+        return list(seen)
+
+    def summary(self) -> dict[str, dict[str, float]]:
+        """p50, p95, max and n per stage. The shape the brief asks for."""
+        out: dict[str, dict[str, float]] = {}
+        for name in self.stages():
+            values = [s[name] for s in self._ring if name in s]
+            if not values:
+                continue
+            out[name] = {
+                "p50_ms": round(_pct(values, 0.50), 3),
+                "p95_ms": round(_pct(values, 0.95), 3),
+                "max_ms": round(max(values), 3),
+                "mean_ms": round(statistics.fmean(values), 3),
+                "n": len(values),
+            }
+        return out
+
+
+# ------------------------------------------------------------------- the seam
+
+
+class Stage(Protocol):
+    """Part B's seam. A name, and a call that gets the slot on EVERY tick.
+
+    The contract a stage must honour is the one caveat 8 broke: it is called
+    with `slot.fresh=False` on a frozen or dark camera, and a tracker must age
+    on that call exactly as it would on no frame at all. Nothing in Part A
+    implements this protocol; it exists so Part B's detector, tracker and room
+    model attach without touching the loop.
+    """
+
+    name: str
+
+    def __call__(self, slot: FrameSlot) -> None: ...
+
+
+# ------------------------------------------------------------------ the sinks
+
+
+class LedgerSink(Protocol):
+    def append(self, value: dict[str, Any]) -> None: ...
+
+
+class LogLedger:
+    """Where rows go when the store socket is not there. Nothing is dropped."""
+
+    def __init__(self, why: str = "") -> None:
+        self.rows: list[dict[str, Any]] = []
+        self.why = why
+
+    def append(self, value: dict[str, Any]) -> None:
+        self.rows.append(value)
+        log.info("ledger[perception] %s", json.dumps(value, default=str))
+
+
+class StoreSocketLedger:
+    """`append("ledger", ...)` over the store's unix socket, synchronously.
+
+    The wire format is `brain/src/brain/store/server.py`'s: one JSON object per
+    line, `{"id", "method", "args"}` out and `{"id", "ok", "result"|"error"}`
+    back. Spoken here rather than imported so perception keeps no dependency on
+    the brain package and can run in its own venv on the other box.
+
+    A socket that is absent or has gone away never costs the loop a tick: the
+    row is logged instead and the connection is retried on the next write.
+    """
+
+    def __init__(self, path: str = DEFAULT_SOCKET_PATH, *, timeout: float = 2.0) -> None:
+        self.path = path
+        self._timeout = timeout
+        self._sock: socket.socket | None = None
+        self._file: Any = None
+        self._next_id = 0
+        self.failures = 0
+
+    def _connect(self) -> None:
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.settimeout(self._timeout)
+        s.connect(self.path)
+        self._sock = s
+        self._file = s.makefile("rwb")
+
+    def _close(self) -> None:
+        for obj in (self._file, self._sock):
+            try:
+                if obj is not None:
+                    obj.close()
+            except OSError:
+                pass
+        self._file = self._sock = None
+
+    def append(self, value: dict[str, Any]) -> None:
+        for attempt in (1, 2):
+            try:
+                if self._sock is None:
+                    self._connect()
+                self._next_id += 1
+                request = {
+                    "id": self._next_id,
+                    "method": "append",
+                    "args": {
+                        "table": "ledger",
+                        "value": {"source": LEDGER_SOURCE, "json": value},
+                        "writer": WRITER,
+                    },
+                }
+                self._file.write(json.dumps(request).encode("utf-8") + b"\n")
+                self._file.flush()
+                line = self._file.readline()
+                if not line:
+                    raise OSError("store socket closed mid-call")
+                reply = json.loads(line)
+                if not reply.get("ok"):
+                    err = reply.get("error") or {}
+                    raise OSError(f"{err.get('type')}: {err.get('message')}")
+                return
+            except (OSError, ValueError) as exc:
+                self._close()
+                if attempt == 2:
+                    self.failures += 1
+                    log.warning("ledger[perception] socket write failed: %s; row: %s",
+                                exc, json.dumps(value, default=str))
+
+    def close(self) -> None:
+        """Let go of the socket. An asyncio `StoreServer` cannot finish
+        `wait_closed()` while a client connection is still open, so a client
+        that never closes hangs the brain's shutdown."""
+        self._close()
+
+    def query(self, table: str, where: dict | None = None,
+              order: str | None = None, limit: int | None = None) -> list[dict]:
+        """The read leg, for `StoreIdleProbe`. Raises on failure, never guesses."""
+        if self._sock is None:
+            self._connect()
+        self._next_id += 1
+        request = {"id": self._next_id, "method": "query",
+                   "args": {"table": table, "where": where, "order": order, "limit": limit}}
+        self._file.write(json.dumps(request).encode("utf-8") + b"\n")
+        self._file.flush()
+        line = self._file.readline()
+        if not line:
+            self._close()
+            raise OSError("store socket closed mid-call")
+        reply = json.loads(line)
+        if not reply.get("ok"):
+            err = reply.get("error") or {}
+            raise OSError(f"{err.get('type')}: {err.get('message')}")
+        return reply.get("result") or []
+
+
+def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
+    """The store socket if it is there, the log if it is not. Says which."""
+    p = path or os.environ.get("PERCEPTION_STORE_SOCKET", DEFAULT_SOCKET_PATH)
+    if not p:
+        return LogLedger("PERCEPTION_STORE_SOCKET is empty"), "log (socket disabled)"
+    sink = StoreSocketLedger(p)
+    try:
+        sink._connect()
+    except OSError as exc:
+        why = f"{p}: {type(exc).__name__}: {exc}"
+        log.warning(
+            "perception: no store socket at %s (%s); ledger rows go to the log. "
+            "The brain skips the socket when its parent directory does not exist "
+            "(deploy/brain.service, 'No /run/hexapod').", p, exc,
+        )
+        return LogLedger(why), f"log ({why})"
+    return sink, f"store socket {p}"
+
+
+# -------------------------------------------------------------------- counters
+
+
+@dataclass
+class WindowCounters:
+    """What one summary window counted. Reset when the row is written."""
+
+    started_ts: str = field(default_factory=utcnow)
+    started_mono: float = field(default_factory=time.monotonic)
+    ticks: int = 0
+    frames_in: int = 0          # responses that carried or confirmed a frame (200 + 304)
+    frames_fresh: int = 0       # a new ETag, decoded
+    frames_unchanged: int = 0   # 304, or a 200 repeating the ETag
+    frames_dark: int = 0        # HTTP 503
+    frames_errors: int = 0      # the transport: the link, a timeout, a decode failure
+    fault_reports: int = 0
+    restart_requests: int = 0
+    restart_suppressions: int = 0
+    overruns: int = 0           # ticks that finished after their own deadline
+
+
+# ----------------------------------------------------------------- the tick
+
+
+class PerceptionTick:
+    """Fetch, decode, the stages, publish. One object, one loop, one clock."""
+
+    def __init__(
+        self,
+        config: Config | None = None,
+        *,
+        ingest: HeadIngest | None = None,
+        stages: Iterable[Stage] = (),
+        ledger: LedgerSink | None = None,
+        restarter: AppRestarter | None = None,
+        ring: StageRing | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        sleep: Callable[[float], None] = time.sleep,
+        summary_every_s: float = SUMMARY_EVERY_S,
+    ) -> None:
+        self.config = config or Config.from_env()
+        self.ingest = ingest or HeadIngest(self.config, clock=clock)
+        self.stages: list[Stage] = list(stages)
+        self.ledger = ledger if ledger is not None else open_ledger()[0]
+        self.restarter = restarter or AppRestarter(self.config, NeverIdle(), clock=clock)
+        self.ring = ring or StageRing()
+        self._clock = clock
+        self._sleep = sleep
+        self._summary_every_s = summary_every_s
+        self.counters = WindowCounters(started_mono=clock())
+        self._camera_was = CAMERA_OK
+        self._fault_started_ts: str | None = None
+        self._last_suppression: str | None = None
+        self.ticks = 0
+
+    # ---- one tick ----------------------------------------------------------
+
+    def tick(self) -> FrameSlot:
+        """One pass. No early return on any camera state -- that is caveat 8."""
+        t_tick = time.perf_counter()
+        sample: dict[str, float] = {}
+
+        slot, result = self.ingest.poll()
+        sample["fetch"] = result.fetch_ms
+        if slot.frame is not None and slot.fresh:
+            sample["decode"] = slot.frame.decode_ms
+
+        for stage in self.stages:
+            t0 = time.perf_counter()
+            try:
+                stage(slot)
+            except Exception:  # noqa: BLE001 -- a broken stage costs its own stage, not the loop
+                log.exception("perception: stage %s raised", getattr(stage, "name", stage))
+            sample[getattr(stage, "name", stage.__class__.__name__)] = (
+                time.perf_counter() - t0
+            ) * 1000.0
+
+        t_pub = time.perf_counter()
+        self._publish(slot, result)
+        sample["publish"] = (time.perf_counter() - t_pub) * 1000.0
+
+        sample["total"] = (time.perf_counter() - t_tick) * 1000.0
+        self.ring.add(sample)
+        self._count(result)
+        self.ticks += 1
+        return slot
+
+    def _count(self, result: Any) -> None:
+        c = self.counters
+        c.ticks += 1
+        if result.kind == FRESH:
+            c.frames_in += 1
+            c.frames_fresh += 1
+        elif result.kind == UNCHANGED:
+            c.frames_in += 1
+            c.frames_unchanged += 1
+        elif result.kind == DARK:
+            c.frames_dark += 1
+        elif result.kind == ERROR:
+            c.frames_errors += 1
+
+    # ---- publish: the fault line, the restart, the minute summary ----------
+
+    def _publish(self, slot: FrameSlot, result: Any) -> None:
+        health = self.ingest.health
+
+        # 1. the fault line, every 10 s while faulted
+        fault = health.due_report()
+        if fault is not None:
+            self.counters.fault_reports += 1
+            self._fault_started_ts = self._fault_started_ts or fault.since_ts
+            self.ledger.append({
+                "event": "camera_fault",
+                "state": fault.state,
+                "since": fault.since_ts,
+                "seconds": round(fault.seconds, 3),
+                "camera_url": self.config.camera_url,
+                "pull_hz": self.config.pull_hz,
+                **fault.detail,
+            })
+
+        # 2. the recovery, once, on the transition back
+        if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
+            self.ledger.append({
+                "event": "camera_recovered",
+                "was": self._camera_was,
+                "since": self._fault_started_ts,
+                "at": utcnow(),
+                "etag": health.last_fresh_etag,
+                "seq": health.last_fresh_seq,
+            })
+            self._fault_started_ts = None
+        self._camera_was = health.state
+
+        # 3. the restart path
+        outcome = self.restarter.consider(health)
+        if outcome is not None:
+            if outcome.requested:
+                self.counters.restart_requests += 1
+                self._last_suppression = None
+                self.ledger.append({
+                    "event": "app_restart_requested",
+                    "url": self.restarter.url,
+                    "dark_s": round(health.dark_s, 3),
+                    **outcome.as_dict(),
+                })
+            elif outcome.why != self._last_suppression:
+                # Once per distinct reason, not once per tick: the same
+                # per-transition shape `state.integration.<name>` uses, and for
+                # the same reason (store.md: rule 2 never prunes `ledger`).
+                self._last_suppression = outcome.why
+                self.counters.restart_suppressions += 1
+                self.ledger.append({
+                    "event": "app_restart_suppressed",
+                    "url": self.restarter.url,
+                    "dark_s": round(health.dark_s, 3),
+                    **outcome.as_dict(),
+                })
+
+        # 4. the minute summary
+        if (self._clock() - self.counters.started_mono) >= self._summary_every_s:
+            self.write_summary()
+
+    def summary_row(self) -> dict[str, Any]:
+        c = self.counters
+        window = max(1e-9, self._clock() - c.started_mono)
+        health = self.ingest.health
+        return {
+            "event": "tick_summary",
+            "window_s": round(window, 3),
+            "from": c.started_ts,
+            "to": utcnow(),
+            "ticks": c.ticks,
+            "frames_in": c.frames_in,
+            "frames_fresh": c.frames_fresh,
+            "frames_unchanged": c.frames_unchanged,
+            "in_hz": round(c.frames_in / window, 3),
+            "fresh_hz": round(c.frames_fresh / window, 3),
+            "pull_hz": self.config.pull_hz,
+            "stages": self.ring.summary(),
+            "faults": {
+                "dark": c.frames_dark,
+                "errors": c.frames_errors,
+                "reports": c.fault_reports,
+                "restart_requests": c.restart_requests,
+                "restart_suppressions": c.restart_suppressions,
+                "overruns": c.overruns,
+            },
+            "camera": health.state,
+            "camera_ok": health.camera_ok,
+            "camera_dark_s": round(health.dark_s, 3),
+            "camera_frozen_s": round(health.frozen_s, 3),
+            "last_fresh_ts": health.last_fresh_ts,
+            "decoder": self.ingest.decoder_info.name,
+            "decoder_device": self.ingest.decoder_info.device,
+            "connection": self.ingest.connection_mode,
+        }
+
+    def write_summary(self) -> dict[str, Any]:
+        row = self.summary_row()
+        self.ledger.append(row)
+        self.counters = WindowCounters(started_mono=self._clock())
+        self.ring.clear()
+        return row
+
+    # ---- the loop ----------------------------------------------------------
+
+    def run(
+        self,
+        *,
+        stop: Callable[[], bool] | None = None,
+        max_ticks: int | None = None,
+    ) -> None:
+        """Fixed period, resync when behind (rules 10, "Tick").
+
+        A tick that overruns its slot does not try to catch up by firing back to
+        back -- that is how a slow box starts hammering the Pi -- it drops to the
+        next whole slot and counts the overrun.
+        """
+        period = self.config.period_s
+        self.ledger.append({"event": "tick_started", "at": utcnow(), **describe(self.ingest)})
+        next_at = self._clock()
+        try:
+            while True:
+                if stop is not None and stop():
+                    break
+                if max_ticks is not None and self.ticks >= max_ticks:
+                    break
+                self.tick()
+                next_at += period
+                now = self._clock()
+                if now > next_at:
+                    self.counters.overruns += 1
+                    behind = now - next_at
+                    next_at += period * (int(behind / period) + 1)
+                self._sleep(max(0.0, next_at - self._clock()))
+        finally:
+            if self.counters.ticks:
+                self.write_summary()
+            self.ledger.append({"event": "tick_stopped", "at": utcnow(), "ticks": self.ticks})
+            self.ingest.close()
+            closer = getattr(self.ledger, "close", None)
+            if callable(closer):
+                closer()
+
+
+# --------------------------------------------------------------- entry point
+
+
+def main(argv: list[str] | None = None) -> int:
+    """`perception-tick`. Reads the environment; no flags, one place to change one."""
+    import argparse
+
+    ap = argparse.ArgumentParser(description="the head-camera perception tick")
+    ap.add_argument("--seconds", type=float, default=0.0,
+                    help="stop after this many seconds (0 = run until signalled)")
+    ap.add_argument("--max-ticks", type=int, default=0)
+    ap.add_argument("--log-level", default=os.environ.get("PERCEPTION_LOG_LEVEL", "INFO"))
+    args = ap.parse_args(argv)
+
+    logging.basicConfig(
+        level=getattr(logging, args.log_level.upper(), logging.INFO),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+        stream=sys.stdout,
+    )
+
+    config = Config.from_env()
+    sink, where = open_ledger()
+    idle = StoreIdleProbe(sink.query) if isinstance(sink, StoreSocketLedger) else NeverIdle()
+    tick = PerceptionTick(
+        config,
+        ledger=sink,
+        restarter=AppRestarter(config, idle),
+    )
+    log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
+    log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
+
+    stopping = False
+
+    def _stop(_sig: int, _frm: Any) -> None:
+        nonlocal stopping
+        stopping = True
+
+    signal.signal(signal.SIGTERM, _stop)
+    signal.signal(signal.SIGINT, _stop)
+
+    deadline = time.monotonic() + args.seconds if args.seconds > 0 else None
+    tick.run(
+        stop=lambda: stopping or (deadline is not None and time.monotonic() >= deadline),
+        max_ticks=args.max_ticks or None,
+    )
+    return 0
+
+
+__all__ = [
+    "DEFAULT_SOCKET_PATH", "RING_TICKS", "SUMMARY_EVERY_S", "WRITER",
+    "LedgerSink", "LogLedger", "PerceptionTick", "Stage", "StageRing",
+    "StoreSocketLedger", "WindowCounters", "main", "open_ledger",
+]
+
+if __name__ == "__main__":
+    raise SystemExit(main())

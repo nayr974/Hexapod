@@ -1,0 +1,85 @@
+{
+  "versions": {
+    "at": "2026-09-11T23:23:47.966Z",
+    "python": "3.12.14",
+    "machine": "aarch64",
+    "kernel": "6.17.0-1032-nvidia",
+    "driver": "NVIDIA GB10, 580.173.02",
+    "nvcc": "Build cuda_13.0.r13.0/compiler.36424714_0",
+    "uv": "uv 0.12.9 (aarch64-unknown-linux-gnu)"
+  },
+  "frame": {
+    "file": "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/probe-frame.jpg",
+    "bytes": 203095
+  },
+  "backends": [
+    {
+      "backend": "nvimgcodec",
+      "attempts": [
+        "nvimgcodec: ok (0.9.0)"
+      ],
+      "built": true,
+      "info": {
+        "name": "nvimgcodec",
+        "device": "gpu",
+        "version": "0.9.0",
+        "detail": "nvJPEG; decoded buffer stays on the device (STRIDED_DEVICE)"
+      },
+      "decode_ms": {
+        "p50": 2.148,
+        "p95": 2.17,
+        "max": 2.216,
+        "mean": 2.151,
+        "n": 50
+      }
+    },
+    {
+      "backend": "torchvision",
+      "attempts": [
+        "torchvision: ModuleNotFoundError: No module named 'torch'",
+        "PERCEPTION_DECODER=torchvision did not build"
+      ],
+      "built": false
+    },
+    {
+      "backend": "cv2",
+      "attempts": [
+        "cv2: ok (5.0.0)"
+      ],
+      "built": true,
+      "info": {
+        "name": "cv2",
+        "device": "cpu",
+        "version": "5.0.0",
+        "detail": "cv2.imdecode, 20 threads"
+      },
+      "decode_ms": {
+        "p50": 5.675,
+        "p95": 5.814,
+        "max": 5.874,
+        "mean": 5.69,
+        "n": 50
+      }
+    },
+    {
+      "backend": "pillow",
+      "attempts": [
+        "pillow: ok (12.3.0)"
+      ],
+      "built": true,
+      "info": {
+        "name": "pillow",
+        "device": "cpu",
+        "version": "12.3.0",
+        "detail": "PIL.Image.open + load"
+      },
+      "decode_ms": {
+        "p50": 3.184,
+        "p95": 3.204,
+        "max": 3.242,
+        "mean": 3.185,
+        "n": 50
+      }
+    }
+  ]
+}
