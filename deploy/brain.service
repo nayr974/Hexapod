@@ -210,6 +210,30 @@ Wants=network.target
 [Service]
 Type=simple
 
+# ============ THE STORE SOCKET'S DIRECTORY (task 31) =============
+# Perception is a second process and reads the store over a unix socket
+# (`docs/contracts/store.md`, "Socket form"). The socket needs a directory
+# that exists before the brain starts.
+#
+# `brain/store/server.py`'s DEFAULT_SOCKET_PATH is `/run/hexapod/store.sock`,
+# WHICH THIS UNIT CANNOT CREATE. It is a USER unit, and a user unit's
+# RuntimeDirectory= is relative to $XDG_RUNTIME_DIR, not to /run:
+# `RuntimeDirectory=hexapod` here means /run/user/1000/hexapod. Creating
+# /run/hexapod needs root (verified 2026-09-11: `mkdir /run/hexapod` ->
+# Permission denied), so it would need a tmpfiles.d drop-in installed with
+# sudo, which is Ryan's and is not required for a single-user box.
+#
+# So the socket lives under the runtime directory and BRAIN_STORE_SOCKET in
+# the EnvironmentFile points at it (%t expands to $XDG_RUNTIME_DIR). The
+# contract does not fix the path -- it is a deployment detail.
+#
+# `Linger=yes` for this user (verified 2026-09-11), so /run/user/1000
+# survives logout and the socket with it. systemd removes the directory when
+# the unit stops, which is what we want: a stale socket file never outlives
+# the process that owned it.
+RuntimeDirectory=hexapod
+RuntimeDirectoryMode=0700
+
 # For a SYSTEM unit, uncomment these two. For a user unit, leave them out.
 #User=ryan
 #Group=ryan
