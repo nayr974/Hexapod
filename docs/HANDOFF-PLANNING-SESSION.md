@@ -8,6 +8,21 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:27Z: the robot has had no perception input for five days**
+(cedf784). `room_now` is `{}`, last written 2026-09-07T02:44Z by task
+14's bench harness; `entities` last_seen 2026-09-06T20:44Z; zero
+perception events in today's ledger; the mind loop reports `absent,
+room row has no ts` and has all along. The robot's "in the dark" is a
+true report of a dead input with an improvised duration (the 8 h 37 m
+between Ryan's turns being the only interval its context offered). The
+`[LOOK:ryan]` tag is model text, not a sensor reading. Every
+conclusion since 09-06 that assumed the robot could see, including the
+Part E camera-pull columns, needs re-examining; not tonight. gx10-1 is
+reading which unit feeds it, its state and whether it is one of the
+five units disabled on 09-08 (restore list in results 24) or died
+earlier. Ryan's window for E.2 and the relaunch opened at 15:29Z ("you
+can do that now").
+
 **15:24Z: the robot is working and Ryan is talking to it**; four voice
 exchanges from 15:22Z, the camera tracking him. Nothing runs on either
 box; E.2 and the MTP=2 relaunch wait for a window Ryan names or a skip,
