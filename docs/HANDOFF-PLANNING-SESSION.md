@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 19:26Z): the robot has been saying "[EMOTION:" out loud
+
+The emitter column found it on first use: run 3's 15-character clause
+0 was `Ryan. [EMOTION:`, emit reason `forced`. The floor correctly
+skipped "Ryan." and "Ryan. Eighteen."; `[EMOTION:focused]` arrived
+split across deltas so `parse_tags` never saw it whole and it sat in
+the cutter as text; the buffer hit the 70-character ceiling; the
+forced cut's fallback took the last `,;:` in the window, the colon
+inside the tag. Clauses 6, 9 and 10 of the same run begin with literal
+tags. Prevalence unknown (`tts_trace` stores lengths, not text). Fix,
+in task 29 before the remaining floor runs: no cut inside an
+unterminated tag (text after an unmatched "[" held back from every
+cut until its "]" or the end of stream), the forced scan ignoring
+bracketed marks, a prevalence script over the day's replies. Also:
+the head's end (request 1 complete, hold armed) becomes an emit reason
+so the session cutter never waits `hold_max_s` for a floor the engine
+already met. Emitter stamped on every clause (`boundary`, `forced`,
+`flush`, `end_of_stream`, `client`, now `head_end`) into `tts_trace`;
+the speaker-side flush gate in; the deadlock test unmodified; the
+re-fit script reproduces the coefficients read-only.
+
 ## Task 29 (2026-09-11 18:58Z): the coupled change is live; the floor holds at the engine and not yet at the speaker
 
 d764e1a and 13bacdb: spoken characters counted, the affine fit in
