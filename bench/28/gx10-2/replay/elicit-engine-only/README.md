@@ -77,6 +77,31 @@ Elicited openers with a floor on are a sub-population of a sub-population and
 nothing should be generalised from them. What they were good for is noticing the
 model was outside its own distribution.
 
+> **Corrected 2026-09-11T19:34Z.** That +2.42 sd was substantially **this
+> document's own defect**, not a property of openers. Four of the six carry
+> literal tag text in clause 0, confirmed by gx10-1's reconstruction:
+>
+>     r1cb8acfea4b1  33ch  +2.16 sd  TAG TEXT     rdb7681b7175f  36ch  +1.60 sd  clean
+>     rbc41ab1c60c3  38ch  +3.31 sd  TAG TEXT     r29ae8a0e0a45  33ch  +1.62 sd  clean
+>     r9823dacd9764  15ch  +2.41 sd  TAG TEXT     r41a92effbd46  30ch  +3.41 sd  TAG TEXT
+>
+> tag-bearing mean **+2.82 sd**, clean mean **+1.61 sd**. Clause 0 is still a
+> different population — the clean points run high — but the magnitude reported
+> here, and given to gx10-1 as an argument about populations, was inflated by the
+> thing that was about to be fixed.
+>
+> **And the same contamination reaches the fits the floor is derived from.**
+> Clause 0 is exactly where `[EMOTION:...]` appears, so spoken tag text adds
+> audio without adding recorded characters: the clause-0 fit is biased **upward**,
+> it over-predicts audio per character, and a floor derived from it **under-asks**.
+> That inverts the caution recorded earlier in this session — decontaminating
+> pushes the floor **up**, not down — and the 178 ms clause-0 intercept difference
+> may itself be partly this defect rather than prosody, since clauses 1+ are
+> mostly where tags are not. 37 remains conservative under both contaminated fits
+> and decontamination raises the requirement, so the floor errs safe either way;
+> but "correct by construction given the fit" becomes "correct by construction
+> given a fit biased in a known direction".
+
 ## Why an audio-only acceptance will not discriminate
 
 The new criterion is clause 0 audio ≥ 2,000 ms. With a 37-character floor that
