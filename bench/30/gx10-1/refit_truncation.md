@@ -4,17 +4,57 @@ Run 2026-09-11T19:46Z by `refit_truncation.py` (read-only). Planning's
 instruction: report beside the current coefficients, leave **37** for the arm
 because the arm measures audio directly.
 
-## The published coefficients cannot be reproduced, and that is the first finding
+## RETRACTED: the published coefficients ARE reproducible (recovered 2026-09-11T19:53Z)
 
-Results 29 publishes `n=833` (all clauses) and `n=158` (clause 0). **No filter and
-no snapshot boundary reproduces both.** Today's ledger holds 898 clauses, 896 with
-audio and text; clause-0 counts pass 157 at 18:36:15Z and 158 at 18:52:23Z, where
-the cumulative clause count is 846, not 833. The published fit was computed on an
-earlier snapshot with a selection that was never written down.
+An earlier version of this file said no filter and no snapshot reproduces the
+published `n=833` and `n=158`, and gx10-2 independently reported the shipped
+`P5_RESIDUAL = -913.9` unreproducible across 36 frame x convention pairs. **Both
+conclusions were wrong, and both came from searches that did not contain the right
+frame.** Sweeping snapshot cutoffs against four percentile rules recovers it exactly:
 
-So the published numbers are shown **for reference only and are not the baseline**.
-The comparison below is baseline-versus-filtered **on one identical frame**, which
-is the only version of this comparison that means anything.
+    frame       2026-09-11, snapshot cutoff 18:22:31Z
+    filter      chars > 0 ONLY -- zero-audio clauses INCLUDED
+    percentile  nearest-rank, ceil(0.05n)-1  (int(0.05n) is identical here)
+
+| population | n | a | b | p5 | sd | published |
+|---|---:|---:|---:|---:|---:|---|
+| clause 0 | 158 | 843.6 | 57.073 | −886.0 | 588.3 | **all five match** |
+| clauses 1+ | 675 | 665.6 | 60.478 | −930.0 | 887.5 | **all five match** |
+| all | 833 | 697.8 | 60.146 | −913.9 | 840.0 | **all five match** |
+
+Fifteen of fifteen. The missing ingredient was that the original fit **did not
+exclude zero-audio clauses** — my searches all required `bytes > 0`, so the frame
+was unreachable by construction.
+
+**Absence of evidence was read as evidence of absence, independently, by both
+boxes, within twenty minutes.** Neither of us said "not found under the frames I
+tried"; both said "cannot be reproduced".
+
+## What the recovered frame exposes: two cancelled clauses set the clause-0 floor
+
+The shipped fit includes **two `tts_cancel` clause 0s with zero audio** — 03:42:47Z
+at 5 characters and 04:48:20Z at 22 — points at (chars > 0, audio = 0) for speech
+that was never synthesised.
+
+| population | fit | n | a | b | p5 | floor |
+|---|---|---:|---:|---:|---:|---:|
+| clause 0 | as shipped | 158 | 843.6 | 57.073 | −886.0 | **36** |
+| clause 0 | zero-audio dropped | 156 | 882.8 | 56.484 | **−530.3** | **30** |
+| all | as shipped | 833 | 697.8 | 60.146 | −913.9 | **37** |
+| all | zero-audio dropped | 831 | 705.3 | 60.076 | −911.9 | **37** |
+
+**Two points in 158 move the clause-0 p5 by 356 ms and its floor from 36 to 30**,
+because at n=158 the 5th percentile is the 8th-lowest residual and both cancelled
+points sit among the most extreme. The p5 statistic is not robust at this n: a
+handful of cancelled rows can set it outright.
+
+**The deployed floor is unaffected — 37 either way** — because 2 points in 833 never
+reach the p5 rank. As with the percentile convention, the problem is provenance,
+not the value in the config.
+
+**And the clause-0 intercept claim survives and strengthens.** Dropping the two
+raises `a` from 843.6 to 882.8, so the gap over clauses 1+ (665.6) widens from
+178 ms to **217 ms**. That argument was never resting on the contaminated points.
 
 ## The two fits
 
