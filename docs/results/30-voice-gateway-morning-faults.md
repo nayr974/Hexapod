@@ -285,3 +285,55 @@ It shows **one knob now reaches both cutters** — the change works, and the
 underrun did not occur in any of the three. It does **not** show the floor
 enforcing what it claims. That is task 29's to fix properly rather than something to
 bolt on, and the coupling above is the reason it is not a one-line change.
+
+
+## Part B.3 — the first live day of `why`, and a number that must be explained before Part C (2026-09-11T20:56Z)
+
+The `run_aborted` row shipped this morning had its first real day. Ryan's session,
+`reachy`, **20:16:13Z–20:42:23Z, 26 minutes**:
+
+| | count |
+|---|---:|
+| turns (`decode_pacing`) | 187 |
+| **`run_aborted`** | **143 (76 % of turns)** |
+| `why` = `body_abort`, `reason` = `user` | **143 of 143** |
+| gate, identical on all 143 | `presence:no-perception rest:awake floor:solo` |
+| STT `speech_end` finals | **210** |
+
+**The `why` column does its job and gives one answer: every abort is the body
+reporting user speech.** No other cause fired all evening. That is the column
+working — and it is also the limit of what it can tell us.
+
+**The shape of the aborts:**
+
+    ttft at abort   p50   814 ms        chars produced   p50  80   p90 264   max 509
+    time to abort   p50 3,060 ms        deltas           p50  18            max 119
+    2 aborted <1 s | 31 at 1-2 s | 63 at 2-4 s | 39 at 4-8 s | 8 at >=8 s
+    88 of 143 had begun speaking (a tts_trace row exists); 55 had NO audio at all
+    median 3.3 s between consecutive aborts; 32 landed within 2 s of the previous
+
+**Why 143 must be explained before Part C's queue is designed on it.** The stated
+requirement is *"overlapping replies queue, but a barge clears the queue"*. That
+design assumes a barge is **deliberate**. Three readings fit these rows equally well:
+
+1. **Deliberate testing** — Ryan was exercising barge-in, which is exactly the
+   behaviour he specified at 16:10Z. 143 barges in 26 minutes is plausible for that.
+2. **Non-directed speech** — the mic picking up talk not aimed at the robot. Ryan
+   raised this himself at ~15:15Z: *"it's probably picking up speech with me in the
+   room."* At 210 speech-ends in 26 minutes — **8 detected utterances per minute,
+   sustained** — this cannot be dismissed.
+3. **The robot hearing itself** — ruled out as the *whole* story but not as a part:
+   **55 of 143 aborts happened before any audio existed**, so at least 38 % cannot be
+   self-barge.
+
+**The ledger cannot separate these**, and that is the finding. These rows carry no
+transcript, and the gate reads `presence:no-perception` on every one — perception was
+never built, so the robot cannot tell who spoke or whether anyone was addressing it.
+**A queue built on "a barge is the user choosing to interrupt" would, under reading 2,
+be a queue that discards the robot's reply whenever the room is noisy.**
+
+**What Part C needs first, and it is small:** the abort path should record *what was
+heard* — the transcript or its length — beside `why`. `ClauseMark.text` settled the
+same class of question for the speaker side tonight in one field, after a day of
+reconstruction; the abort side is one field behind it. Until then the barge rate is
+**measured and unexplained**, and it is 76 % of every reply Ryan received.
