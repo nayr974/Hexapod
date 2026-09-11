@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 28 headline (2026-09-11 02:53Z): Qwen on one box, MTP off, TTFT 0.79 s, first audio 2.15 s
+
+The expectation held. Qwen3.8-Flash-Next in hybrid mode with MTP off
+(no `--speculative-config` at all) serves on gx10-1 since 01:15Z: weight
+load 620 s (the recipe's 8 to 13 minutes, the long silent step), KV
+pool 8.21 GiB for 328,816 tokens at GPU_MEM 0.70, card 82.8 GiB, host
+2.9 GiB free with 25 GiB of the mmap table cached. The brain on it from
+02:45Z with speech and Tier B on gx10-2: ten harness turns, send to
+first delta **p50 0.789 s, p95 1.71 s** against the recipe's 1.4 s with
+MTP=2, the pair's 0.79 s and the 27B's 0.24 s; **eos to first audio p50
+2.146 s**, the best the project has measured (pair 2.39, 27B remote
+2.21); 10 of 10 spoken; prefix cache 95 % hits. Two caveats: the prefix
+was unaligned because the brain's token-count probe sends a system-only
+message list this template rejects ("No user query found"), a one-line
+fix in `brain/src/brain/context/tokenizer.py` being made now, so 0.789 s
+is a floor; and this engine's `/metrics` reports `block_size=4` as
+resolved while the log says 800 and a cache probe confirms 800, so
+`BRAIN_PREFIX_BLOCK=800` was set from the log (the brief's "from
+/metrics" would have sealed on a 4-token grid and never cached). With
+thinking on the model returns empty content until reasoning ends; the
+brain's thinking-off flag is load-bearing. Remaining in order: the
+aligner fix and restart, the mmap table's page-cache behaviour, the
+image request, MTP-off standalone numbers, E.2's trace, E.3's ten turns
+(the aligned TTFT), Ryan's turns, the MTP=2 relaunch last. The workers
+now report one line per step boundary because Ryan could not tell a
+long step from a stall.
+
 ## Task 28 briefed (2026-09-10 22:00Z): Qwen3.8-Flash-Next on one box, MTP off
 
 Ryan's direction (DESIGN-SUMMARY 8.1): locomotion is a learned
