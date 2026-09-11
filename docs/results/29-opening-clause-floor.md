@@ -55,7 +55,7 @@ and clauses 1+ are mostly where tags are not. gx10-2's six clause-0 outliers spl
 +2.82 sd (tag-bearing, n=4) against +1.61 sd (clean, n=2). **Refit with tag-bearing
 clauses excluded before quoting these again.**
 
-**A second contamination, in the OPPOSITE direction (added 2026-09-11T19:47Z).**
+**A second contamination, in the OPPOSITE direction (added 2026-09-11T19:43Z).**
 Clause rows are written for work that was never performed. Across the ledger's
 history **32 clauses carry zero audio**, one of them 117 characters — and every one
 sits in a row whose terminal `reason` is `tts_cancel` (29) or `closed` (3), never
