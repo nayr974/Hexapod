@@ -75,6 +75,12 @@ as time.
    `decode_pacing` row beside its first-delta time, so results 28's
    "about 607 ms, derived" becomes a column. No other logging change.
 
+7. Before the floor is sized: three of the eight ambient turns after
+   the 06:35Z restart reported `first_clause_chars` of 0 (results 28
+   G, unchased). Say what a zero is (no boundary before the forced
+   cut, a reply with no speech, a tool-only turn, or another shape),
+   how often it occurs over a day, and whether the floor applies to it.
+
 ## Part B: the live check, then the value
 
 1. The brain restarted by its unit with `BRAIN_FIRST_CLAUSE_MIN_S=2.0`
