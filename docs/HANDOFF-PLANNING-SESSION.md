@@ -22,7 +22,13 @@ from counts alone: clauses of three characters or fewer are endemic
 (9 to 12 % of clauses on every day since 09-07), each burning most of
 a second of the fixed synthesis term for nothing. gx10-2's corollary:
 spoken tag text contaminates the clause-0 fit upward, so a floor
-inverted from it under-asks; 37 stays conservative under both fits.
+inverted from it under-asks; and (19:45Z) truncated clauses bias it
+the other way (38 or more fitted rows did not end in `audio_end`), so
+the fit's error is unestablished in direction; the arm measures audio
+directly and settles it; a truncation-excluded refit is reported
+before the arm and the config takes the cleanest fit after. Tiny
+clauses concentrate at index 1 (37 %) and vanish after index 3, the
+opening cut's region; handed to the text field, no task.
 The day's rule applied to the day's work: the check stopped at the
 last layer that was instrumented, and that layer records a count.
 The mechanism as reconstructed: The floor correctly
