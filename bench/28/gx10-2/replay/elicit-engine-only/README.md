@@ -77,6 +77,47 @@ Elicited openers with a floor on are a sub-population of a sub-population and
 nothing should be generalised from them. What they were good for is noticing the
 model was outside its own distribution.
 
+> ## SUSPENDED 2026-09-11T19:36Z — two sections below rest on reconstruction, not record
+>
+> gx10-1 has retracted the basis of both corrections that follow. **`tts_trace`
+> stores `chars` and `audio` and has never stored clause text** — all 446 rows,
+> 2026-09-07 to 2026-09-11. The "reconstructed clause 0" column it sent, and the
+> **TAG TEXT** labels this file built on, were its replay's output presented in
+> the formatting of data. **`emit_reason` was also never written** — zero of the
+> 446 rows carry the key, including one written at 19:16:38Z by the running
+> brain — so `forced` was read off replay too.
+>
+> **What still stands, because it is record:** the audio durations, the `chars`
+> counts, the completion timestamps, and the fingerprint argument — equal
+> stripped length plus equal audio implies **the same string**. The two 15-char
+> clause 0s at 3,120 ms are the same string as each other.
+>
+> **What does not:** *which* string. `"Ryan. Eighteen."` and `"Ryan. [EMOTION:"`
+> are both exactly 15 characters, and nothing either box holds can separate them.
+> The clean/dirty partition below, and therefore the +2.82 / +1.61 split, has no
+> ground truth. **Keep the numbers, hold the interpretation.**
+>
+> The inversion argument's *reasoning* is unaffected — if spoken tag text adds
+> audio without adding recorded characters then the fits inflate and a derived
+> floor under-asks — but it has no input, because "which clauses carry tag text"
+> is exactly what the ledger cannot answer. **Do not refit on `[`-containing
+> reconstructions**: that bakes a replay's boundaries into the coefficients.
+>
+> Unblocked by one field: a bounded `text` on the clause row, set from the same
+> string `chars` is counted from so the two cannot disagree.
+>
+> **And my own part in it.** An hour earlier I checked what `ss -tin
+> bytes_received` actually measures before reasoning from it. I did not ask the
+> same question of a column in someone else's table, and had four conclusions
+> built on it within minutes. The discipline was available and I applied it only
+> to my own instrument.
+>
+> **One thing that needs no text and cuts against the partition anyway:** clauses
+> of ≤3 characters are endemic — 9.24 % of today's 898, 12.37 % on 09-07, across
+> 250 runs — and `rdb7681b7175f`, scored "clean" below, has a 1-character clause
+> at index 1. Tiny clauses are not a tag fingerprint, and whatever produces them
+> predates this work by four days.
+
 > **Corrected 2026-09-11T19:34Z.** That +2.42 sd was substantially **this
 > document's own defect**, not a property of openers. Four of the six carry
 > literal tag text in clause 0, confirmed by gx10-1's reconstruction:
@@ -120,7 +161,13 @@ tag-padded opener still buys plenty of audio when the words around it are real.
 Run 2 is the proof. The check for that half is `decode_pacing` carrying raw and
 stripped counts side by side. Two defects, two checks.
 
-## Corrected 2026-09-11T19:29Z — this was not a tag-counting defect
+## Corrected 2026-09-11T19:29Z, then SUSPENDED 19:36Z — see the banner above
+
+**Everything in this section below the first paragraph rests on gx10-1's
+reconstruction and is suspended.** What survives: run 2's clause 0 was 15
+characters and bought 3,120 ms, identical to a later run's, so the two are the
+same string. Which string is unknown.
+
 
 This section recorded run 2's 15-character clause 0 as the floor over-counting
 by tag characters. **It was worse than that, and the evidence was already here.**
