@@ -23,9 +23,19 @@ a letter after it is inside a word); if no such position exists the
 flush holds and the forced cut backs up. And the larger question: the
 flush exists to break a stall; if it fires on ordinary deltas it is
 the source of the tiny clauses (37 % at index 1) and of forced and
-flush producing clause 0, both open in results 29; gx10-1 is reading
-what triggers each flush and fixing the trigger if it fires without a
-stall. The worker's first search missed all four instances because it
+flush producing clause 0, both open in results 29; gx10-1 read
+what triggers each flush (21:37Z): all 34 flushes with a predecessor
+fired within 1 ms of the previous clause's end, so the flush is an
+idle-speaker filler, not a stall breaker, and the only `request_flush`
+call site should produce clause 0 alone while these are at index 1
+and later, so a second path exists (session.py:661's `voice:flush`
+suspected, being traced, no rewrite). The trigger stays as it is
+tonight: the immediate flush may be why production sits at 1.8 % dry
+gaps, so any change to it is measured against that number, not its
+docstring; the cut-point rule fixes the audible symptom without that
+risk. Results 29's two open items (tiny clauses at index 1; forced and
+flush producing clause 0) are probably this and stay open until the
+trigger is understood. The worker's first search missed all four instances because it
 looked for a next clause beginning "s " when the text begins "'s ";
 recorded as the fourth filter-cannot-match-its-target of the day.
 
