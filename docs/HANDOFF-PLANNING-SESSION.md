@@ -29,8 +29,16 @@ directly and settles it; the truncation-excluded refit (1414559: 14
 truncated clauses, all in `closed` rows; floor 37 either way, clause 0
 32 to 30, residual sd 828 to 690) leaves only the tag bias, which
 raises the requirement, so 37 is potentially low and the arm is a test
-of the floor, not a demonstration; the published coefficients' frame
-was never recorded and they are reference only; from here every fit
+of the floor, not a demonstration; the published coefficients reproduce
+exactly (6c11f54: frame 2026-09-11 to 18:22:31Z, filter chars > 0
+only, nearest-rank percentile; the two boxes' "cannot be reproduced"
+was "not found under the frames tried", both having required bytes >
+0) and they include two zero-audio `tts_cancel` clause 0s that set,
+not influence, the clause-0 p5 (floor 36 with them, 30 without; the
+all-clause 37 unmoved); the p5 is not robust at n=158, so the post-arm
+config sizes on the all-clause population or a bound that two points
+cannot set, with three exclusions (truncated, zero-audio, tag-bearing
+once text exists); from here every fit
 states its frame (day boundary, snapshot time, filters) and its
 percentile rule beside its coefficients (b1f4707: gx10-2 reproduced a,
 b and sd to four figures and got a different floor from an off-by-one
