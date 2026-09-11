@@ -96,9 +96,16 @@ as time.
    8 at 30 tok/s, so under 300 ms; if it is more, say where).
 3. The value: the floor must cover the hold plus the continuation's
    first-token time plus one synthesis (results 28: 547 ms + p95 of
-   the continuation + 560 ms). Report the continuation TTFT p50 and
-   p95 from the day's traces, and set the floor to the p95 sum rounded
-   up to the half second, recorded with its arithmetic. Leave it on.
+   the continuation + 575 ms). The synthesis term is a constant from
+   two characters up (561 to 595 ms over 19 clauses of 5 to 176
+   characters, two boxes agreeing; results 28 G) and is baked, not
+   measured; the continuation wait is the only variable (495 to 1,594
+   ms so far). Report its p50 and p95 from the day's traces, and set
+   the floor to the p95 sum rounded up to the half second, recorded
+   with its arithmetic. Leave it on. `chars_per_s` stays in the
+   arithmetic for one reason only: the floor is decided on text before
+   any audio exists, and the audio a clause buys scales with its
+   characters while its synthesis cost does not.
    Results 28 G notes the exchange rate is not stable at these lengths
    (a 5-character opener bought 192 ms per character, substantial
    clauses about 77), so a floor derived at 13 to 15 chars/s is

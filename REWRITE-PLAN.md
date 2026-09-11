@@ -546,7 +546,11 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   time, not underruns, and it is measured there when it is built.
   The first emission's minimum length (task 28, 2026-09-11): the
   opening clause must cover the next clause's decode plus one synthesis
-  (about 560 ms on the voice engine beside an idle GPU), or the player
+  (575 ms on the voice engine beside an idle GPU, a constant from two
+  characters up: 561 to 595 ms over 19 clauses of 5 to 176 characters,
+  measured on gx10-2's completion log with the clause counts matching
+  gx10-1's trace run for run; only a one-character clause escapes it,
+  at about 240 ms), or the player
   starts with no reserve and runs dry for exactly the decode wait; a
   6-character opening produced an 815 ms silence on Qwen with the
   drafter off. The cutter could not express the rule: its word floor
@@ -560,6 +564,15 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   set by the first clause's synthesis, a flat floor regardless of
   length, so the floor's cost is about one token of decode; the measured
   risk is a long opening sentence pushing the cut to the forced limit.
+  The constant states the mechanism as a trade: a clause costs 575 ms
+  to synthesise whatever its length, and the audio it buys scales with
+  length (5 characters bought 960 ms, 63 about 4,850 ms), so the short
+  opener is the worst trade the cutter can make, and "a short clause is
+  quick, so an early cut is cheap" is false on this engine. Of the two
+  terms the opening must cover, synthesis is the constant and the
+  continuation's first-token wait is the variable (495 to 1,594 ms and
+  lengthening with each sample); task 29 sizes the floor from that
+  distribution and the constant.
   The second underrun class is not the cutter's and not the robot's
   (task 28, 2026-09-11 06:31Z): of 86 traced turns, every one of the
   multi-gap turns (several gaps, up to 20 s of dead air, openers of 44
