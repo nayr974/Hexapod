@@ -222,6 +222,7 @@ class VoiceSession:
             first_max_chars=config.tts_first_cut_chars,
             later_max_chars=config.tts_later_cut_chars,
             first_min_words=config.tts_first_min_words,
+            first_min_chars=config.tts_first_cut_min_chars,
         )
         self._span = EmotionSpan()
         #: True until the first non-blank delta of the run has been seen. The
@@ -705,6 +706,7 @@ class VoiceSession:
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
             first_min_words=self.config.tts_first_min_words,
+            first_min_chars=self.config.tts_first_cut_min_chars,
         )
         self._span = EmotionSpan()
         self._at_head = True
@@ -1048,6 +1050,7 @@ class VoiceSession:
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
             first_min_words=self.config.tts_first_min_words,
+            first_min_chars=self.config.tts_first_cut_min_chars,
         )
         self._span = EmotionSpan()
         self._at_head = True

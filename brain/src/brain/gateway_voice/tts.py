@@ -64,6 +64,7 @@ __all__ = [
     "CLAUSE_MARKS",
     "FIRST_CLAUSE_MARKS",
     "FIRST_CUT_MAX_CHARS",
+    "FIRST_CUT_MIN_CHARS",
     "FIRST_CUT_MIN_WORDS",
     "LATER_CUT_MAX_CHARS",
     "PAUSE_CLAUSE_MS",
@@ -116,6 +117,23 @@ LATER_CUT_MAX_CHARS = 200
 #: handed TTS one word ("Sure,"), which synthesises in ~150 ms and then leaves
 #: the speaker dry while the second clause is decoded and synthesised.
 FIRST_CUT_MIN_WORDS = 8
+#: Task 28: the same floor counted in *characters*, and it guards the sentence
+#: marks the word floor deliberately does not. Turn 2 of run `r8a8a7a3760f4`
+#: (2026-09-11T04:36Z) opened with the vocative "Ryan." and had a 1,338 ms audio
+#: gap. The brain's per-chunk TTS trace decomposes it: transport was clear (max
+#: send lag 2.51 ms over 90 chunks), synthesis is a flat ~560 ms floor on every
+#: clause, and the single anomalous term was 815.6 ms of Tier A decode-wait
+#: before clause 2 -- which matches the 815 ms of silence the audio budget
+#: predicts, to 0.4 ms. The fault is in *where* the cut fell, not in what was
+#: said: `_first_boundary` returned on the period in "Ryan." unconditionally, so
+#: clauses 1 and 2 were 5 and 1 characters. Six characters buy 1,120 ms of audio
+#: at 24 kHz/16-bit mono and cost 1,109 ms of synthesis, so the Pi begins
+#: speaking with zero reserve and starves while Tier A decodes the next 85-char
+#: clause. The vocative stays -- Ryan's ruling is that it is "fine if it's a
+#: deliberate model choice" -- so this floor moves only the cut point and never
+#: a character of the spoken text. 0 is today's behaviour, byte-identical, until
+#: `BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS` sets it.
+FIRST_CUT_MIN_CHARS = 0
 #: The first cut's clause marks: `CLAUSE_MARKS` plus the dashes the task names.
 #: `shape_text` rewrites a spaced dash to ", " *after* the cut, so the mark is
 #: still here when the cutter looks at it.
@@ -570,9 +588,16 @@ class ClauseCutter:
     gateway can hand to TTS at once, and the gateway cuts on the first clause
     boundary, not the first sentence." Task 10 Part C.2 adds the floor: the
     first clause mark counts only after `FIRST_CUT_MIN_WORDS` words, and a
-    sentence end always counts. After the first, the Pi's own policy applies:
-    sentence marks, with a forced cut at `LATER_CUT_MAX_CHARS` falling back to
-    a comma and then a word boundary.
+    sentence end always counts -- except below `first_min_chars`, task 28's
+    character floor, where a sentence end is skipped in favour of a later mark
+    because turn 2's "Ryan." cut bought six characters of audio and left the
+    speaker dry for 815 ms; `FIRST_CUT_MIN_CHARS` carries that trace. The floor
+    changes where the first cut falls, never what is spoken, and it cannot hang
+    a stream: the forced cut at `first_max_chars` in `_cut` still fires.
+
+    After the first, the Pi's own policy applies: sentence marks, with a forced
+    cut at `LATER_CUT_MAX_CHARS` falling back to a comma and then a word
+    boundary.
     """
 
     def __init__(
@@ -581,10 +606,12 @@ class ClauseCutter:
         first_max_chars: int = FIRST_CUT_MAX_CHARS,
         later_max_chars: int = LATER_CUT_MAX_CHARS,
         first_min_words: int = FIRST_CUT_MIN_WORDS,
+        first_min_chars: int = FIRST_CUT_MIN_CHARS,
     ) -> None:
         self.first_max_chars = first_max_chars
         self.later_max_chars = later_max_chars
         self.first_min_words = first_min_words
+        self.first_min_chars = first_min_chars
         self.buffer = ""
         self.cuts = 0
 
@@ -625,15 +652,22 @@ class ClauseCutter:
         return clause
 
     def _first_boundary(self, text: str) -> int | None:
-        """The first cut: a sentence end anywhere, a clause mark after eight
-        words. `FIRST_CUT_MIN_WORDS` has the reason."""
+        """The first cut: a sentence end after `first_min_chars` characters, a
+        clause mark after eight words. `FIRST_CUT_MIN_WORDS` has the reason for
+        the word floor; `FIRST_CUT_MIN_CHARS` has turn 2's trace for the
+        character floor, which is why a sentence end is no longer unconditional
+        -- below the floor the mark is skipped and the scan takes a later one.
+        Nothing can hang on that: when no boundary is found at all, `_cut`
+        forces a cut at `first_max_chars` exactly as before."""
         for i, ch in enumerate(text):
             if ch not in SENTENCE_MARKS and ch not in FIRST_CLAUSE_MARKS:
                 continue
             if i + 1 < len(text) and not text[i + 1].isspace():
                 continue  # "1.5", "e.g." -- the same guard as `_first_mark`
             if ch in SENTENCE_MARKS:
-                return i
+                if i + 1 >= self.first_min_chars:
+                    return i
+                continue  # too little audio to cover the next decode; keep scanning
             if len(text[:i].split()) >= self.first_min_words:
                 return i
         return None

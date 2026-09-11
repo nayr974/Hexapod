@@ -23,7 +23,11 @@ import asyncio
 
 import pytest
 from brain.gateway import TextDelta, TierUnavailable, UsageDelta
-from brain.gateway_voice.tts import ClauseCutter
+from brain.gateway_voice.tts import (
+    FIRST_CUT_MAX_CHARS,
+    FIRST_CUT_MIN_CHARS,
+    ClauseCutter,
+)
 from brain.store import Store
 from brain.turn import (
     ManualClock,
@@ -1972,3 +1976,154 @@ def test_a_reasoning_tag_split_across_stream_frames_is_still_stripped():
         held = strip_reasoning_tags(held + frame)
     assert "think" not in held
     assert held == "Answer is 42. Next clause."
+
+
+# ---------------------------------------------------------------------------
+# Task 28: the first cut's CHARACTER floor -- turn 2's 815 ms of silence
+# ---------------------------------------------------------------------------
+#
+# Run `r8a8a7a3760f4` turn 2 (2026-09-11T04:36Z) had a 1,338 ms audio gap.
+# The per-chunk TTS trace decomposes it: transport clear (max send lag 2.51 ms
+# over 90 chunks), synthesis a flat ~560 ms floor on every clause, and one
+# anomaly -- 815.6 ms of Tier A decode-wait before clause 2, which matches the
+# 815 ms the audio budget predicts to 0.4 ms. The reply opened with the
+# vocative "Ryan." (`bench/28/gx10-1/partE-ryan/21-pi-journal-masked.txt`), and
+# `_first_boundary` returned on ANY sentence mark unconditionally, so clauses 1
+# and 2 were 5 and 1 characters: 1,120 ms of audio at 24 kHz/16-bit mono that
+# cost 1,109 ms to synthesise, i.e. the Pi starts speaking with no reserve and
+# starves while the next 85-char clause decodes. Ryan's ruling is that the
+# vocative is "fine if it's a deliberate model choice", so `first_min_chars`
+# moves only WHERE the cut falls -- never what is spoken, which is what
+# `test_the_first_cut_floor_never_changes_the_spoken_text` is here to hold.
+
+
+#: Openings that reproduce turn 2's shape: a mark inside the first six chars.
+STARVING_OPENINGS = [
+    "Oooh! ! Here is the rest of the reply for you.",
+    "Ryan. I can help with that, sure.",
+]
+
+#: Five reply openings, one per boundary the first cut can hit.
+FLOOR_CORPUS = [
+    # The vocative that starved turn 2.
+    "Ryan. I can take a look at that for you right now, if you like.",
+    # An interjection: the same shape, one word.
+    "Oh! That is a good question, and here is the answer to it.",
+    # A short acknowledgement.
+    "Yes. That is exactly right, and here is why it works.",
+    # A long first sentence with no early mark at all.
+    "The quick brown fox jumped over the extremely lazy dog and kept on running for a while.",
+    # Clause marks only: the eight-word floor, not the character floor, rules.
+    "Well, I think so, and then some more words after that, plenty of them and more still",
+]
+
+
+def cut_all(text: str, **kwargs) -> list[str]:
+    """Every clause one reply is cut into: the stream, then its flush."""
+    cutter = ClauseCutter(**kwargs)
+    return cutter.feed(text) + cutter.flush()
+
+
+@pytest.mark.parametrize("text", STARVING_OPENINGS)
+def test_the_first_cut_floor_defaults_to_todays_behaviour(text):
+    """`FIRST_CUT_MIN_CHARS` is 0, so an unset knob changes nothing.
+
+    Both openings still cut at the mark five characters in -- exactly what
+    turn 2 did. This test is the regression guard on the default, not an
+    endorsement of it: a deployment sets the knob to stop the starve.
+    """
+    assert cut_all(text)[0] == text[:5]
+    assert len(cut_all(text)[0]) == 5
+    # And the floor named explicitly as its default is the same cut.
+    assert cut_all(text, first_min_chars=FIRST_CUT_MIN_CHARS) == cut_all(text)
+
+
+@pytest.mark.parametrize("text", STARVING_OPENINGS)
+def test_the_first_cut_floor_pushes_the_opening_past_the_starve(text):
+    """Floor 20: the five-character mark is skipped and the scan takes a later
+    one, so the first clause carries enough audio to cover the next decode."""
+    first = cut_all(text, first_min_chars=20)[0]
+    assert len(first) >= 20, first
+    # The floor moved the cut, it did not invent one: the clause still ends on
+    # a real boundary the cutter found in the text.
+    assert text.startswith(first)
+
+
+@pytest.mark.parametrize("text", FLOOR_CORPUS)
+@pytest.mark.parametrize("floor", [0, 20])
+def test_the_first_cut_floor_never_changes_the_spoken_text(text, floor):
+    """The property Ryan asked to be CHECKED: the floor moves cut positions
+    only. What the Pi speaks, concatenated, is still the reply.
+
+    The invariant is asserted in its whitespace-normalised form, and that is
+    the correct form rather than a weakened one: `_cut` takes the clause as
+    `self.buffer[: index + 1].strip()`, so the run of whitespace that sat
+    *between* two clauses is deliberately dropped -- it is a cut point, not
+    speech. Byte-exact reconstruction is therefore impossible by design at any
+    floor, including 0, so demanding it would only prove the strip exists. What
+    must hold, and what is asserted here, is that the sequence of spoken
+    characters is identical: every non-space character, in order, with runs of
+    whitespace collapsed to one space. If the floor ever dropped, duplicated or
+    reordered a character, this fails.
+    """
+    clauses = cut_all(text, first_min_chars=floor)
+    spoken = " ".join(" ".join(clauses).split())
+    assert spoken == " ".join(text.split())
+
+
+def test_a_reply_shorter_than_the_floor_is_still_spoken():
+    """"Yes." never reaches a 20-character floor, so no cut fires -- and the
+    flush at the end of the run still emits it. The floor can withhold a cut;
+    it can never swallow text."""
+    cutter = ClauseCutter(first_min_chars=20)
+    assert cutter.feed("Yes.") == [], "the floor withholds the cut"
+    assert cutter.flush() == ["Yes."], "and the end of the run releases it"
+
+
+def test_the_forced_cut_still_fires_when_the_floor_is_never_reached():
+    """The floor cannot hang a stream. When `_first_boundary` finds no legal
+    boundary at all, `_cut` still forces one at `first_max_chars` -- the same
+    path a reply with no punctuation has always taken."""
+    # No mark anywhere, floor far past the forced cut.
+    run_on = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima mike"
+    first = cut_all(run_on, first_min_chars=500)[0]
+    assert 0 < len(first) <= FIRST_CUT_MAX_CHARS
+    assert run_on.startswith(first)
+
+    # And with turn 2's own shape: the period at five characters is below the
+    # floor and is skipped, no later mark ever arrives, and the forced cut is
+    # what releases the audio. This is the case that would hang if `continue`
+    # were the whole story.
+    starving = "Ryan. " + run_on
+    first = cut_all(starving, first_min_chars=500)[0]
+    assert 0 < len(first) <= FIRST_CUT_MAX_CHARS
+    assert first.startswith("Ryan. alpha")
+
+
+@asyncio_test
+async def test_the_first_cut_floor_knob_reaches_the_cutter():
+    """A knob that does not reach the object is the failure mode task 28 spent
+    an hour proving about the other two. So: environment to `VoiceConfig` to
+    the `ClauseCutter` the session actually feeds."""
+    from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    config = VoiceConfig.from_env({"BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS": "20"})
+    assert config.tts_first_cut_min_chars == 20
+
+    async def send_json(_payload):
+        pass
+
+    async def send_bytes(_payload):
+        pass
+
+    session = VoiceSession(
+        send_json=send_json,
+        send_bytes=send_bytes,
+        config=config,
+        stt_engine=StubSttEngine(),
+        tts_engine=StubTtsEngine(),
+    )
+    assert session._cutter.first_min_chars == 20
+    # The unset environment is still byte-identical to today.
+    assert VoiceConfig.from_env({}).tts_first_cut_min_chars == FIRST_CUT_MIN_CHARS

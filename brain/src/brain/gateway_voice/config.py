@@ -103,6 +103,10 @@ class VoiceConfig:
     tts_later_cut_chars: int = tts.LATER_CUT_MAX_CHARS
     #: Task 10 Part C.2: the first cut's word floor (`tts.FIRST_CUT_MIN_WORDS`).
     tts_first_min_words: int = tts.FIRST_CUT_MIN_WORDS
+    #: Task 28: the first cut's character floor (`tts.FIRST_CUT_MIN_CHARS`),
+    #: which guards the sentence marks the word floor does not. 0 is today's
+    #: behaviour; turn 2's 815 ms starve on "Ryan." is why the knob exists.
+    tts_first_cut_min_chars: int = tts.FIRST_CUT_MIN_CHARS
     #: Task 22. The TTS engine's key. Empty means send no header.
     tts_key: str = ""
 
@@ -156,5 +160,8 @@ class VoiceConfig:
             ),
             tts_first_min_words=int(
                 get("BRAIN_VOICE_TTS_FIRST_MIN_WORDS", tts.FIRST_CUT_MIN_WORDS)
+            ),
+            tts_first_cut_min_chars=int(
+                get("BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS", tts.FIRST_CUT_MIN_CHARS)
             ),
         )
