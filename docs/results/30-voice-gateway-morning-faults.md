@@ -67,18 +67,33 @@ acknowledges the commit:
 
 One socket per utterance is what the vendor's own client does.
 
-**What I could not determine, and it does not change the fix.** Results 28 has
-the session opening at 06:35Z and failing at 15:16Z with an audio clock of
-31,302 s — 1.87x the 512 MiB cap, which at a continuous 16 kHz stream would have
-been crossed around 11:15Z, four hours before the error was seen. So either the
-cap is enforced only at `input_audio_buffer.commit` (and no commit happened
-during the silence), or it is enforced on append and the gateway surfaced it
-only at commit. The realtime path is inside a statically linked binary with no
-exported symbols for it, so I cannot read the check, and I did not open a
-session against the live engine to find out. It does not matter for Part A.2:
-under either reading the counter is cumulative and the remedy is the same —
-stop it growing across silence. It would matter if anyone were tempted to treat
-the error as a signal that arrives promptly. It does not.
+**The enforcement point: `commit`, settled from gx10-1's timeline.** I could not
+read it here — the realtime path is in a statically linked binary with no
+exported symbols for it, and I did not open a session against the live engine to
+find out. gx10-1 answered it from its own ledger without needing either:
+
+| moment | cumulative audio | what happened |
+|---|---|---|
+| 06:44:33Z, last commit before the gap | 28.6 MiB, 0.06x the cap | fine |
+| 11:14:41Z, 16,777 s of stream | 512 MiB, exactly the cap | **nothing** |
+| 15:16:47Z, Ryan's first utterance | 955.3 MiB, 1.87x the cap | failed immediately |
+
+Zero turns of any session and zero voice-path turn-end lines between 06:44:34Z
+and 15:16:00Z. The cap was crossed at 11:14:41Z and the service said nothing,
+because nothing was committed; the very next commit failed. Enforcement on
+`append` would have errored at 11:14:41Z. So it is at `commit` — or surfaces
+only there, which is the same thing for the fix.
+
+**The consequence is worse than "the error is not a prompt signal".** The delay
+between crossing the cap and reporting it is not latency; it is *exactly the
+idle gap*. The fault is silent for as long as nobody speaks and then lands on
+the first person who does. It had been over the limit for four hours when it
+took Ryan's first utterance of the day.
+
+(gx10-1's figures above are computed at 512 MiB, the *generous* reading of the
+ambiguity — which is the one that makes the silent window longer. The 512 MB
+reading crosses it earlier still, at 11:01:44Z, lengthening the silent window. Both readings
+agree.)
 
 **There is no server-side record of this fault on gx10-2 and there will not be
 one.** `stt-nemo-speech.log` is 45 lines, all of them startup: model load,
