@@ -1,0 +1,329 @@
+# Perception: extracted rules and constants
+
+Source: `C:\Repos\RRRobot` at `3d074cd` (2026-09-07), read 2026-09-11. Perception is
+`service/app/` (the Mac-side presence daemon plus the FRS HTTP service); the body side that
+consumes it is `robot/src/rrrobot/`. Paths are relative to that repo; line numbers are from
+the files as read. Dates come from code comments or the introducing commit (`git log -S`).
+Git history starts 2026-06-09 (`8cd60b7 Initial commit`); a comment that says "2026-05" is
+older than the history and is quoted as the comment says it. "reason not recorded" means
+neither the comment nor the commit body gives a reason for the specific value.
+
+Port note vocabulary: **carry** (verbatim), **re-derive** (keep the rule, re-measure or
+re-implement the value), **drop** (not carried).
+
+Every constant below is an `os.environ` read with a code default unless marked "hard-coded".
+The live `service/.env` is gitignored and lives on the Mac; no live value here was read
+from it. Comments and dead code in this tree mislead (section 15); every "reason" is what
+the source says, not necessarily what runs.
+
+---
+
+## 1. Room model: persistence, admission, forgetting, two viewpoints
+
+Owner: `service/app/room_model.py` (`RoomModel`, pure Python, one `RLock`). Two writers:
+the tick loop for people, the object worker for objects (`room_model.py:376-381`).
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Persistence ramp per object sighting | `+0.25`, clipped at 1.0; a new entity starts at 0.25 | `room_model.py:50`, `975-976`, `1028` | "Persistence ramps up by `ADMIT` per sighting (clipped at 1.0) and decays linearly over `OBJECT_TTL_S`" (`room_model.py:44-49`, initial commit 2026-06-09); numeric value: reason not recorded | carry |
+| Linear decay, objects | `persistence -= dt / 300 s` each tick | `room_model.py:57`, `1321-1322` | "Raised 60→300s (2026-06-18): the robot is stationary in a mostly-static room, so a remembered object is almost certainly still where it was — a long memory is honest" (`room_model.py:51-56`, `5697ff9`) | re-derive: the reason is "stationary robot", which the hexapod is not |
+| Linear decay, people | `persistence -= dt / 60 s`; **people do not ramp**: every sighting sets persistence to 1.0 | `room_model.py:84`, `613`, `642`, `1348-1349` | "Person decay is gentler — the face tracker upstream already debounces … Raised 30→60s (2026-06-18). ⚠️ This delays person.leave / departure-event routing … by up to ~30s" (`room_model.py:80-83`) | carry the shape; re-derive 60 s against the plan's departure latency |
+| Admit threshold, objects | `0.35` (`admitted=True` and `object.enter`) | `room_model.py:58`, `986-995`, `1036-1044` | "~2 sightings to admit (after boost)" (`room_model.py:58`); value: reason not recorded | carry |
+| Forget threshold, objects | `< 0.10` **and** `head_positions_since_seen >= 2` -> `object.leave` and delete; never-admitted entities below 0.10 drop silently | `room_model.py:59-60`, `1323-1337` | "'leave' is only declared when the object has been absent across multiple distinct head positions over the decay window" (`room_model.py:12-15`); "the ego-motion sanity check" (`room_model.py:48-49`) | carry the rule; the plan turns "head positions" into viewpoints with a translation term |
+| Forget threshold, people | `age > 60 s` **and** `persistence < 0.05` -> `person.leave` via `_hold_leave`; no viewpoint condition | `room_model.py:85`, `1350-1358` | none beyond the decay comment above | carry; note the plan's "forget below 0.10" is the object number |
+| What counts as a new viewpoint | `bump_head_position()` when the LK camera-motion estimate is `>= 1.0 px`; increments `head_position_index` and every object's `head_positions_since_seen` unless just seen | `presence.py:2695-2702`, `215`; `room_model.py:1282-1304` | "so the room model can distinguish 'object hasn't been seen because the camera's been pointed elsewhere' from 'object genuinely left the room'" (`presence.py:2698-2701`) | re-derive: the plan uses TF pose, not optical flow |
+| In-view grace | `4.0 s` since last sighting = "currently in view" | `room_model.py:61`, `1533-1536` | reason not recorded | carry |
+| Object match across frames | same class and (same 4x4 grid cell **or** IoU `>= 0.25`); cell wins | `room_model.py:70`, `396`, `940-969` | "Stops the 'wall of 58 picture_frames' pathology where head-pan displacement broke pure-IoU matching" (`room_model.py:65-69`) | re-derive in the map frame |
+| Per-frame boost once | `begin_object_frame(seq)` so N detections of one class boost once per frame | `room_model.py:884-891` | quoted at `884-890` | carry |
+| Sweep event | `scene.sweep_complete` after 8 head positions **and** 60 s | `room_model.py:462-471`, `1295-1304` | "Pre-fix, the time floor was missing and the daemon emitted a sweep every ~2 seconds at 4 FPS with continuous head animation" (`room_model.py:466-467`) | drop unless the renderer keeps the "last room sweep" line |
+| Lighting hysteresis | class changes after 2 consecutive ticks; `scene.lighting_change` emitted at most every 45 s; classes dim `< 0.30`, normal `< 0.65`, bright | `room_model.py:102`, `421`, `1207-1236`; `presence.py:3050-3061` | "kills the dim<->normal flicker spam" (`room_model.py:1228-1229`) | carry |
+
+## 2. Identity entry, hysteresis, unknown-stable, motion guard
+
+Owner: `presence.py` `Track._recompute` (`1262-1333`), run every tick a track has a
+detection. Votes are `(identity, confidence)` over the last `WINDOW_FRAMES` observations.
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Voting window | `WINDOW_SECONDS = 10.0` -> `WINDOW_FRAMES = 40` at a 0.25 s tick | `presence.py:293`, `302` | "identity voting smooths over this much history" | carry |
+| Strict entry | `age >= 2.0 s` **and** best share `>= 0.70` **and** best mean cosine `>= 0.40` -> `status="known"`, label set | `presence.py:275-276`, `284`, `1284-1290` | "Lowered 2026-05 (3→2s known, 6→3s unknown) once SCRFD-1280 + CoreML AdaFace + the frontality gates made recognition reliable enough" (`270-274`); "Lowered 0.5→0.4 2026-05: the 70 % vote-share gate above is the real confidence guard … At 0.5 the strict entry test could take 30+ s to clear; at 0.4 it commits in ~2 s" (`278-283`) | carry; re-measure the 0.40 floor on the new embedder |
+| Hysteresis hold | already known on the **same** label, share `>= 0.50` and mean `>= 0.30` keeps it | `presence.py:287-288`, `1295-1302` | "Prevents flicker when a few borderline frames slip through … Only the *same* label is held" (`285-286`, `1291-1294`); values: reason not recorded | carry |
+| Unknown-stable | `age >= 3.0 s` and none-share `>= 0.70` (the same `LABEL_AGREEMENT`) -> `unknown_stable`; else `identifying` | `presence.py:289`, `1306-1311` | lowered 6->3 s 2026-05 (`270-271`); value: reason not recorded | carry |
+| Motion-validated guard | `unknown_stable` with `motion_validated=False` is forced back to `identifying` with no label; `known` is never demoted | `presence.py:1313-1323` | "a frame never matches an enrolled embedding — so a recognized person who stands/sits still … must NOT be demoted/dropped. Recognition is a far stronger real-face signal than motion" (`1316-1320`) | carry |
+| `MIN_BBOX_MOTION_PX` | `5.0` px range of bbox centre over the window, needs `>= 4` samples; once set stays set | `presence.py:421`, `1180-1198` | "picture frames and other static YuNet hallucinations never cross this bar"; "a real person who later sits very still is still a real person" (`1146-1150`, `1184-1185`) | re-derive: pixel value is tied to the 2304-wide frame |
+| Gallery match | cosine `>= MATCH_THRESHOLD 0.4` names the frame; score = mean of top-`SCORE_TOPK=3` sims per person | `config.py:25`, `31-33`; `gallery.py:193-215`; `presence.py:2785-2792` | "Top-K mean is more robust than max against a single outlier embedding in the gallery" (`gallery.py:197-201`) | carry |
+| Inline embed failure | `embed_ok=False` skips `update_obs` so no `None` vote is injected | `presence.py:2771-2775`, `2819` | "no None injection that could flip a known track to unknown_stable" | carry |
+| `needs_more_samples` | known with rolling conf `< 0.5` for `60 s` | `presence.py:291-292`, `1325-1333` | reason not recorded | drop (feeds the top-up shell-out, which the plan replaces) |
+
+## 3. Attention as head-yaw ratio
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Yaw ratio | `abs(nose_x - eye_centre_x) / (mouth_y - eye_y)` from the 5 ArcFace landmarks | `align.py:71-99`; `presence.py:2830-2832` | "≈0.3 at 30°, ≈0.5 at 45°, ≈0.8 at 60°" (`presence.py:391-397`, `884-888`) | carry |
+| `ATTENTION_YAW_MAX` | median `<= 0.35` -> attentive | `presence.py:314`, `1212-1217` | "This is head-pose attention, not pupil gaze" (`306-311`); value: reason not recorded | carry |
+| `ATTENTION_YAW_HYST` | stay attentive until median `> 0.35 + 0.12`; hard-coded | `presence.py:316`, `1214-1215` | "so a momentary glance away doesn't flip it" | carry |
+| Window | `ATTENTION_WINDOW = 6` frames (~1.5 s at 0.25 s), `ATTENTION_MIN_SAMPLES = 2`; hard-coded | `presence.py:312-313`, `1207-1211` | quoted above | carry as seconds |
+| Where it goes | `faces.json.attentive`, `presence.json.attentive`, `room_model.gaze = "camera"/"away"`, event `person.attentive_flip` | `debug_http.py:921`; `presence.py:1730`, `3030-3031`; `room_model.py:701-709` | ROOM.md **omits** it: "the signal flips too often (multiple times per minute on a static person)" (`room_renderer.py:88-91`) | carry the flag; decide a consumer (today only the body's ASD binder and the event stream see it) |
+
+## 4. Four-phase association, merges, camera-motion compensation
+
+Owner: `TrackManager.assign` (`presence.py:1357-1544`), preceded by the LK shift.
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Phase 1, live tracks | greedy on score `0.4*IoU + 0.6*cos` when both sides have an embedding, threshold `0.3`; else bare IoU `>= 0.2`; IoU is against the velocity-predicted bbox | `presence.py:365-367`, `352`, `1372-1405`, `1384-1386` | "DeepSORT-style … The greedy sort takes the highest-scoring matches first so close-but-similar pairs … never displace correct matches" (`1373-1381`); weights: reason not recorded; `IOU_MATCH`: "lenient enough to tolerate head motion between 500 ms ticks" (`352-353`, stale: ticks are 250 ms) | carry the shape; re-derive weights |
+| Velocity prediction | mean velocity over the last <=3 deltas, offset capped at one bbox short side, w/h held | `presence.py:1219-1260` | "capped at one bbox short-side to avoid runaway extrapolation" | carry |
+| Phase 2, graveyard resurrection | dead `< 30 s`, IoU `>= 0.2` on the last bbox; a `known` dead track also needs cos `>= 0.40` | `presence.py:321`, `324`, `1407-1441` | "a DIFFERENT person standing where a known track died must NOT inherit its identity history" (`1424-1428`) | carry |
+| Phase 3, new tracks with NMS | unmatched detection overlapping a **matched** live track at IoU `> 0.4` is dropped; overlapping an **unmatched** one is absorbed into it; else new 6-hex id | `presence.py:359`, `1464-1519` | "SCRFD emitted TWO boxes for one face this tick (a split detection)" (`1469-1475`) | carry |
+| Phase 4, ageing | `misses > TRACK_TTL_MISSES` (`4.0 s` -> 16 ticks) moves the track to the graveyard | `presence.py:294-303`, `1523-1542` | "Shorter = orphan tracks from robot-head pans … die faster … Resurrection (30s bbox / 300s identity) still covers legitimate brief absences" (`295-301`) | carry |
+| Graveyard purge | after `max(30, 300) s` | `presence.py:1347-1355` | | carry |
+| Identity merge | a track that just turned `known` adopts the newest dead track with the same label dead `< 300 s`, inheriting `first_seen` | `presence.py:334`, `1546-1580`, `2920-2928` | "Safer than extending RESURRECT_WINDOW_SECONDS (which is bbox-based) because identity is verified before merging" (`329-333`); 300: reason not recorded | carry |
+| Embedding merge | every currently-detected track with an embedding merges into an **orphan** live track (`misses > 0`) or a dead track `< 120 s` old when cos `>= 0.5`; older `first_seen` survives; runs after identity merge | `presence.py:343-344`, `1582-1684`, `2935-2936` | "conservative (above gallery MATCH_THRESHOLD) because both embeddings come from real face crops in the same lighting / pose context" (`338-341`); "a merge candidate must NOT be another currently-detected track … Two faces detected in the same frame are two distinct people by construction" (`1597-1602`) | carry; the concurrent-detection exclusion is the multi-person rule |
+| Camera-motion compensation | sparse 50-point LK (`winSize 21`, 3 levels), points inside track bboxes +10 % masked, median vector, applied when `|dx|+|dy| >= 1.0 px` to live and dead bboxes, centres and landmarks | `presence.py:209-215`, `3204-3282` | "an orphan track at the user's *previous* position can't IoU-match … a fresh track gets forked (and absorbed later by embedding-merge — but the brief fork still costs a wake cycle)" (`200-208`) | re-derive: the plan's head pose comes from the body, and the frame is decoded once |
+| Detection gates | bbox short side `>= 140 px`; eye-line roll `<= 45°`; yaw ratio `<= 0.7` | `presence.py:347`, `390`, `397`, `807-841` | "Lowered 180→140 so two people standing back from the camera (faces ~180-260 px) don't flicker in/out" (`348-351`); "purpose is purely to keep tracks ALIVE through head turns" (`386-389`) | re-derive the pixel floor per input resolution |
+
+## 5. Anonymous ledger and one wake per person
+
+Owner: `service/app/persons.py` (`AnonLedger`), introduced 2026-07-05 (`0f3a208`).
+Keyed on AdaFace embeddings only: "track ids appear nowhere in it" (`persons.py:6-7`).
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Why | "The face tracker churns hard (589 track births/day, 77% die `identifying`), so anything keyed on a track id starves the moment a still person's bbox shifts" | `persons.py:4-6` | 2026-07-05 | carry the principle |
+| `ANON_THETA` | `0.48` assignment bar vs the best prototype (max, not top-k) | `persons.py:40-42`, `86-92` | "Oracle-seeded … 0.48 is the seed until a post-deploy tuning session posts the measured θ. Working bracket 0.38-0.5" | re-derive: never tuned (commit body: "tuning session after ~1h") |
+| `ANON_THETA_PRE` | `θ - 0.08 = 0.40` for provisional clustering | `persons.py:43-46` | "so a birthing person's own frames stick together before its bank exists" | carry |
+| Hysteresis | a person matched within `1.5 s` is preferred at `θ - 0.05` | `persons.py:47-50`, `231-233` | "so a boundary face doesn't flap between assign & mint" | carry |
+| Absorb | learn a prototype only at cos `>= 0.6`; bank `K = 12`, one per (brightness, yaw, roll) bucket, replace the most redundant when full | `persons.py:51-55`, `290-321` | "match generously, learn conservatively — the anti-drift defense" | carry |
+| Mint | `8` consistent provisional hits within `5.0 s`; provisional cluster dropped after `10 s` unseen; the provisional id becomes the pid | `persons.py:56-60`, `278-286`, `335-348` | "so every downstream key … stays continuous across the mint boundary" (`13-16`) | carry |
+| Consolidate and decay | every 60 s: merge persons with `>= 3` prototype pairs at cos `>= 0.6`; drop persons unseen `14` days | `persons.py:61-66`, `386-415`; `presence.py:233`, `2312-2346` | "mirrors maybe_embedding_merge" | carry |
+| Dwell | a gap `> 5.0 s` restarts the visit; `> 3600 s` clears `wake_fired` | `persons.py:67-71`, `294-300` | "so a returning stranger re-greets next week" | carry |
+| One wake per person | `dwell_s >= 20 s` and `not wake_fired`, from live tokens only; `mark_wake_fired` | `persons.py:72`, `359-369`; `presence.py:221`, `1955-1971` | "Fire ONCE per anon person … (not per track id — the old 56-wakes/day per-fragment spam dies)" (`presence.py:217-220`); 20 s: spec `face-identity-v2-anonymous-persons-SPEC-2026-07-05.md:121`, reason not recorded | carry |
+| Unknown-arrival mood refractory | one "someone new appeared" nudge per `600 s`; the wake itself is per pid | `presence.py:222-230`, `1900-1909` | "In dim light one still stranger can mint several distinct pids (noisy embedding), each re-firing the surprise nudge" (2026-07-11 `ab16d6b`) | carry as a rule on the mind side |
+| Occupancy | `unknown_count = len(live_tokens)` incl. un-minted clusters; `assign_tick` runs on every tick | `persons.py:351-356`; `presence.py:2849-2862` | "code-review FATAL-1: an empty tick must clear _live_tokens, or unknown_count freezes … permanently defeating the voice gate's nobody-visible drop" (`presence.py:2849-2852`) | carry |
+| Room-model keying | `id:<name>` else `anon:<pid>` else `tr:<track_id>`; token churn on one live track migrates the entity | `room_model.py:492-508`, `537-554` | phantom-flap fix 2026-07-11: "the 7-rows-for-1-human / 8-enter flood" (`room_model.py:537-546`) | carry |
+| Enter/leave hysteresis | unknown enters held `3.0 s`; leaves held `12.0 s` and cancelled by a re-enter; same-pid re-enter within `600 s` becomes `person.reappear` | `room_model.py:109-117`, `628-633`, `648-669`, `1360-1367`, `1380-1385` | "a 2s face-lock wobble emitted a full person.leave+person.enter pair into ROOM.md and the inner-voice brief" (`432-437`, `7215701` 2026-06-09) | carry |
+
+## 6. Identity linger
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| `IDENTITY_LINGER_S` | `600.0` s | `presence.py:328` | "absence-of-evidence is not evidence-of-absence (the 'miss Ryan while looking at him' fix)" (`325-327`, `7215701` 2026-06-09); value: reason not recorded | carry |
+| Tri-state | `present` = live known track; `uncertain` = confirmed within 600 s **and** some unresolved track is in frame; absent omitted | `presence.py:1688-1706` | "Consumers … must treat `uncertain` as not-absent" | carry into `entities.confidence` |
+| `identity_last_seen.json` | written at most every 30 s, immediately on a departure; ghosts pruned against the gallery on reload and boot | `presence.py:304`, `2990-3003`, `3331-3355` | "so the ledger can never outlive the gallery" | carry the reconcile |
+
+## 7. Wake vocabulary and the events that reach the model
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| `arrival:<name>` | on absent->present transition of a known name, only if last seen `>= 300 s` ago; text `[camera-presence] <name> just arrived …`; `directive` = greeting guidance | `presence.py:101`, `2073-2084` | "Greet a known person who reappears after this much absence"; 300: reason not recorded | carry |
+| `unknown:<pid>:dwell` | one per anon person at 20 s dwell; text asks the model to `[LOOK:<pid>]` and ask the name | `presence.py:1955-1971` | section 5 | carry |
+| Transport | `POST {REACHYD_URL}/v1/wake` `{prompt, kind:"presence", source:"presence", directive}` on a daemon thread, timeout `180 + 15 s` | `presence.py:105-109`, `1930-1953` | "Wake events run a full agent turn (Claude call); 10 s wasn't nearly enough" | re-derive: the plan's wake goes through the store or socket |
+| Mood nudges ride along | `arrival_warm/arrival/arrival_cool` by `people.json` warmth (`>= 0.3`, `<= -0.1`) and `unknown`, plus an emotion episode | `presence.py:1886-1927` | "Magnitudes live only in mood.py … pass the preset name, not numbers" | carry the shape in the mind rules |
+| The four event types in ROOM.md | `person.enter`, `person.leave`, `person.identity_resolved`, `scene.lighting_change`; at most 5, within a 60 s window | `room_renderer.py:47`, `52-55`, `640-647`; `room_model.py:62` | "Internal events (object.enter for routine classes, sweep_complete, status_change) are intentionally omitted" (`48-51`) | carry |
+| Other emitted types | `person.status_change`, `person.attentive_flip`, `person.reappear`, `person.<pose action>`, `object.enter`, `object.leave`, `object.characterized`, `scene.sweep_complete`, `scene.what_changed` | `room_model.py:580-708`, `748-753`, `988-1044`, `1082-1087`, `1232-1236`, `1276-1280`, `1300-1304`, `1326-1333` | | carry the names as the ledger `perception` vocabulary |
+| Events the VLM sees | only `person.enter` with `identity=None` and `object.enter` (`ENRICHMENT_ROUTES`); known enters and leaves are forwarded to `person_events.jsonl` | `enrichment_worker.py:160-170`, `305-372` | "a stranger's exit fires nobody's trigger" | re-derive with Tier B |
+| Event queue cap | 500, drop oldest | `room_model.py:1387-1391` | "a stalled consumer can't grow this unbounded" | carry |
+
+## 8. Characterization cache
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| Class cache | `class -> (text, ts)`, TTL `24 h`, applied to a new entity only when it has **no** `instance_id` | `room_model.py:71-78`, `453-458`, `1000-1022`, `1090-1101` | "we know what the mug looks like, but the *current* mug entity has no description because its predecessor died and the enrichment cooldown blocked a fresh VLM call" (`74-77`); 24 h: "refresh-rate vs staleness balance" | carry |
+| Instance precedence | with an `instance_id` the description comes from the object gallery; no class fallback | `room_model.py:1000-1022` | "borrowing another instance's description … misleads the agent" | carry |
+| Back-fill | same class **and** same instance only | `room_model.py:1064-1081` | quoted at `1064-1071` | carry |
+| Persistence | `state/room_characterizations.json`, saved when dirty at most every 30 s and on stop; dirty flag cleared only after a successful write | `presence.py:183-184`, `2965-2969`, `3394`; `room_model.py:1169-1199` | "a transient OSError used to flip the flag back to False before the write was attempted" | carry |
+| Purge on load | drop cached text matching `blurry|blurred|motion-streaked|indistinct|unclear|out of focus|too dark to|illegible` | `room_model.py:1146-1157` | "Review 5.2: drop cached artifact-prose ('dark blurry teapot')" | carry |
+
+## 9. Rendering as a pure function; gist folded at publish
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| `render(snapshot, gist, sev) -> str` is pure | disk I/O only in `load_scene_gist` and `load_sev_events`, called by the publisher | `room_renderer.py:23-26`, `516-521`; `presence.py:3119-3131` | "the enrichment worker renders WITHOUT the fold so Qwen output never feeds back into a Qwen prompt as ground truth" (`25-26`) | carry |
+| Gist fold | `notable_objects` join the Objects line as `<name> (vlm)` unless they collide with a YOLO class by normalized name, head noun or token set; `one_liner` (<=140 chars) plus up to 3 `scene_words` join Scene; withheld when `last_good.ts` older than `180 s` | `room_renderer.py:232-238`, `250-270`, `345-397`, `482-513`, `597-610` | "The deterministic stack stays authoritative on conflict" (`19-21`); 180: "The gist engine runs every 60s when the room is active" | carry |
+| SEV "Happening" block | knob `sev_room_consume` default off; events `<= 360 s`, top 6 by salience, Jaccard `0.6` dedup | `room_renderer.py:403-409`, `418-474` | "validate-first" (`429-430`) | re-derive with the plan's mind |
+| ROOM.md write | every tick, only when the text changed | `presence.py:3111-3131` | "at 4 Hz this saves ~4 mkdir + tmp-write + rename cycles per second" | carry; the store renders views |
+| Person line | `**name** (conf, present Ns)` or `unknown person \`tid\``; pose Activity line only when `<= 10 s` old | `room_renderer.py:68-106` | | carry |
+| Off-camera recall | "Recently seen (off-camera)" with coarse direction phrases from stored azimuth (15°/50°/105°/165° buckets) | `room_renderer.py:172-204`, `566-585`; `spatial.py:115-147` | "The robot is stationary, so these directions stay valid while the object is out of frame" | re-derive in the map frame |
+
+## 10. Ingest as it exists
+
+| item | value | source |
+|---|---|---|
+| Frame source | HTTP GET `http://10.0.0.43:8765/camera/latest.jpg` from the robot's debug API; no RTSP, no H.264 anywhere in `service/` | `presence.py:63`; `debug_api.py:119`, `128`, `216-285` |
+| What the robot serves | hardware-encoded JPEG, `1920x1080`, quality `65`, `~6 fps` from the daemon's tee branch (`v4l2video31jpegenc`); fallback software `cv2.imencode` of the full `2304x1296` frame at quality 65 | `robot/tools/camera_override/daemon_main.py:222-232`; `jpeg_camera.py:16-29`, `69-76`; `debug_api.py:243-283` |
+| Sensor mode | `R2304x1296at30fps` (IMX708 wide, 2x2 binned, HFOV 98°) | `daemon_main.py:21`, `110`; `_camera_override.py:50-73`; `spatial.py:34-38` |
+| Conditional GET | `If-None-Match` / `If-Modified-Since`; 304 = "unchanged"; ETag salted per boot | `presence.py:558-575`; `debug_api.py:146-149`, `227-241` |
+| Fetch pipeline | 2 overlapped fetches in a thread pool, FIFO harvest, 3 s per-request timeout, 10 s result wait, byte-identical repeat treated as unchanged | `presence.py:112-115`, `564`, `1782-1792`, `2634-2661` |
+| Measured | "2 parallel fetches = 4.3 native frames/s, 4 = 12.3 … the radio has ~30 Mbps headroom" (2026-07-02); one serial fetch "~0.41 s … ≈ 2 Hz" | `presence.py:1782-1789`, `2635-2637` |
+| Decode | `cv2.imdecode` to BGR, `cvtColor` to RGB, once per tick; published to a single-slot `FrameSlot` for the object, pose, depth and enrichment workers | `presence.py:2612-2617`, `2728`; `frame_slot.py:1-12` |
+| Tick | `TICK_SECONDS = 0.25`, fixed-period loop with resync when behind; `EngagementValve.update()` after every tick | `presence.py:111`, `3515-3531` |
+| Tick phases | fetch, decode, motion, detect, identify (inline align + embed + gallery), assign, update (votes, attention, ledger, crops), publish; per-phase ms kept in a 200-sample window | `presence.py:2619-3081`, `192` |
+| Measured cadence | on the M2 Mac with SCRFD-1280 on CoreML: p50 total 97 ms (decode 24, motion 4, detect 54, identify 10, publish 0.7), p95 147, "could plausibly run at 10 Hz" | `service/SERVICE_SPEC.md:237-252` (undated table; the optimisation log around it is "2026-05") |
+| Early returns | 304: `_publish()` only, tracks untouched and `room_model.tick` not called; error: `assign([])` ages tracks, then publish | `presence.py:2663-2673` |
+| Camera health | `dark_s` counts continuous fetch failures; `camera_ok = dark_s < 15 s` in `room_now.json` | `presence.py:545-551`, `3171-3178` |
+| Commanded pose | daemon polls `GET /commanded_pose.json` every 0.2 s (2 s timeout): `head_yaw_rad`, `head_pitch_rad`, `body_yaw_rad`, `ts`; azimuth = `sign * (body + head)`; "moved" when a poll-to-poll jump `> 0.052 rad` | `presence.py:73-77`, `612-724`; `debug_api.py:453-458`; `spatial.py:60-98` |
+| Bearing trust gate | a sighting gets a bearing only when the pose is `<= 1.0 s` old and still for `>= 0.3 s` | `presence.py:81-85`, `2212-2241` |
+| Worker cadences | object detector `1.0` fps, gated on a person seen within `300 s`; pose `4` fps ceiling ("a 5fps target was unreachable by construction (measured 3.5)"); depth demand-driven, `>= 2.0 s` apart | `presence.py:126-136`; `config.py:108-110`, `170` |
+
+## 11. Models as they exist
+
+| model | file, runtime, input, thresholds | source |
+|---|---|---|
+| Face detector (recommended) | InsightFace SCRFD-10GF `models/scrfd_10g_1280.onnx`, ONNX Runtime with `ORT_PROVIDERS` (CoreML on the Mac, CPU otherwise), letterbox `1280x1280`, score `0.5`, NMS `0.4`, strides 8/16/32, 2 anchors | `config.py:53-73`, `189-202`; `detector.py:201-379` |
+| Face detector (code default) | YuNet 2023mar via `cv2.FaceDetectorYN`, score `0.6`, NMS `0.3`, top-k `50`, input size set to the frame; `DETECTOR` defaults to `"yunet"` | `config.py:35-51`; `detector.py:127-197` |
+| Face embedder | AdaFace IR-101 MS1MV2 `models/adaface_ir101.onnx`, 112x112 ArcFace-aligned tiles, 512-d L2-normalized, hflip TTA on, fixed batch of 2 | `config.py:22-23`, `183-187`, `204-218`; `model.py:64-121`; `align.py:1-28` |
+| Embedder provider | CPU by default: "AdaFace IR-101 measures ~10× SLOWER on CoreML than CPU on M2"; but `SERVICE_SPEC.md:315` says the PReLU rewrite made CoreML "~4 ms" and added `EMBEDDER_USE_COREML` | `config.py:204-218`; `SERVICE_SPEC.md:315` |
+| Face tracker | custom greedy IoU plus embedding (section 4), no Kalman | `presence.py:1336-1684` |
+| Object detector | YOLO-World-v2 `models/yolo_world.onnx`, vocabulary baked at build (`scripts/build_yolo_world.py`, sidecar `.classes.json`), imgsz from sidecar (default 640), score `0.35`, class-aware NMS `0.45`; `person` ignored on ingest; aliases `laptop`/`monitor` -> `screen`, `water_bottle` -> `bottle` | `config.py:75-88`; `object_detector.py:31-250`; `room_model.py:311-353` |
+| Object encoder | DINOv2-small `models/object_encoder.onnx`, 224 input, 384-d, CPU EP ("DINOv2-small partitions to 64 CoreML segments") | `config.py:90-98`; `object_encoder.py:79-97` |
+| Pose | yolov8n-pose `models/yolov8n-pose.onnx`, 640 letterbox, conf `0.45`, up to 3 persons, NMS 0.5; **off by default** | `config.py:100-118`; `pose_detector.py:21-126` |
+| Depth | Depth Anything V2 Small `models/depth_anything_v2s_266x476.onnx` CPU 2 threads ("~155 ms / ~300 MB on the M2"), or a metric `.mlpackage` on CoreML GPU ("~310 ms for the ViT-B @518x924"); **off by default**; foreground `< 0.30` = background, 2 samples, EMA 0.5, stale 90 s, move 0.25 diag | `config.py:154-173`; `depth_estimator.py:10-20`, `58-90` |
+| Camera motion | OpenCV sparse LK, 50 grid points, 80 px margin | `presence.py:3204-3266` |
+| Robot-side (body) trackers | MediaPipe (code default, no 5-pt landmarks), YuNet (~20 ms at 320x180, 2 threads), Coral `yolov8n-face_320_edgetpu.tflite` full-frame (~18 fps, score 0.4, IoU 0.5) | `robot/src/rrrobot/config.py:117-140`; `coral/sidecar.py:1-30`; `vision/yunet_tracker.py:1-20`; `vision/mediapipe_tracker.py:1-13` |
+
+## 12. Gaze feedback path
+
+Today the body **pulls** faces from the service; nothing is pushed to it. There is no gaze
+frame in `docs/contracts/body-protocol-v1.md`: sections 3 and 4 list `chat.send`,
+`chat.abort`, `chat.overheard`, `chat.bind` up and twelve frames down, none carrying a face
+or a head target. The plan's `gaze` frame at 10 to 15 Hz is new work.
+
+| item | value | source |
+|---|---|---|
+| Feed | `GET :18791/faces.json` from the daemon's debug HTTP server, rebuilt per tick from live tracks (`misses == 0`) | `debug_http.py:6`, `17`, `894-935`; `robot/docs/wide-face-integration.md:33-50` |
+| Fields | `ts`, `camera` (`new`/`unchanged`/`error`), `frame{w,h}` of the decoded JPEG, `faces[{track_id, status, label, pid, attentive, bbox[x,y,w,h] px, landmarks 5x[x,y] px}]` | `debug_http.py:911-935` |
+| Body poll | `FACE_WIDE_POLL_HZ = 4.0`, 1.0 s timeout, bearer header optional; pixels normalized by `frame`; snapshot stale after `1.5 s` | `robot/src/rrrobot/config.py:175-185`; `wide_face_client.py:102-154`, `170-182`; `main.py:775-776` |
+| Selection | active `[LOOK:<label|track_id|pid>]` (TTL 2.0 s) > sticky current track > largest bbox | `wide_attention.py:35-41`, `149-235` |
+| What reaches the tracker | `CmdAttendFace(bbox_norm, track_id)` resent every poll; hint usable for 2.0 s; a different `track_id` drops the local lock | `main.py:783-789`; `vision_bridge.py:438-459`; `vision_subprocess.py:138-142`, `649-676` |
+| Latency claim | "stale by roughly 0.3–1 s relative to the live camera … it must never drive the fine tracking servo" | `wide-face-integration.md:52-55` |
+| Body's own loop without a feed | 25 Hz tick, inference ~12-15 Hz on 320-wide frames; locked: ROI crop `2.4x` face, min side 110, snapped to 32 px (~17 ms); acquiring with no hint: full frame (~53 ms) throttled to 5 Hz; primary needs 3 hits at conf `>= 0.60`; local `FaceTracker` IoU 0.15, 1.5 s grace, centre-distance fallback 4 face widths | `camera_worker.py:57`, `113`, `473`; `vision_subprocess.py:70-135`; `config.py:151`; `vision/face_tracker.py:99-136` |
+| Head command | `EvtFaceDetected` eye centre -> `look_at_image` (K from 98° HFOV) -> `AttentionTarget` with a smoothstep acquire ramp -> the spring voices | `camera_worker.py:1565-1724`; `_camera_override.py:130-207` |
+| Reverse channel | the body pulls `GET /attention/object_bearing?ref=` and `/attention/refresh_target?long=` for `[LOOK:object]` and idle glances; yaw envelope 60°, explore ±120° in 12 buckets | `debug_http.py:447-480`; `room_model.py:95-99`, `1411-1517`; `camera_worker.py:606-625` |
+| Other consumers of the feed | DoA-to-face speaker naming (stale 1.5 s) and the ASD mouth binder (`ASD_BBOX_FRESH_S 0.40`, "p90 of faces.json staleness") | `main.py:601-613`; `config.py:584-593` |
+| Differences from the contract | pull vs push; pixels of a variable frame vs the plan's head-frame target; no rate or freshness field; auth is a grace-listed open path (`DEBUG_HTTP_OPEN_PATHS`) | `debug_http.py:6-8`, `58-60` |
+
+## 13. Room model writes
+
+Every write is an atomic tmp-then-rename. The rewrite's brain reads `state.room_now` and
+`entities` through `docs/contracts/store.md`; the mapping column says what today's file
+lacks against that contract.
+
+| file | cadence | fields | source | store mapping |
+|---|---|---|---|---|
+| `state/room_now.json` | every 20 s wall clock, heartbeat even if unchanged | `ts` (epoch), `camera_ok` (`dark_s < 15`), `camera_dark_s`, `objects[]` (admitted classes), `people[]` (known names), `unknown_count` | `presence.py:3170-3200` | `state.room_now` needs ISO `ts`, `people` as an int, `unknowns`, `last_present_ts` (absent today), `gaze` (lives in `present_set.json`), `names` (today's `people`) |
+| `state/present_set.json` | every tick, only with `PRESENCE_MULTIPERSON` (default off) | `ts`, `known[]`, `unknown_count`, `gaze{ident:{at_robot, last_at_robot_ts}}` from pose `at_robot`/`gaze_raw`; memory pruned at 300 s | `presence.py:3139-3167`; `config.py:119-123` | the floor gate's `gaze` map; note it needs pose on |
+| `state/presence.json` | every tick | `updated_at` ISO, `identity_states{name: present|uncertain}`, `persons[]` (pid, dwell_s, crop_count, prototypes, live, live_track_ids, eligible, wake_fired, last_seen_age_s), `tracks[]` (track_id, status, identity, pid, confidence, first_seen, seconds_present, misses, needs_more_samples, attentive) | `presence.py:1709-1734`, `3093-3110`; `persons.py:435-454` | `entities` rows of kind `person`, source `head` |
+| `ROOM.md` | every tick when changed | section 9 | `presence.py:3119-3131` | a rendered view, never read back |
+| Person entity (in memory) | per sighting | `track_id, identity, status, confidence, attentive, gaze, first_seen, last_seen, present_duration_s, persistence, sightings, pose_state, pose_activity_text, pose_updated_at, distance_m (EMA 0.5, restart after 10 s), azimuth_rad, elevation_rad, bearing_conf, bearing_n, last_bearing_ts`; snapshot adds `last_seen_age_s`, `pose_age_s` | `room_model.py:137-198`, `711-736`, `1547-1560` | `entities.pose` is a map pose; today's bearing is robot-relative and stationary-only |
+| Object entity (in memory) | per detection frame | `object_id, class_label, first/last_seen_ts, last_bbox, last_score (max), sightings_count, persistence, head_positions_since_seen, admitted, characterized, last_cell, instance_id, foregroundness, fg_samples, fg_bbox, fg_updated_at, fg_head_pos, distance_m, azimuth_rad, elevation_rad, bearing_conf, bearing_n, last_bearing_ts`; bearing overwritten, no EMA | `room_model.py:201-283` | `entities` kind `object`, `confidence` = persistence |
+| Freshness stamps | `snapshot()["now"]` is the **frame** clock and freezes when the camera dies; folds use wall clock | `presence.py:3135-3137`; `room_renderer.py:353-355` | measure freshness from `ts`, never from `updated_at` (`store.md`) |
+| `state/identity_last_seen.json` | 30 s throttle, immediate on departure | `{name: epoch}` | `presence.py:304`, `2990-3003` | a `people` fact, not a store row |
+| `state/persons.json` | every 60 s consolidate pass and on stop | `{version, persons[Person.to_json]}` incl. 512-d prototypes | `persons.py:139-151`, `457-468` | `embeddings` or a perception-owned file |
+| `state/room_characterizations.json` | 30 s debounce | `{version, entries{class:{text, ts}}}` | `room_model.py:1184-1188` | `state` row |
+| `state/object_gallery/` | flush 30 s, evict unseen 7 d hourly | per-class instance embeddings and descriptions | `presence.py:137-144`, `2976-2987` | perception-owned |
+| `state/pose.json` | per pose cycle (<= 4 Hz) | `ts`, `people[{identity, score, state{gaze,posture,hands,engagement}, gaze_target, activity, distance_m, keypoints 17x[x,y,c]}]`, `events[]` | `pose_worker.py:838-846`, `928-934` | no robot-side reader today (`robot/src` mentions `pose.json` only in a comment) |
+| `state/person_events.jsonl` | on notable events | `{ts, action, identity, target, confidence}`; `arrived`/`left` for known people only | `enrichment_worker.py:316-329`, `340-372`; `pose_worker.py:685-698` | `ledger` rows, source `perception` |
+| `state/engagement.json` | every loop iteration | `deep_focus|available|receptive` plus signals | `engagement.py:1-16`; `presence.py:3505-3522` | mind rules |
+| `state/embeddings.jsonl` | every 4th tick, rotate at 200 MB | every detected face's embedding, label, pid, pose metrics | `presence.py:476-484`, `2878-2899` | drop after θ is tuned ("~1.2 GB/day at full rate") |
+| `state/face-crops/<name>|anon/<pid>/` | per crop gate | JPEG q90 + `.meta.json` (brightness, landmarks, yaw_ratio, eye_angle_deg) + `.npy`, cap 100 per dir | `presence.py:374-378`, `2499-2585`, `974-1126` | perception-owned |
+
+## 14. Dropped by the plan (`REWRITE-PLAN.md` 6.3)
+
+- **YuNet**: `detector.py:127-197`; it is still the **code default** (`config.py:38`), selected
+  away only by `.env`.
+- **The 1920 SCRFD variant**: `service/tools/make_scrfd_hires.py` (2026-06-27 `59c81d6`),
+  "1920→~93ms on the Mac's CoreML"; the robot's JPEG branch was sized to it ("1920x1080 …
+  matches the wide-face SCRFD-1920 input", `daemon_main.py:226-227`). Whether the live `.env`
+  points at 1280 or 1920 is not in the repo.
+- **The CoreML depth path**: `depth_estimator.py:13-15`, `64-72` (`.mlpackage` via coremltools,
+  `DEPTH_COMPUTE_UNITS`), `service/tools/coremlify_depth_metric.py`.
+- **The semantic keyword stoplists**: `pose_worker.py:47-60` (`FURNITURE_WORDS`, `DECOR_WORDS`,
+  `FOOD_WORDS`) and `_is_background_class` (`174-178`).
+- **The debug HTTP server**: `debug_http.py` (959 lines, 20 endpoints listed at `12-30`), port
+  `PRESENCE_DEBUG_HTTP_PORT`. Note it also serves `faces.json`, `/frame/latest.jpg` (the SEV
+  detector's camera) and the two `/attention/*` bearing routes; dropping it drops the gaze feed
+  unless section 12's frame replaces it.
+- **FRS as a separate HTTP service**: `main.py:128-275` (`/health`, `/identify`, `/enroll/{name}`,
+  `/embed`, `/gallery`, `DELETE /gallery/{name}`, port 18790). The daemon inlined identify in
+  2026-05 (`SERVICE_SPEC.md:316`) and now calls FRS only for `/embed` in `cull_dir` and `/enroll`
+  in the adopt handshake (`presence.py:1058`, `2493`).
+- **`config.py.pre-rewrite`**: 44 lines, present at `service/app/config.py.pre-rewrite`.
+- **Both plists and the stale systemd unit**: `service/presence-daemon.plist`,
+  `service/face-recognition.plist`, `service/face-recognition.service` (paths under
+  `/home/administrator/face-recognition-service`, a host that no longer exists).
+
+## 15. Caveats
+
+1. **`presence.py`'s docstring is three generations stale**: "runs YuNet locally, batch-identifies
+   detected faces against the local FRS … Runs at ~1 Hz. Single-threaded" (`presence.py:1-14`).
+   The code runs SCRFD if configured, identifies inline, ticks at 4 Hz, and has eight threads.
+2. **Which detector and which embedder provider run is not readable from the repo.**
+   `DETECTOR` defaults to `yunet` with a comment recommending `scrfd` (`config.py:35-38`); the
+   embedder defaults to CPU with a "10× slower on CoreML" comment (`config.py:204-209`) that
+   `SERVICE_SPEC.md:315` contradicts (CoreML "~4 ms" after the PReLU rewrite). The latency table
+   in `SERVICE_SPEC.md:242-252` assumes SCRFD-1280 on CoreML.
+3. **Two frame sizes.** `MIN_FACE_PIXELS` is documented "at 2304x1296 source" (`presence.py:348`),
+   `faces.json`'s docstring says 2304x1296 (`debug_http.py:901`), and `SERVICE_SPEC.md:245` says
+   "JPEG decode at 2304×1296"; the daemon's hardware JPEG branch serves 1920x1080
+   (`daemon_main.py:229-230`) behind a master switch (`233-236`). A 140 px floor means a different
+   physical face size on each path.
+4. **People do not ramp.** The plan's "+0.25 per sighting" and "forget below 0.10" are object
+   rules; a person is set to 1.0 on every sighting and forgotten at 0.05 after 60 s
+   (section 1).
+5. **The attention flag has no prompt consumer.** ROOM.md omits it on purpose
+   (`room_renderer.py:88-91`), `person.attentive_flip` is not in `USEFUL_EVENT_TYPES` and the
+   enrichment worker ignores it (`enrichment_worker.py:333`). The floor gate's gaze comes from the
+   pose worker's `at_robot` (±10°, exit debounce 1.2 s, `pose_state.py:37-58`), which is off by
+   default (`config.py:104`), so `present_set.json.gaze` is empty in the default configuration.
+6. **`person.enter` VLM characterizations go to a log line only** (`enrichment_worker.py:841-846`:
+   "Person characterizations don't have a structured 'attach' method yet").
+7. **`attach_scene_what_changed` and `SceneContext.what_changed_text` are dead**: the producer
+   was deleted (review 4.3, `room_model.py:298-300`) and the Changes line removed 2026-06-20
+   (`room_renderer.py:618-626`). The snapshot still carries the fields.
+8. **A 304 streak looks like presence.** The unchanged branch never ages tracks or ticks the room
+   model (`presence.py:2663-2667`), and `camera_ok` only counts fetch failures (`545-551`); a
+   camera that freezes on one frame keeps everyone present until the fetch errors.
+9. **`IOU_MATCH`'s reason cites "500 ms ticks"** (`presence.py:352-353`); the tick is 250 ms.
+10. **The embedding-merge history "cap" is a no-op**: the slice at `presence.py:1677` keeps the whole
+    concatenation.
+11. **`_ATTEND_HINT_MAX_AGE_S`'s comment says main resends "every ~250 ms"** (`vision_subprocess.py:138`),
+    which only holds at the default 4 Hz poll.
+12. **`wide-face-integration.md:33` says `faces.json` is unauthenticated**; `debug_http.py:3-8` says
+    bearer-gated with `faces.json` on a grace list "until its next deploy".
+13. **`ANON_THETA = 0.48` was never tuned**: "seed until a post-deploy tuning session posts the
+    measured θ" (`persons.py:40-42`); the commit body scheduled the session "after ~1h" (2026-07-05)
+    and `EMBEDDINGS_LOG_ENABLED` is still on by default (`presence.py:476-479`).
+14. **Constants whose numeric value has no recorded reason** (mechanism is recorded in each case):
+    `DEFAULT_OBJECT_SIGHTING_BOOST 0.25`, `DEFAULT_OBJECT_ADMIT_TH 0.35`, `DEFAULT_OBJECT_FORGET_TH 0.10`,
+    `DEFAULT_OBJECT_LEAVE_HEAD_POSITIONS 2`, `DEFAULT_PERSON_FORGET_TH 0.05`, `DEFAULT_IN_VIEW_GRACE_S 4.0`,
+    `object_match_iou 0.25`, `LABEL_AGREEMENT 0.7`, `LABEL_AGREEMENT_HOLD 0.5`, `LABEL_MIN_MEAN_CONF_HOLD 0.3`,
+    `UNKNOWN_STABLE_SECONDS 3.0`, `MIN_BBOX_MOTION_PX 5.0`, `ATTENTION_YAW_MAX 0.35`, `ATTENTION_YAW_HYST 0.12`,
+    `ASSIGN_ALPHA_IOU 0.4`, `ASSIGN_BETA_EMBEDDING 0.6`, `ASSIGN_COMBINED_THRESHOLD 0.3`, `IOU_MATCH 0.2`,
+    `NEW_TRACK_NMS_IOU 0.4`, `TRACK_TTL_SECONDS 4.0`, `RESURRECT_WINDOW_SECONDS 30`, `RESURRECT_MIN_COS 0.40`,
+    `IDENTITY_MERGE_WINDOW_SECONDS 300`, `EMBEDDING_MERGE_THRESHOLD 0.5`, `EMBEDDING_MERGE_GRAVEYARD_WINDOW 120`,
+    `IDENTITY_LINGER_S 600`, `REGREET_AFTER_SECONDS 300`, `ANON_WAKE_DWELL_S 20`, `PERSON_ENTER_STABLE_S 3.0`,
+    `PERSON_LEAVE_HOLD_S 12.0`, `PERSON_ENTER_REFRACTORY_S 600` ("Reuses the ~600s identity-linger horizon"),
+    `DEFAULT_CHAR_CACHE_TTL_S 24 h`, `SCENE_GIST_MAX_AGE_S 180`, `MATCH_THRESHOLD 0.4`, `SCORE_TOPK 3`,
+    `MINT_FRAMES 8`, `MINT_WINDOW_S 5.0`, `PROV_TTL_S 10`, `TTL_DAYS 14`, `DWELL_CONTINUOUS_GAP_S 5.0`,
+    `ABSENT_RESET_S 3600`, `K_PROTOTYPES 12`, `CONSOLIDATE_MIN_PAIRS 3`, `BEARING_MIN_STABLE_S 0.3`,
+    `BEARING_POSE_MAX_AGE_S 1.0`, `FACE_WIDE_POLL_HZ 4.0`, the 1.5 s stale window, the 2.0 s hint and LOOK TTLs.
+15. **Two "attentive" definitions coexist**: the track's yaw-ratio flag (section 3) and the pose
+    machine's `at_robot` (`pose_state.py:37-43`); `room_model.gaze` carries the first, `present_set.gaze`
+    the second.
+
+## Not found
+
+- Any RTSP, H.264 or NVDEC path in `service/` (grep for `rtsp`, `h264`, `nvdec`, `gst` in
+  `service/app` returns nothing; the only decoder is `cv2.imdecode`).
+- Any push of a face or gaze target from perception to the body; the body polls (section 12).
+- A `person` ramp; a viewpoint condition on `person.leave` (section 1).
+- The live `.env` for `service/` (detector choice, SCRFD size and path, embedder provider,
+  `PRESENCE_ENABLE_POSE`, `PRESENCE_MULTIPERSON`, `PRESENCE_ENABLE_DEPTH`, `FACE_WIDE_SERVICE_URL`,
+  `PRESENCE_DEBUG_HTTP_PORT`) and the robot's `HEAD_TRACKER_TYPE` in use.
+- A measured tick cadence on the current host after the 1920 re-export or the 1920x1080 JPEG branch;
+  `SERVICE_SPEC.md:237-252` is the SCRFD-1280 CoreML table.
+- A recorded date for `SERVICE_SPEC.md`'s latency table (the log around it says 2026-05).
+- A body-side reader of `state/pose.json`; `POSE_PUBLISH_PATH`'s comment says "for the gaze layer"
+  (`config.py:103`) but `robot/src` only mentions the file in `debug_api.py:455-456`.
+- Every item of `REWRITE-PLAN.md` 6.3's keep list was found; nothing on that list is missing from
+  the source.
