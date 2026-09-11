@@ -544,6 +544,13 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   embedding call it needs, sits inside the turn's prefill budget and
   never overlaps the reply's audio. Its cost is therefore first-token
   time, not underruns, and it is measured there when it is built.
+  The first emission's minimum length (task 28, 2026-09-11): the
+  opening clause must cover the next clause's decode plus one synthesis
+  (about 560 ms on the voice engine beside an idle GPU), or the player
+  starts with no reserve and runs dry for exactly the decode wait; a
+  6-character opening produced an 815 ms silence on Qwen with the
+  drafter off. About 1.5 s of opening audio is the rule, set on the
+  brain's first-emission knob and measured against first audio.
   On the pair (task 26), the engine's `max_model_len` is set from this
   budget, not from the model's context limit: a 32k window holds the
   full turn about six times over in a 6.3 GiB KV pool at 0.75 of memory,

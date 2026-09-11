@@ -21,7 +21,18 @@ has measured: task 09 5.03 s, task 19 2.21 s, task 26's pair 2.39 s.
 responses. I think I detected one brief underrun."** That is the
 acceptance. Ryan also reports the robot "successfully called a web tool"
 on this model, so the tool path on the recipe's image is a measured yes;
-gx10-1 records the tool_calls row and the parser from the ledger. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
+gx10-1 records the tool_calls row and the parser from the ledger. **The
+one audible underrun is explained (06:02Z):** turn 2 opened with two
+clauses of 5 and 1 characters, 1.1 s of audio for 1.1 s of synthesis, so
+the Pi started with no reserve; clause 2 then waited 816 ms for Tier A's
+decode before its synthesis, and the speaker was dry for 815 ms. Synthesis
+was a flat 560 ms on every clause, transport 2.5 ms, Tier B's one call
+34 s later and zero in that minute on gx10-2's log. Structural, not
+contention: the opening clause must cover the next clause's decode plus
+one synthesis. The fix is the existing first-emission minimum knob raised
+to about 1.5 s of audio (about 20 characters), replayed against the
+as-is setting for first audio and largest gap before it stays. The mmap
+table test is pushed at ca5cfeb. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun
 traced in his window, Part C's remainder (mmap table, image, standalone
 MTP-off numbers), E.2's trace, the MTP=2 relaunch last with the brain
