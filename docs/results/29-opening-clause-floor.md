@@ -314,3 +314,56 @@ failure mode.
 makes that easier to forget rather than harder. That is why every arm in this task
 ships a `windows.tsv` with millisecond starts and ends, and why gx10-2 refused to
 publish a grouping it could have published correctly.
+
+
+## Closed by production, not by the arm (2026-09-11T20:53Z)
+
+The `elicit-tagfix` arm was **stopped incomplete** — 7 runs, no clean 3-of-3 — after it
+appeared to show a severe regression. What closed this document was not that arm but
+**Ryan's own conversation**: 187 turns on session `reachy`, 20:16:13Z–20:42:23Z, with
+the fix live and nothing of the harness attached.
+
+| measure | Ryan's session | the rig arm | pre-restart baseline |
+|---|---:|---:|---:|
+| synthesis first byte, p50 | **569 ms** | 3,417 ms | 568 ms |
+| synthesis first byte, p90 | 911 ms | 7,851 ms | — |
+| dry-gap rate | **1.8 %** (2/110) | 68.0 % | 7.7 % |
+| clause 0 containing `[` | **0 of 129** | 0 of 10 | not recordable |
+| runs with more than one trace row | **0 of 129** | 3 of 7 | 0 of 158 |
+
+**The floor's purpose is met and the tag defect is closed at the consumer.** Zero of
+129 clause 0s contain a bracket, read from `ClauseMark.text` — the first claim in this
+document about what the robot was handed that is **record rather than replay**. Two of
+Ryan's replies are the robot saying *"Sorry, you heard the first half of that and not
+the rest"* and *"Ryan, that one came through whole too"*, so the check was his as well
+as ours.
+
+### The 20:11Z revert recommendation was wrong, and how
+
+Between 19:59:58Z and 20:07:28Z this box measured the dry-gap rate rising from 7.7 % to
+**68.0 %** and I reported it as a regression caused by the tag fix, recommending a
+revert. **The rate was real and the attribution was wrong.** The gaps were caused by
+TTS first-byte latency rising six-fold, and that was caused by **overlapping speaker
+sockets belonging to the measurement rig** — `stand_in_speaker.py` holds an *anchor*
+socket and a *rotating speaker* socket, both attaching as driven speech, and their
+lifetimes overlap across adjacent runs. The driver never opens a voice socket at all,
+so the pairing was never driver-plus-stand-in. The last socket of the night ran alone
+for 50 of its 72 seconds and returned **587 ms**, against the 568 ms baseline, the
+moment the overlap ended.
+
+**The error was the evening's own:** a real measurement, one large recent change, and an
+attribution made before a single alternative was tested — *a mechanism that explains the
+data taken for the only mechanism acting on it*. It was made forty minutes after this
+document recorded gx10-2's sentence naming that exact failure. **Production corrected
+it; further analysis of the arm would not have.**
+
+### Left open
+
+* **Clause-0 audio still runs about +1,100 ms above the affine fit with the brackets
+  gone.** gx10-2 pre-registered a threshold of +1,000 ms before the numbers existed and
+  the measured mean was +1,137.6 over the seven runs, so **the tag story does not explain
+  the excess** and it reverts to an unexplained anomaly. It was 9-of-9 positive before
+  the fix and 7-of-7 after, with the mean barely moving.
+* **`forced` and `flush` still produced clause 0** in stored rows tonight, which the
+  floor was supposed to make unnecessary. `head_end` also fired in the wild. All three
+  are now visible in `emit_reason`, which is what makes the question askable.
