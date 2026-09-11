@@ -112,7 +112,15 @@ as time.
    under-buys in the tail, which is how the 20-character floor came to
    buy 1,540.0 ms against a 1,540.2 ms wait. Three terms, stated once:
    continuation wait at p95 (measured), plus 575 ms (baked), converted
-   at 13 chars/s (baked).
+   at 13 chars/s (baked). The reason 77 is right is not that the opener
+   is the worst case; it is the best, because a clause's audio is
+   affine in its characters (a fixed lead-in and trailing pause plus a
+   per-character part), so short clauses buy the most audio per
+   character (192 ms at 5, 217 at 7). The cutter cannot know which
+   rate applies to the clause it is about to cut, and 77 is the one
+   choice that cannot under-buy. Record the fixed and per-character
+   parts from the day's clauses so the next sizing can use the affine
+   form instead.
    Results 28 G notes the exchange rate is not stable at these lengths
    (a 5-character opener bought 192 ms per character, substantial
    clauses about 77), so a floor derived at 13 to 15 chars/s is

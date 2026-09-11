@@ -8,7 +8,10 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
-Vision (06:43Z, Part C.2): the engine answers an image. A 64x64 PNG as
+Vision (Part C.2, about 06:40Z; gx10-1's step times between 06:40Z and
+07:04Z ran six to eleven minutes ahead of the clock and were corrected
+at 06:54:54Z, so the times in this paragraph are approximate and the
+numbers are from their own sources): the engine answers an image. A 64x64 PNG as
 a data URI in an `image_url` part, 1.65 s cold and 1.05 s warm, prompt
 96 tokens; two controls (colours swapped, all black with a white
 centre) answered with the pixels, not the question. Two caveats stand:
