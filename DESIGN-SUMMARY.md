@@ -630,8 +630,18 @@ verdict "nearly perfect. Very fast responses. I think I detected one
 brief underrun." The prefix aligner needed a fix for this template (a
 system-only probe is rejected) and the engine's block size is 800, read
 from its log and a cache probe, not from `/metrics`, which reports 4.
-This is the walking layout of 8.1 measured: one box for the language
-model, one for everything timely.
+Task 28 closed 2026-09-11 with the rest of it: decode 24.8 tok/s
+single stream with an idle brain resident, flat across workloads, 20 %
+under the recipe's figure and unattributed because the recipe's
+default `MTP=2` does not boot at 128k context and 0.70 of memory (no
+KV left for one request with the drafter resident) and retries forever
+under its restart policy; the engine reads an image's pixels (two
+controls), the brain's image path untested; speech on the other box
+holds 575 ms to first chunk whatever the language engine is doing,
+with each concurrent decode displacing one clause. The one audible
+underrun is a short opening clause, fixed in task 29 where the opening
+is cut. This is the walking layout of 8.1 measured: one box for the
+language model, one for everything timely.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the
