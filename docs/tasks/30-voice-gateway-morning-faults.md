@@ -71,8 +71,14 @@ gate dropped them. "Hey Rich." (Ryan's "Hey Reachy") was one.
    speech" view (task 23) shows the gate and reason beside each turn
    that produced no run (the route is already in the contract; add the
    two fields to its row, contract line updated with the OpenAPI test).
+   The same shape on run termination (added 2026-09-11 16:30Z from
+   results 29 item 7): a run that ends `ABORTED` writes one ledger row
+   with `why` (a Pi barge-in, a drive socket closing, the abort for a
+   voice turn, a watchdog, a cancel from the console), the run id, and
+   whether it had streamed; today 193 aborted runs since 09-06 carry
+   only the effect (`tts_cancel` on 55, nothing on 136) and no cause.
 3. Report: over the first live day, the breakdown of null-run turns by
-   gate and reason, and the ten shortest transcripts that were
+   gate and reason, the breakdown of aborted runs by `why`, and the ten shortest transcripts that were
    answered against the ten longest that were not. The name gate's
    behaviour on a mis-heard name is a finding to state, not to fix
    here.

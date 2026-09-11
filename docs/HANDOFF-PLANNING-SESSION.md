@@ -21,8 +21,14 @@ speech, never a missing boundary; 264 of 1,239 hold rows since 09-06
 (21 %): 193 cancelled during request 1, 36 released no speakable text
 (the three post-restart turns were `[EMOTION:sleepy]` alone,
 `silent`), 35 tool calls. The floor governs the 975 non-zero rows: p50
-43, p95 89 characters, 15 % under 20. Open finding: 16 % of replies
-die before their first clause; the cause breakdown is asked for. Part
+43, p95 89 characters, 15 % under 20. The "16 % of replies die before
+their first clause" is one day: 170 of the 193 are 2026-09-07 (the
+head-link and speech-remote day, 19.9 %); today is 1 of 118 (0.8 %).
+Not a live defect. The cause is not recorded anywhere (all 193 end
+`ABORTED`, 55 marks say `tts_cancel`, 136 have no mark, no log line
+gives a reason), the third instance of the store recording that and
+never why; folded into task 30 Part B as a `why` on run termination
+(23ffa8b). Part
 B (live) held for Ryan's window; the brain unchanged under its unit.
 Next on gx10-1: 30 A.2 as close-and-reopen per utterance, 30 B.
 
