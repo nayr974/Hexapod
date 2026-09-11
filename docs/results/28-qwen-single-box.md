@@ -1032,3 +1032,62 @@ wording and is recorded as the weaker test.
 A window is judged only once the log carries a line stamped at or after the window
 end; otherwise the verdict is `unknown` and the run is discarded. **No verdict from
 emptiness** — the rule that task 25's false socket-accept count was missing.
+
+### The instrument spoke into Ryan's conversation
+
+**There was no ambient speech on 2026-09-11. Ryan was talking to his robot, and
+the replay arms drove his session.**
+
+For most of the night this box reported a robot speaking on its own every three to
+eleven minutes, and the measurement plan was built around working *around* that
+cadence. It was wrong. Every turn on the `reachy` session carries a `user` row with
+`source=voice` and spontaneous speech — "What are you gonna do?", "Bye bye.", "Um,
+are there things?", "Hello.", "These are cheap." — and the replies are
+context-aware in a way no scheduled loop produces ("The mic's still clipping your
+sentences"; at 06:44:33Z, "Yeah. I've been mostly blinking too.\n\nBed.").
+
+The error was a grep: `VAD speech_end` lines were checked, their tail happened to
+stop at 04:50:08Z, and "no speech_end since 04:50" became "no human since 04:50"
+without ever looking for user rows. The check that settles it is one query against
+`turns`, and it was not run until 07:01Z.
+
+**Thirteen benchmark turns are now in his conversation history.** All four replay
+arms used session `reachy` — the robot's own live session — so each was spoken
+aloud through the Pi and recorded as a `voice` user row indistinguishable from his
+own speech:
+
+| when | text, as it appears in his history |
+|---|---|
+| 06:07:31, 06:08:15, 06:08:59, 06:27:37, 06:28:21, 06:28:40 | "I don't think this is in your long." |
+| 06:21:00, 06:23:19, 06:23:59, 06:24:39, 06:30:36, 06:31:12, 06:31:50 | "Start your reply with just my name and a full stop, then tell me what you have been working on tonight." |
+
+He was quiet from 05:47:02Z to 06:33:14Z, so nothing was spoken over him — **that
+is luck, not design.** There was no gate; he resumed 79 seconds after the last
+replay ended. The robot answered those turns as if he had said them: the 06:21
+reply opens "Reachy." because the model read "my name" as its own, and the 06:09
+reply remarks on "three copies", having noticed the repetition.
+
+This is the same defect this document recommends fixing in the harness — *pace on
+the session's spoken terminal, or drive a session the Pi does not speak* — committed
+thirteen times while that recommendation was being written. **The one-voice rule
+written up here as a question for Ryan is a rule the measuring session needed
+first.**
+
+What it does and does not touch:
+
+* **Class 1 is unaffected.** Whether a human or a harness produced the utterance
+  has no bearing on whether a short opening clause starves the Pi; the turns were
+  real spoken traffic either way, and the 48.4 % vs 3.0 % split stands.
+* **Class 2's attribution is unaffected** — those three pairs are
+  `bench/10/inputs.tsv` through `mic_feed`, verified against the inputs file, and
+  are separate from tonight's conversation.
+* **Part C is unaffected.** C.3 ran 06:53:45–06:58:14Z, after his last turn at
+  06:44:33Z, and reported zero discards — consistent with real quiet rather than a
+  check that missed something.
+* **The measurement plan was wrong in its premise.** Contamination was treated as
+  a statistical nuisance to discard around. It was a person, and the correct
+  response was not a better discard rule but not running at all.
+
+Those thirteen rows are in Ryan's store and his robot's history. **Nothing has been
+deleted or edited** — it is his data, and a silent cleanup would be a second
+uninvited change on top of the first. He should be told they are there.
