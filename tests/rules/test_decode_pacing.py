@@ -1439,6 +1439,204 @@ async def test_the_hold_asks_the_speaker_to_flush_the_clause_it_is_holding(store
     assert speaker.cutter.buffer == "", "nothing is still held at the end"
 
 
+# --------------------------------------------------------------------------
+# 9b. whose cutter the hold's flush is addressed to
+#     (results 29, "The flush is an idle-speaker filler", 2026-09-11T21:25Z)
+#
+# The hold's flush reaches `SpeechProgress`, which is the SESSION's, and its
+# hook belongs to whichever socket is speaking NOW. The Pi opens one socket
+# per reply, so while reply n drains, run n+1's hold loop is holding the only
+# live `request_flush` call site in the brain and pointing it at reply n's
+# cutter -- and because the buffer was reset at n+1's `user_message_ack` and
+# n+1's socket has not attached, `unspoken >= last` is `0 >= 0` and fires on
+# every 0.25 s poll. Measured: 24 of the 38 word-splitting clause pairs in one
+# day came from a flush, median flush clause 4 characters.
+#
+# `BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY` is the knob and it is OFF by default,
+# because production sits at 1.8 % dry gaps against a 7.7 % baseline and the
+# idle filler may be why. These three cases are what "on" and "off" mean.
+# --------------------------------------------------------------------------
+
+
+class DrainingSpeaker:
+    """Reply *n*'s socket, still speaking, when reply *n+1* is acked.
+
+    The half of `CutterSpeaker` that a draining reply still does: its cutter
+    is holding text, its flush hook is the session's
+    (`session.py:_progress_if_speaker` re-registers it on every spoken
+    clause), and it credits `note_spoken` as each clause's audio goes out. It
+    does NOT call `note_first_audio_sent` -- `_begin_audio` is once per reply
+    on a driven socket (`_utterance_open`), and this reply's was long ago.
+    """
+
+    def __init__(self, progress: SpeechProgress) -> None:
+        self.progress = progress
+        self.cutter = ClauseCutter()
+        self.spoken: list[str] = []
+        self.flushes = 0
+        progress.set_flush(self.flush)
+
+    def hear(self, text: str) -> None:
+        self.progress.note_emitted(text)
+        for clause in self.cutter.feed(text):
+            self.spoken.append(clause)
+            self.progress.note_spoken(clause)
+
+    def flush(self) -> bool:
+        """`_flush_cutter`: cut what is held. Counted only when it cut."""
+        if not self.cutter.buffer.strip():
+            return False
+        self.flushes += 1
+        for clause in self.cutter.flush():
+            self.spoken.append(clause)
+            self.progress.note_spoken(clause)
+        return True
+
+
+#: Reply *n*'s tail: no sentence mark and under `FIRST_CUT_MAX_CHARS`, so the
+#: cutter holds all of it -- which is the state a draining reply is in
+#: between two clauses, and the text a stray flush cuts in half.
+DRAINING_TAIL = "and the answer people like is about seven hundred"
+
+
+def _cross_run_hold(store, clock, progress, **pacing_kwargs):
+    """Run *n+1*'s hold, with reply *n* still holding text in its cutter."""
+    speaker = DrainingSpeaker(progress)
+    speaker.hear(DRAINING_TAIL)
+    assert speaker.cutter.buffer == DRAINING_TAIL, "reply n's cutter is holding it"
+    # `driven.RunObserver._begin`, at run n+1's `user_message_ack`. Reply n's
+    # socket is still speaking; run n+1's has not been opened yet, so nothing
+    # will credit `note_emitted` for the whole of this hold.
+    progress.reset()
+    gateway = BurstGateway([(OPENING, 40), ("Done.", 2)])
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress,
+        pacing=hold(burst_tokens=40, hold_max_s=1.0, **pacing_kwargs), max_tokens=40,
+    )
+    return gateway, engine, sink, speaker
+
+
+async def _hold_out_the_cap(engine, clock) -> None:
+    for _ in range(5):
+        clock.advance(PACING_POLL_S)
+        await settle(engine)
+
+
+@asyncio_test
+async def test_the_hold_loop_never_cuts_another_runs_reply(store, clock):
+    """**The defect.** Run *n+1*'s hold must not flush reply *n*'s cutter.
+
+    Nothing has been emitted for this run -- its socket has not attached -- so
+    there is no speaker of this turn to ask, and the speaker that IS holding
+    the hook is finishing somebody else's sentence.
+    """
+    progress = SpeechProgress()
+    gateway, engine, sink, speaker = _cross_run_hold(
+        store, clock, progress, hold_flush_stall_only=True
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m2"))
+    await settle(engine)
+    await _hold_out_the_cap(engine, clock)
+
+    assert speaker.flushes == 0, "one run's hold loop cut another run's buffer"
+    assert speaker.cutter.buffer == DRAINING_TAIL, "reply n's tail is untouched"
+    assert speaker.spoken == [], "reply n's clause was not split at 'about'"
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "cap", "the hold still ends, and on its own cap"
+    assert gateway.opened == 2, "and the continuation still runs"
+    assert sink.reply() == OPENING_ABORTED + "Done."
+
+
+@asyncio_test
+async def test_a_real_stall_is_still_flushed_with_the_knob_on(store, clock):
+    """`bench/10/runs/d-paced/BLOCK.md` is real and stays impossible.
+
+    Text held in this run's own cutter, nothing draining, a genuine poll
+    interval passing: the engine still asks, the speaker still cuts, and the
+    hold is released by the audio rather than by the cap. Narrowing the flush
+    to a stall cannot reach this case -- held text IS unspoken text, and the
+    socket holding it is the one this turn's `note_emitted` came through.
+    """
+    opening = "the robot keeps moving through "                 # 31 chars, no marks
+    gateway = BurstGateway([(opening, 8), ("the field and stops.", 6)])
+    engine, sink, speaker = speaking_engine(
+        store, gateway, clock,
+        pacing=hold(burst_tokens=8, hold_max_s=4.0, hold_flush_stall_only=True),
+        max_tokens=40,
+    )
+    await engine.submit(Turn(text="hello", client_msg_id="m1"))
+    await settle(engine)
+    assert speaker.progress.first_audio_sent is False, "the cutter is holding it all"
+    assert speaker.progress.unspoken_chars() == len(opening), "and it is owed"
+
+    for _ in range(3):
+        clock.advance(PACING_POLL_S)
+        await settle(engine)
+
+    assert speaker.flushes == 1, "the engine asked, once, exactly as with the knob off"
+    assert speaker.progress.first_audio_sent is True
+    assert gateway.opened == 2, "and the flush, not the cap, released the hold"
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "audio_sent"
+    assert row["hold_s"] < 4.0
+    assert sink.reply() == opening + "the field and stops."
+    assert speaker.cutter.buffer == "", "nothing is still held at the end"
+
+
+@asyncio_test
+async def test_the_flush_knob_off_is_todays_flush_byte_for_byte(store, clock):
+    """**The default is the shipped behaviour, defect included.**
+
+    The knob is decided by measurement (`bench19-speak`, dry-gap rate and
+    clauses per reply, on against off), so until that measurement exists the
+    unset path must be the one production is running -- and the sharpest proof
+    of that is that the cross-run cut above is still reproducible, in full,
+    with the knob unset. `request_flush()` without `owned` is also still the
+    unconditional ask that `_stream_paced`'s two waits make.
+    """
+    assert PacingConfig().hold_flush_stall_only is False, "the dataclass default"
+    assert PacingConfig.from_env({}).hold_flush_stall_only is False, "and unset env"
+    for off in ("0", "false", "off", "no", ""):
+        assert (
+            PacingConfig.from_env(
+                {"BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY": off}
+            ).hold_flush_stall_only
+            is False
+        )
+    for on in ("1", "true", " On "):
+        assert (
+            PacingConfig.from_env(
+                {"BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY": on}
+            ).hold_flush_stall_only
+            is True
+        )
+
+    # A bare `request_flush()` asks whoever holds the hook, with no turn of
+    # its own ever having emitted a character -- `_stream_paced`'s two calls,
+    # unchanged.
+    bare = SpeechProgress()
+    asked = DrainingSpeaker(bare)
+    asked.hear(DRAINING_TAIL)
+    bare.reset()
+    assert bare.request_flush() is True, "the unaddressed ask is unchanged"
+    assert asked.flushes == 1
+
+    # And end to end: the same cross-run hold as the first case, knob unset.
+    progress = SpeechProgress()
+    gateway, engine, sink, speaker = _cross_run_hold(store, clock, progress)
+    await engine.submit(Turn(text="hello", client_msg_id="m2"))
+    await settle(engine)
+    await _hold_out_the_cap(engine, clock)
+
+    assert speaker.flushes == 1, "today's behaviour: reply n's cutter is cut"
+    assert speaker.cutter.buffer == "", "by a hold loop belonging to another run"
+    assert speaker.spoken == [DRAINING_TAIL]
+    row = _pacing_rows(store)[-1]
+    assert row["hold_release"] == "cap", "and it bought this run nothing at all"
+    assert gateway.opened == 2
+    assert sink.reply() == OPENING_ABORTED + "Done."
+
+
 def test_the_hold_mode_and_its_cap_are_read_from_the_environment():
     assert PacingConfig.from_env({}).mode == "off", "off is still the default"
     assert PacingConfig.from_env({}).hold is False

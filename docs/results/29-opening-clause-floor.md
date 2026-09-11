@@ -449,3 +449,44 @@ index 1, and `forced`/`flush` producing clause 0 with the floor live. An idle fi
 firing at every clause boundary accounts for both without either being about the floor.
 **Both stay open until the trigger is understood.** It is a mechanism that fits, and
 accepting one of those cost this project four times in a single day.
+
+### The trigger, traced (2026-09-11T22:27Z) — and the knob is OFF until it is measured
+
+The section above left the trigger unresolved and refused to guess. It has now
+been followed, and **neither of its two candidates was it**: `session.py:661`'s
+`_flush_cutter_now` is spawned *by* `_flush_cutter`, not a second trigger, and
+`engine.py:1725`'s loop exits exactly as its code says. The call site is right.
+**What is wrong is who the call reaches and what makes it fire:**
+
+* **Wrong target.** `progress` is the **session's** `SpeechProgress` and its
+  flush hook is registered by whichever socket is *currently speaking*
+  (`session.py:_progress_if_speaker`, re-registered on every delta and every
+  spoken clause). The Pi opens one socket per reply, so while reply *n* drains,
+  run *n+1*'s hold loop calls `request_flush()` on **reply *n*'s** cutter — at
+  clause 1, 2, 3 and on. That is why flushes appear at indices the hold loop
+  can never reach for its own run: they are not its own run's.
+* **A predicate that is true because nothing has happened.**
+  `driven.RunObserver._begin` resets the buffer at `user_message_ack` and run
+  *n+1*'s text reaches no socket until its own attaches, so `unspoken` sits at
+  **0** and `unspoken >= last` reads `0 >= 0` — true on every 0.25 s poll. The
+  stall detector fires continuously precisely because there is no activity,
+  which is the same shape as "all 34 flushes within 1 ms of the previous
+  clause's end".
+
+The fix is behind **`BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY`**
+(`PacingConfig.hold_flush_stall_only`), **default off and therefore today's
+behaviour byte for byte** — the cross-run cut is still reproducible with the
+knob unset, which is how the off path is proved rather than asserted
+(`test_the_flush_knob_off_is_todays_flush_byte_for_byte`). On, the hold's flush
+is *addressed*: `SpeechProgress.request_flush(owned=True)` asks only the
+speaker that was handed **this** turn's text, and an empty buffer no longer
+counts as a buffer that failed to drain.
+`bench/10/runs/d-paced/BLOCK.md` is untouched by both narrowings — held text is
+unspoken text and its holder is this turn's speaker by construction — and
+`test_a_real_stall_is_still_flushed_with_the_knob_on` is that claim as a test.
+
+**It stays off until the two-turn `bench19-speak` overlap check compares
+dry-gap rate and clauses per reply on and off**, against production's 1.8 %
+rather than against the docstring. If the gap rate rises, the idle filler is
+load-bearing and the knob stays off — the risk stated above is unchanged by
+knowing the mechanism.

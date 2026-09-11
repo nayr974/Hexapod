@@ -198,6 +198,7 @@ __all__ = [
     "DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR",
     "DEFAULT_FIRST_CLAUSE_MIN_S",
     "DEFAULT_HOLD_ABORT",
+    "DEFAULT_HOLD_FLUSH_STALL_ONLY",
     "DEFAULT_HOLD_MAX_S",
     "DEFAULT_HOLD_RELEASE",
     "DEFAULT_HOLD_REQUEST1_TOKENS",
@@ -417,6 +418,51 @@ DEFAULT_HOLD_RELEASE = RELEASE_POLL
 #: Is the abort used at all? `True` is the mode as specified: request 1 ends
 #: AT the first clause. `False` is the Part F shape at a smaller ceiling.
 DEFAULT_HOLD_ABORT = True
+#: `first_clause_hold`: does the hold's flush require a STALL, or does it fire
+#: whenever the speaker is idle? `False` is what ships and is byte-identical.
+#:
+#: **THE FRAME, AND WHAT IT COSTS TO GET THIS WRONG** (results 29, "The flush
+#: is an idle-speaker filler", 2026-09-11T21:25Z). The hold's poll asks the
+#: speaker to cut what it is holding when a whole interval passes with the
+#: unspoken buffer not draining. Two things make that question reach the wrong
+#: cutter at the wrong moment:
+#:
+#: * **`SpeechProgress` is the SESSION's**, and its flush hook belongs to
+#:   whichever socket is speaking right now (`session.py:_progress_if_speaker`
+#:   re-registers it on every delta and every spoken clause). The Pi opens one
+#:   socket per reply, so while reply *n* is still draining, run *n+1*'s hold
+#:   loop is calling `request_flush` on reply *n*'s cutter -- one run's wait
+#:   cutting another run's buffer, at clause 1, 2, 3 and on.
+#: * **The buffer is reset at `user_message_ack`** (`driven.RunObserver._begin`)
+#:   and run *n+1*'s text reaches no socket until its own attaches, so
+#:   `unspoken` sits at 0 and the staleness test reads `0 >= 0` -- true on every
+#:   0.25 s poll because NOTHING HAS HAPPENED. The stall detector fires
+#:   continuously precisely where there is no speech to stall.
+#:
+#: Measured over one day's clauses: **the flush produced 24 of the 38 clause
+#: pairs that split a word or a phrase**, its median clause text is **4
+#: characters**, and all 34 flushes with a predecessor landed within 1 ms of
+#: the previous clause's end -- the instant the speaker went idle, never a
+#: stall.
+#:
+#: `True` makes the flush say what it is documented to say: it is addressed to
+#: the socket that was handed THIS turn's text (`request_flush(owned=True)`),
+#: and a buffer with nothing unspoken in it is not a buffer that failed to
+#: drain. `bench/10/runs/d-paced/BLOCK.md` -- the deadlock the flush exists for
+#: -- is unaffected: that deadlock is text HELD in the cutter, so `unspoken` is
+#: positive and the holder is this turn's speaker by construction.
+#:
+#: **WHY IT IS OFF UNTIL IT IS MEASURED, AND WHAT INVALIDATES THAT.**
+#: Production sits at **1.8 % dry gaps against a 7.7 % baseline** and the idle
+#: filler may be why: a flush that fires the moment the speaker goes quiet is
+#: also a flush that keeps it talking. Restricting it to stalls could trade
+#: word-splits for silence. So this knob is decided by the two-turn
+#: `bench19-speak` overlap check -- **dry-gap rate and clauses per reply, on
+#: and off** -- and not by this docstring. Re-measure it whenever the TTS
+#: engine, the clause cutter's rules, `PACING_POLL_S` or the Pi's
+#: one-socket-per-reply contract changes; each of those moves either the idle
+#: window this fills or the stall it is meant to break.
+DEFAULT_HOLD_FLUSH_STALL_ONLY = False
 
 
 def _flag_int(value: str | None, default: int) -> int:
@@ -487,6 +533,13 @@ class PacingConfig:
     #: `first_clause_hold` only: `poll` (the 0.25 s wait, as measured) or
     #: `event` (wake on `note_first_audio_sent`). See `RELEASE_MODES`.
     hold_release: str = DEFAULT_HOLD_RELEASE
+    #: `first_clause_hold` only: the hold's flush fires on a STALL of this
+    #: run's own speaker rather than on any idle speaker.
+    #: `BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY`, and `False` -- the default -- is
+    #: today's behaviour byte for byte. See `DEFAULT_HOLD_FLUSH_STALL_ONLY`
+    #: for the frame, the measurement it is decided by, and what invalidates
+    #: it.
+    hold_flush_stall_only: bool = DEFAULT_HOLD_FLUSH_STALL_ONLY
 
     @property
     def first_clause_min_chars(self) -> int:
@@ -675,7 +728,25 @@ class PacingConfig:
             hold_release=_flag_choice(
                 get("BRAIN_FIRST_CLAUSE_RELEASE"), RELEASE_MODES, DEFAULT_HOLD_RELEASE
             ),
+            hold_flush_stall_only=_flag_bool(
+                get("BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY"), DEFAULT_HOLD_FLUSH_STALL_ONLY
+            ),
         )
+
+
+def _flush_owner(flush: Callable[[], bool] | None) -> object | None:
+    """WHICH speaker a flush hook belongs to, stable across re-registration.
+
+    `session.py:_progress_if_speaker` re-registers the hook on every delta and
+    on every spoken clause, so the callable handed to `set_flush` is a fresh
+    bound method each time and its identity says nothing at all. `__self__` --
+    the `VoiceSession`, which owns the `ClauseCutter` a flush would cut -- is
+    the same object across all of them, and it is what "whose cutter is this?"
+    means. A plain function (a test's fake, a closure) is its own owner.
+    """
+    if flush is None:
+        return None
+    return getattr(flush, "__self__", flush)
 
 
 class SpeechProgress:
@@ -696,6 +767,7 @@ class SpeechProgress:
         "_head_end",
         "_lock",
         "_spoken",
+        "_turn_flush_owner",
         "chars_per_s",
     )
 
@@ -707,15 +779,32 @@ class SpeechProgress:
         self._flush: Callable[[], bool] | None = None
         self._head_end: Callable[[], bool] | None = None
         self._audio_waiters: list[Callable[[], None]] = []
+        #: The speaker that was holding the flush hook when THIS turn's text
+        #: was last credited. None until some socket has been handed text of
+        #: the current turn. `request_flush(owned=True)` is the only reader.
+        self._turn_flush_owner: object | None = None
         self._lock = threading.Lock()
 
     # -- the voice session's side ----------------------------------------
 
     def note_emitted(self, text: str | int) -> None:
-        """Reply text that has left the brain, tags and cues already stripped."""
+        """Reply text that has left the brain, tags and cues already stripped.
+
+        It also records WHOSE cutter now holds this turn's text, which is the
+        one fact `request_flush(owned=True)` needs and the one moment it is
+        knowable. The voice session registers the flush hook and credits the
+        text in the same two lines -- `progress = self._progress_if_speaker()`
+        registers it, `progress.note_emitted(speech)` is the next statement
+        (`gateway_voice/session.py:_consume_delta`) -- so the hook standing
+        here belongs, by construction, to the socket that was just handed this
+        turn's words. Nothing else in the buffer can say that: the hook is the
+        session's and the session's speaker changes mid-reply.
+        """
         n = text if isinstance(text, int) else len(text)
         with self._lock:
             self._emitted += max(0, n)
+            if n > 0 and self._flush is not None:
+                self._turn_flush_owner = _flush_owner(self._flush)
 
     def note_spoken(self, text: str | int) -> None:
         """Text whose audio has been handed to the socket."""
@@ -798,14 +887,33 @@ class SpeechProgress:
         with self._lock:
             self._flush = flush
 
-    def request_flush(self) -> bool:
+    def request_flush(self, *, owned: bool = False) -> bool:
         """Ask the speaker to cut and speak the tail it is holding.
 
         False when there is no speaker hook or it was holding nothing, which
         is what tells the engine that waiting longer is all it can do.
+
+        **`owned` addresses the request** (`BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY`;
+        `False`, the default, is every caller's behaviour byte for byte and
+        the path `_stream_paced`'s two waits take). With it, the hook is asked
+        only when it belongs to the speaker that was handed THIS turn's text
+        -- the owner `note_emitted` recorded, cleared by `reset()` at each
+        `user_message_ack`. Two things follow, and they are the whole of it:
+
+        * a hold loop cannot reach a socket still draining the PREVIOUS reply,
+          because that socket's ownership died with its turn's `reset()`;
+        * a hold loop does nothing until its own run's socket has been handed
+          text, because until then there is no owner at all -- and a speaker
+          that has been handed nothing of this turn can be holding nothing of
+          this turn, so there is no deadlock there to break.
         """
         with self._lock:
             flush = self._flush
+            if owned and (
+                self._turn_flush_owner is None
+                or _flush_owner(flush) is not self._turn_flush_owner
+            ):
+                return False
         if flush is None:
             return False
         try:
@@ -866,6 +974,11 @@ class SpeechProgress:
             self._emitted = 0
             self._spoken = 0
             self._first_audio = False
+            # The hook stays (it is the socket's); the OWNERSHIP does not. A
+            # new turn has been handed to nobody yet, and the socket that was
+            # speaking the last one is still draining it -- which is exactly
+            # the window `request_flush(owned=True)` must not fire in.
+            self._turn_flush_owner = None
             # A waiter belongs to the turn it was registered in. The wait it
             # belongs to has its own `finally` that discards it, so this is the
             # backstop for a turn that ended some other way.

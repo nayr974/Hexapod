@@ -1692,6 +1692,22 @@ class RunEngine:
         sentence mark at all, and the cutter would hold it until 200
         characters -- which, with no more text coming until the hold releases,
         is a hold on a frame the cutter is refusing to produce.
+
+        **Who that question is addressed to, and when it is a question at
+        all** (`BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY`, off by default and
+        therefore today's behaviour byte for byte; the frame is
+        `pacing.DEFAULT_HOLD_FLUSH_STALL_ONLY`). `progress` is the SESSION's,
+        not this run's, and its flush hook belongs to whichever socket is
+        speaking now -- which, while reply *n* drains and the Pi has not yet
+        opened reply *n+1*'s socket, is reply *n*'s. And the buffer was reset
+        at this turn's `user_message_ack`, so `unspoken` is 0 until this run's
+        own socket attaches and `unspoken >= last` reads `0 >= 0`: true on
+        every poll, because nothing has happened. The two together are one
+        run's hold loop cutting another run's buffer, every 0.25 s. With the
+        knob on, the flush is `owned` -- addressed to the speaker that was
+        handed THIS turn's text -- and an empty buffer is not a buffer that
+        failed to drain. Neither narrowing touches the deadlock above: held
+        text is unspoken text, and the socket holding it is this turn's.
         """
         started = self.clock.now()
         cap = max(0.0, self.pacing.hold_max_s)
@@ -1721,8 +1737,13 @@ class RunEngine:
                     reason = HOLD_RELEASE_CAP
                     break
                 unspoken = progress.unspoken_chars()
-                if last is not None and unspoken >= last:
-                    progress.request_flush()
+                stale = last is not None and unspoken >= last
+                if self.pacing.hold_flush_stall_only and unspoken <= 0:
+                    # Nothing is owed, so nothing failed to drain. `0 >= 0` is
+                    # the absence of speech, not a stalled cutter.
+                    stale = False
+                if stale:
+                    progress.request_flush(owned=self.pacing.hold_flush_stall_only)
                 last = unspoken
                 self._arm_watchdog(session, run)
                 await self._sleep(min(PACING_POLL_S, left), wake=audio)
