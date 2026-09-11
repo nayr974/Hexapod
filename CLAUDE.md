@@ -60,6 +60,13 @@ other worker's box; a brief names the box it is for.
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the
   log line and `kill` that.
+- The robot's live session is Ryan's conversation, not a bench. No
+  harness turn, replay or probe goes to it while the robot is live;
+  benchmark turns use their own sessions, which the Pi does not speak.
+  A measurement that must speak through the Pi runs only in a window
+  Ryan has given, behind a gate that starts a run only when the session
+  is quiet. (Ruled 2026-09-11 after task 28's replays put thirteen
+  utterances into Ryan's history and the robot answered them.)
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

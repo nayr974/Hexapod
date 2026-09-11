@@ -8,6 +8,28 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**07:03Z, a correction that outranks the rest of this section.** There
+was no ambient speech tonight. Every "ambient turn" gx10-1 reported
+from 05:00Z on was Ryan in the room: `voice` user rows with text, many
+of them fragments of room conversation the robot answered ("Um.",
+"It's.", "These are cheap."), which Ryan confirmed at 07:05Z ("it's
+probably picking up speech with me in the room. Mute the robot
+microphone if needed"). My ruling on the 06:47Z report, do not silence
+the ambient speech, protected Ryan's conversation by accident, not the
+mind. Worse: all four replay arms drove the robot's live session, so
+thirteen benchmark prompts (six "I don't think this is in your long",
+seven "Start your reply with just my name...") were spoken through the
+Pi between 06:07Z and 06:31Z and sit in his history as his own
+utterances, answered by the robot; he was quiet 05:47Z to 06:33Z, so
+nothing overlapped him by luck. The rows stay; gx10-1 lists them in
+results 28 for Ryan to decide. Rule added to CLAUDE.md and section 9:
+the live session is never a bench. Class 1's split and class 2's
+attribution stand (real spoken traffic either way); Part C is clean
+(after his last turn, zero discards). The robot answering overheard
+fragments is a floor-gate behaviour question for a later brief. On
+Ryan's word the mic is muted reversibly for the rest of the task, then
+E.2 behind the quiet gate, then the MTP=2 relaunch, then Part F.
+
 Vision (Part C.2, about 06:40Z; gx10-1's step times between 06:40Z and
 07:04Z ran six to eleven minutes ahead of the clock and were corrected
 at 06:54:54Z, so the times in this paragraph are approximate and the
