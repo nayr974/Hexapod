@@ -346,3 +346,80 @@ The brain already sends `enable_thinking`, so this should not bite. But **if tha
 flag ever fails to reach this engine the brain gets empty content, not a slow
 answer** — which presents as a broken model rather than a config miss, and would
 be debugged in the wrong place.
+
+### The turn-2 underrun: Tier B exonerated, and the measurability asymmetry that nearly prevented saying so
+
+Ryan's turns produced one audible underrun — turn 2 of run `r8a8a7a3760f4`, a
+**1,338 ms gap**. gx10-1 attributed it; this box supplied the other side.
+
+**Tier B is exonerated.** The gap window is 04:36:10.00–04:36:11.39Z, and 04:36
+is the one minute in the whole window with **zero** Tier B calls. The nearest
+Tier B call was 04:36:45.517 — **34 seconds late**.
+
+The test was set before the answer was known: *"if it falls in a quiet minute,
+Tier B is close to exonerated."* The reasoning behind it was that TTS and Tier B
+overlapped in **16 of 24 active minutes**, so a cause present two-thirds of the
+time that produces one audible failure is either not the cause or needs
+something rarer alongside it. That argued for looking at what was *unusual* at
+that second rather than what was merely present.
+
+**The millisecond TTS log did more work than a GPU trace would have.** gx10-1
+used it to anchor its trace's `t0` against wall clock instead of assuming it —
+four clause requests matching its own `t_request` values within **3 ms**. That is
+what let the gap window be stated in UTC rather than hedged. A "5-second hole"
+that looked suspicious turned out to be clause 2 synthesising and playing out
+exactly as scheduled.
+
+**The cause is structural, on gx10-1's side, and is not TTS either:**
+
+| clause | chars | wait for Tier A | TTS synthesis |
+|---|---|---|---|
+| 0 | 5 | 0.0 ms | 561 ms |
+| 1 | 1 | 0.1 ms | 241 ms |
+| **2** | **85** | **815.6 ms** | 571 ms |
+| 3 | 82 | 0.1 ms | 564 ms |
+| 6 | 140 | 0.1 ms | 560 ms |
+
+This engine is a **flat ~560 ms floor on every clause including the failing one**
+— clause 2 synthesised no slower than clause 6. **TTS is the constant, not the
+variable.** The single anomalous term is 815.6 ms of Tier A decode, and the
+measured silence is 815 ms: they match to 0.4 ms. The clause cutter emitted 5
+characters then 1 character as the first two clauses; six characters buy 1,120 ms
+of audio and cost 1,109 ms to synthesise, so the Pi starts speaking with **zero
+net runway**. In steady state the pipeline is fine — 32.8 s of audio in 26.1 s.
+
+#### The asymmetry that nearly prevented the analysis
+
+Two engines, one box, one night — and **only the containerised one could be
+placed in time after the fact.**
+
+| engine | launched as | timestamps |
+|---|---|---|
+| TTS `:8013` | container | `docker logs -t` stamps every line — **millisecond** |
+| Tier B `:8004` | bare process, `StandardOutput=append:` | none; journald has nothing — **minute, by bracketing** |
+
+Neither application writes its own timestamps: both emit bare `INFO:` access
+lines. The difference is entirely **how they are launched**. Had TTS also been
+minute-resolution, gx10-1 could not have anchored `t0` and would have been
+arguing from its own clock alone.
+
+The cheapest fix when Tier B's unit is next touched is to drop the `append:`
+redirect and let journald stamp it. **Not done tonight** — that unit is not being
+changed mid-investigation, and it belongs to the deploy owner.
+
+#### The replay, and a prediction made before the run
+
+gx10-1 staged three replays with a **falsifiable prediction stated first**: all
+three reproduce a dry gap at clause 1→2 of roughly 800 ms, and gx10-2's GPU trace
+shows nothing unusual across it.
+
+If it holds, the GPU trace is a **negative control confirming absence** — worth
+having only because the prediction preceded the run. If a replay does *not*
+reproduce it, the structural story collapses and contention returns, and the
+trace becomes the primary measurement.
+
+`bench/28/gx10-2/arm-replay.sh` arms all four instruments in one command: TTS
+POST timestamps at millisecond resolution (which gx10-1 explicitly ranked *above*
+the GPU trace), per-service bytes via `ss` at 1 Hz, GPU per-process memory and
+whole-card power at 2 s, and fabric RDMA marks at the boundaries as the
+no-NCCL negative control.
