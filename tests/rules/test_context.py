@@ -1476,7 +1476,6 @@ def test_token_counter_falls_back_when_the_template_demands_a_user_turn(monkeypa
     charges 10 tokens of overhead and one token per word.
     """
     import httpx
-
     from brain.context.tokenizer import tier_a_counter
 
     OVERHEAD = 10
@@ -1521,7 +1520,6 @@ def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
     requests and byte-identical counts -- the fallback is only for engines that
     refuse it."""
     import httpx
-
     from brain.context.tokenizer import tier_a_counter
 
     seen: list[dict] = []
