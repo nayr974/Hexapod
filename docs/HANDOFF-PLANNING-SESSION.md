@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-11 22:40Z (supersedes the 21:15Z section)
+
+Brain PID 2042735 since about 22:33Z under its unit, with everything
+from today live: the opening floor (37 characters, frame recorded),
+the STT session rotation, gate and abort reasons with heard text, the
+tag hold-back, the emitter and clause text in `tts_trace`, the
+word-boundary cut rule, and task 30 C's queue with a barge clearing
+it. The cross-run flush fix (b880684) is built behind a knob that is
+off: the bench comparison was a null result (zero flushes in either
+arm, every cut a boundary), and since Part C flush has fallen from
+8.3 % of clauses (37 of 445) to 0 of 76, so Part C may have removed
+the flush's trigger by preventing the overlap it needed; a hypothesis
+on 76 clauses, decided by tomorrow's production rows. Three things
+wait on those rows and nothing on more work: the flush knob (retired
+unused if flush stays at zero, else measured against 1.8 %), the
+re-speak on a late attach (fixed only if a run shows two trace rows),
+and 30 A's acceptance (the first word after the night). Tasks 28, 29
+and 30 are otherwise closed. Both workers stood down, trees clean,
+rigs dead by PID, reachy untouched by any bench. Deferred on Ryan's
+word until the complete stack: addressed-or-overheard without
+perception. Ryan's own items: the thirteen replay rows (kept), the STT
+key in argv on gx10-2, the container removal on gx10-1, memory on the
+Windows box. Next work: perception when the OAK 4 arrives (Phase 4),
+the locomotion policy in simulation, the Phase 3 gate's console views.
+
 ## 22:15Z: task 30 C and the cut-point rule are live; the flush is one run cutting another's buffer
 
 7d76e2b, brain PID 2004227 since 22:15:06Z, 3,093 tests. Part C as
