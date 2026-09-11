@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 20:57Z: results 29 closed; 76 % of Ryan's replies tonight were aborted by the body; 30 C waits for one field
+
+Results 29 closed (69d5975). Config e3fe4e7 changes no constant: the
+coefficients now carry their frame (cutoff 18:22:31Z, `chars > 0`
+only, zero-audio included, nearest-rank percentile); the post-fix
+tag-free data is 169 clauses and 21 clause 0s, too few for a 5th
+percentile (bootstrap: all 36 with p95 40, clause 0 34 with p95 38,
+slightly above the deployed 37 as tag contamination predicted); refit
+at about 800 post-fix `audio_end` clauses. 30 B.3's first live report
+(e199b0f): Ryan's 26 minutes, 187 turns, 143 aborted (76 %), every one
+`why=body_abort reason=user`, 210 STT finals, eight detected
+utterances a minute. Three readings fit: Ryan testing barge-in, the
+mic hearing room speech (his own 15:15Z reading), the robot hearing
+itself (ruled out as the whole story: 55 aborts before any audio).
+Not separable from the rows, which carry no transcript. So 30 C is
+not designed on 143 barges of unknown provenance: gx10-1 builds the
+field first (what was heard beside `why`: the nearest STT final or
+partial, its text, length, socket and lead time, and whether and how
+far the robot's audio was playing), one restart, then one live day,
+then 30 C. Ryan asked whether the barges were deliberate. If not, the
+Pi's barge rules are cutting most replies on room speech, a bigger
+behaviour question than the queue.
+
 ## Task 29 (2026-09-11 20:50Z): production confirms the fix; the alarms were the rig
 
 Ryan used the robot on reachy 20:16 to 20:42Z with the fix live (brain
