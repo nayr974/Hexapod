@@ -63,6 +63,15 @@ as time.
    and any mode other than `first_clause_hold`); one line in the
    results says which knob governs which path, and `brain.env` sets
    only the turn engine's.
+   (Corrected 2026-09-11 17:38Z from the live check: the session cutter
+   re-cuts the engine's head on the `first_clause_hold` path too, so
+   with only the engine's floor set the engine produced a 51-character
+   head and the speaker still got "Ryan." as clause 0 and a 351 ms dry
+   gap. Two knobs that must agree by hand is the trap; the fix is one
+   source: the session cutter's first-cut floor derived from
+   `first_clause_min_chars`, or the engine's head treated as one clause
+   the session does not re-cut. The AST scan extends to any floor read
+   from anywhere but the property.)
 5. Tests: the existing `test_decode_pacing.py` cases at floor 0
    unchanged; a `first_clause_hold` end-to-end test with a fake tier
    streaming `"Ryan. I think the answer is in the garden, near the

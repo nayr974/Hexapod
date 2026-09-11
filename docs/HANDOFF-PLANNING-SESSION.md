@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 live (2026-09-11 17:38Z): the engine's floor works and the speaker still starved
+
+Restart 17:19Z with the three knobs. The stand-in driven speaker on
+bench19-speak proved the engine's floor: opener 51 characters against
+a 30-character floor on a reply whose first sentence mark is at 5. And
+the speaker still got "Ryan." as clause 0 with a 351 ms dry gap,
+because the gateway's session cutter re-cuts the engine's head on the
+`first_clause_hold` path too. Both cutters must carry the floor; the
+brief's item 4 (the session knob governs other paths) was wrong, and
+this morning's 7-character openers with the session knob at 20 were
+the same thing from the other side. Decision: measure now with both
+knobs set (engine 2.0 s, session 30), then make it one source in code
+(the session floor derived from the engine's property, or the engine's
+head not re-cut), re-verify with the session knob unset, acceptance
+read from `tts_trace` not `decode_pacing`. Rotation due 17:50Z,
+gx10-2 confirming from its own socket counters.
+
 ## Task 30 B done (2026-09-11 17:19Z): gate and abort reasons in the ledger, and the case that motivated it was the Pi's
 
 d187242, 2,950 tests, lint clean; the gate's decisions unchanged,
