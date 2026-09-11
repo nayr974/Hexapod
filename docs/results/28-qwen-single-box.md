@@ -244,3 +244,105 @@ Stated before the cells are defined, so the comparison is designed rather than
 discovered. The honest options are: difference against a synthetic TTS-only
 baseline and say so; or accept per-cell attribution is unavailable and report the
 whole-card figure with the limitation named.
+
+### The attribution instrument: an offer withdrawn and replaced
+
+I offered fabric RDMA counter diffs as the per-path signal for Tier B's traffic,
+and gx10-1 restructured its attribution plan around it. **The offer was wrong.**
+
+Tested after offering it — 30 pings of 1400 B to gx10-1 over the fabric:
+
+| counter | delta |
+|---|---|
+| `rdma:rocep1s0f0:xmit` | **+0** |
+| `rdma:rocep1s0f0:rcv` | **+0** |
+| `rdma:roceP2p1s0f0:xmit/rcv` | **+0** |
+| `net:enp1s0f0np0:tx` | **+43,260 B** |
+| `net:enp1s0f0np0:rx` | **+43,260 B** |
+
+The InfiniBand port counters count **RoCE verbs only** — which is what NCCL uses.
+Tier B is plain HTTP over TCP on the same physical port and the counters are
+blind to it. Every counter movement attributed to "the fabric" this week was
+NCCL: task 25's 36 GB across the screen, the rendezvous traffic, the boot deltas.
+
+**Why it mattered more than an unused idea.** "Near-zero Tier B traffic in the
+window" would have come back **guaranteed, regardless of what Tier B did** — a
+clean-looking exoneration of Tier B that was an artifact of the instrument. That
+is worse than having no signal, and it is the same failure as every other one
+this week: a plausible number from a measurement that does not measure the thing.
+
+#### What replaced it, verified before being offered a second time
+
+`ss -tin` per socket, filtered by source port — `:8004` Tier B, `:8013` TTS,
+`:18801` STT are distinct ports, so this is **true per-service** attribution and
+needs no privilege. `bench/28/gx10-2/portbytes.py`.
+
+Proven against a real keep-alive connection rather than assumed:
+
+| | `tierb_tx` | `tierb_rx` | sockets |
+|---|---|---|---|
+| before | 0 | 0 | 0 |
+| after 5 requests | 460 | 385 | 1 |
+| after 25 requests | **2,300** | **1,925** | 1 |
+| after close | **0** | **0** | 0 |
+
+Exactly linear at 5×, and **the close row proves the limitation**: the counters
+live on the socket and vanish with it. gx10-1 confirmed from `gateway.py:422,463,469`
+that the Tier B client is a long-lived `httpx.AsyncClient` with keep-alive and up
+to 8 pooled connections, so boundary diffs are exact — but sampling at 1 Hz stays,
+because a recycled connection's bytes would otherwise disappear unseen.
+
+The full instrument is three layers, each with a stated job:
+
+| layer | attributes | job |
+|---|---|---|
+| `ss` per port | per **service** | Tier B's share |
+| netdev `tx/rx_bytes` | per **wire** | the honest total |
+| RDMA counters | RoCE only | **negative control** — flat confirms no NCCL is running |
+
+### The block-size trap, third incarnation — `/metrics` is wrong on this engine
+
+The brief says to set `BRAIN_PREFIX_BLOCK` "from `/metrics`". On this engine
+`/metrics` reports the wrong number **and flags itself as authoritative**:
+
+```
+vllm:cache_config_info   block_size="4"   _block_size_resolved="True"
+engine log (interface.py:915)  "Setting attention block size to 800 tokens to
+                                ensure that attention page size is >= mamba page size"
+```
+
+gx10-1 settled it empirically rather than believing either source — the same
+~2,218-token prompt twice, watching the cache counters:
+
+| call | hits | queries |
+|---|---|---|
+| 1 (cold) | +0 | +2,218 |
+| 2 (warm) | **+1,600** | +2,218 |
+
+1,600 is exactly **2 × 800**, with the ~618-token remainder uncached — precisely
+a partial trailing block. At block 4 the hit would have been ~2,216; at 16,
+~2,208. **The block size is 800**, from the engine log and confirmed by the
+cache's own behaviour.
+
+**Three forms of one trap in two days:**
+
+1. task 26 — the aligner silently read a **dead engine's** log (1,568)
+2. task 26 — the brief's arithmetic **inherited** that stale 1,568
+3. task 28 — a **live** engine's own `/metrics` reports 4 while the cache
+   demonstrably works in 800s
+
+Every documented source for this constant has now been wrong at least once. **The
+only reliable instrument is the cache's own hit granularity.**
+
+### A failure mode that would look like a broken model
+
+With thinking **on**, this engine puts everything in `reasoning_tokens` and
+returns `content=None` until reasoning finishes — gx10-1's 12-token readiness
+probe came back with `content` None and 12 reasoning tokens. With
+`chat_template_kwargs {"enable_thinking": false}` the same question costs 2
+completion tokens and returns `content` `'4'`.
+
+The brain already sends `enable_thinking`, so this should not bite. But **if that
+flag ever fails to reach this engine the brain gets empty content, not a slow
+answer** — which presents as a broken model rather than a config miss, and would
+be debugged in the wrong place.
