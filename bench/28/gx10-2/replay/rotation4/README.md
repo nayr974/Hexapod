@@ -46,6 +46,41 @@ needs sessions chosen for their activity, not sessions that happened to differ.
 excess is framing rather than extra audio; the rotation fires at 1800 s to the
 second. The explanation was right and the word "constant" was not.
 
+## The hypothesis in header-independent form, and the half that does not fit
+
+`ss -tin bytes_received` counts **TCP payload**, not wire bytes — checked in
+`portbytes.py` before reasoning from it. So the excess over gx10-1's audio clock
+is **WebSocket frame headers only**, with no TCP or IP headers in it, and the
+overhead is directly proportional to the **number of inbound frames**.
+
+| window | overhead | implied frames | frames/s | audio per frame |
+|---|---:|---:|---:|---:|
+| rotation1 | 426,968 B | 53,371 | 29.7 | 33.7 ms |
+| rotation3 | 437,331 B | 54,666 | 30.4 | 32.9 ms |
+| rotation4 | 447,866 B | 55,983 | 31.1 | 32.2 ms |
+
+Those absolute figures assume an 8-byte masked header, which is self-consistent
+(a ~1,050-byte payload needs the 2+2+4 form) but uncertain by roughly a factor of
+two. **The ratio between windows does not depend on it**, because the header size
+cancels: the mean inbound frame is **−2.37 %** at rotation3 and **−4.67 %** at
+rotation4, against rotation1.
+
+So the hypothesis in testable form: *the mean inbound audio frame got smaller
+across three sessions of increasing activity, consistent with extra small frames
+emitted during live speech.* Testable against sessions **chosen** for activity.
+**Still not evidence for it** — three points, monotone, p = 1/6, and a second law
+should not be built on the ruins of the first.
+
+**The inconvenient half.** gx10-1's rotation intervals also drift monotonically —
+1799.884 / 1799.890 / 1799.906 s, spread 22 ms — and it suggested the two series
+probably share a cause. They probably do not. If the audio clock counts payload
+bytes, reaching 1800.0 s of audio takes exactly 57,600,000 bytes **however they
+are framed**, so smaller frames cannot move that interval. The 22 ms would need a
+different cause — scheduling latency in noticing the threshold, or sender pacing
+drifting slightly slow. Two monotone series on the same three sessions is a
+coincidence worth noticing and not worth explaining; "probably the same
+underlying thing" is the comfortable reading rather than the checked one.
+
 ## The method point
 
 58,047,866 is within 0.03 % of the previous two values. **Without a number
