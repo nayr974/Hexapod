@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 20:15Z): the gaps are not the tag fix; the sockets overlapped
+
+Revised within minutes: the dry gaps are entirely TTS first-byte
+latency (p50 568 ms before, 3,417 ms after, p90 7.9 s), and the
+latency is two speaker sockets overlapping on the bench session
+continuously through the window, including across adjacent runs; the
+one socket that ran alone after the rig was killed came back at 587
+ms. 48 of 67 gaps are ordinary boundary-to-boundary cuts; `head_end`
+precedes one. gx10-2's access log shows the same pairs from its end.
+So the "regression" was last night's class 2 in a new costume, and
+the likeliest source is the rig itself: the stand-in driven speaker
+was introduced at 17:38Z, speak_trace is its own speaker by design,
+and every double-socket run has both while the 158 single-socket runs
+predate the stand-in. No revert; the tag hold-back stays live (no
+clause 0 with a bracket in 10 rows, from record); the mitigation
+restart is held. gx10-1 is checking the paired socket ids against the
+driver's and the stand-in's client ports, then one controlled arm
+with exactly one speaker on the session. If the pairs are not the rig,
+the double-send is task 30 Part C first thing. Ryan's live path has
+the Pi as its only speaker and never had this.
+
 ## Task 29 (2026-09-11 20:11Z): the tag fix is live and the robot falls silent between clauses
 
 Restart with the tag hold-back, the head_end emit reason, the
