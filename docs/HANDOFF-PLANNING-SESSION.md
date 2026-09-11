@@ -68,8 +68,27 @@ characters; its gap evidence is n=1 because two replies collapsed to one
 clause); `elicit-min20`, the decisive arm, driving since 06:30Z. gx10-2
 notes the arms run in sequence on a drifting conversation, so late arms
 are the most drift-exposed; a terse `elicit-min20` is voided, not
-reported as a negative. Then the floor stays on for the ambient
-population.
+reported as a negative. **06:32Z: `elicit-min20` found that the floor does not reach the opening
+clause.** With the knob at 20 the opener came back at 7 characters in
+three of three runs (comparable reply lengths, so not drift). The
+opening clause under first_clause_hold is cut by
+`brain/turn/pacing.py`'s `cut_at_first_clause`, a bare ClauseCutter at
+floor 0, at three `engine.py` call sites; the knob reaches only the
+session cutter in gateway_voice, which governs the clauses after it (the
+gap moved from before clause 2 to before clause 1, so that path works).
+Fourth knob-inert instance of the night; the rule: a knob is verified
+when a live trace shows it decided the thing at every site that can
+decide it. Decision: stop, the brain restarts with the knob unset so
+the ambient baseline stays honest, fd29951 stays (inert at 0, costs
+nothing at 20), and the completion is the next brief for gx10-1 in
+`brain/turn/`: a floor parameter on `cut_at_first_clause` threaded from
+config, an end-to-end test on the first_clause_hold path asserting the
+opening length, and the floor expressed as milliseconds of audio rather
+than characters, because run 1's Tier A wait was 1,594 ms against the
+1,540 ms that 20 characters buys at the worst measured rate; the
+continuation tail lengthens with every sample, so a fixed count is a
+race. First audio sat between 562 and 595 ms across all five arms
+regardless of floor, opener or reply length.
 The `cached_tokens` column is null on this image; the engine's counters
 show 93.6 % hits. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun
