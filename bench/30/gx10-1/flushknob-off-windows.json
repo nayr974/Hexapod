@@ -1,0 +1,43 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "arm": "flushknob-off",
+  "utterance": "I don't think this is in your long.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T22:30:55.017Z",
+  "note": "one row per attempt, discards included. Slice a passive sampler to [t_start_utc, t_end_utc] of the rows with discarded=false; EXCLUDE the windows of the rows with discarded=true. Stamps are UTC to the millisecond.",
+  "fields": [
+    "arm",
+    "run_index",
+    "attempt",
+    "run_id",
+    "clean",
+    "discarded",
+    "t_start_utc",
+    "t_end_utc",
+    "contaminants"
+  ],
+  "runs": [
+    {
+      "arm": "flushknob-off",
+      "run_index": 1,
+      "attempt": 1,
+      "run_id": "r17bf76f9f6b1",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T22:29:30.355Z",
+      "t_end_utc": "2026-09-11T22:30:00.121Z",
+      "contaminants": []
+    },
+    {
+      "arm": "flushknob-off",
+      "run_index": 2,
+      "attempt": 2,
+      "run_id": "r9055dc7e6cb4",
+      "clean": true,
+      "discarded": false,
+      "t_start_utc": "2026-09-11T22:30:15.183Z",
+      "t_end_utc": "2026-09-11T22:30:54.964Z",
+      "contaminants": []
+    }
+  ]
+}

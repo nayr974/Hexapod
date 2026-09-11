@@ -490,3 +490,41 @@ dry-gap rate and clauses per reply on and off**, against production's 1.8 %
 rather than against the docstring. If the gap rate rises, the idle filler is
 load-bearing and the knob stays off — the risk stated above is unchanged by
 knowing the mechanism.
+
+
+### The flush knob's bench comparison is a NULL RESULT (2026-09-11T22:34Z)
+
+`BRAIN_FIRST_CLAUSE_FLUSH_STALL_ONLY` was measured on `bench19-speak`, two turns per
+arm, same prompt, differing only by the knob:
+
+| arm | replies | clauses/reply | dry gaps | first audio p50 | emit reasons |
+|---|---:|---|---:|---:|---|
+| A, knob **off** | 3 | 8, 8, 7 | **0** | 565.2 ms | boundary 23 |
+| B, knob **on** | 3 | 7, 7, 8 | **0** | 568.3 ms | boundary 22 |
+
+**Both arms are 100 % `boundary`. Zero flushes fired in either.** The knob narrows the
+flush; the flush never happened; **so the comparison distinguishes nothing.** The
+0-versus-0 dry-gap result is **not** evidence that the knob is safe — it is a criterion
+met by a run that never reached the condition, which is the exact trap gx10-2 named
+earlier tonight and which this document already records twice.
+
+**The knob is therefore left OFF**, at its default, and the brain restarted without it
+(PID 2042735). Turning it on because a null test "was not worse" would be the same
+error in a new costume.
+
+**Why the condition did not occur, and it is a finding rather than an excuse:**
+
+    clauses by emit reason
+    before Part C, 19:59:58-22:15:06Z   445 clauses   flush 37  (8.3 %)
+    after  Part C, 22:15:06Z onward      76 clauses   flush  0  (0.0 %)
+
+The cross-run flush needs reply *n* to be draining while run *n+1*'s hold loop polls —
+**which is the socket overlap Part C now prevents.** So Part C may have removed the
+flush's trigger as a side effect, and the knob may be unnecessary. **That is a
+hypothesis on 76 clauses, not a conclusion**, and it is exactly the kind of
+mechanism-that-fits this project has accepted too quickly four times in one day.
+
+**What decides it:** production rows. Ryan's conversation produces the overlap a
+sequential harness cannot, and the emit-reason column now records every cut. **If flush
+stays at 0 % across a live day, the knob is retired unused; if it returns, the knob is
+measured against the 1.8 % dry-gap bar with data that actually contains the condition.**

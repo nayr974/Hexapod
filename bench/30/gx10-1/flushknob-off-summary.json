@@ -1,0 +1,82 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "flushknob-off",
+  "utterance": "I don't think this is in your long.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T22:30:55.017Z",
+  "require_clean": true,
+  "runs_wanted": 2,
+  "max_attempts": 8,
+  "attempts_made": 2,
+  "clean_runs": 2,
+  "discarded_runs": 0,
+  "complete": true,
+  "statistics_population": "p50/min/max below are computed over the 2 CLEAN run(s) ONLY; the 0 discarded run(s) are recorded in full but excluded",
+  "discards": [],
+  "windows_json": "flushknob-off-windows.json",
+  "windows_tsv": "flushknob-off-windows.tsv",
+  "first_audio_ms": {
+    "n": 2,
+    "p50": 565.16,
+    "min": 565.16,
+    "max": 569.357
+  },
+  "largest_dry_gap_ms": {
+    "n": 2,
+    "p50": 0.0,
+    "min": 0.0,
+    "max": 0.0
+  },
+  "max_send_lag_ms": {
+    "n": 2,
+    "p50": 2.342,
+    "min": 2.342,
+    "max": 2.432
+  },
+  "max_wait_for_tier_a_ms": {
+    "n": 2,
+    "p50": 0.073,
+    "min": 0.073,
+    "max": 0.107
+  },
+  "clean_run_rows": [
+    {
+      "run": 1,
+      "attempt": 1,
+      "run_id": "r17bf76f9f6b1",
+      "started_utc": "2026-09-11T22:29:30.355Z",
+      "ended_utc": "2026-09-11T22:30:00.121Z",
+      "clean": true,
+      "reply_chars": 566,
+      "clauses": 8,
+      "clause_0_chars": 59,
+      "first_audio_ms": 565.16,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.107,
+      "max_send_lag_ms": 2.342,
+      "file": "bench/30/gx10-1/flushknob-off-attempt01-run01.json"
+    },
+    {
+      "run": 2,
+      "attempt": 2,
+      "run_id": "r9055dc7e6cb4",
+      "started_utc": "2026-09-11T22:30:15.183Z",
+      "ended_utc": "2026-09-11T22:30:54.964Z",
+      "clean": true,
+      "reply_chars": 546,
+      "clauses": 7,
+      "clause_0_chars": 44,
+      "first_audio_ms": 569.357,
+      "dry_gaps": 0,
+      "largest_dry_gap_ms": null,
+      "largest_dry_gap_before_clause": null,
+      "dry_gap_total_ms": 0,
+      "max_wait_for_tier_a_ms": 0.073,
+      "max_send_lag_ms": 2.432,
+      "file": "bench/30/gx10-1/flushknob-off-attempt02-run02.json"
+    }
+  ]
+}
