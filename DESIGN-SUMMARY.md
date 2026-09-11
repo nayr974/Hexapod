@@ -619,6 +619,19 @@ arm, underruns 0.31 to 0.07 per 100 chunks, Tier A decode 6.1 to 11.3
 tokens/s, transcript latency unchanged, the hop 20 ms. The brain runs that
 way now; the cut-outs Ryan heard were the TTS engine falling below real
 time under Tier A's decode on one GPU, and on two GPUs that cost is 0.6 ms.
+Tasks 24 to 28 (2026-09-08 to 11) then measured three brains on the same
+instrument. The DeepSeek V4 Flash pair across the cable (task 26): first
+audio 2.39 s, and TTS beside a decoding GPU collapses to 0.43x real time
+whatever the model, so a decoding box cannot host the voice.
+Qwen3.8-Flash-Next on one box with MTP off (task 28), speech and Tier B on
+the other: first token on the aligned real prefix **0.42 s p50**, **first
+audio 1.60 s p50**, 10 of 10 spoken, decode about 24 tok/s; Ryan's
+verdict "nearly perfect. Very fast responses. I think I detected one
+brief underrun." The prefix aligner needed a fix for this template (a
+system-only probe is rejected) and the engine's block size is 800, read
+from its log and a cache probe, not from `/metrics`, which reports 4.
+This is the walking layout of 8.1 measured: one box for the language
+model, one for everything timely.
 
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the

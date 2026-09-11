@@ -17,8 +17,13 @@ first audio **p50 1.597 s**, p95 3.28 s, 10 of 10 spoken; eos to final
 0.394 s unchanged; cache 93.9 % hits. The alignment is worth 365 ms of
 TTFT per turn on this engine. First audio 1.60 s is the best the project
 has measured: task 09 5.03 s, task 19 2.21 s, task 26's pair 2.39 s.
-Ryan's turns come next, then Part C's remainder (mmap table, image,
-standalone MTP-off numbers), E.2's trace, and the MTP=2 relaunch last.
+**Ryan's verdict, 04:50Z: "turns taken, nearly perfect. Very fast
+responses. I think I detected one brief underrun."** That is the
+acceptance. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
+gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun
+traced in his window, Part C's remainder (mmap table, image, standalone
+MTP-off numbers), E.2's trace, the MTP=2 relaunch last with the brain
+re-pointed to MTP off after, Part F's three-brain table.
 
 ## Task 28 headline (2026-09-11 02:53Z): Qwen on one box, MTP off, TTFT 0.79 s, first audio 2.15 s
 
