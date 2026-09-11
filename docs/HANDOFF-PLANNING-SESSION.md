@@ -48,6 +48,12 @@ pause, but the most extreme, and whether the earlier ones were
 overheard cannot be told from the store: nothing in the pipeline
 represents addressed against overheard, which is the brief's point.
 The robot behaved as specified; the specification had no phone call.
+Ryan, 21:10Z: "these are problems to solve at a future time when we
+have completed the complete stack." Deferred: no brief on
+addressed-or-overheard, the name gate, or a back-off until perception
+and the rest of the stack exist; the record stands in results 30 and
+here. The heard-text field lands anyway (cheap, in flight); 30 C after
+a live day.
 
 ## Task 29 (2026-09-11 20:50Z): production confirms the fix; the alarms were the rig
 
