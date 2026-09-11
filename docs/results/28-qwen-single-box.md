@@ -171,3 +171,76 @@ Server stopped by the PID in `/var/tmp/qwen-serve.pid`, nothing on `:8099`, my
 copy deleted. Tier B, TTS and STT all `active` and 200 on the fabric —
 `:8004`, `:8013`, `:18801`. MemFree 63.37 GiB, disk 163.31 GiB. The pair stays
 down; gx10-1 serves Qwen from here on.
+
+### Part C/E preparation — three findings before any cell runs
+
+#### Tier B is remote now, and that hop has never been measured
+
+Task 28 puts Tier B back on gx10-2 (task 19's layout) while the brain moves to
+gx10-1 with the Qwen engine. So `BRAIN_TIER_B_URL` is
+`http://192.168.200.2:8004` and **the floor classifier and the intent extractor
+cross the fabric on every turn**: brain → gx10-2 `:8004` → back.
+
+**Task 19's 576 ms / 1.27× is not the comparison.** That measured TTS and STT
+remote with Tier B **local** to the brain. Tier B remote is a new hop in the
+critical path and nobody has a number for it. It goes in the cell description
+written *before* the run, not inferred from the numbers afterwards.
+
+This was caught by reading the brief against the layout rather than the
+configuration: the older wording "the pair's two Tier B consumers go to the pair"
+was task 26's arrangement, and the pair is down.
+
+#### `serve.sh` ships `--restart unless-stopped`
+
+`scripts/serve.sh:140` runs `docker run -d --restart unless-stopped`. That
+**contradicts the standing rule since task 24** — `--restart no`, so a reboot
+brings nothing back — on boxes that have had **four abrupt stops**, two of them
+unexplained.
+
+gx10-1 did not edit the recipe; it ran `docker update --restart=no qwen38-flash`
+immediately after the start and confirmed the policy reads `no`. **The same
+applies to anything served from this recipe on either box.**
+
+Worth noting this is the *second* recipe to ship a restart policy we have to undo:
+`docker-compose.dspark.yml` shipped `restart: unless-stopped` too (task 25,
+override defect 2). Two independent authors, same default, and it is the wrong
+default for a bench on hardware that stops without warning.
+
+#### A third thing 95 % GPU utilisation can mean on this stack
+
+The Qwen engine **mmaps a 48 GiB PLE table from disk** rather than holding it on
+the card. So a cell showing 95 % utilisation at low power may be **waiting on
+page-cache misses against that table**.
+
+The list of what 95 % means here is now:
+
+| appearance | what it is | how to tell |
+|---|---|---|
+| 95 % at 39–48 W | real compute | power |
+| 95 % at ~20 W | NCCL spin-wait on an idle rank | power, and task 25's `96 % at ~18 W` note |
+| 95 % at low power, Qwen only | **PLE table page-cache misses** | `MADVISE`/`PREWARM` state and the table's residency |
+
+This is new to task 28 and it is the third distinct reading of the same number.
+**Utilisation on this stack carries almost no information on its own** — which is
+the generalisation of the idle-baseline error corrected this morning.
+
+#### The attribution plan, and why one arm of it may not exist
+
+`nvidia-smi` gives **no per-process utilisation** on this GB10. Per-process is
+memory only; utilisation, power and temperature are whole-card. So gx10-2's trace
+can say the card was busy and how hard, but **cannot attribute the busy to Tier B
+rather than to TTS**.
+
+gx10-1's proposal is to run each Part E cell twice — Tier B idle, Tier B loaded —
+and difference them. That is the right instrument, with one problem:
+
+**"Tier B idle" may not be achievable during a real turn.** The floor classifier
+and the intent extractor are *per-turn* consumers, so every robot turn calls Tier
+B by construction. The idle arm can therefore only be synthetic — TTS driven
+directly with no turn in flight — which measures a different thing from the cell
+it is meant to be differenced against.
+
+Stated before the cells are defined, so the comparison is designed rather than
+discovered. The honest options are: difference against a synthetic TTS-only
+baseline and say so; or accept per-cell attribution is unavailable and report the
+whole-card figure with the limitation named.
