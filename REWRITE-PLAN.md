@@ -546,11 +546,11 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   time, not underruns, and it is measured there when it is built.
   The first emission's minimum length (task 28, 2026-09-11): the
   opening clause must cover the next clause's decode plus one synthesis
-  (575 ms on the voice engine beside an idle GPU, a constant from two
-  characters up: 561 to 595 ms over 19 clauses of 5 to 176 characters,
+  (575 ms on the voice engine beside an idle GPU, a constant over the
+  measured range of 5 to 176 characters: 561 to 595 ms over 19 clauses,
   measured on gx10-2's completion log with the clause counts matching
-  gx10-1's trace run for run; only a one-character clause escapes it,
-  at about 240 ms), or the player
+  gx10-1's trace run for run; a one-character clause costs about 240
+  ms, and 2 to 4 characters are unmeasured), or the player
   starts with no reserve and runs dry for exactly the decode wait; a
   6-character opening produced an 815 ms silence on Qwen with the
   drafter off. The cutter could not express the rule: its word floor

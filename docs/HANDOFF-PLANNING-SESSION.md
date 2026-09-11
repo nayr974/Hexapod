@@ -8,6 +8,16 @@ in short form.
 
 ## Task 29 Part A done (2026-09-11 16:26Z); results 28 and the 26 addendum pushed
 
+Two corrections in results 28 at 16:45Z (b2bfabc, 1c0f2d6): the
+synthesis constant's measured range starts at 5 characters, not 2
+(2 to 4 unmeasured and left so; nobody needs them and the voice box is
+in the live speech path), and a MiB figure of gx10-1's was 17.4 not
+28.6. Both wrong numbers had crossed into the other box's section
+before being caught. Property of the shared results file to know: a
+correction in one box's section does not retract the copies in the
+other's or in the plan; whoever corrects a number greps the repo for
+it.
+
 791d951: `PacingConfig.first_clause_min_s` (`BRAIN_FIRST_CLAUSE_MIN_S`,
 default 0.0, byte-identical, proved by the default still producing the
 6-character "Ryan." opener), converted once by
