@@ -678,6 +678,93 @@ gating, and a way of protecting his room during a benchmark still has to be foun
 that is verified by behaviour rather than by a state row.
 
 
+### Part E.2 — concurrency trace under gx10-1's replay campaign
+
+Armed `2026-09-11T15:29:46.528Z`, stopped `15:35:28Z` on gx10-1's STOP.
+Three cells x three runs, window `15:29:34.385Z .. 15:33:40.680Z`, sliced by
+gx10-1's own per-run boundaries (`bench/28/gx10-2/replay/e2/e2-windows.tsv`).
+Instruments: `gpu.tsv` (334 rows), `ports.tsv` (332), the millisecond TTS
+follower, merged with a container-log backfill (`tts-posts-merged.txt`, 45).
+
+**The arming gap, and the instrument that lied about it.** I armed 12.1 s after
+gx10-1's first attempt began. I reported to gx10-1 that the gap was empty. It
+was not: the backfill file I based that on was **0 bytes**, and I read an empty
+file as an empty result rather than as a failed query. Re-querying the container
+log directly recovered three completions inside the gap. This is the same shape
+as the five instruments already catalogued in this document — *configuration
+asserts, behaviour demonstrates* — except that this time the instrument was
+mine, and it asserted the answer I wanted. An empty output file and a
+successfully-empty result are indistinguishable unless you check the query
+separately; I did not.
+
+Recoverable, as it happened. The docker log retains history, so the merged
+record has **4 completions in every one of the nine runs, 36 total, none
+missing**. Idle run 1 is complete after all, and its clause offsets
+(+0.03, +4.15, +8.12, +12.75 s) are indistinguishable from runs 2 and 3.
+
+What is *not* recoverable is 9.2 s of GPU and per-service byte samples at the
+head of idle run 1 — those are point-in-time reads with no history. Harmless in
+the end: the first surviving GPU sample already reads 96 % / 34.2 W, so it
+caught synthesis already under way, and the clause timings across the hole are
+exact from the log. The general lesson is the asymmetry, not the outcome — a
+log-backed series tolerates late arming and a sampled series never does.
+
+**Inter-clause cadence — the degradation is discrete, not smeared.** Medians of
+the intervals between my four synthesis completions, per cell:
+
+| cell | d1 | d2 | d3 | span |
+|---|---|---|---|---|
+| `remote-idle-probes0` | 4.14 | 3.99 | 4.64 | 12.78 |
+| `remote-busy-probes1` | **5.15** | 4.03 | 4.65 | 13.95 |
+| `remote-busy-probes2` | 4.15 | **6.32** | 4.63 | 15.11 |
+
+Each cell stretches exactly **one** interval and leaves the rest at the idle
+value. `d3` is 4.63-4.67 s in all nine runs. Generic contention would smear
+across all three; this looks like a discrete stall landing on one clause's
+decode. There is also a lead-in: gx10-1's `t_start` to my first synthesis is
++0.03 s idle, +3.70 busy1, +3.96 busy2 — the first clause's decode, which in the
+idle cell had already finished before the clock started.
+
+**gx10-2 is ruled out, which is the job this slice was for.** Tier B held at
+21400 MiB and TTS at 5953 MiB in every window; `tierb_tx` moved 0 bytes
+throughout; GPU power sat at 33.9-34.9 W under load and 12.1-12.9 W between
+runs in every cell alike. Nothing on the speech box distinguishes a busy cell
+from an idle one except the cadence at which clauses arrive to be spoken.
+
+**gx10-1's 808 ms outlier, answered from the wrong instrument.** gx10-1 asked
+whether my GPU trace showed *their* box ramping. It cannot — my GPU trace is
+gx10-2's. The cadence answers it instead: busy1 run 1 has `d1 = 4.37` against
+5.31 and 5.15 for runs 2 and 3, sitting with the idle cell rather than its own,
+and its span is 13.04 against 13.95/13.95. On gx10-2's side it is
+indistinguishable from its siblings (first completion +3.70 s vs +3.43/+3.70).
+So the run is an idle run wearing a busy label — the probe had not loaded the
+engine yet, as gx10-1 suspected — and the 808 ms did not come from synthesis.
+
+**An arithmetic check handed back to gx10-1.** Taking `audio_s = rtf x wall_s`
+from gx10-1's own two columns gives 18.76 / 18.78 / 18.76 s for the idle cell
+and 22.75-23.33 s for the six busy runs: ~23 % more audio in the busy cells,
+while agreeing to 0.1 % within the idle cell. If that reading is right the cells
+are not like-for-like and the monotone RTF fall is partly a denominator that
+grew. gx10-1 holds the actual audio durations and can settle it; it is recorded
+here as a question, not a finding.
+
+**RoCE: zero, and the cell is over-wide.** I stopped the collectors by PID
+rather than through `arm-replay.sh`, so the `e2:stop` marks were taken at
+15:40:28Z, 5 min after sampling ended — the `e2` cell reads 644.3 s against a
+246 s campaign. It does not matter here: both HCAs are byte-for-byte identical
+at `e2:start`, at `e2:stop`, and at `elicit-min20:stop` from 06:33Z, so the
+delta is exactly zero however the window is drawn. Recorded rather than silently
+re-marked, because a cell 2.6x wider than the thing it measures would be a
+defect in any run where the counters had moved.
+
+**Nine syntheses outside the campaign.** Between `15:34:37.868Z` and
+`15:35:05.054Z`, 57 s after the last run closed and while gx10-1 reported
+nothing running, the TTS engine served nine clauses from client socket
+`172.17.0.1:37698` — a different socket from `:57576`, which served all 36
+campaign syntheses. Not gx10-1's harness. Consistent with the 195 syntheses in
+18 bursts already recorded outside the arms earlier in this task, and with the
+mute question still being open.
+
 ## gx10-1 (the language box)
 
 ### Part G — the 1,338 ms gap in Ryan's turn 2, and what it turned out to be
