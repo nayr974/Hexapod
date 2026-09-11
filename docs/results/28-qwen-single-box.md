@@ -405,7 +405,8 @@ the variable.**
 > — with the completeness cross-check that makes it quotable: gx10-2's POST
 > counts matched gx10-1's clause counts **8/8, 8/8, 6/6** per run, so no
 > synthesis was silently dropped from the sample. Only 1-character clauses fall
-> below it, at ~238 ms. **The floor starts at two characters, not twenty.** See
+> below it, at ~238 ms. **The floor holds from 5 chars up, not from twenty; the
+> 2–4 char range is unmeasured.** See
 > "The synthesis floor, measured properly" below; that figure is the primary one
 > and is what 6.1 and task 29 carry.
 
@@ -545,7 +546,7 @@ config assertion.
 4. First audio sat between **562 and 595 ms across all five arms**, regardless of
    floor, opener length or reply length.
 
-#### The synthesis floor, measured properly — and it starts at two characters
+#### The synthesis floor, measured properly — and where it actually starts
 
 Cross-checking gx10-1's per-clause `synthesis_ms` against this box's TTS POST
 completions for the three controlled `elicit-floor0` runs.
@@ -558,13 +559,26 @@ had not been.
 
 | | |
 |---|---|
-| clauses of 2+ chars, n=19, **5 to 176 chars (35× range)** | **560.9 – 595.1 ms**, mean **575.4**, spread 34.2 |
+| clauses above 1 char, n=19, **5 to 176 chars (35× range)** | **560.9 – 595.1 ms**, mean **575.4**, spread 34.2 |
 | 1-character clauses only | 237.2 / 242.6 / 233.8 ms |
 
-**The floor starts at two characters, not twenty.** A 5-char clause takes
+**The floor holds from 5 characters up, not from twenty.** A 5-char clause takes
 562–595 ms; a 10-char clause 565.2 ms. Both sit squarely in the band. Earlier
 entries here said "~560 ms for anything of substance" with an implied threshold
 near 20 characters — that was wrong, and it is superseded by this.
+
+*Corrected 2026-09-11T16:40Z: this section previously claimed the floor "starts
+at two characters". It does not say that and never did. The sample's category
+was "clauses above 1 character" and its shortest member is **5 chars**; nothing
+of 2, 3 or 4 characters was measured. Reading the category label "2+ chars" as a
+measurement at two characters is the same move this document catalogues five
+times over — a name asserting what the behaviour was never asked to
+demonstrate — and it was mine. What the data supports is: **1-char clauses fall
+below the floor at ~238 ms; from 5 chars to 176 chars the floor is flat at
+575.4 ms mean. The 2–4 character range is unmeasured.** The conclusion that
+matters is unaffected, because the underrun's opener is 5 characters and sits
+inside the measured range — but task 29 carries this figure and should carry the
+gap with it.*
 
 **Which gives the mechanism in one line.** A clause costs ~575 ms to synthesise
 **almost regardless of length**, while the audio it buys **scales with length**:
