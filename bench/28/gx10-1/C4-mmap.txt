@@ -1,0 +1,73 @@
+== Part C: what the PLE mmap table's page cache is worth ==
+when: 2026-09-11T05:26:06Z   engine up 4 h, PREWARM=0 so the table warmed itself
+
+-- A. WARM (as Ryan spoke to it) --
+   MemFree: 1.82 GiB
+   Cached:  24.98 GiB
+   run 1: (parse failed)
+   run 2: (parse failed)
+   run 3: (parse failed)
+-- A. WARM (the state Ryan spoke to) --
+   MemFree: 1.78 GiB
+   Cached:  24.99 GiB
+   run 1: 200 tok in 8.03 s = 24.91 tok/s
+   run 2: 200 tok in 8.02 s = 24.94 tok/s
+   run 3: 200 tok in 8.00 s = 25.01 tok/s
+
+-- B. EVICT the model tree from page cache (fadvise DONTNEED, no sudo) --
+   files: 1267  bytes: 390.09 GiB  in 1.6 s
+   MemFree 1.76 -> 23.64 GiB  (recovered +21.88 GiB)
+   MemFree: 23.65 GiB
+   Cached:  3.18 GiB
+
+-- C. COLD decode, immediately after eviction --
+   run 1: 200 tok in 8.08 s = 24.74 tok/s
+   run 2: 200 tok in 8.06 s = 24.81 tok/s
+   run 3: 200 tok in 8.05 s = 24.84 tok/s
+   after: MemFree: 23.64 GiB
+   after: Cached:  3.18 GiB
+
+-- D. a LARGER workload cold (2.5k prompt, 400 gen) — does it touch more of the table? --
+   cached before: 3.18 GiB
+   cold run 1: prompt 2173 tok, gen 400 tok in 17.59 s = 22.74 tok/s
+   cold run 2: prompt 2173 tok, gen 400 tok in 16.21 s = 24.67 tok/s
+   MemFree: 23.61 GiB
+   Cached:  3.20 GiB
+   (if the table were being paged in, Cached would climb here)
+
+== THE RESULT, AND IT CONTRADICTS WHAT I PREDICTED ==
+
+  warm (24.99 GiB cached) : 24.91 / 24.94 / 25.01 tok/s
+  cold (3.18 GiB cached)  : 24.74 / 24.81 / 24.84 tok/s
+  difference              : 0.6 %, inside run-to-run noise
+  larger workload cold    : 2,173-token prompt, 400 gen -> 22.74 then 24.67 tok/s
+
+  AND THE TABLE IS NOT BEING PAGED IN DURING INFERENCE AT ALL:
+    Cached 3.18 GiB before the cold runs, 3.20 GiB after five decodes
+    including a 2,173-token prefill. If decode were demand-paging a 48 GiB
+    mmapped table off disk, Cached would climb. It does not move.
+
+  I PREDICTED THE OPPOSITE AND SAID SO TWICE — to planning and to gx10-2:
+  'on this box, dropping that cache is the one action that should make things
+  worse'. IT DOES NOT. Evicting 21.88 GiB cost 0.6 % of decode, which is
+  nothing. The reasoning was plausible — a 48 GiB table, mmapped from disk,
+  PREWARM=0, MemFree collapsing to 1.8 GiB as it served — and it was wrong.
+  The page cache was filling because the table was READ ONCE at load, not
+  because decode depends on it staying resident.
+
+  WHAT IT IS WORTH, and this is the actionable half: 21.88 GiB of MemFree is
+  recoverable at any time for ~0.6 % of decode speed, on a box that has spent
+  all week at 1-3 GiB free. MemFree went 1.76 -> 23.64 GiB in 1.6 s. So the
+  headroom the speech engines and the brain compete for is available after all,
+  and the 'do not touch the page cache on this engine' rule I was about to
+  write would have been exactly backwards.
+
+  SCOPE OF THE NULL, stated so it is not over-read: this is DECODE on prompts
+  up to ~2.2k tokens. A 100k-token prefill touches far more of the model and
+  was not tested here. The claim is 'evicting the tree does not measurably
+  slow decode at these sizes', not 'the page cache never matters'.
+
+  Note on the eviction tool's own output: it reported '1267 files, 390.09 GiB'
+  for a tree that is 139G on disk. That is gx10-2's symlink double-count —
+  the walk follows blobs/ and both snapshot directories. The bytes it
+  actually evicted are the 21.88 GiB MemFree delta, not the 390 GiB figure.
