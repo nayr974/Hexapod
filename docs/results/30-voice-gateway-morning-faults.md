@@ -142,3 +142,54 @@ environment variable for its key — but not this consequence. Tier B has no suc
 flag (vLLM reads `VLLM_API_KEY` from the environment). No change made; the key
 is not reproduced anywhere in this repo or these notes.
 
+
+## gx10-1 (the brain's box)
+
+### Written before the window: what tonight can and cannot prove
+
+*Recorded 2026-09-11T17:02Z, before the brain is restarted with the fix, so that
+it is a stated criterion rather than a reading of whatever happens.*
+
+The fault presented as **the first utterance after eight hours of unattended
+silence**. The only test of that is eight hours of unattended silence.
+
+So tonight's window demonstrates **the mechanism**, not the fix:
+
+| tonight shows | tonight does not show |
+|---|---|
+| the rotation fires, with the audio clock it reset named in the line | that the clock never reaches the cap unattended |
+| a first word after a rotation still transcribes | that the first word after a *night* transcribes |
+| the socket-open cost in ms | anything about an eight-hour session |
+
+**If tonight passes, that is evidence the mechanism works, not evidence the fault
+is fixed.** The acceptance for task 30 Part A is **tomorrow's first word after the
+night**, recorded then. Stating it now because a criterion written after the result
+is not a criterion.
+
+### The rotation's margin, checked against both readings of the cap
+
+1800 s × 32,000 B/s = 57,600,000 B = 54.9 MiB:
+
+* **10.7 %** of 512 MiB — cap at 16,777 s, a **9.3×** margin
+* **11.2 %** of 512 MB — cap at 16,000 s, a **8.9×** margin
+
+The point is not the margin's size but that **the number is safe without the
+binary-versus-decimal ambiguity being resolved**. A turn-based rotation could not
+have that property, because its interval is set by conversation rather than by a
+constant.
+
+### Which of the three shapes this is, since two of them look alike
+
+gx10-2 enumerated three coherent designs. This is **(2): the socket persists and
+carries silence frames, so it is cap-bound and must rotate on a clock.** It is
+explicitly **not (3)**, "the socket persists but streams nothing during silence",
+which would make the cap irrelevant and instead put the service's 30 s
+`--read-timeout` on the critical path — a keepalive whose ownership cannot be
+determined from outside. From the outside those two shapes look identical; only one
+of them works, and the difference is whether frames flow while nobody is speaking.
+
+That is also why the live window is cheap. **The audio clock advances on keepalive
+silence**, so the rotation fires 1800 s after the restart whether or not anyone
+speaks — no quiet is required to trigger it. The mechanism that makes the window
+cheap is the mechanism that makes the fix correct: if quiet were needed to trigger
+the rotation, the rotation would have the turn-end defect it was built to avoid.
