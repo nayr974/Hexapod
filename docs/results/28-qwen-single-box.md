@@ -1507,6 +1507,106 @@ genuine defect has no timestamp attached to it in the state it can see.
 generated from text and stripped before synthesis — it is not sensor-derived and
 carries no perception evidence whatever. The camera was not live; nothing has been.
 
-That the robot has been blind for five days, through several tasks that treated it
-as a working system, is a finding this task did not go looking for and should not
-leave unrecorded.
+**Correction, from a follow-up read of the repo: it is not five days. Perception
+has never existed.** See the section below — the "five days" was the age of two
+bench fixtures, not the age of a fault.
+
+### Correction: perception was never built, so nothing is broken
+
+The section above read the five-day-old rows as a sensor that had died. That was
+wrong in kind, not just in duration. **There is no perception daemon, there never
+has been one, and the system is correctly reporting its absence.**
+
+* `perception/src/perception/__init__.py` is `__version__ = "0.0.0"`, a docstring
+  and nothing else. Its README: *"It is empty at task 07: it imports and nothing
+  else. Code arrives with the contracts."* `REWRITE-PLAN.md` puts it in **Phase 4**,
+  unbuilt.
+* **No unit exists.** `deploy/` holds five unit files — brain, tier-a-vllm,
+  tier-b-vllm, tts-qwen3-vc, stt-nemo-speech — and no perception, vision, camera or
+  head unit anywhere in the repo. `systemctl` on gx10-1 matches no such unit either.
+* The writer a live daemon *would* use is **`perception.room`**
+  (`docs/contracts/store.md:244`). It appears only in test fixtures. Every
+  `room_now`/`entities` reference in shipped code is a **read**; the only writes in
+  the repo are `bench/14/partD/presence_row.py` and `bench/11/partD/fixture_rows.py`.
+* `source='perception'` is a valid ledger source and **has never had a row** — not
+  today, not ever.
+* The rows themselves name their authors: `room_now` written by
+  **`bench.14.partD.presence`**, and all four entities by
+  **`bench.11.partD.fixture`**. Two bench harnesses, on 09-06 and 09-07.
+
+**It is not in task 24's restore list.** That list names exactly the five units
+above; re-enabling every one of them would not produce a single `room_now` write.
+
+**And the system already says so, precisely.** `brain/turn/gates.py` distinguishes
+two branches: a missing or unparseable row yields **`no-perception`**, a stale one
+yields **`daemon-stale`**. Part E's gate strings read `presence:no-perception` —
+the *never built* branch, not the *stopped* branch. `mind/vitals.py` documents the
+fail-open as deliberate: *"that is the rule that lets sight and room-sense ship
+before perception exists (Phase 4)"*. And `docs/results/15-head-link-direct.md`
+recorded `room_now` as `{}` with no `ts` back on **2026-09-06T13:03Z**, with the
+floor gate taking `presence:no-perception` on 10 of 10 turns.
+
+So the robot's "I've been in the dark" is a true statement about a capability that
+was never delivered, narrated with a duration borrowed from the conversation gap.
+Nothing regressed, nothing needs restoring, and the earlier framing of this as a
+five-day outage overstated it. What stands from that section is narrower and still
+worth having: **any conclusion in any task that assumed the robot could see needs
+re-examining**, because it never could.
+
+*(Incidental, found on the way: `brain.service` is `enabled` but `inactive (dead)
+since 2026-09-11 06:25:53 UTC`, status=143 — the live brain, pid 1397763, runs
+outside systemd because this session restarted it by hand. Worth knowing before
+anyone trusts `systemctl status brain` to say whether the brain is up.)*
+
+### Part E.2 — the three cells: first chunk holds, the real-time ratio does not
+
+Nine clean runs, zero discarded, three attempts per cell, 15:29:34.385Z to
+15:33:40.680Z. Run under a live-conversation gate (no run starts while a `reachy`
+turn is unfinished or within 20 s; abort by PID and discard if a voice row lands
+mid-run). Ryan did not speak during the window, so no gate hold and no abort fired.
+
+E.2 speaks on session `bench19-speak` over the driver's own socket at
+`127.0.0.1:18800`, **not through the Pi** — the robot never says the fixed text and
+the room is not involved. The busy probes are text turns on `busy-probe-1` and
+`busy-probe-2`, aborted after; nothing is spoken concurrently.
+
+| cell | engine load | first chunk p50 | min | max | audio s per wall s (p50) |
+|---|---:|---:|---:|---:|---:|
+| `remote-idle-probes0` | 0 | **574.8 ms** | 568.1 | 585.5 | **1.267** |
+| `remote-busy-probes1` | 1 | **563.5 ms** | 562.4 | 808.0 | **1.175** |
+| `remote-busy-probes2` | 2 | **586.5 ms** | 567.9 | 599.5 | **1.094** |
+
+**Half the briefed expectation held and half did not.** First chunk is flat across
+all three cells and lands on the briefed ~576 ms — engine load does not touch
+time-to-first-audio. The real-time ratio does not hold: it degrades **monotonically**
+with load, 1.267 → 1.175 → 1.094, so one busy probe costs 7 % and two cost 14 %.
+
+**The departure is gx10-1's, and the brief's attribution rule does not apply to it.**
+The rule was "any departure is the head link or gx10-2's own load", on the premise
+that load on this box could not reach a measurement of synthesis on the other one.
+It can, through the decode the trace waits on: `produce_wall_s` spans the whole
+production, including waiting for **Tier A to produce each clause**. The busy probes
+load Tier A here, clauses arrive later, and audio-produced-per-wall-second falls —
+while gx10-2's synthesis of each clause, once asked for, is unaffected. That is also
+why first chunk is immune: the first clause is already in flight before contention
+matters. gx10-2's slices remain useful as the negative control that rules its box
+out, which is the opposite of the role the brief assigned them.
+
+One outlier, flagged rather than smoothed: **`remote-busy-probes1` run 1, first
+chunk 808.0 ms** against 563.5 and 562.4 for the other two runs of that cell, with
+an RTF of 1.2446 that sits with the *idle* cell rather than its own. Consistent with
+the busy probe not having loaded the engine yet when that run started.
+
+Send lag stayed at 1.53–2.53 ms across all nine runs, and every run produced 4
+clauses and 50–59 chunks from the same fixed text.
+
+*Method note:* `speak_trace28.py` marks and excludes overlapping runs but does not
+gate, retry or abort, so those three were added in a wrapper
+(`bench/28/gx10-1/partE2/run_cells.py`) rather than by modifying the instrument.
+gx10-2 armed one continuous window rather than three, deliberately — a gated start
+has no predictable boundary to arm against — and sliced it by the per-run windows
+this box produced. Its collectors missed the first 9.2 s of idle run 1; it reported
+that unprompted, named the one conclusion the hole could damage (an idle GPU
+baseline), and confirmed from a backfilled TTS log that the gap contained zero
+syntheses. Idle run 1's own numbers sit inside the spread of runs 2 and 3, so it is
+kept.

@@ -1,0 +1,20 @@
+{
+  "remote-idle-probes0": {
+    "clean": 3,
+    "discarded": 0,
+    "attempts": 3,
+    "discards": []
+  },
+  "remote-busy-probes1": {
+    "clean": 3,
+    "discarded": 0,
+    "attempts": 3,
+    "discards": []
+  },
+  "remote-busy-probes2": {
+    "clean": 3,
+    "discarded": 0,
+    "attempts": 3,
+    "discards": []
+  }
+}
