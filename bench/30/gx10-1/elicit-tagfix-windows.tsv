@@ -1,0 +1,7 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+elicit-tagfix		1	rbe62fd01f3c4	true	true	2026-09-11T20:00:48.193Z	2026-09-11T20:01:27.062Z	
+elicit-tagfix		2	rbad1dcb7a447	true	true	2026-09-11T20:01:42.097Z	2026-09-11T20:02:34.631Z	
+elicit-tagfix		3	re87b5336e8a6	true	true	2026-09-11T20:02:49.663Z	2026-09-11T20:03:42.499Z	
+elicit-tagfix		4	rbc401978c63b	true	true	2026-09-11T20:03:57.530Z	2026-09-11T20:04:41.016Z	
+elicit-tagfix		5	r3d8a3a832ccd	true	true	2026-09-11T20:04:56.046Z	2026-09-11T20:05:44.944Z	
+elicit-tagfix		6	r807af9046b04	true	true	2026-09-11T20:05:59.994Z	2026-09-11T20:06:48.462Z	

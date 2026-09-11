@@ -1,0 +1,87 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "arm": "elicit-tagfix",
+  "utterance": "I don't think this is in your long.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T20:06:48.491Z",
+  "note": "one row per attempt, discards included. Slice a passive sampler to [t_start_utc, t_end_utc] of the rows with discarded=false; EXCLUDE the windows of the rows with discarded=true. Stamps are UTC to the millisecond.",
+  "fields": [
+    "arm",
+    "run_index",
+    "attempt",
+    "run_id",
+    "clean",
+    "discarded",
+    "t_start_utc",
+    "t_end_utc",
+    "contaminants"
+  ],
+  "runs": [
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 1,
+      "run_id": "rbe62fd01f3c4",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:00:48.193Z",
+      "t_end_utc": "2026-09-11T20:01:27.062Z",
+      "contaminants": []
+    },
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 2,
+      "run_id": "rbad1dcb7a447",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:01:42.097Z",
+      "t_end_utc": "2026-09-11T20:02:34.631Z",
+      "contaminants": []
+    },
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 3,
+      "run_id": "re87b5336e8a6",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:02:49.663Z",
+      "t_end_utc": "2026-09-11T20:03:42.499Z",
+      "contaminants": []
+    },
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 4,
+      "run_id": "rbc401978c63b",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:03:57.530Z",
+      "t_end_utc": "2026-09-11T20:04:41.016Z",
+      "contaminants": []
+    },
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 5,
+      "run_id": "r3d8a3a832ccd",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:04:56.046Z",
+      "t_end_utc": "2026-09-11T20:05:44.944Z",
+      "contaminants": []
+    },
+    {
+      "arm": "elicit-tagfix",
+      "run_index": null,
+      "attempt": 6,
+      "run_id": "r807af9046b04",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T20:05:59.994Z",
+      "t_end_utc": "2026-09-11T20:06:48.462Z",
+      "contaminants": []
+    }
+  ]
+}

@@ -318,7 +318,9 @@ publish a grouping it could have published correctly.
 
 ## Closed by production, not by the arm (2026-09-11T20:53Z)
 
-The `elicit-tagfix` arm was **stopped incomplete** — 7 runs, no clean 3-of-3 — after it
+The `elicit-tagfix` arm was **stopped incomplete** — 7 runs, no clean 3-of-3 —
+(and the reason it never completed was a harness bound, not the data: see the note
+at the end of this section) — after it
 appeared to show a severe regression. What closed this document was not that arm but
 **Ryan's own conversation**: 187 turns on session `reachy`, 20:16:13Z–20:42:23Z, with
 the fix live and nothing of the harness attached.
@@ -367,3 +369,24 @@ it; further analysis of the arm would not have.**
 * **`forced` and `flush` still produced clause 0** in stored rows tonight, which the
   floor was supposed to make unnecessary. `head_end` also fired in the wild. All three
   are now visible in `emit_reason`, which is what makes the question askable.
+
+
+### Why the arm never completed, which was not what I said at the time (2026-09-11T21:14Z)
+
+I reported the arm as stopped at 7 runs with no clean 3-of-3, implying I halted a
+failing run. **All six attempts were discarded for one reason, and it was the
+driver's bookkeeping rather than the data:**
+
+    no tts_trace row for <run> within 30 s; the reply may be longer than the bound
+
+`--row-wait` defaults to **30 s** and the `tts_trace` row is written at `audio_end`.
+These replies carried **34 to 82 seconds of audio**, so the row did not exist yet when
+the driver gave up on it — and then arrived, complete and correct, moments later.
+**Every one of the seven runs produced a valid row**; they are the rows this document's
+production table and the emit-reason findings are built on.
+
+So the arm would have discarded attempts forever at any number of runs, and stopping it
+cost nothing. **The harness bound, not the fix, is what made three-of-three
+unreachable** — one more instrument reporting a property of itself as a property of the
+system. Raise `--row-wait` above the longest expected reply before this arm is run
+again.

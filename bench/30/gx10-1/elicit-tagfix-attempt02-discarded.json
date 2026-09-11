@@ -1,0 +1,58 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "elicit-tagfix",
+  "attempt": 2,
+  "max_attempts": 8,
+  "runs_wanted": 3,
+  "require_clean": true,
+  "session": "bench19-speak",
+  "utterance": "I don't think this is in your long.",
+  "utterance_chars": 35,
+  "robot_url": "ws://127.0.0.1:18792/robot",
+  "auth": "Bearer header",
+  "started_utc": "2026-09-11T20:01:42.097Z",
+  "t_start_utc": "2026-09-11T20:01:42.097Z",
+  "first_delta_seen": true,
+  "reached_terminal": true,
+  "turn": {
+    "session": "bench19-speak",
+    "run_id": "rbad1dcb7a447",
+    "client_msg_id": "e6d95147941d4826af877efd46d0d0ed",
+    "deltas": 287,
+    "reply_chars": 1282,
+    "state": "final",
+    "reason": "",
+    "ack_ms": 2.646,
+    "first_delta_ms": 1160.837,
+    "terminal_ms": 22419.413
+  },
+  "run_id": "rbad1dcb7a447",
+  "reply_text_chars": 1282,
+  "trace_missing": "no tts_trace row for rbad1dcb7a447 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+  "ended_utc": "2026-09-11T20:02:34.631Z",
+  "t_end_utc": "2026-09-11T20:02:34.631Z",
+  "window": {
+    "t_start_utc": "2026-09-11T20:01:42.097Z",
+    "t_end_utc": "2026-09-11T20:02:34.631Z",
+    "seconds": 52.534
+  },
+  "contamination": {
+    "log": "/home/ryan/.local/state/hexapod/log/brain.log",
+    "log_error": "",
+    "pattern": "yield: ambient jobs held (first token of <run id>)",
+    "window": {
+      "t_start_utc": "2026-09-11T20:01:42.097Z",
+      "t_end_utc": "2026-09-11T20:02:34.631Z",
+      "seconds": 52.534
+    },
+    "my_run_id": "rbad1dcb7a447",
+    "my_first_token": null,
+    "other_run_ids_in_window": [],
+    "clean": true,
+    "note": ""
+  },
+  "clean": true,
+  "discarded": true,
+  "discard_reason": "no tts_trace row for rbad1dcb7a447 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+  "file": "bench/30/gx10-1/elicit-tagfix-attempt02-discarded.json"
+}
