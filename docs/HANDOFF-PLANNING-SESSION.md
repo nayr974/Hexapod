@@ -8,6 +8,28 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:21Z, correcting the paragraph below it: the robot was never deaf.**
+The console mute applied at 07:04:48Z writes two store rows and sends a
+frame to the Pi; nothing in `gateway_voice` reads it, and the Pi did
+not stop capture: gx10-2's constant 32 kB/s relay during the "mute"
+was live audio. Zero turns in the eight hours because the room was
+quiet, not because anything was muted. Ryan's two attempts at 15:16Z
+and 15:17Z, with the mute still on, both reached the brain: the first
+died on an STT commit failure ("realtime audio exceeds the configured
+upload limit", a live defect on the STT path), the second was
+transcribed as "Hey Rich." and produced a `turn_marks` row with a null
+run id, the gate having decided he had not addressed it (91 of 214
+marks today carry a null run id; to be broken down by gate reason).
+So what Ryan asked for at 07:05Z, mute the microphone, never happened,
+and the robot heard the room the whole time he believed it muted. A
+real mute is a code change in the gateway's relay (drop frames while
+`state.mute` is true) or the Pi's capture, its own brief item. State
+restored to his baseline at 15:18:39Z (unmuted, both rows as recorded
+before). Lessons stand as written below, plus: a mute is verified by a
+spoken sentence producing nothing, and before that it is a frame, not
+a mute. The worker's 07:09Z claim that `VAD speech_end` was dead is
+being reconciled with its firing twice at 15:16Z.
+
 **15:18Z: the robot was deaf for 8 h 12 m.** The console mute applied
 at 07:04:48Z for the trace was never lifted, because both the worker
 session and this one went idle waiting on a verification sentence, and
