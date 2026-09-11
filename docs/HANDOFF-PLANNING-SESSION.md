@@ -43,22 +43,33 @@ measured). The replay of Ryan's utterance did not reproduce the gap
 because the model opened with 28 to 31 characters, not "Ryan."; the
 evidence for the floor is observational: over all 80 turns today, 46 %
 of openers under 20 characters had a dry gap against 9 % of longer ones.
-A second, worse class is confirmed (06:25Z): mid-reply starvation with
-several gaps and up to 20 s of dead air on turns with 44-to-51-character
-openers, untouched by the floor. Of 81 traces, 6 of 6 multi-gap turns
-overlap another spoken run on the one TTS engine (three mutual pairs,
-seconds apart) against 6.8 % of gap-free turns. The two classes are
-cleanly separated: class 1 is the cutter's floor; class 2 is the brain
-admitting two spoken runs at once and belongs to its admission rules
-(one voice at a time per output; an ambient speak waits or yields, a
-user turn barges in and cancels rather than overlaps). gx10-1 is reading
-the trigger of each pair from the store (user turn, ambient speak,
-barge-in re-delivery, or the harness) read-only, no code tonight; the
-admission rule becomes its own brief. Recorded in 6.1. Arms in progress:
-an elicited short-opener prompt at floor 0 and 20, the floor's
-first-audio cost, then the floor stays on for the ambient population.
-The `elicit-floor0` arm is driving since 06:23Z (PID 1361517 on gx10-1;
-its output is piped through tail, so nothing shows until it exits).
+A second, worse class is confirmed and explained (06:31Z): mid-reply
+starvation with several gaps and up to 20 s of dead air on turns with
+44-to-51-character openers. Every multi-gap turn overlapped another
+spoken run on the one TTS engine, and every overlap was **our harness**:
+three pairs, each a drive-mode harness turn started on the `reachy`
+session while another reply was still speaking, the Pi's per-reply
+driven socket then speaking the harness reply as well (two
+`turn_marks` rows for the run, drive then driven), both inside the
+02:45Z and 04:2x harness windows; no member was a Pi utterance, none
+was ambient against ambient. So class 2 is self-inflicted by
+measuring, not something Ryan meets in normal use; with the overlapped
+turns excluded, zero multi-gap turns remain of 74 and class 1's split
+sharpens from 49 %/9 % to 48 %/3 % (non-overlapped, more than one
+clause). The fixes, in order and neither done tonight: `mic_feed.py`
+paces on the session's spoken terminal (no run on the session with an
+unwritten `speech_outcome`) or drives a session the Pi does not speak;
+then the brain's one-voice-per-output admission rule, its own brief,
+with Ryan deciding who is cut off. Open detail: what started the
+driven-only member of each pair (no drive row, not STT) is not
+identified. Recorded in 6.1. Arms: `min20` shows no first-audio
+regression (p50 585 to 576 ms, floor inert on openers of 24 to 47
+characters; its gap evidence is n=1 because two replies collapsed to one
+clause); `elicit-min20`, the decisive arm, driving since 06:30Z. gx10-2
+notes the arms run in sequence on a drifting conversation, so late arms
+are the most drift-exposed; a terse `elicit-min20` is voided, not
+reported as a negative. Then the floor stays on for the ambient
+population.
 The `cached_tokens` column is null on this image; the engine's counters
 show 93.6 % hits. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun

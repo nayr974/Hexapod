@@ -560,19 +560,30 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   set by the first clause's synthesis, a flat floor regardless of
   length, so the floor's cost is about one token of decode; the measured
   risk is a long opening sentence pushing the cut to the forced limit.
-  The second underrun class is not the cutter's (task 28, 2026-09-11
-  06:25Z): of 81 traced turns, every one of the six with several mid-reply
-  gaps (up to 20 s of dead air) overlapped another spoken run on the same
-  voice engine, three mutual pairs seconds apart, against 6.8 % of the
-  gap-free turns; the openers were 44 to 51 characters, so the floor does
-  not touch them. The rule that is missing is one voice at a time per
-  output: a spoken run is not started while another is speaking on that
-  output; an ambient speak waits or is dropped by the yield rule; a user
-  turn barges in and cancels the previous run properly instead of
-  overlapping it. Which trigger produces the pairs (a user utterance, a
-  proactive speak, a barge-in re-delivery, or the harness) is being read
-  from the store, and the admission rule is its own brief; it belongs to
-  the brain's admission, not the voice gateway's cutter.
+  The second underrun class is not the cutter's and not the robot's
+  (task 28, 2026-09-11 06:31Z): of 86 traced turns, every one of the
+  multi-gap turns (several gaps, up to 20 s of dead air, openers of 44
+  to 51 characters) overlapped another spoken run on the one voice
+  engine, and every overlap was the measuring harness: a drive-mode
+  harness turn started on the `reachy` session while another reply was
+  still being spoken, and the Pi's per-reply driven socket then spoke
+  the harness reply too, so two runs streamed into one TTS engine.
+  Three pairs, identical signature, all inside the harness windows; no
+  member was a Pi utterance, no pair was ambient against ambient. With
+  the overlapped turns excluded, zero multi-gap turns remain of 74, and
+  class 1's split sharpens to 48 % against 3 % (non-overlapped, more
+  than one clause): the two classes are exhaustive on the day's data.
+  Two rules follow. The harness paces on the session's spoken terminal,
+  not on its own turn's ledger rows: `mic_feed.py` waits for its drive
+  and driven rows and cannot see a run it did not start, so the next
+  utterance is sent only when no run on the session has an unwritten
+  `speech_outcome`, or the harness drives a session the Pi does not
+  speak. And the brain still owes one voice at a time per output (a
+  spoken run is not started while another is speaking on that output;
+  an ambient speak waits or yields; a user turn barges in and cancels
+  rather than overlaps), which today's data never needed but two
+  ambient turns could: its own brief, after the harness fix, and a
+  behaviour decision of Ryan's about who is cut off.
   On the pair (task 26), the engine's `max_model_len` is set from this
   budget, not from the model's context limit: a 32k window holds the
   full turn about six times over in a 6.3 GiB KV pool at 0.75 of memory,
@@ -1300,6 +1311,7 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | Two vLLM processes contend for memory or thermal headroom | Measured in tasks 01 to 03. All on Tier A: the floor classifier needs a 3 s deadline. Full split: the floor classifier passes 1 s, but a busy Tier B costs the interactive turn 1.6 s of TTFT because the two contexts time-slice. Resolved layout (task 03 r6): only the floor classifier on Tier B, appraiser and gist on Tier A, aligned prefix, 500-token tail: floor p95 0.38 s and interactive TTFT p50 2.2 s with the MTP drafter, 1.0 s without it. Memory and heat were never the problem; GPU time is. |
 | A constant measured once is quoted as a fact after it has drifted | Three in one day (task 26): the 1,568-token block size read by the prefix aligner from a dead engine's log with no warning; the 2 GiB watchdog floor carried from GLM onto a configuration that sits below it permanently; the 14,112-token prefix quoted twice in `app.py` from task 12 when the measured prefix is 11,520. Each was found by measuring, never by reading, and each had been quoted confidently meanwhile. Rule: any constant that depends on the engine, the model or the layout is read from the running thing (`/metrics`, `/tokenize`, the unit's env) or set explicitly in the env with its source; a comment that states a number states the date and the task it was measured in; a fallback that reads an old artefact warns loudly. |
 | A watchdog kills what it guards | Three times in tasks 24 to 26 a watchdog nearly or actually destroyed a healthy engine: a tick-counting hold starved with the engine (task 24); a staleness term fired on a headless worker that is silent because it is working, with a memory floor that this configuration hovers at permanently (task 26, the c=6 "hang"); a watchdog that outlived its dead container fired during the next boot and only missed by caching a stale id (task 26). Rules: a worker rank runs no watchdog in serving; the head's serving watchdog reads the one signal that means work (generation throughput with running requests), never log age or free memory; every hold is wall clock; a watchdog exits when its subject stops existing and verifies the armed id against the name before firing; `/health` is decoration and readiness is a real completion. Check every detector's normal case, not only its abnormal one. |
+| The instrument speaks over the subject | Task 28 (2026-09-11): the six worst speech turns of the day, every multi-gap starvation in 86 traces, were the harness starting a turn on the robot's session while its previous reply was still playing, and the Pi speaking the harness reply on a second socket into the one TTS engine. `mic_feed.py` paces on its own turn's ledger rows and cannot see a run it did not start. The contamination inflated the long-opener gap rate from 3 % to 9 % and hid that the two underrun classes are exhaustive. Rules: a harness that shares the robot's session sends its next utterance only when no run on that session has an unwritten `speech_outcome`, or it drives a session the Pi does not speak; a trace is checked for overlapping runs on its engine before any per-turn number is quoted; and a defect found under the harness is attributed to the robot only after the same signature is seen without it. |
 | A worker session's load on the brain's box degrades speech while Ryan talks | Observed by Ryan on 2026-09-07: with the agents idle, no skips and no underruns; with them building or testing on gx10-1, cut-outs. The two-box layout (decision 19) removes the GPU contention; CPU and memory pressure from test suites and builds on the brain's box remain. The fallback is procedural, not code: heavy work runs on the other box or when the robot is not in use, and any audit of a spoken session lists the worker's processes beside the engines'. |
 | The body app silences the robot on its own camera | Happened 2026-09-07 (results 21 addendum): the Pi app's camera pipeline died in the morning while the app kept reporting running, and its transcript gate, which requires a face, then dropped every utterance for ten hours; the brain transcribed everything and never received a turn, and the robot's own nightly digest had already said "my camera has been black". A deploy-path restart of the app restored it. Phase 5's body app must not gate speech on its own perception (the brain owns presence from Phase 4), must report a dead pipeline as a fault the daemon and the console can see, and the brain should raise a wake when the voice socket carries transcripts that never become turns. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
