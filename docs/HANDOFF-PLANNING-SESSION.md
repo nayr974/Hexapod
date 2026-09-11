@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 18:26Z): one knob sets both cutters; the floor counts unspoken characters and the conversion is wrong the other way
+
+578d1f9: the driven session cutter derives its floor from the engine's
+`PacingConfig.first_cut_min_chars`, read from the run engine, so one
+knob sets both (design A; B, an atomic engine head, was rejected
+because the engine emits deltas before testing the boundary, so the
+session has cut "Ryan." before the head is complete). Proof run with
+the engine knob only: dry gaps 0 of 3, the pair-by-hand defect closed,
+acceptance failed on openers of 33, 15, 30 characters against 30. Two
+coupled defects: the floor counts raw characters including tags and
+whitespace (`[EMOTION:thinking]` is 18 of run 2's 78 raw against 15
+spoken), and the 15 chars/s conversion is 1.7 to 3.1 times off the
+other way (measured 4.8 to 9.0 in this arm), so 30 characters bought
+3.1 to 4.6 s against a 2.0 s target and the over-buy hid the tag
+count. Either fix alone is worse than neither. Decision: land both
+together, the floor counting post-parse_tags characters at both
+cutters, the conversion an affine fit (audio = a + b × spoken chars,
+lower bound on audio) from the day's tts_trace with the coefficients
+as config defaults naming results 29; acceptance becomes clause 0's
+audio at or above 2,000 ms in tts_trace, not a character count. Neither
+box alone can see either defect; the join of gx10-1's character counts
+and gx10-2's audio durations is what found them.
+
 ## Task 29 live (2026-09-11 17:38Z): the engine's floor works and the speaker still starved
 
 Restart 17:19Z with the three knobs. The stand-in driven speaker on
