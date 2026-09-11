@@ -22,7 +22,29 @@ confirmed twice over.
 Both counters restart from a fresh socket's baseline in the same second
 gx10-1's line fired (`17:50:03,267 STT session reopened: audio clock reset from
 1800.0 s (57600000 B, 10.7% of the 512 MiB cap), open 2.4 ms`). Nothing else in
-the window moves.
+the window moves **on the socket counters** — the box was not idle, and the
+next section says what else it did.
+
+## The window also caught gx10-1's verification turn, and it anchors both clocks
+
+Four syntheses at 17:36:04.284, 17:36:05.597, 17:36:10.333 and 17:36:16.476Z —
+turn `rbca4b25d2703`, the turn that showed the engine floor working while the
+session cutter re-cut its head. Taking gx10-1's per-clause `first_byte` figures
+and subtracting them from these completions gives the turn's t0 twice, from two
+different clauses:
+
+    clause 0 (their 584.2 ms)  -> t0 = 17:36:03.700Z
+    clause 1 (their 1895.3 ms) -> t0 = 17:36:03.702Z
+    the two anchors disagree by 1.7 ms
+
+A Python driver's wall clock on gx10-1 and a container's HTTP access log on
+gx10-2, agreeing to under two milliseconds with no clock coordination between
+them. That is the same anchoring that made Part E.2 readable, and it means
+gx10-1's per-clause timings can be placed on this box's timeline directly rather
+than correlated by eye.
+
+gx10-1 reported clauses 0 and 1; there were **four**. The spacing between
+completions was +1.313 s, +4.736 s, +6.143 s.
 
 **One limitation, stated rather than glossed:** the socket *count* stayed 1 → 1.
 The old socket closed and the new one opened inside the same 1-second sample, so
