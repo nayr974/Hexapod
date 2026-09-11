@@ -1261,3 +1261,109 @@ learn: **configuration asserts; behaviour demonstrates.** Every one of these was
 caught by measuring the thing itself — a cache probe, the engine's counters, the
 running container's arguments, the `turns` table — and none by reading what the
 system said about itself.
+
+### The microphone mute did not mute the microphone
+
+Ryan asked for the robot's microphone to be muted. It was muted at 07:04:48.429Z
+and restored at 15:18:39.227Z — **8 h 12 m** — and for that whole period his room
+was still reaching the pipeline. This section is what the mute actually does, and
+three separate faults the test exposed.
+
+#### What `POST /api/robot/mute` does, and what it does not
+
+`_robot_action`'s mute branch does exactly three things: writes `state.mute`,
+writes `knobs.robot.mute`, and **broadcasts a `mute` frame to the connected
+clients**. A grep for mute handling across the whole of `gateway_voice` returns
+nothing — no `is_muted`, no state check, no gate anywhere in the audio path. **The
+brain never consults the mute state when relaying audio.** It is a request to the
+Pi, not an action on the pipeline.
+
+gx10-2 measured the relay throughout: **32,406 B/s sustained, 16-byte spread
+across samples**, against 32,232 B/s before the mute — a ratio of 1.005. Exactly
+16 kHz 16-bit mono. It correctly refused to say whether that was live audio or the
+Pi streaming silence, since byte counts cannot distinguish them, and noted the
+socket peer is `192.168.200.1` — gx10-1, not the Pi — so it was measuring the
+brain's relay and could not see the Pi's side at all.
+
+**It was live audio.** At 15:16, with the mute still on:
+
+    15:16:47,901  voice: VAD speech_end at audio 31302.528 s (2.30 s voiced)
+    15:16:47,902  WARNING voice: STT commit failed (realtime audio exceeds the
+                  configured upload limit); closing the turn from the partial
+    15:16:47,902  voice: turn ended (engine_send_failed): ''
+    15:17:01,788  voice: VAD speech_end at audio 31316.416 s (0.96 s voiced)
+    15:17:01,832  voice: turn ended (silence:0.35): 'Hey Rich.'
+
+The VAD heard 2.30 s of voice and the STT transcribed him. "Hey Rich." is his
+"Hey Reachy", mis-transcribed. The mute stopped none of it.
+
+The eight hours of zero rows that appeared to confirm the mute were **an empty
+room**: across the whole muted period there are exactly two `VAD speech_end`
+lines, and both are his test at the end of it.
+
+#### Fault 1 — an 8.7-hour-old audio session overflows on its first commit
+
+The first attempt died on "realtime audio exceeds the configured upload limit",
+and the audio clock says why:
+
+    realtime session opened   06:35:04
+    failure                   15:16:47
+    elapsed                   31,303 s
+    log's audio clock         31,302.528 s   (difference 0.5 s)
+
+The clock **is** the session's age. The realtime audio context had been
+accumulating for 8.70 hours, and the first commit after that idle exceeded the
+upload limit — so an entire utterance was lost, and the turn was closed "from the
+partial". This has fired **exactly once in the whole log**, which is consistent
+with it needing a very long-lived idle session rather than being chronic. The
+string does not appear anywhere in this repo's Python, so the limit belongs to the
+STT service on gx10-2.
+
+#### Fault 2 — a clean transcript produced no run, and nothing records why
+
+The second attempt transcribed fine and its `turn_marks` row carries
+`run_id: null` — a turn marked, no run created, nothing generated, nothing spoken.
+
+    2026-09-11T15:17:01.832Z  anchor=speech_end reason=final run_id=None chars=9 words=2
+
+Today's marks: **214 total, 91 with a null run_id**, of which **87 are
+`reason=final`** — finals with a median of 4 words that produced no run at all.
+That is a routine outcome, not an anomaly.
+
+**No gate reason is recorded anywhere.** The three ledger rows in 15:16–15:19Z are
+the two `turn_marks` and the unmute action; there is no event saying which gate
+dropped it or why. `turn_marks` carries `anchor`, `reason`, `transcript_chars`,
+`transcript_words` and the pcm counters, and nothing about the decision. So the
+store records **that** a final was dropped and never **why** — the same gap as the
+missing `trigger` field, at the other end of the turn. A mis-transcribed wake word
+failing a name gate is the most likely explanation here and it cannot be confirmed
+from the store.
+
+#### Fault 3 — `VAD speech_end` is path-dependent, not dead
+
+Earlier this document called it a dead indicator. That was too strong, and the
+anchor distribution says what it actually is:
+
+| hour | anchors |
+|---|---|
+| 02:00 | speech_end 12, attach 12, first_audio 1, first_delta 1 |
+| 03:00 | speech_end 17, attach 15 |
+| 04:00 | speech_end 35, attach 41, commit 5, first_delta 3 |
+| 05:00 | **commit 19**, attach 10 |
+| 06:00 | **commit 17**, attach 24 |
+| 15:00 | **speech_end 3** |
+
+`speech_end` fires when the **local VAD** closes the turn; `commit` fires when the
+**remote STT's own commit** closes it. Around 04:50 the remote endpointer took
+over and `speech_end` stopped — through two hours of continuous speech. At 15:16
+the STT commit failed, the local VAD closed the turn instead, and `speech_end`
+fired again.
+
+So it is neither dead nor intermittent: it reports **which endpointer closed the
+turn**, and is not a speech indicator at all. Using it to answer "was anyone
+speaking" is a category error — it answers a different question, and it happened
+to agree with the right answer until the path changed underneath it.
+
+That is worse than the "dead indicator" framing, because a path-dependent signal
+will come back to life — as this one did at 15:16 — and reward anyone who trusted
+it for the wrong reason.
