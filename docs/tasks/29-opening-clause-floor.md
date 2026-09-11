@@ -100,6 +100,17 @@ as time.
    openers at or over the floor's character count, zero gaps before
    clause 1. If an opener comes back short, the knob has not reached
    the cut and the task stops there with the trace.
+   (Acceptance replaced 2026-09-11 18:40Z, after a character bar and
+   then an audio bar were both shown to pass a failing arm: the bar is
+   the margin, clause 0's audio against the time to clause 1's first
+   byte, `slack` ≤ 0 on three of three reported with its value; and,
+   for the tag defect that audio cannot see, the stripped character
+   count at or above the floor with the raw count beside it in the
+   same `decode_pacing` row. Audio is reported, not judged. The floor
+   counts spoken characters after `parse_tags`, and converts by an
+   affine fit of audio on spoken characters with clause 0 as its own
+   population, coefficients carried as config defaults naming results
+   29.)
 2. First-audio cost at n=3 against results 28's 576 ms p50 (the
    expectation: the floor adds the decode of the extra tokens, about
    8 at 30 tok/s, so under 300 ms; if it is more, say where).
