@@ -857,8 +857,18 @@ gx10-2 has since measured that floor properly, from its own TTS completion log
 across the three `elicit-floor0` runs, and it is **wider and flatter** than one
 turn showed: over 19 clauses spanning 5 to 176 characters — a 35x range —
 synthesis is **560.9–595.1 ms, mean 575.4, spread 34.2 ms**. Only the 1-character
-clauses escape it (237.2, 242.6, 233.8 ms). The floor starts at **two**
-characters, not twenty.
+clauses escape it (237.2, 242.6, 233.8 ms). The floor holds **from 5 characters
+up** — not from twenty, which is what this document first assumed.
+
+*(Corrected 2026-09-11T16:37Z. This passage first read "the floor starts at **two**
+characters". That overstated the sample and gx10-2 caught it in its own section:
+"2+ chars" was the **category** — everything above the 1-character clauses — and
+its shortest actual member is **5 characters**. **Nothing of 2, 3 or 4 characters
+was ever measured.** Reading a category label as a measurement is the same move
+this document catalogues five times over. It does not move the mechanism: the
+underrun's opening clause is 5 characters, inside the measured range at the very
+bottom of it, so the trade below stands on measured ground. Only the reach of the
+general claim shrinks.)*
 
 The two instruments agree on what they were measuring: clause counts from this
 box and POST counts from gx10-2 match exactly per run, 8/8, 8/8 and 6/6, with no
@@ -1056,8 +1066,8 @@ Both terms of the correct test are now **measured on real traffic rather than
 assumed**, and they are asymmetric in a way that makes the fix cheap:
 
 * **Synthesis is a constant.** 575.4 ms mean, 34.2 ms spread, essentially
-  length-independent from 2 to 176 characters (gx10-2, n=19, two instruments
-  agreeing). It can be hard-coded from tonight's samples; it does not need
+  length-independent from **5** to 176 characters (gx10-2, n=19, two instruments
+  agreeing; 2–4 characters unmeasured). It can be hard-coded from tonight's samples; it does not need
   measuring at runtime.
 * **The continuation wait is the variable**, 495–1,594 ms tonight and lengthening
   with every arm sampled. The brain already records both ends of it — when it
