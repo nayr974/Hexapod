@@ -37,6 +37,16 @@ Python; it is the STT service's (`stt-nemo-speech.service` on gx10-2).
    turn end, whichever the service supports. If the limit is on the
    audio of one commit, the gateway is committing the whole idle period
    and must not; say why it did. The fix is not raising the limit.
+   Read (gx10-2, results 30, c196677): the cap is 512 MiB of
+   cumulative audio per realtime WebSocket, the built-in default with
+   no override set, 4 h 27 m at 16 kHz mono PCM16 under the stricter
+   reading; no event resets it, `input_audio_buffer.clear` discards
+   only buffered audio; the only reset is closing and reopening the
+   socket, which the vendor's own playground client does on every
+   `input_audio_buffer.committed`. So one socket per utterance is the
+   reference behaviour, and the choice is between that and reopening
+   after idle beyond a threshold well under 4 h 27 m; take the one
+   whose cost on the first word's latency is smaller, measured.
 3. Test: a session idle past the threshold, then an utterance,
    transcribed; a session with two utterances an hour apart; the
    existing STT tests unchanged. Live: the brain restarted by its unit
