@@ -337,3 +337,64 @@ heard* — the transcript or its length — beside `why`. `ClauseMark.text` sett
 same class of question for the speaker side tonight in one field, after a day of
 reconstruction; the abort side is one field behind it. Until then the barge rate is
 **measured and unexplained**, and it is 76 % of every reply Ryan received.
+
+
+### Ryan's answer, and it is the second reading (2026-09-11T21:02Z)
+
+Asked at 21:05Z whether the barging was deliberate:
+
+> *"The robot was overhearing me on a phone call to somebody else, so yes the
+> barge-in was intentional in that I was speaking without waiting for it to speak."*
+
+**So the 187 turns were the robot answering a phone call it was not part of, and the
+143 aborts were Ryan continuing to talk to the person on the other end.** Reading 2.
+The three readings above are resolved by one sentence from the only party who could
+resolve them, and no instrument we could have built tonight would have done it —
+the abort rows cannot distinguish *addressed* from *overheard*, because nothing in
+the pipeline represents that distinction.
+
+**The gate line those 143 turns carried says why, and it is a designed behaviour
+meeting a case it was never designed for:**
+
+    presence:no-perception rest:awake floor:solo
+
+**With no perception, the floor gate's `solo` bypass answers everything.** Perception
+was never built (results 28), so the robot cannot see whether anyone is present, who
+spoke, or whether the speech was aimed at it. `solo` then means "there is one voice,
+so it must be for me" — a **fail-open** default that is correct in an empty room with
+one user and wrong the moment that user takes a phone call. The robot behaved exactly
+as specified; the specification did not contain a phone call.
+
+### How often this shape has happened before, over the whole store
+
+Read-only over all 218 five-minute buckets, 2026-09-06T09:00Z to 2026-09-11T20:40Z.
+The shape: **a single voice producing STT finals at a sustained rate while runs are
+being answered**, i.e. no pause for the reply.
+
+| finals/min bar | buckets matching (with ≥10 runs) | of which **before** tonight 20:16Z |
+|---:|---:|---:|
+| ≥ 8 | 2 | **0** |
+| ≥ 6 | 11 | 7 |
+| ≥ 5 | 11 | 7 |
+| ≥ 4 | 16 | 11 |
+| ≥ 3 | 23 | 18 |
+
+**The answer depends on the bar and both halves should be said.** At 8 finals a minute
+tonight is **unprecedented — zero prior occurrences in six days.** Relax to 6 a minute
+and the shape has happened **7 times before**, the closest being 2026-09-07T03:40Z and
+2026-09-07T18:35Z, each ~6.8/min with ~34 runs answered.
+
+**The three busiest buckets in the entire store are tonight's:**
+
+    2026-09-11 20:25   57 finals  11.4/min   46 runs
+    2026-09-11 20:20   54 finals  10.8/min   47 runs
+    2026-09-11 20:15   38 finals   7.6/min   32 runs
+    2026-09-07 03:40   34 finals   6.8/min   35 runs
+    2026-09-07 18:35   34 finals   6.8/min   33 runs
+
+So tonight is the most extreme instance by a clear margin, and it is **not the first
+time the robot has answered a stream of speech that never paused for it.** Whether
+those earlier episodes were also overheard conversation is not answerable from the
+store — and that is the addressed-or-overheard question, which is its own brief.
+
+**93 runs sit inside the two strict-bar buckets, of 1,511 runs in the store.**
