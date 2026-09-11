@@ -103,3 +103,74 @@ it by about 2×, so a bar set at the target passes the arm that failed. Run 2 is
   beside it in the same `decode_pacing` row. No audio-based criterion can see this:
   a tag-padded opener still buys plenty of audio when the words around it are real,
   which run 2 demonstrates at 15 spoken characters and 3,120 ms.
+
+## The live arm, and the rule the whole day was circling
+
+The coupled change (`d764e1a`) went live at 18:48:52Z with `BRAIN_FIRST_CLAUSE_MIN_S=2.0`
+deriving a **37-character** floor and the session knob unset. Three elicit runs
+through the stand-in speaker on `bench19-speak`, 18:51:30Z–18:54:29Z:
+
+| run | raw | spoken (engine) | **speaker clause 0** | audio | slack |
+|---|---:|---:|---:|---:|---:|
+| `r8c74dd10464e` | 114 | 94 | **39** | 4,000 ms | −800.9 |
+| `r0a69ee7a339b` | 68 | 48 | **67** | 6,160 ms | −1,393.3 |
+| `rc6c907da4b13` | 82 | 63 | **15** | 3,120 ms | −521.5 |
+
+**Against the two criteria as written, three of three pass. Against the thing the
+floor actually guarantees, two of three.**
+
+### Three layers, and every criterion today was anchored short of the last one
+
+| layer | field | owner | tonight |
+|---|---|---|---|
+| raw model text | `first_clause_chars` | engine | 114 / 68 / 82 |
+| after `parse_tags` | `first_clause_spoken_chars` | engine | 94 / 48 / 63 |
+| **what the speaker received** | `tts_trace` clause 0 | **speaker** | 39 / 67 / **15** |
+
+The tag criterion reads **row 2**. The floor's guarantee lives in **row 3**. Today
+closed the gap between rows 1 and 2 and left the gap between 2 and 3 — *the same
+class of error, one layer further in*, with the new column on the wrong side of the
+remaining boundary. Run 3 reads 63 where the speaker got 15, and the check passes.
+
+**Every criterion written today was anchored one layer short of the consumer**, and
+each correction moved it one layer closer and stopped:
+
+* `decode_pacing` instead of `tts_trace` — caught before it produced a green result;
+* the engine's cut instead of the speaker's — this arm;
+* raw characters instead of spoken — the coupled change;
+* audio against a design target instead of the margin — caught before the arm ran.
+
+**The rule, gx10-2's, and it is the day's most transferable finding: anchor the
+check at the last consumer, not at the last thing that was easy to instrument.**
+
+### The residual hole
+
+Run 3's reply is `"Ryan. [EMOTION:focused] Eighteen. Rather than describe the hole a
+nineteenth way…"`. Stripped, the first boundary at or above 37 falls after
+*"…a nineteenth way."* at ~63 characters. The speaker got `"Ryan. Eighteen."` — 15.
+
+The likely route is a **flush**. `_flush_cutter` exists to break a documented
+deadlock (`bench/10/runs/d-paced/BLOCK.md`) and emits *"what the cutter is holding"*
+through `ClauseCutter.flush()`, which by fd29951's rule bypasses the floor so that a
+short whole reply is never swallowed. A flush firing as request 1 aborts emits the
+buffer as it stands. **Not confirmed** — it is the mechanism that fits, and the
+alternative routes have not been eliminated.
+
+**It did not underrun, and that is the trap rather than the reassurance.** 15
+characters bought 3,120 ms because the affine fixed term is 698 ms. Run 3 passes
+both stated criteria *for a reason neither criterion tests* — the same shape as the
+2,000 ms bar, one layer further in. gx10-2 notes the 3,120 ms is identical to the
+value of `elicit-engine-only` run 2's 15-character clause 0: two arms, two replies,
+same stripped length, same audio, which says the 15 is a real 15 and not a
+mis-recorded count.
+
+### What is fixed and what is not
+
+* **Fixed:** the pair can no longer be set by halves (one knob sets both cutters);
+  the floor counts spoken characters, not raw; the conversion is the measured affine
+  fit rather than an assumed rate; and the raw-versus-spoken gap is one row rather
+  than a join across two boxes.
+* **Not fixed:** the floor is not enforced at the speaker on every path. The
+  acceptance needs a third clause — **`tts_trace` clause 0 spoken length ≥ the
+  floor** — stated about the consumer rather than about any producer. That number
+  needs no new instrument; it is already in the table above.

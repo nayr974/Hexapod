@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+t29B-affine	1	1	r8c74dd10464e	true	false	2026-09-11T18:51:30.938Z	2026-09-11T18:52:24.005Z	
+t29B-affine	2	2	r0a69ee7a339b	true	false	2026-09-11T18:52:39.065Z	2026-09-11T18:53:26.889Z	
+t29B-affine	3	3	rc6c907da4b13	true	false	2026-09-11T18:53:41.942Z	2026-09-11T18:54:29.574Z	
