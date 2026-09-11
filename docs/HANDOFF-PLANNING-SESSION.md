@@ -6,6 +6,44 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 28 closed (2026-09-11 16:10Z); Ryan's decisions; tasks 29 and 30 briefed
+
+State at rest: Qwen3.8-Flash-Next hybrid NVFP4, MTP off, on gx10-1
+:18300 (launch line with `HF_CACHE=/var/tmp/hf-qwen28` in results 28
+Part F; `--restart unless-stopped`, so a reboot returns it); the brain
+under its unit since 16:06Z, cut floor unset, mute state at Ryan's
+baseline; Tier B, TTS, STT on gx10-2 at 192.168.200.2 under their
+units; the robot answering since 16:05Z after a 26 m 19 s outage for
+the MTP=2 arm that did not boot. Results 28 closes with Part F's
+three-brain table (gx10-1 adding it, every cell cited, dashes where a
+task did not measure) and a state line at the top.
+
+Ryan, 16:10Z: "Never mind on the mute. Fix the upload limit. Record the
+gate. Overlapping replies queue, but a barge clears the queue." Briefed
+as `docs/tasks/30-voice-gateway-morning-faults.md`: Part A the lost
+first utterance after idle, Part B a ledger row with gate and reason
+for every turn that produced no run, Part C one voice per session
+(queue; a barge cancels the speaker and clears the queue). Order for
+gx10-1: task 29 Part A (already under way), then 30 A and B, then one
+live window from Ryan for all three (one brain restart by its unit,
+the elicit replay on bench19-speak, his sentence after idle), then
+30 C.
+
+Task 30 A.1 is answered (gx10-2, c196677 and e41d6f0): the STT cap is
+512 MiB of cumulative audio per realtime WebSocket, the built-in
+default, about 4 h 27 m at 16 kHz mono PCM16; no event resets it
+(`input_audio_buffer.clear` and `response.cancel` discard buffered
+audio only); the only reset is closing and reopening the socket, which
+the vendor's own client does on every commit. Enforced at commit, not
+append: the cap was crossed at 11:14Z with no error and the fault
+landed on Ryan's first word at 15:16Z, so the delay is exactly the idle
+gap. The gateway's fix is one socket per utterance or a reopen after
+idle, whichever costs the first word less. Ryan's item from that read,
+his decision only: the STT key is passed as `--api-key` in argv on
+gx10-2 and readable by any local account from `/proc/<pid>/cmdline`;
+options are `hidepid=2` on `/proc` or a rotation; the value is nowhere
+in the repo.
+
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
 **15:54Z: the MTP=2 arm did not boot.** At the MTP=0 arm's settings
