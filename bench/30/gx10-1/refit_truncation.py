@@ -37,6 +37,42 @@ def load():
     return out
 
 
+def percentile(sorted_vals, q):
+    """Linear interpolation on the (n-1) basis -- numpy's default, and the
+    convention this report uses.
+
+    THE CONVENTION IS PART OF THE RESULT. The floor is a `ceil` of a quantity
+    derived from this number, so an unstated rule is an unstated lever: on
+    2026-09-11's clause-0 residuals the six common conventions span -551.7 to
+    -676.5 ms, which is two characters of floor. An earlier version of this
+    script used `int(0.05*n) - 1`, an off-by-one against all of them, and it is
+    what produced the clause-0 floor of 32 first reported. gx10-2 found it by
+    fitting the same data independently and getting a different floor from
+    identical coefficients.
+    """
+    n = len(sorted_vals)
+    if n == 0:
+        return float("nan")
+    if n == 1:
+        return sorted_vals[0]
+    pos = q * (n - 1)
+    lo = int(math.floor(pos))
+    hi = min(lo + 1, n - 1)
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
+def conventions(res):
+    """The same p5 under six common rules, so the sensitivity is visible."""
+    n = len(res)
+    return {
+        "linear interp (n-1), numpy default": percentile(res, 0.05),
+        "nearest-rank ceil(0.05n)-1": res[max(0, math.ceil(0.05 * n) - 1)],
+        "index int(0.05n)": res[min(n - 1, int(0.05 * n))],
+        "index int(0.05n)-1  [the off-by-one]": res[max(0, int(0.05 * n) - 1)],
+    }
+
+
 def fit(pts):
     n = len(pts)
     if n < 3:
@@ -53,7 +89,7 @@ def fit(pts):
     res = sorted(p["audio_ms"] - (a + b * p["chars"]) for p in pts)
     mean = sum(res) / n
     sd = math.sqrt(sum((r - mean) ** 2 for r in res) / n)
-    p5 = res[max(0, int(0.05 * n) - 1)]
+    p5 = percentile(res, 0.05)
     floor_ms = a + p5
     chars = max(0, math.ceil((MIN_S * 1000.0 - floor_ms) / b)) if b > 0 else None
     return {"n": n, "a": a, "b": b, "p5": p5, "sd": sd, "floor_chars": chars,
@@ -79,6 +115,15 @@ def main():
                 continue
             print(f"{name:18} {label:22} {f['n']:5} {f['a']:9.1f} {f['b']:8.3f} "
                   f"{f['p5']:9.1f} {f['sd']:8.1f} {f['lo']:3}-{f['hi']:<4} {f['floor_chars']:6}")
+    c0 = [p for p in pts if p["index"] == 0]
+    f0 = fit(c0)
+    if f0:
+        res0 = sorted(p["audio_ms"] - (f0["a"] + f0["b"] * p["chars"]) for p in c0)
+        print("\nclause-0 baseline p5 under six conventions (same residual vector):")
+        for name, v in conventions(res0).items():
+            fl = max(0, math.ceil((MIN_S * 1000.0 - (f0["a"] + v)) / f0["b"]))
+            print(f"   {name:40} {v:9.1f}   floor {fl}")
+
     drop = [p for p in pts if not p["complete"]]
     print(f"\nexcluded by the truncation filter: {len(drop)} of {len(pts)}")
     if drop:
