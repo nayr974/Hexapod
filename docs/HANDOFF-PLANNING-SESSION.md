@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 29 (2026-09-11 20:11Z): the tag fix is live and the robot falls silent between clauses
+
+Restart with the tag hold-back, the head_end emit reason, the
+speaker-side flush gate and the clause `text` column (5ec380a, brain
+PID 1915616). From record for the first time: no clause 0 contains a
+bracket in 10 rows over 7 runs; `head_end`, `forced` and `flush`
+appear as stored emit reasons. And a regression: dry gaps between
+clauses went from 7.7 % (51 of 660 pairs, pre-restart) to 68 % (66 of
+97), slack ≤ 0 on 1 of 10 rows; plus leading characters dropped from
+clause 0 on late-attaching sockets ('. Twenty.'), and two sockets
+sending the same reply in full about 4 s apart on 3 of 7 runs (task 30
+Part C's defect arriving by itself). gx10-2's pre-registered residual
+test did not clear its bar (+1,158 ms against a +1,000 threshold).
+gx10-1's `git revert` is blocked by its permission classifier and the
+hold-back has no knob; it did not ask anyone to do it for it and the
+planning session will not. Put to Ryan: revert and re-land after
+diagnosis, or diagnose live. Meanwhile, by configuration under his
+standing word: restart with `BRAIN_FIRST_CLAUSE_MIN_S` unset (floor
+and gate off, rotation kept) and three bench runs to see whether the
+gap rate returns to 8 %; if it does the regression is the floor-gate
+path and the hold-back stays; if not the hold-back is the cause and
+the robot is worse than this morning until the revert. Arm stopped,
+driver and stand-in speaker down by PID, gx10-2's collectors dropped,
+reachy untouched.
+
 ## Task 29 (2026-09-11 19:26Z, retracted in part 19:32Z): the robot may have been saying "[EMOTION:" out loud
 
 Reconstruction, not record: replaying run 3's stored reply through
