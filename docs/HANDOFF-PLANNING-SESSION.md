@@ -6,6 +6,76 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Phase 4 opened (2026-09-11 22:50Z): head perception with gaze
+
+Ryan: the thirteen replay rows do not matter ("we'll probably reset
+the log entirely"), and "let's move on to the next phase of the
+build". Phase 4 per section 7: ingest from the Reachy's camera, faces,
+tracker, persons, room model, objects, gaze frames back to the body,
+render, wakes; spatial in the map frame with an identity TF; the
+console's perception views; gate: presence and wake to the rules on
+recorded frame sequences, gaze round trip against the Pi's local loop,
+tick p50 under 97 ms. Placement per 8.1: on gx10-2, beside Tier B, TTS
+and STT, never on the decoding box; measured against speech with task
+19's instrument before it stays. Facts to establish first: today's
+head camera path is a JPEG endpoint on the Reachy (`:8765/camera/
+latest.jpg`, results 15) and no H.264 tee exists, so the stream ingest
+is this phase's first work; `docs/rules/` has no perception file, so
+the rules are being extracted from RRRobot's `service` now (agent on
+the Windows box, into `docs/rules/perception.md`); `perception/` is an
+empty package; the OAK 4 is Phase 6's, not this phase's. The reads
+(22:42Z gx10-1, 22:59Z gx10-2), all three less than the plan assumed:
+the Reachy has no video stream at all (its three-way tee is all
+appsinks in RRRobot's own process; WebRTC deliberately fakesinked
+because `v4l2h264enc` cannot take the 2304x1296 sensor mode), only
+the JPEG pull at 1080p whose fresh-frame rate saturates near 6.8 fps
+(results 15 E.2) and which nobody consumes (zero camera tool calls in
+the ledger, ever); the camera is dark right now (503 "no camera frame
+available", the link itself perfect at 1.8 ms), the same fault as
+results 21's addendum, gx10-1 restoring it by the deploy-path app
+restart under Ryan's standing word; there is no gaze frame in body
+protocol v1 (eleven brain-to-body frames, `camera_look` only an
+example in `tool_call`), the Pi runs its own Coral tracker closed-loop
+and the brain cannot steer it; the head link 192.168.88.0/24 is
+gx10-1's private point-to-point and gx10-2 has no route to it (the
+masquerade runs the other way), so consuming the camera on gx10-2
+needs a route plus NAT on gx10-1 (script being written for Ryan's
+sudo) or a relay; task 16's ROS 2 and DepthAI were on gx10-1 as one
+docker image, never on gx10-2; gx10-2's GPU while the robot speaks is
+busy 58 % of the time at a median 96 % (TTS), 28.9 GiB resident, 57
+GiB host free, load 0.1 on 20 cores. Placement therefore by
+measurement: slice 1 where the link terminates, beside Tier A,
+measured with task 19's instrument and E.1's TTFT; the gx10-2 arm
+when the route exists. Ingest for slice 1 is the JPEG pull at its
+fresh rate; an H.264 branch is a Pi patch (results 15 E.3 says what it
+needs) for a later slice. Gaze stays the Pi's Coral tracker (the
+plan's fallback) until the contract carries a gaze frame.
+
+## State at rest, 2026-09-11 22:40Z (supersedes the 21:15Z section)
+
+Brain PID 2042735 since about 22:33Z under its unit, with everything
+from today live: the opening floor (37 characters, frame recorded),
+the STT session rotation, gate and abort reasons with heard text, the
+tag hold-back, the emitter and clause text in `tts_trace`, the
+word-boundary cut rule, and task 30 C's queue with a barge clearing
+it. The cross-run flush fix (b880684) is built behind a knob that is
+off: the bench comparison was a null result (zero flushes in either
+arm, every cut a boundary), and since Part C flush has fallen from
+8.3 % of clauses (37 of 445) to 0 of 76, so Part C may have removed
+the flush's trigger by preventing the overlap it needed; a hypothesis
+on 76 clauses, decided by tomorrow's production rows. Three things
+wait on those rows and nothing on more work: the flush knob (retired
+unused if flush stays at zero, else measured against 1.8 %), the
+re-speak on a late attach (fixed only if a run shows two trace rows),
+and 30 A's acceptance (the first word after the night). Tasks 28, 29
+and 30 are otherwise closed. Both workers stood down, trees clean,
+rigs dead by PID, reachy untouched by any bench. Deferred on Ryan's
+word until the complete stack: addressed-or-overheard without
+perception. Ryan's own items: the thirteen replay rows (kept), the STT
+key in argv on gx10-2, the container removal on gx10-1, memory on the
+Windows box. Next work: perception when the OAK 4 arrives (Phase 4),
+the locomotion policy in simulation, the Phase 3 gate's console views.
+
 ## 22:15Z: task 30 C and the cut-point rule are live; the flush is one run cutting another's buffer
 
 7d76e2b, brain PID 2004227 since 22:15:06Z, 3,093 tests. Part C as
