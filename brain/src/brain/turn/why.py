@@ -56,6 +56,15 @@ LEDGER_SOURCE = "gateway"
 #: The `json.event` discriminators, beside `turn_marks` and `decode_pacing`.
 NULL_RUN_EVENT = "turn_null_run"
 ABORTED_EVENT = "run_aborted"
+#: Task 30 Part C. One per reply whose SPEECH was dropped: the one that was
+#: speaking when a barge-in landed, each one that was waiting behind it, and
+#: the one a third arrival displaced from the queue. It sits beside
+#: `run_aborted` rather than inside it because the two are different events on
+#: different objects -- `run_aborted` is the RUN's terminal, written once by
+#: the engine, and most of these replies have no such row at all: at a barge
+#: the run the Pi aborts is the one still decoding, while the reply that was
+#: audible finished streaming seconds earlier and ends only here.
+DROPPED_SPEECH_EVENT = "speech_dropped"
 
 # ------------------------------------------------------------ why a run died
 
@@ -103,6 +112,24 @@ WHYS = (
     WHY_BODY_ABORT,
     WHY_UNKNOWN,
 )
+
+# ------------------------------------------- why a reply was never spoken
+
+#: A barge-in cleared the floor (`gateway_voice/floor.py`, task 30 Part C).
+#: The word the brief uses, so a reader greps for what Ryan said.
+DROP_BARGE = "barge"
+#: The queue was full (two) and a third reply displaced this one.
+DROP_QUEUE_REPLACED = "queue_replaced"
+#: This reply's own run ended `aborted` or `error` while it waited its turn,
+#: so there was never going to be anything to say.
+DROP_RUN_TERMINAL = "run_terminal"
+
+DROPS = (DROP_BARGE, DROP_QUEUE_REPLACED, DROP_RUN_TERMINAL)
+
+#: `role` on the row: was this the reply being spoken, or one waiting behind it?
+ROLE_SPEAKING = "speaking"
+ROLE_QUEUED = "queued"
+
 
 #: Who asked for the abort. The engine's own call sites are `engine`; a
 #: `chat.abort` frame off the `/robot` socket is `body`; the console has no
@@ -152,6 +179,35 @@ def abort_why(reason: str | None, *, origin: str = ORIGIN_ENGINE) -> str:
     if origin == ORIGIN_BODY:
         return WHY_BODY_ABORT
     return WHY_UNKNOWN
+
+
+def is_body_barge(reason: str | None) -> bool:
+    """Is this `aborted` terminal **the Pi's barge-in, as it delivers it today**?
+
+    Task 30 Part C item 2, and the whole of the gateway's barge judgement. The
+    Pi's rule (`docs/rules/voice-gateway.md` 4, "Final during TTS
+    disposition") is: a user final during playback that its echo and
+    speech-run gates admit becomes a turn *and a clobber* -- `chat.abort` then
+    `chat.send` on `/robot`. The abort IS the Pi's decision, already made and
+    already filtered; all the gateway has to do is recognise it, and it adds
+    no test of its own about whether the speech was addressed to the robot.
+    That question -- 143 of Ryan's 187 turns aborted on 2026-09-11 while the
+    robot overheard a phone call -- is deferred until perception exists
+    (`turn/heard.py`), and guessing at it here is exactly what was deferred.
+
+    So: the reason names a barge, or it is the body's unlabelled abort
+    (`WHY_BODY_ABORT`, which is what RRRobot sends: `brain_bridge.abort` omits
+    `reason` on every caller but the supersede merge). The ENGINE's own aborts
+    -- `preempt`, `stall-timeout`, `robot-overflow`, `queue-age-cap`,
+    `shutdown`, `reset` -- name themselves and are not barges: nobody spoke.
+
+    `origin` is not on the wire (`body/frames.run_state` carries `run_id`,
+    `state` and `reason`), which is why this reads the reason with
+    `ORIGIN_BODY` assumed and then *excludes* the reasons that name an engine
+    cause. A reason string is a closed set on one side and free text on the
+    other, and only the closed side can be trusted to mean what it says.
+    """
+    return abort_why(reason, origin=ORIGIN_BODY) in (WHY_BARGE_IN, WHY_BODY_ABORT)
 
 
 # ------------------------------------------------- what the gate could see
@@ -312,6 +368,68 @@ def build_aborted_row(
     return row
 
 
+def build_dropped_speech_row(
+    *,
+    why: str,
+    role: str,
+    run_id: str,
+    session_id: str,
+    socket_id: str = "",
+    client_msg_id: str | None = None,
+    barge_run_id: str | None = None,
+    queue_depth: int = 0,
+    queued_ms: float | None = None,
+    unspoken_chars: int = 0,
+    spoke: bool = False,
+    listening: Listening | None = None,
+) -> dict[str, Any]:
+    """The `json` payload of one `speech_dropped` row. Pure, so the test is cheap.
+
+    Task 30 Part C item 2. **It does not carry the outcome.** What became of a
+    reply's audio has one home -- `turns.speech_outcome`, migration 0009, which
+    the recorder writes -- and a second copy in the ledger is a number that can
+    disagree with it. This row says *why the speech stopped*, which is the half
+    that had nowhere to live: a queued reply the floor dropped never reaches
+    `RunObserver`'s terminal branch (the session's audio is open, so
+    `note_run_end` is not its business) and never reaches `run_aborted`
+    (its run may be perfectly `final`), so without this row the reason is
+    nowhere.
+
+    `spoke` is `streamed`'s counterpart on `run_aborted` and is why both are
+    required rather than nice: "the reply died before it made a sound" and "the
+    reply was cut off mid-sentence" are different faults and, at a barge, the
+    first is the queue's normal case and the second is the speaker's.
+
+    `listening` is `heard.Listening`, the same twelve fields `run_aborted`
+    carries and for the same reason: whether a barge was deliberate, the room,
+    or the robot's own voice has to be answerable in the same `select`. The
+    cause of the barge is NOT judged here -- Ryan deferred that until
+    perception exists; these rows are what will answer it.
+    """
+    row: dict[str, Any] = {
+        "event": DROPPED_SPEECH_EVENT,
+        "why": why,
+        "role": role,
+        "run_id": run_id,
+        "session_id": session_id,
+        "socket_id": socket_id or None,
+        "client_msg_id": client_msg_id,
+        # The run the floor was cleared for, when there was one: the join from
+        # a silenced reply to the turn that silenced it.
+        "barge_run_id": barge_run_id,
+        # How many replies were waiting when this one was dropped, and how long
+        # this one had waited. `queued_ms` is null for the reply that was
+        # speaking, which never waited.
+        "queue_depth": int(queue_depth),
+        "queued_ms": None if queued_ms is None else round(float(queued_ms), 1),
+        # Characters of this reply that were accumulated and never spoken.
+        "unspoken_chars": int(unspoken_chars),
+        "spoke": bool(spoke),
+    }
+    row.update((listening or NOTHING).as_json())
+    return row
+
+
 # ------------------------------------------------------------- the join
 
 #: How many of the newest `source='gateway'` rows `find_turn_marks_id` reads
@@ -383,12 +501,19 @@ def write_row(store: Any, row: Mapping[str, Any], *, writer: str) -> int | None:
 
 __all__ = [
     "ABORTED_EVENT",
+    "DROPPED_SPEECH_EVENT",
+    "DROPS",
+    "DROP_BARGE",
+    "DROP_QUEUE_REPLACED",
+    "DROP_RUN_TERMINAL",
     "LEDGER_SOURCE",
     "MARKS_LOOKBACK",
     "NULL_RUN_EVENT",
     "ORIGIN_BODY",
     "ORIGIN_CONSOLE",
     "ORIGIN_ENGINE",
+    "ROLE_QUEUED",
+    "ROLE_SPEAKING",
     "WHYS",
     "WHY_BARGE_IN",
     "WHY_BODY_ABORT",
@@ -405,7 +530,9 @@ __all__ = [
     "RoomSeen",
     "abort_why",
     "build_aborted_row",
+    "build_dropped_speech_row",
     "build_null_run_row",
     "find_turn_marks_id",
+    "is_body_barge",
     "write_row",
 ]

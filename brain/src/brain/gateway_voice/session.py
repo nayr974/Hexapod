@@ -65,6 +65,7 @@ from ..turn.heard import HEARD, Speaking
 from . import protocol
 from .config import VoiceConfig
 from .driven import RunObserver
+from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
 from .marks import build_turn_marks_row
 from .stt import (
     STT_UPLOAD_LIMIT_BYTES,
@@ -255,6 +256,25 @@ class VoiceSession:
         #: True only for that fallback: this socket attached the hook itself
         #: and is therefore the one that detaches it.
         self._owns_progress = False
+
+        # -- one voice at a time (task 30 Part C, `floor.py`)
+        #: **This socket was admitted while another reply was speaking.** It is
+        #: attached, it is being handed its run's text, and it is synthesising
+        #: none of it: `_held_text` accumulates instead, and `take_floor`
+        #: replays the whole of it through the ordinary delta path the moment
+        #: the reply ahead sends its last audio. False on the socket that holds
+        #: the floor, which is every socket on a session that is quiet.
+        self._queued = False
+        #: The reply's text, accumulated while queued. Replayed WHOLE, which is
+        #: what `RunObserver.attach` already does with the unspoken tail -- "the
+        #: first call may carry several deltas at once; the cutter does not
+        #: care" -- so the cut this reply gets is the cut it would have got.
+        self._held_text = ""
+        #: The run's terminal, if it arrived while this socket waited. Applied
+        #: after the text on promotion, so the reply ends where it would have.
+        #: An `aborted`/`error` terminal never lands here: that reply leaves the
+        #: queue at once (`on_run_end`), because there is nothing to say.
+        self._held_terminal: str | None = None
 
         # -- drive-mode state
         self._hub_client: Any = None
@@ -658,6 +678,13 @@ class VoiceSession:
             return False
         if not self._run_done and not self._cutter.may_flush_mid_stream():
             return False
+        # The cut-point rule (2026-09-11, `tts.last_word_end`): a flush emits
+        # up to the last complete word, so when the held text ends mid-word and
+        # is short of the ceiling there is nothing this flush may release yet.
+        # `False` is exactly that answer and the engine already handles it by
+        # waiting -- and more text is what makes the word complete.
+        if not self._cutter.has_flush_point():
+            return False
         self._spawn(self._flush_cutter_now(), "voice:flush")
         return True
 
@@ -703,6 +730,16 @@ class VoiceSession:
         if self._run_done or self._cutter.cuts > 0:
             return False
         if not self._cutter.cuttable.strip():
+            return False
+        # The cut-point rule again, and here it costs something: a head that
+        # ends mid-word is held, and under `first_clause_hold` nothing more is
+        # coming until the audio goes, so first audio waits out `hold_max_s`
+        # for it. That is the pre-task-32 latency for the one shape that hits
+        # it -- a head with no whitespace in it at all, since any whitespace
+        # gives `last_word_end` somewhere to cut -- and it is the side to err
+        # on: `'...Give me a moment, I'` -> `"'ll go get one fact"` is one of
+        # the four splits Ryan heard, and it is this path.
+        if not self._cutter.has_flush_point():
             return False
         self._spawn(self._head_end_now(), "voice:head-end")
         return True
@@ -997,14 +1034,46 @@ class VoiceSession:
         if not await self._open_tts():
             return
         self.driven = True
+        # **Task 30 Part C item 1: admission.** This is the path the brain
+        # speaks on, and it is the only place a reply's speech can begin, so
+        # it is the only place the question "is another reply speaking on this
+        # session?" has to be asked. Before this, it was never asked: both
+        # sockets attached, both claimed their own TTS connection and clause
+        # queue, and both streamed into the one engine until they starved --
+        # twice on 2026-09-11 the same reply went out in full from two sockets
+        # ~4 s apart (results 28 Part G, class 2).
+        admission = FLOOR.admit(self.session_id, self)
+        if admission.promoted is not None and admission.promoted is not self:
+            # The previous holder had died without releasing. Its queue moves
+            # up before this socket takes its own place behind it.
+            await admission.promoted.take_floor()
+        if admission.evicted is not None:
+            # The bound: two wait, and a third replaces the second.
+            await admission.evicted.drop_speech(
+                why.DROP_QUEUE_REPLACED, role=ROLE_QUEUED, queue_depth=admission.depth
+            )
+        self._queued = admission.queued
+        now = time.monotonic()
         progress = self._session_progress()
-        if self._observer is not None:
-            # Part D: last speaker wins. This socket is the reply's audio, so
-            # it is the one whose emitted-minus-spoken the decode paces on.
-            self._observer.claim(self)
-        if progress is not None:
-            progress.reset()
-        self.marks.setdefault("attach", time.monotonic())
+        if not self._queued:
+            if self._observer is not None:
+                # Part D: last speaker wins. This socket is the reply's audio,
+                # so it is the one whose emitted-minus-spoken the decode paces
+                # on. A QUEUED socket takes neither: the reply being heard is
+                # the one whose pace matters, and resetting the session's
+                # buffer under it would credit its spoken characters to a reply
+                # nobody has heard a word of.
+                self._observer.claim(self)
+            if progress is not None:
+                progress.reset()
+            self.marks.setdefault("floor", now)
+        else:
+            self.marks.setdefault("queued", now)
+            log.info(
+                "voice: socket %s waits behind the reply speaking on %s (%d queued)",
+                self.socket_id, self.session_id, admission.depth,
+            )
+        self.marks.setdefault("attach", now)
         self._cutter = ClauseCutter(
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
@@ -1045,6 +1114,12 @@ class VoiceSession:
         elif run_id != self._turn_run_id:
             return
         self.marks.setdefault("first_delta", time.monotonic())
+        if self._queued:
+            # Part C item 1: "its text accumulates". Not cut, not synthesised,
+            # not counted as emitted -- the session's `SpeechProgress` belongs
+            # to the reply that is being heard until this one takes the floor.
+            self._held_text += text or ""
+            return
         await self._on_delta(text)
 
     async def on_run_end(self, state: str) -> None:
@@ -1060,7 +1135,191 @@ class VoiceSession:
         run_id = self._observer.run_id if self._observer else None
         if self._turn_run_id is not None and run_id != self._turn_run_id:
             return
+        if self._queued:
+            if state in ("aborted", "error"):
+                # Waiting for a floor to say something this run is never going
+                # to produce. It leaves the queue now rather than taking the
+                # floor in order to end on it, which would make the reply
+                # behind it wait on a reply that does not exist.
+                await self._drop_queued(why.DROP_RUN_TERMINAL)
+            else:
+                self._held_terminal = state
+            return
         await self._on_terminal(state)
+
+    # ------------------------------------------------- one voice at a time
+
+    def holds_floor(self) -> bool:
+        """`floor.Speaker`: is this socket still a reply in progress?
+
+        The brief's own test, verbatim: "a socket attached and not yet at its
+        terminal, or a `speech_outcome` unwritten". Those are two readings of
+        one fact and this is the first, taken where it is knowable without a
+        lookup: `_driven_done` is set by the two paths that terminate a driven
+        reply (`_end_audio`'s `audio.end` and `_cancel_tts`'s
+        `audio.cancelled`), which are the same two paths that write the
+        outcome, so "not yet at its terminal" and "the outcome is unwritten"
+        cannot disagree.
+
+        Reads four attributes and returns. It is called with the floor's lock
+        held, so it must not block and must not await -- the rule every probe
+        in this gateway keeps (`heard.HeardRegistry`, `SpeechProgress.set_flush`).
+        """
+        if self.closed or not self.driven:
+            return False
+        return not (self._driven_done and not self._utterance_open)
+
+    async def take_floor(self) -> None:
+        """`floor.Speaker`: **the reply ahead has sent its last audio.**
+
+        Part C item 1's "it starts when the current run's last audio is sent".
+        The held text goes through `_on_delta` WHOLE, which is the same call
+        `RunObserver.attach` makes with a run's unspoken tail, so this reply is
+        cut exactly as it would have been had it never waited; then its
+        terminal, if it arrived while it waited.
+        """
+        if self.closed or self._driven_done or not self._queued:
+            return
+        self._queued = False
+        self.marks.setdefault("floor", time.monotonic())
+        if self._observer is not None:
+            self._observer.claim(self)
+        progress = self._progress_if_speaker()
+        if progress is not None:
+            # One turn, one buffer (Part D). The reply that just finished owns
+            # the counters until here; from here they are this reply's.
+            progress.reset()
+        log.info("voice: socket %s takes the floor on %s", self.socket_id, self.session_id)
+        text, self._held_text = self._held_text, ""
+        if text:
+            await self._on_delta(text)
+        state, self._held_terminal = self._held_terminal, None
+        if state is not None:
+            await self._on_terminal(state)
+
+    async def drop_speech(
+        self,
+        why_: str,
+        *,
+        role: str = ROLE_QUEUED,
+        barge_run_id: str | None = None,
+        queue_depth: int = 0,
+    ) -> None:
+        """`floor.Speaker`: **this reply will not be spoken.** Part C item 2.
+
+        Two shapes, because the two replies are in different states and the
+        record has to say so.
+
+        `ROLE_SPEAKING` is the reply a barge-in interrupted: it goes out
+        through **the existing cancel path** -- `_cancel_tts`, `audio.cancelled`,
+        the clause in flight cancelled, the queue drained -- and the recorder
+        classifies it exactly as it classifies every other interrupted reply.
+        It is `cancelled` when nothing of it had been heard and `cut` when some
+        of it had, which is the distinction task 21 Part B put there and which
+        this task does not touch.
+
+        `ROLE_QUEUED` is a reply that never made a sound: it is marked
+        `cancelled` outright (`RECORDER.note_cancelled`, and not the
+        classifier, which reads the session's shared counters), it is handed
+        the one `audio.end` the Pi's single `tts` request bought -- without it
+        the Pi waits out its 3 s idle backstop before it will speak again
+        (`cortex_client.py:535-542`) -- and it detaches.
+
+        Both write one `speech_dropped` ledger row naming the cause --
+        `barge` for item 2's, `queue_replaced` for the bound's.
+        """
+        if self._driven_done and not self._utterance_open:
+            return  # already terminated; a drop is not a second ending
+        run_id = self._speech_run_id()
+        # Taken BEFORE the cancel, which clears the holds the cutter is keeping.
+        unspoken = len(self._held_text) + len(self._cutter.buffer)
+        spoke = self._pcm_bytes > 0
+        queued_at = self.marks.get("queued")
+        speaking = role == ROLE_SPEAKING
+        if not speaking:
+            # First, so that the owed `audio.end` below cannot be classified as
+            # a reply that finished (ruling 2: the mark stands once written).
+            RECORDER.note_cancelled(self._observer, run_id=run_id, why=why_)
+        self._write_dropped(
+            why_,
+            role=role,
+            run_id=run_id,
+            barge_run_id=barge_run_id,
+            queue_depth=queue_depth,
+            queued_ms=None if queued_at is None else (time.monotonic() - queued_at) * 1000.0,
+            unspoken_chars=unspoken,
+            spoke=spoke,
+        )
+        self._queued = False
+        self._held_text = ""
+        self._held_terminal = None
+        if speaking:
+            await self._cancel_tts(notify=True, reason=why_)
+            self._finish_turn(why_)
+            return
+        await self._end_audio(force=True)
+        if self._observer is not None:
+            self._observer.detach(self)
+        self._finish_turn(why_)
+
+    async def _drop_queued(self, why_: str) -> None:
+        """Leave the queue on this socket's own account, and record it."""
+        FLOOR.drop(self.session_id, self)
+        await self.drop_speech(why_, role=ROLE_QUEUED, queue_depth=FLOOR.depth(self.session_id))
+
+    async def _leave_floor(self) -> None:
+        """Give the floor up and start whatever was waiting behind it.
+
+        Called from the two ends of a driven reply -- `_end_audio`, after the
+        last PCM frame and the frame that says so, and `_cancel_tts`, which is
+        every other way a reply stops -- so "the current run's last audio is
+        sent" is measured where it happens and nowhere else.
+        """
+        if not self.driven:
+            # Only the driven attach is an admission (Part C item 1), so only a
+            # driven socket can be holding the floor. A `drive=1` socket sends
+            # `audio.end` once per CLAUSE and must not release anything.
+            return
+        nxt = FLOOR.release(self.session_id, self)
+        if nxt is not None:
+            await nxt.take_floor()
+
+    def _write_dropped(
+        self,
+        why_: str,
+        *,
+        role: str,
+        run_id: str | None,
+        barge_run_id: str | None,
+        queue_depth: int,
+        queued_ms: float | None,
+        unspoken_chars: int,
+        spoke: bool,
+    ) -> None:
+        """One `speech_dropped` row. Never raises: the ledger never breaks a turn."""
+        if self.ledger is None or not run_id:
+            return
+        try:
+            self.ledger(
+                why.build_dropped_speech_row(
+                    why=why_,
+                    role=role,
+                    run_id=run_id,
+                    session_id=self.session_id,
+                    socket_id=self.socket_id,
+                    client_msg_id=self._client_msg_id,
+                    barge_run_id=barge_run_id,
+                    queue_depth=queue_depth,
+                    queued_ms=queued_ms,
+                    unspoken_chars=unspoken_chars,
+                    spoke=spoke,
+                    # The same twelve fields `run_aborted` carries, so the two
+                    # rows answer "was this barge deliberate" in one query.
+                    listening=HEARD.snapshot(self.session_id),
+                )
+            )
+        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+            log.exception("voice: writing the speech_dropped row failed")
 
     async def _open_tts(self) -> bool:
         """The lazy first use. One failure is sticky (contract ambiguity 8)."""
@@ -1250,6 +1509,11 @@ class VoiceSession:
         # the Pi so, which is the closest instant this process has to it.
         self._note_audio(False, "audio.end")
         await self.send(protocol.audio_end())
+        # Task 30 Part C: **"it starts when the current run's last audio is
+        # sent"**, and this is that instant. After the recorder has been told
+        # and after the Pi has, so the reply that takes the floor next cannot
+        # reset the session's counters out from under this one's outcome.
+        await self._leave_floor()
 
     async def _send_frames(self, pcm: bytes) -> None:
         """Contract 2.2: 20 ms frames; the last one may be shorter."""
@@ -1282,6 +1546,20 @@ class VoiceSession:
         self._hold = ""
         self._tag_carry = ""
         self._end_reason = reason
+        if self._queued:
+            # Task 30 Part C: a socket that was still waiting its turn has sent
+            # no PCM at all, so its outcome is `cancelled` and is NOT taken from
+            # `classify` -- the `SpeechProgress` counters that classifier reads
+            # are the SESSION's and belong to whichever reply held the floor,
+            # which would make this one `cut` on the strength of speech nobody
+            # heard a word of. Written first, so `_note_audio` below is the
+            # no-op ruling 2 makes it.
+            RECORDER.note_cancelled(
+                self._observer, run_id=self._speech_run_id(), why=reason
+            )
+            self._queued = False
+            self._held_text = ""
+            self._held_terminal = None
         while not self._queue.empty():
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._queue.get_nowait()
@@ -1305,6 +1583,12 @@ class VoiceSession:
                 await current
         if notify and was_speaking:
             await self.send(protocol.audio_cancelled())
+        # Task 30 Part C: every other way a driven reply ends -- a barge, an
+        # aborted run, the socket closing -- reaches the floor here, so the
+        # reply waiting behind it starts rather than waiting for a speaker that
+        # has gone. `aclose` calls this unconditionally, which is what keeps a
+        # dropped socket from muting the session.
+        await self._leave_floor()
 
     async def _barge_in(self) -> None:
         """Contract 5.7 / rules 4: Silero onset while this session is speaking."""

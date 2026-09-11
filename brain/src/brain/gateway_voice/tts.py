@@ -98,6 +98,7 @@ __all__ = [
     "emit_reason_of",
     "note_engine_first_byte",
     "note_engine_request",
+    "last_word_end",
     "open_tag_at",
     "shape_text",
     "strip_reasoning_tags",
@@ -112,6 +113,11 @@ PAUSE_CLAUSE_MS = 0
 
 SENTENCE_MARKS = ".!?…"
 CLAUSE_MARKS = ",;:"
+#: The marks a mid-stream cut may land on at the very END of the held text,
+#: where there is no next character to test (`last_word_end`). Nothing follows
+#: one of these into the middle of a word except a decimal, which that function
+#: guards separately.
+_CUT_END_MARKS = SENTENCE_MARKS + CLAUSE_MARKS
 
 #: `clause_chunking.py:14,19,25` through `cortex_client.py:330-373`: the Pi's
 #: own clause policy, which the gateway now performs. "cut at `. ! ?` only;
@@ -780,6 +786,61 @@ def open_tag_at(text: str, max_chars: int = OPEN_TAG_MAX_CHARS) -> int | None:
     return start
 
 
+def last_word_end(text: str) -> int | None:
+    """**The last index a mid-stream clause may end at.** None means "hold".
+
+    Ryan heard a gap inside the word "THAT'S" on 2026-09-11 21:20:14Z, run
+    `rd7b7413aa25b`: `'wood, that'` and `"'s the actual answer, and the number
+    people like is about 700 pounds..."` were two clauses, so two TTS requests
+    with a pause between them, and he heard the seam. Four instances that
+    evening, all the same shape and none of them what the standing hypothesis
+    said -- the cut lands AFTER a complete word and the apostrophe opens the
+    next clause, so `_END_OK` accepting an apostrophe is not the mechanism:
+
+        'wood, that'                 -> "'s the actual answer..."   flush
+        'Camera'                     -> "'s been dark thirteen..."  flush
+        'they'                       -> "'re coming down, and..."   flush
+        '...Give me a moment, I'     -> "'ll go get one fact..."    head_end
+
+    Over all 413 clauses since 19:59:58Z, **38 clause pairs continue the same
+    word or phrase**, by the emitter of the clause before the break: flush 24,
+    forced 12, head_end 2, `boundary` never. `boundary` never, because it is
+    the only cut that already required the mark it lands on to be followed by
+    whitespace (`_first_mark`, "1.5" and "e.g."). This function is that same
+    requirement, generalised and given to the other three.
+
+    **The rule: a mid-stream cut may land only where the next character is
+    whitespace.** That is "at the end of a complete word", stated in the one
+    form that needs no dictionary and no list of suffixes: an apostrophe (`'`
+    or `\u2019`) with a letter after it is inside a word and so is every other
+    intra-word character, a sentence or clause mark followed by a space is a
+    legal end, `o'clock` cannot be split anywhere, and a genuine closing quote
+    -- `...is what she said."` -- is a legal end because a space follows it.
+    It also retires `"at 3:"` + `"30 pm"`, which `_forced`'s mark fallback
+    could produce and nobody had noticed.
+
+    Whitespace at the very end of the held text is what makes the last word
+    complete: with more text still arriving, a buffer ending in a letter may
+    be a word the model is still writing, which is the whole defect.
+
+    **The second legal position is the end of the held text when a sentence or
+    clause mark is the last character** -- "the position before a space, *or
+    after a sentence/clause mark*". A mark cannot be continued into a word, so
+    `"Ryan. Eighteen."` goes out whole rather than being reduced to `"Ryan."`,
+    which is the fragment the character floor exists to prevent and would have
+    been a worse defect than the one being fixed. The one shape that can be
+    continued is a decimal -- `"3."` then `"5"`, `"1"` then `":30"` -- so a
+    mark preceded by a digit is not a cut point, which is `_first_mark`'s
+    `"1.5"` guard arriving at the other end of the buffer.
+    """
+    if text and text[-1] in _CUT_END_MARKS and not (len(text) > 1 and text[-2].isdigit()):
+        return len(text) - 1
+    for i in range(len(text) - 2, -1, -1):
+        if text[i + 1].isspace() and not text[i].isspace():
+            return i
+    return None
+
+
 class ClauseCutter:
     """Cut a token stream into clauses: the first one short, then sentences.
 
@@ -901,8 +962,22 @@ class ClauseCutter:
         if reason == EMIT_END_OF_STREAM:
             rest, self.buffer = self.buffer.strip(), ""
         else:
+            # The cut-point rule (`last_word_end`): a mid-stream flush emits up
+            # to the last complete word and leaves the rest in the buffer,
+            # because more text is coming and the tail may be half a word --
+            # which is how `'wood, that'` and `"'s the actual answer"` became
+            # two TTS requests with a pause between them.
             text = self.cuttable
-            rest, self.buffer = text.strip(), self.buffer[len(text) :]
+            index = self._mid_stream_cut(text)
+            if index is None:
+                return []
+            # The whitespace after the cut is the separator, not the head of
+            # the next clause, so it goes with this one -- which is also what
+            # taking `cuttable` whole used to do.
+            end = index + 1
+            while end < len(self.buffer) and self.buffer[end].isspace():
+                end += 1
+            rest, self.buffer = text[: index + 1].strip(), self.buffer[end:]
         if not rest:
             return []
         self.cuts += 1
@@ -973,6 +1048,44 @@ class ClauseCutter:
         if len(text) >= self.first_max_chars:
             return True
         return spoken_len(held, head=True) >= self.first_min_chars
+
+    def _mid_stream_cut(self, text: str) -> int | None:
+        """Where a mid-stream `flush` or `head_end` may cut. None means hold.
+
+        `last_word_end` has the rule and the evidence. The second line is the
+        **deadlock guarantee**, and it is why this is a method and not just a
+        call to that function: `bench/10/runs/d-paced/BLOCK.md` is a real hang
+        -- text inside the cutter counts as *emitted* and never *spoken*, so
+        the engine waited for the cutter and the cutter waited for the engine
+        -- and the flush is what breaks it. A rule that could refuse forever
+        would put the hang back.
+
+        It cannot. Held text with any whitespace in it has a cut point, so the
+        only text this refuses is a single unbroken token; and when even that
+        reaches the ceiling the cutter is out of patience with (`_cut`'s own
+        escape, `first_max_chars` / `later_max_chars`), it goes out whole. So
+        the flush still always releases before the buffer can grow past the
+        ceiling, which is the property the deadlock escape needs.
+        """
+        if not text.strip():
+            return None
+        index = last_word_end(text)
+        if index is not None:
+            return index
+        limit = self.first_max_chars if self.cuts == 0 else self.later_max_chars
+        return len(text) - 1 if len(text) >= limit else None
+
+    def has_flush_point(self) -> bool:
+        """Would a mid-stream flush emit anything **right now**?
+
+        `VoiceSession._flush_cutter` and `._head_end` ask before they spawn,
+        because both report back to the run engine's wait and `False` there
+        means "there was nothing to release; waiting longer is all you can do".
+        Answering `True` and then emitting nothing is what would turn the
+        cut-point rule into a stall, so the two answers are taken from one
+        computation.
+        """
+        return self._mid_stream_cut(self.cuttable) is not None
 
     def _cut(self) -> Clause | None:
         """One clause, or None. **Both of its exits scan `cuttable`.**
@@ -1083,11 +1196,25 @@ class ClauseCutter:
         does not: `[whisper]` and `[long pause]` reach the cutter whole and on
         purpose (`AGENTS.md` "Voice delivery" -- they are spoken to the engine
         to steer the voice), and a forced cut inside one splits a cue in half.
+
+        **And the mark must be followed by whitespace** (`last_word_end`'s
+        rule, 2026-09-11). The space fallback already ends at a complete word
+        by construction -- that is what a space is -- but the mark fallback did
+        not check, so `"at 3:"` + `"30 pm"` was available to it. `_first_mark`
+        has required this since the beginning, for `"1.5"` and `"e.g."`; this
+        is the same requirement, in the other exit.
         """
         window = text[:limit]
         inside = cls._bracketed(window)
         comma = max(
-            (i for i, ch in enumerate(window) if ch in CLAUSE_MARKS and not inside[i]),
+            (
+                i
+                for i, ch in enumerate(window)
+                if ch in CLAUSE_MARKS
+                and not inside[i]
+                and i + 1 < len(text)
+                and text[i + 1].isspace()
+            ),
             default=-1,
         )
         if comma > 0:

@@ -68,6 +68,12 @@ WRITER = "brain.gateway_voice"
 #: The marks, in the order the turn produces them. `speech_end` is the VAD
 #: anchor of the docstring; the other eight are `VoiceSession.marks` verbatim.
 #: `attach` is contract v1.1's: the moment a driven socket took the reply.
+#: `queued` and `floor` are task 30 Part C's: when a reply was made to wait
+#: because another was speaking, and when it started. Exactly one of them is
+#: on a driven row -- `floor` alone when the session was quiet, both when it
+#: was not -- so `floor - queued` is the wait and `attach == floor` is proof
+#: there was none. They are what makes "zero overlap" a number rather than an
+#: inference from two rows' timestamps.
 MARK_NAMES = (
     "speech_end",
     "first_partial",
@@ -75,6 +81,8 @@ MARK_NAMES = (
     "final",
     "submit",
     "attach",
+    "queued",
+    "floor",
     "first_delta",
     "first_clause",
     "first_audio",
@@ -101,6 +109,8 @@ _CHAIN = (
     ("send_to_first_delta_ms", "submit", "first_delta"),
     # Contract v1.1: the driven socket's own anchor -- when the Pi handed the
     # reply to the gateway, and how long it then waited for sound.
+    # Task 30 Part C: how long this reply waited for the one before it.
+    ("queued_to_floor_ms", "queued", "floor"),
     ("attach_to_first_clause_ms", "attach", "first_clause"),
     ("attach_to_first_audio_ms", "attach", "first_audio"),
     ("first_delta_to_first_clause_ms", "first_delta", "first_clause"),

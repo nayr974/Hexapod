@@ -66,6 +66,7 @@ from collections.abc import Callable
 from typing import Any, Protocol
 
 from ..mind_loop.speech_outcome import RECORDER
+from . import floor
 
 log = logging.getLogger(__name__)
 
@@ -151,6 +152,11 @@ class RunObserver:
         self._sinks.clear()
         self._bound.clear()
         self.speaker = None
+        # Task 30 Part C: the last voice socket on this session is going away,
+        # so nothing on it is speaking and nothing is waiting to. The sockets
+        # released their own places as they closed; this is the same leak-stop
+        # the `_speech(False)` below is, one registry over.
+        floor.FLOOR.forget(self.session_id)
         # Task 14 Part D: the last voice socket on this session is going away,
         # so nothing is left to send the `audio.end` that would have released
         # the hold. A hold that outlives its observer is the leak `SpeechHold`'s
@@ -333,6 +339,18 @@ class RunObserver:
                     await sink.on_run_text(text)
         elif kind == "run_state":
             self.done = str(frame.get("state") or "")
+            if self.done == "aborted" and self._is_barge(frame.get("reason")):
+                # **Task 30 Part C item 2, and the one barge path.** The Pi's
+                # barge-in, as it delivers it today, is `chat.abort` followed by
+                # `chat.send` (`docs/rules/voice-gateway.md` 4, "Final during
+                # TTS disposition": speaking and allowed -> turn + clobber), and
+                # this terminal is that abort arriving. It is read HERE rather
+                # than on the speaking socket because the run the Pi aborts is
+                # usually not the one that is audible: reply *n* is still
+                # draining when run *n+1* is acked, so the abort lands on *n+1*
+                # -- which may have no socket at all. The observer is the one
+                # object that sees every run's terminal for the session.
+                await floor.barge(self.session_id, run_id=str(run_id))
             if not self.audio_open:
                 # Task 14 Part D. A terminal with no audio open is a reply
                 # nothing will speak: `silent` (no text at all), `aborted`
@@ -352,6 +370,23 @@ class RunObserver:
                 RECORDER.note_run_end(self, self.done, run_id=str(run_id))
             for sink in list(self._sinks):
                 await sink.on_run_end(self.done)
+
+    @staticmethod
+    def _is_barge(reason: Any) -> bool:
+        """Was this abort the body's? `turn/why.py` owns the judgement.
+
+        Imported inside the call for the reason the pacing import is: `brain.turn`
+        pulls in the run engine, which is this gateway's peer and not its
+        dependency. Never raises -- a reason string that cannot be read is not
+        a barge, and a reply is not worth breaking over one.
+        """
+        try:
+            from ..turn.why import is_body_barge
+
+            return is_body_barge(None if reason is None else str(reason))
+        except Exception:  # noqa: BLE001
+            log.debug("voice: classifying an abort reason failed", exc_info=True)
+            return False
 
     def _begin(self, run_id: str) -> None:
         if self.run_id is not None and self._bound:

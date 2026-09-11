@@ -90,3 +90,26 @@ def live_out_dir() -> pathlib.Path:
         return pathlib.Path(override).expanduser()
     stamp = datetime.datetime.now(datetime.UTC).strftime("%Y%m%dT%H%M%SZ")
     return LIVE_ROOT / stamp
+
+
+@pytest.fixture(autouse=True)
+def _empty_speech_floor():
+    """Task 30 Part C: no test inherits another test's speaker.
+
+    `gateway_voice.floor.FLOOR` is process-wide and keyed by session id, which
+    is right in service -- the microphone socket, the speaking socket and the
+    run engine are three objects and the first two are different sockets, so
+    the floor cannot live on any of them -- and it means a test that leaves a
+    driven socket attached leaves that socket holding the floor. The next test
+    on the same session id (`reachy`, which is most of them) would then be
+    QUEUED and would speak nothing, which is the correct behaviour and a
+    useless test failure.
+
+    Cleared after as well as before, so a failure leaves the registry empty for
+    whatever runs next.
+    """
+    from brain.gateway_voice.floor import FLOOR
+
+    FLOOR.clear()
+    yield
+    FLOOR.clear()

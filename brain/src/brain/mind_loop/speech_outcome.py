@@ -219,6 +219,43 @@ class SpeechOutcomeRecorder:
         except Exception:  # noqa: BLE001 - counting a chunk never breaks a reply
             log.exception("speech outcome: counting a chunk failed")
 
+    def note_cancelled(self, observer: Any, *, run_id: str | None = None,
+                       why: str = "") -> None:
+        """**This reply will never be spoken.** Task 30 Part C. Never raises.
+
+        `gateway_voice/floor.py`'s queue calls it for a reply a barge dropped
+        or a third arrival displaced: a reply that was admitted, accumulated
+        its text, and was ended before one PCM frame of it went out.
+
+        It writes `cancelled` -- one of the four existing outcomes of migration
+        0009, and the one whose definition this is -- WITHOUT classifying,
+        which is the whole reason it exists rather than a `note_audio(False,
+        "barge")`. `classify` reads `spoken_chars` and `emitted_chars` off the
+        observer's `SpeechProgress`, and that hook is the SESSION's, not the
+        reply's: while a queued reply waits, those counters belong to the reply
+        that holds the floor and is being heard. Classifying against them would
+        mark a reply nobody heard a word of `cut`, which is precisely the lie
+        task 21 Part B removed from this column.
+
+        Ruling 2 still governs: a run whose mark is already written is not
+        re-marked, so a drop that races the socket's own close writes once.
+        """
+        try:
+            rid = self._run_id(observer, run_id)
+            if not rid:
+                return
+            with self._lock:
+                state = self._state(rid)
+                if state.marked:
+                    return
+                state.marked = True
+                chunks = state.chunks
+            self._write(observer, rid, why or "cancelled", audio_started=False,
+                        spoken_ms=None, chunks=chunks or None, outcome="cancelled")
+        except Exception:  # noqa: BLE001 - recording an outcome never breaks a reply
+            log.exception("speech outcome: recording a dropped reply failed for run %r",
+                          run_id or getattr(observer, "run_id", None))
+
     def note_run_end(self, observer: Any, state: str | None, *,
                      run_id: str | None = None) -> None:
         """A run ended having never opened audio. Never raises.
@@ -301,14 +338,20 @@ class SpeechOutcomeRecorder:
         return audio
 
     def _write(self, observer: Any, run_id: str, why: str, *, audio_started: bool,
-               spoken_ms: int | None, chunks: int | None = None, terminal: str = "") -> None:
+               spoken_ms: int | None, chunks: int | None = None, terminal: str = "",
+               outcome: str | None = None) -> None:
         store = self._store
         if store is None:
             return
         progress = getattr(observer, "progress", None)
         spoken = int(getattr(progress, "spoken_chars", 0) or 0)
         emitted = int(getattr(progress, "emitted_chars", 0) or 0)
-        if terminal:
+        if outcome is not None:
+            # `note_cancelled`'s: the caller KNOWS what became of this reply and
+            # the session's shared counters cannot tell it. One of the four
+            # existing outcomes; no new outcome is introduced by task 30.
+            pass
+        elif terminal:
             # A terminal with no audio: `aborted`/`error` mean the reply was cut
             # short before any sound, which is `cancelled`; anything else is a
             # reply that finished without needing audio, which is `silent`.

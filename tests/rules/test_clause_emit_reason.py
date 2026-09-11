@@ -554,14 +554,22 @@ async def test_the_unset_floor_flushes_exactly_as_it_did_before() -> None:
         session, observer = driven_session(hold())
         assert session._cutter.first_min_chars == 0
         seen, flushed = await emitted(session, observer, [text], flush_after=0)
-        # The expected side is the pre-change rule, written out: the flush had
-        # exactly one question, "is anything held?", and the clauses are a bare
-        # cutter's. Neither mentions the floor.
+        # The expected side is a bare cutter taking the socket's own two calls
+        # in the socket's own order -- the mid-stream flush, then the stream's
+        # end. Neither mentions the floor, which is what this test is about.
+        #
+        # 2026-09-11: the two calls were one before the cut-point rule, because
+        # a mid-stream flush emitted the whole buffer. It now emits up to the
+        # last complete word and the terminal takes the rest, so `'...in this
+        # one'` flushes as `'...in this'` + `'one'`: mid-stream, a buffer
+        # ending in a letter may be a word the model is still writing, and
+        # `'Camera'` + `"'s been dark"` is what assuming otherwise cost.
         bare = ClauseCutter()
         head = bare.feed(text)
         print(f"  {text!r:40} {[t for t, _ in seen]}")
         assert flushed == [bool(bare.buffer.strip())], text
-        assert [t for t, _ in seen] == [str(c) for c in head + bare.flush()], text
+        expected = head + bare.flush(EMIT_FLUSH) + bare.flush(EMIT_END_OF_STREAM)
+        assert [t for t, _ in seen] == [str(c) for c in expected], text
 
 
 @asyncio_test

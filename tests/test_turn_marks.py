@@ -426,6 +426,11 @@ async def test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps() 
 
     because socket A, still draining reply A's audio, was handed run B's deltas
     and took its id.
+
+    Task 30 Part C added the second half: the two replies no longer overlap at
+    all. B is queued at its attach and starts at A's last audio, so the run
+    binding is now checked on replies that take turns rather than on replies
+    that talk over each other.
     """
     hub = Hub()
     observers = RunObservers(hub)
@@ -460,13 +465,24 @@ async def test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps() 
 
     # Run B's words went to run B's socket and nowhere else.
     assert tts_a.requests == ["Here is the first reply."], "A did not speak B's reply"
-    assert tts_b.requests == ["And here is the second."]
+    # **Task 30 Part C: and B has not opened a TTS connection at all yet.** It
+    # was admitted while A was speaking, so it is queued: its text accumulates
+    # and it starts at A's last audio. Before Part C this assertion read
+    # `tts_b.requests == ["And here is the second."]` here -- two sockets
+    # synthesising into the one engine, which is the starve results 28 Part G
+    # measured and which was seen live twice on 2026-09-11.
+    assert tts_b.requests == [], "a queued reply synthesises nothing"
+    assert b._queued is True and b._held_text
 
     tts_a.release()
+    await spin(200)
+    # A's last audio is when B starts, and only then.
+    assert b._queued is False
+    assert tts_b.requests == ["And here is the second."]
     tts_b.release()
     await spin(200)
-    # And it still has not, now that its queue has drained: run B's text was
-    # never enqueued on socket A at all.
+    # And A still has not spoken B's reply, now that both queues have drained:
+    # run B's text was never enqueued on socket A at all.
     assert tts_a.requests == ["Here is the first reply."]
     await a.aclose()
     await b.aclose()

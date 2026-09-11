@@ -557,6 +557,16 @@ async def test_a_draining_socket_marks_its_reply_after_another_claims_the_speake
                 "I notice it once it has gone.",
     })
     assert socket_a._turn_run_id == "rA"
+    # A's audio is OPEN before anything else claims the speaker: `audio_open`
+    # is the session's single-valued flag and the assertions below are about A
+    # not clearing it, so it has to be A that set it. (Before task 30 Part C
+    # this was implicit -- B's attach both claimed the speaker and started B's
+    # own audio, so the flag was set either way.)
+    for _ in range(10000):
+        if socket_a._utterance_open:
+            break
+        await asyncio.sleep(0.001)
+    assert socket_a._utterance_open, "reply A never started its audio"
 
     # Run B is acked and the Pi opens B's socket, both while A is still going
     # out. This is the second socket the B.5 test did not have.
@@ -566,16 +576,22 @@ async def test_a_draining_socket_marks_its_reply_after_another_claims_the_speake
     )
     socket_b = driven_socket(observer, tts=StubTtsEngine(delay_s=0.01))
     await socket_b.attach_driven()
-    assert observer.speaker is socket_b, "B's attach claims the speaker from A"
+    # **Task 30 Part C changed what the attach itself does**: B is QUEUED while
+    # A is speaking and claims neither the speaker nor a TTS connection, which
+    # is the whole of `tests/rules/test_one_voice_at_a_time.py`. The property
+    # this test is about -- a draining socket marks its own reply after
+    # something else became the speaker -- is unchanged and still reachable:
+    # the mixed topology (a `drive=1&speak=1` socket speaking, a driven socket
+    # attaching) hands the speaker over exactly like this, and the floor does
+    # not govern `drive=1` sockets. So the handover is made here directly,
+    # which is what `attach_driven` used to do implicitly.
+    assert socket_b._queued is True, "Part C: B waits for A's last audio"
+    observer.claim(socket_b)
+    assert observer.speaker is socket_b
     await observer.on_frame({
         "type": "assistant_delta", "run_id": "rB",
         "text": "The kettle is loud enough to hear from the hall. It stops on its own.",
     })
-    for _ in range(10000):  # B's own audio is open, so the hold is B's to close
-        if socket_b._utterance_open:
-            break
-        await asyncio.sleep(0.001)
-    assert socket_b._utterance_open, "reply B never started its audio"
 
     await drain(socket_a)
     sent_ms = audio_ms(socket_a)
@@ -597,6 +613,13 @@ async def test_a_draining_socket_marks_its_reply_after_another_claims_the_speake
     assert observer.audio_open is True and observer.speaking is True
 
     # And B, when its own audio ends, marks its own turn with its own numbers.
+    # A's `audio.end` gave it the floor (Part C), so this is where it speaks.
+    assert socket_b._queued is False, "A's last audio is when B starts"
+    for _ in range(10000):
+        if socket_b._utterance_open:
+            break
+        await asyncio.sleep(0.001)
+    assert socket_b._utterance_open, "reply B never started its audio"
     await drain(socket_b)
     sent_ms_b = audio_ms(socket_b)  # `_finish_turn` zeroes the byte count
     socket_b._run_done = True
@@ -605,6 +628,8 @@ async def test_a_draining_socket_marks_its_reply_after_another_claims_the_speake
     assert row_b["speech_outcome"] == "spoken"
     assert row_b["spoken_ms"] == sent_ms_b > 0
     assert observer.audio_open is False, "B's end is the one that closes the flag"
+    await socket_a.aclose()
+    await socket_b.aclose()
 
 
 @pytest.mark.asyncio

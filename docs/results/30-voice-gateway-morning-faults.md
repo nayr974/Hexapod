@@ -413,3 +413,243 @@ Nothing here is a defect to be fixed later — it is a **capability that was nev
 built** meeting a case nobody had written down, and the fix is perception, not a
 gateway rule. A future session finding the 76 % abort rate should read Ryan's two
 sentences above before treating it as a fault.
+
+---
+
+## Part C — one voice at a time (2026-09-11T22:00Z, code only; the live check is separate)
+
+Ryan's rule, 16:10Z: **a new reply admitted while the robot is speaking waits for the
+current reply to finish (queue); a barge-in cancels the speaking reply and clears the
+queue.** Results 28 Part G class 2 is the defect, and it was seen live the same
+evening: **two sockets synthesised and sent the same reply in full, ~4 s apart, on 3
+of 7 harness runs**, each with its own TTS connection into the one engine.
+
+### Where each half lives, and why there
+
+| piece | file | why there |
+|---|---|---|
+| the floor (who speaks, who waits) | `brain/gateway_voice/floor.py`, new | process-wide, keyed by session id, exactly as `turn/heard.py` and `turn/pacing.py` are: the microphone socket, the speaking socket and the engine are three objects, and the first two are different *sockets* on the deployed topology (contract 2.3), so the floor can live on none of them |
+| admission | `session.py:attach_driven` | "the path the brain speaks on" — the only place a driven reply's speech can begin, so the only place the question has to be asked |
+| the wait, and the start | `session.py:on_run_text` / `take_floor` / `_end_audio` | text accumulates in `_held_text` and is replayed WHOLE through `_on_delta` on promotion, which is what `RunObserver.attach` already does with a run's unspoken tail; the promotion is at `_end_audio`, after the last PCM frame and after the frame that tells the Pi so |
+| the barge | `driven.py:on_frame`, the `run_state` branch | the run the Pi aborts is usually **not** the one that is audible — reply *n* is still draining when run *n+1* is acked, so the abort lands on *n+1*, which may have no socket at all. The observer is the one object that sees every run's terminal for the session |
+| the judgement "is this a barge" | `turn/why.py:is_body_barge` | beside `abort_why`, from the same closed vocabulary: a reason that names a barge, or the body's unlabelled `user` abort. The engine's own aborts (`preempt`, `stall-timeout`, `robot-overflow`, `queue-age-cap`, `shutdown`, `reset`) name themselves and are excluded |
+| the record | `turn/why.py:build_dropped_speech_row`, event `speech_dropped` | beside `run_aborted`, not inside it: most silenced replies have no `run_aborted` row at all (their run is `final`) |
+| the outcome | `mind_loop/speech_outcome.py:note_cancelled` | a queued reply is `cancelled` **without** classification: `classify` reads `SpeechProgress`, which is the SESSION's, and while a reply waits those counters belong to the reply being heard — classifying against them marks a reply nobody heard a word of `cut` |
+
+### The queue bound
+
+`QUEUE_MAX = 2`. The **head** of the queue is never displaced — it is the reply that
+speaks next, and reordering the conversation is worse than dropping one — so a third
+arrival takes the *tail* slot and the one it displaces (`queue[-2]`) is dropped with
+`speech_outcome` `cancelled` and one `speech_dropped` row, `why: queue_replaced`.
+
+### `speech_outcome`, exactly
+
+| reply | value | who decides |
+|---|---|---|
+| queued, dropped by a barge | `cancelled` | `RECORDER.note_cancelled`, forced |
+| queued, displaced by a third | `cancelled` | same |
+| queued, its own run ends `aborted`/`error` | `cancelled` | same |
+| **speaking**, cancelled by a barge | `cancelled` when none of it was heard, `cut` when some was | the existing classifier, through the existing cancel path — unchanged |
+| both replies of an ordinary queue | `spoken` | unchanged |
+
+The speaking reply keeps the `cut`/`cancelled` distinction task 21 Part B established.
+The brief's test case ("both `cancelled`") is the case where the barge lands inside the
+first clause, which is when `spoken_chars` is 0 — the classifier reaches `cancelled` on
+its own, with no change to it.
+
+### The `speech_dropped` row
+
+`source='gateway'` (no migration), `json.event = "speech_dropped"`:
+
+```
+why              barge | queue_replaced | run_terminal
+role             speaking | queued
+run_id           the reply that was silenced
+session_id, socket_id, client_msg_id
+barge_run_id     the run the floor was cleared for
+queue_depth      how many were waiting
+queued_ms        how long THIS one had waited (null for the speaking reply)
+unspoken_chars   accumulated and never said
+spoke            had it made any sound at all
++ the twelve `heard.Listening` fields, the same ones `run_aborted` carries
+```
+
+It deliberately does **not** carry `speech_outcome`: that has one home
+(`turns.speech_outcome`, migration 0009) and a second copy can disagree with it.
+
+`turn_marks` gains two marks, `queued` and `floor`, and one chain span
+`queued_to_floor_ms` — so "zero overlap" is a number on the row rather than an
+inference from two rows' timestamps.
+
+### What is unchanged, and the evidence
+
+* **the ambient yield rule** — `driven.py:_speech` / `note_audio(hold=)` and
+  `RunObserver.on_speech` are untouched; `tests/rules/test_yield.py` and
+  `test_ambient_abort.py` unchanged and passing.
+* **the first-clause hold** — `engine.py:_await_first_clause_hold` untouched.
+* **the cutter** — untouched by Part C (the separate cut-point fix below is its own
+  change).
+* **the spoken-outcome recorder's existing outcomes** — `classify` is byte-for-byte
+  unchanged; `note_cancelled` writes `cancelled`, which already existed.
+
+### Tests
+
+`tests/rules/test_one_voice_at_a_time.py`:
+
+* `test_a_second_reply_is_queued_and_starts_at_the_first_s_last_audio`
+* `test_a_barge_cancels_the_speaker_and_clears_the_queue`
+* `test_the_third_reply_in_the_queue_replaces_the_second`
+* `test_a_holder_that_died_without_releasing_does_not_mute_the_session`
+* `test_a_stale_release_cannot_unhook_the_socket_that_replaced_it`
+
+### Two existing tests adapted, and why
+
+* `tests/rules/test_speech_outcome.py::test_a_draining_socket_marks_its_reply_after_another_claims_the_speaker`
+  (task 21 B.7) used `attach_driven` to hand the speaker over while reply A was
+  still draining. That is exactly what Part C stops, so the handover is now
+  made with `observer.claim(socket_b)` directly -- the mixed topology (a
+  `drive=1&speak=1` socket speaking, a driven socket attaching) still does it,
+  and the floor governs only driven attaches. The property under test is
+  unchanged. It also now waits for A's own audio to open before the handover,
+  because `audio_open` is the session's single-valued flag and the assertion is
+  that A's end does not clear it -- so A has to be what set it.
+* `tests/test_turn_marks.py::test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps`
+  (task 21 B.1) asserted that reply B's socket had already asked the TTS engine
+  for its clause while reply A's audio was still in flight -- the overlap
+  itself, written down as an expectation. It now asserts `tts_b.requests == []`
+  at that instant and the clause after A's last audio. The run binding it
+  exists to check is unchanged and still checked.
+* `tests/rules/test_clause_emit_reason.py::test_the_unset_floor_flushes_exactly_as_it_did_before`
+  now compares against a bare cutter taking the socket's own **two** calls, the
+  mid-stream flush and the stream's end. They were one call before the
+  cut-point rule; see that section.
+
+### A latent defect found while testing, not fixed here
+
+`VoiceSession._run_queue` wraps `await self._current` in
+`contextlib.suppress(asyncio.CancelledError)`. That is right for the clause
+task's own cancellation (`_cancel_tts`) and wrong for the worker's: a
+`CancelledError` delivered to the WORKER at that await is swallowed too, and
+the worker goes back to `self._queue.get()` and never dies. In a test it wedges
+the event loop's teardown (`asyncio.Runner` gathers the tasks it cancelled);
+in service it is a task that outlives its socket. It is older than this task
+and is not changed by it -- every test here closes what it opens, which is what
+the Pi does -- but it is worth a line in a brief.
+
+### The limit of the barge signal, stated plainly
+
+The gateway sees a barge only when the Pi's `chat.abort` finds a **live run** to
+abort. When the reply has finished streaming and only its audio is still draining,
+`RunEngine.abort` returns False and broadcasts nothing (`engine.py:826-830`), so the
+following turn is **queued** rather than treated as a barge. That is no worse than
+before Part C — the two would simply have overlapped — but it is not the whole of
+Ryan's rule, and closing it needs either a reason on the wire from the Pi or a signal
+the brain does not have today. Recording it rather than guessing at a heuristic is
+deliberate: the addressed-or-overheard question is deferred (above).
+
+---
+
+## A cut inside a word: Ryan heard the gap in "THAT'S" (2026-09-11T21:32Z, from the coordinator)
+
+Separate from Part C and in different files; recorded here because it was found the
+same evening and in the same trace.
+
+### The mechanism, which is not the one that was assumed
+
+Run `rd7b7413aa25b`, 21:20:14Z:
+
+```
+idx0  forced    'A woodchuck would chuck all it could chuck if a woodchuck could chuck'
+idx1  flush     'wood, that'
+idx2  boundary  "'s the actual answer, and the number people like is about 700 pounds..."
+```
+
+`that` and `'s` are separate clauses, so separate TTS requests with a pause between
+them. **`_END_OK` accepting an apostrophe as a clause end is not the cause**: the cut
+lands *after* a complete word and the apostrophe *opens* the next clause. Four
+instances, all the same shape — `'wood, that'`, `'Camera'`, `'they'` (flush) and
+`'...Give me a moment, I'` (head_end). Over 413 clauses since 19:59:58Z, **38 clause
+pairs continue the same word or phrase**: flush 24, forced 12, head_end 2, **boundary
+never**.
+
+Boundary never, because `_first_mark` has always required the mark it cuts on to be
+followed by whitespace ("1.5", "e.g."). The fix is that one requirement, generalised.
+
+### The rule
+
+`tts.last_word_end`: **a mid-stream cut may land only where the next character is
+whitespace**, with one second position — **the end of the held text when a sentence or
+clause mark is its last character**, since a mark cannot be continued into a word
+(except a decimal, so a mark preceded by a digit is not a cut point).
+
+That is "at the end of a complete word" with no dictionary and no suffix list: an
+apostrophe (`'` or `’`) followed by a letter is inside a word, `o'clock` cannot be
+split anywhere, and a genuine closing quote (`...is what she said."`) stays a legal end
+because a space follows it. It also retires `"at 3:"` + `"30 pm"`, which `_forced`'s
+mark fallback could produce and which nobody had noticed.
+
+Applied on the three paths the evidence names — `flush`, `head_end` (both through
+`ClauseCutter.flush`) and `_forced`'s mark fallback. `boundary` is untouched.
+
+### The deadlock the flush exists for still cannot come back
+
+`bench/10/runs/d-paced/BLOCK.md`: text in the cutter counts as *emitted* and never
+*spoken*, so the engine waits for the cutter and the cutter waits for the engine. The
+flush breaks it, and a cut-point rule that could refuse forever would put it back. It
+cannot: held text with any whitespace in it has a cut point, and a single unbroken
+token that reaches the ceiling (`first_max_chars` / `later_max_chars`, `_cut`'s own
+escape) goes out whole. `ClauseCutter.has_flush_point` reports the same answer the
+flush will give, so `VoiceSession._flush_cutter` returns `False` — "nothing to release;
+waiting is all you can do", which the engine already handles — rather than spawning a
+flush that emits nothing. `test_the_deadlock_escape_still_always_releases_at_the_ceiling`
+is the test.
+
+The one cost, stated: a `head_end` whose held text has **no whitespace at all** is now
+held, and under `first_clause_hold` nothing more arrives until the audio does, so first
+audio waits out `hold_max_s`. That is the pre-task-32 latency for a one-word head, and
+it is the side to err on.
+
+### The flush trigger: what the second path is
+
+The coordinator found one `request_flush` call site (`engine.py:1725`, inside
+`_await_first_clause_hold`, which breaks on `first_audio_sent` and should therefore
+only ever produce clause 0) and asked which of two explanations covers flushes at
+clause index 1 and later.
+
+**Neither. `session.py`'s `voice:flush` spawn is not a second trigger** —
+`_flush_cutter_now` is only ever spawned by `_flush_cutter`, which is only ever called
+through `SpeechProgress.request_flush`. And the loop's exit does do what its code says.
+
+There are two further `request_flush` sites (`_await_buffer` at 1922, `_await_first_audio`
+at 1971), but both belong to `_stream_paced` and the live mode is
+`first_clause_hold` (`~/.config/hexapod/brain.env:96`), which uses
+`_stream_first_clause_hold` — request 1, the hold, then one unpaced continuation. So
+1725 really is the only site that fires live.
+
+**The second path is not a second call site; it is a second victim.** `progress` is
+the *session's* `SpeechProgress`, and its flush hook is registered by whichever socket
+is currently the speaker (`session.py:_progress_if_speaker`, "registered on every read
+... because which socket is the speaker can change mid-reply"). While reply *n* is
+still draining, *n*'s socket holds that hook — and run *n+1*'s hold loop is running.
+So `request_flush()` from *n+1*'s hold cuts **reply *n*'s cutter, at clause index 1,
+2, 3...**
+
+And it fires on every poll, not on a stall. `RunObserver._begin` resets the progress at
+`user_message_ack`, and run *n+1*'s text reaches no socket until its own socket
+attaches, so `unspoken` sits at **0**; the predicate is `unspoken >= last`, i.e.
+`0 >= 0`, true on every 0.25 s pass until *n+1*'s first audio. That is the measured
+"fires the instant the speaker goes idle", and the 0 ms gap the coordinator measured is
+the trace's clause *request* time — a fragment cut at some poll sits in `_queue` and is
+requested the moment the previous clause's send completes.
+
+**The trigger is not changed.** Production is at 1.8 % dry gaps against a 7.7 %
+baseline and the immediate flush may be why; the cut-point rule above fixes the audible
+symptom without that risk. The routing defect — a flush asked for on behalf of run
+*n+1* cutting run *n*'s reply — is recorded here and left for a brief.
+
+### Tests
+
+`tests/rules/test_clause_cut_points.py`, including `rd7b7413aa25b`'s exact buffer,
+`that's` / `Camera's` / `they're` / `I'll` / a curly `’s` / `o'clock`, a genuine closing
+quote, and a buffer with no whitespace at all.
