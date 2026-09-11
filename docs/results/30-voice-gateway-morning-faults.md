@@ -653,3 +653,47 @@ symptom without that risk. The routing defect — a flush asked for on behalf of
 `tests/rules/test_clause_cut_points.py`, including `rd7b7413aa25b`'s exact buffer,
 `that's` / `Camera's` / `they're` / `I'll` / a curly `’s` / `o'clock`, a genuine closing
 quote, and a buffer with no whitespace at all.
+
+
+### The re-speak: the mechanism is `RunObserver.attach`, not `take_floor` (2026-09-11T22:19Z)
+
+In the Part C live check two sockets spoke run `rd39cef4e9dd9` in full, 6.3 s then
+6.1 s, cut differently, **strictly sequential — overlap 0.000 s**. Named from the code,
+as asked.
+
+**It is not `take_floor`.** That replays only `_held_text`, the text accumulated *while
+a socket was queued* (`session.py:1193`). The second socket was never queued: the first
+had already released the floor at `_end_audio`, which is when the rig re-attaches.
+
+**It is `RunObserver.attach`** (`driven.py:181`), and it is deliberate:
+
+    tail = self.text[self.consumed:]
+    if self.done is not None and not tail:
+        return                      # spoken by somebody else; wait for the next run
+    self.consumed = len(self.text)
+    if tail:
+        self._bind(sink); await sink.on_run_text(tail)
+
+The docstring says why: *"a socket that arrives late still speaks the reply and still
+ends it — the Pi is waiting for exactly one `audio.end`."* The guard that stops a
+re-speak is **`not tail`**, and `tail` is empty only when `consumed` has advanced.
+
+**`consumed` advances in exactly two places, and both are conditional:** on attach
+(line 198), and on a delta **only if a sink is attached** — `if self._sinks:
+self.consumed = len(self.text)` (line 336). At a run boundary the observer also
+*filters* `_sinks`, dropping the sockets that were speaking the previous run
+(lines 393–400, for a real reason: the Pi opens one socket per reply and reply *n*'s
+socket is still draining when *n+1* is acked). **So a window exists in which a run's
+text arrives with `_sinks` empty, `consumed` stays 0, and the next socket to attach is
+handed the whole reply.**
+
+**The exact sequence in the observed case is NOT established** and is not claimed. What
+is established: the mechanism lives in `attach`'s `consumed` bookkeeping and its
+interaction with the run-boundary sink filter, and **not** in anything Part C added.
+
+**Production does not do this.** Ryan's 26-minute session earlier tonight: **0 of 129
+runs had more than one trace row.** The Pi opens one socket per reply and does not
+re-attach on `audio.end`; the benchmark rig does, which is its third artefact of the
+night after the overlapping sockets and the 30 s row-wait. **Re-checked against
+tomorrow's production rows for any run with two trace rows; fixed only if production
+shows it.**
