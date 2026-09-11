@@ -8,6 +8,13 @@ in short form.
 
 ## Task 30 A.2 done (2026-09-11 16:46Z): the STT session rotates on an audio clock
 
+Ryan, 16:50Z: "you don't need to wait for me in general, all good to
+go." Standing authorisation for live checks, brain restarts and short
+outages without his word; step lines before and after; the live-session
+rule unchanged; nothing irreversible on his data without an explicit
+word (the thirteen rows stay). The window opened at once: 30 B's code,
+then one restart with everything, the live checks, then 30 C.
+
 e0530d6, 2,895 tests, lint clean. Not the vendor's socket per utterance
 (no onset signal when the VAD is `None`, onset retrospective by 0.10 s,
 a sticky open failure on every utterance's critical path) but a
