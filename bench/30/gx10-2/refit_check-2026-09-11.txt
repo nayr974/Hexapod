@@ -1,0 +1,35 @@
+frame: day=2026-09-11  rows=898  target=2000 ms
+dropped 2 zero-audio rows (reasons: ['tts_cancel']) -- queued, never synthesised
+
+clause 0  baseline            n=165  a=   878.6  b= 57.225  sd=  580.3
+    p5 linear interp (n-1)           -551.7   floor  30
+    p5 nearest-rank ceil(.05n)-1     -552.1   floor  30
+    p5 int(.05n)                     -552.1   floor  30
+    p5 int(.05n)-1                   -676.5   floor  32
+    p5 quantiles n=20 exclusive      -639.2   floor  31
+    p5 quantiles n=20 inclusive      -551.7   floor  30
+    *** the floor depends on the p5 convention: 30-32 characters ***
+
+clause 0  truncated excluded  n=163  a=   864.7  b= 58.574  sd=  512.5
+    p5 linear interp (n-1)           -575.8   floor  30
+    p5 nearest-rank ceil(.05n)-1     -579.1   floor  30
+    p5 int(.05n)                     -579.1   floor  30
+    p5 int(.05n)-1                   -589.1   floor  30
+    p5 quantiles n=20 exclusive      -587.1   floor  30
+    p5 quantiles n=20 inclusive      -575.8   floor  30
+
+all       baseline            n=896  a=   702.3  b= 60.223  sd=  828.0
+    p5 linear interp (n-1)           -915.3   floor  37
+    p5 nearest-rank ceil(.05n)-1     -921.3   floor  37
+    p5 int(.05n)                     -921.3   floor  37
+    p5 int(.05n)-1                   -921.4   floor  37
+    p5 quantiles n=20 exclusive      -921.3   floor  37
+    p5 quantiles n=20 inclusive      -915.3   floor  37
+
+all       truncated excluded  n=882  a=   693.2  b= 61.138  sd=  689.5
+    p5 linear interp (n-1)           -916.6   floor  37
+    p5 nearest-rank ceil(.05n)-1     -917.0   floor  37
+    p5 int(.05n)                     -917.0   floor  37
+    p5 int(.05n)-1                   -926.7   floor  37
+    p5 quantiles n=20 exclusive      -925.2   floor  37
+    p5 quantiles n=20 inclusive      -916.6   floor  37

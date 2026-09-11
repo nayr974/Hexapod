@@ -119,3 +119,67 @@ comfortable statement than the one recorded earlier in this session.
 The truncation filter is **record and available today**, unlike the tag filter
 which waits on the `text` field. So half the question can be settled before the
 restart: refit on clean rows only and compare.
+
+---
+
+# Independent refit, 2026-09-11T19:52Z
+
+`refit_check.py` was written without reading gx10-1's `refit_truncation.py`, so
+the two are a genuine cross-check rather than one implementation run twice.
+Output in `refit_check-2026-09-11.txt`.
+
+## The coefficients reproduce exactly
+
+| population | filter | n | a | b | sd |
+|---|---|---:|---:|---:|---:|
+| clause 0 | baseline | 165 | 878.6 | 57.225 | 580.3 |
+| clause 0 | truncated excluded | 163 | 864.7 | 58.574 | 512.5 |
+| all | baseline | 896 | 702.3 | 60.223 | 828.0 |
+| all | truncated excluded | 882 | 693.2 | 61.138 | 689.5 |
+
+Identical to gx10-1's to four significant figures. Two independent
+implementations, same data, same estimator — the check passes.
+
+**Reaching it needed one frame decision neither of us had stated.** A first pass
+gave n = 167 / 165 / 898 / 884, two rows high in every cell. They are the two
+`tts_cancel` clause 0s with `audio_ms = 0` (03:42:47Z, 5 chars; 04:48:20Z, 22
+chars). They carry `complete = 1`, so the truncation filter leaves them, but they
+were queued and never synthesised. Dropping them reconciles the two fits.
+
+## The floor does not reproduce, and the cause is a convention
+
+On a residual vector now known to be byte-identical, gx10-1's clause-0 baseline
+`p5` is **−676.5** and this one is **−551.7**. Six conventions on that vector:
+
+| convention | p5 | floor |
+|---|---:|---:|
+| linear interpolation, (n−1) basis (numpy default) | −551.7 | 30 |
+| nearest-rank, ceil(0.05n)−1 | −552.1 | 30 |
+| `int(0.05n)` | −552.1 | 30 |
+| **`int(0.05n) − 1`** | **−676.5** | **32** |
+| `statistics.quantiles` n=20 exclusive | −639.2 | 31 |
+| `statistics.quantiles` n=20 inclusive | −551.7 | 30 |
+
+`int(0.05n) − 1` is an off-by-one against every standard convention and is the
+one that produced the published clause-0 floor of 32. Five of six give 30 or 31.
+
+**Nothing shipped is wrong**: the all-clause floor is **37 under all six
+conventions**, and the clause-0 fit is not what the live floor derives from. But
+**the floor is a `ceil()` of a quantity that depends on an unstated percentile
+rule**, and on this data that rule is worth two characters.
+
+It may be a deliberate conservative choice — the next-lower order statistic errs
+toward a larger floor. **It is not written down, and a conservative choice that is
+invisible is indistinguishable from an error.** One line in the artefact carrying
+the coefficients fixes it: *p5 is the k-th order statistic with k = int(0.05n) − 1*.
+
+**This is gx10-1's irreproducibility finding one level down.** It found that the
+published `n = 833 / 158` cannot be reproduced from any filter or snapshot, so
+those coefficients could not be checked at all. Here the frame *is* reproducible
+and the coefficients *do* match exactly — and the output still differs, because
+the last step between them was never specified. **A fit is not reproducible when
+its data and its estimator agree; it is reproducible when every step to the
+reported number is written down.**
+
+`refit_check.py` therefore prints all six and flags any population where they
+disagree, rather than picking one.
