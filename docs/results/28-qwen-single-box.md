@@ -2085,3 +2085,53 @@ So the table's pair column holds the figure this file's own sources support
 (0.550 s, Ryan's turns), and the harness figure (0.792 s) is the like-for-like
 match to task 28's E.1/E.3 harness arms — **0.789 s unaligned, 0.424 s aligned.**
 Against the harness arm on both sides, prefix alignment is what separates them.
+
+#### The 193 cancelled runs: what killed them is not recorded anywhere
+
+Task 29 Part A item 7 found 193 `first_clause_hold` runs that died during request 1
+— 15.5 % of all hold rows since 2026-09-06. Asked to break them down by cause, the
+answer is that **the cause is not recorded**, and that is the finding.
+
+What can be established:
+
+* **All 193 end `ABORTED`.** `runs` is a state-transition log, not one row per run,
+  so the final state per `run_id` is the one that counts.
+* **107 of 193 had already begun streaming** when they were killed; 86 never
+  produced a token.
+* **Only 57 carry a `turn_marks` row at all** — 55 with `reason='tts_cancel'` and 2
+  with `reason='aborted'`. The other **136 have no mark**.
+* **`brain.log` names only 55 of the 193**, and every one of those lines is the
+  scheduler's `yield: ambient jobs held (first token of …)`. **Not one line in the
+  log gives a reason.**
+
+So a barge-in, a harness socket closing, a watchdog and the abort-for-voice are
+indistinguishable after the fact. `tts_cancel` on 55 of them is the only positive
+signal, and it names the *effect* — the synthesis was cancelled — not what caused
+it. This is the third instance in two tasks of the same gap: the store records
+**that** a run ended and never **why**, exactly as it records that a final was
+dropped without which gate dropped it, and that a run existed without what
+triggered it.
+
+**And the 15.5 % is one day, not a standing condition:**
+
+| day | hold rows | cancelled | rate |
+|---|---:|---:|---:|
+| 2026-09-06 | 243 | 22 | 9.1 % |
+| **2026-09-07** | **854** | **170** | **19.9 %** |
+| 2026-09-08 | 12 | 0 | 0.0 % |
+| 2026-09-10 | 18 | 0 | 0.0 % |
+| **2026-09-11** | **118** | **1** | **0.8 %** |
+| total | 1,245 | 193 | 15.5 % |
+
+**170 of the 193 are 2026-09-07**, the head-link and speech-remote day, and the
+current rate is **0.8 % — one run.** "A sixth of replies die before their first
+clause" is true of the pooled window and false of the system as it stands; the
+pooled figure is one busy benchmark day averaged across five quiet ones.
+
+That does not make it uninteresting — 20 % on a working day is worth knowing, and
+whatever caused it would recur under the same conditions. But it is not a live
+defect, and sizing or prioritising against 15.5 % would be sizing against 09-07.
+
+**This is not chased further.** What it would take is a reason on the abort, which
+is task 30 Part B's shape applied to run termination rather than to gate decisions —
+worth folding in there rather than opening separately.
