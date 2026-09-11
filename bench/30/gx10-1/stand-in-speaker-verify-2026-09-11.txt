@@ -1,0 +1,233 @@
+# bench/30/gx10-1/stand_in_speaker.py -- verification, 2026-09-11, gx10-1
+#
+# The problem: a /robot turn on `bench19-speak` produced a reply that nothing
+# spoke -- no tts_trace row, no decode_pacing row (17:21-17:28Z attempts).
+# With this stand-in attached as driven speech on that session, both rows are
+# written and the turn's speech_outcome is `spoken`.
+#
+# Brain: unit brain.service, MainPID 1781966, started 17:20:01Z, NOT restarted.
+#   BRAIN_DECODE_PACING=first_clause_hold  BRAIN_FIRST_CLAUSE_RELEASE=event
+#   BRAIN_FIRST_CLAUSE_MIN_S=2.0  chars_per_s=15.0  => the floor is 30 chars
+#   BRAIN_TTS_TRACE=1
+#
+# COMMANDS
+#   uv run python bench/30/gx10-1/stand_in_speaker.py --session bench19-speak
+#       (backgrounded; uv pid 1818195, python pid 1818198)
+#   uv run python <driver>          # one RobotTurn chat.send on bench19-speak,
+#                                   # RobotTurn + read_token imported from
+#                                   # bench/19/partB/speak_trace.py
+#   kill -TERM 1818198              # stopped by PID, never by pattern
+#   store read-only: sqlite3 file:~/.local/share/hexapod/hexapod.db?mode=ro
+#
+# Nothing in this run touched session `reachy`; the tool refuses --session reachy.
+
+## stand_in_speaker.py stdout
+2026-09-11T17:35:30.778Z  bench/30/gx10-1/stand_in_speaker.py  pid 1818198
+2026-09-11T17:35:30.785Z  connecting  url=ws://127.0.0.1:18800/v1/realtime  session=bench19-speak  auth=Bearer header
+2026-09-11T17:35:30.787Z  anchor socket open (drive=0, speak=0) -- it holds the session's RunObserver and its SpeechProgress up between speakers
+2026-09-11T17:35:30.803Z  attached as driven speech on session bench19-speak (sent {"type": "tts", "driven": true}) -- waiting for the session's current or next run
+2026-09-11T17:35:45.805Z  idle 15s: attached, no reply yet (totals so far: 0 replies, 0 bytes)
+2026-09-11T17:36:00.816Z  idle 15s: attached, no reply yet (totals so far: 0 replies, 0 bytes)
+2026-09-11T17:36:04.875Z  reply 1 begins: audio.start sample_rate=24000 format=pcm16
+2026-09-11T17:36:20.007Z  reply 1 ends: audio.end  1045 chunks, 977280 bytes (20.360 s of audio at 24000 Hz) in 15.132s of wall
+2026-09-11T17:36:20.010Z  attached as driven speech on session bench19-speak (sent {"type": "tts", "driven": true}) -- waiting for the session's current or next run
+2026-09-11T17:36:35.015Z  idle 15s: attached, no reply yet (totals so far: 1 replies, 977280 bytes)
+2026-09-11T17:36:50.025Z  idle 15s: attached, no reply yet (totals so far: 1 replies, 977280 bytes)
+2026-09-11T17:37:05.031Z  idle 15s: attached, no reply yet (totals so far: 1 replies, 977280 bytes)
+2026-09-11T17:37:07.659Z  SIGTERM: stopping
+2026-09-11T17:37:07.659Z  stopping: closing the speaker socket
+2026-09-11T17:37:07.660Z  anchor socket closed
+2026-09-11T17:37:07.661Z  EXIT totals: replies_started=1 replies_ended=1 chunks=1045 bytes=977280 audio_s=20.36 sockets_opened=3 errors=0
+
+## the /robot turn (session bench19-speak)
+2026-09-11T17:36:03.901Z  ledger max id before: 23492
+2026-09-11T17:36:03.901Z  submitting chat.send on session bench19-speak
+2026-09-11T17:36:07.550Z  terminal=True {"session": "bench19-speak", "run_id": "rbca4b25d2703", "deltas": 69, "reply_chars": 312, "state": "final", "ack_ms": 41.17, "first_delta_ms": 347.155, "terminal_ms": 3640.809}
+
+## gateway log (~/.local/state/hexapod/log/brain.log)
+168341:2026-09-11 17:35:30,802 INFO    brain.gateway_voice.server: voice: socket open on session bench19-speak (drive=False, speak=False, driven_ok=True, vad=True)
+168344:2026-09-11 17:35:30,818 INFO    brain.gateway_voice.server: voice: socket open on session bench19-speak (drive=False, speak=True, driven_ok=True, vad=True)
+168346:2026-09-11 17:35:30,827 INFO    brain.gateway_voice.session: voice: socket 741d8c02 attached as driven speech
+168397:2026-09-11 17:36:20,009 INFO    brain.gateway_voice.server: voice: socket closed on session bench19-speak
+168400:2026-09-11 17:36:20,026 INFO    brain.gateway_voice.server: voice: socket open on session bench19-speak (drive=False, speak=True, driven_ok=True, vad=True)
+168402:2026-09-11 17:36:20,029 INFO    brain.gateway_voice.session: voice: socket 9cfe2e52 attached as driven speech
+168432:2026-09-11 17:37:07,660 INFO    brain.gateway_voice.server: voice: socket closed on session bench19-speak
+168433:2026-09-11 17:37:07,660 INFO    brain.gateway_voice.server: voice: socket closed on session bench19-speak
+
+## the ledger rows this turn produced (read-only, file:...?mode=ro)
+===== ledger id=23499  ts=2026-09-11T17:36:07.545Z  event=decode_pacing
+{
+ "requests": 2,
+ "first_clause_chars": 51,
+ "first_clause_tokens": 18,
+ "abort_used": true,
+ "request1_max_tokens": 512,
+ "hold_s": 0.127,
+ "hold_release": "audio_sent",
+ "hold_release_mode": "event",
+ "hold_max_s": 4.0,
+ "continuation_prompt_tokens": 13815,
+ "continuation_sent_ms": 963,
+ "continuation_first_delta_ms": 1274,
+ "continuation_first_token_ms": 311,
+ "event": "decode_pacing",
+ "run_id": "rbca4b25d2703",
+ "session_id": "bench19-speak",
+ "mode": "first_clause_hold",
+ "bursts": 2,
+ "burst_tokens": 40,
+ "first_burst_tokens": 24,
+ "prompt_tokens_per_burst": [
+  0,
+  13815
+ ],
+ "buffer_s": 6.0,
+ "chars_per_s": 15.0,
+ "wait_s": 0.127,
+ "prompt_tokens": 13815,
+ "cached_tokens": null,
+ "completion_tokens": 57
+}
+
+===== ledger id=23503  ts=2026-09-11T17:36:20.007Z  event=turn_marks
+{
+ "event": "turn_marks",
+ "run_id": "rbca4b25d2703",
+ "session_id": "bench19-speak",
+ "socket_id": "741d8c02",
+ "client_msg_id": null,
+ "reason": "audio_end",
+ "drive": false,
+ "driven": true,
+ "anchor": "attach",
+ "anchor_ts": "2026-09-11T17:35:30.827Z",
+ "transcript_chars": 0,
+ "transcript_words": 0,
+ "pcm_bytes": 977280,
+ "pcm_seconds": 20.36,
+ "sample_rate": 24000,
+ "marks_ms": {
+  "attach": 0.0,
+  "first_delta": 33428.679,
+  "first_clause": 33462.949,
+  "first_audio": 34047.401,
+  "last_audio": 49179.62
+ },
+ "chain": {
+  "eos_to_first_partial_ms": null,
+  "eos_to_commit_ms": null,
+  "eos_to_final_ms": null,
+  "final_to_send_ms": null,
+  "send_to_first_delta_ms": null,
+  "attach_to_first_clause_ms": 33462.949,
+  "attach_to_first_audio_ms": 34047.401,
+  "first_delta_to_first_clause_ms": 34.271,
+  "eos_to_first_clause_ms": 33462.949,
+  "first_clause_to_first_audio_ms": 584.451,
+  "eos_to_first_audio_ms": 34047.401,
+  "audio_ms": 15132.22
+ }
+}
+
+===== ledger id=23504  ts=2026-09-11T17:36:20.007Z  event=tts_trace
+{
+ "event": "tts_trace",
+ "run_id": "rbca4b25d2703",
+ "session_id": "bench19-speak",
+ "socket_id": "741d8c02",
+ "client_msg_id": null,
+ "reason": "audio_end",
+ "drive": false,
+ "driven": true,
+ "sample_rate": 24000,
+ "t0_ts": "2026-09-11T17:36:04.290Z",
+ "totals": {
+  "clauses": 4,
+  "chunks": 59,
+  "chunks_recorded": 59,
+  "truncated": false,
+  "bytes": 948480,
+  "audio_seconds": 19.76,
+  "t_first_request_ms": 0.081,
+  "t_engine_first_byte_ms": 584.19,
+  "t_first_chunk_ms": 584.211,
+  "t_last_chunk_ms": 15715.573,
+  "t_last_sent_ms": 15716.185,
+  "produce_ms": 15715.492,
+  "audio_s_per_wall_s": 1.2574,
+  "wall_s_per_audio_s": 0.7953
+ },
+ "clauses": [
+  {
+   "index": 0,
+   "chars": 5,
+   "t_request_ms": 0.081,
+   "t_engine_first_byte_ms": 584.19,
+   "t_first_chunk_ms": 584.211,
+   "t_last_chunk_ms": 897.25,
+   "t_end_ms": 899.437,
+   "chunks": 3,
+   "bytes": 46080,
+   "pause_ms": 200,
+   "audio_seconds": 0.96,
+   "produce_ms": 897.169,
+   "error": null
+  },
+  {
+   "index": 1,
+   "chars": 93,
+   "t_request_ms": 1314.632,
+   "t_engine_first_byte_ms": 1895.288,
+   "t_first_chunk_ms": 1895.302,
+   "t_last_chunk_ms": 6051.781,
+   "t_end_ms": 6053.843,
+   "chunks": 18,
+   "bytes": 295680,
+   "pause_ms": 200,
+   "audio_seconds": 6.16,
+   "produce_ms": 4737.149,
+   "error": null
+  },
+  {
+   "index": 2,
+   "chars": 139,
+   "t_request_ms": 6053.922,
+   "t_engine_first_byte_ms": 6615.652,
+   "t_first_chunk_ms": 6615.66,
+   "t_last_chunk_ms": 12192.411,
+   "t_end_ms": 12194.735,
+   "chunks": 24,
+   "bytes": 391680,
+   "pause_ms": 200,
+   "audio_seconds": 8.16,
+   "produce_ms": 6138.489,
+   "error": null
+  },
+  {
+   "index": 3,
+   "chars": 71,
+   "t_request_ms": 12194.801,
+   "t_engine_first_byte_ms": 12752.722,
+   "t_first_chunk_ms": 12752.734,
+   "t_last_chunk_ms": 15715.573,
+   "t_end_ms": 15716.455,
+   "chunks": 14,
+   "bytes": 215040,
+   "pause_ms": 0,
+   "audio_seconds": 4.48,
+   "produce_ms": 3520.772,
+   "error": null
+  }
+ ],
+ "chunk_fields": [
+  "index",
+  "bytes",
+  "t_chunk_received_ms",
+  "t_sent_to_pi_ms"
+ ],
+ "chunks": "<59 chunk rows omitted>"
+}
+
+===== turns rows for rbca4b25d2703
+{"session_id": "bench19-speak", "role": "user", "run_id": "rbca4b25d2703", "speech_outcome": null, "spoken_ms": null}
+{"session_id": "bench19-speak", "role": "assistant", "run_id": "rbca4b25d2703", "speech_outcome": "spoken", "spoken_ms": 20360}

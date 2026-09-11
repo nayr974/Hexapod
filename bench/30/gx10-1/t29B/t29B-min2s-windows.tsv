@@ -1,0 +1,9 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+t29B-min2s		1	r40fdb32ca400	true	true	2026-09-11T17:21:45.899Z	2026-09-11T17:22:28.809Z	
+t29B-min2s		2	r5e9ea2a3ead4	true	true	2026-09-11T17:22:43.861Z	2026-09-11T17:23:21.200Z	
+t29B-min2s		3	rd401309b573f	true	true	2026-09-11T17:23:36.250Z	2026-09-11T17:24:12.056Z	
+t29B-min2s		4	ra4e52946c361	true	true	2026-09-11T17:24:27.089Z	2026-09-11T17:25:01.996Z	
+t29B-min2s		5	rf0f1fe7c0799	true	true	2026-09-11T17:25:17.028Z	2026-09-11T17:25:55.039Z	
+t29B-min2s		6	r3ee551e52f8e	true	true	2026-09-11T17:26:10.071Z	2026-09-11T17:26:47.970Z	
+t29B-min2s		7	ra7916b9e2036	true	true	2026-09-11T17:27:03.001Z	2026-09-11T17:27:37.694Z	
+t29B-min2s		8	re73fdcc6c7bb	true	true	2026-09-11T17:27:52.725Z	2026-09-11T17:28:29.971Z	

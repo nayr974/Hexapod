@@ -1,0 +1,4 @@
+arm	run_index	attempt	run_id	clean	discarded	t_start_utc	t_end_utc	contaminants
+t29B-both	1	1	r1cb8acfea4b1	true	false	2026-09-11T17:55:06.320Z	2026-09-11T17:56:05.050Z	
+t29B-both	2	2	rdb7681b7175f	true	false	2026-09-11T17:56:20.104Z	2026-09-11T17:56:48.297Z	
+t29B-both	3	3	rbc41ab1c60c3	true	false	2026-09-11T17:57:03.354Z	2026-09-11T17:57:41.240Z	

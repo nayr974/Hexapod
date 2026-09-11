@@ -1,0 +1,109 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "arm": "t29B-min2s",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T17:28:30.019Z",
+  "note": "one row per attempt, discards included. Slice a passive sampler to [t_start_utc, t_end_utc] of the rows with discarded=false; EXCLUDE the windows of the rows with discarded=true. Stamps are UTC to the millisecond.",
+  "fields": [
+    "arm",
+    "run_index",
+    "attempt",
+    "run_id",
+    "clean",
+    "discarded",
+    "t_start_utc",
+    "t_end_utc",
+    "contaminants"
+  ],
+  "runs": [
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 1,
+      "run_id": "r40fdb32ca400",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:21:45.899Z",
+      "t_end_utc": "2026-09-11T17:22:28.809Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 2,
+      "run_id": "r5e9ea2a3ead4",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:22:43.861Z",
+      "t_end_utc": "2026-09-11T17:23:21.200Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 3,
+      "run_id": "rd401309b573f",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:23:36.250Z",
+      "t_end_utc": "2026-09-11T17:24:12.056Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 4,
+      "run_id": "ra4e52946c361",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:24:27.089Z",
+      "t_end_utc": "2026-09-11T17:25:01.996Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 5,
+      "run_id": "rf0f1fe7c0799",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:25:17.028Z",
+      "t_end_utc": "2026-09-11T17:25:55.039Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 6,
+      "run_id": "r3ee551e52f8e",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:26:10.071Z",
+      "t_end_utc": "2026-09-11T17:26:47.970Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 7,
+      "run_id": "ra7916b9e2036",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:27:03.001Z",
+      "t_end_utc": "2026-09-11T17:27:37.694Z",
+      "contaminants": []
+    },
+    {
+      "arm": "t29B-min2s",
+      "run_index": null,
+      "attempt": 8,
+      "run_id": "re73fdcc6c7bb",
+      "clean": true,
+      "discarded": true,
+      "t_start_utc": "2026-09-11T17:27:52.725Z",
+      "t_end_utc": "2026-09-11T17:28:29.971Z",
+      "contaminants": []
+    }
+  ]
+}

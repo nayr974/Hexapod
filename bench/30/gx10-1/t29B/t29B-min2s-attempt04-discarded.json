@@ -1,0 +1,58 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "t29B-min2s",
+  "attempt": 4,
+  "max_attempts": 8,
+  "runs_wanted": 3,
+  "require_clean": true,
+  "session": "bench19-speak",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "utterance_chars": 103,
+  "robot_url": "ws://127.0.0.1:18792/robot",
+  "auth": "Bearer header",
+  "started_utc": "2026-09-11T17:24:27.089Z",
+  "t_start_utc": "2026-09-11T17:24:27.089Z",
+  "first_delta_seen": true,
+  "reached_terminal": true,
+  "turn": {
+    "session": "bench19-speak",
+    "run_id": "ra4e52946c361",
+    "client_msg_id": "a4568d3077b948a68fe84c18ca3ae39d",
+    "deltas": 107,
+    "reply_chars": 455,
+    "state": "final",
+    "reason": "",
+    "ack_ms": 2.212,
+    "first_delta_ms": 418.935,
+    "terminal_ms": 4825.89
+  },
+  "run_id": "ra4e52946c361",
+  "reply_text_chars": 455,
+  "trace_missing": "no tts_trace row for ra4e52946c361 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+  "ended_utc": "2026-09-11T17:25:01.996Z",
+  "t_end_utc": "2026-09-11T17:25:01.996Z",
+  "window": {
+    "t_start_utc": "2026-09-11T17:24:27.089Z",
+    "t_end_utc": "2026-09-11T17:25:01.996Z",
+    "seconds": 34.907
+  },
+  "contamination": {
+    "log": "/home/ryan/.local/state/hexapod/log/brain.log",
+    "log_error": "",
+    "pattern": "yield: ambient jobs held (first token of <run id>)",
+    "window": {
+      "t_start_utc": "2026-09-11T17:24:27.089Z",
+      "t_end_utc": "2026-09-11T17:25:01.996Z",
+      "seconds": 34.907
+    },
+    "my_run_id": "ra4e52946c361",
+    "my_first_token": null,
+    "other_run_ids_in_window": [],
+    "clean": true,
+    "note": ""
+  },
+  "clean": true,
+  "discarded": true,
+  "discard_reason": "no tts_trace row for ra4e52946c361 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+  "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt04-discarded.json"
+}

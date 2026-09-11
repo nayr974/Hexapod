@@ -1,0 +1,140 @@
+{
+  "schema": "bench28-partG-replay/2",
+  "label": "t29B-min2s",
+  "utterance": "Start your reply with just my name and a full stop, then tell me what you have been working on tonight.",
+  "session": "bench19-speak",
+  "generated_utc": "2026-09-11T17:28:30.019Z",
+  "require_clean": true,
+  "runs_wanted": 3,
+  "max_attempts": 8,
+  "attempts_made": 8,
+  "clean_runs": 0,
+  "discarded_runs": 8,
+  "complete": false,
+  "statistics_population": "p50/min/max below are computed over the 0 CLEAN run(s) ONLY; the 8 discarded run(s) are recorded in full but excluded",
+  "discards": [
+    {
+      "attempt": 1,
+      "run_id": "r40fdb32ca400",
+      "why": "no tts_trace row for r40fdb32ca400 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:21:45.899Z",
+        "t_end_utc": "2026-09-11T17:22:28.809Z",
+        "seconds": 42.91
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt01-discarded.json"
+    },
+    {
+      "attempt": 2,
+      "run_id": "r5e9ea2a3ead4",
+      "why": "no tts_trace row for r5e9ea2a3ead4 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:22:43.861Z",
+        "t_end_utc": "2026-09-11T17:23:21.200Z",
+        "seconds": 37.339
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt02-discarded.json"
+    },
+    {
+      "attempt": 3,
+      "run_id": "rd401309b573f",
+      "why": "no tts_trace row for rd401309b573f within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:23:36.250Z",
+        "t_end_utc": "2026-09-11T17:24:12.056Z",
+        "seconds": 35.806
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt03-discarded.json"
+    },
+    {
+      "attempt": 4,
+      "run_id": "ra4e52946c361",
+      "why": "no tts_trace row for ra4e52946c361 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:24:27.089Z",
+        "t_end_utc": "2026-09-11T17:25:01.996Z",
+        "seconds": 34.907
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt04-discarded.json"
+    },
+    {
+      "attempt": 5,
+      "run_id": "rf0f1fe7c0799",
+      "why": "no tts_trace row for rf0f1fe7c0799 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:25:17.028Z",
+        "t_end_utc": "2026-09-11T17:25:55.039Z",
+        "seconds": 38.012
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt05-discarded.json"
+    },
+    {
+      "attempt": 6,
+      "run_id": "r3ee551e52f8e",
+      "why": "no tts_trace row for r3ee551e52f8e within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:26:10.071Z",
+        "t_end_utc": "2026-09-11T17:26:47.970Z",
+        "seconds": 37.899
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt06-discarded.json"
+    },
+    {
+      "attempt": 7,
+      "run_id": "ra7916b9e2036",
+      "why": "no tts_trace row for ra7916b9e2036 within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:27:03.001Z",
+        "t_end_utc": "2026-09-11T17:27:37.694Z",
+        "seconds": 34.692
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt07-discarded.json"
+    },
+    {
+      "attempt": 8,
+      "run_id": "re73fdcc6c7bb",
+      "why": "no tts_trace row for re73fdcc6c7bb within 30 s; the reply may be longer than the bound (the row is written when the last chunk is sent) -- re-run with a larger --row-wait, or query the ledger by this run id",
+      "contaminating_runs": [],
+      "window": {
+        "t_start_utc": "2026-09-11T17:27:52.725Z",
+        "t_end_utc": "2026-09-11T17:28:29.971Z",
+        "seconds": 37.246
+      },
+      "file": "bench/30/gx10-1/t29B/t29B-min2s-attempt08-discarded.json"
+    }
+  ],
+  "windows_json": "t29B-min2s-windows.json",
+  "windows_tsv": "t29B-min2s-windows.tsv",
+  "first_audio_ms": {
+    "n": 0,
+    "p50": null,
+    "min": null,
+    "max": null
+  },
+  "largest_dry_gap_ms": {
+    "n": 0,
+    "p50": null,
+    "min": null,
+    "max": null
+  },
+  "max_send_lag_ms": {
+    "n": 0,
+    "p50": null,
+    "min": null,
+    "max": null
+  },
+  "max_wait_for_tier_a_ms": {
+    "n": 0,
+    "p50": null,
+    "min": null,
+    "max": null
+  },
+  "clean_run_rows": []
+}
