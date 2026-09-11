@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Phase 4 opened (2026-09-11 22:50Z): head perception with gaze
+
+Ryan: the thirteen replay rows do not matter ("we'll probably reset
+the log entirely"), and "let's move on to the next phase of the
+build". Phase 4 per section 7: ingest from the Reachy's camera, faces,
+tracker, persons, room model, objects, gaze frames back to the body,
+render, wakes; spatial in the map frame with an identity TF; the
+console's perception views; gate: presence and wake to the rules on
+recorded frame sequences, gaze round trip against the Pi's local loop,
+tick p50 under 97 ms. Placement per 8.1: on gx10-2, beside Tier B, TTS
+and STT, never on the decoding box; measured against speech with task
+19's instrument before it stays. Facts to establish first: today's
+head camera path is a JPEG endpoint on the Reachy (`:8765/camera/
+latest.jpg`, results 15) and no H.264 tee exists, so the stream ingest
+is this phase's first work; `docs/rules/` has no perception file, so
+the rules are being extracted from RRRobot's `service` now (agent on
+the Windows box, into `docs/rules/perception.md`); `perception/` is an
+empty package; the OAK 4 is Phase 6's, not this phase's. Reads
+requested: gx10-2's headroom beside its three engines and whether the
+head link is reachable from it; gx10-1's account of the stream, the
+gaze frame as deployed, and the forwarding. Brief 31 follows those.
+
 ## State at rest, 2026-09-11 22:40Z (supersedes the 21:15Z section)
 
 Brain PID 2042735 since about 22:33Z under its unit, with everything
