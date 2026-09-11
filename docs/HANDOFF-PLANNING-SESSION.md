@@ -17,9 +17,18 @@ a data URI in an `image_url` part, 1.65 s cold and 1.05 s warm, prompt
 centre) answered with the pixels, not the question. Two caveats stand:
 a 64x64 PNG is nearly free and says nothing about a camera frame's
 prompt cost (open number), and this is the engine answering, not the
-brain's path passing an image through. Remaining after it, in order:
-standalone MTP-off rates with the brain resident and idle (every run
-marked by the overlap check), E.2's trace, the MTP=2 relaunch last (the
+brain's path passing an image through. Part C.3 (df3d9f8, 06:53 to 06:58Z): MTP-off decode, single stream
+with an idle brain resident (not a bare engine, and labelled so
+everywhere), nine clean runs of nine, temperature 0: count-to-100
+24.94 tok/s, code 24.88, prose 24.66, a 1.4 % spread across workloads
+that differ in everything, TTFT 0.13 to 0.16 s on a short prompt.
+The recipe's "about 31 without the reduced vocabulary" is 20 % above
+ours; unattributed until the MTP=2 arm gives the difference under the
+same qualifier. MTP off verified on the running container's arguments
+and by the absence of spec-decode counters, not from the launch log.
+Remaining after it, in order: E.2's trace (its subject speaks through
+the Pi, so it runs only behind a quiet-session gate; if Ryan is
+conversing it waits), the MTP=2 relaunch last (the
 one step that takes Tier A down for the weight load, the brain back on
 MTP off after), Part F's table.
 
