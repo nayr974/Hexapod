@@ -1218,3 +1218,46 @@ Every piece of machinery built tonight — labels, windows, discards, retry loop
 void-checks, completion-count cross-checks — was about keeping the *measurement*
 clean. None of it ever asked what the thing being measured was. That is not a bug
 in any instrument; it is missing from the design.
+
+### A dead indicator is worse than a missing one
+
+`VAD speech_end` is the signal that produced tonight's false premise, and it had
+stopped being connected to speech hours before it was trusted.
+
+    last VAD speech_end line in the brain log   04:50:08Z
+    voice user rows on `reachy` after it        40, through to 06:44:31Z
+    turn anchors after 04:50                    attach 40, commit 41, speech_end 1
+
+Ryan talked to his robot for nearly two hours after that line, and not one of
+those turns is anchored on `speech_end`. The local VAD stopped anchoring turns
+when the remote STT's own endpointing took over; the signal did not merely become
+unreliable, it became **disconnected from the thing it names** while continuing to
+exist and to look healthy.
+
+That is what made it dangerous. A signal that was never present gets checked. One
+that worked for weeks and then quietly stopped carries its own history as
+credibility — and grepping it returned a clean, confident, completely wrong answer.
+
+It nearly did it twice. When the microphone mute had to be verified, the obvious
+test was "no `speech_end` after the mute". That would have returned **no lines**,
+and the mute would have been declared verified whatever the truth was, because the
+signal has produced no lines since 04:50 regardless of what anyone said in the
+room. The second failure would have *confirmed* the desired conclusion rather than
+contradicting it, which is the harder direction to catch.
+
+**The list of instruments on this stack that assert something false while the
+behaviour underneath is fine now has five entries:**
+
+| instrument | asserts | truth |
+|---|---|---|
+| `/metrics` `block_size` | 4 | 800, from the engine log and a cache probe |
+| `/metrics` `_block_size_resolved` | `True` | it is wrong and says it is resolved |
+| `prompt_tokens_details.cached_tokens` | 0 | 93.6 % hit rate from the engine counters |
+| `VLLM_MTP_DRAFT_VOCAB` in the environment | a drafter | no drafter; no speculative flags, no spec-decode counters |
+| `VAD speech_end` | no speech | two hours of speech, 40 user rows |
+
+The working rule, which cost four knob-inert instances and one false premise to
+learn: **configuration asserts; behaviour demonstrates.** Every one of these was
+caught by measuring the thing itself — a cache probe, the engine's counters, the
+running container's arguments, the `turns` table — and none by reading what the
+system said about itself.
