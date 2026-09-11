@@ -2159,3 +2159,31 @@ defect, and sizing or prioritising against 15.5 % would be sizing against 09-07.
 **This is not chased further.** What it would take is a reason on the abort, which
 is task 30 Part B's shape applied to run termination rather than to gate decisions —
 worth folding in there rather than opening separately.
+
+#### A sixth failure, and it is the hardest of them
+
+The five instruments above all **asserted something false**. This one asserted
+something **true, and nobody read it.**
+
+Checking whether a peer's correction had landed, this box grepped its own working
+copy — which was **one commit behind** the correction. The stale line was found,
+read as the unfixed original, and very nearly reported back as "the fix did not
+land". The artefact was real, readable and exactly what it appeared to be; it was
+simply not current. And `git status` was printing **`behind 1`** the whole time —
+a signal present, correct, and unread.
+
+That is a different shape from the rest of the catalogue and a harder one to design
+against. Every other case tonight had something claiming falsely, which a
+behavioural check catches. This one had something claiming truly about a state that
+had moved on, and the check *was* the flawed step. **Verifying against a working
+copy is not verifying against the repository.**
+
+Both errors that crossed between this file's two sections — gx10-2's "~560 ms"
+reaching gx10-1's text and a message to planning, and gx10-1's 28.6 MiB reaching
+`results/30` — were caught by a person re-reading the other's arithmetic at the
+right moment, which is not a mechanism. **The rule now lives in
+`docs/HANDOFF-PLANNING-SESSION.md`:** *"a correction in one box's section does not
+retract the copies in the other's or in the plan; whoever corrects a number greps
+the repo for it."* It is stated there once rather than copied into both results
+files — two identical paragraphs about two files diverging would be the thing
+itself, and they would have diverged.
