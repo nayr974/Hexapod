@@ -6,10 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## Task 29 (2026-09-11 19:26Z): the robot has been saying "[EMOTION:" out loud
+## Task 29 (2026-09-11 19:26Z, retracted in part 19:32Z): the robot may have been saying "[EMOTION:" out loud
 
-The emitter column found it on first use: run 3's 15-character clause
-0 was `Ryan. [EMOTION:`, emit reason `forced`. The floor correctly
+Reconstruction, not record: replaying run 3's stored reply through
+the live cutter at the live floor yields a 15-character clause 0 of
+`Ryan. [EMOTION:` by the `forced` path, and `tts_trace` records only
+`chars` 15 (which "Ryan. Eighteen." also is) and no text, and no
+`emit_reason` on any of its 446 rows, the brain not having been
+restarted since the column landed. So which 15 the speaker got is not
+known from record, and prevalence cannot be counted from record; the
+clause row gains a bounded `text` field set from the same string
+`chars` counts, the restart writes the first rows carrying it, and the
+prevalence script runs labelled as an estimate until then. Confirmed
+from counts alone: clauses of three characters or fewer are endemic
+(9 to 12 % of clauses on every day since 09-07), each burning most of
+a second of the fixed synthesis term for nothing. gx10-2's corollary:
+spoken tag text contaminates the clause-0 fit upward, so a floor
+inverted from it under-asks; 37 stays conservative under both fits.
+The day's rule applied to the day's work: the check stopped at the
+last layer that was instrumented, and that layer records a count.
+The mechanism as reconstructed: The floor correctly
 skipped "Ryan." and "Ryan. Eighteen."; `[EMOTION:focused]` arrived
 split across deltas so `parse_tags` never saw it whole and it sat in
 the cutter as text; the buffer hit the 70-character ceiling; the
