@@ -28,7 +28,15 @@ Fix after the overlap check, behind a knob defaulting to today's
 behaviour (the hold loop flushes only its own run's cutter, and only
 once unspoken audio exists), measured on bench then in production
 against the 1.8 % gap rate; if gaps rise it stays off and the idle
-filler is recorded as load-bearing. Live overlap check running.
+filler is recorded as load-bearing. Overlap check (358121f, 22:15 to 22:17Z): 2 of 2 clean with
+`--row-wait 180`, zero overlap over three sockets which serialise 573
+ms apart, against about 4 s of overlap on the same rig, session and
+prompt before 30 C. Observed and not explained: two rig sockets spoke
+the same run in full, sequentially, cut differently, because the rig
+re-attaches on `audio.end` and the late socket was handed the whole
+reply; production (0 of 129 runs with two trace rows in Ryan's
+session) does not show it; mechanism to be named from code, fixed only
+if tomorrow's production rows show it. The flush fix is under way.
 
 ## 21:32Z: Ryan heard "that" and "'s" split; the flush, forced and head_end cuts land mid-word
 
