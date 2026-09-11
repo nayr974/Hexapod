@@ -70,6 +70,10 @@ as time.
    to the gateway is `"Ryan. I think the answer is in the garden,"`
    and the abort fires there, not at `"Ryan."`; the same text at floor
    0 asserting `"Ryan."`. `make test` and `make lint` clean.
+6. The continuation's first-token time is measured, not derived: the
+   engine records the continuation request's send time in the run's
+   `decode_pacing` row beside its first-delta time, so results 28's
+   "about 607 ms, derived" becomes a column. No other logging change.
 
 ## Part B: the live check, then the value
 
@@ -89,6 +93,14 @@ as time.
    the continuation + 560 ms). Report the continuation TTFT p50 and
    p95 from the day's traces, and set the floor to the p95 sum rounded
    up to the half second, recorded with its arithmetic. Leave it on.
+   Results 28 G notes the exchange rate is not stable at these lengths
+   (a 5-character opener bought 192 ms per character, substantial
+   clauses about 77), so a floor derived at 13 to 15 chars/s is
+   conservative for the openers it targets; record the actual audio
+   bought per opener. The runtime rule results 28 G proposes, hold the
+   opening until buffered audio exceeds the measured continuation
+   wait plus one synthesis, is the follow-on if the p95 floor still
+   gaps; item 6 of Part A makes its input measurable. Not built here.
 4. Then ten harness turns with the harness fixed as Part C says, the
    task 15 table, and the short-opener and start-of-reply gap rates
    over the next day's ambient population beside results 28's 48 % and

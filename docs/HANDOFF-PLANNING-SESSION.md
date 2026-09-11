@@ -97,6 +97,9 @@ than characters, because run 1's Tier A wait was 1,594 ms against the
 continuation tail lengthens with every sample, so a fixed count is a
 race. First audio sat between 562 and 595 ms across all five arms
 regardless of floor, opener or reply length.
+Results 28 Part G is pushed at 21eb5a6 (on d1d672c, the cutter
+commit rebased) and reviewed: it matches this record, with the three
+reversals written out and the cascade marked suspected.
 Task 29 also fixes the harness's pacing (next utterance only when no
 run on the session has an unwritten `speech_outcome`, and an overlap
 column in every per-turn table) and adds the run's `trigger`. It
