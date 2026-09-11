@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 30 A.2 done (2026-09-11 16:46Z): the STT session rotates on an audio clock
+
+e0530d6, 2,895 tests, lint clean. Not the vendor's socket per utterance
+(no onset signal when the VAD is `None`, onset retrospective by 0.10 s,
+a sticky open failure on every utterance's critical path) but a
+rotation on the audio clock: `BRAIN_VOICE_STT_MAX_SESSION_S` (default
+0.0, inert, proved by feeding 3,600 s of audio and seeing one stream
+and no line), the box's value 1800 s (11 % of the stricter 512 MiB
+reading, 16,777 s; 48 opens a day); the new socket opens before the
+old drops and only when the endpointer has no turn in progress; a
+refused open keeps the working session and backs off in audio; never
+`input_audio_buffer.clear` or `response.cancel` (a wire test); the
+log line carries the numbers ("audio clock reset from 1800.0 s
+(57600000 B, 10.7 % of the 512 MiB cap), threshold 1800.0 s, open 3.2
+ms"). The counter runs on keepalive silence, so the rotation fires
+whether or not anyone talks. Live window (one brain restart by its
+unit with `BRAIN_FIRST_CLAUSE_MIN_S=2.0`, session knob unset,
+`BRAIN_VOICE_STT_MAX_SESSION_S=1800`): the elicit replay on
+bench19-speak (29 B), the first rotation line 30 min in, any sentence
+of Ryan's after it; the acceptance for 30 A is the next morning's first
+word. Next: 30 B (gate reason and abort why in the ledger).
+
 ## Task 29 Part A done (2026-09-11 16:26Z); results 28 and the 26 addendum pushed
 
 Two corrections in results 28 at 16:45Z (b2bfabc, 1c0f2d6): the
