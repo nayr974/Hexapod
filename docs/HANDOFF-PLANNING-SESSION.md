@@ -8,6 +8,22 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:54Z: the MTP=2 arm did not boot.** At the MTP=0 arm's settings
+(hybrid, CTX 131072, GPU_MEM 0.70) the engine fails at init: 4.05 GiB
+of KV is needed for one max-length request and none is left with the
+drafter resident. `--restart unless-stopped` then reloaded 76 GiB six
+times over twelve minutes with the banner saying `mtp=2` and the
+container `Up`; caught by the engine pid changing and the shard counter
+going backwards. Stopped 15:53Z; MTP=0 relaunched 15:54Z with the
+preconditions proved first; the robot's Tier A down since 15:38Z, back
+about 16:02Z. Decision: record the negative, no second arm; a
+like-for-like MTP comparison needs CTX lowered on both sides and is
+docked-time work, if ever. Part C.3's 24.8 tok/s stands alone; the
+recipe's 31 and 37 have no counterpart from this box and the 20 % gap
+is unattributed. The finding in its own right: the recipe's default
+`MTP=2` does not boot on a GB10 at CTX 131072 and GPU_MEM 0.70, and
+retries forever. Section 9 row added.
+
 **15:36Z, correcting the paragraph below: there is no perception daemon
 and never was** (2f98ccc). `perception/` is an empty package at version
 0.0.0, Phase 4 of the plan, unbuilt; `deploy/` holds five units and
