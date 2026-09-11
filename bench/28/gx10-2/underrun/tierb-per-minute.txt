@@ -1,0 +1,21 @@
+# Tier B POST /v1/chat/completions, gx10-2 :8004
+# MINUTE RESOLUTION ONLY -- bracketed between vLLM's timestamped metrics lines.
+# Tier B is not containerised, its access lines carry no timestamps, journald has nothing.
+# utc_minute	count
+2026-09-11T04:30Z	2
+2026-09-11T04:31Z	2
+2026-09-11T04:32Z	1
+2026-09-11T04:33Z	1
+2026-09-11T04:37Z	2
+2026-09-11T04:38Z	2
+2026-09-11T04:39Z	1
+2026-09-11T04:40Z	1
+2026-09-11T04:41Z	1
+2026-09-11T04:42Z	1
+2026-09-11T04:44Z	2
+2026-09-11T04:46Z	1
+2026-09-11T04:47Z	3
+2026-09-11T04:49Z	2
+2026-09-11T04:50Z	2
+2026-09-11T04:51Z	1
+2026-09-11T04:56Z	2
