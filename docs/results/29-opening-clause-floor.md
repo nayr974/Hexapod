@@ -390,3 +390,62 @@ cost nothing. **The harness bound, not the fix, is what made three-of-three
 unreachable** — one more instrument reporting a property of itself as a property of the
 system. Raise `--row-wait` above the longest expected reply before this arm is run
 again.
+
+
+## The flush is an idle-speaker filler, and both open items may be one thing (2026-09-11T21:25Z)
+
+Ryan, 21:28Z: *"is the string parser splitting on apostrophes? I heard a small gap
+between THAT and S in 'THAT'S'."* He was right, and the record has it — run
+`rd7b7413aa25b`, 21:20:14Z:
+
+    idx0  forced    'A woodchuck would chuck all it could chuck if a woodchuck could chuck'
+    idx1  flush     'wood, that'
+    idx2  boundary  "'s the actual answer, and the number people like is about 700 pounds…"
+
+`that` and `'s` in **different clauses** — two TTS requests with a pause between them.
+
+**The standing hypothesis was wrong.** `_END_OK` accepting `'` as a legal cut end was
+the suspect; the apostrophe opens the **next** clause, so the cut landed *after a
+complete word*. Four instances tonight: `wood, that|'s`, `Camera|'s`, `they|'re`,
+`…a moment, I|'ll`.
+
+**Over all 413 clauses since 19:59:58Z, 38 clause pairs continue the same word or
+phrase**, by the emitter of the clause *before* the break:
+
+    flush 24        forced 12        head_end 2        boundary 0
+
+**And the flush does not fire on a stall.** Over 150 trace rows — 115 with no flush,
+35 with exactly one:
+
+    34 flushes with a predecessor, ms from the PREVIOUS clause's END to the flush's request
+    p50 = 0     min = 0     max = 1        all 34 within 1 ms
+    flush median clause text: 4 characters
+
+It fires the instant the speaker goes idle. **That is an idle-speaker filler, not the
+deadlock-breaker it is documented as** (`bench/10/runs/d-paced/BLOCK.md`).
+
+**Unresolved, and deliberately not guessed at:** the only `request_flush` call site is
+`engine.py:1725`, inside `_await_first_clause_hold`, and that loop **breaks on
+`first_audio_sent`** — so it should only ever emit **clause 0**. These flushes are at
+index 1 and later. Either a second path exists (`session.py:661` spawns
+`_flush_cutter_now` as `"voice:flush"`) or the loop's exit does not do what its code
+says. **Tracing it is a separate change with evidence attached; the trigger is not
+being rewritten on a reading of a call site nobody has followed.**
+
+### The risk that governs any future change to the flush
+
+**Production sits at 1.8 % dry gaps against a 7.7 % baseline, and the idle-speaker
+flush may be the reason.** Restricting it to stalls could trade word-splits for
+silence — swapping a defect Ryan can hear for a different defect Ryan can hear, in the
+week he asked for the gaps between clauses to be fixed.
+
+**So if the flush is ever changed, it is measured against 1.8 %, not against its
+docstring.** The fix shipped tonight is the cut-point rule alone: flush, forced and
+head_end may cut only at whitespace after a complete word, never inside one, and an
+apostrophe or `’` is inside a word when a letter follows it.
+
+**This probably also explains the two items left open above** — tiny clauses at 37 % of
+index 1, and `forced`/`flush` producing clause 0 with the floor live. An idle filler
+firing at every clause boundary accounts for both without either being about the floor.
+**Both stay open until the trigger is understood.** It is a mechanism that fits, and
+accepting one of those cost this project four times in a single day.
