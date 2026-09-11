@@ -549,8 +549,17 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   (about 560 ms on the voice engine beside an idle GPU), or the player
   starts with no reserve and runs dry for exactly the decode wait; a
   6-character opening produced an 815 ms silence on Qwen with the
-  drafter off. About 1.5 s of opening audio is the rule, set on the
-  brain's first-emission knob and measured against first audio.
+  drafter off. The cutter could not express the rule: its word floor
+  guards clause marks only and a sentence mark cuts unconditionally
+  (task 10's design), and its first-cut-chars knob is a maximum. Task 28
+  adds a character floor on the sentence-mark path behind a default-off
+  knob (`BRAIN_VOICE_TTS_FIRST_CUT_MIN_CHARS`, about 20 characters or
+  960 ms of audio, which with the 560 ms synthesis floor gives the
+  player its 1.5 s); a short whole reply still flushes at end of stream
+  and the forced cut still fires when no mark arrives. First audio is
+  set by the first clause's synthesis, a flat floor regardless of
+  length, so the floor's cost is about one token of decode; the measured
+  risk is a long opening sentence pushing the cut to the forced limit.
   On the pair (task 26), the engine's `max_model_len` is set from this
   budget, not from the model's context limit: a 32k window holds the
   full turn about six times over in a 6.3 GiB KV pool at 0.75 of memory,
