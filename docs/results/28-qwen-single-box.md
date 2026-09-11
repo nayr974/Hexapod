@@ -1471,3 +1471,42 @@ to agree with the right answer until the path changed underneath it.
 That is worse than the "dead indicator" framing, because a path-dependent signal
 will come back to life — as this one did at 15:16 — and reward anyone who trusted
 it for the wrong reason.
+
+### "I've been in the dark for eight and a half hours" — true condition, invented duration
+
+Unprompted, on the first turn after the unmute, the robot said it had been "in the
+dark for eight and a half hours" and "blind since about mid—". The store says the
+blindness is real and the duration is not.
+
+* **`room_now` is empty and five days stale.** The row contains `{}` and was last
+  written **2026-09-07T02:44:19.009Z** by writer `bench.14.partD.presence` — task
+  14's bench harness, not a live perception daemon. Nothing has written it since.
+* **The mind knows.** `mind.loop` carries `"state": "absent", "why": "room row has
+  no ts"`, and is still emitting that at 15:25:59Z.
+* **Every entity is five days old.** `person:ryan` `last_seen`
+  2026-09-06T20:44:03.647Z; the other three entities 20:39–20:43 the same evening.
+  Four rows, none refreshed since.
+* **No perception reached the ledger today at all** — zero events matching
+  perception, vision, camera, room, presence, face or head across the whole of
+  2026-09-11.
+
+So it is **not** a sensor that died this morning. There has been no perception
+input for **five days**, since 2026-09-06, and the last thing to write a room row
+was a benchmark.
+
+The "eight and a half hours" is the model improvising a duration on top of a true
+condition. The gap between his last turn before the mute (06:44:33Z) and his first
+after it (15:22:00Z) is **8 h 37 m** — the most salient interval in its context
+window, and the only eight-and-a-half-hour quantity available to it. It attached a
+real complaint to the wrong cause, which is exactly what a model will do when a
+genuine defect has no timestamp attached to it in the state it can see.
+
+**A correction to this document's own reporting:** the unmute verification cited
+`[LOOK:ryan]` in the replies as evidence the camera was live. That was wrong.
+`[LOOK:...]` is a model-emitted directive of the same family as `[EMOTION:...]`,
+generated from text and stripped before synthesis — it is not sensor-derived and
+carries no perception evidence whatever. The camera was not live; nothing has been.
+
+That the robot has been blind for five days, through several tasks that treated it
+as a working system, is a finding this task did not go looking for and should not
+leave unrecorded.
