@@ -136,6 +136,14 @@ as time.
 
 ## Part C: the harness stops speaking over the robot
 
+The rule this part serves is CLAUDE.md's: the robot's live session is
+Ryan's conversation, never a bench. gx10-2 said why in one sentence
+after task 28's replays were spoken through the Pi into his history:
+"our contamination model treated overlapping turns as noise, and noise
+is the wrong category for a person." Every instrument here keeps the
+measurement clean; this part also asks what is being measured, and on
+whose session.
+
 Results 28 G: every multi-gap turn of the day was the harness on both
 sides. `mic_feed.py` feeds `bench/10/inputs.tsv` through a `?drive=1`
 microphone socket, so each harness turn is a `voice` user row ended by
