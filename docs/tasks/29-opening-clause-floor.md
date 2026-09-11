@@ -143,6 +143,12 @@ after task 28's replays were spoken through the Pi into his history:
 is the wrong category for a person." Every instrument here keeps the
 measurement clean; this part also asks what is being measured, and on
 whose session.
+Task 19's `speak_trace.py` already had the property: its default
+session is `bench19-speak`, it is its own speaker, and `--no-pi` keeps
+the robot out of it. The replay driver written in task 28 drove
+`reachy` instead. The safe pattern existed in the repo and the new tool
+did not inherit it; the `bench/tools/` move in item 3 is where the
+pattern becomes the default for every instrument.
 
 Results 28 G: every multi-gap turn of the day was the harness on both
 sides. `mic_feed.py` feeds `bench/10/inputs.tsv` through a `?drive=1`

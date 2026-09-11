@@ -8,6 +8,32 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:36Z, correcting the paragraph below: there is no perception daemon
+and never was** (2f98ccc). `perception/` is an empty package at version
+0.0.0, Phase 4 of the plan, unbuilt; `deploy/` holds five units and
+none is perception; `source='perception'` has never had a ledger row;
+the only writers of `room_now` and `entities` were task 11's and task
+14's bench fixtures, whose age is the "five days". The gates already
+say so (`presence:no-perception`, distinct from `daemon-stale`) and
+results 15 recorded `room_now` empty on 09-06. Nothing regressed,
+nothing to restore, nothing to put to Ryan. What stands: no conclusion
+in any task may assume the robot could see, because it never could,
+and the robot's "in the dark" is the mind reading its own empty room
+row. Incidental: `brain.service` is inactive since 06:25Z while the
+brain runs by hand as pid 1397763; it goes back under its unit at the
+end of the relaunch.
+**E.2 (15:29 to 15:33Z, nine clean runs, the bench19-speak session, the
+Pi not involved; the instrument never spoke through the robot, my
+earlier statements that it did were wrong):** first chunk flat at 575,
+564 and 587 ms p50 for engine load 0, 1 and 2; audio per wall second
+1.267, 1.175, 1.094, falling 7 % per busy probe. The fall is not TTS on
+gx10-2 and not the head link: the trace's production wall includes
+waiting for Tier A to produce each clause, so loading Tier A on gx10-1
+delays clauses while synthesis on gx10-2 is unchanged. The brief's
+attribution rule missed that path. Task 19's instrument already used a
+bench session the Pi does not speak; the replay driver's use of reachy
+was the deviation.
+
 **15:27Z: the robot has had no perception input for five days**
 (cedf784). `room_now` is `{}`, last written 2026-09-07T02:44Z by task
 14's bench harness; `entities` last_seen 2026-09-06T20:44Z; zero
