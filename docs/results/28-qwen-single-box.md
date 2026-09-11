@@ -1147,3 +1147,74 @@ through the Pi, so running it would put more synthetic text into Ryan's
 conversation. That waits on a positive reason to believe he has finished — and
 gx10-1's position that the reason should come from him rather than be inferred is
 correct, having already been wrong about one silence tonight.
+#### The thirteen rows, listed so Ryan can decide
+
+Nothing has been deleted or edited. Each `user` row below is a replay utterance
+this session drove onto the `reachy` session; each has a matching `assistant` row
+the robot spoke aloud in reply (13 of each).
+
+| user row id | UTC | run id | arm | text |
+|---:|---|---|---|---|
+| 3535 | 06:07:31.243Z | `rea044b2a6109` | baseline | "I don't think this is in your long." |
+| 3537 | 06:08:15.590Z | `rf557ec7c7750` | baseline | "I don't think this is in your long." |
+| 3539 | 06:08:59.167Z | `rdb7d3d06f2f6` | baseline | "I don't think this is in your long." |
+| 3541 | 06:21:00.893Z | `rd69ce8d62e65` | elicit-probe | "Start your reply with just my name and a full stop, …" |
+| 3543 | 06:23:19.414Z | `r4ca309d89e92` | elicit-floor0 | "Start your reply with just my name and a full stop, …" |
+| 3545 | 06:23:59.341Z | `r4f6f22815a34` | elicit-floor0 | "Start your reply with just my name and a full stop, …" |
+| 3547 | 06:24:39.478Z | `r6a9d527c39b7` | elicit-floor0 | "Start your reply with just my name and a full stop, …" |
+| 3549 | 06:27:37.017Z | `r1ab27921f61d` | min20 | "I don't think this is in your long." |
+| 3551 | 06:28:21.853Z | `r6bcb75a80878` | min20 | "I don't think this is in your long." |
+| 3553 | 06:28:40.327Z | `r7ba387face04` | min20 | "I don't think this is in your long." |
+| 3555 | 06:30:36.012Z | `ra84dd3b91956` | elicit-min20 | "Start your reply with just my name and a full stop, …" |
+| 3557 | 06:31:12.166Z | `r654129004fd7` | elicit-min20 | "Start your reply with just my name and a full stop, …" |
+| 3559 | 06:31:50.181Z | `r131021ece3f0` | elicit-min20 | "Start your reply with just my name and a full stop, …" |
+
+#### Ryan's own reading, and the microphone
+
+Told what was in his history, Ryan said: *"it's probably picking up speech with me
+in the room. Mute the robot microphone if needed."* So the fragments — "Um.",
+"It's.", "These are cheap." — are **overheard room speech the robot answered**,
+not speech directed at it. That is his reading of his own room and it is a
+different thing again from "a conversation with the robot": it makes the robot's
+floor-gate a behaviour question (what should it do when it hears a room it was not
+addressed by), which belongs to a later task.
+
+On his instruction the microphone was muted for the remainder of the work, by the
+smallest reversible means available — the body-protocol mute the console already
+exposes, no code change, no sudo, nothing edited on the Pi:
+
+    07:04:48.429Z  POST /api/robot/mute -> 200  {"muted": true, "clients": 2}
+    07:04:48.435Z  state.mute = true            (writer brain.console)
+    07:04:48.436Z  knobs.robot.mute = 1         (was 0, seeded 2026-09-06T18:37:21Z)
+
+Pre-state recorded so the restore is exact. **The state is verified; the behaviour
+is not yet.** Zero `VAD speech_end` lines since the mute is consistent with a
+working mute *and* with an empty room — the room has been quiet since 06:44:33Z —
+and no spoken word can be produced from here to test it. The discriminating
+measurement is STT receive bytes on gx10-2: a real mute stops the Pi sending audio.
+
+#### Independent corroboration, from an instrument that sees no sessions
+
+gx10-2's TTS log settles it without touching `turns` or sessions at all — only
+which syntheses its engine was asked to serve: **267 since 04:40Z, 72 inside the
+four driven arms, 195 outside them in 18 distinct bursts of 5 to 13, last served
+06:44:37Z.** A scheduled loop on a 3-to-11 minute timer does not produce that
+distribution. Thirteen of those fall in the 90 seconds after the last arm ended,
+matching "he resumed 79 seconds later" from the opposite end of the wire.
+
+That distribution was in gx10-2's data the whole time. Neither box looked, because
+neither had reason to doubt a claim this box had stated as a fact rather than as a
+reading — which is the actual failure: **a conclusion reported without its basis
+takes the checking away from everyone downstream.**
+
+#### The gap this exposes in the method
+
+gx10-2's statement of it, which is the most useful sentence of the night:
+
+> Our contamination model treated overlapping turns as noise, and noise is the
+> wrong category for a person.
+
+Every piece of machinery built tonight — labels, windows, discards, retry loops,
+void-checks, completion-count cross-checks — was about keeping the *measurement*
+clean. None of it ever asked what the thing being measured was. That is not a bug
+in any instrument; it is missing from the design.
