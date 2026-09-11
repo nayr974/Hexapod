@@ -43,6 +43,18 @@ post-`parse_tags`, audio from `bytes / (24000 × 2) × 1000`):
 | clauses 1+ only | 675 | 665.6 | 60.478 | −930.0 | 887.5 | 1–196 |
 | all clauses | 833 | 697.8 | 60.146 | −913.9 | 840.0 | 1–196 |
 
+**These coefficients are fitted on data that predates the tag fix and are biased in
+a known direction (noted 2026-09-11T19:35Z).** If tag text is spoken, it adds audio
+without adding recorded characters, so `a` and `b` are inflated, the fit
+**over-predicts** audio per character, and a floor inverted from it **under-asks**.
+Decontaminating raises the requirement rather than lowering it, so the 37-character
+floor errs safe under both fits — but it is "correct by construction given a biased
+fit", not "given the fit". The 178 ms clause-0 intercept difference may itself be
+partly the defect rather than prosody, since clause 0 is where `[EMOTION:…]` appears
+and clauses 1+ are mostly where tags are not. gx10-2's six clause-0 outliers split
++2.82 sd (tag-bearing, n=4) against +1.61 sd (clean, n=2). **Refit with tag-bearing
+clauses excluded before quoting these again.**
+
 **`audio_ms = a + b × stripped_chars` explains every per-character figure recorded
 in results 28 as evidence of a varying rate:**
 
@@ -125,7 +137,7 @@ floor actually guarantees, two of three.**
 |---|---|---|---|
 | raw model text | `first_clause_chars` | engine | 114 / 68 / 82 |
 | after `parse_tags` | `first_clause_spoken_chars` | engine | 94 / 48 / 63 |
-| **what the speaker received** | `tts_trace` clause 0 | **speaker** | 39 / 67 / **15** |
+| **what the speaker received** | `tts_trace` clause 0 — **a count, no text** | **speaker** | 39 / 67 / **15** |
 
 The tag criterion reads **row 2**. The floor's guarantee lives in **row 3**. Today
 closed the gap between rows 1 and 2 and left the gap between 2 and 3 — *the same
@@ -154,22 +166,65 @@ gx10-2 asked for it to be recorded this way.
 
 Run 3's reply is `"Ryan. [EMOTION:focused] Eighteen. Rather than describe the hole a
 nineteenth way…"`. Stripped, the first boundary at or above 37 falls after
-*"…a nineteenth way."* at ~63 characters. The speaker got `"Ryan. Eighteen."` — 15.
+*"…a nineteenth way."* at ~63 characters. The speaker's row records **15**, and that is all it records (corrected 2026-09-11T19:35Z — see *What the row cannot say*).
 
-The likely route is a **flush**. `_flush_cutter` exists to break a documented
-deadlock (`bench/10/runs/d-paced/BLOCK.md`) and emits *"what the cutter is holding"*
-through `ClauseCutter.flush()`, which by fd29951's rule bypasses the floor so that a
-short whole reply is never swallowed. A flush firing as request 1 aborts emits the
-buffer as it stands. **Not confirmed** — it is the mechanism that fits, and the
-alternative routes have not been eliminated.
+**The route is not established.** A **flush** was the first candidate: `_flush_cutter`
+exists to break a documented deadlock (`bench/10/runs/d-paced/BLOCK.md`) and emits
+*"what the cutter is holding"* through `ClauseCutter.flush()`, which by fd29951's rule
+bypasses the floor so that a short whole reply is never swallowed. Replay did not
+support it, and a **forced** cut was recorded here as the answer — **that was also
+replay, and it is retracted.** No stored row names the emitter; see below.
 
 **It did not underrun, and that is the trap rather than the reassurance.** 15
 characters bought 3,120 ms because the affine fixed term is 698 ms. Run 3 passes
 both stated criteria *for a reason neither criterion tests* — the same shape as the
 2,000 ms bar, one layer further in. gx10-2 notes the 3,120 ms is identical to the
 value of `elicit-engine-only` run 2's 15-character clause 0: two arms, two replies,
-same stripped length, same audio, which says the 15 is a real 15 and not a
-mis-recorded count.
+same recorded length, same audio. That is a real fingerprint and it says the two arms
+were handed the **same string** — but not **which** string, which is the whole
+difficulty. It generalises: equal length plus equal audio implies equal text, so a
+malformed opener can be spotted from the duration series alone, with no text at all.
+
+### What the row cannot say
+
+**`tts_trace` records `chars` and never the clause text.** Checked over all **446**
+stored rows, 2026-09-07T10:18Z to 2026-09-11T19:16Z: there is no clause text in the
+ledger at any point in its history. Row 3 of the table above — the row this document
+calls the one that matters — is a **count**.
+
+Two readings of run 3's clause 0 are therefore indistinguishable in the record,
+because they are the same length:
+
+| candidate | chars | requires |
+|---|---:|---|
+| `"Ryan. Eighteen."` | **15** | a cut at 15 in defiance of the 37 floor |
+| `"Ryan. [EMOTION:"` | **15** | a tag split across deltas, so `parse_tags` cannot match it |
+
+Replay favours the second, and gx10-2's fingerprint shows both 15-character arms were
+handed the same string — but replay feeds *raw* text to the cutter while the live
+session cutter receives *post-`parse_tags`* text, so the replay is not the live path
+and cannot settle it. **The tag-fragment reading is the leading hypothesis and is not
+confirmed.**
+
+**`emit_reason` has never been written.** Zero of the 446 rows carry the key,
+including one written at 19:16:38Z by the running brain — the field is in the tree
+and the brain has not been restarted since it landed. Any table in this document
+promising an emitter column describes an instrument, not data.
+
+**What the counts alone do confirm:** clauses of ≤3 characters are endemic and not
+new — 9.24 % of today's 898 clauses, 12.37 % on 09-07, 9.87 % on 09-10, across 250
+runs. At the affine fixed term of ~698 ms each one spends most of a second of engine
+round-trip on almost no speech. It is **not** a fingerprint for the tag defect:
+`rdb7681b7175f`, scored clean, has one.
+
+**The instrument is fixed before the question is re-asked** — a bounded `text` field
+on the clause row, set from the same string `chars` is counted from, so the two can
+never disagree. Prevalence is an estimate until the first post-restart rows carry it.
+
+**This is the day's own rule landing on the day's own work.** Every correction today
+moved the check one layer closer to the speaker and stopped at the last layer that
+was *instrumented*, which is the same stopping rule that produced each of the four
+errors it corrected.
 
 ### What is fixed and what is not
 

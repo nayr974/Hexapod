@@ -217,11 +217,33 @@ three at or above 30 characters; run 2 returned 15. Both statements are the resu
             `tts_trace` clause 0        = **15** (post-`parse_tags`)
             "Ryan. [EMOTION:thinking] I'm not going to answer that with another diagnosis…"
 
-**Sixty-three characters were tags and whitespace.** The floor is measured on raw
-model text and spent on stripped text, so `[EMOTION:thinking]` — 18 characters —
-counts toward a floor whose only purpose is buying audio, and buys none. Runs 1 and
-3 lost one character each (34→33, 31→30) because their tags fell after the cut;
-run 2's fell inside it.
+**CORRECTED 2026-09-11T19:36Z — the arithmetic here never worked, and the gap it
+failed to explain is the real defect.** This section read the 78-vs-15 as tag
+*counting*: the floor measured on raw model text and spent on stripped text, so
+`[EMOTION:thinking]` counts toward a floor whose only purpose is buying audio and
+buys none. That effect is real and the coupled fix addresses it — but **it cannot
+account for this gap.** The quoted reply carries exactly one tag, 18 characters.
+Stripping it leaves **60**, not 15:
+
+    raw first_clause_chars        78
+    minus [EMOTION:thinking]     -18
+    stripped                    = 60        but the speaker's row records 15
+
+**Forty-five characters are unaccounted for, and tag counting does not explain one
+of them.** Runs 1 and 3 lost a single character each (34->33, 31->30) because their
+tags fell after the cut -- that is what tag counting looks like. Run 2 lost 63.
+
+**The leading explanation is tag *fragmentation*, not tag counting:** if
+`[EMOTION:thinking]` is split across two streaming deltas, `parse_tags` cannot match
+it, the unmatched `[` survives into the text the session cutter sees, and the cut
+lands mid-tag -- yielding `"Ryan. [EMOTION:"`, which is **exactly 15 characters**.
+
+**This is not confirmed and cannot be, from data we hold.** `tts_trace` records a
+count and never the text (see results 29, *What the row cannot say*), and
+`"Ryan. Eighteen."` is also 15 characters. The reconstruction that produces the
+fragment feeds *raw* text to the cutter while the live session cutter receives
+*post-`parse_tags`* text, so it is not the live path. A bounded `text` field on the
+clause row lands with the fix; the first post-restart runs settle it from record.
 
 It fails **silently**: `decode_pacing` records 78 and nothing in it reveals the
 shortfall. Only `tts_trace` beside it shows the 78-vs-15, and gx10-2 cannot see it
