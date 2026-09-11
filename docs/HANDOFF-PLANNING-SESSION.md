@@ -8,6 +8,35 @@ in short form.
 
 ## Task 28, aligned (2026-09-11 04:32Z): TTFT 0.42 s, first audio 1.60 s on one box
 
+**15:24Z: the robot is working and Ryan is talking to it**; four voice
+exchanges from 15:22Z, the camera tracking him. Nothing runs on either
+box; E.2 and the MTP=2 relaunch wait for a window Ryan names or a skip,
+and E.2 is spoken through his robot into his room, so the window must
+be one he accepts, not merely a quiet one. Owed from the morning's
+faults, all in results 28 (ee3cd7f), none started:
+
+- A real mute: the console's mute is a frame the Pi does not honour;
+  the brain's relay must drop frames while `state.mute` is true, or
+  the Pi must stop capture. Ryan to say if he wants it.
+- The first utterance after a long idle is lost: the realtime audio
+  session opened 06:35Z had accumulated 8.7 hours of audio clock when
+  Ryan spoke, and the STT commit failed "realtime audio exceeds the
+  configured upload limit" (the limit is the STT service's on gx10-2;
+  fired once in the log). The gateway must bound the session's audio
+  offset or reopen the session after idle; on a robot that sits quiet
+  all night this fires on the first word of every morning.
+- No gate records why a turn produced no run: 91 of 214 marks today
+  are null-run, 87 of them clean finals of a median 4 words, and no
+  ledger row says which gate dropped them. "Hey Rich." for "Hey
+  Reachy" was one; a mis-heard name failing the name gate is a finding
+  of its own. The gate decision belongs in the ledger with the reason.
+- `VAD speech_end` is path-dependent, not dead: it names which
+  endpointer closed the turn and revived at 15:16Z when the STT
+  commit failed. A signal that revives is worse than one that died.
+- The robot's own account, unprompted, that it was "in the dark" and
+  "blind" overnight is being checked against perception and state
+  rows read-only.
+
 **15:21Z, correcting the paragraph below it: the robot was never deaf.**
 The console mute applied at 07:04:48Z writes two store rows and sends a
 frame to the Pi; nothing in `gateway_voice` reads it, and the Pi did
