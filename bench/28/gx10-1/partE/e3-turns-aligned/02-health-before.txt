@@ -1,0 +1,4 @@
+mind.enabled: True
+mind.counters: {"aborted_for_voice": 0, "absent": 271, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 271, "unreachable": 0}
+mind.hold: {"aborted": 3, "aborted_by": {"gateway:warm": 3}, "active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {"gateway:mind.intent": 1, "mind_appraise": 8, "mind_residents:intents": 8}, "held_count": 17, "held_s": null, "holds": 21, "last_hold_s": 7.777, "last_release": "audio.end", "max_s": 300.0, "reason": "", "release_waiters": 0, "releases": 21, "since": null, "since_ts": null, "total_hold_s": 79.161}
+mind.last_tick: {"at": "2026-09-11T04:25:24.436Z", "state": "absent"}

@@ -1,0 +1,4 @@
+mind.enabled: True
+mind.counters: {"aborted_for_voice": 0, "absent": 12, "acts": 0, "appraised": 0, "contract_failures": 0, "deduped": 0, "held": 0, "proposals_consumed": 0, "proposals_declined": 0, "proposals_delivered": 0, "proposals_made": 0, "ticks": 12, "unreachable": 0}
+mind.hold: {"aborted": 0, "aborted_by": {}, "active": false, "enabled": true, "expiries": 0, "held": false, "held_by": {}, "held_count": 0, "held_s": null, "holds": 0, "last_hold_s": null, "last_release": "", "max_s": 300.0, "reason": "", "release_waiters": 0, "releases": 0, "since": null, "since_ts": null, "total_hold_s": 0.0}
+mind.last_tick: {"at": "2026-09-11T02:47:19.139Z", "state": "absent"}

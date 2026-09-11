@@ -1,0 +1,2 @@
+E.1 START 2026-09-11T02:47:27Z  cache hits=1600 queries=16889
+E.1 STOP  2026-09-11T02:52:54Z  cache hits=259200 (+257600) queries=288236 (+271347)

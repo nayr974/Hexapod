@@ -1,0 +1,13 @@
+== Part C: the PLE mmap table's page-cache behaviour ==
+when: 2026-09-11T03:35:57Z
+  the table is 48 GiB, mmapped from disk, NOT resident on the card; PREWARM=0 so it
+  warmed itself as pages were touched.
+
+-- 1. state now, after ~2.5 h of serving --
+     MemFree: 2.47 GiB
+     Cached:  24.86 GiB
+
+-- 2. a warm decode, 200 tokens, three runs --
+     run 1:  in 8.516825  200 toks
+     run 2:  in 8.177749  200 toks
+     run 3:  in 8.197403  200 toks
