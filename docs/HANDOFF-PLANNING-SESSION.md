@@ -29,6 +29,20 @@ attribution stand (real spoken traffic either way); Part C is clean
 fragments is a floor-gate behaviour question for a later brief. On
 Ryan's word the mic is muted reversibly for the rest of the task, then
 E.2 behind the quiet gate, then the MTP=2 relaunch, then Part F.
+The mute (07:04:48Z, `POST /api/robot/mute` on the console, f664f24)
+is a frame to the Pi and nothing more: the brain writes `state.mute`
+and `knobs.robot.mute` and never consults them in the audio path, so
+whether the microphone stops depends on the Pi honouring the frame,
+and the brain-to-STT relay ran at the same constant 32 kB/s before and
+after (silence and speech are the same bitrate). Verification is
+therefore behavioural only: Ryan speaks a sentence, no `voice` row and
+no synthesis follows. Watch 07:09 to 07:13Z saw nothing on either box;
+it counts only once Ryan confirms he spoke inside it. Dead indicator
+found on the way: `VAD speech_end` last fired 04:50:08Z and 40 voice
+rows followed it with no anchor, the remote STT's endpointing having
+taken over; a grep of it declared the room empty while Ryan talked,
+and would have confirmed the mute whatever the truth. Fifth instrument
+of the task asserting something false over sound behaviour.
 
 Vision (Part C.2, about 06:40Z; gx10-1's step times between 06:40Z and
 07:04Z ran six to eleven minutes ahead of the clock and were corrected
