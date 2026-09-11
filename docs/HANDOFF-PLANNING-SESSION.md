@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:15Z: task 30 C and the cut-point rule are live; the flush is one run cutting another's buffer
+
+7d76e2b, brain PID 2004227 since 22:15:06Z, 3,093 tests. Part C as
+built: a per-session queue bounded at two with the head never
+displaced (a third evicts the second); the barge judged on the
+observer's run, since the run the Pi aborts is usually the acked one,
+not the audible one; the speaking reply keeps task 21's cut/cancelled
+classifier (a deviation from the brief's "cancelled", accepted); queued
+runs dropped with `cancelled` and a `barge` row. Recorded, not fixed:
+a reply that has finished streaming and is only draining is queued
+behind rather than barged, because the gateway sees a barge only when
+`chat.abort` finds a live run (closing it needs a reason on the wire
+from the Pi); `_run_queue` swallows its own CancelledError. The flush
+mystery solved: `engine.py:1725` is the only live call site and its
+loop exits as written, but `progress` is the session's, whose flush
+hook belongs to whichever socket is speaking, so run n+1's hold loop
+flushes reply n's cutter at index 1, 2, 3, and fires every 0.25 s poll
+because n+1's `unspoken` is 0 until its socket attaches (`0 >= 0`).
+Fix after the overlap check, behind a knob defaulting to today's
+behaviour (the hold loop flushes only its own run's cutter, and only
+once unspoken audio exists), measured on bench then in production
+against the 1.8 % gap rate; if gaps rise it stays off and the idle
+filler is recorded as load-bearing. Live overlap check running.
+
 ## 21:32Z: Ryan heard "that" and "'s" split; the flush, forced and head_end cuts land mid-word
 
 Ryan, 21:28Z: "is the string parser splitting on apostrophes? I heard
