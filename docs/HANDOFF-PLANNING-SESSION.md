@@ -43,12 +43,22 @@ measured). The replay of Ryan's utterance did not reproduce the gap
 because the model opened with 28 to 31 characters, not "Ryan."; the
 evidence for the floor is observational: over all 80 turns today, 46 %
 of openers under 20 characters had a dry gap against 9 % of longer ones.
-A second, worse class exists and is open: mid-reply starvation with
+A second, worse class is confirmed (06:25Z): mid-reply starvation with
 several gaps and up to 20 s of dead air on turns with 44-to-51-character
-openers, untouched by the floor; the one hypothesis on record is
-overlapping runs (the worst come in pairs seconds apart). Arms in
-progress: an elicited short-opener prompt at floor 0 and 20, the floor's
+openers, untouched by the floor. Of 81 traces, 6 of 6 multi-gap turns
+overlap another spoken run on the one TTS engine (three mutual pairs,
+seconds apart) against 6.8 % of gap-free turns. The two classes are
+cleanly separated: class 1 is the cutter's floor; class 2 is the brain
+admitting two spoken runs at once and belongs to its admission rules
+(one voice at a time per output; an ambient speak waits or yields, a
+user turn barges in and cancels rather than overlaps). gx10-1 is reading
+the trigger of each pair from the store (user turn, ambient speak,
+barge-in re-delivery, or the harness) read-only, no code tonight; the
+admission rule becomes its own brief. Recorded in 6.1. Arms in progress:
+an elicited short-opener prompt at floor 0 and 20, the floor's
 first-audio cost, then the floor stays on for the ambient population.
+The `elicit-floor0` arm is driving since 06:23Z (PID 1361517 on gx10-1;
+its output is piped through tail, so nothing shows until it exits).
 The `cached_tokens` column is null on this image; the engine's counters
 show 93.6 % hits. The robot stays on Qwen (gx10-1: Qwen MTP off, the brain;
 gx10-2: Tier B, TTS, STT on the fabric). Remaining: the one underrun

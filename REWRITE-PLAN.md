@@ -560,6 +560,19 @@ source line, dated reason and port note in `docs/rules/brain-core.md`
   set by the first clause's synthesis, a flat floor regardless of
   length, so the floor's cost is about one token of decode; the measured
   risk is a long opening sentence pushing the cut to the forced limit.
+  The second underrun class is not the cutter's (task 28, 2026-09-11
+  06:25Z): of 81 traced turns, every one of the six with several mid-reply
+  gaps (up to 20 s of dead air) overlapped another spoken run on the same
+  voice engine, three mutual pairs seconds apart, against 6.8 % of the
+  gap-free turns; the openers were 44 to 51 characters, so the floor does
+  not touch them. The rule that is missing is one voice at a time per
+  output: a spoken run is not started while another is speaking on that
+  output; an ambient speak waits or is dropped by the yield rule; a user
+  turn barges in and cancels the previous run properly instead of
+  overlapping it. Which trigger produces the pairs (a user utterance, a
+  proactive speak, a barge-in re-delivery, or the harness) is being read
+  from the store, and the admission rule is its own brief; it belongs to
+  the brain's admission, not the voice gateway's cutter.
   On the pair (task 26), the engine's `max_model_len` is set from this
   budget, not from the model's context limit: a 32k window holds the
   full turn about six times over in a 6.3 GiB KV pool at 0.75 of memory,
