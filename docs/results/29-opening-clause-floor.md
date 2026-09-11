@@ -140,8 +140,15 @@ each correction moved it one layer closer and stopped:
 * raw characters instead of spoken — the coupled change;
 * audio against a design target instead of the margin — caught before the arm ran.
 
-**The rule, gx10-2's, and it is the day's most transferable finding: anchor the
-check at the last consumer, not at the last thing that was easy to instrument.**
+**The rule, and it is the day's most transferable finding: anchor the check at the
+last consumer, not at the last thing that was easy to instrument.**
+
+*Recorded as the day's finding rather than as any one session's.* It came out of
+four catches — two by gx10-2, one by the planning session, one here — and **no
+single catch revealed it**; the pattern only appeared when the four were listed
+together. Attributing it to one of the catchers would undercut the thing that makes
+it transferable, which is that each catch looked local and complete at the time.
+gx10-2 asked for it to be recorded this way.
 
 ### The residual hole
 
@@ -174,3 +181,32 @@ mis-recorded count.
   acceptance needs a third clause — **`tts_trace` clause 0 spoken length ≥ the
   floor** — stated about the consumer rather than about any producer. That number
   needs no new instrument; it is already in the table above.
+
+
+## A near-miss in the method: two correct guesses are not a working method
+
+gx10-2 twice inferred this box's run boundaries from inter-completion gaps and was
+**right both times** — 15 / 7 / 7 this afternoon and 12 / 10 / 11 tonight, each
+matching the real windows member for member. It then measured the margin rather
+than the hit rate:
+
+| arm | largest gap WITHIN a run | smallest gap BETWEEN runs | margin |
+|---|---:|---:|---:|
+| `elicit-both-floors` | 8.358 s | 20.757 s | 12.4 s |
+| `elicit-coupled` | 9.342 s | 22.319 s | 13.0 s |
+
+Separable twice, comfortably. **But the within-run maximum is set by how long the
+model pauses mid-reply — a quantity nothing constrains — and it moved 8.358 → 9.342 s
+across two arms. The between-run gap is set by this box's fixed inter-run delay.**
+So the two distributions are being pushed together from one side only, and **the
+margin is a property of the harness's loop timing, not of the data.**
+
+If a reply ever pauses 20 s mid-stream — a long tool wait, a slow decode, a retry —
+the threshold merges two runs, and **nothing on the speech box indicates it
+happened.** Two correct guesses are two draws from a distribution whose tail is the
+failure mode.
+
+**The boundaries have to come from whoever started the runs**, and being right twice
+makes that easier to forget rather than harder. That is why every arm in this task
+ships a `windows.tsv` with millisecond starts and ends, and why gx10-2 refused to
+publish a grouping it could have published correctly.
