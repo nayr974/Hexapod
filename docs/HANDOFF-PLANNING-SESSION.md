@@ -25,9 +25,20 @@ not designed on 143 barges of unknown provenance: gx10-1 builds the
 field first (what was heard beside `why`: the nearest STT final or
 partial, its text, length, socket and lead time, and whether and how
 far the robot's audio was playing), one restart, then one live day,
-then 30 C. Ryan asked whether the barges were deliberate. If not, the
-Pi's barge rules are cutting most replies on room speech, a bigger
-behaviour question than the queue.
+then 30 C. Ryan, 21:05Z: "The robot was overhearing me on a phone call to
+somebody else, so yes the barge-in was intentional in that I was
+speaking without waiting for it to speak." So the robot answered a
+phone call it was not part of for 26 minutes (187 turns, 44 replies
+spoken into it) and was cut off by the call continuing. The gate line
+on every one, `presence:no-perception rest:awake floor:solo`, is the
+designed fail-open: with no perception the floor gate's solo bypass
+treats every utterance as addressed. That is the behaviour question,
+its own brief, options put to Ryan: a name gate whenever perception
+is absent; a back-off when one voice keeps talking through the
+robot's replies (N barges in M seconds, quiet until named or a
+pause); the Tier B appraiser's `addressed` judgement on the
+transcript; or perception, which is Phase 4. 30 C's queue stands for
+genuine collisions after one live day with the heard-text field.
 
 ## Task 29 (2026-09-11 20:50Z): production confirms the fix; the alarms were the rig
 
