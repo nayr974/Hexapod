@@ -311,14 +311,46 @@ DEFAULT_FIRST_CLAUSE_MIN_S = 0.0
 #: `BRAIN_PACING_CHARS_PER_S` is retired FROM THIS PATH (it still sizes the
 #: burst loop's unspoken buffer, `SpeechProgress.unspoken_seconds`, and is
 #: still on the `decode_pacing` row).
+#:
+#: **PROVENANCE, and when these three stop being true.** They are ONE DAY'S
+#: FIT -- 2026-09-11, 833 clauses -- ON ONE MODEL AND ONE TTS ENGINE. They are
+#: a measurement of how many milliseconds of audio one spoken character buys
+#: from *that* voice saying *that* model's prose, not a property of speech, and
+#: they MUST BE RE-FITTED WHENEVER EITHER CHANGES: a different Tier A model or
+#: a prompt change that moves the reply template (which moves the character
+#: distribution `a` is estimated from), or a different TTS engine, build,
+#: voice, seed, `instruct` string or sample rate (which move `b`, the speaking
+#: rate, and `a`, the lead-in and trailing pause). Until they are re-fitted
+#: after such a change the floor is converting with somebody else's numbers,
+#: which is the failure mode task 28 shipped in a different spelling.
+#:
+#: The command, read-only against the live store::
+#:
+#:     uv run python bench/30/gx10-1/refit_clause_audio.py
+#:
+#: It prints `a`, `b`, the residual percentiles and `n` for clause 0 and for
+#: all clauses separately -- two populations, because the opening pays a
+#: lead-in the later clauses do not -- and its `--help` states what
+#: invalidates a fit. Replace all three constants together, from ONE
+#: population (all clauses, as here), and record the date, the count, and the
+#: model and engine it was taken on.
 DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED = 697.80
-#: Results 29, fitted 2026-09-11 over 833 clauses: `b`, the marginal cost of
-#: one SPOKEN character. `chars_per_s = 15.0` claimed 66.7 ms/char with no
+#: Results 29, fitted 2026-09-11 over 833 clauses on one model and one TTS
+#: engine -- same fit, same provenance, same re-fit rule and same command as
+#: `DEFAULT_FIRST_CLAUSE_AUDIO_MS_FIXED` above, and the three are replaced
+#: together or not at all.
+#:
+#: `b`, the marginal cost of one SPOKEN character. `chars_per_s = 15.0` claimed 66.7 ms/char with no
 #: fixed term at all, which is why the old floor and the raw-character count
 #: cancelled: the floor under-bought and the count over-measured.
 DEFAULT_FIRST_CLAUSE_AUDIO_MS_PER_CHAR = 60.146
-#: Results 29, fitted 2026-09-11 over 833 clauses: the p5 residual, and the
-#: reason the floor is derived from the fit's LOWER BOUND rather than its mean.
+#: Results 29, fitted 2026-09-11 over 833 clauses on one model and one TTS
+#: engine -- same fit and same provenance as the two above; re-fit all three
+#: together with `bench/30/gx10-1/refit_clause_audio.py` when the model or the
+#: engine changes.
+#:
+#: The p5 residual, and the reason the floor is derived from the fit's
+#: LOWER BOUND rather than its mean.
 #: A floor sized on `a + b*n` buys the clause its EXPECTED audio, and one
 #: clause in twenty comes back 913.9 ms shorter than that -- so half the time
 #: the floor is not a floor. `a + p5` is the pessimistic lead-in, and a floor

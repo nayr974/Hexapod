@@ -73,11 +73,15 @@ from .stt import (
     SttStream,
 )
 from .tts import (
+    EMIT_CLIENT,
+    EMIT_END_OF_STREAM,
+    EMIT_FLUSH,
     ClauseCutter,
     TtsEngine,
     TtsError,
     TtsTrace,
     current_trace,
+    emit_reason_of,
     pause_ms_for,
     safe_release,
     shape_text,
@@ -125,12 +129,19 @@ def _dropped(outcome: Any) -> bool:
 class _TtsItem:
     """One accepted `tts` clause on its way through the sequential queue."""
 
-    __slots__ = ("text", "instruct", "pause_ms")
+    __slots__ = ("text", "instruct", "pause_ms", "emit_reason")
 
-    def __init__(self, text: str, instruct: str | None, pause_ms: int) -> None:
+    def __init__(
+        self, text: str, instruct: str | None, pause_ms: int, emit_reason: str = EMIT_CLIENT
+    ) -> None:
         self.text = text
         self.instruct = instruct
         self.pause_ms = pause_ms
+        #: Task 31: which call of the cutter emitted this clause. It rides the
+        #: queue because the queue is where the emit decision and the trace
+        #: row are furthest apart: `_speak` opens the clause's trace entry,
+        #: and by then the cut is several `await`s in the past.
+        self.emit_reason = emit_reason
 
 
 class VoiceSession:
@@ -575,16 +586,34 @@ class VoiceSession:
         Synchronous and non-blocking: it returns whether there was anything to
         release and leaves the synthesis to a task, because the caller is the
         run engine's drive loop.
+
+        **Task 31: mid-stream, the floor still applies.** `flush()` emits what
+        is held whole, which is how fd29951's rule -- a short whole reply is
+        never swallowed -- survives; run `rc6c907da4b13` is why that may not
+        also be true in the MIDDLE of a stream, where more text is coming and
+        the clause would have cleared the floor with it. So a flush of clause
+        0 below the floor is refused, and refusing is already a thing this
+        method does and the engine already handles: `False` is "there was
+        nothing to release", and the engine's answer to it is to wait -- which
+        is exactly right, because more text is what lifts the hold.
+
+        Two exits keep the deadlock broken, both of them the cutter's own
+        (`may_flush_mid_stream`): the ceiling at `first_max_chars`, and the
+        end of the stream. `self._run_done` is that second one -- the run's
+        terminal frame has been handled, so nothing more is coming and a
+        clause below the floor is now the whole reply, not a short opening.
         """
         if self.closed or self._driven_done or not self._speaks:
             return False
         if not self._cutter.buffer.strip():
             return False
+        if not self._run_done and not self._cutter.may_flush_mid_stream():
+            return False
         self._spawn(self._flush_cutter_now(), "voice:flush")
         return True
 
     async def _flush_cutter_now(self) -> None:
-        for clause in self._cutter.flush():
+        for clause in self._cutter.flush(EMIT_FLUSH):
             await self._speak_clause(clause)
 
     def _spawn(self, coro, name: str) -> asyncio.Task[Any]:
@@ -805,9 +834,12 @@ class VoiceSession:
         )
         if not release.strip():
             return
-        await self._enqueue(release, instruct)
+        # Contract 4.2: the Pi cut this one, not us -- `client` (task 31).
+        await self._enqueue(release, instruct, EMIT_CLIENT)
 
-    async def _enqueue(self, text: str, instruct: str | None) -> None:
+    async def _enqueue(
+        self, text: str, instruct: str | None, emit_reason: str = EMIT_CLIENT
+    ) -> None:
         pause = pause_ms_for(text)
         shaped = shape_text(text)
         if not shaped:
@@ -818,7 +850,7 @@ class VoiceSession:
             if not await self._open_tts():
                 return
             self._worker = self._spawn(self._run_queue(), "voice:tts")
-        self._queue.put_nowait(_TtsItem(shaped, instruct, pause))
+        self._queue.put_nowait(_TtsItem(shaped, instruct, pause, emit_reason))
 
     # ------------------------------------------------------ driven speech
 
@@ -1021,7 +1053,7 @@ class VoiceSession:
             self._trace = TtsTrace(
                 sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
             )
-        self._trace.clause_start(item.text)
+        self._trace.clause_start(item.text, item.emit_reason)
         return self._trace
 
     async def _begin_audio(self) -> None:
@@ -1328,7 +1360,7 @@ class VoiceSession:
 
     async def _on_terminal(self, state: str) -> None:
         """The run's one terminal frame ends the TTS stream (Part C.5)."""
-        for clause in self._cutter.flush():
+        for clause in self._cutter.flush(EMIT_END_OF_STREAM):
             await self._speak_clause(clause)
         self._run_id = None
         self._run_done = True
@@ -1341,12 +1373,18 @@ class VoiceSession:
         await self._maybe_finish_turn("audio_end")
 
     async def _speak_clause(self, clause: str) -> None:
+        """One clause from this session's cutter, on its way to the queue.
+
+        `clause` is a `tts.Clause` -- a `str` that also knows which call cut
+        it -- so the emitter's name reaches `_TtsItem` and then the trace row
+        without a second argument at either of the three call sites.
+        """
         if self._tts_failed or self._driven_done:
             return
         instruct = self._span.instruct()
         self._span.advance(clause)
         self.marks.setdefault("first_clause", time.monotonic())
-        await self._enqueue(clause, instruct)
+        await self._enqueue(clause, instruct, emit_reason_of(clause))
 
     # -------------------------------------------------------- the record
 

@@ -63,6 +63,12 @@ log = logging.getLogger(__name__)
 
 __all__ = [
     "CLAUSE_MARKS",
+    "EMIT_BOUNDARY",
+    "EMIT_CLIENT",
+    "EMIT_END_OF_STREAM",
+    "EMIT_FLUSH",
+    "EMIT_FORCED",
+    "EMIT_REASONS",
     "FIRST_CLAUSE_MARKS",
     "FIRST_CUT_MAX_CHARS",
     "FIRST_CUT_MIN_CHARS",
@@ -76,6 +82,7 @@ __all__ = [
     "TRACE_MAX_CHUNKS_ENV",
     "TTS_TRACE_EVENT",
     "ChunkMark",
+    "Clause",
     "ClauseCutter",
     "ClauseMark",
     "Qwen3TtsEngine",
@@ -85,6 +92,7 @@ __all__ = [
     "TtsError",
     "TtsTrace",
     "current_trace",
+    "emit_reason_of",
     "note_engine_first_byte",
     "note_engine_request",
     "shape_text",
@@ -149,6 +157,37 @@ FIRST_CUT_MIN_CHARS = 0
 #: `shape_text` rewrites a spaced dash to ", " *after* the cut, so the mark is
 #: still here when the cutter looks at it.
 FIRST_CLAUSE_MARKS = CLAUSE_MARKS + "\u2014\u2013\u2015"
+
+#: **WHICH CALL EMITTED THIS CLAUSE.** Task 31: the three layers of task 29's
+#: table (raw model text, `parse_tags` output, what the speaker was handed)
+#: could be read off the record, but *which* of the cutter's four exits
+#: produced clause 0 could only be inferred -- and run `rc6c907da4b13` is what
+#: inference costs: with a 37-character floor live the speaker got a
+#: 15-character clause 0 against the engine's 63, and the shape was read as the
+#: deadlock flush when it was in fact the forced ceiling. The reason is stamped
+#: on every clause the cutter emits, rides the queue on `_TtsItem`, and lands
+#: in the `tts_trace` row's clause list, so "which call" is a column.
+#:
+#: * `boundary` -- `_first_boundary` (clause 0) or `_first_mark` (later
+#:   clauses) found a mark. Clause 0's is the FLOORED cut.
+#: * `forced` -- no mark was found and `_cut` hit the ceiling
+#:   (`first_max_chars` / `later_max_chars`), so `_forced` fell back to a
+#:   comma and then to a word boundary. **The floor does not apply here**:
+#:   the ceiling exists so a stream cannot hang.
+#: * `flush` -- `VoiceSession._flush_cutter`, the engine's deadlock escape
+#:   (`bench/10/runs/d-paced/BLOCK.md`), mid-stream.
+#: * `end_of_stream` -- the run's terminal frame, `VoiceSession._on_terminal`.
+#:   fd29951's rule: a short whole reply is never swallowed.
+#: * `client` -- not this cutter at all. A `tts` frame (contract 4.2) carries
+#:   text the Pi already cut; the v1 per-clause socket takes that path and the
+#:   session's cutter never sees it.
+EMIT_BOUNDARY = "boundary"
+EMIT_FORCED = "forced"
+EMIT_FLUSH = "flush"
+EMIT_END_OF_STREAM = "end_of_stream"
+EMIT_CLIENT = "client"
+EMIT_REASONS = (EMIT_BOUNDARY, EMIT_FORCED, EMIT_FLUSH, EMIT_END_OF_STREAM, EMIT_CLIENT)
+
 
 #: Rules 7 / `streaming_tts.py:269`, verbatim.
 _END_OK = " \t\n\r.!?,;:—–)]}\"'"
@@ -299,6 +338,10 @@ class ClauseMark:
     index: int
     chars: int
     t_request_ms: float
+    #: Task 31: WHICH CALL emitted this clause -- one of `EMIT_REASONS`. It is
+    #: on every clause, not only clause 0, because "the later clauses were all
+    #: boundaries" is itself a reading of the row.
+    emit_reason: str = EMIT_CLIENT
     t_engine_first_byte_ms: float | None = None
     t_first_chunk_ms: float | None = None
     t_last_chunk_ms: float | None = None
@@ -318,6 +361,7 @@ class ClauseMark:
         return {
             "index": self.index,
             "chars": self.chars,
+            "emit_reason": self.emit_reason,
             "t_request_ms": self.t_request_ms,
             "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
             "t_first_chunk_ms": self.t_first_chunk_ms,
@@ -372,9 +416,18 @@ class TtsTrace:
 
     # -- what the session and the engine report
 
-    def clause_start(self, text: str) -> ClauseMark:
-        """A `tts` request is about to be made for this clause."""
-        clause = ClauseMark(index=len(self.clauses), chars=len(text or ""), t_request_ms=self.ms())
+    def clause_start(self, text: str, emit_reason: str = EMIT_CLIENT) -> ClauseMark:
+        """A `tts` request is about to be made for this clause.
+
+        `emit_reason` is which call of the cutter produced it (task 31); the
+        default is the one path where no cutter of ours did, the `tts` frame.
+        """
+        clause = ClauseMark(
+            index=len(self.clauses),
+            chars=len(text or ""),
+            emit_reason=str(emit_reason or EMIT_CLIENT),
+            t_request_ms=self.ms(),
+        )
         self.clauses.append(clause)
         self._clause = clause
         return clause
@@ -592,6 +645,41 @@ def safe_release(buffer: str, flush: bool) -> tuple[str, str]:
     return "", buffer
 
 
+class Clause(str):
+    """One clause, and the name of the call that emitted it.
+
+    **A `str` subclass on purpose.** `feed()` and `flush()` have returned
+    `list[str]` since task 10 and are read by the session, by
+    `turn/pacing.py`'s `cut_at_first_clause`, by four scripts under `bench/`
+    and by a hundred assertions in the suite; a tuple or a dataclass would
+    have rewritten every one of them for a field only the trace reads. This
+    way `clause == "Ryan."`, `len(clause)`, `"".join(clauses)` and
+    `shape_text(clause)` all mean exactly what they meant before, and the
+    reason is one attribute beside them. `str` is variable-length, so no
+    `__slots__`: the attribute lives in the instance dict.
+    """
+
+    reason: str
+
+    def __new__(cls, text: str, reason: str) -> Clause:
+        clause = super().__new__(cls, text)
+        clause.reason = reason
+        return clause
+
+    def __repr__(self) -> str:
+        return f"Clause({str.__repr__(self)}, {self.reason!r})"
+
+
+def emit_reason_of(clause: str, default: str = EMIT_CLIENT) -> str:
+    """The emitter's name, for a clause that may be a plain `str`.
+
+    A plain string did not come out of a `ClauseCutter`, so the default is
+    `client`: on the paths that hand the session a bare string -- the `tts`
+    frame of contract 4.2 -- the Pi did the cutting.
+    """
+    return str(getattr(clause, "reason", default))
+
+
 class ClauseCutter:
     """Cut a token stream into clauses: the first one short, then sentences.
 
@@ -626,27 +714,74 @@ class ClauseCutter:
         self.buffer = ""
         self.cuts = 0
 
-    def feed(self, text: str) -> list[str]:
-        """Append a delta; return whatever clauses are now complete."""
+    def feed(self, text: str) -> list[Clause]:
+        """Append a delta; return whatever clauses are now complete.
+
+        Every element is a `Clause`, which IS a `str` -- the return type is
+        `list[str]` to every caller that does not ask for `.reason`.
+        """
         self.buffer += text or ""
-        out: list[str] = []
+        out: list[Clause] = []
         while True:
             clause = self._cut()
             if clause is None:
                 return out
             out.append(clause)
 
-    def flush(self) -> list[str]:
-        """End of stream: everything left, as one clause."""
+    def flush(self, reason: str = EMIT_END_OF_STREAM) -> list[Clause]:
+        """Everything left, as one clause, with **no floor and no ceiling**.
+
+        `reason` names the call that asked, because two of them do and they
+        are not the same event: the run's terminal frame
+        (`end_of_stream`, the default, and fd29951's rule that a short whole
+        reply is never swallowed) and the engine's mid-stream deadlock escape
+        (`flush`, `VoiceSession._flush_cutter`). This method does not decide
+        whether a mid-stream flush is allowed to go below the floor --
+        `may_flush_mid_stream` answers that, and the speaker asks it.
+        """
         rest, self.buffer = self.buffer.strip(), ""
         if not rest:
             return []
         self.cuts += 1
-        return [rest]
+        return [Clause(rest, reason)]
 
-    def _cut(self) -> str | None:
+    def may_flush_mid_stream(self) -> bool:
+        """May the deadlock flush emit what is held **right now**? (Task 31.)
+
+        The flush exists to break `bench/10/runs/d-paced/BLOCK.md` and it goes
+        around the floor by construction -- `flush()` emits the buffer whole.
+        That is right at the end of a stream and wrong in the middle of one:
+        an opening below the floor is exactly the starve task 28 measured, and
+        mid-stream there is more text coming that would have carried the clause
+        over the floor.
+
+        So a mid-stream flush of **clause 0** is allowed only when:
+
+        * there is no floor (`first_min_chars <= 0`) -- today's behaviour,
+          byte for byte, which is every deployment that has not set a knob; or
+        * the floor is already met by what is held, counted the way
+          `_first_boundary` counts it (`spoken_len`, results 29); or
+        * the **ceiling has arrived** (`first_max_chars`), which is the same
+          escape `_cut` has: at the ceiling the cutter is out of patience and
+          the flush may not be more patient than the cutter.
+
+        Later clauses have no floor and are never held. Nothing can hang on
+        this: text that keeps arriving reaches the ceiling, and the caller's
+        own end of stream (`_on_terminal`) flushes unconditionally.
+        """
+        if self.cuts > 0 or self.first_min_chars <= 0:
+            return True
+        held = self.buffer.strip()
+        if not held:
+            return True  # nothing is being withheld; `flush()` emits nothing
+        if len(self.buffer) >= self.first_max_chars:
+            return True
+        return spoken_len(held, head=True) >= self.first_min_chars
+
+    def _cut(self) -> Clause | None:
         first = self.cuts == 0
         limit = self.first_max_chars if first else self.later_max_chars
+        reason = EMIT_BOUNDARY
         index = (
             self._first_boundary(self.buffer)
             if first
@@ -654,13 +789,14 @@ class ClauseCutter:
         )
         if index is None and len(self.buffer) >= limit:
             index = self._forced(self.buffer, limit)
+            reason = EMIT_FORCED
         if index is None:
             return None
         clause, self.buffer = self.buffer[: index + 1].strip(), self.buffer[index + 1 :]
         if not clause:
             return None
         self.cuts += 1
-        return clause
+        return Clause(clause, reason)
 
     def _spoken_head_len(self, text: str, index: int) -> int:
         """How many characters of the candidate head `text[: index + 1]` the
