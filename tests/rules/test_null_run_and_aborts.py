@@ -31,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import sqlite3
 import time
 
 import pytest
@@ -42,8 +43,10 @@ from brain.gateway_voice import (
     VoiceConfig,
     mount_voice,
 )
+from brain.gateway_voice.session import VoiceSession
 from brain.store import Store
 from brain.turn import Admission, ManualClock, RunEngine, RunState, Turn
+from brain.turn import why as why_module
 from brain.turn.gates import (
     MODE_ENFORCE,
     MODE_OFF,
@@ -52,6 +55,7 @@ from brain.turn.gates import (
     GateConfig,
     GateStack,
 )
+from brain.turn.heard import HEARD, HEARD_TEXT_MAX_CHARS, Heard, Listening, Speaking
 from brain.turn.why import (
     ABORTED_EVENT,
     NULL_RUN_EVENT,
@@ -956,3 +960,491 @@ async def test_a_queued_turn_that_ages_out_is_recorded_without_a_run(store, cloc
     assert rows[0]["streamed"] is False
     assert rows[0]["run_id"].startswith("r")
     assert rows[0]["gate"] == "queue-age-cap"
+
+
+# ==========================================================================
+# 4. what was heard, and whether the robot was audible (Part B.3's follow-up)
+# ==========================================================================
+#
+# Part B.3's finding, from the first live day of `why`: Ryan's session,
+# 20:16:13Z-20:42:23Z, 187 turns and **143 aborts**, every one
+# `why=body_abort reason=user`, against 210 STT `speech_end` finals. `why`
+# gave one answer to all 143 and three readings fit them equally well --
+# Ryan barging deliberately, the room being picked up, or the robot hearing
+# itself -- and **Part C's queue cannot be designed until they separate**,
+# because under the second reading that queue discards the robot's reply
+# whenever the room is noisy.
+#
+# These tests pin the fields that separate them, and the property that makes
+# the text trustworthy: `heard_chars` is the FULL length and is taken from the
+# same string the bounded `heard_text` is sliced from, so the two cannot
+# disagree by construction. That is `ClauseMark.text`'s property, carried over
+# deliberately -- it is the reason tonight's speaker-side question was
+# answerable at all.
+
+
+@pytest.fixture(autouse=True)
+def heard_registry():
+    """`heard.HEARD` is process-wide, exactly as `pacing.PROGRESS` is. Empty
+    it around every test in this file so no session's last utterance leaks
+    into another test's abort row."""
+    HEARD.clear()
+    yield HEARD
+    HEARD.clear()
+
+
+def speaker(**fields):
+    """Attach a stand-in for the speaking socket's probe, and return it."""
+    state = Speaking(**fields)
+    HEARD.attach_speaker("reachy", lambda: state)
+    return state
+
+
+async def abort_one(store, clock, *, reason="user", origin=ORIGIN_BODY, text="half a sent"):
+    """One run, aborted. Returns its `run_aborted` row."""
+    gateway = ScriptedGateway([TextDelta(text=text), ScriptedGateway.Hang()])
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    run_id, _ = await engine.submit(Turn(text="hello", via="voice"))
+    await engine.drain()
+    await engine.abort("reachy", run_id, reason=reason, origin=origin)
+    await engine.drain()
+    rows = aborted_rows(store)
+    assert len(rows) == 1
+    return rows[0]
+
+
+# -- the property: the text and its length cannot disagree -----------------
+
+
+@pytest.mark.parametrize(
+    "chars",
+    [0, 1, 12, HEARD_TEXT_MAX_CHARS - 1, HEARD_TEXT_MAX_CHARS, HEARD_TEXT_MAX_CHARS + 1, 1000],
+)
+def test_heard_text_is_bounded_and_heard_chars_is_the_full_length(chars):
+    """[B.3 follow-up] **The property this record is built on.**
+
+    `ClauseMark.as_row` settled the same class of question for the speaker
+    side: the row carries the text bounded, a `*_truncated` bool, and the full
+    length as a separate unbounded integer taken FROM THE SAME STRING. 446
+    `tts_trace` rows had recorded `chars` and no text, and `"Ryan. Eighteen."`
+    and `"Ryan. [EMOTION:"` are both exactly fifteen characters -- a count
+    that cannot be checked against the words it counted is not evidence.
+
+    So, on every length across the bound: the stored text is the first
+    `HEARD_TEXT_MAX_CHARS` characters and no more, `heard_chars` is the length
+    of the WHOLE utterance, and `heard_text_truncated` says exactly when the
+    two differ.
+    """
+    said = "x" * chars
+    row = Listening(heard=Heard(text=said, final=True), heard_ms=0.0).as_json()
+
+    assert row["heard_chars"] == chars == len(said), "the full, unbounded length"
+    assert len(row["heard_text"]) == min(chars, HEARD_TEXT_MAX_CHARS), "bounded"
+    assert said.startswith(row["heard_text"]), "the bound is a prefix, never a summary"
+    assert row["heard_text_truncated"] is (chars > HEARD_TEXT_MAX_CHARS)
+    # The one that makes it a property and not a coincidence: whatever was
+    # stored, the count describes the utterance and the text is a prefix of it.
+    assert row["heard_chars"] >= len(row["heard_text"])
+
+
+def test_heard_chars_counts_the_utterance_the_row_shows_a_prefix_of():
+    """[B.3 follow-up] The failure mode the property exists to make
+    impossible: a long utterance whose row would otherwise say 200.
+
+    A 15 s turn (`max_speech_s`) is far more speech than 200 characters, and
+    the row has to be able to say "this was a paragraph of room conversation"
+    without carrying the paragraph.
+    """
+    said = "so then he says, and I quote, " * 20
+    row = Listening(heard=Heard(text=said, final=True), heard_ms=0.0).as_json()
+
+    assert row["heard_chars"] == 600
+    assert row["heard_text_truncated"] is True
+    assert len(row["heard_text"]) == HEARD_TEXT_MAX_CHARS
+    assert row["heard_words"] == len(said.split()) == 140
+    assert row["heard_chars"] != len(row["heard_text"]), "the count is not the slice's"
+
+
+def test_nothing_heard_is_a_null_and_not_a_zero():
+    """[B.3 follow-up] An abort with no utterance behind it at all -- and 143
+    of 143 rows saying `heard_chars = 0` would have been indistinguishable
+    from 143 empty transcripts.
+    """
+    row = Listening().as_json()
+    assert row["heard_chars"] is None
+    assert row["heard_text"] is None
+    assert row["heard_kind"] is None
+    assert row["heard_while_speaking"] is None
+    assert row["heard_text_truncated"] is False
+    assert row["speaking"] is False, "'not speaking' is an answer; null would not be"
+
+
+# -- what was heard, on the row ------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_abort_says_what_was_heard_when_and_off_which_socket(store, clock):
+    """[B.3 follow-up] The four fields of "what was heard": the text, whether
+    it was a final or a partial, the socket it came off, and how long before
+    the abort it landed.
+
+    Without the last of these, 143 aborts and 210 finals are two counts that
+    cannot be put next to each other.
+    """
+    HEARD.note_heard(
+        "reachy", text="Reachy, stop.", final=True, socket_id="a1b2c3d4", at=time.monotonic() - 0.4
+    )
+    row = await abort_one(store, clock)
+
+    assert row["heard_text"] == "Reachy, stop."
+    assert row["heard_chars"] == 13
+    assert row["heard_words"] == 2
+    assert row["heard_kind"] == "final"
+    assert row["heard_socket_id"] == "a1b2c3d4"
+    assert 300.0 <= row["heard_ms_before_abort"] <= 3_000.0
+    assert row["why"] == WHY_BODY_ABORT, "`why` is unchanged and still answers"
+
+
+@pytest.mark.asyncio
+async def test_a_partial_and_a_final_are_told_apart(store, clock):
+    """[B.3 follow-up] A barge lands on the speech ONSET, long before the
+    final: contract 5.7 cancels on the VAD's `speech_start`. So the thing
+    nearest most aborts is a partial, and a row that could not say so would
+    make "the utterance was two words" mean two different things.
+    """
+    HEARD.note_heard("reachy", text="no wait", final=False, socket_id="ff00ff00")
+    row = await abort_one(store, clock)
+
+    assert row["heard_kind"] == "partial"
+    assert row["heard_text"] == "no wait"
+
+
+@pytest.mark.asyncio
+async def test_the_newest_utterance_is_the_one_on_the_row(store, clock):
+    """[B.3 follow-up] "nearest *before* the abort". 32 of the 143 aborts
+    landed within 2 s of the previous one, so which utterance the row means
+    is not academic.
+    """
+    HEARD.note_heard("reachy", text="the first thing", final=True, socket_id="s1")
+    HEARD.note_heard("reachy", text="the second thing", final=False, socket_id="s2")
+    row = await abort_one(store, clock)
+
+    assert row["heard_text"] == "the second thing"
+    assert row["heard_socket_id"] == "s2"
+    assert row["heard_kind"] == "partial"
+
+
+def test_an_empty_partial_does_not_displace_the_words_that_were_said():
+    """[B.3 follow-up] The STT emits partials that transcribe to nothing.
+    Letting one become "the thing heard nearest the abort" would hide the
+    utterance the abort is actually about.
+    """
+    HEARD.note_heard("reachy", text="turn the lights off", final=True, socket_id="s1")
+    HEARD.note_heard("reachy", text="   ", final=False, socket_id="s1")
+
+    assert HEARD.snapshot("reachy").as_json()["heard_text"] == "turn the lights off"
+
+
+@pytest.mark.asyncio
+async def test_one_session_cannot_answer_for_another(store, clock):
+    """[B.3 follow-up] The registry is keyed by session. `reachy` is Ryan's
+    live conversation and the console's own session is not it.
+    """
+    HEARD.note_heard("console", text="somebody else entirely", final=True, socket_id="s9")
+    row = await abort_one(store, clock)
+
+    assert row["session_id"] == "reachy"
+    assert row["heard_text"] is None
+
+
+# -- whether the robot was audible ----------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_an_abort_says_the_robot_was_speaking_and_how_far_in(store, clock):
+    """[B.3 follow-up] "was the robot's own audio playing when the abort
+    landed, and if so how far into the reply".
+
+    88 of the 143 had begun speaking and 55 had no audio at all, which is what
+    ruled self-barge out as the WHOLE story and left it in as a part. The
+    clause index is here because "it was cut in clause 0" and "it was cut in
+    clause 7" are different events with the same `streamed: true`.
+    """
+    speaker(playing=True, audio_ms=1_240, elapsed_ms=1_310, clause_index=2)
+    HEARD.note_heard("reachy", text="actually never mind", final=False, socket_id="s1")
+    row = await abort_one(store, clock)
+
+    assert row["speaking"] is True
+    assert row["speaking_audio_ms"] == 1_240
+    assert row["speaking_elapsed_ms"] == 1_310
+    assert row["speaking_clause_index"] == 2
+
+
+@pytest.mark.asyncio
+async def test_a_silent_robot_reports_no_position_in_a_reply(store, clock):
+    """[B.3 follow-up] "IF so, how far in". The numbers a socket still holds
+    between replies describe the reply it finished, not this abort, and a
+    `speaking_audio_ms` beside `speaking: false` would be read as the second.
+    """
+    speaker(playing=False, audio_ms=4_000, elapsed_ms=4_100, clause_index=9)
+    row = await abort_one(store, clock)
+
+    assert row["speaking"] is False
+    assert row["speaking_audio_ms"] is None
+    assert row["speaking_elapsed_ms"] is None
+    assert row["speaking_clause_index"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_speaking_probe_that_fails_costs_the_turn_nothing(store, clock):
+    """[B.3 follow-up] Rules 1, and `why.write_row`'s own bargain: a record is
+    never worth a turn. A probe that raises answers "not speaking" and the
+    abort is recorded regardless.
+    """
+    def broken() -> Speaking:
+        raise RuntimeError("the speaking socket went away mid-read")
+
+    HEARD.attach_speaker("reachy", broken)
+    HEARD.note_heard("reachy", text="stop", final=True, socket_id="s1")
+    row = await abort_one(store, clock)
+
+    assert row["speaking"] is False
+    assert row["heard_text"] == "stop", "the half that still worked is still on the row"
+
+
+def test_an_utterance_heard_while_the_robot_was_audible_says_so():
+    """[B.3 follow-up] **Reading 3's own field, and why it is taken at the
+    utterance rather than at the abort.**
+
+    The gateway's own barge-in cancels the audio on the speech ONSET
+    (`session.py:_barge_in`), which can be a beat before the Pi's `chat.abort`
+    reaches the engine. Read at the abort, a self-echo that the gateway had
+    already silenced looks exactly like speech in a quiet room; read at the
+    utterance it does not.
+    """
+    speaker(playing=True, audio_ms=800, elapsed_ms=820, clause_index=1)
+    HEARD.note_heard("reachy", text="...and the second thing is", final=False, socket_id="s1")
+    heard_while_audible = HEARD.snapshot("reachy").as_json()
+
+    # The robot then stops, and only afterwards does the abort land.
+    HEARD.attach_speaker("reachy", lambda: Speaking(playing=False))
+    at_the_abort = HEARD.snapshot("reachy").as_json()
+
+    assert heard_while_audible["heard_while_speaking"] is True
+    assert at_the_abort["heard_while_speaking"] is True, "the utterance's own instant, kept"
+    assert at_the_abort["speaking"] is False, "the abort's instant, and not the same fact"
+
+
+def test_the_speaking_probe_is_asked_at_the_abort_not_pushed_ahead_of_it():
+    """[B.3 follow-up] `speaking_audio_ms` has to be the audio that had really
+    gone out by the abort. A value pushed when the audio started would say
+    zero on every row.
+    """
+    played = {"ms": 0}
+    HEARD.attach_speaker("reachy", lambda: Speaking(playing=True, audio_ms=played["ms"]))
+
+    assert HEARD.snapshot("reachy").as_json()["speaking_audio_ms"] == 0
+    played["ms"] = 2_600
+    assert HEARD.snapshot("reachy").as_json()["speaking_audio_ms"] == 2_600
+
+
+def test_a_closing_socket_cannot_unhook_the_one_that_replaced_it():
+    """[B.3 follow-up] The Pi opens one socket per reply (contract 2.3), so
+    the previous reply's socket very often closes AFTER the next one has
+    started speaking. `SpeechProgressRegistry.detach`'s rule, and the same
+    reason.
+    """
+    first = lambda: Speaking(playing=True, audio_ms=1)  # noqa: E731
+    second = lambda: Speaking(playing=True, audio_ms=2)  # noqa: E731
+    HEARD.attach_speaker("reachy", first)
+    HEARD.attach_speaker("reachy", second)
+
+    HEARD.detach_speaker("reachy", first)
+    assert HEARD.speaking("reachy").audio_ms == 2, "the live speaker is still attached"
+
+    HEARD.detach_speaker("reachy", second)
+    assert HEARD.speaking("reachy") == Speaking(), "and its own detach does land"
+
+
+# -- every existing field is unchanged ------------------------------------
+
+
+def test_why_and_every_field_that_existed_this_morning_are_untouched():
+    """[B.3 follow-up] The 143 rows from 2026-09-11 have to stay comparable
+    with tomorrow's. The new fields are BESIDE `why`, never inside it.
+    """
+    before = why_module.build_aborted_row(
+        run_id="r1", session_id="reachy", reason="user", origin=ORIGIN_BODY,
+        streamed=True, deltas=18, chars=80, ttft_ms=814, total_ms=3060,
+        trigger="voice", via="robot", client_msg_id="m1", gate="floor:solo",
+    )
+    after = why_module.build_aborted_row(
+        run_id="r1", session_id="reachy", reason="user", origin=ORIGIN_BODY,
+        streamed=True, deltas=18, chars=80, ttft_ms=814, total_ms=3060,
+        trigger="voice", via="robot", client_msg_id="m1", gate="floor:solo",
+        listening=Listening(heard=Heard(text="stop", final=True, socket_id="s1"), heard_ms=210.0),
+    )
+    old_keys = (
+        "event", "run_id", "session_id", "why", "reason", "origin", "streamed",
+        "deltas", "chars", "ttft_ms", "total_ms", "trigger", "via", "client_msg_id", "gate",
+    )
+    assert {k: before[k] for k in old_keys} == {k: after[k] for k in old_keys}
+    assert before["why"] == WHY_BODY_ABORT
+    assert set(after) - set(before) == set(), "the fields are on every row, listening or not"
+
+
+@pytest.mark.asyncio
+async def test_the_queue_age_cap_row_carries_them_too(store, clock):
+    """[B.3 follow-up] "on EVERY aborted run". The age cap is the one
+    `ABORTED` terminal that never reaches `_finalize`, and Part C's queue is
+    exactly the mechanism that will produce more of them.
+    """
+    speaker(playing=True, audio_ms=900, elapsed_ms=910, clause_index=0)
+    HEARD.note_heard("reachy", text="and another thing", final=True, socket_id="s1")
+
+    gateway = ScriptedGateway([ScriptedGateway.Hang()])
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    await engine.submit(Turn(text="one", client_msg_id="m1"))
+    await engine.drain()
+    await engine.submit(Turn(text="two", client_msg_id="m2"))
+    await engine.drain()
+    clock.advance(engine.queue_age_cap_s + 1.0)
+    await engine.submit(Turn(text="three", client_msg_id="m3"))
+    await engine.drain()
+
+    row = next(r for r in aborted_rows(store) if r["why"] == WHY_QUEUE_AGE_CAP)
+    assert row["heard_text"] == "and another thing"
+    assert row["speaking"] is True
+    assert row["speaking_clause_index"] == 0
+
+
+# -- the three readings, from one query -----------------------------------
+
+
+@pytest.mark.asyncio
+async def test_the_three_readings_are_countable_from_one_query(tmp_path, clock):
+    """[B.3 follow-up] **The requirement, tested as it will be used.**
+
+    Part B.3: three readings fit the 143 rows equally well and the ledger
+    cannot separate them. This is that same query, over rows in the shape the
+    engine writes, with stdlib `sqlite3` and no join -- `bench/30/gx10-1/
+    null_run_report.py` reads the store exactly this way.
+    """
+    db = tmp_path / "hexapod.db"
+    with Store.open(db) as store:
+        engine = RunEngine(
+            store=store,
+            gateway=ScriptedGateway([ScriptedGateway.Hang()]),
+            broadcast=Sink(),
+            clock=clock,
+        )
+        # Reading 3: the robot hearing its own voice.
+        speaker(playing=True, audio_ms=1_500, elapsed_ms=1_520, clause_index=3)
+        for text in ("and the second thing is", "which is why the legs"):
+            HEARD.note_heard("reachy", text=text, final=False, socket_id="echo")
+            run_id, _ = await engine.submit(Turn(text="hi"))
+            await engine.drain()
+            await engine.abort("reachy", run_id, reason="user", origin=ORIGIN_BODY)
+            await engine.drain()
+        # Reading 1: a deliberate barge, with the robot silent.
+        HEARD.attach_speaker("reachy", lambda: Speaking(playing=False))
+        HEARD.note_heard("reachy", text="Reachy, stop.", final=True, socket_id="mic")
+        run_id, _ = await engine.submit(Turn(text="hi"))
+        await engine.drain()
+        await engine.abort("reachy", run_id, reason="user", origin=ORIGIN_BODY)
+        await engine.drain()
+        # Reading 2: the room, not the robot -- nobody addressing it.
+        HEARD.note_heard(
+            "reachy", text="no I told him Tuesday, he said the same thing", final=True,
+            socket_id="mic",
+        )
+        run_id, _ = await engine.submit(Turn(text="hi"))
+        await engine.drain()
+        await engine.abort("reachy", run_id, reason="user", origin=ORIGIN_BODY)
+        await engine.drain()
+
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        counted = conn.execute(
+            """
+            select json_extract(json,'$.heard_while_speaking') as self_audible,
+                   json_extract(json,'$.heard_kind')           as kind,
+                   count(*)                                    as aborts,
+                   max(json_extract(json,'$.heard_chars'))     as longest
+              from ledger
+             where source='gateway'
+               and json_extract(json,'$.event')='run_aborted'
+             group by self_audible, kind
+             order by self_audible desc, kind
+            """
+        ).fetchall()
+    finally:
+        conn.close()
+
+    # Reading 3 is a COUNT, not an inference: two aborts, both partials, both
+    # with the robot's own audio in the room when the microphone heard them.
+    assert (1, "partial", 2) == counted[0][:3]
+    # Readings 1 and 2 are the other bucket and split on the text, which is
+    # on the row: a directed barge against a sentence of room conversation.
+    assert (0, "final", 2) == counted[1][:3]
+    assert counted[1][3] == len("no I told him Tuesday, he said the same thing")
+    assert len(counted) == 2, "and nothing falls outside the three"
+
+
+# -- the microphone socket really writes it -------------------------------
+
+
+def test_the_microphone_socket_records_what_it_heard_on_the_session(tmp_path) -> None:
+    """[B.3 follow-up] End to end through a real `/v1/realtime` socket: the
+    STT final reaches the registry with this socket's own id on it.
+
+    `_commit` and not `_on_stt_event` is the path a turn's final takes, which
+    is why both call `_note_heard`.
+    """
+    with Store.open(tmp_path / "hexapod.db") as store:
+        speak_one(store, "Can you turn the lights off?", drive=False)
+
+    row = HEARD.snapshot("reachy").as_json()
+    assert row["heard_text"] == "Can you turn the lights off?"
+    assert row["heard_kind"] == "final"
+    assert row["heard_socket_id"] and len(row["heard_socket_id"]) == 8, "`secrets.token_hex(4)`"
+    assert row["speaking"] is False, "the socket closed, so nothing answers for the audio"
+
+
+@pytest.mark.asyncio
+async def test_a_speaking_socket_answers_for_the_audio_until_it_closes() -> None:
+    """[B.3 follow-up] The speaking half, on a real `VoiceSession`: the probe
+    is registered when the first PCM frame goes out, it reports this reply's
+    own position, and `aclose` takes it away.
+    """
+    sent: list[dict] = []
+
+    async def send_json(frame):
+        sent.append(frame)
+
+    async def send_bytes(_data):
+        return None
+
+    session = VoiceSession(
+        send_json=send_json,
+        send_bytes=send_bytes,
+        config=VoiceConfig(),
+        stt_engine=StubSttEngine(),
+        tts_engine=StubTtsEngine(),
+        session_id="reachy",
+    )
+    assert HEARD.speaking("reachy") == Speaking(), "nothing answers before any audio"
+
+    session._clause_index = 2
+    await session._begin_audio()
+    session._pcm_bytes = 24_000 * 2  # one second at the stub's sample rate
+
+    state = HEARD.speaking("reachy")
+    assert state.playing is True
+    assert state.audio_ms == 1_000, "`_audio_ms`, the same count `turn_marks` uses"
+    assert state.elapsed_ms is not None and state.elapsed_ms >= 0
+    assert state.clause_index == 2
+    assert [f["type"] for f in sent] == ["audio.start"], "the protocol is unchanged"
+
+    await session.aclose()
+    assert HEARD.speaking("reachy") == Speaking(), "a closed socket answers for nothing"

@@ -47,6 +47,8 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from .heard import NOTHING, Listening
+
 log = logging.getLogger(__name__)
 
 #: The `ledger.source` both rows are written under. Unchanged, deliberately.
@@ -250,6 +252,7 @@ def build_aborted_row(
     via: str | None = None,
     client_msg_id: str | None = None,
     gate: str | None = None,
+    listening: Listening | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `run_aborted` row. Pure.
 
@@ -259,8 +262,33 @@ def build_aborted_row(
     same terminal. `deltas` and `chars` are the evidence behind it -- how many
     `assistant_delta` frames had left and how much text the run held -- so the
     boolean can be checked rather than trusted.
+
+    `listening` is Part B.3's follow-up and carries twelve more fields, on
+    EVERY aborted row and null where unknown (`heard.Listening.as_json`). It
+    is here rather than in a second row because the question it answers --
+    was this barge deliberate, was it the room, or was it the robot's own
+    voice -- has to be answerable in the same `select` as `why`, and a second
+    row would make it a join against a table with no key but a timestamp.
+
+    The three readings, from one query over these rows:
+
+        select json_extract(json,'$.heard_while_speaking') as self_audible,
+               json_extract(json,'$.heard_kind')           as kind,
+               count(*)                                    as aborts,
+               json_extract(json,'$.heard_text')           as text
+          from ledger
+         where source='gateway'
+           and json_extract(json,'$.event')='run_aborted'
+         group by self_audible, kind
+
+    `self_audible = 1` is reading 3, the robot hearing itself, counted and not
+    inferred. `self_audible = 0` splits between readings 1 and 2 on the text,
+    which is on the row: a directed barge ("stop", "hey reachy", a fresh
+    question) against room conversation. `self_audible IS NULL` is an abort
+    with no utterance behind it at all, which is neither of the three and was
+    invisible before.
     """
-    return {
+    row: dict[str, Any] = {
         "event": ABORTED_EVENT,
         "run_id": run_id,
         "session_id": session_id,
@@ -277,6 +305,11 @@ def build_aborted_row(
         "client_msg_id": client_msg_id,
         "gate": gate or None,
     }
+    # Beside `why`, never inside it: `why` and every field above keep the
+    # exact shape and meaning they had this morning, and a reader of the
+    # 143 rows from 2026-09-11 can put them next to tomorrow's.
+    row.update((listening or NOTHING).as_json())
+    return row
 
 
 # ------------------------------------------------------------- the join

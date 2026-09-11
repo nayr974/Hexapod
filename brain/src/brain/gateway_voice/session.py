@@ -61,6 +61,7 @@ from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
 from ..turn import why
 from ..turn.clock import Clock
+from ..turn.heard import HEARD, Speaking
 from . import protocol
 from .config import VoiceConfig
 from .driven import RunObserver
@@ -293,6 +294,11 @@ class VoiceSession:
         self._trace: TtsTrace | None = None
         #: The row's own per-turn state, reset with `marks`.
         self._pcm_bytes = 0  #: bytes of PCM actually handed to `send_bytes`
+        #: Task 30 Part B.3's follow-up: which clause of this reply is in
+        #: flight, counted here rather than on `TtsTrace` because the trace
+        #: only exists with `BRAIN_TTS_TRACE=1` and the `run_aborted` row has
+        #: to carry the index on every socket. -1 is "no clause has started".
+        self._clause_index = -1
         self._turn_text = ""  #: the transcript this turn submitted
         self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
         #: The run whose audio this socket opened, kept past `_finish_turn`
@@ -378,6 +384,11 @@ class VoiceSession:
         # (`bench/09/partD/SUMMARY.md` used exactly that line as "last audio
         # sent"), so a close is the end of that socket's one record.
         self._finish_turn("closed")
+        # Before the cancel, so no abort raised by the teardown below can ask
+        # a socket that is going away how far into a reply it is. A stale
+        # detach is a no-op, so this cannot unhook the socket that replaced
+        # this one as the session's speaker.
+        HEARD.detach_speaker(self.session_id, self._speaking_snapshot)
         await self._cancel_tts(notify=False)
         if self._worker is not None:
             self._queue.put_nowait(None)
@@ -549,6 +560,29 @@ class VoiceSession:
         """
         rate = int(getattr(self.tts_engine, "sample_rate", 24000) or 24000)
         return int(self._pcm_bytes * 1000 // (rate * 2)) if rate else 0
+
+    def _speaking_snapshot(self) -> Speaking:
+        """"Is the robot audible right now, and how far into the reply?"
+
+        Task 30 Part B.3's follow-up. Registered with `heard.HEARD` at the
+        first PCM frame and called by `turn/engine.py` at an abort, so the
+        numbers on the row are the ones that were true at the abort rather
+        than the last ones anybody pushed. It reads four attributes and calls
+        `time.monotonic()`; it takes no lock and awaits nothing, which is the
+        rule for every hook the engine's own path invokes
+        (`SpeechProgress.set_flush`).
+
+        `first_audio` is the mark `_begin_audio` sets and `_finish_turn`
+        clears with the rest, so `elapsed_ms` is measured from THIS reply's
+        `audio.start` and is None between replies.
+        """
+        started = self.marks.get("first_audio")
+        return Speaking(
+            playing=bool(self._speaking),
+            audio_ms=self._audio_ms(),
+            elapsed_ms=None if started is None else int((time.monotonic() - started) * 1000),
+            clause_index=None if self._clause_index < 0 else self._clause_index,
+        )
 
     def _first_cut_min_chars(self, *, driven: bool) -> int:
         """This socket's first-cut floor. **Which knob governs which path.**
@@ -847,7 +881,31 @@ class VoiceSession:
         if self._stt_clock.due() and not self.endpointer.turn_in_progress:
             await self._rotate_stt()
 
+    def _note_heard(self, event: SttEvent) -> None:
+        """Task 30 Part B.3's follow-up: the microphone's side of an abort.
+
+        Every partial and every final, on the socket that transcribed it, into
+        the process-wide `heard.HEARD` -- because the abort that the utterance
+        may have caused is recorded in `turn/engine.py`, in another object,
+        for a run this socket may never have seen. The registry keeps only the
+        newest, so the cost is one dataclass per STT event and no growth.
+
+        It asks the registry whether the robot was audible AT THIS INSTANT and
+        stores the answer on the mark. That is the field reading 3 is counted
+        from, and it cannot be recovered later: by the time the abort lands
+        the gateway's own barge-in may already have cancelled the audio.
+        """
+        if event.kind not in ("partial", "final"):
+            return
+        HEARD.note_heard(
+            self.session_id,
+            text=event.text or "",
+            final=event.kind == "final",
+            socket_id=self.socket_id,
+        )
+
     async def _on_stt_event(self, event: SttEvent) -> None:
+        self._note_heard(event)
         if event.kind == "partial":
             if not self.endpointer.committing:
                 self.marks.setdefault("first_partial", time.monotonic())
@@ -1035,6 +1093,11 @@ class VoiceSession:
     async def _speak(self, item: _TtsItem) -> None:
         started = False
         epoch = self._cancel_epoch
+        # The queue is sequential and this is its only consumer, so the
+        # counter is the clause ordinal within the reply. It advances before
+        # the first byte, because "clause 2 was in flight and produced no
+        # audio" is a thing the abort row has to be able to say.
+        self._clause_index += 1
         # Task 19 Part B. `trace` is `None` unless `BRAIN_TTS_TRACE=1`, and the
         # `current_trace` token scopes it to THIS clause's task: the engine's
         # async generator runs in the context of whoever resumes it, which is
@@ -1142,6 +1205,12 @@ class VoiceSession:
         # PCM starts going out and while `_turn_run_id` still names it.
         self._audio_run_id = self._speech_run_id()
         self.marks.setdefault("first_audio", time.monotonic())
+        # Task 30 Part B.3's follow-up: from here until this socket closes,
+        # "was the robot speaking?" is a question this socket can answer. The
+        # newest registration wins, which is right -- the Pi opens one socket
+        # per reply (contract 2.3), so the last to start speaking is the one
+        # that is speaking.
+        HEARD.attach_speaker(self.session_id, self._speaking_snapshot)
         # Task 14 Part D: PCM is going out (6.1's hold runs until the last
         # chunk is). Idempotent -- the first token of this reply normally took
         # the hold already.
@@ -1262,6 +1331,10 @@ class VoiceSession:
             self.endpointer.commit_failed(exc)
             return
         for event in events:
+            # The commit's own events are STT events like any other and are
+            # very often the LAST thing heard before a barge: the final that
+            # closes a turn arrives here, not through `_on_stt_event`.
+            self._note_heard(event)
             if event.kind == "partial":
                 await self.send(protocol.partial(event.text))
             else:
@@ -1533,6 +1606,7 @@ class VoiceSession:
         reason, self._end_reason = self._end_reason or reason, None
         marks, self.marks = self.marks, {}
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
+        self._clause_index = -1
         text, self._turn_text = self._turn_text, ""
         run_id, self._turn_run_id = self._turn_run_id, None
         # Ruling 1: the record is closed, but this socket can still be

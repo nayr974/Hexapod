@@ -103,6 +103,7 @@ from ..tools import ToolContext, error_result, parse_arguments
 from . import why
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
+from .heard import HEARD
 from .pacing import (
     HOLD_RELEASE_AUDIO,
     HOLD_RELEASE_CAP,
@@ -749,6 +750,12 @@ class RunEngine:
                 via=turn.via,
                 client_msg_id=turn.client_msg_id,
                 gate="queue-age-cap",
+                # Part B.3's follow-up is on EVERY aborted run, this one
+                # included. A turn that aged out of the slot has no audio of
+                # its own, so `speaking` here is the *previous* reply still
+                # playing while this one waited -- which is the shape a Part C
+                # queue would produce, and worth having from the first day.
+                listening=HEARD.snapshot(session.session_id),
             ),
             writer=self.writer,
         )
@@ -2894,6 +2901,17 @@ class RunEngine:
         Not on any other terminal: `FINAL`, `SILENT` and `ERROR` all leave
         their own evidence on the `runs` row (`error` included), and a row per
         run for a fact that is already a column would be noise.
+
+        Part B.3's follow-up, and why the snapshot is taken HERE. The first
+        live day of `why` produced 143 aborts in 26 minutes, all of them
+        `body_abort`/`user`, and three readings fit them equally well -- a
+        deliberate barge, the room, or the robot's own voice
+        (`brain/turn/heard.py`). `_finalize` calls this **before** it emits the
+        terminal `run_state` frame, so the speaking socket has not yet been
+        told to stop and `speaking` is still the state the abort landed on.
+        The gateway's own barge-in can still have cancelled the audio a moment
+        earlier off the speech onset, which is exactly why
+        `heard_while_speaking` is recorded at the utterance as well.
         """
         if state is not RunState.ABORTED:
             return
@@ -2915,6 +2933,7 @@ class RunEngine:
             via=run.turn.via,
             client_msg_id=run.turn.client_msg_id,
             gate=run.gate,
+            listening=HEARD.snapshot(run.session_id),
         )
         why.write_row(self.store, row, writer=self.writer)
 

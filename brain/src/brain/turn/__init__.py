@@ -17,6 +17,10 @@ Layout:
                 hysteresis, the floor tracker, and the `STAY_SILENT`
                 head-hold classifier behind structural silence
 * `clock.py`    `Clock`, the loop's clock, and the manual one the tests drive
+* `heard.py`    task 30 Part B.3's follow-up: what the microphone heard
+                nearest an abort and whether the robot was audible, in a
+                process-wide registry the voice gateway writes and the abort
+                record reads
 * `pacing.py`   task 10 Part D: the `decode_pacing` knobs, `SpeechProgress`
                 (the unspoken text buffer) and the burst's sentence cut
 * `engine.py`   `RunEngine`: submit, abort, the single emit chokepoint,
@@ -52,6 +56,7 @@ from .gates import (
     RestScalar,
     SilenceHold,
 )
+from .heard import HEARD, Heard, HeardRegistry, Listening, Speaking
 from .pacing import (
     PROGRESS,
     PacingConfig,
@@ -72,6 +77,7 @@ from .turns import Run, Turn, new_run_id
 
 __all__ = [
     "COALESCE_MAX_CHARS",
+    "HEARD",
     "DEFAULT_PRIORITY",
     "FLOOR_CLASSIFY_DEADLINE_S",
     "FLOOR_MARGIN_HI",
@@ -96,6 +102,9 @@ __all__ = [
     "GateConfig",
     "GateDecision",
     "GateStack",
+    "Heard",
+    "HeardRegistry",
+    "Listening",
     "LoopClock",
     "ManualClock",
     "PacingConfig",
@@ -107,6 +116,7 @@ __all__ = [
     "SilenceHold",
     "SpeechProgress",
     "SpeechProgressRegistry",
+    "Speaking",
     "TimerHandle",
     "Turn",
     "cut_at_first_clause",
