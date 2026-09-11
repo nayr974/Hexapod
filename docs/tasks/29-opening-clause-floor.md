@@ -195,6 +195,10 @@ speak), `ambient` (an ambient job's reply), `redelivery` (a driven
 socket taking a run that already finished). Set it where the run is
 admitted, with a test per value, and a one-line query in the results
 that answers task 28's open line for the next day's runs.
+The same value travels with the synthesis request to the TTS engine
+as a provenance field (a header or a request tag the engine logs), so
+gx10-2's log can tell a benchmark synthesis from Ryan's without the
+client socket number being the only forensic (results 28 E.2, gx10-2).
 
 ## Out of scope, and one question for Ryan
 

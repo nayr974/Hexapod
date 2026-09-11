@@ -30,9 +30,15 @@ earlier statements that it did were wrong):** first chunk flat at 575,
 gx10-2 and not the head link: the trace's production wall includes
 waiting for Tier A to produce each clause, so loading Tier A on gx10-1
 delays clauses while synthesis on gx10-2 is unchanged. The brief's
-attribution rule missed that path. Task 19's instrument already used a
-bench session the Pi does not speak; the replay driver's use of reachy
-was the deviation.
+attribution rule missed that path. gx10-2 (47adc1d) confirms it from
+the TTS container's log with the same text in all nine runs: the
+clause-arrival span stretches 1.17 and 2.33 s for one and two probes
+against gx10-1's 1.16 and 2.33, and the stretch is discrete, one
+inter-clause gap per probe with the others at idle values, a busy
+probe displacing one clause's decode rather than slowing everything;
+gx10-2's own engines, bytes and power were flat. Task 19's instrument
+already used a bench session the Pi does not speak; the replay
+driver's use of reachy was the deviation.
 
 **15:27Z: the robot has had no perception input for five days**
 (cedf784). `room_now` is `{}`, last written 2026-09-07T02:44Z by task
