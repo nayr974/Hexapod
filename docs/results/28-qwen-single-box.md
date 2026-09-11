@@ -2067,3 +2067,21 @@ to an independent check of its headline number.
 covered 04:34:30–04:43:00Z and Ryan took **twelve** turns, not nine — the tool-call
 turn at 04:45:04Z fell outside it. So this is 9 of 12, and the three excluded were
 excluded by a window boundary, not by a quality rule.
+
+
+#### The brief's "0.79 s" for the pair, resolved
+
+**It was never a disagreement.** The brief's
+"the pair's 0.79 s" is real and correctly remembered: it is task 26's **ten-turn
+harness arm**, `send → first delta` p50 **0.792 s**, from
+`bench/26/gx10-1/partD/tenturns-task26/arm-summary.md` (eos → first audio 2.391 s
+over all turns, underruns 7 over 9, 10 of 10 reaching FINAL). Results 26 records
+**0.550 s** because that section is **Ryan's own six spoken turns** — a different
+population, not a contradiction, and its own sentence says so ("across the six").
+The arm has now been appended to `docs/results/26-deepseek-as-the-brain.md` under a
+dated addendum; nothing there was rewritten.
+
+So the table's pair column holds the figure this file's own sources support
+(0.550 s, Ryan's turns), and the harness figure (0.792 s) is the like-for-like
+match to task 28's E.1/E.3 harness arms — **0.789 s unaligned, 0.424 s aligned.**
+Against the harness arm on both sides, prefix alignment is what separates them.

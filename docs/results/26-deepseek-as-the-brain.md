@@ -508,3 +508,39 @@ no packet filter, and Part F's instruction that it stays up until Ryan says
 otherwise means **the exposure still has no end date**. It is restated here
 rather than assumed carried, because a second task leaving it open is how it
 stops being noticed.
+
+---
+
+## Addendum, 2026-09-11 — the ten-turn harness arm, recorded late
+
+**Nothing above is changed.** This adds an arm that was measured on the day,
+reported in conversation, and never written into this file. It surfaced while task
+28 built its three-brain comparison table and found the figure cited in task 28's
+brief — "the pair's 0.79 s" — had no source in any results file.
+
+It has one: `bench/26/gx10-1/partD/tenturns-task26/arm-summary.md`, ten harness
+turns, `bench/10/inputs.tsv`.
+
+| span | n (clean) | p50 | p90 / p95 | min | max | n (all) | p50 (all) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| eos → final | 9 | 0.393 s | 0.394 | 0.368 | 0.394 | 9 | 0.393 |
+| **send → first delta (TTFT)** | 9 | **0.792 s** | 0.943 | 0.693 | 0.943 | 9 | 0.792 |
+| eos → first audio sent | 9 | 2.350 s | 2.844 | 2.221 | 2.844 | 10 | **2.391** |
+| prompt tokens per turn | 9 | 13,200 | 13,700 | 12,183 | 13,700 | 10 | 13,200 |
+
+- underruns: **6 over the 8 clean turns; 7 over all 9 joined turns** (per turn:
+  2, 0, 0, 1, 0, 1, 1, 1, 1)
+- turns reaching FINAL: **10 of 10**
+
+**This does not contradict the 0.550 s TTFT p50 recorded above** — the two are
+different populations and both are correct. The 0.550 s is **Ryan's own six spoken
+turns**; the 0.792 s here is **the ten-turn harness arm**. The section above says so
+in its own sentence ("across the six"); the brief's citation simply took the harness
+figure and this file only ever held the other one.
+
+The lesson is not about either number. **Twice now a measurement has been taken,
+reported in conversation, and left out of the results file** — this arm in task 26,
+and the whole of Part E in task 28, including the number that task's brief calls
+"the number the task exists for". Both were recovered from `bench/` only because a
+later task needed a table. A figure that exists only in a chat message is not
+recorded.
