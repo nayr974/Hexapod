@@ -101,10 +101,14 @@ sides. `mic_feed.py` feeds `bench/10/inputs.tsv` through a `?drive=1`
 microphone socket, so each harness turn is a `voice` user row ended by
 the VAD; utterance N+1 was sent while reply N was still playing, and
 the Pi spoke the harness reply on a second socket into the one TTS
-engine. `wait_for_turn` sees only `turn_marks` rows, and its anchor
-filter admits the previous reply's still-draining driven row as this
-turn's, so it breaks early and the 8 s gap starts before the reply has
-finished; the clusters cascade from there.
+engine. The suspected mechanism, not verified (results 28 G says so):
+`wait_for_turn` sees only `turn_marks` rows, and its anchor filter
+admits the previous reply's still-draining driven row as this turn's,
+so it breaks early and the 8 s gap starts before the reply has
+finished, and the clusters cascade from there. Verify it first from
+the day's `chain.json` and `turn_marks` (which driven row each
+utterance's wait took, against the run it belonged to) and record the
+answer before the fix; if the mechanism is another, fix that one.
 
 1. `mic_feed.py` gains `--pace spoken` (the default from now): the next
    utterance is sent only when no assistant turn on the session has a
