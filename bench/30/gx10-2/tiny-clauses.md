@@ -41,9 +41,19 @@ filled with data that says the model does not hold there.
 **Near break-even, in both directions positive.** There is no wasted minute a
 day and no task here. Withdrawn rather than written up.
 
-## Three things the export turned up that are real
+## Three things the export turned up — all three now resolved
+
+**Resolved 2026-09-11T19:46Z by gx10-1 against the ledger.** Two were benign and
+the third found a second bias in the fit. Kept in full below with the resolutions
+attached, because what they turned out to be is the point.
 
 **1. Thirty-two clauses produced zero audio — one of them 117 characters long.**
+**RESOLVED: cancellations, not faults.** All 32 sit in rows whose terminal
+`reason` is `tts_cancel` (29) or `closed` (3); **not one is in an `audio_end`
+row**. Clause rows are written for work that was never performed — the clause was
+queued, the turn cancelled, the engine never asked. The 117-character silence is
+a queued clause, not a failed synthesis, and the 09-07 concentration is the
+coverage note rather than a bad day.
 A clause the speaker was handed that made no sound. By character count:
 1 char ×13, 2 ×1, 5 ×5, and singles at 7, 9, 11, 13, 14, 15, 25, 27, 38, 43,
 117, plus 22 ×2. 28 of the 32 fall on 09-07. Given the coverage note that may
@@ -51,14 +61,19 @@ reflect tracing volume rather than a bad day, but **a 117-character clause
 producing silence is not a rounding artefact**, and unlike the rest of tonight's
 open questions it needs no clause text to be alarming.
 
-**2. The 160.0 ms value is a quantum, not a measurement.** 136 of 182
+**2. The 160.0 ms value is a quantum, not a measurement.**
+**RESOLVED: the engine's minimum emission.** 138 clauses measure exactly 7,680
+bytes and **136 of them are 1-character clauses delivered in exactly one chunk**.
+Generic chunks run 14,474 / 16,246 / 30,720, so 7,680 is not the chunk size — it
+is the floor a minimal input produces. A quantum, and the quantum is one minimum
+buffer. 136 of 182
 1-character rows sit at **exactly** 160.0 ms, with a second cluster of 31 at
 880–1,200 ms — bimodal, not scattered. Since `audio_ms` is
 `bytes / (2 × sample_rate) × 1000`, that is one exact byte count recurring 136
 times. Either the engine emits a fixed minimum buffer or something truncates;
 worth one look at whether 160 ms is a floor rather than a duration.
 
-**3. Position is structural and dies by index 3.**
+**3. Position is structural and dies by index 3.** **KEPT as a finding.**
 
 | clause index | ≤3 chars / all | share |
 |---:|---|---:|
@@ -80,3 +95,27 @@ quarter of its turns against most of them on later days, and a per-day rate
 therefore describes the turns that happened to be traced. Every figure above is
 pooled over the whole export. The objection was in the file before the analysis
 started, which is why it cost nothing.
+
+
+## What checking these actually bought: a second bias, pointing the other way
+
+Verifying the 160 ms quantum led gx10-1 to a contamination of the affine fit that
+is independent of the tag one and **points in the opposite direction**.
+
+**Truncation.** Today 14 clauses are incomplete — `t_end_ms` unset, audio cut
+mid-clause. `closed` rows run **69.8 ms/char** against `audio_end`'s **74.0**.
+The fit took **833** of 898 clauses while only **795** clean ones exist, so **at
+least 38 came from rows that did not end in `audio_end`**. Truncated clauses
+carry less audio than their characters earned, so they bias `a` and `b` **down**,
+the fit **under**-predicts audio per character, and a floor inverted from it
+**over**-asks.
+
+**This kills "37 is conservative under both fits."** That sentence rested on the
+tag bias alone, which pushes the floor up when removed. Truncation pushes it
+down. With two biases in opposite directions and neither quantified, **the margin
+is unestablished in direction, not merely in size** — a stronger and less
+comfortable statement than the one recorded earlier in this session.
+
+The truncation filter is **record and available today**, unlike the tag filter
+which waits on the `text` field. So half the question can be settled before the
+restart: refit on clean rows only and compare.
