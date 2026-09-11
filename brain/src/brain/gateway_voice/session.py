@@ -82,6 +82,7 @@ from .tts import (
     TtsTrace,
     current_trace,
     emit_reason_of,
+    open_tag_at,
     pause_ms_for,
     safe_release,
     shape_text,
@@ -266,6 +267,14 @@ class VoiceSession:
             first_min_chars=self._first_cut_min_chars(driven=False),
         )
         self._span = EmotionSpan()
+        #: **Task 32: the reply text after an unmatched `[`, carried into the
+        #: next delta so that `parse_tags` sees a tag WHOLE.** `_on_delta` runs
+        #: the strip per delta and run `rc6c907da4b13` split `[EMOTION:focused]`
+        #: across two of them, so the strip saw two halves, matched neither,
+        #: and the robot said "EMOTION focused" out loud -- three times in one
+        #: reply. This is at most `OPEN_TAG_MAX_CHARS` characters and is
+        #: released the moment the `]` arrives or the run ends.
+        self._tag_carry = ""
         #: True until the first non-blank delta of the run has been seen. The
         #: `SAY:` prefix is stripped only at the head of a reply.
         self._at_head = True
@@ -457,6 +466,10 @@ class VoiceSession:
         # every read rather than once, because "which socket is the speaker"
         # is exactly what this method decides and it can change mid-reply.
         self._progress.set_flush(self._flush_cutter)
+        # Task 32 item 3, registered the same way and for the same reason: the
+        # engine's request 1 ending is a fact about THIS reply, so the hook has
+        # to belong to whichever socket is speaking it right now.
+        self._progress.set_head_end(self._head_end)
         return self._progress
 
     def _note_audio(self, open_: bool, why: str) -> None:
@@ -605,7 +618,9 @@ class VoiceSession:
         """
         if self.closed or self._driven_done or not self._speaks:
             return False
-        if not self._cutter.buffer.strip():
+        # Task 32: what a flush would emit is `cuttable` -- text held back
+        # behind an unfinished tag is not something to release.
+        if not self._cutter.cuttable.strip():
             return False
         if not self._run_done and not self._cutter.may_flush_mid_stream():
             return False
@@ -614,6 +629,52 @@ class VoiceSession:
 
     async def _flush_cutter_now(self) -> None:
         for clause in self._cutter.flush(EMIT_FLUSH):
+            await self._speak_clause(clause)
+
+    def _head_end(self) -> bool:
+        """`SpeechProgress.note_head_end`: **request 1 is over, speak the head.**
+
+        Task 32 item 3, and it exists to refuse a latency trade. The
+        speaker-side gate in `bf44dda` holds a mid-stream flush of clause 0
+        until the floor is met, which is right -- mid-stream there is more text
+        coming that would carry the clause over it. But under
+        `first_clause_hold` there ISN'T: request 1 ended at the clause, decode
+        is held, and the only thing that can release the hold is the first
+        audio frame that the held clause 0 would have produced. So a clause 0
+        under the floor waited out `hold_max_s`, four seconds, before anyone
+        spoke. **A 4 s first audio is not a price this pays for the floor.**
+
+        The floor is not weakened to fix it; it is observed to be already met.
+        The engine cut this head at `PacingConfig.first_clause_min_chars` --
+        the same property, resolved through the same resolver, that this
+        session's cutter floors on (`_first_cut_min_chars`) -- so the head IS
+        at or above the floor by the engine's own count, and what this cutter
+        holds is a prefix of that head with the rest still to come. There is
+        nothing left to wait for.
+
+        `ClauseCutter.head_end` is deliberately the one that decides whether
+        anything is owed: it returns `[]` once clause 0 has gone out by any
+        other route, so a boundary at or above the floor that came earlier
+        makes this a no-op. Same shape as `_flush_cutter` -- synchronous,
+        non-blocking, `False` for "nothing to release" -- because the caller is
+        the run engine's hold, on the engine's own task.
+
+        The held-back tag text is NOT released here: `head_end` goes through
+        `flush`, which takes `cuttable` for every reason but `end_of_stream`.
+        A cut path added later gets the hold-back by construction; this one is
+        the proof of that.
+        """
+        if self.closed or self._driven_done or not self._speaks:
+            return False
+        if self._run_done or self._cutter.cuts > 0:
+            return False
+        if not self._cutter.cuttable.strip():
+            return False
+        self._spawn(self._head_end_now(), "voice:head-end")
+        return True
+
+    async def _head_end_now(self) -> None:
+        for clause in self._cutter.head_end():
             await self._speak_clause(clause)
 
     def _spawn(self, coro, name: str) -> asyncio.Task[Any]:
@@ -893,6 +954,7 @@ class VoiceSession:
             first_min_chars=self._first_cut_min_chars(driven=True),
         )
         self._span = EmotionSpan()
+        self._tag_carry = ""
         self._at_head = True
         self._run_done = False
         if self._worker is None:
@@ -1149,6 +1211,7 @@ class VoiceSession:
         self._cancel_epoch += 1
         self._drop = True
         self._hold = ""
+        self._tag_carry = ""
         self._end_reason = reason
         while not self._queue.empty():
             with contextlib.suppress(asyncio.QueueEmpty):
@@ -1267,6 +1330,7 @@ class VoiceSession:
             first_min_chars=self._first_cut_min_chars(driven=False),
         )
         self._span = EmotionSpan()
+        self._tag_carry = ""
         self._at_head = True
         self._turn_text = text
         self._turn_run_id = None
@@ -1329,14 +1393,56 @@ class VoiceSession:
             await self._on_terminal(str(frame.get("state") or ""))
 
     async def _on_delta(self, text: str) -> None:
-        """Strip the tags and the cues, arm the emotion span, cut, and speak.
+        """One delta, with a **split tag re-joined before the strip sees it**.
 
         `head` is the reply's head, not the delta's: it survives until the
         first delta with anything in it, because a `SAY:` prefix on a reply
         that opens with whitespace is still a prefix. A `SAY:` that arrives
-        split across two deltas is not caught -- neither is a split
-        `[EMOTION:x]`, which is the same limitation the carried strip has
-        always had, and the real fix for both is prompt-side.
+        split across two deltas is still not caught, and the real fix for that
+        one is prompt-side.
+
+        **Task 32.** A split `[EMOTION:x]` WAS the same limitation and is no
+        longer, because Ryan can hear it. `parse_tags` runs per delta, so on
+        run `rc6c907da4b13` it was handed `"Ryan. [E"` and then `"MOTION:foc"`
+        and matched neither; the tag stayed in the text as prose and the
+        speaker said it -- clauses 6, 9 and 10 of that reply each OPEN with a
+        literal `[EMOTION:...]`, and clause 0 was the string
+        `'Ryan. [EMOTION:'` because the forced cut then fell on the colon
+        inside it.
+
+        So the text after the last unmatched `[` (`open_tag_at`, one
+        definition, shared with `ClauseCutter.cuttable`) is carried into the
+        next delta instead of being parsed, and the tag reaches `parse_tags`
+        whole -- stripped as normal, and its `[EMOTION:x]` arms the span it was
+        always meant to arm. Nothing is lost if the `]` never comes:
+        `_flush_tag_carry` speaks the carry as ordinary text at the end of the
+        run, because `[` is a character a reply may simply contain and
+        `AGENTS.md` keeps the bracketed-cue channel open on purpose.
+        """
+        text = self._tag_carry + (text or "")
+        self._tag_carry = ""
+        start = open_tag_at(text)
+        if start is not None:
+            self._tag_carry, text = text[start:], text[:start]
+        await self._consume_delta(text)
+
+    async def _flush_tag_carry(self) -> None:
+        """The run ended with an unmatched `[`: it was prose, so speak it.
+
+        The carry's second release condition, and the reason a literal `[` is
+        never swallowed. Called from `_on_terminal`, before the cutter's own
+        terminal flush, so the text is in the cutter when that flush runs.
+        """
+        carry, self._tag_carry = self._tag_carry, ""
+        if carry:
+            await self._consume_delta(carry)
+
+    async def _consume_delta(self, text: str) -> None:
+        """Strip the tags and the cues, arm the emotion span, cut, and speak.
+
+        `_on_delta` minus the tag carry, so the carry's own release
+        (`_flush_tag_carry`) takes exactly the same path and there is one copy
+        of what a delta does.
         """
         speech, tags = parse_tags(text, head=self._at_head)
         progress = self._progress_if_speaker()
@@ -1359,7 +1465,14 @@ class VoiceSession:
             await self._speak_clause(clause)
 
     async def _on_terminal(self, state: str) -> None:
-        """The run's one terminal frame ends the TTS stream (Part C.5)."""
+        """The run's one terminal frame ends the TTS stream (Part C.5).
+
+        Task 32: the tag carry goes in FIRST. An unmatched `[` that the model
+        never closed is prose, and the end of the stream is where the cutter's
+        hold-back releases too, so both halves of the hold-back end here in the
+        same flush and nothing a reply contained is dropped.
+        """
+        await self._flush_tag_carry()
         for clause in self._cutter.flush(EMIT_END_OF_STREAM):
             await self._speak_clause(clause)
         self._run_id = None

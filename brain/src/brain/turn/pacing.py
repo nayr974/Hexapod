@@ -653,6 +653,7 @@ class SpeechProgress:
         "_emitted",
         "_first_audio",
         "_flush",
+        "_head_end",
         "_lock",
         "_spoken",
         "chars_per_s",
@@ -664,6 +665,7 @@ class SpeechProgress:
         self._spoken = 0
         self._first_audio = False
         self._flush: Callable[[], bool] | None = None
+        self._head_end: Callable[[], bool] | None = None
         self._audio_waiters: list[Callable[[], None]] = []
         self._lock = threading.Lock()
 
@@ -772,11 +774,53 @@ class SpeechProgress:
             log.exception("the speaker's flush hook failed; the wait continues")
             return False
 
+    # -- the head's end (task 32 item 3) ---------------------------------
+
+    def set_head_end(self, head_end: Callable[[], bool] | None) -> None:
+        """Register "request 1 is over; speak the head you are holding".
+
+        The twin of `set_flush`, registered from the same place and belonging
+        to the same thing -- the socket, not the turn. `VoiceSession._head_end`
+        is the callback and has the whole reason; in one line, it is that
+        `first_clause_hold` holds decode on the first audio frame, so a
+        clause 0 the speaker is withholding for the floor has nothing left that
+        could arrive to lift it and waits out `hold_max_s`.
+
+        Like the flush hook it is called from the engine's own wait and must
+        not block: the session spawns the synthesis and returns.
+        """
+        with self._lock:
+            self._head_end = head_end
+
+    def note_head_end(self) -> bool:
+        """**The engine's request 1 has completed and the hold is armed.**
+
+        Tell the speaker, and report whether it had a head to release. False
+        when there is no speaker hook, when clause 0 has already gone out by
+        some other route (a boundary at or above the floor, the ceiling), or
+        when nothing is held -- all three of which mean first audio is not
+        waiting on the floor, which is the only thing this call is for.
+
+        It is a NOTIFICATION, not a request: the head is done, and that is a
+        fact about the run whether or not anyone acts on it. The engine calls
+        it once, where the hold is armed, and never repeats it.
+        """
+        with self._lock:
+            head_end = self._head_end
+        if head_end is None:
+            return False
+        try:
+            return bool(head_end())
+        except Exception:  # noqa: BLE001 - a broken speaker must not stop decode
+            log.exception("the speaker's head-end hook failed; the hold continues")
+            return False
+
     def reset(self) -> None:
         """A new turn starts with an empty buffer, and no audio sent yet.
 
-        The flush hook is *not* cleared: it belongs to the socket, not to the
-        turn, and the socket re-registers it on every delta anyway.
+        The flush hook is *not* cleared, and neither is the head-end hook:
+        both belong to the socket, not to the turn, and the socket
+        re-registers them on every delta anyway.
         """
         with self._lock:
             self._emitted = 0

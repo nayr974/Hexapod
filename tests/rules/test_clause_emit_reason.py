@@ -39,6 +39,7 @@ from brain.gateway_voice import StubSttEngine, StubTtsEngine, VoiceConfig
 from brain.gateway_voice.driven import RunObserver
 from brain.gateway_voice.session import VoiceSession
 from brain.gateway_voice.tts import (
+    CLAUSE_TEXT_MAX_CHARS,
     EMIT_BOUNDARY,
     EMIT_CLIENT,
     EMIT_END_OF_STREAM,
@@ -48,6 +49,7 @@ from brain.gateway_voice.tts import (
     TTS_TRACE_EVENT,
     ClauseCutter,
     emit_reason_of,
+    open_tag_at,
     shape_text,
 )
 from brain.turn.pacing import PacingConfig, SpeechProgress
@@ -114,8 +116,41 @@ def deltas(text: str, size: int = 4) -> list[str]:
     return [text[i : i + size] for i in range(0, len(text), size)]
 
 
-def feed_as_deltas(cutter: ClauseCutter, text: str, *, at_head: bool = True):
-    """`_on_delta`'s half of the path: `parse_tags` per delta, then the cut."""
+def feed_as_deltas(cutter: ClauseCutter, text: str, *, at_head: bool = True, carry: str = ""):
+    """`_on_delta`'s half of the path: the tag carry, `parse_tags`, the cut.
+
+    **Task 32 changed what this models and that is the point.** It used to be
+    `parse_tags` per delta and nothing else, which is why it reproduced run 3
+    to the character: a split `[EMOTION:focused]` was matched by neither half
+    and stayed in the text. `VoiceSession._on_delta` now carries the text after
+    an unmatched `[` into the next delta (`open_tag_at`, the same function the
+    session calls), so the tag reaches the strip whole. This mirrors that, and
+    `feed_pre_fix` below keeps the old model so the diagnosis stays testable.
+
+    Returns `(clauses, at_head, carry)` because the carry outlives the call --
+    a reply split into two requests hands it to the second one, exactly as the
+    session does.
+    """
+    out = []
+    for delta in deltas(text):
+        delta, carry = carry + delta, ""
+        start = open_tag_at(delta)
+        if start is not None:
+            carry, delta = delta[start:], delta[:start]
+        speech, _tags = parse_tags(delta, head=at_head)
+        if delta.strip():
+            at_head = False
+        out += cutter.feed(speech)
+    return out, at_head, carry
+
+
+def feed_pre_fix(cutter: ClauseCutter, text: str, *, at_head: bool = True):
+    """`_on_delta` as it was BEFORE task 32: no carry, so a split tag survives.
+
+    Kept because the diagnosis has to stay falsifiable. It is what put
+    `[EMOTION:focused]` into the cutter as literal text on run 3, and the tests
+    that use it are the ones that show each new guard working on that text.
+    """
     out = []
     for delta in deltas(text):
         speech, _tags = parse_tags(delta, head=at_head)
@@ -129,48 +164,94 @@ def test_the_floor_under_test_is_the_one_that_was_live() -> None:
     assert hold(first_clause_min_s=2.0).first_clause_min_chars == FLOOR
 
 
+#: **What the SAME eleven clauses become once task 32 is in.** The reply is
+#: unchanged, the deltas are unchanged, the floor is unchanged; the only
+#: difference is that `[EMOTION:focused]` now reaches `parse_tags` whole, so no
+#: clause carries a tag and no cut falls inside one.
+#:
+#: Clause 0 is **63 characters** -- which is the number the engine's own
+#: `decode_pacing` row recorded as `first_clause_spoken_chars` for this run.
+#: The two cutters now agree on this run's opening, and that agreement is the
+#: whole of the fix: the speaker's 15 and the engine's 63 were the same clause.
+#:
+#: Ten, not eleven, because the clause that used to be cut in half no longer is.
+RUN3_CLAUSE_CHARS_FIXED = [63, 1, 23, 5, 54, 188, 27, 150, 127, 93]
+
+
 def test_run_3_clause_zero_was_the_forced_ceiling() -> None:
     """**The answer to "which call emitted it", reproduced to the character.**
 
-    The reply the store holds, cut the way the session cut it: request 1's
-    text as deltas, then the mid-stream flush the hold asked for (`hold_s:
-    0.445`, one `PACING_POLL_S` with the unspoken buffer not moving), then the
-    continuation. Out come the same eleven clause lengths the `tts_trace` row
-    recorded, in the same order -- which is what says this is that run and not
-    a plausible story about it.
-
-    Clause 0's emitter is `forced`, NOT `flush`:
+    THE DIAGNOSIS, unchanged and still falsifiable. `feed_pre_fix` is
+    `_on_delta` as it was -- `parse_tags` per delta, no carry -- and the cutter
+    is built with the hold-back defeated (`open_tag_max_chars=0`), so this is
+    run 3's text in run 3's cutter:
 
     * `_first_boundary` skipped "Ryan." (5 spoken characters) and "Eighteen."
       (15) because both are under the 37-character floor -- which is the floor
       working -- and found no clause mark, because the only `:` inside the
       first 70 characters is the one in `[EMOTION:focused]` and it is not
       followed by a space.
-    * So the buffer reached `first_max_chars` = 70 with no boundary, `_cut`
-      forced one, and `_forced`'s comma fallback took the LAST `,;:` in the
-      window -- the colon in the unstripped tag, at index 14.
-    * The clause handed to TTS was `"Ryan. [EMOTION:"`. Fifteen characters,
-      and the trace's 15 is that, not `"Ryan. Eighteen."`.
+    * So the buffer reached `first_max_chars` = 70 with no boundary and `_cut`
+      forced one. Clause 0's emitter is `forced`, NOT `flush` -- the reading
+      task 31 was written to settle, and it still holds.
 
-    The flush did fire, once, and it is clause 2: 49 characters, the tail of
-    request 1 (`"...nineteenth way, I"`) released while the hold waited. No
-    floor applies to it -- it is not clause 0 -- and it is well over 37 anyway.
+    **What has changed is where the forced cut falls, and that is task 32 item
+    2.** `_forced`'s mark fallback used to take the LAST `,;:` in the window --
+    the colon inside the unstripped tag, at index 14 -- and hand the TTS the
+    string `"Ryan. [EMOTION:"`, which the robot said out loud. It now ignores
+    marks inside brackets, so with both of the other two guards switched off it
+    still refuses that colon and falls back to the last space outside the tag.
+    Fifteen characters becomes sixty-five.
+
+    The `15` on `tts_trace` row 23737 is consistent with `"Ryan. [EMOTION:"`
+    and equally consistent with `"Ryan. Eighteen."`; the row records `chars`
+    and no text, so it cannot tell them apart, and neither can this test. That
+    gap is closed going forward -- `ClauseMark.text` is on the row from now on
+    -- but every clause length in this file remains a REPLAY, not a record.
+    """
+    cutter = ClauseCutter(first_min_chars=FLOOR, open_tag_max_chars=0)
+    out = feed_pre_fix(cutter, RUN3_REPLY[:RUN3_REQUEST1_END])
+    for clause in out:
+        print(f"  {emit_reason_of(clause):13} {len(shape_text(clause)):4} {shape_text(clause)!r}")
+    assert emit_reason_of(out[0]) == EMIT_FORCED, "the ceiling, not the flush"
+    assert shape_text(out[0]) == (
+        "Ryan. [EMOTION:focused] Eighteen. Rather than describe the hole a"
+    ), "item 2 alone: the mark scan refuses the colon inside the tag"
+    assert "[EMOTION:" not in shape_text(out[0])[-9:], "and never ends inside one"
+
+
+def test_run_3_is_cut_clean_once_the_tag_is_re_joined() -> None:
+    """**The fix, on the same reply, through the same deltas.** Task 32.
+
+    `feed_as_deltas` is now `_on_delta` as it is: the text after an unmatched
+    `[` is carried into the next delta, so `parse_tags` sees the tag whole and
+    strips it. Run 3's ten clauses come out with no bracket in any of them --
+    and clause 0 is 63 characters, the exact `first_clause_spoken_chars` the
+    engine's `decode_pacing` row recorded for this run.
+
+    Clauses 6, 9 and 10 of the recorded run each BEGAN with a literal
+    `[EMOTION:...]`; here their descendants open with words.
     """
     cutter = ClauseCutter(first_min_chars=FLOOR)
-    out = feed_as_deltas(cutter, RUN3_REPLY[:RUN3_REQUEST1_END])
+    out, at_head, carry = feed_as_deltas(cutter, RUN3_REPLY[:RUN3_REQUEST1_END])
     out += cutter.flush(EMIT_FLUSH)  # the hold's `request_flush`, mid-stream
-    out += feed_as_deltas(cutter, RUN3_REPLY[RUN3_REQUEST1_END:], at_head=False)
+    rest, _at_head, carry = feed_as_deltas(
+        cutter, RUN3_REPLY[RUN3_REQUEST1_END:], at_head=at_head, carry=carry
+    )
+    out += rest
     out += cutter.flush(EMIT_END_OF_STREAM)
 
     for clause in out:
         print(f"  {emit_reason_of(clause):13} {len(shape_text(clause)):4} {shape_text(clause)!r}")
-    assert [len(shape_text(c)) for c in out] == RUN3_CLAUSE_CHARS, (
-        "the eleven clauses of the `tts_trace` row, to the character"
+    assert carry == "", "every tag in this reply closed"
+    assert [len(shape_text(c)) for c in out] == RUN3_CLAUSE_CHARS_FIXED
+    assert shape_text(out[0]) == (
+        "Ryan. Eighteen. Rather than describe the hole a nineteenth way,"
     )
-    assert shape_text(out[0]) == "Ryan. [EMOTION:"
-    assert emit_reason_of(out[0]) == EMIT_FORCED, "the ceiling, not the flush"
-    assert emit_reason_of(out[2]) == EMIT_FLUSH, "the flush emitted clause 2"
-    assert len(shape_text(out[2])) == 49
+    assert len(shape_text(out[0])) == 63, "the engine's own first_clause_spoken_chars"
+    assert emit_reason_of(out[0]) == EMIT_BOUNDARY, "a boundary, not the ceiling"
+    # THE THING RYAN COULD HEAR. Not one clause carries a bracket.
+    assert not any("[" in str(c) or "]" in str(c) for c in out), [str(c) for c in out]
 
 
 def test_the_floor_did_its_own_job_on_run_3s_head() -> None:
@@ -178,9 +259,9 @@ def test_the_floor_did_its_own_job_on_run_3s_head() -> None:
 
     The floor was not bypassed at the boundary scan: it skipped both of the
     sentence ends that the 15-character clause 0 was blamed on. What reached
-    the speaker was short for a different reason, and the fix for it is not in
-    this file (see the report): `_forced`'s comma fallback matched punctuation
-    inside an `[EMOTION:...]` tag that `parse_tags` never saw whole.
+    the speaker was short for a different reason -- `_forced`'s comma fallback
+    matching punctuation inside an `[EMOTION:...]` tag that `parse_tags` never
+    saw whole, which is what task 32 fixes three ways over.
     """
     head = RUN3_REPLY[:RUN3_REQUEST1_END]
     spoken, _ = parse_tags(head, head=True)
@@ -189,8 +270,8 @@ def test_the_floor_did_its_own_job_on_run_3s_head() -> None:
     whole = cutter.feed(spoken)
     assert len(whole[0]) == 63, whole
     assert emit_reason_of(whole[0]) == EMIT_BOUNDARY
-    # Split across deltas, the tag survives and the scan finds no boundary at
-    # all before the ceiling.
+    # Split across deltas with no carry, the tag survives and the scan finds no
+    # boundary at all before the ceiling.
     assert ClauseCutter(first_min_chars=FLOOR)._first_boundary(head[:70]) is None
 
 
@@ -200,7 +281,15 @@ def test_the_floor_did_its_own_job_on_run_3s_head() -> None:
 
 
 def test_the_vocabulary_is_closed_and_the_cutter_only_uses_it() -> None:
-    assert EMIT_REASONS == ("boundary", "forced", "flush", "end_of_stream", "client")
+    """Task 32 adds `head_end` and nothing else; the other five are unmoved."""
+    assert EMIT_REASONS == (
+        "boundary",
+        "forced",
+        "flush",
+        "end_of_stream",
+        "head_end",
+        "client",
+    )
 
 
 def test_boundary_forced_flush_and_end_of_stream_at_floor_37() -> None:
@@ -327,12 +416,20 @@ async def drain(session) -> None:
         await asyncio.sleep(0.001)
 
 
-async def emitted(session, observer, chunks, *, flush_after=None, run_id="rc6c907da4b13"):
+async def emitted(
+    session, observer, chunks, *, flush_after=None, head_end_after=None,
+    run_id="rc6c907da4b13",
+):
     """Attach, stream `chunks` as deltas, terminate, and report what was cut.
 
     `flush_after` is the index after which the engine's deadlock escape is
     called, as the hold's poll does -- returned alongside, because whether the
     speaker agreed to flush is the assertion in two tests below.
+
+    `head_end_after` is the same for task 32's other hook: the index after
+    which the engine reports that request 1 has ended and the hold is armed
+    (`SpeechProgress.note_head_end`, which the engine calls once, where it arms
+    the hold).
     """
     seen: list[tuple[str, str]] = []
     speak_clause = session._speak_clause
@@ -352,6 +449,9 @@ async def emitted(session, observer, chunks, *, flush_after=None, run_id="rc6c90
         if flush_after == index:
             flushed.append(session._flush_cutter())
             await drain(session)
+        if head_end_after == index:
+            session._progress_if_speaker().note_head_end()
+            await drain(session)
     await observer.on_frame({"type": "run_state", "run_id": run_id, "state": "final"})
     await drain(session)
     return seen, flushed
@@ -370,13 +470,21 @@ async def test_the_socket_stamps_each_of_the_three_emitters_at_floor_37() -> Non
     print("boundary:", seen)
     assert seen[0] == ("Ryan. I had another look at the garden shed today,", EMIT_BOUNDARY)
 
-    # forced -- run 3's own shape, through the socket this time.
-    session, observer = driven_session(pacing)
+    # forced -- no boundary clears the floor inside the ceiling, and no tag is
+    # involved. Run 3's own shape used to be the example here; task 32 is why
+    # it no longer is (see `test_run_3_through_the_socket_speaks_no_tag`).
+    session, observer = driven_session(hold(first_clause_min_s=20.0))
     seen, _ = await emitted(
-        session, observer, deltas(RUN3_REPLY[:RUN3_REQUEST1_END])
+        session,
+        observer,
+        deltas(
+            "Ryan. alpha bravo charlie delta echo foxtrot golf hotel india "
+            "juliet kilo lima mike november"
+        ),
     )
     print("forced:", seen[:2])
-    assert seen[0] == ("Ryan. [EMOTION:", EMIT_FORCED), "run 3's clause 0, and its emitter"
+    assert seen[0][1] == EMIT_FORCED
+    assert 0 < len(seen[0][0]) <= ClauseCutter().first_max_chars
 
     # flush -- held text released mid-stream, above the floor.
     session, observer = driven_session(pacing)
@@ -469,10 +577,58 @@ async def test_the_trace_row_carries_the_emitter_for_clause_zero() -> None:
     assert trace, rows
     clauses = trace[0]["clauses"]
     for clause in clauses:
-        print(clause["index"], clause["chars"], clause["emit_reason"])
-    assert clauses[0]["emit_reason"] == EMIT_FORCED
-    assert clauses[0]["chars"] == 15
+        print(clause["index"], clause["chars"], clause["emit_reason"], repr(clause["text"]))
+    assert clauses[0]["emit_reason"] == EMIT_BOUNDARY
+    assert clauses[0]["chars"] == 63, "task 32: the engine's own spoken head"
     assert all(c["emit_reason"] in EMIT_REASONS for c in clauses)
+    # **Task 32: the row carries the TEXT too.** Without it a recorded `15` is
+    # ambiguous between "Ryan. Eighteen." and "Ryan. [EMOTION:" -- the two
+    # readings this whole file exists to tell apart -- and no stored row on this
+    # box has ever had the field.
+    assert clauses[0]["text"] == (
+        "Ryan. Eighteen. Rather than describe the hole a nineteenth way,"
+    )
+    assert clauses[0]["text_truncated"] is False
+    assert all(len(c["text"]) <= CLAUSE_TEXT_MAX_CHARS for c in clauses)
+
+
+@asyncio_test
+async def test_the_trace_row_bounds_a_long_clause_but_not_its_count() -> None:
+    """`chars` is the full length; `text` is bounded and says when it was cut."""
+    rows: list[dict] = []
+    session, observer = driven_session(hold(), trace=True, ledger=rows.append)
+    long_clause = "word " * 40 + "and that is the end of it."
+    await emitted(session, observer, [long_clause])
+    await session.aclose()
+    clauses = [row for row in rows if row.get("event") == TTS_TRACE_EVENT][0]["clauses"]
+    biggest = max(clauses, key=lambda c: c["chars"])
+    print(biggest["chars"], biggest["text_truncated"], repr(biggest["text"]))
+    assert biggest["chars"] > CLAUSE_TEXT_MAX_CHARS, "a clause long enough to bound"
+    assert biggest["text_truncated"] is True
+    assert len(biggest["text"]) == CLAUSE_TEXT_MAX_CHARS
+    assert biggest["text"] == str(biggest["text"])[:CLAUSE_TEXT_MAX_CHARS]
+
+
+@asyncio_test
+async def test_run_3_through_the_socket_speaks_no_tag() -> None:
+    """**The end of the defect, on the real session.** Task 32.
+
+    Run 3's request 1, delta for delta, through a driven `VoiceSession` at the
+    floor that was live. Nothing the socket speaks contains a bracket, and
+    clause 0 is the engine's own 63-character head rather than a 15-character
+    slice ending inside `[EMOTION:`.
+    """
+    session, observer = driven_session(hold(first_clause_min_s=2.0))
+    seen, _ = await emitted(session, observer, deltas(RUN3_REPLY[:RUN3_REQUEST1_END]))
+    print("run 3 through the socket:", seen)
+    # `shape_text` is what the TTS is actually asked for (`_enqueue` applies it
+    # and `clause_start` counts it); the join left by a tag that ended a delta
+    # is a double space, and that is where it goes.
+    assert (shape_text(seen[0][0]), seen[0][1]) == (
+        "Ryan. Eighteen. Rather than describe the hole a nineteenth way,",
+        EMIT_BOUNDARY,
+    )
+    assert not any("[" in text or "]" in text for text, _ in seen)
 
 
 @asyncio_test

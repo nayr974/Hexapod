@@ -141,6 +141,14 @@ class Run:
     #: the abort path is not expected to reach. Ledger only, same row.
     abort_used: bool = False
     request1_max_tokens: int | None = None
+    #: Task 32, `first_clause_hold` only: when request 1 ended and the hold was
+    #: armed, did the voice session still have clause 0 in its cutter -- held
+    #: back by the floor with nothing left that could arrive to lift it? True
+    #: means it was emitted there and then, with emit reason `head_end`, so
+    #: first audio did not wait out `hold_max_s`. False means there was nothing
+    #: to release: clause 0 had already gone out at a boundary or the ceiling,
+    #: or no speaker was listening. Ledger only, same `decode_pacing` row.
+    head_end: bool = False
     #: Task 29 Part A item 6, `first_clause_hold` only: WHEN the continuation
     #: was sent and WHEN its first delta came back, both on the engine's clock
     #: (`Clock.now()`, seconds). Results 28 could only derive the continuation's

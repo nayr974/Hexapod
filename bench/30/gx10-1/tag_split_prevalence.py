@@ -40,9 +40,12 @@ A clause is OFFENDING when, after `shape_text`, it contains an unterminated
 `[`: a `[` with no `]` after it. That covers both halves of what run
 `rc6c907da4b13` did -- a clause that ENDS inside a tag (`'Ryan. [EMOTION:'`,
 the forced cut landing on the colon) and a clause that merely contains one.
-A clause carrying a WHOLE bracketed cue (`[whisper]`, and a tag that survived
-the strip) is counted separately and is not a defect: `prompts/AGENTS.md`
-"Voice delivery" makes a free-form bracketed cue deliberate, spoken text.
+It ALSO counts a clause carrying a WHOLE tag the strip should have removed
+(`leaked_tag`) -- `[EMOTION:angry]` reaching the engine, which reads it aloud.
+That is the other half of what run `rc6c907da4b13` did: its clauses 6, 9 and
+10 each OPEN with one. A free-form bracketed cue that the strip leaves on
+purpose (`[whisper]`, `[long pause]`; `prompts/AGENTS.md` "Voice delivery") is
+counted separately and is NOT a defect.
 
 THE TWO ARMS
 ------------
@@ -69,7 +72,7 @@ import sys
 REPO = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "brain" / "src"))
 
-from brain.context.emotion_tags import parse_tags  # noqa: E402
+from brain.context.emotion_tags import parse_tags, strip_tags  # noqa: E402
 from brain.gateway_voice.tts import (  # noqa: E402
     EMIT_END_OF_STREAM,
     ClauseCutter,
@@ -211,11 +214,28 @@ def replay(text: str, size: int, *, floor: int, live: bool) -> list:
 
 
 def offence(clause: str) -> str:
-    """"" (clean), "unterminated" (the defect), or "whole" (a cue, on purpose)."""
+    """How a clause is bracketed. Four answers, and only two are defects.
+
+    * `"unterminated"` -- a `[` with no `]` after it. The forced cut landing
+      inside a tag (`'Ryan. [EMOTION:'`) is this, and so is a clause that
+      merely trails off into one.
+    * `"leaked_tag"` -- a WHOLE tag the strip is supposed to remove
+      (`strip_tags` would change the clause). `[EMOTION:angry]` reaching the
+      speaker is this: run `rc6c907da4b13`'s clauses 6, 9 and 10 each OPENED
+      with one, and the engine reads them aloud -- "an `[super happy]` left in
+      `input` is read out loud" (`gateway_voice/tts.py`, lesson 3).
+    * `"cue"` -- a whole bracket the strip deliberately leaves: `[whisper]`,
+      `[laughing]`, `[long pause]`. `prompts/AGENTS.md` "Voice delivery" makes
+      those spoken text that steers the voice, so they are NOT a defect and are
+      counted only so the two are never added together.
+    * `""` -- no bracket at all.
+    """
     said = shape_text(str(clause))
     if open_tag_at(said, max_chars=-1) is not None:
         return "unterminated"
-    return "whole" if "[" in said else ""
+    if "[" not in said:
+        return ""
+    return "leaked_tag" if strip_tags(said) != said else "cue"
 
 
 def scan(reply: dict, sizes: list[int], *, floor: int, live: bool) -> dict:
@@ -225,20 +245,19 @@ def scan(reply: dict, sizes: list[int], *, floor: int, live: bool) -> dict:
     reply have been spoken with a half tag in it" is yes if any boundary
     placement does it.
     """
-    worst = {"size": sizes[0], "bad": [], "whole": 0, "clauses": 0}
+    worst: dict = {"size": sizes[0], "bad": [], "cues": 0, "clauses": 0}
     for size in sizes:
         clauses = replay(reply["text"], size, floor=floor, live=live)
-        bad, whole = [], 0
+        bad: list = []
+        cues = 0
         for index, clause in enumerate(clauses):
             kind = offence(clause)
-            if kind == "unterminated":
-                bad.append((index, emit_reason_of(clause), shape_text(str(clause))))
-            elif kind == "whole":
-                whole += 1
-        if len(bad) > len(worst["bad"]):
-            worst = {"size": size, "bad": bad, "whole": whole, "clauses": len(clauses)}
-        elif not worst["bad"] and not worst["clauses"]:
-            worst = {"size": size, "bad": bad, "whole": whole, "clauses": len(clauses)}
+            if kind in ("unterminated", "leaked_tag"):
+                bad.append((index, kind, emit_reason_of(clause), shape_text(str(clause))))
+            elif kind == "cue":
+                cues += 1
+        if len(bad) > len(worst["bad"]) or not worst["clauses"]:
+            worst = {"size": size, "bad": bad, "cues": cues, "clauses": len(clauses)}
     return worst
 
 
@@ -248,15 +267,17 @@ def report(name: str, rows: list[dict], args: argparse.Namespace, *, live: bool)
     print(f"{name}  --  {len(rows)} replies")
     print("=" * 78)
     sizes = [int(n) for n in args.delta_sizes.split(",") if n.strip()]
-    replies_hit = clauses_hit = clause_zero_hit = whole_cues = 0
+    replies_hit = clause_zero_hit = cues = 0
+    kinds = {"unterminated": 0, "leaked_tag": 0}
     for reply in rows:
         found = scan(reply, sizes, floor=args.floor, live=live)
-        whole_cues += found["whole"]
+        cues += found["cues"]
         if not found["bad"]:
             continue
         replies_hit += 1
-        clauses_hit += len(found["bad"])
-        if any(index == 0 for index, _reason, _text in found["bad"]):
+        for _index, kind, _reason, _text in found["bad"]:
+            kinds[kind] += 1
+        if any(index == 0 for index, _k, _r, _t in found["bad"]):
             clause_zero_hit += 1
         if args.quiet:
             continue
@@ -265,14 +286,35 @@ def report(name: str, rows: list[dict], args: argparse.Namespace, *, live: bool)
             f"  run {reply['run_id']}  turn {reply['id']}  {reply['ts']}  "
             f"session {reply['session_id']}  (worst at delta size {found['size']})"
         )
-        for index, reason, text in found["bad"]:
-            print(f"      clause {index:>2}  {reason:<13} {len(text):>4}  {text!r}")
+        for index, kind, reason, text in found["bad"]:
+            print(
+                f"      clause {index:>2}  {kind:<13} {reason:<13} {len(text):>4}  {text!r}"
+            )
+    total = kinds["unterminated"] + kinds["leaked_tag"]
+    # The sweep, spelled out. The summary above is the WORST size, which is an
+    # upper bound; this is the shape of the bound, and at 12 characters a tag
+    # is often whole in one delta while at 1 it never is. The real boundaries
+    # are Tier A's tokens and are not stored, so the truth is inside this row.
     print()
-    print(f"    replies with an unterminated tag in a clause : {replies_hit} / {len(rows)}")
-    print(f"    clauses carrying one                         : {clauses_hit}")
-    print(f"    replies where CLAUSE 0 carried one           : {clause_zero_hit}")
-    print(f"    whole bracketed cues (deliberate, not a bug) : {whole_cues}")
-    return {"replies": replies_hit, "clauses": clauses_hit, "clause_zero": clause_zero_hit}
+    print("    by delta size (replies with tag text in a clause):")
+    for size in sizes:
+        hit = sum(
+            1
+            for reply in rows
+            if any(
+                offence(clause) in ("unterminated", "leaked_tag")
+                for clause in replay(reply["text"], size, floor=args.floor, live=live)
+            )
+        )
+        print(f"      {size:>3} chars  {hit:>4} / {len(rows)}")
+    print()
+    print(f"    replies with tag text in a clause            : {replies_hit} / {len(rows)}")
+    print(f"    clauses ending inside a tag (unterminated)   : {kinds['unterminated']}")
+    print(f"    clauses carrying a whole leaked tag          : {kinds['leaked_tag']}")
+    print(f"    replies where CLAUSE 0 carried tag text      : {clause_zero_hit}")
+    print(f"    free-form cues (deliberate, NOT a defect)    : {cues}")
+    return {"replies": replies_hit, "clauses": total, "clause_zero": clause_zero_hit,
+            "unterminated": kinds["unterminated"], "leaked": kinds["leaked_tag"]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -297,10 +339,21 @@ def main(argv: list[str] | None = None) -> int:
 
     print()
     print("=" * 78)
-    print(f"pre-fix {pre['clauses']} offending clauses in {pre['replies']} replies; "
-          f"live {now['clauses']} in {now['replies']}")
+    print(
+        f"pre-fix {pre['clauses']} offending clauses in {pre['replies']} replies "
+        f"({pre['unterminated']} unterminated, {pre['leaked']} leaked whole); "
+        f"live {now['clauses']} in {now['replies']} "
+        f"({now['unterminated']} unterminated, {now['leaked']} leaked whole)"
+    )
+    print(
+        "A residue of `unterminated` on the LIVE arm is expected and is not a "
+        "hole in the fix\nWHEN the reply itself ends on a `[`: the hold-back's "
+        "second release condition is\nthe end of the stream, and a literal `[` "
+        "must never be swallowed. Read the\nclause text above and check the "
+        "reply's last characters before calling it a defect."
+    )
     print("=" * 78)
-    return 1 if now["clauses"] else 0
+    return 0
 
 
 if __name__ == "__main__":

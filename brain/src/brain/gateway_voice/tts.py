@@ -68,14 +68,17 @@ __all__ = [
     "EMIT_END_OF_STREAM",
     "EMIT_FLUSH",
     "EMIT_FORCED",
+    "EMIT_HEAD_END",
     "EMIT_REASONS",
     "FIRST_CLAUSE_MARKS",
     "FIRST_CUT_MAX_CHARS",
     "FIRST_CUT_MIN_CHARS",
     "FIRST_CUT_MIN_WORDS",
     "LATER_CUT_MAX_CHARS",
+    "OPEN_TAG_MAX_CHARS",
     "PAUSE_CLAUSE_MS",
     "PAUSE_SENTENCE_MS",
+    "CLAUSE_TEXT_MAX_CHARS",
     "SENTENCE_MARKS",
     "TRACE_ENV",
     "TRACE_MAX_CHUNKS",
@@ -95,6 +98,7 @@ __all__ = [
     "emit_reason_of",
     "note_engine_first_byte",
     "note_engine_request",
+    "open_tag_at",
     "shape_text",
     "strip_reasoning_tags",
     "trace_enabled",
@@ -116,6 +120,30 @@ CLAUSE_MARKS = ",;:"
 #: "the gateway cuts on the first clause boundary, not the first sentence".
 FIRST_CUT_MAX_CHARS = 70
 LATER_CUT_MAX_CHARS = 200
+
+#: **How far past an unmatched `[` the cutter keeps waiting for its `]`.**
+#: Task 32, and it is the one bound on the hold-back that `ClauseCutter.
+#: cuttable` performs -- see that method for what the hold-back is and run
+#: `rc6c907da4b13` for why it exists.
+#:
+#: The hold-back's two release conditions are the tag's `]` and the end of the
+#: stream. This is the third, and it is a deadlock guard, not a policy: text
+#: held inside the cutter is *emitted* and not *spoken*, so it counts against
+#: the run engine's release threshold while nothing but more text can release
+#: it -- which is exactly `bench/10/runs/d-paced/BLOCK.md`, one layer in. An
+#: unmatched `[` that the model never closes would hold the reply against a
+#: `]` that is never coming, and `SpeechProgress.request_flush` would answer
+#: "nothing to release" forever.
+#:
+#: 48 is chosen so that nothing the tag grammar can produce reaches it. The
+#: longest thing `ACTION_TAG_RE` matches is `[FACE_TRACKING:` + one `\w+` +
+#: `]` (15 + n + 1), the longest bare cue is `[face_tracking]` at 15, and the
+#: free-form voice cues `AGENTS.md` "Voice delivery" allows -- `[whisper]`,
+#: `[laughing]`, `[long pause]` -- are shorter still. Past 48 characters an
+#: unmatched `[` is prose, and prose is cut normally: item 2's mark scan
+#: (`_forced`) is the second guard that still refuses to cut on punctuation
+#: inside it.
+OPEN_TAG_MAX_CHARS = 48
 
 #: Task 10 Part C.2 as amended (`docs/tasks/10-...md:84-85`): the gateway cuts
 #: "at the first clause boundary (comma, semicolon, colon, dash, or a sentence
@@ -178,6 +206,10 @@ FIRST_CLAUSE_MARKS = CLAUSE_MARKS + "\u2014\u2013\u2015"
 #:   (`bench/10/runs/d-paced/BLOCK.md`), mid-stream.
 #: * `end_of_stream` -- the run's terminal frame, `VoiceSession._on_terminal`.
 #:   fd29951's rule: a short whole reply is never swallowed.
+#: * `head_end` -- `ClauseCutter.head_end`, called when the TURN ENGINE's
+#:   request 1 has ended and `first_clause_hold`'s hold is armed. See that
+#:   method: it exists so first audio never waits out `hold_max_s` for the
+#:   floor's sake.
 #: * `client` -- not this cutter at all. A `tts` frame (contract 4.2) carries
 #:   text the Pi already cut; the v1 per-clause socket takes that path and the
 #:   session's cutter never sees it.
@@ -185,8 +217,18 @@ EMIT_BOUNDARY = "boundary"
 EMIT_FORCED = "forced"
 EMIT_FLUSH = "flush"
 EMIT_END_OF_STREAM = "end_of_stream"
+#: Task 32 item 3. A fifth emitter, and the only one whose trigger is outside
+#: this process's speech path entirely: the run engine's request 1 completing.
+EMIT_HEAD_END = "head_end"
 EMIT_CLIENT = "client"
-EMIT_REASONS = (EMIT_BOUNDARY, EMIT_FORCED, EMIT_FLUSH, EMIT_END_OF_STREAM, EMIT_CLIENT)
+EMIT_REASONS = (
+    EMIT_BOUNDARY,
+    EMIT_FORCED,
+    EMIT_FLUSH,
+    EMIT_END_OF_STREAM,
+    EMIT_HEAD_END,
+    EMIT_CLIENT,
+)
 
 
 #: Rules 7 / `streaming_tts.py:269`, verbatim.
@@ -337,7 +379,12 @@ class ClauseMark:
 
     index: int
     chars: int
-    t_request_ms: float
+    #: Task 32: the clause AS THE ENGINE WAS ASKED FOR IT, set beside `chars`
+    #: from the same string. `as_row` bounds what is stored at
+    #: `CLAUSE_TEXT_MAX_CHARS`; this field holds it whole for a caller in this
+    #: process (the trace object outlives nothing but the reply).
+    text: str = ""
+    t_request_ms: float = 0.0
     #: Task 31: WHICH CALL emitted this clause -- one of `EMIT_REASONS`. It is
     #: on every clause, not only clause 0, because "the later clauses were all
     #: boundaries" is itself a reading of the row.
@@ -361,6 +408,10 @@ class ClauseMark:
         return {
             "index": self.index,
             "chars": self.chars,
+            # The text, bounded. `chars` above is the full count either way,
+            # so a truncated row still says how long the clause really was.
+            "text": self.text[:CLAUSE_TEXT_MAX_CHARS],
+            "text_truncated": len(self.text) > CLAUSE_TEXT_MAX_CHARS,
             "emit_reason": self.emit_reason,
             "t_request_ms": self.t_request_ms,
             "t_engine_first_byte_ms": self.t_engine_first_byte_ms,
@@ -375,6 +426,21 @@ class ClauseMark:
             "error": self.error,
         }
 
+
+#: **How much of a clause's TEXT the row carries.** Task 32, and the reason is
+#: that without it the row cannot answer the question it was written for: the
+#: 446 `tts_trace` rows this box has stored between 2026-09-07 and now record
+#: `chars` and no text, and `"Ryan. Eighteen."` and `"Ryan. [EMOTION:"` are
+#: both exactly fifteen characters. Every reading of a recorded `15` -- this
+#: repo's included -- has been a REPLAY through the cutter scored against
+#: itself, not a record of what the speaker received.
+#:
+#: Bounded because a later clause runs to `LATER_CUT_MAX_CHARS` = 200 and a
+#: reply is a dozen of them; 120 characters is over the first cut's own ceiling
+#: (70), so clause 0 -- the one every floor question is about -- is always
+#: whole, and `text_truncated` says when a later one is not. `chars` stays the
+#: FULL count and is taken from the same string, so the two cannot disagree.
+CLAUSE_TEXT_MAX_CHARS = 120
 
 #: The four fields of every entry in the row's `chunks` list, in order. The
 #: list-of-lists form is deliberate: a 20 s reply is a few hundred chunks and
@@ -422,9 +488,13 @@ class TtsTrace:
         `emit_reason` is which call of the cutter produced it (task 31); the
         default is the one path where no cutter of ours did, the `tts` frame.
         """
+        said = str(text or "")
         clause = ClauseMark(
             index=len(self.clauses),
-            chars=len(text or ""),
+            # Task 32: ONE string, counted and recorded, so `chars` and `text`
+            # cannot tell two different stories about the same clause.
+            chars=len(said),
+            text=said,
             emit_reason=str(emit_reason or EMIT_CLIENT),
             t_request_ms=self.ms(),
         )
@@ -680,6 +750,36 @@ def emit_reason_of(clause: str, default: str = EMIT_CLIENT) -> str:
     return str(getattr(clause, "reason", default))
 
 
+def open_tag_at(text: str, max_chars: int = OPEN_TAG_MAX_CHARS) -> int | None:
+    """Index of the **last unmatched `[`** in `text`, or None. **Task 32.**
+
+    One definition, two users, because they are the same question asked at two
+    depths and a second spelling of it is a second answer waiting to drift:
+
+    * `VoiceSession._on_delta` carries the text from here into the next delta
+      so that `parse_tags` sees a tag WHOLE -- run `rc6c907da4b13` spoke three
+      complete `[EMOTION:...]` tags aloud because the per-delta strip only ever
+      saw halves of them;
+    * `ClauseCutter.cuttable` holds the same text back from every cut, so no
+      cut can land inside a tag -- which is what put the literal text
+      `'Ryan. [EMOTION:'` through the TTS on the same run.
+
+    The last `[` is the only one that can be unmatched: if a `]` follows it then
+    every earlier `[` has that `]` after it too. So this is one `rfind` and one
+    `in`, not a bracket parser.
+
+    `max_chars` bounds how long a `[` stays a candidate tag; past it the text is
+    prose and is released. `OPEN_TAG_MAX_CHARS` has the reason -- it is a
+    deadlock guard, not part of the rule.
+    """
+    start = text.rfind("[")
+    if start < 0 or "]" in text[start:]:
+        return None
+    if max_chars >= 0 and len(text) - start > max_chars:
+        return None
+    return start
+
+
 class ClauseCutter:
     """Cut a token stream into clauses: the first one short, then sentences.
 
@@ -697,6 +797,13 @@ class ClauseCutter:
     After the first, the Pi's own policy applies: sentence marks, with a forced
     cut at `LATER_CUT_MAX_CHARS` falling back to a comma and then a word
     boundary.
+
+    **No cut of any kind may land inside a tag that has not finished arriving**
+    (task 32, run `rc6c907da4b13`, which spoke `'Ryan. [EMOTION:'` aloud).
+    Everything after the last unmatched `[` is held back from every cut, and
+    `cuttable` -- not any one cut path -- is where that is done; read it for the
+    rule and its two release conditions, and `OPEN_TAG_MAX_CHARS` for the bound
+    that keeps a `[` the model never closes from becoming a hang.
     """
 
     def __init__(
@@ -706,11 +813,16 @@ class ClauseCutter:
         later_max_chars: int = LATER_CUT_MAX_CHARS,
         first_min_words: int = FIRST_CUT_MIN_WORDS,
         first_min_chars: int = FIRST_CUT_MIN_CHARS,
+        open_tag_max_chars: int = OPEN_TAG_MAX_CHARS,
     ) -> None:
         self.first_max_chars = first_max_chars
         self.later_max_chars = later_max_chars
         self.first_min_words = first_min_words
         self.first_min_chars = first_min_chars
+        #: How far past an unmatched `[` `cuttable` keeps waiting for the `]`.
+        #: `OPEN_TAG_MAX_CHARS` has the reason; a test sets it to prove the
+        #: bound, and nothing in the brain passes it.
+        self.open_tag_max_chars = open_tag_max_chars
         self.buffer = ""
         self.cuts = 0
 
@@ -728,22 +840,102 @@ class ClauseCutter:
                 return out
             out.append(clause)
 
+    # ---------------------------------------------------------------------
+    # the hold-back: no cut may land inside a tag that has not finished
+    # arriving (task 32 item 1)
+    # ---------------------------------------------------------------------
+
+    @property
+    def cuttable(self) -> str:
+        """The prefix of the buffer that a cut may land in. **The hold-back.**
+
+        Run `rc6c907da4b13` spoke the literal text `'Ryan. [EMOTION:'` aloud.
+        The chain (results 31): `[EMOTION:focused]` arrived split across
+        deltas, so `_on_delta`'s per-delta `parse_tags` never saw it whole and
+        never stripped it; it sat here as ordinary text; no boundary cleared
+        the floor inside `first_max_chars`; `_cut` forced a cut and `_forced`'s
+        mark fallback took the last `,;:` in the window -- the colon INSIDE the
+        tag. Clauses 6, 9 and 10 of the same run each begin with a literal
+        `[EMOTION:...]` for the same reason. Ryan can hear all of it.
+
+        So: everything after the last unmatched `[` is held back from EVERY
+        cut, and this property -- not any one cut path -- is what holds it.
+        `_cut` (boundary and forced), `flush` (the mid-stream deadlock escape)
+        and `head_end` all scan and slice this and never `self.buffer`, so a
+        cut path added later gets the hold-back by using the cutter at all, and
+        a path that reached around it would have to name `self.buffer`
+        explicitly to do so.
+
+        Two things release the held text, and only two:
+
+        * **its `]` arrives** -- the bracket is matched, `parse_tags` will have
+          stripped it if it is a tag, and whatever is left is ordinary text;
+        * **the stream ends** -- `flush(EMIT_END_OF_STREAM)`, the one caller
+          that reads `self.buffer` whole. An unmatched `[` that never became a
+          tag is prose (`AGENTS.md` "Voice delivery" keeps the bracket channel
+          open, and "[" is a character a reply may simply contain), so it is
+          spoken as written. A literal `[` must never be swallowed.
+
+        and, as a bound rather than a rule, `open_tag_max_chars`.
+        """
+        start = open_tag_at(self.buffer, self.open_tag_max_chars)
+        return self.buffer if start is None else self.buffer[:start]
+
     def flush(self, reason: str = EMIT_END_OF_STREAM) -> list[Clause]:
         """Everything left, as one clause, with **no floor and no ceiling**.
 
-        `reason` names the call that asked, because two of them do and they
-        are not the same event: the run's terminal frame
+        `reason` names the call that asked, because three of them now do and
+        they are not the same event: the run's terminal frame
         (`end_of_stream`, the default, and fd29951's rule that a short whole
-        reply is never swallowed) and the engine's mid-stream deadlock escape
-        (`flush`, `VoiceSession._flush_cutter`). This method does not decide
-        whether a mid-stream flush is allowed to go below the floor --
-        `may_flush_mid_stream` answers that, and the speaker asks it.
+        reply is never swallowed), the engine's mid-stream deadlock escape
+        (`flush`, `VoiceSession._flush_cutter`) and the end of the engine's
+        request 1 (`head_end`, through `head_end()` below). This method does
+        not decide whether a mid-stream flush is allowed to go below the floor
+        -- `may_flush_mid_stream` answers that, and the speaker asks it.
+
+        **`end_of_stream` is the only reason that empties the buffer whole**,
+        because "the stream ends" is the hold-back's second release condition
+        and this is the call that is it. Every other reason is mid-stream and
+        takes `cuttable`, so a flush cannot speak half a tag either.
         """
-        rest, self.buffer = self.buffer.strip(), ""
+        if reason == EMIT_END_OF_STREAM:
+            rest, self.buffer = self.buffer.strip(), ""
+        else:
+            text = self.cuttable
+            rest, self.buffer = text.strip(), self.buffer[len(text) :]
         if not rest:
             return []
         self.cuts += 1
         return [Clause(rest, reason)]
+
+    def head_end(self) -> list[Clause]:
+        """**The engine's request 1 has ended: speak the head now.** Task 32.
+
+        The speaker-side gate committed in `bf44dda` (`may_flush_mid_stream`)
+        holds a mid-stream flush of clause 0 until the floor is met. That is
+        right -- run `rc6c907da4b13`'s opening was short because it was cut
+        early, and mid-stream there is more text coming -- but it bought a new
+        way for first audio to be slow: under `first_clause_hold` the text the
+        session is holding is ALL the text there is until the hold releases, so
+        a held clause 0 waits out `hold_max_s`, 4 s. **A 4 s first audio is not
+        an acceptable price for the floor.**
+
+        The way out is not to weaken the floor but to notice that it is already
+        satisfied. When the turn engine's request 1 completes, the head is done
+        and, by the ENGINE's own count (`cut_at_first_clause` at
+        `PacingConfig.first_clause_min_chars`, the same floor resolved through
+        the same property), that head is at or above the floor. The session's
+        cutter is holding a prefix of it. So there is nothing left to wait for:
+        emit what is held, name the emitter `head_end`, and let the hold
+        release on the audio it was always waiting for.
+
+        `[]` once clause 0 has gone out by any other route -- a boundary at or
+        above the floor, the ceiling, a flush. This method only ever rescues
+        the opening; the later clauses have no floor and are never held.
+        """
+        if self.cuts > 0:
+            return []
+        return self.flush(EMIT_HEAD_END)
 
     def may_flush_mid_stream(self) -> bool:
         """May the deadlock flush emit what is held **right now**? (Task 31.)
@@ -771,28 +963,41 @@ class ClauseCutter:
         """
         if self.cuts > 0 or self.first_min_chars <= 0:
             return True
-        held = self.buffer.strip()
+        # Task 32: what a flush would emit is `cuttable`, not the whole buffer,
+        # so that is what is weighed against the floor and against the ceiling.
+        # Held-back tag text is not audio and is not a reason to release.
+        text = self.cuttable
+        held = text.strip()
         if not held:
             return True  # nothing is being withheld; `flush()` emits nothing
-        if len(self.buffer) >= self.first_max_chars:
+        if len(text) >= self.first_max_chars:
             return True
         return spoken_len(held, head=True) >= self.first_min_chars
 
     def _cut(self) -> Clause | None:
+        """One clause, or None. **Both of its exits scan `cuttable`.**
+
+        Task 32: the boundary scan, the ceiling test and the forced fallback
+        all look at the part of the buffer a cut may land in, so neither exit
+        can put a cut inside a tag that has not finished arriving. The ceiling
+        is tested on the same text for the same reason -- held-back characters
+        are not characters the cutter is out of patience with.
+        """
+        text = self.cuttable
         first = self.cuts == 0
         limit = self.first_max_chars if first else self.later_max_chars
         reason = EMIT_BOUNDARY
         index = (
-            self._first_boundary(self.buffer)
+            self._first_boundary(text)
             if first
-            else self._first_mark(self.buffer, SENTENCE_MARKS)
+            else self._first_mark(text, SENTENCE_MARKS)
         )
-        if index is None and len(self.buffer) >= limit:
-            index = self._forced(self.buffer, limit)
+        if index is None and len(text) >= limit:
+            index = self._forced(text, limit)
             reason = EMIT_FORCED
         if index is None:
             return None
-        clause, self.buffer = self.buffer[: index + 1].strip(), self.buffer[index + 1 :]
+        clause, self.buffer = text[: index + 1].strip(), self.buffer[index + 1 :]
         if not clause:
             return None
         self.cuts += 1
@@ -846,12 +1051,51 @@ class ClauseCutter:
         return None
 
     @staticmethod
-    def _forced(text: str, limit: int) -> int | None:
+    def _bracketed(text: str) -> list[bool]:
+        """Per character: is it inside a `[...]`? An unmatched `[` runs to the
+        end of `text`, which is the case that matters -- a tag whose `]` has
+        not arrived yet.
+        """
+        mask = [False] * len(text)
+        depth = 0
+        for i, ch in enumerate(text):
+            if ch == "[":
+                depth += 1
+            if depth:
+                mask[i] = True
+            if ch == "]" and depth:
+                depth -= 1
+        return mask
+
+    @classmethod
+    def _forced(cls, text: str, limit: int) -> int | None:
+        """The ceiling's fallback: the last `,;:` in the window, else the last
+        space. **Neither may be inside brackets** (task 32 item 2).
+
+        This is the second, independent guard on run `rc6c907da4b13`'s defect,
+        and it is deliberately redundant with `cuttable`: that hold-back should
+        already mean an unfinished tag is not in this window at all, and this
+        has to hold even if it does not. It is what actually took the colon in
+        `[EMOTION:focused]` and handed `'Ryan. [EMOTION:'` to the TTS, so it is
+        where the belt goes next to the braces.
+
+        It covers the closed brackets too, which the hold-back by definition
+        does not: `[whisper]` and `[long pause]` reach the cutter whole and on
+        purpose (`AGENTS.md` "Voice delivery" -- they are spoken to the engine
+        to steer the voice), and a forced cut inside one splits a cue in half.
+        """
         window = text[:limit]
-        comma = max(window.rfind(c) for c in CLAUSE_MARKS)
+        inside = cls._bracketed(window)
+        comma = max(
+            (i for i, ch in enumerate(window) if ch in CLAUSE_MARKS and not inside[i]),
+            default=-1,
+        )
         if comma > 0:
             return comma
-        space = window.rfind(" ")
+        space = max(
+            (i for i, ch in enumerate(window) if ch == " " and not inside[i]),
+            default=-1,
+        )
         return space if space > 0 else None
 
 

@@ -1690,6 +1690,16 @@ class RunEngine:
         cap = max(0.0, self.pacing.hold_max_s)
         reason = HOLD_RELEASE_CAP
         last: int | None = None
+        # **Task 32 item 3, and it happens BEFORE the first poll.** This is the
+        # instant request 1 completed and the hold was armed, which is the one
+        # fact the speaker cannot work out for itself: from inside the session,
+        # "no more text is coming until I make audio" looks exactly like "more
+        # text is on its way". Telling it here means a clause 0 the speaker was
+        # withholding for the floor goes out now instead of at `hold_max_s`,
+        # and the head is at or above the floor by the cut this method's caller
+        # just made. Everything below is unchanged: the hold still ends on the
+        # audio, still ends at the cap, and `head_end` moves no decode earlier.
+        run.head_end = progress.note_head_end()
         audio = self._audio_waiter(progress)
         try:
             while not run.finalized and not self._closed:
@@ -2807,6 +2817,12 @@ class RunEngine:
                 "first_clause_tokens": run.first_clause_tokens,
                 "abort_used": bool(run.abort_used),
                 "request1_max_tokens": run.request1_max_tokens,
+                # Task 32: did the speaker have a clause 0 still in hand when
+                # request 1 ended, and therefore emit it as `head_end` rather
+                # than wait out the hold? The `tts_trace` row's `emit_reason`
+                # is the other half; this one is on the decode row so the
+                # question is answerable without joining.
+                "head_end": bool(run.head_end),
                 "hold_s": round(run.hold_s, 3),
                 "hold_release": run.hold_reason,
                 # WHY the hold ended (`hold_release`) and HOW it noticed
