@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 19:16Z: the robot knows Ryan's face and says his name
+
+Inside the four-minute TTL window, Ryan said "Yes, I am Ryan." and
+then "Yes.": the brain's name extraction (1,038 ms) enrolled him
+provisionally (tool_calls 182, writer `brain.turn.enrolment_wake`), the
+robot spoke "Face is on record as Ryan, the 'probably' is gone" (early
+by 33 s in tense, right in outcome), the assent extraction (1,085 ms)
+confirmed (tool_calls 183), `entities anon:450ed9` label "Ryan",
+`enrolled_by conversation`, `id:Ryan` created, render "Seen 1 s ago.
+Ryan is here." Route 2 ran end to end with the model only speaking.
+No patch was needed for this because the stuck name stage was the
+stage that works; the confirm-arms-on-any-provisional fix lands anyway.
+What Ryan asked at 02:50Z is done from the rows in his own session
+with his own assent. Remaining checks, optional tonight: leave for
+over the 600 s linger and return for `arrival:Ryan`; a perception
+restart with him present and no second greeting (Part A.2's
+persistence gate).
+
 ## 19:12Z: the fifth walk-in; "Probably Ryan is here"; one defect left
 
 Five fixes live (9c83e4a, brain PID 3052959 at 19:02Z; the extraction
