@@ -414,10 +414,19 @@ class RoomStage:
         heartbeat_s: float = HEARTBEAT_S,
         writer: str = WRITER,
         entities: bool = True,
+        gist: Any = None,
+        objects: Any = None,
     ) -> None:
         self.persons = persons
         self.faces = faces
         self.store = store
+        #: Task 31 Part D. Rules 9's first row: the render is a pure function
+        #: and `load_scene_gist` is the PUBLISHER's disk I/O -- so the fold
+        #: happens here, at publish, and never inside the gist worker. Both are
+        #: optional: a tick with no Tier B and no object plan writes exactly the
+        #: rows B.3 wrote, with these two keys absent.
+        self.gist = gist
+        self.objects = objects
         self.wakes = wakes if wakes is not None else (
             LedgerWakeSink(store) if store is not None else None
         )
@@ -535,8 +544,38 @@ class RoomStage:
             "roster_frame": IDENTITY_TF,
             "events": self._events(snapshot, mono=mono, wall=wall),
             "lighting": self.lighting.as_dict(),
+            # -- Part D: folded at publish, both absent when their stage is not
+            #    attached. `gist` is None past SCENE_GIST_MAX_AGE_S (rules 9).
+            "gist": self._gist_fold(),
+            "objects": self._objects(),
             "writer": self.writer,
         }
+
+    def _gist_fold(self) -> dict[str, Any] | None:
+        """rules 9, "Gist fold": the last GOOD gist, withheld past 180 s."""
+        if self.gist is None:
+            return None
+        try:
+            return self.gist.fold()
+        except Exception:  # noqa: BLE001 -- a gist never costs the room row
+            log.warning("perception.room: gist fold failed", exc_info=True)
+            return None
+
+    def _objects(self) -> list[dict[str, Any]]:
+        """The admitted objects, for rules 9's Objects line. Bearings only --
+        `IDENTITY_TF` again: there is no position to put here."""
+        if self.objects is None:
+            return []
+        try:
+            return [{"key": e.key, "label": e.label,
+                     "confidence": round(max(0.0, min(1.0, e.persistence)), 4),
+                     "bearing_rad": round(e.bearing_rad, 4),
+                     "bearing_deg": round(math.degrees(e.bearing_rad), 2)}
+                    for e in sorted(self.objects.model.admitted(),
+                                    key=lambda e: -e.persistence)]
+        except Exception:  # noqa: BLE001
+            log.warning("perception.room: object fold failed", exc_info=True)
+            return []
 
     def _events(self, snapshot: Mapping[str, Any], *, mono: float,
                 wall: float) -> list[dict[str, Any]]:
@@ -652,6 +691,14 @@ class RoomStage:
             tuple((e.get("type"), e.get("at"), e.get("key"))
                   for e in payload["events"]),
             payload["lighting"]["class"],
+            # Part D, and the same rule as the bearing above: the gist's own
+            # `age_s` moves every tick and must never be a reason to write, so
+            # the signature takes its `ts` -- which moves once per gist. The
+            # object list takes keys and labels and NOT confidences, which
+            # decay continuously; a new admitted object is a decision, a
+            # persistence of 0.61 instead of 0.62 is not.
+            ((payload["gist"] or {}).get("ts")),
+            tuple((o["key"], o["label"]) for o in payload["objects"]),
         )
 
     def _maybe_write(self, payload: dict[str, Any], *, mono: float, wall: float,

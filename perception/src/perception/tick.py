@@ -702,6 +702,21 @@ class PerceptionTick:
 STAGES_ENV = "PERCEPTION_STAGES"
 INGEST_ONLY = ("ingest", "a", "none", "off")
 
+#: Task 31 Part D's two stages, each its own switch, both ON by default -- the
+#: brief puts them in the tick and `build_stages` degrades each to a recorded
+#: absence when its model or its engine is missing, so "on" never means "fails
+#: to start". `PERCEPTION_OBJECTS=0` / `PERCEPTION_GIST=0` is what an A/B cell
+#: and a box with no GPU use.
+OBJECTS_ENV = "PERCEPTION_OBJECTS"
+GIST_ENV = "PERCEPTION_GIST"
+
+
+def _env_on(name: str, default: bool = True) -> bool:
+    raw = os.environ.get(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
 
 def consolidate_hook(ledger_store: Any, ledger: Any, faces: Any, *,
                      persist: bool = True) -> Callable[[float], None]:
@@ -775,6 +790,8 @@ def build_stages(
 
     from .faces_feed import FacesFeed
     from .faces_stage import FaceStage
+    from .gist import GistStage, TierBClient
+    from .objects import ObjectsStage
     from .people import PersonsStage
     from .persons_store import LedgerStore
     from .room import RoomStage
@@ -797,13 +814,44 @@ def build_stages(
     # `clock`, and `state.room_now.ts` is stamped from `wall`. Threading them
     # through here rather than reaching into the stages afterwards is what keeps
     # "the replay runs the deployed stages" true.
-    room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes)
+    # TASK 31 PART D, THE TWO STAGES, EACH ATTACHED ONLY IF IT CAN DO ITS JOB
+    # AND EACH RECORDED EITHER WAY. Both are between `update` and `room` in
+    # rules 10's phase order for the same reason `faces_feed` is last: `room`
+    # folds what they produce (rules 9, "Gist fold" -- the fold is the
+    # PUBLISHER's), so they have to have run.
+    #
+    # `objects` no-ops with a recorded `build_error` when the YOLO-World plan is
+    # missing, exactly as `faces` records a runtime that did not build; `gist`
+    # is not attached at all when no Tier B URL is configured, because a stage
+    # that cannot reach its engine is a warning every 60 s and not a stage. Both
+    # switches are env knobs so a box with no GPU or no engine runs Part A/B's
+    # tick unchanged, which is the whole argument for `After=` in the unit.
+    objects = None
+    gist = None
+    object_record: dict[str, Any] = {"attached": False, "why": f"{OBJECTS_ENV}=off"}
+    gist_record: dict[str, Any] = {"attached": False, "why": f"{GIST_ENV}=off"}
+    if _env_on(OBJECTS_ENV):
+        objects = ObjectsStage(faces, store=sink, clock=clock, wall=wall,
+                               persons=persons)
+        object_record = {"attached": True, **objects.describe()}
+    if _env_on(GIST_ENV):
+        client = TierBClient()
+        if client.url:
+            gist = GistStage(faces, client=client, persons=persons, clock=clock)
+            gist_record = {"attached": True, **gist.describe()}
+        else:
+            gist_record = {"attached": False,
+                           "why": "no tier b url (PERCEPTION_GIST_URL / "
+                                  "BRAIN_TIER_B_URL is unset)"}
+    room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes,
+                     gist=gist, objects=objects)
     # `faces_path=None` is the deployed behaviour (the env, then
     # $XDG_RUNTIME_DIR). A replay passes its own path instead, because writing a
     # recorded frame's faces into the live `faces.json` would hand the robot a
     # ROI hint for a room that is minutes old.
     feed = FacesFeed(persons, faces, path=faces_path)
-    stages: list[Stage] = [*faces.stages(), *persons.stages(), room, feed]
+    part_d: list[Stage] = [s for s in (objects, gist) if s is not None]
+    stages: list[Stage] = [*faces.stages(), *persons.stages(), *part_d, room, feed]
 
     # THE ANONYMOUS LEDGER, LOADED BEFORE THE FIRST TICK AND SAVED ON THE 60 s
     # PASS (task 32 Part A.2, and task 31 Part E's first gate). The load is
@@ -829,8 +877,20 @@ def build_stages(
         "faces": faces.describe(),
         "feed": feed.describe(),
         "persons_store": {**ledger_store.describe(), "load": load_record},
+        "objects": object_record,
+        "gist": gist_record,
     }
-    return stages, info, faces.close, save
+
+    def close_all() -> None:
+        for stage in part_d:
+            try:
+                stage.close()          # type: ignore[attr-defined]
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing %s failed",
+                              getattr(stage, "name", stage))
+        faces.close()
+
+    return stages, info, close_all, save
 
 
 # --------------------------------------------------------------- entry point

@@ -1,0 +1,557 @@
+"""Task 31 Part D: objects into `entities` with bearings, and the scene gist on
+Tier B from the decoded frame in memory.
+
+OFFLINE AND MODEL-FREE, like B.1's, B.2's and B.3's. No ONNX, no GPU, no
+camera, no Tier B: the detector's decode is exercised on a synthetic head
+output of exactly the shape the exported graph produces, and the gist's worker
+is driven with a fake client. What the live cell proves is latency; what these
+prove is that every constant in the two rules rows is the one in the code and
+that what reaches `entities` is what the ACL admits.
+
+THE SEVEN THINGS THESE PIN:
+
+  1. The two rules rows, **verbatim**: section 11's score 0.35, class-aware NMS
+     0.45, `person` ignored on ingest and the alias table; section 10's 1.0 fps
+     and section 9's 60 s cadence and 180 s staleness.
+  2. **Class-aware means class-aware**: two heavily overlapping boxes of
+     DIFFERENT classes both survive; two of the same class do not.
+  3. The object half of rules 1 -- +0.25 per sighting, admit at 0.35, one boost
+     per frame per class, cell-then-IoU matching, linear decay over
+     `OBJECT_TTL_S`, and the silent drop of a never-admitted flicker.
+  4. **The brain's own ACL accepts the row we write** -- `PERCEPTION.check`,
+     the same call `StoreServer` makes, not a copy of the rule.
+  5. The bearing is `pixel_scale`'s and is worked through by hand.
+  6. The gist runs **once per 60 s**, off the frame the tick already has, and
+     the worker gets the array it was handed.
+  7. The fold is withheld past 180 s -- rules 9 -- and a failed call never
+     replaces the last good one.
+"""
+
+from __future__ import annotations
+
+import math
+import threading
+import time
+
+import numpy as np
+import pytest
+from brain.store.acl import PERCEPTION, WriteRefused
+from perception.ingest_head import FrameSlot
+from perception.persistence import (
+    OBJECT_ADMIT_TH,
+    OBJECT_FORGET_TH,
+    OBJECT_SIGHTING_BOOST,
+    OBJECT_TTL_S,
+)
+from perception.pixel_scale import DECODED_W, focal_px
+from perception.room import IDENTITY_TF
+
+from perception import detect_objects as do
+from perception import gist as gist_mod
+from perception import objects as obj
+
+# ======================================================================
+# 1. the rules rows, verbatim
+# ======================================================================
+
+
+def test_section_11s_object_detector_row_is_carried_number_for_number():
+    assert do.SCORE_THRESHOLD == 0.35
+    assert do.NMS_IOU == 0.45
+    assert do.DEFAULT_IMGSZ == 640
+    assert do.IGNORED_CLASSES == {"person"}
+    assert do.ALIASES == {"laptop": "screen", "monitor": "screen",
+                          "water_bottle": "bottle"}
+
+
+def test_section_10s_worker_cadence_and_section_9s_gist_cadence():
+    assert obj.OBJECT_FPS == 1.0
+    assert obj.PERSON_GATE_S == 300.0
+    assert gist_mod.GIST_EVERY_S == 60.0
+    assert gist_mod.GIST_MAX_AGE_S == 180.0
+
+
+def test_the_alias_table_is_applied_to_one_normalised_spelling():
+    assert do.normalise("water bottle") == "bottle"
+    assert do.normalise("water_bottle") == "bottle"
+    assert do.normalise("Monitor") == "screen"
+    assert do.normalise("laptop") == "screen"
+    assert do.normalise("wine glass") == "wine_glass"
+
+
+# ======================================================================
+# 2. class-aware NMS, and `person` dropped on ingest
+# ======================================================================
+
+
+def _head(boxes_scores, n_cls: int = 40):
+    """A synthetic `[1, 4+C, A]` exactly as the exported graph emits it."""
+    anchors = max(1, len(boxes_scores))
+    arr = np.zeros((1, 4 + n_cls, anchors), dtype=np.float32)
+    for i, (cx, cy, w, h, cls, score) in enumerate(boxes_scores):
+        arr[0, 0, i], arr[0, 1, i], arr[0, 2, i], arr[0, 3, i] = cx, cy, w, h
+        arr[0, 4 + cls, i] = score
+    return arr
+
+
+CLASSES = ["person", "lamp", "desk", "bottle", "monitor"] + [f"c{i}" for i in range(35)]
+
+
+def test_two_overlapping_boxes_of_different_classes_both_survive():
+    raw = _head([(320, 320, 100, 100, 1, 0.9), (322, 321, 100, 100, 2, 0.8)])
+    found = do.decode(raw, CLASSES, ratio=1.0, pad_w=0.0, pad_h=0.0,
+                      frame_wh=(640, 640))
+    assert sorted(d.label for d in found) == ["desk", "lamp"]
+
+
+def test_two_overlapping_boxes_of_the_same_class_collapse_to_one():
+    raw = _head([(320, 320, 100, 100, 1, 0.9), (322, 321, 100, 100, 1, 0.8)])
+    found = do.decode(raw, CLASSES, ratio=1.0, pad_w=0.0, pad_h=0.0,
+                      frame_wh=(640, 640))
+    assert [d.label for d in found] == ["lamp"]
+    assert found[0].score == pytest.approx(0.9)
+
+
+def test_person_is_ignored_on_ingest_and_the_rest_is_not():
+    raw = _head([(100, 100, 50, 50, 0, 0.99), (400, 400, 50, 50, 1, 0.6)])
+    found = do.decode(raw, CLASSES, ratio=1.0, pad_w=0.0, pad_h=0.0,
+                      frame_wh=(640, 640))
+    assert [d.label for d in found] == ["lamp"]
+
+
+def test_the_score_threshold_is_the_rules_rows_and_not_a_looser_one():
+    raw = _head([(100, 100, 50, 50, 1, 0.34), (400, 400, 50, 50, 2, 0.36)])
+    found = do.decode(raw, CLASSES, ratio=1.0, pad_w=0.0, pad_h=0.0,
+                      frame_wh=(640, 640))
+    assert [d.label for d in found] == ["desk"]
+
+
+def test_the_letterbox_is_inverted_back_to_decoded_frame_pixels():
+    # 1920x1080 letterboxed into 640: ratio 1/3, 140 rows of pad top and bottom.
+    ratio, pad_h = 640 / 1920, (640 - 1080 * (640 / 1920)) / 2
+    raw = _head([(320.0, 320.0, 64.0, 64.0, 1, 0.9)])
+    found = do.decode(raw, CLASSES, ratio=ratio, pad_w=0.0, pad_h=pad_h,
+                      frame_wh=(1920, 1080))
+    x1, y1, x2, y2 = found[0].bbox
+    assert (x1 + x2) / 2 == pytest.approx(960.0, abs=0.5)     # frame centre
+    assert (y1 + y2) / 2 == pytest.approx(540.0, abs=0.5)
+    assert x2 - x1 == pytest.approx(192.0, abs=0.5)           # 64 / ratio
+
+
+# ======================================================================
+# 3. the object half of rules 1
+# ======================================================================
+
+
+def _det(label: str, cx: float, cy: float, size: float = 80.0, score: float = 0.9):
+    return do.ObjectDetection(bbox=(cx - size, cy - size, cx + size, cy + size),
+                              score=score, label=label, raw_label=label)
+
+
+def test_a_new_object_starts_at_one_boost_and_two_sightings_admit_it():
+    model = obj.ObjectModel()
+    model.sight([_det("lamp", 960, 300)], 0.0, (1920, 1080))
+    entity = next(iter(model.entities.values()))
+    assert entity.persistence == pytest.approx(OBJECT_SIGHTING_BOOST)
+    assert not entity.admitted
+    model.sight([_det("lamp", 960, 300)], 0.1, (1920, 1080))
+    assert entity.persistence == pytest.approx(2 * OBJECT_SIGHTING_BOOST)
+    assert entity.persistence >= OBJECT_ADMIT_TH
+    assert entity.admitted
+    assert [e["event"] for e in model.enters] == ["object.enter"]
+
+
+def test_n_detections_of_one_class_boost_that_class_once_per_frame():
+    model = obj.ObjectModel()
+    # Three bottles, three different grid cells, one frame.
+    model.sight([_det("bottle", 200, 200), _det("bottle", 960, 540),
+                 _det("bottle", 1700, 900)], 0.0, (1920, 1080))
+    assert len(model.entities) == 3
+    boosted = [e.persistence for e in model.entities.values()]
+    assert boosted.count(pytest.approx(OBJECT_SIGHTING_BOOST)) == 1
+    assert boosted.count(0.0) == 2
+
+
+def test_matching_is_same_class_and_cell_wins_over_iou():
+    model = obj.ObjectModel()
+    model.sight([_det("lamp", 300, 200)], 0.0, (1920, 1080))
+    first = next(iter(model.entities))
+    # Same 4x4 cell, no box overlap at all -> still the same entity.
+    model.sight([_det("lamp", 100, 100, size=20)], 0.1, (1920, 1080))
+    assert list(model.entities) == [first]
+    # A different class in the same cell is never the same entity.
+    model.sight([_det("desk", 100, 100, size=20)], 0.2, (1920, 1080))
+    assert len(model.entities) == 2
+
+
+def test_decay_is_linear_over_the_re_derived_object_ttl():
+    model = obj.ObjectModel()
+    model.sight([_det("lamp", 960, 300)], 0.0, (1920, 1080))
+    model.sight([_det("lamp", 960, 300)], 0.1, (1920, 1080))
+    entity = next(iter(model.entities.values()))
+    model.tick(0.1)
+    model.tick(0.1 + OBJECT_TTL_S / 4.0)
+    assert entity.persistence == pytest.approx(0.5 - 0.25, abs=1e-6)
+
+
+def test_a_never_admitted_flicker_drops_silently_below_the_forget_threshold():
+    model = obj.ObjectModel()
+    model.sight([_det("bottle", 300, 300)], 0.0, (1920, 1080))   # 0.25, not admitted
+    model.tick(0.0)
+    dropped = model.tick(OBJECT_TTL_S * (0.25 - OBJECT_FORGET_TH + 0.01))
+    assert dropped and not model.entities
+    assert model.leaves == []          # silent: no `object.leave`
+
+
+def test_an_admitted_object_is_never_declared_gone_on_this_slice():
+    """rules 1's forget row needs two viewpoints and `Viewpoints` is frozen."""
+    model = obj.ObjectModel()
+    model.sight([_det("lamp", 960, 300)], 0.0, (1920, 1080))
+    model.sight([_det("lamp", 960, 300)], 0.1, (1920, 1080))
+    model.tick(0.1)
+    model.tick(0.1 + 10 * OBJECT_TTL_S)
+    entity = next(iter(model.entities.values()))
+    assert entity.persistence == 0.0
+    assert entity.admitted and model.leaves == []
+
+
+# ======================================================================
+# 4. the rows, and the brain's own ACL
+# ======================================================================
+
+
+class _Faces:
+    def __init__(self, frame, fresh=True, etag="x"):
+        self._frame = frame
+        self.last = type("L", (), {"fresh": fresh, "etag": etag,
+                                   "frame_wh": (1920, 1080)})()
+
+
+class _Store:
+    def __init__(self):
+        self.sets: list[tuple] = []
+        self.appends: list[dict] = []
+
+    def set(self, table, key, value, *, writer):
+        self.sets.append((table, key, value, writer))
+
+    def append(self, value, *, writer="x"):
+        self.appends.append(value)
+
+
+class _Detector:
+    """Stands in for the TensorRT runner: no model, a scripted answer."""
+
+    def __init__(self, answer):
+        self.answer = answer
+        self.calls = 0
+
+    def detect(self, _bgr):
+        self.calls += 1
+        return list(self.answer)
+
+    def describe(self):
+        return {"model": "fake"}
+
+    def close(self):
+        pass
+
+
+def _slot(fresh=True):
+    return FrameSlot(frame=None, fresh=fresh, camera="ok", age_s=0.0,
+                     dark_s=0.0, frozen_s=0.0, camera_ok=True)
+
+
+def _stage(store, clock, detector, **kw):
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    faces = _Faces(frame)
+    stage = obj.ObjectsStage(faces, detector=detector, store=store, clock=clock,
+                             wall=lambda: 1_800_000_000.0, build=False, **kw)
+    return stage, faces
+
+
+def test_the_object_row_carries_only_columns_the_acl_admits_and_the_acl_agrees():
+    store = _Store()
+    now = [0.0]
+    stage, faces = _stage(store, lambda: now[0], _Detector([_det("lamp", 1400, 300)]))
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    stage(_slot())                                    # second sighting -> admitted
+    rows = stage.entity_rows()
+    assert len(rows) == 1
+    row = next(iter(rows.values()))
+    assert row["kind"] == "object"
+    assert row["label"] == "lamp"
+    assert row["frame"] == IDENTITY_TF
+    assert row["source"] == "head"
+    assert set(row) == {"kind", "label", "confidence", "last_seen", "source",
+                        "frame", "yaw"}
+    assert "x" not in row and "y" not in row and "z" not in row
+    # The brain's own gate, the same call `StoreServer` makes.
+    PERCEPTION.check("set", {"table": "entities",
+                             "key": next(iter(rows)), "value": row})
+
+
+def test_the_acl_refuses_the_columns_this_stage_deliberately_does_not_write():
+    with pytest.raises(WriteRefused):
+        PERCEPTION.check("set", {"table": "entities", "key": "obj:lamp:1",
+                                 "value": {"kind": "object", "score": 0.91}})
+
+
+def test_a_decaying_confidence_is_never_by_itself_a_reason_to_write():
+    """The fault the first Part D cell reproduced, pinned.
+
+    `confidence` IS the persistence and it decays on every tick. Before
+    `ENTITY_HEARTBEAT_S` the row's mark included it, so one remembered object
+    wrote `entities` eight times a second forever -- the same fault
+    `RoomStage._signature_of` exists to prevent, one table over.
+    """
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_det("lamp", 960, 300)])
+    stage, faces = _stage(store, lambda: now[0], detector)
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    stage(_slot())                                    # admitted; first row
+    first = len(store.sets)
+    assert first == 1
+    for i in range(2, 34):                            # 4 s of an 8 Hz tick
+        now[0] = 1.0 + (i - 1) * 0.125
+        stage(_slot())
+    assert len(store.sets) == first                   # not one write per tick
+    now[0] = 1.0 + obj.ENTITY_HEARTBEAT_S + 0.001     # the heartbeat, and only it
+    stage(_slot())
+    assert len(store.sets) == first + 1
+    confidences = [s[2]["confidence"] for s in store.sets]
+    assert confidences[1] < confidences[0]            # the decay rode the heartbeat
+
+
+def test_the_two_writers_of_rules_1_are_two_names_on_the_row():
+    assert obj.OBJECT_WRITER == "perception.objects"
+    store = _Store()
+    now = [0.0]
+    stage, faces = _stage(store, lambda: now[0], _Detector([_det("lamp", 960, 300)]))
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    stage(_slot())
+    assert {s[3] for s in store.sets} == {"perception.objects"}
+
+
+def test_the_stage_holds_the_one_fps_cadence_of_section_10():
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_det("lamp", 960, 300)])
+    stage, faces = _stage(store, lambda: now[0], detector)
+    for i in range(16):                              # 2 s of an 8 Hz tick
+        now[0] = i * 0.125
+        faces.last.etag = f"e{i}"
+        stage(_slot())
+    assert detector.calls == 2                       # 1.0 fps, not 8
+    assert stage.counters.skipped_cadence == 14
+
+
+def test_a_stale_tick_ages_the_model_and_never_re_asserts_the_same_frame():
+    store = _Store()
+    now = [0.0]
+    detector = _Detector([_det("lamp", 960, 300)])
+    stage, faces = _stage(store, lambda: now[0], detector)
+    stage(_slot())
+    assert detector.calls == 1
+    now[0] = 5.0
+    faces.last.fresh = False                          # caveat 8: frozen camera
+    stage(_slot())
+    assert detector.calls == 1                        # not re-run
+    assert stage.model.last_tick == 5.0                # but the model aged
+
+
+def test_the_person_gate_is_carried_and_is_off_unless_asked():
+    class _People:
+        last_person_seen = None
+
+    class _Persons:
+        people = _People()
+
+    store = _Store()
+    now = [1000.0]
+    detector = _Detector([_det("lamp", 960, 300)])
+    stage, _ = _stage(store, lambda: now[0], detector,
+                      person_gate_s=obj.PERSON_GATE_S, persons=_Persons())
+    stage(_slot())
+    assert detector.calls == 0 and stage.counters.skipped_gate == 1
+
+
+# ======================================================================
+# 5. the bearing, worked through
+# ======================================================================
+
+
+def test_the_bearing_is_pixel_scales_and_the_worked_example_holds():
+    assert focal_px(DECODED_W) == pytest.approx(834.52, abs=0.01)
+    entity = obj.ObjectEntity(
+        key="obj:lamp:1", label="lamp", first_seen=0.0, last_seen=0.0,
+        persistence=0.5, bbox=(1300.0, 100.0, 1500.0, 500.0), score=0.9,
+        cell=(0, 2), frame_w=float(DECODED_W))
+    # centre x = 1400 -> 440 px right of the optical axis at 960.
+    expected = math.atan(440.0 / focal_px(DECODED_W))
+    assert entity.bearing_rad == pytest.approx(expected, abs=1e-12)
+    assert math.degrees(entity.bearing_rad) == pytest.approx(27.80, abs=0.01)
+    # and the rounded 834.52 the results file quotes reproduces it to 1e-5 rad.
+    assert entity.bearing_rad == pytest.approx(math.atan(440.0 / 834.52), abs=1e-5)
+
+
+def test_the_optical_axis_is_zero_and_the_sign_is_plus_right():
+    left = obj.ObjectEntity(key="k", label="l", first_seen=0.0, last_seen=0.0,
+                            persistence=0.5, bbox=(0.0, 0.0, 200.0, 200.0),
+                            score=0.9, cell=(0, 0))
+    centre = obj.ObjectEntity(key="k", label="l", first_seen=0.0, last_seen=0.0,
+                              persistence=0.5, bbox=(860.0, 0.0, 1060.0, 200.0),
+                              score=0.9, cell=(0, 1))
+    assert left.bearing_rad < 0.0
+    assert centre.bearing_rad == pytest.approx(0.0, abs=1e-12)
+
+
+# ======================================================================
+# 6 and 7. the gist
+# ======================================================================
+
+
+class _Client:
+    def __init__(self, text="a lamp and a desk.", fail=False):
+        self.text, self.fail = text, fail
+        self.calls: list[list] = []
+        self.seen_frames: list = []
+        self.done = threading.Event()
+
+    def complete(self, messages):
+        self.calls.append(messages)
+        self.done.set()
+        if self.fail:
+            raise RuntimeError("tier b returned HTTP 503")
+        return self.text, {"prompt_tokens": 300, "completion_tokens": 40}
+
+    def describe(self):
+        return {"url": "http://example:8004", "model": "tier-b"}
+
+
+def _gist(clock, client, **kw):
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    frame[:, :, 1] = 200                       # not all-black, so the JPEG differs
+    faces = _Faces(frame)
+    stage = gist_mod.GistStage(faces, client=client, clock=clock, **kw)
+    return stage, faces, frame
+
+
+def test_the_gist_is_handed_off_once_per_sixty_seconds_and_the_tick_pays_nothing():
+    """`start=False`: no worker, so the cadence is asserted and not a race.
+
+    The drain below is what the worker does in one line, and doing it by hand
+    is the point -- with a real worker this loop runs 70 simulated seconds in
+    about a millisecond of wall clock and the second hand-off legitimately
+    lands on `skipped_inflight` instead, which is a property of the test's
+    clock and not of the stage.
+    """
+    client = _Client()
+    now = [0.0]
+    stage, faces, _ = _gist(lambda: now[0], client, start=False)
+    for i in range(8 * 70):                    # 70 s of an 8 Hz tick
+        now[0] = i * 0.125
+        faces.last.etag = f"e{i}"
+        stage(_slot())
+        with stage._lock:                      # the worker's own take
+            stage._pending = None
+    assert stage.counters.handoffs == 2        # t=0 and t=60, not 560
+    assert stage.counters.skipped_cadence == 8 * 70 - 2
+    assert stage.counters.skipped_inflight == 0
+
+
+def test_a_second_frame_while_a_call_is_in_flight_is_skipped_not_queued():
+    client = _Client()
+    now = [0.0]
+    stage, faces, _ = _gist(lambda: now[0], client, start=False)
+    stage(_slot())                             # hands off, nothing drains it
+    now[0] = 61.0
+    faces.last.etag = "later"
+    stage(_slot())
+    assert stage.counters.handoffs == 1
+    assert stage.counters.skipped_inflight == 1
+
+
+def test_the_worker_sees_the_frame_the_tick_was_holding():
+    client = _Client()
+    stage, _, frame = _gist(time.monotonic, client)
+    try:
+        stage(_slot())
+        assert client.done.wait(5.0)
+        # The JPEG the worker encoded is of THAT array: same size, and the
+        # encode succeeded, which it cannot do on a frame that is not there.
+        assert stage.last is not None
+        assert stage.last.frame_wh == (frame.shape[1], frame.shape[0])
+        assert stage.last.jpeg_bytes > 0
+        assert stage.last.ok and stage.last.text == "a lamp and a desk."
+    finally:
+        stage.close()
+
+
+def test_the_call_is_the_camera_tools_call_with_the_tools_own_prompt():
+    assert gist_mod.DESCRIBE_SYSTEM.startswith("You are the robot's eyes.")
+    assert gist_mod.MAX_PX == 640
+    assert gist_mod.JPEG_QUALITY == 85
+    assert gist_mod.MAX_TOKENS == 220
+    # ... at the AMBIENT priority, which is the one thing that differs.
+    assert gist_mod.PRIORITY == 1
+    messages = gist_mod.describe_messages(b"\xff\xd8\xff\xd9")
+    assert messages[0]["role"] == "system"
+    parts = messages[1]["content"]
+    assert parts[0]["type"] == "text"
+    assert parts[1]["image_url"]["url"].startswith("data:image/jpeg;base64,")
+
+
+def test_the_fold_is_withheld_past_the_hundred_and_eighty_second_window():
+    client = _Client()
+    now = [0.0]
+    stage, _, _ = _gist(lambda: now[0], client)
+    try:
+        stage(_slot())
+        assert client.done.wait(5.0)
+        for _ in range(200):
+            if stage.last_good is not None:
+                break
+            time.sleep(0.01)
+        now[0] = 100.0
+        assert stage.fold()["text"] == "a lamp and a desk."
+        now[0] = 181.0
+        assert stage.fold() is None
+    finally:
+        stage.close()
+
+
+def test_a_failed_call_is_recorded_and_never_replaces_the_last_good_one():
+    client = _Client()
+    now = [0.0]
+    stage, faces, _ = _gist(lambda: now[0], client)
+    try:
+        stage(_slot())
+        assert client.done.wait(5.0)
+        for _ in range(200):
+            if stage.last_good is not None:
+                break
+            time.sleep(0.01)
+        client.fail = True
+        client.done.clear()
+        now[0] = 61.0
+        faces.last.etag = "later"
+        stage(_slot())
+        assert client.done.wait(5.0)
+        for _ in range(200):
+            if stage.counters.failed:
+                break
+            time.sleep(0.01)
+        assert stage.counters.failed == 1
+        assert stage.last is not None and not stage.last.ok
+        assert stage.last_good is not None and stage.last_good.ok
+        assert stage.fold()["text"] == "a lamp and a desk."
+    finally:
+        stage.close()

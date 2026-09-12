@@ -1,0 +1,60 @@
+{
+  "at": "2026-09-12T11:43:58Z",
+  "camera_url": "http://192.168.88.2:8765/camera/latest.jpg",
+  "n": 30,
+  "frame_bytes_p50": 243322,
+  "sent_jpeg_bytes_p50_http": 49710,
+  "sent_jpeg_bytes_in_memory": 34188,
+  "sent_wh": [
+    1920,
+    1080,
+    640,
+    360
+  ],
+  "rows": [
+    {
+      "stage": "http: fetch (GET)",
+      "n": 30,
+      "p50_ms": 23.06,
+      "p95_ms": 29.655,
+      "max_ms": 37.557,
+      "mean_ms": 24.048
+    },
+    {
+      "stage": "http: downscale (Pillow decode + fit + encode)",
+      "n": 30,
+      "p50_ms": 15.1,
+      "p95_ms": 15.232,
+      "max_ms": 17.178,
+      "mean_ms": 15.069
+    },
+    {
+      "stage": "http: fetch + downscale",
+      "n": 30,
+      "p50_ms": 38.744,
+      "p95_ms": 44.767,
+      "max_ms": 52.627,
+      "mean_ms": 39.116
+    },
+    {
+      "stage": "(reference) cv2.imdecode of the same frame",
+      "n": 30,
+      "p50_ms": 3.517,
+      "p95_ms": 4.024,
+      "max_ms": 4.143,
+      "mean_ms": 3.558
+    },
+    {
+      "stage": "in memory: downscale_jpeg (fit + encode, no decode)",
+      "n": 30,
+      "p50_ms": 1.956,
+      "p95_ms": 2.171,
+      "max_ms": 2.178,
+      "mean_ms": 1.967
+    }
+  ],
+  "saving_ms": {
+    "p50": 36.788,
+    "p95": 42.596
+  }
+}

@@ -3266,3 +3266,384 @@ detector growing (Part D's objects and gist) past what 8 Hz on one GPU absorbs.
 defect; C.3's person sequences cannot be captured while the head pans uncommanded and are
 **Ryan's choice**; and the empty-room sequence is captured with an asterisk — *"empty in
 whatever direction the head happened to be looking"*.
+
+---
+
+# Task 31 results — Part D: objects and the gist (2026-09-12T12:05Z)
+
+## Header
+
+| | |
+|---|---|
+| box | gx10-1 |
+| entry point | `perception-tick`, `deploy/perception.service:187` **verbatim** (the long overlay) |
+| store sink | **OFF** — `PERCEPTION_STORE_SOCKET=` → `log (socket disabled)` |
+| faces feed | redirected to the cell directory, never `$XDG_RUNTIME_DIR/faces.json` |
+| pull | 8 Hz, head link `http://192.168.88.2:8765/camera/latest.jpg` |
+| decoder | `nvimgcodec` / gpu, connection `per-frame` |
+| raw | `bench/31/gx10-1/partD/` (2.3 MB; nothing over 5 MB) |
+| tests | `tests/rules/test_perception_part_d.py`, 29 |
+
+**Provider, off the run's own `tick_started` row** — all three models on TensorRT
+off prebuilt plans, no runtime fell back:
+
+    faces detect    tensorrt gpu 11.3.0.99  plan scrfd_10g_960x544.plan,      19,474,108 B (prebuilt)
+    faces identify  tensorrt gpu 11.3.0.99  plan adaface_ir101_ms1mv2_b2.plan, 261,242,188 B (prebuilt)
+    objects         tensorrt gpu 11.3.0.99  plan yolo_world_v2s_640.plan,      61,536,588 B (prebuilt)
+    runtime_attempts: ["tensorrt: ok (11.3.0.99)"] on all three
+
+## D.0 The two rules rows, quoted, because the brief says not to guess them
+
+**The gist cadence** — `docs/rules/perception.md` **section 9**, "Rendering as a pure
+function; gist folded at publish", the **"Gist fold"** row. The cadence is in that row's
+own *reason* column and nowhere else in the file:
+
+> "The gist engine runs every 60s when the room is active"
+
+and the staleness rule is in the row itself: the fold is *"withheld when `last_good.ts`
+older than `180 s`"* (`room_renderer.py:232-238`, `250-270`, `345-397`, `482-513`,
+`597-610`). Caveat 14 names the constant: `SCENE_GIST_MAX_AGE_S 180`. **Both carried:
+`gist.GIST_EVERY_S = 60.0`, `gist.GIST_MAX_AGE_S = 180.0`.**
+
+**Conflict, recorded rather than resolved silently:** `DESIGN-SUMMARY.md:173` says "scene
+gist every 20 s" and `RRROBOT-ONDEVICE-REVIEW.md:118` says "scene gist every 20 s". The
+brief says *the cadence the rules file gives*, and the rules file says 60 s. **60 s is
+implemented**; the 20 s in the two prose documents is not from the source tree and is not
+carried.
+
+**The object model** — `docs/rules/perception.md` **section 11**, "Models as they exist",
+the **"Object detector"** row, verbatim:
+
+> YOLO-World-v2 `models/yolo_world.onnx`, vocabulary baked at build
+> (`scripts/build_yolo_world.py`, sidecar `.classes.json`), imgsz from sidecar
+> (default 640), score `0.35`, class-aware NMS `0.45`; `person` ignored on ingest;
+> aliases `laptop`/`monitor` -> `screen`, `water_bottle` -> `bottle`
+> — `config.py:75-88`; `object_detector.py:31-250`; `room_model.py:311-353`
+
+and its **rate** — section 10, "Ingest as it exists", the **"Worker cadences"** row:
+
+> object detector `1.0` fps, gated on a person seen within `300 s`
+> — `presence.py:126-136`; `config.py:108-110`, `170`
+
+Every number carried at its constant in `perception/detect_objects.py` and
+`perception/objects.py`. The **person gate is implemented and off by default**
+(`PERSON_GATE_S = 300.0`, `ObjectsStage(person_gate_s=...)` carries it): RRRobot's gate
+exists because its detector is CPU ONNX Runtime on a Mac, and gating on a person means the
+room model knows nothing about a room until somebody walks into it — the opposite of what
+"the shoe by the door" is for (REWRITE-PLAN 6.4).
+
+## D.1 The model had to be re-exported, because there is none on this box
+
+`~/Repos/RRRobot` carries `service/config/yolo_world_vocab.json` (40 classes, version 1)
+and **no `service/models/` directory at all**; `scripts/build_yolo_world.py` is not in the
+checkout. So the graph was re-exported here, with **that vocabulary verbatim**:
+
+    script     bench/31/gx10-1/export_yolo_world.py
+    venv       ~/venvs/perception-objects (its own; NOT the workspace .venv)
+    weights    ultralytics/assets v8.3.0 yolov8s-worldv2.pt
+               sha256 9b2c17ab6124a913e9b3a5c170617920d91b0f01111a8479da69f00e2cf27792
+    exporter   ultralytics 8.3.253, torch 2.14.0+cu130, onnx 1.22.0, opset 17, imgsz 640
+    vocabulary set_classes() over the 40 classes of RRRobot's yolo_world_vocab.json
+    graph      [1,3,640,640] -> [1,44,8400]   (4 box rows + 40 class rows)
+    onnx       ~/models/hexapod/31/yolo_world_v2s_640.onnx        51,304,124 B
+               sha256 82322c1ef151d28326e51303a40072779d8b961bf848bcd50106399d21e06bc8
+    sidecar    ~/models/hexapod/31/yolo_world_v2s_640.classes.json    822 B
+               sha256 7e7d13c4e48432d0cd1a9f019163f191c423bf687e9eb16ce8385a64eeeb92f7
+    plan       ~/models/hexapod/31/yolo_world_v2s_640.plan        61,536,588 B, built in 14.9 s
+               sha256 beb76097d2618ca4a2f2ff243c5fc093c740cc87d3cdd525f1310071f95bfaf1
+
+**The vocabulary is IN the graph.** YOLO-World's open vocabulary is a CLIP text embedding
+the head multiplies against; `set_classes` runs CLIP once at export and writes the result
+into the weights. At inference there is no text encoder — a closed-set head over 40
+classes — which is what makes it affordable as a tick stage, and why changing the
+vocabulary is a rebuild and not a config line.
+
+## D.2 The cell, and its control — both through the deployed entry point
+
+C.1's two cells "did not see the same room", by its own section. Part D therefore does not
+difference itself against C.1: it takes **its own control, back to back, same room**.
+
+    cell 1  PERCEPTION_OBJECTS=0 PERCEPTION_GIST=0   6 stages   11:54:17.393Z .. 11:57:19.255Z (181.863 s)
+    cell 2  both on                                  8 stages   11:57:24.260Z .. 12:00:26.202Z (181.941 s)
+
+Cell 2's stage list, off its own `tick_started` row:
+`detect, identify, assign, update, **objects**, **gist**, room, faces_feed`.
+
+**WHICH WINDOW EACH NUMBER BELONGS TO.** Every tick figure below is one **60 s summary
+window** of the ring, named by its own `from`/`to`; three per cell, none pooled. Every GPU
+figure is over its **cell's own 181.9 s window** and over nothing else. The gist worker's
+`encode_ms` and `call_ms` are **per call**, three per cell, and are **not** in the ring and
+**not** in any tick number — they are a third window and are tabled separately.
+
+### The stage ring, per 60 s window, ms
+
+**cell 1 — Part D off** (`11:54:19.089`–`11:55:19.103`, `11:55:19.104`–`11:56:19.116`, `11:56:19.118`–`11:57:19.090`)
+
+| stage | w1 p50/p95/max | w2 p50/p95/max | w3 p50/p95/max |
+|---|---|---|---|
+| fetch | 16.885 / 23.575 / 33.987 | 17.254 / 23.877 / 30.768 | 16.899 / 23.731 / 38.722 |
+| decode | 3.971 / 4.092 / 4.993 | 4.012 / 4.105 / 4.165 | 3.977 / 4.113 / 4.179 |
+| detect | 5.019 / 5.443 / **94.003** | 5.097 / 5.460 / 6.107 | 5.047 / 5.494 / 5.910 |
+| identify | 0.001 / 0.001 / 0.001 | 0.001 / 0.001 / 9.622 | 0.001 / 0.001 / 0.016 |
+| assign | 0.019 / 0.025 / 0.071 | 0.020 / 0.030 / 0.077 | 0.021 / 0.025 / 0.079 |
+| update | 0.014 / 0.016 / 0.039 | 0.015 / 0.032 / 0.183 | 0.016 / 0.020 / 0.048 |
+| room | 0.169 / 0.275 / 0.420 | 0.253 / 0.308 / 0.501 | 0.257 / 0.303 / 0.512 |
+| faces_feed | 0.360 / 0.409 / 2.277 | 0.373 / 0.408 / 2.286 | 0.366 / 0.405 / 1.511 |
+| publish | 0.003 / 0.004 / 0.027 | 0.004 / 0.004 / 1.430 | 0.003 / 0.004 / 1.472 |
+| **total** | **26.188 / 32.783 / 118.118** | **27.217 / 34.107 / 40.890** | **26.593 / 33.809 / 48.570** |
+| ticks / in_hz / fresh_hz / overruns | 480 / 7.998 / 5.399 / 0 | 480 / 7.998 / 5.399 / 0 | 480 / 8.004 / 5.636 / 0 |
+
+**cell 2 — Part D on** (`11:57:26.008`–`11:58:26.035`, `11:58:26.037`–`11:59:26.165`, `11:59:26.167`–`12:00:26.009`)
+
+| stage | w1 p50/p95/max | w2 p50/p95/max | w3 p50/p95/max |
+|---|---|---|---|
+| fetch | 17.060 / 23.485 / 36.375 | 17.618 / 23.999 / 35.438 | 17.250 / 24.211 / 34.040 |
+| decode | 4.007 / 4.126 / 5.022 | 4.034 / 4.105 / 4.226 | 4.019 / 4.104 / 4.231 |
+| detect | 5.091 / 5.484 / 38.387 | 5.061 / 5.487 / 5.753 | 5.092 / 5.479 / 5.944 |
+| identify | 0.001 / 0.001 / 0.007 | 0.001 / 0.001 / 9.699 | 0.001 / 0.001 / 0.002 |
+| assign | 0.019 / 0.021 / 0.078 | 0.020 / 0.030 / 0.083 | 0.021 / 0.025 / 0.051 |
+| update | 0.014 / 0.016 / 0.043 | 0.018 / 0.030 / 0.185 | 0.014 / 0.016 / 0.042 |
+| **objects** | **0.140 / 5.895 / 7.675** | **0.185 / 6.008 / 7.474** | **0.230 / 6.037 / 6.819** |
+| **gist** | **0.003 / 0.004 / 0.038** | **0.003 / 0.004 / 0.032** | **0.003 / 0.004 / 0.029** |
+| room | 0.280 / 0.381 / 1.595 | 0.347 / 0.516 / 0.666 | 0.350 / 0.474 / 0.627 |
+| faces_feed | 0.365 / 0.415 / 2.301 | 0.351 / 0.402 / 1.763 | 0.352 / 0.404 / 2.502 |
+| publish | 0.004 / 0.004 / 0.019 | 0.003 / 0.004 / 1.785 | 0.004 / 0.004 / 1.988 |
+| **total** | **27.445 / 36.930 / 71.073** | **28.088 / 37.386 / 49.541** | **28.000 / 36.432 / 45.034** |
+| ticks / in_hz / fresh_hz / overruns | 480 / 7.996 / 5.664 / 0 | 481 / 8.000 / 5.771 / 0 | 479 / 8.004 / 5.682 / 0 |
+
+**`objects` p50 0.14–0.23 ms and p95 5.9–6.0 ms is not a tail — it is the 1 fps
+cadence.** The stage runs the detector on **one tick in eight** and on the other seven it
+only ages the model and checks whether a row is due. So p50 is the cheap seven and p95 is
+the one that infers; the detector's own cost is **about 6 ms** and the arithmetic is
+`6 ms / 8 ticks ≈ 0.75 ms` amortised per tick, which is what shows up in the totals.
+
+**`gist` p50 0.003 ms / max 0.038 ms is the whole tick-side cost of the gist**, because the
+stage hands the worker a *reference* to the frame `detect` already copied to the host and
+returns. The Tier B call is D.4 and is a different window.
+
+### Against the 97 ms gate
+
+| | p50 | p95 | max |
+|---|---|---|---|
+| cell 1, 6 stages (3 windows) | 26.19 – 27.22 | 32.78 – 34.11 | 40.89 – 118.12 |
+| cell 2, 8 stages (3 windows) | 27.45 – 28.09 | 36.43 – 37.39 | 45.03 – 71.07 |
+| **Part D's cost** | **+1.26 to +1.41 ms** | **+2.6 to +4.2 ms** | — |
+
+**97 ms holds, at the rules file's cadences, with no cadence reduction.** p95 36.4–37.4 ms
+is **2.6x headroom**, against C.1's 2.2–2.4x on six stages. **Zero overruns in all six
+windows.** The brief's fallback — "if the tick cannot hold 97 ms with these, they run at a
+lower cadence and the results say so" — **is not taken**: objects run at the rules file's
+1.0 fps and the gist at its 60 s.
+
+**The two maxima are not Part D's and must not be read as its tail.** Cell 1 window 1's
+118.118 ms total is a `detect` max of **94.003 ms** on the first window of a fresh process
+— TensorRT's first executions — and cell 1 is the cell *without* Part D. Cell 2's largest
+total is 71.073 ms, also in its first window. The steady-state maxima are 40.9–48.6 (cell
+1) and 45.0–49.5 (cell 2).
+
+### GPU, over each cell's own 181.9 s window and nothing else
+
+| | power p50 | p95 | max | util p50 | util p95 | samples |
+|---|---|---|---|---|---|---|
+| cell 1 (Part D off) | 12.38 W | 12.78 | 12.98 | 0 % | 3 % | 181 |
+| cell 2 (Part D on) | 12.58 W | 13.02 | 13.26 | 3 % | 7 % | 181 |
+| **difference** | **+0.20 W** | +0.24 | +0.28 | **+3 points** | +4 | — |
+
+**This is NOT differenced against C.2's +2.66 W**, which is a different window, a different
+cell pair and a different question (perception on against perception off). C.2's own
+corrected subsection is the reason that sentence is here.
+
+**+0.20 W at p50 is close to this sampler's resolution and is stated as such**: the two
+cells' 1 Hz traces overlap heavily (cell 1 max 12.98, cell 2 p50 12.58), so the honest
+statement is *"a small cost, resolved in utilisation more clearly than in watts"* — util
+p50 moved 0 % → 3 %, which is the 1-in-8 detector tick.
+
+## D.3 What the in-memory frame actually saves
+
+`bench/31/gx10-1/partD/fetch_vs_memory.py`, 30 iterations, 11:43:58Z, **the brain's own
+`camera.fetch_frame` and `camera.downscale` imported and called**, not modelled, against
+the same endpoint the tool is configured for.
+
+| path | stage | p50 | p95 | max |
+|---|---|---:|---:|---:|
+| HTTP (the camera tool today) | fetch (GET) | 23.060 | 29.655 | 37.557 |
+| HTTP | downscale (Pillow decode + fit + encode) | 15.100 | 15.232 | 17.178 |
+| HTTP | **fetch + downscale** | **38.744** | **44.767** | 52.627 |
+| (reference) | `cv2.imdecode` of the same frame | 3.517 | 4.024 | 4.143 |
+| in memory (Part D) | `downscale_jpeg` (fit + encode, **no decode**) | **1.956** | **2.171** | 2.178 |
+
+**The saving is 36.79 ms p50 / 42.60 ms p95 per gist call.** Two halves, and the second is
+the one easily missed:
+
+* the **GET** — 23.06 ms p50 on the head link, which nobody pays twice now;
+* the **second decode** — the tick has already decoded this frame for the face detector,
+  so the gist reuses a decode that was going to happen anyway. Pillow's decode-and-encode
+  is 15.10 ms p50 against cv2's 1.96 ms encode-only.
+
+Against the brief's two expectations: C.1's `fetch` 19.3 ms p50 and results 31's camera
+pull 20.91 ms p50 on the head link. **Tonight's same-endpoint fetch measures 23.06 ms p50**
+— higher than both, on the same link, at 11:43Z. Not investigated; recorded so the number
+in this table is not quoted as agreeing with numbers it does not agree with.
+
+Also smaller on the wire: the in-memory path sends **34,188 B** against the HTTP path's
+**49,710 B** for the same 640x360 frame at quality 85 — different encoders (cv2 against
+Pillow with `optimize=True`), not a different picture.
+
+## D.4 The gist calls themselves — a third window, three calls
+
+| call, cell 2 | encode_ms | **call_ms (Tier B)** | jpeg B | prompt tok | completion tok |
+|---|---:|---:|---:|---:|---:|
+| 11:57:26.078Z | 6.273 | 4567.075 | 34,777 | 306 | 88 |
+| 11:58:26.162Z | 1.692 | 3232.266 | 33,534 | 306 | 62 |
+| 11:59:26.164Z | 3.217 | 4572.027 | 44,368 | 306 | 88 |
+
+**Three calls in 181.9 s, which is the 60 s cadence, and all three returned prose.** Tier B
+is `http://192.168.200.2:8004`, model `tier-b`, keyed, **priority 1**. One call's text, as
+returned:
+
+> "A corner of a room is shown with a black bookshelf filled with records on the left. On
+> the right, a blue tower speaker stands on the floor next to a black cabinet topped with
+> red and silver audio equipment…"
+
+**3.2–4.6 s per call, on a worker thread, is why the gist is not in the tick.** It is
+0.003 ms of tick and ~4 s of Tier B, and the two numbers are never added.
+
+## D.5 What went into `entities`, and what the ACL let through
+
+Cell 2 emitted **32 `object.enter` rows** and **1,026 `entities` writes** over 181.9 s;
+cell 1, with Part D off, emitted **10** (people only). A row, verbatim off the log:
+
+    entities/obj:headphones:4  writer=perception.objects
+      {"kind": "object", "label": "headphones", "confidence": 0.4814,
+       "last_seen": "2026-09-12T11:57:28.408Z", "source": "head",
+       "frame": "head_camera", "yaw": 0.477}
+
+`brain/src/brain/store/acl.py` `PERCEPTION` admits `entities` with `kind` in
+`{person, object}` and the columns `{kind, label, x, y, z, yaw, frame, last_seen,
+confidence, source}` — **the row uses seven of those ten and no others**, and
+`PERCEPTION.check("set", …)`, the same call `StoreServer` makes, is asserted on a real row
+in the tests. What is therefore **not** written, because the ACL has no column for it: the
+detection score, the bbox, the sighting count, the grid cell — those stay in memory and on
+the `object.enter` ledger row. `x`/`y`/`z` are never written, for `IDENTITY_TF`'s reason
+(`blocks.py:282-305` reads them as **metres in the map frame**).
+
+`writer` is **`perception.objects`**, not `perception.room`: rules 1 opens with "Two
+writers: the tick loop for people, the object worker for objects", so the row says which.
+
+**Classes seen in this room**, first run: shelf, armchair, desk, poster, bottle, mouse,
+keyboard, headphones, lamp_shade, lamp_base, toy_airplane, microphone_stand.
+
+### One bug found by the first cell and fixed, and it is B.3's bug one table over
+
+An object's `confidence` **is** its persistence, which decays on every tick. The first
+version keyed the "has it changed" mark on it, so `obj:shelf:1` was written at 0.4748,
+0.4728, 0.4712 **on three consecutive ticks** — one row per object per tick, forever,
+which with the store sink on is 8 writes a second per object into the live brain, each one
+firing the markdown view hook. That is exactly the fault `RoomStage._signature_of` was
+written against ("a bearing and an age move on EVERY tick"). **Fixed with B.3's own rule
+rather than a new one**: written when a consumer-visible thing changes — the label, the
+bearing to within a degree — and otherwise on `RoomStage`'s 5 s heartbeat, which is what
+carries the decayed confidence.
+`test_a_decaying_confidence_is_never_by_itself_a_reason_to_write` pins it.
+
+**Still worth watching when the sink goes live:** at the ~30 objects this room admits, the
+5 s heartbeat alone is about **6 `entities` writes a second**. That is a cadence question
+for whoever enables the unit, not a bug, and it is on the record here rather than
+discovered later.
+
+## D.6 The bearing — reused, not re-derived, with a worked example
+
+`pixel_scale.focal_px` and `room.bearing_rad`, both from Part B.1 and unchanged:
+
+    f_x   = (W/2) / tan(HFOV/2) = 960 / tan(49 deg) = 834.52 px   at W = 1920
+    theta = atan((cx - W/2) / f_x)                                 + right, 0 on the optical axis
+
+**Worked, on a real row.** `obj:headphones:4` sat at bbox centre `cx = 1391.3` px in the
+decoded 1920x1080 frame:
+
+    theta = atan((1391.3 - 960) / 834.52) = atan(0.5168) = 0.4770 rad = 27.33 deg to the right
+
+which is the `"yaw": 0.477` on the row above. The frame is **`head_camera`**, not `map` and
+not the robot — nothing on this slice knows where the head was pointing (body protocol v1
+carries no head-pose frame), which is the same statement B.3 made about people and the
+reason `x`/`y`/`z` stay empty.
+
+**A real limit, seen in the data:** a wide class like `shelf` keeps one entity across
+sightings whose box centre moves a long way, so its `yaw` swings — `obj:shelf:1` was
+written at 0.0152, then −0.0523, then −0.5212 rad within four seconds. That is rules 1's
+match rule working as written (same class, cell wins, then IoU ≥ 0.25) on a class whose
+instances are large and overlapping. **A bearing to a shelf is a weaker claim than a
+bearing to a bottle**, and there is no depth and no map frame this slice to make it
+stronger.
+
+## D.7 What is NOT done, and is named rather than implied
+
+1. **The rules 9 structured fold.** Section 9 folds `notable_objects`, a `one_liner`
+   (≤140 chars) and up to 3 `scene_words`. The brain's describe call returns **prose**, and
+   there is no JSON schema behind it. The prose is carried as one field, `text`, on
+   `state.room_now.gist`, withheld past 180 s as the row requires. Turning it into the
+   three fields is a gist *engine*, which the brief did not ask for.
+2. **`object.leave` cannot fire**, inherited from B.2: `persistence.object_should_leave`
+   needs `head_positions_since_seen >= 2` and `Viewpoints` is frozen at one. An admitted
+   object decays to confidence 0.0 and stays as a row; a never-admitted flicker drops
+   silently, which is the other half of the same rules row and has no viewpoint clause.
+3. **No object encoder, no instance gallery, no characterization.** DINOv2-small
+   (rules 11), the `instance_id` precedence (rules 8) and the enrichment worker are not in
+   this slice.
+4. **No speech arm.** C.2's cells carried `bench19-speak`; this one does not. The standing
+   rule is no test run and no turn during a measurement arm, and the brief's question —
+   whether the tick holds 97 ms with these two stages — is answered by the ring. **What
+   Part D therefore does not license: anything about what the gist costs the speech path.**
+   The gist puts a 3–5 s Tier B call on gx10-2 every 60 s at priority 1, and *that* is the
+   number a later cell owes.
+
+## D.8 Tests, lint, and the live tree
+
+    uv run pytest tests/rules/test_perception_part_d.py          29 passed
+    uv run pytest tests/rules/test_perception_room.py \
+                 tests/rules/test_perception_ingest.py \
+                 tests/rules/test_perception_replay.py \
+                 tests/deploy/test_perception_unit.py            85 passed
+    uv run ruff check perception/src/perception/                 All checks passed
+    uv run python -c "import brain.app"                          ok
+    uv run python -c "import perception.tick, perception.objects, perception.gist"  ok
+
+`pgrep -a pytest` was empty before each run; no test ran during either cell. No dependency
+was added to any `pyproject.toml` — the object detector rides the unit's existing
+`--with tensorrt` overlay, and the gist uses `http.client` and `json` from the standard
+library.
+
+## D.9 Four things in the brief that are wrong, and one instrument that was
+
+1. **"the brain's existing gist call" — there is no gist call in this brain.**
+   `grep -w gist` over `brain/`, `mind/` and `perception/` finds the word only in prose:
+   `REWRITE-PLAN.md:938` (the plan item), `scheduler.py:138`/`171` ("the scene gist when
+   perception exists", registered as a name with no job) and `camera.py`'s own docstring.
+   What exists is the **`camera` tool**. Part D reproduces that call field for field —
+   `DESCRIBE_SYSTEM` verbatim, 640 px, quality 85, `max_tokens` 220 — with **one deliberate
+   difference: priority 1, not the tool's 0**. `camera.py`'s 0 is commented "The turn that
+   called this is already waiting on it". Nobody waits on a gist, and REWRITE-PLAN 6.1 and
+   `scheduler/hold.py` put the gist on the ambient side of the hold.
+2. **"Tier B is on gx10-2 at 10.0.0.46 over Wi-Fi, not the 200G fabric" — the reverse.**
+   `10.0.0.46:8004` and `:8001` both refuse the connection. The live `BRAIN_TIER_B_URL` is
+   **`http://192.168.200.2:8004`**, the fabric, and it answers (`/health` 200; `/v1/models`
+   401 without a key, 200 with `BRAIN_TIER_B_KEY` from `~/.config/hexapod/brain.env`).
+   All three gists went over the fabric.
+3. **The ACL is at `brain/src/brain/store/acl.py`, not `brain/store/acl.py`.** The
+   `kinds={person, object}` claim itself is correct, and the column set is tighter than the
+   brief implies — see D.5.
+4. **`~/.config/hexapod/perception.env` does not exist.** `deploy/perception.service` takes
+   it with a leading `-`, so the unit starts without it and every setting is the code
+   default. Nothing was broken by this; it means the deployed tick today has **no Tier B
+   URL in its environment**, so `build_stages` attaches no `gist` stage and records why
+   (`"no tier b url (PERCEPTION_GIST_URL / BRAIN_TIER_B_URL is unset)"`). The cells supplied
+   it explicitly. **Enabling the gist on the unit is one line in that file**, and it is not
+   written here because writing the unit's env is not this part's to do.
+
+**And the instrument:** the first run of cell 2 logged the gist row as
+`json.dumps(...)[:600]`, which cut two of the three rows mid-string — so `encode_ms` and
+`call_ms`, the two numbers the cell exists to report, were **not in the record**, and a
+lenient parser silently kept the one row that fitted. **Both cells were re-taken** after
+the truncation was removed (`run1-truncated-*` keeps the first run). A truncated instrument
+reads as a missing measurement, and a parser that swallows a decode error reads as a
+smaller sample.
