@@ -216,6 +216,22 @@ class FaceStage:
 
     identify_stage.name = "identify"  # type: ignore[attr-defined]
 
+    # ---- what B.2 needs from the frame --------------------------------------
+
+    @property
+    def frame(self):
+        """The host BGR frame this tick's detections came from, or None.
+
+        Added by Part B.2 for one reason: `persons.prototype_bucket` buckets a
+        prototype bank by (brightness, yaw, roll), and brightness is a property
+        of the crop, not of the detection. `as_bgr` has already paid the
+        device-to-host copy in `detect_stage`, so reading the mean luma of a
+        bbox costs a slice and a mean. **None on a stale tick** -- there is no
+        new crop to measure, and the tracker must not re-learn a prototype
+        from a frame it already learned from (caveat 8).
+        """
+        return getattr(self, "_frame", None) if self.last.fresh else None
+
     # ---- what a run records ------------------------------------------------
 
     def stages(self) -> list[Any]:

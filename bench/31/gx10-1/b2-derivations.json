@@ -1,0 +1,107 @@
+{
+  "part": "31 B.2",
+  "persistence": {
+    "conflict": {
+      "brief": "Part B.2: 'the persistence ramp and decay, admit at 0.35 and forget below 0.10 across two viewpoints'",
+      "rules": "caveat 4 + section 1: people do not ramp; set to 1.0 per sighting; forgotten at 0.05 after the TTL; no viewpoint condition",
+      "resolved": "rules file (it is 'the specification this slice implements against', brief Part A); the brief's three numbers are implemented as the OBJECT rules they are"
+    },
+    "viewpoints": {
+      "index": 0,
+      "bumps": 0,
+      "frozen": true,
+      "shift_px": 0.8333,
+      "shift_px_at_2304": 1.0,
+      "why_frozen": "no head pose (body protocol v1 carries no gaze or head_pose frame, rules 12) and no optical flow (the frame is decoded once and no previous frame is retained). One viewpoint."
+    },
+    "constants": [
+      {
+        "name": "PERSON_TTL_S",
+        "rules_row": "section 1, \"Linear decay, people\" (room_model.py:84)",
+        "port_note": "carry the shape; re-derive 60 s against the plan's departure latency",
+        "was": 60.0,
+        "now": 30.0,
+        "why": "the source's own comment records the cost of 60 ('delays person.leave ... by up to ~30s') and no benefit beyond 'gentler'. The consumer is brain.turn.gates.n_present_from -> solo <= 1: an over-held departure withholds the solo bypass and runs the floor classifier, ~0.8 s per turn (REWRITE-PLAN.md 7, Phase 2 gate). The floor on the value is the shortest absence the tracker already covers, which section 4 names: the 30 s graveyard resurrection window",
+        "means": "person.leave delivered 42 s after the last sighting (30 s TTL + 12 s leave hold) against RRRobot's 72 s"
+      },
+      {
+        "name": "OBJECT_TTL_S",
+        "rules_row": "section 1, \"Linear decay, objects\" (room_model.py:57)",
+        "port_note": "re-derive: the reason is 'stationary robot', which the hexapod is not",
+        "was": 300.0,
+        "now": 60.0,
+        "why": "the raise 60->300 has one recorded reason, 'the robot is stationary in a mostly-static room', and what is remembered is a robot-relative bearing (rules 13, rules 9). A walking robot invalidates it. Reverting the raise is the minimal act; 300 s becomes honest again for entities carrying a map-frame position, which is the spatial slice's to restore",
+        "means": "nothing today: no object detector runs on this slice (Part D). The constant is derived where it can be read beside the person rules it is confused with"
+      },
+      {
+        "name": "VIEWPOINT_SHIFT_PX",
+        "rules_row": "section 1, \"What counts as a new viewpoint\" (presence.py:2695-2702)",
+        "port_note": "re-derive: the plan uses TF pose, not optical flow",
+        "was": 1.0,
+        "now": 0.8333,
+        "why": "a pixel length at 2304 wide, carried to the 1920 decoded frame by pixel_scale's exact width ratio (Part B.1)",
+        "means": "nothing reads it: no pose and no optical flow, so Viewpoints.bump() is never called and VIEWPOINTS = 1"
+      }
+    ]
+  },
+  "tracker": {
+    "constants": [
+      {
+        "name": "IOU_MATCH",
+        "rules_row": "section 4, \"Phase 1, live tracks\" (presence.py:352)",
+        "port_note": "carry the shape; re-derive weights (caveat 9: the stated reason cites 500 ms ticks, the tick was 250 ms)",
+        "was": 0.2,
+        "now": 0.5,
+        "why": "the gate is on head motion between ticks and our tick is 125 ms. IoU=(s-d)/(s+d): 0.2 tolerates 0.667 bbox sides, 0.5 tolerates 0.333 -- the same physical head speed at half the tick. The reason's own 500 ms premise would give 0.714; 0.5 is taken because bbox jitter does not shrink with the tick",
+        "means": "2.7 bbox sides per second, unchanged from the deployed value"
+      },
+      {
+        "name": "RESURRECT_IOU",
+        "rules_row": "section 4, \"Phase 2, graveyard resurrection\"",
+        "port_note": "carry",
+        "was": 0.2,
+        "now": 0.2,
+        "why": "SPLIT from IOU_MATCH rather than re-derived with it: Phase 2's gap is the 30 s graveyard window, not one tick, and the tick-rate argument has no purchase on it",
+        "means": "a person who steps out and returns a pace to the left still resurrects their own track"
+      },
+      {
+        "name": "ASSIGN_COMBINED_THRESHOLD",
+        "rules_row": "section 4, \"Phase 1, live tracks\" (presence.py:367)",
+        "port_note": "re-derive weights",
+        "was": 0.3,
+        "now": 0.3,
+        "why": "re-derived, not ported: T = beta * EMBEDDING_MERGE_THRESHOLD = 0.6 * 0.5. The cosine-only edge of the gate must admit what the embedding merge would join anyway, or the live association forks a track the merge then repairs",
+        "means": "a face that moved clear of its own box still matches at cos >= 0.5; IoU alone would need 0.75"
+      },
+      {
+        "name": "ASSIGN_ALPHA_IOU / ASSIGN_BETA_EMBEDDING",
+        "rules_row": "section 4, \"Phase 1, live tracks\" (presence.py:365-366)",
+        "port_note": "re-derive weights",
+        "was": [
+          0.4,
+          0.6
+        ],
+        "now": [
+          0.4,
+          0.6
+        ],
+        "why": "unchanged after re-derivation, with the missing reason now recorded: at 8 Hz the IoU term becomes MORE discriminative (same-person IoU rises, different-person IoU does not), so our change gives no argument for shifting weight off the cosine, and section 4's stated failure mode -- a different person inheriting an identity -- argues for beta > alpha",
+        "open": "a data fit needs labelled associations with two people in frame: Part C.3's third recorded sequence, which does not exist yet"
+      },
+      {
+        "name": "camera-motion compensation",
+        "rules_row": "section 4, last row (presence.py:3204-3282)",
+        "port_note": "re-derive: the plan's head pose comes from the body, and the frame is decoded once",
+        "was": "sparse 50-point LK, median vector, applied at >= 1.0 px",
+        "now": "identity (zero shift); the >= threshold is derived and unused",
+        "why": "no head pose exists (body protocol v1 has no gaze or head_pose frame, rules 12) and no previous frame is retained. The fork it prevented is repaired by the embedding merge and, since the 2026-07-05 anon ledger, costs no wake -- the wake is keyed on the person",
+        "means": "one viewpoint; tracks fork and re-merge through a head pan"
+      }
+    ],
+    "carried_as_seconds": {
+      "WINDOW_SECONDS": 10.0,
+      "ATTENTION_WINDOW_S": 1.5,
+      "TRACK_TTL_S": 4.0
+    }
+  }
+}

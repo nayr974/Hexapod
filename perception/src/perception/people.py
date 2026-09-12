@@ -1,0 +1,615 @@
+"""The person half of the room model, and the two tick stages that drive it.
+Task 31 Part B.2, against `docs/rules/perception.md` sections 1, 5, 6 and 7.
+
+WHAT THIS IS AND IS NOT. This is the in-memory model: which people the room
+holds, when one entered, when one left, who is lingering, and which wakes are
+due. **It writes nothing.** `state.room_now`, the `entities` rows, the render
+and the wake transport are Part B.3 and B.4; this module hands them a snapshot
+and a list of decisions, which is the split section 9 asks for ("`render(...)`
+is pure ... disk I/O only in the publisher").
+
+THREE RULES FROM THREE SECTIONS MEET HERE AND THE ORDER MATTERS.
+
+  1. `persistence` (section 1, and **caveat 4** -- see `persistence.py`'s
+     docstring for the brief-versus-rules conflict and its resolution): a
+     person is SET to 1.0 on every sighting, decays over `PERSON_TTL_S`, and
+     leaves at `age > TTL and persistence < 0.05` with **no viewpoint
+     condition**.
+  2. `track` (section 2) decides what a face IS -- identifying, unknown-stable
+     or known -- and never lets the room model see a half-formed identity.
+  3. `persons` (section 5) decides WHO it is across track churn, and the room
+     model keys entities on its answer: "`id:<name>` else `anon:<pid>` else
+     `tr:<track_id>`; token churn on one live track migrates the entity", the
+     2026-07-11 phantom-flap fix for "the 7-rows-for-1-human / 8-enter flood".
+
+THE CLOCK DOES NOT FREEZE, AND THAT IS DELIBERATE. rules 13, "Freshness
+stamps": "`snapshot()["now"]` is the **frame** clock and **freezes when the
+camera dies**". That is caveat 8's fault wearing a third hat -- a frozen clock
+ages nobody out. Here the clock is injected and defaults to `time.monotonic`,
+so a dark camera, a frozen camera and an empty room all age people out at the
+same rate. Part B.3 stamps the row with a wall-clock ISO `ts`, which is what
+the store contract and `brain.turn.gates` measure freshness from.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections import deque
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+from .persistence import (
+    IN_VIEW_GRACE_S,
+    PERSON_TTL_S,
+    decay,
+    person_should_leave,
+    sight_person,
+)
+from .persons import AnonLedger, Observation, Wake
+from .track import (
+    STATUS_KNOWN,
+    NoCameraMotion,
+    Track,
+    TrackManager,
+)
+
+log = logging.getLogger(__name__)
+
+# ======================================================================
+# section 5's enter/leave hysteresis, section 6's linger, section 7's events
+# ======================================================================
+
+#: rules 5, "Enter/leave hysteresis" (`room_model.py:109-117`, `628-633`,
+#: `648-669`, `1360-1367`, `1380-1385`): an **unknown** enter is held `3.0 s`.
+#: CARRY. The recorded reason is a real incident: "a 2s face-lock wobble
+#: emitted a full `person.leave`+`person.enter` pair into ROOM.md and the
+#: inner-voice brief" (`7215701`, 2026-06-09).
+PERSON_ENTER_STABLE_S = 3.0
+
+#: rules 5, same row: a leave is held `12.0 s` and **cancelled by a re-enter**.
+#: CARRY. This is the hold that makes `PERSON_TTL_S`'s re-derivation safe: the
+#: 30 s TTL declares the departure at the moment the tracker's 30 s graveyard
+#: stops covering the absence, and these 12 s are the grace on top, revoked the
+#: instant the person is seen again.
+PERSON_LEAVE_HOLD_S = 12.0
+
+#: rules 5, same row: a same-pid re-enter within `600 s` becomes
+#: `person.reappear` rather than a second `person.enter`. CARRY. Caveat 14
+#: notes the value "Reuses the ~600s identity-linger horizon", which is
+#: `IDENTITY_LINGER_S` below -- so it is written as that, not as a literal.
+PERSON_ENTER_REFRACTORY_S = 600.0
+
+#: rules 6, "`IDENTITY_LINGER_S`" (`presence.py:328`): `600.0` s, because
+#: "absence-of-evidence is not evidence-of-absence (the 'miss Ryan while
+#: looking at him' fix)". CARRY.
+IDENTITY_LINGER_S = 600.0
+
+#: rules 7, "`arrival:<name>`" (`presence.py:101`, `2073-2084`): a known name's
+#: absent->present transition wakes the robot **only if last seen `>= 300 s`
+#: ago** -- "Greet a known person who reappears after this much absence".
+#: CARRY.
+REGREET_AFTER_SECONDS = 300.0
+
+#: rules 7, "Event queue cap" (`room_model.py:1387-1391`): 500, drop oldest,
+#: "a stalled consumer can't grow this unbounded". CARRY.
+EVENT_QUEUE_CAP = 500
+
+#: rules 7, "The four event types in ROOM.md" (`room_renderer.py:47`,
+#: `52-55`): at most 5, within a 60 s window. CARRY the set; the rendering is
+#: Part B.4's. `scene.lighting_change` has no producer on this slice (no
+#: lighting classifier runs) and is named here so the set is the rules file's.
+ROOM_EVENT_TYPES = (
+    "person.enter", "person.leave", "person.identity_resolved",
+    "scene.lighting_change",
+)
+ROOM_EVENT_WINDOW_S = 60.0
+ROOM_EVENT_MAX = 5
+
+#: rules 6, "Tri-state" (`presence.py:1688-1706`): `present` = a live known
+#: track; `uncertain` = confirmed within 600 s **and** some unresolved track is
+#: in frame; absent is omitted. "Consumers ... must treat `uncertain` as
+#: not-absent". CARRY -- into `entities.confidence`, per the port note.
+STATE_PRESENT = "present"
+STATE_UNCERTAIN = "uncertain"
+
+
+@dataclass
+class Event:
+    """One room event. rules 7's names, verbatim."""
+
+    type: str
+    at: float
+    key: str
+    identity: str | None = None
+    pid: str | None = None
+    detail: dict[str, Any] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"type": self.type, "at": self.at, "key": self.key,
+                "identity": self.identity, "pid": self.pid, **self.detail}
+
+
+@dataclass
+class PersonEntity:
+    """One human in the room model. rules 13, "Person entity", trimmed to the
+    fields this slice can actually fill (no pose worker, no depth, no bearing
+    -- those are Part D's and the spatial slice's)."""
+
+    key: str
+    track_id: str
+    first_seen: float
+    last_seen: float
+    identity: str | None = None
+    pid: str | None = None
+    status: str = "identifying"
+    confidence: float = 0.0
+    attentive: bool = False
+    persistence: float = 1.0
+    sightings: int = 1
+    entered: bool = False
+    enter_pending_since: float | None = None
+    leave_pending_since: float | None = None
+
+    def in_view(self, now: float) -> bool:
+        """rules 1, "In-view grace": 4.0 s since the last sighting still counts
+        as currently in view."""
+        return (now - self.last_seen) <= IN_VIEW_GRACE_S
+
+    def sight(self, track: Track, now: float) -> None:
+        # rules 1 + caveat 4: **set** to 1.0, never ramped.
+        self.persistence = sight_person(self.persistence)
+        self.last_seen = now
+        self.sightings += 1
+        self.track_id = track.track_id
+        self.identity = track.label
+        self.pid = track.pid
+        self.status = track.status
+        self.confidence = track.confidence
+        self.attentive = track.attentive
+        self.leave_pending_since = None      # rules 5: a re-enter cancels the hold
+
+    def as_dict(self, now: float) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "track_id": self.track_id,
+            "identity": self.identity,
+            "pid": self.pid,
+            "status": self.status,
+            "confidence": round(self.confidence, 4),
+            "attentive": self.attentive,
+            "persistence": round(self.persistence, 4),
+            "sightings": self.sightings,
+            "first_seen": self.first_seen,
+            "last_seen": self.last_seen,
+            "last_seen_age_s": round(now - self.last_seen, 3),
+            "present_duration_s": round(now - self.first_seen, 3),
+            "in_view": self.in_view(now),
+            "entered": self.entered,
+        }
+
+
+def entity_key(track: Track) -> str:
+    """rules 5, "Room-model keying" (`room_model.py:492-508`, `537-554`):
+    `id:<name>` else `anon:<pid>` else `tr:<track_id>`.
+
+    The order is the whole of the phantom-flap fix. A name outlives a pid and a
+    pid outlives a track id, so an entity only ever migrates *up* the list as
+    evidence improves -- which is a rekey of one row, not the birth of another.
+    """
+    if track.status == STATUS_KNOWN and track.label:
+        return f"id:{track.label}"
+    if track.pid:
+        return f"anon:{track.pid}"
+    return f"tr:{track.track_id}"
+
+
+class PeopleModel:
+    """Entities, the enter/leave hysteresis, the linger and the events."""
+
+    def __init__(self) -> None:
+        self.entities: dict[str, PersonEntity] = {}
+        self.events: deque[Event] = deque(maxlen=EVENT_QUEUE_CAP)
+        self.identity_last_seen: dict[str, float] = {}
+        self._departed: dict[str, float] = {}          # key -> when it left
+        self._last_tick: float | None = None
+        self.wakes: list[dict[str, Any]] = []
+
+    # ---- the tick ------------------------------------------------------
+
+    def tick(self, tracks: Sequence[Track], now: float) -> list[Event]:
+        """One room-model pass. An empty `tracks` is a legal, expected call."""
+        emitted: list[Event] = []
+        dt = 0.0 if self._last_tick is None else max(0.0, now - self._last_tick)
+        self._last_tick = now
+
+        # 1. sightings. Only tracks with a detection THIS tick (`misses == 0`)
+        #    count: a track coasting on its TTL is not a sighting, or a frozen
+        #    camera would hold everyone at persistence 1.0 forever (caveat 8).
+        seen: set[str] = set()
+        for track in tracks:
+            if track.misses != 0:
+                continue
+            key = entity_key(track)
+            entity = self._bind(key, track, now, emitted)
+            entity.sight(track, now)
+            seen.add(entity.key)
+            if track.status == STATUS_KNOWN and track.label:
+                self.identity_last_seen[track.label] = now
+
+        # 2. decay everyone who was not seen (rules 1, "Linear decay, people").
+        for entity in self.entities.values():
+            if entity.key not in seen and dt > 0:
+                entity.persistence = decay(entity.persistence, dt, PERSON_TTL_S)
+
+        # 3. the enter hold, then the leave hold.
+        for entity in list(self.entities.values()):
+            self._maybe_enter(entity, now, emitted)
+        for entity in list(self.entities.values()):
+            self._maybe_leave(entity, now, emitted)
+
+        self.events.extend(emitted)
+        return emitted
+
+    # ---- keying and migration -------------------------------------------
+
+    def _bind(self, key: str, track: Track, now: float,
+              emitted: list[Event]) -> PersonEntity:
+        """Find, migrate or create the entity this track belongs to."""
+        existing = self.entities.get(key)
+        # The same live track under a different (weaker) key: migrate the row
+        # rather than open a second one. rules 5: "token churn on one live
+        # track migrates the entity".
+        old_key = next((k for k, e in self.entities.items()
+                        if e.track_id == track.track_id and k != key), None)
+        if old_key is not None:
+            moving = self.entities.pop(old_key)
+            if existing is None:
+                moving.key = key
+                self.entities[key] = moving
+                if track.status == STATUS_KNOWN and track.label:
+                    emitted.append(Event("person.identity_resolved", now, key,
+                                         identity=track.label, pid=track.pid,
+                                         detail={"was_key": old_key}))
+                return moving
+            # Both keys exist: one human, two rows. Keep the older row's
+            # history -- `first_seen` is what `present_duration_s` and the
+            # arrival wake are measured from.
+            existing.first_seen = min(existing.first_seen, moving.first_seen)
+            existing.sightings += moving.sightings
+            existing.entered = existing.entered or moving.entered
+            return existing
+        if existing is not None:
+            return existing
+        entity = PersonEntity(key=key, track_id=track.track_id,
+                              first_seen=track.first_seen, last_seen=now,
+                              identity=track.label, pid=track.pid,
+                              status=track.status)
+        self.entities[key] = entity
+        return entity
+
+    # ---- enter / leave ---------------------------------------------------
+
+    def _maybe_enter(self, entity: PersonEntity, now: float,
+                     emitted: list[Event]) -> None:
+        """rules 5: an unknown enter is held `3.0 s`; a same-key re-enter
+        within `600 s` is a `person.reappear`.
+
+        A **known** identity enters at once: the 3.0 s hold exists for "a 2s
+        face-lock wobble", and a track that has cleared section 2's strict
+        entry (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is not a
+        wobble -- it has already served a longer and stricter hold.
+        """
+        if entity.entered or not entity.in_view(now):
+            return
+        known = entity.status == STATUS_KNOWN and bool(entity.identity)
+        if not known:
+            if entity.enter_pending_since is None:
+                entity.enter_pending_since = entity.first_seen
+            if (now - entity.enter_pending_since) < PERSON_ENTER_STABLE_S:
+                return
+        entity.entered = True
+        entity.enter_pending_since = None
+        left_at = self._departed.get(entity.key)
+        if left_at is not None and (now - left_at) <= PERSON_ENTER_REFRACTORY_S:
+            emitted.append(Event("person.reappear", now, entity.key,
+                                 identity=entity.identity, pid=entity.pid,
+                                 detail={"away_s": round(now - left_at, 3)}))
+        else:
+            emitted.append(Event("person.enter", now, entity.key,
+                                 identity=entity.identity, pid=entity.pid))
+            if entity.identity:
+                self._maybe_arrival_wake(entity, now)
+        self._departed.pop(entity.key, None)
+
+    def _maybe_leave(self, entity: PersonEntity, now: float,
+                     emitted: list[Event]) -> None:
+        """rules 1's forget rule, then rules 5's 12 s hold.
+
+        `person_should_leave` is `age > PERSON_TTL_S and persistence < 0.05`
+        and **nothing else** -- no viewpoint clause (caveat 4; section 1's
+        "Not found": "a viewpoint condition on `person.leave`").
+        """
+        age = now - entity.last_seen
+        if not person_should_leave(age, entity.persistence):
+            return
+        if entity.leave_pending_since is None:
+            entity.leave_pending_since = now
+            return
+        if (now - entity.leave_pending_since) < PERSON_LEAVE_HOLD_S:
+            return
+        del self.entities[entity.key]
+        self._departed[entity.key] = now
+        if entity.entered:
+            emitted.append(Event("person.leave", now, entity.key,
+                                 identity=entity.identity, pid=entity.pid,
+                                 detail={"present_s": round(now - entity.first_seen, 3)}))
+
+    # ---- wakes -----------------------------------------------------------
+
+    def _maybe_arrival_wake(self, entity: PersonEntity, now: float) -> None:
+        """rules 7, "`arrival:<name>`": only if last seen `>= 300 s` ago.
+
+        Never fires on this slice -- the gallery is empty (B.1.7:
+        `gallery.NO_ENROLMENT`) so no track reaches `known` and no entity ever
+        carries a name. It is implemented because Phase 7's enrolment tool
+        fills the gallery and the rule must already be the rule when it does.
+        """
+        last = self.identity_last_seen.get(entity.identity or "")
+        if last is not None and (now - last) < REGREET_AFTER_SECONDS:
+            return
+        self.wakes.append({
+            "kind": f"arrival:{entity.identity}",
+            "at": now, "identity": entity.identity, "key": entity.key,
+            "away_s": None if last is None else round(now - last, 3),
+        })
+
+    # ---- views -----------------------------------------------------------
+
+    def identity_states(self, now: float, *, unresolved_in_frame: bool) -> dict[str, str]:
+        """rules 6, "Tri-state": present / uncertain / (absent omitted)."""
+        out: dict[str, str] = {}
+        present = {e.identity for e in self.entities.values()
+                   if e.identity and e.in_view(now)}
+        for name in present:
+            out[name] = STATE_PRESENT
+        if unresolved_in_frame:
+            for name, ts in self.identity_last_seen.items():
+                if name in out:
+                    continue
+                if (now - ts) <= IDENTITY_LINGER_S:
+                    out[name] = STATE_UNCERTAIN
+        return out
+
+    def names(self, now: float) -> list[str]:
+        """The known names currently in view. `room_now.people` (rules 13)."""
+        return sorted({e.identity for e in self.entities.values()
+                       if e.identity and e.in_view(now)})
+
+    def unknowns(self, now: float, live_tokens: Iterable[str] = ()) -> int:  # noqa: ARG002
+        """`room_now.unknown_count`: the unnamed people **in view**.
+
+        THIS IS A DELIBERATE DIFFERENCE FROM THE CARRIED RULE AND THE REASON IS
+        CAVEAT 8. rules 5, "Occupancy" reads `unknown_count = len(live_tokens)`
+        and `AnonLedger.unknown_count` carries that **verbatim**; what is
+        counted here is entities in view instead, for two reasons that only
+        exist on this stack:
+
+          * **The token set is instantaneous and our tick is not.** A live
+            token exists only for a face embedded on THAT tick. RRRobot could
+            read it directly because its unchanged branch returned early and
+            never ticked the room model (caveat 8) -- so it only ever sampled
+            ticks with a fresh frame. We tick the room model on every tick, by
+            design, and at 8 Hz roughly a quarter of them are stale
+            (`bench/31/gx10-1/tick-smoke-b2-persons.log`: 45 stale of 160). A
+            token count would flap 1, 0, 1, 0 several times a second, and
+            `n_present` is read by `brain/src/brain/turn/gates.py:481` where
+            `solo = n_present <= 1` decides whether the robot answers.
+          * **A face turned past the yaw gate is not embedded**, so a person
+            looking away holds no token at all while their track is perfectly
+            alive.
+
+        The smoothing is not invented either: it is rules 1's **in-view grace**,
+        "4.0 s since last sighting = currently in view", which is the row that
+        exists for exactly this question. And the fragment problem the token
+        count solved is already solved upstream, by the entity keying
+        (rules 5): once a pid exists every fragment of one person is one row.
+
+        `AnonLedger.unknown_count` keeps the carried rule for anything that
+        wants the instantaneous figure; `live_tokens` is accepted and ignored
+        here so the two can be compared at a call site without a signature
+        change.
+        """
+        return sum(1 for e in self.entities.values()
+                   if e.identity is None and e.in_view(now))
+
+    def room_events(self, now: float) -> list[Event]:
+        """rules 7: the four ROOM.md types, at most 5, within 60 s."""
+        recent = [e for e in self.events
+                  if e.type in ROOM_EVENT_TYPES and (now - e.at) <= ROOM_EVENT_WINDOW_S]
+        return recent[-ROOM_EVENT_MAX:]
+
+    def snapshot(self, now: float, *, live_tokens: Iterable[str] = ()) -> dict[str, Any]:
+        tokens = list(live_tokens)
+        unresolved = any(e.identity is None for e in self.entities.values()
+                         if e.in_view(now))
+        return {
+            "now": now,
+            "people": [e.as_dict(now) for e in self.entities.values()],
+            "names": self.names(now),
+            "unknowns": self.unknowns(now, tokens),
+            "n_present": len(self.names(now)) + self.unknowns(now, tokens),
+            "identity_states": self.identity_states(now, unresolved_in_frame=unresolved),
+            "events": [e.as_dict() for e in self.room_events(now)],
+        }
+
+
+# ======================================================================
+# the two tick stages
+# ======================================================================
+
+
+def face_brightness(frame: Any, bbox: Sequence[float]) -> float | None:
+    """Mean luma of the face box, 0..1, for `persons.prototype_bucket`.
+
+    None when there is no frame -- a stale tick, or a `FaceStage` that never
+    saw one. `persons.prototype_bucket` gives None its own band rather than
+    guessing a value.
+    """
+    if frame is None:
+        return None
+    try:
+        h, w = frame.shape[:2]
+        x1, y1 = max(0, int(bbox[0])), max(0, int(bbox[1]))
+        x2, y2 = min(w, int(bbox[2])), min(h, int(bbox[3]))
+        if x2 <= x1 or y2 <= y1:
+            return None
+        return float(frame[y1:y2, x1:x2].mean()) / 255.0
+    except Exception:  # noqa: BLE001 -- brightness is a bucket key, never a gate
+        return None
+
+
+class PersonsStage:
+    """`assign` and `update`, the two names rules 10's phase table uses.
+
+    rules 10, "Tick phases": "fetch, decode, motion, detect, identify,
+    **assign**, **update**, publish". `tick.py` times whatever it is handed, by
+    name, with no change to itself, and B.1 attached `detect` and `identify`
+    the same way. So the ring's stage table after this part reads exactly like
+    the rules file's phase list, minus `motion` -- which is the one stage this
+    slice cannot build (`track.NoCameraMotion`).
+
+    CAVEAT 8, AT THIS SEAM TOO. Both stages are called on every tick. On a
+    stale tick `FaceStage.last.fresh` is False and its face list is empty, so
+    `assign([])` ages every track, `assign_tick([])` clears the ledger's live
+    tokens (section 5's FATAL-1) and the room model decays. A frozen camera
+    empties the room at exactly the rate a dark one does.
+    """
+
+    def __init__(self, faces: Any, *,
+                 tracker: TrackManager | None = None,
+                 ledger: AnonLedger | None = None,
+                 people: PeopleModel | None = None,
+                 clock: Callable[[], float] = time.monotonic) -> None:
+        self.faces = faces
+        self.tracker = tracker or TrackManager(motion=NoCameraMotion())
+        self.ledger = ledger or AnonLedger()
+        self.people = people or PeopleModel()
+        self._clock = clock
+        self._now = clock()
+        self.last_assign: Any = None
+        self.last_events: list[Event] = []
+        self.pending_wakes: list[dict[str, Any]] = []
+        self.ticks = 0
+        self.stale_ticks = 0
+
+    # ---- stage: assign ---------------------------------------------------
+
+    def assign_stage(self, slot: Any) -> None:  # noqa: ARG002 -- the slot is the tick's, the faces are the stage's
+        # ONE clock reading per tick, taken here and reused by `update_stage`.
+        # Not a tidiness point: `update_stage` matches `track.last_embedded`
+        # against it to find the faces embedded THIS tick, and a second
+        # `self._clock()` a few hundred microseconds later never equals the
+        # first -- which silently fed the anonymous ledger an empty
+        # observation list on every tick of the first live run
+        # (`bench/31/gx10-1/tick-smoke-b2-persons.log`, superseded).
+        now = self._now = self._clock()
+        result = self.faces.last
+        if not result.fresh:
+            self.stale_ticks += 1
+        self.last_assign = self.tracker.assign(result.faces if result.fresh else [], now)
+
+    assign_stage.name = "assign"  # type: ignore[attr-defined]
+
+    # ---- stage: update ---------------------------------------------------
+
+    def update_stage(self, slot: Any) -> None:  # noqa: ARG002
+        now = self._now
+        self.ticks += 1
+
+        # 1. votes, attention, the motion guard, then the two merges (rules 2, 4).
+        self.tracker.update(now, self.last_assign)
+
+        # 2. the anonymous ledger (rules 5). Every tick, including empty ones.
+        frame = getattr(self.faces, "frame", None)
+        observations: list[Observation] = []
+        for track in self.tracker.detected():
+            if track.embedding is None or track.last_embedded != now:
+                continue
+            observations.append(Observation(
+                key=track.track_id, embedding=track.embedding,
+                yaw_ratio=track.yaw_ratio, eye_roll_deg=track.eye_roll_deg,
+                brightness=face_brightness(frame, track.bbox),
+            ))
+        tokens = self.ledger.assign_tick(observations, now)
+        for track_id, token in tokens.items():
+            track = self.tracker.tracks.get(track_id)
+            if track is not None:
+                track.pid = token
+
+        # 3. the room model (rules 1, 5, 6, 7).
+        self.last_events = self.people.tick(self.tracker.live(), now)
+
+        # 4. the wakes: one per anon person at 20 s dwell (rules 5), plus any
+        #    `arrival:<name>` the room model decided (rules 7). Delivery is
+        #    Part B.3's; this is the decision and the mark, which must happen
+        #    together or the "once" in "one wake per person" is not once.
+        for wake in self.ledger.due_wakes(now):
+            self.pending_wakes.append(self._wake_row(wake))
+            self.ledger.mark_wake_fired(wake.pid, now)
+        if self.people.wakes:
+            self.pending_wakes.extend(self.people.wakes)
+            self.people.wakes = []
+
+    update_stage.name = "update"  # type: ignore[attr-defined]
+
+    @staticmethod
+    def _wake_row(wake: Wake) -> dict[str, Any]:
+        """rules 7, "`unknown:<pid>:dwell`": "text asks the model to
+        `[LOOK:<pid>]` and ask the name". The text is the mind's to phrase;
+        what perception owes is the kind, the pid and the dwell."""
+        return {"kind": wake.kind, "at": wake.at, "pid": wake.pid,
+                "dwell_s": round(wake.dwell_s, 3), "source": "perception"}
+
+    # ---- what the tick and Part B.3 read ---------------------------------
+
+    def stages(self) -> list[Any]:
+        return [self.assign_stage, self.update_stage]
+
+    def take_wakes(self) -> list[dict[str, Any]]:
+        """Hand over the wakes decided so far, once. Part B.3 delivers them."""
+        out, self.pending_wakes = self.pending_wakes, []
+        return out
+
+    def snapshot(self, now: float | None = None) -> dict[str, Any]:
+        at = self._clock() if now is None else now
+        return {
+            **self.people.snapshot(at, live_tokens=self.ledger.live_tokens),
+            "tracks": self.tracker.snapshot(at),
+            "persons": self.ledger.snapshot(at),
+        }
+
+    def describe(self) -> dict[str, Any]:
+        from . import persistence
+        from . import track as track_mod
+
+        return {
+            "tracker": self.tracker.describe(),
+            "ledger": self.ledger.describe(),
+            "ticks": self.ticks,
+            "stale_ticks": self.stale_ticks,
+            "re_derived": {
+                "persistence": persistence.derivation_record(),
+                "tracker": track_mod.derivation_record(),
+            },
+        }
+
+
+__all__ = [
+    "EVENT_QUEUE_CAP", "IDENTITY_LINGER_S", "PERSON_ENTER_REFRACTORY_S",
+    "PERSON_ENTER_STABLE_S", "PERSON_LEAVE_HOLD_S", "REGREET_AFTER_SECONDS",
+    "ROOM_EVENT_MAX", "ROOM_EVENT_TYPES", "ROOM_EVENT_WINDOW_S",
+    "STATE_PRESENT", "STATE_UNCERTAIN", "Event", "PeopleModel", "PersonEntity",
+    "PersonsStage", "entity_key", "face_brightness",
+]

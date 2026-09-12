@@ -1007,3 +1007,463 @@ Three things this settles:
    pixels, which is also the shape `faces.json` (B.5) needs.
 7. **`MIN_BBOX_MOTION_PX` is derived but not yet used.** The motion guard is
    B.2's; `pixel_scale` holds the number and the premise it rests on.
+
+---
+
+# Task 31 results — Part B.2: the tracker, the persons, and a conflict resolved
+
+## Header
+
+| | |
+|---|---|
+| box | `gx10-1` (DGX OS 24.04 arm64, GB10), the brain live on it throughout |
+| when | 2026-09-12, 01:05Z → 01:12Z |
+| against | `docs/rules/perception.md` sections 1, 2, 3, 4, 5, 6, 7 and caveats 4, 8, 9, 10, 13 |
+| new code | `perception/src/perception/persistence.py`, `track.py`, `persons.py`, `people.py` (2 739 lines) |
+| changed | `perception/src/perception/faces_stage.py` (+16: one `frame` property, below) |
+| tests | `tests/rules/test_perception_tracker.py`, **47**, offline and model-free |
+| raw | `bench/31/gx10-1/tick-smoke-b2-persons.log`, `b2-derivations.json`, `tick_smoke_b2.py` |
+| the robot | `GET /camera/latest.jpg` at 8 Hz and nothing else. No write, no restart, no Pi change, nothing near session `reachy` |
+
+## B.2.0 The brief and the rules file say opposite things, and the rules file wins
+
+**This is the first thing in this part because it changes what the code does,
+not how it reads.**
+
+* **The brief**, Part B.2: *"the persistence ramp and decay, admit at 0.35 and
+  forget below 0.10 **across two viewpoints**"*.
+* **The rules file**, caveat 4, in as many words: *"**People do not ramp.** The
+  plan's '+0.25 per sighting' and 'forget below 0.10' are **object** rules; a
+  person is set to 1.0 on every sighting and forgotten at **0.05** after
+  **60 s** (section 1)."*
+
+Section 1 says it twice more. Its "Linear decay, people" row reads
+`persistence -= dt / 60 s`, "**people do not ramp**: every sighting sets
+persistence to 1.0"; its "Forget threshold, people" row reads `age > 60 s`
+**and** `persistence < 0.05`, "**no viewpoint condition**", with the port note
+"carry; note the plan's 'forget below 0.10' is the object number". The rules
+file's own **Not found** list names, as things absent from the source
+entirely: *"A `person` ramp; a viewpoint condition on `person.leave`"*.
+
+**Resolved in favour of the rules file. The person rules are implemented.**
+The precedent is B.1.3's, on this same brief: *"Where the two documents
+genuinely disagree, the rules file wins, because the brief's own Part A
+preamble names `docs/rules/perception.md` as '**the specification this slice
+implements against**'."*
+
+It is also the reading that keeps the brief whole rather than contradicting it.
+**The brief's three numbers are all implemented** — `+0.25`, `0.35`, `0.10`,
+with their rows cited, in `persistence.py` — **as the object rules they are.**
+Nothing in that sentence is discarded; each half is attached to the entity kind
+it belongs to.
+
+**What the literal reading would have cost.** The ramp and the 0.10 are nearly
+harmless on a person (two sightings to admit is 0.25 s at 8 Hz; 0.10 forgets
+3 s earlier than 0.05). The damage is the third clause. *"across two
+viewpoints"* gates `person.leave` on a viewpoint counter that **cannot
+increment at all on this slice** — so a person who walked out would be held in
+`n_present` **forever**, `brain/src/brain/turn/gates.py:804`'s
+`solo = n_present <= 1` would never come back, and the floor classifier would
+run on every one-on-one turn for the rest of the process's life. That is the
+fourteen-hour camera fault's shape one level up, which is why this is settled
+loudly.
+
+## B.2.1 Two viewpoints cannot be implemented this slice — and that is hardware, not preference
+
+Section 1's "What counts as a new viewpoint": `bump_head_position()` when the
+**LK camera-motion estimate** is `>= 1.0 px`, port note *"re-derive: the plan
+uses TF pose, not optical flow"*. **Neither input exists.**
+
+* **No head pose.** Rules 12: *"There is no gaze frame in
+  `docs/contracts/body-protocol-v1.md`: sections 3 and 4 list `chat.send`,
+  `chat.abort`, `chat.overheard`, `chat.bind` up and twelve frames down,
+  **none carrying a face or a head target**"*.
+  `docs/contracts/proposals/gaze-frame-v2.md` is a proposal, not a frozen
+  contract, and the brief puts gaze out of scope.
+* **No optical flow.** `ingest_head` decodes once into a single-slot
+  `FrameSlot`; nothing retains the previous frame. An LK estimate means a
+  retained frame, two grayscale conversions and 50 tracked points inside a
+  budget Part C has not yet measured with people in it.
+
+So the head **does** move — the Pi's Coral tracker pans it closed-loop and the
+brain can neither steer nor observe it — and this slice cannot tell.
+`persistence.Viewpoints` is frozen at index 0, `is_frozen` is True for the
+whole run, and `head_positions_since_seen` is always 0.
+
+**What one viewpoint costs, precisely:**
+
+| | cost |
+|---|---|
+| people | **nothing.** Section 1 gives `person.leave` no viewpoint condition, so the rule that needed the counter is not a person rule |
+| objects | **everything.** `object_should_leave` is unsatisfiable: an object can never be forgotten. No object detector is wired to it (Part D's), and Part D must bring a pose or drop the clause. `test_one_viewpoint_so_object_leave_can_never_fire_this_slice` pins both halves |
+| tracks | a head pan forks a track (B.2.4). The fork is repaired by the embedding merge and, since the 2026-07-05 anon ledger, **costs no wake** |
+
+**The seam.** `Viewpoints.bump()` is one method nothing calls. Feed it from a
+head-pose delta the day a gaze frame is frozen and every object's counter
+starts moving with no other change. Its threshold is already re-derived for the
+decoded frame: `VIEWPOINT_SHIFT_PX = 0.833 px`, from 1.0 px at 2304 wide, by
+the same exact width ratio `pixel_scale` derived in B.1.
+
+## B.2.2 Every constant carried, with its row cited in the code
+
+| constant | value | rules row | where |
+|---|---|---|---|
+| voting window | `10.0 s` | 2, "Voting window" | `track.WINDOW_SECONDS` |
+| strict entry | `age >= 2.0 s`, share `>= 0.70`, mean cos `>= 0.40` | 2, "Strict entry" | `track.KNOWN_MIN_AGE_S`, `LABEL_AGREEMENT`, `LABEL_MIN_MEAN_CONF` |
+| hysteresis hold, same label only | `0.50` / `0.30` | 2, "Hysteresis hold" | `track.LABEL_AGREEMENT_HOLD`, `LABEL_MIN_MEAN_CONF_HOLD` |
+| unknown-stable | `3.0 s` at none-share `0.70` | 2, "Unknown-stable" | `track.UNKNOWN_STABLE_SECONDS` |
+| motion guard | `unknown_stable` demoted without motion; **`known` never demoted** | 2, "Motion-validated guard" | `track.Track.recompute` |
+| no `None` vote on an embed failure | — | 2, "Inline embed failure" | `track.TrackManager._apply` |
+| attention | median yaw `<= 0.35`, hysteresis `+0.12`, window **1.5 s**, `>= 2` samples | 3, all four rows | `track.ATTENTION_*` |
+| velocity prediction | mean of `<= 3` deltas, capped at one bbox short side | 4, "Velocity prediction" | `track.Track.predict` |
+| Phase 2 | dead `< 30 s`, IoU `>= 0.2`, known also needs cos `>= 0.40` | 4, "Phase 2" | `track.RESURRECT_*` |
+| Phase 3 NMS | `> 0.4` on a matched track drops; on an unmatched one absorbs | 4, "Phase 3" | `track.NEW_TRACK_NMS_IOU` |
+| Phase 4 ageing | `4.0 s` of misses | 4, "Phase 4" | `track.TRACK_TTL_S` |
+| graveyard purge | `max(30, 300) s` | 4, "Graveyard purge" | `track.GRAVEYARD_PURGE_S` |
+| identity merge | newest dead track, same label, `< 300 s`, older `first_seen` wins | 4, "Identity merge" | `track.IDENTITY_MERGE_WINDOW_S` |
+| embedding merge | cos `>= 0.5`, orphan or dead `< 120 s`, **concurrent-detection exclusion** | 4, "Embedding merge" | `track.EMBEDDING_MERGE_*` |
+| person sighting | **set to 1.0**, no ramp | 1, "Linear decay, people" | `persistence.sight_person` |
+| person forget | `< 0.05`, **no viewpoint clause** | 1, "Forget threshold, people" | `persistence.person_should_leave` |
+| in-view grace | `4.0 s` | 1, "In-view grace" | `persistence.IN_VIEW_GRACE_S` |
+| object ramp / admit / forget / viewpoints | `0.25` / `0.35` / `0.10` / `2` | 1, four object rows | `persistence.OBJECT_*` |
+| `ANON_THETA` | `0.48` **untuned seed**, bracket `0.38–0.5` | 5, "`ANON_THETA`" | `persons.ANON_THETA` |
+| `ANON_THETA_PRE` | `θ − 0.08 = 0.40` | 5, "`ANON_THETA_PRE`" | `persons.ANON_THETA_PRE_OFFSET` |
+| ledger hysteresis | matched within `1.5 s` preferred at `θ − 0.05` | 5, "Hysteresis" | `persons.ANON_HYSTERESIS_*` |
+| absorb | learn at cos `>= 0.6`, bank `K = 12`, one per bucket, evict most redundant | 5, "Absorb" | `persons.ABSORB_MIN_COS`, `K_PROTOTYPES` |
+| mint | `8` hits in `5.0 s`, provisional dropped after `10 s`, **the id survives** | 5, "Mint" | `persons.MINT_*`, `PROV_TTL_S` |
+| consolidate / decay | every `60 s`, `>= 3` pairs at `0.6`, drop unseen `14 d` | 5, "Consolidate and decay" | `persons.CONSOLIDATE_*`, `TTL_DAYS` |
+| dwell | gap `> 5.0 s` restarts, `> 3600 s` clears `wake_fired` | 5, "Dwell" | `persons.DWELL_CONTINUOUS_GAP_S`, `ABSENT_RESET_S` |
+| one wake per person | `20 s` dwell, live tokens only | 5, "One wake per person" | `persons.ANON_WAKE_DWELL_S` |
+| room keying | `id:<name>` → `anon:<pid>` → `tr:<track_id>`, churn migrates the row | 5, "Room-model keying" | `people.entity_key`, `PeopleModel._bind` |
+| enter / leave hysteresis | `3.0 s` / `12.0 s`, re-enter cancels, re-enter `< 600 s` is `reappear` | 5, "Enter/leave hysteresis" | `people.PERSON_ENTER_STABLE_S`, `PERSON_LEAVE_HOLD_S`, `PERSON_ENTER_REFRACTORY_S` |
+| identity linger, tri-state | `600.0 s`, present / uncertain / absent-omitted | 6, both rows | `people.IDENTITY_LINGER_S`, `identity_states` |
+| re-greet | `300 s` | 7, "`arrival:<name>`" | `people.REGREET_AFTER_SECONDS` |
+| event queue cap | `500`, drop oldest | 7, "Event queue cap" | `people.EVENT_QUEUE_CAP` |
+| the four ROOM.md types | at most 5 in 60 s | 7, "The four event types" | `people.ROOM_EVENT_TYPES` |
+
+`test_every_carried_constant_is_the_carried_value` reads twenty of them back in
+one assertion block, so a future edit that "tidies" one fails a rules test.
+
+**`ANON_THETA` is a seed and is labelled as one at runtime**, not only in a
+comment: `AnonLedger.describe()["theta_is"]` says *"an UNTUNED SEED … Tuning
+needs labelled faces; this box has none"*, and it lands in every bench log.
+Caveat 13: *"`ANON_THETA = 0.48` was never tuned"* — the 2026-07-05 session
+scheduled "after ~1h" never posted a value. It cannot be tuned here either:
+tuning θ means picking an operating point on a same-person/different-person
+cosine distribution, which needs **labelled** faces, and B.1.7 established the
+store has none. **Open, for the same enrolment tool B.1 left it to.**
+
+## B.2.3 Every constant re-derived — derived from, new number, why the original fails
+
+All five are data as well as prose: `bench/31/gx10-1/b2-derivations.json`, from
+`persistence.derivation_record()` and `track.derivation_record()`.
+
+### `PERSON_TTL_S`: **60 s → 30 s**
+
+Port note: *"carry the shape; **re-derive 60 s against the plan's departure
+latency**"*. The source's own comment gives the cost and no benefit:
+
+> "Person decay is gentler — the face tracker upstream already debounces …
+> Raised 30→60s (2026-06-18). ⚠️ **This delays person.leave / departure-event
+> routing … by up to ~30s**"
+
+**The plan's departure latency is not prose, it is a consumer.**
+`brain/src/brain/turn/gates.py:481` computes `n_present = people + unknowns`
+and `:804` sets `solo = n_present <= 1`. A person who has left but is still
+held keeps `n_present >= 2`, which **withholds the solo bypass** and runs the
+floor classifier instead — *"about 0.8 s when it does run"*
+(`REWRITE-PLAN.md` §7, the Phase 2 gate). Every second of over-hold is a second
+in which a genuinely one-on-one turn pays 0.8 s of TTFT it does not owe.
+
+**The floor on the value is the shortest absence that must not be called a
+departure, and the rules file already names it** — section 4's Phase 4 reason:
+*"Resurrection (**30s bbox** / 300s identity) still covers legitimate brief
+absences"*. An absence shorter than the 30 s graveyard window is re-linked to
+the same track and needs no departure at all. So a 30 s person TTL declares the
+departure at exactly the moment the tracker stops covering the absence itself,
+and the carried 12 s leave hold — cancelled by a re-enter — covers the
+boundary:
+
+```
+last sighting ─4.0s─> track dies ─30s─> leave declared ─12s─> person.leave
+                                                                at 42 s
+                    (RRRobot: 4.0 + 60 + 12 = 72 s)
+```
+
+Thirty seconds of spurious `n_present >= 2` removed per departure. It is also
+exactly the value the 2026-06-18 commit raised *from*, and the one thing that
+raise bought — "gentler" — is already bought three times over by `TRACK_TTL_S`,
+the graveyard and the leave hold.
+
+### `OBJECT_TTL_S`: **300 s → 60 s**
+
+Port note: *"re-derive: the reason is 'stationary robot', which the hexapod is
+not"*. The reason in full: *"Raised 60→300s (2026-06-18): **the robot is
+stationary in a mostly-static room**, so a remembered object is almost
+certainly still where it was — a long memory is honest"*. Every word is a
+premise about a robot bolted to a desk; `REWRITE-PLAN.md` Phase 6's gate is
+"the robot walks to a named place in the map … and the room model survives a
+translation".
+
+**Why the raise does not survive the move.** What decays is not the object's
+existence but the usefulness of what is remembered, and what is remembered is
+**robot-relative**: rules 13, *"today's bearing is robot-relative and
+stationary-only"*; rules 9's off-camera recall prints it as a direction phrase
+under the identical premise, *"The robot is stationary, so these directions
+stay valid while the object is out of frame"*. Once the base moves, 300 s is
+not a long honest memory, it is five minutes of confidently wrong directions.
+
+**So the value reverts to the one the raise replaced.** That is the minimal
+defensible act — undo the change whose sole recorded reason is false here — and
+not an invented number. **It could not be measured**: no base, no body pose
+feed, no object detector, nothing to measure a displacement against. **And it
+becomes honest again at 300 s the moment an entity carries a map-frame
+position** (`REWRITE-PLAN.md` Phase 4, "Spatial in the map frame from the
+start"), which is the spatial slice's to restore, with a measurement behind it.
+Nothing reads this constant today; it is derived here because the brief asked
+and because it belongs beside the person rules it is so easily confused with.
+
+### `IOU_MATCH`: **0.2 → 0.5** — and `RESURRECT_IOU` deliberately **stays 0.2**
+
+Caveat 9: *"`IOU_MATCH`'s reason cites '500 ms ticks'; the tick is 250 ms."*
+Ours is **125 ms**. The gate is on how far a face may move *between ticks*, so
+it is a gate on head **speed** wearing a tick's clothing. For equal boxes
+`IoU = (s − d)/(s + d)`, so a threshold `t` tolerates `d = s(1−t)/(1+t)`:
+
+| threshold | tolerated offset | at which tick | head speed |
+|---|---|---|---|
+| `0.2` | `0.667` bbox sides | 250 ms (what ran) | 2.67 sides/s |
+| **`0.5`** | **`0.333`** | **125 ms (ours)** | **2.67 sides/s** |
+| `0.714` | `0.167` | 125 ms, scaled from the *reason's* 500 ms | 1.33 sides/s |
+
+Caveat 9 leaves two readings. (a) the **reason** is authoritative → 0.714.
+(b) the **value** is authoritative — 0.2 ran at 250 ms and was not observed to
+fail → 0.5. **Taken: 0.5**, for a reason (a) does not account for: the
+tolerated displacement is not all head motion, a share is detector bbox jitter,
+and **jitter does not shrink when the tick does**. Scaling the whole budget by
+the tick rate implicitly scales the jitter allowance too, which over-tightens.
+0.5 preserves exactly the physical head speed the deployed system tolerated,
+satisfies the stale reason with room to spare, and still leaves a third of a
+bbox side of jitter budget — an order of magnitude more than SCRFD's centre
+noise. **And the error is asymmetric in our favour**: too strict forks a track,
+which the embedding merge repairs and which now costs no wake (B.2.4); too
+lenient hands one person's track to another person's face, the failure section
+4 names outright.
+
+**`RESURRECT_IOU` stays 0.2, and that split is the point.** The rules file
+shows one number in two rows and records one reason for it — *"lenient enough
+to tolerate head motion **between ticks**"* — which describes only Phase 1.
+Phase 2 compares a detection against a bbox that may be **thirty seconds old**,
+and thirty seconds is thirty seconds at any tick rate. Carrying 0.5 into it
+would have been the arithmetic ported past its premise, and strictly harmful:
+it would refuse to resurrect a person who stepped out and came back a pace to
+the left, forcing a fresh track and a fresh `person.enter`.
+
+### `ASSIGN_COMBINED_THRESHOLD`: **0.3 → 0.3, derived rather than ported**
+
+Port note *"re-derive weights"*; caveat 14 lists the value among those with "no
+recorded reason". The threshold's real job is its two edges: cosine alone
+matches at `T/β`, IoU alone at `T/α`. The rules file already fixes the cosine
+at which two crops *in the same lighting and pose context* are one person —
+`EMBEDDING_MERGE_THRESHOLD = 0.5`, chosen *"conservative (above gallery
+MATCH_THRESHOLD) because both embeddings come from real face crops in the same
+lighting / pose context"*. A pair the **merge** would join afterwards must be
+joined by the **live** association first, or the tick pays section 4's
+complaint: *"a fresh track gets forked (and absorbed later by embedding-merge
+— but the brief fork still costs a wake cycle)"*. So
+
+```
+T = β × EMBEDDING_MERGE_THRESHOLD = 0.6 × 0.5 = 0.30
+```
+
+— the same number, now tied to two constants that are themselves carries.
+
+### `ASSIGN_ALPHA_IOU` / `ASSIGN_BETA_EMBEDDING`: **0.4 / 0.6 → 0.4 / 0.6**, with the missing reason supplied
+
+The cosine term is a property of two crops and is untouched by how often we
+look. The IoU term is not: at 125 ms a real head moves half as far between
+ticks, so **same-person IoU rises while different-person IoU is unchanged** —
+the IoU term becomes *more* discriminative at 8 Hz, not less. **Our change
+therefore gives no argument for moving weight off the cosine**, and there is a
+standing argument against it that section 4 states outright: *"a DIFFERENT
+person standing where a known track died must NOT inherit its identity
+history"*. `β > α` is that rule in arithmetic.
+
+**Open, and named:** a data fit of the pair needs labelled associations with
+**two people in frame** — Part C.3's third recorded sequence, which does not
+exist yet. The empty room B.1 measured cannot produce one.
+
+### Camera-motion compensation: **sparse 50-point LK → identity**
+
+Port note: *"re-derive: the plan's head pose comes from the body, and the frame
+is decoded once"*. **Both halves come back negative** (B.2.1): no pose in the
+contract, no retained previous frame.
+
+**What that costs is small and known, and one line of it has expired.**
+Section 4 records the failure the LK pass prevents: *"an orphan track at the
+user's previous position can't IoU-match … a fresh track gets forked (and
+absorbed later by embedding-merge — **but the brief fork still costs a wake
+cycle**)"*. Read the parenthesis: the repair already exists here (the embedding
+merge, carried), and the cost it complains about — the wake — **was removed by
+a later change this slice also carries.** Section 5, 2026-07-05: the ledger is
+keyed on embeddings, *"track ids appear nowhere in it"*, and the wake fires
+once per **person**. A forked track re-assigns to the same pid on its first
+embedded frame and fires nothing.
+
+What is left: through a head pan tracks fork and re-merge; `person.enter` is
+protected by the 3.0 s enter hold and the re-enter path, and `n_present` can
+read high for a fraction of a second. **That is the price of one viewpoint.**
+
+**And B.1's open premise is settled here.** `pixel_scale.MIN_BBOX_MOTION_PX`'s
+docstring left it to this part: with no compensation a head pan moves every
+bbox and validates motion that is really the camera's. **Left as-is,
+deliberately** — the direction is safe (it only ever promotes `identifying` to
+`unknown_stable`, never drops a track) and a picture on a wall validated this
+way still votes `None` forever and never becomes a person.
+
+**`MIN_BBOX_MOTION_PX` itself was not re-derived again.** The brief: *"already
+re-derived in `pixel_scale.py` (4.167 px @1920×1080) — use that module"*.
+`track.py` imports it; `test_the_bbox_motion_bar_comes_from_pixel_scale_and_is_not_re_derived_again`
+asserts it is the same object.
+
+## B.2.4 One change to B.1's code, and one bug the live run caught
+
+**`FaceStage.frame` (+16 lines).** `persons.prototype_bucket` buckets a
+prototype bank by (brightness, yaw, roll) and brightness is a property of the
+crop, not of the detection. `detect_stage` has already paid the device-to-host
+copy, so reading a bbox's mean luma costs a slice and a mean. The property
+returns **None on a stale tick** — no new crop to measure, and a prototype must
+never be re-learned from a frame it was already learned from (caveat 8).
+
+**The bucket edges are cited, not invented.** Section 5 records the mechanism
+("one per (brightness, yaw, roll) bucket") and not the edges. Rather than
+invent three sets of numbers, each axis is cut at boundaries the rules file
+states elsewhere: brightness at rules 1's lighting classes (`0.30` / `0.65`),
+yaw at rules 3's stated scale (`0.3` ≈ 30°, `0.5` ≈ 45°), roll at thirds of the
+carried 45° eye-line gate.
+
+**The bug, recorded because the tests could not have caught it.** The first
+live run (01:07:45Z) produced a healthy track and **zero** anonymous persons.
+`PersonsStage` read `self._clock()` in each of its two stages, and matched
+`track.last_embedded` — stamped in `assign` — against `now` in `update`. Two
+monotonic readings a few hundred microseconds apart are never equal, so the
+ledger got an empty observation list on every tick and `n_present` read 0 with
+a person in frame. Fixed by taking **one** clock reading per tick in
+`assign_stage` and reusing it; the comment at the fix says so. Unit tests
+passed either side of it, because a stub clock returning a constant made the
+two readings equal. **The twenty-second smoke against the live camera is what
+found it**, which is why it is in the loop and not only in the test suite.
+
+## B.2.5 One rule deliberately not carried verbatim, and why
+
+Section 5, "Occupancy": `unknown_count = len(live_tokens)`.
+`AnonLedger.unknown_count` carries that **verbatim**. `PeopleModel.unknowns`
+does not: it counts unnamed entities **in view**. Two reasons, both ours:
+
+* **The token set is instantaneous and our tick is not.** A live token exists
+  only for a face embedded on *that* tick. RRRobot could read it directly
+  because its unchanged branch returned early and never ticked the room model
+  (caveat 8) — it only ever sampled fresh ticks. We tick on **every** tick by
+  design, and **62 of 200** in the live run were stale. A token count would
+  flap 1, 0, 1 several times a second under `solo = n_present <= 1`.
+* **A face turned past the yaw gate is not embedded**, so a person looking away
+  holds no token while their track is perfectly alive.
+
+The smoothing is not invented either: it is rules 1's **in-view grace**, "4.0 s
+since last sighting = currently in view", the row that exists for this
+question. And the fragment problem the token count solved is already solved
+upstream by the entity keying: once a pid exists, every fragment of one person
+is one row. `test_occupancy_does_not_flap_across_a_stale_tick` pins it.
+
+**Caveat 10 is fixed in passing.** *"The embedding-merge history 'cap' is a
+no-op … keeps the whole concatenation."* Here the vote history is pruned by
+`WINDOW_SECONDS` on every `recompute`, so a merged history is bounded by the
+10 s window by construction and there is no cap to be a no-op.
+
+## B.2.6 The four stages in the real tick — twenty-five seconds against the live camera, with a person in it
+
+`FaceStage.stages()` + `PersonsStage.stages()` handed to Part A's
+`PerceptionTick(stages=...)`, timed by the ring **by name, with no change to
+`tick.py`**. `bench/31/gx10-1/tick-smoke-b2-persons.log`,
+2026-09-12T01:09:37.386Z → 01:10:02.387Z.
+
+```
+ticks 200  frames_in 200 (8.00 Hz)  frames_fresh 138 (5.52 Hz)  unchanged 62
+overruns 0   dark 0   errors 0   camera ok
+
+stage       p50      p95      max      n
+fetch     17.599   28.844   49.916   200
+decode     6.518    6.729    7.031   138
+detect     5.107    9.327   23.055   200   SCRFD-10GF 960x544, TensorRT
+identify   6.370   12.095   15.416   200   one face, AdaFace IR-101, TensorRT
+assign     0.073    0.096    0.232   200   <- B.2, the four phases + merges
+update     0.189    0.307    0.498   200   <- B.2, votes, attention, ledger, room
+publish    0.003    0.007    0.010   200
+total     36.152   49.955   69.495   200
+```
+
+**The two new stages cost 0.26 ms p50 and 0.40 ms p95 together** — 0.7 % of the
+tick, against a `detect`+`identify` pair that is 11.5 ms. The tracker is not
+where this budget goes and will not be. Total **p50 36.2 ms, p95 50.0 ms, zero
+overruns**, against Part C's 97 ms gate, **with a person in frame** — which is
+the condition B.1's empty-room 31.5 ms could not test. This run used the cv2
+CPU decoder at 6.5 ms because the smoke venv has no nvJPEG overlay; the
+deployed unit's nvJPEG path is 2.1 ms (Part A).
+
+**And the behaviour, which is the actual result:**
+
+| | |
+|---|---|
+| tracks | **1 born, 0 died, 0 forks** across 25 s and 138 fresh frames |
+| status | `unknown_stable`, `motion_validated: true` — correct: the gallery is empty (B.1.7) so every vote is `None` |
+| person | **1 minted**, pid `d67492`, **6 prototypes** across distinct (brightness, yaw, roll) buckets, 129 assignments, 129 absorbs |
+| `person.enter` | once, at **+3.078 s** — the carried 3.0 s unknown-enter hold plus one tick |
+| wake | **exactly one**, `unknown:d67492:dwell` at dwell **20.106 s**, `wake_fired` set, `take_wakes()` drains it once |
+| room | `n_present: 1`, `unknowns: 1`, `names: []`, no flap across 62 stale ticks |
+
+That is section 5's whole chain — mint, dwell, one wake per person — running on
+a real face, and the id `d67492` is the provisional id the cluster was born
+with, unchanged across the mint boundary, exactly as the rule requires.
+
+## B.2.7 Tests, lint, and the live tree
+
+* `tests/rules/test_perception_tracker.py` — **47 tests**, all offline and
+  model-free: no ONNX opened, no GPU touched, no camera polled. Detections are
+  built with the real `Detection` / `Pose` / `Face` types so the seam B.1
+  published is the seam tested; embeddings are 8-d unit vectors.
+* `make test` — **3210 passed, 6 skipped, 1 xfailed, 0 failed**, 92.87 s
+  (01:10:13Z → 01:11:46Z). Run **once**, alone, with `pgrep -a pytest`
+  confirmed empty first.
+* `make lint` — `All checks passed!`
+* `uv run python -c "import brain.app"` — OK, and `onnxruntime 1.29.0` with
+  `['AzureExecutionProvider', 'CPUExecutionProvider']` — **CPU only**. No
+  dependency was added: `persistence`, `track`, `persons` and `people` import
+  numpy (already in the venv) and nothing else.
+* **The brain unit was never restarted**: `MainPID=2089334`, `NRestarts=0`,
+  `ActiveState=active` throughout.
+* Nothing touched session `reachy`. No write to the robot — `GET
+  /camera/latest.jpg` at 8 Hz and nothing else. No `pkill`. No sudo. No
+  `git add`/`commit`/`push`. The diff is left in the working tree.
+
+## What Part B.2 did not do, and what B.3, C and D inherit
+
+1. **The second viewpoint.** Needs a head-pose frame in the body contract
+   (`gaze-frame-v2.md` is a proposal) or a retained previous frame and an LK
+   pass with a measured cost. `Viewpoints.bump()` is the seam;
+   `VIEWPOINT_SHIFT_PX = 0.833 px` is already derived for it.
+2. **`object.leave` cannot fire**, for the same reason. Part D must bring a
+   pose or drop the two-viewpoint clause; `OBJECT_TTL_S = 60` is waiting and
+   goes back to 300 the day an entity carries a map-frame position.
+3. **`ANON_THETA` is an untuned seed.** Needs labelled faces. Phase 7's
+   enrolment tool, same blocker as B.1's 0.40 strict-entry floor.
+4. **`α` / `β` are unfit.** Needs Part C.3's two-person sequence.
+5. **No writes.** `state.room_now`, the `entities` rows, the render and the
+   wake transport are B.3's and B.4's; `PersonsStage.snapshot()` and
+   `take_wakes()` are the two methods they read, and `people.PeopleModel`
+   already computes `names`, `unknowns`, `n_present`, `identity_states` and the
+   five-in-sixty-seconds ROOM.md event list.
+6. **`scene.lighting_change` has no producer.** The constants are carried
+   (rules 1) and no lighting classifier runs; it is in `ROOM_EVENT_TYPES` so
+   the set is the rules file's.
+7. **The unknown-arrival mood refractory (600 s) is recorded, not
+   implemented** — rules 5's port note puts it "on the mind side".

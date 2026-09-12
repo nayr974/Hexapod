@@ -1,0 +1,590 @@
+"""The anonymous ledger: who a person is when nobody knows their name.
+Task 31 Part B.2, against `docs/rules/perception.md` section 5.
+
+WHY IT EXISTS, IN THE SOURCE'S OWN WORDS (section 5, `persons.py:4-6`,
+2026-07-05):
+
+    "The face tracker churns hard (**589 track births/day, 77 % die
+     `identifying`**), so anything keyed on a track id starves the moment a
+     still person's bbox shifts"
+
+and so this ledger is "keyed on AdaFace embeddings only: **track ids appear
+nowhere in it**" (`persons.py:6-7`). That principle is carried literally: the
+only thing that crosses this module's boundary is a 512-d vector and a little
+crop metadata. `TrackManager`'s ids are the caller's business.
+
+WHAT THAT BUYS THIS SLICE, BEYOND TIDINESS. Two of Part B.2's other decisions
+lean on it and would be worse without it:
+
+  * `track.NoCameraMotion` -- losing LK compensation forks tracks through a
+    head pan, and section 4 complains that "the brief fork still costs a wake
+    cycle". It does not, here: the wake is keyed on the **pid**, and a forked
+    track re-assigns to the same pid on its first embedded frame.
+  * The empty gallery (B.1.7: the store holds no face embeddings, so every
+    face votes `None`). Without this ledger, every person in the room would be
+    an interchangeable "unknown" and the 20 s dwell wake would fire per track
+    fragment -- "the old **56-wakes/day** per-fragment spam" (section 5).
+
+ONE CONSTANT HERE IS A SEED, NOT A MEASUREMENT, AND IT IS LABELLED AS ONE.
+`ANON_THETA` is marked **re-derive** in section 5 and caveat 13 says why it
+cannot be done here. See the constant.
+"""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+# ======================================================================
+# section 5's constants
+# ======================================================================
+
+#: **CARRIED AS AN UNTUNED SEED, AND SAID SO.** rules 5, "`ANON_THETA`"
+#: (`persons.py:40-42`, `86-92`): `0.48`, the assignment bar against the best
+#: prototype (**max, not top-k**), with the recorded reason:
+#:
+#:     "Oracle-seeded ... 0.48 is the seed until a post-deploy tuning session
+#:      posts the measured theta. **Working bracket 0.38-0.5**"
+#:
+#: and the port note "re-derive: never tuned (commit body: 'tuning session
+#: after ~1h')". Caveat 13 repeats it: "**`ANON_THETA = 0.48` was never
+#: tuned**", and notes the session scheduled for 2026-07-05 "after ~1h" never
+#: posted a value -- `EMBEDDINGS_LOG_ENABLED` is still on by default, still
+#: writing the ~1.2 GB/day of face embeddings it was collecting *for* that
+#: session.
+#:
+#: IT CANNOT BE TUNED ON THIS SLICE. Tuning theta means choosing the operating
+#: point of a same-person/different-person cosine distribution, which needs
+#: **labelled faces**: the same person's crops marked as the same person. This
+#: box has none -- `gallery.NO_ENROLMENT` -- and Part C.3's recorded sequences
+#: are unlabelled JPEGs. So the seed is carried verbatim, the bracket is
+#: carried with it as `ANON_THETA_BRACKET`, and this is an open item, not a
+#: derived number. Nothing here should be read as a measurement.
+ANON_THETA = 0.48
+
+#: rules 5, same row: the working bracket the source recorded around the seed.
+#: Kept as data so the tuning session has the range it starts from and so a
+#: test can pin that the live value is inside it.
+ANON_THETA_BRACKET = (0.38, 0.5)
+
+#: rules 5, "`ANON_THETA_PRE`" (`persons.py:43-46`): `theta - 0.08 = 0.40` for
+#: provisional clustering, "so a birthing person's own frames stick together
+#: before its bank exists". CARRY -- **as the offset**, so it follows theta
+#: when the tuning session moves it.
+ANON_THETA_PRE_OFFSET = 0.08
+ANON_THETA_PRE = ANON_THETA - ANON_THETA_PRE_OFFSET
+
+#: rules 5, "Hysteresis" (`persons.py:47-50`, `231-233`): a person matched
+#: within `1.5 s` is preferred at `theta - 0.05`, "so a boundary face doesn't
+#: flap between assign & mint". CARRY, again as an offset.
+ANON_HYSTERESIS_WINDOW_S = 1.5
+ANON_HYSTERESIS_OFFSET = 0.05
+
+#: rules 5, "Absorb" (`persons.py:51-55`, `290-321`): learn a prototype only at
+#: cos `>= 0.6`; bank `K = 12`, one per (brightness, yaw, roll) bucket, replace
+#: the most redundant when full. CARRY. "**match generously, learn
+#: conservatively** -- the anti-drift defense".
+ABSORB_MIN_COS = 0.6
+K_PROTOTYPES = 12
+
+#: rules 5, "Mint" (`persons.py:56-60`, `278-286`, `335-348`): `8` consistent
+#: provisional hits within `5.0 s`; the provisional cluster is dropped after
+#: `10 s` unseen; **the provisional id becomes the pid**, "so every downstream
+#: key ... stays continuous across the mint boundary". CARRY.
+MINT_FRAMES = 8
+MINT_WINDOW_S = 5.0
+PROV_TTL_S = 10.0
+
+#: rules 5, "Consolidate and decay" (`persons.py:61-66`, `386-415`): every
+#: `60 s`, merge persons with `>= 3` prototype pairs at cos `>= 0.6`; drop
+#: persons unseen `14` days. CARRY. "mirrors maybe_embedding_merge".
+CONSOLIDATE_EVERY_S = 60.0
+CONSOLIDATE_MIN_PAIRS = 3
+CONSOLIDATE_MIN_COS = 0.6
+TTL_DAYS = 14
+TTL_S = TTL_DAYS * 86400.0
+
+#: rules 5, "Dwell" (`persons.py:67-71`, `294-300`): a gap `> 5.0 s` restarts
+#: the visit; `> 3600 s` clears `wake_fired`, "so a returning stranger
+#: re-greets next week". CARRY.
+DWELL_CONTINUOUS_GAP_S = 5.0
+ABSENT_RESET_S = 3600.0
+
+#: rules 5, "One wake per person" (`persons.py:72`, `359-369`;
+#: `presence.py:221`, `1955-1971`): `dwell_s >= 20 s` and `not wake_fired`,
+#: **from live tokens only**. CARRY. "Fire ONCE per anon person ... (not per
+#: track id -- the old 56-wakes/day per-fragment spam dies)". Caveat 14 records
+#: that 20 s itself has no reason beyond the spec line.
+ANON_WAKE_DWELL_S = 20.0
+
+#: rules 5, "Unknown-arrival mood refractory" (`presence.py:222-230`): one
+#: "someone new appeared" nudge per `600 s`, while the wake itself is per pid --
+#: "In dim light one still stranger can mint several distinct pids (noisy
+#: embedding), each re-firing the surprise nudge". Port note: "carry as a rule
+#: **on the mind side**", so the number lives here for one citation and the
+#: refractory is not implemented in perception. Recorded, not applied.
+UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S = 600.0
+
+
+# ======================================================================
+# prototype buckets
+# ======================================================================
+#
+# rules 5, "Absorb", records the MECHANISM -- "one per (brightness, yaw, roll)
+# bucket" -- and not the edges; the source's bucket boundaries are not in the
+# rules file and were not read. Rather than invent three sets of numbers, each
+# axis is cut at boundaries the rules file states somewhere else, so every edge
+# has a citation:
+#
+#   brightness  the lighting classes of rules 1, "Lighting hysteresis"
+#               (`room_model.py:102`, `1207-1236`): dim < 0.30, normal < 0.65,
+#               bright -- on a 0..1 scale, which is what the mean crop luma is
+#               divided by 255.
+#   yaw         rules 3, "Yaw ratio": "~0.3 at 30 deg, ~0.5 at 45 deg, ~0.8 at
+#               60 deg", and rules 4's gate at 0.7. Frontal / oblique / profile.
+#   roll        thirds of the carried eye-line gate, `align.MAX_EYE_ROLL_DEG`
+#               = 45 deg: level / tilted / far.
+#
+# The bucket is a diversity key and nothing downstream reads its value, so a
+# different cut changes which twelve crops a bank keeps and nothing else.
+
+BRIGHTNESS_EDGES = (0.30, 0.65)     # rules 1, "Lighting hysteresis"
+YAW_EDGES = (0.3, 0.5)              # rules 3, "Yaw ratio"
+ROLL_EDGES = (15.0, 30.0)           # thirds of align.MAX_EYE_ROLL_DEG
+
+
+def _band(value: float, edges: Sequence[float]) -> int:
+    for i, edge in enumerate(edges):
+        if value < edge:
+            return i
+    return len(edges)
+
+
+def prototype_bucket(brightness: float | None, yaw_ratio: float,
+                     eye_roll_deg: float) -> tuple[int, int, int]:
+    """The (brightness, yaw, roll) bucket one crop falls in.
+
+    `brightness` is None when the caller could not measure it; that is its own
+    band rather than a guessed value, so a bank built without brightness is
+    still diverse in yaw and roll and never pretends to a third axis it does
+    not have.
+    """
+    b = -1 if brightness is None else _band(float(brightness), BRIGHTNESS_EDGES)
+    y = _band(abs(float(yaw_ratio)) if yaw_ratio == yaw_ratio else 9.0, YAW_EDGES)
+    r = _band(abs(float(eye_roll_deg)), ROLL_EDGES)
+    return (b, y, r)
+
+
+# ======================================================================
+# the data
+# ======================================================================
+
+
+@dataclass
+class Observation:
+    """One embedded face this tick. **No track id** (section 5's principle).
+
+    `key` is the caller's handle for routing the answer back -- `TrackManager`
+    passes a track id and immediately forgets it; nothing in this module
+    stores, compares or persists it.
+    """
+
+    key: str
+    embedding: Any
+    yaw_ratio: float = 0.0
+    eye_roll_deg: float = 0.0
+    brightness: float | None = None
+
+
+@dataclass
+class Prototype:
+    bucket: tuple[int, int, int]
+    vector: Any
+    ts: float
+
+
+@dataclass
+class Person:
+    """An anonymous person: a bank of prototypes and a visit."""
+
+    pid: str
+    prototypes: list[Prototype] = field(default_factory=list)
+    first_seen: float = 0.0
+    last_seen: float = 0.0
+    last_matched: float = -1e9
+    visit_start: float = 0.0
+    observations: int = 0
+    wake_fired: bool = False
+    wake_fired_at: float | None = None
+
+    def dwell_s(self, now: float) -> float:
+        """Seconds of the CURRENT visit. rules 5, "Dwell": a gap > 5.0 s
+        restarts it -- the restart happens in `touch`, so this is just the
+        elapsed time of the visit in progress."""
+        return max(0.0, now - self.visit_start)
+
+    def touch(self, now: float) -> None:
+        gap = now - self.last_seen if self.last_seen else 0.0
+        if self.last_seen and gap > ABSENT_RESET_S:
+            # rules 5: "> 3600 s clears `wake_fired` ... so a returning
+            # stranger re-greets next week".
+            self.wake_fired = False
+            self.wake_fired_at = None
+        if not self.last_seen or gap > DWELL_CONTINUOUS_GAP_S:
+            self.visit_start = now
+        self.last_seen = now
+        self.last_matched = now
+        self.observations += 1
+
+    def best_cos(self, embedding: Any) -> float:
+        """rules 5: the bar is against the best prototype -- **max, not
+        top-k**. (The gallery's top-3 mean, rules 2, is a different rule for a
+        different bank: an enrolled gallery is curated, a prototype bank is
+        self-collected and its outliers are the thing it is defending against.)
+        """
+        from .track import cosine
+
+        return max((cosine(embedding, p.vector) for p in self.prototypes), default=0.0)
+
+    def absorb(self, embedding: Any, bucket: tuple[int, int, int], now: float) -> bool:
+        """rules 5, "Absorb": learn only at cos >= 0.6, one prototype per
+        bucket, `K = 12`, replace the most redundant when full.
+
+        Returns True if the bank changed. The gate is the caller's (`assign`
+        checks the cosine); this enforces the bank's shape.
+        """
+        for i, p in enumerate(self.prototypes):
+            if p.bucket == bucket:
+                self.prototypes[i] = Prototype(bucket, embedding, now)
+                return True
+        if len(self.prototypes) < K_PROTOTYPES:
+            self.prototypes.append(Prototype(bucket, embedding, now))
+            return True
+        # Full and this is a new bucket: evict the MOST REDUNDANT prototype --
+        # the one whose nearest neighbour inside the bank is nearest -- which
+        # is the "anti-drift defense" read literally: keep the bank spread.
+        from .track import cosine
+
+        worst_i, worst_sim = 0, -2.0
+        for i, p in enumerate(self.prototypes):
+            sim = max((cosine(p.vector, q.vector)
+                       for j, q in enumerate(self.prototypes) if j != i), default=-1.0)
+            if sim > worst_sim:
+                worst_i, worst_sim = i, sim
+        self.prototypes[worst_i] = Prototype(bucket, embedding, now)
+        return True
+
+    def as_dict(self, now: float) -> dict[str, Any]:
+        return {
+            "pid": self.pid,
+            "prototypes": len(self.prototypes),
+            "first_seen": self.first_seen,
+            "last_seen": self.last_seen,
+            "last_seen_age_s": round(now - self.last_seen, 3),
+            "dwell_s": round(self.dwell_s(now), 3),
+            "observations": self.observations,
+            "wake_fired": self.wake_fired,
+        }
+
+
+@dataclass
+class Provisional:
+    """A cluster of frames that have not earned a pid yet.
+
+    rules 5, "Mint": its id **becomes** the pid on minting, "so every
+    downstream key ... stays continuous across the mint boundary" -- which is
+    why it is minted in place rather than allocated fresh, and why
+    `unknown_count` counts un-minted clusters as people.
+    """
+
+    prov_id: str
+    vectors: list[tuple[Any, tuple[int, int, int], float]] = field(default_factory=list)
+    first_hit: float = 0.0
+    last_hit: float = 0.0
+
+    @property
+    def hits(self) -> int:
+        return len(self.vectors)
+
+    def best_cos(self, embedding: Any) -> float:
+        from .track import cosine
+
+        return max((cosine(embedding, v) for v, _b, _t in self.vectors), default=0.0)
+
+
+@dataclass
+class Wake:
+    """One `unknown:<pid>:dwell` wake, waiting to be delivered.
+
+    rules 7 owns the vocabulary and the transport ("re-derive: the plan's wake
+    goes through the store or socket"); delivery is Part B.3's. This is the
+    decision, which is section 5's and therefore this slice's.
+    """
+
+    pid: str
+    dwell_s: float
+    at: float
+
+    @property
+    def kind(self) -> str:
+        return f"unknown:{self.pid}:dwell"
+
+
+# ======================================================================
+# the ledger
+# ======================================================================
+
+
+class AnonLedger:
+    """Embeddings in, stable person ids out. rules 5, end to end."""
+
+    def __init__(self, *, theta: float = ANON_THETA) -> None:
+        self.theta = theta
+        self.persons: dict[str, Person] = {}
+        self.provisional: dict[str, Provisional] = {}
+        self._live_tokens: set[str] = set()
+        self._last_consolidate = 0.0
+        self.minted = 0
+        self.assignments = 0
+        self.absorbs = 0
+
+    # ---- the per-tick entry point -------------------------------------
+
+    def assign_tick(self, observations: Iterable[Observation], now: float) -> dict[str, str]:
+        """Run on **every** tick, including empty ones.
+
+        rules 5, "Occupancy" (`presence.py:2849-2852`) is a code-review FATAL
+        and it is the reason this method has no early return:
+
+            "code-review FATAL-1: **an empty tick must clear `_live_tokens`**,
+             or `unknown_count` freezes ... permanently defeating the voice
+             gate's nobody-visible drop"
+
+        which is caveat 8's fault again, one layer up: the room must be able to
+        become empty. A dark camera, a frozen camera and an empty room all
+        arrive here as an empty iterable and all three clear the tokens.
+        """
+        obs = list(observations)
+        self._live_tokens = set()
+        out: dict[str, str] = {}
+        for o in obs:
+            token = self._assign_one(o, now)
+            if token is not None:
+                out[o.key] = token
+                self._live_tokens.add(token)
+        self._expire_provisional(now)
+        self._maybe_consolidate(now)
+        return out
+
+    def _assign_one(self, o: Observation, now: float) -> str | None:
+        if o.embedding is None:
+            return None
+        bucket = prototype_bucket(o.brightness, o.yaw_ratio, o.eye_roll_deg)
+
+        # 1. the best person, each against its OWN bar: rules 5, "Hysteresis" --
+        #    a person matched within 1.5 s is preferred at theta - 0.05.
+        best_pid, best_cos, best_recent = None, -2.0, False
+        for pid, person in self.persons.items():
+            cos = person.best_cos(o.embedding)
+            recent = (now - person.last_matched) <= ANON_HYSTERESIS_WINDOW_S
+            bar = self.theta - ANON_HYSTERESIS_OFFSET if recent else self.theta
+            if cos < bar:
+                continue
+            # "preferred" is a preference, not a tie-break: a recently matched
+            # person wins over a colder one even at a slightly lower cosine,
+            # which is exactly what stops the boundary flap the row names.
+            if (recent, cos) > (best_recent, best_cos):
+                best_pid, best_cos, best_recent = pid, cos, recent
+        if best_pid is not None:
+            person = self.persons[best_pid]
+            person.touch(now)
+            self.assignments += 1
+            # rules 5, "Absorb": "match generously, learn conservatively".
+            if best_cos >= ABSORB_MIN_COS:
+                person.absorb(o.embedding, bucket, now)
+                self.absorbs += 1
+            return best_pid
+
+        # 2. provisional clustering at theta_pre (rules 5, "`ANON_THETA_PRE`").
+        theta_pre = self.theta - ANON_THETA_PRE_OFFSET
+        cluster, best = None, theta_pre
+        for c in self.provisional.values():
+            cos = c.best_cos(o.embedding)
+            if cos >= best:
+                cluster, best = c, cos
+        if cluster is None:
+            cluster = Provisional(prov_id=self._new_id(), first_hit=now)
+            self.provisional[cluster.prov_id] = cluster
+        cluster.vectors.append((o.embedding, bucket, now))
+        cluster.last_hit = now
+
+        # 3. mint: rules 5, "8 consistent provisional hits within 5.0 s".
+        window = [v for v in cluster.vectors if now - v[2] <= MINT_WINDOW_S]
+        if len(window) >= MINT_FRAMES:
+            return self._mint(cluster, now)
+        return cluster.prov_id
+
+    def _mint(self, cluster: Provisional, now: float) -> str:
+        """The provisional id **becomes** the pid -- no new id is allocated."""
+        del self.provisional[cluster.prov_id]
+        person = Person(pid=cluster.prov_id, first_seen=cluster.first_hit,
+                        last_seen=cluster.first_hit, visit_start=cluster.first_hit)
+        for vec, bucket, ts in cluster.vectors[-K_PROTOTYPES:]:
+            person.absorb(vec, bucket, ts)
+        person.touch(now)
+        # `touch` treats the mint as the continuation of the cluster's visit:
+        # first_seen is the cluster's first hit, so the 20 s dwell clock starts
+        # when the stranger appeared, not when the eighth frame landed.
+        person.visit_start = cluster.first_hit
+        self.persons[person.pid] = person
+        self.minted += 1
+        return person.pid
+
+    def _new_id(self) -> str:
+        while True:
+            pid = secrets.token_hex(3)
+            if pid not in self.persons and pid not in self.provisional:
+                return pid
+
+    def _expire_provisional(self, now: float) -> None:
+        """rules 5, "Mint": the provisional cluster is dropped after 10 s
+        unseen."""
+        for pid, c in list(self.provisional.items()):
+            if now - c.last_hit > PROV_TTL_S:
+                del self.provisional[pid]
+
+    # ---- consolidate and decay ----------------------------------------
+
+    def _maybe_consolidate(self, now: float) -> None:
+        if now - self._last_consolidate < CONSOLIDATE_EVERY_S:
+            return
+        self._last_consolidate = now
+        self.consolidate(now)
+
+    def consolidate(self, now: float) -> int:
+        """rules 5, "Consolidate and decay": merge persons with `>= 3`
+        prototype pairs at cos `>= 0.6`; drop persons unseen `14` days.
+        "mirrors maybe_embedding_merge". Returns the number of merges."""
+        from .track import cosine
+
+        merges = 0
+        pids = list(self.persons)
+        dropped: set[str] = set()
+        for i, a_pid in enumerate(pids):
+            if a_pid in dropped:
+                continue
+            a = self.persons[a_pid]
+            for b_pid in pids[i + 1:]:
+                if b_pid in dropped or b_pid not in self.persons:
+                    continue
+                b = self.persons[b_pid]
+                pairs = sum(1 for p in a.prototypes for q in b.prototypes
+                            if cosine(p.vector, q.vector) >= CONSOLIDATE_MIN_COS)
+                if pairs < CONSOLIDATE_MIN_PAIRS:
+                    continue
+                keep, gone = (a, b) if a.first_seen <= b.first_seen else (b, a)
+                for p in gone.prototypes:
+                    keep.absorb(p.vector, p.bucket, p.ts)
+                keep.last_seen = max(keep.last_seen, gone.last_seen)
+                keep.observations += gone.observations
+                keep.wake_fired = keep.wake_fired or gone.wake_fired
+                del self.persons[gone.pid]
+                dropped.add(gone.pid)
+                self._live_tokens.discard(gone.pid)
+                if keep.pid is a_pid:
+                    a = keep
+                merges += 1
+                if gone.pid == a_pid:
+                    break
+        for pid, person in list(self.persons.items()):
+            if now - person.last_seen > TTL_S:
+                del self.persons[pid]
+        return merges
+
+    # ---- occupancy and wakes -------------------------------------------
+
+    @property
+    def live_tokens(self) -> set[str]:
+        return set(self._live_tokens)
+
+    @property
+    def unknown_count(self) -> int:
+        """rules 5, "Occupancy": `len(live_tokens)` **including un-minted
+        clusters**. Carried verbatim. The room model narrows it -- a token on a
+        `known` track is a named person and must not also be counted as an
+        unknown, or the floor gate's `n_present` double-counts one human being
+        (`people.PeopleModel.unknowns`)."""
+        return len(self._live_tokens)
+
+    def due_wakes(self, now: float) -> list[Wake]:
+        """rules 5, "One wake per person": `dwell_s >= 20 s` and not
+        `wake_fired`, **from live tokens only** -- a person who has left does
+        not get greeted on their way out. An un-minted cluster cannot fire:
+        it has no pid to be "once per" yet, which is the mint rule's purpose.
+        """
+        out: list[Wake] = []
+        for token in sorted(self._live_tokens):
+            person = self.persons.get(token)
+            if person is None or person.wake_fired:
+                continue
+            dwell = person.dwell_s(now)
+            if dwell >= ANON_WAKE_DWELL_S:
+                out.append(Wake(pid=person.pid, dwell_s=dwell, at=now))
+        return out
+
+    def mark_wake_fired(self, pid: str, now: float) -> None:
+        person = self.persons.get(pid)
+        if person is not None:
+            person.wake_fired = True
+            person.wake_fired_at = now
+
+    # ---- views ---------------------------------------------------------
+
+    def snapshot(self, now: float) -> dict[str, Any]:
+        return {
+            "persons": [p.as_dict(now) for p in self.persons.values()],
+            "provisional": [{"prov_id": c.prov_id, "hits": c.hits,
+                             "age_s": round(now - c.first_hit, 3)}
+                            for c in self.provisional.values()],
+            "live_tokens": sorted(self._live_tokens),
+            "unknown_count": self.unknown_count,
+        }
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "theta": self.theta,
+            "theta_is": ("an UNTUNED SEED (rules 5 port note 're-derive'; caveat 13: "
+                         "'seed until a post-deploy tuning session posts the measured "
+                         "theta'). Tuning needs labelled faces; this box has none "
+                         "(gallery.NO_ENROLMENT). Working bracket "
+                         f"{ANON_THETA_BRACKET[0]}-{ANON_THETA_BRACKET[1]}"),
+            "theta_bracket": list(ANON_THETA_BRACKET),
+            "theta_pre": round(self.theta - ANON_THETA_PRE_OFFSET, 4),
+            "absorb_min_cos": ABSORB_MIN_COS,
+            "k_prototypes": K_PROTOTYPES,
+            "mint": {"frames": MINT_FRAMES, "window_s": MINT_WINDOW_S,
+                     "prov_ttl_s": PROV_TTL_S},
+            "wake_dwell_s": ANON_WAKE_DWELL_S,
+            "persons": len(self.persons),
+            "provisional": len(self.provisional),
+            "minted": self.minted,
+            "assignments": self.assignments,
+            "absorbs": self.absorbs,
+        }
+
+
+__all__ = [
+    "ABSENT_RESET_S", "ABSORB_MIN_COS", "ANON_HYSTERESIS_OFFSET",
+    "ANON_HYSTERESIS_WINDOW_S", "ANON_THETA", "ANON_THETA_BRACKET",
+    "ANON_THETA_PRE", "ANON_THETA_PRE_OFFSET", "ANON_WAKE_DWELL_S", "AnonLedger",
+    "BRIGHTNESS_EDGES", "CONSOLIDATE_EVERY_S", "CONSOLIDATE_MIN_COS",
+    "CONSOLIDATE_MIN_PAIRS", "DWELL_CONTINUOUS_GAP_S", "K_PROTOTYPES",
+    "MINT_FRAMES", "MINT_WINDOW_S", "Observation", "PROV_TTL_S", "Person",
+    "Prototype", "Provisional", "ROLL_EDGES", "TTL_DAYS", "TTL_S",
+    "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES", "prototype_bucket",
+]
