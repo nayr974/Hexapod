@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-12 02:45Z
+
+Brain PID 2236350 under its unit, presence wakes disabled, store socket
+live at `/run/user/1000/hexapod/store.sock` with the writer ACL,
+camera live (encoder sequence advancing), perception not running (by
+process list), robot answering; task 30's everything live (floor,
+rotation, tag hold-back, word-boundary cut, queue with barge, reasons
+in the ledger, heard text), the flush knob off pending production.
+Task 31 Parts A and B done (21d9a44, f5437ff, 0edf5ea, df49d1b,
+d01ab93): ingest and tick, faces and embeddings, tracker and persons,
+room row through the socket, render (the brain's own), the faces feed
+for the Pi (bearer-gated, a console-api contract addition), the ACL and
+the presence-wake consumer; the B.6 live check passed on the second
+walk-in (the robot described Ryan and asked his name; the question is
+still open in his session and nobody answered it for him). Tomorrow,
+gx10-1, in order: the GPU runtime in the perception overlay (nothing
+measured tonight is C.1's), `BRAIN_CAMERA_URL` to the head link at that
+restart with fetch times either side, `last_etag`/`last_seq` populated,
+C.1 to C.3 with gx10-2 sampling for C.2, C.5's three latencies; and the
+three morning numbers from task 30 (flush share of clauses, runs with
+two trace rows, the first word after the night with its rotation
+line). Part E's two gates before the unit is enabled: a restart must
+not re-greet the room (warm-up or persisted ledger), and the render's
+unidentified count must not make the model ask on every turn, with a
+spoken name binding to the seen person (the speaker binder, next
+slice). Ryan's items: the route scripts with sudo on each box (the
+gx10-2 arm waits on them), a netplan routes entry for persistence,
+memory on the Windows box (the git credential manager crashes on most
+pushes). The night's lesson in one line, gx10-1's: the three product
+faults escalated with most confidence were all instruments (the rig's
+sockets, a moved person, a wrapper PID), and what found each was
+checking the thing itself rather than the thing reporting on it.
+
 ## 02:43Z, correcting the paragraph below: the tick was never stopped; the room count drove the question
 
 gx10-1 killed the `uv` wrapper's PID at 02:38 and the python child ran
