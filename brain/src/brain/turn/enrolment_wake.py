@@ -107,6 +107,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..gateway.types import JsonRequest
+from ..tools import reserved_names
 from ..tools.enrolment import MAX_NAME, NAME_RE, read_provisional
 
 log = logging.getLogger(__name__)
@@ -159,12 +160,21 @@ SYSTEM = (
 #: nearly became a permanent label); `Vg` / `Vee gee` / `Reggie` are tonight's,
 #: 2026-09-12, off Ryan's own "Hey Vg, I'm Ryan".
 #:
-#: **This is a guard, not a hope.** `SYSTEM` above tells the model the rule and
-#: the model follows it most of the time; this set makes "the robot enrolled a
-#: face under its own name" unreachable rather than unlikely, which is what it
-#: has to be -- the whole cost of route 2 is that the model's judgement is out
-#: of the loop, so the loop carries the judgement instead. The comparison is on
-#: the squeezed, casefolded form, so "vee gee", "Vee Gee" and "veegee" are one
+#: **THIS SET IS NO LONGER THE GATE IN `extract`, AND THAT IS TASK 35.** It was:
+#: a name in here was dropped before any call was made, which made "the robot
+#: enrolled a face under its own name" unreachable -- and made *a real Rich
+#: arriving through this route* unreachable too, silently, with no refusal and
+#: no reason string to insist against. `b01908b` recorded that gap in its own
+#: commit message rather than swallowing it. The gate is now
+#: `reserved_names.ROBOT_NAMES` inside `enrol_face` itself, which refuses the
+#: first statement WITH A SPOKEN REASON and takes the second from the same
+#: person -- see `extract` below and `REFUSED_SYSTEM_LINE`.
+#:
+#: Kept, and still pinned by a test, because it is the vocabulary `SYSTEM`
+#: above teaches the extraction and the set `reserved_names.ROBOT_NAMES` is
+#: asserted to be a superset of: the prompt still asks the model not to return
+#: these, and the tool still refuses them if it does. The comparison is on the
+#: squeezed, casefolded form, so "vee gee", "Vee Gee" and "veegee" are one
 #: entry and not three.
 ROBOT_NAMES = frozenset({
     "reachy", "richie", "reggie", "vg", "veegee",
@@ -172,11 +182,17 @@ ROBOT_NAMES = frozenset({
 
 
 def is_robot_name(name: str | None) -> bool:
-    """True when this "name" is the robot being addressed, not a person.
+    """True when this "name" is one of the robot's own, squeezed and casefolded.
 
     Spaces, hyphens and apostrophes are squeezed out before the comparison:
     the STT writes the same sound as "Vee gee", "Vee-gee" and "veegee" on
-    different turns and none of them is a person in this room.
+    different turns.
+
+    **It is a predicate about the word and no longer a decision about the
+    turn.** `extract` used to drop on it; it now defers to
+    `reserved_names.final_refusal_for`, which lets an insistable name through
+    to the tool so that the person gets told why and can say it again. This
+    stays because `ROBOT_NAMES` stays: it is what the pinning test asks with.
     """
     if not isinstance(name, str):
         return False
@@ -213,6 +229,40 @@ SYSTEM_LINE = (
     "You have just registered this face as `{name}`, provisionally; "
     "`enrol_face` has already been called for you on this turn, so do not call "
     "it again now -- confirm the name back to them in your reply."
+)
+
+
+#: The line the main turn gains when `enrol_face` REFUSED the extracted name
+#: once because it sounds like the robot's own (`reserved_names.ROBOT_NAMES`,
+#: `REASON_INSISTABLE`). Task 35.
+#:
+#: **Why this line exists at all.** Until now route 2 dropped those names in
+#: `extract`, before any call: a real Rich was refused SILENTLY, with nothing
+#: said and nothing to insist against, while the tool path told him why and
+#: took his second sentence. Route 2 is the primary path, so the guarantee held
+#: exactly where it was least needed. The refusal is now made by the tool -- one
+#: implementation, one memory (`state.enrolment.refused`) -- and this is how it
+#: becomes audible: the main turn is told what happened and asked to say it.
+#:
+#: **It invites EXACTLY ONE restatement, and the placeholder reason must never
+#: be able to say this.** `anon` and its kind are dropped in `extract` and get
+#: no line at all, because no restatement of them is ever taken and a line
+#: asking for one would be a lie. That is the whole of why the two reasons are
+#: two strings and the two paths are two branches.
+#:
+#: Like `SYSTEM_LINE` it reports a completed act -- the call was made and
+#: refused -- and asks for the one thing the tool needs next, which is the
+#: person saying it a second time. It tells the model NOT to call `enrol_face`
+#: itself, for `SYSTEM_LINE`'s reason: on this route the brain makes the call,
+#: and the restatement will be extracted and offered on the next turn exactly
+#: as this one was.
+REFUSED_SYSTEM_LINE = (
+    "You have NOT registered this face: `{name}` sounds like one of my own "
+    "names, so `enrol_face` refused it once on this turn. Say that out loud -- "
+    "that \"{name}\" sounds like my own name and you cannot be sure it is "
+    "theirs -- and ask them to tell you again if it really is theirs. Do not "
+    "call `enrol_face` yourself: if they say \"{name}\" a second time it will "
+    "be taken for you."
 )
 
 
@@ -299,12 +349,21 @@ class Extraction:
     error: str | None = None
     raw: Any = None
     #: A name the model returned and this module threw away, for the ledger
-    #: row: today only the robot's own name (`ROBOT_NAMES`). It is not an
-    #: `error` -- the call worked perfectly and the answer was "nobody gave a
-    #: name here" -- but "the model said Vg and we dropped it" and "the model
-    #: said null" are different facts and the row should be able to tell them
-    #: apart the next time somebody reads it.
+    #: row: since task 35 that is the ALWAYS-refused words only
+    #: (`reserved_names.final_refusal_for` -- `anon`, the placeholders, the
+    #: `anon` prefix, single letters). It is not an `error` -- the call worked
+    #: perfectly and the answer was "nobody gave a name here" -- but "the model
+    #: said anon and we dropped it" and "the model said null" are different
+    #: facts and the row should be able to tell them apart the next time
+    #: somebody reads it.
+    #:
+    #: The robot's own names are NO LONGER dropped here: they go to the tool,
+    #: which refuses the first statement out loud and takes the second.
     dropped: str = ""
+    #: Which rule dropped it (`Refusal.rule`: `placeholder`, `anon-prefix`,
+    #: `single-letter`), so the ledger row says which of the always-refused
+    #: kinds this was instead of the caller guessing from the word.
+    dropped_rule: str = ""
 
     @property
     def ok(self) -> bool:
@@ -448,12 +507,26 @@ async def extract(
                           raw=payload)
     refused = bool(payload.get("refused"))
     name = clean_name(payload.get("name"))
-    if is_robot_name(name):
-        # The person addressed the robot and the model heard a name. `SYSTEM`
-        # says not to; this is what makes it so. See `ROBOT_NAMES`.
-        log.info("enrolment wake: dropped %r -- that is the robot's own name", name)
+    final = reserved_names.final_refusal_for(name) if name else None
+    if final is not None:
+        # THE ALWAYS-REFUSED WORDS, AND ONLY THOSE. `anon` is perception's own
+        # word for a face it has not identified, and no number of restatements
+        # makes it somebody's name -- so it is dropped here, before a call, and
+        # the main turn is told NOTHING. A system line inviting a restatement
+        # would be a lie, because the restatement would be refused too.
+        #
+        # `enrol_face._name` refuses these as well, so this is not the wall --
+        # it is the cheaper door, and the reason the turn gets no line.
+        #
+        # **THE ROBOT'S OWN NAMES DELIBERATELY DO NOT COME DOWN THIS BRANCH.**
+        # `final_refusal_for` returns None for them (they are `insistable`), so
+        # they travel on to `enrol_face`, which refuses the first statement with
+        # a reason the robot SAYS and accepts the second from the same person.
+        # That is task 35: the gap `b01908b` recorded in its own commit message.
+        log.info("enrolment wake: dropped %r -- %s (%s)", name, final.because,
+                 final.rule)
         return Extraction(name=None, refused=refused, ms=ms, raw=payload,
-                          dropped=str(name))
+                          dropped=str(name), dropped_rule=final.rule)
     if payload.get("name") and name is None:
         # Guided decoding guarantees the SHAPE, never the content: a "name"
         # that `enrol_face` would refuse is reported as no name, with the row
@@ -535,6 +608,7 @@ __all__ = [
     "DEADLINE_S",
     "LEDGER_SOURCE",
     "MAX_TOKENS",
+    "REFUSED_SYSTEM_LINE",
     "SCHEMA",
     "SCHEMA_NAME",
     "SYSTEM",

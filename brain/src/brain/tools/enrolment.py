@@ -693,8 +693,10 @@ def build(config: ToolsConfig) -> list[Tool]:
         # this house's speech-to-text writes "Reachy", so a flat refusal would
         # mean a man called Rich could never be enrolled by voice at all. The
         # first statement is refused with a reason that ASKS HIM TO SAY IT
-        # AGAIN; the second is taken. It costs a real Rich one sentence and
-        # costs a mishearing everything, because nobody insists on a mishearing.
+        # AGAIN; the second is taken -- **on a later turn, said by the person,
+        # not by the model calling twice** (the run-id check below, task 35).
+        # It costs a real Rich one sentence and costs a mishearing everything,
+        # because nobody insists on a mishearing.
         #
         # Here and not in `_name` because the memory is keyed on the PID: two
         # people in one room must not be able to insist on each other's behalf.
@@ -715,31 +717,74 @@ def build(config: ToolsConfig) -> list[Tool]:
             squeezed = reserved_names.squeeze(name)
             refusals = read_refusals(ctx.store, now=now)
             before = refusals.get(pid, {}).get(squeezed)
-            same_session = (isinstance(before, Mapping)
-                            and str(before.get("session_id")) == str(ctx.session_id))
-            if not same_session:
-                for_pid = dict(refusals.get(pid, {}))
-                for_pid[squeezed] = {
-                    "name": name,
-                    "pid": pid,
-                    "session_id": ctx.session_id,
-                    "run_id": ctx.run_id,
-                    "rule": refusal.rule,
-                    "at": _now_iso(),
-                    "expires_at": now + ttl_s,
-                }
-                _write_refusals(ctx.store, {**refusals, pid: for_pid})
+            remembered = (isinstance(before, Mapping)
+                          and str(before.get("session_id")) == str(ctx.session_id))
+            # **A SECOND STATEMENT IS A SECOND TURN, AND THE RUN ID IS WHAT
+            # KNOWS THAT.** Task 35.
+            #
+            # The rule is that a PERSON says the name again. Without this
+            # check, the thing that satisfies it is a second CALL, and a model
+            # that ignores what it was told can make two calls on one turn --
+            # which writes a provisional from ONE human sentence, the exact
+            # state this list exists to prevent, reachable by a model that
+            # simply does not do as it is told. That is not theoretical: the
+            # `anon` enrolment of 2026-09-12 at 20:23:52Z was two calls on one
+            # run, and the only thing that stopped a permanent label was
+            # `_confirm`'s same-run rule catching the second one.
+            #
+            # So this is that same rule, applied to the other half of the tool:
+            # `_confirm` already says a confirmation must be a later run than
+            # the proposal, for the reason the mis-hearing of 2026-09-11 gave
+            # it. An insistence must be a later run than the refusal, for the
+            # same reason and by the same comparison. Two run ids that are both
+            # empty compare equal and are therefore NOT an insistence, which is
+            # the safe direction and is also what `_confirm` does.
+            #
+            # It costs a real Rich nothing he was not already paying: he was
+            # always going to say it on his next sentence, which is his next
+            # turn, which is a different run.
+            insisting = (remembered
+                         and str(before.get("run_id")) != str(ctx.run_id))
+            if not insisting:
+                if not remembered:
+                    # The FIRST statement. The row is written once and not
+                    # refreshed by a repeat, so the 600 s runs from the refusal
+                    # the person was actually told about and a model calling in
+                    # a loop cannot keep its own refusal alive.
+                    for_pid = dict(refusals.get(pid, {}))
+                    for_pid[squeezed] = {
+                        "name": name,
+                        "pid": pid,
+                        "session_id": ctx.session_id,
+                        "run_id": ctx.run_id,
+                        "rule": refusal.rule,
+                        "at": _now_iso(),
+                        "expires_at": now + ttl_s,
+                    }
+                    _write_refusals(ctx.store, {**refusals, pid: for_pid})
+                error = refusal.message(name)
+                if remembered:
+                    # The same turn, asked twice. Not a second reason -- the
+                    # same reason, with the part the caller has got wrong said
+                    # plainly, because a model that has just been told "say it
+                    # again and I will take it" will otherwise read this
+                    # refusal as the rule having failed.
+                    error += (" You have already asked once on this turn. It is "
+                              "the PERSON saying it again that takes it, on a "
+                              "later turn -- not this call being repeated.")
                 _ledger(ctx, "enrol_face.refused", name=name, pid=pid,
                         entity_key=key, rule=refusal.rule, insistable=True,
-                        because=refusal.because, faces_age_s=round(age, 3))
+                        because=refusal.because, faces_age_s=round(age, 3),
+                        **({"same_run": True} if remembered else {}))
                 return {"ok": False, "status": "refused", "name": name, "pid": pid,
                         "rule": refusal.rule, "insistable": True,
-                        "error": refusal.message(name),
+                        "error": error,
+                        **({"same_run": True} if remembered else {}),
                         "faces_age_s": round(age, 3)}
-            # They said it again. It is theirs. The remembered refusal has done
-            # its work and is dropped, so a LATER mis-hearing in the same
-            # conversation is refused on its own merits rather than waved
-            # through by this one.
+            # They said it again, on a later turn. It is theirs. The remembered
+            # refusal has done its work and is dropped, so a LATER mis-hearing
+            # in the same conversation is refused on its own merits rather than
+            # waved through by this one.
             insisted = True
             remaining_names = {n: e for n, e in refusals.get(pid, {}).items()
                                if n != squeezed}

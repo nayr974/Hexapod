@@ -1211,9 +1211,15 @@ class RunEngine:
         On a refusal the pending state clears and nothing is written anywhere.
 
         **The main turn is never hijacked.** No forced tool, no substituted
-        reply, no second model deciding what the robot says. The only thing
-        that reaches the reply is `enrolment_wake.SYSTEM_LINE`, and only after
-        the enrolment it describes has actually happened.
+        reply, no second model deciding what the robot says. The only things
+        that reach the reply are the three `enrolment_wake` system lines, each
+        after the act it describes has actually happened: `SYSTEM_LINE` (the
+        provisional was written), `CONFIRM_SYSTEM_LINE` (the name was kept),
+        and `REFUSED_SYSTEM_LINE` (the tool refused a name that sounds like the
+        robot's own, once, and this turn is where the person is told why and
+        asked to say it again). A name dropped by the extraction itself -- the
+        placeholders, `anon` -- reaches the reply as nothing at all, because no
+        restatement of one would ever be taken.
 
         Never raises: every failure in here -- an unreadable state row, a
         gateway error, a tool that refuses -- leaves the turn exactly as it
@@ -1326,21 +1332,68 @@ class RunEngine:
             self._enrolment_wake_ledger(run, "refused", result, pid=view.pid)
             return
         if not result.has_name:
-            # Null, a dropped robot-name, or a call that failed. All three
-            # leave the wake pending: the question has been asked and not
-            # answered.
+            # Null, an ALWAYS-refused word dropped by the extraction (`anon`
+            # and its kind), or a call that failed. All three leave the wake
+            # pending: the question has been asked and not answered, and all
+            # three leave the main turn's context untouched.
+            #
+            # **No system line here, ever, and that is the point of the
+            # branch.** A dropped placeholder gets no spoken reason because no
+            # restatement of it would be taken, and a line asking for one would
+            # be a lie. The robot's own names no longer come down here at all:
+            # they go to the tool and are refused out loud (below).
             outcome = "no-name" if result.ok else "failed"
             if result.dropped:
-                outcome = "robot-name"
+                outcome = f"refused-{result.dropped_rule or 'placeholder'}"
             self._enrolment_wake_ledger(run, outcome, result, pid=view.pid)
             return
         tool = await self._enrol_provisionally(run, result.name)
         body = tool.result if isinstance(tool.result, Mapping) else {}
+        if not body.get("ok") and body.get("status") == "refused" \
+                and body.get("insistable"):
+            # REFUSED ONCE, OUT LOUD, AND THE MEMORY OF IT IS THE TOOL'S. Task
+            # 35, closing the gap `b01908b` recorded in its own commit message:
+            # route 2's extraction used to drop the robot's own names before
+            # any call, so a real Rich arriving down the PRIMARY path was
+            # dropped SILENTLY -- no refusal, no reason, nothing to insist
+            # against -- while the same man got told why on the path the model
+            # drives. The guarantee held where it was least needed.
+            #
+            # Nothing about the rule is implemented here. The refusal, its
+            # keying (pid, then the squeezed name, session checked at lookup),
+            # its 600 s expiry and its ledger row are `enrol_face`'s, in
+            # `state.enrolment.refused`; this branch's whole job is to make the
+            # refusal AUDIBLE, which is the one thing the tool cannot do from
+            # inside a tool result the model never sees.
+            #
+            # The wake stays pending, so the next thing this person says is put
+            # through the same extraction -- and if it is the same name again,
+            # the same tool call takes it, on insistence, with its own ledger
+            # row saying so. That is why the line asks for exactly one
+            # restatement and asks the model NOT to call the tool itself.
+            line = _enrolment_wake.REFUSED_SYSTEM_LINE.format(name=result.name)
+            run.turn.system_context = (
+                f"{run.turn.system_context}\n{line}" if run.turn.system_context
+                else line
+            )
+            # The rule IS the outcome: `robot-name` today, and whatever the
+            # next insistable rule is called if one is ever added. The tool_*
+            # fields on the row are what separate this refusal (`tool_status:
+            # refused`, `tool_rule: robot-name`) from the acceptance that may
+            # follow it (`tool_status: provisional`, `tool_insisted: true`).
+            self._enrolment_wake_ledger(run, str(body.get("rule") or "refused"),
+                                        result, pid=view.pid, tool=tool)
+            log.info("enrolment wake: %s refused %r once (%s) -- told to say it "
+                     "again, on run %s", view.pid, result.name, body.get("rule"),
+                     run.run_id)
+            return
         if not body.get("ok"):
-            # The tool refused -- nobody in frame any more, two people in
-            # frame, a stale snapshot, or another session holding this pid's
-            # provisional. The wake stays pending and the model is told
-            # nothing, because nothing happened.
+            # The tool refused for a reason nobody can insist past -- nobody in
+            # frame any more, two people in frame, a stale snapshot, a
+            # placeholder that got past the extraction, or another session
+            # holding this pid's provisional. The wake stays pending and the
+            # model is told nothing, because nothing it could say would change
+            # the answer.
             self._enrolment_wake_ledger(run, "tool-refused", result, pid=view.pid,
                                         tool=tool)
             return
@@ -1508,6 +1561,7 @@ class RunEngine:
             "refused": result.refused,
             "extraction_ms": round(result.ms, 1),
             "dropped": getattr(result, "dropped", "") or None,
+            "dropped_rule": getattr(result, "dropped_rule", "") or None,
             "chars": len((run.turn.text or "").strip()),
             "error": result.error,
         }
@@ -1516,6 +1570,13 @@ class RunEngine:
             payload["tool_ok"] = bool(body.get("ok"))
             payload["tool_status"] = body.get("status") or body.get("error")
             payload["tool_ms"] = tool.ms
+            # `reserved_names`' verdict, when there was one, so the refusal and
+            # the acceptance-on-insistence are two rows a reader can tell apart
+            # here as well as in the tool's own ledger rows.
+            if body.get("rule"):
+                payload["tool_rule"] = str(body.get("rule"))
+            if body.get("insisted"):
+                payload["tool_insisted"] = True
         try:
             self.store.append("ledger",
                               {"source": _enrolment_wake.LEDGER_SOURCE, "json": payload},

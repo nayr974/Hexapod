@@ -816,6 +816,47 @@ async def test_the_robots_own_name_is_refused_once_then_taken_on_insistence(feed
     assert entity(store, "anon:abc123")["label"] == "Rich"
 
 
+async def test_the_model_cannot_insist_on_the_persons_behalf_in_one_turn(feed, store):
+    """**A SECOND STATEMENT IS A SECOND TURN.** Task 35.
+
+    The rule is that a PERSON says the name again. If a second CALL satisfied
+    it, a model that ignores what it was told could make both calls on one turn
+    and write a provisional from ONE human sentence -- the exact state the list
+    exists to prevent, reachable by a model that simply does not do as it is
+    told. That is not theoretical: the `anon` enrolment of 2026-09-12 at
+    20:23:52Z was two calls on one run, and the only thing that stopped a
+    permanent label was `_confirm`'s same-run rule catching the second.
+
+    This is that same rule on the other half of the tool, by the same
+    comparison: an insistence must be a later run than the refusal, exactly as
+    a confirmation must be a later run than the proposal.
+    """
+    write_feed(feed, [face("abc123")])
+
+    first = await call(feed, store, name="Rich", run_id="run-1")
+    again = await call(feed, store, name="Rich", run_id="run-1")
+
+    assert first["ok"] is False and again["ok"] is False
+    assert again["same_run"] is True, "the row says why this one was refused"
+    assert "already asked once on this turn" in again["error"]
+    assert "the PERSON saying it again" in again["error"]
+    assert store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY) is None, \
+        "one human sentence never becomes a provisional"
+    assert entity(store, "anon:abc123") is None
+
+    # The refusal row is the FIRST one still: a repeat does not refresh the
+    # 600 s, so a model calling in a loop cannot keep its own refusal alive.
+    remembered = enrolment_tool.read_refusals(store, now=time.time())["abc123"]
+    assert remembered["rich"]["run_id"] == "run-1"
+    assert [r["event"] for r in ledger(store)] == ["enrol_face.refused"] * 2
+    assert ledger(store)[1]["same_run"] is True
+    assert ledger(store)[0].get("same_run") is None
+
+    # And the person's own second sentence, a turn later, still takes it.
+    taken = await call(feed, store, name="Rich", run_id="run-2")
+    assert taken["ok"] is True and taken["insisted"] is True
+
+
 async def test_the_refusal_row_and_the_insistence_row_are_told_apart(feed, store):
     """Two rows, and a reader can say which is which without inferring from
     timing: `enrol_face.refused` is the first statement, and the provisional

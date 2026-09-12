@@ -494,16 +494,28 @@ def test_the_guard_does_not_eat_real_names(heard):
 @asyncio
 async def test_a_model_that_returns_the_robots_name_enrols_nobody(bench):
     """`SYSTEM` tells the model the rule; this is what makes it so. The wake
-    stays pending, because the question is still unanswered."""
+    stays pending, because the question is still unanswered.
+
+    **The guard moved in task 35 and the property did not.** It used to be
+    `is_robot_name` inside `extract`, which dropped the name before any call
+    and told nobody; it is now `enrol_face`'s own insistable list, which
+    refuses the FIRST statement and hands the turn a line saying why (the
+    assertion below). Nobody is enrolled either way, which is what this test
+    has always been for -- and a real Reggie can now say it again and be taken.
+    `tests/rules/test_enrolment_wake_insistence.py` owns that half.
+    """
     engine, store, _feed, gateway, _registry = bench
     presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
     gateway.payloads = [{"name": "Vg", "refused": False}]
 
-    await engine._answer_presence_wake(make_run(text="Hey Vg."), None)
+    run = make_run(text="Hey Vg.")
+    await engine._answer_presence_wake(run, None)
 
     assert provisional_of(store) == {}
     assert ledger_outcomes(store) == ["robot-name"]
     assert presence.read_pending(store, session_id=SESSION, now=time.time())
+    assert "tell you again" in (run.turn.system_context or ""), \
+        "refused once, and the person is told -- not dropped in silence"
 
 
 @asyncio

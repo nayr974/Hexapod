@@ -254,6 +254,16 @@ model to say so out loud and ask again. This row is what remembers that it did,
 so the same person saying the same name again is taken. Writer
 `brain.tools.enrolment`, in-process, read by nothing outside that module.
 
+**Both paths into `enrol_face` now reach it** (task 35). Until then, route 2's
+extraction dropped the robot's own names in `enrolment_wake.extract` before any
+call was made, so a real Rich arriving down the primary path was refused
+*silently* -- nothing said, nothing remembered, nothing to insist against. The
+extraction now drops only the always-refused words and lets the insistable ones
+through to the tool, and the main turn is given
+`enrolment_wake.REFUSED_SYSTEM_LINE` so the refusal is spoken. The row, its
+keying, its TTL and its ledger rows are unchanged and still the tool's: there is
+one memory of a refusal, not one per path.
+
 | key | type | meaning |
 |---|---|---|
 | `version` | integer | the payload's shape, `1` |
@@ -267,10 +277,17 @@ inner key is the name with punctuation stripped and casefolded
 `Rich` then `Reggie` is not. `session_id` is checked at lookup for the reason
 the provisional row's is, and `expires_at` is the same 600 s: insisting is
 something a person does a sentence later, not something a stale row does for
-them. A refusal writes `ledger.enrol_face.refused`; the statement that is
-accepted after one writes `ledger.enrol_face.provisional` with `insisted: true`
-and `accepted_on: "insistence"`, so the two are told apart by a reader and not
-by timing. **A refused name is never a provisional and is never rendered.**
+them. `run_id` is read as well as stored (task 35): **an insistence must be a
+LATER run than the refusal**, the same comparison `_confirm` makes between a
+confirmation and its proposal, because the rule is that a *person* says the name
+again and a second call on one turn is not that -- without it a model that
+ignores what it was told writes a provisional from one human sentence. A repeat
+on the same run is refused with `same_run: true` on the result and the ledger
+row, and does not refresh the row's 600 s. A refusal writes
+`ledger.enrol_face.refused`; the statement that is accepted after one writes
+`ledger.enrol_face.provisional` with `insisted: true` and
+`accepted_on: "insistence"`, so the two are told apart by a reader and not by
+timing. **A refused name is never a provisional and is never rendered.**
 
 **`speaker_bindings.face_id` has a writer.** Task 32 Part C.1. The column has
 existed since the schema was laid down and nobody wrote it: `chat.bind` (the
