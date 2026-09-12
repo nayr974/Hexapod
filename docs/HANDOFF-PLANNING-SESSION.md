@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:55Z: the build resumed on Ryan's word; task 32 briefed
+
+Ryan, 02:50Z: "should it not have registered my face with my name?"
+and "ok lets carry on with the build." Answer: not in slice 1 by design
+(no face-embedding column; no binder); briefed as task 32, names to
+faces (`docs/tasks/32-names-to-faces.md`, a7f8865): migration 0009
+`face_prototypes` and the person row's `face_person_id` and
+`enrolled_by`; the anonymous ledger persisted (task 31 Part E's first
+gate); the brain tool `enrol_face(name)` over the socket, provisional
+until confirmed back in conversation; the speaker binder into
+`speaker_bindings` (one person in frame; two needs direction of arrival
+the Pi does not send); the render naming known people and never
+instructing the model to ask (Part E's second gate); live check in a
+window Ryan gives. gx10-1 resumed task 31 Part C tonight: the camera
+path measured without a turn (head link 20.9 ms p50 against Wi-Fi 52.4,
+results 15 B reproduced), `BRAIN_CAMERA_URL` to the link at the overlay
+restart, then C.1 to C.3 and C.5 with gx10-2 sampling (`c2-perception`;
+cell 3 on bench19-speak with the person only in the camera's view).
+
 ## State at rest, 2026-09-12 02:45Z
 
 Brain PID 2236350 under its unit, presence wakes disabled, store socket

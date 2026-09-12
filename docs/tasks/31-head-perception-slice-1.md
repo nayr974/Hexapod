@@ -189,11 +189,18 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    against fresh.
 2. Cost beside Tier A: task 19 Part B's instrument on `bench19-speak`
    (three cells: perception off; perception on with the room empty;
-   perception on with one person in frame), three runs each, first
-   chunk and real-time ratio, plus E.1's ten harness turns for TTFT
-   and decode rate with perception on against results 28's 0.424 s and
-   24.8 tok/s. The overlap column on every run. GPU power on both
-   boxes.
+   perception on with one person standing in the camera's view and
+   speaking to nothing, so the detector sees a human and the speech
+   path sees only the harness), three runs each, first chunk and
+   real-time ratio, plus E.1's ten harness turns for TTFT and decode
+   rate with perception on against results 28's 0.424 s and 24.8
+   tok/s. The overlap column on every run; the driver records its own
+   client socket so a live turn can be separated after the fact.
+   gx10-2's deliverables (settled 2026-09-12 02:55Z): the
+   clause-arrival cadence per cell from the TTS log, which is what
+   attributes a stretch to the brain's box; its GPU trace as the
+   negative control, since perception runs on gx10-1; label
+   `c2-perception`. GPU power on both boxes.
 3. Presence and wake behaviour on recorded frame sequences: record
    three sequences from the live pull (empty room; one person
    arriving, dwelling, leaving; two people) as JPEG files with their
