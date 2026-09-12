@@ -2731,3 +2731,56 @@ not only a measurement. The room row is global; the bench session is not. **When
 two disagree, the row wins**, and that is the third time in this slice that a true signal,
 repeated, behaved as an instruction — after the frozen frame and `person.leave`'s
 uncountable viewpoint.
+
+
+## C.1 — tick latency, through the deployed entry point (2026-09-12T03:19Z)
+
+Both cells run as `perception-tick` itself, the ExecStart verbatim, **not a bench
+assembly** — the Part E gate, because a bench assembly is what hid the no-stage tick for
+five parts. Both `tick_started` rows name the six stages and
+`tensorrt … plan scrfd_10g_960x544.plan (prebuilt)`. Store sink off. 60 s at 8 Hz.
+
+| stage | cv2 p50 / p95 | nvJPEG p50 / p95 |
+|---|---|---|
+| fetch | 19.339 / 27.517 | 18.389 / 27.774 (max **163.75**) |
+| decode | 6.940 / 7.202 | **4.039 / 4.139** |
+| detect | **4.861** / 5.128 | 5.278 / 5.727 (max 89.05) |
+| identify | 0.001 / 0.001 | 0.001 / 6.401 |
+| room | 0.260 / 0.288 | 0.267 / 0.304 |
+| faces_feed | 0.246 / 0.266 | 0.257 / 0.286 |
+| **total** | **31.179 / 39.919** (max 64.1) | **32.736 / 44.809** (max 174.3) |
+| frames | 480 in (8.000 Hz), 352 fresh (5.867 Hz), **0 overruns** | 479 in (7.983 Hz), 340 fresh (5.667 Hz), 1 overrun |
+
+**Against the 97 ms gate: p50 31–33 ms and p95 40–45 ms, so 2.2–2.4x headroom at p95.**
+
+### These two cells are NOT a decoder comparison, and must not be quoted as one
+
+They did not see the same room.
+
+    cv2     room writes: 14 x n_present 0                  -- empty throughout
+    nvJPEG  room writes:  3 x 0, 13 x 1, 1 x 2             -- a person present for most
+
+`identify` is the tell: **0.001 ms flat in the cv2 cell and 6.401 ms at p95 in the
+nvJPEG cell** — the embedder only runs when a face is found. The nvJPEG cell did strictly
+more work, so **its 1.6 ms-worse p50 and much worse tail are not attributable to the
+decoder.** Ryan was moving about the room at 03:17; nothing controlled for it and nothing
+should have assumed it.
+
+**The decoder question therefore moves to C.3's recorded sequences**, where both decoders
+replay **identical frames** — which is what recorded sequences are for, and the only place
+the comparison can be made honestly.
+
+### What these cells do establish
+
+**The `cv2.cvtColor` fix is confirmed and is larger than it first looked.** The prep
+measured nvJPEG's `detect` at **15.19 ms on an empty room**; here it is **5.278 ms with a
+person present**, i.e. doing more work. The ~10 ms the device-to-host colour reversal was
+charging to `detect` is gone.
+
+    as_bgr's RGB->BGR, 1920x1080      before 4.40 ms   after 0.073 ms   (60x)
+    nvJPEG detect, prep -> C.1        15.19 (empty)  -> 5.278 (person)
+
+**The lesson, recorded because it has now cost two measurements:** *a decoder is measured
+with the stage that consumes its buffer.* Part A chose nvJPEG on decode timed **alone**
+and it was the right choice on that number and the wrong one for the tick; the fix did not
+change which decoder is faster at decoding — **it changed what the frame cost after it.**
