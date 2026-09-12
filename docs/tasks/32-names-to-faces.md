@@ -27,7 +27,10 @@ DoA-to-face speaker naming, stale 1.5 s), 13 (`state/persons.json`, the
 
 ## Part A: somewhere to keep a face
 
-1. Migration `0009_face_prototypes.sql`: a table `face_prototypes`
+1. Migration `0011_face_prototypes.sql` (the brief said 0009 off a
+   stale line in `store.md`; 0009 and 0010 were taken by tasks 18 and
+   20 and the contract's "next migration" line was not updated; gx10-1
+   corrects the line in the same commit): a table `face_prototypes`
    (person entity id, prototype index 0 to 11, the 512 floats as a
    blob, bucket key, quality, first and last seen) and a column on
    `entities` of kind person for `face_person_id` (perception's pid)
