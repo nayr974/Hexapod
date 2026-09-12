@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:17Z: B.6 built, uncommitted, nothing spoken
+
+The ACL at `StoreServer._dispatch` (the one write path the brain does
+not own; in-process callers untouched): perception may set
+`state.room_now` and `state.perception.*`, write `entities` of kind
+person or object, append to `ledger` and `embeddings`, nothing else;
+refusals raise, count and log key and writer. The wake consumer closes
+the hole the ACL cannot: perception appends the wake row, so the row
+supplies only the kind (`arrival:<name>`, `unknown:<pid>:dwell`, the
+name regex-bounded) and the brain writes the sentence; a row's text or
+directive is ignored; the delivery cursor lives at
+`state.mind.presence_wakes`, unwritable by perception; the first tick
+with no cursor adopts the newest perception row id, rows older than
+120 s are consumed unspoken, so arming cannot fire a backlog. Disabled
+(`BRAIN_MIND_PRESENCE_WAKES` unset, the default), the job runs, reports
+undelivered rows on `/health`, submits nothing and does not advance
+the cursor. 3,301 tests. Sequence agreed: one commit with B.4 and B.5,
+one announced restart with the flag set while the perception tick is
+stopped, the arming moment is the fresh tick start when Ryan steps in.
+
 ## 02:00Z: Ryan's window for B.6's live check is open; B.6 lands about 03:00 to 03:30Z
 
 Ryan, 01:55Z: "ready." The check speaks through the robot, so it runs
