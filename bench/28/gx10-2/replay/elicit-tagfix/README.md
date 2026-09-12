@@ -36,7 +36,46 @@ was at 19:37: **an unexplained excess of clause-0 audio over its character
 count.** Nine of nine before the fix, seven of seven after, the mean barely
 moved. Whatever inflates it is still there with the brackets gone.
 
-## The regression, confirmed independently from this box's record
+## RETRACTED: the overlapping sockets were a nine-hour-old leaked process
+
+> **Corrected 2026-09-12T04:16Z.** The section below reported these overlaps as
+> independent confirmation of a double-speaker regression in the tag fix. **They
+> are a leaked speaker process from the previous arm, and the pid proves it:**
+>
+>     18:49:28.559Z  speaker attached for elicit-coupled, pid 1866119
+>     18:51-18:54    elicit-coupled: 3 sockets, one per run, NO overlap -> clean
+>     20:00:33.7Z    speaker attached for elicit-tagfix,  pid 1915698
+>     20:00-20:08    elicit-tagfix: 4 sockets, THREE overlaps
+>     04:14:17Z      gx10-1 kills worker pid 1866119, 9 h 24 m 33 s old
+>
+> `1866119` is the same process in both places. It was the legitimate speaker for
+> `elicit-coupled` — which is why that capture is clean — and was never killed, so
+> by this arm two speakers were attached. **The code change is innocent of the
+> concurrency.** gx10-1 had killed wrappers rather than workers; the worker
+> outlived its parent.
+>
+> **The error in attribution was this box's.** The measurement was right — four
+> sockets, three overlaps, first two posting at the same millisecond — and the
+> sentence built on it was wrong: it was offered to gx10-1 as *"your double-speaker
+> regression is confirmed from my record, independently"*, which handed a peer
+> corroboration for a defect that did not exist. **A correct observation with a
+> borrowed cause is not an independent confirmation of that cause.**
+>
+> **What this does NOT touch**, stated so the retraction does not over-reach:
+> * **Tags PASS stands.** Ten rows across seven runs with no bracket in any
+>   clause 0, read from `ClauseMark.text`. A second socket speaking the same text
+>   does not put a bracket into a clause.
+> * **The failed pre-registered residual test stands** at +1,138 ms against a
+>   +1,000 bar. A duplicate speaker changes how many clauses are synthesised, not
+>   how much audio a given clause's characters buy.
+> * **The dry-gap figure (7.7 % -> 68 %) needs re-reading, not retracting.** It is
+>   gx10-1's metric from gx10-1's trace, and this box cannot assert it is wrong —
+>   but two speakers interleaving on one engine is exactly the shape that
+>   manufactures apparent dry gaps, since the definition subtracts this clause's
+>   playback end from the next clause's first byte and the "next clause" may have
+>   been the other speaker's.
+
+## The overlapping sockets, as measured (cause retracted above)
 
 gx10-1 reports dry gaps going 7.7 % → 68.0 % and "two sockets synthesised and
 sent the same reply in full, ~4 s apart, on 3 of 7 runs". **The TTS access log
