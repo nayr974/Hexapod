@@ -500,6 +500,7 @@ blockers, both recorded in full in `bench/31/gx10-1/scrfd-export-attempt.txt`:
 |---|---|
 | repo | `https://github.com/deepinsight/insightface` |
 | revision read | `1480e705287bc5d59f923b46c260ec6e3e4150f6` (the tree the export attempt ran against) |
+| asset URL | `https://github.com/deepinsight/insightface/releases/download/v0.7/buffalo_l.zip` |
 | asset | `releases/download/v0.7/buffalo_l.zip`, sha256 `80ffe37d8a5940d59a7384c201a2a38d4741f2f3c51eef46ebb28218a7b0ca2f`, 288,621,354 B |
 | member | `det_10g.onnx` — SCRFD-10GF with the 5 keypoints. sha256 `5838f7fe053675b1c7a08b633df49e7af5495cee0493c7dcf6697200b85b5b91`, 16,923,827 B |
 | graph | producer `pytorch 1.6`, opset 11, input `input.1` `[1,3,?,?]` (dynamic H,W), 158 nodes, 9 outputs |
