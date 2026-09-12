@@ -44,6 +44,31 @@ n=30 samples per cell, detection floor ≈ 5 W.** Not "no effect" — a null wit
 a floor reads as stronger than it is. It licenses nothing about a longer cell, a
 busier room, perception with its sink on, or more than three runs per cell.
 
+> **THE FLOOR IS THIS BOX'S AND DOES NOT TRAVEL.** ~5 W is a property of
+> *gx10-2's* sampler over *these* 30 samples. Added 2026-09-12T05:25Z because it
+> was then used across the fabric: a draft of results 31 took this floor and
+> called a **gx10-1** effect undetectable with it. Recomputed from gx10-1's own
+> CSVs over the same 62 s speak windows, that effect is
+>
+>     perception OFF  n=62  power p50 11.57 W  util p50 0.0 %  p95 0 %
+>     perception ON   n=61  power p50 14.22 W  util p50 9.0 %  p95 9 %
+>     difference +2.65 W p50, +2.69 W mean, pooled SE 0.074 W -> 36.2 SE
+>
+> **Thirty-six standard errors — nowhere near any floor.** So perception costs
+> gx10-1 about **+2.65 W standing** on a box idling near 11.6 W, roughly 23 %,
+> while costing gx10-2 nothing detectable. **Stating a limit and scoping it are
+> two different jobs**; this file did the first and not the second.
+>
+> And gx10-1's GPU is idle in the speak window in *both* cells — util p50 **and**
+> p95 0 % with perception off — because TTS runs on gx10-2, so no part of the
+> speech path touches gx10-1's GPU. **The +2.65 W is therefore perception's
+> standing cost with no interaction term**, which is a stronger result than the
+> null it replaced: a number rather than an absence.
+>
+> The corrected pair: **perception is free to the speech path on both boxes, and
+> not free on the box that hosts it.** The placement decision is unchanged; its
+> justification is now true rather than convenient.
+
 ## Three caveats this box raised, all artefacts of the wrong window
 
 | raised | over the whole cell | over the speak arm |
