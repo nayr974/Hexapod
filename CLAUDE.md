@@ -77,6 +77,16 @@ other worker's box; a brief names the box it is for.
   extra; GPU runtimes live in their own venv. After any dependency
   edit on gx10-1, verify the live venv still imports `brain.app` with
   CPU providers only (task 31 B.1, 2026-09-12).
+- A restart is a publish. The brain's unit runs `uv run brain` from the
+  repository working tree, so a restart puts whatever is on disk at that
+  instant into the robot, landed or not. Restart the brain only when
+  `git status` is clean under `brain/` and `tests/`, every writer has
+  stopped, and the step line names the commit the tree sits on. The
+  mirror hazard holds too: a route committed but not restarted is not
+  live, and a check against `/health` or the tree says nothing about
+  the process (task 34, 2026-09-12, both directions within fifteen
+  minutes). Running the unit from a built artefact rather than the tree
+  is its own brief item.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
