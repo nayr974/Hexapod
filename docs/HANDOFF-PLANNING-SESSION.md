@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 12:22Z: route 2 live (brain PID 2759274), results 32 written (02c2cc4), standing by for the walk-in
+
+Corrections to this file from the rows: nine pids for one person
+between 08:37 and 08:49Z, not five; the null-calls survival is
+engine.py 2195-2215; the 575 reasoning tokens were a figure of mine,
+this box's probe spent 193 with 181 reasoning. And a fourth
+confabulation row, not a paraphrase: turns 4610 at 08:42:39Z, "My
+registration stack has been down since yesterday", naming the very
+faculty being built; a draft had said no such row existed, which is
+results 31's reconstruction rule pointed the other way (a denial that a
+record exists). Ryan kept trying after the walk-ins stopped: turns 4625
+at 09:09Z "My name is Ryan", and 4628 at 10:43Z the robot still unable
+to pin the name to a face, both before route 2 was live. Results 32
+says plainly that the live walk-in has not happened and fixture counts
+are not a live check. Sequence on the cue: stop-clear-start the tick
+(the clear works only between a stop and a start), then Ryan in.
+
 ## Task 31 Part D measured (2026-09-12 12:06Z): objects and gist fit at the rules' cadences
 
 1a30d59. Two cells in the same room, three 60 s windows each: total
