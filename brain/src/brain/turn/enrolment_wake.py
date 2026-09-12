@@ -103,10 +103,11 @@ import dataclasses
 import logging
 import re
 import time
+from collections.abc import Mapping
 from typing import Any
 
 from ..gateway.types import JsonRequest
-from ..tools.enrolment import MAX_NAME, NAME_RE
+from ..tools.enrolment import MAX_NAME, NAME_RE, read_provisional
 
 log = logging.getLogger(__name__)
 
@@ -331,6 +332,76 @@ def clean_name(value: Any) -> str | None:
     return name
 
 
+def live_provisional(store: Any, *, pids: Any, session_id: str,
+                    now: float) -> dict[str, Any] | None:
+    """This session's live unconfirmed name for one of `pids`, or None.
+
+    **THE CONVERGENCE, 2026-09-12 19:06Z, AND WHY IT IS A READ AND NOT A WRITE.**
+
+    The wake row carried its own `stage`, and only the brain's own enrolment
+    path moved it on. Live at 19:06 the MODEL made the provisional itself --
+    `enrol_face({"name":"Ryan"})`, "Ryan, is that right? ... I've written your
+    name down" -- and the wake stayed at `STAGE_NAME` with `name: null`. When
+    Ryan said "Yes." thirty seconds later the brain ran a NAME extraction on
+    the word "Yes", got `no-name` (four times, one per sentence he tried), and
+    `entities.anon:450ed9.label` was still NULL while the robot said "Then it's
+    on record." It was not on record.
+
+    So the stage is no longer a second copy of "there is an unconfirmed name
+    for this person". It is DERIVED from the one row that is authoritative
+    about that, `state.enrolment.provisional`, on every turn that asks. Two
+    writers cannot disagree about a fact neither of them writes: whoever made
+    the provisional -- the model through the registry, the brain through
+    `_enrol_provisionally`, a path nobody has written yet -- the next turn sees
+    the same thing, because it looks in the same place. `mark_confirming` still
+    runs on the brain's path and the row still says `confirm`, but that field
+    is now the record of what happened and no longer the gate.
+
+    Three things this must NOT do, all of them enforced here:
+
+    * **another session's provisional arms nothing.** `6bcf18f`'s rule is that
+      a provisional belongs to the session that heard it -- the inner voice
+      overwriting `Ryan` with `Vg` is what wrote that rule -- and a session
+      that did not create one has no business confirming it either.
+    * **an expired one arms nothing.** `read_provisional` drops those before
+      this sees them, which is also why the check is a read of that function
+      and not of the raw row.
+    * **an unusable name arms nothing.** `clean_name` is the same filter the
+      extraction applies, so a row whose name `enrol_face` would refuse cannot
+      put the wake into a stage whose only move is to call `enrol_face`.
+
+    `pids` is tried in order -- the wake's own pid first, then whoever is in
+    view now -- because those are the same person in every case that has ever
+    run, and when perception has re-keyed the track between the two turns the
+    person in front of the camera is still the one being asked.
+    """
+    live = read_provisional(store, now=now)
+    if not live:
+        return None
+    seen: set[str] = set()
+    for raw in pids:
+        pid = str(raw or "")
+        if not pid or pid in seen:
+            continue
+        seen.add(pid)
+        entry = live.get(pid)
+        if not isinstance(entry, Mapping):
+            continue
+        if str(entry.get("session_id") or "") != str(session_id):
+            # Somebody else's unanswered question. Not ours to confirm.
+            log.info("enrolment wake: %s is held by %s, not %s -- no confirm stage",
+                     pid, entry.get("session_id"), session_id)
+            continue
+        name = clean_name(entry.get("name"))
+        if not name:
+            continue
+        out = dict(entry)
+        out["name"] = name
+        out["pid"] = pid
+        return out
+    return None
+
+
 async def extract(
     gateway: Any,
     text: str,
@@ -477,4 +548,5 @@ __all__ = [
     "extract",
     "extract_assent",
     "is_robot_name",
+    "live_provisional",
 ]

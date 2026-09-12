@@ -1293,8 +1293,23 @@ class RunEngine:
             return
         if self._binding_disagrees(run, view.pid):
             return
-        if str(pending.get("stage")) == presence.STAGE_CONFIRM:
-            await self._confirm_presence_wake(run, view, pending, now=now)
+        # THE STAGE IS DERIVED, NOT READ. `enrolment_wake.live_provisional` is
+        # the whole of 19:06Z: the MODEL made the provisional itself, the wake
+        # row stayed at `STAGE_NAME`, and Ryan's "Yes." was put through a NAME
+        # extraction that could only ever return `no-name`. Whoever wrote the
+        # provisional -- the model's own call or `_enrol_provisionally` below
+        # -- there is an unconfirmed name for this person and the next thing
+        # they say is the answer to it. The wake row's own `stage` is the
+        # record of what the brain did and is no longer the gate, so the two
+        # paths have nothing left to disagree about.
+        held = _enrolment_wake.live_provisional(
+            self.store,
+            pids=(str(pending.get("pid") or ""), str(view.pid)),
+            session_id=run.session_id,
+            now=now,
+        )
+        if held is not None:
+            await self._confirm_presence_wake(run, view, held, now=now)
             return
         result = await _enrolment_wake.extract(
             self.gateway,
@@ -1344,7 +1359,7 @@ class RunEngine:
                  view.pid, result.name, run.run_id)
 
     async def _confirm_presence_wake(self, run: Run, view: Any,
-                                     pending: Mapping[str, Any], *,
+                                     held: Mapping[str, Any], *,
                                      now: float) -> None:
         """They were asked "is that right?"; this is the brain reading the answer.
 
@@ -1370,7 +1385,12 @@ class RunEngine:
           which is the design's standing rule for "asked and not answered".
         """
         presence = _presence()
-        name = str(pending.get("name") or "")
+        # `held` is the live provisional row itself (`live_provisional`), so
+        # the name confirmed is the name actually written down and not a copy
+        # of it kept somewhere else, and the pid dropped on a denial is the pid
+        # it was written under.
+        name = str(held.get("name") or "")
+        pid = str(held.get("pid") or view.pid)
         assent = await _enrolment_wake.extract_assent(
             self.gateway,
             run.turn.text,
@@ -1389,7 +1409,7 @@ class RunEngine:
             # ten minutes is the same defect this whole route is about, from
             # the other end.
             dropped = _enrolment.drop_provisional(
-                self.store, pid=str(view.pid), session_id=run.session_id, now=now)
+                self.store, pid=pid, session_id=run.session_id, now=now)
             presence.clear_pending(self.store, session_id=run.session_id, now=now,
                                    why=f"they said {name} is not their name")
             self._enrolment_wake_ledger(run, "confirm-denied", result, pid=view.pid)

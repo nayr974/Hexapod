@@ -725,3 +725,219 @@ def test_an_expired_provisional_renders_as_nobody(tmp_path):
         assert provisional_names(payload, later) == {}
     finally:
         store.close()
+
+
+# ======================================================================
+# THE CONVERGENCE: the confirm stage is armed by the PROVISIONAL, whoever
+# wrote it
+# ======================================================================
+#
+# 19:06Z, 2026-09-12, the walk-in after the five fixes above shipped:
+#
+#     19:06:32  the wake fires, pid 450ed9, session `reachy`
+#     19:06:45  the MODEL calls enrol_face({"name":"Ryan"}) itself and says
+#               "Ryan, is that right? ... I've written your name down"
+#     19:07:35  Ryan says "Yes"
+#     19:07:44  the model says "Then it's on record"      <- IT WAS NOT
+#
+# `state.mind.presence_wakes.pending` still read `stage: "name"`, `name: null`,
+# `extractions: 4`, and not one `enrolment_wake` ledger row carried a
+# provisional outcome: the brain's extraction never produced that name, the
+# model's own call did. Fix 5 moved the wake to `STAGE_CONFIRM` only inside the
+# brain's own enrolment path, so when Ryan said "Yes" the brain was running a
+# NAME extraction on the word "Yes" -- `no-name`, four times.
+# `entities.anon:450ed9.label` was NULL and the room still read "Probably Ryan
+# is here."
+#
+# The stage is now derived from `state.enrolment.provisional` on every turn
+# that asks, so there is no second copy of "there is an unconfirmed name here"
+# for the two paths to disagree about.
+
+
+def write_provisional(store, *, name: str, session_id: str, expires_at: float,
+                      pid: str = PID, run_id: str = "r-zero") -> None:
+    """A provisional row put there directly, so its owner and its clock can be
+    anything the test needs. The shape is `_propose`'s, field for field."""
+    enrolment_tool._write_provisional(store, {pid: {
+        "name": name, "pid": pid, "entity_key": "anon:" + pid,
+        "session_id": session_id, "run_id": run_id,
+        "at": iso(time.time()), "expires_at": expires_at}})
+
+
+@asyncio
+async def test_the_models_own_provisional_arms_the_confirm_stage(bench):
+    """THE LIVE SEQUENCE, turn for turn. The model makes the call; the wake row
+    is untouched by it; the next thing the person says is still an answer."""
+    engine, store, _feed, gateway, registry = bench
+    presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
+
+    call = await run_tool(registry, store, arguments='{"name": "Ryan"}',
+                          session_id=SESSION, run_id="r-one")
+    assert call.result["ok"] and call.result["status"] == "provisional"
+
+    # The divergence itself, still there and now harmless: nothing moved the
+    # row, because nothing in the model's path knows the row exists.
+    row = presence.read_pending(store, session_id=SESSION, now=time.time())
+    assert row["stage"] == presence.STAGE_NAME
+    assert row["name"] == ""
+
+    gateway.payloads = [{"agreed": True, "denied": False}]
+    second = make_run(text="Yes.", run_id="r-two")
+    await engine._answer_presence_wake(second, None)
+
+    # An ASSENT extraction, not a name one. This is the whole fix.
+    assert gateway.requests[-1].schema == enrolment_wake.CONFIRM_SCHEMA
+    assert label_of(store) == "Ryan"
+    assert store.get("entities", "anon:" + PID)["enrolled_by"] == "conversation"
+    assert provisional_of(store) == {}
+    assert presence.read_pending(store, session_id=SESSION, now=time.time()) is None
+    assert "confirmed that their name is `Ryan`" in (second.turn.system_context or "")
+    assert ledger_outcomes(store)[0] == "confirmed"
+
+
+@asyncio
+async def test_the_models_own_provisional_is_denied_by_the_brain_too(bench):
+    """The other end of the same convergence: "No, it's Brian." drops the
+    provisional the MODEL wrote and clears the wake with it."""
+    engine, store, _feed, gateway, registry = bench
+    presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
+    await run_tool(registry, store, arguments='{"name": "Ryan"}',
+                   session_id=SESSION, run_id="r-one")
+
+    gateway.payloads = [{"agreed": False, "denied": True}]
+    await engine._answer_presence_wake(make_run(text="No, it's Brian.",
+                                                run_id="r-two"), None)
+
+    assert label_of(store) is None
+    assert provisional_of(store) == {}
+    assert presence.read_pending(store, session_id=SESSION, now=time.time()) is None
+    assert ledger_outcomes(store)[0] == "confirm-denied"
+
+
+@asyncio
+async def test_the_brains_own_provisional_still_confirms(bench):
+    """Fix 5 unregressed: the path that writes the stage AND the provisional
+    reaches exactly the same place, because it is now the provisional that
+    counts on the second turn."""
+    engine, store, _feed, gateway, _registry = bench
+
+    second = await enrol_then(engine, store, gateway,
+                              answer={"agreed": True, "denied": False})
+
+    assert label_of(store) == "Ryan"
+    assert provisional_of(store) == {}
+    assert "confirmed that their name is `Ryan`" in (second.turn.system_context or "")
+
+
+@asyncio
+async def test_another_sessions_provisional_does_not_arm_confirm(bench):
+    """`6bcf18f`'s ownership rule, on the stage as well as on the write. A name
+    this conversation never heard is not this conversation's to confirm, so
+    "Yes." is put through a NAME extraction and the row is left alone."""
+    engine, store, _feed, gateway, _registry = bench
+    presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
+    write_provisional(store, name="Vg", session_id="reachy-iv",
+                      expires_at=time.time() + 600.0)
+
+    gateway.payloads = [{"name": None, "refused": False}]
+    await engine._answer_presence_wake(make_run(text="Yes.", run_id="r-two"), None)
+
+    assert gateway.requests[-1].schema == enrolment_wake.SCHEMA
+    assert label_of(store) is None
+    assert provisional_of(store)[PID] == {**provisional_of(store)[PID],
+                                          "name": "Vg", "session_id": "reachy-iv"}
+    assert ledger_outcomes(store) == ["no-name"]
+
+
+@asyncio
+async def test_an_expired_provisional_does_not_arm_confirm(bench):
+    """There is nothing to confirm, so there is no confirmation: the turn falls
+    back to the name extraction the wake is still waiting on."""
+    engine, store, _feed, gateway, _registry = bench
+    presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
+    write_provisional(store, name="Ryan", session_id=SESSION,
+                      expires_at=time.time() - 1.0)
+
+    gateway.payloads = [{"name": None, "refused": False}]
+    await engine._answer_presence_wake(make_run(text="Yes.", run_id="r-two"), None)
+
+    assert gateway.requests[-1].schema == enrolment_wake.SCHEMA
+    assert label_of(store) is None
+    assert ledger_outcomes(store) == ["no-name"]
+
+
+@asyncio
+async def test_an_expired_confirm_stage_row_still_does_not_confirm(bench):
+    """The stage field on its own can no longer arm anything: a wake row left
+    at `confirm` by the brain, with the provisional gone underneath it, runs a
+    name extraction rather than asking whether they agree to a name nothing
+    holds."""
+    engine, store, _feed, gateway, _registry = bench
+    presence.mark_confirming(store, session_id=SESSION, pid=PID, name="Ryan",
+                             now=time.time())
+    write_provisional(store, name="Ryan", session_id=SESSION,
+                      expires_at=time.time() - 1.0)
+
+    gateway.payloads = [{"name": None, "refused": False}]
+    await engine._answer_presence_wake(make_run(text="Yes.", run_id="r-two"), None)
+
+    assert gateway.requests[-1].schema == enrolment_wake.SCHEMA
+    assert label_of(store) is None
+
+
+@asyncio
+async def test_the_convergence_is_under_the_same_absolute_guard(bench):
+    """No pending wake, or two people in view: no extraction of either kind,
+    however live the provisional is."""
+    engine, store, feed, gateway, registry = bench
+    await run_tool(registry, store, arguments='{"name": "Ryan"}',
+                   session_id=SESSION, run_id="r-one")
+    gateway.payloads = []          # a call of either shape would raise
+
+    # No pending wake at all.
+    await engine._answer_presence_wake(make_run(text="Yes.", run_id="r-two"), None)
+    assert label_of(store) is None
+
+    # A pending wake, and two people in view.
+    presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
+    write_feed(feed, [face(PID), face("other9")])
+    await engine._answer_presence_wake(make_run(text="Yes.", run_id="r-three"), None)
+    assert label_of(store) is None
+    assert provisional_of(store)[PID]["name"] == "Ryan"
+
+
+def test_live_provisional_is_the_one_reader_of_the_stage(tmp_path):
+    """The derivation itself, without an engine around it."""
+    store = Store.open(tmp_path / "t.sqlite")
+    try:
+        now = time.time()
+        assert enrolment_wake.live_provisional(
+            store, pids=(PID,), session_id=SESSION, now=now) is None
+
+        write_provisional(store, name="Ryan", session_id=SESSION,
+                          expires_at=now + 600.0)
+        held = enrolment_wake.live_provisional(
+            store, pids=(PID,), session_id=SESSION, now=now)
+        assert held["name"] == "Ryan" and held["pid"] == PID
+
+        # Not ours.
+        assert enrolment_wake.live_provisional(
+            store, pids=(PID,), session_id="reachy-iv", now=now) is None
+        # Not this person.
+        assert enrolment_wake.live_provisional(
+            store, pids=("bbbbbb",), session_id=SESSION, now=now) is None
+        # Expired.
+        assert enrolment_wake.live_provisional(
+            store, pids=(PID,), session_id=SESSION, now=now + 601.0) is None
+        # The pid the wake carries is tried first, whoever is in view.
+        held = enrolment_wake.live_provisional(
+            store, pids=("", PID), session_id=SESSION, now=now)
+        assert held["pid"] == PID
+
+        # A name `enrol_face` would refuse arms nothing.
+        write_provisional(store, name="!!", session_id=SESSION,
+                          expires_at=now + 600.0)
+        assert enrolment_wake.live_provisional(
+            store, pids=(PID,), session_id=SESSION, now=now) is None
+    finally:
+        store.close()
