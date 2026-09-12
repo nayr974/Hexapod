@@ -115,13 +115,23 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    identity is anonymous for this slice and enrolment is Phase 7's
    tool).
 2. Tracker and persons per `docs/rules/perception.md`: the
-   four-phase association with its weights, the persistence ramp and
-   decay, admit at 0.35 and forget below 0.10 across two viewpoints
-   (with one viewpoint until the head moves, which is the Pi's
-   tracker's business), identity entry and hysteresis, unknown-stable,
-   the motion-validated guard on unknowns, attention as median yaw
-   ratio. Every constant from the rules file, with its row cited in
-   the code comment.
+   four-phase association (shape carried, weights re-derived for a 125
+   ms tick), identity entry and hysteresis, unknown-stable, the
+   motion-validated guard on unknowns, attention as median yaw ratio.
+   People per rules 1 and caveat 4, corrected 2026-09-12 00:55Z: a
+   seen person is present at 1.0 at once and is forgotten at 0.05
+   after 60 s; the ramp to 0.35 and the forget below 0.10 across two
+   viewpoints are the object rules and this brief had misapplied them
+   to people. The viewpoint counter needs head pose, which v1 has no
+   frame for, so this slice has one viewpoint with the seam recorded.
+   Re-derives with their reasons stated: object decay 300 s (its
+   reason was a stationary robot), person decay 60 s (the plan's
+   departure latency), the association weights and IOU match (chosen
+   for 500 ms ticks), camera-motion compensation (optical flow we do
+   not have). `ANON_THETA` 0.48 carried as an untuned seed with its
+   0.38 to 0.5 bracket, since there are no labelled faces to tune it
+   on. Every constant from the rules file, with its row cited in the
+   code comment.
 3. Room model: `room_now` written through the brain's store API every
    tick that changes it and at least every 5 s regardless, with an
    ISO `ts`, `n_present`, `camera_ok` and `camera_dark_s` (the fields
