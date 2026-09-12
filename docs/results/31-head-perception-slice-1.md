@@ -3090,11 +3090,45 @@ per cell the effect is inside the noise of a single cell**, so the honest statem
 
 ### gx10-1's own GPU, which is where perception actually runs
 
-    cell 1 (perception OFF)   power p50 13.68 W   p95 44.08   max 58.12   466 samples
-    cell 2 (perception ON)    power p50 15.04 W   p95 37.34   max 55.77   458 samples
+**CORRECTED 2026-09-12T05:20Z. The first version of this subsection is struck.** It read:
 
-**+1.36 W at p50 on the box running the detector** — the tick at 8 Hz with TensorRT, six
-stages, store sink off.
+    STRUCK:  cell 1 (perception OFF)   power p50 13.68 W   p95 44.08   max 58.12   466 samples
+    STRUCK:  cell 2 (perception ON)    power p50 15.04 W   p95 37.34   max 55.77   458 samples
+    STRUCK:  -> +1.36 W at p50 on the box running the detector
+
+**Those two numbers are over the GPU sampler's whole ~7.7-minute window. The speech
+measurement they were tabled beside is 62 s long.** The other ~87 % of each window is the
+`turns` harness, and it did not run alike in the two cells: **37.1 % of cell 1's samples
+are at util >= 50 %, against 10.7 % of cell 2's.** So the pair is dominated by unmatched
+work and cannot be differenced. **This is the same window fault gx10-2 corrected three of
+its own caveats for, one section below — it corrected its span and I did not correct
+mine.**
+
+Recomputed over **the same 62 s speak windows the speech numbers belong to**
+(cell 1 04:24:31.237-04:25:33.674, cell 2 04:54:54.359-04:55:55.800):
+
+    perception OFF   power p50 11.56 W   p95 11.72   max 11.86   util p50 0 %   62 samples
+    perception ON    power p50 14.22 W   p95 15.21   max 15.50   util p50 9 %   61 samples
+                     -> +2.66 W and +9 points of GPU utilisation
+
+**gx10-1's GPU is idle through the speak window in both cells** — util p50 *and* p95 are
+0.0 % with perception off. That is expected and worth stating: these are `remote-idle`
+arms, **TTS runs on gx10-2**, so nothing of the speech path touches this GPU. **The
++2.66 W is therefore perception's standing cost and nothing else** — not an interaction
+with speech.
+
+Confirmed independently against the four quiet minutes before speech in each cell, which
+share no samples with the window above:
+
+    minute 0   OFF 11.51 W  0 %    ON 14.13 W  9 %    +2.62 W
+    minute 1   OFF 11.69 W  0 %    ON 14.25 W  9 %    +2.56 W
+    minute 2   OFF 12.08 W  0 %    ON 14.74 W  9 %    +2.66 W
+    minute 3   OFF 12.31 W  0 %    ON 15.03 W  9 %    +2.72 W
+
+**+2.56 to +2.72 W across four independent minutes, spread 0.16 W.** The tick at 8 Hz with
+TensorRT, six stages, store sink off, costs gx10-1 about **2.6 W standing and 9 points of
+utilisation**, on a box that idles near 12 W. **This is not a null. It is a small, clearly
+resolved cost**, and gx10-1's own sampler resolves it roughly sixteen times over.
 
 ### The control, from gx10-2, over the same two windows
 
@@ -3184,18 +3218,27 @@ plan's expectation, and the numbers are narrow enough to state in full:
       wall s / audio s      0.792  (off)  ->      0.795  (on)    +0.003
       within-cell spread    14.096 ms  --  LARGER than the between-cell difference
 
-    the box that runs the detector
-      gx10-1 GPU p50        13.68 W  ->  15.04 W                 +1.36 W
+    the box that runs the detector, same 62 s windows
+      gx10-1 GPU p50        11.56 W  ->  14.22 W                 +2.66 W
+      gx10-1 GPU util p50        0 %  ->       9 %               +9 points
+      -> a REAL, clearly resolved standing cost (spread 0.16 W over four checks)
 
     the other box (gx10-2), same windows
       mean power 28.09 vs 28.08 W (0.01 SE), busy 21/30 both, cadence 18 ms apart,
       Tier B zero in both, STT within 3 %, ZERO socket overlaps in both
-      -> no effect detectable, DETECTION FLOOR ~5 W
+      -> no effect detectable, DETECTION FLOOR ~5 W (gx10-2's instrument, gx10-2 only)
 
 **The brief said the table would say where perception lives: "the box where the timely
-thing it sits beside moves least".** It moved **measurably nowhere on either box** — which
-answers the question by dissolving it. **There is no measured reason to move perception off
-the box that terminates the head link**, and the head link is the reason gx10-1 holds it:
+thing it sits beside moves least".** The timely thing — **the speech path** — moved
+nowhere detectable on either box. **The host box's GPU did move**, by 2.6 W and 9 points
+of utilisation, and that is the price of the placement rather than an argument against it.
+**The earlier form of this paragraph said it "moved measurably nowhere on either box";
+that was wrong** — it leaned gx10-2's ~5 W floor across onto gx10-1, where the local
+sampler resolves 2.6 W without difficulty. **A detection floor belongs to the instrument
+that produced it and does not travel between boxes.**
+
+**There is no measured reason to move perception off the box that terminates the head
+link**, and the head link is the reason gx10-1 holds it:
 the camera pull is 20.91 ms p50 there against 52.42 over Wi-Fi, and a second box would pay
 that difference on every frame plus a fabric hop.
 
@@ -3209,7 +3252,8 @@ things that would make it worth running are named rather than implied:**
 * perception **with its store sink on** — measured at 0.150 ms p50 but 25.440 ms max
   (B.3), which is the only perception path that reaches the live brain.
 
-**What would reverse this:** any of the above showing a cost above the ~5 W floor, or the
+**What would reverse this:** any of the above showing a cost to *the speech path* above
+gx10-2's ~5 W floor or above the 14.096 ms within-cell latency spread, or the
 detector growing (Part D's objects and gist) past what 8 Hz on one GPU absorbs.
 
 **Unfinished and honest:** C.2's TTFT and decode half is blocked in both cells by a harness

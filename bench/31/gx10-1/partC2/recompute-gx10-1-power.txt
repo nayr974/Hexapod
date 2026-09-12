@@ -1,0 +1,40 @@
+=== matched speak windows ===
+  perception OFF  n= 62 (62.4s)  power p50  11.56  p95  11.72  max  11.86   util p50  0.0%  p95  0.0%
+  perception ON   n= 61 (61.4s)  power p50  14.22  p95  15.21  max  15.50   util p50  9.0%  p95  9.0%
+  -> +2.66 W, +9.0 utilisation points
+
+=== quiet minutes before speech (no samples shared with the above) ===
+  minute 0   OFF  11.51 W    ON  14.13 W    +2.62 W
+  minute 1   OFF  11.69 W    ON  14.25 W    +2.56 W
+  minute 2   OFF  12.08 W    ON  14.74 W    +2.66 W
+  minute 3   OFF  12.31 W    ON  15.03 W    +2.72 W
+  -> +2.56 .. +2.72 W, spread 0.16 W
+
+{
+  "quiet_minute_deltas": [
+    2.62,
+    2.56,
+    2.66,
+    2.72
+  ],
+  "speak_windows": {
+    "OFF": {
+      "n": 62,
+      "power_max": 11.86,
+      "power_p50": 11.56,
+      "power_p95": 11.72,
+      "seconds": 62.4,
+      "util_p50": 0.0,
+      "util_p95": 0.0
+    },
+    "ON": {
+      "n": 61,
+      "power_max": 15.5,
+      "power_p50": 14.22,
+      "power_p95": 15.21,
+      "seconds": 61.4,
+      "util_p50": 9.0,
+      "util_p95": 9.0
+    }
+  }
+}
