@@ -208,6 +208,19 @@ async def fetch_frame(
         raise CameraError("camera returned an empty frame")
     if len(frame) > config.camera_max_bytes:
         raise CameraError(f"frame too large ({len(frame)} bytes)")
+    # Task 31: name the FRAME, not just the fetch. The Pi's ETag carries the
+    # hardware encoder's capture sequence ("<salt>-j<seq>"), and perception
+    # records the same counter for every frame it pulls -- so when the model
+    # says "an empty room" while perception reports a face, the two paths can
+    # be compared by sequence number instead of by argument. 2026-09-12: the
+    # first live wake produced exactly that disagreement and nothing stored
+    # said which frame the tool had looked at.
+    log.info(
+        "camera tool fetched frame: etag=%s bytes=%d url=%s",
+        response.headers.get("ETag", "-"),
+        len(frame),
+        config.camera_url,
+    )
     return frame
 
 

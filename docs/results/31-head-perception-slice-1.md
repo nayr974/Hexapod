@@ -2614,3 +2614,83 @@ branch (results 15 §E.3) would remove.
 **None of these four numbers is merged with another in `faces-feed-4hz.json`,
 which holds the raw 180 samples beside the summary so a later slice can
 recompute any of them.**
+
+
+## Part B.6, the live check: the robot greeted a person it saw (2026-09-12T02:40Z)
+
+Ryan's window, on `reachy`, his own session — not a bench, because the greeting **is**
+the robot's behaviour. Two walk-ins. **The second met both acceptance clauses.**
+
+### The chain, second walk-in
+
+    02:36:09Z  brain restarted, PID 2197040 -> 2235061, BRAIN_MIND_PRESENCE_WAKES=1
+    02:36:39Z  perception tick started fresh (empty ledger), writing through the socket
+    02:36:43Z  ARMED: presence_wakes {"enabled":true,"last_id":28517,"seen":0,"woke":0}
+    02:37:26.325Z  person.enter      pid e6aefe
+    02:37:43.223Z  wake MINTED       unknown:e6aefe:dwell, dwell_s 20.360, delivered:false
+    02:37:50.845Z  wake_delivered    spoke:true, run rcfeb3bbd6abd, admission "run_now"
+    02:37:54.185Z  camera tool       etag "6aa488c3-j102793", 239,754 B
+
+The wake reached the model as the user turn
+`[camera-presence] Someone you do not recognise has been in the room for about 20
+seconds. [LOOK:e6aefe]`, and the reply, verbatim:
+
+> Let me actually look this time.
+>
+> [EMOTION:curious] The camera's actually on. [EMOTION:happy] And you're real — a long
+> gray beard, wire glasses, sitting at the desk with the keyboard in your hands,
+> shelves of books behind you and that green light over everything. Which is not what
+> I could see for the last twenty hours, so thank you for being the first frame I get.
+> [EMOTION:thinking] I don't have a name for you though, and I'd rather ask than guess
+> wrong again — who are you? [LOOK:e6aefe]
+
+**One wake, one greeting, no repeat**, and the reply is addressed to a person it can
+see: it described him without being told anything about him, and asked his name, which
+is what §7's `unknown:<pid>:dwell` directive exists for.
+
+### The first walk-in, and why it was not a failure of the mechanism
+
+Same code, same wake text. The chain completed identically — minted at 02:28:55
+(`dwell_s 20.350`), delivered at 02:28:58 (`run r7298174a9f7f`, `run_now`), streamed at
+ttft 1,470 ms, **spoken aloud** at 02:29:31. **Nothing was gated, aborted or queued**;
+his voice run `r186b7f58c03e` had gone FINAL 28 s earlier, so there was no contention.
+
+What differed is what the model did with it:
+
+> [EMOTION:angry] And it shows an empty room: bare gray wall, the black couch under its
+> black sheet, nobody standing in front of me at all. … I'm not going to ask an empty
+> room their name, Ryan. I don't know who's here and I've spent all evening being wrong
+> about it.
+
+**It looked, saw nobody, and refused to greet a person it could not see.** He had moved
+between the dwell and the tool call. **The mechanism was never the failure, and the
+refusal was the correct behaviour** — which only became provable once the second
+walk-in produced a greeting from the same code.
+
+### What the ETag line found instead
+
+It was added to settle "which frame did the tool look at" by counter rather than
+argument. There turned out to be **no disagreement** — the tool saw him. But the line
+records the URL:
+
+    camera tool   http://10.0.0.43:8765/camera/latest.jpg      Wi-Fi
+    perception    http://192.168.88.2:8765/camera/latest.jpg   the head link
+
+**The brain's camera tool has always been on Wi-Fi.** Results 15 §B measured both:
+**RTT p50 51.72 ms on Wi-Fi against 21.06 ms on the link**, max 2,107 ms against 235.
+**Every `[LOOK:]` the model has ever performed has taken the slow path**, and task 15
+built that link partly for this. Switching it is one env value and is scheduled for the
+next restart needed for another reason, with the fetch time logged either side.
+
+### Gaps this check exposed
+
+* **`tick_summary`'s `last_etag` and `last_seq` are null**, so perception's frame
+  sequence could not be put beside the tool's from the rows. It did not matter here —
+  the greeting proves both saw him — but **C.5's comparison needs them populated.**
+* **The check ran on the CPU execution provider**: the `uv run --with` overlay carries
+  the decoders, not `onnxruntime-gpu`, so the tick logged
+  `CUDAExecutionProvider is not in available provider names`. **Nothing in this section
+  is a latency result**, and Part C re-runs everything with the GPU runtime in the
+  overlay.
+* The camera tool writes **no ledger row** — the ETag is a log line only, added here
+  because threading a store handle into it was not a minutes-long change.
