@@ -1,0 +1,55 @@
+# task 31 C.2 runner -- self-check (offline: no turn, no speech, no camera, no GPU, no store write)
+
+  [PASS] ExecStart is parsed from deploy/perception.service: /home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick
+  [PASS] PERCEPTION_STORE_SOCKET is empty in the tick's environment: PERCEPTION_STORE_SOCKET='', FACES_PATH=/run/user/1000/hexapod/faces-c2.json, ALLOW_APP_RESTART=0
+  [PASS] every child command speaks on bench19-speak, never reachy: 6 commands checked; `reachy` appears only as --spoken-session, which the overlap classifier READS
+  [PASS] the worker pid is NOT the wrapper pid: uv wrapper 2294105 (/home/ryan/.local/bin/uv run python /tmp/tmpjg0i...), worker 2294108 (/home/ryan/Repos/Hexapod/.venv/bin/python3 /tmp/tmpjg0iy17h/c2_selfcheck_child.py 1789186132.6827261)
+  [PASS] signalling the wrapper does not end the work: the worker is still alive 2 s after the wrapper was signalled -- this is the forty minutes and the false report
+[2026-09-12T04:08:48.934Z] self-check child: SIGTERM -> worker pid 2294108 (NOT the wrapper 2294105)
+[2026-09-12T04:08:52.742Z] self-check child: worker 2294108 gone after 3.808s
+  [PASS] the worker is stopped by its own pid and waited on: worker 2294108 gone after 3.808s (SIGTERM)
+  [PASS] gate OPEN when the robot has been quiet: quiet 600s since turn 1
+  [PASS] gate HELD when the last turn is younger than --quiet-s: last turn 2 only 5s ago (<20s)
+  [PASS] gate HELD when Ryan has spoken and no reply exists yet: user turn 3 awaiting a reply (60s old)
+  [PASS] gate HELD while an assistant turn has no speech_outcome (the robot is speaking): assistant turn 4 has no speech_outcome yet
+  [PASS] a voice row landing after the baseline is what discards a run: baseline 4, hits [(5, '2026-09-12T04:08:52.761Z', 'user', 'voice', 'x')]
+  [PASS] every run carries the overlap column; statistics are over clean runs only: 2 runs, 1 clean, first chunk p50 571.0 ms, run 2 overlapped by ['rdeadbeef@2026-09-12T04:00:00Z']
+[2026-09-12T04:08:52.768Z] gate drill: starting (quiet 600s since turn 1); baseline turn 1
+[2026-09-12T04:08:53.019Z] gate drill: wrapper pid 2294118, WORKER pid 2294121
+[2026-09-12T04:08:58.023Z] gate drill: VOICE ROW MID-RUN -- discarding this run
+[2026-09-12T04:08:58.023Z]     (2, '2026-09-12T04:08:57.768Z', 'user', 'voice', 'hey')
+[2026-09-12T04:08:58.023Z] gate drill: SIGTERM -> worker pid 2294121 (NOT the wrapper -)
+[2026-09-12T04:09:00.829Z] gate drill: worker 2294121 gone after 2.806s
+[2026-09-12T04:09:00.830Z] gate drill: DISCARDED: voice row 2
+  [PASS] a voice row mid-run discards the run and the child is killed BY ITS OWN PID: DISCARDED: voice row 2; worker pid 2294121 (wrapper 2294118) is gone: True
+
+CELL 3 IS BLOCKED AND WAS NOT RUN.
+
+  What it is:   perception on, one person standing in the camera's view and
+                speaking to nothing, so the detector sees a human and the
+                speech path sees only the harness (task 31 C.2).
+
+  Why blocked:  C.3's head-pose question. Body protocol v1 has no gaze frame
+                and the Pi's Coral tracker runs closed-loop, so the head pans
+                uncommanded and NOTHING IN THE BRAIN CAN MAKE IT HOLD STILL
+                (results 31 B.2.1; the gaze proposal, 'a hold shape'). "One
+                person in frame" therefore cannot be held for the length of a
+                cell, and the cell's own label would be unverifiable -- which
+                is the same reason cell 2's room is recorded as
+                "empty in whatever direction the head happens to be looking"
+                rather than as "an empty room".
+
+  And the other half, which is why this cell is the dangerous one: a person in
+  frame is what makes the tick publish `unknowns: 1`. The sink is off here, so
+  nothing reaches the live brain -- but the cell that most needs the sink off
+  is this one (results 31, "why the tick's store sink is OFF for every cell",
+  the 02:38Z loop).
+
+  To run it anyway, when the head-pose question has an answer and Ryan has
+  given the window: --cell 3 --run-cell-3-anyway
+
+  [PASS] cell 3 refuses without --run-cell-3-anyway: exit 3, and the block is printed with its reason
+  [PASS] the ~39 MB store snapshot leaves bench/ automatically: archive_snapshot -> /home/ryan/bench-archive/31/c2/<arm>/ with its sha256, and store-snapshot.ARCHIVED.txt left behind (CLAUDE.md's 5 MB rule)
+
+  15 of 15 checks passed
+  wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/self-check.json

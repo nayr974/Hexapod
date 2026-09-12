@@ -1,0 +1,112 @@
+# task 31 C.2 -- the runner's dry runs, 2026-09-12T04:08:08Z
+# Nothing below connected, submitted, spoke or measured anything.
+
+===== run_c2.py --cell 1 --dry-run =====
+# task 31 C.2 -- cell 1: perception off
+  room:        not applicable: the tick does not run in this cell
+  perception:  OFF (no tick runs)
+  speaks on:   bench19-speak  (never reachy; nothing is spoken out loud)
+  gate:        no run starts unless reachy is quiet 20s with no unwritten speech_outcome; a voice row mid-run discards the run
+  speak arm:   3 clean runs, first chunk + real-time ratio + the overlap column
+  turns arm:   E.1's ten harness turns on bench19-speak, TTFT and decode rate
+  against:     TTFT 0.424 s (results 28 E.3, aligned prefix, p50 over 7 clean of 10; E.1's own unaligned arm was 0.789 s (results 28, Part E.1/E.3))
+               decode 24.8 tok/s (results 28 C.3, a STANDALONE decode bench (24.941 / 24.882 / 24.660 tok/s), not an in-turn rate; the in-turn rate this arm produces is `tok_per_s_wall` off the decode_pacing row, which in results 28 E.1 ran 13.1-26.8 per turn)
+  gpu:         gx10-1 at 1 Hz across the whole cell (power, util)
+  raw:         /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off
+  per-cell json: /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/c2-cell1-perception-off.json
+
+  THE CHILD COMMANDS, exactly as they would be run:
+
+  1. the tick -- NOT STARTED: this cell is `perception off`, and the preflight refuses the cell if one is running.
+
+  2. the speaking instrument, once per run, retried under the gate:
+       /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/speak_trace28.py --cell remote-idle --busy-count 0 --no-busy --runs 1 --start-run 1 --via tts --session bench19-speak --spoken-session reachy --brain-log /home/ryan/.local/state/hexapod/log/brain.log --no-pi --out /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak
+
+  3. E.1's ten harness turns:
+       /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/10/mic_feed.py --inputs /home/ryan/Repos/Hexapod/bench/10/inputs.tsv --session bench19-speak --drive-speak 1 --turn-timeout 420 --driven-grace 3.0 --gap 8.0 --out /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns --label c2-cell1-perception-off
+
+  4. the arm's table:  /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/12/partE/arm_summary.py /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns --label c2-cell1-perception-off
+  5. the GPU sampler:  bash /home/ryan/Repos/Hexapod/bench/05/gpu_sample.sh 2820 /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/gpu.csv   (pid in gpu.pid.txt, stopped by it)
+
+  PREFLIGHT (read-only, nothing started):
+       arm=remote host=192.168.200.2 tts_trace=1 pacing=first_clause_hold
+       brain.service=active  ticks running=0
+       gate right now: OPEN -- quiet 39s since turn 4440
+
+  --dry-run: nothing was started, connected, written or measured.
+
+===== run_c2.py --cell 2 --dry-run =====
+# task 31 C.2 -- cell 2: perception on, room empty
+  room:        empty in whatever direction the head happens to be looking
+  perception:  ON, the deployed way, store sink OFF
+  speaks on:   bench19-speak  (never reachy; nothing is spoken out loud)
+  gate:        no run starts unless reachy is quiet 20s with no unwritten speech_outcome; a voice row mid-run discards the run
+  speak arm:   3 clean runs, first chunk + real-time ratio + the overlap column
+  turns arm:   E.1's ten harness turns on bench19-speak, TTFT and decode rate
+  against:     TTFT 0.424 s (results 28 E.3, aligned prefix, p50 over 7 clean of 10; E.1's own unaligned arm was 0.789 s (results 28, Part E.1/E.3))
+               decode 24.8 tok/s (results 28 C.3, a STANDALONE decode bench (24.941 / 24.882 / 24.660 tok/s), not an in-turn rate; the in-turn rate this arm produces is `tok_per_s_wall` off the decode_pacing row, which in results 28 E.1 ran 13.1-26.8 per turn)
+  gpu:         gx10-1 at 1 Hz across the whole cell (power, util)
+  raw:         /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty
+  per-cell json: /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/c2-cell2-perception-on-room-empty.json
+
+  THE CHILD COMMANDS, exactly as they would be run:
+
+  1. the tick -- ExecStart parsed from deploy/perception.service:
+       PERCEPTION_ALLOW_APP_RESTART=0
+       PERCEPTION_DECODER=nvimgcodec
+       PERCEPTION_DETECT_SIZE=540p
+       PERCEPTION_FACES_PATH=/run/user/1000/hexapod/faces-c2.json
+       PERCEPTION_FACE_RUNTIME=auto
+       PERCEPTION_LOG_LEVEL=INFO
+       PERCEPTION_MODEL_DIR=/home/ryan/models/hexapod/31
+       PERCEPTION_PULL_HZ=8
+       PERCEPTION_STAGES=full
+       PERCEPTION_STORE_SOCKET=''   <-- the store sink is OFF
+       /home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick
+       stdout+stderr -> /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/tick.log
+       stopped by the WORKER pid resolved from the uv wrapper, never $!
+
+  2. the speaking instrument, once per run, retried under the gate:
+       /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/28/gx10-1/partE2/speak_trace28.py --cell remote-idle --busy-count 0 --no-busy --runs 1 --start-run 1 --via tts --session bench19-speak --spoken-session reachy --brain-log /home/ryan/.local/state/hexapod/log/brain.log --no-pi --out /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak
+
+  3. E.1's ten harness turns:
+       /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/10/mic_feed.py --inputs /home/ryan/Repos/Hexapod/bench/10/inputs.tsv --session bench19-speak --drive-speak 1 --turn-timeout 420 --driven-grace 3.0 --gap 8.0 --out /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns --label c2-cell2-perception-on-room-empty
+
+  4. the arm's table:  /home/ryan/.local/bin/uv run python /home/ryan/Repos/Hexapod/bench/12/partE/arm_summary.py /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns --label c2-cell2-perception-on-room-empty
+  5. the GPU sampler:  bash /home/ryan/Repos/Hexapod/bench/05/gpu_sample.sh 2820 /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/gpu.csv   (pid in gpu.pid.txt, stopped by it)
+
+  PREFLIGHT (read-only, nothing started):
+       arm=remote host=192.168.200.2 tts_trace=1 pacing=first_clause_hold
+       brain.service=active  ticks running=0
+       gate right now: OPEN -- quiet 39s since turn 4440
+
+  --dry-run: nothing was started, connected, written or measured.
+
+===== run_c2.py --cell 3   (no --run-cell-3-anyway) =====
+
+CELL 3 IS BLOCKED AND WAS NOT RUN.
+
+  What it is:   perception on, one person standing in the camera's view and
+                speaking to nothing, so the detector sees a human and the
+                speech path sees only the harness (task 31 C.2).
+
+  Why blocked:  C.3's head-pose question. Body protocol v1 has no gaze frame
+                and the Pi's Coral tracker runs closed-loop, so the head pans
+                uncommanded and NOTHING IN THE BRAIN CAN MAKE IT HOLD STILL
+                (results 31 B.2.1; the gaze proposal, 'a hold shape'). "One
+                person in frame" therefore cannot be held for the length of a
+                cell, and the cell's own label would be unverifiable -- which
+                is the same reason cell 2's room is recorded as
+                "empty in whatever direction the head happens to be looking"
+                rather than as "an empty room".
+
+  And the other half, which is why this cell is the dangerous one: a person in
+  frame is what makes the tick publish `unknowns: 1`. The sink is off here, so
+  nothing reaches the live brain -- but the cell that most needs the sink off
+  is this one (results 31, "why the tick's store sink is OFF for every cell",
+  the 02:38Z loop).
+
+  To run it anyway, when the head-pose question has an answer and Ryan has
+  given the window: --cell 3 --run-cell-3-anyway
+
+exit 3

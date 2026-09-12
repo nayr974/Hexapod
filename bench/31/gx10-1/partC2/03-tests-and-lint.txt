@@ -1,0 +1,19 @@
+# task 31 C.2 runner -- tests and lint, 2026-09-12T04:07:54Z
+# Nothing under perception/, brain/ or deploy/ was changed by C.2; the runner is a
+# bench script and the suite is run because the brief asks for it, once, alone.
+
+$ pgrep -a pytest      # before
+(no output: nothing else was running the suite)
+
+$ make lint
+/home/ryan/.local/bin/uv run ruff check .
+All checks passed!
+
+$ make test
+3320 passed, 6 skipped, 1 xfailed, 163 warnings in 93.21s (0:01:33)
+
+$ uv run python -c 'import brain.app; import onnxruntime'   # the live tree, unchanged
+brain.app imported OK
+onnxruntime 1.29.0 ['AzureExecutionProvider', 'CPUExecutionProvider']
+brain.service active; uv run brain pid 2246722, its child 2246726, 51m uptime -- NOT restarted
+perception ticks running: 0

@@ -1,0 +1,81 @@
+{
+  "schema": "task31-c2-cells/1",
+  "at": "2026-09-12T04:09:00.830Z",
+  "checks": [
+    {
+      "check": "ExecStart is parsed from deploy/perception.service",
+      "pass": true,
+      "detail": "/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick"
+    },
+    {
+      "check": "PERCEPTION_STORE_SOCKET is empty in the tick's environment",
+      "pass": true,
+      "detail": "PERCEPTION_STORE_SOCKET='', FACES_PATH=/run/user/1000/hexapod/faces-c2.json, ALLOW_APP_RESTART=0"
+    },
+    {
+      "check": "every child command speaks on bench19-speak, never reachy",
+      "pass": true,
+      "detail": "6 commands checked; `reachy` appears only as --spoken-session, which the overlap classifier READS"
+    },
+    {
+      "check": "the worker pid is NOT the wrapper pid",
+      "pass": true,
+      "detail": "uv wrapper 2294105 (/home/ryan/.local/bin/uv run python /tmp/tmpjg0i...), worker 2294108 (/home/ryan/Repos/Hexapod/.venv/bin/python3 /tmp/tmpjg0iy17h/c2_selfcheck_child.py 1789186132.6827261)"
+    },
+    {
+      "check": "signalling the wrapper does not end the work",
+      "pass": true,
+      "detail": "the worker is still alive 2 s after the wrapper was signalled -- this is the forty minutes and the false report"
+    },
+    {
+      "check": "the worker is stopped by its own pid and waited on",
+      "pass": true,
+      "detail": "worker 2294108 gone after 3.808s (SIGTERM)"
+    },
+    {
+      "check": "gate OPEN when the robot has been quiet",
+      "pass": true,
+      "detail": "quiet 600s since turn 1"
+    },
+    {
+      "check": "gate HELD when the last turn is younger than --quiet-s",
+      "pass": true,
+      "detail": "last turn 2 only 5s ago (<20s)"
+    },
+    {
+      "check": "gate HELD when Ryan has spoken and no reply exists yet",
+      "pass": true,
+      "detail": "user turn 3 awaiting a reply (60s old)"
+    },
+    {
+      "check": "gate HELD while an assistant turn has no speech_outcome (the robot is speaking)",
+      "pass": true,
+      "detail": "assistant turn 4 has no speech_outcome yet"
+    },
+    {
+      "check": "a voice row landing after the baseline is what discards a run",
+      "pass": true,
+      "detail": "baseline 4, hits [(5, '2026-09-12T04:08:52.761Z', 'user', 'voice', 'x')]"
+    },
+    {
+      "check": "every run carries the overlap column; statistics are over clean runs only",
+      "pass": true,
+      "detail": "2 runs, 1 clean, first chunk p50 571.0 ms, run 2 overlapped by ['rdeadbeef@2026-09-12T04:00:00Z']"
+    },
+    {
+      "check": "a voice row mid-run discards the run and the child is killed BY ITS OWN PID",
+      "pass": true,
+      "detail": "DISCARDED: voice row 2; worker pid 2294121 (wrapper 2294118) is gone: True"
+    },
+    {
+      "check": "cell 3 refuses without --run-cell-3-anyway",
+      "pass": true,
+      "detail": "exit 3, and the block is printed with its reason"
+    },
+    {
+      "check": "the ~39 MB store snapshot leaves bench/ automatically",
+      "pass": true,
+      "detail": "archive_snapshot -> /home/ryan/bench-archive/31/c2/<arm>/ with its sha256, and store-snapshot.ARCHIVED.txt left behind (CLAUDE.md's 5 MB rule)"
+    }
+  ]
+}

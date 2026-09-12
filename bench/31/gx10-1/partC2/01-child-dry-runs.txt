@@ -1,0 +1,73 @@
+# task 31 C.2 -- the two child instruments' OWN dry runs, with this cell's exact
+# arguments, 2026-09-12T04:03:45Z. Neither connects, submits or speaks.
+
+===== bench/28/gx10-1/partE2/speak_trace28.py --dry-run (re-rooted by --out) =====
+# bench/28/gx10-1/partE2/speak_trace28.py  cell remote-idle  2026-09-12T04:03:45.687Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://192.168.200.2:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      False  count 0  (no probes: the engine is idle)
+             the probes are /robot TEXT turns and are never spoken
+  overlap:   /home/ryan/.local/state/hexapod/log/brain.log (read-only), spoken session reachy
+  pi:        not read
+  out:       bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0
+  text in:   /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt (read only; nothing is written under bench/19/)
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+  --dry-run: nothing was connected, submitted, read or written
+exit 0
+
+===== bench/10/mic_feed.py --dry-run (E.1's ten turns, on bench19-speak) =====
+THE TEN INPUTS
+  source: /home/ryan/Repos/Hexapod/bench/04/corpus/manifest.tsv
+  pick:   read from bench/10/inputs.tsv
+  filter: 2.0-6.0s, seed 20260906, count 10
+
+   #  id                      sec  wav   reference
+   1  5639-40744-0009       2.375  ok    MOTHER DEAR FATHER DO YOU HEAR ME
+   2  4970-29095-0034       5.810  ok    WHY SHOULD I RUST AND BE STUPID AND SIT IN INACTION 
+   3  6829-68769-0028       3.290  ok    HE IS SUPPOSED TO SIGN ALL THE CHECKS OF THE CONCERN
+   4  8455-210777-0029      3.085  ok    THINKING OF ALL THIS I WENT TO SLEEP
+   5  1580-141083-0008      4.305  ok    THE PROOF WAS IN THREE LONG SLIPS I HAD LEFT THEM AL
+   6  121-127105-0032       3.170  ok    YES BUT THAT'S JUST THE BEAUTY OF HER PASSION
+   7  8455-210777-0054      2.520  ok    THE LETTER RAN AS FOLLOWS
+   8  7021-85628-0005       5.015  ok    SEEING THAT I AM SO FINE I MAY AS WELL GO AND VISIT 
+   9  4446-2273-0001        4.660  ok    THEY ASKED HIM TO COME TO SEE THEM IN CHELSEA AND TH
+  10  1089-134686-0037      5.210  ok    IN THE SILENCE THEIR DARK FIRE KINDLED THE DUSK INTO
+
+  10 utterances, 39.44 s of speech, 10.0 s of trailing silence
+
+THE CONNECTION PLAN
+  url:            ws://127.0.0.1:18800/v1/realtime?session=bench19-speak&drive=1
+  auth:           Authorization: Bearer  (token found in ~/.config/hexapod/brain.env)
+  up-path:        PCM16 mono 16000 Hz, 80 ms chunks, real time
+  sockets:        one, all 10 utterances, silence between them
+  turn end:       1.00 s of silence (VAD hold is 0.35 s in service)
+  gap:            fixed 8.0 s
+  turn done when: a gateway turn_marks row with a run id lands in
+                  /home/ryan/.local/share/hexapod/hexapod.db (poll 0.25 s, bound 420 s)
+  store:          present
+
+WHAT THE GATEWAY WILL DO WITH drive=1
+  - session.py:_emit_final -> submit_turn: this socket's final becomes the turn
+  - driven.py:RunObserver begins on any user_message_ack for the session, so
+    the Pi's driven TTS socket speaks the reply whoever submitted it
+  - the same socket ALSO speaks the reply (it registers a hub client and
+    cuts the deltas), so the harness receives audio.start/PCM/audio.end
+    frames: the reply is synthesised TWICE per turn. See --close-at-final.
+
+OUTPUTS
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/feed.jsonl
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/run_ids.txt
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/inputs.tsv
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/store-snapshot.sqlite
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/chain.json
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/chain.txt
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/measure.md
+  bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns/summary.json
+exit 0
