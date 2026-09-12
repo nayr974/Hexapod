@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 23:56Z: the insistence rule closed on both paths (fccd96e); the restart go
+
+Closing the extraction-path gap found a second hole: insistence was
+session-scoped, so a model that ignored the refusal line and called
+`enrol_face("Rich")` itself on the refusal turn counted as the person's
+insistence and a provisional came from one human sentence. Fixed by
+reading the refusal row's `run_id` with the same comparison `_confirm`
+already makes (the rule that stopped `label: "anon"`), mutation-checked
+(the old session-only condition fails exactly the two new tests). A
+same-run refusal appends a clause to the same reason rather than
+becoming a third. Restart go on fccd96e, tree clean, no writer, no
+pytest; five landings go live: Part A's routes, D.2's tagging with its
+three-state record, D.3's engine-wide backoff, the reserved-name filter
+with insistence on both paths, and 5cf1d53's convergence fix on disk
+since 19:20Z. Then the three routes by PID, then B.1.
+
 ## 23:35Z: task 34 D.2, D.3 and the name filter landed (c82a38b); restart pending one fix
 
 All writers stopped, tree clean, eight commits pushed. D.2: the gateway
