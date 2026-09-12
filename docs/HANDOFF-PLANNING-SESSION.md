@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 23:35Z: task 34 D.2, D.3 and the name filter landed (c82a38b); restart pending one fix
+
+All writers stopped, tree clean, eight commits pushed. D.2: the gateway
+asks for `speaker_diarization` at every session open and rotation
+(`word_timestamps` omitted, byte for byte gx10-2's measured request),
+records per session asked-and-accepted, asked-and-refused or
+never-asked with a ledger row, reduces per-word tags by majority on
+word start with a tie or split binding nobody, mints the epoch itself;
+D.3: the STT retry backoff is held on the engine process-wide, not per
+session, because the 47 reopens at 22:17Z were 47 sessions (the test
+replays the measured 64 ms cadence: four dials, 43 suppressed). Two
+older tests that assumed the old ledger shape corrected. The composite
+binding key (`<epoch>:<speaker_N>`) is decided and not applied: six
+sites outside D.2's scope, lands with task 32's binder in one change
+before the first live binding; 0 rows and the epoch beside every tag
+keep it recoverable. The name filter's insistence path was reachable
+only through the model's own call, so route 2 dropped a real Rich
+silently; closing that first (refuse once through a system line the
+main turn speaks, accept the restatement), then the one restart naming
+the commit, the three-route check on the running process by PID, then
+B.1. CLAUDE.md's restart rule was written twice within minutes;
+gx10-1 kept one copy.
+
 ## 23:12Z: task 34 Part A built; the rules file's path would have 404'd
 
 The reverse-channel routes exist and the Pi's own parser (copied
