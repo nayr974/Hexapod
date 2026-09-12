@@ -60,6 +60,20 @@ camera-motion compensation needs the head's motion) and for "absent
 across two viewpoints" (rules 1). Until it exists, perception takes
 the head as fixed (the identity TF the plan names for Phase 4).
 
+## Holding the head (added 2026-09-12 03:47Z)
+
+Task 31 C.3 could not record a person sequence because the Pi's own
+face tracker panned the head across the room during the take, and
+nothing in the brain can command the head to hold still: `rest`
+suppresses sound-seeking turns and idle glances but not
+face-following, and parks no pose. So `gaze` needs one more shape, a
+hold: `{"type": "gaze", "hold": {"yaw_deg": 0.0, "pitch_deg": 0.0},
+"ttl_ms": 120000}` commands the body to hold a head pose and ignore
+its local tracker until the TTL lapses or a `gaze` with `target` or
+`hold: null` arrives. Without it no recorded sequence involving a
+person is reproducible, which makes this a Phase 5 requirement rather
+than a refinement.
+
 ## What does not change
 
 `tool_call` with `camera_look` stays an example in the contract, not a
