@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:45Z: two speakers separate; diarization-on is gx10-2's resting state
+
+gx10-2 (b0b1b2b): two-voice clips built from task 05's reference
+speakers (similarity 0.14, the scale's floor), both orders: two
+contiguous runs each, zero misattributed words, ids 1 and 2 positional
+(the nth voice to speak; swapping with the order), one final per
+utterance with per-word speaker, start, end, confidence and no
+transcript-level speaker; the change boundary exact on word `start`
+while a long final word's `end` runs into the silence, so the reduce
+rule keys on start; the easy case only (no overlap, clean file, two
+very different voices). Decision: diarization stays on in the STT
+unit, the first lasting change gx10-2 has carried across a task (+210
+MiB, no measurable latency cost; the way back is one line and 14 s
+deaf). The Pi's reconnect storm during the restarts (47 reopens in two
+bursts, every 64 ms, no backoff anywhere) adds D.3 to task 34: a
+gateway-side STT retry backoff and the three-state per-session
+diarization record; the Pi's own backoff is the Pi-side list's. The
+brain logs to `~/.local/state/hexapod/log/brain.log`, not the journal.
+
 ## 22:22Z: diarization live on the STT (task 34 D.1b)
 
 gx10-2 (4e9364e): `diar_streaming_sortformer_4spk-v2` pulled (140 MiB,
