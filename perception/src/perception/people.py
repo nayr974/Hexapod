@@ -98,8 +98,9 @@ EVENT_QUEUE_CAP = 500
 
 #: rules 7, "The four event types in ROOM.md" (`room_renderer.py:47`,
 #: `52-55`): at most 5, within a 60 s window. CARRY the set; the rendering is
-#: Part B.4's. `scene.lighting_change` has no producer on this slice (no
-#: lighting classifier runs) and is named here so the set is the rules file's.
+#: Part B.4's. `scene.lighting_change`'s producer is Part B.3's `room.Lighting`,
+#: which appends into this same queue so the four types share one cap and one
+#: window.
 ROOM_EVENT_TYPES = (
     "person.enter", "person.leave", "person.identity_resolved",
     "scene.lighting_change",
@@ -151,6 +152,13 @@ class PersonEntity:
     entered: bool = False
     enter_pending_since: float | None = None
     leave_pending_since: float | None = None
+    #: The last bbox this person was SEEN at, in decoded-frame pixels. Part
+    #: B.3 turns its centre into a bearing in the camera frame (`room.py`,
+    #: `IDENTITY_TF`) -- the only frame a bearing can honestly be named in
+    #: while body protocol v1 carries no head pose. Carried on the entity
+    #: rather than looked up on the track because the track dies and the
+    #: entity outlives it by `PERSON_LEAVE_HOLD_S`.
+    bbox: tuple[float, float, float, float] | None = None
 
     def in_view(self, now: float) -> bool:
         """rules 1, "In-view grace": 4.0 s since the last sighting still counts
@@ -168,6 +176,7 @@ class PersonEntity:
         self.status = track.status
         self.confidence = track.confidence
         self.attentive = track.attentive
+        self.bbox = tuple(track.bbox)        # B.3's bearing, in the frame itself
         self.leave_pending_since = None      # rules 5: a re-enter cancels the hold
 
     def as_dict(self, now: float) -> dict[str, Any]:
@@ -187,6 +196,7 @@ class PersonEntity:
             "present_duration_s": round(now - self.first_seen, 3),
             "in_view": self.in_view(now),
             "entered": self.entered,
+            "bbox": None if self.bbox is None else [round(v, 2) for v in self.bbox],
         }
 
 
@@ -573,6 +583,18 @@ class PersonsStage:
                 "dwell_s": round(wake.dwell_s, 3), "source": "perception"}
 
     # ---- what the tick and Part B.3 read ---------------------------------
+
+    @property
+    def now(self) -> float:
+        """The ONE monotonic reading this tick took, in `assign_stage`.
+
+        Part B.3's writer stamps `state.room_now.ts` with the WALL clock and
+        has to convert this stage's monotonic timestamps into it. That
+        conversion is only exact against the same reading the stages used --
+        the same trap `assign_stage`'s own comment records, one seam further
+        out -- so the reading is published rather than re-taken.
+        """
+        return self._now
 
     def stages(self) -> list[Any]:
         return [self.assign_stage, self.update_stage]

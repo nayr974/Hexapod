@@ -37,13 +37,18 @@ calls as JSON lines ... Perception is the only planned client"), which
 wire format is four JSON lines and perception must stay able to run in its own
 venv on its own box (Part C.4's second arm).
 
-**The brain on this box is not serving that socket today.** `/health.store_socket`
-is null because `BRAIN_STORE_SOCKET` defaults to `/run/hexapod/store.sock` and
-that directory does not exist, and `deploy/brain.service` says so explicitly
-("No /run/hexapod ... perception is a later slice"). So the default sink falls
-back to the log with a warning and the loop runs; wiring the socket is a brain
-unit change and is recorded as blocked rather than done here, because the brain
-is live and a restart of it is out of scope for this part.
+**The socket is live since 2026-09-11 23:56Z** (Part A.4's authorised
+`deploy/brain.service` edit: `RuntimeDirectory=hexapod`, so the socket lands
+under `$XDG_RUNTIME_DIR` at `/run/user/1000/hexapod/store.sock` and
+`BRAIN_STORE_SOCKET` in `deploy/brain.env.example` points at it). The code
+default below stays the path `docs/contracts/store.md` names; the deployed unit
+sets `PERCEPTION_STORE_SOCKET` to the runtime-directory path. A socket that is
+absent still costs nothing: the sink falls back to the log with a warning and
+the loop runs.
+
+Part B.3 adds the keyed leg beside the append one -- `StoreSocketLedger.set`,
+which writes `state.room_now` (writer `perception.room`) and the `entities`
+rows over the same one connection.
 """
 
 from __future__ import annotations
@@ -178,7 +183,7 @@ class Stage(Protocol):
 
 
 class LedgerSink(Protocol):
-    def append(self, value: dict[str, Any]) -> None: ...
+    def append(self, value: dict[str, Any], *, writer: str = ...) -> None: ...
 
 
 class LogLedger:
@@ -186,11 +191,23 @@ class LogLedger:
 
     def __init__(self, why: str = "") -> None:
         self.rows: list[dict[str, Any]] = []
+        self.sets: list[tuple[str, str, dict[str, Any]]] = []
         self.why = why
 
-    def append(self, value: dict[str, Any]) -> None:
+    def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
         self.rows.append(value)
-        log.info("ledger[perception] %s", json.dumps(value, default=str))
+        log.info("ledger[perception] writer=%s %s", writer, json.dumps(value, default=str))
+
+    def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
+        """The keyed leg, for Part B.3's `state.room_now` and `entities` rows.
+
+        Kept on the log fallback as well as on the socket so a box with no
+        store still runs the whole room model and can be measured -- the rows
+        are simply visible instead of durable.
+        """
+        self.sets.append((table, key, value))
+        log.info("state[%s/%s] writer=%s %s", table, key, writer,
+                 json.dumps(value, default=str))
 
 
 class StoreSocketLedger:
@@ -229,37 +246,71 @@ class StoreSocketLedger:
                 pass
         self._file = self._sock = None
 
-    def append(self, value: dict[str, Any]) -> None:
+    def _write_call(self, method: str, args: dict[str, Any], *, what: str) -> None:
+        """One write call, retried once on a socket that went away.
+
+        The retry is the whole reason a `_call` and a `_write_call` are two
+        methods: a read (`query`) must raise so `StoreIdleProbe` never guesses,
+        and a write must cost a row and never a tick -- Part A's rule, kept as
+        Part B.3 adds `set` beside `append`.
+        """
         for attempt in (1, 2):
             try:
-                if self._sock is None:
-                    self._connect()
-                self._next_id += 1
-                request = {
-                    "id": self._next_id,
-                    "method": "append",
-                    "args": {
-                        "table": "ledger",
-                        "value": {"source": LEDGER_SOURCE, "json": value},
-                        "writer": WRITER,
-                    },
-                }
-                self._file.write(json.dumps(request).encode("utf-8") + b"\n")
-                self._file.flush()
-                line = self._file.readline()
-                if not line:
-                    raise OSError("store socket closed mid-call")
-                reply = json.loads(line)
-                if not reply.get("ok"):
-                    err = reply.get("error") or {}
-                    raise OSError(f"{err.get('type')}: {err.get('message')}")
+                self._call(method, args)
                 return
             except (OSError, ValueError) as exc:
                 self._close()
                 if attempt == 2:
                     self.failures += 1
-                    log.warning("ledger[perception] socket write failed: %s; row: %s",
-                                exc, json.dumps(value, default=str))
+                    log.warning("store[perception] %s failed: %s; %s",
+                                method, exc, what)
+
+    def _call(self, method: str, args: dict[str, Any]) -> Any:
+        """One request, one reply. Raises on anything that is not `ok`."""
+        if self._sock is None:
+            self._connect()
+        self._next_id += 1
+        request = {"id": self._next_id, "method": method, "args": args}
+        self._file.write(json.dumps(request).encode("utf-8") + b"\n")
+        self._file.flush()
+        line = self._file.readline()
+        if not line:
+            raise OSError("store socket closed mid-call")
+        reply = json.loads(line)
+        if not reply.get("ok"):
+            err = reply.get("error") or {}
+            raise OSError(f"{err.get('type')}: {err.get('message')}")
+        return reply.get("result")
+
+    def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
+        """One `ledger` row, `source = "perception"`.
+
+        `writer` defaults to the tick's own name and is overridden by the room
+        writer for its event and wake rows: `docs/contracts/store.md` says
+        "`writer` is the process or module name", and `perception.room` and
+        `perception.tick` are two modules sharing one connection.
+        """
+        self._write_call(
+            "append",
+            {"table": "ledger",
+             "value": {"source": LEDGER_SOURCE, "json": value},
+             "writer": writer},
+            what=f"row: {json.dumps(value, default=str)}",
+        )
+
+    def set(self, table: str, key: str, value: dict, *, writer: str) -> None:
+        """`Store.set` over the socket -- the keyed leg Part B.3 writes
+        `state.room_now` and the `entities` rows through.
+
+        `writer` is the caller's, not this class's: `docs/contracts/store.md`
+        names `perception.room` as `state.room_now`'s writer while the tick's
+        own ledger rows are `perception.tick`, and one connection carries both.
+        """
+        self._write_call(
+            "set",
+            {"table": table, "key": key, "value": value, "writer": writer},
+            what=f"{table}[{key}]",
+        )
 
     def close(self) -> None:
         """Let go of the socket. An asyncio `StoreServer` cannot finish
@@ -270,22 +321,20 @@ class StoreSocketLedger:
     def query(self, table: str, where: dict | None = None,
               order: str | None = None, limit: int | None = None) -> list[dict]:
         """The read leg, for `StoreIdleProbe`. Raises on failure, never guesses."""
-        if self._sock is None:
-            self._connect()
-        self._next_id += 1
-        request = {"id": self._next_id, "method": "query",
-                   "args": {"table": table, "where": where, "order": order, "limit": limit}}
-        self._file.write(json.dumps(request).encode("utf-8") + b"\n")
-        self._file.flush()
-        line = self._file.readline()
-        if not line:
+        try:
+            return self._call("query", {"table": table, "where": where,
+                                        "order": order, "limit": limit}) or []
+        except (OSError, ValueError):
             self._close()
-            raise OSError("store socket closed mid-call")
-        reply = json.loads(line)
-        if not reply.get("ok"):
-            err = reply.get("error") or {}
-            raise OSError(f"{err.get('type')}: {err.get('message')}")
-        return reply.get("result") or []
+            raise
+
+    def get(self, table: str, key: str) -> dict | None:
+        """The keyed read, for a round-trip check. Raises like `query` does."""
+        try:
+            return self._call("get", {"table": table, "key": key})
+        except (OSError, ValueError):
+            self._close()
+            raise
 
 
 def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:

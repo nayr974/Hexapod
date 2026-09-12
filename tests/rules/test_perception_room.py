@@ -1,0 +1,690 @@
+"""Task 31 Part B.3: the room model's writes, against `docs/rules/perception.md`
+sections 1, 5, 6, 7 and 13, caveats 8 and 15, and `docs/contracts/store.md`.
+
+OFFLINE AND MODEL-FREE like B.1's and B.2's -- no ONNX, no GPU, no camera. The
+one test that opens a socket opens the BRAIN's own `StoreServer` over a
+`tmp_path` database, because the only way to prove perception and the brain
+agree on the wire is to run both ends.
+
+THE SIX THINGS THESE TESTS EXIST TO PIN:
+
+  1. **The brain reads what we write.** The payload is handed to the brain's
+     OWN readers -- `brain.turn.gates.presence_decision`, `n_present_from`,
+     `gaze_on_robot`, `brain.context.blocks.render_room`,
+     `brain.mind_loop.residents.present_now`, `mind.vitals.read_room_sense` --
+     and the assertions are on what they decide, not on the keys.
+  2. **`ts` is the wall clock and never the frame clock** (rules 13's trap).
+     The proof is behavioural: a camera that freezes for ten minutes must not
+     make the floor gate fall back to the solo bypass.
+  3. **`camera_ok` is false for a FROZEN camera too** (caveat 8), and
+     `room_now` says which of ok/frozen/dark/error it is.
+  4. Section 6's tri-state lands in `entities.confidence`, and `uncertain`
+     reads as not-absent.
+  5. The cadence: on change, and at least every 5 s, and NOT at 8 Hz.
+  6. Lighting: two consecutive ticks to move the class, 45 s between events,
+     and the event joins the same four-type five-in-sixty-seconds queue.
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+import pytest
+from perception.align import Pose
+from perception.detect_faces import Detection
+from perception.faces_stage import Face, FrameFaces
+from perception.ingest_head import FrameSlot
+from perception.people import (
+    IDENTITY_LINGER_S,
+    PERSON_ENTER_STABLE_S,
+    ROOM_EVENT_MAX,
+    ROOM_EVENT_TYPES,
+    ROOM_EVENT_WINDOW_S,
+    PersonsStage,
+)
+from perception.persistence import PERSON_TTL_S
+from perception.persons import ANON_WAKE_DWELL_S
+from perception.pixel_scale import DECODED_W
+from perception.room import (
+    ABSENT_CONFIDENCE,
+    HEARTBEAT_S,
+    IDENTITY_TF,
+    LIGHT_BRIGHT,
+    LIGHT_DIM,
+    LIGHT_DIM_MAX,
+    LIGHT_NORMAL,
+    LIGHT_NORMAL_MAX,
+    LIGHT_STABLE_TICKS,
+    LIGHTING_EVENT_EVERY_S,
+    ROOM_STATE_KEY,
+    UNCERTAIN_CONFIDENCE,
+    WRITER,
+    LedgerWakeSink,
+    Lighting,
+    RoomStage,
+    bearing_rad,
+    frame_luma,
+    luma_class,
+)
+from perception.tick import LogLedger, StoreSocketLedger
+
+TICK = 0.125  # 8 Hz, Part A's pull rate
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def unit(*values: float) -> np.ndarray:
+    v = np.asarray(values, dtype=np.float32)
+    return v / float(np.linalg.norm(v))
+
+
+A = unit(1, 0, 0, 0, 0, 0, 0, 0)
+B = unit(0, 1, 0, 0, 0, 0, 0, 0)
+
+
+class _Match:
+    def __init__(self, label: str, score: float) -> None:
+        self.label, self.key, self.score = label, label, score
+        self.best, self.n_compared = score, 1
+
+
+def face(x: float = 860.0, y: float = 440.0, s: float = 200.0, *,
+         emb=None, label: str | None = None, cos: float = 0.0,
+         yaw: float = 0.1) -> Face:
+    det = Detection(
+        bbox=(x, y, x + s, y + s), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=yaw, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    return Face(detection=det, embedding=emb,
+                match=_Match(label, cos) if label else None)
+
+
+class _StubFaces:
+    """A `FaceStage` seen through the three attributes B.2 and B.3 read."""
+
+    def __init__(self) -> None:
+        self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
+        self.frame = None
+
+    def see(self, faces, camera: str = "ok") -> None:
+        self.last = FrameFaces(fresh=True, camera=camera, age_s=0.0,
+                               faces=list(faces), frame_wh=(1920, 1080))
+
+    def blind(self, camera: str, age: float) -> None:
+        self.last = FrameFaces(fresh=False, camera=camera, age_s=age,
+                               frame_wh=(1920, 1080))
+        self.frame = None
+
+
+def slot(camera: str = "ok", *, age: float = 0.0, dark: float = 0.0,
+         frozen: float = 0.0) -> FrameSlot:
+    return FrameSlot(frame=None, fresh=(camera == "ok"), age_s=age, camera=camera,
+                     camera_ok=(camera == "ok"), dark_s=dark, frozen_s=frozen)
+
+
+class Rig:
+    """One tick's worth of B.2 + B.3, with both clocks under the test's hand."""
+
+    def __init__(self, *, store=None, entities: bool = True) -> None:
+        self.mono = [1000.0]
+        self.wall = [1_800_000_000.0]
+        self.faces = _StubFaces()
+        self.persons = PersonsStage(self.faces, clock=lambda: self.mono[0])
+        self.store = store if store is not None else LogLedger("test")
+        self.room = RoomStage(self.persons, faces=self.faces, store=self.store,
+                              wall=lambda: self.wall[0], entities=entities)
+
+    def tick(self, faces=(), *, camera: str = "ok", dt: float = TICK,
+             luma: float | None = None, dark: float = 0.0,
+             frozen: float = 0.0) -> None:
+        if camera == "ok":
+            self.faces.see(faces)
+            self.faces.frame = None if luma is None else _grey(luma)
+        else:
+            self.faces.blind(camera, frozen or dark)
+        self.persons.assign_stage(None)
+        self.persons.update_stage(None)
+        self.room(slot(camera, age=frozen or dark, dark=dark, frozen=frozen))
+        self.mono[0] += dt
+        self.wall[0] += dt
+
+    def run(self, seconds: float, faces=(), **kw) -> None:
+        end = self.mono[0] + seconds
+        while self.mono[0] < end:
+            self.tick(faces() if callable(faces) else faces, **kw)
+
+    @property
+    def payload(self):
+        return self.room.last_payload
+
+
+def _grey(value: float):
+    return np.full((64, 64, 3), int(round(value * 255)), dtype=np.uint8)
+
+
+def _writes(store: LogLedger, table: str) -> list:
+    return [(k, v) for t, k, v in store.sets if t == table]
+
+
+# =====================================================================
+# 1. THE BRAIN READS WHAT WE WRITE
+# =====================================================================
+
+
+def test_the_row_is_the_shape_the_contract_froze_and_people_is_an_int():
+    """`store.md`, `state.room_now`: seven keys, `people` an **integer**.
+
+    Not a style point. `brain/src/brain/context/blocks.py:254-255` is
+    `int(value) if isinstance(value, (int, float))` and returns **0** for a
+    list -- so a roster written into `people` renders the room as empty while
+    four people stand in it. The roster gets its own key.
+    """
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    row = rig.payload
+    for key in ("ts", "camera_ok", "people", "unknowns"):
+        assert key in row, key
+    assert isinstance(row["people"], int) and not isinstance(row["people"], bool)
+    assert isinstance(row["unknowns"], int)
+    assert row["people"] == 0 and row["unknowns"] == 1        # no gallery: a stranger
+    assert row["n_present"] == row["people"] + row["unknowns"]
+    assert isinstance(row["roster"], list) and len(row["roster"]) == 1
+    assert row["writer"] == WRITER == "perception.room"
+    # ISO 8601, UTC, milliseconds (`store.md`, "All timestamps are ...").
+    assert row["ts"].endswith("Z") and row["ts"][10] == "T" and row["ts"][19] == "."
+
+
+def test_the_brains_own_gate_reads_our_row_and_decides_present():
+    """The whole point of the slice: `n_present` with a fresh timestamp.
+
+    Read back through `brain.turn.gates`, which is the module that decides
+    whether the robot answers -- not through a re-implementation of it.
+    """
+    from brain.turn import gates
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    row, wall = rig.payload, rig.wall[0]
+
+    respond, why = gates.presence_decision(row, wall, fresh_s=60.0)
+    assert (respond, why) == (True, "present")
+    assert gates.n_present_from(row, wall, fresh_s=gates.FLOOR_N_PRESENT_FRESH_S) == 1
+    # The empty room is the one state the gate is allowed to drop on.
+    rig.run(PERSON_TTL_S + 20.0)
+    assert gates.presence_decision(rig.payload, rig.wall[0], fresh_s=60.0) == (
+        False, "nobody-visible")
+
+
+def test_the_brains_room_block_renders_our_row_and_our_entities():
+    """`brain.context.blocks.render_room` over the `state` row AND the
+    `entities` rows, which is how the roster reaches the model
+    (`store.md`: "the roster the `Room model` block renders comes from
+    `entities`")."""
+    from brain.context import blocks
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rows = [{"key": k, **v} for k, v in _writes(rig.store, "entities")]
+    text = blocks.render_room(rig.payload, rows, now=rig.wall[0])
+    assert "Blind" not in text
+    assert "1 person" in text
+    assert any(r["key"].startswith("anon:") for r in rows)
+    # No `x`/`y` is written, so the block renders no position rather than a
+    # fabricated map-frame one.
+    assert " m ahead" not in text and " m to the" not in text
+
+
+def test_the_minds_presence_and_room_sense_read_the_same_row():
+    """`brain/src/brain/mind_loop/residents.py:122-140` and
+    `mind/src/mind/vitals.py:165-185`. `read_room_sense` is the reason `ts` is
+    the wall clock: it calls a stale `ts` "the room daemon is dead"."""
+    from brain.mind_loop import residents
+
+    from mind import vitals
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+
+    class _Store:
+        def get(self, table, key):
+            assert (table, key) == ("state", ROOM_STATE_KEY)
+            return {"json": rig.payload}
+
+    presence = residents.present_now(_Store(), rig.wall[0])
+    assert presence.present is True and presence.unknowns == 1
+    sense = vitals.read_room_sense(rig.payload, rig.wall[0], rig.wall[0])
+    assert sense.status != "bad"
+    sight = vitals.read_sight(rig.payload, rig.wall[0], effective_on=True,
+                              anchor_ts=None, dark_since=None)
+    assert sight.status == "ok"
+
+
+# =====================================================================
+# 2. WHICH CLOCK STAMPS `ts` -- rules 13's trap
+# =====================================================================
+
+
+def test_ts_is_the_wall_clock_and_keeps_ticking_through_a_dead_camera():
+    """rules 13: "`snapshot()["now"]` is the **frame** clock and freezes when
+    the camera dies". That clock is NOT what stamps this row."""
+    from brain.turn import gates
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(600.0, camera="dark", dark=600.0)          # ten minutes blind
+
+    row, wall = rig.payload, rig.wall[0]
+    assert (wall - gates._epoch(row["ts"])) < 1.0      # fresh, not ten minutes old
+    assert row["camera_ok"] is False
+    assert row["camera_dark_s"] == pytest.approx(600.0, abs=1.0)
+    # Fresh row + camera_ok false: the gate fails open naming the blindness,
+    # which is the honest answer. A frozen `ts` would have said "daemon-stale".
+    assert gates.presence_decision(row, wall, fresh_s=60.0) == (True, "camera-dark")
+
+
+def test_a_frozen_ts_would_have_handed_the_floor_gate_the_solo_bypass():
+    """Why the decision matters, stated as the failure it avoids.
+
+    `gates.n_present_from` returns **1** -- the solo bypass, "respond to
+    everything" -- for any row older than 90 s. With the frame clock on `ts`, a
+    camera that dies with people in the room hands the floor gate a lie with
+    the same shape as an empty house. With the wall clock it hands it the
+    room's real, decaying occupancy instead.
+    """
+    from brain.turn import gates
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A), face(x=200, emb=B)])
+    assert rig.payload["n_present"] == 2
+    last_frame_ts = rig.payload["ts"]          # the last tick with a fresh frame
+
+    rig.run(100.0, camera="frozen", frozen=100.0)
+    wall = rig.wall[0]
+    assert gates.FLOOR_N_PRESENT_FRESH_S == 90.0 < 100.0
+
+    # What we write: a live row and an honest, decayed count.
+    assert gates.n_present_from(rig.payload, wall,
+                                fresh_s=gates.FLOOR_N_PRESENT_FRESH_S) == 0
+    # What a frame-clocked `ts` would have written: the SAME room, stamped when
+    # the camera last produced a frame -- past the window, so the gate stops
+    # reading the row at all and takes the solo bypass instead.
+    frame_clocked = {**rig.payload, "ts": last_frame_ts}
+    assert gates.n_present_from(frame_clocked, wall,
+                                fresh_s=gates.FLOOR_N_PRESENT_FRESH_S) == 1
+
+
+# =====================================================================
+# 3. CAVEAT 8: `camera_ok` IS FALSE FOR A FROZEN CAMERA TOO
+# =====================================================================
+
+
+@pytest.mark.parametrize("camera", ["frozen", "dark", "error"])
+def test_camera_ok_is_false_for_every_blind_state_and_the_row_says_which(camera):
+    """caveat 8: "a camera that freezes on one frame keeps everyone present
+    until the fetch errors", because RRRobot's `camera_ok` counted fetch
+    failures only. Here `camera_ok` is `CameraHealth.state == ok`, and
+    `room_now.camera` names the fault so nobody has to infer it."""
+    from brain.context import blocks
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.tick(camera=camera, frozen=20.0)
+    row = rig.payload
+    assert row["camera_ok"] is False
+    assert row["camera"] == camera
+    assert "Blind: the camera is not ok" in blocks.render_room(row, [], now=rig.wall[0])
+
+
+def test_a_frozen_camera_empties_the_room_in_the_row_as_a_dark_one_does():
+    """The same assertion B.2 makes on the model, made on the WRITTEN row."""
+    out = {}
+    for camera in ("frozen", "dark"):
+        rig = Rig()
+        rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+        rig.run(PERSON_TTL_S + 20.0, camera=camera, frozen=60.0, dark=60.0)
+        out[camera] = (rig.payload["n_present"], rig.payload["camera_ok"])
+    assert out["frozen"] == out["dark"] == (0, False)
+
+
+# =====================================================================
+# 4. SECTION 6'S TRI-STATE IN `entities.confidence`
+# =====================================================================
+
+
+def test_a_present_person_writes_an_entity_row_with_last_seen_and_confidence():
+    """The brief: "`entities` rows for people with `last_seen` and
+    `confidence`". `kind` and `source` are the contract's enums."""
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rows = dict(_writes(rig.store, "entities"))
+    assert len(rows) == 1
+    key, row = next(iter(rows.items()))
+    assert key.startswith("anon:")                 # rules 5's keying
+    assert row["kind"] == "person" and row["source"] == "head"
+    assert row["label"] is None                    # a stranger has no label
+    assert row["last_seen"].endswith("Z")
+    assert row["confidence"] > 0.6                 # seen this tick
+    assert row["frame"] == IDENTITY_TF and "yaw" in row
+    assert not {"x", "y", "z"} & set(row)          # no map-frame pose is invented
+
+
+def test_uncertain_is_not_absent_and_sits_below_the_unsure_bar():
+    """rules 6: `uncertain` = "confirmed within 600 s AND some unresolved track
+    is in frame"; "Consumers ... must treat `uncertain` as not-absent"."""
+    rig = Rig()
+    # A known person, then only a stranger in frame: the name lingers.
+    rig.run(3.0, [face(emb=A, label="ryan", cos=0.8)])
+    for track in rig.persons.tracker.live():
+        track.status, track.label, track.confidence = "known", "ryan", 0.8
+    rig.tick([face(emb=A, label="ryan", cos=0.8)])
+    rig.run(10.0, [face(x=200, emb=B)])            # a different, unnamed face
+
+    states = rig.payload["identity_states"]
+    assert states.get("ryan") == "uncertain"
+    rows = dict(_writes(rig.store, "entities"))
+    row = rows["id:ryan"]
+    assert row["confidence"] == UNCERTAIN_CONFIDENCE == 0.5
+    assert 0.0 < row["confidence"] < 0.6           # not absent, and flagged unsure
+    assert UNCERTAIN_CONFIDENCE > ABSENT_CONFIDENCE
+
+
+def test_a_departure_writes_the_row_once_more_at_zero():
+    """`entities` is keyed and the contract has no delete, so "gone" is said in
+    the columns that exist: confidence 0.0 on the last `last_seen`."""
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    key = next(iter(dict(_writes(rig.store, "entities"))))
+    rig.run(PERSON_TTL_S + 20.0)
+    final = [v for k, v in _writes(rig.store, "entities") if k == key][-1]
+    assert final["confidence"] == ABSENT_CONFIDENCE == 0.0
+    assert final["last_seen"].endswith("Z")
+
+
+def test_identity_linger_is_six_hundred_seconds_and_bounds_the_uncertain_row():
+    assert IDENTITY_LINGER_S == 600.0
+
+
+# =====================================================================
+# 5. THE CADENCE
+# =====================================================================
+
+
+def test_a_change_is_written_at_once_and_an_unchanged_room_every_five_seconds():
+    """The brief: "every tick that changes it and at least every 5 s
+    regardless" -- and NOT at the 8 Hz pull rate, which would be 8 writes a
+    second into the live brain plus a markdown re-render twice a second."""
+    assert HEARTBEAT_S == 5.0
+    rig = Rig(entities=False)
+    rig.tick([face(emb=A)])
+    assert rig.room.counters.state_writes == 1          # the first tick writes
+
+    # Settle: the enter hold, the status entry and the 60 s event window all
+    # move the row on their own, and each of them SHOULD.
+    rig.run(70.0, [face(emb=A)])
+    ticks, writes = rig.room.counters.ticks, rig.room.counters.state_writes
+    assert writes < ticks / 20                          # nowhere near 8 Hz
+
+    # step to the tick just after a write, so the heartbeat's phase is known
+    mark = rig.room.counters.state_writes
+    while rig.room.counters.state_writes == mark:
+        rig.tick([face(emb=A)])
+
+    before = rig.room.counters.state_writes
+    rig.run(HEARTBEAT_S - 2 * TICK, [face(emb=A)])      # nothing decision-bearing moves
+    assert rig.room.counters.state_writes == before     # ... so nothing is written
+    assert rig.room.counters.state_skipped > 20
+
+    rig.run(3 * TICK, [face(emb=A)])
+    assert rig.room.counters.state_writes == before + 1
+    assert rig.room.counters.heartbeats >= 1
+
+
+def test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz():
+    """The event list is part of the write signature, and an event stays in the
+    row for 60 s. Its `at` is stamped ONCE: re-deriving the wall-clock ISO from
+    the monotonic stamp every tick would flip its last millisecond on clock
+    drift and write `room_now` at the full pull rate for a whole minute."""
+    rig = Rig(entities=False)
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])          # emits person.enter
+    assert rig.payload["events"] and rig.payload["events"][0]["at"].endswith("Z")
+    stamp = rig.payload["events"][0]["at"]
+
+    mark = rig.room.counters.state_writes
+    while rig.room.counters.state_writes == mark:
+        rig.tick([face(emb=A)])
+    before = rig.room.counters.state_writes
+    rig.run(HEARTBEAT_S - 2 * TICK, [face(emb=A)])
+    assert rig.room.counters.state_writes == before
+    assert rig.payload["events"][0]["at"] == stamp
+    assert len(rig.room._event_ts) == len(rig.payload["events"])   # pruned, not grown
+
+
+def test_an_occupancy_change_does_not_wait_for_the_heartbeat():
+    rig = Rig(entities=False)
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    before = rig.room.counters.state_writes
+    at = rig.mono[0]
+    rig.tick([face(emb=A), face(x=200, emb=B)])         # a second person arrives
+    assert rig.room.counters.state_writes == before + 1
+    assert (rig.mono[0] - at) < HEARTBEAT_S
+
+
+def test_a_store_that_refuses_costs_a_row_and_never_a_tick():
+    """Part A's rule, kept: "A socket that is absent or has gone away never
+    costs the loop a tick"."""
+    class _Angry:
+        def set(self, *a, **k):
+            raise OSError("gone")
+
+        def append(self, value):
+            raise OSError("gone")
+
+    rig = Rig(store=_Angry())
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    assert rig.room.counters.ticks > 20
+    assert rig.room.counters.write_failures > 0
+    assert rig.payload["n_present"] == 1                # the model is unharmed
+
+
+# =====================================================================
+# 6. THE WAKES -- recorded, and recorded as undelivered
+# =====================================================================
+
+
+def test_one_wake_per_anonymous_person_at_twenty_seconds_reaches_the_sink():
+    """rules 5, "One wake per person": `dwell_s >= 20 s` and `not
+    wake_fired`. B.2 decides it; B.3 drains `take_wakes()` exactly once."""
+    assert ANON_WAKE_DWELL_S == 20.0
+    rig = Rig(entities=False)
+    rig.run(ANON_WAKE_DWELL_S + 5.0, [face(emb=A)])
+    wakes = [r for r in rig.store.rows if r.get("event") == "wake"]
+    assert len(wakes) == 1
+    assert wakes[0]["kind"].endswith(":dwell") and wakes[0]["kind"].startswith("unknown:")
+    assert wakes[0]["dwell_s"] >= ANON_WAKE_DWELL_S
+    assert rig.room.counters.wakes == 1
+    # and it keeps being one for the rest of the visit
+    rig.run(30.0, [face(emb=A)])
+    assert rig.room.counters.wakes == 1
+
+
+def test_a_wake_is_recorded_as_undelivered_because_there_is_no_transport():
+    """The blocked item, pinned so it cannot be quietly forgotten: this brain
+    has no wake path a second process can take (no HTTP wake route; the store
+    socket's `METHODS` are get/set/append/query; the mind's wakes are in-process
+    `engine.submit`). The row says so."""
+    from brain.store.server import METHODS
+
+    assert set(METHODS) == {"get", "set", "append", "query"}
+    rig = Rig(entities=False)
+    rig.run(ANON_WAKE_DWELL_S + 5.0, [face(emb=A)])
+    row = next(r for r in rig.store.rows if r.get("event") == "wake")
+    assert row["delivered"] is False and row["why_not"]
+    assert rig.room.counters.wakes_delivered == 0
+    assert isinstance(rig.room.wakes, LedgerWakeSink)
+
+
+# =====================================================================
+# 7. LIGHTING (rules 1, last row)
+# =====================================================================
+
+
+def test_the_three_classes_are_the_rules_files_boundaries():
+    assert (LIGHT_DIM_MAX, LIGHT_NORMAL_MAX) == (0.30, 0.65)
+    assert luma_class(0.29) == LIGHT_DIM
+    assert luma_class(0.30) == LIGHT_NORMAL and luma_class(0.64) == LIGHT_NORMAL
+    assert luma_class(0.65) == LIGHT_BRIGHT
+    assert frame_luma(None) is None
+    assert frame_luma(_grey(0.5)) == pytest.approx(0.5, abs=0.01)
+
+
+def test_a_class_change_needs_two_consecutive_ticks():
+    """rules 1: "class changes after 2 consecutive ticks" -- "kills the
+    dim<->normal flicker spam"."""
+    assert LIGHT_STABLE_TICKS == 2
+    light = Lighting()
+    assert light.observe(0.5, 0.0) is None and light.klass == LIGHT_NORMAL
+    assert light.observe(0.1, 1.0) is None                  # one dim tick: not yet
+    assert light.observe(0.5, 2.0) is None and light.klass == LIGHT_NORMAL
+    assert light.observe(0.1, 3.0) is None
+    assert light.observe(0.1, 4.0) == (LIGHT_NORMAL, LIGHT_DIM)
+    assert light.klass == LIGHT_DIM
+
+
+def test_the_lighting_event_is_throttled_to_one_per_forty_five_seconds():
+    """rules 1: "`scene.lighting_change` emitted at most every 45 s". The class
+    still moves -- only the event is withheld."""
+    assert LIGHTING_EVENT_EVERY_S == 45.0
+    light = Lighting()
+    light.observe(0.5, 0.0)
+    for i in range(2):
+        light.observe(0.1, 1.0 + i)
+    assert light.klass == LIGHT_DIM and light.events == 1
+    for i in range(2):
+        assert light.observe(0.9, 10.0 + i) is None          # inside the 45 s
+    assert light.klass == LIGHT_BRIGHT and light.changes == 2 and light.events == 1
+    for i in range(2):
+        out = light.observe(0.5, 60.0 + i)
+    assert out == (LIGHT_BRIGHT, LIGHT_NORMAL) and light.events == 2
+
+
+def test_the_lighting_event_joins_the_four_type_queue_with_its_cap():
+    """rules 7: the four ROOM.md types, at most 5, within 60 s.
+    `scene.lighting_change` is one of the four and shares the one queue."""
+    assert set(ROOM_EVENT_TYPES) == {
+        "person.enter", "person.leave", "person.identity_resolved",
+        "scene.lighting_change"}
+    rig = Rig(entities=False)
+    rig.run(1.0, [face(emb=A)], luma=0.5)
+    rig.run(1.0, [face(emb=A)], luma=0.1)
+    types = [e["type"] for e in rig.payload["events"]]
+    assert "scene.lighting_change" in types
+    assert len(rig.payload["events"]) <= ROOM_EVENT_MAX == 5
+    assert ROOM_EVENT_WINDOW_S == 60.0
+    assert all(t in ROOM_EVENT_TYPES for t in types)
+
+
+def test_a_frozen_camera_does_not_re_assert_its_one_frames_brightness():
+    """caveat 8 at the lighting seam: a stale tick measures nothing."""
+    rig = Rig(entities=False)
+    rig.run(1.0, [face(emb=A)], luma=0.5)
+    rig.run(60.0, camera="frozen", frozen=60.0)
+    assert rig.room.lighting.klass == LIGHT_NORMAL
+    assert rig.room.lighting.changes == 0
+
+
+# =====================================================================
+# 8. THE BEARING IS IN THE FRAME, BECAUSE THERE IS NO HEAD POSE
+# =====================================================================
+
+
+def test_the_bearing_is_zero_on_the_optical_axis_and_signed_right_positive():
+    assert bearing_rad(DECODED_W / 2.0) == pytest.approx(0.0)
+    assert bearing_rad(DECODED_W - 1) > 0.4
+    assert bearing_rad(1.0) < -0.4
+    # the documented 98 degree HFOV: the frame edge is half of it.
+    assert math.degrees(bearing_rad(DECODED_W)) == pytest.approx(49.0, abs=0.1)
+
+
+def test_every_roster_entry_names_the_frame_its_bearing_is_in():
+    """The brief: "bearing in the identity TF -- we have no head pose, so the
+    identity TF is the frame itself; say so". The row says so per person, and
+    once for the roster."""
+    rig = Rig(entities=False)
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(x=1600, emb=A)])
+    person = rig.payload["roster"][0]
+    assert person["frame"] == IDENTITY_TF == "head_camera"
+    assert rig.payload["roster_frame"] == IDENTITY_TF
+    assert person["bearing_rad"] > 0                       # right of centre
+    assert person["bearing_deg"] == pytest.approx(
+        math.degrees(person["bearing_rad"]), abs=0.01)
+    assert {"key", "attentive", "last_seen"} <= set(person)
+
+
+# =====================================================================
+# 9. THE GAZE MAP IS EMPTY, AND THAT IS CAVEAT 15
+# =====================================================================
+
+
+def test_the_gaze_map_is_empty_so_the_live_floor_gate_is_unchanged():
+    """caveat 15: two "attentive" definitions coexist, and the floor gate's
+    `gaze` is the POSE one (`present_set.json.gaze`, `at_robot`), which this
+    slice has no pose worker for. Promoting rules 3's yaw-ratio flag into the
+    key would change what the live gate decides off a signal caveat 5 records
+    as flipping several times a minute; task 31 puts gate changes out of scope.
+    The flag rides in the roster instead."""
+    from brain.turn import gates
+
+    rig = Rig(entities=False)
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A, yaw=0.0)])
+    assert rig.payload["gaze"] == {}
+    assert gates.gaze_on_robot(rig.payload, None, rig.wall[0]) is False
+    assert "attentive" in rig.payload["roster"][0]
+
+
+# =====================================================================
+# 10. THE SOCKET: BOTH ENDS, ONE WIRE
+# =====================================================================
+
+
+@pytest.mark.asyncio
+async def test_the_room_writes_land_in_a_real_store_over_the_real_socket(tmp_path):
+    """`store.md`: "Perception and any other process write through the brain
+    over a unix socket carrying the same API." `set` is the leg B.3 added;
+    this runs the brain's own `StoreServer` against perception's own client and
+    then reads the rows back with the brain's own `Store`."""
+    import asyncio
+
+    from brain.store.server import StoreServer
+    from brain.store.store import Store
+
+    sock = tmp_path / "store.sock"
+    with Store.open(tmp_path / "hexapod.db") as store:
+        server = StoreServer(store, sock)
+        await server.start()
+        sink = StoreSocketLedger(str(sock))
+        try:
+            rig = Rig(store=sink)
+            await asyncio.to_thread(rig.run, PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+            row = await asyncio.to_thread(sink.get, "state", ROOM_STATE_KEY)
+            entities = await asyncio.to_thread(sink.query, "entities", None, None, 10)
+        finally:
+            sink.close()
+            await server.stop()
+
+        assert sink.failures == 0
+        assert row["writer"] == "perception.room"
+        payload = row["json"]
+        assert payload["n_present"] == 1 and payload["camera_ok"] is True
+        assert isinstance(payload["people"], int)
+        assert len(entities) == 1
+        assert entities[0]["kind"] == "person" and entities[0]["source"] == "head"
+        assert entities[0]["writer"] == "perception.room"
+        assert entities[0]["x"] is None and entities[0]["frame"] == IDENTITY_TF
+
+        # and the brain's reader, on the row the brain itself stored
+        from brain.turn import gates
+        assert gates.read_room(store)["n_present"] == 1

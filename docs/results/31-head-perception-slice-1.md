@@ -1467,3 +1467,499 @@ with, unchanged across the mint boundary, exactly as the rule requires.
    the set is the rules file's.
 7. **The unknown-arrival mood refractory (600 s) is recorded, not
    implemented** — rules 5's port note puts it "on the mind side".
+
+---
+
+# Task 31 results — Part B.3: the room model's writes, and one blocked transport
+
+## Header
+
+| | |
+|---|---|
+| box | `gx10-1` (DGX OS 24.04 arm64, GB10), the brain live on it throughout (`MainPID=2089334`, `NRestarts=0`) |
+| when | 2026-09-12, 01:32Z → 01:39Z |
+| against | `docs/rules/perception.md` sections 1, 5, 6, 7, 13 and caveats 8 and 15; `docs/contracts/store.md` |
+| new code | `perception/src/perception/room.py` (820 lines) |
+| changed | `perception/src/perception/tick.py` (+143/−54: the `set`/`get` legs and one refactor), `people.py` (+26: `PersonEntity.bbox`, `PersonsStage.now`), `deploy/perception.env.example` (the socket path) |
+| tests | `tests/rules/test_perception_room.py`, **29**, offline and model-free but for one that runs the brain's own `StoreServer` |
+| raw | `bench/31/gx10-1/tick-smoke-b3-room.log`, `tick-smoke-b3-roundtrip.log`, `roundtrip-b3.log`, `tick_smoke_b3.py`, `roundtrip_b3.py` |
+| the robot | `GET /camera/latest.jpg` at 8 Hz and nothing else. No write to the Pi, no restart, nothing near session `reachy` |
+| the live store | **written**: `state.room_now` and two `entities` rows, through `/run/user/1000/hexapod/store.sock`. That is the slice's point and the brief authorises it; what it means is below |
+
+## B.3.1 The exact fields written, and the evidence that the brain reads those names
+
+`state.room_now`, writer **`perception.room`** (`docs/contracts/store.md`, "`state`
+rows the gates read and write": "Writer `perception.room`"). The row the live
+store now holds, read back over the socket at 01:37:00.639Z:
+
+```json
+{"ts": "2026-09-12T01:37:00.639Z", "camera_ok": true, "people": 0, "unknowns": 1,
+ "last_present_ts": "2026-09-12T01:37:00.639Z", "gaze": {}, "names": [],
+ "camera_dark_s": 0.0, "camera": "ok", "camera_frozen_s": 0.0,
+ "frame_age_s": 0.0, "last_frame_ts": "2026-09-12T01:37:00.620Z",
+ "n_present": 1, "identity_states": {},
+ "roster": [{"key": "anon:15b0c1", "identity": null, "pid": "15b0c1",
+             "status": "unknown_stable", "attentive": true,
+             "last_seen": "2026-09-12T01:37:00.639Z", "last_seen_age_s": 0.0,
+             "present_s": 55.477, "in_view": true, "entered": true,
+             "confidence": 0.0, "persistence": 1.0,
+             "bearing_rad": -0.0927, "bearing_deg": -5.31, "frame": "head_camera"}],
+ "roster_frame": "head_camera",
+ "events": [{"type": "person.enter", "at": "2026-09-12T01:36:08.232Z",
+             "key": "anon:15b0c1", "identity": null, "pid": "15b0c1"}],
+ "lighting": {"class": "normal", "mean": 0.432}, "writer": "perception.room"}
+```
+
+**Every name was read out of the brain, not out of the old service.** The rules
+file's section 13 lists what RRRobot's `room_now.json` *lacks* against the
+contract; this is the other direction — what the brain's code actually reads
+today, with the line:
+
+| field | who reads it, and where | what it decides |
+|---|---|---|
+| `ts` | `brain/src/brain/turn/gates.py:470` (`presence_decision`), `:489` (`n_present_from`), `brain/src/brain/context/blocks.py:227`, `brain/src/brain/mind_loop/residents.py:131`, `mind/src/mind/vitals.py:177` | freshness, and **only** from here: `store.md` "Freshness is measured from this, never from the row's `updated_at`" |
+| `camera_ok` | `gates.py:474`, `blocks.py:229`, `residents.py:136`, `mind/vitals.py:153`, `mind/rhythm.py:371`, `mind/predict.py:158`, `mind/soma.py:427` | the blind branch; the gates fail open on it, the Room block withholds the roster |
+| `people` | `gates.py:476`, `:493` via `_count`; `blocks.py:236` via its own `_count` | occupancy. **An integer**: `blocks.py:254-255` returns `0` for a list, so a roster under this key would render a full room as empty |
+| `unknowns` | `gates.py:436-441` (`_unknowns`, which also accepts RRRobot's `unknown_count`), `blocks.py:237` | occupancy |
+| `last_present_ts` | contract field for the presence gate's grace (`store.md`; `engine.py:469-473`) — no reader in this tree yet | written because the contract names it and the grace needs it |
+| `gaze` | `gates.py:496-521` (`gaze_on_robot`), 4 s window, floor weight `FLOOR_W_GAZE = 0.6` | **deliberately `{}`** — see B.3.6 |
+| `names` | `gates.py:1514-1521` (`_room_names`), the classifier's context | who the floor gate names |
+| `camera_dark_s` | rules 13 and the brief name it; `mind/vitals.py:143-146` records that the row "carries `camera_ok` but no `camera_dark_s`, so the dark clock is soma's own" | soma keeps its own `dark_since`, so this is now available and not yet consumed. Written because the brief asks for it and because the console has no other source |
+| `camera`, `camera_frozen_s`, `frame_age_s`, `last_frame_ts`, `n_present`, `identity_states`, `roster`, `roster_frame`, `events`, `lighting`, `writer` | this slice's additions | every brain and mind reader takes the keys it knows and ignores the rest (`gates.read_room` returns the payload whole) |
+
+`n_present` is written as well as `people`/`unknowns` because the brief asks for
+it; it is always exactly `people + unknowns`, which is what `gates.n_present_from`
+computes for itself.
+
+## B.3.2 Which clock stamps `ts`, and why
+
+**The wall clock of the tick that produced the snapshot.** Never the frame's
+receive time, never the row's write time. The reasoning is in `room.py`'s module
+docstring in full; the three load-bearing points:
+
+1. **The brain reads `ts` as perception's heartbeat, not the camera's.**
+   `mind/src/mind/vitals.py:165-179`, `read_room_sense`, takes `room_now["ts"]`
+   and past `ROOM_HEARTBEAT_S` reports **"the room daemon is dead"** — the
+   daemon. The camera has its own two fields on the same row. A frame-clocked
+   `ts` would make a dark camera and a dead perception process the same
+   symptom, which is the fourteen-hour hole of 2026-09-11 restated one layer up.
+2. **The snapshot is a live inference even when the camera is not.** Part A's
+   tick calls every stage on every tick (caveat 8), so on a dark or frozen
+   camera the tracker still ages and the room still decays: `n_present` falling
+   to zero is a conclusion drawn *now*. Marking it stale would be a lie about
+   fresh work.
+3. **The two failures point opposite ways and only one of them is safe.** With
+   the wall clock, a blind camera gives a fresh row with `camera_ok: false`, and
+   `gates.presence_decision` fails open naming `"camera-dark"` while
+   `blocks.render_room` withholds the roster and says why. With the frame clock
+   the row goes stale instead, and `gates.n_present_from` (`gates.py:489-492`)
+   falls back to **`n_present = 1` — the solo bypass, "respond to everything"** —
+   while three people stand in a room the camera can no longer see. Freshness
+   and blindness are two facts; they get two fields.
+
+Pinned by `test_ts_is_the_wall_clock_and_keeps_ticking_through_a_dead_camera`
+and, as the counterfactual, by
+`test_a_frozen_ts_would_have_handed_the_floor_gate_the_solo_bypass`: the same
+room, stamped the two ways, read by the real `gates.n_present_from` — `0` with
+the wall clock, `1` with the frame clock.
+
+The frame clock is not discarded: `camera_dark_s`, `camera_frozen_s`,
+`frame_age_s` and `last_frame_ts` carry it explicitly, so a reader that wants it
+has it stated rather than inferred.
+
+*(Note also two different `ts` on one row: the `state` table's own `ts` column is
+the row's creation time and `Store.set` never changes it — the live row still
+says `2026-09-06T13:03:52.999Z` — while `updated_at` is the write and
+`json.ts` is the observation. `gates.read_room` returns `row["json"]`, so the
+contract's freshness rule reads the third of the three.)*
+
+## B.3.3 `camera_ok` and a frozen camera — caveat 8, one layer up
+
+`camera_ok` is `ingest_head.CameraHealth.camera_ok`
+(`perception/src/perception/ingest_head.py:765-775`), which Part A already
+re-derived from RRRobot's fetch-failure-only `dark_s < 15`: it is
+`state == "ok"`, and the state is `dark`, `frozen` or `error` on the same 15 s
+horizon. So **`camera_ok` is false for a frozen camera**, and `room_now.camera`
+names which of the four it is, so nobody has to infer a freeze from a
+healthy-looking flag. `camera_frozen_s` carries the seconds separately from
+`camera_dark_s` because the two faults have different fixes (a dark camera is
+what `restart-current-app` repairs; a frozen one is not).
+
+Two tests pin it on the *written row*, not on the model:
+`test_camera_ok_is_false_for_every_blind_state_and_the_row_says_which`
+(parametrised over frozen/dark/error, and asserting the brain's own
+`blocks.render_room` prints "Blind: the camera is not ok"), and
+`test_a_frozen_camera_empties_the_room_in_the_row_as_a_dark_one_does`, which
+asserts the two blind states produce the identical `(n_present, camera_ok)`.
+
+## B.3.4 `entities`: the rows, and section 6's tri-state in `confidence`
+
+One row per person the model holds, keyed exactly as the room model keys them
+(rules 5: `id:<name>` else `anon:<pid>` else `tr:<track_id>` — the 2026-07-11
+phantom-flap fix, so one human is one row across track churn). `kind` `person`,
+`source` `head`, `label` the identity or NULL, `last_seen` UTC ISO, `confidence`
+the tri-state. Live row, read back:
+
+```json
+{"key": "anon:15b0c1", "writer": "perception.room", "kind": "person",
+ "label": null, "x": null, "y": null, "z": null, "yaw": -0.0927,
+ "frame": "head_camera", "last_seen": "2026-09-12T01:37:00.639Z",
+ "confidence": 1.0, "source": "head"}
+```
+
+**The tri-state mapping** (rules 6, whose port note is literally "carry into
+`entities.confidence`"):
+
+| rules 6 | condition | `confidence` | why that number |
+|---|---|---|---|
+| `present` | a live entity in the model | the entity's own `persistence` — 1.0 at every sighting (rules 1 + caveat 4), decaying over `PERSON_TTL_S = 30 s`, so ≥ 0.867 anywhere inside the 4 s in-view grace | it *is* the confidence: evidence ageing |
+| `uncertain` | "confirmed within 600 s **and** some unresolved track in frame" — `PeopleModel.identity_states`, B.2's | **0.5** (`UNCERTAIN_CONFIDENCE`) | below the one threshold anything in this repo applies to the column (`blocks.py:277`: under 0.6 prints "unsure") and well above zero, because section 6's sentence is "Consumers … must treat `uncertain` as not-absent" |
+| absent | omitted by rules 6 | **0.0**, written once on `person.leave` | `entities` is keyed and the contract has **no delete**, so "gone" has to be said in the columns that exist: zero confidence on the last real `last_seen`. A reader ordering by `last_seen` (`assembly.py:195`) ages it out by itself |
+
+A lingering `uncertain` identity with no live entity gets its own row, so a
+person the robot should not treat as gone has one. With an empty gallery
+(B.1.7) no track reaches `known` on this slice, so that branch is exercised by
+test rather than by the camera — but the rule is already the rule.
+
+**No `x`, `y` or `z` is ever written.** `blocks.py:282-305` (`_pose_phrase`)
+reads those as **metres in the map frame**; we have no map-frame position, and
+writing the camera bearing into them would put a fabricated distance in front of
+the model. `yaw` carries the bearing and `frame` says which frame it is in, and
+the block correctly renders no position (asserted in
+`test_the_brains_room_block_renders_our_row_and_our_entities`).
+
+## B.3.5 The bearing is in the frame itself, because there is no head pose
+
+The brief: "bearing in the identity TF — **we have no head pose, so the identity
+TF is the frame itself; say so**". It is said three ways: `roster[].frame` and
+`entities.frame` are both the literal string `head_camera`, and the row carries
+`roster_frame` once for the whole list.
+
+A bearing is only robot-relative if something knows where the head was pointing.
+Body protocol v1 carries no gaze or head-pose frame (rules 12: "There is no gaze
+frame in `docs/contracts/body-protocol-v1.md`"), the Pi's Coral tracker moves the
+head closed-loop and reports nothing back, and `gaze-frame-v2.md` is a proposal.
+So the only frame this slice can honestly name is the camera's own optical frame
+at the instant of the frame.
+
+The value is the pinhole model `pixel_scale` already derived from the documented
+98° HFOV — the same model the robot's own `look_at_image` uses (rules 12, "Head
+command": "K from 98° HFOV"): `θ = atan((cx − W/2) / f_x)`, `f_x = (W/2)/tan(HFOV/2)`.
+Zero on the optical axis, +right, and ±49° at the frame edges
+(`test_the_bearing_is_zero_on_the_optical_axis_and_signed_right_positive`).
+
+## B.3.6 `gaze` is `{}`, and that is caveat 15 rather than an omission
+
+`store.md` gives `gaze` as `identity -> ISO` and `gates.py:496-521` reads it in a
+4 s window at floor weight `0.6`. **Caveat 15 says two incompatible definitions
+of "attentive" coexist and this is the one we do not have**: the floor gate was
+built against `present_set.json.gaze`, which comes from the *pose worker's*
+`at_robot` (±10°, exit debounce 1.2 s) — off by default in RRRobot and not on
+this slice at all. What we have is rules 3's yaw-ratio flag, which caveat 5
+records as flipping "multiple times per minute on a static person" and which
+ROOM.md omits on purpose.
+
+Promoting that flag into `gaze` would change what the live floor gate decides,
+off a signal the rules file calls too noisy for the prompt — and task 31 puts
+"any change to the brain's gates" **out of scope**. So the map is written empty,
+the yaw-ratio flag rides in `roster[].attentive` where a consumer can find it and
+decide, and `gates.gaze_on_robot` returns exactly what it returns today
+(`test_the_gaze_map_is_empty_so_the_live_floor_gate_is_unchanged`).
+
+## B.3.7 The cadence: on change, and at least every 5 s — not at 8 Hz
+
+The brief is "every tick that changes it and at least every 5 s regardless", and
+the whole force of that sentence is in what "changes" means. A bearing and an age
+move on **every** tick, so a signature over the whole payload would write at the
+full pull rate forever: 8 store writes a second into the live brain, each one
+firing the markdown view hook (`brain/src/brain/context/views.py:508`, debounced
+at 0.5 s) for a room nobody's decision depends on.
+
+So the write signature is over what a consumer **decides** on: `camera_ok`, the
+camera state, `people`, `unknowns`, `names`, `identity_states`, each roster
+entry's `(key, identity, attentive, entered, in_view, status)`, the event list,
+and the lighting class. Continuous quantities ride along on whatever write
+happens and are never the reason for one. Measured, live, 60 s at 8 Hz:
+
+```
+ticks 480   state_writes 14 (0.23 Hz)   skipped 466   heartbeats 10
+entity_writes 14            wakes 1     write_failures 0
+```
+
+One subtlety cost a regression test. Room events stay in the row for 60 s and are
+part of the signature; their `at` is B.2's monotonic stamp, converted to
+wall-clock ISO for the row. Re-deriving that conversion every tick would flip the
+last millisecond on clock drift and write `room_now` at 8 Hz for a whole minute,
+so an event is **stamped once and remembered** — pinned by
+`test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz`.
+
+## B.3.8 Lighting: it does fall out cheaply, so it is in
+
+rules 1's last row, carried whole: classes dim `< 0.30`, normal `< 0.65`, bright;
+a class change needs **2 consecutive ticks**; `scene.lighting_change` at most
+every **45 s**. The class moves on the hysteresis even when the event is
+throttled — the throttle withholds the event, not the state.
+
+The cost was the brief's condition, and it is paid: mean luma of the frame
+`FaceStage.detect_stage` has *already* decoded and already copied to the host, at
+stride 8 (97 k elements rather than 6.2 M). The whole `room` stage — luma,
+snapshot, payload, signature, and the store writes on the ticks that write — is
+**p50 0.150 ms, p95 0.289 ms** over 480 live ticks. Measured at stride 1 the mean
+alone is about 2 ms, which would not have been cheap; the stride is why the
+answer is "in" and not "left".
+
+A stale tick measures nothing (caveat 8 at this seam too): a frozen camera must
+not re-assert its one frame's brightness as new evidence
+(`test_a_frozen_camera_does_not_re_assert_its_one_frames_brightness`).
+
+`scene.lighting_change` is appended into **B.2's own event queue**, so the four
+ROOM.md types (rules 7) share one cap and one window — at most 5, within 60 s —
+rather than having a second list with a second policy.
+
+## B.3.9 The wakes: decided by B.2, recorded here, **delivered nowhere**
+
+`PersonsStage.take_wakes()` is drained every tick and each wake goes to a
+`WakeSink`. The live 60 s run produced exactly one, at 20.1 s dwell, and it is in
+the store:
+
+```
+28054  2026-09-12T01:34:57.863Z  perception.room  wake
+       {"kind": "unknown:333925:dwell", "pid": "333925", "dwell_s": 20.115,
+        "delivered": false, "why_not": "no wake transport for a second process"}
+```
+
+**This is the blocked item.** Rules 7's port note re-derives RRRobot's
+`POST {REACHYD_URL}/v1/wake` to "the store or socket". There is no such path in
+this brain today, and the three places it could have been are all negative:
+
+* **No HTTP wake route.** The only router the brain mounts is the console's
+  (`brain/src/brain/console/api.py:354-356`, `brain/src/brain/console/__init__.py:117`),
+  and its routes are listed at `api.py:360-800`: state, runs, turns, jobs,
+  ledger, mind, health, knobs, robot actions (`ROBOT_ACTIONS` at `api.py:116` is
+  start/stop/restart/deploy/volume/mute/unmute), voice, speakers, session reset,
+  four Phase-4 perception stubs that all raise "unavailable"
+  (`api.py:756-780`), and the SSE stream. No wake, no turn injection.
+* **The store socket carries four calls and no more.**
+  `brain/src/brain/store/server.py:43`: `METHODS = ("get", "set", "append", "query")`.
+* **Every wake the brain runs today is an in-process `engine.submit`.**
+  `brain/src/brain/mind_loop/loop.py:533` and `:591` are the only submit sites
+  outside the voice gateway and the body server
+  (`brain/src/brain/gateway_voice/session.py:1712`,
+  `brain/src/brain/body/server.py:263`, both `trigger="voice"` from the Pi's
+  websocket). Perception is a separate process in a separate venv and can call
+  none of them. The nearest store-mediated hand-off is `state.mind.pending_wake`
+  (`loop.py:99`, `522-525`) — the **mind's** row, written by `brain.mind_loop`
+  and read by the mind's own `mind_propose` job, carrying an appraised
+  observation for the proposer. Writing another module's row to borrow its job
+  would be inventing a transport under a name that means something else.
+
+**Two near-misses were found and both were rejected on purpose.**
+
+* **`/robot`'s `chat.send` would work, and must not be used.** The body
+  websocket's inbound dispatch (`brain/src/brain/body/server.py:245-256`) takes
+  four frames, and `chat.send` submits a turn at
+  `body/server.py:263-277` — but with `trigger="voice"`, `via="voice"`,
+  priority 100 (`brain/src/brain/turn/states.py:66`). Nothing distinguishes a
+  Pi client from any other, and with `BRAIN_TOKEN` empty
+  (`body/server.py:232-233`, and `deploy/brain.env.example:45-55` ships it
+  empty) any same-box process is accepted on `127.0.0.1:18792`. That is turn
+  *injection as a person speaking*: the text would land in `turns` as a user
+  utterance, be broadcast to the body as a `user_message` frame, and be
+  gate-checked as speech. A robot that greets a stranger because perception
+  pretended to be the stranger is a worse fault than a wake that does not fire.
+  **Not used.**
+* **A plain store `set` can already make the robot speak, and that is a finding
+  for the planning session, not a transport.** `StoreServer._dispatch`
+  (`brain/src/brain/store/server.py:123-132`) forwards any of the four methods
+  straight to `Store.set` (`store/store.py:219-247`), which has **no writer ACL
+  and no key-namespace check** — the `writer` string is whatever the caller
+  says. Writing `state.mind.proposal.ritual` therefore reaches
+  `residents.idle_push_due`, whose **first** branch is
+  `if "ritual" in rows: return True, "ritual pushes at once"`
+  (`brain/src/brain/mind_loop/residents.py:528-529`) — ahead of the cooldown and
+  the storm guard — which arms `mind_deliver` (`loop.py:346`), and `ritual`'s
+  `dedup_lookback_s` is `0.0` (`deliver.py:75`), so the robot speaks the
+  supplied text on the main session within about 10 s via
+  `engine.submit` at `loop.py:591`. `BRAIN_MIND_LOOP` defaults on
+  (`loop.py:113`). **Nothing here does that, and nothing here should**: it is
+  the mind's row borrowed for a meaning it does not have. It is recorded
+  because the socket perception now writes through is the thing that makes it
+  reachable, and a writer ACL on `(table, key-prefix)` is the one-line defence.
+  Raised here rather than fixed: the brain is live and its store is not this
+  brief's to change.
+
+**What is missing, exactly.** Two things, and neither is perception's to add:
+
+1. a brain-side consumer — a scheduler job, a store view hook, or a method on
+   `MindLoop` beside `run_propose` (`loop.py:509`) so the speech hold and the
+   loop's lock are reused — that reads a perception-written row (or a fifth
+   socket method) and calls `engine.submit(Turn(..., trigger="presence"))`.
+   **The admission priority already exists and has no producer**:
+   `brain/src/brain/turn/states.py:72`, `"presence": 30`, and the gate stack
+   already understands `presence:*` verdicts (`turn/gate.py:66-69`). No `Turn`
+   anywhere in this repo is constructed with `trigger="presence"`;
+2. the row or call it reads, named in `docs/contracts/store.md` the way
+   `state.room_now` is, so the two sides can be built against each other.
+
+Until then the wake is **recorded and not delivered**, and the row says so in its
+own fields. The `ledger` row is legitimate on its own terms —
+`ledger.source = "perception"` is "what the robot saw or heard about the room"
+(store.md), and `mind/src/mind/vitals.py:170-182` reads the newest such row as
+perception's sampling clock — but it is a record, not a transport, and
+`LedgerWakeSink.deliver` returns `False` on every call so no counter can claim
+otherwise. `WakeSink` is the one-line seam the real transport attaches to.
+
+Two tests hold it: `test_one_wake_per_anonymous_person_at_twenty_seconds_reaches_the_sink`
+and `test_a_wake_is_recorded_as_undelivered_because_there_is_no_transport`,
+which asserts `METHODS` is still the four calls so the day the brain grows a
+fifth the test fails and this section gets rewritten.
+
+## B.3.10 The live tick with B.3 attached
+
+`FaceStage.stages()` + `PersonsStage.stages()` + `RoomStage`, handed to Part A's
+`PerceptionTick(stages=...)` with the sink pointed at the **live** store socket.
+60 s, 8 Hz, one person in frame. `bench/31/gx10-1/tick-smoke-b3-roundtrip.log`,
+2026-09-12T01:36:04Z → 01:37:05Z; the summary row is `ledger` id 28060+.
+
+```
+ticks 480  frames_in 480 (8.00 Hz)  frames_fresh 338 (5.63 Hz)  unchanged 142
+overruns 0   dark 0   errors 0   camera ok   decoder cv2   connection per-frame
+
+stage       p50      p95      max      n
+fetch     18.736   27.994   50.781   480
+decode     3.462    6.808    6.919   338
+detect     4.730    5.334   22.199   480   SCRFD-10GF 960x544, TensorRT
+identify   6.133    6.393    8.172   480   one face, AdaFace IR-101, TensorRT
+assign     0.054    0.082    0.118   480
+update     0.101    0.190    0.217   480
+room       0.150    0.289   25.440   480   <- B.3
+publish    0.003    0.004    0.009   480
+total     34.744   45.778   69.899   480
+```
+
+**Total p50 34.7 ms, p95 45.8 ms, zero overruns**, against Part C's 97 ms gate
+and the 125 ms tick period — with a person in frame and the writes going into the
+live brain. The `room` stage is **0.15 ms p50 / 0.29 ms p95**, under half a
+percent of the tick.
+
+**The max is worth naming: 25.4 ms.** That is a `set` round-trip — a synchronous
+unix-socket call into the live brain's asyncio loop — and it lands on the small
+number of ticks that write. It cost no overrun in 480 ticks here, but it is the
+one place where a busy brain can stall the tick, and it is the number to watch in
+Part C.2's cells. The earlier 30 s run (`tick-smoke-b3-room.log`) saw the same
+shape: room p50 0.273, p95 0.781, max 24.898, total p50 38.6 / p95 58.4, 0
+overruns. A run with the sink on `LogLedger` and no store at all
+(`--no-store`) puts room at p50 0.267 / p95 0.294 / **max 0.526** — which is the
+proof that the millisecond tail is the socket and not the stage.
+
+## B.3.11 The round trip, read back the way the brain reads it
+
+`bench/31/gx10-1/roundtrip_b3.py` runs **in the workspace venv**, imports the
+brain's and the mind's own readers, and asks each one what it decides about the
+row perception wrote. Not a re-implementation — the modules the live brain runs.
+`bench/31/gx10-1/roundtrip-b3.log`, taken 0.18 s after a write while the tick was
+still running:
+
+```
+row.writer      : perception.room
+row.json.ts     : 2026-09-12T01:36:08.506Z (age 0.18s)
+
+gates.presence_decision  : (True, 'present')
+gates.n_present_from     : 1
+gates.gaze_on_robot      : False
+residents.present_now    : Presence(present=True, why='present', people=0, unknowns=1)
+vitals.read_room_sense   : Reading(status='ok', reason='room sense live', value=0.2)
+vitals.read_sight        : Reading(status='ok', reason='camera live', value=0.0)
+
+## Room model (live)
+Seen 0 s ago. 1 person (0 known, 1 unidentified).
+- anon:15b0c1 (person), seen 0 s ago
+- anon:333925 (person), seen 62 s ago
+- Ryan (person), 1.4 m ahead, seen 5 days ago
+- someone (person), 3.0 m to the right, seen 5 days ago, unsure (0.51)
+- the couch (object), 2.8 m to the left, seen 5 days ago
+```
+
+That is the whole chain: a face on the Pi's camera, decoded on gx10-1, tracked,
+minted as an anonymous person, written through the socket as `state.room_now`
+and one `entities` row, and read back by `brain.turn.gates`,
+`brain.mind_loop.residents`, `mind.vitals` and `brain.context.blocks` as a room
+with one person in it. **Before this run the live `state.room_now` payload was
+`{}`** (writer `bench.14.partD.presence`, `updated_at` 2026-09-07), which is the
+state results 30 describes: `ts` absent, so `n_present_from` returns 1, the solo
+bypass, and the floor gate answers every utterance.
+
+The three rows below the two `anon:` ones are bench fixtures from tasks 11 and 14
+that were already in the live store. They are not deleted (CLAUDE.md: "Do not
+delete data … you did not create"); they sort below anything perception writes,
+because the roster is ordered `last_seen desc` (`assembly.py:195`).
+
+## B.3.12 What the live write means, and for how long
+
+The brief authorises it ("Writing `state.room_now` changes what the live brain's
+gates read. That is the point of the slice"), and the honest account of what is
+now different:
+
+* while a perception tick runs, the gates see a true room. In the 60 s run that
+  meant `presence_decision` → `(True, "present")` and `n_present = 1`, which is
+  what the gates would have decided anyway — the change with teeth is an **empty**
+  room, where `presence_decision` becomes `(False, "nobody-visible")` and a voice
+  turn is dropped. That is the gate working as designed and is the fault results
+  30 names;
+* with no tick running the row ages out. Past 60 s (`gates.presence.fresh_s`) the
+  presence gate fails open on `"daemon-stale"`; past 90 s
+  (`FLOOR_N_PRESENT_FRESH_S`) the floor gate is back on the solo bypass. So by
+  01:38:35Z the brain's behaviour was identical to 01:32Z, except that the
+  payload is now a real shape instead of `{}`;
+* two `entities` rows (`anon:333925`, `anon:15b0c1`) persist with
+  `confidence: 1.0` and their true `last_seen`. They were never given their
+  departure row at 0.0, because the tick was stopped before the 42 s departure
+  chain elapsed. They age out of the roster by `last_seen`, and **writing the
+  decayed rows on shutdown is a seam this part did not build** (below).
+
+## B.3.13 Tests, lint, and the live tree
+
+* `tests/rules/test_perception_room.py` — **29 tests**. Offline and model-free
+  except one, `test_the_room_writes_land_in_a_real_store_over_the_real_socket`,
+  which runs the **brain's own `StoreServer`** over a `tmp_path` database against
+  perception's own client and reads the rows back with the brain's own `Store` —
+  the only way to prove the two ends of the wire agree about `set`.
+  Six of the twenty-nine assert on what `brain.turn.gates`,
+  `brain.context.blocks`, `brain.mind_loop.residents` and `mind.vitals` **decide**
+  about the payload, rather than on its keys.
+* `make test` — **3239 passed, 6 skipped, 1 xfailed, 0 failed**, 95.82 s
+  (01:37:28Z → 01:39:05Z). Run **once, alone**, `pgrep -a pytest` empty first.
+  B.2 left 3210; the 29 new ones are the difference.
+* `make lint` — `All checks passed!`
+* `uv run python -c "import brain.app"` — OK, `onnxruntime 1.29.0` with
+  `['AzureExecutionProvider', 'CPUExecutionProvider']`, **CPU only**. No
+  dependency was added or changed: `room.py` imports numpy and the stdlib.
+* **The brain unit was never restarted**: `MainPID=2089334`, `NRestarts=0`,
+  `ActiveState=active` before and after.
+* No `pkill`, no sudo, no `uv sync`, no `git add`/`commit`/`push`. Nothing
+  touched session `reachy`; nothing was written to the Pi; the camera pull stayed
+  at 8 Hz.
+
+## What Part B.3 did not do, and what B.4, C and D inherit
+
+1. **The wake transport is blocked.** B.3.9 names the two missing pieces. Until
+   they exist a wake is a `ledger` row that nothing reads, and
+   `arrival:<name>` cannot fire at all anyway while the gallery is empty (B.1.7).
+2. **`gaze` is empty by decision, not by omission** (B.3.6). It fills the day a
+   gaze or head-pose frame exists in the body contract — which is the same
+   blocker as the second viewpoint (B.2.1) and the map-frame bearing.
+3. **No map-frame pose.** `entities.x/y/z` stay NULL and `frame` is
+   `head_camera`. Part D's objects inherit the same constraint.
+4. **A shutdown leaves its last rows standing.** `state.room_now` ages out on its
+   own `ts`, but the `entities` rows keep the confidence they had at the last
+   tick. Writing the decayed rows (or a `person.leave` for everyone still held) on
+   `tick_stopped` is a small addition to `RoomStage` and is not in this part.
+5. **The render is B.4's.** This part writes the store; the text the brain's
+   context reads is `render(snapshot) -> str` and is still to come. `room_now`
+   already carries everything it needs (`roster`, `events`, `lighting`,
+   `identity_states`).
+6. **The 25 ms socket tail** (B.3.10) is the one latency risk B.3 adds, and it
+   belongs in Part C.2's measurement with the brain under Tier A load.
+7. **`camera_dark_s` has no reader yet.** `mind/vitals.py` keeps soma's own
+   `dark_since` because the field did not exist when it was written; whether it
+   should now read ours is the mind's call, not perception's.

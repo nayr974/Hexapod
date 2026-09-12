@@ -1,0 +1,203 @@
+2026-09-12 01:34:57,862 WARNING perception.room: perception.room: wake 'unknown:333925:dwell' recorded to the ledger only -- this brain has no wake transport for another process (no HTTP wake route; the store socket carries get/set/append/query only; the mind's wakes are in-process engine.submit). See docs/results/31-*.md, Part B.3.
+at 2026-09-12T01:34:36.771Z
+ledger/store -> store socket /run/user/1000/hexapod/store.sock
+room   : {"writer": "perception.room", "state_key": "room_now", "heartbeat_s": 5.0, "identity_tf": "head_camera", "hfov_deg": 98.0, "ts_clock": "wall (the tick's), never the frame clock -- see the module docstring", "wake_transport": "LedgerWakeSink", "lighting": {"dim_max": 0.3, "normal_max": 0.65, "stable_ticks": 2, "event_every_s": 45.0, "luma_stride": 8}, "counters": {"ticks": 0, "state_writes": 0, "state_skipped": 0, "entity_writes": 0, "heartbeats": 0, "wakes": 0, "wakes_delivered": 0, "events": 0, "write_failures": 0}}
+
+SUMMARY: null
+faces  : {"frames_detected": 155, "faces_seen": 155, "faces_embedded": 155, "stale_ticks": 85}
+room   : {"ticks": 240, "state_writes": 8, "state_skipped": 232, "entity_writes": 8, "heartbeats": 5, "wakes": 1, "wakes_delivered": 0, "events": 1, "write_failures": 0}
+payload: {
+  "ts": "2026-09-12T01:35:07.596Z",
+  "camera_ok": true,
+  "people": 0,
+  "unknowns": 1,
+  "last_present_ts": "2026-09-12T01:35:07.596Z",
+  "gaze": {},
+  "names": [],
+  "camera_dark_s": 0.0,
+  "camera": "ok",
+  "camera_frozen_s": 0.0,
+  "frame_age_s": 0.0,
+  "last_frame_ts": "2026-09-12T01:35:07.577Z",
+  "n_present": 1,
+  "identity_states": {},
+  "roster": [
+    {
+      "key": "anon:333925",
+      "identity": null,
+      "pid": "333925",
+      "status": "unknown_stable",
+      "attentive": true,
+      "last_seen": "2026-09-12T01:35:07.596Z",
+      "last_seen_age_s": 0.0,
+      "present_s": 29.849,
+      "in_view": true,
+      "entered": true,
+      "confidence": 0.0,
+      "persistence": 1.0,
+      "bearing_rad": -0.1358,
+      "bearing_deg": -7.78,
+      "frame": "head_camera"
+    }
+  ],
+  "roster_frame": "head_camera",
+  "events": [
+    {
+      "type": "person.enter",
+      "at": "2026-09-12T01:34:40.867Z",
+      "key": "anon:333925",
+      "identity": null,
+      "pid": "333925"
+    }
+  ],
+  "lighting": {
+    "class": "normal",
+    "mean": 0.4161
+  },
+  "writer": "perception.room"
+}
+wakes  : []
+READBACK state.room_now: {
+  "id": 5,
+  "key": "room_now",
+  "ts": "2026-09-06T13:03:52.999Z",
+  "updated_at": "2026-09-12T01:35:06.221Z",
+  "writer": "perception.room",
+  "json": {
+    "ts": "2026-09-12T01:35:06.221Z",
+    "camera_ok": true,
+    "people": 0,
+    "unknowns": 1,
+    "last_present_ts": "2026-09-12T01:35:06.221Z",
+    "gaze": {},
+    "names": [],
+    "camera_dark_s": 0.0,
+    "camera": "ok",
+    "camera_frozen_s": 0.0,
+    "frame_age_s": 0.0,
+    "last_frame_ts": "2026-09-12T01:35:06.201Z",
+    "n_present": 1,
+    "identity_states": {},
+    "roster": [
+      {
+        "key": "anon:333925",
+        "identity": null,
+        "pid": "333925",
+        "status": "unknown_stable",
+        "attentive": true,
+        "last_seen": "2026-09-12T01:35:06.221Z",
+        "last_seen_age_s": 0.0,
+        "present_s": 28.474,
+        "in_view": true,
+        "entered": true,
+        "confidence": 0.0,
+        "persistence": 1.0,
+        "bearing_rad": -0.1286,
+        "bearing_deg": -7.37,
+        "frame": "head_camera"
+      }
+    ],
+    "roster_frame": "head_camera",
+    "events": [
+      {
+        "type": "person.enter",
+        "at": "2026-09-12T01:34:40.867Z",
+        "key": "anon:333925",
+        "identity": null,
+        "pid": "333925"
+      }
+    ],
+    "lighting": {
+      "class": "normal",
+      "mean": 0.417
+    },
+    "writer": "perception.room"
+  }
+}
+READBACK entities: [
+  {
+    "id": 5,
+    "key": "anon:333925",
+    "ts": "2026-09-12T01:34:37.749Z",
+    "updated_at": "2026-09-12T01:35:06.245Z",
+    "writer": "perception.room",
+    "kind": "person",
+    "label": null,
+    "x": null,
+    "y": null,
+    "z": null,
+    "yaw": -0.1286,
+    "frame": "head_camera",
+    "last_seen": "2026-09-12T01:35:06.221Z",
+    "confidence": 1.0,
+    "source": "head"
+  },
+  {
+    "id": 1,
+    "key": "person:ryan",
+    "ts": "2026-09-06T13:03:52.999Z",
+    "updated_at": "2026-09-06T20:44:06.647Z",
+    "writer": "bench.11.partD.fixture",
+    "kind": "person",
+    "label": "Ryan",
+    "x": 1.4,
+    "y": 0.2,
+    "z": 1.1,
+    "yaw": 3.05,
+    "frame": "map",
+    "last_seen": "2026-09-06T20:44:03.647Z",
+    "confidence": 0.94,
+    "source": "fused"
+  },
+  {
+    "id": 2,
+    "key": "person:unknown-2",
+    "ts": "2026-09-06T13:03:53.000Z",
+    "updated_at": "2026-09-06T20:44:06.647Z",
+    "writer": "bench.11.partD.fixture",
+    "kind": "person",
+    "label": "someone",
+    "x": 2.6,
+    "y": -1.5,
+    "z": 1.0,
+    "yaw": 1.2,
+    "frame": "map",
+    "last_seen": "2026-09-06T20:43:25.647Z",
+    "confidence": 0.51,
+    "source": "head"
+  },
+  {
+    "id": 3,
+    "key": "object:couch",
+    "ts": "2026-09-06T13:03:53.000Z",
+    "updated_at": "2026-09-06T20:44:06.647Z",
+    "writer": "bench.11.partD.fixture",
+    "kind": "object",
+    "label": "the couch",
+    "x": 2.2,
+    "y": 1.8,
+    "z": 0.4,
+    "yaw": 0.0,
+    "frame": "map",
+    "last_seen": "2026-09-06T20:42:31.647Z",
+    "confidence": 0.88,
+    "source": "head"
+  },
+  {
+    "id": 4,
+    "key": "place:kitchen-door",
+    "ts": "2026-09-06T13:03:53.000Z",
+    "updated_at": "2026-09-06T20:44:06.647Z",
+    "writer": "bench.11.partD.fixture",
+    "kind": "place",
+    "label": "the kitchen doorway",
+    "x": -0.6,
+    "y": 3.1,
+    "z": 1.0,
+    "yaw": 1.57,
+    "frame": "map",
+    "last_seen": "2026-09-06T20:39:06.647Z",
+    "confidence": 0.97,
+    "source": "fused"
+  }
+]

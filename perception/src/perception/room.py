@@ -1,0 +1,835 @@
+"""The room model's writes: `state.room_now`, the `entities` rows, the wakes.
+Task 31 Part B.3, against `docs/rules/perception.md` sections 1, 5, 6, 7 and 13,
+caveats 8 and 15, and `docs/contracts/store.md`.
+
+WHAT THIS MODULE IS. B.2 built the model and deliberately wrote nothing
+(`people.py`: "**It writes nothing.** `state.room_now`, the `entities` rows,
+the render and the wake transport are Part B.3 and B.4"). This is the writer.
+It is one more `Stage` on Part A's tick -- a name and a call that takes the
+`FrameSlot` -- so the ring times it by name with no change to `tick.py`, and it
+consumes `PersonsStage.snapshot()` and `PersonsStage.take_wakes()` rather than
+recomputing anything: `names`, `unknowns`, `n_present`, `identity_states` and
+the five-in-sixty-seconds event list are already B.2's and are not re-derived
+here.
+
+--------------------------------------------------------------------------
+WHICH CLOCK STAMPS `ts`, AND WHY. THIS IS THE DECISION OF THIS MODULE.
+--------------------------------------------------------------------------
+
+Rules 13, "Freshness stamps", is a trap with two jaws: "`snapshot()["now"]` is
+the **frame** clock and freezes when the camera dies; folds use wall clock",
+and `store.md` says freshness is measured from `ts` and never from
+`updated_at`. A `ts` that freezes with the camera and a `ts` that keeps ticking
+through blindness fail in opposite directions, so the choice is made here and
+written down.
+
+**`room_now.ts` is the WALL CLOCK at the tick that produced the snapshot.**
+Never the frame's receive time, and never the row's write time.
+
+Three reasons, in the order that decided it:
+
+  1. **The brain reads `ts` as perception's heartbeat, not the camera's.**
+     `mind/src/mind/vitals.py:165-179` (`read_room_sense`) takes
+     `room_now["ts"]`, and past `ROOM_HEARTBEAT_S` it reports **"the room
+     daemon is dead"** -- the daemon, not the camera. The camera has its own
+     two fields on the same row, `camera_ok` and `camera_dark_s`. Stamping
+     `ts` with the frame clock would make a dark camera indistinguishable from
+     a dead perception process, which is precisely the fourteen-hour hole of
+     2026-09-11 restated one layer up.
+  2. **The snapshot really is an observation made now.** Part A's tick calls
+     every stage on every tick (caveat 8), so on a dark or frozen camera the
+     tracker still ages, the ledger's live tokens still clear and the room
+     model still decays -- `n_present` falling to zero over `PERSON_TTL_S` is
+     a fresh conclusion drawn at this instant, not a stale one. Marking it
+     stale would be a lie about a live inference.
+  3. **The failure modes point the right way.** With a wall-clock `ts` the
+     gates see a fresh row with `camera_ok: false` and fail open on
+     `"camera-dark"` (`brain/src/brain/turn/gates.py:474`), and the Room block
+     withholds the roster and says why (`brain/src/brain/context/blocks.py:229`).
+     With a frozen `ts` the floor gate would instead fall back to
+     `n_present = 1` (`gates.py:490-492`) -- the **solo bypass**, which is
+     "respond to everything" -- while three people stood in a room the camera
+     could no longer see. Freshness and blindness are two facts and they get
+     two fields.
+
+The frame clock is not thrown away: `camera_dark_s`, `frozen_s`, `frame_age_s`
+and `last_frame_ts` ride on the row, so a reader that wants the camera's own
+clock has it explicitly instead of by inference.
+
+--------------------------------------------------------------------------
+CAVEAT 8, AT THE LAST SEAM
+--------------------------------------------------------------------------
+
+`camera_ok` is `ingest_head.CameraHealth.camera_ok`, which is false for a
+**frozen** camera as well as a dark one (`ingest_head.py:765-775`, re-derived
+from RRRobot's fetch-failure-only `dark_s < 15`). `room_now.camera` says which
+of `ok | frozen | dark | error` it is, so a reader is never left to infer a
+freeze from a healthy-looking `camera_ok`. A room model that reports a full
+room off a frozen frame is the fault this slice exists to end.
+
+--------------------------------------------------------------------------
+THE WAKES ARE RECORDED HERE AND DELIVERED NOWHERE. THAT IS BLOCKED.
+--------------------------------------------------------------------------
+
+Rules 7's port note re-derives RRRobot's `POST {REACHYD_URL}/v1/wake` to "the
+store or socket". There is no such path in this brain **today**:
+
+  * no HTTP wake route exists -- the console router is the only router
+    (`brain/src/brain/console/api.py:354-800`) and it has no wake;
+  * the store socket carries the four `Store` calls and nothing else
+    (`brain/src/brain/store/server.py:43`: `METHODS = ("get", "set", "append",
+    "query")`);
+  * every wake the brain runs today is an **in-process** `engine.submit(Turn(
+    ...))` from the mind loop (`brain/src/brain/mind_loop/loop.py:533`, `591`),
+    which perception, a separate process on a separate venv, cannot call. The
+    nearest store-mediated hand-off is `state.mind.pending_wake`
+    (`loop.py:99`, `522-525`), and that is the mind's own row, read by the
+    mind's own `mind_propose` job.
+
+Two near-misses exist and are rejected on purpose, because a wake that arrives
+by the wrong door is worse than one that does not arrive:
+
+  * **`/robot`'s `chat.send`** (`brain/src/brain/body/server.py:263-277`) does
+    submit a turn from any client -- but at `trigger="voice"`, `via="voice"`,
+    priority 100. It is turn injection *as a person speaking*: the text would
+    land in `turns` as a user utterance and be broadcast to the body as a
+    `user_message`. A robot greeting a stranger because perception impersonated
+    the stranger is not the feature.
+  * **`state.mind.proposal.ritual`** would make the brain speak arbitrary text
+    within about ten seconds (`mind_loop/residents.py:528-529`, then
+    `loop.py:346`, `591`), because `Store.set` has no writer ACL. That is the
+    mind's row borrowed for a meaning it does not have. It is recorded in the
+    results file as a finding, and used by nothing.
+
+So a wake is written to the `ledger` as `source: perception` -- which is that
+column's own meaning, "what the robot saw or heard about the room" -- and
+`WakeSink` is left as the one-line seam the transport attaches to when it
+exists. What is missing is named exactly in the results file: a consumer in the
+brain that turns a perception wake into a `Turn` at trigger `presence`
+(priority 30 is already declared and has no producer,
+`brain/src/brain/turn/states.py:72`), and the row or call it reads. Inventing
+either here would be inventing a transport, which the brief forbids.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import logging
+import math
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import Any, Protocol
+
+from .ingest_head import FrameSlot
+from .people import (
+    IDENTITY_LINGER_S,
+    STATE_UNCERTAIN,
+    Event,
+    PersonsStage,
+)
+from .pixel_scale import DECODED_W, HFOV_DEG, focal_px
+
+log = logging.getLogger(__name__)
+
+# ======================================================================
+# constants, each with the row it comes from
+# ======================================================================
+
+#: `docs/contracts/store.md`, "`state` rows the gates read and write": the
+#: writer name on `state.room_now` is `perception.room`. `tick.py` keeps
+#: `perception.tick` for its own rows and says so.
+WRITER = "perception.room"
+
+#: The row the gates read (`brain/src/brain/turn/gates.py:221`).
+ROOM_STATE_KEY = "room_now"
+
+#: `docs/tasks/31-head-perception-slice-1.md` B.3: "written every tick that
+#: changes it and at least every 5 s regardless". RRRobot's own cadence was
+#: 20 s with a heartbeat (rules 13, `state/room_now.json`); 5 s is the brief's
+#: re-derivation and is four times tighter.
+HEARTBEAT_S = 5.0
+
+#: `entities` (store.md): `kind` is one of person/object/place and `source` one
+#: of head/body/fused. Every row this module writes is a person seen by the
+#: head camera.
+ENTITY_KIND = "person"
+ENTITY_SOURCE = "head"
+
+#: **The identity TF is the frame itself, and that is a statement about the
+#: hardware, not a shortcut.** A bearing is only in a robot-relative frame if
+#: something knows where the head was pointing when the frame was taken. Body
+#: protocol v1 carries no gaze or head-pose frame (rules 12: "There is no gaze
+#: frame in `docs/contracts/body-protocol-v1.md`"), the Pi's Coral tracker
+#: moves the head closed-loop and does not report where it put it, and
+#: `docs/contracts/proposals/gaze-frame-v2.md` is a proposal. So the only frame
+#: this slice can honestly name a bearing in is the camera's own optical frame
+#: at the instant of the frame -- which is what this string says, and it is
+#: deliberately NOT `map`: `brain/src/brain/context/blocks.py:282-305`
+#: (`_pose_phrase`) reads `x`/`y` as METRES IN THE MAP FRAME, so this module
+#: writes **no `x`, `y` or `z` at all** and the block correctly renders no
+#: position. `yaw` carries the bearing and `frame` says which frame it is in.
+IDENTITY_TF = "head_camera"
+
+#: rules 1, "Lighting hysteresis" (`room_model.py:102`, `421`, `1207-1236`;
+#: `presence.py:3050-3061`): "classes dim `< 0.30`, normal `< 0.65`, bright";
+#: "class changes after 2 consecutive ticks"; "`scene.lighting_change` emitted
+#: at most every 45 s" -- "kills the dim<->normal flicker spam". CARRY, all
+#: four numbers.
+LIGHT_DIM_MAX = 0.30
+LIGHT_NORMAL_MAX = 0.65
+LIGHT_STABLE_TICKS = 2
+LIGHTING_EVENT_EVERY_S = 45.0
+LIGHT_DIM, LIGHT_NORMAL, LIGHT_BRIGHT = "dim", "normal", "bright"
+
+#: The stride the mean luma is taken on. Full-frame `.mean()` over 1920x1080x3
+#: is 6.2 M elements and costs about 2 ms; every 8th pixel is 97 k elements,
+#: costs under 0.1 ms (measured, `bench/31/gx10-1/tick-smoke-b3-room.log`) and
+#: cannot move a class boundary that three sixteenths of the range wide. The
+#: brief's condition -- "if it falls out cheaply from the decoded frame" -- is
+#: met at this stride and would not be at stride 1.
+LUMA_STRIDE = 8
+
+#: rules 6, "Tri-state" -> `entities.confidence` (the port note is literally
+#: "carry into `entities.confidence`"). `present` keeps the entity's own
+#: persistence, which is 1.0 at every sighting (rules 1 + caveat 4) and so is
+#: >= 0.867 for anything inside the 4 s in-view grace at `PERSON_TTL_S = 30`.
+#: `uncertain` -- "confirmed within 600 s AND some unresolved track in frame"
+#: -- gets this fixed value, chosen to sit BELOW the one threshold a consumer
+#: in this repo actually applies to the column
+#: (`brain/src/brain/context/blocks.py:277`: under 0.6 renders "unsure") and
+#: WELL ABOVE zero, because section 6's whole sentence is "Consumers ... must
+#: treat `uncertain` as not-absent".
+UNCERTAIN_CONFIDENCE = 0.5
+
+#: A departure writes the row one last time at zero. `entities` is a keyed
+#: table and the contract has no delete (`store.md`, "API": four calls), so
+#: "absent" has to be said in the columns that exist: confidence 0.0 with the
+#: `last_seen` of the last real sighting. A reader sorting by `last_seen`
+#: (`brain/src/brain/context/assembly.py:195`) then ages it out on its own.
+ABSENT_CONFIDENCE = 0.0
+
+
+def _iso(epoch_s: float) -> str:
+    """UTC ISO 8601 with milliseconds -- `store.md`: "All timestamps are UTC
+    ISO 8601 with milliseconds"."""
+    return (
+        dt.datetime.fromtimestamp(epoch_s, dt.UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+# ======================================================================
+# the bearing: the frame is the frame
+# ======================================================================
+
+
+def bearing_rad(centre_x: float, frame_w: float = DECODED_W) -> float:
+    """Horizontal bearing of a pixel column, radians, +right, 0 = optical axis.
+
+    The pinhole intrinsic `pixel_scale` already derived from the documented
+    98 degree HFOV -- the same model the robot's own `look_at_image` uses
+    (rules 12, "Head command": "K from 98 deg HFOV"):
+
+        theta = atan((cx - W/2) / f_x),  f_x = (W/2) / tan(HFOV/2)
+
+    It is a bearing **in the camera frame** (`IDENTITY_TF`), not a robot or map
+    bearing, because nothing on this slice knows where the head was pointing.
+    """
+    if not frame_w or frame_w <= 0:
+        frame_w = DECODED_W
+    return math.atan((float(centre_x) - frame_w / 2.0) / focal_px(int(frame_w)))
+
+
+# ======================================================================
+# lighting (rules 1, last row)
+# ======================================================================
+
+
+def luma_class(mean_luma: float) -> str:
+    """rules 1: dim `< 0.30`, normal `< 0.65`, bright. CARRY."""
+    if mean_luma < LIGHT_DIM_MAX:
+        return LIGHT_DIM
+    if mean_luma < LIGHT_NORMAL_MAX:
+        return LIGHT_NORMAL
+    return LIGHT_BRIGHT
+
+
+class Lighting:
+    """The class, its two-tick hysteresis and the 45 s event floor.
+
+    Only FRESH frames are observed: a frozen camera must not re-assert its one
+    frame's brightness as new evidence (caveat 8), and a dark one has no frame
+    to measure. A stale tick therefore neither confirms nor changes the class.
+    """
+
+    def __init__(self) -> None:
+        self.mean: float | None = None
+        self.klass: str | None = None
+        self._candidate: str | None = None
+        self._streak = 0
+        self._last_event_at: float | None = None
+        self.changes = 0
+        self.events = 0
+
+    def observe(self, mean_luma: float | None, now: float) -> tuple[str, str] | None:
+        """(was, now) when the class changed AND the 45 s floor allows an event."""
+        if mean_luma is None:
+            return None
+        self.mean = mean_luma
+        seen = luma_class(mean_luma)
+        if self.klass is None:               # first measurement: adopt, no event
+            self.klass = self._candidate = seen
+            self._streak = 0
+            return None
+        if seen == self.klass:
+            self._candidate, self._streak = seen, 0
+            return None
+        if seen != self._candidate:
+            self._candidate, self._streak = seen, 1
+        else:
+            self._streak += 1
+        if self._streak < LIGHT_STABLE_TICKS:
+            return None
+        was, self.klass = self.klass, seen
+        self._candidate, self._streak = seen, 0
+        self.changes += 1
+        if (self._last_event_at is not None
+                and (now - self._last_event_at) < LIGHTING_EVENT_EVERY_S):
+            return None                      # the class moved; the event is throttled
+        self._last_event_at = now
+        self.events += 1
+        return was, seen
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"class": self.klass,
+                "mean": None if self.mean is None else round(self.mean, 4)}
+
+
+def frame_luma(image: Any, stride: int = LUMA_STRIDE) -> float | None:
+    """Mean luma of a decoded frame, 0..1, or None when there is no frame."""
+    if image is None:
+        return None
+    try:
+        return float(image[::stride, ::stride].mean()) / 255.0
+    except Exception:  # noqa: BLE001 -- lighting is a class, never a gate
+        log.debug("perception.room: luma failed", exc_info=True)
+        return None
+
+
+# ======================================================================
+# the sinks
+# ======================================================================
+
+
+class StoreWriter(Protocol):
+    """What this module needs of a store: `set` and `append`, as `store.md`
+    names them. `tick.StoreSocketLedger` speaks both over the unix socket;
+    `tick.LogLedger` is the fallback that keeps the loop running with no
+    socket."""
+
+    def set(self, table: str, key: str, value: dict, *, writer: str) -> None: ...
+    def append(self, value: dict[str, Any], *, writer: str = ...) -> None: ...
+
+
+class WakeSink(Protocol):
+    """The seam the wake transport attaches to when the brain grows one."""
+
+    def deliver(self, wake: dict[str, Any]) -> bool: ...
+
+
+class LedgerWakeSink:
+    """Records a wake as a `ledger` row and says, once, that nobody reads it.
+
+    This is not delivery and does not pretend to be: `delivered` is False on
+    every call, the tick's counters carry it, and the results file names the
+    missing consumer. The row itself is legitimate and useful on its own --
+    `ledger.source = "perception"` is "what the robot saw or heard about the
+    room" (store.md), and `mind/vitals.py:170-182` reads the newest such row as
+    perception's sampling clock.
+    """
+
+    def __init__(self, store: Any) -> None:
+        self.store = store
+        self.recorded = 0
+        self._warned = False
+
+    def deliver(self, wake: dict[str, Any]) -> bool:
+        if not self._warned:
+            self._warned = True
+            log.warning(
+                "perception.room: wake %r recorded to the ledger only -- this brain has "
+                "no wake transport for another process (no HTTP wake route; the store "
+                "socket carries get/set/append/query only; the mind's wakes are "
+                "in-process engine.submit). See docs/results/31-*.md, Part B.3.",
+                wake.get("kind"),
+            )
+        self.recorded += 1
+        try:
+            self.store.append({"event": "wake", "delivered": False,
+                               "why_not": "no wake transport for a second process",
+                               **wake}, writer=WRITER)
+        except Exception:  # noqa: BLE001 -- a wake that cannot be recorded is not a crash
+            log.exception("perception.room: wake row failed")
+        return False
+
+
+# ======================================================================
+# the stage
+# ======================================================================
+
+
+@dataclass
+class RoomCounters:
+    ticks: int = 0
+    state_writes: int = 0
+    state_skipped: int = 0
+    entity_writes: int = 0
+    heartbeats: int = 0
+    wakes: int = 0
+    wakes_delivered: int = 0
+    events: int = 0
+    write_failures: int = 0
+
+
+class RoomStage:
+    """`state.room_now`, the `entities` rows and the wakes, once per tick.
+
+    One `Stage`, named `room`, so the ring's stage table reads
+    `fetch, decode, detect, identify, assign, update, room, publish` -- rules
+    10's phase list with this slice's two seams in it.
+    """
+
+    name = "room"
+
+    def __init__(
+        self,
+        persons: PersonsStage,
+        *,
+        faces: Any = None,
+        store: Any = None,
+        wakes: WakeSink | None = None,
+        wall: Callable[[], float] = time.time,
+        heartbeat_s: float = HEARTBEAT_S,
+        writer: str = WRITER,
+        entities: bool = True,
+    ) -> None:
+        self.persons = persons
+        self.faces = faces
+        self.store = store
+        self.wakes = wakes if wakes is not None else (
+            LedgerWakeSink(store) if store is not None else None
+        )
+        self._wall = wall
+        self.heartbeat_s = heartbeat_s
+        self.writer = writer
+        self.write_entities = entities
+        self.lighting = Lighting()
+        self.counters = RoomCounters()
+        self.last_payload: dict[str, Any] | None = None
+        self.last_written_at: float | None = None      # monotonic
+        self._signature: tuple | None = None
+        self._frame_w: float = float(DECODED_W)
+        self._last_present_ts: str | None = None
+        self._entity_rows: dict[str, dict[str, Any]] = {}
+        self._entity_written: dict[str, tuple] = {}
+        #: (type, key, monotonic at) -> the ISO it was first stamped with. The
+        #: room event queue is capped at `EVENT_QUEUE_CAP` and the row's window
+        #: is 60 s, so this is bounded by the queue and is pruned with it.
+        self._event_ts: dict[tuple[str, str, float], str] = {}
+
+    # ---- the stage ---------------------------------------------------
+
+    def __call__(self, slot: FrameSlot) -> None:
+        mono = self.persons.now
+        wall = self._wall()
+        self.counters.ticks += 1
+
+        # The decoded frame's width, kept across stale ticks: the bearing is a
+        # function of where the pixel is in the frame, and the last frame's
+        # width is the right one for the last frame's bbox.
+        wh = getattr(getattr(self.faces, "last", None), "frame_wh", None)
+        if wh:
+            self._frame_w = float(wh[0])
+
+        # 1. lighting, from the frame already decoded and already copied to the
+        #    host by `FaceStage.detect_stage`. Fresh ticks only (caveat 8).
+        self._observe_lighting(mono)
+
+        # 2. the payload, entirely from B.2's snapshot.
+        snapshot = self.persons.snapshot(mono)
+        payload = self.payload(slot, snapshot, mono=mono, wall=wall)
+
+        # 3. write, when it changed or when the heartbeat is due.
+        self._maybe_write(payload, mono=mono, wall=wall, snapshot=snapshot)
+
+        # 4. the wakes B.2 decided. Drained every tick so `take_wakes()` is
+        #    called once per decision, which is what makes "one wake per
+        #    person" once.
+        self._drain_wakes(wall)
+
+    # ---- lighting ----------------------------------------------------
+
+    def _observe_lighting(self, mono: float) -> None:
+        frame = getattr(self.faces, "frame", None) if self.faces is not None else None
+        changed = self.lighting.observe(frame_luma(frame), mono)
+        if changed is None:
+            return
+        was, now_class = changed
+        # rules 7: `scene.lighting_change` is one of the FOUR types ROOM.md
+        # carries, so it goes into the same bounded queue the other three use
+        # and inherits its cap and window (`people.PeopleModel.room_events`:
+        # at most 5, within 60 s).
+        event = Event("scene.lighting_change", mono, key="scene",
+                      detail={"was": was, "now": now_class,
+                              "mean": self.lighting.as_dict()["mean"]})
+        self.persons.people.events.append(event)
+        self._ledger_event(event)
+
+    # ---- the payload -------------------------------------------------
+
+    def payload(self, slot: FrameSlot, snapshot: Mapping[str, Any], *,
+                mono: float, wall: float) -> dict[str, Any]:
+        """`state.room_now`, exactly the contract's keys plus this slice's.
+
+        The contract's seven (`store.md`, `state.room_now`): `ts`, `camera_ok`,
+        `people` (an **integer** -- `brain/src/brain/context/blocks.py:254-255`
+        returns 0 for a list, so a roster in this key would read as an empty
+        room), `unknowns`, `last_present_ts`, `gaze`, `names`. The rest are
+        this module's additions; every reader in the brain and the mind takes
+        the keys it knows and ignores the others.
+        """
+        names = list(snapshot.get("names") or [])
+        unknowns = int(snapshot.get("unknowns") or 0)
+        people = len(names)
+        n_present = people + unknowns
+        ts = _iso(wall)
+        if n_present > 0:
+            self._last_present_ts = ts
+
+        roster = [self._person(entity, mono=mono, wall=wall)
+                  for entity in self.persons.people.entities.values()]
+        roster.sort(key=lambda r: r["last_seen_age_s"])
+
+        return {
+            # -- the contract's own keys -------------------------------
+            "ts": ts,
+            "camera_ok": bool(slot.camera_ok),
+            "people": people,
+            "unknowns": unknowns,
+            "last_present_ts": self._last_present_ts,
+            "gaze": self._gaze(),
+            "names": names,
+            # -- rules 13's fourth field, and what the camera actually is
+            "camera_dark_s": round(slot.dark_s, 3),
+            "camera": slot.camera,
+            "camera_frozen_s": round(slot.frozen_s, 3),
+            "frame_age_s": (None if slot.age_s == float("inf")
+                            else round(slot.age_s, 3)),
+            "last_frame_ts": slot.frame.recv_ts if slot.frame is not None else None,
+            # -- the room ---------------------------------------------
+            "n_present": n_present,
+            "identity_states": dict(snapshot.get("identity_states") or {}),
+            "roster": roster,
+            "roster_frame": IDENTITY_TF,
+            "events": self._events(snapshot, mono=mono, wall=wall),
+            "lighting": self.lighting.as_dict(),
+            "writer": self.writer,
+        }
+
+    def _events(self, snapshot: Mapping[str, Any], *, mono: float,
+                wall: float) -> list[dict[str, Any]]:
+        """rules 7's list, straight from B.2 -- the four types, at most 5,
+        within 60 s -- with each `at` in wall-clock ISO. The stamp cache is
+        rebuilt to what is still in the window, so it cannot outgrow it."""
+        seen: dict[tuple[str, str, float], str] = {}
+        out = [self._event(e, mono=mono, wall=wall, seen=seen)
+               for e in (snapshot.get("events") or [])]
+        self._event_ts = seen
+        return out
+
+    def _event(self, event: Mapping[str, Any], *, mono: float, seen: dict,
+               wall: float) -> dict[str, Any]:
+        """One room event, with its `at` in the row's own clock.
+
+        B.2 stamps events on the monotonic clock it ages on, which is the right
+        clock for a model and a meaningless number in a store row. `at` becomes
+        the same wall-clock ISO the row's `ts` uses, so a reader can compare
+        the two; the raw reading is dropped rather than carried under a second
+        name nobody would know which of to trust.
+
+        **Stamped once and remembered.** The two clocks drift by microseconds
+        between ticks, so re-deriving the ISO every tick would flip its last
+        millisecond at random -- and the event list is part of the write
+        signature, so that flicker would write `room_now` at the full 8 Hz for
+        the whole sixty seconds an event stays in the window. An event happened
+        at one instant and gets one timestamp.
+        """
+        out = dict(event)
+        at = out.get("at")
+        if isinstance(at, (int, float)):
+            key = (str(out.get("type")), str(out.get("key")), float(at))
+            stamped = self._event_ts.get(key) or _iso(wall - (mono - float(at)))
+            seen[key] = stamped
+            out["at"] = stamped
+        return out
+
+    def _gaze(self) -> dict[str, str]:
+        """The floor gate's `identity -> ISO` map, and why it is empty here.
+
+        `store.md` gives `gaze` as "`identity -> UTC ISO 8601` of that person's
+        last gaze at the robot", and `brain/src/brain/turn/gates.py:496-521`
+        reads it inside a 4 s window and weights it at `FLOOR_W_GAZE = 0.6`.
+        **Caveat 15 says there are two incompatible definitions of "attentive"
+        and this is the one we do not have**: `present_set.json.gaze` -- the
+        map the floor gate was built against -- comes from the pose worker's
+        `at_robot` (+-10 degrees, exit debounce 1.2 s), and the pose worker is
+        off by default and is not on this slice at all. What we have is rules
+        3's yaw-ratio flag, which caveat 5 records as flipping "multiple times
+        per minute on a static person" and which ROOM.md omits on purpose.
+
+        Promoting that flag into this key would change what the live floor gate
+        decides, off a signal the rules file says is too noisy for the prompt
+        -- and task 31 puts "any change to the brain's gates" out of scope. So
+        the map stays empty, the yaw-ratio flag rides in `roster[].attentive`
+        where a consumer can find it and decide, and the gate behaves exactly
+        as it does today until a gaze frame exists.
+        """
+        return {}
+
+    def _person(self, entity: Any, *, mono: float, wall: float) -> dict[str, Any]:
+        """One roster entry: the brief's four fields and what they cost.
+
+        "the people (id or anonymous key, attention, last seen, bearing in the
+        identity TF)".
+        """
+        last_seen_wall = wall - (mono - entity.last_seen)
+        bearing = None
+        if getattr(entity, "bbox", None) is not None:
+            x1, _, x2, _ = entity.bbox
+            bearing = bearing_rad((x1 + x2) / 2.0, self._frame_w)
+        return {
+            "key": entity.key,                  # `id:<name>` | `anon:<pid>` | `tr:<id>`
+            "identity": entity.identity,
+            "pid": entity.pid,
+            "status": entity.status,
+            "attentive": bool(entity.attentive),
+            "last_seen": _iso(last_seen_wall),
+            "last_seen_age_s": round(max(0.0, mono - entity.last_seen), 3),
+            "present_s": round(max(0.0, mono - entity.first_seen), 3),
+            "in_view": entity.in_view(mono),
+            "entered": entity.entered,
+            "confidence": round(entity.confidence, 4),
+            "persistence": round(entity.persistence, 4),
+            "bearing_rad": None if bearing is None else round(bearing, 4),
+            "bearing_deg": None if bearing is None else round(math.degrees(bearing), 2),
+            "frame": IDENTITY_TF,
+        }
+
+    # ---- writing -----------------------------------------------------
+
+    def _signature_of(self, payload: Mapping[str, Any]) -> tuple:
+        """What counts as "changed".
+
+        The brief is "every tick that changes it and at least every 5 s
+        regardless", and the whole force of that sentence is in what "changes"
+        means. A bearing and an age move on EVERY tick, so a signature over the
+        whole payload would write at the full pull rate forever -- 8 store
+        writes a second into the live brain, each one firing the markdown view
+        hook (`brain/src/brain/context/views.py:508`, debounced at 0.5 s) for a
+        room that nobody's decision depends on. So the signature is over what a
+        consumer DECIDES on: blindness, occupancy, who, the tri-state, the
+        events, the lighting class. Continuous quantities ride along on
+        whatever write happens and are never the reason for one.
+        """
+        return (
+            payload["camera_ok"], payload["camera"], payload["people"],
+            payload["unknowns"], tuple(payload["names"]),
+            tuple(sorted(payload["identity_states"].items())),
+            tuple(sorted((p["key"], p["identity"], p["attentive"], p["entered"],
+                          p["in_view"], p["status"]) for p in payload["roster"])),
+            tuple((e.get("type"), e.get("at"), e.get("key"))
+                  for e in payload["events"]),
+            payload["lighting"]["class"],
+        )
+
+    def _maybe_write(self, payload: dict[str, Any], *, mono: float, wall: float,
+                     snapshot: Mapping[str, Any]) -> None:
+        signature = self._signature_of(payload)
+        due = (self.last_written_at is None
+               or (mono - self.last_written_at) >= self.heartbeat_s)
+        if signature == self._signature and not due:
+            self.counters.state_skipped += 1
+            self.last_payload = payload
+            return
+        if signature == self._signature:
+            self.counters.heartbeats += 1
+        for event in self.persons.last_events:
+            self._ledger_event(event)
+        self.last_payload = payload
+        self._signature = signature
+        self.last_written_at = mono
+        self._write_state(payload)
+        if self.write_entities:
+            self._write_entities(snapshot, mono=mono, wall=wall)
+
+    def _write_state(self, payload: dict[str, Any]) -> None:
+        if self.store is None:
+            return
+        try:
+            self.store.set("state", ROOM_STATE_KEY, {"json": payload}, writer=self.writer)
+            self.counters.state_writes += 1
+        except Exception:  # noqa: BLE001 -- a store hiccup costs a row, never the tick
+            self.counters.write_failures += 1
+            log.warning("perception.room: state.room_now write failed", exc_info=True)
+
+    # ---- the entities rows -------------------------------------------
+
+    def entity_rows(self, snapshot: Mapping[str, Any], *, mono: float,
+                    wall: float) -> dict[str, dict[str, Any]]:
+        """The `entities` rows for people, with section 6's tri-state in
+        `confidence`.
+
+        One row per person the model holds, keyed exactly as the room model
+        keys them (rules 5: `id:<name>` else `anon:<pid>` else `tr:<track_id>`
+        -- the 2026-07-11 phantom-flap fix, so one human is one row across
+        track churn). Plus one row per identity the tri-state calls
+        `uncertain` and that has no live entity: "confirmed within 600 s AND
+        some unresolved track is in frame", which is a person the robot should
+        not treat as gone. `x`/`y`/`z` are never written (see `IDENTITY_TF`).
+        """
+        states = dict(snapshot.get("identity_states") or {})
+        rows: dict[str, dict[str, Any]] = {}
+        for entity in self.persons.people.entities.values():
+            last_seen_wall = wall - (mono - entity.last_seen)
+            state = (states.get(entity.identity) if entity.identity else None)
+            confidence = round(max(0.0, min(1.0, entity.persistence)), 4)
+            if state == STATE_UNCERTAIN:
+                confidence = UNCERTAIN_CONFIDENCE
+            row = {
+                "kind": ENTITY_KIND,
+                "label": entity.identity,      # NULL for a stranger: the brain
+                                               # falls back to the key itself
+                                               # (`blocks.py:267`)
+                "last_seen": _iso(last_seen_wall),
+                "confidence": confidence,
+                "source": ENTITY_SOURCE,
+                "frame": IDENTITY_TF,
+            }
+            if getattr(entity, "bbox", None) is not None:
+                x1, _, x2, _ = entity.bbox
+                row["yaw"] = round(bearing_rad((x1 + x2) / 2.0, self._frame_w), 4)
+            rows[entity.key] = row
+        # the lingering identities: present in nobody's frame, not absent
+        live = {e.identity for e in self.persons.people.entities.values() if e.identity}
+        for name, state in states.items():
+            if state != STATE_UNCERTAIN or name in live:
+                continue
+            last = self.persons.people.identity_last_seen.get(name)
+            if last is None or (mono - last) > IDENTITY_LINGER_S:
+                continue
+            rows[f"id:{name}"] = {
+                "kind": ENTITY_KIND, "label": name,
+                "last_seen": _iso(wall - (mono - last)),
+                "confidence": UNCERTAIN_CONFIDENCE,
+                "source": ENTITY_SOURCE, "frame": IDENTITY_TF,
+            }
+        return rows
+
+    def _write_entities(self, snapshot: Mapping[str, Any], *, mono: float,
+                        wall: float) -> None:
+        rows = self.entity_rows(snapshot, mono=mono, wall=wall)
+        departed = self._departed_rows()
+        for key, row in {**rows, **departed}.items():
+            mark = (row.get("label"), row.get("confidence"), row.get("last_seen"))
+            if self._entity_written.get(key) == mark and key not in departed:
+                continue
+            self._entity_written[key] = mark
+            self._set_entity(key, row)
+        self._entity_rows = rows
+        for key in departed:
+            self._entity_rows.pop(key, None)
+            self._entity_written.pop(key, None)
+
+    def _departed_rows(self) -> dict[str, dict[str, Any]]:
+        """`person.leave` -> one last row at `ABSENT_CONFIDENCE`."""
+        out: dict[str, dict[str, Any]] = {}
+        for event in self.persons.last_events:
+            if event.type != "person.leave":
+                continue
+            row = dict(self._entity_rows.get(event.key) or {
+                "kind": ENTITY_KIND, "label": event.identity,
+                "source": ENTITY_SOURCE, "frame": IDENTITY_TF,
+            })
+            row["confidence"] = ABSENT_CONFIDENCE
+            out[event.key] = row
+        return out
+
+    def _set_entity(self, key: str, row: dict[str, Any]) -> None:
+        if self.store is None:
+            return
+        try:
+            self.store.set("entities", key, row, writer=self.writer)
+            self.counters.entity_writes += 1
+        except Exception:  # noqa: BLE001
+            self.counters.write_failures += 1
+            log.warning("perception.room: entities[%s] write failed", key, exc_info=True)
+
+    # ---- the events and the wakes ------------------------------------
+
+    def _ledger_event(self, event: Event) -> None:
+        """rules 7's port note: "carry the names as the ledger `perception`
+        vocabulary". One row per emitted event, source `perception`."""
+        self.counters.events += 1
+        if self.store is None:
+            return
+        try:
+            self.store.append({"event": event.type, "at": _iso(self._wall()),
+                               **{k: v for k, v in event.as_dict().items()
+                                  if k not in ("type", "at")}}, writer=self.writer)
+        except Exception:  # noqa: BLE001
+            log.warning("perception.room: event row failed", exc_info=True)
+
+    def _drain_wakes(self, wall: float) -> None:
+        for wake in self.persons.take_wakes():
+            self.counters.wakes += 1
+            row = {**wake, "at_ts": _iso(wall)}
+            if self.wakes is None:
+                log.warning("perception.room: wake %r dropped, no sink", row.get("kind"))
+                continue
+            if self.wakes.deliver(row):
+                self.counters.wakes_delivered += 1
+
+    # ---- what a run records ------------------------------------------
+
+    def describe(self) -> dict[str, Any]:
+        return {
+            "writer": self.writer,
+            "state_key": ROOM_STATE_KEY,
+            "heartbeat_s": self.heartbeat_s,
+            "identity_tf": IDENTITY_TF,
+            "hfov_deg": HFOV_DEG,
+            "ts_clock": "wall (the tick's), never the frame clock -- see the "
+                        "module docstring",
+            "wake_transport": type(self.wakes).__name__ if self.wakes else None,
+            "lighting": {"dim_max": LIGHT_DIM_MAX, "normal_max": LIGHT_NORMAL_MAX,
+                         "stable_ticks": LIGHT_STABLE_TICKS,
+                         "event_every_s": LIGHTING_EVENT_EVERY_S,
+                         "luma_stride": LUMA_STRIDE},
+            "counters": self.counters.__dict__,
+        }
+
+    def stages(self) -> list[Any]:
+        return [self]
+
+
+__all__ = [
+    "ABSENT_CONFIDENCE", "ENTITY_KIND", "ENTITY_SOURCE", "HEARTBEAT_S",
+    "IDENTITY_TF", "LIGHTING_EVENT_EVERY_S", "LIGHT_BRIGHT",
+    "LIGHT_DIM", "LIGHT_DIM_MAX", "LIGHT_NORMAL", "LIGHT_NORMAL_MAX",
+    "LIGHT_STABLE_TICKS", "LUMA_STRIDE", "ROOM_STATE_KEY",
+    "UNCERTAIN_CONFIDENCE", "WRITER", "LedgerWakeSink", "Lighting",
+    "RoomCounters", "RoomStage", "StoreWriter", "WakeSink", "bearing_rad",
+    "frame_luma", "luma_class",
+]
