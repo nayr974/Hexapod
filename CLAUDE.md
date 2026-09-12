@@ -64,6 +64,18 @@ other worker's box; a brief names the box it is for.
   the wrapper leaves the child running, and on 2026-09-12 a perception
   tick reported stopped kept writing the room row for three minutes
   while the robot asked Ryan his name on every turn (task 31).
+- A restart is a publish. The brain unit runs `uv run brain` from this
+  working tree, so `systemctl --user restart brain.service` does not ship
+  the commit you just made -- it ships whatever is on disk at that instant,
+  including any work an agent is halfway through. Restart only when
+  `git status` is clean in `brain/` and `tests/` and every writer has
+  stopped, and name the commit the tree sits on in the step line. On
+  2026-09-12 this bit twice in fifteen minutes in opposite directions: a
+  route that was committed and tested answered 404 because the process
+  predated it, and minutes later a restart would have published a
+  half-written voice gateway that imported cleanly that second and had
+  been broken the minute before (tasks 33 and 34). Running the unit from
+  a built wheel or a pinned checkout instead is its own brief item.
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
