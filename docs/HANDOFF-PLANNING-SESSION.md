@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-12 19:25Z: task 32's live check accepted
+
+Ryan, 19:24Z: "live test confirmed." Results 32 D.2 passed (6ff8955).
+Brain PID 3052959 on 9c83e4a's code with route 2 live; the
+confirm-arms-on-any-provisional fix (5cf1d53, derive-on-read from the
+provisional row so no two writers can disagree and a call without a
+wake cannot fabricate one) is on disk and loads at the next natural
+restart. Perception tick running on TensorRT with the store sink on;
+`entities anon:450ed9` label Ryan, `id:Ryan`, 19 prototypes; render
+"Ryan is here." gx10-1 runs the 32-turn offline gate behind the quiet
+gate, then stands down. Not run tonight, recorded with reasons: the
+arrival-by-name greeting (a ten-minute linger) and the perception
+restart with Ryan present (Part E's persistence gate); both tomorrow.
+Task 31 still owes: C.3's person sequences (Ryan's head-hold choice),
+Part E's gates and the enable decision; the placement stays gx10-1.
+The night's line, gx10-1's: he was told "it's on record" twice by a
+robot that believed it and was wrong, kept going, and the third time it
+was true; the difference was tellable only because every claim went to
+the rows instead of the transcript.
+
 ## 19:16Z: the robot knows Ryan's face and says his name
 
 Inside the four-minute TTL window, Ryan said "Yes, I am Ryan." and
