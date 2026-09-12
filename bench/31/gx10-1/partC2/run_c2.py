@@ -1014,9 +1014,68 @@ def arm_now() -> dict[str, str]:
 # ------------------------------------------------------------------ the cell
 
 
+def attached_speakers() -> list[str]:
+    """Client sockets already attached to the voice endpoint, before we start.
+
+    WHY THIS EXISTS (2026-09-12T04:14Z). A `stand_in_speaker.py` worker from an
+    arm at 18:49Z was still attached to `bench19-speak` NINE HOURS LATER, because
+    its wrapper was killed and reported dead while the worker lived. Every reply
+    on the bench session in between had an uninvited second speaker synthesising
+    the same text through the same engine, and the first C.2 cell 1 was measured
+    with two speakers on some runs and one on others -- a baseline nobody could
+    use.
+
+    gx10-2 found it from the far end (paired client sockets in the TTS log) while
+    this runner's gate reported 3/3 clean, because THE GATE GUARDS THE WRONG
+    SESSION: it watches `reachy` for Ryan's turns and never asks how many sockets
+    are speaking on the session it is actually measuring.
+
+    A cell that starts with a second speaker attached must REFUSE TO START, not
+    be discarded afterwards. At preflight no child of ours is running, so any
+    local client on the voice port is somebody else's.
+    """
+    port = globals().get("VOICE_PORT", 18800)
+    try:
+        out = subprocess.run(["ss", "-tnp"], capture_output=True, text=True,
+                             check=False, timeout=10).stdout
+    except Exception as exc:                                   # noqa: BLE001
+        return [f"could not read sockets ({type(exc).__name__}: {exc})"]
+    found = []
+    for line in out.splitlines():
+        if f":{port}" not in line or "ESTAB" not in line:
+            continue
+        if '"brain"' in line:          # the server side of every connection
+            continue
+        found.append(" ".join(line.split()[-2:]))
+    return found
+
+
+def stray_speaker_processes() -> list[str]:
+    """Any `stand_in_speaker` still alive, named by pid -- the 04:14Z ghost."""
+    try:
+        out = subprocess.run(["ps", "-eo", "pid,etime,args"], capture_output=True,
+                             text=True, check=False, timeout=10).stdout
+    except Exception:                                          # noqa: BLE001
+        return []
+    return [" ".join(row.split()[:2]) + "  " + row.split("args")[-1][:60]
+            for row in out.splitlines()
+            if "stand_in_speaker" in row and "grep" not in row]
+
+
 def preflight(args: argparse.Namespace, cell: dict) -> dict:
     """Everything that makes a cell void, checked before anything is started."""
     problems: list[str] = []
+    speakers = attached_speakers()
+    if speakers:
+        problems.append(
+            "a client is ALREADY attached to the voice endpoint before this cell "
+            f"starts ({len(speakers)}): {speakers}. A second speaker synthesises "
+            "the same reply through the same engine and makes the baseline "
+            "unusable -- see the 04:14Z nine-hour ghost. Stop it BY THE PID IT "
+            "REPORTS FOR ITSELF, not the wrapper's.")
+    strays = stray_speaker_processes()
+    if strays:
+        problems.append(f"stand_in_speaker still running: {strays}")
     for path in (SPEAK_TRACE, MIC_FEED, MIC_INPUTS, ARM_SUMMARY, ARM_TABLE,
                  GPU_SAMPLE, UNIT, STORE):
         if not path.exists():
