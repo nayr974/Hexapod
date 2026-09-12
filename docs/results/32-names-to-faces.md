@@ -1181,6 +1181,22 @@ and 0.7–1.0 s probe figures.
 *"should it not have registered my face with my name?"* It should have, it could
 not, and now it has — **from the rows, in his own session, with his own assent.**
 
+**Ryan's acceptance, verbatim, 2026-09-12:** *"live test confirmed."*
+
+**And an unprompted check of his own an hour later, which is the plainest
+statement of the result in the whole file.** `turns` 4703/4704, 20:21:59Z:
+
+> **him:** *"What do you see as my name?"*
+>
+> **it:** *"[EMOTION:thinking] Ryan. On the file, not a guess -- you confirmed it
+> this morning and the recognition layer is back up now, so it came off the face
+> itself this time. [LOOK:ryan] [EMOTION:angry] Which is more than I could say an
+> hour ago, when I was calling you [a guess]."*
+
+**"It came off the face itself this time"** is the difference between this task
+and every conversation before it: the name was read from a stored 512-d bank
+matched against a live frame, not inferred from the session it was speaking in.
+
 **One wrinkle recorded rather than smoothed:** at 19:14:27 it said *"Then it's
 confirmed"* while the state was still **provisional**. The real confirmation
 landed **33 s later**. It was right about the outcome and early about the tense.
@@ -1200,6 +1216,46 @@ diverge again.
 still worked: one sentence carrying **both** the name and the assent walked it
 through the brain's own path, which arms the confirm stage correctly. The wake's
 600 s TTL had **about ninety seconds left.**
+
+### The offline gate after the fixes: three failures, and the first is the fix working (2026-09-12T20:30Z)
+
+Run behind a quiet gate — it waits for 60 s of silence on `reachy` and aborts the
+run **by PID** if Ryan speaks — so it could not take Tier A out from under a
+conversation. It ran clean from 20:23:24Z to 20:30:13Z, 5 repeats per fixture,
+and **failed on A, B and D**:
+
+    A vocative      FAILED on  assert not found["labels"]  ->  {'anon:450ed9': 'Ryan'}
+    B claim         4/5   route2 2, model 5, provisional row 4
+    D already known 2/5   route2 0, model 2, extraction null 4
+
+**A's failure is the new behaviour, caught by a stale assertion.** The line and
+its comment read:
+
+    # Route 2 proposes and NEVER confirms: a label is a kept name and only
+    # the model, on a later turn, may earn one.
+    assert not found["labels"], found["labels"]
+
+**That was written before fix 5.** Route 2 now *does* confirm — that is what fix
+5 and `5cf1d53`'s convergence added, and what wrote `label "Ryan"` live at
+19:15:00Z. The fixture uses `tmp_path`, so the label was written **inside the
+fixture** by the new confirm path. **The assertion encodes the pre-fix-5 design
+and now correctly fails because the chain completes further than it allows.**
+
+**B's single miss is a real one worth keeping:** the model called
+`enrol_face({"name": "anon"})` — it tried to enrol a person under the literal
+string `anon`. The name filter should be the thing that stops that, and whether
+it does is not established here.
+
+**D at 2/5 with `route2 0` is a drop from the 19/21 measured at `1cf0c86`** and
+**must not be read as a regression on five repeats** — it is five attempts
+against a fixture whose extraction prompt moved twice since that figure. It
+needs a re-measure at 21 repeats before anything is concluded from it.
+
+**These are `--live` tests and are skipped by the default suite**, so nothing in
+the ordinary run is red. **They are deliberately left failing rather than
+amended tonight:** an assertion that contradicts shipped behaviour should be
+changed with the reasoning written down, not patched at 20:30 to make a suite
+green. Raw run under `bench/32/gate/20260912T202324Z/`.
 
 ### What D.2 has NOT done
 
