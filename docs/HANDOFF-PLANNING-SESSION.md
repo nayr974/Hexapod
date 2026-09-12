@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 B.3 done (2026-09-12 01:47Z): the brain's gates read a real room; two gaps found
+
+df49d1b. Live 60 s with a person, writing into the live store: tick
+p50 34.7 and p95 45.8 ms, 14 state writes, 10 heartbeats, no
+failures; 0.18 s after a write the brain's own readers return present,
+`n_present` 1, and render "1 person (0 known, 1 unidentified)", where
+the payload had been `{}` (the phone-call state). `people` is an int
+(a list renders as an empty room); `ts` is wall clock because
+`vitals.py` reads it as perception's heartbeat (stamped the frame way,
+`n_present` fell to the solo bypass with people present). The room
+stage is 0.15 ms p50 with a 25 ms max from the synchronous socket
+round trip into the live brain, the first sign perception costs the
+brain something; C.2's to measure. Two gaps, both decided as B.6 (the
+brief now authorises the brain-side change, after B.5, one restart):
+`Store.set` has no writer ACL, so any socket client could set
+`state.mind.proposal.ritual` and the robot would speak it within ten
+seconds (found, not exercised); and no wake transport exists, every
+wake being in-process and `trigger="presence"` declared and unused, so
+perception's wakes are recorded undelivered and the robot cannot greet
+anyone until the brain's scheduler consumes them into a presence Turn.
+
 ## Task 31 B.2 done (2026-09-12 01:16Z): tracker and persons at 36 ms with a person in frame
 
 0edf5ea. Live 25 s with a person: 200 ticks, 138 fresh, tick p50 36.2
