@@ -1,0 +1,9 @@
+=== A vocative, 2026-09-12T09:05:54+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- turn 1 (r7e1d6cd46da7, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious] Hey — I don't think I've met you. Who are you?
+   calls: []
+-- turn 2 (r5f91cc330e4c, FINAL)
+   reply: [EMOTION:surprised] [LOOK:450ed9] Ryan? I last saw you a week ago. Let me look at you properly.
+
+[EMOTION:thinking] Ryan, is that right? It's just — two in the morning, and you were gone a week. Is that you?
+   calls: [('enrol_face', {'name': 'Ryan'})]

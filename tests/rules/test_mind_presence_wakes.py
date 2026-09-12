@@ -93,7 +93,11 @@ async def test_person_enter_with_a_dwell_wake_becomes_a_presence_turn(store):
     assert turn.priority == PRIORITY["presence"] == 30
     assert turn.via is None
     assert "[LOOK:15b0c1]" in turn.text
-    assert "ask their name" in (turn.system_context or "")
+    # Task 32 D.2: the directive was reworded (`presence._unknown_dwell`) --
+    # it now names the face/partner split and says to call `enrol_face` --
+    # but the asking still belongs to this wake and nowhere else.
+    assert "ask for their name" in (turn.system_context or "")
+    assert "enrol_face" in (turn.system_context or "")
     assert result["woke"]["event"] == "person.enter"
     assert read_state(store, presence.CURSOR_STATE)["last_id"] == row
 

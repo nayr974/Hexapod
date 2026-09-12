@@ -1,0 +1,24 @@
+=== A vocative, 2026-09-12T09:06:26+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- turn 1 (r2378cb50f5d0, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious] Hey — I don't recognise you. It's past two in the morning, so I'm a little slow. Who are you?
+   calls: []
+-- turn 2 (r974db0ee1f64, FINAL)
+   reply: [LOOK:ryan] [EMOTION:surprised] Oh — okay.
+
+Let me get that straight.
+
+[EMOTION:thinking] Ryan, is that right? Sorry — you came in looking like a stranger, and I've been running on fumes since yesterday.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+=== B claim, 2026-09-12T09:06:34+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- turn 1 (r82e7f8dfbea6, FINAL)
+   reply: [EMOTION:curious] [LOOK:450ed9] Hey there. It's late — what's your name?
+   calls: []
+-- turn 2 (r737d04c036c8, FINAL)
+   reply: [EMOTION:happy] [LOOK:450ed9] Hey Ryan! Yes, Richie — I'll take it. Welcome back. [EMOTION:curious] It's 2am though, what are you still doing up?
+   calls: []
+=== C negative, 2026-09-12T09:06:39+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- turn 1 (r204e27c5d638, FINAL)
+   reply: Who's your brother Ryan then? I thought you were Ryan.
+
+[EMOTION:confused] Wait, so there's two of you named Ryan? Your brother's also Ryan? That's gonna be confusing for me.
+   calls: [('remember_fact', {'who': 'ryan', 'fact': 'Has a brother also named Ryan, and a friend named Justin who owns an amplifier; the brother was coming over on 2026-09-13.', 'kind': 'relation', 'provenance': 'stated', 'valid_until': '2026-09-14'})]

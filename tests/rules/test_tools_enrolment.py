@@ -548,7 +548,11 @@ async def test_the_wake_for_a_returning_known_person_is_arrival_then_the_label()
     # And what it replaces, which is what Ryan got on 2026-09-11.
     assert Wake(pid="abc123", dwell_s=20.0, at=0.0).kind == "unknown:abc123:dwell"
     before, _ = vocabulary("unknown:abc123:dwell", {"dwell_s": 20.0})
-    assert "do not recognise" in before and "[LOOK:abc123]" in before
+    # Task 32 D.2: this used to read "Someone you do not recognise". That made
+    # the wake about a STRANGER, and the wake stopped applying the moment the
+    # model decided it knew who it was talking to. It is about the FACE now.
+    assert "face you have not registered" in before and "[LOOK:abc123]" in before
+    assert "do not recognise" not in before
 
 
 async def test_the_room_writer_no_longer_erases_a_name_it_did_not_write(store):

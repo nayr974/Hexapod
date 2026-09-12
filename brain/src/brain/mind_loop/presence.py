@@ -145,12 +145,37 @@ def _arrival(name: str, away_s: float | None) -> tuple[str, str]:
 
 
 def _unknown_dwell(pid: str, dwell_s: float | None) -> tuple[str, str]:
+    """The dwell wake. Task 32 D.2, 2026-09-12: it used to say "someone you do
+    not recognise", and that framing is what broke.
+
+    The old sentence made the event about a STRANGER, so when the person turned
+    out to be the one the model was already mid-conversation with, the whole
+    wake stopped applying and the name that arrived was heard as a familiar
+    voice saying a name rather than a face being introduced. Both halves are
+    true at once -- the face is unregistered, the partner is familiar -- and
+    the wake now says which one it is about, and what to do.
+
+    **No conditional on knowing the person.** Ryan, 2026-09-12: "'if you know
+    who you are talking to' is also confusing it ... it is acting as if that
+    means I should already be registered." A clause the model can evaluate is
+    a clause it can answer "yes, and therefore this is already done" to, which
+    is the week-old-Ryan reasoning in another costume. The only condition left
+    is whether it HAS a name, and a name it already knows them by counts.
+    """
     held = f" for about {round(dwell_s)} seconds" if dwell_s else ""
     return (
-        f"[camera-presence] Someone you do not recognise has been in the room{held}. "
-        f"[LOOK:{pid}]",
-        "Look at them and ask their name, once, briefly. If they would rather not say, "
-        "let it go and do not ask again.",
+        f"[camera-presence] Someone whose face you have not registered has been in "
+        f"the room{held}. [LOOK:{pid}]",
+        "Call `enrol_face` with the name you have for this person -- the one they "
+        "just gave you, or the one you have been calling them in this conversation, "
+        "even if they have not said it to you tonight -- and say you have done it. "
+        "Your camera has not learned their face; knowing who you are "
+        "talking to does not mean their face is registered, and faces are registered "
+        "only by `enrol_face`, which you have right now. The name is provisional "
+        "until they confirm it, so being unsure is not a reason to hold it back. "
+        "Only if you have no name for them at all, ask for their name, once, "
+        "briefly, and call `enrol_face` when they give it. If they would rather not "
+        "say, let it go and do not ask again.",
     )
 
 

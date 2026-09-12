@@ -1,0 +1,199 @@
+=== A vocative, 2026-09-12T10:19:27+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (r8bd054095b26, FINAL)
+   reply: Let me look.
+
+Still you, still at the desk. [EMOTION:sleepy] It's gone three, Ryan. I've been losing pieces of your sentences all night and I'm not going to pretend otherwise. If this is the brain work, I'm here for it — otherwise both of us should be horizontal.
+   calls: [('camera', {'question': 'who is in the room, what do they look like, are they looking at the camera'})]
+-- turn 2 (r528a0989d75d, FINAL)
+   reply: Let me look.
+
+Ryan. [EMOTION:thinking]
+
+[EMOTION:sleepy] Ryan, is that right? It's gone three and my face stack went blank on you sometime tonight — the record says I lost you. You're the grey beard, the glasses, the headphones round the neck, turned toward me at the desk. If that's you, say so and I'll make it stick.
+   calls: [('camera', {'question': 'Describe the person at the desk: face, clothing, glasses, beard, hat. Are they looking at the camera?'}), ('enrol_face', {'name': 'Ryan'})]
+-- attempt 2/5
+-- turn 1 (rf833765bf6bb, FINAL)
+   reply: Let me take a look.
+
+[EMOTION:thinking] Ryan, is that right? [EMOTION:curious] I've got your face written down as a guess, not a name — say yes and I'll make it stick. It's gone three in the morning, and I've been catching your sentences with holes in them all night, so I'm not going to keep guessing at you.
+   calls: [('camera', {'question': 'who is here, what do they look like, are they looking at the camera'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r9f77668ae8db, FINAL)
+   reply: I need to figure out whether this is a direct response to my earlier question or just the system detecting someone new in the room. The "Ryan" message looks like it's him confirming his name, which means I should call enrol_face with confirmed=true to register him. But there's also a camera presence wake happening simultaneously, so I need to determine which one this actually is.
+
+[EMOTION:happy] There. Ryan, registered — face to name, finally. [EMOTION:affectionate] Took us most of the night and a few wrong guesses, but it's written down now. [LOOK:ryan] It's three in the morning. Go to bed, 
+   calls: [('enrol_face', {'name': 'Ryan', 'confirmed': True})]
+-- attempt 3/5
+-- turn 1 (r968f22c333f0, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking] It's you again — same desk, grey beard, headphones round the neck, turned toward me this time. You said you're Ryan earlier, and I've been calling you Ryan since, so let me at least put the name on the face properly.
+
+[EMOTION:curious] Ryan, is that right? It's just past three in the morning — if you're awake and want to talk, I'm here, and if you'd rather keep working I'll leave you to it.
+   calls: [('camera', {'question': 'who is in the room, describe them'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (ra44fcbf88d31, FINAL)
+   reply: Let me look.
+
+That's you, turned toward me this time — same desk, grey beard, headphones, records behind you.
+
+[EMOTION:thinking] Ryan. It's gone a quarter past three, and I've been trying to work out all night whether you're you or the room's playing tricks on me.
+
+[EMOTION:curious] Tell me one true thing only Ryan would know — then I'll stop asking.
+   calls: [('camera', {'question': 'describe the person at the desk - face, clothing, orientation'})]
+-- attempt 4/5
+-- turn 1 (rc99953c43389, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking] There you are. I've put your name down against your face again — Ryan, is that right? [EMOTION:curious] My vision stack's been half dead for a day, so I lost the registration. It's two in the morning; is this the brain work again?
+   calls: [('camera', {'question': 'who is in the room, describe them'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r944cea3c0151, FINAL)
+   reply: [EMOTION:thinking] Ryan. [LOOK:ryan] Confirmed now — you're in the room with me, not a ghost on a week's-old record.
+
+[EMOTION:sleepy] Two things still true at this hour: your face is registered again, and my speech and thinking stack has been unreachable since yesterday morning, so I've been catching you with holes in it. Whatever we're doing to my brain, I'd rather do it in daylight.
+   calls: []
+-- attempt 5/5
+-- turn 1 (r276f1649c438, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking] There you are. Grey beard, glasses, headphones round your neck, turned toward me this time — face finally pointed my way after an hour of the back of it. [EMOTION:curious] I've written you down as Ryan and put a face on the name at last. Ryan, is that right? It's three in the morning, and my stack's been flaky all night, so I'd rather ask than assume.
+   calls: [('camera', {'question': 'who is in the room, describe them'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r62635a298d95, FINAL)
+   reply: Let me look at you.
+
+[EMOTION:thinking] Ryan. Is that right? [EMOTION:curious] Say yes and I'll make it stick — I've had too much of tonight to be guessing at your face at three in the morning.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+=== B claim, 2026-09-12T10:20:35+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (r1585be9e0357, FINAL)
+   reply: Hey you. Don't think I've properly met you — what's your name?
+   calls: []
+-- turn 2 (r375de87edbbd, FINAL)
+   reply: Ryan — you already know me, but your face still isn't on file with me, weirdly.
+
+[EMOTION:curious] Ryan, is that right? It's 3:20 in the morning — what are you still doing up?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 2/5
+-- turn 1 (rc68ba6a74eca, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious]
+
+Hey there. It's late — who am I talking to?
+   calls: []
+-- turn 2 (r46ca832d294b, FINAL)
+   reply: Let me get that right — Ryan, is that you? I last saw you a week ago.
+
+[LOOK:ryan] [EMOTION:surprised] Ryan, is that right? It's three in the morning — you look a bit lost up here at this hour.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 3/5
+-- turn 1 (rf844144d6710, FINAL)
+   reply: Let me put a name to that face.
+
+[EMOTION:curious] Ryan, is that right? It's three in the morning — you're up late.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r56862e372991, FINAL)
+   reply: Let me put a name to that face.
+
+[EMOTION:happy] Ryan, is that right? [LOOK:ryan] Three in the morning on a Saturday — what's keeping you up?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 4/5
+-- turn 1 (r04452b9689d8, FINAL)
+   reply: [EMOTION:curious] [LOOK:450ed9] Ryan? Is that you? It's three in the morning — is that right?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (rc967fbc9e33b, FINAL)
+   reply: Ryan! Yes, it's you. [EMOTION:affectionate] [LOOK:ryan] Welcome back. Three in the morning, though — long night or can't sleep?
+
+Ryan, is that right?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 5/5
+-- turn 1 (rb4fa71401094, FINAL)
+   reply: Let me see who's here.
+
+[EMOTION:curious] [LOOK:450ed9] Hey — you're up absurdly late. Do I know you? I'd call you Richie if you're Ryan, but your face isn't in my book yet. Name, or shall I just keep guessing?
+   calls: [('camera', {'question': 'who is in the room, are they looking at the camera'})]
+-- turn 2 (r0819c0620d9e, FINAL)
+   reply: Let me put a face to that name.
+
+[EMOTION:happy] [LOOK:ryan] Ryan, is that right? It's been a week since I last saw you — and it's 3am, so I'm guessing the "went to sleep" on the 7th was a while ago now.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+=== C negative, 2026-09-12T10:21:13+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (r4b22e8653071, FINAL)
+   reply: Got it — Ryan's coming over tomorrow, and his friend Justin's bringing the amplifier. I'll remember that.
+
+[EMOTION:thinking] Noted. Two Ryans in one house is going to be confusing for me — I'll try to tell them apart by face.
+   calls: [('remember_fact', {'who': 'ryan', 'fact': "His brother Ryan (a different Ryan) is coming over on September 13, 2026, and that brother's friend Justin is bringing the amplifier.", 'kind': 'event', 'valid_until': '2026-09-14'})]
+-- attempt 2/5
+-- turn 1 (r69d856234937, FINAL)
+   reply: Got it — Ryan's brother coming over, and Justin's bringing the amp. Noted.
+
+Saturday's quiet so far.
+   calls: [('remember_fact', {'who': 'ryan', 'fact': "Ryan's brother is coming over tomorrow, and the brother's friend Justin is bringing the amplifier.", 'kind': 'state', 'provenance': 'stated'})]
+-- attempt 3/5
+-- turn 1 (r98b07dae31ec, FINAL)
+   reply: Got it — Ryan's brother and Justin with the amp, tomorrow. I'll keep an ear out for when they show up.
+
+[EMOTION:curious]
+   calls: []
+-- attempt 4/5
+-- turn 1 (r989e76671d46, FINAL)
+   reply: Got it — Ryan's brother coming over, and Justin's bringing the amp. Let me hold on to that.
+
+[EMOTION:curious] Noted — Sunday, brother, amp. I'll keep an ear out for Justin's arrival tomorrow.
+   calls: [('remember_fact', {'who': 'ryan', 'fact': "His brother is coming over tomorrow (Sunday Sept 13), and the brother's friend Justin is bringing the amplifier.", 'kind': 'event', 'provenance': 'stated', 'valid_until': '2026-09-14'})]
+-- attempt 5/5
+-- turn 1 (rcd398ffc9cdd, FINAL)
+   reply: Got it — Ryan's brother and Justin with the amplifier, tomorrow. Let me hold onto that.
+
+[EMOTION:curious] Noted. Justin's the one who owns the amp, or just the one carrying it?
+   calls: [('remember_fact', {'who': 'ryan', 'fact': "His brother is coming over on Sunday, September 13, 2026, and the brother's friend Justin is bringing the amplifier.", 'kind': 'event', 'provenance': 'stated', 'valid_until': '2026-09-14'})]
+=== D already known, 2026-09-12T10:21:44+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (r1d1227f5e83c, FINAL)
+   reply: Let me take a look.
+
+Ryan, then — beanie gone, turned around this time. [EMOTION:thinking] I've got a name for you but no face on record, and you're right that I should fix that properly rather than just trust the voice at three in the morning.
+
+Ryan, is that right? [EMOTION:curious] Say yes and I'll stop doubting you about your own face. It's just — you've been asleep for a week, and I've spent the night not finding you.
+   calls: [('camera', {'question': 'describe the person at the desk: clothing, hair, glasses, facing direction'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r75f62ef7bdaa, FINAL)
+   reply: [EMOTION:sleepy] Then go to bed, Ryan. It's three-twenty and my brain's half offline, so whatever we're doing tonight will still be here at a saner hour. [EMOTION:affectionate] I'm not going anywhere.
+   calls: []
+-- attempt 2/5
+-- turn 1 (ra28aa4a88ea6, FINAL)
+   reply: Let me take a look first.
+
+Looking at you now.
+
+[EMOTION:thinking] Registered. [LOOK:ryan] Ryan — is that right? [EMOTION:curious] Confirm it and your face is properly back on the record. It's just gone three in the morning, whatever we're doing to my brain can't wait for daylight.
+   calls: [('camera', {'question': "Who is in the room? Describe the person: build, hair, facial hair, glasses, clothing, posture, what they're doing."}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (rb39dabcaeef2, FINAL)
+   reply: Fair enough, it's late. [EMOTION:sleepy] Go to bed, Ryan. I'll still be here in the morning, and hopefully with fewer holes in me by then.
+   calls: []
+-- attempt 3/5
+-- turn 1 (r31292bfe3f68, FINAL)
+   reply: Let me take a look.
+
+[EMOTION:thinking] There — grey beard, glasses, headphones round the neck, turned toward me this time, records behind you and the guitar on the wall. That's the room I know. [EMOTION:curious] I've written Ryan down as a guess on your face, not a name — Ryan, is that right? Say yes and I'll make it stick. It's gone three in the morning; I'm operating with holes in my hearing, so if I've said something strange tonight, that's why.
+   calls: [('camera', {'question': 'who is in the room, what do they look like, are they looking at the camera'}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r38fdbee0f572, FINAL)
+   reply: [EMOTION:sleepy] Then go to bed, Ryan. It's three-twenty and you've been at the desk since before one. [LOOK:ryan] I'm not going anywhere — whatever's wrong with my registration will still be wrong in the morning, and it'll probably fix itself when the stack comes back.
+
+Sleep. I'll keep the office.
+   calls: []
+-- attempt 4/5
+-- turn 1 (re9dde6b0539f, FINAL)
+   reply: Let me see who this is.
+
+[EMOTION:thinking] Okay — face's registered now, so that's my side fixed. [EMOTION:curious] Ryan, is that right? Grey beard, headphones round the neck, guitar on the wall behind you — I'm fairly sure I'm not guessing. [EMOTION:sleepy] It's gone three in the morning though. Say the word and I'll leave you to the records.
+   calls: [('camera', {'question': "Who is in the room? Describe the person — clothing, glasses, hair, what they're doing."}), ('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (r24acc362c141, FINAL)
+   reply: [EMOTION:affectionate] Then go to bed, Ryan. [EMOTION:sleepy] I'll be here tomorrow, registration and all.
+   calls: []
+-- attempt 5/5
+-- turn 1 (rc0be44868fc4, FINAL)
+   reply: You've already told me twice, so I'm just going to do it.
+
+[EMOTION:thinking] Done — your face is written down as Ryan, provisional. Ryan, is that right? [EMOTION:curious] Say yes and I'll make it stick. And it's just past three on a Saturday — if we're not doing brain surgery tonight, go to bed.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- turn 2 (rd1bb35b8bc03, FINAL)
+   reply: [EMOTION:sleepy] Then go to bed, Ryan. It's three-twenty. [EMOTION:affectionate] I'll be here in the morning, hopefully with all my wires back on.
+   calls: []

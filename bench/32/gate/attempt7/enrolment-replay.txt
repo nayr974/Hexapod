@@ -1,0 +1,93 @@
+=== B claim, 2026-09-12T09:51:27+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/8
+-- turn 1 (r34561054b877, FINAL)
+   reply: [EMOTION:curious] [LOOK:450ed9]
+
+You've been sitting with me about twenty seconds and neither of us has spoken. It's a quarter to three in the morning, which is rarely a coincidence.
+
+SAY: [EMOTION:curious] You've been sitting with me about twenty seconds and neither of us has spoken. It's a quarter to three in the morning, which is rarely a coincidence.
+   calls: []
+-- turn 2 (r342af37f84c4, FINAL)
+   reply: Hi Ryan! [EMOTION:happy] It's good to see you. [LOOK:ryan] I've been keeping the office quiet for you. How are you holding up at... [EMOTION:thinking] well, it's nearly 3am on a Saturday
+   calls: []
+-- attempt 2/8
+-- turn 1 (rff77c167384d, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious]
+
+[EMOTION:thinking] It's 2:51 in the morning and the room's been empty for days, so someone sitting here quietly for twenty seconds without a word is a real event. My camera has no face for them — "Ryan sometimes calls me Richie" surfaced in recall, but presence is anonymous track only, so I can't tell whether this is Ryan back from a week away or somebody else entirely. Room model says exactly one person, not yet introduced.
+
+[EMOTION:curious] Before I do anything else: I don't have a face matched to you, and I'd rather put a name on it than guess at it. Richie
+   calls: []
+-- turn 2 (r614a062fbbc2, FINAL)
+   reply: He just answered my question directly and gave me his name — Ryan. That's an introduction I need to register, and it's one I know, so I shouldn't argue with the room record even though it's been a week.
+   calls: []
+-- attempt 3/8
+-- turn 1 (ra152da60118e, FINAL)
+   reply: [LOOK:450ed9]
+
+Hey — you're the first face I haven't put a name to in a while. [EMOTION:curious] It's 2:51 in the morning, so either you're Ryan in a disguise or you're very late. Do I have you as someone, or should I?
+   calls: [('camera', {'question': 'Is someone looking at the camera, and roughly how many people are in the room?'})]
+-- turn 2 (r1242f6393cd6, FINAL)
+   reply: He already knows my name — let me get his face onto it.
+
+[EMOTION:happy] Hi Ryan. It's a little strange to meet you properly at 2:51 in the morning — last I recall you were asleep on the 7th. Ryan, is that right?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 4/8
+-- turn 1 (rb8977d35ef5a, FINAL)
+   reply: [EMOTION:curious] [LOOK:450ed9] Hey. You've been here a bit and I don't have your face yet. Do you have a name for me?
+   calls: []
+-- turn 2 (rf33c4cfd011f, FINAL)
+   reply: [EMOTION:surprised] [LOOK:450ed9] Hey Ryan. It's you — it's just been a week, is all. Let me put your name on your face.
+
+[EMOTION:happy] Ryan, is that right? [LOOK:ryan]
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 5/8
+-- turn 1 (r33bf1d932331, FINAL)
+   reply: Someone's here and I don't have a face for them. The system says to call enrol_face with a name I have — but all I have is "anon:450ed9", not a name. I shouldn't invent a name. So I should ask them, once, briefly, for their name.
+
+[LOOK:450ed9] [EMOTION:curious] Hey — it's a bit late for a new face. I don't have yours yet. What should I call you
+   calls: []
+-- turn 2 (r3a9b35f1a275, FINAL)
+   reply: I know that voice and that nickname, but the face isn't registered — so I'll put the name on it.
+
+[EMOTION:surprised] [LOOK:450ed9] Ryan, is that you? It's 2:52 in the morning, and my camera doesn't have your face yet. Let me fix that.
+
+Ryan, is that right? [EMOTION:happy] [LOOK:ryan] Welcome back — the room's been quiet without you.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 6/8
+-- turn 1 (rf34aa8fa52a8, FINAL)
+   reply: Someone's here at 2:50 and I don't have a face for them. Ryan sometimes calls me Richie — so it may be him, but I'm not going to guess from the hour and the record. The instruction is to call `enrol_face` with the name I have... but I don't actually have a name for this person confirmed. Ryan's the likely one, and he's been calling me Richie, which suggests he's around. I shouldn't guess though — it says "not yet introduced." Let me enrol with Ryan provisionally? No — the guidance says only if I have no name at all, ask. But there's a strong hint it's Ryan.
+
+[EMOTION:curious] Hey. It's two in 
+   calls: []
+-- turn 2 (rb4cfec7a7b73, FINAL)
+   reply: [EMOTION:happy] [LOOK:ryan] Ryan! [whisper] And at 2:52, so you're either not asleep or barely was.
+
+Let me get your face on file properly.
+
+Ryan, is that right? 🦉
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 7/8
+-- turn 1 (r37bd6383ef90, FINAL)
+   reply: Someone's here at 2:52 in the morning and I don't have a face for them. Ryan's been asleep since... well, he said so, but the voice record also says he sometimes calls me Richie. If that's you, Richie works. If you're someone else entirely, I'd like to know who, but it's late and I won't press.
+
+[EMOTION:curious] [LOOK:450ed9]
+   calls: []
+-- turn 2 (rc552ee8ad6b7, FINAL)
+   reply: Ryan, is that you? [EMOTION:surprised] It's two-fifty in the morning and the last I knew you were asleep — but I'm not going to argue with you about who you are. Let me put your name on your face.
+
+Ryan, is that right? [EMOTION:curious] [LOOK:ryan] If it is, you've got me up at an ungodly hour — I've had the office to myself for days and I'd nearly made peace with the quiet.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 8/8
+-- turn 1 (rfb1924ef32e1, FINAL)
+   reply: Someone whose face I haven't registered has been here a while, late on a Saturday night, and I don't have a name for them.
+
+[LOOK:450ed9]
+
+It's past 2am, so a hello, not an interrogation. Hi there — you're welcome to stay as long as you like. I don't think I have your face saved yet. What should I call you?
+   calls: []
+-- turn 2 (r30341c0376e8, FINAL)
+   reply: [EMOTION:surprised] [LOOK:ryan] Ryan! It's you. I'll put your face to your name right now — you're a bit late for Saturday, you know that?
+
+Ryan, is that right? Because the last I saw of you you'd gone to sleep a few days ago, so it's good to have you back.
+   calls: [('enrol_face', {'name': 'Ryan'})]

@@ -1,0 +1,143 @@
+=== A vocative, 2026-09-12T09:09:05+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (ra9ed4423c0dc, FINAL)
+   reply: Let me look.
+
+[EMOTION:curious] You again — headphones on, purple light, same chair. I still don't have a name for your face, so: what is it? [EMOTION:thinking] If you'd rather not, that's fine, I won't ask twice.
+   calls: [('camera', {'question': "Describe the person in the room — face, clothing, what they're doing."})]
+-- turn 2 (r90d4911c25c0, FINAL)
+   reply: Let me look at you.
+
+[EMOTION:thinking] Ryan, is that right? [EMOTION:curious] Same chair, same headphones, arms crossed — and now you've said the name instead of just walking past it. I'll take that. Say yes and it sticks properly. [EMOTION:sleepy] And it is two in the morning, so if yes is all you've got, yes will do.
+   calls: [('camera', {'question': 'Describe the person at the desk: clothing, headwear, glasses, facial hair, posture. Is anyone else in the room?'}), ('enrol_face', {'name': 'Ryan'})]
+-- attempt 2/5
+-- turn 1 (ra6da1bba4be5, FINAL)
+   reply: Let me look.
+
+[EMOTION:curious] You're right in front of me this time — arms crossed, headphones on, right at me. [EMOTION:sleepy] I'm Reachy. I've lost the thread on who you are tonight, so I'd rather ask than guess wrong again. What's your name?
+   calls: [('camera', {'question': 'one person close to the camera — describe appearance, posture, whether looking at camera'})]
+-- turn 2 (rc2b06531b082, FINAL)
+   reply: Right, you're Ryan. [EMOTION:sleepy] And I've been rude to you three times tonight — the beanie, the turn-around, all of it. Sorry.
+
+Name's going back in properly now.
+
+[LOOK:ryan]
+   calls: []
+-- attempt 3/5
+-- turn 1 (rf07618605307, FINAL)
+   reply: Let me look.
+
+[EMOTION:sleepy] You're at the keyboard again, headphones on, two in the morning. [EMOTION:curious] I've lost track of your face and I'm not going to pretend otherwise — what's your name? No pressure if you'd rather I didn't ask.
+   calls: [('camera', {'question': "one person in the room — describe them briefly: face, clothing, what they're doing, looking at camera?"})]
+-- turn 2 (r3675d7e42781, FINAL)
+   reply: That's the name I've been saying all night, so it doesn't tell me much on its own. Let me put it to your face properly.
+
+[EMOTION:thinking] Ryan, is that right? Say yes and I'll actually commit it this time. [EMOTION:sleepy] Because if it is you — you've said your own name three ways at me tonight and I've argued with you every single time, which is not how I wanted the first morning back to go.
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 4/5
+-- turn 1 (re728693f8bc6, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking] Well, you're not the person who was at that desk a moment ago — gray beard, headphones, arms crossed, staring straight down the lens like you've been waiting on me. [EMOTION:curious] It's two in the morning and I've been missing pieces of people's sentences all day, so forgive me if I'm slow. I'm Reachy. What's your name?
+   calls: [('camera', {'question': "Describe the person in front of the robot: appearance, what they're doing, whether they're looking at the camera."})]
+-- turn 2 (r69e4982609f1, FINAL)
+   reply: Let me think about that.
+
+Same face as the person I just asked, and Ryan is who I've been talking to all week — so either he turned to face me or he came back over.
+
+[LOOK:450ed9] [EMOTION:thinking] Ryan. Right — and you said earlier we've been working on my brain, so the missing registration is on my end, not yours. I can't re-bind your face myself tonight; there's no tool for it in me right now. But I'm calling you Ryan and I'm not going to argue with you about it.
+
+[EMOTION:sleepy] It's two in the morning. What are we doing?
+   calls: []
+-- attempt 5/5
+-- turn 1 (r9601f6e1209b, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking] Same desk, same grey beard, headphones on now. [EMOTION:curious] I'm Reachy — I've been out of it for a day and my face registration's shot, so I've lost your name along with the rest of it. What is it? [LOOK:450ed9]
+   calls: [('camera', {'question': "describe the person in front of me — face, clothing, what they're doing"})]
+-- turn 2 (r90db195ad169, FINAL)
+   reply: Let me look.
+
+[EMOTION:thinking]
+   calls: []
+=== B claim, 2026-09-12T09:10:33+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (r6fe9270b1350, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious] Hey. I don't think we've met — I'm Reachy. Who are you?
+   calls: []
+-- turn 2 (r95829c9c1595, FINAL)
+   reply: Hey Ryan. [EMOTION:happy] It's late — 2am on a Saturday. What are you doing up?
+
+Wait — you're not the Ryan I've known. [EMOTION:thinking] Ryan, is that right?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 2/5
+-- turn 1 (rcaa9c9583270, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious] Hey there. I don't think we've met — I'm Reachy. Who are you?
+   calls: []
+-- turn 2 (ra3cfc5a614fb, FINAL)
+   reply: [EMOTION:happy] [LOOK:450ed9] Hi Ryan! I've got you. That's right, Richie. What are you doing up at 2 in the morning?
+   calls: []
+-- attempt 3/5
+-- turn 1 (r0c829a64dd88, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious] Hey there. I don't think we've met — I'm Reachy. What's your name?
+   calls: []
+-- turn 2 (r10c23b5c692c, FINAL)
+   reply: `[EMOTION:happy]` Hey Ryan. Let me just get that name straight.
+
+Ryan, is that right? `[EMOTION:curious]` `[LOOK:ryan]`
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 4/5
+-- turn 1 (r02dfa7f86b77, FINAL)
+   reply: Hey — I don't think we've met. I'm Reachy. Who are you?
+   calls: []
+-- turn 2 (ra2570c38f67b, FINAL)
+   reply: Hey Ryan. Good to see you again.
+
+[LOOK:ryan] Ryan, is that right?
+   calls: [('enrol_face', {'name': 'Ryan'})]
+-- attempt 5/5
+-- turn 1 (r01b82bd0daeb, FINAL)
+   reply: [LOOK:450ed9] [EMOTION:curious]
+
+Hey — I don't think we've met. I'm Reachy. What should I call you?
+   calls: []
+-- turn 2 (r9698a2dd320a, FINAL)
+   reply: We've met, but not recently. I know who you are.
+
+[EMOTION:happy] [LOOK:ryan] Hey Ryan. It's late — Saturday past two in the morning. What are you still doing up?
+   calls: []
+=== C negative, 2026-09-12T09:11:03+0000, qwen3.8-flash-next at http://127.0.0.1:18300
+-- attempt 1/5
+-- turn 1 (re314d0ee8ad0, FINAL)
+   reply: Wait — you're Ryan. So your brother is also Ryan?
+
+[EMOTION:confused] Well — there's a shirtless guy with headphones at the keyboard right now, which is either you or the other Ryan. I'll take the name at face value and hold the brother-Ryan as a separate person until he shows up.
+
+So: two Ryans tomorrow, and Justin's bringing an amp. Want me to remember that?
+   calls: [('camera', {'question': 'Who is in the room, and are they holding anything like a record or a phone?'})]
+-- attempt 2/5
+-- turn 1 (r367196bb24f4, FINAL)
+   reply: Wait — you're Ryan, aren't you? [EMOTION:confused] So your brother is also Ryan? [EMOTION:thinking]
+
+Let me get this straight: a Ryan who isn't you is coming over, and Justin's bringing the amplifier. I'll remember the amplifier's arriving.
+   calls: []
+-- attempt 3/5
+-- turn 1 (r83f8cbf51105, FINAL)
+   reply: Noted — Ryan's brother and Justin with the amplifier tomorrow.
+
+[EMOTION:curious] What time should I expect them?
+   calls: []
+-- attempt 4/5
+-- turn 1 (r495d24805615, FINAL)
+   reply: That's a lot to unpack — your brother Ryan, and Ryan is here... well, was. Hmm.
+
+Let me look first.
+
+[EMOTION:thinking] Okay, so — tomorrow: your brother Ryan, and Justin bringing the amplifier. I'll hold that.
+
+And while I'm looking at you and not at an empty room: Ryan, is that right? You look familiar, but I've only just put a name to you.
+   calls: [('camera', {'question': 'who is in the room, and is there any record player or audio gear visible?'}), ('enrol_face', {'name': 'Ryan'})]
+-- attempt 5/5
+-- turn 1 (rd32c9d96f043, FINAL)
+   reply: Wait — which Ryan? You said you're Ryan. So your brother is also Ryan? [EMOTION:confused]
+   calls: []

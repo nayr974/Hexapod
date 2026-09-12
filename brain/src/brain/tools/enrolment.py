@@ -404,8 +404,12 @@ def _write_provisional(store: Any, pending: Mapping[str, Mapping[str, Any]]) -> 
 # --------------------------------------------------------------------------
 
 DESCRIPTION = (
-    "Put a name to the face you are looking at, after they have told you it. "
-    "Call it with confirmed omitted the moment they say their name: that records "
+    "Registers the face currently in view under a name. A person you know well by "
+    "voice still has no registered face until you call this: faces are registered "
+    "only here, and after a wake saying a face is not registered, calling this is "
+    "the normal next step and not an exception. If you have their name -- they just "
+    "gave it, or you already know them by it -- call it. "
+    "Call it with confirmed omitted the moment you have the name: that records "
     "the name as provisional and tells you to say it back to them ('Ryan, is that "
     "right?'). When they agree, on a LATER turn, call it again with the same name "
     "and confirmed=true, and only then is the name kept. Never pass confirmed=true "
