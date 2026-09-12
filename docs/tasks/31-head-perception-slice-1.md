@@ -186,7 +186,11 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
 
 1. Tick latency: p50 and p95 per stage and end to end at the pull
    rate, against the gate's 97 ms (today's CoreML figure); frames in
-   against fresh.
+   against fresh. On both decoders (nvJPEG and cv2), since Part A chose
+   nvJPEG on decode measured alone and the detector's consumption of
+   its buffer made the whole tick 10 ms slower until a 4.4 ms numpy
+   colour swap became a 0.07 ms `cvtColor`; a decoder is measured with
+   the stage that consumes its buffer, and the pair is what is quoted.
 2. Cost beside Tier A: task 19 Part B's instrument on `bench19-speak`
    (three cells: perception off; perception on with the room empty;
    perception on with one person standing in the camera's view and
@@ -244,6 +248,17 @@ cannot hold 97 ms with these, they run at a lower cadence and the
 results say so.
 
 ## Part E: the state
+
+A third gate, found 2026-09-12 03:12Z: the deployed entry point
+(`perception.tick.main()`) had been building the tick with no stages,
+so the unit would have fetched, decoded and published `n_present: 0`
+for a room with people in it and looked healthy; every detector figure
+before that came from bench smoke scripts assembling the pipeline by
+hand. The unit is enabled only after its own `tick_started` ledger row,
+from a start the deployed way, names the six stages and the runtime
+that loaded (and every runtime that failed to build); C.3's recorded
+sequences run through the deployed entry point, never a smoke
+assembly.
 
 Before the unit is enabled, a second gate (found 2026-09-12 02:43Z): with
 perception writing `unknowns: 1` every five seconds, the model asked
