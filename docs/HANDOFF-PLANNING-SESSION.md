@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 21:28Z: Ryan armed the camera self-heal; gates (a) and (b) pass
+
+Gate (a) passes from ledger 33769 (seven stages, TensorRT detector and
+embedder, nvimgcodec); gate (b) from the 19:15Z render and the
+no-re-ask test. Gate (d) was not a checkbox: `perception.env` did not
+exist on the box and the example ships `PERCEPTION_ALLOW_APP_RESTART=0`
+with its own warning, so it went to Ryan: "yes" at 21:28Z. The deployed
+unit's env now arms the self-heal (after 120 s of continuous dark with
+the robot idle, one `restart-current-app` POST, then an hour's
+hold-off, recorded), his word and date beside the line. Gate (c), the
+perception restart with him in frame and no second greeting, waits on
+his presence. Parts C (console views) and D (`turns.speaker` read) in
+progress; Part B's procedure next, after establishing whether the
+deploy path carries the Pi's config.
+
 ## Task 33 briefed (2026-09-12 20:45Z): perception enabled, the Pi on the new gaze feed, the console sees the room
 
 Ryan: "beside re-measurement, let's continue with the phase."
