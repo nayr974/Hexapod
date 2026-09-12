@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 D.2 (2026-09-12 10:30Z): the offline gate passes but not deterministically; the enrolment turn becomes the brain's
+
+8d817be: four fixtures against the real Tier A, 21 attempts each:
+vocative 20/21, claim with stale record 18/21, nobody in view 19/21
+correct (both strays refused by the tool itself), name known and never
+restated 14/21. Ryan's diagnosis measured: a directive keeping "if you
+already know who this is" scored 1/5 on the last case, removing it
+6/8, the old directive 1/8 as control. The finding: the defect
+reproduces only with the full 08:41 to 08:54Z history in context,
+which holds the model's own false line "I can't re-register a face
+myself, there's no tool for it on me tonight" (turns row 4604, now
+permanent in reachy's history); replayed as history it suppresses the
+call, the third confabulation of its capabilities this week (the 09-07
+"STT down", the "registration stack down"). `max_tokens` 400 truncated
+replies before the call they narrated; 512 fixed B. The directive that
+reaches 14/21 nearly scripts the model and names the tool three times;
+softer wording falls to about 12 %. Decision: no walk-in at 3:30 in
+Ryan's morning, and the prompt is the wrong lever: the brain owns the
+enrolment turn. After a pending presence wake for pid X, the next user
+turn from the speaker the binder ties to X is issued with tool_choice
+forced to enrol_face, so the model extracts the name into the call; no
+name, the tool returns so and the model asks; pending clears on a
+confirmed enrolment, a refusal, or the linger; the prompt softens back
+to a rule as the backstop. Fixtures should then read 21/21 on A, B and
+D. Walk-in once when Ryan is up. Task 31 Part E's second gate (the
+render never instructs the question) is green.
+
 ## Task 32 D.2 (2026-09-12 09:00Z): three walk-ins, no enrolment; the fault is the model's frame, fixed offline first
 
 Between 08:48Z and 08:55Z: TensorRT restored in the tick (the deployed
