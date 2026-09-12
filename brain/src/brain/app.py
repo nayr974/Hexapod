@@ -1088,6 +1088,11 @@ class Brain:
             # Task 22: empty until the key is in brain.env, so this changes
             # nothing until gx10-2's engines are restarted with theirs.
             api_key=voice.stt_key,
+            # Task 34 D.2: ask for speaker tags on every STT session, at open
+            # and at every rotation. The switch exists to turn it OFF, because
+            # the engine rejects the field once audio has started and a
+            # service without a diarizer loaded refuses it outright.
+            diarization=voice.stt_diarization,
         )
         self.tts = Qwen3TtsEngine(
             url=voice.tts_url,

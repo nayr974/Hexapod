@@ -81,3 +81,104 @@ Three decisions taken now rather than left to the implementation:
    is recorded as a split.** Stated in advance because on short turns a tie is
    common — *"yes"* and *"no"* are one word each — and a rule chosen silently at
    implementation time is a rule nobody agreed to.
+
+## Part D.2 and D.3 built (gx10-1, 2026-09-12, on disk only)
+
+**Nothing was restarted.** Brain PID 3052959 is still the process that started
+before this change, so **none of this is live**: it takes effect at the next
+brain restart, which is Ryan's or a later slice's to do. `BRAIN_VOICE_STT_URL`
+is `ws://192.168.200.2:18801/v1/realtime` — gx10-2's service, which has carried
+a diarizer since D.1b — and `BRAIN_VOICE_STT_DIARIZATION` is unset, so the
+default (on) applies at that restart.
+
+### The one thing that could only be learned by asking: `session.updated` echoes
+
+`bench/34/gx10-1/session_update_probe.py`, no audio sent, one socket, 2 s:
+
+    # sending {"type": "session.update", "session": {"sample_rate": 16000,
+    #           "automatic_punctuation": true, "speaker_diarization": true}}
+    {"...","session":{"input_audio_format":"pcm16","model":"...0.6b.q8_0.gguf",
+      "sample_rate":16000},"type":"session.created"}
+    {"...","session":{"automatic_punctuation":true,"sample_rate":16000,
+      "speaker_diarization":true},"type":"session.updated"}
+
+**The service echoes the accepted session back**, `speaker_diarization: true`
+among it. `api.md` says only that the update is "answered with
+`session.updated`", so this was not readable — and it matters: the acceptance
+record resolves **at open, in one round trip, before any turn**, instead of
+waiting for the first final's words. The word evidence is kept anyway and can
+still **downgrade** an accepted session, because an echo is the service
+repeating the request back and is not proof that a diarizer is loaded.
+
+### What was built
+
+| where | what |
+|---|---|
+| `gateway_voice/diarization.py` (new) | the reduce rule and nothing else: `reduce_words` (majority by word count, keyed on `start`; a tie or a split binds nobody), `normalize_speaker_id` (the engine's **1-based integer** ids to the contract's `^speaker_[0-9]+$`), `frame_fields` (the four contract fields, together or none) |
+| `gateway_voice/stt.py` | `session.update` carries `speaker_diarization: true` on **every** session; `speaker_epoch` minted per socket (`secrets.token_hex(4)`); `SttEvent` carries `words` + `speaker_epoch`; the three-state acceptance machine; `ConnectBackoff` |
+| `gateway_voice/protocol.py` | `final(text, diarization)` and `turn_end(diarization)`; a partial set **raises** rather than shipping |
+| `gateway_voice/session.py` | the tags carried from the engine final to the one `final` frame that follows it; the ledger row; the `drive=1` stop fixed |
+| `gateway_voice/marks.py` | `build_diarization_row`, and the turn's speaker/split on the `turn_marks` row |
+| `gateway_voice/config.py`, `app.py` | `BRAIN_VOICE_STT_DIARIZATION`, default on |
+
+### The three states, and how each is read back
+
+One `ledger` row per **STT session** (not per turn), `source='gateway'`,
+`json.event='stt_diarization'`, carrying `state`, `reason`, `session_id`,
+`socket_id`, `speaker_epoch`, `rotation`, `engine`, `ts`:
+
+    select json from ledger where source='gateway'
+      and json_extract(json,'$.event')='stt_diarization'
+
+* **accepted** — `session.updated` echoed the field, or a completed event's
+  words carried speakers. Reason names which.
+* **refused** — an `error` answered `session.update`; or the echo said false;
+  or a final came back with words and none tagged; or the socket closed
+  without ever answering. In every case the reason says which, and in every
+  case the fact the row asserts is the same one: *the turns on this socket got
+  no speaker*.
+* **not_asked** — `BRAIN_VOICE_STT_DIARIZATION=0`. A different fact from
+  "refused", and it reads as one.
+
+A rotation writes another row: ~48 a day on this box, `rotation` counting up
+from 0.
+
+### The reduce rule, and the split
+
+`majority by word count, keyed on start; a tie or a split binds nobody and is
+recorded as a split` — the rule fixed above, plus D.1c's measurement that the
+boundary is exact on word `start` while a long last word's `end` runs 1.16 s
+past it. A split turn still sends a **complete** four-field set with
+`speaker: null` (the contract's "the diarizer ranked no speaker"), and the
+`turn_marks` row carries `speaker.split`, the per-speaker word counts and the
+majority — so the refinement "bind the strict majority" is one line, with its
+input already on the record.
+
+### D.3: the backoff, against the measured event
+
+250 ms doubling to a 5 s ceiling, reset on success, **on the engine** — one
+per process — because the 47 attempts of 22:17–22:19Z were 47 *different*
+`VoiceSession`s and a per-session hold would be cleared by the very event it
+damps. A held attempt still answers `engine_unavailable` + close 4502; what is
+held is this process's dialling.
+
+The test replays the measured cadence: 47 reopens, 64 ms apart, 2.944 s.
+
+    47 Pi reopens  ->  4 STT dials (t = 0, 0.256, 0.768, 1.792 s), 43 suppressed
+
+### The test command and its result
+
+    $ pgrep -a pytest        # empty
+    $ uv run pytest tests/contract/test_voice_protocol_v1.py \
+        tests/rules/test_speaker_tag_and_backoff.py tests/test_turn_marks.py -q
+    ........................................................................ [ 79%]
+    ...................                                                      [100%]
+    rc=0   (91 tests)
+
+and the gateway's other files, unchanged by this work but reading its ledger:
+
+    $ uv run pytest tests/rules/test_turn_end.py tests/rules/test_tts_trace.py \
+        tests/rules/test_decode_pacing.py tests/rules/test_tag_split_cut.py \
+        tests/golden/test_turn_end.py tests/rules/test_clause_cut_points.py \
+        tests/rules/test_clause_emit_reason.py tests/rules/test_yield.py -q
+    rc=0   (345 tests)

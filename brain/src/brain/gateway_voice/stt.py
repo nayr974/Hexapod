@@ -49,15 +49,28 @@ import asyncio
 import dataclasses
 import json
 import logging
+import secrets
+import time
 from collections.abc import Awaitable, Callable
 from typing import Any, Protocol, runtime_checkable
+
+from .diarization import SpeakerWord, words_from_event
 
 log = logging.getLogger(__name__)
 
 __all__ = [
     "BYTES_PER_AUDIO_S",
+    "CONNECT_BACKOFF_CEILING_S",
+    "CONNECT_BACKOFF_FACTOR",
+    "CONNECT_BACKOFF_START_S",
     "DEFAULT_STT_URL",
+    "DIARIZATION_STATES",
+    "DIAR_ACCEPTED",
+    "DIAR_ASKED",
+    "DIAR_NOT_ASKED",
+    "DIAR_REFUSED",
     "STT_UPLOAD_LIMIT_BYTES",
+    "ConnectBackoff",
     "NemoSpeechWsEngine",
     "SttEngine",
     "SttEvent",
@@ -89,6 +102,23 @@ DELTA = "conversation.item.input_audio_transcription.delta"
 COMPLETED = "conversation.item.input_audio_transcription.completed"
 
 
+#: The three states the acceptance record has, plus the pending one that is
+#: never written: task 34 D.2 asks for "asked and accepted", "asked and
+#: refused" and "never asked", each recorded positively with its reason, so
+#: that a diarizer that quietly stopped answering is one query rather than six
+#: more days of NULL indistinguishable from the six before them.
+DIAR_NOT_ASKED = "not_asked"
+DIAR_ACCEPTED = "accepted"
+DIAR_REFUSED = "refused"
+#: Internal only: asked, no evidence yet. It resolves on the reply to
+#: `session.update` or on the first completed transcription, both of which
+#: arrive in milliseconds; a socket that closes still pending is written as
+#: `refused` with "no evidence" as its reason, because what the ledger answers
+#: is "did the turns on this socket get a speaker", and the answer was no.
+DIAR_ASKED = "asked"
+DIARIZATION_STATES = (DIAR_ACCEPTED, DIAR_REFUSED, DIAR_NOT_ASKED)
+
+
 @dataclasses.dataclass(frozen=True)
 class SttEvent:
     """One result. `text` is cumulative for the open turn (contract 5.1)."""
@@ -96,6 +126,15 @@ class SttEvent:
     kind: str  # "partial" | "final"
     text: str
     audio_s: float | None = None
+    #: Task 34 D.2: the completed event's per-word speaker tags, in the
+    #: engine's own order. Empty on every partial, and on every final the
+    #: diarizer did not tag. The reduction to one turn speaker is
+    #: `diarization.reduce_words`, never done here.
+    words: tuple[SpeakerWord, ...] = ()
+    #: The socket that produced those tags. The ids are positional and
+    #: session-local (results 34 D.1c), so a tag without its epoch is
+    #: meaningless and the two travel together from the moment they are read.
+    speaker_epoch: str | None = None
 
 
 @runtime_checkable
@@ -248,6 +287,89 @@ class SttSessionClock:
         return was
 
 
+#: Task 34 D.3. The gateway's own hold after a failed STT connect, in seconds:
+#: first retry after 250 ms, doubling to a 5 s ceiling, reset by a connect that
+#: works. Measured cause, 2026-09-12 22:17-22:19Z: while gx10-2 restarted the
+#: STT unit, the Pi reopened ITS socket to this gateway every ~64 ms and the
+#: gateway turned each reopen into an STT dial -- 47 connect attempts in two
+#: bursts, about 15 a second, with no backoff of any kind. One Pi reopen must
+#: not be one STT dial. The asymmetry is deliberate: the Pi's reopen cadence is
+#: the body app's own problem and is on the Pi-side list; this constant is only
+#: about what THIS process does with it.
+CONNECT_BACKOFF_START_S = 0.25
+CONNECT_BACKOFF_CEILING_S = 5.0
+CONNECT_BACKOFF_FACTOR = 2.0
+
+
+class ConnectBackoff:
+    """Exponential hold on STT connect attempts, shared by every socket.
+
+    **Process-wide, not per session, and that is the whole point.** The 47
+    attempts were 47 *different* `VoiceSession` objects: the Pi dropped and
+    reopened its microphone socket, and each new session opened its own
+    recognizer on its first audio frame. A backoff held on the session would
+    have been reset by the very event it was meant to damp. So the state lives
+    on the engine, which `mount_voice` is given exactly one of.
+
+    The Pi's reopen is still accepted -- the WebSocket handshake, the token
+    check and the session are all unchanged, and a held attempt answers the
+    contract's `engine_unavailable` + close 4502 the same way a failed dial
+    does, only faster and without a socket. What is held is this process's
+    dialling of the engine.
+
+    The clock is injectable so the test needs no timers; `time.monotonic` is
+    the default because the hold outlives any one event loop's lifetime.
+    """
+
+    def __init__(
+        self,
+        *,
+        start_s: float = CONNECT_BACKOFF_START_S,
+        ceiling_s: float = CONNECT_BACKOFF_CEILING_S,
+        factor: float = CONNECT_BACKOFF_FACTOR,
+        clock: Callable[[], float] | None = None,
+    ) -> None:
+        self.start_s = float(start_s)
+        self.ceiling_s = float(ceiling_s)
+        self.factor = float(factor)
+        self._clock = clock or time.monotonic
+        #: Consecutive failed dials. 0 means the last dial worked, or none has
+        #: been made.
+        self.failures = 0
+        #: Attempts refused by the hold without touching the network. The
+        #: number the 47-reopen test reads.
+        self.suppressed = 0
+        self._until = 0.0
+
+    @property
+    def hold_s(self) -> float:
+        """The current hold: 250 ms doubling to the ceiling."""
+        if self.failures <= 0:
+            return 0.0
+        return min(self.start_s * (self.factor ** (self.failures - 1)), self.ceiling_s)
+
+    def held_for(self) -> float:
+        """Seconds still to wait, 0.0 when a dial may be made now."""
+        if self.failures <= 0:
+            return 0.0
+        return max(0.0, self._until - self._clock())
+
+    def note_failure(self) -> None:
+        """A dial was made and failed: extend the hold."""
+        self.failures += 1
+        self._until = self._clock() + self.hold_s
+
+    def note_success(self) -> None:
+        """A dial worked: the hold is over at once."""
+        self.failures = 0
+        self._until = 0.0
+
+    def note_suppressed(self) -> None:
+        """An attempt was refused by the hold. It does NOT extend the hold:
+        the schedule belongs to the failures, not to how often the Pi asks."""
+        self.suppressed += 1
+
+
 class NemoSpeechWsStream:
     """One WebSocket to the STT unit, many turns."""
 
@@ -260,6 +382,27 @@ class NemoSpeechWsStream:
         self._reader: asyncio.Task[None] | None = None
         self._closed = False
         self.error: str | None = None
+        #: Task 34 D.2, rules 216: `secrets.token_hex(4)` per diarizer
+        #: connection, minted HERE because one STT socket IS one diarizer
+        #: connection -- so the open mints it and every rotation mints a new
+        #: one with no separate bookkeeping to forget. The engine has no such
+        #: field (results 34 D.1) and its ids are positional and renumber from
+        #: the first voice to speak on each socket (D.1c), which is precisely
+        #: what this identifies. 8 lowercase hex: the contract's pattern.
+        self.speaker_epoch = secrets.token_hex(4)
+        #: The three-state acceptance record (see `DIAR_*`). `asked` until the
+        #: engine answers; `not_asked` when this build did not ask.
+        self.diarization = DIAR_ASKED if engine.diarization else DIAR_NOT_ASKED
+        self.diarization_reason = (
+            "session.update carried speaker_diarization: true before the first frame"
+            if engine.diarization
+            else "BRAIN_VOICE_STT_DIARIZATION is off: the field was not sent"
+        )
+        #: Awaited whenever the state resolves or changes, so the session can
+        #: write its ledger row from the evidence rather than from a guess.
+        self.on_diarization: Callable[[NemoSpeechWsStream], Awaitable[None]] | None = None
+        self._audio_started = False
+        self._words: tuple[SpeakerWord, ...] = ()
 
     def start(self) -> None:
         self._reader = asyncio.get_running_loop().create_task(self._read(), name="stt:read")
@@ -289,14 +432,103 @@ class NemoSpeechWsStream:
         elif kind == COMPLETED:
             text = str(message.get("transcript") or self._acc)
             self._acc = ""
+            # Task 34 D.2: the speaker ids ride on the words of THIS event and
+            # nowhere else -- there is no transcript-level speaker field
+            # (results 34 D.1c, read off the wire). They are carried with the
+            # epoch of the socket that produced them and reduced to one turn
+            # speaker by the session, never here.
+            words = words_from_event(message)
+            self._words = words
+            await self._note_words(words)
             if self._final is not None and not self._final.done():
                 self._final.set_result(text)
+        elif kind == "session.updated":
+            await self._note_session_updated(message)
         elif kind == "error":
             detail = message.get("error")
             self.error = (
                 detail.get("message") if isinstance(detail, dict) else str(detail or "error")
             )
+            # An `error` before the first audio frame is an answer to the only
+            # thing sent before it, `session.update` -- and the documented
+            # refusal is "requires a loaded diarizer". Recorded as a refusal
+            # rather than inferred later from six days of NULL.
+            if not self._audio_started:
+                await self._resolve_diarization(
+                    DIAR_REFUSED,
+                    f"the engine answered session.update with an error: {self.error}",
+                )
             self._fail(self.error or "STT engine error")
+
+    async def _note_session_updated(self, message: dict[str, Any]) -> None:
+        """The reply to `session.update`. It may or may not echo the field.
+
+        The service's documented reply is `session.updated`; whether it echoes
+        the session back is NOT in `api.md` and was not measured on gx10-2, so
+        both shapes are handled: an echo decides the state outright, and a
+        bare acknowledgement leaves it pending for the words to settle. What
+        is never done is reading a bare acknowledgement as acceptance -- that
+        is the assertion-without-evidence this whole record exists to avoid.
+        """
+        session = message.get("session")
+        if isinstance(session, dict) and "speaker_diarization" in session:
+            if bool(session.get("speaker_diarization")):
+                await self._resolve_diarization(
+                    DIAR_ACCEPTED, "session.updated echoed speaker_diarization: true"
+                )
+            else:
+                await self._resolve_diarization(
+                    DIAR_REFUSED, "session.updated echoed speaker_diarization: false"
+                )
+        elif self.diarization == DIAR_ASKED:
+            self.diarization_reason = (
+                "session.updated acknowledged the update without echoing "
+                "speaker_diarization; waiting for the words"
+            )
+
+    async def _note_words(self, words: tuple[SpeakerWord, ...]) -> None:
+        """The positive check: did the words this engine just sent carry tags?
+
+        This is the evidence that matters, because it is the same fact the
+        turn needs. It can also DOWNGRADE an accepted session: a diarizer that
+        stops tagging mid-socket is exactly the silent failure the ledger row
+        is for.
+        """
+        if self.diarization == DIAR_NOT_ASKED:
+            return
+        tagged = sum(1 for word in words if word.speaker is not None)
+        if tagged:
+            await self._resolve_diarization(
+                DIAR_ACCEPTED,
+                f"{tagged} of {len(words)} words on the completed event carried a speaker",
+            )
+        elif words:
+            await self._resolve_diarization(
+                DIAR_REFUSED,
+                f"the completed event carried {len(words)} words and none had a speaker",
+            )
+        else:
+            await self._resolve_diarization(
+                DIAR_REFUSED,
+                "the completed event carried no words at all, so nothing was tagged",
+            )
+
+    async def _resolve_diarization(self, state: str, reason: str) -> None:
+        if self.diarization == state:
+            self.diarization_reason = reason
+            return
+        self.diarization = state
+        self.diarization_reason = reason
+        if self.on_diarization is None:
+            return
+        try:
+            await self.on_diarization(self)
+        except Exception:  # noqa: BLE001 - a record must never cost the socket
+            # This runs inside the reader task: an exception here ends the
+            # reader, which ends the socket, which loses the turn. The whole
+            # point of the callback is a ledger row, and no ledger row is
+            # worth the microphone.
+            log.exception("voice: the diarization callback failed")
 
     def _append(self, delta: str) -> bool:
         """Accumulate; True when the transcript actually grew."""
@@ -313,6 +545,11 @@ class NemoSpeechWsStream:
     async def push(self, pcm16: bytes) -> list[SttEvent]:
         if self._closed or not pcm16:
             return []
+        # The service rejects `session.update` once audio has started, so this
+        # is the line after which the diarization decision for this socket can
+        # no longer be changed. It is recorded because an `error` arriving
+        # before it is an answer to the update and one after it is not.
+        self._audio_started = True
         await self._ws.send(pcm16)
         return []
 
@@ -326,7 +563,8 @@ class NemoSpeechWsStream:
             text = await asyncio.wait_for(self._final, timeout=self._engine.commit_timeout)
         finally:
             self._final = None
-        return [SttEvent("final", text)]
+        words, self._words = self._words, ()
+        return [SttEvent("final", text, words=words, speaker_epoch=self.speaker_epoch)]
 
     async def aclose(self) -> None:
         if self._closed:
@@ -358,8 +596,16 @@ class NemoSpeechWsEngine:
         connect_timeout: float = 5.0,
         commit_timeout: float = 15.0,
         api_key: str = "",
+        diarization: bool = True,
+        backoff: ConnectBackoff | None = None,
     ) -> None:
         self.url = url
+        #: Task 34 D.2: ask for speaker tags on EVERY session -- the first one
+        #: and every rotation -- because the field is accepted only before the
+        #: first audio frame and this box replaces its socket every 30 minutes.
+        self.diarization = bool(diarization)
+        #: Task 34 D.3: process-wide, so one Pi reopen is not one STT dial.
+        self.backoff = backoff if backoff is not None else ConnectBackoff()
         #: Task 22. Empty means send nothing, so a keyless engine -- the local
         #: arm, and this box until Part D's cutover -- keeps working unchanged.
         self.api_key = str(api_key or "")
@@ -378,12 +624,35 @@ class NemoSpeechWsEngine:
         return f"NeMo-Speech.cpp serve @ {self.url}"
 
     def session_update(self) -> dict[str, Any]:
-        """Part B's own `session.update`, minus `endpointing_ms` on purpose."""
+        """Part B's own `session.update`, minus `endpointing_ms` on purpose.
+
+        **Task 34 D.2: `speaker_diarization: true`, on every session.** The
+        service accepts the field only before the first audio frame and
+        rejects it once audio has started (`api.md:67-68`, results 34 D.1), so
+        this is a decision taken at open and again at every rotation --
+        `BRAIN_VOICE_STT_MAX_SESSION_S=1800` on this box, which is about 48
+        sockets a day, each of which must ask again or transcribe the next
+        half hour untagged.
+
+        **`word_timestamps` is NOT sent when diarization is on, deliberately.**
+        D.1 inferred from two doc lines that it was required; D.1b withdrew
+        that live -- `asr/customization.md:51` says word timestamps are enabled
+        automatically for diarization, and the request that returned 75 of 75
+        tagged words carried `speaker_diarization` and no `word_timestamps` at
+        all. Sending `word_timestamps: false` beside `speaker_diarization:
+        true` is the one shape nobody has tested, and it is the shape that
+        would plausibly switch off the very array the tags ride on. So the key
+        is omitted, which is byte-for-byte the request that was measured; with
+        diarization off it stays explicitly false, which is what shipped.
+        """
         session: dict[str, Any] = {
             "sample_rate": self.sample_rate,
             "automatic_punctuation": bool(self.punctuation),
-            "word_timestamps": False,
         }
+        if self.diarization:
+            session["speaker_diarization"] = True
+        else:
+            session["word_timestamps"] = False
         if self.language:
             session["language"] = self.language
         return {"type": "session.update", "session": session}
@@ -412,21 +681,41 @@ class NemoSpeechWsEngine:
             return self.url, {}
         return self.url, {"Authorization": f"Bearer {self.api_key}"}
 
-    async def open(self) -> SttStream:
+    async def _connect(self) -> Any:
+        """The dial itself. Separated so a test can fail it without a network."""
         import websockets
 
         url, headers = self.authorized()
+        return await asyncio.wait_for(
+            websockets.connect(self.url if not headers else url, max_size=None,
+                               additional_headers=headers or None),
+            timeout=self.connect_timeout,
+        )
+
+    async def open(self) -> SttStream:
+        # Task 34 D.3: the hold is checked BEFORE the dial, so an engine that
+        # is down is asked a few times a second at most no matter how often
+        # the Pi reopens its own socket. The caller's answer is unchanged --
+        # `SttError` becomes `engine_unavailable` + close 4502 (contract 3.1)
+        # -- it simply arrives without a connect attempt behind it.
+        held = self.backoff.held_for()
+        if held > 0.0:
+            self.backoff.note_suppressed()
+            raise SttError(
+                f"STT engine at {self.url} is held off for another {held * 1000.0:.0f} ms "
+                f"after {self.backoff.failures} failed connect(s)"
+            )
         started = asyncio.get_running_loop().time()
         try:
-            ws = await asyncio.wait_for(
-                websockets.connect(self.url if not headers else url, max_size=None,
-                                   additional_headers=headers or None),
-                timeout=self.connect_timeout,
-            )
+            ws = await self._connect()
         except Exception as exc:  # noqa: BLE001 - contract 3.1 wants one answer
+            self.backoff.note_failure()
             raise SttError(f"STT engine at {self.url} is not reachable: {exc}") from exc
+        self.backoff.note_success()
         stream = NemoSpeechWsStream(self, ws)
         stream.start()
+        # Before any audio frame, on every session: the reader is already
+        # running, so the `session.updated` that answers this is seen.
         await ws.send(json.dumps(self.session_update()))
         self._sessions += 1
         # Task 30 Part A: the open's own cost, appended to the line that was
@@ -435,10 +724,13 @@ class NemoSpeechWsEngine:
         # on a clock (which pays it in the silence), so it is measured on
         # every open rather than argued about.
         log.info(
-            "voice: STT session %d open on %s in %.1f ms",
+            "voice: STT session %d open on %s in %.1f ms "
+            "(epoch %s, speaker_diarization=%s)",
             self._sessions,
             self.url,
             (asyncio.get_running_loop().time() - started) * 1000.0,
+            stream.speaker_epoch,
+            self.diarization,
         )
         return stream
 
@@ -467,6 +759,16 @@ class StubSttStream:
         self.final_text: str | None = ""
         self.raise_on_commit: BaseException | None = None
         self.raise_on_push: BaseException | None = None
+        #: The real stream's three fields, so a test drives the same code the
+        #: socket does. `final_words` is the per-word tags the next `commit`
+        #: answers with; empty is today's engine, which tags nothing.
+        self.speaker_epoch = secrets.token_hex(4)
+        self.diarization = DIAR_ASKED if engine.diarization else DIAR_NOT_ASKED
+        self.diarization_reason = (
+            "stub: asked" if engine.diarization else "stub: not asked"
+        )
+        self.on_diarization: Callable[[Any], Awaitable[None]] | None = None
+        self.final_words: tuple[SpeakerWord, ...] = ()
 
     async def push(self, pcm16: bytes) -> list[SttEvent]:
         if self.raise_on_push is not None:
@@ -482,7 +784,23 @@ class StubSttStream:
         if self.final_text is None:
             return []
         text, self.final_text = self.final_text, ""
-        return [SttEvent("final", text)]
+        words, self.final_words = self.final_words, ()
+        await self.resolve_diarization(words)
+        return [SttEvent("final", text, words=words, speaker_epoch=self.speaker_epoch)]
+
+    async def resolve_diarization(self, words: tuple[SpeakerWord, ...]) -> None:
+        """The real stream's evidence rule, so the ledger row is exercised."""
+        if self.diarization == DIAR_NOT_ASKED:
+            return
+        tagged = sum(1 for word in words if word.speaker is not None)
+        state = DIAR_ACCEPTED if tagged else DIAR_REFUSED
+        reason = f"stub: {tagged} of {len(words)} words carried a speaker"
+        if state == self.diarization:
+            self.diarization_reason = reason
+            return
+        self.diarization, self.diarization_reason = state, reason
+        if self.on_diarization is not None:
+            await self.on_diarization(self)
 
     async def aclose(self) -> None:
         self.closed = True
@@ -491,8 +809,11 @@ class StubSttStream:
 class StubSttEngine:
     """`SttEngine` with no socket, no model and no GPU."""
 
-    def __init__(self, *, fail: BaseException | None = None) -> None:
+    def __init__(
+        self, *, fail: BaseException | None = None, diarization: bool = True
+    ) -> None:
         self.fail = fail
+        self.diarization = bool(diarization)
         self.streams: list[StubSttStream] = []
         self.closed = False
 

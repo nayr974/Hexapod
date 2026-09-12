@@ -50,10 +50,12 @@ from typing import Any
 log = logging.getLogger(__name__)
 
 __all__ = [
+    "DIARIZATION_EVENT",
     "LEDGER_SOURCE",
     "MARK_NAMES",
     "TURN_MARKS_EVENT",
     "WRITER",
+    "build_diarization_row",
     "build_turn_marks_row",
     "store_marks_sink",
 ]
@@ -62,6 +64,9 @@ __all__ = [
 LEDGER_SOURCE = "gateway"
 #: The `json.event` discriminator inside that source.
 TURN_MARKS_EVENT = "turn_marks"
+#: Task 34 D.2's second event on the same source: one row per STT session
+#: saying whether that session got speaker diarization, and why.
+DIARIZATION_EVENT = "stt_diarization"
 #: The store's `writer` column: the module, as the contract's API asks.
 WRITER = "brain.gateway_voice"
 
@@ -148,6 +153,7 @@ def build_turn_marks_row(
     sample_rate: int = 24000,
     now_monotonic: float,
     now_wall: float,
+    speaker: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -184,7 +190,50 @@ def build_turn_marks_row(
         },
         "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
     }
+    if speaker is not None:
+        # Task 34 D.2: the turn's speaker as the gateway resolved it, on the
+        # row that already exists per turn. A SPLIT turn is recorded here and
+        # nowhere else -- it binds nobody, so `turns.speaker` stays NULL and
+        # without this row there would be no way to tell "two people talked
+        # over each other" from "the diarizer said nothing".
+        row["speaker"] = dict(speaker)
     return row
+
+
+def build_diarization_row(
+    *,
+    state: str,
+    reason: str,
+    session_id: str,
+    socket_id: str,
+    speaker_epoch: str | None,
+    rotation: int,
+    engine: str,
+    now_wall: float,
+) -> dict[str, Any]:
+    """One row per STT session: did it get diarization, and why (task 34 D.2).
+
+    Three states -- `accepted`, `refused`, `not_asked` -- each written
+    positively, with the reason and the `speaker_epoch` the session minted. It
+    is a separate event from `turn_marks` because its subject is the STT
+    socket, not the turn: one row covers the up-to-30-minute session and every
+    turn inside it, and a rotation writes another.
+
+        select json from ledger where source='gateway'
+          and json_extract(json,'$.event')='stt_diarization'
+    """
+    return {
+        "event": DIARIZATION_EVENT,
+        "state": str(state),
+        "reason": str(reason or ""),
+        "session_id": session_id,
+        "socket_id": socket_id,
+        "speaker_epoch": speaker_epoch,
+        #: 0 is the socket's first STT session; n is its nth rotation.
+        "rotation": int(rotation),
+        "engine": engine,
+        "ts": _iso(now_wall),
+    }
 
 
 def store_marks_sink(store: Any, *, writer: str = WRITER) -> Callable[[Mapping[str, Any]], int]:

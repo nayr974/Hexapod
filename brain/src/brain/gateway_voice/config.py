@@ -90,6 +90,16 @@ class VoiceConfig:
     #: nothing; 1800 s (57.6 MB, 11% of the cap) is the value to set on this
     #: box, and a set value is what the live check exercises.
     stt_max_session_s: float = 0.0
+    #: Task 34 D.2: send `speaker_diarization: true` on every `session.update`
+    #: -- the first one and every rotation -- so the engine tags each word
+    #: with a speaker. **On by default**, unlike task 30's clock: this one is
+    #: the task's point, the service accepts the field only before the first
+    #: audio frame, and a session that does not ask transcribes for up to half
+    #: an hour with no speaker. `BRAIN_VOICE_STT_DIARIZATION=0` is the way
+    #: back if the STT service loses its diarizer: the gateway then records
+    #: "never asked" per session instead of "refused", which is a different
+    #: fact and is meant to read as one.
+    stt_diarization: bool = True
 
     # -- VAD ---------------------------------------------------------------
     vad_model: str = vad.DEFAULT_MODEL_PATH
@@ -141,6 +151,7 @@ class VoiceConfig:
             stt_connect_timeout=float(get("BRAIN_VOICE_STT_CONNECT_TIMEOUT_S", "5.0")),
             stt_key=get("BRAIN_VOICE_STT_KEY", ""),
             stt_max_session_s=float(get("BRAIN_VOICE_STT_MAX_SESSION_S", "0")),
+            stt_diarization=_flag(get("BRAIN_VOICE_STT_DIARIZATION"), True),
             vad_model=get("BRAIN_VOICE_VAD_MODEL", vad.DEFAULT_MODEL_PATH),
             vad_threshold=float(get("BRAIN_VOICE_VAD_THRESHOLD", turn_end.VAD_THRESHOLD)),
             vad_strong_threshold=float(

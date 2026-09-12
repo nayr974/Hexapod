@@ -22,6 +22,7 @@ from __future__ import annotations
 import functools
 import json
 import pathlib
+from collections.abc import Mapping
 from typing import Any
 
 Frame = dict[str, Any]
@@ -77,24 +78,62 @@ def partial(text: str) -> Frame:
     return {"type": "partial", "text": text}
 
 
-def final(text: str) -> Frame:
-    """Contract 5.2, with the four diarization fields absent.
+#: Contract 5.2's `dependentRequired` set: the diarization fields are present
+#: together or not at all, so they are carried as one dict and never as four
+#: parameters that a caller could fill in three of.
+DIARIZATION_FIELDS = ("speaker", "speakers", "turn", "speaker_epoch")
 
-    Task 09 Part C.1 and the contract both: the fields "are present together
-    only when the diarizer produced a result, and are absent otherwise", and
-    `DIAR_ENABLED` is off in this build (no diarizer is wired at all). The
-    schema's `dependentRequired` makes any partial set invalid, so absence is
-    the only correct shape, and a `null` `speaker_epoch` would fail its own
-    `type: string`. The nulls the brief asks for ride the *body* protocol
-    instead: `chat.send.speaker` and `.speaker_epoch` are typed
-    `["string","null"]` and this gateway sends them null.
+
+def final(text: str, diarization: Mapping[str, Any] | None = None) -> Frame:
+    """Contract 5.2, with the four diarization fields together or absent.
+
+    Task 09 Part C.1 shipped this with the fields always absent because no
+    diarizer was wired. **Task 34 D.2 wires one**: the STT service tags every
+    word when asked (results 34 D.1b, live on gx10-2), the gateway reduces the
+    word tags to one turn speaker (`diarization.reduce_words`) and mints the
+    `speaker_epoch` itself, because the engine has no such field.
+
+    The shape rule has not changed and is enforced here rather than trusted:
+    the schema's `dependentRequired` makes any partial set invalid and a
+    `null` `speaker_epoch` fails its own `type: string`, so `diarization` is
+    either empty -- the turn had no tags, or had no timings to report them
+    against -- or carries **all four** keys. `speaker` may still be `null`
+    inside a complete set: that is the contract's "the diarizer ranked no
+    speaker", and it is what a split turn sends, since a split binds nobody.
     """
-    return {"type": "final", "text": text}
+    frame: Frame = {"type": "final", "text": text}
+    if diarization:
+        frame.update(_diarization(diarization, DIARIZATION_FIELDS))
+    return frame
 
 
-def turn_end() -> Frame:
-    """Contract 5.3: immediately after every `final`, same code path."""
-    return {"type": "turn_end"}
+def turn_end(diarization: Mapping[str, Any] | None = None) -> Frame:
+    """Contract 5.3: immediately after every `final`, same code path.
+
+    Contract 5.3 also says this frame "carries the same speaker and
+    speaker_epoch as that final when the diarizer produced a result", and its
+    schema pairs exactly those two (not the other pair, which is on `final`
+    alone). The Pi ignores the frame either way (`cortex_client.py:261-263`).
+    """
+    frame: Frame = {"type": "turn_end"}
+    if diarization:
+        frame.update(_diarization(diarization, ("speaker", "speaker_epoch")))
+    return frame
+
+
+def _diarization(fields: Mapping[str, Any], keys: tuple[str, ...]) -> Frame:
+    """The named keys, or a raised `ValueError`. Never a partial set.
+
+    Ours to get right: an outbound frame that fails the schema is our bug
+    (module docstring), and `debug_frames` is off in service, so a partial set
+    would otherwise reach the Pi unchecked.
+    """
+    missing = [key for key in keys if key not in fields]
+    if missing:
+        raise ValueError(
+            f"the diarization fields are dependentRequired on each other; {missing} missing"
+        )
+    return {key: fields[key] for key in keys}
 
 
 def audio_start(sample_rate: int = TTS_SAMPLE_RATE, fmt: str = TTS_FORMAT) -> Frame:

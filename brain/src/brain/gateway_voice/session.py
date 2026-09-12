@@ -64,10 +64,14 @@ from ..turn.clock import Clock
 from ..turn.heard import HEARD, Speaking
 from . import protocol
 from .config import VoiceConfig
+from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
-from .marks import build_turn_marks_row
+from .marks import build_diarization_row, build_turn_marks_row
 from .stt import (
+    DIAR_ACCEPTED,
+    DIAR_ASKED,
+    DIAR_REFUSED,
     STT_UPLOAD_LIMIT_BYTES,
     SttEngine,
     SttEvent,
@@ -112,6 +116,25 @@ def has_speech(text: str) -> bool:
     withheld.
     """
     return any(ch.isalnum() for ch in text or "")
+
+
+def _speaker_block(speakers: TurnSpeaker | None) -> dict[str, Any] | None:
+    """The turn's diarization, as the `turn_marks` row carries it.
+
+    `None` when the turn had no tags, so nothing is added to the row and every
+    reader of the 2,327 rows already written sees the shape it has always had.
+    """
+    if speakers is None or not speakers.tagged:
+        return None
+    return {
+        "speaker": speakers.speaker,
+        "split": speakers.split,
+        "majority": speakers.majority,
+        "majority_fraction": round(speakers.majority_fraction, 3),
+        "words": {spk: count for spk, count in speakers.counts},
+        "talk_s": {entry["spk"]: entry["talk_s"] for entry in speakers.speakers},
+        "turn": list(speakers.turn) if speakers.turn else None,
+    }
 
 
 def _dropped(outcome: Any) -> bool:
@@ -340,6 +363,21 @@ class VoiceSession:
         #: The server loop reads this and closes with it.
         self.close_code: int | None = None
         self._stt_failed = False
+        #: Task 34 D.2: the per-word speaker tags of the turn's engine final,
+        #: and the epoch of the socket that produced them. Set when the final
+        #: arrives and consumed by the one `_emit_final` that follows it, so
+        #: no turn can inherit the previous turn's tags.
+        self._turn_words: tuple[SpeakerWord, ...] = ()
+        self._turn_epoch: str | None = None
+        #: The reduction for the turn being finished, kept from `_emit_final`
+        #: to the `turn_marks` row so a split is on the record as a split.
+        self._turn_speakers: TurnSpeaker | None = None
+        #: What has already been written to the ledger for the current STT
+        #: socket, so the three-state record is one row per state per socket
+        #: rather than one per event: `(speaker_epoch, state)`.
+        self._diar_written: tuple[str | None, str] | None = None
+        #: How many STT sockets this gateway socket has had. 0 is the first.
+        self._stt_rotations = 0
 
     # ------------------------------------------------------------ lifecycle
 
@@ -439,6 +477,9 @@ class VoiceSession:
         for task in list(self._tasks):
             task.cancel()
         if self.stt is not None:
+            # Task 34 D.2: the socket is over, so its acceptance record is
+            # final. A session still waiting for an answer gets its row now.
+            self._close_diarization_record(self.stt)
             await self.stt.aclose()
             self.stt = None
 
@@ -797,6 +838,7 @@ class VoiceSession:
         # next up-path frame. The reader awaits this, so ordering is the
         # engine socket's own.
         self.stt.on_event = self._on_stt_event
+        self._attach_diarization(stream)
         self._stt_clock.reset()
         return True
 
@@ -840,6 +882,13 @@ class VoiceSession:
         open_ms = (time.monotonic() - started) * 1000.0
         stream.on_event = self._on_stt_event
         self.stt = stream
+        # Task 34 D.2: a rotation is a NEW diarizer connection -- a new
+        # `session.update` that had to ask again before its first frame, a new
+        # `speaker_epoch`, and ids that renumber from the first voice to speak
+        # on it (results 34 D.1c). So the acceptance record starts again here,
+        # and so does the ledger row: 48 sockets a day, 48 answers.
+        self._stt_rotations += 1
+        self._attach_diarization(stream)
         was_bytes = self._stt_clock.audio_bytes
         fraction = self._stt_clock.fraction_of_cap
         was_s = self._stt_clock.reset()
@@ -862,6 +911,7 @@ class VoiceSession:
         )
         if old is not None:
             old.on_event = None
+            old.on_diarization = None
             self._spawn(old.aclose(), "voice:stt-rotate-close")
 
     async def on_binary(self, data: bytes) -> None:
@@ -918,6 +968,96 @@ class VoiceSession:
         if self._stt_clock.due() and not self.endpointer.turn_in_progress:
             await self._rotate_stt()
 
+    def _attach_diarization(self, stream: Any) -> None:
+        """Watch one STT socket's diarization state, and record what it is.
+
+        Called on the first open and on every rotation. The state may already
+        be settled when this runs (a build that does not ask settles at
+        construction), so the current value is recorded here AND the callback
+        is left in place for the answer that arrives milliseconds later.
+        """
+        try:
+            stream.on_diarization = self._on_diarization
+        except Exception:  # noqa: BLE001 - a stream without the field is a stub
+            log.debug("voice: STT stream carries no diarization state", exc_info=True)
+            return
+        self._record_diarization(stream)
+
+    async def _on_diarization(self, stream: Any) -> None:
+        """The stream resolved or changed its state. One row per change."""
+        self._record_diarization(stream)
+
+    def _record_diarization(self, stream: Any) -> None:
+        """Task 34 D.2's positive check: one `ledger` row per STT session.
+
+        **Three states, not two**, each written with the session id, the
+        socket, the `speaker_epoch` and the REASON: `accepted`, `refused`,
+        `not_asked`. A session that did not get diarization says so in the
+        ledger, because the symptom of a lost field -- `turns.speaker` going
+        NULL -- is byte-identical to the state this store has been in for all
+        2,327 of its voice turns, and a silence that looks like the last six
+        days is not a signal. `asked` is pending and is never written as a
+        state: it is written as `refused` when the socket closes on it, with
+        "no evidence" as its reason, because what this row answers is "did the
+        turns on this socket get a speaker".
+
+            select json from ledger where source='gateway'
+              and json_extract(json,'$.event')='stt_diarization'
+        """
+        state = getattr(stream, "diarization", None)
+        if state is None:
+            return
+        epoch = getattr(stream, "speaker_epoch", None)
+        reason = str(getattr(stream, "diarization_reason", "") or "")
+        if state == DIAR_ASKED:
+            return  # pending: nothing has happened yet to record
+        if self._diar_written == (epoch, state):
+            return
+        self._diar_written = (epoch, state)
+        if state == DIAR_ACCEPTED:
+            log.info(
+                "voice: STT diarization accepted on epoch %s (%s)", epoch, reason
+            )
+        else:
+            log.warning(
+                "voice: STT diarization %s on epoch %s (%s) -- this socket's turns "
+                "will have no speaker",
+                state,
+                epoch,
+                reason,
+            )
+        if self.ledger is None:
+            return
+        try:
+            self.ledger(
+                build_diarization_row(
+                    state=state,
+                    reason=reason,
+                    session_id=self.session_id,
+                    socket_id=self.socket_id,
+                    speaker_epoch=epoch,
+                    rotation=self._stt_rotations,
+                    engine=str(getattr(self.stt_engine, "version", "") or ""),
+                    now_wall=time.time(),
+                )
+            )
+        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+            log.exception("voice: writing the stt_diarization row failed")
+
+    def _close_diarization_record(self, stream: Any) -> None:
+        """A socket that ended still pending did not get diarization. Say so."""
+        if getattr(stream, "diarization", None) != DIAR_ASKED:
+            return
+        try:
+            stream.diarization = DIAR_REFUSED
+            stream.diarization_reason = (
+                "the STT socket closed with no answer to session.update and no "
+                "tagged word: no evidence that diarization was ever on"
+            )
+        except Exception:  # noqa: BLE001 - a stub may not carry the fields
+            return
+        self._record_diarization(stream)
+
     def _note_heard(self, event: SttEvent) -> None:
         """Task 30 Part B.3's follow-up: the microphone's side of an abort.
 
@@ -949,7 +1089,20 @@ class VoiceSession:
             self.endpointer.note_partial(event.text)
             await self.send(protocol.partial(event.text))
         elif event.kind == "final":
-            self.endpointer.note_engine_final(event.text)
+            self._note_engine_final(event)
+
+    def _note_engine_final(self, event: SttEvent) -> None:
+        """The engine's final, and the only place the turn's tags are taken.
+
+        Task 34 D.2: the speaker ids live on the words of this one event and
+        nowhere else. They are held until the endpointer emits ITS final --
+        one per turn, immediately after -- and consumed there, so a turn that
+        ends on the watchdog with no engine final carries no tags rather than
+        the previous turn's.
+        """
+        self._turn_words = tuple(event.words or ())
+        self._turn_epoch = event.speaker_epoch
+        self.endpointer.note_engine_final(event.text)
 
     # ------------------------------------------------------ client control
 
@@ -1622,7 +1775,7 @@ class VoiceSession:
             if event.kind == "partial":
                 await self.send(protocol.partial(event.text))
             else:
-                self.endpointer.note_engine_final(event.text)
+                self._note_engine_final(event)
 
     def _on_final(self, text: str, reason: str, rejected: bool) -> None:
         """The endpointer's single `emit_final`, once per turn."""
@@ -1632,8 +1785,33 @@ class VoiceSession:
     async def _emit_final(self, text: str, reason: str, rejected: bool) -> None:
         log.info("voice: turn ended (%s): %r", reason, text)
         self._turn_text = text
-        await self.send(protocol.final(text))
-        await self.send(protocol.turn_end())
+        # Task 34 D.2. The turn's word tags, reduced once, here, and consumed:
+        # the next turn starts with none. `fields` is the contract's four,
+        # together or empty -- `protocol.final` refuses a partial set.
+        words, self._turn_words = self._turn_words, ()
+        epoch, self._turn_epoch = self._turn_epoch, None
+        speakers = reduce_words(words)
+        fields = frame_fields(speakers, epoch)
+        self._turn_speakers = speakers if speakers.tagged else None
+        if speakers.tagged and not fields:
+            # Tagged but unreportable: the words carried no timings, and
+            # `speakers[].talk_s` and `turn` are seconds. A partial set is
+            # invalid (dependentRequired), so the turn goes out untagged and
+            # the reason is on the record rather than in nobody's head.
+            log.warning(
+                "voice: %d tagged words on epoch %s carried no timings, so the "
+                "final cannot carry the diarization set (it is all four or none)",
+                len(words),
+                epoch,
+            )
+        elif speakers.split:
+            log.info(
+                "voice: split turn on epoch %s (%s): it binds nobody",
+                epoch,
+                ", ".join(f"{spk}x{count}" for spk, count in speakers.counts),
+            )
+        await self.send(protocol.final(text, fields))
+        await self.send(protocol.turn_end(fields))
         if not self.drive or rejected or not has_speech(text):
             # Nothing further happens on this socket for this turn: on the
             # deployed topology (contract 2.3) the reply comes back over
@@ -1671,10 +1849,28 @@ class VoiceSession:
                 )
             self._finish_turn("final" if not rejected else "rejected")
             return
-        await self.submit_turn(text)
+        await self.submit_turn(text, speaker=fields.get("speaker"),
+                               speaker_epoch=fields.get("speaker_epoch"))
 
-    async def submit_turn(self, text: str) -> None:
-        """Task 09 Part C.5: the `final` as a `chat.send` on the bound session."""
+    async def submit_turn(
+        self, text: str, *, speaker: str | None = None, speaker_epoch: str | None = None
+    ) -> None:
+        """Task 09 Part C.5: the `final` as a `chat.send` on the bound session.
+
+        **Task 34 D.2 fixes the second stop.** These two arguments were
+        hardcoded `None` here, so a `drive=1` socket wrote `turns.speaker`
+        NULL on every turn no matter what the diarizer said -- invisible
+        today, because the deployed microphone is `drive=0` and its turn
+        reaches the brain as the Pi's `chat.send` instead, but it would have
+        made the tag arrive on the wire and die at the store on the very path
+        that is meant to replace that one.
+
+        `speaker` is the reduction's answer: one id, or None for a split turn
+        (which binds nobody) and for a turn with no tags. `speaker_epoch` goes
+        with it and is meaningless without it: the ids are positional and
+        session-local, so `(speaker_epoch, speaker)` is the pair that
+        identifies a voice, and the epoch is minted per STT socket.
+        """
         if self.engine is None:
             return
         from ..turn import Turn
@@ -1699,8 +1895,8 @@ class VoiceSession:
         turn = Turn(
             text=text,
             session_id=self.session_id,
-            speaker=None,
-            speaker_epoch=None,
+            speaker=speaker,
+            speaker_epoch=speaker_epoch,
             client_msg_id=self._client_msg_id,
             trigger="voice",
             via="voice",
@@ -1904,6 +2100,11 @@ class VoiceSession:
         # Task 30 Part B: taken with everything else, so a turn that ended
         # with no run records that once and the next turn starts clean.
         null_run, self._null_run = self._null_run, None
+        # Task 34 D.2: taken with everything else, so the split is recorded on
+        # the turn it belongs to and the next turn starts with none.
+        speakers, self._turn_speakers = self._turn_speakers, None
+        self._turn_words = ()
+        self._turn_epoch = None
         self._run_done = False
         if self.ledger is None or (not marks and trace is None and null_run is None):
             return
@@ -1924,6 +2125,7 @@ class VoiceSession:
                     sample_rate=int(getattr(self.tts_engine, "sample_rate", 24000) or 24000),
                     now_monotonic=time.monotonic(),
                     now_wall=time.time(),
+                    speaker=_speaker_block(speakers),
                 )
                 written = self.ledger(row)
                 # `marks.store_marks_sink` hands back `ledger.id`; a test's

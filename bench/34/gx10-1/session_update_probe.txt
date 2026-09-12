@@ -1,0 +1,5 @@
+# url ws://192.168.200.2:18801/v1/realtime   auth header: yes
+# sending {"type": "session.update", "session": {"sample_rate": 16000, "automatic_punctuation": true, "speaker_diarization": true}}
+# 2 message(s) in 2.0 s, no audio sent
+    {"event_id":"event_4855","session":{"input_audio_format":"pcm16","model":".nemotron-speech-streaming-en-0.6b.q8_0.gguf","sample_rate":16000},"type":"session.created"}
+    {"event_id":"event_4856","session":{"automatic_punctuation":true,"sample_rate":16000,"speaker_diarization":true},"type":"session.updated"}

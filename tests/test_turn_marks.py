@@ -140,8 +140,17 @@ def test_a_stubbed_turn_writes_one_turn_marks_row(tmp_path) -> None:
         rows = gateway_rows(store)
         raw = store.query("ledger", order="id asc")
     assert len(rows) == 1
-    assert [r["source"] for r in raw] == ["gateway"]
-    assert raw[0]["writer"] == "brain.gateway_voice"
+    # Every gateway row is this module's, and every one names its event. Task
+    # 34 D.2 added a second event on the same source -- `stt_diarization`, one
+    # row per STT session rather than per turn -- so "one row" is asserted on
+    # the event, which is what `bench/10/turn_chain.py` and every other reader
+    # filters on.
+    assert {r["source"] for r in raw} == {"gateway"}
+    assert [r["writer"] for r in raw] == ["brain.gateway_voice"] * len(raw)
+    # The acceptance row lands first: it is settled by the engine's answer,
+    # which arrives with the final, and the marks row is written when the
+    # turn's audio ends.
+    assert [r["json"].get("event") for r in raw] == ["stt_diarization", "turn_marks"]
     assert rows[0]["reason"] == "audio_end"
 
 

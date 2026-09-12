@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import json
 import pathlib
+import re
 import time
 
 import jsonschema
@@ -37,6 +38,7 @@ from brain.gateway_voice import (
     VoiceConfig,
     mount_voice,
 )
+from brain.gateway_voice.diarization import SpeakerWord
 from brain.gateway_voice.stt import SttEvent
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -385,6 +387,111 @@ def test_final_carries_no_diarization_fields() -> None:
         assert "speaker_epoch" not in frame
 
 
+def test_a_tagged_final_carries_the_four_diarization_fields_together() -> None:
+    """Task 34 D.2, contract 5.2. The STT service tags every word when asked
+    (results 34 D.1b, live on gx10-2); the gateway reduces the word tags to
+    one turn speaker and mints the `speaker_epoch` itself, because the engine
+    has no such field. `check()` validates the frame against the schema, whose
+    `dependentRequired` would reject any partial set."""
+    rows: list = []
+    app, _, stt, _ = build(ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        stream = wait_for_stream(stt)
+        stream.final_text = "Can you turn the lights off?"
+        stream.final_words = (
+            SpeakerWord(word="Can", speaker="speaker_1", start=12.416, end=12.7),
+            SpeakerWord(word="you", speaker="speaker_1", start=12.7, end=14.72),
+        )
+        ws.send_json({"type": "commit"})
+        messages = drain(ws, 2)
+    final, turn_end = messages
+    assert final["speaker"] == "speaker_1"
+    assert final["speakers"] == [{"spk": "speaker_1", "talk_s": 2.304}]
+    assert final["turn"] == [12.416, 14.72]
+    assert re.match(r"^[0-9a-f]{8}$", final["speaker_epoch"])
+    # contract 5.3: the same two values on the turn_end that follows it
+    assert turn_end["speaker"] == "speaker_1"
+    assert turn_end["speaker_epoch"] == final["speaker_epoch"]
+    # and the turn's own row says who spoke it
+    marks = next(row for row in marks_rows(rows))
+    assert marks["speaker"]["speaker"] == "speaker_1"
+    assert marks["speaker"]["split"] is False
+
+
+def test_a_split_turn_sends_a_null_speaker_with_the_set_complete() -> None:
+    """The rule fixed in results 34 before it was built: a tie or a split
+    binds nobody. `final.speaker` is typed `["string","null"]`, so a split
+    turn is a COMPLETE set with `speaker: null` -- the contract's "the
+    diarizer ranked no speaker" -- and never three fields out of four."""
+    rows: list = []
+    app, _, stt, _ = build(ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        stream = wait_for_stream(stt)
+        stream.final_text = "yes no"
+        stream.final_words = (
+            SpeakerWord(word="yes", speaker="speaker_1", start=0.0, end=0.3),
+            SpeakerWord(word="no", speaker="speaker_2", start=0.4, end=0.7),
+        )
+        ws.send_json({"type": "commit"})
+        messages = drain(ws, 2)
+    final = messages[0]
+    assert final["speaker"] is None
+    assert [entry["spk"] for entry in final["speakers"]] == ["speaker_1", "speaker_2"]
+    assert "speaker_epoch" in final and "turn" in final
+    marks = next(row for row in marks_rows(rows))
+    assert marks["speaker"]["split"] is True and marks["speaker"]["speaker"] is None
+
+
+def test_each_stt_session_writes_its_own_acceptance_row() -> None:
+    """Task 34 D.2's positive check. Three states -- accepted, refused,
+    not_asked -- one `ledger` row each, with the epoch and the reason, because
+    `turns.speaker` going NULL is what a lost diarizer looks like and it is
+    also what all 2,327 voice turns in this store already look like."""
+    rows: list = []
+    app, _, stt, _ = build(ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        stream = wait_for_stream(stt)
+        stream.final_text = "hello"
+        stream.final_words = (
+            SpeakerWord(word="hello", speaker="speaker_1", start=0.0, end=0.4),
+        )
+        ws.send_json({"type": "commit"})
+        drain(ws, 2)
+    diar = [row for row in rows if row.get("event") == "stt_diarization"]
+    assert [row["state"] for row in diar] == ["accepted"]
+    assert diar[0]["rotation"] == 0 and diar[0]["reason"]
+    assert re.match(r"^[0-9a-f]{8}$", diar[0]["speaker_epoch"])
+
+
+def test_a_session_that_did_not_get_diarization_says_so_in_the_ledger() -> None:
+    """The half that matters: absence is recorded, not inferred."""
+    rows: list = []
+    app, _, stt, _ = build(ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        wait_for_stream(stt).final_text = "hello"  # no words: nothing tagged
+        ws.send_json({"type": "commit"})
+        drain(ws, 2)
+    diar = [row for row in rows if row.get("event") == "stt_diarization"]
+    assert [row["state"] for row in diar] == ["refused"]
+    assert "words carried a speaker" in diar[0]["reason"]
+
+
+def test_a_build_that_never_asked_records_that_rather_than_a_refusal() -> None:
+    rows: list = []
+    app, _, stt, _ = build(stt=StubSttEngine(diarization=False), ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        wait_for_stream(stt).final_text = "hello"
+        ws.send_json({"type": "commit"})
+        drain(ws, 2)
+    diar = [row for row in rows if row.get("event") == "stt_diarization"]
+    assert [row["state"] for row in diar] == ["not_asked"]
+
+
 def test_an_empty_final_is_legal() -> None:
     """Contract ambiguity 3: a commit on audio that produced no partial yields
     `{"type":"final","text":""}` plus `turn_end`."""
@@ -650,12 +757,63 @@ def test_a_final_becomes_a_chat_send_and_the_reply_is_spoken() -> None:
     assert turn.text == "Can you turn the lights off?"
     assert turn.session_id == "reachy"
     assert turn.trigger == "voice" and turn.via == "voice"
-    # Part C.1: no diarizer, so both speaker fields are null on the way in.
+    # Part C.1: nothing was tagged on this turn, so both are null.
     assert turn.speaker is None and turn.speaker_epoch is None
     assert turn.client_msg_id
     # 6.1 plus task 10 Part C.2: the first cut is a clause boundary once eight
     # words are in, and a sentence end before that -- "Sure," alone is one word.
     assert tts.requests[0][0] == "Sure, I can do that."
+
+
+def test_a_drive_socket_puts_the_speaker_on_the_turn_it_submits() -> None:
+    """Task 34 D.2, the drive=1 stop. `submit_turn` hardcoded `speaker=None,
+    speaker_epoch=None`, so a driving socket wrote `turns.speaker` NULL on
+    every turn even with a working diarizer. The deployed microphone is
+    `drive=0` and its turn arrives as the Pi's `chat.send`, so this never
+    showed -- and body protocol v2 makes this path the only one."""
+    hub = Hub()
+    engine = ScriptedRunEngine(hub)
+    app, _, stt, _ = build(drive=True, engine=engine, hub=hub)
+    with TestClient(app) as client:
+        with client.websocket_connect("/v1/realtime?session=reachy&speak=0") as ws:
+            ws.send_bytes(PCM_FRAME)
+            stream = wait_for_stream(stt)
+            stream.final_text = "Can you turn the lights off?"
+            stream.final_words = (
+                SpeakerWord(word="Can", speaker="speaker_1", start=0.0, end=0.4),
+                SpeakerWord(word="you", speaker="speaker_1", start=0.4, end=0.9),
+            )
+            ws.send_json({"type": "commit"})
+            _, final = read_until(ws, "final")
+    turn = engine.turns[0]
+    assert turn.speaker == "speaker_1"
+    # The pair, not the id: the ids are positional and session-local (results
+    # 34 D.1c), so the epoch travels with every tag that is stored.
+    assert turn.speaker_epoch == final["speaker_epoch"]
+
+
+def test_a_split_turn_binds_nobody_on_the_drive_path_either() -> None:
+    hub = Hub()
+    engine = ScriptedRunEngine(hub)
+    app, _, stt, _ = build(drive=True, engine=engine, hub=hub)
+    with TestClient(app) as client:
+        with client.websocket_connect("/v1/realtime?session=reachy&speak=0") as ws:
+            ws.send_bytes(PCM_FRAME)
+            stream = wait_for_stream(stt)
+            stream.final_text = "yes no"
+            stream.final_words = (
+                SpeakerWord(word="yes", speaker="speaker_1", start=0.0, end=0.3),
+                SpeakerWord(word="no", speaker="speaker_2", start=0.4, end=0.7),
+            )
+            ws.send_json({"type": "commit"})
+            _, final = read_until(ws, "final")
+    turn = engine.turns[0]
+    assert turn.speaker is None
+    # The epoch still rides along, and the contract allows exactly that: "a
+    # `speaker` may be `null` with `speaker_epoch` present" (voice contract,
+    # ambiguity 5). It says WHICH renumbering this turn's tags belonged to,
+    # which is what makes the split readable afterwards.
+    assert turn.speaker_epoch == final["speaker_epoch"]
 
 
 def test_a_non_lexical_final_is_not_a_turn() -> None:
@@ -1078,7 +1236,7 @@ def test_the_driven_turn_writes_its_own_ledger_row() -> None:
         wait_for_driven(app)
         client.post("/test/chat-send?text=help")
         read_until(ws, "audio.end")
-    row = next(r for r in rows if r["driven"])
+    row = next(r for r in marks_rows(rows) if r["driven"])
     assert row["drive"] is False
     assert row["anchor"] == "attach"
     assert row["chain"]["attach_to_first_audio_ms"] is not None
@@ -1181,11 +1339,23 @@ def test_the_flush_hook_speaks_the_clause_the_cutter_is_holding() -> None:
 # the deployed path. `speak=0` keeps the submit and drops the speech.
 
 
+def marks_rows(rows) -> list:
+    """The `turn_marks` rows only.
+
+    The gateway's `ledger` sink carries four events on `source='gateway'` --
+    `turn_marks`, `tts_trace`, `turn_null_run` and, since task 34 D.2,
+    `stt_diarization` (one row per STT session saying whether it got speaker
+    diarization). Every reader filters on `json.event`; a helper here that did
+    not was reading a `speech_dropped` row's missing `drive` key as a failure.
+    """
+    return [row for row in list(rows) if row.get("event") == "turn_marks"]
+
+
 def _wait_for_drive_row(rows, timeout: float = 3.0) -> dict:
     """The driving socket's own `turn_marks` row, once the turn has written it."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        for row in list(rows):
+        for row in marks_rows(rows):
             if row["drive"] and row.get("run_id"):
                 return row
         time.sleep(0.005)
@@ -1224,7 +1394,7 @@ def _drive_beside_a_driven_speaker(query: str, parts) -> dict:
                     out["spoken"] = progress.spoken_chars
     finally:
         PROGRESS.clear()
-    out["driven_row"] = next(row for row in rows if row["driven"])
+    out["driven_row"] = next(row for row in marks_rows(rows) if row["driven"])
     out["synthesised"] = [text for text, _ in tts.requests]
     return out
 
