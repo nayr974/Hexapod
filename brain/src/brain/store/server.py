@@ -20,6 +20,14 @@ exactly as an in-process caller does.
 
 Bytes (an embedding vector) are not JSON, so they travel as
 ``{"$b64": "..."}`` in both directions.
+
+**Every write is checked against the client kind's ACL** (`brain/store/acl.py`,
+task 31 Part B.6). The socket is the one write path the brain does not own, and
+until B.6 it carried no check: a client could `set` `state.mind.proposal.ritual`
+and have the robot speak that text within about ten seconds
+(`docs/results/31-head-perception-slice-1.md` B.3.9). A refused write is a
+WARNING line here and a `WriteRefused` reply the client re-raises -- never a
+silent drop, so a perception that hits the ceiling finds out on the call.
 """
 
 from __future__ import annotations
@@ -33,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from . import errors as _errors
+from .acl import PERCEPTION, ClientAcl
 from .store import Row, Store
 
 log = logging.getLogger(__name__)
@@ -70,14 +79,31 @@ def _decode(value: Any) -> Any:
 class StoreServer:
     """Serves one `Store` over a unix socket. The brain owns both."""
 
-    def __init__(self, store: Store, path: str | os.PathLike[str] = DEFAULT_SOCKET_PATH) -> None:
+    def __init__(
+        self,
+        store: Store,
+        path: str | os.PathLike[str] = DEFAULT_SOCKET_PATH,
+        *,
+        acl: ClientAcl | None = PERCEPTION,
+    ) -> None:
         self._store = store
         self._path = Path(path)
         self._server: asyncio.AbstractServer | None = None
+        #: The ACL every client of this socket is held to. Defaults to
+        #: `acl.PERCEPTION` because the contract says perception is the only
+        #: planned client; `acl=None` is an explicit, deliberate opt-out and
+        #: nothing in the running brain passes it.
+        self._acl = acl
+        #: Refusals since start, for `/health` and for a test that counts them.
+        self.refused = 0
 
     @property
     def path(self) -> Path:
         return self._path
+
+    @property
+    def acl(self) -> ClientAcl | None:
+        return self._acl
 
     async def start(self) -> None:
         """Bind the socket. Replaces a stale one left by a crash."""
@@ -120,6 +146,30 @@ class StoreServer:
         finally:
             writer.close()
 
+    def _check(self, method: str, args: dict[str, Any]) -> None:
+        """The ACL, and the one line a refusal leaves behind.
+
+        Logged at WARNING and counted before it is re-raised, because "refused
+        and logged" is the requirement: a write that vanishes silently is how a
+        misconfigured perception spends a week wondering why the room is empty,
+        and a write that vanishes silently is also how an attempt on
+        `state.mind.*` leaves no trace.
+        """
+        assert self._acl is not None
+        try:
+            self._acl.check(method, args)
+        except _errors.WriteRefused as refusal:
+            self.refused += 1
+            log.warning(
+                "store acl: refused %s %s.%s from writer %r: %s",
+                method,
+                args.get("table"),
+                args.get("key", ""),
+                args.get("writer"),
+                refusal,
+            )
+            raise
+
     def _dispatch(self, line: bytes) -> dict[str, Any]:
         request_id: Any = None
         try:
@@ -129,6 +179,8 @@ class StoreServer:
             if method not in METHODS:
                 raise _errors.StoreError(f"unknown method {method!r}; one of {', '.join(METHODS)}")
             args = _decode(request.get("args") or {})
+            if self._acl is not None:
+                self._check(method, args)
             result = getattr(self._store, method)(**args)
             return {"id": request_id, "ok": True, "result": _encode(result)}
         except Exception as exc:  # every failure is a reply, never a dropped line
@@ -209,4 +261,5 @@ class StoreClient:
         return await self._call("query", table=table, where=where, order=order, limit=limit)
 
 
-__all__ = ["DEFAULT_SOCKET_PATH", "METHODS", "StoreClient", "StoreServer"]
+__all__ = ["DEFAULT_SOCKET_PATH", "METHODS", "ClientAcl", "PERCEPTION",
+           "StoreClient", "StoreServer"]

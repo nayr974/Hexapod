@@ -19,6 +19,7 @@ handlers over the five modules beside it -- and nothing else.
 | `mind_residents` | 10 s | yes | 1.2, "every spin" x4 |
 | `mind_propose` | armed | yes | 5.3, armed by an `act` verdict |
 | `mind_deliver` | armed | yes | 5.5, armed by the idle push |
+| `mind_presence` | 10 s | yes | task 31 B.6, perception's wakes off the ledger |
 
 `quiet` is `JobSpec.quiet` (task 12 Part D): the `jobs` row is kept, the
 `ledger` history is not. The four 10-60 s jobs would otherwise write about
@@ -67,7 +68,7 @@ from mind import taste as taste_engine
 from ..scheduler.hold import SpeechHold
 from ..scheduler.jobs import JobSpec
 from . import brief as brief_mod
-from . import deliver, residents, route_effects
+from . import deliver, presence, residents, route_effects
 from .appraise import AppraiserConfig, appraise, load_prompt, unreachable
 
 log = logging.getLogger("brain.mind_loop")
@@ -84,6 +85,9 @@ APPRAISE_JOB = "mind_appraise"
 RESIDENTS_JOB = "mind_residents"
 PROPOSE_JOB = "mind_propose"
 DELIVER_JOB = "mind_deliver"
+#: Task 31 Part B.6: perception's wakes, read off the `ledger` and submitted as
+#: `trigger="presence"` turns. `brain/mind_loop/presence.py`.
+PRESENCE_JOB = "mind_presence"
 
 #: `IV:83`: `TICK_INTERVAL_S`, 10 s, "the tick floor was a model-speed bound".
 TICK_S = 10
@@ -133,6 +137,19 @@ class MindConfig:
     #: contention it exists for. Off is Part D's `appraiser-on` arm -- the loop
     #: running with no yield -- and nothing else.
     yield_enabled: bool = True
+    #: `BRAIN_MIND_PRESENCE_WAKES`, task 31 Part B.6. **Off in code, and it is
+    #: meant to be.** With it off, `mind_presence` still runs every tick and
+    #: still reads the ledger -- it reports how many undelivered perception
+    #: wakes it can see and how old the oldest is -- but it submits no turn, and
+    #: it does NOT advance its cursor, so nothing is consumed while it is off.
+    #: That is the shape task 31 B.6 asks for: perception is proved to mint a
+    #: row (the tick run with delivery disabled), and only then is delivery
+    #: armed, deliberately, by someone who means it. Arming is one env line and
+    #: the restart the orchestrator already announces -- or, in a test or a
+    #: harness that holds the object, `loop.config.presence_wakes = True`.
+    #: Rows minted while it was off age past `presence.MAX_AGE_S` and are
+    #: consumed without being spoken, so arming never fires a backlog.
+    presence_wakes: bool = False
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> MindConfig:
@@ -163,6 +180,7 @@ class MindConfig:
             intent_enabled=flag("BRAIN_MIND_INTENT", cls.intent_enabled),
             taste_verdicts=flag("BRAIN_MIND_TASTE_VERDICTS", cls.taste_verdicts),
             yield_enabled=flag("BRAIN_MIND_YIELD", cls.yield_enabled),
+            presence_wakes=flag("BRAIN_MIND_PRESENCE_WAKES", cls.presence_wakes),
         )
 
 
@@ -186,6 +204,13 @@ class Counters:
     proposals_delivered: int = 0
     proposals_consumed: int = 0
     proposals_declined: int = 0
+    #: Task 31 Part B.6, the wake consumer. `presence_seen` counts the
+    #: perception rows this process consumed, `presence_woke` the ones that
+    #: became a `trigger="presence"` turn, `presence_stale` the ones that were
+    #: consumed unspoken because they had aged past `presence.MAX_AGE_S`.
+    presence_seen: int = 0
+    presence_woke: int = 0
+    presence_stale: int = 0
 
     def as_dict(self) -> dict[str, int]:
         return dict(self.__dict__)
@@ -618,6 +643,108 @@ class MindLoop:
             "ms": outcome.ms,
         }
 
+    # ------------------------------------------------------ presence wakes
+
+    async def tick_presence(self) -> dict[str, Any]:
+        """Task 31 Part B.6: perception's wakes, off the ledger, as turns.
+
+        The job reads the perception rows past its cursor, decides each one by
+        `presence.WAKES`, and marks every row it consumed with a delivery row
+        and a cursor advance. It never calls `chat.send` and never writes
+        another module's `state` row: a wake is `engine.submit(Turn(...,
+        trigger="presence"))` at the priority `turn/states.py` has declared for
+        it since task 11, which is 30 -- below every human utterance, above the
+        proactive and ritual pushes.
+
+        **Disabled is a real state, not a no-op.** With `presence_wakes` off the
+        job reads and reports and consumes nothing, so the orchestrator can run
+        perception's tick, see the row minted and still undelivered, and arm
+        delivery afterwards knowing exactly what the first armed tick will find.
+
+        **One speaking wake per tick.** The rest wait for the next spin ten
+        seconds later; two greetings submitted into the same instant would be a
+        `BUSY` drop for the second anyway, and the cursor stopping short is what
+        keeps it a wake rather than a lost row.
+        """
+        now = self.now()
+        enabled = self.config.presence_wakes
+        async with self._lock:
+            row = await asyncio.to_thread(presence.cursor, self.store)
+            if not row:
+                # First run in this store: adopt the present rather than walk
+                # every perception row ever written (`presence.newest_id`).
+                newest = await asyncio.to_thread(presence.newest_id, self.store)
+                await asyncio.to_thread(
+                    presence.save_cursor, self.store, now=now, last=newest, enabled=enabled
+                )
+                return {"initialised_at_id": newest, "enabled": enabled}
+            after = int(row.get("last_id") or 0)
+            wakes = await asyncio.to_thread(
+                presence.read_undelivered, self.store, after_id=after
+            )
+        pending = [w for w in wakes if w.speaks]
+        if not enabled:
+            if pending:
+                log.info(
+                    "presence: %d undelivered wake(s) and delivery is disabled "
+                    "(BRAIN_MIND_PRESENCE_WAKES); nothing consumed, oldest %s",
+                    len(pending), pending[0].kind,
+                )
+            return {"skipped": "disabled", "undelivered": len(wakes),
+                    "would_wake": len(pending), "after_id": after}
+        if not wakes:
+            return {"undelivered": 0, "enabled": True}
+        if pending and self.held():
+            # The ambient rule (task 14 Part D): a wake waits while the robot is
+            # speaking. Nothing is consumed, so the next spin sees it again.
+            self._hold.note_held(PRESENCE_JOB)
+            return {"skipped": "held", "undelivered": len(wakes)}
+
+        consumed = 0
+        spoke: dict[str, Any] | None = None
+        last = after
+        for wake in wakes:
+            if not wake.speaks:
+                why = f"{wake.event} does not wake" if not wake.kind else "unknown wake kind"
+                await asyncio.to_thread(
+                    presence.record, self.store, wake, now=now, spoke=False, why=why
+                )
+                last, consumed = wake.row_id, consumed + 1
+                continue
+            age = now - wake.at
+            if age > presence.MAX_AGE_S:
+                self.counters.presence_stale += 1
+                await asyncio.to_thread(
+                    presence.record, self.store, wake, now=now, spoke=False,
+                    why=f"stale by {age - presence.MAX_AGE_S:.0f}s",
+                )
+                last, consumed = wake.row_id, consumed + 1
+                continue
+            if self.engine is None:
+                break
+            turn = presence.turn_for(wake, session_id=self.config.session_id)
+            run_id, admission = await self.engine.submit(turn)
+            verdict = getattr(admission, "value", str(admission))
+            await asyncio.to_thread(
+                presence.record, self.store, wake, now=now, spoke=run_id is not None,
+                why="submitted" if run_id is not None else "not admitted",
+                run_id=run_id, admission=verdict,
+            )
+            last, consumed = wake.row_id, consumed + 1
+            self.counters.presence_woke += 1
+            spoke = {"wake": wake.kind, "event": wake.event, "run_id": run_id,
+                     "admission": verdict}
+            break  # one speaking wake per tick; the rest are the next spin's
+
+        self.counters.presence_seen += consumed
+        if consumed:
+            async with self._lock:
+                await asyncio.to_thread(
+                    presence.save_cursor, self.store, now=now, last=last, enabled=True,
+                    consumed=consumed,
+                )
+        return {"consumed": consumed, "woke": spoke, "pending": len(wakes) - consumed}
+
     # -------------------------------------------------------------- health
 
     def health(self) -> dict[str, Any]:
@@ -658,6 +785,17 @@ class MindLoop:
                 "declined": self.counters.proposals_declined,
             },
             "need_lane": {"lane": need.get("lane"), "bands": need.get("bands")},
+            # Task 31 Part B.6. `enabled` is the arming flag; `last_id` is the
+            # ledger cursor, so "is perception's wake being read" and "is it
+            # being delivered" are two visible facts and not one.
+            "presence_wakes": {
+                "enabled": self.config.presence_wakes,
+                "last_id": (read_state(self.store, presence.CURSOR_STATE) or {}).get("last_id"),
+                "at": (read_state(self.store, presence.CURSOR_STATE) or {}).get("at"),
+                "seen": self.counters.presence_seen,
+                "woke": self.counters.presence_woke,
+                "stale": self.counters.presence_stale,
+            },
             # Task 14 Part D: the yield valve, set by the voice gateway's two
             # signals and read by the scheduler at every ambient job's fire.
             # `held_by` says which consumer yielded and how often.
@@ -680,6 +818,7 @@ class MindLoop:
             RESIDENTS_JOB: self.tick_residents,
             PROPOSE_JOB: self.run_propose,
             DELIVER_JOB: self.run_deliver,
+            PRESENCE_JOB: self.tick_presence,
         }
 
     def attach(self, scheduler: Any) -> list[str]:
@@ -739,7 +878,8 @@ class MindLoop:
         return registered
 
 
-#: The ten specs. `wall_cap_s` per job, as `jobs.py` requires.
+#: The eleven specs (ten, plus task 31 B.6's wake consumer).
+#: `wall_cap_s` per job, as `jobs.py` requires.
 JOB_SPECS: tuple[JobSpec, ...] = (
     JobSpec(name=MOOD_JOB, every_s=MOOD_S, handler=MOOD_JOB, misfire="skip", wall_cap_s=60),
     JobSpec(name=SOMA_JOB, every_s=SOMA_S, handler=SOMA_JOB, misfire="skip", wall_cap_s=60),
@@ -772,6 +912,13 @@ JOB_SPECS: tuple[JobSpec, ...] = (
     JobSpec(
         name=DELIVER_JOB, handler=DELIVER_JOB, misfire="skip",
         wall_cap_s=deliver.DELIVER_TIMEOUT_S + 20, quiet=True,
+    ),
+    JobSpec(
+        # Task 31 Part B.6. A store read, at most one `submit`, and a cursor
+        # write -- `submit` returns at admission and this job never awaits the
+        # turn's terminal, so the cap is small on purpose.
+        name=PRESENCE_JOB, every_s=TICK_S, handler=PRESENCE_JOB, misfire="skip",
+        wall_cap_s=15, quiet=True,
     ),
 )
 
@@ -838,6 +985,7 @@ __all__ = [
     "DRIVES_JOB",
     "JOB_SPECS",
     "MOOD_JOB",
+    "PRESENCE_JOB",
     "PROPOSE_JOB",
     "RESIDENTS_JOB",
     "RHYTHM_JOB",

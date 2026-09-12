@@ -789,8 +789,11 @@ def test_the_job_table_is_the_rules_cadences():
     assert by_name["mind_deliver"].scheduled is False
     # Quiet where the rules say the job ticks often (contract rule 2).
     quiet = {s.name for s in JOB_SPECS if s.quiet}
+    # `mind_presence` joined them in task 31 Part B.6: a 10 s job whose `jobs`
+    # row says everything its scheduler history would.
     assert quiet == {"mind_rhythm", "mind_route", "mind_appraise", "mind_residents",
-                     "mind_propose", "mind_deliver"}
+                     "mind_propose", "mind_deliver", "mind_presence"}
+    assert by_name["mind_presence"].every_s == 10
     # Every one of them has a handler.
     loop = MindLoop(store=None, gateway=None, config=MindConfig(enabled=True))
     assert set(loop.handlers()) == set(by_name)
@@ -812,11 +815,12 @@ async def test_the_jobs_register_on_a_real_scheduler(store):
     )
     loop = make_loop(store, StubGateway())
     registered = loop.attach(scheduler)
-    # Ten here, plus task 18 Part C's nine (`brain/mind_loop/reflective.py`)
-    # and Part D's one (`brain/mind_loop/briefing_music.py`, the scrobble),
-    # each registered from its own additive call site at the end of `attach`.
-    assert registered[:10] == [spec.name for spec in JOB_SPECS]
-    assert len(registered) == 20
+    # Eleven here (ten, plus task 31 Part B.6's `mind_presence`), then task 18
+    # Part C's nine (`brain/mind_loop/reflective.py`) and Part D's one
+    # (`brain/mind_loop/briefing_music.py`, the scrobble), each registered from
+    # its own additive call site at the end of `attach`.
+    assert registered[:len(JOB_SPECS)] == [spec.name for spec in JOB_SPECS]
+    assert len(registered) == 21
     assert "mind_music_scrobble" in registered
     names = {j["name"] for j in scheduler.health()["jobs"]}
     assert {"mind_appraise", "mind_deliver", "mind_loom", "mind_predict"} <= names

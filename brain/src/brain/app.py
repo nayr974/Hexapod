@@ -422,6 +422,14 @@ class Config:
     #: served. `CONSOLE_STATIC=0` mounts the API without the files.
     console_dir: str | None = None
     console_static: bool = True
+    #: `PERCEPTION_FACES_PATH`: the document perception's tick writes every tick
+    #: and `GET /api/perception/faces.json` serves (task 31 Part B.5). The SAME
+    #: name perception reads, so the two ends of a file hand-off cannot be
+    #: pointed at two different files by editing one env file; both
+    #: `deploy/brain.env.example` and `deploy/perception.env.example` carry it,
+    #: exactly as they both carry the store socket. Unset -> the runtime
+    #: directory default in `brain.console.api.default_faces_path`.
+    perception_faces_path: str | None = None
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
@@ -542,6 +550,7 @@ class Config:
             console_token=get("CONSOLE_TOKEN") or None,
             console_dir=get("CONSOLE_DIR") or None,
             console_static=_flag(get("CONSOLE_STATIC"), True),
+            perception_faces_path=get("PERCEPTION_FACES_PATH") or None,
             mind=mind,
         )
 
@@ -981,6 +990,7 @@ class Brain:
                 engine=self.engine,
                 static_dir=pathlib.Path(cfg.console_dir).expanduser() if cfg.console_dir else None,
                 serve_static=cfg.console_static,
+                faces_path=cfg.perception_faces_path,
             )
         except Exception:
             # A console that cannot be built must not stop the robot answering.

@@ -69,6 +69,11 @@ PRIORITY = {
     "web": 100,
     "inner_voice": 40,
     "iv_proposal": 40,
+    # Declared by task 11 and unused until task 31 Part B.6: the producer is
+    # `brain/mind_loop/presence.py`, which turns perception's ledger wakes into
+    # `trigger="presence"` turns. Below `voice`/`web` (100) and the inner
+    # voice's own proposal (40), above `proactive`/`ritual` (20) -- a wake is
+    # the robot noticing someone, and it never outranks a person speaking.
     "presence": 30,
     "proactive": 20,
     "ritual": 20,

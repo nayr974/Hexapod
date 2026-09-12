@@ -44,6 +44,7 @@ import contextlib
 import hmac
 import json
 import logging
+import os
 import pathlib
 import time
 from typing import Any
@@ -131,6 +132,58 @@ UNIT_ALIASES = {
 }
 SELF_UNIT = "brain.service"
 
+#: ---------------------------------------------------------------------------
+#: `GET /api/perception/faces.json` -- task 31 Part B.5.
+#:
+#: THIS ROUTE IS A COMPATIBILITY SURFACE, NOT A NEW ONE. The robot's
+#: `WideFaceClient` (`rrrobot/wide_face_client.py`, on the Pi) polls a document
+#: with four keys at 4 Hz and turns each face into a 2 s ROI hint for its own
+#: Coral tracker; `docs/rules/perception.md` section 12 is the transcription of
+#: it. Perception writes that document to `faces_path` every tick and this
+#: route serves it verbatim. The shape is built and documented in
+#: `perception/src/perception/faces_feed.py`; nothing here knows the field
+#: names, so the two ends cannot drift into two documents.
+#:
+#: CAVEAT 12 IS RESOLVED HERE, AND IT IS RESOLVED CLOSED.
+#: `robot/docs/wide-face-integration.md:33` said `faces.json` was
+#: unauthenticated; `debug_http.py:3-8` said it was bearer-gated with
+#: `faces.json` on a grace list "until its next deploy". **This is the next
+#: deploy.** The deployed client already carries the bearer
+#: (`FACE_WIDE_SERVICE_TOKEN`, whose own comment reads "Empty -> no header;
+#: faces.json stays in the service's open-paths grace list until this ships,
+#: after which the service closes it"), so the grace window was designed to
+#: end exactly here. It is closed: `api.authorize` runs first, like every other
+#: route, because this API's contract has one auth rule and a face roster --
+#: who is in the house, where, and under what name -- is not the exception to
+#: it on a brain that binds the LAN addresses.
+#:
+#: STALENESS IS REFUSED RATHER THAN SERVED. A document whose `ts` is older than
+#: `faces_stale_s` answers 503 and no body. That is caveat 8 at the last seam:
+#: the client advances `received_at` only on a *successful* poll, so a 503
+#: lets its snapshot go stale and its callers fall back to on-robot detection,
+#: whereas a stale 200 would hold a dead face list alive forever at the exact
+#: moment perception died. 1.5 s is the Pi's own window (rules 12, "Body poll":
+#: "snapshot stale after 1.5 s") -- we never serve something it would itself
+#: have thrown away.
+FACES_STALE_S = 1.5
+FACES_FILENAME = "faces.json"
+
+
+def default_faces_path() -> pathlib.Path:
+    """`$XDG_RUNTIME_DIR/hexapod/faces.json`, else the state directory.
+
+    The same two-branch default `perception.faces_feed.default_faces_path`
+    computes, deliberately duplicated in six lines rather than importing
+    `perception` into the brain: the brain's venv is the one `brain.service`
+    runs from and perception is a separate package on a separate venv
+    (CLAUDE.md, "Never `uv sync --all-extras` on a box serving the brain").
+    `PERCEPTION_FACES_PATH` in both env files is what actually pins it.
+    """
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return pathlib.Path(runtime) / "hexapod" / FACES_FILENAME
+    return pathlib.Path("~/.local/state/hexapod/" + FACES_FILENAME).expanduser()
+
 
 class ConsoleAPI:
     """Everything the routes need, in one object the app builds once."""
@@ -151,9 +204,14 @@ class ConsoleAPI:
         console_dir: pathlib.Path | None = None,
         scheduler: Any = None,
         heartbeat_s: float = HEARTBEAT_S,
+        faces_path: str | pathlib.Path | None = None,
+        faces_stale_s: float = FACES_STALE_S,
     ) -> None:
         self.store = store
         self.token = token or None
+        self.faces_path = pathlib.Path(faces_path).expanduser() if faces_path \
+            else default_faces_path()
+        self.faces_stale_s = float(faces_stale_s)
         self.bus = bus if bus is not None else EventBus()
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
@@ -184,6 +242,63 @@ class ConsoleAPI:
             "a valid CONSOLE_TOKEN bearer token is required",
             {"carriers": ["Authorization: Bearer <token>", "?token=<token>"]},
         )
+
+    # --------------------------------------------------------- the faces feed
+
+    def read_faces_feed(self, *, now: float | None = None) -> tuple[dict[str, Any], float]:
+        """The document perception wrote, and its age in seconds.
+
+        Raises `ConsoleError` rather than returning a sentinel, because every
+        failure here is a 503 with a different sentence and the route has
+        nothing to add to any of them. Three shapes, kept apart the way
+        `perception.ingest_head.CameraHealth` keeps its three faults apart:
+
+          * **no file** -- perception has never run, or is not running now;
+          * **an unreadable or malformed file** -- something else was written
+            there. It cannot be a torn write: the producer renames.
+          * **a stale document** -- perception is running and its `ts` has
+            stopped moving, which is what a dead camera or a wedged tick looks
+            like from here.
+
+        A 503 is the right answer to all three *for this client*: the Pi's
+        `WideFaceClient` advances `received_at` only on a successful poll, so a
+        503 lets its snapshot age and its callers fall back to on-robot
+        detection -- which is exactly what a broken wide-face service is
+        supposed to produce. A 200 carrying stale faces would do the opposite,
+        and would point the robot's head at a face that has left.
+        """
+        at = time.time() if now is None else float(now)
+        path = self.faces_path
+        try:
+            raw = path.read_bytes()
+        except FileNotFoundError:
+            raise ConsoleError(
+                503, "the faces feed has not been written",
+                {"path": str(path), "why": "no perception tick has written it"},
+            ) from None
+        except OSError as exc:
+            raise ConsoleError(
+                503, "the faces feed could not be read",
+                {"path": str(path), "error": str(exc)},
+            ) from None
+        try:
+            document = json.loads(raw)
+        except ValueError as exc:
+            raise ConsoleError(
+                503, "the faces feed is not JSON",
+                {"path": str(path), "error": str(exc)},
+            ) from None
+        if not isinstance(document, dict) or isinstance(document.get("ts"), bool) \
+                or not isinstance(document.get("ts"), (int, float)):
+            raise ConsoleError(503, "the faces feed has no numeric ts", {"path": str(path)})
+        age = max(0.0, at - float(document["ts"]))
+        if age > self.faces_stale_s:
+            raise ConsoleError(
+                503, "the faces feed is stale",
+                {"age_s": round(age, 3), "stale_s": self.faces_stale_s,
+                 "camera": document.get("camera")},
+            )
+        return document, age
 
     # ---------------------------------------------------------------- ledger
 
@@ -777,6 +892,30 @@ def build_router(api: ConsoleAPI) -> APIRouter:
     async def perception_enroll(request: Request) -> dict[str, Any]:
         api.authorize(request)
         raise _perception_unavailable("enroll", None)
+
+    @router.get("/perception/faces.json",
+                summary="the faces document the robot polls at 4 Hz (task 31 B.5)")
+    async def perception_faces(request: Request) -> JSONResponse:
+        """`faces.json`, verbatim, with the token. See `FACES_STALE_S` above.
+
+        The path ends in `faces.json` on purpose and not for decoration: the
+        robot's `audio_coordinator` derives the base of the two `/attention/*`
+        routes by stripping a trailing `/faces.json` from
+        `FACE_WIDE_SERVICE_URL`. We do not serve those two (the reverse channel
+        is out of this slice's scope and its consumer fails quiet), and a URL
+        that does not end this way would have made them resolve against
+        something else instead of 404ing cleanly.
+
+        `Cache-Control: no-store` because this document is only ever correct
+        for about 125 ms and there is an `httpx` client, a Wi-Fi link and a
+        router between us and its reader.
+        """
+        api.authorize(request)
+        document, age = api.read_faces_feed()
+        return JSONResponse(
+            document,
+            headers={"Cache-Control": "no-store", "X-Faces-Age-S": f"{age:.3f}"},
+        )
 
     # ------------------------------------------------------------ the stream
 

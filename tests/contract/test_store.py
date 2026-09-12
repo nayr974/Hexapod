@@ -507,6 +507,12 @@ def test_conformance_two_writer_names_on_the_same_key_the_last_one_wins(store: S
 #  planned client." and "There is exactly one process with the file open for
 #  writing."
 
+# The four calls are made on the tables a perception client may actually write:
+# task 31 Part B.6 put a (table, key-prefix) ACL on the socket
+# (`brain/store/acl.py`), so `turns` and `speaker_bindings` -- which this script
+# used before, and which no perception has ever written -- are now refused. What
+# the conformance test asserts is unchanged: a second process performs all four
+# calls and only one process holds the file open for writing.
 CLIENT_SCRIPT = """
 import asyncio, json, os, sys
 from brain.store import StoreClient
@@ -515,16 +521,18 @@ from brain.store import StoreClient
 async def main(sock):
     async with StoreClient(sock) as client:
         appended = await client.append(
-            "turns",
-            {"session_id": "perception", "role": "user", "text": "second process was here"},
+            "ledger",
+            {"source": "perception", "json": {"event": "second process was here"}},
             writer="perception",
         )
         await client.set(
-            "speaker_bindings", "spk-9", {"name": "Guest", "confidence": 0.5}, writer="perception"
+            "entities", "person-9",
+            {"kind": "person", "label": "Guest", "confidence": 0.5},
+            writer="perception",
         )
-        got = await client.get("speaker_bindings", "spk-9")
+        got = await client.get("entities", "person-9")
         rows = await client.query(
-            "turns", where={"session_id": "perception"}, order="id desc", limit=1
+            "ledger", where={"source": "perception"}, order="id desc", limit=1
         )
     print(json.dumps({"pid": os.getpid(), "append": appended, "get": got, "query": rows}))
     sys.stdout.flush()
@@ -572,11 +580,11 @@ async def test_conformance_socket_form_a_second_process_performs_all_four_calls(
 
         # All four calls landed in the one file.
         assert payload["append"] == 1
-        assert payload["get"]["name"] == "Guest"
+        assert payload["get"]["label"] == "Guest"
         assert payload["get"]["writer"] == "perception"
-        assert payload["query"][0]["text"] == "second process was here"
-        assert store.query("turns")[0]["writer"] == "perception"
-        assert store.get("speaker_bindings", "spk-9")["confidence"] == 0.5
+        assert payload["query"][0]["json"]["event"] == "second process was here"
+        assert store.query("ledger")[0]["writer"] == "perception"
+        assert store.get("entities", "person-9")["confidence"] == 0.5
 
 
 @pytest.mark.asyncio
@@ -612,7 +620,12 @@ async def test_socket_form_re_raises_the_store_s_own_error_classes(tmp_path: Pat
     with Store.open(tmp_path / "hexapod.db") as store:
         sock = tmp_path / "s.sock"
         store.set("knobs", "k", {"type": "int", "value": 1, "min": 0, "max": 5}, writer="console")
-        async with StoreServer(store, sock), StoreClient(sock) as client:
+        # `acl=None`: this test is about the error classes crossing the wire,
+        # and the contract's named example is a knob out of bounds -- which the
+        # perception ACL (task 31 B.6) would refuse one layer earlier, with a
+        # different class. The ACL has its own tests in
+        # `tests/rules/test_store_acl.py`; nothing in the brain passes acl=None.
+        async with StoreServer(store, sock, acl=None), StoreClient(sock) as client:
             with pytest.raises(KnobBoundsError) as excinfo:
                 await client.set("knobs", "k", {"value": 9}, writer="console")
             assert "max=5" in str(excinfo.value)

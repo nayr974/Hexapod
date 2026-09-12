@@ -62,6 +62,7 @@ Read-only, proxied over the perception socket:
 | `GET /api/perception/room` | the room snapshot: entities in the map frame with confidence and last seen |
 | `GET /api/perception/gallery?person=` | enrolled face gallery thumbnails |
 | `POST /api/perception/enroll` | multipart image plus name; forwards to perception; returns the entity id |
+| `GET /api/perception/faces.json` | *(task 31 Part B.5, added)* the faces document the robot's `WideFaceClient` polls at 4 Hz: `ts` (epoch seconds), `camera` (`new`\|`unchanged`\|`error`), `frame{w,h}` of the decoded frame, and `faces[{track_id, status, label, pid, attentive, bbox[x,y,w,h] px, landmarks 5x[x,y] px}]`. Those fields exactly, because the deployed client parses them; written by perception every tick and served verbatim. A document older than 1.5 s (the Pi's own staleness window) answers 503 rather than being served, so the client's snapshot ages and its callers fall back to on-robot detection. **Under the token rule like every other route**: this retires the `faces.json` grace path the old debug server carried "until its next deploy" |
 
 ## Event stream
 

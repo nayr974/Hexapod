@@ -1,0 +1,38 @@
+{
+  "at": "2026-09-12T02:05:38Z",
+  "url": "http://127.0.0.1:<ephemeral>/api/perception/faces.json",
+  "parser": "the robot's own parse_faces_json, from /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/wide_face_client.py",
+  "poll_hz": 4.0,
+  "seconds": 45.0,
+  "polls": 180,
+  "ok": 180,
+  "non_200": [],
+  "faces_seen": [
+    0
+  ],
+  "parsed_equals_served": true,
+  "frame": {
+    "w": 1920,
+    "h": 1080
+  },
+  "camera_words": [
+    "new",
+    "unchanged"
+  ],
+  "staleness_s": {
+    "p50": 0.021,
+    "p90": 0.1467,
+    "p95": 0.1505,
+    "max": 0.3952,
+    "mean": 0.0631
+  },
+  "route_rtt_ms": {
+    "p50": 1.444,
+    "p95": 2.141
+  },
+  "old_service_claim_s": [
+    0.3,
+    1.0
+  ],
+  "stale_refused_after_s": 1.5
+}

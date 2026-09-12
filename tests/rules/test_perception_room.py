@@ -511,11 +511,15 @@ def test_one_wake_per_anonymous_person_at_twenty_seconds_reaches_the_sink():
     assert rig.room.counters.wakes == 1
 
 
-def test_a_wake_is_recorded_as_undelivered_because_there_is_no_transport():
-    """The blocked item, pinned so it cannot be quietly forgotten: this brain
-    has no wake path a second process can take (no HTTP wake route; the store
-    socket's `METHODS` are get/set/append/query; the mind's wakes are in-process
-    `engine.submit`). The row says so."""
+def test_a_wake_is_recorded_undelivered_and_the_socket_gains_no_wake_method():
+    """Renamed 2026-09-12: the transport now EXISTS, on the ledger (task 31 B.6,
+    `mind_loop/presence.py`), so the old name -- "because there is no transport"
+    -- became false the moment B.6 landed while this assertion stayed true.
+
+    What it still pins is the part that must not change: perception mints the
+    row as `delivered: false` and takes NO fifth socket method to deliver it.
+    The store socket's `METHODS` stay get/set/append/query; the wake travels as
+    a ledger row the brain reads, which is why the writer ACL can bound it."""
     from brain.store.server import METHODS
 
     assert set(METHODS) == {"get", "set", "append", "query"}
@@ -688,3 +692,114 @@ async def test_the_room_writes_land_in_a_real_store_over_the_real_socket(tmp_pat
         # and the brain's reader, on the row the brain itself stored
         from brain.turn import gates
         assert gates.read_room(store)["n_present"] == 1
+
+
+def _stored(rig) -> list[dict]:
+    """The `entities` rows as the STORE hands them back: `key` is the primary
+    key column, so `entity_rows()`'s dict values do not carry it and the store's
+    read does. `blocks._entity_line` falls back to `key` when `label` is null --
+    which is every person on this slice, the gallery being empty (B.1.7) -- so a
+    test that passed the bare values would render "someone" and prove nothing.
+    """
+    rows = rig.room.entity_rows(rig.persons.snapshot(rig.mono[0]),
+                                mono=rig.mono[0], wall=rig.wall[0])
+    return [{"key": key, **row} for key, row in rows.items()]
+
+
+# =====================================================================
+# 11. PART B.4: THE RENDER IS THE BRAIN'S, AND THERE IS NOT A SECOND ONE
+#
+# The brief: "If `blocks.render_room` already is the render, say so and do not
+# build a second one." It is, and the two tests below are the "say so" in the
+# only form that survives a refactor -- they run the brain's own renderers over
+# the row this module writes and assert on the text.
+#
+# `docs/rules/perception.md` section 9 describes ONE renderer with two callers:
+# `render(snapshot, gist, sev) -> str` is pure, and the publisher folds the VLM
+# gist in while "the enrichment worker renders WITHOUT the fold so Qwen output
+# never feeds back into a Qwen prompt as ground truth". The rewrite already has
+# that shape, split across the store rather than across two call sites:
+#
+#   * `brain.context.blocks.render_room(room, entities, *, now)` is the text
+#     the brain's context reads (`brain/src/brain/context/assembly.py:200`,
+#     the `## Room model (live)` block). Pure: a Mapping, a Sequence and a
+#     float in, a string out, no clock of its own and no disk.
+#   * `brain.context.views.render_room_view` is section 13's "a rendered view,
+#     never read back" -- the successor to ROOM.md, written by the store's view
+#     hook, whose banner says so in as many words.
+#
+# So perception's half of section 9 is to write the row those two read, which
+# is B.3, and B.4's work is the finding plus the gap list in the results file.
+# =====================================================================
+
+
+def test_the_brains_two_renderers_are_pure_functions_of_what_we_write():
+    """No second renderer: section 9's purity is a property of the brain's.
+
+    Asserted on the signatures and on behaviour, not on a comment: called
+    twice with the same arguments they return the same string, and the only
+    time either of them can see is the `now` the caller passes -- which is what
+    makes the gist fold (Part D) a decision of the *publisher* and never of the
+    render. `state.room_now` is where a `scene_gist` would ride; an enrichment
+    worker that renders for a VLM prompt renders from the snapshot instead and
+    therefore cannot be fed its own previous output.
+    """
+    import inspect
+
+    from brain.context import blocks, views
+
+    rig = Rig()
+    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    row, now = rig.payload, rig.wall[0]
+    entities = _stored(rig)
+
+    for fn in (blocks.render_room, views.render_room_view):
+        assert "now" in inspect.signature(fn).parameters, fn.__name__
+        first = fn(row, entities, now=now)
+        assert isinstance(first, str) and first
+        assert fn(row, entities, now=now) == first, f"{fn.__name__} is not pure"
+
+    # And the two halves of section 9's shape, each in its own renderer.
+    assert "Room model (live)" in blocks.render_room(row, entities, now=now)
+    assert "Never read back" in views.render_room_view(row, entities, now=now)
+
+
+def test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row():
+    """What the brain's block does NOT render, pinned so the results file's
+    gap list cannot quietly stop being true.
+
+    Section 9's person line is ``**name** (conf, present Ns)``; the block's is
+    ``- <label> (person), seen Ns ago[, unsure (c)]``. Section 9 also carries
+    the four ROOM.md event types (at most 5 in 60 s) and an "off-camera recall"
+    line from stored azimuth. Our row carries the data for all three --
+    `roster[].present_s`, `events`, `roster[].bearing_rad` and
+    `entities.yaw` -- and the block reads none of them, because
+    `blocks._entity_line` reads `label`, `kind`, `x`/`y`, `last_seen` and
+    `confidence`, and `blocks._pose_phrase` needs `x` AND `y` in **metres in
+    the map frame**, which this slice has no way to produce (B.3.4/B.3.5).
+
+    Closing any of the three is a change to the brain's prompt for every turn
+    and a brain restart; it is recorded in the results as the planning
+    session's call, not made here.
+    """
+    from brain.context import blocks
+
+    rig = Rig()
+    rig.run(ANON_WAKE_DWELL_S + 1.0, [face(emb=A)])
+    row = rig.payload
+    entities = _stored(rig)
+    text = blocks.render_room(row, entities, now=rig.wall[0])
+
+    # the data is on the row ...
+    assert row["roster"][0]["present_s"] > ANON_WAKE_DWELL_S
+    assert [e["type"] for e in row["events"]] == ["person.enter"]
+    assert row["roster"][0]["bearing_rad"] is not None
+    assert entities[0]["yaw"] is not None
+
+    # ... and none of the three reaches the text the model is shown.
+    assert "present" not in text, "section 9's `present Ns` has no slot in the block"
+    assert "person.enter" not in text, "the four event types are not rendered"
+    assert " m " not in text, "no map-frame position: `_pose_phrase` needs x and y"
+    # What DOES reach it: occupancy, the key, the age, and the tri-state.
+    assert "1 person (0 known, 1 unidentified)." in text
+    assert row["roster"][0]["key"] in text and "(person)" in text

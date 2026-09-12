@@ -81,6 +81,7 @@ def mount_console(
     seed_knobs: bool = True,
     serve_static: bool = True,
     heartbeat_s: float = HEARTBEAT_S,
+    faces_path: str | pathlib.Path | None = None,
 ) -> ConsoleAPI | None:
     """Mount `/api/*` and `/console/` on `app`. `None` when there is no token.
 
@@ -112,6 +113,7 @@ def mount_console(
         systemctl=systemctl,
         voices_dir=voices_dir,
         heartbeat_s=heartbeat_s,
+        faces_path=faces_path,
     )
     app.add_exception_handler(ConsoleError, console_error_handler)
     app.include_router(build_router(api))

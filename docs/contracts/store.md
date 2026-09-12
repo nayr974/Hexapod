@@ -177,6 +177,61 @@ make when it writes its first row, and `0007`'s four (`taste`, `rhythm`,
 `intent`, `route`) are excluded for `console`'s reason -- they are the mind
 reasoning about itself, not something a person did.
 
+### The perception wake rows, and the brain's wake consumer (task 31 Part B.6)
+
+Perception is a second process. It sees someone arrive and it must be able to
+say so to a brain it cannot call into: no HTTP wake route exists, the socket
+carries the four calls and no fifth, and every wake the brain runs today is an
+in-process `engine.submit` (`docs/results/31-head-perception-slice-1.md` B.3.9).
+**The transport is the `ledger`**, and these are the rows.
+
+**The wake row** -- `source` `perception`, writer `perception.room`, written by
+`perception/room.py`'s `LedgerWakeSink`:
+
+| key | type | required | meaning |
+|---|---|---|---|
+| `event` | string | yes | `"wake"` |
+| `kind` | string | yes | the wake vocabulary of `docs/rules/perception.md` section 7, and only that: `arrival:<name>` or `unknown:<pid>:dwell` |
+| `at` | string or number | no | perception's own stamp. **Age is measured from the row's `ts` column**, which the store writes at the insert; a wake's own clock is the caller's and is not trusted for freshness |
+| `event_type` | string | no | which of the four room events this wake belongs to, if perception knows. Absent ⇒ the consumer derives it from `kind` |
+| `pid`, `identity`, `key`, `dwell_s`, `away_s` | | no | who and how long, per section 7 |
+| `delivered` | boolean | no | perception writes `false`. A row that says `true` is not the consumer's |
+
+**The room-event rows** -- same source and writer, one per emitted event, with
+`event` one of the four types `docs/rules/perception.md` section 7 names:
+`person.enter`, `person.leave`, `person.identity_resolved`,
+`scene.lighting_change`, plus `at`, `key`, `identity`, `pid` and the event's own
+detail. An event row that also carries a section 7 `kind` is a wake.
+
+**The consumer** is the brain's scheduler job `mind_presence`
+(`brain/mind_loop/presence.py`), every 10 s. It reads the perception rows past
+its cursor, and for each one either submits a `Turn` with `trigger="presence"`
+at admission priority **30** (`brain/turn/states.py`) on the main session, or
+records why it did not. `person.leave` and `scene.lighting_change` **never**
+wake the model; `person.enter` and `person.identity_resolved` wake it only when
+the row carries a section 7 `kind`. **The row supplies the kind; the brain
+writes the sentence** -- a row cannot supply the text that is spoken, and the
+name or pid inside the kind is bounded before it is rendered.
+
+**The delivery row** -- `source` `perception`, writer `brain.mind_loop`. The
+ledger is append-only (rule 2), so "marked delivered" is a row and a cursor, not
+an edit: `{event: "wake_delivered", at, wake_id, wake_event, kind, spoke, why,
+run_id, admission}`.
+
+**`state.mind.presence_wakes`** -- the consumer's cursor, writer
+`brain.mind_loop`: `{ts, at, last_id, enabled, consumed}`. `last_id` is the
+newest `ledger` id this brain has consumed; every perception row past it is
+undelivered. It lives under `mind.` and is therefore **outside** what a
+perception client may write (see rule 7), so nothing on the socket can rewind
+the cursor and have a wake delivered twice. A brain that has never run the job
+adopts the newest perception row id on its first tick rather than walking the
+whole table.
+
+`BRAIN_MIND_PRESENCE_WAKES` arms delivery and is **off by default**. Off, the
+job still reads and reports and consumes nothing, so a row can be proved to be
+minted and undelivered before anything is allowed to speak; a wake older than
+120 s is consumed without being spoken, so arming never fires a backlog.
+
 ### `tool_calls`: what the six columns hold (task 12 Part B)
 
 The table's shape needed no change: `brain/store/schema.sql` has declared
@@ -575,6 +630,27 @@ from those rows if the row is absent or from another day.
    statements; batches use `executemany` inside one call.
 6. `embeddings` rows are written only by the brain's recall module, after
    the source row exists, and carry its table and id.
+7. **Every write over the socket is checked against the client kind's ACL**
+   (`brain/store/acl.py`, task 31 Part B.6). The brain owns the database file
+   and its own in-process writes are unchanged; the socket is the one write
+   path it does not own, and before B.6 it carried no check at all -- a client
+   could `set` `state.mind.proposal.ritual` and the robot spoke that text
+   within about ten seconds (`docs/results/31-head-perception-slice-1.md`
+   B.3.9). The rule table is (table, key-prefix) per client kind, and
+   `perception` is the only kind:
+
+   | table | may `set` | may `append` |
+   |---|---|---|
+   | `state` | `room_now`, `perception.*` | -- |
+   | `entities` | any key, with `kind` named on the write and one of `person`, `object` | -- |
+   | `ledger` | -- | yes |
+   | `embeddings` | -- | yes |
+   | everything else, `state.mind.*` included | no | no |
+
+   `get` and `query` are not restricted. A refused write is **refused and
+   logged** -- one WARNING naming the method, the table, the key and the
+   claimed writer, and a `WriteRefused` reply the client re-raises -- never a
+   silent drop.
 
 ## Performance envelope
 

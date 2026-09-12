@@ -1963,3 +1963,654 @@ now different:
 7. **`camera_dark_s` has no reader yet.** `mind/vitals.py` keeps soma's own
    `dark_since` because the field did not exist when it was written; whether it
    should now read ours is the mind's call, not perception's.
+
+---
+
+# Task 31 results — Part B.4: the render, which the brain already had
+
+## Header
+
+| | |
+|---|---|
+| box | `gx10-1`, the brain live on it throughout (`MainPID=2089334`, `NRestarts=0`, never restarted) |
+| when | 2026-09-12, 01:50Z → 02:15Z |
+| against | `docs/rules/perception.md` **section 9** and section 13's `ROOM.md` row; `docs/tasks/31-head-perception-slice-1.md` B.4 |
+| new code | **none** |
+| changed | `tests/rules/test_perception_room.py` (+111: two tests and one helper) |
+| the robot | nothing. This part touched no network at all |
+
+## B.4.1 The answer: `blocks.render_room` already is the render, and there are two of it
+
+**No second renderer was built, and none should be.** The brief allowed this
+outcome explicitly and it is the true one. Section 9 describes one renderer
+with two consumers — a prompt block and a file — and the rewrite already has
+both, fed by the row Part B.3 writes:
+
+| section 9 | RRRobot | the rewrite, today | fed by |
+|---|---|---|---|
+| `render(snapshot, gist, sev) -> str`, "the text the brain's context reads" | `room_renderer.render` | **`brain.context.blocks.render_room(room, entities, *, now)`** — the `## Room model (live)` block, assembled at `brain/src/brain/context/assembly.py:200` | `state.room_now` + the `entities` rows |
+| section 13's `ROOM.md`, "a rendered view, never read back" | `presence.py:3119-3131`, written every tick when changed | **`brain.context.views.render_room_view`**, written by the store's view hook on any `state`/`entities` write (`views.py:508`, debounced 0.5 s), banner: *"Rendered by the brain from the store. Never read back"* | the same two |
+
+So the composition section 9 names is already in place, **split across the
+store instead of across two call sites**: perception's snapshot →
+`RoomStage.payload` → `state.room_now` + `entities` → the brain's two
+renderers → the text. Perception's half of it is B.3, and it is done. Building
+a `perception.render()` would have produced a second text that nothing reads,
+with a second copy of the staleness and blind rules that
+`blocks.render_room` already enforces — including the one dated rule a second
+renderer would certainly have got wrong (`brain-core.md` section 8: *"The 06-10
+camera outage put a 21-min-old ghost roster in front of the model under a stale
+header"*, so blind means the whole body is withheld, not headed with a note).
+
+Proved rather than asserted, on the row this slice writes:
+`test_the_brains_two_renderers_are_pure_functions_of_what_we_write`.
+
+## B.4.2 How the pure-function property is kept
+
+Section 9's rule is `render(snapshot, gist, sev) -> str` is pure — *"disk I/O
+only in `load_scene_gist` and `load_sev_events`, called by the publisher"* —
+and its reason is the one that matters: *"the enrichment worker renders WITHOUT
+the fold so Qwen output never feeds back into a Qwen prompt as ground truth"*.
+
+It is kept **by not writing a renderer at all**, and by where the pieces sit:
+
+1. **Both brain renderers are already pure functions.** `render_room(room,
+   entities, *, now)` and `render_room_view(room, entities, *, now)` take a
+   Mapping, a Sequence and a float, return a string, open nothing and read no
+   clock of their own — `now` is the caller's. Pinned behaviourally (called
+   twice with the same arguments, same string) and structurally (`now` is in
+   both signatures) by `test_the_brains_two_renderers_are_pure_functions_of_what_we_write`.
+2. **The publisher is `RoomStage.payload`, and it is the only place a gist can
+   enter.** Part D's scene gist would ride onto `state.room_now` as one more
+   key there, at publish time, exactly as section 9's `load_scene_gist` is
+   called by the publisher and not by the render. Nothing in `room.py` reads a
+   gist today and nothing in the render could.
+3. **The no-feedback property is structural here rather than conventional.**
+   In RRRobot it depended on the enrichment worker remembering to call
+   `render()` without the fold. Here the enrichment worker (Part D) runs in
+   perception's process and has `PersonsStage.snapshot()` in memory; the folded
+   text only exists downstream of the store, in the brain, in a function the
+   VLM path never calls. **A Qwen prompt cannot be fed the brain's room block
+   without a store read that nothing in perception performs.** That is the same
+   guarantee obtained by construction instead of by discipline.
+
+## B.4.3 What section 9 has that the block does not render, exactly
+
+The data is all on the row; the render does not read it. Pinned by
+`test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row`, which
+asserts both halves — that the row carries each item, and that the text does
+not.
+
+| section 9 | what the block prints today | where the data already is | what closing it would cost |
+|---|---|---|---|
+| Person line `**name** (conf, present Ns)` | `- <label> (person), seen Ns ago[, unsure (c)]` — the name and the confidence are there, **`present Ns` is not** | `room_now.roster[].present_s` | `entities` has no column for it (`store.md`), so it is a `blocks.py` change reading the `state` row, not a data change |
+| `unknown person \`tid\`` | `- anon:15b0c1 (person)` — the anonymous **pid** key, not a track id | `entities.key`, rules 5's keying | **nothing: this is better than section 9.** A track id churns (589 births/day, 77 % die `identifying`, rules 5); the pid survives track churn, which is the whole point of the 2026-07-05 ledger |
+| the four ROOM.md event types, at most 5 in 60 s | **nothing** — the block has no events line | `room_now.events`, capped and windowed by B.2 | a `blocks.py` change; the events are meanwhile visible to a person in the `ledger` (`_ledger_event`, source `perception`) and in `ROOM.md` is not — see below |
+| "Recently seen (off-camera)" from stored azimuth | **nothing** — `blocks._pose_phrase` needs `x` **and** `y` and returns "" without them | `entities.yaw` (the bearing) and `roster[].bearing_rad`, both in `head_camera` | either a map-frame position (Phase 6) or a `_pose_phrase` that renders a bearing-only entity |
+| the gist fold | Part D's | — | — |
+
+**All four are changes to the brain's prompt on every turn, and all four need a
+brain restart to take effect. None was made.** Task 31's out-of-scope list
+keeps this slice off the brain's decision surfaces, and the block is the
+sentence the model reads before it answers. They are recorded here as the
+planning session's call, with the exact functions named.
+
+One finding worth keeping from writing the tests: `blocks._entity_line` reads
+`e["key"]` as its fallback label, and `RoomStage.entity_rows()` returns rows
+**without** `key` (it is the dict's key, and the store's primary key column).
+Handed the bare values a renderer prints `- someone (person)`; handed what the
+store returns it prints `- anon:15b0c1 (person)`. The live path is the second
+(B.3.11's read-back shows it), and the test helper `_stored()` now shapes its
+rows the way the store does so the test cannot pass on the wrong shape.
+
+## B.4.4 Off-camera recall: what survives is the bearing, and not the recall
+
+Section 9's last row is marked **re-derive** and its own reason is the thing we
+do not have: *"The robot is stationary, so these directions stay valid while
+the object is out of frame"* (`room_renderer.py:172-204`). The hexapod is not
+stationary and, worse for this specific line, **its head is moved closed-loop
+by the Pi's own Coral tracker and reports nothing back** (rules 12; B.2.1 and
+B.3.5 established the same absence for the viewpoint counter and the map
+frame).
+
+So:
+
+* **What survives:** the bearing itself, as an instantaneous, honestly-framed
+  quantity. `roster[].bearing_rad`/`bearing_deg` and `entities.yaw`, with
+  `frame` and `roster_frame` the literal string `head_camera`, from the
+  pinhole model over the documented 98° HFOV (B.3.5). It is exactly true at the
+  instant of the frame.
+* **What does not survive:** the recall. A *stored* azimuth is only meaningful
+  in a frame that outlives the sighting, and ours is the camera's optical frame
+  at one instant. Between the sighting and the render the head may have panned
+  any amount and nothing on this box can say how much, so "she is over to your
+  left" would be a sentence with a 50/50 chance of pointing the wrong way
+  after one pan. The 15°/50°/105°/165° buckets are carried nowhere and the
+  "Recently seen (off-camera)" line is **not rendered**.
+* **The seam:** the day `head_pose` exists in the body contract
+  (`gaze-frame-v2.md`'s second frame), a bearing plus the head pose at the
+  sighting is a robot-relative azimuth that stays valid, and this line becomes
+  a one-function change in `blocks._pose_phrase`. That is the same single
+  blocker as the second viewpoint (B.2.1), the empty `gaze` map (B.3.6) and the
+  map-frame position (B.3.4) — **four consequences of one missing frame**,
+  which is the argument the Phase 5 brief should carry.
+
+---
+
+# Task 31 results — Part B.5: the faces feed, and the deployed client that reads it
+
+## Header
+
+| | |
+|---|---|
+| box | `gx10-1`, the brain live on it throughout (`MainPID=2089334`, `NRestarts=0`, **never restarted**) |
+| when | 2026-09-12, 01:50Z → 02:20Z |
+| against | `docs/rules/perception.md` **section 12**, caveats 8, 11, 12 and 15; `docs/contracts/console-api.md`; and the client on the robot |
+| new code | `perception/src/perception/faces_feed.py` (379 lines) |
+| changed | `brain/src/brain/console/api.py` (+139: the route, the reader, the default path), `brain/src/brain/console/__init__.py` (+2), `brain/src/brain/app.py` (+10), `docs/contracts/console-api.md` (+1 row), `deploy/perception.env.example` (+13), `deploy/brain.env.example` (+9), `tests/contract/test_console_api.py` (+1) |
+| tests | `tests/rules/test_perception_faces_feed.py`, **21**, offline; the console router is real and runs over a `tmp_path` store |
+| raw | `bench/31/gx10-1/` — `tick_smoke_b5.py`, `faces_feed_probe.py`, `tick-smoke-b5-feed.log`, `faces-feed-4hz.json(+.samples.json)`, `faces-feed-synthetic.json(+.samples.json)` |
+| the robot | `GET /camera/latest.jpg` at 8 Hz, three header probes, and **read-only ssh** (`sed`/`grep` on two installed files). No write, no restart, no Pi change, nothing near session `reachy` |
+
+## B.5.1 The compatibility claim was checked against the deployed client, not against the rules file
+
+The brief's requirement is that *"pointing it at us is meant to be a URL change
+and nothing else"*. The rules file's section 12 is a transcription of
+RRRobot's `debug_http.py` on a Windows box this session cannot read, so the
+document was built against **the client that is actually installed on the
+robot**, read read-only over ssh on 2026-09-12:
+
+```
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/wide_face_client.py
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/config.py
+```
+
+Four things came out of that reading that the rules file does not say, and two
+of them change what the code does:
+
+1. **`ts` must be a number.** `parse_faces_json` opens with
+   `service_ts = float(payload.get("ts") or 0.0)`, and `_poll_once` wraps the
+   parse in `except Exception -> ok=False` with one log line per 40 failures.
+   An ISO `ts` — the obvious choice, and the one `state.room_now` uses because
+   `store.md` demands it — would not degrade this feed, it would **kill it
+   silently**: HTTP 200 on every poll, a parse exception on every poll, and a
+   snapshot that never advances. `ts` is epoch seconds, and
+   `test_the_ts_is_a_number_because_the_deployed_client_calls_float_on_it`
+   asserts the failure mode as well as the value.
+2. **`frame.w`/`frame.h` must be > 0** or the client returns an empty reading
+   *whatever the `faces` list holds* — the normalisation has no fallback.
+3. **The client never reads `attentive` or `camera`.** `parse_faces_json` uses
+   `frame`, `ts`, and per face `bbox`, `landmarks`, `pid`, `track_id`, `label`,
+   `status`. `grep attentive` over the whole installed package finds one
+   unrelated comment. Both fields are served anyway — the brief names them,
+   rules 3's "Where it goes" row names `faces.json.attentive`, and a field the
+   document has always carried is not ours to retire inside a compatibility
+   shim. Caveat 5's standing note ("the attention flag has no prompt consumer")
+   now has a second half: **it has no body consumer either.**
+4. **Staleness on the robot is measured from the poll, not from `ts`.**
+   `WideSnapshot.received_at` is `time.monotonic()` of the last *successful*
+   poll and `is_stale` is "purely age-based". `ts` is kept "for
+   diagnostics/logging only". That is what makes a **503 the correct answer to
+   a stale document** (B.5.4) and what makes clock skew between gx10-1 and the
+   Pi harmless.
+
+## B.5.2 The exact document served
+
+Four keys, seven per face, nothing else.
+
+```json
+{"ts": 1789178854.848,
+ "camera": "new",
+ "frame": {"w": 1920, "h": 1080},
+ "faces": [{"track_id": "b0221f", "status": "unknown_stable", "label": null,
+            "pid": "c6b580", "attentive": true,
+            "bbox": [367.54, 400.0, 220.0, 220.0],
+            "landmarks": [[432.54, 475.0], [522.54, 475.0], [477.54, 520.0],
+                          [445.54, 568.0], [509.54, 568.0]]}]}
+```
+
+| field | value | note |
+|---|---|---|
+| `ts` | **epoch seconds, float**, 3 dp | the wall clock of the last **fresh** frame the faces came from — never the current tick's on a stale one (B.5.3) |
+| `camera` | `new` \| `unchanged` \| `error` | `ingest_head`'s four states mapped down: `ok`+fresh → `new`; `ok`/`frozen` without a fresh frame → `unchanged`; `dark`/`error` → `error`. The body's vocabulary, not the room model's |
+| `frame` | `{w, h}` of the **decoded** frame — 1920×1080 here | RRRobot declared 2304×1296. The client normalises by this, so the change is invisible: same sensor mode, same 98° HFOV, same field of view, different resolution (caveat 3 is about the pixel floor, which B.1 already re-derived) |
+| `faces[].bbox` | `[x, y, w, h]` in decoded-frame **pixels** | `Track.bbox` is `(x1,y1,x2,y2)`; the conversion lives in `faces_feed.face_row` and nowhere else |
+| `faces[].landmarks` | 5 × `[x, y]` px, or `null` | the ArcFace five, in the same space |
+| `track_id`, `status`, `label`, `pid`, `attentive` | the tracker's and the ledger's | `status` is `identifying`/`unknown_stable`/`known`, B.2's vocabulary and RRRobot's |
+
+**`frame_ts` and the normalised `image` are deliberately absent.** They belong
+to `gaze-frame-v2.md`'s **pushed** frame; adding them here would mean the
+compatibility claim could no longer be tested against the deployed parser,
+which is the one thing that makes it a claim rather than a hope
+(`test_the_gaze_proposals_two_fields_are_not_in_this_document`).
+
+## B.5.3 Caveat 8 in the gaze path — the two rules that are not obvious
+
+The feed is a `tick.Stage` named `faces_feed`, attached **after**
+`PersonsStage` so `tracker.detected()` is already this tick's `misses == 0` set
+(rules 12's own definition of the source; `TrackManager.detected`'s docstring
+cites that row). Like every stage it is called on stale ticks too — and the two
+obvious things to do there are both wrong:
+
+* **Do not rebuild the list on a stale tick.** A stale tick runs `assign([])`,
+  so every track takes a miss and `detected()` is empty on the **first** 304.
+  At 8 Hz against a measured 5.63 Hz fresh rate that is 178 of 600 ticks — a
+  rebuild-every-tick feed would flap between "one face" and "an empty room" at
+  about 3 Hz, and the Pi's `WideAttentionSelector`, which resends
+  `CmdAttendFace` every poll and drops the local lock on a changed `track_id`,
+  would lose its target over and over. The document describes **the last frame
+  actually looked at**, which is what `camera: "unchanged"` has always meant.
+* **Do not advance `ts` on a stale tick.** That is the fourteen-hour fault
+  transplanted into the path that moves the robot's head: a camera frozen on
+  one frame would serve a fresh-looking face forever. With `ts` frozen the
+  document ages, and the serving route refuses it — **with no change on the
+  robot at all**.
+
+A dark or errored camera clears the face list (the old service's error branch
+aged the tracks and published) and still leaves `ts` where it was, so the
+document goes stale rather than asserting an empty room as a fresh fact.
+Three tests: `test_a_stale_tick_holds_the_faces_and_never_advances_the_timestamp`,
+`test_a_dark_or_errored_camera_empties_the_faces_and_still_does_not_advance_ts`,
+`test_the_feed_is_built_from_live_tracks_only`.
+
+## B.5.4 Caveat 12, decided: **bearer-gated. The grace path is closed.**
+
+The contradiction: `wide-face-integration.md:33` says `faces.json` is
+unauthenticated; `debug_http.py:3-8` says bearer-gated with `faces.json` on a
+grace list *"until its next deploy"*. **We are the next deploy, and it is
+closed.** Four reasons, in the order that decided it, and the second is the one
+that settles it:
+
+1. **The console API has one auth rule and no exceptions.**
+   `docs/contracts/console-api.md`: *"Every route in the tables above exists,
+   requires the token"*; only the static HTML shell is unauthenticated, and it
+   *"carries no data"*. A brain with no `CONSOLE_TOKEN` mounts **no** API at
+   all. A face roster — who is in the house, roughly where, and under what name
+   — on a process that binds `10.0.0.44` is not the route to make the first
+   exception for.
+2. **The robot was already built for it, and its own comment says the grace
+   window ends here.** `rrrobot/config.py:190-192`, read on the Pi:
+   *"Empty → no header; faces.json stays in the service's open-paths grace list
+   **until this ships, after which the service closes it** (M5b.4 retirement
+   order)."* `FACE_WIDE_SERVICE_TOKEN` exists, and `WideFaceClient` sends
+   `Authorization: Bearer <token>` when it is set. The Pi can send a bearer
+   today; the retirement order was written for exactly this moment.
+3. **The grace list was a property of a server this rewrite drops.** Rules 14
+   drops `debug_http.py` and its `DEBUG_HTTP_OPEN_PATHS` with it. Re-creating
+   an open path on a new server would be carrying forward a workaround whose
+   cause is gone.
+4. **Nothing appears to be lost.** `FACE_WIDE_SERVICE_URL` looks unset on the
+   robot today: no `FACE_WIDE_*` in `/home/pollen/*.env`, in
+   `/home/pollen/.config`, or in `systemctl --user show-environment`, and
+   `docs/rules/perception.md`'s "Not found" list names it as absent from the
+   source repository too. **This is not proof**: `/proc/<app pid>/environ` is
+   `Permission denied` to the `pollen` login, so the live process's own
+   environment was not read, and reading it would need a privilege this task
+   does not have. If the URL *is* set to the old service, that service is the
+   Mac daemon this rewrite replaces and is not running either.
+
+`api.authorize(request)` is the route's first statement, before the file is
+opened. `test_the_faces_route_requires_the_token` asserts 401 for no header, 401
+for a wrong bearer, and 200 for both carriers.
+
+## B.5.5 The transport: a file on tmpfs, and the two alternatives that were rejected
+
+The brief says "from the console API", the console API is in the **brain's**
+process, and perception is a separate process on a separate venv. Three
+transports were possible:
+
+| | verdict |
+|---|---|
+| a `state` row through the store socket | **rejected.** B.3 measured the `set` round trip at up to 25.4 ms and cut `state.room_now` to 0.23 Hz precisely to avoid 8 writes/s into the live brain's asyncio loop, each firing the markdown view hook. A document rebuilt every tick is the worst possible fit for that path |
+| perception serving its own HTTP port, as `debug_http.py` did on 18791 | **rejected** by the brief ("from the console API under the token rule") and by rules 14, which drops that server |
+| **an atomic tmp-then-rename file the route reads** | **taken.** rules 13's own shape for every published state file; crosses the venv boundary with no shared import (the brain must never grow a `perception` dependency — CLAUDE.md); and the default sits on **tmpfs** at `$XDG_RUNTIME_DIR/hexapod/faces.json`, beside the store socket `deploy/brain.service`'s `RuntimeDirectory=hexapod` already creates, so 8 rewrites a second cost no disk |
+
+`PERCEPTION_FACES_PATH` is read by **both** sides and is in **both** env files,
+the same way `PERCEPTION_STORE_SOCKET`/`BRAIN_STORE_SOCKET` are, so the two ends
+of the hand-off cannot be pointed at different files by editing one of them.
+`brain.console.api.default_faces_path` duplicates perception's six-line default
+rather than importing it, and
+`test_the_path_default_is_the_runtime_directory_both_sides_agree_on` asserts the
+two agree in both branches.
+
+## B.5.6 A stale document is refused, not served
+
+`ConsoleAPI.read_faces_feed` answers **503** — never a 200 — for each of four
+distinct conditions, kept apart the way `CameraHealth` keeps its three faults
+apart: no file, an unreadable file, a non-JSON or non-numeric-`ts` file, and a
+document older than `faces_stale_s`.
+
+**1.5 s is the Pi's own window** (rules 12, "Body poll": *"snapshot stale after
+1.5 s"*), so we never serve something the client would itself have thrown away.
+And the 503 is not a degradation, it is the designed fallback: `received_at`
+advances only on a **successful** poll, so a refused poll lets the robot's
+snapshot age past its own window and its callers *"fall back to on-robot
+detection"* — the module's own words. A 200 carrying a stale face list would do
+the opposite and hold the head on somebody who left, at 4 Hz, forever.
+
+"Perception is not running" and "the room is empty" stay two different answers:
+a freshly-observed empty room is a 200 with `faces: []`
+(`test_no_feed_at_all_is_a_503_and_not_an_empty_room`).
+
+## B.5.7 The route
+
+`GET /api/perception/faces.json`, added to `docs/contracts/console-api.md`'s
+perception table and to `tests/contract/test_console_api.py`'s
+`CONTRACT_ROUTES` — which the repo's own contract tests **require**:
+`test_the_openapi_document_matches_the_contract_route_list` fails on a route in
+the app and not in the contract, in both directions, and
+`test_every_route_exists_and_requires_the_token` then parametrises over it. The
+contract edit is not decoration; it is how a console route is added here.
+
+The path ends in `faces.json` on purpose: the robot's `audio_coordinator`
+derives the base of the two `/attention/*` routes by stripping a trailing
+`/faces.json` from `FACE_WIDE_SERVICE_URL`. We do not serve those two (the
+reverse channel is out of this slice's scope), so with the Pi pointed at us they
+resolve to `/api/perception/attention/...` and 404 cleanly into that caller's
+fail-quiet `None` — rather than resolving against something else. **Recorded as
+a consequence of pointing the Pi at us, not fixed here.**
+
+Response carries `Cache-Control: no-store` and an `X-Faces-Age-S` header (the
+age the route computed), which is how the probe reads the freshness without
+trusting its own clock arithmetic.
+
+## B.5.8 Verified by pulling it at 4 Hz, with the robot's own parser
+
+**The route cannot be pulled from the live brain: it does not exist there yet.**
+FastAPI registers a router's routes when the app is built, so
+`/api/perception/faces.json` appears on port 8080 only after `brain.service`
+restarts — and task 31 forbids restarting it. `bench/31/gx10-1/faces_feed_probe.py`
+therefore mounts **the brain's own `mount_console`** — the same router, the
+same `ConsoleAPI.read_faces_feed`, the same `authorize` — on an ephemeral
+loopback port over a throwaway store, and polls that at 4 Hz. Its bearer is
+generated with `secrets.token_urlsafe(32)`, never printed, and the report is
+asserted not to contain it before it is written.
+
+`--client <path>` imports **the robot's real `parse_faces_json`** out of a
+read-only copy of `wide_face_client.py` and parses every response with it, so
+the compatibility claim is executed. The copy lives in the session scratchpad
+and is **not committed**: it is Ryan's other repository's source, and
+`bench/31/gx10-1/faces_feed_probe.py`'s docstring holds the `scp` line that
+reproduces it. sha256 of the copy used:
+`7d8cdd5bf56d6c794668361e627fdf5882fd192a30243704a5c0af6cbf4a450f`.
+
+### Cell 1 — the live camera, 45 s at 4 Hz (`faces-feed-4hz.json`)
+
+Producer: `bench/31/gx10-1/tick_smoke_b5.py`, 75 s at 8 Hz against the live
+camera, 02:04:29Z–02:05:44Z (`tick-smoke-b5-feed.log`).
+
+| | |
+|---|---|
+| polls / 200s | **180 / 180**, no 503, no error |
+| parser | the robot's own `parse_faces_json` |
+| `parsed_equals_served` | **true** on every poll |
+| `frame` | `{"w": 1920, "h": 1080}` |
+| `camera` words seen | `new`, `unchanged` |
+| **staleness p50 / p90 / p95 / max** | **0.021 / 0.147 / 0.151 / 0.395 s** |
+| route RTT p50 / p95 | 1.44 / 2.14 ms (loopback) |
+| faces seen | **0 — the room was empty** (see cell 2) |
+
+### Cell 2 — the face row, 20 s at 4 Hz (`faces-feed-synthetic.json`)
+
+**Nobody was in front of the robot's camera at 02:07Z** and no stored frame on
+this box holds a face (checked: the live frame and both archived frames return
+zero detections from the real SCRFD). So cell 1 can only prove an empty room
+end to end, and the face row is proved by a second cell in which **everything
+is real except the pixels**: real `Detection` objects into the real
+`TrackManager` and the real `AnonLedger`, the real `FacesFeed`, the real route,
+the robot's real parser.
+
+| | |
+|---|---|
+| polls / 200s | **80 / 80** |
+| faces served / parsed | **2 / 2** on every poll |
+| one parsed face, as the robot's own dataclass holds it | `WideFace(track_id="b0221f", status="identifying", label=None, pid="c6b580", bbox_norm=(0.18882, 0.37037, 0.11458, 0.2037), landmarks_norm=5 pairs)` |
+
+The pid is the anonymous ledger's (rules 5), minted through the real mint path,
+and `[LOOK:<pid>]` on the robot resolves against exactly that string.
+
+**This is the cell that is missing a live person**, and it is the one open item
+of B.5: rerun cell 1 with somebody in frame when Part C records its golden
+sequences, and the two cells collapse into one.
+
+## B.5.9 Pointing the deployed Pi at it — **not done, and not ours**
+
+Two environment values on the robot, and nothing else:
+
+```
+FACE_WIDE_SERVICE_URL=http://<gx10-1>:8080/api/perception/faces.json
+FACE_WIDE_SERVICE_TOKEN=<the console bearer>
+```
+
+(`FACE_WIDE_POLL_HZ` already defaults to 4.0.) **That is a configuration change
+on Ryan's robot and belongs to Ryan or to the deploy path.** It was not made,
+not staged and not requested. Both names were read off the deployed
+`rrrobot/config.py:187-192` so the hand-off is exact. Note that the second line
+is what makes B.5.4's decision usable: with the URL set and the bearer empty,
+every poll would 401 and the robot would stay on local detection — a safe
+failure, but a silent one, so the two values go together.
+
+Also to be named in that change: the robot's `/attention/*` reverse channel
+(B.5.7) and the fact that the URL must be reachable from the robot's side of
+the link, which is `192.168.88.1` from the Pi, not the house address.
+
+## B.5.10 The tick with the feed attached — live, 75 s at 8 Hz
+
+`bench/31/gx10-1/tick-smoke-b5-feed.log`, 2026-09-12T02:04:29.232Z →
+02:05:44.232Z. `--store` was **not** used: the feed needs no store, so this run
+wrote nothing into the live brain.
+
+```
+ticks 600  frames_in 600 (8.00 Hz)  frames_fresh 422 (5.627 Hz)  unchanged 178
+overruns 0   dark 0   errors 0   camera ok   decoder cv2   connection per-frame
+
+stage        p50      p95      max      n
+fetch      18.837   28.023   43.340   600
+decode      6.984    7.391    7.691   422
+detect      4.947    5.298    9.724   600
+identify    0.001    0.001    0.001   600   (no faces: an empty room)
+assign      0.020    0.028    0.079   600
+update      0.015    0.016    0.068   600
+room        0.255    0.276    0.331   600
+faces_feed  0.249    0.274    0.390   600   <- B.5
+publish     0.004    0.004    0.021   600
+total      31.350   40.771   56.004   600
+```
+
+**The feed stage costs 0.249 ms p50 / 0.274 ms p95** — build the rows, serialise
+about 75 bytes to 1 KB, `mkstemp`, write, `os.replace` — 0.8 % of the tick, 600
+writes with **0 failures**. Its whole cost is the tmpfs round trip, and it has
+no tail: `max` 0.390 ms against `room`'s 25.4 ms socket tail (B.3.10). Rebuilds
+422, holds 178, errors 0 — the hold count is exactly the unchanged-frame count,
+which is B.5.3 working.
+
+## B.5.11 Tests, lint, and the live tree
+
+* `tests/rules/test_perception_faces_feed.py` — **21 tests**. Offline and
+  model-free; no ONNX, no GPU, no camera, nothing contacts the robot. Four of
+  them run the **brain's own console router** over a `tmp_path` store, because
+  "served from the console API under the token rule" is a claim about that
+  router. The deployed parser is transcribed into `_deployed_parse` with its
+  control flow intact and its provenance in the comment; the bench run is what
+  executes the real one.
+* `tests/rules/test_perception_room.py` — **31** (29 from B.3, +2 from B.4).
+* `make lint` — `All checks passed!`
+* `uv run python -c "import brain.app"` — `import ok`. No dependency was added
+  anywhere: `faces_feed.py` imports the standard library and one sibling
+  module, and the console route imports nothing new.
+* **The brain unit was never restarted**: `MainPID=2089334`, `NRestarts=0`,
+  `ActiveState=active` before and after.
+* No `pkill`, no sudo, no `uv sync`, no `git add`/`commit`/`push`. Nothing
+  touched session `reachy`; nothing was written to the robot; the camera pull
+  stayed at 8 Hz; the only ssh was read-only (`sed`, `grep`, `find`, and one
+  `scp` **from** the Pi).
+* `make test` — **3301 passed, 6 skipped, 1 xfailed, 0 failed**, 92.24 s,
+  02:16:25Z → 02:17:57Z, run **alone** with `pgrep -a pytest` confirmed empty
+  first. That is the figure for the final tree.
+
+  **The run history is recorded rather than tidied, because two of its three
+  runs are worth keeping.** A first run at 02:08:11Z reported **3 failed**.
+  One was this part's and is fixed: `test_the_env_example_holds_no_secret`
+  scans the file for the substring "TOKEN" and matched a new comment in
+  `deploy/perception.env.example` that used the word; the **comment was
+  reworded, not the gate weakened** — a crude gate that is right for a crude
+  reason is still the gate. The other two,
+  `tests/contract/test_store.py::test_conformance_socket_form_a_second_process_performs_all_four_calls`
+  and `::test_socket_form_re_raises_the_store_s_own_error_classes`, were **not
+  this part's**: they failed with `WriteRefused: perception may not set rows of
+  'knobs'` out of an **uncommitted store writer ACL** that another session is
+  writing in this same working tree (`brain/src/brain/store/acl.py`,
+  `store/server.py`, `store/errors.py`, `mind_loop/presence.py`,
+  `turn/states.py`, `tests/rules/test_store_acl.py` — the defence B.3.9 asked
+  for, and the wake transport beside it). Nothing of theirs was read, changed or
+  worked around; by 02:16Z that work passed its own tests and the suite is
+  green with it in the tree, which is why the final figure is 3301 and not
+  B.3's 3239.
+
+  **One rule was broken and is recorded.** A second run was started at 02:14:38Z
+  while `pgrep -a pytest` showed PID 2192142 — the other session's suite — still
+  running. The check printed and the run started anyway in the same command; it
+  should have aborted. It did not corrupt anything (both runs passed) and the
+  quoted figure above is from the third run, taken after the tree was confirmed
+  quiet. The lesson is in the shape of the command: the guard has to be `&&`,
+  not a line above.
+
+## B.5.12 What Part B.5 did not do
+
+1. **A restart is pending.** `GET /api/perception/faces.json` exists in the
+   tree and does not exist in the live process. The orchestrator's restart of
+   `brain.service` is what makes it real; until then the route is proved by the
+   same router on an ephemeral port.
+2. **The robot's config change is Ryan's** (B.5.9). Not made, not staged.
+3. **No live face in the served feed** (B.5.8, cell 2). Needs a person in front
+   of the camera; folds into Part C.3's golden sequences.
+4. **The `/attention/*` reverse channel is not served.** Out of scope; its
+   caller fails quiet; named in B.5.7 so the deploy change can expect the 404s.
+5. **`attentive` is served and read by nobody**, on either side (B.5.1 item 3).
+   Caveat 5 now covers the body as well as the prompt.
+6. **The feed is not wired into `perception-tick`'s `main()`.** That entry
+   point still builds `PerceptionTick` with **no stages at all** (it is Part A's
+   ingest-only loop); every Part B stage so far is assembled in the bench
+   scripts. Wiring the deployed unit's own stage list is Part C's, and the feed
+   goes in beside `RoomStage` when it happens.
+
+---
+
+# Task 31 results — Part C.5: the three latencies, separately, with their sources
+
+`docs/contracts/proposals/gaze-frame-v2.md` takes the Phase 5 fallback
+threshold from these — *"if the measured round trip (perception latency plus the
+link, read from `frame_ts`) is worse than the Pi's local loop, the body ignores
+`gaze` and keeps the ROI hint from `faces.json`"*. **They are recorded as three
+numbers and are not merged**, because the comparison the rule makes is between
+two of them and the third.
+
+## C.5.1 Perception's latency per frame — **12.5 ms p50** empty, **16.0 ms p50** with a face
+
+Frame in hand → the document published. `total − fetch` on the same run, which
+is the only honest way to read it (summing per-stage percentiles is not a
+percentile).
+
+| run | condition | total p50 | fetch p50 | **per frame** | total p95 − fetch p95 |
+|---|---|---|---|---|---|
+| `tick-smoke-b5-feed.log` (600 ticks, 02:04Z) | empty room, `faces_feed` attached | 31.350 | 18.837 | **12.51 ms** | 12.75 ms |
+| `tick-smoke-b3-roundtrip.log` (480 ticks, 01:36Z) | **one person in frame**, store writes live | 34.744 | 18.736 | **16.01 ms** | 17.78 ms |
+| `tick-smoke-b2-persons.log` (200 ticks, 01:09Z) | one person, no store | 36.152 | 17.599 | 18.55 ms | 21.11 ms |
+
+Source: the tick's own per-stage ring (Part A.2), `tick_summary` rows. The
+difference between the first two rows is `identify` — 0.001 ms on an empty
+room, 6.13 ms on one face — which is the cost that scales with the number of
+people and is the number Part C should re-measure with two.
+
+**All three used the CPU decoder (`cv2`, 3.5–7.0 ms p50).** The deployed unit's
+nvJPEG overlay measured 2.148 ms p50 on the same frame (Part A.2), so the
+deployed figure is about **4.5 ms lower** than the first row. Not applied to the
+table: it was not measured in these runs.
+
+## C.5.2 The link — **18.8 ms p50 / 28.0 ms p95** round trip, and the one-way is **not measurable**
+
+| | |
+|---|---|
+| what is measured | `fetch`: request written → response body complete, on a **new TCP connection per frame** (the Pi is HTTP/1.0 and closes, Part A.1), for a ~200 KB JPEG |
+| **p50 / p95 / max** | **18.837 / 28.023 / 43.340 ms**, n = 600, 02:04:29Z–02:05:44Z |
+| against | results 15 §E.2's RTT p50 **~21 ms** on this link. The two agree; ours is the same measurement including the Pi's serve and the body transfer, on a connection it also had to accept |
+
+**What cannot be measured, and why it matters to the proposal.** The Pi puts no
+frame timestamp on the wire. The full response header set is
+`Server, Date, Content-Type, Content-Length, Cache-Control, ETag` — **no
+`Last-Modified`** — and `ETag` is `"<boot salt>-j<encoder sequence>"`, a
+counter, not a clock. `Date` is the Pi's clock at *response* time at one-second
+resolution; three probes at 02:06:05Z put it within **±0.35 s** of gx10-1's
+clock, which bounds gross skew and is three orders of magnitude too coarse for
+a 20 ms figure. **So `gaze-frame-v2.md`'s `frame_ts` — "the Pi's frame time as
+perception received it" — cannot be filled in from today's camera endpoint.**
+Producing it is a Pi patch (a `Last-Modified` or an `X-Frame-Ts` header on
+`/camera/latest.jpg`), and the proposal should say so.
+
+What *is* bounded, and is the term the missing header would have measured: how
+long a frame sits on the Pi before we ask for it. Fresh-frame rate at an 8 Hz
+pull is **5.627 Hz** (422 of 600), so the mean wait is about half a fresh
+interval, **~89 ms**; the measured distribution of the published document's own
+age at the end of each tick is **p50 0.0003 s, p95 0.223 s, max 0.476 s**
+(`producer age_s`, 600 ticks), which is that gap seen from the other side.
+
+## C.5.3 The Pi's local loop — recorded from `docs/rules/perception.md` section 12, unmeasured here
+
+Not re-measured: measuring it means driving the robot's own vision subprocess,
+which this task may not do. Verbatim from rules 12, "Body's own loop without a
+feed" (source `camera_worker.py:57,113,473`; `vision_subprocess.py:70-135`;
+`config.py:151`; `vision/face_tracker.py:99-136`):
+
+| | |
+|---|---|
+| tick | **25 Hz** |
+| inference | **12–15 Hz** on 320-wide frames |
+| **locked** (ROI crop 2.4× the face, min side 110, snapped to 32 px) | **~17 ms** |
+| **acquiring** (no hint, full frame) | **~53 ms**, throttled to **5 Hz** |
+| primary lock | 3 hits at conf ≥ 0.60; local `FaceTracker` IoU 0.15, 1.5 s grace |
+
+**The comparison the fallback rule needs**, with today's numbers: perception
+plus the link is **31.3 ms p50 / 40.8 ms p95** end to end (C.5.1 + C.5.2, the
+tick's own `total`), against the Pi's locked loop at **~17 ms** and its
+acquiring loop at **~53 ms throttled to 5 Hz**. So a pushed gaze frame would be
+**slower than the Pi's locked tracker** and **faster than its cold acquisition**
+— which is exactly the split rules 12 and plan 6.3 describe: the off-board path
+answers *"who is in the room and roughly where"* and the on-robot ROI tracker
+owns the fast loop. A Phase 5 threshold set anywhere between about 20 ms and
+50 ms reproduces today's division of labour.
+
+## C.5.4 The served feed's staleness — **0.021 s p50 / 0.151 s p95**, against 0.3–1 s
+
+Measured at 4 Hz, 180 polls, 45 s, through the real route with the robot's real
+parser (`faces-feed-4hz.json`; `arrival − document.ts`, both on gx10-1's clock,
+so no skew term).
+
+| | p50 | p90 | p95 | max |
+|---|---|---|---|---|
+| **served staleness** | **0.021 s** | 0.147 s | 0.151 s | 0.395 s |
+
+`wide-face-integration.md:52-55` claims *"stale by roughly 0.3–1 s relative to
+the live camera … it must never drive the fine tracking servo"*. **The claim
+and this number are not the same quantity**, and merging them would be the
+mistake this section exists to avoid: the old claim is against the *camera*,
+ours is against *the document's own build time*. The whole budget, from the
+sensor to the robot parsing a face, with each term's status:
+
+| term | p50 | source | status |
+|---|---|---|---|
+| the frame waits on the Pi for our poll | ~89 ms | half a 5.627 Hz fresh interval | **bounded, not measured** — no frame clock on the wire (C.5.2) |
+| fetch (the link, round trip) | 18.8 ms | `fetch` stage, 600 samples | measured |
+| perception, frame → document | 12.5 ms | `total − fetch` | measured |
+| document sits until the robot polls | 21 ms | the probe, 180 polls | measured (loopback) |
+| the robot's own poll over the link | ~21 ms | results 15 §E.2 RTT p50 | **from results 15, not re-measured here** |
+| **total, sensor → the robot's parser** | **~162 ms p50** | | one bounded term of five |
+
+**Comfortably inside the old service's 0.3–1 s**, and the p95 of the two terms
+that vary (0.223 s of frame wait, 0.151 s of document age) still lands the tail
+under 0.45 s. And the remaining ~89 ms term is the pull rate's, not the code's:
+it is the one number that a pushed frame (the proposal) or the Pi's H.264
+branch (results 15 §E.3) would remove.
+
+**None of these four numbers is merged with another in `faces-feed-4hz.json`,
+which holds the raw 180 samples beside the summary so a later slice can
+recompute any of them.**

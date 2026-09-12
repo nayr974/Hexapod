@@ -23,6 +23,7 @@ Layout:
 * `views/`          SQL views, the only place a join lives
 """
 
+from .acl import PERCEPTION, ClientAcl, KeyRule
 from .boundary import BOUNDARY_HOUR, boundary_at, default_session_id, next_boundary, service_day
 from .errors import (
     ColumnError,
@@ -32,6 +33,7 @@ from .errors import (
     StoreRemoteError,
     TableKindError,
     UnknownTableError,
+    WriteRefused,
 )
 from .migrate import MIGRATIONS_DIR
 from .server import DEFAULT_SOCKET_PATH, StoreClient, StoreServer
@@ -52,7 +54,10 @@ __all__ = [
     "EMBEDDING_DIM",
     "KEYED_TABLES",
     "MIGRATIONS_DIR",
+    "PERCEPTION",
+    "ClientAcl",
     "ColumnError",
+    "KeyRule",
     "KnobBoundsError",
     "Row",
     "SchemaVersionError",
@@ -64,6 +69,7 @@ __all__ = [
     "TableKindError",
     "UnknownTableError",
     "ViewHook",
+    "WriteRefused",
     "boundary_at",
     "default_session_id",
     "next_boundary",

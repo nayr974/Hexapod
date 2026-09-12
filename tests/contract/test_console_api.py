@@ -74,6 +74,7 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/perception/room"),
     ("GET", "/api/perception/gallery"),
     ("POST", "/api/perception/enroll"),
+    ("GET", "/api/perception/faces.json"),  # task 31 Part B.5
     # Event stream
     ("GET", "/api/events"),
 )

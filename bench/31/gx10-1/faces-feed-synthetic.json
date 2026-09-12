@@ -1,0 +1,73 @@
+{
+  "at": "2026-09-12T02:07:34Z",
+  "url": "http://127.0.0.1:<ephemeral>/api/perception/faces.json",
+  "parser": "the robot's own parse_faces_json, from /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/wide_face_client.py",
+  "producer": "synthetic, 2 face(s) at 8 Hz, no camera",
+  "poll_hz": 4.0,
+  "seconds": 20.0,
+  "polls": 80,
+  "ok": 80,
+  "non_200": [],
+  "faces_seen": [
+    2
+  ],
+  "parsed_equals_served": true,
+  "frame": {
+    "w": 1920,
+    "h": 1080
+  },
+  "one_parsed_face": {
+    "track_id": "b0221f",
+    "status": "identifying",
+    "label": null,
+    "pid": "c6b580",
+    "bbox_norm": [
+      0.18882,
+      0.37037,
+      0.11458,
+      0.2037
+    ],
+    "landmarks_norm": [
+      [
+        0.22267,
+        0.43981
+      ],
+      [
+        0.26955,
+        0.43981
+      ],
+      [
+        0.24611,
+        0.48148
+      ],
+      [
+        0.22944,
+        0.52593
+      ],
+      [
+        0.26278,
+        0.52593
+      ]
+    ],
+    "type": "WideFace"
+  },
+  "camera_words": [
+    "new"
+  ],
+  "staleness_s": {
+    "p50": 0.0472,
+    "p90": 0.0481,
+    "p95": 0.0482,
+    "max": 0.0521,
+    "mean": 0.0474
+  },
+  "route_rtt_ms": {
+    "p50": 1.224,
+    "p95": 1.476
+  },
+  "old_service_claim_s": [
+    0.3,
+    1.0
+  ],
+  "stale_refused_after_s": 1.5
+}

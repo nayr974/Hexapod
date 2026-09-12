@@ -45,3 +45,18 @@ class SchemaVersionError(StoreError):
 
 class StoreRemoteError(StoreError):
     """The socket server raised something the client has no local class for."""
+
+
+class WriteRefused(StoreError):
+    """A socket client wrote outside what its kind is allowed to write.
+
+    Task 31 Part B.6. `brain/store/acl.py` holds the rule table and the reason
+    this class exists: the socket is the one write path into the store that the
+    brain does not own, and before this it carried no check at all -- any client
+    on `/run/hexapod/store.sock` could `set` `state.mind.proposal.ritual` and be
+    speaking through the robot within about ten seconds
+    (`docs/results/31-head-perception-slice-1.md`, Part B.3.9).
+
+    The refusal is a reply, never a silent drop: the server logs it at WARNING
+    and the client re-raises this class.
+    """
