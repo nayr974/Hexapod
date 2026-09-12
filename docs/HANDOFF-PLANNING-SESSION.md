@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:38Z: the robot greeted Ryan; Part B is complete
+
+Second walk-in, Ryan silent and in frame: person.enter 02:37:26, wake
+minted at 20.36 s dwell, delivered 7.6 s later, the camera tool fetched
+frame j102793 and the robot described him accurately and asked his
+name, one wake, one greeting, no repeat. The first attempt's empty room
+was what it said: he had moved. The chain from a person walking into a
+room to a sentence spoken aloud is proven. Finding from the new log
+line: the brain's camera tool fetches over Wi-Fi (10.0.0.43) while
+perception uses the head link (192.168.88.2); results 15 B has 51.7
+against 21.1 ms RTT and a 2.1 s Wi-Fi max, so every `[LOOK:]` has
+gone the slow way; `BRAIN_CAMERA_URL` moves to the link at the next
+brain restart with before/after fetch times. Instrument gap for C.5:
+the tick summary's `last_etag`/`last_seq` came back null. Next: the
+GPU runtime in the perception overlay (tonight's check ran on the CPU
+provider; none of its timings are C.1's), then Part C.
+
 ## 02:34Z: the presence wake works end to end; the model declined to greet an empty frame
 
 d01ab93 (B.4, B.5, B.6), brain PID 2197040 since 02:21Z armed, cursor
