@@ -1,0 +1,93 @@
+{
+  "schema": "bench10-mic-summary/1",
+  "label": "c2-cell2-perception-on-room-empty",
+  "started_iso": "2026-09-12T04:58:51.391Z",
+  "ended_iso": "2026-09-12T05:02:09.376Z",
+  "argv": [
+    "/home/ryan/Repos/Hexapod/bench/10/mic_feed.py",
+    "--inputs",
+    "/home/ryan/Repos/Hexapod/bench/10/inputs.tsv",
+    "--session",
+    "bench19-speak",
+    "--drive-speak",
+    "1",
+    "--turn-timeout",
+    "420",
+    "--driven-grace",
+    "3.0",
+    "--gap",
+    "8.0",
+    "--out",
+    "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns-attempt2",
+    "--label",
+    "c2-cell2-perception-on-room-empty"
+  ],
+  "host": "gx10-1",
+  "python": "3.12.14",
+  "url": "ws://127.0.0.1:18800/v1/realtime?session=bench19-speak&drive=1",
+  "session": "bench19-speak",
+  "drive": true,
+  "drive_speak": true,
+  "chunk_ms": 80,
+  "tail_silence_s": 1.0,
+  "lead_silence_s": 1.0,
+  "gap_mode": "fixed",
+  "gap_s": 8.0,
+  "inputs": [
+    {
+      "id": "5639-40744-0009",
+      "duration_s": 2.375
+    },
+    {
+      "id": "4970-29095-0034",
+      "duration_s": 5.81
+    },
+    {
+      "id": "6829-68769-0028",
+      "duration_s": 3.29
+    },
+    {
+      "id": "8455-210777-0029",
+      "duration_s": 3.085
+    },
+    {
+      "id": "1580-141083-0008",
+      "duration_s": 4.305
+    },
+    {
+      "id": "121-127105-0032",
+      "duration_s": 3.17
+    },
+    {
+      "id": "8455-210777-0054",
+      "duration_s": 2.52
+    },
+    {
+      "id": "7021-85628-0005",
+      "duration_s": 5.015
+    },
+    {
+      "id": "4446-2273-0001",
+      "duration_s": 4.66
+    },
+    {
+      "id": "1089-134686-0037",
+      "duration_s": 5.21
+    }
+  ],
+  "utterances": 10,
+  "run_ids": [
+    "r423c93a2be4b",
+    "r9b378a8c394f",
+    "r42b9b3e0e6dc",
+    "r0ea04aa5f852",
+    "r2216272363f4",
+    "rc64df7b216c4",
+    "r0e6db08dfae3"
+  ],
+  "max_pacing_late_s": 0.0,
+  "store": "/home/ryan/.local/share/hexapod/hexapod.db",
+  "snapshot": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns-attempt2/store-snapshot.sqlite",
+  "chain_rows": 7,
+  "note": "drive=1 makes the gateway speak this socket too; the reply is synthesised twice while the Pi is attached as a driven speaker. See mic_feed.py's docstring."
+}

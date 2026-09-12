@@ -3062,3 +3062,113 @@ eventually want it — points the same way as the measurement for the first time
 A, chose nvJPEG for the wrong reason), two live cells that **saw different rooms** (C.1,
 unanswerable), and **identical frames replayed twice** (here). Only the third could answer
 it, and it only exists because C.3 needed a recorder.
+
+
+## C.2 — what perception costs the speech path (2026-09-12T05:03Z)
+
+Two cells, `bench19-speak`, three clean runs each, no discards. **The comparison is made
+over the SPEAK ARM windows, not the cell boundaries** — the cells also contain a blocked
+ten-turn arm of different length on each side, and a control spanning those compares two
+different quantities of discarded work.
+
+    cell 1 speak arm   04:24:31.045Z .. 04:25:33.876Z    62.831 s
+    cell 2 speak arm   04:54:54.147Z .. 04:55:55.947Z    61.800 s   (1.031 s apart)
+
+| | run 1 | run 2 | run 3 | **p50** |
+|---|---:|---:|---:|---:|
+| **cell 1 (perception OFF)** first chunk | 580.944 | 584.231 | 570.135 | **580.944 ms** |
+| **cell 2 (perception ON)** first chunk | 585.566 | 587.321 | 586.409 | **586.409 ms** |
+| cell 1 wall s / audio s | 0.7987 | 0.7918 | 0.7918 | **0.792** |
+| cell 2 wall s / audio s | 0.7930 | 0.7967 | 0.7949 | **0.795** |
+
+**First chunk +5.465 ms with perception on; real-time ratio +0.003.**
+
+**And the difference is smaller than one cell's own spread.** Cell 1's three runs span
+**14.096 ms** (570.135–584.231); the between-cell difference is **5.465 ms**. **At n=3 runs
+per cell the effect is inside the noise of a single cell**, so the honest statement is
+*"no cost detectable at this n"*, not *"+5.5 ms"*.
+
+### gx10-1's own GPU, which is where perception actually runs
+
+    cell 1 (perception OFF)   power p50 13.68 W   p95 44.08   max 58.12   466 samples
+    cell 2 (perception ON)    power p50 15.04 W   p95 37.34   max 55.77   458 samples
+
+**+1.36 W at p50 on the box running the detector** — the tick at 8 Hz with TensorRT, six
+stages, store sink off.
+
+### The control, from gx10-2, over the same two windows
+
+| | clauses | sockets | overlaps | cadence | GPU busy | median | mean power | Tier B |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| cell 1 | 12 | 3 | **0** | 4.179 s | 21/30 | 96 % | 28.09 W | **0** |
+| cell 2 | 12 | 3 | **0** | 4.161 s | 21/30 | 95 % | 28.08 W | **0** |
+
+**Mean power differs by 0.01 W against a pooled SE of 2.49 W — 0.01 SE.** Identical busy
+fraction, cadence 18 ms apart, and **Tier B matched at zero in both** because the per-turn
+`recall` transactions fall entirely outside the speak arm. STT matched within 3 %
+(2,449 against 2,516 B/s), one socket each.
+
+**Stated with its precision, as gx10-2 insisted:** *no effect detectable at this n, with a
+**detection floor of about 5 W***. A smaller difference could not have been seen at 30
+samples per cell. **A null without a floor reads stronger than it is.**
+
+**What this licenses:** perception running on gx10-1 did not move gx10-2's GPU, its clause
+cadence, its socket behaviour or its STT load, over matched ~62 s windows with three runs
+each. **What it does not license:** anything about a longer cell, a busier room, or
+perception with its store sink on. **Three runs is three runs, not a sample.**
+
+### Three caveats that dissolved when the window was corrected
+
+Raised in good faith from the whole-cell view and **all three artefacts of the wrong span**:
+* **Tier B mismatched by an order of magnitude** — 11 large-rx onsets against 1. Over the
+  speak arms: **zero against zero.**
+* **STT 1.5x higher in cell 2** — over the speak arms: **within 3 %.**
+* **+22.281 s to first clause in cell 2** — it is **2.25 s of tick bring-up plus a
+  deliberate 20 s warm-up**, a property of the runner's setup and of neither system. **It
+  is not a row in either cell.**
+
+**The lesson, which cost four numbers tonight before it was stated: say which window a
+number belongs to before computing it.** A correctly measured number in the wrong row is
+worse than a missing one, because it survives review — someone re-deriving it gets the
+same value and concludes it is sound.
+
+### Blocked: the ten-turn arm, in both cells
+
+`mic_feed` needs a drive row **and** a driven row to join an utterance to its answer
+(`mic_feed.py:659`) and got the pair for **3 of 10** in every attempt. **All 23 runs
+reached FINAL** — 7 of them `admission:queued` by Part C's queue and completing anyway —
+so **the robot answered every utterance and the harness could not match its own inputs to
+the answers.** Two attempts per cell, all discarded whole. **C.2's TTFT and decode-rate
+half is blocked in both cells equally**, cited to the harness defect, and **not re-taken
+tonight**: a TTFT from three joined turns of ten is not a number.
+
+## C.5 — the three latencies, kept separate
+
+For the Phase 5 fallback rule, which needs a measured threshold rather than a guess.
+
+| | value | source |
+|---|---|---|
+| **perception, per frame** | 12.51 ms p50 empty / 16.01 with a person | the tick's stage ring, B.3/B.5 |
+| **the link** | fetch 18.837 / 28.023 / 43.340 ms p50/p95/max | B.5, agreeing with results 15 §E.2's ~21 ms RTT |
+| **the Pi's local loop** | 25 Hz tick, 12–15 Hz inference, locked ROI ~17 ms, cold acquire ~53 ms at 5 Hz | rules §12, quoted, **not re-measured** |
+| served feed staleness | p50 0.021 s, p95 0.151, max 0.395 | B.5, against the old service's 0.3–1 s |
+
+**perception + link = 31.3 ms p50 / 40.8 p95** — **slower than the Pi's locked tracker and
+faster than its cold acquisition**, which is exactly the division of labour 6.3 describes.
+**A Phase 5 threshold between ~20 and ~50 ms reproduces it.**
+
+**And `gaze-frame-v2.md`'s `frame_ts` cannot be filled from today's endpoint**: the Pi
+serves no frame timestamp, its ETag is a counter and `Date` is 1 s resolution. **That
+needs a Pi-side change**, and the proposal's "Freezing it" section should say so.
+
+
+### Raw artefacts moved out of `bench/` (2026-09-12T05:03Z)
+
+Four store snapshots exceeded the 5 MB rule and were moved to
+`~/bench-archive/31/c2-snapshots/` with a `MANIFEST.txt` carrying **sha256, byte count and
+original path** for each. `bench/31` fell from **157 MB to 3.2 MB**.
+
+They are the snapshots `mic_feed` takes per arm. The runner archives them for a
+**completed** arm; the ten-turn arms here were **discarded**, and the discard path left
+theirs in place — so the rule was broken by the failure mode rather than the happy path.
+Worth fixing in the runner rather than by hand next time.

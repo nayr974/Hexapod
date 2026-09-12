@@ -1,0 +1,136 @@
+{
+  "schema": "task31-c2-cells/1",
+  "cell": "2",
+  "cell_key": "cell2-perception-on-room-empty",
+  "what": "perception on, room empty",
+  "room": "empty in whatever direction the head happens to be looking",
+  "perception": true,
+  "started_at": "2026-09-12T04:44:06.039Z",
+  "start_second_epoch": 1789188246,
+  "preflight": {
+    "arm": {
+      "arm": "remote",
+      "tts_host": "192.168.200.2",
+      "tts_trace": "1",
+      "decode_pacing": "first_clause_hold"
+    },
+    "ticks_running": [],
+    "brain": "active",
+    "problems": []
+  },
+  "host": "gx10-1",
+  "instruments": {
+    "speaking": "bench/28/gx10-1/partE2/speak_trace28.py",
+    "gate": "bench/28/gx10-1/partE2/run_cells.py (re-rooted, not modified)",
+    "ten_turns": "bench/10/mic_feed.py",
+    "arm_table": "bench/12/partE/arm_summary.py",
+    "gpu": "bench/05/gpu_sample.sh"
+  },
+  "store_sink": "OFF in every cell (PERCEPTION_STORE_SOCKET empty) -- results 31, 'why the tick's store sink is OFF for every cell'",
+  "tick": {
+    "command": [
+      "/home/ryan/.local/bin/uv",
+      "run",
+      "--with",
+      "nvidia-nvimgcodec-cu13==0.9.0.20",
+      "--with",
+      "opencv-python-headless==5.0.0.93",
+      "--with",
+      "tensorrt==11.3.0.99",
+      "--with",
+      "cuda-python==13.4.1",
+      "perception-tick"
+    ],
+    "wrapper_pid": 2379952,
+    "worker_pid": 2380019,
+    "worker_cmdline": "/home/ryan/.cache/uv/builds-v0/.tmpcuKDzr/bin/python /home/ryan/.cache/uv/builds-v0/.tmpcuKDzr/bin/perception-tick",
+    "log": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/tick.log",
+    "store_sink_off": true,
+    "stages": [
+      "detect",
+      "identify",
+      "assign",
+      "update",
+      "room",
+      "faces_feed"
+    ],
+    "runtime": "tensorrt",
+    "started_at": "2026-09-12T04:44:08.544Z",
+    "env_overrides": {
+      "PERCEPTION_ALLOW_APP_RESTART": "0",
+      "PERCEPTION_DECODER": "nvimgcodec",
+      "PERCEPTION_DETECT_SIZE": "540p",
+      "PERCEPTION_FACES_PATH": "/run/user/1000/hexapod/faces-c2.json",
+      "PERCEPTION_FACE_RUNTIME": "auto",
+      "PERCEPTION_LOG_LEVEL": "INFO",
+      "PERCEPTION_MODEL_DIR": "/home/ryan/models/hexapod/31",
+      "PERCEPTION_PULL_HZ": "8",
+      "PERCEPTION_STAGES": "full",
+      "PERCEPTION_STORE_SOCKET": ""
+    },
+    "stop": {
+      "label": "tick",
+      "worker_pid": 2380019,
+      "wrapper_pid": 2379952,
+      "cmdline": "/home/ryan/.cache/uv/builds-v0/.tmpcuKDzr/bin/python /home/ryan/.cache/uv/builds-v0/.tmpcuKDzr/bin/perception-tick",
+      "signal": "SIGTERM",
+      "killed": false,
+      "stopped_at": "2026-09-12T04:44:47.071Z",
+      "wait_s": 0.4,
+      "wrapper_rc": 0
+    }
+  },
+  "gpu": {
+    "pid": 2379951,
+    "csv": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/gpu.csv",
+    "rows": 40,
+    "window": {
+      "since": "2026-09-12T04:44:06.039874+00:00",
+      "until": "2026-09-12T04:44:47.073046+00:00"
+    },
+    "power_w_p50": 13.88,
+    "power_w_p95": 15.14,
+    "power_w_max": 15.3,
+    "util_pct_p50": 6.0,
+    "box": "gx10-1 (this box). gx10-2's GPU trace is its own sample, taken on the orchestrator's notice from the cell's start second."
+  },
+  "ended_at": "2026-09-12T04:44:47.073Z",
+  "duration_s": 41.0,
+  "pi": {
+    "read": true,
+    "path": "bench/31/gx10-1/partC2/cell2-perception-on-room-empty/pi-journal.txt",
+    "bytes": 39564,
+    "command": "ssh -o BatchMode=yes -o ConnectTimeout=10 pollen@10.0.0.43 journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1789188216' --until '@1789188317'"
+  },
+  "speak_runs": [
+    {
+      "run": 1,
+      "path": "bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0/1/run.json",
+      "clean": true,
+      "first_chunk_engine_ms": 565.418,
+      "produce_wall_s_per_audio_s": 0.7847,
+      "produce_audio_s_per_wall_s": 1.2743,
+      "audio_seconds": 18.72,
+      "overlap": {
+        "clean": true,
+        "spoken_session": "reachy",
+        "window": {
+          "since": "2026-09-12T04:44:28.740Z",
+          "until": "2026-09-12T04:44:43.470Z",
+          "seconds": 14.731
+        },
+        "overlapping_spoken_runs": [],
+        "log_error": ""
+      }
+    }
+  ],
+  "speak_summary": {
+    "runs": 1,
+    "clean_runs": 1,
+    "statistics_scope": "Statistics are over clean runs only.",
+    "first_chunk_engine_ms_p50": 565.418,
+    "produce_wall_s_per_audio_s_p50": 0.785,
+    "produce_audio_s_per_wall_s_p50": 1.274
+  },
+  "ticks_left_running": []
+}

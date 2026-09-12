@@ -1,0 +1,25 @@
+{
+  "schema": "bench28-partE2-speak-trace/1",
+  "cell": "remote-idle",
+  "busy_count": 0,
+  "busy_sessions": [],
+  "via": "tts",
+  "runs": 1,
+  "clean_runs": 1,
+  "out_dir": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0",
+  "excluded_runs": [],
+  "statistics_scope": "Statistics are over clean runs only.",
+  "first_chunk_engine_ms_p50": 586.409,
+  "produce_wall_s_per_audio_s_p50": 0.795,
+  "produce_audio_s_per_wall_s_p50": 1.258,
+  "expectation": "task 28 Part E.2 expects about 576 ms to the first chunk and about 1.27 wall seconds per audio second in every cell, TTS being remote on gx10-2 while the engine load is local on gx10-1",
+  "runs_table": [
+    {
+      "run": 3,
+      "clean": true,
+      "first_chunk_engine_ms": 586.409,
+      "produce_wall_s_per_audio_s": 0.7949,
+      "overlapping_spoken_runs": []
+    }
+  ]
+}

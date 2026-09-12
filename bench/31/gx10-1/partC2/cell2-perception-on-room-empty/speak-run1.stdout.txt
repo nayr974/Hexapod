@@ -1,0 +1,36 @@
+# bench/28/gx10-1/partE2/speak_trace28.py  cell remote-idle  2026-09-12T04:54:54.358Z
+  text:      /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt  278 chars, 54 words, ~21.4 s at 13.0 chars/s
+  clauses:   4 (clause)
+    0:  82 chars  The room is quiet this morning, and the light through the window is even and grey.
+    1:  74 chars  A fan turns somewhere down the hall, steady enough that nobody notices it.
+    2:  86 chars  On the table there is a cup of tea, a notebook, and a pen that has rolled to the wall.
+    3:  33 chars  Nothing here needs attention yet.
+  arm:       remote  tts=http://192.168.200.2:8013
+  trace knob:BRAIN_TTS_TRACE=1
+  via:       tts  (the fixed text down the play-only tts path)
+  busy:      False  count 0  (no probes: the engine is idle)
+             the probes are /robot TEXT turns and are never spoken
+  overlap:   /home/ryan/.local/state/hexapod/log/brain.log (read-only), spoken session reachy
+  pi:        not read
+  out:       /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0
+  text in:   /home/ryan/Repos/Hexapod/bench/19/partB/fixed-text.txt (read only; nothing is written under bench/19/)
+  auth:      voice Bearer header (token found)   /robot Bearer header (token found)   (no token value is ever printed or written)
+
+== run 1 of 1  2026-09-12T04:54:54.358Z
+  overlap check: window 2026-09-12T04:54:54.362Z .. 2026-09-12T04:55:09.254Z (14.9 s), spoken session reachy
+    runs SPOKEN inside this window: none -- CLEAN
+  -> /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0/1/run.json  (60 chunks)
+  first chunk 585.566 ms | RTF 1.2611 audio s/wall s | audio 18.72 s in 14.844 s | send lag p50 0.717 ms | LAN hop 29.366 ms | clean
+
+# cell remote-idle  busy-count 0  (no probes: the engine is idle)
+  run  clean  first chunk ms  wall s / audio s  overlapped by
+    1  true          585.566             0.793  -
+  clean runs: 1 of 1
+  Statistics are over clean runs only.
+  first chunk, engine p50:      585.566 ms
+  production p50:               0.793 wall s per audio s
+  expectation:                  task 28 Part E.2 expects about 576 ms to the first chunk and about 1.27 wall seconds per audio second in every cell, TTS being remote on gx10-2 while the engine load is local on gx10-1
+
+# done: 1 run(s) under /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0, 1 clean
+# wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/speak/remote-idle-probes0/summary.json
+# Statistics are over clean runs only.

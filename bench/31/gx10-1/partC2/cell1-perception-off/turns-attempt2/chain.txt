@@ -1,0 +1,20 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2/store-snapshot.sqlite --runs /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-12T04:15:36.244Z  speech_end   r00cd75eed2e7    drive   audio_end      35       0.394        0.000        0.670         1.305       1.899    15.289    20.08
+2026-09-12T04:16:07.696Z  speech_end   r2d0bf476acf9    drive   audio_end      73       0.395        0.000        0.585         1.022       1.638    17.486    21.72
+2026-09-12T04:16:39.826Z  speech_end   rb6486e970624    drive   audio_end      53       0.395        0.000        0.873             -           -         -     0.00
+2026-09-12T04:16:55.190Z  speech_end   r612f85b2d1fb    drive   audio_end      38       0.372        0.000        0.824             -           -         -     0.00
+2026-09-12T04:17:11.614Z  speech_end   r43560d6d1b31    drive   audio_end      64       0.394        0.000        0.342         0.904       2.006     1.726     1.80
+2026-09-12T04:17:41.304Z  speech_end   r13c61831e585    drive   audio_end      26       0.394        0.000        0.576         1.314       1.922    10.744    14.72
+2026-09-12T04:18:32.080Z  speech_end   r31c1085b5c91    drive   audio_end      84       0.371        0.000        0.465         1.158       2.302    14.488    18.80
+2026-09-12T04:19:05.109Z  speech_end   r17ecf9b6105a    drive   audio_end      67       0.394        0.000        0.580         1.649       2.240     5.014     7.00
+
+8 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   8     0.394     0.395     0.371     0.395
+eos -> first TTS request       6     1.305     1.649     0.904     1.649
+eos -> first audio sent        6     2.006     2.302     1.638     2.302
+first audio -> last audio      6    14.488    17.486     1.726    17.486

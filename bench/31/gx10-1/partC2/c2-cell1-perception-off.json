@@ -1,0 +1,259 @@
+{
+  "schema": "task31-c2-cells/1",
+  "cell": "1",
+  "cell_key": "cell1-perception-off",
+  "what": "perception off",
+  "room": "not applicable: the tick does not run in this cell",
+  "perception": false,
+  "started_at": "2026-09-12T04:24:31.041Z",
+  "start_second_epoch": 1789187071,
+  "preflight": {
+    "arm": {
+      "arm": "remote",
+      "tts_host": "192.168.200.2",
+      "tts_trace": "1",
+      "decode_pacing": "first_clause_hold"
+    },
+    "ticks_running": [],
+    "brain": "active",
+    "problems": []
+  },
+  "host": "gx10-1",
+  "instruments": {
+    "speaking": "bench/28/gx10-1/partE2/speak_trace28.py",
+    "gate": "bench/28/gx10-1/partE2/run_cells.py (re-rooted, not modified)",
+    "ten_turns": "bench/10/mic_feed.py",
+    "arm_table": "bench/12/partE/arm_summary.py",
+    "gpu": "bench/05/gpu_sample.sh"
+  },
+  "store_sink": "OFF in every cell (PERCEPTION_STORE_SOCKET empty) -- results 31, 'why the tick's store sink is OFF for every cell'",
+  "tick": {
+    "started": false,
+    "why": "cell 1 is `perception off`: no tick runs, and the preflight refuses the cell if one is alive"
+  },
+  "speak": {
+    "want": 3,
+    "attempts": [
+      {
+        "started": true,
+        "gate": "quiet 1021s since turn 4440",
+        "baseline_turn": 4440,
+        "wrapper_pid": 2321240,
+        "worker_pid": 2321248,
+        "rc": 0,
+        "aborted": null,
+        "started_at": "2026-09-12T04:24:31.046+00:00",
+        "ended_at": "2026-09-12T04:24:47.320Z",
+        "voice_rows": [],
+        "stdout": "bench/31/gx10-1/partC2/cell1-perception-off/speak-run1.stdout.txt",
+        "tail": [
+          "  production p50:               0.799 wall s per audio s",
+          "  expectation:                  task 28 Part E.2 expects about 576 ms to the first chunk and about 1.27 wall seconds per audio second in every cell, TTS being remote on gx10-2 while the engine load is local on gx10-1",
+          "",
+          "# done: 1 run(s) under /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0, 1 clean",
+          "# wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/summary.json",
+          "# Statistics are over clean runs only."
+        ],
+        "verdict": "CLEAN",
+        "attempt": 1
+      },
+      {
+        "started": true,
+        "gate": "quiet 1046s since turn 4440",
+        "baseline_turn": 4440,
+        "wrapper_pid": 2322433,
+        "worker_pid": 2322436,
+        "rc": 0,
+        "aborted": null,
+        "started_at": "2026-09-12T04:24:55.323+00:00",
+        "ended_at": "2026-09-12T04:25:10.597Z",
+        "voice_rows": [],
+        "stdout": "bench/31/gx10-1/partC2/cell1-perception-off/speak-run2.stdout.txt",
+        "tail": [
+          "  production p50:               0.792 wall s per audio s",
+          "  expectation:                  task 28 Part E.2 expects about 576 ms to the first chunk and about 1.27 wall seconds per audio second in every cell, TTS being remote on gx10-2 while the engine load is local on gx10-1",
+          "",
+          "# done: 1 run(s) under /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0, 1 clean",
+          "# wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/summary.json",
+          "# Statistics are over clean runs only."
+        ],
+        "verdict": "CLEAN",
+        "attempt": 2
+      },
+      {
+        "started": true,
+        "gate": "quiet 1069s since turn 4440",
+        "baseline_turn": 4440,
+        "wrapper_pid": 2323522,
+        "worker_pid": 2323525,
+        "rc": 0,
+        "aborted": null,
+        "started_at": "2026-09-12T04:25:18.601+00:00",
+        "ended_at": "2026-09-12T04:25:33.876Z",
+        "voice_rows": [],
+        "stdout": "bench/31/gx10-1/partC2/cell1-perception-off/speak-run3.stdout.txt",
+        "tail": [
+          "  production p50:               0.792 wall s per audio s",
+          "  expectation:                  task 28 Part E.2 expects about 576 ms to the first chunk and about 1.27 wall seconds per audio second in every cell, TTS being remote on gx10-2 while the engine load is local on gx10-1",
+          "",
+          "# done: 1 run(s) under /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0, 1 clean",
+          "# wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/summary.json",
+          "# Statistics are over clean runs only."
+        ],
+        "verdict": "CLEAN",
+        "attempt": 3
+      }
+    ],
+    "clean_attempts": 3,
+    "out_dir": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/speak"
+  },
+  "turns": {
+    "attempts": [
+      {
+        "started": true,
+        "gate": "quiet 1092s since turn 4440",
+        "baseline_turn": 4440,
+        "wrapper_pid": 2324607,
+        "worker_pid": 2324610,
+        "rc": 1,
+        "aborted": null,
+        "started_at": "2026-09-12T04:25:41.880+00:00",
+        "ended_at": "2026-09-12T04:29:16.435Z",
+        "voice_rows": [],
+        "stdout": "bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt1.stdout.txt",
+        "tail": [
+          "[10/10] 1089-134686-0037  5.21s  ...",
+          "    final='In the silence, their dark fire kindled the dusk into a tawny glow.' run=- drive_row=y driven_row=n",
+          "",
+          "wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns/measure.md",
+          "",
+          "3/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns"
+        ],
+        "verdict": "DISCARDED: exit 1",
+        "attempt": 1,
+        "out_dir": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns"
+      },
+      {
+        "started": true,
+        "gate": "quiet 1307s since turn 4440",
+        "baseline_turn": 4440,
+        "wrapper_pid": 2334683,
+        "worker_pid": 2334686,
+        "rc": 1,
+        "aborted": null,
+        "started_at": "2026-09-12T04:29:16.440+00:00",
+        "ended_at": "2026-09-12T04:32:17.945Z",
+        "voice_rows": [],
+        "stdout": "bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2.stdout.txt",
+        "tail": [
+          "[10/10] 1089-134686-0037  5.21s  ...",
+          "    final='In the silence, their dark fire kindled the dusk into a tawny glow.' run=- drive_row=y driven_row=n",
+          "",
+          "wrote /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2/measure.md",
+          "",
+          "0/10 utterances produced a run. Output in /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2"
+        ],
+        "verdict": "DISCARDED: exit 1",
+        "attempt": 2,
+        "out_dir": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/turns-attempt2"
+      }
+    ],
+    "label": "c2-cell1-perception-off",
+    "harness_speak": 1,
+    "session": "bench19-speak",
+    "note": "E.1's ten turns ran on `reachy` and the Pi spoke them; these run on `bench19-speak` and the Pi sees nothing. The session's own history is shorter than the robot's, so `prompt_tokens` is recorded per turn: results 28's 0.424 s is a 15,575-token aligned prefix and a TTFT is not comparable across prompt sizes without it."
+  },
+  "gpu": {
+    "pid": 2321235,
+    "csv": "/home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell1-perception-off/gpu.csv",
+    "rows": 466,
+    "window": {
+      "since": "2026-09-12T04:24:31.041695+00:00",
+      "until": "2026-09-12T04:32:17.946601+00:00"
+    },
+    "power_w_p50": 13.68,
+    "power_w_p95": 44.08,
+    "power_w_max": 58.12,
+    "util_pct_p50": 0.0,
+    "box": "gx10-1 (this box). gx10-2's GPU trace is its own sample, taken on the orchestrator's notice from the cell's start second."
+  },
+  "ended_at": "2026-09-12T04:32:17.946Z",
+  "duration_s": 466.9,
+  "pi": {
+    "read": true,
+    "path": "bench/31/gx10-1/partC2/cell1-perception-off/pi-journal.txt",
+    "bytes": 487347,
+    "command": "ssh -o BatchMode=yes -o ConnectTimeout=10 pollen@10.0.0.43 journalctl -u reachy-mini-daemon.service -o short-iso --no-pager --since '@1789187041' --until '@1789187567'"
+  },
+  "speak_runs": [
+    {
+      "run": 1,
+      "path": "bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/1/run.json",
+      "clean": true,
+      "first_chunk_engine_ms": 580.944,
+      "produce_wall_s_per_audio_s": 0.7987,
+      "produce_audio_s_per_wall_s": 1.252,
+      "audio_seconds": 18.72,
+      "overlap": {
+        "clean": true,
+        "spoken_session": "reachy",
+        "window": {
+          "since": "2026-09-12T04:24:31.241Z",
+          "until": "2026-09-12T04:24:46.242Z",
+          "seconds": 15.001
+        },
+        "overlapping_spoken_runs": [],
+        "log_error": ""
+      }
+    },
+    {
+      "run": 2,
+      "path": "bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/2/run.json",
+      "clean": true,
+      "first_chunk_engine_ms": 584.231,
+      "produce_wall_s_per_audio_s": 0.7918,
+      "produce_audio_s_per_wall_s": 1.2629,
+      "audio_seconds": 18.72,
+      "overlap": {
+        "clean": true,
+        "spoken_session": "reachy",
+        "window": {
+          "since": "2026-09-12T04:24:55.525Z",
+          "until": "2026-09-12T04:25:10.394Z",
+          "seconds": 14.869
+        },
+        "overlapping_spoken_runs": [],
+        "log_error": ""
+      }
+    },
+    {
+      "run": 3,
+      "path": "bench/31/gx10-1/partC2/cell1-perception-off/speak/remote-idle-probes0/3/run.json",
+      "clean": true,
+      "first_chunk_engine_ms": 570.135,
+      "produce_wall_s_per_audio_s": 0.7918,
+      "produce_audio_s_per_wall_s": 1.2629,
+      "audio_seconds": 18.72,
+      "overlap": {
+        "clean": true,
+        "spoken_session": "reachy",
+        "window": {
+          "since": "2026-09-12T04:25:18.814Z",
+          "until": "2026-09-12T04:25:33.674Z",
+          "seconds": 14.86
+        },
+        "overlapping_spoken_runs": [],
+        "log_error": ""
+      }
+    }
+  ],
+  "speak_summary": {
+    "runs": 3,
+    "clean_runs": 3,
+    "statistics_scope": "Statistics are over clean runs only.",
+    "first_chunk_engine_ms_p50": 580.944,
+    "produce_wall_s_per_audio_s_p50": 0.792,
+    "produce_audio_s_per_wall_s_p50": 1.263
+  },
+  "ticks_left_running": []
+}

@@ -1,0 +1,19 @@
+$ /home/ryan/Repos/Hexapod/.venv/bin/python3 /home/ryan/Repos/Hexapod/bench/10/turn_chain.py /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns-attempt2/store-snapshot.sqlite --runs /home/ryan/Repos/Hexapod/bench/31/gx10-1/partC2/cell2-perception-on-room-empty/turns-attempt2/run_ids.txt
+           end of speech      anchor             run     role      reason   chars   eos>final   final>send   send>delta   eos>tts req   eos>audio     audio    pcm s
+------------------------  ----------  --------------  -------  ----------  ------  ----------  -----------  -----------  ------------  ----------  --------  -------
+2026-09-12T04:59:37.150Z  speech_end   r423c93a2be4b    drive   audio_end      37       0.394        0.000       -2.298        -1.459      -0.866     5.166     7.20
+2026-09-12T04:59:52.611Z  speech_end   r9b378a8c394f    drive   audio_end      53       0.396        0.000        0.645         1.243       3.215     0.931     1.88
+2026-09-12T05:00:24.081Z  speech_end   r42b9b3e0e6dc    drive   audio_end      64       0.394        0.000        0.617         1.123       1.719     0.762     1.64
+2026-09-12T05:00:39.370Z  speech_end   r0ea04aa5f852    drive   audio_end      47       0.368        0.000        0.706         1.193       1.796     0.769     1.64
+2026-09-12T05:00:53.770Z  speech_end   r2216272363f4    drive   audio_end      26       0.396        0.000        0.758         1.283       1.898     0.765     1.64
+2026-09-12T05:01:09.651Z  speech_end   rc64df7b216c4    drive   audio_end      25       0.398        0.000        0.813         1.340       1.930     0.763     1.64
+2026-09-12T05:01:46.858Z  speech_end   r0e6db08dfae3    drive   audio_end      67       0.407        0.000       -4.772        -3.097       0.443    18.725    24.48
+
+7 turn(s). Times in seconds; '-' is a mark the turn never reached.
+anchor(s): speech_end
+
+span                           n       p50       p95       min       max
+eos -> final                   7     0.396     0.407     0.368     0.407
+eos -> first TTS request       7     1.193     1.340    -3.097     1.340
+eos -> first audio sent        7     1.796     3.215    -0.866     3.215
+first audio -> last audio      7     0.769    18.725     0.762    18.725
