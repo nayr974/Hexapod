@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 B.2 done (2026-09-12 01:16Z): tracker and persons at 36 ms with a person in frame
+
+0edf5ea. Live 25 s with a person: 200 ticks, 138 fresh, tick p50 36.2
+and p95 50.0 ms; assign and update together 0.26 ms; one track, no
+forks, one person, `person.enter` at 3.08 s (the 3 s hold plus a
+tick), exactly one dwell wake at 20.1 s, `n_present` 1 with no flap.
+The brief's object numbers are implemented as object rules; people are
+present at once (rules 1, caveat 4). The literal reading's real cost,
+found here: "forget across two viewpoints" gates `person.leave` on a
+counter that cannot increment this slice, so a departed person would
+have stayed in `n_present` forever and `solo` never returned, the
+camera fault's shape one level up. Re-derives with arithmetic:
+`IOU_MATCH` 0.2 to 0.5 for a 125 ms tick (the same head speed);
+`RESURRECT_IOU` split out and kept at 0.2 (the 30 s graveyard, where
+tick rate has no purchase); `PERSON_TTL_S` 60 to 30; `OBJECT_TTL_S` 300
+to 60 (its reason was a stationary robot); camera-motion compensation
+identity (the fork it prevented is repaired by the embedding merge and
+costs no wake). `unknown_count` counts in-view unnamed entities, not
+live tokens, because we tick on stale frames (62 of 200) and a token
+count would flap under `solo`. A bug the live run caught and the tests
+could not: two monotonic readings in two stages compared for equality,
+equal only under the tests' constant stub clock, so `n_present` read 0
+with a person in front of the camera. Blocked and recorded: the second
+viewpoint and `object.leave` (need a frozen gaze frame), `ANON_THETA`
+and the association weights untuned (no labelled data). B.3 under way.
+
 ## Task 31 B.1 done (2026-09-12 00:46Z): faces and embeddings at 31 ms tick
 
 f5437ff. SCRFD-10GF on TensorRT 3.1 ms at 960x544 (10.0 at 1080p;
