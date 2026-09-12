@@ -47,7 +47,12 @@ Row = dict[str, Any]
 #: table and (for keyed tables) the key. See `Store.register_view_hook`.
 ViewHook = Callable[[str, str | None], None]
 
-KEYED_TABLES = frozenset({"speaker_bindings", "jobs", "state", "knobs", "entities"})
+#: `face_prototypes` is keyed and not append (migration 0011): the bank is
+#: twelve slots per person and an upsert of slot 3 must land on slot 3, which
+#: is `set`, not `append`. Its key is "<person entity key>#<index>".
+KEYED_TABLES = frozenset(
+    {"speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes"}
+)
 APPEND_TABLES = frozenset({"turns", "runs", "tool_calls", "ledger", "embeddings"})
 
 #: bge-small. No embedding model is loaded in this slice; the width is fixed

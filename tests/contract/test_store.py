@@ -56,6 +56,7 @@ CONTRACT_TABLES = (
     "embeddings",
     "knobs",
     "entities",
+    "face_prototypes",
 )
 
 ISO_MS = r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$"
@@ -135,7 +136,9 @@ def test_tables_every_table_has_id_and_ts_keyed_tables_add_key_and_updated_at(
 
 
 def test_tables_the_keyed_and_append_split_is_the_contract_s(store: Store) -> None:
-    assert KEYED_TABLES == {"speaker_bindings", "jobs", "state", "knobs", "entities"}
+    assert KEYED_TABLES == {
+        "speaker_bindings", "jobs", "state", "knobs", "entities", "face_prototypes",
+    }
     assert APPEND_TABLES == {"turns", "runs", "tool_calls", "ledger", "embeddings"}
     for table in CONTRACT_TABLES:
         expected = "keyed" if table in KEYED_TABLES else "append"
@@ -1114,6 +1117,300 @@ def test_migration_0005_keeps_the_index_and_rebuilds_ledger_fts_over_the_new_tab
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     finally:
         conn.close()
+
+# ------------------------------ migration 0011: the face bank (task 32 Part A.1)
+#
+# `face_prototypes` is new and `entities` gains `face_person_id` and
+# `enrolled_by`. The rule these tests hold is `schema.sql`'s header: a fresh
+# database and a migrated one are the same database.
+
+
+def _table_shape(path: Path, table: str) -> list[tuple]:
+    """(name, type, notnull, default, pk) per column, as SQLite reports them."""
+    conn = sqlite3.connect(str(path))
+    try:
+        return [tuple(row[1:]) for row in conn.execute(f'PRAGMA table_info("{table}")')]
+    finally:
+        conn.close()
+
+
+def _indexes_on(path: Path, table: str) -> list[tuple[str, int, list[str]]]:
+    """(name, unique, columns) for every named index on ``table``."""
+    conn = sqlite3.connect(str(path))
+    try:
+        out = []
+        for _, name, unique, _origin, _partial in conn.execute(f'PRAGMA index_list("{table}")'):
+            if name.startswith("sqlite_autoindex"):
+                continue
+            cols = [row[2] for row in conn.execute(f'PRAGMA index_info("{name}")')]
+            out.append((name, unique, cols))
+        return sorted(out)
+    finally:
+        conn.close()
+
+
+#: The entity rows the pre-0011 fixture plants: a named person, a stranger and
+#: an object, so the rebuild is proved to carry all three kinds across.
+V10_ENTITIES = (
+    ("id:ryan", "person", "Ryan", 0.91, "head"),
+    ("anon:15b0c1", "person", None, 0.5, "head"),
+    ("obj:kettle", "object", "kettle", 0.8, "fused"),
+)
+
+
+def _v10_schema() -> str:
+    """Today's `schema.sql` with 0011's additions taken back out.
+
+    Version 10's schema differed from head in exactly two places -- `entities`
+    had neither face column, and `face_prototypes` did not exist -- so, as
+    `_v1_database` does for 0002 and `_v4_database` for 0005, this patches the
+    head rather than keeping a second copy of the whole schema, and asserts the
+    patch still matches.
+    """
+    head = (MIGRATIONS_DIR.parent / "schema.sql").read_text(encoding="utf-8")
+
+    # `entities` loses the two columns and the comma that introduced them.
+    start = head.index("    -- Migration 0011: who this is")
+    end = head.index("('conversation', 'console'))\n", start) + len(
+        "('conversation', 'console'))\n"
+    )
+    head = head[:start] + head[end:]
+    head = head.replace(
+        "    source     TEXT CHECK (source IS NULL OR source IN ('head', 'body', 'fused')),\n",
+        "    source     TEXT CHECK (source IS NULL OR source IN ('head', 'body', 'fused'))\n",
+        1,
+    )
+    # `face_prototypes`, its two indexes and `entities_face_person` all sit
+    # between `entities_kind` and the search-index divider.
+    start = head.index("-- Migration 0011: pid -> the row")
+    end = head.index("-- ------------------------------------------------------------- search")
+    head = head[:start] + head[end:]
+
+    assert "face_prototypes" not in head, "schema.sql no longer matches the v10 patch"
+    assert "enrolled_by" not in head, "schema.sql no longer matches the v10 patch"
+    assert "face_person_id" not in head, "schema.sql no longer matches the v10 patch"
+    assert "entities_kind" in head, "the v10 patch cut too much"
+    return head
+
+
+def _v10_database(tmp_path: Path) -> Path:
+    """A database at schema version 10, written by the real migrator."""
+    root = tmp_path / "v10"
+    (root / "migrations").mkdir(parents=True)
+    (root / "schema.sql").write_text(_v10_schema(), encoding="utf-8")
+    (root / "migrations" / "0001_initial.sql").write_text(
+        "-- include: schema.sql\n", encoding="utf-8"
+    )
+    # 0002 through 0010 are the real files: a v10 database is what they produce.
+    for name in MIGRATION_FILES:
+        if name.startswith("0001") or int(name[:4]) > 10:
+            continue
+        (root / "migrations" / name).write_text(
+            (MIGRATIONS_DIR / name).read_text(encoding="utf-8"), encoding="utf-8"
+        )
+
+    path = tmp_path / "hexapod.db"
+    conn = sqlite3.connect(str(path), isolation_level=None)
+    try:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.enable_load_extension(True)
+        sqlite_vec.load(conn)
+        conn.enable_load_extension(False)
+        assert apply_migrations(conn, now=utcnow(), directory=root / "migrations") == 10
+        for key, kind, label, confidence, source in V10_ENTITIES:
+            conn.execute(
+                "INSERT INTO entities (key, ts, updated_at, writer, kind, label, confidence, "
+                "source, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (key, utcnow(), utcnow(), "perception.room", kind, label, confidence,
+                 source, utcnow()),
+            )
+    finally:
+        conn.close()
+    assert [c[0] for c in _table_shape(path, "entities")][-1] == "source"
+    return path
+
+
+def test_migration_0011_up_on_a_v10_store_keeps_every_entity_row(tmp_path: Path) -> None:
+    """The rebuild is a rebuild: three rows in, three rows out, unchanged."""
+    path = _v10_database(tmp_path)
+    with Store.open(path) as store:
+        assert store.schema_version == SCHEMA_VERSION
+        rows = store.query("entities", order="id")
+        assert [r["key"] for r in rows] == [key for key, *_ in V10_ENTITIES]
+        assert [r["kind"] for r in rows] == [kind for _, kind, *_ in V10_ENTITIES]
+        assert [r["label"] for r in rows] == [label for _, _, label, *_ in V10_ENTITIES]
+        assert [r["confidence"] for r in rows] == [c for *_, c, _ in V10_ENTITIES]
+        assert [r["source"] for r in rows] == [s for *_, s in V10_ENTITIES]
+        # The new columns exist and are NULL on every carried row: nobody has
+        # been enrolled yet, which is exactly the state slice 1 left behind.
+        assert [r["face_person_id"] for r in rows] == [None, None, None]
+        assert [r["enrolled_by"] for r in rows] == [None, None, None]
+
+    assert _indexes_on(path, "entities") == [
+        ("entities_face_person", 0, ["face_person_id"]),
+        ("entities_kind", 0, ["kind"]),
+    ]
+    conn = sqlite3.connect(str(path))
+    try:
+        assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    finally:
+        conn.close()
+
+
+def test_migration_0011_a_fresh_database_and_a_migrated_one_are_the_same_shape(
+    tmp_path: Path,
+) -> None:
+    """`schema.sql`'s header, asserted: "a fresh database is created with the
+    new shape, and ... a new numbered migration brings an existing database to
+    the same shape".
+
+    Compared structurally and not as DDL text, because a rebuilt table comes
+    back from SQLite quoted, reindented and stripped of its comments -- `turns`
+    and `ledger` already do, from 0002 and 0005-0010 -- and none of that is a
+    difference in the database.
+    """
+    migrated = _v10_database(tmp_path)
+    with Store.open(migrated) as store:
+        assert store.schema_version == SCHEMA_VERSION
+    fresh = tmp_path / "fresh.db"
+    with Store.open(fresh) as store:
+        assert store.schema_version == SCHEMA_VERSION
+
+    for table in ("entities", "face_prototypes"):
+        assert _table_shape(fresh, table) == _table_shape(migrated, table), table
+        assert _indexes_on(fresh, table) == _indexes_on(migrated, table), table
+
+
+def test_migration_0011_face_prototypes_is_a_bank_of_twelve_slots_not_an_append_log(
+    store: Store,
+) -> None:
+    """The UNIQUE index is the constraint: an upsert of slot 3 lands on slot 3."""
+    vector = b"\x00" * 2048
+    other = b"\x01" * 2048
+    store.set(
+        "face_prototypes",
+        "anon:15b0c1#3",
+        {"person_key": "anon:15b0c1", "prototype_index": 3, "embedding": vector,
+         "bucket": "1,0,2", "quality": 0.72, "first_seen": utcnow(), "last_seen": utcnow()},
+        writer="perception.persons",
+    )
+    store.set(
+        "face_prototypes",
+        "anon:15b0c1#3",
+        {"person_key": "anon:15b0c1", "prototype_index": 3, "embedding": other,
+         "bucket": "2,0,2", "quality": 0.81, "last_seen": utcnow()},
+        writer="perception.persons",
+    )
+    rows = store.query("face_prototypes")
+    assert len(rows) == 1
+    assert rows[0]["embedding"] == other
+    assert rows[0]["bucket"] == "2,0,2"
+
+    # A second *key* claiming the same slot is the case the UNIQUE index is for.
+    with pytest.raises(sqlite3.IntegrityError):
+        store.set(
+            "face_prototypes",
+            "anon:15b0c1#3-again",
+            {"person_key": "anon:15b0c1", "prototype_index": 3, "embedding": vector},
+            writer="perception.persons",
+        )
+    assert _indexes_on(store.path, "face_prototypes") == [
+        ("face_prototypes_last_seen", 0, ["last_seen"]),
+        ("face_prototypes_person", 1, ["person_key", "prototype_index"]),
+    ]
+
+
+def test_migration_0011_a_write_of_a_slot_writes_the_whole_slot(store: Store) -> None:
+    """The trap the migration's header names, pinned here so task 32 Part A.2
+    meets it in a test and not on the robot.
+
+    `Store.set` is `INSERT ... ON CONFLICT(key) DO UPDATE` and SQLite checks
+    NOT NULL on the *insert* attempt, before the conflict resolves. So a partial
+    write to an existing slot raises rather than touching one column -- which is
+    not how `set` behaves on any other keyed table. Accepted: a prototype
+    without its vector is not a prototype, and the bank is saved whole slots at
+    a time by the 60 s consolidate pass.
+    """
+    whole = {"person_key": "anon:1", "prototype_index": 0, "embedding": b"\x00" * 2048,
+             "bucket": "0,0,0", "quality": 0.5, "first_seen": utcnow(), "last_seen": utcnow()}
+    store.set("face_prototypes", "anon:1#0", whole, writer="perception.persons")
+    with pytest.raises(sqlite3.IntegrityError) as excinfo:
+        store.set("face_prototypes", "anon:1#0", {"last_seen": utcnow()},
+                  writer="perception.persons")
+    assert "person_key" in str(excinfo.value)
+    # The row is untouched, and rewriting the whole slot is the way through.
+    assert store.get("face_prototypes", "anon:1#0")["quality"] == 0.5
+    store.set("face_prototypes", "anon:1#0", {**whole, "last_seen": "2026-09-12T06:00:00.000Z"},
+              writer="perception.persons")
+    assert store.get("face_prototypes", "anon:1#0")["last_seen"] == "2026-09-12T06:00:00.000Z"
+
+
+def test_migration_0011_there_is_no_delete_so_the_14_day_drop_has_no_api_yet(
+    store: Store,
+) -> None:
+    """Recorded, not worked around. `docs/rules/perception.md` section 5 drops a
+    person unseen for 14 days; the store's API is `get`, `set`, `append`,
+    `query` and the socket ACL refuses a fifth method rather than passing it
+    through (`brain/store/acl.py`). `face_prototypes_last_seen` makes finding
+    them cheap; who reaps them is task 32 Part A.2's decision to make.
+    """
+    from brain.store.server import METHODS
+
+    assert METHODS == ("get", "set", "append", "query")
+    assert not hasattr(store, "delete")
+    assert not any(name.startswith("delete") or name.startswith("remove")
+                   for name in dir(store) if not name.startswith("_"))
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        {"person_key": "p", "prototype_index": 12, "embedding": b"\x00" * 2048},
+        {"person_key": "p", "prototype_index": -1, "embedding": b"\x00" * 2048},
+        {"person_key": "p", "prototype_index": 0, "embedding": b"\x00" * (384 * 4)},
+        {"person_key": "p", "prototype_index": 0, "embedding": b""},
+        {"person_key": "p", "prototype_index": 0},           # no vector at all
+        {"prototype_index": 0, "embedding": b"\x00" * 2048},  # nobody's prototype
+    ],
+)
+def test_migration_0011_the_face_bank_checks_hold(store: Store, value: dict) -> None:
+    """`K = 12` and 512 float32 are CHECKs, so a 384-d text vector, a
+    thirteenth slot or a prototype belonging to nobody is an IntegrityError at
+    the insert and not a bad row that survives in the bank."""
+    with pytest.raises(sqlite3.IntegrityError):
+        store.set("face_prototypes", "p#x", value, writer="perception.persons")
+
+
+def test_migration_0011_enrolled_by_is_a_closed_set(store: Store) -> None:
+    store.set("entities", "id:ryan", {"kind": "person", "label": "Ryan",
+                                      "enrolled_by": "conversation"}, writer="brain.tools")
+    store.set("entities", "id:x", {"kind": "person", "enrolled_by": None}, writer="perception")
+    with pytest.raises(sqlite3.IntegrityError):
+        store.set("entities", "id:y", {"kind": "person", "enrolled_by": "guessed"},
+                  writer="brain.tools")
+
+
+def test_the_migrator_has_no_down_migration_and_this_repo_never_had_one(tmp_path: Path) -> None:
+    """Recorded because task 32's brief asks for "the migration up and down".
+
+    There is no down. `brain/store/migrate.py` is one direction: `discover`
+    reads `NNNN_name.sql`, `migrate` applies every file past `MAX(version)` and
+    records it, and the only other thing it does is *refuse* -- a database
+    newer than the build raises `SchemaVersionError` rather than being walked
+    back. No migration file carries a down section, and nothing in the package
+    names one. Rolling back is restoring the file, which is what
+    `docs/contracts/store.md`'s retention rule assumes.
+    """
+    import brain.store.migrate as migrate_module
+
+    names = {name for name in dir(migrate_module) if not name.startswith("_")}
+    assert not {n for n in names if "down" in n.lower() or "rollback" in n.lower()}
+    assert not {n for n in names if "revert" in n.lower() or "undo" in n.lower()}
+    for _version, _name, path in migrate_module.discover():
+        body = path.read_text(encoding="utf-8").lower()
+        assert "-- down" not in body, path.name
+        assert "downgrade" not in body, path.name
+
 
 # ------------------------------------------------------------- typed guards
 

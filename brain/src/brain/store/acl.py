@@ -35,7 +35,8 @@ secret from a process on the same box that can already see the camera.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from types import MappingProxyType
 from typing import Any
 
 from .errors import WriteRefused
@@ -63,6 +64,30 @@ class KeyRule:
     #: stored row -- requiring the column on every write is what makes the rule
     #: checkable at the boundary.
     kinds: frozenset[str] | None = None
+    #: When set, the write may name only these columns, whatever the row's kind.
+    #: `None` -- the shape every rule had before task 32 -- is "any column the
+    #: table has", and `Store._payload` is then the only check.
+    #:
+    #: An allow-list and not a deny-list, for the reason the `check` below
+    #: refuses an unknown method: a column added by a later migration is closed
+    #: until someone writes its rule. The cost is that a migration that widens
+    #: what perception legitimately writes must widen this set too, and a test
+    #: below holds the two together.
+    columns: frozenset[str] | None = None
+    #: Columns permitted only on a row of a particular `kind`, added to
+    #: `columns` for that kind alone. Task 32: perception may set
+    #: `entities.face_person_id` on a person and on nothing else -- a pid on a
+    #: `kind: object` row is either a bug or an attempt to give a chair a face.
+    #: Meaningless without `columns` (with no allow-list nothing is restricted).
+    kind_columns: Mapping[str, frozenset[str]] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
+
+    def allowed_columns(self, row_kind: str | None) -> frozenset[str] | None:
+        """The columns a write of this row kind may name, or None for any."""
+        if self.columns is None:
+            return None
+        return self.columns | self.kind_columns.get(row_kind or "", frozenset())
 
     def allows_key(self, key: str) -> bool:
         if self.any_key or key in self.exact:
@@ -99,7 +124,8 @@ class ClientAcl:
             if table not in self.append_tables:
                 raise WriteRefused(
                     f"{self.kind} may not append to {table!r}; "
-                    f"append is allowed on {', '.join(sorted(self.append_tables))}"
+                    f"append is allowed on "
+                    f"{', '.join(sorted(self.append_tables)) or 'nothing'}"
                 )
             return
         if method == "set":
@@ -115,13 +141,25 @@ class ClientAcl:
                     f"{self.kind} may not set {table}.{key!r}; "
                     f"allowed here: {rule.describe_keys()}"
                 )
-            if rule.kinds is not None:
-                value = args.get("value")
-                row_kind = (value or {}).get("kind") if isinstance(value, Mapping) else None
-                if row_kind not in rule.kinds:
+            value = args.get("value")
+            row_kind = (value or {}).get("kind") if isinstance(value, Mapping) else None
+            if rule.kinds is not None and row_kind not in rule.kinds:
+                raise WriteRefused(
+                    f"{self.kind} may not set {table}.{key!r} of kind {row_kind!r}; "
+                    f"allowed kinds: {', '.join(sorted(rule.kinds))}"
+                )
+            allowed = rule.allowed_columns(row_kind)
+            if allowed is not None:
+                named = set(value) if isinstance(value, Mapping) else set()
+                refused = sorted(named - allowed)
+                if refused:
+                    # The kind is only named when the rule gates on it; a table
+                    # with no `kind` column would otherwise be refused "on a row
+                    # of kind None", which reads like a missing value.
+                    where = f" on a row of kind {row_kind!r}" if rule.kinds else ""
                     raise WriteRefused(
-                        f"{self.kind} may not set {table}.{key!r} of kind {row_kind!r}; "
-                        f"allowed kinds: {', '.join(sorted(rule.kinds))}"
+                        f"{self.kind} may not set {table}.{', '.join(refused)}{where}; "
+                        f"allowed here: {', '.join(sorted(allowed))}"
                     )
             return
         raise WriteRefused(f"{self.kind} may not call {method!r} over the socket")
@@ -148,13 +186,86 @@ class ClientAcl:
 #: the contract's socket conformance test writes one; contract rule 6 ("written
 #: only by the brain's recall module") still stands as the rule about who
 #: *should*, and this is only the ceiling.
+#: The columns `perception/room.py` actually writes on an `entities` row
+#: (`entity_rows`, `_departed_rows`), plus `kind`, which the `kinds` gate
+#: requires on every write. `x`/`y`/`z` are never written today (the identity
+#: frame has no pose) and are in the ceiling anyway, because a pose is
+#: perception's to write the day the map frame carries one.
+_ENTITY_COLUMNS = frozenset(
+    {"kind", "label", "x", "y", "z", "yaw", "frame", "last_seen", "confidence", "source"}
+)
+
+#: Migration 0011's columns on `face_prototypes`. `key`, `ts`, `updated_at`,
+#: `writer` and `id` are the store's to write and `Store._payload` already
+#: refuses them from a caller.
+_FACE_PROTOTYPE_COLUMNS = frozenset(
+    {"person_key", "prototype_index", "embedding", "bucket", "quality",
+     "first_seen", "last_seen"}
+)
+
 PERCEPTION = ClientAcl(
     kind="perception",
     set_rules={
         "state": KeyRule(exact=frozenset({"room_now"}), prefixes=("perception.",)),
-        "entities": KeyRule(any_key=True, kinds=frozenset({"person", "object"})),
+        "entities": KeyRule(
+            any_key=True,
+            kinds=frozenset({"person", "object"}),
+            columns=_ENTITY_COLUMNS,
+            # Task 32 Part A.1: the pid, on a person and on nothing else.
+            # `enrolled_by` is deliberately absent from both sets -- see
+            # `ENROLMENT`.
+            kind_columns=MappingProxyType({"person": frozenset({"face_person_id"})}),
+        ),
+        "face_prototypes": KeyRule(any_key=True, columns=_FACE_PROTOTYPE_COLUMNS),
     },
     append_tables=frozenset({"ledger", "embeddings"}),
 )
 
-__all__ = ["PERCEPTION", "READ_METHODS", "ClientAcl", "KeyRule", "WriteRefused"]
+
+#: The second kind (task 32 Part A.1): whoever puts a **name** on a person.
+#:
+#: | table | may set | may append |
+#: |---|---|---|
+#: | `entities` | any key, `kind` person, columns `kind`, `label`, `enrolled_by` | -- |
+#: | everything else | no | no |
+#:
+#: Why it is a separate kind and not three more columns on `PERCEPTION`: the
+#: whole point of `enrolled_by` is that it records a *decision a person made*
+#: -- the model asked a name and heard an answer (`conversation`), or someone
+#: typed it into the console (`console`). A camera cannot make that decision, so
+#: the process that holds the camera must not be able to write the column that
+#: claims it did. Perception proposes the face; naming it is someone else's act.
+#:
+#: **What this does and does not enforce today.** The ACL is checked at the
+#: socket and nowhere else (`server.py`, and the module header above): the
+#: brain's own in-process writes are deliberately unpoliced, and task 32 Part
+#: B's `enrol_face` tool runs in the brain. So this literal is the ceiling that
+#: tool is held to, not a wall around it, and Part B holds itself to it by
+#: calling `ENROLMENT.check("set", {...})` before its write -- the same call the
+#: server makes, from the one place that knows the write is an enrolment. If the
+#: tool ever moves out of the brain (a console daemon, Phase 7), `StoreServer`
+#: takes `acl=ENROLMENT` on that socket and nothing else changes.
+#:
+#: It may not append to `ledger`: the enrolment row belongs to the brain's own
+#: accounting, written in-process with `source: gateway`, and an append ceiling
+#: here would be a licence nothing needs.
+ENROLMENT = ClientAcl(
+    kind="enrolment",
+    set_rules={
+        "entities": KeyRule(
+            any_key=True,
+            kinds=frozenset({"person"}),
+            columns=frozenset({"kind", "label", "enrolled_by"}),
+        ),
+    },
+    append_tables=frozenset(),
+)
+
+__all__ = [
+    "ENROLMENT",
+    "PERCEPTION",
+    "READ_METHODS",
+    "ClientAcl",
+    "KeyRule",
+    "WriteRefused",
+]

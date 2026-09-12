@@ -23,7 +23,7 @@ Layout:
 * `views/`          SQL views, the only place a join lives
 """
 
-from .acl import PERCEPTION, ClientAcl, KeyRule
+from .acl import ENROLMENT, PERCEPTION, ClientAcl, KeyRule
 from .boundary import BOUNDARY_HOUR, boundary_at, default_session_id, next_boundary, service_day
 from .errors import (
     ColumnError,
@@ -52,6 +52,7 @@ __all__ = [
     "BOUNDARY_HOUR",
     "DEFAULT_SOCKET_PATH",
     "EMBEDDING_DIM",
+    "ENROLMENT",
     "KEYED_TABLES",
     "MIGRATIONS_DIR",
     "PERCEPTION",

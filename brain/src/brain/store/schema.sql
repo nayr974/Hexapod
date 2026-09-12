@@ -230,10 +230,69 @@ CREATE TABLE IF NOT EXISTS entities (
     frame      TEXT,
     last_seen  TEXT,
     confidence REAL,
-    source     TEXT CHECK (source IS NULL OR source IN ('head', 'body', 'fused'))
+    source     TEXT CHECK (source IS NULL OR source IN ('head', 'body', 'fused')),
+    -- Migration 0011: who this is, to perception and to whoever named them.
+    -- `face_person_id` is perception's own pid (rules 5); it is not the key,
+    -- because the key is `id:<name>` once the person is named and `anon:<pid>`
+    -- only while they are a stranger. `enrolled_by` says which path put the
+    -- label on the row -- task 32 Part B's tool (`conversation`), Phase 7's
+    -- console view (`console`) -- and is NULL for a person nobody named.
+    face_person_id TEXT,
+    enrolled_by    TEXT CHECK (enrolled_by IS NULL OR enrolled_by IN
+                       ('conversation', 'console'))
 );
 
 CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);
+-- Migration 0011: pid -> the row that carries the name, for the enrolment tool.
+-- Not UNIQUE: rules 5 rekeys a person from `anon:<pid>` to `id:<name>` when they
+-- are named and the old row is not deleted, so one pid legitimately names two
+-- rows across the enrolment seam.
+CREATE INDEX IF NOT EXISTS entities_face_person ON entities (face_person_id);
+
+-- Replaces `state/persons.json` (docs/rules/perception.md section 13): the
+-- anonymous ledger's face bank, one row per prototype. Section 5 fixes the
+-- shape -- `K = 12` prototypes per person, one per (brightness, yaw, roll)
+-- bucket, the most redundant replaced when full, consolidated every 60 s and
+-- dropped after 14 days unseen -- so this is a fixed bank of twelve slots and
+-- not an append log, which is what the UNIQUE index below says.
+--
+-- `embeddings` is not where these go: it is a vec0 FLOAT[384] index of
+-- bge-small *text* vectors written by the brain's recall module (contract rule
+-- 6), and a face is 512-d AdaFace. Migration 0011 and its header carry the rest
+-- of the reasoning, including why there is no FOREIGN KEY on `person_key`.
+--
+-- The three NOT NULLs mean **a write of a slot writes the whole slot**:
+-- `Store.set` is INSERT ... ON CONFLICT and SQLite checks NOT NULL on the
+-- insert attempt, before the conflict resolves, so a partial update that omits
+-- `person_key` raises IntegrityError instead of touching one column. A
+-- prototype without its vector is not a prototype; the bank is saved whole
+-- slots at a time.
+CREATE TABLE IF NOT EXISTS face_prototypes (
+    id              INTEGER PRIMARY KEY,
+    key             TEXT NOT NULL UNIQUE,   -- "<person entity key>#<index>"
+    ts              TEXT NOT NULL,
+    updated_at      TEXT NOT NULL,
+    writer          TEXT NOT NULL,
+    person_key      TEXT NOT NULL,          -- `entities.key` of the person row
+    prototype_index INTEGER NOT NULL CHECK (prototype_index BETWEEN 0 AND 11),
+    -- 512 float32, little-endian: 2048 bytes. The store does not serialize this
+    -- column (`_VECTOR_COLUMN` is `embeddings` alone); the caller sends the
+    -- bytes and the CHECK keeps a 384-d text vector out of the bank.
+    embedding       BLOB NOT NULL CHECK (length(embedding) = 2048),
+    bucket          TEXT,                   -- "<bri>,<yaw>,<roll>", rules 5
+    quality         REAL,                   -- the crop gate's score, unscaled
+    first_seen      TEXT,
+    last_seen       TEXT
+);
+
+-- Both a constraint and the only read index: an upsert of slot 3 must land on
+-- slot 3, and a leading-column lookup on `person_key` is the tick-start load and
+-- the 60 s consolidate pass.
+CREATE UNIQUE INDEX IF NOT EXISTS face_prototypes_person
+    ON face_prototypes (person_key, prototype_index);
+-- "drop after 14 days unseen" is a range scan on the one column that moves.
+CREATE INDEX IF NOT EXISTS face_prototypes_last_seen
+    ON face_prototypes (last_seen);
 
 -- ------------------------------------------------------------- search indexes
 

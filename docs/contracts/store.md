@@ -32,7 +32,7 @@ class Store:
 ```
 
 - `get`, `set` are for keyed tables (`state`, `knobs`, `speaker_bindings`,
-  `entities`, `jobs`).
+  `entities`, `jobs`, `face_prototypes`).
 - `append` is for append-only tables (`turns`, `runs`, `tool_calls`,
   `ledger`, `embeddings`) and returns the row id.
 - `set_speech_outcome(turn_id, *, outcome, spoken_ms=None, chunks=None, writer)`
@@ -77,20 +77,25 @@ planned client.
 | `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route`, `rituals`, `episodic`, `people`, `intentions`, `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- the five before `console` from migration `0005`, `console` from `0006`, the next four from `0007`, the last ten from `0008`, see below), `json` | every JSONL ledger |
 | `embeddings` | append (sqlite-vec virtual table) | | `text`, `source_table`, `source_id`, `embedding` (bge-small, 384 floats) | qmd |
 | `knobs` | keyed | knob name | `type` (`int`, `float`, `bool`, `str`, `enum`), `value`, `min`, `max`, `choices` (json), `description`, `restart_required` | `reachyd.env` tunables and the three prefs files |
-| `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`) | `ROOM.md` entries, `room_now.json` |
+| `entities` | keyed | entity id | `kind` (`person`, `object`, `place`), `label`, `pose` (map-frame `x`, `y`, `z`, `yaw`, `frame`), `last_seen`, `confidence`, `source` (`head`, `body`, `fused`), `face_person_id` (perception's pid, kind person, migration `0011`), `enrolled_by` (`conversation`, `console`, or null, migration `0011`) | `ROOM.md` entries, `room_now.json` |
+| `face_prototypes` | keyed | `"<person entity key>#<index>"` | `person_key` (the `entities.key` of the person), `prototype_index` (0-11), `embedding` (512 float32 little-endian, 2048 bytes, AdaFace), `bucket` (`"<bri>,<yaw>,<roll>"`), `quality`, `first_seen`, `last_seen` | `state/persons.json` |
 
 Schema is in `brain/store/schema.sql`, one `CREATE TABLE IF NOT EXISTS` per
 table, and a `schema_version` row in `state`. Migrations are numbered SQL
 files applied at start; the brain refuses to start on a version it does not
 know.
 
-**Numbering: the next migration is `0008` or higher.** `migrate.py` skips
-every migration whose version is at or below `MAX(version)` in
-`schema_migrations`, and task 11 Part C took **`0004_recall.sql`** while
-leaving `0003` unused; task 12 took **`0005_ledger_sources.sql`**, task 13
-Part A took **`0006_ledger_console.sql`**, task 14 Part A took
-**`0007_ledger_mind_sources.sql`** and task 18 Part B took
-**`0008_ledger_faculty_sources.sql`**, so the next migration is `0009`. The live
+**Numbering: the next migration is `0012`.** `migrate.py` skips every
+migration whose version is at or below `MAX(version)` in `schema_migrations`,
+and task 11 Part C took **`0004_recall.sql`** while leaving `0003` unused; task
+12 took **`0005_ledger_sources.sql`**, task 13 Part A took
+**`0006_ledger_console.sql`**, task 14 Part A took
+**`0007_ledger_mind_sources.sql`**, task 18 Part B took
+**`0008_ledger_faculty_sources.sql`**, task 20 Part A took
+**`0009_speech_outcome.sql`** and task 20 Part B -- "the wiring task 18 left
+owed" -- took **`0010_source_proposal_run.sql`** (both applied to the live store
+on 2026-09-07 at 14:37:30.385Z), and task 32 Part A.1 takes
+**`0011_face_prototypes.sql`**, so the next migration is `0012`. The live
 store at `~/.local/share/hexapod/hexapod.db` was migrated 2 → 4 on 2026-09-06
 at 12:59:22.424Z, so a `0003_*.sql` written from now on would run on every
 fresh database and **never** on that one.
@@ -176,6 +181,46 @@ configuration and not a memory; `0005`'s four mind sources are 6.4's call to
 make when it writes its first row, and `0007`'s four (`taste`, `rhythm`,
 `intent`, `route`) are excluded for `console`'s reason -- they are the mind
 reasoning about itself, not something a person did.
+
+### `face_prototypes` and the two `entities` face columns (task 32 Part A.1, migration `0011`)
+
+Slice 1 ran identity anonymous because the store had nowhere to keep a face:
+`entities` had no embedding column and `embeddings` is a vec0 FLOAT[384] index
+of bge-small **text** vectors written by the brain's recall module (rule 6),
+which cannot hold a 512-d AdaFace vector. The robot greeted Ryan, he said "I'm
+Ryan", and it asked again on every turn. Migration `0011` is where the answer
+lives.
+
+**`face_prototypes`** is the anonymous ledger's bank -- what
+`state/persons.json` held in the old service (`docs/rules/perception.md`
+section 13) -- loaded at tick start, written on the 60 s consolidate pass and at
+stop. Section 5 fixes its shape: learn a prototype at cosine `>= 0.6`, `K = 12`
+per person, one per (brightness, yaw, roll) bucket, replace the most redundant
+when full, drop a person unseen for 14 days.
+
+| column | value |
+|---|---|
+| `key` | `"<person entity key>#<index>"`. The key is derived and the constraint is the UNIQUE index on (`person_key`, `prototype_index`): **the bank is twelve slots, not an append log**, so an upsert of slot 3 lands on slot 3. |
+| `person_key` | the `entities.key` of the person row. There is no FOREIGN KEY: perception writes the prototype and the person row as separate socket calls, and a FK would turn "the entity write has not landed yet" into an opaque `IntegrityError` mid-tick. |
+| `prototype_index` | 0 to 11, CHECK-constrained. |
+| `embedding` | 512 float32, little-endian: 2048 bytes, CHECK-constrained on length. The store does **not** serialize this column -- `embeddings` is the only vector column it owns, and that path is 384-d -- so the caller sends the bytes, which the socket carries as `{"$b64": ...}`. |
+| `bucket` | the (brightness, yaw, roll) triple as `"<bri>,<yaw>,<roll>"`. |
+| `quality` | the crop gate's score for the crop this prototype came from. **No scale is frozen yet** and the column carries no CHECK; task 32 Part B fixes it, and a CHECK on the wrong range costs another table rebuild. |
+| `first_seen`, `last_seen` | UTC ISO 8601 with milliseconds, like every other stamp. `last_seen` is indexed: "drop after 14 days unseen" is a range scan every 60 s. |
+
+**`entities.face_person_id`** is perception's own pid for the person. It is not
+the key: `docs/rules/perception.md` section 5 keys a person `id:<name>` once
+they are named and `anon:<pid>` only while they are a stranger, which is exactly
+the rename enrolment causes. Its index is deliberately **not** unique -- the
+`anon:` row is not deleted at the seam, so one pid legitimately names two rows
+until the consolidate pass reaps one.
+
+**`entities.enrolled_by`** is `conversation` (task 32 Part B's `enrol_face`
+tool), `console` (Phase 7's enrolment view), or NULL for a person nobody named.
+It is a column and not a ledger row because the question it answers -- who
+decided this label -- is asked of the row every time the row is rendered, and a
+mis-heard name ("Rich" for "Reachy" on 2026-09-11) is a thing you want the
+provenance of at a glance.
 
 ### The perception wake rows, and the brain's wake consumer (task 31 Part B.6)
 
@@ -636,16 +681,37 @@ from those rows if the row is absent or from another day.
    path it does not own, and before B.6 it carried no check at all -- a client
    could `set` `state.mind.proposal.ritual` and the robot spoke that text
    within about ten seconds (`docs/results/31-head-perception-slice-1.md`
-   B.3.9). The rule table is (table, key-prefix) per client kind, and
-   `perception` is the only kind:
+   B.3.9). The rule table is (table, key-prefix, and since task 32 Part A.1
+   column) per client kind. `perception` is the only kind on the socket:
 
    | table | may `set` | may `append` |
    |---|---|---|
    | `state` | `room_now`, `perception.*` | -- |
-   | `entities` | any key, with `kind` named on the write and one of `person`, `object` | -- |
+   | `entities` | any key, with `kind` named on the write and one of `person`, `object`; columns `kind`, `label`, `x`, `y`, `z`, `yaw`, `frame`, `last_seen`, `confidence`, `source`, and `face_person_id` **on a person only** | -- |
+   | `face_prototypes` | any key; columns `person_key`, `prototype_index`, `embedding`, `bucket`, `quality`, `first_seen`, `last_seen` | -- |
    | `ledger` | -- | yes |
    | `embeddings` | -- | yes |
    | everything else, `state.mind.*` included | no | no |
+
+   The column list is an allow-list, so a column a later migration adds is
+   closed until someone widens the rule. **`entities.enrolled_by` is not on it**
+   and perception can never write it: the column records a decision a *person*
+   made -- the model asked a name and heard an answer, or someone typed it into
+   the console -- and the process holding the camera must not be able to claim
+   it made that decision. That write belongs to the second kind:
+
+   | kind | table | may `set` | may `append` |
+   |---|---|---|---|
+   | `enrolment` | `entities` | any key, `kind` person, columns `kind`, `label`, `enrolled_by` | -- |
+   | `enrolment` | everything else | no | no |
+
+   `enrolment` is `acl.ENROLMENT`. Task 32 Part B's `enrol_face` tool runs
+   **inside** the brain, and the brain's in-process writes are not routed
+   through this module (see the first paragraph of this rule), so that literal
+   is the ceiling the tool holds *itself* to -- it calls `ENROLMENT.check`
+   before its write -- rather than a wall the socket puts around it. If enrolment
+   ever moves to its own process, `StoreServer(acl=ENROLMENT)` on that socket is
+   the whole change.
 
    `get` and `query` are not restricted. A refused write is **refused and
    logged** -- one WARNING naming the method, the table, the key and the
@@ -673,3 +739,18 @@ it on a synthetic corpus of 50,000 rows.
   locking_mode` and by inspecting `/proc`).
 - Recall query over 50,000 synthetic embeddings plus FTS5 returns in under
   0.4 s on the GX10 (recorded, not asserted, on the Windows side).
+- Migration `0011` up on a version-10 fixture store keeps every `entities`
+  row; a fresh database and a migrated one have the same columns and the same
+  indexes on `entities` and `face_prototypes` (compared structurally, not as
+  DDL text: a rebuilt table comes back from SQLite quoted, reindented and
+  stripped of its comments). **There is no down-migration in this repo** --
+  `brain/store/migrate.py` applies forward and otherwise only refuses -- and a
+  test records that rather than leaving it to be discovered.
+- The face bank's constraints: an upsert of slot 3 lands on slot 3, a
+  thirteenth slot, a 384-d vector and a prototype belonging to nobody are all
+  `IntegrityError`, a write of a slot writes the **whole** slot, and
+  `enrolled_by` is a closed set.
+
+  The 14-day drop has **no API**: there is no `delete` among the four methods
+  and the socket ACL refuses a fifth rather than passing it through. The index
+  makes finding the rows cheap; who reaps them is task 32 Part A.2's to decide.
