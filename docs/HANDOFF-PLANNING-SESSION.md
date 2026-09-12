@@ -24,8 +24,15 @@ names promise (`bearing_conf` is persistence, not a detector score;
 source without head pose. `PERCEPTION_COMMANDED_YAW_SIGN` defaults to
 -1.0 as the old service used and flips a mirrored head without code.
 Four commits held locally behind the D.2 writer. Part B.1, the Pi
-switch, proceeds at the planning session's discretion once they push;
-the tracking judgement waits for Ryan.
+switch, was held a second time (23:16Z): the routes were on disk and
+not in the running brain (PID 3052959 from 19:02Z answered 404 on
+object_bearing), so the switch would have delivered the silent failure
+the deferral prevented. Decision: restart the brain on Part A alone now
+(announced, Ryan away), verify all three routes answer 200 on the
+running brain before the Pi's config is touched, then B.1; D.2 takes
+its own restart. The B.2 question for Ryan is two-part: does the head
+turn the wrong way (flip `PERCEPTION_COMMANDED_YAW_SIGN`), does it
+track worse (the fallback).
 
 ## 22:45Z: two speakers separate; diarization-on is gx10-2's resting state
 
