@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 Parts A to C built (2026-09-12 07:14Z); the brain restarting onto migration 0011
+
+Ryan at 05:20Z: "did we stop?" (standing the workers down was my
+call; he decides when the build pauses). Task 32 A to C committed
+(be87219, 6d88035, da9ea0a, 055ccd9), suite green; one restart applying
+migration 0011 (`entities` rebuilt with `face_person_id` and
+`enrolled_by`, `face_prototypes` created), with a `.backup` of the
+live store first (`~/bench-archive/32/hexapod-pre-0011.db`, sha256
+recorded) because the repo has no down-migration. Four things the
+brief had wrong, found by building: the migration number (0009 taken;
+`store.md`'s "next migration" line was stale, now fixed); "the tool
+asks perception over the socket" when perception has no socket (rules
+14 removed it); the wake string is `arrival:Ryan` with the label
+verbatim; rules 12 gives a 1.5 s threshold and no confidence, so the
+binder's confidence is a convention. Two defects that would have made
+the feature silently useless: the room heartbeat overwrote the enrolled
+name with NULL within 5 s, and the gallery was read once per process,
+so a name took effect at the next restart; now within the session,
+under 60 s. Lessons for brief writing: verify a contract's "next"
+pointers against the tree, name the transport that exists, quote
+strings as the code uses them, and say when a number is a convention.
+D.2 (the live enrolment check) waits for Ryan's window; task 31 Part D
+next meanwhile.
+
 ## State at rest, 2026-09-12 05:10Z: task 31 Part C recorded; perception stays on gx10-1
 
 9664fae. C.2 over matched 62 s windows, three runs a cell: first chunk
