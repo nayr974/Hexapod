@@ -70,9 +70,27 @@ writes NULL on every drive=1 socket.
 1. gx10-2, read-only: how the STT service exposes diarization on the
    realtime path (the request field, the response field, its cost in
    first-token time on its own box), with the lines.
-2. gx10-1: the gateway asks for it, carries the speaker id and epoch on
-   the `final` frame, writes `turns.speaker` and `speaker_epoch`, and
-   the drive=1 stop is fixed; the speaker binder (task 32 Part C) then
+   Read (results 34, 3ae1c62): `speaker_diarization: true` in
+   `session.update`, which is rejected once audio has started, so it
+   is set at session open and at every rotation; `word_timestamps:
+   true` is also required or the tags have nowhere to go; the id is
+   `words[i].speaker` on the completed transcription event, with no
+   transcript-level speaker, no epoch and no change signal (the engine
+   renumbers from zero on reconnect and says nothing, so
+   `speaker_epoch` stays the gateway's own mint, rules 216); no
+   diarizer was loaded on the service. Authorised 2026-09-12 22:25Z
+   under Ryan's standing word: gx10-2 pulls
+   `diar_streaming_sortformer_4spk-v2`, adds `--diar-model` to the STT
+   unit with the way back recorded, proves the preconditions, restarts
+   the unit once announced (readiness by a real transcription), and
+   measures the STT's own first-token time with and without, three
+   runs on one clip, with the service's GPU memory before and after.
+2. gx10-1: the gateway asks for it at every session open and
+   rotation, reduces the per-word tags to one turn speaker (majority by
+   word count; a turn whose words split across speakers is recorded as
+   split and bound to nobody), carries the speaker id and the
+   gateway's epoch on the `final` frame, writes `turns.speaker` and
+   `speaker_epoch`, and the drive=1 stop is fixed; the speaker binder (task 32 Part C) then
    binds the speaking voice to the one face in frame and
    `speaker_bindings` gains its first row; the enrolment extraction
    uses the binding when present. Measured: STT first-token time with

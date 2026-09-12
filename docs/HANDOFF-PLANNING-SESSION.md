@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:25Z: task 34 D.1 read; the diarizer load on gx10-2 authorised
+
+gx10-2 (3ae1c62): the STT takes `speaker_diarization` in
+`session.update` before the first frame (rejected once audio starts),
+needs `word_timestamps` too, tags per word with no transcript-level
+speaker, no epoch and no change signal (the gateway's `speaker_epoch`
+is its own mint and stays so); no diarizer is loaded on the running
+service and the cost is nowhere on record (task 04 named the feature
+three times and timed it never). Authorised under Ryan's standing word:
+gx10-2 pulls the sortformer diarizer, adds `--diar-model`, one announced
+STT restart with preconditions proved first, then measures the
+service's own first-token cost with and against without, and GPU
+memory before and after, on a box that already saturates 58 % of the
+time the robot speaks. gx10-1's D.2 reduces per-word tags to a turn
+speaker and waits for that.
+
 ## Task 34 briefed (2026-09-12 22:20Z): the reverse channel, the Pi switch, one row per person, the speaker tag
 
 `docs/tasks/34-reverse-channel-and-the-speaker.md` (02fab9e): Part A
