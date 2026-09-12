@@ -58,10 +58,12 @@ Read-only, proxied over the perception socket:
 
 | path | returns |
 |---|---|
-| `GET /api/perception/frame?source=head|body` | the latest JPEG with detections drawn, and its timestamp |
-| `GET /api/perception/room` | the room snapshot: entities in the map frame with confidence and last seen |
-| `GET /api/perception/gallery?person=` | enrolled face gallery thumbnails |
-| `POST /api/perception/enroll` | multipart image plus name; forwards to perception; returns the entity id |
+| `GET /api/perception/frame?source=head` | *(task 33 Part C.3, built)* the head camera's last frame as a JPEG thumbnail. `Content-Type: image/jpeg`, the bytes as perception wrote them, with `X-Frame-Age-S`, `X-Frame-Size` (`WxH`, measured from the JPEG's own SOF segment) and `X-Frame-Bound`. **No larger than the faces feed's frame size**: the served image's pixel dimensions are compared against `frame{w,h}` from `GET /api/perception/faces.json` and an image over that bound answers 503 rather than being served, so the bound is checked by the reader and not only promised by the writer. `?source=body` answers 503 (there is one camera, on the head link). Written by `perception/frame_snapshot.py`, which **ships off** -- `PERCEPTION_FRAME_SNAPSHOT=1` attaches it -- so the ordinary answer on a box that has not enabled it is 503 naming that variable. Refused past 30 s old (`FRAME_STALE_S`), for `faces.json`'s reason one step out: a page captioned "the camera's last frame" showing an hour-old picture while perception is dead is a false claim about the room |
+| `GET /api/perception/room?hours=` | *(task 33 Part C.1, built)* **the room now**, read-only over the store: `room_now` (the live snapshot's counts, names and stamps), `people[]` (each with `display` -- the label, `"probably <name>"` for a live provisional, or `"not yet introduced"` -- plus `attentive`, `last_seen`, `last_seen_age_s`, `bearing_rad`/`bearing_deg`, `in_view`, `on_roster`, `enrolled_by` and `prototypes`), `objects[]` with bearings, `camera` (health with the dark/frozen/transport counts, the fault episodes and the last self-heal), `events[]` and `provisional`. `hours` (default 24, 1..336) is the window the camera counts are taken over |
+| `GET /api/perception/person?key=&hours=` | *(task 33 Part C.1, built)* **one person's page**: `bank` (12 slots, how many are banked, each slot's `prototype_index`, `bucket`, `quality`, `first_seen`, `last_seen` -- **never the `embedding`**, which is a 2048-byte float32 vector and not a picture), `enrolled_by`, `first_seen`, `last_seen`, `wakes` (`raised`, `delivered`, `enrolment`, with `delivered_count` and `spoke_count`) and `also_keyed` (the other entity row for the same person, which enrolment's rekey creates and does not delete). A key the store has never seen is **200 with `exists: false`**, not 404. With no `key` the route returns the index (`view: "people"`) the page is reached from |
+| `GET /api/perception/faults?hours=` | *(task 33 Part C.1, built)* **the perception fault line** over the last day: one bucket per hour of `dark`, `frozen` and `transport` reports, the `episodes` behind them (a fault is re-reported every 10 s while it stands, so the episode count is the number a human means), the `recoveries` and the `self_heals`. `hours` defaults to 24 and is bounded 1..336; out of range is 422, not a silent clamp. **`transport` is the page's word for the state the store calls `error`** (`ingest_head.CAMERA_ERROR`); every response carries `fault_states`, the map between them |
+| `GET /api/perception/gallery?person=` | enrolled face gallery thumbnails. **Still 503** after task 33 Part C: there is no face crop anywhere -- `face_prototypes.embedding` is a vector, the aligned tile lives for one tick, and no table has a column for an image. Persisting face images of the people in a home is a decision about a camera in a house, not a console view, and task 33 puts enrolment views beyond the person page in Phase 7. `GET /api/perception/person` carries "prototypes banked" as the bank's shape instead |
+| `POST /api/perception/enroll` | multipart image plus name; forwards to perception; returns the entity id. **Still 503** after task 33 Part C: Part C is read-only, the brain cannot call perception at all (the only socket runs the other way), and console enrolment is `entities.enrolled_by = 'console'`, which is Phase 7. The path that works is the conversation's (`enrolled_by = 'conversation'`, task 32 Part B) |
 | `GET /api/perception/faces.json` | *(task 31 Part B.5, added)* the faces document the robot's `WideFaceClient` polls at 4 Hz: `ts` (epoch seconds), `camera` (`new`\|`unchanged`\|`error`), `frame{w,h}` of the decoded frame, and `faces[{track_id, status, label, pid, attentive, bbox[x,y,w,h] px, landmarks 5x[x,y] px}]`. Those fields exactly, because the deployed client parses them; written by perception every tick and served verbatim. A document older than 1.5 s (the Pi's own staleness window) answers 503 rather than being served, so the client's snapshot ages and its callers fall back to on-robot detection. **Under the token rule like every other route**: this retires the `faces.json` grace path the old debug server carried "until its next deploy" |
 
 ## Event stream
@@ -206,6 +208,23 @@ SSE event. The store holds the same truth as `state.integration.<name>`
   generated schema for every route is an untyped object and the route-list
   test above is the whole of what it can prove -- so the row's fields are
   asserted against a real response, beside the sentence in this file.
+- *(task 33 Part C)* Each perception view renders **on an empty store** and on
+  a fixture store carrying task 32's enrolment (a labelled person, twelve
+  banked prototypes, `enrolled_by: conversation`) and task 31's objects, and
+  every one requires the token. The same argument the mind views were given:
+  a page that 500s on an empty store is worse than useless, because the first
+  thing anyone does is open it on a box that has not run a tick yet.
+- *(task 33 Part C)* **No response of `GET /api/perception/person` contains an
+  embedding**, by key or by value: the payload is walked and asserted to hold
+  no `bytes` and no key named `embedding`. `perception_views.PROTOTYPE_FIELDS`
+  is the allow-list that makes it true, so a column added to
+  `face_prototypes` by a later migration cannot arrive in a response by
+  default.
+- *(task 33 Part C.3)* `GET /api/perception/frame` refuses an image whose SOF
+  says it is larger than the faces feed's `frame{w,h}`, refuses one that is
+  not a JPEG, and refuses one older than `FRAME_STALE_S` -- each asserted
+  against a real file, because a bound only the writer checks is a bound
+  nobody checks.
 
 ## Differences recorded by task 13 Part A
 
@@ -265,3 +284,62 @@ the alternative is shipping thirty days of ledger rows to draw thirty points.
 Each response carries a **`missing`** list naming any section that could not be
 read. A view that loses one source shows the others and says so: a console page
 is not worth a 500, and a blank section must never be mistaken for a quiet day.
+
+## The perception views (task 33 Part C)
+
+The four routes above are Phase 4's own list item -- `REWRITE-PLAN.md` section
+7, "the console's perception views" -- and they are the read half of what tasks
+31 and 32 built to write.
+
+All four are **read-only over the store** and read only what the store already
+holds: `state.room_now`, `state.enrolment.provisional`, `entities`,
+`face_prototypes` and the `ledger` as they are. No migration, no new writer, no
+call into perception. Each does its aggregation on the brain, for the reason
+task 23's views do: the room page is a join over four tables and a browser
+should be given the table, not the tables.
+
+**Nothing here calls perception, because nothing can.** The store's unix socket
+runs one way -- perception writes into the brain's store server -- and the
+brain has no client for the other direction and no camera client of its own.
+That is why `GET /api/perception/frame` reads a *file* perception wrote
+(`$XDG_RUNTIME_DIR/hexapod/frame.jpg`, `PERCEPTION_FRAME_PATH` in both env
+files) rather than proxying anything, exactly as `faces.json` does, and why
+`enroll` cannot be "forwarded to perception" as the table's original sentence
+imagined.
+
+Each response carries a **`missing`** list, task 23's rule unchanged: a view
+that loses one source shows the others and says so.
+
+### Differences recorded by task 33 Part C
+
+1. **`GET /api/perception/frame` does not draw the detections on the frame.**
+   The table's original sentence said "the latest JPEG with detections drawn".
+   Drawing them means an imaging library in the brain's venv and a second copy
+   of where the tracker thinks the boxes are. The boxes are already served, in
+   pixels of this same decoded frame, by `GET /api/perception/faces.json`; the
+   console overlays them on the thumbnail itself, so the geometry has one
+   source and not two.
+2. **`?source=body` answers 503.** There is one camera, on the head link, and
+   `ingest_head` pulls one URL. A body source is a second ingest, not a second
+   route.
+3. **The person page is a query parameter, not a path segment.** Entity keys
+   are `id:<name>` and `anon:<pid>` (rules 5); `?key=` keeps the colon out of
+   the path and lets the same route serve the index it is reached from.
+4. **A person key the store has never seen is 200, not 404.** "I have never
+   seen this person" is an answer to the page's question. A 404 would put an
+   error box where the honest empty page belongs, which is the state an empty
+   store is in for every key.
+5. **`transport` is the page's word for `error`.** The brief and this file say
+   "dark, frozen, transport"; `camera_fault.state` carries
+   `ingest_head.CAMERA_ERROR`, which is `"error"`. Every fault response carries
+   `fault_states` mapping the one to the other.
+6. **`enrolment_wake` is not a perception ledger row.** It is written by
+   `brain/turn/engine.py` under `source: gateway` (`acl.py`: "the enrolment row
+   belongs to the brain's own accounting"). The person page reads both sources;
+   a reader filtering `source=perception` would see three quarters of a
+   person's wakes.
+7. **The thumbnail's writer ships off.** `PERCEPTION_FRAME_SNAPSHOT` defaults
+   to off, unlike `PERCEPTION_OBJECTS` and `PERCEPTION_GIST`, so that the
+   deployed tick's stage list -- which task 33 Part A gate (a) is recording as
+   *seven* stages -- is not changed by this slice. Turning it on adds an eighth
+   stage named `snapshot`.

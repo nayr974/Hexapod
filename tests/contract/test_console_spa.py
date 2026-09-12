@@ -67,6 +67,9 @@ CONTRACT_PATHS = {
     "/api/perception/room",
     "/api/perception/gallery",
     "/api/perception/enroll",
+    "/api/perception/faces.json",
+    "/api/perception/person",
+    "/api/perception/faults",
     "/api/events",
 }
 
@@ -81,6 +84,10 @@ CONTRACT_PATHS = {
 VIEW_IDS = (
     "overview", "live", "ledgers", "knobs", "health",
     "affect", "route", "nights", "speech",
+    # Task 33 Part C: Phase 4's "the console's perception views". The room and
+    # the fault line are pages; a person is reached from the room page and
+    # rendered in place, so it is not a nav entry of its own.
+    "room", "faults",
     "notyet",
 )
 
@@ -316,14 +323,23 @@ def test_every_api_path_the_spa_calls_is_a_route_in_the_contract(script: str) ->
 def test_the_phase_7_views_say_not_yet_and_name_their_routes(script: str) -> None:
     """"the routes exist and the views show "not yet"" (the brief)."""
     notyet = script.split('id: "notyet"', 1)[1]
-    for subject in ("Galleries", "Enrollment", "Voice clone", "STT substitutions", "Robot control"):
+    # "Galleries and perception frames" became "Face galleries" when task 33
+    # Part C built the frame and the room views and left the gallery a stub for
+    # a reason of its own (no face crop is stored anywhere).
+    for subject in ("Face galleries", "Enrollment", "Voice clone",
+                    "STT substitutions", "Robot control"):
         assert subject in notyet, subject
     named = set(re.findall(r'"(?:GET|POST|PUT) (/api/[^"?]*)', notyet))
     assert named, "the Phase 7 view names no routes"
     for path in named:
         assert _matches_a_contract_route(path), f"{path} is not a contract route"
-    for expected in ("/api/perception/frame", "/api/perception/enroll", "/api/voice/clone",
-                     "/api/stt/substitutions", "/api/session/reset"):
+    # `/api/perception/frame` left this list when task 33 Part C built it: the
+    # Room view shows the thumbnail, so the Not yet card no longer names the
+    # route. `/api/perception/gallery` takes its place, with the reason it is
+    # still a stub written beside it.
+    for expected in ("/api/perception/gallery", "/api/perception/enroll",
+                     "/api/voice/clone", "/api/stt/substitutions",
+                     "/api/session/reset"):
         assert expected in notyet, expected
 
 

@@ -75,6 +75,10 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/perception/gallery"),
     ("POST", "/api/perception/enroll"),
     ("GET", "/api/perception/faces.json"),  # task 31 Part B.5
+    # Task 33 Part C: the perception views. `room` and `frame` above are the
+    # same two paths task 13 declared and left as 503 stubs; these two are new.
+    ("GET", "/api/perception/person"),
+    ("GET", "/api/perception/faults"),
     # Event stream
     ("GET", "/api/events"),
 )
@@ -898,18 +902,47 @@ def test_session_reset_runs_the_day_boundary_and_tells_the_robot(
 @pytest.mark.parametrize(
     ("method", "path"),
     [
-        ("GET", "/api/perception/frame?source=head"),
         ("GET", "/api/perception/frame?source=body"),
-        ("GET", "/api/perception/room"),
         ("GET", "/api/perception/gallery?person=ryan"),
         ("POST", "/api/perception/enroll"),
     ],
 )
 def test_the_perception_proxies_answer_the_unavailable_shape(client, method, path) -> None:
+    """Task 13 Part A difference 6, narrowed by task 33 Part C.
+
+    This list was five paths. Two of them are built now (`room` and
+    `frame?source=head`, `tests/contract/test_console_perception_views.py`), so
+    they are not asserted 503 here any more -- a test that demanded the stub
+    would be a test against the thing being built. The three below are still
+    503 and each for its own recorded reason:
+
+      * `frame?source=body` -- there is one camera, on the head link;
+      * `gallery` -- no face crop is stored anywhere, and persisting face
+        images is a Phase 7 decision;
+      * `enroll` -- Part C is read-only and `enrolled_by='console'` is Phase 7.
+
+    `phase: 4` is still what the shape carries: `_perception_unavailable` is
+    one shape for every refusal and the two Phase 7 reasons ride in `why`.
+    """
     response = client.request(method, path, headers=auth())
     assert response.status_code == 503
     detail = response.json()["error"]["detail"]
     assert detail["available"] is False and detail["phase"] == 4
+
+
+def test_the_two_perception_routes_task_33_built_no_longer_answer_503(client) -> None:
+    """The other half of the sentence above, so the change is asserted and not
+    merely un-asserted. `room` renders on this file's seeded store, which holds
+    no perception row at all -- that is the empty-store case."""
+    room = client.get("/api/perception/room", headers=auth())
+    assert room.status_code == 200, room.text
+    assert room.json()["view"] == "room"
+    # `frame?source=head` is 503 here only because no thumbnail file exists on
+    # the box running the tests, and its detail is the NEW shape: it names the
+    # env switch rather than claiming perception is a future phase.
+    frame = client.get("/api/perception/frame?source=head", headers=auth())
+    assert frame.status_code == 503
+    assert "PERCEPTION_FRAME_SNAPSHOT" in frame.json()["error"]["detail"]["enable"]
 
 
 def test_perception_frame_validates_its_source(client) -> None:

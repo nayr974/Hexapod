@@ -710,6 +710,16 @@ INGEST_ONLY = ("ingest", "a", "none", "off")
 OBJECTS_ENV = "PERCEPTION_OBJECTS"
 GIST_ENV = "PERCEPTION_GIST"
 
+#: Task 33 Part C.3's stage, and the ONE switch in this file that is OFF by
+#: default. `FrameSnapshot` writes the console's thumbnail; nothing in the tick
+#: reads it back and no decision depends on it, and task 33 Part A gate (a) is
+#: about to record that "the deployed tick's `tick_started` row names its SEVEN
+#: stages". A stage attached by default would make that row say eight, on a
+#: gate this slice does not own. `perception/frame_snapshot.py` carries the
+#: whole argument; `deploy/perception.env.example` carries the line that turns
+#: it on.
+SNAPSHOT_ENV = "PERCEPTION_FRAME_SNAPSHOT"
+
 
 def _env_on(name: str, default: bool = True) -> bool:
     raw = os.environ.get(name)
@@ -758,6 +768,7 @@ def build_stages(
     wall: Callable[[], float] = time.time,
     wakes: Any = None,
     faces_path: str | None = None,
+    frame_path: str | None = None,
     persist: bool = True,
 ) -> tuple[list[Stage], dict[str, Any], Callable[[], None], Callable[[float], None]]:
     """Part B's stages, in rules 10's phase order, with what they are built on.
@@ -850,8 +861,19 @@ def build_stages(
     # recorded frame's faces into the live `faces.json` would hand the robot a
     # ROI hint for a room that is minutes old.
     feed = FacesFeed(persons, faces, path=faces_path)
+    # Task 33 Part C.3, LAST and OFF BY DEFAULT (see `SNAPSHOT_ENV`). After
+    # `faces_feed` because it is the cheapest thing in the tick to drop when a
+    # frame is late, and because nothing downstream reads what it writes.
+    snapshot = None
+    snapshot_record: dict[str, Any] = {"attached": False, "why": f"{SNAPSHOT_ENV}=off"}
+    if _env_on(SNAPSHOT_ENV, default=False):
+        from .frame_snapshot import FrameSnapshot
+
+        snapshot = FrameSnapshot(faces, path=frame_path, clock=clock)
+        snapshot_record = {"attached": True, **snapshot.describe()}
     part_d: list[Stage] = [s for s in (objects, gist) if s is not None]
-    stages: list[Stage] = [*faces.stages(), *persons.stages(), *part_d, room, feed]
+    stages: list[Stage] = [s for s in (*faces.stages(), *persons.stages(), *part_d,
+                                       room, feed, snapshot) if s is not None]
 
     # THE ANONYMOUS LEDGER, LOADED BEFORE THE FIRST TICK AND SAVED ON THE 60 s
     # PASS (task 32 Part A.2, and task 31 Part E's first gate). The load is
@@ -879,6 +901,7 @@ def build_stages(
         "persons_store": {**ledger_store.describe(), "load": load_record},
         "objects": object_record,
         "gist": gist_record,
+        "snapshot": snapshot_record,
     }
 
     def close_all() -> None:
@@ -1117,6 +1140,10 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     # document the robot polls must never be handed one of them (rules 12: the
     # Pi turns it into a 2 s ROI hint for its own tracker).
     faces_path = str(seq.dir / "faces-replay.json")
+    # The same argument for task 33 C.3's thumbnail: a console showing a frame
+    # from a recording made minutes ago, labelled "the camera's last frame", is
+    # the same lie in a different window. It goes beside the replay's faces.
+    frame_path = str(seq.dir / "frame-replay.jpg")
 
     # `persist` is left ON and does nothing: `--replay` forces the log sink
     # (see the header), `LedgerStore` refuses a sink with no `query`, and the
@@ -1125,7 +1152,7 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     # this flag pair was built to prevent.
     stages, stages_info, close_stages, save_ledger = build_stages(
         sink, clock=clock.mono, wall=clock.wall, wakes=wake_sink,
-        faces_path=faces_path)
+        faces_path=faces_path, frame_path=frame_path)
     room = next((s for s in stages if getattr(s, "name", "") == "room"), None)
     if room is None:
         log.error("perception replay: no room stage built; PERCEPTION_STAGES=%s. "
@@ -1217,7 +1244,8 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
 
 
 __all__ = [
-    "DEFAULT_SOCKET_PATH", "INGEST_ONLY", "RING_TICKS", "STAGES_ENV",
+    "DEFAULT_SOCKET_PATH", "INGEST_ONLY", "RING_TICKS", "SNAPSHOT_ENV",
+    "STAGES_ENV",
     "SUMMARY_EVERY_S", "WRITER",
     "LedgerSink", "LogLedger", "PerceptionTick", "Stage", "StageRing",
     "StoreSocketLedger", "WindowCounters", "build_stages", "main", "open_ledger",

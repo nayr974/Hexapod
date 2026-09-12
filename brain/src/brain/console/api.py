@@ -49,12 +49,12 @@ import pathlib
 import time
 from typing import Any
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from ..store.errors import ColumnError, KnobBoundsError, TableKindError, UnknownTableError
 from . import knobs as knobmod
-from . import mind_views
+from . import mind_views, perception_views
 from . import voice as voicemod
 from .errors import ConsoleError
 from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
@@ -185,6 +185,111 @@ def default_faces_path() -> pathlib.Path:
     return pathlib.Path("~/.local/state/hexapod/" + FACES_FILENAME).expanduser()
 
 
+#: ---------------------------------------------------------------------------
+#: `GET /api/perception/frame` -- task 33 Part C.3.
+#:
+#: "The camera's last frame as a thumbnail no larger than the faces feed's
+#: frame size, bearer gated like everything else."
+#:
+#: WHERE THE FRAME COMES FROM, AND WHY IT IS A FILE. The brain has no camera
+#: client and cannot get one: `perception/` is a separate package on a separate
+#: venv, and the only socket between the two processes runs the other way --
+#: perception writes into the brain's store server and the brain calls nothing
+#: in perception. So the frame is put on disk by the producer and read here,
+#: which is `faces.json`'s transport for `faces.json`'s reasons
+#: (`perception/faces_feed.py`, "WHERE THE DOCUMENT GOES"). The writer is
+#: `perception/frame_snapshot.py`; it is a tick stage and it ships OFF
+#: (`PERCEPTION_FRAME_SNAPSHOT`), so on a box that has not turned it on this
+#: route answers 503 with the env name in the detail rather than pretending.
+#:
+#: THE SIZE BOUND IS CHECKED HERE AND NOT ONLY AT THE PRODUCER. The producer
+#: fits the longest edge to 640 px. This route re-reads the JPEG's own SOF
+#: header (`jpeg_size` below -- twenty lines, no decoder, no dependency) and
+#: REFUSES to serve an image whose pixels exceed the `frame{w,h}` the faces
+#: document reports for the decoded frame. A bound only the writer checks is a
+#: bound nobody checks: this end would serve whatever it was handed, including
+#: a full 1920x1080 frame dropped there by something else. `FRAME_MAX_BYTES` is
+#: the second half of the same argument, for a file that is not a JPEG at all.
+#:
+#: STALENESS IS REFUSED RATHER THAN SERVED, for `read_faces_feed`'s reason one
+#: step further out: a console page captioned "the camera's last frame" showing
+#: a picture from an hour ago, while perception is dead, is the fault of
+#: 2026-09-11 rendered as a fact. The window is much wider than the faces
+#: feed's 1.5 s because this document is written at 1 Hz for a human, not at
+#: 8 Hz for a tracker, and because a console poll and a write need not line up.
+FRAME_STALE_S = 30.0
+FRAME_FILENAME = "frame.jpg"
+FRAME_MAX_BYTES = 400_000
+FRAME_MEDIA_TYPE = "image/jpeg"
+
+#: The bound to apply when the faces document cannot be read. The decoded
+#: frame's size on this box -- `perception/faces_feed.py`'s own note, "the
+#: **decoded** frame's size (1920x1080 on this box)" -- named as a constant so
+#: a missing faces feed narrows the check rather than disabling it. The
+#: response always says which of the two bounds it used (`bound.from`).
+FRAME_BOUND_FALLBACK = (1920, 1080)
+
+#: The SOF markers that carry a frame's height and width. Every baseline and
+#: progressive JPEG has exactly one; `C4` (Huffman tables), `C8` (JPG
+#: extension) and `CC` (arithmetic conditioning) share the range and are not
+#: SOF markers, which is the whole of why this is a set and not a range test.
+_SOF_MARKERS = frozenset(
+    {0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF}
+)
+
+
+def default_frame_path() -> pathlib.Path:
+    """`$XDG_RUNTIME_DIR/hexapod/frame.jpg`, else the state directory.
+
+    `default_faces_path`'s two branches, duplicated from
+    `perception.frame_snapshot.default_frame_path` for `default_faces_path`'s
+    reason: the brain never imports perception. `PERCEPTION_FRAME_PATH` in both
+    env files is what actually pins it.
+    """
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return pathlib.Path(runtime) / "hexapod" / FRAME_FILENAME
+    return pathlib.Path("~/.local/state/hexapod/" + FRAME_FILENAME).expanduser()
+
+
+def jpeg_size(blob: bytes) -> tuple[int, int] | None:
+    """`(width, height)` from a JPEG's SOF segment, or None if it is not one.
+
+    Walks the marker chain rather than decoding: a console route must not pull
+    an image library into the brain's venv to answer "how big is this", and it
+    must not trust the producer's word for it either (see `FRAME_STALE_S`'s
+    block above). Returns None for anything that is not a JPEG whose SOF says
+    so, and the caller turns that into a 503 -- never into "assume it fits".
+    """
+    if len(blob) < 4 or blob[0] != 0xFF or blob[1] != 0xD8:
+        return None
+    i = 2
+    n = len(blob)
+    while i + 3 < n:
+        if blob[i] != 0xFF:
+            return None
+        marker = blob[i + 1]
+        if marker == 0xFF:          # fill byte; markers may be padded with them
+            i += 1
+            continue
+        if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+            i += 2                  # standalone markers carry no length
+            continue
+        if marker == 0xD9:          # EOI before any SOF
+            return None
+        length = int.from_bytes(blob[i + 2:i + 4], "big")
+        if length < 2:
+            return None
+        if marker in _SOF_MARKERS:
+            if i + 9 > n:
+                return None
+            height = int.from_bytes(blob[i + 5:i + 7], "big")
+            width = int.from_bytes(blob[i + 7:i + 9], "big")
+            return (width, height) if width and height else None
+        i += 2 + length
+    return None
+
+
 class ConsoleAPI:
     """Everything the routes need, in one object the app builds once."""
 
@@ -206,12 +311,17 @@ class ConsoleAPI:
         heartbeat_s: float = HEARTBEAT_S,
         faces_path: str | pathlib.Path | None = None,
         faces_stale_s: float = FACES_STALE_S,
+        frame_path: str | pathlib.Path | None = None,
+        frame_stale_s: float = FRAME_STALE_S,
     ) -> None:
         self.store = store
         self.token = token or None
         self.faces_path = pathlib.Path(faces_path).expanduser() if faces_path \
             else default_faces_path()
         self.faces_stale_s = float(faces_stale_s)
+        self.frame_path = pathlib.Path(frame_path).expanduser() if frame_path \
+            else default_frame_path()
+        self.frame_stale_s = float(frame_stale_s)
         self.bus = bus if bus is not None else EventBus()
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
@@ -299,6 +409,105 @@ class ConsoleAPI:
                  "camera": document.get("camera")},
             )
         return document, age
+
+    # ---------------------------------------------------- the frame thumbnail
+
+    def read_frame_snapshot(self, *, now: float | None = None) -> dict[str, Any]:
+        """The thumbnail perception wrote, its age, and its measured size.
+
+        Returns `{"jpeg", "age_s", "w", "h", "bytes", "bound"}` and raises
+        `ConsoleError` for every reason it cannot -- the same four shapes
+        `read_faces_feed` keeps apart, plus the two this document has that a
+        JSON one does not:
+
+          * **no file** -- `PERCEPTION_FRAME_SNAPSHOT` is off (the default) or
+            perception is not running. The detail names the env, because "turn
+            the switch on" is the answer nine times out of ten and a 503 that
+            does not say so sends a reader to the wrong end.
+          * **not a JPEG** -- `jpeg_size` could not find an SOF segment.
+          * **too many bytes** -- over `FRAME_MAX_BYTES`, before it is read
+            into a response.
+          * **bigger than the faces feed's frame** -- the brief's bound, and it
+            is checked against the `frame{w,h}` in the faces document itself
+            rather than against a constant, so the two ends cannot drift. When
+            the faces feed cannot be read at all, the bound falls back to
+            `FRAME_BOUND_FALLBACK` and the response says which bound it used:
+            a missing faces document must not silently disable the check.
+          * **stale** -- older than `frame_stale_s`. See the module block.
+        """
+        at = time.time() if now is None else float(now)
+        path = self.frame_path
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            raise ConsoleError(
+                503, "the camera thumbnail has not been written",
+                {"path": str(path), "why": "no perception tick has written it",
+                 "enable": "PERCEPTION_FRAME_SNAPSHOT=1 in the perception env "
+                           "file (it ships off; see perception/frame_snapshot.py)"},
+            ) from None
+        except OSError as exc:
+            raise ConsoleError(
+                503, "the camera thumbnail could not be read",
+                {"path": str(path), "error": str(exc)},
+            ) from None
+        if stat.st_size > FRAME_MAX_BYTES:
+            raise ConsoleError(
+                503, "the camera thumbnail is larger than the cap",
+                {"path": str(path), "bytes": stat.st_size, "max_bytes": FRAME_MAX_BYTES},
+            )
+        age = max(0.0, at - stat.st_mtime)
+        if age > self.frame_stale_s:
+            raise ConsoleError(
+                503, "the camera thumbnail is stale",
+                {"age_s": round(age, 3), "stale_s": self.frame_stale_s,
+                 "path": str(path)},
+            )
+        try:
+            blob = path.read_bytes()
+        except OSError as exc:
+            raise ConsoleError(
+                503, "the camera thumbnail could not be read",
+                {"path": str(path), "error": str(exc)},
+            ) from None
+        size = jpeg_size(blob)
+        if size is None:
+            raise ConsoleError(
+                503, "the camera thumbnail is not a JPEG",
+                {"path": str(path), "bytes": len(blob)},
+            )
+        width, height = size
+        bound, bound_from = self.frame_bound()
+        if width > bound[0] or height > bound[1]:
+            raise ConsoleError(
+                503, "the camera thumbnail is larger than the faces feed's frame",
+                {"w": width, "h": height, "bound_w": bound[0], "bound_h": bound[1],
+                 "bound_from": bound_from},
+            )
+        return {"jpeg": blob, "age_s": age, "w": width, "h": height,
+                "bytes": len(blob), "bound": {"w": bound[0], "h": bound[1],
+                                              "from": bound_from}}
+
+    def frame_bound(self) -> tuple[tuple[int, int], str]:
+        """The brief's "no larger than the faces feed's frame size", as numbers.
+
+        Read out of the faces document when there is one, because that is what
+        "the faces feed's frame size" means and it is the decoded frame both
+        ends already agree on (1920x1080 on gx10-1). A document that is missing
+        or stale leaves the bound at `FRAME_BOUND_FALLBACK` -- the same
+        1920x1080, named as a constant -- and the response says which was used,
+        so a check that fell back is visible rather than silently absent.
+        """
+        try:
+            document, _age = self.read_faces_feed()
+        except ConsoleError:
+            return FRAME_BOUND_FALLBACK, "fallback"
+        frame = document.get("frame")
+        if isinstance(frame, dict):
+            w, h = frame.get("w"), frame.get("h")
+            if isinstance(w, int) and isinstance(h, int) and w > 0 and h > 0:
+                return (w, h), "faces.json"
+        return FRAME_BOUND_FALLBACK, "fallback"
 
     # ---------------------------------------------------------------- ledger
 
@@ -868,30 +1077,180 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     # ---------------------------------------------------- perception proxies
 
-    @router.get("/perception/frame", summary="the latest annotated frame (Phase 4)")
-    async def perception_frame(request: Request) -> dict[str, Any]:
+    @router.get("/perception/frame",
+                summary="the camera's last frame as a thumbnail (task 33 Part C.3)")
+    async def perception_frame(request: Request) -> Response:
+        """The head camera's last frame, downscaled, bearer gated. `FRAME_STALE_S`.
+
+        TWO DIFFERENCES FROM THE CONTRACT'S ORIGINAL SENTENCE, both recorded in
+        `docs/contracts/console-api.md`:
+
+          * **the detections are not drawn on it.** The contract said "the
+            latest JPEG with detections drawn"; drawing them means an image
+            library in the brain's venv and a second copy of the tracker's idea
+            of where the boxes are. The boxes are already served, in pixels of
+            this same decoded frame, by `GET /api/perception/faces.json`, and
+            the console draws them over the thumbnail itself -- which is one
+            source of truth for the geometry instead of two.
+          * **`source=body` is still 503.** There is one camera on this robot's
+            head link and `ingest_head` pulls one URL. A body source would be a
+            second ingest, not a second route.
+
+        `Content-Type: image/jpeg`, the bytes as written, and three headers a
+        console reads without a second request: the age, the measured pixel
+        size, and which bound that size was checked against.
+        """
         api.authorize(request)
         source = request.query_params.get("source", "head")
         if source not in ("head", "body"):
             raise ConsoleError(422, "source must be head or body", {"source": source})
-        raise _perception_unavailable("frame", {"source": source})
-
-    @router.get("/perception/room", summary="the room snapshot (Phase 4)")
-    async def perception_room(request: Request) -> dict[str, Any]:
-        api.authorize(request)
-        raise _perception_unavailable("room", None)
-
-    @router.get("/perception/gallery", summary="the enrolled face gallery (Phase 4)")
-    async def perception_gallery(request: Request) -> dict[str, Any]:
-        api.authorize(request)
-        raise _perception_unavailable(
-            "gallery", {"person": request.query_params.get("person")}
+        if source == "body":
+            raise _perception_unavailable(
+                "frame",
+                {"source": source,
+                 "why": "there is one camera, on the head link; ingest_head "
+                        "pulls one URL (docs/rules/perception.md section 10)"},
+            )
+        shot = api.read_frame_snapshot()
+        return Response(
+            content=shot["jpeg"],
+            media_type=FRAME_MEDIA_TYPE,
+            headers={
+                "Cache-Control": "no-store",
+                "X-Frame-Age-S": f"{shot['age_s']:.3f}",
+                "X-Frame-Size": f"{shot['w']}x{shot['h']}",
+                "X-Frame-Bound": f"{shot['bound']['w']}x{shot['bound']['h']}"
+                                 f" ({shot['bound']['from']})",
+            },
         )
 
-    @router.post("/perception/enroll", summary="enrol a face (Phase 4)")
-    async def perception_enroll(request: Request) -> dict[str, Any]:
+    @router.get("/perception/room", summary="the room now (task 33 Part C.1)")
+    async def perception_room(request: Request) -> dict[str, Any]:
+        """Who is here, what is here, and whether the eye is open.
+
+        Task 33 Part C.1, and the first perception route on this API that
+        answers with something. It is **read-only over the store** -- `state.
+        room_now`, `entities`, `face_prototypes`, `state.enrolment.provisional`
+        and perception's `ledger` rows -- and it calls nothing in perception:
+        the brain cannot (`perception_views.py`'s header). The aggregation is
+        here rather than in the browser for `mind_views`' reason: the join is
+        four tables and the page is one table.
+        """
         api.authorize(request)
-        raise _perception_unavailable("enroll", None)
+        params = request.query_params
+        return perception_views.room(
+            api.store,
+            hours=_int_param(params.get("hours"), perception_views.DEFAULT_HOURS,
+                             1, perception_views.MAX_HOURS),
+        )
+
+    @router.get("/perception/person",
+                summary="one person, or the index (task 33 Part C.1)")
+    async def perception_person(request: Request) -> dict[str, Any]:
+        """`?key=` is one person's page; no `key` is the index it is reached from.
+
+        One route and not two, for the reason `GET /api/state/{table}` is one
+        route: the index and the row are the same read at two widths, and a
+        second path would be a second thing to keep in the contract.
+
+        A key the store has never seen is **200 with `exists: false`**, not
+        404. The page's job is to say what is known about a person, and "I have
+        never seen this person" is an answer; a 404 would make the console show
+        an error box where the honest empty page belongs, which is exactly what
+        the brief's "renders on an empty store" is guarding against. A
+        malformed request -- a key that is not a string -- is still a 422.
+        """
+        api.authorize(request)
+        params = request.query_params
+        key = (params.get("key") or "").strip()
+        hours = params.get("hours")
+        if not key:
+            rows = perception_views.people(api.store)
+            return {"view": "people", "count": len(rows), "people": rows}
+        return perception_views.person(
+            api.store, key,
+            hours=None if hours in (None, "") else _int_param(
+                hours, perception_views.DEFAULT_HOURS, 1, perception_views.MAX_HOURS),
+        )
+
+    @router.get("/perception/faults",
+                summary="the camera fault line over the last day (task 33 Part C.1)")
+    async def perception_faults(request: Request) -> dict[str, Any]:
+        """Dark, frozen and transport, bucketed by hour, with the self-heals.
+
+        `?hours=` defaults to 24 -- the brief's "over the last day" -- and is
+        bounded 1..336. Out of range is a 422 and not a silent clamp, which is
+        `GET /api/mind/affect?days=`'s rule and this file's everywhere.
+
+        THE THIRD FAULT'S NAME. The brief says "transport"; the store's word is
+        `error` (`ingest_head.CAMERA_ERROR`). The response counts it under
+        `transport` and carries `fault_states` -- the map from the page's word
+        to the ledger's -- so a reader who greps for what the page showed finds
+        the rows.
+        """
+        api.authorize(request)
+        return perception_views.faults(
+            api.store,
+            hours=_int_param(request.query_params.get("hours"),
+                             perception_views.DEFAULT_HOURS, 1,
+                             perception_views.MAX_HOURS),
+        )
+
+    @router.get("/perception/gallery", summary="the enrolled face gallery (Phase 7)")
+    async def perception_gallery(request: Request) -> dict[str, Any]:
+        """STILL A STUB, AND IT IS NOT AN OVERSIGHT. Task 33 Part C left it.
+
+        A gallery is "enrolled face **thumbnails**" and there are none. What
+        enrolment banks is `face_prototypes.embedding`: 2048 bytes of float32,
+        which migration 0011 is explicit is a vector and not a picture, and
+        which `perception_views.py` refuses to render for that reason. Nothing
+        anywhere in this repository stores a face crop -- not perception (the
+        aligned tile is a tensor that lives for one tick), not the store (no
+        column), not the runtime directory. Building this route means deciding
+        to persist face images of the people in Ryan's house, which is a
+        decision about a camera in a home and not a console view, and task 33's
+        own "Out of scope" line puts enrolment views beyond the person page in
+        Phase 7.
+
+        What the brief asked for instead -- "prototypes banked" -- is on
+        `GET /api/perception/person`, as the bank's shape: twelve slots, which
+        are filled, each slot's bucket, quality and seen stamps, and never the
+        bytes.
+        """
+        api.authorize(request)
+        raise _perception_unavailable(
+            "gallery",
+            {"person": request.query_params.get("person"),
+             "why": "no face crop is stored anywhere; face_prototypes.embedding "
+                    "is a 2048-byte vector and is never rendered",
+             "instead": "GET /api/perception/person?key=<entity key>"},
+        )
+
+    @router.post("/perception/enroll", summary="enrol a face (Phase 7)")
+    async def perception_enroll(request: Request) -> dict[str, Any]:
+        """STILL A STUB, AND DELIBERATELY. Task 33 Part C is read-only.
+
+        Two reasons, either of which is sufficient. First, this route's body is
+        "multipart image plus name" and it forwards to perception -- and the
+        brain cannot call perception at all: the only socket between the two
+        runs the other way (`perception_views.py`'s header). Second, enrolment
+        by the console is `entities.enrolled_by = 'console'`, which migration
+        0011 declared and which task 33's "Out of scope" assigns to Phase 7;
+        the path that works today is the conversation's
+        (`enrolled_by = 'conversation'`, task 32 Part B), and a second writer
+        of the same column, built without the tool's name validation and
+        provisional rule, is how a mis-heard name becomes a permanent label.
+
+        The detail names the working path rather than only refusing.
+        """
+        api.authorize(request)
+        raise _perception_unavailable(
+            "enroll",
+            {"why": "task 33 Part C is read-only; enrolment by console is "
+                    "entities.enrolled_by='console', which is Phase 7",
+             "instead": "the conversation path (brain/tools/enrolment.py), "
+                        "which writes enrolled_by='conversation'"},
+        )
 
     @router.get("/perception/faces.json",
                 summary="the faces document the robot polls at 4 Hz (task 31 B.5)")

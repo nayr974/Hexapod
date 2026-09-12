@@ -431,6 +431,15 @@ class Config:
     #: directory default in `brain.console.api.default_faces_path`.
     perception_faces_path: str | None = None
 
+    #: `PERCEPTION_FRAME_PATH`: the thumbnail `perception/frame_snapshot.py`
+    #: writes at most once a second, served by `GET /api/perception/frame`
+    #: (task 33 Part C.3). One name on both sides, like the faces path above;
+    #: unset falls back to the same `$XDG_RUNTIME_DIR` default in
+    #: `brain.console.api.default_frame_path`. The WRITER ships off
+    #: (`PERCEPTION_FRAME_SNAPSHOT`), so an unset path is the ordinary case and
+    #: the route answers 503 naming the switch.
+    perception_frame_path: str | None = None
+
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> Config:
         env = dict(env if env is not None else os.environ)
@@ -551,6 +560,7 @@ class Config:
             console_dir=get("CONSOLE_DIR") or None,
             console_static=_flag(get("CONSOLE_STATIC"), True),
             perception_faces_path=get("PERCEPTION_FACES_PATH") or None,
+            perception_frame_path=get("PERCEPTION_FRAME_PATH") or None,
             mind=mind,
         )
 
@@ -997,6 +1007,7 @@ class Brain:
                 static_dir=pathlib.Path(cfg.console_dir).expanduser() if cfg.console_dir else None,
                 serve_static=cfg.console_static,
                 faces_path=cfg.perception_faces_path,
+                frame_path=cfg.perception_frame_path,
             )
         except Exception:
             # A console that cannot be built must not stop the robot answering.
