@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 20:34Z: gx10-1 stood down; the offline gate left failing on purpose
+
+fd74bb9. The 32-turn gate behind the quiet gate: A fails because its
+assertion says "Route 2 proposes and NEVER confirms", written before
+fix 5, and the new confirm path wrote the label inside the fixture (the
+fix working); left unamended for fresh eyes rather than patched to
+green. B 4/5 (one real miss: `enrol_face({"name":"anon"})`). D 2/5 with
+route 2 never running, a drop from 19/21 that five repeats cannot
+judge; re-measure at 21 before concluding. Tomorrow's order: D at 21
+and A's stale assertion; the two optional live checks (arrival by name
+after the ten-minute linger; the perception restart with Ryan present,
+task 31 Part E's last gate); `turns.speaker` NULL so the binder has
+never bound (results 32's open question); route 1's parser experiment
+in a quiet window. The method that held two nights: go to the rows,
+not to the thing reporting on them.
+
 ## State at rest, 2026-09-12 19:25Z: task 32's live check accepted
 
 Ryan, 19:24Z: "live test confirmed." Results 32 D.2 passed (6ff8955).
