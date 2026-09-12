@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:00Z: Ryan's window for B.6's live check is open; B.6 lands about 03:00 to 03:30Z
+
+Ryan, 01:55Z: "ready." The check speaks through the robot, so it runs
+in his window under the live-session rule (a peer's brief cannot grant
+it; gx10-1 held it correctly). Sequence: B.4 and B.5 land, B.6 lands
+(ACL first, then the wake consumer), one announced restart, the tick
+started with the wake sink disabled and kept disabled through the
+build, a row confirmed minted undelivered, delivery armed only when
+Ryan is about to step in (any stale undelivered row for him cleared
+first, since the dwell wake is one per person until a 3600 s absence),
+he enters and dwells twenty seconds, the robot speaks the arrival once,
+the run recorded with `trigger="presence"`. Twice, never, or through
+`chat.send` is a failure.
+
 ## Task 31 B.3 done (2026-09-12 01:47Z): the brain's gates read a real room; two gaps found
 
 df49d1b. Live 60 s with a person, writing into the live store: tick
