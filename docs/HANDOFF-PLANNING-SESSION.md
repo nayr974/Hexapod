@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 Part C in progress (2026-09-12 04:45Z)
+
+Brain PID after the 03:15Z restart carries `BRAIN_CAMERA_URL` on the
+head link (it had never been set; the Wi-Fi address was the code
+default), `build_stages()` in the deployed entry point, TensorRT in the
+overlay. C.1 (6afd5ea): through the deployed entry point with the six
+stages named on `tick_started`, tick p50 31 to 33 ms, p95 40 to 45,
+against 97; the two live decoder cells saw different rooms and are not
+a comparison. C.3 (f037d82): recorder and replayer built; the
+empty-room sequence captured (480 ticks, 76 MB on the box, sha256 in
+the results, replay pass 1 with four rules not exercised and six
+unassertable by name) with the asterisk that the head pans
+uncommanded; the person take recorded 502 frames and no face because
+the Pi's own tracker panned the head across the room during it; `rest`
+does not hold the head (it suppresses sound turns and idle glances, not
+face-following, and parks no pose), so the person sequences need Ryan's
+hands on the Pi's tracker, an opportunistic capture, or deferral to the
+slice that brings a head hold; his choice, put to him at 03:47Z. The
+decoder question settled on identical recorded frames (d38752e):
+nvimgcodec wins by 0.57 ms per tick and is the default. C.2 cell 1
+(perception off): the speak arm clean, first chunk p50 581 ms, 0.79
+wall s per audio s; the ten-turn arm blocked by the harness join
+(mic_feed needs a drive and a driven row; 7 of 23 runs were queued by
+task 30 C because the harness sends while the robot speaks), the same
+defect task 29 Part C names, so C.2's TTFT half is blocked in both
+cells. gx10-2's corrections: its Tier B counters are per socket and
+reset on close, so "flat" from endpoints is wrong (84 transactions in
+cell 1, one `recall` per turn, a per-cell covariate); the GPU control
+is reported split by TTS and Tier B. Cell 2 at 04:54:30Z; then C.5 and
+the write-up, C.3's person sequences as Ryan's choice.
+
 ## 03:12Z: the deployed perception tick ran no detector; Part C prep in
 
 39c519a. `perception.tick.main()` built the tick with no stages, so
