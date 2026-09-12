@@ -1,0 +1,100 @@
+{
+  "at": "2026-09-12T00:41:14Z",
+  "frame": {
+    "path": "/home/ryan/bench-archive/31/insightface-t1.jpg",
+    "sha256": "47f682e945b659f93a9e490b9c9c4a2a864abe64dace9e1a2893845ddfd69489",
+    "hw": [
+      886,
+      1280
+    ],
+    "faces": 6
+  },
+  "dim": 512,
+  "dim_expected": 512,
+  "norms": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+  ],
+  "runtimes": {
+    "a": {
+      "name": "tensorrt",
+      "device": "gpu",
+      "version": "11.3.0.99",
+      "detail": "plan adaface_ir101_ms1mv2_b2.plan, 261242188 B (prebuilt)"
+    },
+    "b": {
+      "name": "cuda-ep",
+      "device": "gpu",
+      "version": "1.30.0",
+      "detail": "CUDAExecutionProvider, CPUExecutionProvider"
+    }
+  },
+  "trt_vs_cuda_cosine": [
+    0.9999998,
+    0.9999998,
+    0.9999998,
+    0.9999998,
+    0.9999999,
+    0.9999999
+  ],
+  "trt_vs_cuda_cosine_min": 0.9999998,
+  "match_threshold": 0.4,
+  "cross_person_offdiag_max": 0.1347,
+  "cross_person_offdiag_mean": 0.0257,
+  "matrix": [
+    [
+      1.0,
+      0.0433,
+      0.0691,
+      -0.0086,
+      0.0345,
+      0.0269
+    ],
+    [
+      0.0433,
+      1.0,
+      -0.0084,
+      0.0217,
+      -0.0157,
+      0.1292
+    ],
+    [
+      0.0691,
+      -0.0084,
+      1.0,
+      0.0067,
+      -0.0576,
+      -0.0468
+    ],
+    [
+      -0.0086,
+      0.0217,
+      0.0067,
+      1.0,
+      0.1347,
+      0.0496
+    ],
+    [
+      0.0345,
+      -0.0157,
+      -0.0576,
+      0.1347,
+      1.0,
+      0.0076
+    ],
+    [
+      0.0269,
+      0.1292,
+      -0.0468,
+      0.0496,
+      0.0076,
+      1.0
+    ]
+  ],
+  "same_face_landmark_jitter_1_5px_cosine": 0.9932,
+  "tta_on_vs_off_cosine": 0.9892
+}

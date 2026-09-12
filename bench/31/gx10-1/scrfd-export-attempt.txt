@@ -1,0 +1,59 @@
+### gx10-1, 2026-09-12T00:09:08Z
+### repo deepinsight/insightface @ 1480e705287bc5d59f923b46c260ec6e3e4150f6, detection/scrfd
+### python 3.12.14, aarch64, CUDA 13.0.88
+
+$ uv pip install --python ~/venvs/scrfd-export-attempt/bin/python -r requirements/runtime.txt
+        File
+      "/home/ryan/.cache/uv/builds-v0/.tmpj32Ude/lib/python3.12/site-packages/setuptools/build_meta.py",
+      line 317, in run_setup
+          exec(code, locals())  # noqa: S102 # exec is intentional here
+          ^^^^^^^^^^^^^^^^^^^^
+        File "<string>", line 1, in <module>
+      ModuleNotFoundError: No module named 'numpy'
+
+hint: This error likely indicates that `mmpycocotools@12.0.3` depends on `numpy`, but doesn't declare it as a build dependency. If `mmpycocotools` is a first-party package, consider adding `numpy` to its `build-system.requires`. Otherwise, either add it to your `pyproject.toml` under:
+
+[tool.uv.extra-build-dependencies]
+mmpycocotools = ["numpy"]
+
+or `uv pip install numpy` into the environment and re-run with `--no-build-isolation`.
+
+$ uv pip install numpy cython setuptools   # then retry with --no-build-isolation
+Installed 3 packages in 7ms
+ + cython==3.3.0
+ + numpy==2.5.3
+ + setuptools==84.0.0
+
+$ uv pip install --no-build-isolation -r requirements/runtime.txt
+Using Python 3.12.14 environment at: /home/ryan/venvs/scrfd-export-attempt
+  × Failed to build `configspace==0.4.11`
+  ├─▶ The build backend returned an error
+  ╰─▶ Call to
+      `setuptools.build_meta:__legacy__.prepare_metadata_for_build_wheel`
+      failed (exit status: 1)
+
+      [stderr]
+      /home/ryan/venvs/scrfd-export-attempt/lib/python3.12/site-packages/setuptools/_distutils/dist.py:318:
+      UserWarning: Unknown distribution option: 'test_suite'
+        warnings.warn(msg)
+      error in ConfigSpace setup command: 'python_requires' must be a string
+      containing valid version specifiers; Invalid specifier: '>=3.5.*'
+
+
+hint: `configspace` (v0.4.11) was included because `autotorch` (v0.0.1) depends on `configspace<=0.4.11`
+hint: Build failures usually indicate a problem with the package or the build environment
+
+### And the second, independent blocker: the WEIGHTS are not scriptable.
+### detection/scrfd/README.md:130 gives SCRFD_10G_KPS as
+###   https://1drv.ms/u/s!AswpsDO2toNKqycsF19UbaCWaLWx?e=F6i5Vm
+### a OneDrive short link behind an interactive page -- there is no direct
+### .pth URL in the repo for any SCRFD variant, and nothing on this box may
+### click through one. So even with a working mmdet 2.x toolchain there is no
+### checkpoint for tools/scrfd2onnx.py to convert.
+###
+### CONCLUSION, recorded rather than worked around: the torch -> ONNX export
+### of SCRFD-10GF cannot be run on this box as written. What IS used is
+### InsightFace's OWN export of the same model, det_10g.onnx, shipped in the
+### buffalo_l pack of release v0.7 -- provenance, sha256 and the
+### shape-specialisation command that produced the benchmarked graphs are in
+### bench/31/gx10-1/export_scrfd.py and the results file.

@@ -31,6 +31,36 @@ gpu = ["nvidia-nvimgcodec-cu13>=0.9,<1"]
 # The CPU fallback the brief names. Measured the same minute, same frame:
 # 3.084 ms p50 at 20 threads.
 cpu = ["opencv-python-headless>=4.10"]
+# Task 31 Part B.1, the faces slice. Named here for the same reason as the two
+# above -- one place the overlay is read from -- and installed by NOTHING
+# automatically. `onnxruntime-gpu` is the reason this must never become a
+# workspace dependency: it installs over the same `onnxruntime` package
+# directory that `brain/pyproject.toml:15` puts in the LIVE brain's venv for
+# Silero VAD and bge-small, so a `uv sync` that pulled it in would break the
+# brain's VAD at its next start. Measured 2026-09-12 on gx10-1: TensorRT beat
+# the CUDA EP at both input sizes and for both models, so `tensorrt` is the
+# path the tick takes and `onnxruntime-gpu` is the recorded fallback and the
+# runtime the second box (Part C.4) starts from.
+#   TensorRT 11.3 needs no cuDNN; onnxruntime-gpu 1.30 dlopen()s `libcudnn.so`
+#   and gets NOT_IMPLEMENTED on every Conv without it, hence nvidia-cudnn-cu13
+#   and the LD_LIBRARY_PATH the unit sets.
+#
+# !! `uv sync --all-extras` IN THIS WORKSPACE WOULD BREAK THE LIVE BRAIN. !!
+# It would install `onnxruntime-gpu` over the CPU `onnxruntime` in the shared
+# `.venv`, and the brain's VAD and bge-small load from that directory. Adding
+# this extra put those wheels in `uv.lock` (locked, NOT installed -- verified
+# after the edit: the workspace `.venv` still holds onnxruntime 1.29.0 CPU and
+# no tensorrt), so the hazard is real and it is named here. A plain `uv sync`,
+# which is what `uv run brain` does on every start, installs no extra.
+# Task 31 Part B.1 built its own venv at ~/venvs/perception-faces instead.
+faces = [
+    "tensorrt==11.3.0.99",
+    "cuda-python>=13.4",
+    "onnxruntime-gpu>=1.30",
+    "nvidia-cudnn-cu13>=9.26",
+    "opencv-python-headless>=4.10",
+    "numpy>=2",
+]
 
 [project.scripts]
 perception-tick = "perception.tick:main"

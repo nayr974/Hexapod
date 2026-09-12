@@ -1,0 +1,139 @@
+{
+  "at": "2026-09-12T00:31:43Z",
+  "frame": {
+    "path": "/home/ryan/bench-archive/31/t1-1920x1080.jpg",
+    "sha256": "213401fece53f8a1e9e1dc3782ff93112dffdb7b9731906f39fb7eeaa0ef7e0c",
+    "hw": [
+      1080,
+      1920
+    ]
+  },
+  "min_face_px": 116.667,
+  "sizes": {
+    "1080p": {
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_1920x1088.plan, 17464860 B (prebuilt)"
+      },
+      "input_hw": [
+        1088,
+        1920
+      ],
+      "admitted": 6,
+      "short_sides_px": [
+        161.6,
+        152.7,
+        161.2,
+        152.5,
+        161.1,
+        145.0
+      ],
+      "detect_stage_ms": {
+        "n": 50,
+        "p50_ms": 25.697,
+        "p95_ms": 26.475,
+        "mean_ms": 25.762
+      }
+    },
+    "540p": {
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_960x544.plan, 19474108 B (prebuilt)"
+      },
+      "input_hw": [
+        544,
+        960
+      ],
+      "admitted": 6,
+      "short_sides_px": [
+        168.3,
+        153.0,
+        159.8,
+        148.7,
+        167.4,
+        140.4
+      ],
+      "detect_stage_ms": {
+        "n": 50,
+        "p50_ms": 4.879,
+        "p95_ms": 5.066,
+        "mean_ms": 4.898
+      }
+    }
+  },
+  "identity_cost": {
+    "faces": 6,
+    "cosine_per_face": [
+      0.9928,
+      0.9925,
+      0.9989,
+      0.9924,
+      0.9919,
+      0.9962
+    ],
+    "cosine_min": 0.9919,
+    "cosine_mean": 0.9941,
+    "max_landmark_disagreement_px": [
+      3.55,
+      3.71,
+      2.05,
+      3.12,
+      2.94,
+      1.69
+    ],
+    "short_side_disagreement_pct": [
+      4.17,
+      0.21,
+      0.86,
+      2.48,
+      3.89,
+      3.23
+    ]
+  },
+  "preprocess_breakdown": {
+    "1080p": {
+      "preprocess_ms": {
+        "n": 50,
+        "p50_ms": 12.947,
+        "p95_ms": 13.431,
+        "mean_ms": 12.89
+      },
+      "resize_and_pad_ms": {
+        "n": 50,
+        "p50_ms": 0.261,
+        "p95_ms": 0.275,
+        "mean_ms": 0.263
+      },
+      "blobFromImage_ms": {
+        "n": 50,
+        "p50_ms": 12.018,
+        "p95_ms": 12.613,
+        "mean_ms": 11.985
+      }
+    },
+    "540p": {
+      "preprocess_ms": {
+        "n": 50,
+        "p50_ms": 0.629,
+        "p95_ms": 0.726,
+        "mean_ms": 0.636
+      },
+      "resize_and_pad_ms": {
+        "n": 50,
+        "p50_ms": 0.2,
+        "p95_ms": 0.282,
+        "mean_ms": 0.211
+      },
+      "blobFromImage_ms": {
+        "n": 50,
+        "p50_ms": 0.424,
+        "p95_ms": 0.442,
+        "mean_ms": 0.425
+      }
+    }
+  }
+}

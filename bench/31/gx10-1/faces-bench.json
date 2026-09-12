@@ -1,0 +1,512 @@
+{
+  "at": "2026-09-12T00:29:50Z",
+  "box": "gx10-1",
+  "frame": {
+    "path": "/home/ryan/bench-archive/31/frame-b1.jpg",
+    "bytes": 199372,
+    "decoded_hw": [
+      1080,
+      1920
+    ]
+  },
+  "versions": {
+    "python": "3.12.14",
+    "onnxruntime-gpu": "1.30.0",
+    "opencv": "5.0.0",
+    "numpy": "2.5.3",
+    "kernel": "6.17.0-1032-nvidia",
+    "driver_cuda": "580.173.02",
+    "tensorrt": "11.3.0.99"
+  },
+  "gpu_before": "0 %, [N/A], 11.46 W",
+  "iters": 100,
+  "warmup": 10,
+  "scrfd": [
+    {
+      "size": "1080p",
+      "input_hw": [
+        1088,
+        1920
+      ],
+      "onnx": "/home/ryan/models/hexapod/31/scrfd_10g_1920x1088.onnx",
+      "runs": [
+        {
+          "runtime": "onnxruntime-cuda-ep",
+          "onnxruntime": "1.30.0",
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_1920x1088.onnx",
+          "session_build_s": 0.282,
+          "providers": [
+            "CUDAExecutionProvider",
+            "CPUExecutionProvider"
+          ],
+          "host_io": {
+            "n": 100,
+            "p50_ms": 27.956,
+            "p90_ms": 28.698,
+            "p95_ms": 28.753,
+            "min_ms": 27.179,
+            "max_ms": 29.212,
+            "mean_ms": 28.027
+          },
+          "device_io": {
+            "n": 100,
+            "p50_ms": 27.177,
+            "p90_ms": 27.902,
+            "p95_ms": 28.007,
+            "min_ms": 26.411,
+            "max_ms": 28.534,
+            "mean_ms": 27.287
+          },
+          "sample_output": [
+            [
+              0.02328401803970337,
+              0.0263860821723938,
+              0.00810861587524414,
+              0.014272987842559814
+            ]
+          ]
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": false,
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_1920x1088.onnx",
+          "tensorrt": "11.3.0.99",
+          "engine_build_s": 0.0,
+          "engine_cached": true,
+          "engine_path": "/home/ryan/models/hexapod/31/engines/scrfd_10g_1920x1088.fp32.plan",
+          "engine_bytes": 17459652,
+          "device_io": {
+            "n": 100,
+            "p50_ms": 10.028,
+            "p90_ms": 10.241,
+            "p95_ms": 10.728,
+            "min_ms": 9.947,
+            "max_ms": 10.931,
+            "mean_ms": 10.092
+          },
+          "host_io": {
+            "n": 100,
+            "p50_ms": 11.3,
+            "p90_ms": 12.07,
+            "p95_ms": 12.088,
+            "min_ms": 11.214,
+            "max_ms": 12.124,
+            "mean_ms": 11.468
+          },
+          "sample_output": [
+            [
+              0.023276522755622864,
+              0.02640388533473015,
+              0.008101860992610455,
+              0.014282593503594398
+            ]
+          ],
+          "outputs": {
+            "448": [
+              65280,
+              1
+            ],
+            "471": [
+              16320,
+              1
+            ],
+            "494": [
+              4080,
+              1
+            ],
+            "451": [
+              65280,
+              4
+            ],
+            "474": [
+              16320,
+              4
+            ],
+            "497": [
+              4080,
+              4
+            ],
+            "454": [
+              65280,
+              10
+            ],
+            "477": [
+              16320,
+              10
+            ],
+            "500": [
+              4080,
+              10
+            ]
+          }
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": true,
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_1920x1088.onnx",
+          "error": "TensorRT 11.3.0.99 has no BuilderFlag.FP16 -- networks are strongly typed and precision comes from the ONNX graph's dtypes. Not benchmarked; needs an FP16 export."
+        }
+      ],
+      "preprocess_host": {
+        "n": 100,
+        "p50_ms": 12.251,
+        "p90_ms": 12.656,
+        "p95_ms": 12.824,
+        "min_ms": 11.657,
+        "max_ms": 12.976,
+        "mean_ms": 12.276
+      }
+    },
+    {
+      "size": "540p",
+      "input_hw": [
+        544,
+        960
+      ],
+      "onnx": "/home/ryan/models/hexapod/31/scrfd_10g_960x544.onnx",
+      "runs": [
+        {
+          "runtime": "onnxruntime-cuda-ep",
+          "onnxruntime": "1.30.0",
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_960x544.onnx",
+          "session_build_s": 0.023,
+          "providers": [
+            "CUDAExecutionProvider",
+            "CPUExecutionProvider"
+          ],
+          "host_io": {
+            "n": 100,
+            "p50_ms": 6.358,
+            "p90_ms": 7.084,
+            "p95_ms": 7.103,
+            "min_ms": 6.294,
+            "max_ms": 7.176,
+            "mean_ms": 6.471
+          },
+          "device_io": {
+            "n": 100,
+            "p50_ms": 6.053,
+            "p90_ms": 6.773,
+            "p95_ms": 6.799,
+            "min_ms": 6.028,
+            "max_ms": 6.84,
+            "mean_ms": 6.215
+          },
+          "sample_output": [
+            [
+              0.022629916667938232,
+              0.01960611343383789,
+              0.010073184967041016,
+              0.011126518249511719
+            ]
+          ]
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": false,
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_960x544.onnx",
+          "tensorrt": "11.3.0.99",
+          "engine_build_s": 0.0,
+          "engine_cached": true,
+          "engine_path": "/home/ryan/models/hexapod/31/engines/scrfd_10g_960x544.fp32.plan",
+          "engine_bytes": 19516492,
+          "device_io": {
+            "n": 100,
+            "p50_ms": 3.109,
+            "p90_ms": 3.128,
+            "p95_ms": 3.134,
+            "min_ms": 3.087,
+            "max_ms": 3.942,
+            "mean_ms": 3.129
+          },
+          "host_io": {
+            "n": 100,
+            "p50_ms": 3.416,
+            "p90_ms": 3.442,
+            "p95_ms": 3.449,
+            "min_ms": 3.348,
+            "max_ms": 3.979,
+            "mean_ms": 3.427
+          },
+          "sample_output": [
+            [
+              0.02263903059065342,
+              0.01960895024240017,
+              0.01007374469190836,
+              0.011128357611596584
+            ]
+          ],
+          "outputs": {
+            "448": [
+              16320,
+              1
+            ],
+            "471": [
+              4080,
+              1
+            ],
+            "494": [
+              1020,
+              1
+            ],
+            "451": [
+              16320,
+              4
+            ],
+            "474": [
+              4080,
+              4
+            ],
+            "497": [
+              1020,
+              4
+            ],
+            "454": [
+              16320,
+              10
+            ],
+            "477": [
+              4080,
+              10
+            ],
+            "500": [
+              1020,
+              10
+            ]
+          }
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": true,
+          "model": "/home/ryan/models/hexapod/31/scrfd_10g_960x544.onnx",
+          "error": "TensorRT 11.3.0.99 has no BuilderFlag.FP16 -- networks are strongly typed and precision comes from the ONNX graph's dtypes. Not benchmarked; needs an FP16 export."
+        }
+      ],
+      "preprocess_host": {
+        "n": 100,
+        "p50_ms": 0.629,
+        "p90_ms": 0.686,
+        "p95_ms": 0.695,
+        "min_ms": 0.574,
+        "max_ms": 0.721,
+        "mean_ms": 0.634
+      }
+    }
+  ],
+  "adaface": [
+    {
+      "size": "112x112 b2 (hflip TTA)",
+      "onnx": "/home/ryan/models/hexapod/31/adaface_ir101_ms1mv2_b2.onnx",
+      "runs": [
+        {
+          "runtime": "onnxruntime-cuda-ep",
+          "onnxruntime": "1.30.0",
+          "model": "/home/ryan/models/hexapod/31/adaface_ir101_ms1mv2_b2.onnx",
+          "session_build_s": 0.17,
+          "providers": [
+            "CUDAExecutionProvider",
+            "CPUExecutionProvider"
+          ],
+          "host_io": {
+            "n": 100,
+            "p50_ms": 6.999,
+            "p90_ms": 7.321,
+            "p95_ms": 7.7,
+            "min_ms": 6.974,
+            "max_ms": 7.802,
+            "mean_ms": 7.066
+          },
+          "device_io": {
+            "n": 100,
+            "p50_ms": 6.947,
+            "p90_ms": 6.966,
+            "p95_ms": 7.054,
+            "min_ms": 6.929,
+            "max_ms": 7.714,
+            "mean_ms": 6.975
+          },
+          "sample_output": [
+            [
+              0.1036892682313919,
+              0.22069880366325378,
+              -0.0003729594754986465,
+              0.19648094475269318
+            ]
+          ]
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": false,
+          "model": "/home/ryan/models/hexapod/31/adaface_ir101_ms1mv2_b2.onnx",
+          "tensorrt": "11.3.0.99",
+          "engine_build_s": 0.0,
+          "engine_cached": true,
+          "engine_path": "/home/ryan/models/hexapod/31/engines/adaface_ir101_ms1mv2_b2.fp32.plan",
+          "engine_bytes": 261239140,
+          "device_io": {
+            "n": 100,
+            "p50_ms": 5.72,
+            "p90_ms": 5.831,
+            "p95_ms": 6.339,
+            "min_ms": 5.698,
+            "max_ms": 6.773,
+            "mean_ms": 5.797
+          },
+          "host_io": {
+            "n": 100,
+            "p50_ms": 5.777,
+            "p90_ms": 5.795,
+            "p95_ms": 5.822,
+            "min_ms": 5.732,
+            "max_ms": 6.789,
+            "mean_ms": 5.804
+          },
+          "sample_output": [
+            [
+              0.10387885570526123,
+              0.22077499330043793,
+              -0.0003380711132194847,
+              0.19670265913009644
+            ]
+          ],
+          "outputs": {
+            "embedding": [
+              2,
+              512
+            ]
+          }
+        },
+        {
+          "runtime": "tensorrt",
+          "fp16": true,
+          "model": "/home/ryan/models/hexapod/31/adaface_ir101_ms1mv2_b2.onnx",
+          "error": "TensorRT 11.3.0.99 has no BuilderFlag.FP16 -- networks are strongly typed and precision comes from the ONNX graph's dtypes. Not benchmarked; needs an FP16 export."
+        }
+      ]
+    }
+  ],
+  "pipeline": [
+    {
+      "frame": "live frame (empty room)",
+      "size": "1080p",
+      "image_hw": [
+        1080,
+        1920
+      ],
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_1920x1088.plan, 17464860 B (prebuilt)"
+      },
+      "detections": 0,
+      "detect_stage_ms": {
+        "n": 100,
+        "p50_ms": 23.428,
+        "p90_ms": 24.305,
+        "p95_ms": 24.578,
+        "min_ms": 22.61,
+        "max_ms": 24.839,
+        "mean_ms": 23.585
+      },
+      "identify_stage_ms": null,
+      "per_face_ms": null
+    },
+    {
+      "frame": "live frame (empty room)",
+      "size": "540p",
+      "image_hw": [
+        1080,
+        1920
+      ],
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_960x544.plan, 19474108 B (prebuilt)"
+      },
+      "detections": 0,
+      "detect_stage_ms": {
+        "n": 100,
+        "p50_ms": 4.577,
+        "p90_ms": 4.958,
+        "p95_ms": 5.256,
+        "min_ms": 4.242,
+        "max_ms": 5.404,
+        "mean_ms": 4.605
+      },
+      "identify_stage_ms": null,
+      "per_face_ms": null
+    },
+    {
+      "frame": "insightface t1.jpg (6 faces)",
+      "size": "1080p",
+      "image_hw": [
+        886,
+        1280
+      ],
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_1920x1088.plan, 17464860 B (prebuilt)"
+      },
+      "detections": 6,
+      "detect_stage_ms": {
+        "n": 100,
+        "p50_ms": 24.913,
+        "p90_ms": 25.844,
+        "p95_ms": 25.92,
+        "min_ms": 23.888,
+        "max_ms": 26.258,
+        "mean_ms": 25.026
+      },
+      "identify_stage_ms": {
+        "n": 25,
+        "p50_ms": 36.866,
+        "p90_ms": 37.863,
+        "p95_ms": 37.941,
+        "min_ms": 35.742,
+        "max_ms": 40.229,
+        "mean_ms": 37.009
+      },
+      "per_face_ms": 6.144
+    },
+    {
+      "frame": "insightface t1.jpg (6 faces)",
+      "size": "540p",
+      "image_hw": [
+        886,
+        1280
+      ],
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_960x544.plan, 19474108 B (prebuilt)"
+      },
+      "detections": 6,
+      "detect_stage_ms": {
+        "n": 100,
+        "p50_ms": 4.609,
+        "p90_ms": 4.916,
+        "p95_ms": 5.242,
+        "min_ms": 4.361,
+        "max_ms": 5.332,
+        "mean_ms": 4.647
+      },
+      "identify_stage_ms": {
+        "n": 25,
+        "p50_ms": 36.445,
+        "p90_ms": 37.074,
+        "p95_ms": 37.267,
+        "min_ms": 35.705,
+        "max_ms": 37.791,
+        "mean_ms": 36.392
+      },
+      "per_face_ms": 6.074
+    }
+  ],
+  "gpu_after": "67 %, [N/A], 62.66 W",
+  "finished": "2026-09-12T00:30:14Z"
+}
