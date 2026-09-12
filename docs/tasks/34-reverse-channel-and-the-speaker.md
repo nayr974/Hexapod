@@ -127,9 +127,17 @@ guest, human, visitor, friend}, or starts with "anon", or is one of
 the robot's names and known mishearings {Reachy, Richie, Reggie, Vg,
 Vee gee, Rich}, or is a single letter; the refusal returns a reason the
 model can speak and writes a ledger row; the sets live in one module
-with a reason beside each entry, the planning session's to extend. A
-test replays the 20:23:52Z call and asserts no row is touched. Lands
-with D.2's restart.
+with a reason beside each entry, the planning session's to extend. The
+two sets differ (added 22:58Z, since Rich and Reggie are real given
+names): placeholders are refused always; the robot's names and
+mishearings are refused on the first statement with a spoken reason
+specific enough to argue with, and a person who restates the same name
+in the session after that refusal is enrolled provisionally and
+confirmed as usual, the ledger row saying "accepted on insistence", so
+a real Rich is registered on his second sentence and a misheard Reggie
+is not. A test replays the 20:23:52Z call and asserts no row is
+touched; a second test insists on "Rich" and asserts the provisional.
+Lands with D.2's restart.
 
 ## Out of scope
 
