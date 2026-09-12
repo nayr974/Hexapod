@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:34Z: the presence wake works end to end; the model declined to greet an empty frame
+
+d01ab93 (B.4, B.5, B.6), brain PID 2197040 since 02:21Z armed, cursor
+adopted at 28074 past the two stale test wakes. First walk-in (Ryan
+spoke during the dwell, then left and re-entered): person.enter
+02:28:38, wake minted at 20.35 s dwell, delivered 3.6 s later as a
+presence Turn on reachy at priority 30 (gate `not-voice`, admission
+`run_now`), streamed (TTFT 1.47 s), final, spoken. His voice run had
+finished 28 s earlier; nothing gated, aborted or queued. The reply:
+the model used its camera tool, reported an empty room, and declined
+to greet a person it could not see ("I'm not going to ask an empty
+room their name, Ryan"), which after its evening is defensible. Two
+candidates, not separable from the rows: he had stepped out (he says
+he let it lose detection), or the tool and perception saw different
+frames from the same endpoint; the tool's row records no frame. Second
+walk-in to follow with Ryan silent and in frame and the tool's frame
+ETag logged if quick. Re-entry cannot re-greet by design (one wake per
+person until a 3600 s absence); a fresh tick mints a new pid, so only
+the unknown-arrival path is testable before Phase 7's enrolment. The
+gate strings now read perception: `presence:shadow:empty-room` at
+02:28:24 and `presence:present rest:awake floor:solo` at 02:29:45,
+twelve hours after `presence:no-perception` answered a phone call.
+Before the check, two faults caught by reading the store rather than
+the log: the bench smoke's default socket path was the impossible
+`/run/hexapod` (perception wrote to its log for minutes while
+`room_now` sat stale) and the tick needs the `uv run --with` overlay
+for cv2; the overlay reports no CUDA provider, so tonight's timings are
+not C.1's and Part C needs the GPU runtime in the overlay. The faces
+route is live and bearer-gated (401), a console-api contract addition
+with its OpenAPI test, task 23's precedent.
+
 ## 02:17Z: B.6 built, uncommitted, nothing spoken
 
 The ACL at `StoreServer._dispatch` (the one write path the brain does
