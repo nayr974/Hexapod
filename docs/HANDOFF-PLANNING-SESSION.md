@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 route 2 built (2026-09-12 11:40Z): the mechanism decides; the walk-in waits for Ryan
+
+60d17ff, end to end through the brain's path, 21 repeats: vocative
+21/21, claim 21/21, nobody's name spoken 21/21 correct with the
+extraction never running and nothing written, name-known-never-restated
+19/21 (no name in the turn, so route 2 contributes nothing there; route
+1's parser is the later lever). Headline, measured: with the false "no
+tool for it" line in history, the model's own call still falls (16 and
+7 of 21) and the outcome no longer does (21/21), because the extraction
+carries no history; 42 of 42 second turns named the person back with
+no denial. Cost: 720 ms p50 of extra silence on a wake-following turn
+(thinking off per call, 717 against 8,221 ms; thirteen guided tokens
+are the floor); the extraction's max_tokens set to 64 from a sweep.
+Residual recorded: a name-shaped wrong answer becomes a wrong
+provisional name, bounded by the confirmation step. Task 31 Part D
+proceeds now; the one walk-in when Ryan is up.
+
 ## Task 32 D.2 (2026-09-12 10:55Z): forcing by tool_choice is impossible on this image; route 2, extraction by schema
 
 gx10-1's own probe: a named-function `tool_choice` is validated (a
