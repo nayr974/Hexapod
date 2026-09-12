@@ -70,6 +70,19 @@ and keeps the ROI hint from `faces.json`.
 
 ## Freezing it
 
+`frame_ts` cannot be filled from today's endpoint (task 31 C.5,
+2026-09-12): the Pi serves no frame timestamp, its ETag is a counter
+and its `Date` header has one-second resolution, so the staleness
+split above needs a Pi-side change (a frame timestamp header on
+`latest.jpg`, or the timestamp in the H.264 branch) before it can be
+measured. Until then perception's latency and the link's are measured
+on gx10-1 alone: 12.5 ms per frame empty and 16.0 with a person, the
+link 18.8 / 28.0 / 43.3 ms (p50 / p95 / max), 31.3 ms p50 together,
+slower than the Pi's locked tracker and faster than its cold
+acquisition, so a threshold between about 20 and 50 ms reproduces the
+division of labour 6.3 describes.
+
+
 This becomes a v2 section of the body protocol when Phase 5's brief is
 written, with the schema added to `body-protocol-v1.schema.json`'s
 successor and the contract test on both sides. Numbers to settle
