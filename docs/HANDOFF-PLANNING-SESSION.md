@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 02:42Z: the repeated question was the brain's stale sight model, not the wake
+
+After the greeting Ryan answered "I'm Ryan" and the robot re-ran its
+camera tool, narrated "first frame in twenty hours" and asked his name
+again, on every voice turn. The consumer fired once (`woke: 1`, cursor
+unmoved since 02:37:50), the tick was stopped, nothing was in flight:
+every cycle was a priority-100 voice run. Cause: the brain's dark-sight
+clock (results 14's `sight_dark_since`, cleared "the first tick it
+reads live") had nothing live to read once the tick stopped and
+`room_now` went stale, so the model re-discovers the camera each turn;
+the narration predates tonight (21:15Z, 02:30Z). Wakes disarmed by a
+restart (PID 2236350, `BRAIN_MIND_PRESENCE_WAKES` unset) as the check
+is complete and a greeting path does not stay armed unsupervised.
+Interim: the tick runs with wakes off at 2 Hz on the CPU provider to
+keep `camera_ok` fresh, stopped if it takes more than about a core;
+Ryan speaks once and the narration is read. If it persists with
+camera_ok fresh, the sight model's clearing is a mind-side fix at Part
+C's restart. Binding a spoken name to the seen person is the speaker
+binder (rules 12) and the next slice's.
+
 ## 02:38Z: the robot greeted Ryan; Part B is complete
 
 Second walk-in, Ryan silent and in frame: person.enter 02:37:26, wake
