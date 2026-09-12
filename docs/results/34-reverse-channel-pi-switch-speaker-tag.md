@@ -230,3 +230,77 @@ whether two speakers separate correctly**, which is the thing task 32's binder
 actually needs. One clip, three runs, an idle box. The `speaker_epoch` finding
 from D.1 is unchanged: the engine still has no epoch and no change signal, so ids
 renumber on reconnect and the gateway must keep minting its own.
+
+### Part D.1c — two speakers: do they separate, how are ids assigned, what does a mixed final look like
+
+2026-09-12T22:23Z. One request each, no outage, diarization already live from D.1b.
+
+**The clips.** No two-speaker recording existed, so two were built from task 05's
+verification refs, whose identities that task established: `ref-librispeech-5105.wav`
+is speaker **5105** and `other-7021.wav` is speaker **7021**, and results 05 puts
+their cosine similarity at **0.1424 — the floor of its own scale**, i.e. about as
+acoustically distinct as two voices get. So this is the *easy* case, which is the
+right first one. Concatenated with 0.5 s of silence between, in **both orders**,
+because order is the control.
+
+    two-speakers-5105-then-7021.wav   39.95 s
+    two-speakers-7021-then-5105.wav   39.95 s
+
+#### They separate, cleanly
+
+| clip | runs | ids | words |
+|---|---:|---|---|
+| 5105 then 7021 | **2** | 1 then 2 | 75 then 26 |
+| 7021 then 5105 | **2** | 1 then 2 | 26 then 75 |
+
+**Exactly two contiguous runs in each, no interleaving**, on a 40-second clip with
+101 words.
+
+#### The ids are 1-based and POSITIONAL, not identity-bearing
+
+Planning asked whether they are "0 and 1 in order of first speech". **They are 1
+and 2**, and the reversed clip is the proof that they are positional:
+
+    clip A (5105 first):  speaker 1 = 5105 (75 words),  speaker 2 = 7021 (26 words)
+    clip B (7021 first):  speaker 1 = 7021 (26 words),  speaker 2 = 5105 (75 words)
+
+**The same two voices, ids swapped, because the order of first speech changed.**
+So an id means "the nth voice to speak in this session" and carries no identity
+across sessions or reconnects. **This is the empirical basis for the gateway's
+`speaker_epoch`** — D.1 found the field exists only on gx10-1 and that
+`voice-gateway.md:216` justifies it by ids renumbering; this is that renumbering
+demonstrated rather than cited.
+
+#### The shape of a mixed final, for D.2's reduce rule
+
+    final keys:  audio_processed, event_id, transcript, type, words
+    word keys:   confidence, end, speaker, start, word
+
+**One final for the whole 40 s, not one per speaker**, and **no transcript-level
+speaker field** — confirming D.1 from the wire rather than the docs. So a reduce
+rule has only the per-word tags to work from.
+
+**The boundary is exact at word granularity: zero misattributed words in either
+order.**
+
+    clip A, true change 29.64 s
+      28.32-30.80  speaker 1  'amphitheatre.'     <- last of 5105
+      30.72-30.80  speaker 2  'So'                <- first of 7021
+    clip B, true change 10.81 s
+      10.72-10.80  speaker 1  'there'             <- last of 7021
+      11.60-11.68  speaker 2  'to'                <- first of 5105
+
+No word that *starts* after the true change is tagged to the earlier speaker, in
+either clip. One caution on reading the timestamps: clip A's last speaker-1 word
+has `end` 30.80, which is 1.16 s past the true change — that is a long final
+word's span running into the silence, **not** a misattribution, since its `start`
+(28.32) is correctly before the change. **A reduce rule keyed on word `end` would
+see an overlap that is not there; one keyed on `start` would not.**
+
+#### What this still does not cover
+
+Two voices at the floor of a similarity scale, not two similar ones; no overlap
+(the speakers take turns with silence between, where Ryan and a second person in
+a room would interrupt); a clean 16 kHz file, not a live mic; and 4 speakers is
+Sortformer v2's documented ceiling, untested here. **"They separate" is
+established for the easy case and should not be read further than that.**
