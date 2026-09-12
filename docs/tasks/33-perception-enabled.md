@@ -62,6 +62,15 @@ slice does those three and closes the gates it can.
    and mouth binders that also read it.
 3. The pushed `gaze` frame and the head hold (the proposal) remain
    Phase 5's; say so.
+4. Deferral (2026-09-12 22:10Z): Ryan delegated the Pi change to the
+   planning session's discretion ("You can make the Pi change at your
+   discretion, I'm not needed"), and it is deferred: the Pi derives the
+   object-bearing and refresh-target routes from the same URL (rules
+   12's reverse channel) and the console serves neither, so switching
+   now would silence `[LOOK:<object>]` and the idle glance. The switch
+   happens in the next slice after those two routes exist on the
+   console API from perception's room model, by the procedure written
+   here, announced, with the way back first.
 
 ## Part C: the console sees the room
 

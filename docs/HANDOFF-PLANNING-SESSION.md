@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:10Z: Part B written; the Pi switch delegated and deferred; gate (c) running
+
+2a99150: the seven-step procedure for pointing the Pi at the brain's
+faces feed (feed verified 200 in 2.1 ms, age 17 ms, carrying Ryan's
+label), the way back first, the token on stdin; the deploy path is not
+the way (sudo on the Reachy, rewrites the old repo, no config-only
+mode). Cost the brief missed: the Pi derives the object-bearing and
+refresh-target routes from the same URL and the console serves
+neither, so the switch would silence `[LOOK:<object>]` and the idle
+glance. Ryan, 22:10Z: "I don't care about the secrets. You can make the
+Pi change at your discretion, I'm not needed. I'm in frame." Deferred
+by that discretion until the two routes exist (next slice's first
+item). A committed token in his old repo (`RRRobot/robot/
+.env.cleanup-bak`, since July) recorded, his call is no action. The
+rule "a restart that succeeds cannot answer" was wrong (results 30 has
+the same route answering 200); the POST's status carries no
+information either way, only the app status reaching running does.
+Gate (c) running with Ryan in frame, then the enable.
+
 ## 21:47Z: task 33 Parts C and D done
 
 432ba9e, 378b652. Console perception views: four routes, 156 tests, the
