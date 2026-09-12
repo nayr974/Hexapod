@@ -197,7 +197,9 @@ async def fetch_frame(
         async with httpx.AsyncClient(
             timeout=config.camera_fetch_timeout_s, transport=transport
         ) as client:
+            t0 = time.monotonic()
             response = await client.get(config.camera_url, headers=headers)
+            fetch_ms = (time.monotonic() - t0) * 1000.0
     except (httpx.HTTPError, OSError) as exc:
         log.warning("camera unreachable at %s: %s", config.camera_url, exc)
         raise CameraError(f"camera unreachable: {exc}") from exc
@@ -215,10 +217,23 @@ async def fetch_frame(
     # be compared by sequence number instead of by argument. 2026-09-12: the
     # first live wake produced exactly that disagreement and nothing stored
     # said which frame the tool had looked at.
+    #
+    # AND HOW LONG THE FETCH TOOK, on the same line and on the same
+    # instrument either side of a change of route. `config.camera_url` was
+    # found on 2026-09-12 to be the Wi-Fi address (10.0.0.43) while perception
+    # pulls the identical endpoint over the head link (192.168.88.2), which
+    # results 15 B measured at RTT p50 51.72 ms against 21.06 ms, max 2,107 ms
+    # against 235. Moving the tool to the link is one env value; this number is
+    # what says whether the move did what the measurement predicted, with no
+    # new instrument on either side of it. It times the `client.get` and
+    # nothing else -- connect, request, response -- not the decode, not the
+    # downscale, not the describe call, each of which `look()` already times
+    # separately.
     log.info(
-        "camera tool fetched frame: etag=%s bytes=%d url=%s",
+        "camera tool fetched frame: etag=%s bytes=%d fetch_ms=%.1f url=%s",
         response.headers.get("ETag", "-"),
         len(frame),
+        fetch_ms,
         config.camera_url,
     )
     return frame

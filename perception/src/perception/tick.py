@@ -12,6 +12,17 @@ are Part B's and they are not here. They attach as `Stage` objects -- a name and
 a call that takes the tick's `FrameSlot` -- and the ring times them by name the
 moment they exist, with no change to this file.
 
+WHERE THEY ATTACH, SINCE 2026-09-12: `build_stages` at the bottom, which
+`main()` calls, so the deployed `perception-tick` runs the same six Part B
+stages the bench scripts had been assembling by hand. Until that was added the
+unit's own console pulled frames, decoded them, and ran no detector at all --
+every figure with a detector in it came from `bench/31/gx10-1/tick_smoke_b*.py`
+and the deployed path could not be shown to be running the same code on the
+same runtime. It also cost Part B.6 its latency: that run took the CPU
+execution provider and the summary had no field naming the runtime, so the
+provider had to be read out of an ORT warning. `tick_started` now carries the
+runtime that built, and every runtime that did not, on the row.
+
 EVERY STAGE IS CALLED ON EVERY TICK. `docs/rules/perception.md` caveat 8: the old
 service's unchanged branch returned early, so a 304 streak "looked like
 presence" -- tracks were never aged and the room model never ticked, and a camera
@@ -375,6 +386,17 @@ class WindowCounters:
     restart_requests: int = 0
     restart_suppressions: int = 0
     overruns: int = 0           # ticks that finished after their own deadline
+    #: THE LAST FRAME OF THE WINDOW, NOT THE FIRST. Both are overwritten on
+    #: every response that names a frame (200 and 304 alike -- a 304 confirms
+    #: the same ETag, so a frozen camera's last frame is still the last frame
+    #: the window saw). `last_etag` is the Pi's raw header value, quotes and
+    #: all; `last_seq` is the integer the hardware encoder's capture counter
+    #: put in it (`"<salt>-j<seq>"`, rules 10). Added 2026-09-12 because Part
+    #: B.6's live check could not put perception's frame sequence beside the
+    #: camera tool's -- the tool logs its ETag and the summary logged none, so
+    #: "which frame did each path look at" was unanswerable from the rows.
+    last_etag: str | None = None
+    last_seq: int | None = None
 
 
 # ----------------------------------------------------------------- the tick
@@ -395,6 +417,7 @@ class PerceptionTick:
         clock: Callable[[], float] = time.monotonic,
         sleep: Callable[[float], None] = time.sleep,
         summary_every_s: float = SUMMARY_EVERY_S,
+        stages_info: dict[str, Any] | None = None,
     ) -> None:
         self.config = config or Config.from_env()
         self.ingest = ingest or HeadIngest(self.config, clock=clock)
@@ -405,6 +428,10 @@ class PerceptionTick:
         self._clock = clock
         self._sleep = sleep
         self._summary_every_s = summary_every_s
+        #: What built the stages, recorded on `tick_started` so a run's own
+        #: record names its inference runtime instead of leaving it to be
+        #: inferred from timings (`build_stages`).
+        self.stages_info: dict[str, Any] = dict(stages_info or {})
         self.counters = WindowCounters(started_mono=clock())
         self._camera_was = CAMERA_OK
         self._fault_started_ts: str | None = None
@@ -456,6 +483,11 @@ class PerceptionTick:
             c.frames_dark += 1
         elif result.kind == ERROR:
             c.frames_errors += 1
+        # Last wins, and a 503 or a transport error leaves the previous frame
+        # standing rather than blanking it -- the window's newest named frame.
+        if result.etag:
+            c.last_etag = result.etag
+            c.last_seq = result.seq
 
     # ---- publish: the fault line, the restart, the minute summary ----------
 
@@ -549,6 +581,15 @@ class PerceptionTick:
             "camera_dark_s": round(health.dark_s, 3),
             "camera_frozen_s": round(health.frozen_s, 3),
             "last_fresh_ts": health.last_fresh_ts,
+            # WHICH FRAME THIS WINDOW ENDED ON. `last_etag` is the Pi's header
+            # verbatim and `last_seq` the encoder's capture counter parsed out
+            # of it, so C.5 can put perception's sequence beside the number the
+            # brain's camera tool logs for the same instant instead of arguing
+            # about it. The window's own last frame when it saw one; the last
+            # frame seen at all when every response in the window was a 503 or
+            # a transport error, which `camera`/`last_fresh_ts` already date.
+            "last_etag": c.last_etag if c.last_etag else health.last_fresh_etag,
+            "last_seq": c.last_seq if c.last_etag else health.last_fresh_seq,
             "decoder": self.ingest.decoder_info.name,
             "decoder_device": self.ingest.decoder_info.device,
             "connection": self.ingest.connection_mode,
@@ -576,7 +617,10 @@ class PerceptionTick:
         next whole slot and counts the overrun.
         """
         period = self.config.period_s
-        self.ledger.append({"event": "tick_started", "at": utcnow(), **describe(self.ingest)})
+        started = {"event": "tick_started", "at": utcnow(), **describe(self.ingest)}
+        if self.stages_info:
+            started["stages"] = self.stages_info
+        self.ledger.append(started)
         next_at = self._clock()
         try:
             while True:
@@ -602,6 +646,71 @@ class PerceptionTick:
                 closer()
 
 
+# ------------------------------------------------------- the deployed stages
+
+
+#: What `perception-tick` assembles. `full` is every stage Part B built --
+#: `detect`, `identify`, `assign`, `update`, `room`, `faces_feed` -- and is the
+#: default, because the deployed unit that runs none of them is an ingest
+#: benchmark and not the tick the brief measures. `ingest` is Part A's bare
+#: loop, for a box with no models, no GPU runtime, or a deliberate A/B.
+STAGES_ENV = "PERCEPTION_STAGES"
+INGEST_ONLY = ("ingest", "a", "none", "off")
+
+
+def build_stages(
+    sink: LedgerSink | None = None, *, mode: str | None = None
+) -> tuple[list[Stage], dict[str, Any], Callable[[], None]]:
+    """Part B's stages, in rules 10's phase order, with what they are built on.
+
+    WHY THIS EXISTS AT ALL. Until 2026-09-12 the only place the whole pipeline
+    was assembled was `bench/31/gx10-1/tick_smoke_b*.py`, so `perception-tick`
+    -- the console the unit actually runs -- pulled frames, decoded them and
+    did nothing else. Every number that had a detector in it came from a bench
+    script, and the deployed path could not be proved to be running the same
+    code, on the same runtime, at all. It is assembled here now, once, and both
+    the unit and a smoke run get it.
+
+    The order is `docs/rules/perception.md` section 10's phase list, and it is
+    not arbitrary: `faces_feed` is last because `tracker.detected()` is only
+    this tick's `misses == 0` set after `assign_stage` has run.
+
+    The returned dict is what proves the runtime. It carries
+    `FaceStage.describe()`, whose `runtime` block names the runner that built
+    (`tensorrt` / `cuda-ep` / `cpu-ep`), its version and, for TensorRT, the
+    plan file and its size -- and `runtime_attempts`, which records every
+    runtime that did NOT build and why. It goes to the log and onto the
+    `tick_started` ledger row, so "which provider did this run use" is answered
+    by the run's own record rather than by inference.
+    """
+    mode = (mode or os.environ.get(STAGES_ENV, "full") or "full").strip().lower()
+    if mode in INGEST_ONLY:
+        return [], {"mode": mode, "stages": []}, lambda: None
+    if mode != "full":
+        raise ValueError(f"{STAGES_ENV}={mode!r}: expected 'full' or 'ingest'")
+
+    from .faces_feed import FacesFeed
+    from .faces_stage import FaceStage
+    from .people import PersonsStage
+    from .room import RoomStage
+
+    faces = FaceStage()
+    persons = PersonsStage(faces, clock=time.monotonic)
+    # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
+    # the whole room model running and visible on a box with no store socket,
+    # which is how the stage is measured without writing into a live brain.
+    room = RoomStage(persons, faces=faces, store=sink)
+    feed = FacesFeed(persons, faces)
+    stages: list[Stage] = [*faces.stages(), *persons.stages(), room, feed]
+    info = {
+        "mode": "full",
+        "stages": [getattr(s, "name", s.__class__.__name__) for s in stages],
+        "faces": faces.describe(),
+        "feed": feed.describe(),
+    }
+    return stages, info, faces.close
+
+
 # --------------------------------------------------------------- entry point
 
 
@@ -625,13 +734,30 @@ def main(argv: list[str] | None = None) -> int:
     config = Config.from_env()
     sink, where = open_ledger()
     idle = StoreIdleProbe(sink.query) if isinstance(sink, StoreSocketLedger) else NeverIdle()
+
+    # A stage set that will not build must not take the fault line down with
+    # it: the whole argument for `After=` and not `Requires=` in the unit is
+    # that perception keeps pulling and keeps recording when other things are
+    # unhealthy, and "the GPU runtime is missing" is exactly such a condition.
+    # The failure is loud, it is on the `tick_started` row, and the loop runs.
+    try:
+        stages, stages_info, close_stages = build_stages(sink)
+    except Exception as exc:  # noqa: BLE001 -- a stage set that will not build IS the record
+        log.exception("perception tick: stages did not build; running the ingest loop only")
+        stages, close_stages = [], (lambda: None)
+        stages_info = {"mode": "ingest", "stages": [],
+                       "error": f"{type(exc).__name__}: {exc}"}
+
     tick = PerceptionTick(
         config,
+        stages=stages,
         ledger=sink,
         restarter=AppRestarter(config, idle),
+        stages_info=stages_info,
     )
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
+    log.info("perception tick: stages %s", json.dumps(stages_info, default=str))
 
     stopping = False
 
@@ -643,17 +769,22 @@ def main(argv: list[str] | None = None) -> int:
     signal.signal(signal.SIGINT, _stop)
 
     deadline = time.monotonic() + args.seconds if args.seconds > 0 else None
-    tick.run(
-        stop=lambda: stopping or (deadline is not None and time.monotonic() >= deadline),
-        max_ticks=args.max_ticks or None,
-    )
+    try:
+        tick.run(
+            stop=lambda: stopping or (deadline is not None and time.monotonic() >= deadline),
+            max_ticks=args.max_ticks or None,
+        )
+    finally:
+        # The detector and the embedder hold CUDA device buffers and a stream.
+        close_stages()
     return 0
 
 
 __all__ = [
-    "DEFAULT_SOCKET_PATH", "RING_TICKS", "SUMMARY_EVERY_S", "WRITER",
+    "DEFAULT_SOCKET_PATH", "INGEST_ONLY", "RING_TICKS", "STAGES_ENV",
+    "SUMMARY_EVERY_S", "WRITER",
     "LedgerSink", "LogLedger", "PerceptionTick", "Stage", "StageRing",
-    "StoreSocketLedger", "WindowCounters", "main", "open_ledger",
+    "StoreSocketLedger", "WindowCounters", "build_stages", "main", "open_ledger",
 ]
 
 if __name__ == "__main__":

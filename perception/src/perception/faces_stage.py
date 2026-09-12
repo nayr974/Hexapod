@@ -46,6 +46,29 @@ from .ingest_head import FrameSlot
 log = logging.getLogger(__name__)
 
 
+def _rgb_to_bgr(arr):
+    """RGB HWC -> contiguous BGR, by the fast route when cv2 is here.
+
+    MEASURED, `bench/31/gx10-1/asbgr-copy-probe.txt` (2026-09-12): the numpy
+    reverse `np.ascontiguousarray(arr[:, :, ::-1])` costs **4.40 ms** on a
+    1920x1080 frame and `cv2.cvtColor(arr, COLOR_RGB2BGR)` costs **0.073 ms** --
+    sixty times less, for the same bytes. The slice was charged to the `detect`
+    stage and was most of why the nvJPEG path measured ~10 ms slower per tick
+    than the CPU decoder, which is the opposite of what a GPU decoder is for.
+
+    cv2 is imported lazily and the slice kept as the fallback, because this
+    module must stay importable in the brain's venv, which has no cv2 (the
+    CLAUDE.md rule about `uv sync --all-extras`).
+    """
+    import numpy as np  # numpy is imported lazily in this module, as `as_bgr` does.
+
+    try:
+        import cv2
+    except ModuleNotFoundError:
+        return np.ascontiguousarray(arr[:, :, ::-1])
+    return cv2.cvtColor(np.ascontiguousarray(arr), cv2.COLOR_RGB2BGR)
+
+
 def as_bgr(image: Any):
     """Whatever the decoder built -> one host BGR `uint8` HWC array.
 
@@ -70,17 +93,17 @@ def as_bgr(image: Any):
     # torch tensor: CHW, RGB, possibly on the device.
     if hasattr(image, "permute") and hasattr(image, "cpu"):
         arr = image.detach().cpu().permute(1, 2, 0).numpy()
-        return np.ascontiguousarray(arr[:, :, ::-1])
+        return _rgb_to_bgr(arr)
 
     # nvimgcodec: `.cpu()` returns a host image the buffer protocol reaches.
     if hasattr(image, "cpu"):
         arr = np.asarray(image.cpu())
-        return np.ascontiguousarray(arr[:, :, ::-1])
+        return _rgb_to_bgr(arr)
 
     # PIL.
     if hasattr(image, "convert"):
         arr = np.asarray(image.convert("RGB"))
-        return np.ascontiguousarray(arr[:, :, ::-1])
+        return _rgb_to_bgr(arr)
 
     raise TypeError(f"cannot turn {type(image)!r} into a BGR frame")
 

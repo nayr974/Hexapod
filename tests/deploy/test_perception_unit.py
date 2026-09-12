@@ -73,13 +73,38 @@ def test_the_decoders_are_a_pinned_overlay_and_not_a_workspace_dependency():
     withs = re.findall(r"--with (\S+)", command)
     assert withs, "the decoders come in as an overlay"
     names = {w.split("==")[0] for w in withs}
-    assert names == {"nvidia-nvimgcodec-cu13", "opencv-python-headless"}
+    assert names == {"nvidia-nvimgcodec-cu13", "opencv-python-headless",
+                     "tensorrt", "cuda-python"}
     assert all("==" in w for w in withs), "pinned to what was measured"
 
     pyproject = (REPO_ROOT / "perception" / "pyproject.toml").read_text()
     assert "dependencies = []" in pyproject
     for name in names:
         assert name in pyproject, f"{name} is not named in perception's extras"
+
+
+def test_the_gpu_inference_runtime_is_in_the_overlay_and_onnxruntime_gpu_is_not():
+    """Task 31 Part C's precondition, and CLAUDE.md's one forbidden wheel.
+
+    Part B.6's live check ran the whole tick on the CPU execution provider --
+    the overlay carried the two decoders and no inference runtime, so the tick
+    logged "CUDAExecutionProvider is not in available provider names" and no
+    latency from that run was usable. TensorRT is what goes in, because it beat
+    the CUDA EP at both input sizes and for both models (results 31 B.1.4) and
+    because it needs neither `onnxruntime-gpu` nor cuDNN.
+
+    `onnxruntime-gpu` must never appear on this line: it installs over the same
+    `onnxruntime` package directory `brain/pyproject.toml` puts CPU
+    `onnxruntime` in for the live brain's Silero VAD and bge-small (CLAUDE.md,
+    "Never `uv sync --all-extras` on a box serving the brain").
+    """
+    command = directives(UNIT.read_text(), "ExecStart")[0]
+    withs = re.findall(r"--with (\S+)", command)
+    names = {w.split("==")[0] for w in withs}
+    assert "tensorrt" in names, "the tick must not run inference on the CPU EP"
+    assert "cuda-python" in names, "TensorRTRunner needs cuda.bindings.runtime"
+    assert "onnxruntime-gpu" not in names
+    assert "onnxruntime" not in names
 
 
 def test_it_reads_its_env_file_the_way_the_brains_unit_does():

@@ -75,13 +75,55 @@
 #                                     for a 1920x1080 q65 frame, buffer left on
 #                                     the device (STRIDED_DEVICE)
 #   opencv-python-headless 5.0.0.93   the recorded CPU fallback, cv2.imdecode,
-#                                     p50 5.654 ms at 20 threads
+#                                     p50 5.654 ms at 20 threads -- and the
+#                                     letterbox and mean/scale the detector's
+#                                     host preprocessing needs either way
+#   tensorrt 11.3.0.99                THE INFERENCE RUNTIME. SCRFD-10GF at
+#   cuda-python 13.4.1                960x544 in 3.11 ms p50 and AdaFace IR-101
+#                                     b2 in 5.72 ms p50, against the CUDA EP's
+#                                     6.05 and 6.95 on the same frames in the
+#                                     same minute (results 31 B.1.4, 100 iters
+#                                     after 10 warm-up). It loads a prebuilt
+#                                     `.plan` from PERCEPTION_MODEL_DIR and
+#                                     needs no cuDNN and no LD_LIBRARY_PATH.
 #
-# (bench/31/gx10-1/decode-probe.json and decode-probe-cpu-only.json; the table is
-# in docs/results/31-head-perception-slice-1.md.) If neither wheel resolves the
-# tick still starts: `perception.ingest_head.probe_decoders` falls through to
-# Pillow, which brain/pyproject.toml already carries, and the minute summary
-# says which path it got.
+# (bench/31/gx10-1/decode-probe.json, decode-probe-cpu-only.json and
+# faces-bench.json; the tables are in docs/results/31-head-perception-slice-1.md.)
+# If neither decoder wheel resolves the tick still starts:
+# `perception.ingest_head.probe_decoders` falls through to Pillow, which
+# brain/pyproject.toml already carries, and the minute summary says which path
+# it got.
+#
+# WHY TENSORRT AND NOT onnxruntime-gpu. Both were run from zero on this box and
+# TensorRT was faster at every size and for both models, so it is first in
+# `perception.onnx_runtimes.RUNTIME_ORDER`. It also keeps this overlay clear of
+# the one wheel that must never come near this workspace: `onnxruntime-gpu`
+# installs over the same `onnxruntime` package directory that
+# `brain/pyproject.toml:15` puts CPU `onnxruntime` in for the live brain's
+# Silero VAD and bge-small (CLAUDE.md, "Never `uv sync --all-extras`"). The
+# CUDA EP stays in the code as the runner-up and needs `onnxruntime-gpu` plus
+# `nvidia-cudnn-cu13` and an LD_LIBRARY_PATH to be usable; it is deliberately
+# NOT in this line. If the plan will not load, `build_runner` falls through to
+# the CPU EP on the workspace's own CPU `onnxruntime` -- slow, but the fault
+# line keeps running, and `tick_started`'s `stages.faces.detector.runtime` says
+# which runner built and `runtime_attempts` says why the others did not.
+#
+# ADDED 2026-09-12, AND WHAT IT COST TO LEAVE OUT. The Part B.6 live check ran
+# the whole tick on the CPU execution provider, because this line carried the
+# decoders and no inference runtime; it logged "CUDAExecutionProvider is not in
+# available provider names" and not one latency figure from that run was
+# usable.
+# =================================================================
+#
+# ==================== WHAT THE TICK ASSEMBLES =====================
+# `PERCEPTION_STAGES=full` (the default) builds every Part B stage --
+# detect, identify, assign, update, room, faces_feed -- inside
+# `perception.tick.build_stages`, so the unit runs the pipeline the bench
+# scripts had been assembling by hand. `PERCEPTION_STAGES=ingest` is Part A's
+# bare loop for a box with no models or no GPU runtime. A stage set that will
+# not build is logged with its exception and recorded on `tick_started`, and
+# the loop runs anyway: the fault line exists for exactly the conditions in
+# which other things are broken.
 # =================================================================
 #
 # ================== THE ENVIRONMENT FILE ==========================
@@ -142,7 +184,7 @@ EnvironmentFile=-/home/ryan/.config/hexapod/perception.env
 # Makefile and brain.service resolve it. No flag on the command line on purpose:
 # every setting comes from the EnvironmentFile above, so there is exactly one
 # place to change one.
-ExecStart=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 perception-tick
+ExecStart=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick
 
 # SIGTERM is the stop. `perception.tick.main` installs a handler that sets the
 # loop's stop flag, so the loop finishes its tick, writes a final `tick_summary`
@@ -178,8 +220,11 @@ WantedBy=default.target
 #   engine, and it is deliberately useful while the brain is down (see WHY
 #   After=brain.service). A barrier here would make the fault line stop working
 #   in exactly the conditions it exists to record.
-# * No GPU reservation, no model, no weights. Part A decodes and times; the
-#   detector and the tracker are Part B and their cost is Part C's measurement.
+# * No GPU reservation. It holds no weights of its own beyond the two plans it
+#   loads (SCRFD-10GF 19 MB, AdaFace IR-101 261 MB, both from
+#   PERCEPTION_MODEL_DIR, outside the repo per CLAUDE.md's 5 MB rule) and
+#   TensorRT's 2 GiB workspace pool, beside Tier A's 85 GiB. It takes no
+#   reservation and makes no claim on the GPU it does not need.
 # * It does NOT raise the pull rate. `PERCEPTION_PULL_HZ` is capped at 8 in code
 #   (perception.ingest_head.MAX_PULL_HZ) and Config.from_env refuses a higher
 #   value, because results 15 E.2 measured the Pi's face inference drifting

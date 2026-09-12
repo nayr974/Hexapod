@@ -65,6 +65,7 @@ from perception.tick import (  # noqa: E402
     PerceptionTick,
     StageRing,
     StoreSocketLedger,
+    build_stages,
 )
 
 # --------------------------------------------------------------- the fixtures
@@ -474,6 +475,116 @@ def test_the_summary_carries_p50_and_p95_per_stage_and_the_frame_counts(fake_htt
     # The window resets: the next summary is not cumulative.
     assert tick.counters.ticks == 0
     assert len(tick.ring) == 0
+
+
+def test_the_summary_names_the_last_frame_of_the_window_and_not_the_first(fake_http):
+    """Task 31, the C.5 instrument: `last_etag` and `last_seq` on the summary.
+
+    Part B.6's live check could not put perception's frame sequence beside the
+    camera tool's, because the summary carried neither. The window here opens
+    on seq 1 and closes on seq 19 held by five 304s, so a row that reported the
+    FIRST frame -- the obvious way to get this wrong -- would say 1.
+    """
+    fake_http.extend(frame_response(i) for i in range(1, 20))
+    fake_http.extend(not_modified(19) for _ in range(5))
+    clock = FakeClock()
+    tick = PerceptionTick(
+        Config(),
+        ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        ledger=LogLedger(),
+        clock=clock,
+        sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(24):
+        tick.tick()
+        clock.advance(0.125)
+    row = tick.write_summary()
+
+    # The raw header verbatim, quotes and all, and the integer out of it.
+    assert row["last_etag"] == '"6aa488c3-j19"'
+    assert row["last_seq"] == 19
+    assert parse_etag(row["last_etag"]) == ("6aa488c3", 19)
+
+    # The next window starts empty and fills from its own frames.
+    fake_http.extend(frame_response(i) for i in range(20, 23))
+    for _ in range(3):
+        tick.tick()
+        clock.advance(0.125)
+    assert tick.write_summary()["last_seq"] == 22
+
+
+def test_a_window_with_no_frame_at_all_still_names_the_last_one_seen(fake_http):
+    """A dark window reports the frame before it went dark, not null.
+
+    `camera`, `camera_ok` and `last_fresh_ts` on the same row date it, so the
+    field stays answerable rather than becoming a second blind spot.
+    """
+    fake_http.extend(frame_response(i) for i in (7, 8))
+    fake_http.extend(dark_response() for _ in range(10))
+    clock = FakeClock()
+    tick = PerceptionTick(
+        Config(),
+        ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        ledger=LogLedger(),
+        clock=clock,
+        sleep=lambda s: clock.advance(s),
+    )
+    for _ in range(2):
+        tick.tick()
+        clock.advance(0.125)
+    tick.write_summary()          # the window that saw the frames
+    for _ in range(10):
+        tick.tick()
+        clock.advance(5.0)
+    row = tick.write_summary()    # the window that saw only 503s
+
+    assert row["frames_in"] == 0
+    assert row["camera"] == "dark"
+    assert row["last_etag"] == '"6aa488c3-j8"'
+    assert row["last_seq"] == 8
+
+
+# ------------------------------------------------- what the deployed tick runs
+
+
+def test_the_deployed_tick_can_be_asked_for_part_as_bare_loop():
+    """`PERCEPTION_STAGES=ingest`: no models, no GPU runtime, the loop runs.
+
+    The default is `full`, which needs the exported models and a GPU runtime
+    and so cannot be built in the test suite; what is pinned here is that the
+    opt-out exists, is honoured, and describes itself on the `tick_started`
+    row, because that row is where a run's own record has to say whether it had
+    a detector in it at all.
+    """
+    stages, info, close = build_stages(None, mode="ingest")
+    assert stages == []
+    assert info == {"mode": "ingest", "stages": []}
+    close()
+
+    with pytest.raises(ValueError, match="expected 'full' or 'ingest'"):
+        build_stages(None, mode="cuda")
+
+
+def test_the_tick_started_row_carries_what_built_the_stages(fake_http):
+    """The proof of the inference runtime is on the run's own first row."""
+    fake_http.extend(frame_response(i) for i in range(1, 4))
+    clock = FakeClock()
+    ledger = LogLedger()
+    runtime = {"mode": "full", "stages": ["detect", "identify"],
+               "faces": {"detector": {"runtime": {"name": "tensorrt", "device": "gpu"}}}}
+    tick = PerceptionTick(
+        Config(),
+        ingest=HeadIngest(Config(), decoder=CountingDecoder(), clock=clock),
+        ledger=ledger,
+        clock=clock,
+        sleep=lambda s: clock.advance(s),
+        stages_info=runtime,
+    )
+    tick.run(max_ticks=3)
+
+    started = next(r for r in ledger.rows if r["event"] == "tick_started")
+    assert started["stages"]["faces"]["detector"]["runtime"]["name"] == "tensorrt"
+    assert started["stages"]["stages"] == ["detect", "identify"]
 
 
 def test_the_ring_percentiles():

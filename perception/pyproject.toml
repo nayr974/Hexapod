@@ -41,9 +41,12 @@ cpu = ["opencv-python-headless>=4.10"]
 # the CUDA EP at both input sizes and for both models, so `tensorrt` is the
 # path the tick takes and `onnxruntime-gpu` is the recorded fallback and the
 # runtime the second box (Part C.4) starts from.
-#   TensorRT 11.3 needs no cuDNN; onnxruntime-gpu 1.30 dlopen()s `libcudnn.so`
-#   and gets NOT_IMPLEMENTED on every Conv without it, hence nvidia-cudnn-cu13
-#   and the LD_LIBRARY_PATH the unit sets.
+#   TensorRT 11.3 needs no cuDNN and no LD_LIBRARY_PATH, which is why the
+#   deployed unit's overlay (2026-09-12) carries `tensorrt` and `cuda-python`
+#   and nothing else new. onnxruntime-gpu 1.30 dlopen()s `libcudnn.so` and gets
+#   NOT_IMPLEMENTED on every Conv without it, hence nvidia-cudnn-cu13 and an
+#   LD_LIBRARY_PATH -- needed only in a venv that is NOT the workspace's, since
+#   the wheel would shadow the brain's CPU onnxruntime.
 #
 # !! `uv sync --all-extras` IN THIS WORKSPACE WOULD BREAK THE LIVE BRAIN. !!
 # It would install `onnxruntime-gpu` over the CPU `onnxruntime` in the shared

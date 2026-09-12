@@ -1,0 +1,15 @@
+# bench/31/gx10-1/asbgr_copy_probe.py, 2026-09-12T03:03Z on gx10-1.
+# Why the nvJPEG decoder makes the DETECT stage 10 ms slower: where the
+# device->host round trip's milliseconds go. p50 of 30, one 1920x1080 q65
+# frame (~/bench-archive/31/frame-b1.jpg). Run under the deployed overlay:
+#   uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 \
+#          --with opencv-python-headless==5.0.0.93 \
+#          --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 \
+#          python bench/31/gx10-1/asbgr_copy_probe.py
+# NOT a Part C measurement.
+
+decode            2.115
+decode+.cpu()     2.346
+host shape (1080, 1920, 3) uint8
+numpy [:,:,::-1]  4.402
+cv2.cvtColor      0.073

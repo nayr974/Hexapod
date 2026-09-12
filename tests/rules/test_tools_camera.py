@@ -285,6 +285,36 @@ async def test_the_bearer_is_sent_when_there_is_one_and_the_method_is_get():
     assert "authorization" not in seen[0].headers
 
 
+async def test_the_fetch_line_names_the_frame_the_url_and_how_long_it_took(caplog):
+    """Task 31: the ETag, and the fetch time on the same line.
+
+    The ETag settles WHICH frame the tool looked at, against the sequence
+    perception records for the same instant. The milliseconds settle what the
+    route costs: this tool has always pulled the Pi over Wi-Fi
+    (results 15 B: RTT p50 51.72 ms, max 2,107) while perception pulls the same
+    endpoint over the head link (21.06 ms, max 235), and moving it is one env
+    value -- so the same instrument has to read on both sides of the move.
+    """
+    import logging
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, content=jpeg(64, 64),
+                              headers={"ETag": '"6aa488c3-j102793"'})
+
+    tool, _ = build(httpx.MockTransport(handler))
+    with caplog.at_level(logging.INFO, logger="brain.tools.camera"):
+        await run(tool, {}, ScriptedGateway())
+
+    line = next(r.getMessage() for r in caplog.records
+                if "camera tool fetched frame" in r.getMessage())
+    assert 'etag="6aa488c3-j102793"' in line
+    assert "fetch_ms=" in line
+    # One value, a real duration, and the URL it belongs to.
+    ms = float(line.split("fetch_ms=")[1].split()[0])
+    assert 0.0 <= ms < 5_000.0
+    assert "url=http" in line
+
+
 # --------------------------------------------------------------------------
 # the downscale
 # --------------------------------------------------------------------------
