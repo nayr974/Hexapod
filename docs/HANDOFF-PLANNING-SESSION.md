@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 18:44Z: the fourth walk-in; the robot enrolled Ryan and told the truth; five defects downstream
+
+The camera was dark a third time (alive 12:06Z, dead by 18:30Z, while
+the tick was stopped for Part D so the deployed self-heal was not
+running); the restart POST returned nothing in 20 s and the camera was
+already back (a restart that succeeds cannot answer the request that
+caused it), frames at 18:35Z. Walk-in 18:37Z with the new wording: wake
+minted and delivered, Ryan said "Hey Vg, I'm Ryan", the main run asked
+"Ryan. Is that right?", he said yes, it said "Right then. Ryan." Call
+167 from that run: `enrol_face(name="Ryan")`, ok, provisional, pid
+450ed9, 12 prototypes banked; the robot told him the truth, the
+counter-example to the four confabulations. Then: route 2 never ran
+(`turns.speaker` is NULL on every voice turn and `speaker_bindings` is
+empty, so its speaker-binding precondition was never met; no fixture
+could show it because the fixtures supply a speaker); the inner voice's
+session `reachy-iv` holds `enrol_face`, read "Hey Vg" as an introduction
+and overwrote the assented provisional with "Vg" (the row is keyed by
+pid alone); three confirmations failed on a type error (`confirmed`
+sent as the string "true"); the provisional never rendered ("One
+person not yet introduced is here" with a live row). Nothing durable
+was written either way. Fixes under way before a fifth walk-in: route 2
+runs on one pending wake and one person in view without a speaker tag;
+reachy-iv loses enrol_face and a provisional carries its run and
+session so another session cannot overwrite it; `confirmed` accepts
+string forms; the provisional renders; and the brain confirms on the
+assent itself. Part D is live on the robot: entities holds the desk's
+objects with bearings for the first time.
+
 ## 12:22Z: route 2 live (brain PID 2759274), results 32 written (02c2cc4), standing by for the walk-in
 
 Corrections to this file from the rows: nine pids for one person
