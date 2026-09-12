@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 B.1 done (2026-09-12 00:46Z): faces and embeddings at 31 ms tick
+
+f5437ff. SCRFD-10GF on TensorRT 3.1 ms at 960x544 (10.0 at 1080p;
+CUDA EP 6.1 and 27.2), AdaFace IR-101 5.7 ms; live tick with both
+stages p50 31.5, p95 41.9 ms against 97. Default input 960x544 on
+measurement: detect 4.9 ms against 25.7, landmarks agreeing within 2
+px and embeddings at cosine 0.992 because alignment cuts from the
+full frame either way, and `blobFromImage` alone costs 12 ms at 1080p.
+Blocked and recorded: an export of our own (the SCRFD checkpoint is
+behind an interactive link; mmdet will not resolve on py3.12
+aarch64); what runs is InsightFace's own det_10g.onnx from release
+v0.7, the same network, verified on their test image, provenance by
+sha256 and URL. AdaFace is the model and ArcFace the alignment, as the
+rules file says. No enrolled embeddings can exist yet: `entities` has
+no embedding column and `embeddings` is the 384-d text index, so
+identity is anonymous this slice with the reason attached. Re-derives
+with arithmetic: the 140 px face floor at 2304 wide is 116.7 at 1920
+(the same 0.16 m face at 1.14 m through the documented 98° HFOV), the
+5 px motion floor 4.17. Open: TensorRT FP16 (the TRT 11 flag is gone;
+needs an FP16 export), the host round trip in preprocess (CV-CUDA),
+one face per embed call. Hazard now in CLAUDE.md: never `uv sync
+--all-extras` on the brain's box. B.2 (tracker and persons) under way.
+
 ## Task 31 Part A done (2026-09-11 23:53Z): ingest and tick at 20 ms
 
 21d9a44, 3,132 tests. Live 60 s at 8 Hz: 480 ticks, 5.55 fps fresh

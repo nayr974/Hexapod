@@ -67,6 +67,12 @@ other worker's box; a brief names the box it is for.
   Ryan has given, behind a gate that starts a run only when the session
   is quiet. (Ruled 2026-09-11 after task 28's replays put thirteen
   utterances into Ryan's history and the robot answered them.)
+- Never `uv sync --all-extras` on a box serving the brain: the
+  perception `faces` extra installs `onnxruntime-gpu` over the brain's
+  CPU `onnxruntime` in the shared `.venv`. Plain `uv sync` installs no
+  extra; GPU runtimes live in their own venv. After any dependency
+  edit on gx10-1, verify the live venv still imports `brain.app` with
+  CPU providers only (task 31 B.1, 2026-09-12).
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
