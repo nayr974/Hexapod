@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 23:12Z: task 34 Part A built; the rules file's path would have 404'd
+
+The reverse-channel routes exist and the Pi's own parser (copied
+read-only, sha256 identical to the robot's) derives both addresses from
+the faces URL and turns for shelf, water bottle and desk, glances at
+`ref Ryan`. Finding: rules 12 wrote `/attention/object_bearing` and the
+real path is `/object_bearing` (no prefix; the refresh route keeps
+it), so the documented path would have 404'd every `[LOOK:<object>]`
+into a debug log on a box that writes none; corrected in the rules file
+from the installed bytes. The brief's ordering was wrong twice: the
+service picks the most overdue by age over horizon (a fresh object is
+the one least in need), reads `attentive` nowhere, and skips anything
+inside a 4 s in-view grace. Three fields recorded as not what their
+names promise (`bearing_conf` is persistence, not a detector score;
+`elevation_rad` and `description` null); the explore sweep has no
+source without head pose. `PERCEPTION_COMMANDED_YAW_SIGN` defaults to
+-1.0 as the old service used and flips a mirrored head without code.
+Four commits held locally behind the D.2 writer. Part B.1, the Pi
+switch, proceeds at the planning session's discretion once they push;
+the tracking judgement waits for Ryan.
+
 ## 22:45Z: two speakers separate; diarization-on is gx10-2's resting state
 
 gx10-2 (b0b1b2b): two-voice clips built from task 05's reference
