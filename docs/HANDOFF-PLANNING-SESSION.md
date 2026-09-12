@@ -25,9 +25,19 @@ proved, not assumed. Blocked and recorded: the brain's unit creates no
 cannot be written by the designed path; decision: wire it (unit edit,
 RuntimeDirectory, one announced restart; the brief now authorises the
 deploy/ edit), not HTTP. Policy change by gx10-1: the secrets gate now
-exempts values already committed in HEAD and prints them each run
-(`BRAIN_STORE_SOCKET`, a path in eleven tracked files, had blocked the
-push). Part B under way.
+exempts values already committed in HEAD, and plain filesystem paths
+with no token-shaped segment, and prints every exemption each run
+(script and output under bench/31/gx10-1); it checks the six values
+that are secret instead of sixteen. Store socket wired 23:56Z
+(7c41a90): the brain is a user unit, so `RuntimeDirectory=hexapod`
+is `/run/user/1000/hexapod` (linger on; `/run/hexapod` would need
+sudo and the live env had pointed there all along, which is why the
+socket was null); `deploy/brain.service`, `brain.env.example` and the
+live env agree; only `brain.service` installed, `perception.service`
+not; brain PID 2089334; a real perception row landed through the
+socket. The store contract fixes the socket's form, not its path. Part
+B under way with carries exact and re-derives marked with the number
+they came from.
 
 ## Task 31 briefed (2026-09-11 23:15Z): head perception, slice 1, on gx10-1
 
