@@ -528,3 +528,53 @@ mechanism-that-fits this project has accepted too quickly four times in one day.
 sequential harness cannot, and the emit-reason column now records every cut. **If flush
 stays at 0 % across a live day, the knob is retired unused; if it returns, the knob is
 measured against the 1.8 % dry-gap bar with data that actually contains the condition.**
+
+
+## CORRECTION (2026-09-12T04:16Z): the rig's overlapping sockets were TWO PROCESSES, not its design
+
+Results 29 and 30 record the 2026-09-11T20:00Z double-speaker — and the six-fold TTS
+latency inflation and 68 % dry-gap rate that followed — as a property of
+`stand_in_speaker.py`'s **design**: *"it holds an anchor socket AND a rotating speaker
+socket whose lifetimes overlap across adjacent runs."* **That is wrong, and the design is
+innocent.**
+
+**The anchor cannot speak.** It is opened `?drive=0&speak=0` and the code says why at
+`stand_in_speaker.py:170-172`: *"`speak=0` as well as `drive=0`: this socket must never
+become a second speaker beside the driven one."*
+
+**What actually happened: two INSTANCES of the script were attached at once.** gx10-2
+matched the pids across the night:
+
+    18:49:28.559Z  speaker attached for `elicit-coupled`, worker pid 1866119
+    18:51-18:54    elicit-coupled: 3 sockets, ONE PER RUN, no overlap -- clean
+    20:00:33.7Z    speaker attached for `elicit-tagfix`,  worker pid 1915698
+    20:00-20:08    elicit-tagfix: 4 sockets, THREE overlaps
+    04:14:17Z      pid 1866119 killed -- 9 h 24 m 33 s old
+
+**`1866119` was the legitimate speaker for the earlier arm and was never stopped.** I
+killed its **wrapper** and reported the work dead; the worker outlived it and kept
+attaching as a speaker for every subsequent reply on `bench19-speak` for nine hours.
+
+**What this changes and what it does not:**
+* **Changes:** the *mechanism*. The conclusion — *the overlap was the harness and not the
+  tag fix* — stands, and so does not reverting. But the harness was not badly designed;
+  **it was badly stopped.**
+* **Does not change:** the tag result. Ten rows across seven runs, **no bracket in any
+  clause 0**. *A second socket speaking the same text does not put a bracket into a
+  clause.* Nor gx10-2's pre-registered residual test, which still fails at +1,138 against
+  its +1,000 bar — a duplicate speaker changes how many clauses are synthesised, not how
+  much audio a given clause's characters buy.
+* **Needs re-reading, not retracting:** the **68 % dry-gap rate** at 20:11Z. Two speakers
+  interleaving on one engine is exactly the shape that manufactures apparent dry gaps,
+  because the metric subtracts this clause's playback end from the **next clause's** first
+  byte — and the next clause may have been the *other speaker's*. The number was measured;
+  what it measures is now in doubt.
+
+**gx10-2 is correcting its own 20:12Z message**, which framed the overlapping sockets as
+independent confirmation of a regression in the tag fix. It was independent confirmation
+of a leaked process.
+
+**The trap, three times on this box in one night and once on gx10-2's:** *the thing you can
+name is not the thing holding the resource.* A wrapper pid, a `pgrep -f` self-match.
+**Killing by a pid the process reported for itself is the only version that has worked for
+either of us**, and the task 31 C.2 runner now reproduces the wrapper trap as a live test.
