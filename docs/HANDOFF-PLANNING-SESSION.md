@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 D.2 in progress (2026-09-12 08:48Z): the greeting passed, the enrolment did not happen
+
+Arming needed one appended line in the brain's env file, which gx10-1's
+session refuses to write (a 600 file holding tokens; it did not route
+around it); Ryan ran the line on gx10-1 himself. First attempt 08:37Z:
+wake minted and delivered, the reply aborted at 1.3 s by Ryan's own
+barge-in with nothing said; the spent greeting re-armed by a recorded
+reset of `state.perception.persons` (archived first), which also proved
+Part A.2's persistence live: the stopped tick saved four real
+prototypes through the socket and the fresh tick loaded them with
+`wake_fired` 0. Second attempt 08:41Z: the unknown greeted once in full
+and asked his name (the acceptance clause met); the render live reads
+"One person not yet introduced is here", no count and no instruction,
+so the 02:37Z loop is fixed. Step 3 failed on judgement, not wiring:
+`enrol_face` was in the eight tools offered (verified from the registry
+and every tool_loop row) and never called; he said "Hi Richie, I am
+Ryan" and the model adjudicated an identity claim instead of acting on
+an introduction ("Ryan's asleep for a week ... this is not him"), with
+a task 11 fixture row `person:ryan` last seen 2026-09-06 in the live
+entities table as the likeliest source of the week. Decisions: the
+prompt line treats an introduction and an identity claim as one event
+(enrol provisionally, confirm back, never adjudicate against the room
+record); the four task 11 fixture rows are archived and deleted; the
+tick's TensorRT is restored before the third walk-in if quick (it ran
+on CPU tonight, so five pids in nine minutes for one person is not a
+fair tracker test and `ANON_THETA` is not tuned off it). Finding for
+the alias list: STT hears the wake word as "Richie", "Reggie", "Viggie".
+
 ## Task 32 Parts A to C built (2026-09-12 07:14Z); the brain restarting onto migration 0011
 
 Ryan at 05:20Z: "did we stop?" (standing the workers down was my
