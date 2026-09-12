@@ -222,6 +222,37 @@ decided this label -- is asked of the row every time the row is rendered, and a
 mis-heard name ("Rich" for "Reachy" on 2026-09-11) is a thing you want the
 provenance of at a glance.
 
+**`state.enrolment.provisional`** -- task 32 Part B.2, and the row that exists
+so that a mis-heard name is not a label. Writer `brain.tools.enrolment`, written
+**in-process** and never over the socket (no client kind may set it, and none
+needs to). When the model is told a name it calls `enrol_face`, and the name
+goes here and **not** into `entities.label`: perception's gallery treats every
+non-empty label as an enrolment, so a provisional label would be a label, and
+"Rich" for "Reachy" would have become a name from one utterance. `entities` is
+written only when the person confirms the name on a **later run**.
+
+| key | type | meaning |
+|---|---|---|
+| `version` | integer | the payload's shape, `1` |
+| `at` | string | UTC ISO 8601 ms of the write |
+| `pending` | object | `pid -> {name, pid, entity_key (`anon:<pid>`), session_id, run_id, at, expires_at}`. `expires_at` is epoch seconds |
+
+`run_id` is what enforces "not from one utterance": a confirmation whose run is
+the proposing run is refused. `session_id` is what enforces "dropped if not
+confirmed within the session". `expires_at` is `IDENTITY_LINGER_S` (600 s) out:
+past the room model's own linger the robot has stopped claiming the person is
+about, so a guess at their name has nothing left to attach to. A pending name
+renders in the `Room model` block as **"probably Ryan"** and nowhere else.
+
+**`entities.label` is written only when there is a name.** Before task 32 Part B
+`perception/room.py` wrote `label: entity.identity` on every row it published,
+which is NULL for a stranger, on the `anon:<pid>` key -- the very row `enrol_face`
+names, because it is the row `face_prototypes.person_key` joins to. `Store.set`
+writes every column it is given, so the room heartbeat erased an enrolled name
+within about five seconds. It now omits the column when there is no identity.
+Nothing is lost: a row is keyed `anon:<pid>` *because* it has no identity, so on
+that key the column was only ever writing NULL over NULL.
+
 **`state.perception.persons`** -- the third row, and the one migration 0011 did
 not anticipate. Writer `perception.persons`, key under the `perception.` prefix
 the ACL already allows. `face_prototypes` holds the bank and

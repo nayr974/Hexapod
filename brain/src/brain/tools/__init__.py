@@ -21,7 +21,7 @@ Layout:
                  OpenAI function definitions, the per-tool timeout, the
                  families integrations register and withdraw at runtime, and
                  the rule that an executor's failure is a result string.
-* `config.py`    `ToolsConfig`: every `BRAIN_*` knob the four families read,
+* `config.py`    `ToolsConfig`: every `BRAIN_*` knob the five families read,
                  with the defaults and the reason each one has the value it
                  has (task 12 Part C).
 * `families.py`  `register_core_families(registry, store=, gateway=,

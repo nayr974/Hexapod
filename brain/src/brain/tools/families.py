@@ -1,4 +1,4 @@
-"""`register_core_families`: the one wiring point for the four families.
+"""`register_core_families`: the one wiring point for the five families.
 
 RRRobot's equivalent is `brain/reachyd/tools/__init__.py:16-25`,
 `build_registry(cfg, store, router)`, and `docs/rules/tools.md` section 1
@@ -44,6 +44,7 @@ from typing import Any
 
 from . import camera as _camera
 from . import deep_think as _deep_think
+from . import enrolment as _enrolment
 from . import memory as _memory
 from . import web as _web
 from .config import CORE_FAMILIES, ToolsConfig
@@ -56,6 +57,10 @@ log = logging.getLogger(__name__)
 _BUILDERS: dict[str, Any] = {
     "camera": (_camera.build, "gateway"),
     "deep_think": (_deep_think.build, "gateway"),
+    # Task 32 Part B.1. It needs the store (the label and the provisional row
+    # both live there) and nothing else: the face list is a file perception
+    # writes, so no gateway and no socket.
+    "enrolment": (_enrolment.build, "store"),
     "memory": (_memory.build, "store"),
     "web": (_web.build, None),
 }
@@ -89,7 +94,7 @@ def build_core_families(
 def register_core_families(
     registry: ToolRegistry, *, store: Any, gateway: Any, config: Any
 ) -> list[str]:
-    """Register camera, deep_think, memory and web. Returns the names.
+    """Register camera, deep_think, enrolment, memory and web. Returns the names.
 
     The return value is the list of families actually registered, in
     registration order -- what `/health` and the start-up log should say, and

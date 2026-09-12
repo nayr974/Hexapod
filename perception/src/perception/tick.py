@@ -703,6 +703,38 @@ STAGES_ENV = "PERCEPTION_STAGES"
 INGEST_ONLY = ("ingest", "a", "none", "off")
 
 
+def consolidate_hook(ledger_store: Any, ledger: Any, faces: Any, *,
+                     persist: bool = True) -> Callable[[float], None]:
+    """What `AnonLedger` calls on its 60 s pass: save the bank, re-read the names.
+
+    IN THAT ORDER, and the order is the whole point (task 32 Part B). The save
+    is what puts a newly banked person's vectors in `face_prototypes`; the
+    reload is what reads back any label `enrol_face` has written on the
+    `anon:<pid>` entity row since the last pass. Saving first means the pass
+    that banks a person is the pass that can also name them, so someone
+    enrolled in their first minute is identifiable one minute later and not two.
+
+    WITHOUT THE RELOAD THE ENROLMENT TOOL IS A NO-OP UNTIL THE NEXT RESTART:
+    `load_gallery` ran once, in `FaceStage.__init__`, and never again, so a name
+    learned in conversation could not reach `Gallery.match` for the rest of the
+    process's life. That is why this is a named function with a test and not a
+    lambda inside `build_stages` -- `build_stages` cannot be assembled without
+    the detector and the embedder, and this seam must be testable on a box with
+    no models at all.
+
+    Neither half may cost a tick: `AnonLedger._maybe_consolidate` already wraps
+    the hook, `LedgerStore.save` swallows its own store failures, and
+    `FaceStage.reload_gallery` swallows its own.
+    """
+
+    def on_consolidate(now: float) -> None:
+        if persist:
+            ledger_store.save(ledger, now)
+        faces.reload_gallery()
+
+    return on_consolidate
+
+
 def build_stages(
     sink: LedgerSink | None = None,
     *,
@@ -783,8 +815,9 @@ def build_stages(
     load_record: dict[str, Any] = {"loaded": False, "why": "persist=False"}
     if persist:
         load_record = ledger_store.load(persons.ledger, clock())
-        persons.ledger.on_consolidate = (
-            lambda now: ledger_store.save(persons.ledger, now))
+
+    persons.ledger.on_consolidate = consolidate_hook(
+        ledger_store, persons.ledger, faces, persist=persist)
 
     def save(now: float) -> None:
         if persist:

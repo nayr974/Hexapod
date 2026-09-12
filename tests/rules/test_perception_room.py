@@ -365,7 +365,11 @@ def test_a_present_person_writes_an_entity_row_with_last_seen_and_confidence():
     key, row = next(iter(rows.items()))
     assert key.startswith("anon:")                 # rules 5's keying
     assert row["kind"] == "person" and row["source"] == "head"
-    assert row["label"] is None                    # a stranger has no label
+    # A stranger has no label, and the column is NOT WRITTEN rather than written
+    # NULL (task 32 Part B): `Store.set` writes every column it is given, so an
+    # unconditional `label: None` here erased the name `enrol_face` puts on this
+    # very row within one 5 s heartbeat.
+    assert "label" not in row
     assert row["last_seen"].endswith("Z")
     assert row["confidence"] > 0.6                 # seen this tick
     assert row["frame"] == IDENTITY_TF and "yaw" in row

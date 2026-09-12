@@ -1,4 +1,4 @@
-"""Every knob the four tool families read, in one dataclass.
+"""Every knob the five tool families read, in one dataclass.
 
 Task 12 Part C. `brain.app.Config` is the process's one env reader and it has
 no generic `env` mapping, so the families read their own names here through
@@ -178,8 +178,33 @@ DEFAULT_WEB_MAX_RESULTS = 5
 #: is the other copy of this value and pins it explicitly.
 DEFAULT_MEMORY_LEDGER_SOURCE = "memory"
 
-#: The four families this module builds, in registration order.
-CORE_FAMILIES = ("camera", "deep_think", "memory", "web")
+#: Task 32 Part B.1. `enrol_face` reads `faces.json` -- the document
+#: `perception/faces_feed.py` writes atomically every tick -- to find the single
+#: attentive unknown it is being asked to name. Empty means "the same default
+#: perception computes": `$XDG_RUNTIME_DIR/hexapod/faces.json`, else the state
+#: directory. `PERCEPTION_FACES_PATH` is read as the fallback name on purpose:
+#: it is the name BOTH env files already carry (`deploy/perception.env.example`
+#: writes it, `deploy/brain.env.example` reads it for the console route), and a
+#: box that has pinned the path once should not have to pin it twice.
+DEFAULT_ENROLMENT_FACES_PATH = ""
+
+#: `perception/faces_feed.py:STALE_S`, which is rules 12's "the face snapshot no
+#: older than 1.5 s" and the same number `brain/console/api.py:FACES_STALE_S`
+#: refuses to serve past. Not re-derived: a tool that named a face from a
+#: document the Pi would itself have thrown away would be naming the room as it
+#: was, not as it is.
+DEFAULT_ENROLMENT_STALE_S = 1.5
+
+#: How long an unconfirmed name lives (task 32 Part B.2). `IDENTITY_LINGER_S`
+#: (`perception/people.py`, rules 6, 600 s): past it the room model has stopped
+#: believing the person is still about, so a guess at their name has nothing
+#: left to attach to. The session rule is the real one and is enforced
+#: separately; this is its ceiling.
+DEFAULT_ENROLMENT_PROVISIONAL_TTL_S = 600.0
+
+#: The five families this module builds, in registration order. `enrolment` is
+#: task 32 Part B's and sorts where the other four already sorted.
+CORE_FAMILIES = ("camera", "deep_think", "enrolment", "memory", "web")
 
 
 def _tier(raw: str | None, default: str) -> str:
@@ -227,7 +252,7 @@ def _int(raw: str | None, default: int, *, low: int = 1) -> int:
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class ToolsConfig:
-    """The four families' knobs. Every field has a working default."""
+    """The five families' knobs. Every field has a working default."""
 
     # -- which families ----------------------------------------------------
     #: `BRAIN_TOOL_FAMILIES`: a comma-separated subset of `CORE_FAMILIES`, or
@@ -269,6 +294,11 @@ class ToolsConfig:
 
     # -- memory ------------------------------------------------------------
     memory_ledger_source: str = DEFAULT_MEMORY_LEDGER_SOURCE
+
+    # -- enrolment ---------------------------------------------------------
+    enrolment_faces_path: str = DEFAULT_ENROLMENT_FACES_PATH
+    enrolment_stale_s: float = DEFAULT_ENROLMENT_STALE_S
+    enrolment_provisional_ttl_s: float = DEFAULT_ENROLMENT_PROVISIONAL_TTL_S
 
     # -- taken from the process, not the environment ------------------------
     #: The shared bearer, sent to the camera endpoint even though it ignores
@@ -336,6 +366,19 @@ class ToolsConfig:
             ),
             memory_ledger_source=get("BRAIN_MEMORY_LEDGER_SOURCE")
             or DEFAULT_MEMORY_LEDGER_SOURCE,
+            enrolment_faces_path=(
+                get("BRAIN_ENROLMENT_FACES_PATH")
+                or get("PERCEPTION_FACES_PATH")
+                or DEFAULT_ENROLMENT_FACES_PATH
+            ),
+            enrolment_stale_s=_float(
+                get("BRAIN_ENROLMENT_STALE_S"), DEFAULT_ENROLMENT_STALE_S, low=0.1
+            ),
+            enrolment_provisional_ttl_s=_float(
+                get("BRAIN_ENROLMENT_PROVISIONAL_TTL_S"),
+                DEFAULT_ENROLMENT_PROVISIONAL_TTL_S,
+                low=1.0,
+            ),
             token=get("BRAIN_TOKEN") or "",
         )
 

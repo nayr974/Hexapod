@@ -238,3 +238,187 @@ costing a tick.
 
 Part A.2 only. No live run, no wakes armed, nothing touching session `reachy`;
 Part D.2 is the live check and needs Ryan present. Nothing committed.
+
+## Part B — enrolment by conversation, with a confirmation (2026-09-12T06:39Z)
+
+Parts B.1, B.2 and B.3, plus the Part D.1 items that belong to them. Nothing
+committed, nothing restarted, no wake armed, session `reachy` untouched.
+
+### The brief is wrong about the transport, and this is the third time
+
+B.1: "the tool asks perception over the socket for the pid of the single unknown
+person currently attentive". **There is no such socket.** `docs/rules/perception.md`
+section 14 dropped the FRS HTTP service and put nothing in its place; perception
+is a *client* of the brain's store socket and listens on nothing. Verified:
+nothing under `perception/` binds or listens.
+
+What is used instead, and it needs no new transport at all:
+
+| | what it is | why / why not |
+|---|---|---|
+| **`faces.json`** — used | `perception/faces_feed.py`, atomic write every tick to `$XDG_RUNTIME_DIR/hexapod/faces.json`; per face `track_id, status, label, pid, attentive, bbox, landmarks`, top-level `ts` in epoch seconds; `STALE_S = 1.5` | 1.5 s **is** rules 12's staleness rule, and is the same number `brain/console/api.py:FACES_STALE_S` already refuses to serve past. The tool reads the document the Pi reads. |
+| `state.room_now.roster[]` — rejected | has `key, identity, pid, status, attentive, ...` | written on a **5 s heartbeat** (`room.py:HEARTBEAT_S`), so it can be 5 s old on a perfectly healthy tick and cannot satisfy a 1.5 s rule. |
+| a new socket — rejected | — | a second transport for a fact already published. |
+
+The write goes back through the store, which keeps one writer per artefact.
+
+### Two real defects found on the way, both of which made the design impossible
+
+**1. The room heartbeat erased the name within five seconds.**
+`room.entity_rows` built every row with `"label": entity.identity` — NULL for a
+stranger — and `Store.set` writes every column it is given. The enrolment label
+goes on `anon:<pid>`, because that is the row that owns the prototype bank
+(`load_gallery` joins `face_prototypes.person_key` to the entity key), and that
+is exactly the row the room writer republishes every 5 s. So the name would have
+survived one heartbeat. Fixed: the column is written only when there is an
+identity. Nothing is lost — a row is keyed `anon:<pid>` *because* it has no
+identity, so on that key the column was only ever writing NULL over NULL. Pinned
+by `test_the_room_writer_no_longer_erases_a_name_it_did_not_write`, which also
+asserts the old shape's behaviour against real SQL.
+
+**2. The gallery was read once per process and never again.**
+`FaceStage.__init__` called `load_gallery(query)` and nothing else ever did, so a
+name written mid-session could not reach `Gallery.match` **until the next
+perception restart** — which would have made Part D.2's live check meaningless.
+Fixed with `FaceStage.reload_gallery()`, chained to the existing 60 s consolidate
+pass (`tick.consolidate_hook`), **after** the ledger save, so the pass that banks
+a person is the pass that can name them. It is not on the tick: two store queries
+at up to ~25 ms each (task 31 B.3) is a fifth of a 125 ms tick, eight times a
+second, for a row that changes when a human says their name. A reload that comes
+back empty is refused rather than applied, because `load_gallery` returns an
+empty gallery when the store cannot be read and a swallowed failure would
+silently un-know everyone mid-run.
+
+**So: the name reaches perception's gallery within the session, within 60 s of
+the confirmation — not at the next restart.** That is the answer to the question
+that decides whether the live check means anything.
+
+### Where "provisional" lives, and why it is not `enrolled_by`
+
+`entities.enrolled_by` is CHECK-constrained to `conversation`/`console`/NULL, so
+a third value is not available — but that is the small reason. The real one: a
+provisional name **must not be in `entities.label` at all**, because
+`load_gallery` treats every non-empty label as an enrolment. A provisional label
+would *be* a label, and "Rich" for "Reachy" would have become a name from one
+utterance, which is the exact failure B.2 exists to prevent.
+
+So the provisional name lives in the brain, in one `state` row,
+`enrolment.provisional` (`pid -> {name, pid, entity_key, session_id, run_id, at,
+expires_at}`), written in-process by `brain.tools.enrolment`, and `entities` is
+written **only on confirmation**. `enrolled_by` is then the honest thing it was
+defined to be: a column that records a decision a person made, written at the
+moment they made it. Three properties fall out and need no extra machinery:
+"dropped if not confirmed" is free (it was never a label); the confirmation is
+refused when its `run_id` equals the proposing run, so one utterance can never
+enrol; and the room block renders a pending name as **"probably Ryan"** and
+nowhere else.
+
+### The sharpness floor: declined, with the numbers
+
+The old service's usable-crop gate (`~/Repos/RRRobot/service/app/presence.py:860-871`,
+read-only, cited) is sharpness ≥ 40, detector ≥ strict−0.2, eye angle ≤ 45°,
+yaw ≤ 0.6. **Three of the four are already applied, and earlier**, by
+`Detection.identifiable`: a face failing roll, yaw or score is never embedded at
+all, so it can never reach a bank and never reach this tool.
+
+The fourth, sharpness, gets **no floor here**, for three reasons and not for
+timidity:
+
+1. **The tool does not choose a crop.** The old service enrolled from ONE crop
+   and needed a floor to reject a blurred one. Here perception has banked up to
+   12 prototypes bucketed by brightness, yaw and roll over many frames (rules 5)
+   and the tool names *that bank*. A per-frame floor is not a gate on the thing
+   being named.
+2. **`faces.json` carries no `quality` field and must not gain one.** Its seven
+   per-face keys are the deployed Pi client's parse list; the compatibility claim
+   is pinned by a test (`faces_feed.FACE_FIELDS`).
+3. **The numbers do not support a floor.** Part A.2 measured six real faces on
+   this box at min **81.3** / p50 **202.0** / max **303.3** on the fixed 112×112
+   aligned tile (`bench/32/gx10-1/quality-probe.json`). Every one clears the old
+   40 and the old 100. A floor fitted to a sample with **no negatives in it** is
+   fitted to nothing: it would reject none of the six, and nobody has yet
+   measured what a blurred face scores on this geometry. Part A.2's reason for
+   carrying the operator and neither floor stands.
+
+What is reported instead is `banked_prototypes`, the `face_prototypes` row count
+for that person — **reported, never gated**, because perception saves the bank on
+its 60 s pass, so a person named in their first minute legitimately has zero rows
+yet and must still be named. The pass that banks them is the pass that reloads
+the gallery, so nothing is lost by not gating.
+
+### B.3: what the wake actually says
+
+Not `arrival:ryan`. `perception/people.py:_maybe_arrival_wake` builds
+`f"arrival:{entity.identity}"`, and `entity.identity` is the gallery label
+**verbatim** — so an enrolled label `Ryan` gives **`arrival:Ryan`**, and the case
+is the enrolled name's; nothing lowercases it. The consumer is
+`brain/mind_loop/presence.vocabulary`, which produces
+`[camera-presence] Ryan just arrived.` + `Greet Ryan …`. What it replaces is
+`unknown:<pid>:dwell` (`persons.Wake.kind`) → `Someone you do not recognise …
+[LOOK:<pid>]`, which is what Ryan got on 2026-09-11.
+
+**A consequence worth naming**: `presence.NAME_RE` bounds what may be spoken —
+at most three words, each starting with a letter, ≤24 characters, letters/digits/
+apostrophe/hyphen. A name outside it makes the wake *silently unspeakable*:
+`vocabulary` returns None, the row is consumed and nothing is said. So
+`enrol_face` validates against the same regex before it writes anything, and a
+test pins the two patterns equal.
+
+### What was built
+
+| file | what |
+|---|---|
+| `brain/src/brain/tools/enrolment.py` | new. `FAMILY = "enrolment"`, one tool `enrol_face(name, confirmed)`, fail-soft plain dicts throughout |
+| `brain/src/brain/tools/config.py` | `CORE_FAMILIES` gains `enrolment`; three knobs (`BRAIN_ENROLMENT_FACES_PATH`, `_STALE_S`, `_PROVISIONAL_TTL_S`) |
+| `brain/src/brain/tools/families.py` | `_BUILDERS["enrolment"]`, needs `store` |
+| `brain/src/brain/context/blocks.py` | `render_room(..., provisional=)`, `_entity_line` renders `probably <name>` |
+| `brain/src/brain/context/assembly.py` | `LiveBlockSource._provisional`: one `get` of `enrolment.provisional`, expiry filtered |
+| `perception/src/perception/room.py` | `label` written only when there is an identity (defect 1) |
+| `perception/src/perception/faces_stage.py` | `reload_gallery()`, `gallery_reloads` counter (defect 2) |
+| `perception/src/perception/tick.py` | `consolidate_hook(...)` — save, then reload — extracted as a named function so it is testable on a box with no models |
+| `deploy/brain.env.example`, `prompts/TOOLS.md`, `prompts/AGENTS.md`, `docs/contracts/store.md` | the knobs, the model's routing, the state row |
+| `tests/rules/test_tools_enrolment.py` | new, 47 tests |
+
+The ACL is honoured from inside: `ENROLMENT.check("set", ...)` is called
+immediately before the entity write, which is Part A.1's instruction, and a test
+asserts the write that was actually made passes that check and that
+`face_person_id` next door is still refused.
+
+### Commands and output
+
+```
+$ pgrep -a pytest                              # empty
+$ uv run ruff check .
+All checks passed!
+$ uv run pytest tests/rules/test_tools_enrolment.py -q
+47 passed
+
+$ uv run pytest tests/rules/test_tools_enrolment.py tests/rules/test_tools_families.py \
+    tests/rules/test_tools_memory.py tests/rules/test_tool_loop.py tests/rules/test_context.py \
+    tests/rules/test_self_block.py tests/rules/test_perception_room.py \
+    tests/rules/test_perception_persist.py tests/rules/test_perception_faces.py \
+    tests/rules/test_perception_faces_feed.py tests/rules/test_perception_tracker.py \
+    tests/rules/test_perception_replay.py tests/rules/test_perception_ingest.py \
+    tests/rules/test_store_acl.py tests/rules/test_mind_presence_wakes.py \
+    tests/contract/test_store.py tests/contract/test_console_api.py tests/rules/test_gates.py
+781 passed, 5 skipped in 11.09s
+
+$ uv run python -c "import brain.app"          # ok
+$ uv run python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+['AzureExecutionProvider', 'CPUExecutionProvider']      # CPU only, live venv intact
+```
+
+Three existing tests were updated rather than worked around, and each is a real
+statement about the change: `test_all_four_families_register…` became
+`…all_five…`; `test_the_four_slow_core_tools_are_the_announced_ones` gained
+`enrol_face` among the quiet ones; and
+`test_a_present_person_writes_an_entity_row…` now asserts `"label" not in row`
+instead of `row["label"] is None`. Reverting the `room.py` fix makes the last two
+of those fail, which was checked.
+
+### Not done here
+
+Part B only. No live run and no wakes: Part D.2 speaks to Ryan and is his window
+to give. Part C (the speaker binder and the render's "one person not yet
+introduced") is not in this scope, nor is C.2's render test or D.3's cost pass.
+Nothing committed, nothing pushed.

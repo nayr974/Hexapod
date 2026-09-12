@@ -1,0 +1,619 @@
+"""enrol_face: the model puts a name on the person it is looking at.
+
+Task 32 Part B.1 and B.2. Ryan, 2026-09-12 02:37: the robot saw him, described
+him, asked his name, he said "I'm Ryan" -- and it asked again on the next turn,
+and the next, because nothing in the system could bind a spoken name to a seen
+face. This is the binding. It is also, and more importantly, the thing that
+refuses to bind: on 2026-09-11 the same robot heard "Reachy" as "Rich", and a
+name heard once must never become a permanent label.
+
+--------------------------------------------------------------------------
+THE TRANSPORT, AND WHY IT IS NOT THE ONE THE BRIEF NAMES
+--------------------------------------------------------------------------
+
+The brief (Part B.1) says the tool "asks perception over the socket for the pid
+of the single unknown person currently attentive". **There is no such socket.**
+`docs/rules/perception.md` section 14 dropped the old FRS HTTP service and put
+nothing in its place: perception is a client of the brain's store socket and
+listens on nothing at all. Inventing a listener for one call would be a second
+transport for a fact that is already published.
+
+What is already published is `faces.json` -- `perception/faces_feed.py`, written
+atomically every tick to `$XDG_RUNTIME_DIR/hexapod/faces.json`, carrying per face
+`track_id, status, label, pid, attentive, bbox, landmarks` and a top-level `ts`
+in epoch seconds. Its staleness window, `faces_feed.STALE_S`, is 1.5 s, which is
+**the same 1.5 s rules 12 gives the face snapshot** and the same window the
+brain's own console route already refuses to serve past
+(`brain/console/api.py:FACES_STALE_S`). So this tool reads the document the Pi
+reads, under the freshness rule rules 12 already wrote, and writes the name
+through the store, which is the one writer-per-artefact the system already has.
+
+`state.room_now.roster[]` was the other candidate and is **wrong for this**: it
+is written on a 5 s heartbeat (`perception/room.py:HEARTBEAT_S`), so on a
+perfectly healthy tick it can be 5 s old and cannot satisfy a 1.5 s rule.
+
+--------------------------------------------------------------------------
+WHERE "PROVISIONAL" LIVES, AND WHY IT IS NOT `enrolled_by`
+--------------------------------------------------------------------------
+
+`entities.enrolled_by` is CHECK-constrained by migration 0011 to
+`conversation` / `console` / NULL, so a third value is not available -- but that
+is the small reason. The real one:
+
+**A provisional name must not be in `entities.label` at all.** Perception's
+gallery (`perception/gallery.py:load_gallery`) takes *every* person row with a
+non-empty label as an enrolment, so a provisional label in that column is a
+label -- the robot would start greeting "Rich" by name off one mis-heard
+utterance, which is precisely the failure B.2 exists to prevent. A flag beside
+it would only be respected by whoever remembered to read the flag.
+
+So the provisional name lives in the brain, in one `state` row,
+`enrolment.provisional`, and `entities` is written **only on confirmation**.
+`enrolled_by` is then the honest thing it was defined to be: a column that says
+a person made a decision, written at the moment the person made it.
+
+Three properties fall out of that and none of them need code to enforce:
+
+  * "dropped if not confirmed within the session" is free -- an unconfirmed
+    name was never a label, and the row is keyed by session and expires;
+  * `confirmed=true` cannot be reached in the same run as the proposal (see
+    `_confirm`), so one utterance can never enrol;
+  * a provisional name renders as "probably Ryan"
+    (`brain/context/blocks.py`), from the same state row.
+
+--------------------------------------------------------------------------
+THE ACL, WHICH THIS TOOL IS INSIDE OF RATHER THAN UNDER
+--------------------------------------------------------------------------
+
+`brain/store/acl.py` is enforced at the socket and nowhere else: `ctx.store` is
+the brain's in-process `Store` and is deliberately unpoliced. `acl.ENROLMENT`
+is therefore the ceiling this tool is *held to* and not a wall around it, and
+the way it is held to it is `ENROLMENT.check("set", ...)` immediately before the
+write -- the same call `StoreServer` makes, from the one place that knows the
+write is an enrolment. That is Part A.1's instruction, verbatim, and a test
+pins it.
+
+--------------------------------------------------------------------------
+WHAT IS **NOT** GATED HERE: THE USABLE-CROP FLOOR
+--------------------------------------------------------------------------
+
+The old service's `/enroll/{name}` gate (`~/Repos/RRRobot/service/app/presence.py:860-871`,
+read-only, cited not ported) is sharpness >= 40, detector >= strict-0.2, eye
+angle <= 45 degrees, yaw <= 0.6. Three of those four are already applied, and
+earlier, by `detect_faces.Detection.identifiable` -- a face that fails the roll,
+yaw or score gates is never embedded at all (`faces_stage.identify_stage`), so
+it can never reach a prototype bank and never reach this tool.
+
+The fourth, **sharpness, is deliberately not given a floor here**, and the
+reason is not timidity:
+
+  * this tool does not choose a crop. The old service enrolled from ONE crop
+    and needed a floor to reject a blurred one. Here perception has already
+    banked up to 12 prototypes bucketed by brightness, yaw and roll over many
+    frames (rules 5), and the tool names that bank. A per-frame quality floor
+    is not a gate on the thing being named;
+  * `faces.json` carries no `quality` field and must not gain one -- its seven
+    per-face keys are the deployed Pi client's parse list and the compatibility
+    claim is pinned by a test (`faces_feed.FACE_FIELDS`);
+  * the numbers do not support a floor. Part A.2 measured six real faces on this
+    box at min 81.3 / p50 202.0 / max 303.3 on the fixed 112x112 aligned tile
+    (`bench/32/gx10-1/quality-probe.json`). Every one of them clears the old 40
+    and the old 100. A floor fitted to a sample with **no negatives in it** is a
+    floor fitted to nothing: it would reject none of the six and nobody has
+    measured what a blurred face scores on this geometry. Part A.2's reason for
+    carrying the operator and neither floor stands unchanged.
+
+What IS reported instead, because it is the quality signal this box actually
+has: `banked_prototypes`, the number of `face_prototypes` rows the store holds
+for this person. It is reported and not gated, because perception saves the bank
+on its 60 s consolidate pass, so a person enrolled in their first minute
+legitimately has zero rows yet and the name lands correctly when the pass runs.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import datetime as _dt
+import json
+import logging
+import os
+import pathlib
+import re
+import time
+from collections.abc import Mapping
+from typing import Any
+
+from ..store.acl import ENROLMENT
+from .config import ToolsConfig
+from .registry import Tool
+
+log = logging.getLogger(__name__)
+
+FAMILY = "enrolment"
+
+#: `docs/contracts/store.md`: "`writer` is the process or module name".
+WRITER = "brain.tools.enrolment"
+
+#: The one `state` row the provisional names live in. One row and not one per
+#: person: the brain's event loop is its only writer, a `get` is cheaper than a
+#: `like` scan on every room render, and the whole point of the row is that it
+#: is small and short-lived.
+PROVISIONAL_STATE_KEY = "enrolment.provisional"
+
+#: The payload's shape version (`persons_store.STATE_VERSION`'s rule: bumped
+#: when a field changes meaning, never when one is added).
+STATE_VERSION = 1
+
+#: `entities.enrolled_by`, migration 0011's CHECK: `conversation` | `console`.
+#: This tool is the `conversation` one; Phase 7's console view is the other.
+ENROLLED_BY = "conversation"
+
+#: `ledger.source`. There is no `enrolment` value in the schema's CHECK and
+#: this does not add one: `acl.py`'s `ENROLMENT` docstring already settled it --
+#: "the enrolment row belongs to the brain's own accounting, written in-process
+#: with `source: gateway`".
+LEDGER_SOURCE = "gateway"
+
+#: How the provisional name is spoken about before it is confirmed (B.2:
+#: 'Provisional labels render as "probably Ryan"'). `brain/context/blocks.py`
+#: renders the same words from the same row; a test holds the two together.
+PROVISIONAL_PREFIX = "probably "
+
+#: **The same regex `brain/mind_loop/presence.py` uses to decide whether an
+#: `arrival:<name>` wake may be spoken at all**, duplicated rather than imported
+#: so the tools package does not pull in the mind loop, and pinned equal to it
+#: by a test. This is not decoration: `people.py` builds the wake kind as
+#: `f"arrival:{entity.identity}"` straight from the label, and
+#: `presence.vocabulary` returns None -- the wake is consumed and never spoken --
+#: for any name this does not fullmatch. A name enrolled here that fails it
+#: would greet nobody, silently, for as long as the row survived.
+NAME_RE = re.compile(r"[^\W\d_][\w'\-]{0,23}(?: [^\W\d_][\w'\-]{0,23}){0,2}")
+
+#: `perception/persons_store.py:ANON_KEY_PREFIX`, and rules 5's key grammar
+#: (`id:<name>` else `anon:<pid>` else `tr:<track_id>`). The label goes on the
+#: `anon:<pid>` row **because that is the row that owns the prototypes**:
+#: `load_gallery` joins `face_prototypes.person_key` to the entity key, so a
+#: label written anywhere else is a named person with an empty bank, which
+#: matches no face ever.
+ANON_KEY_PREFIX = "anon:"
+
+#: `perception/faces_feed.py:STALE_S`, which is rules 12's own 1.5 s and the
+#: brain console route's `FACES_STALE_S`. Duplicated for the same reason
+#: `console/api.py` duplicates the path default: perception is a different
+#: package on a different venv and the brain never imports it.
+FACES_STALE_S = 1.5
+FACES_FILENAME = "faces.json"
+
+#: How long an unconfirmed name may sit in the row. `IDENTITY_LINGER_S`
+#: (`perception/people.py`, rules 6): 600 s is how long the room model will go
+#: on believing a person it can no longer see is still about. Past it the robot
+#: has stopped claiming that person is here, so an unconfirmed name about them
+#: has nothing left to attach to. It is a ceiling on the session rule, not a
+#: replacement for it -- `_confirm` refuses a pending row from another session
+#: however young it is.
+PROVISIONAL_TTL_S = 600.0
+
+#: A name the model may not put on a person. `MAX_TEXT` is `memory.py`'s cap;
+#: this is much tighter because `NAME_RE` bounds it to three 24-character words
+#: anyway and the failure mode of a long "name" is a greeting that reads as a
+#: paragraph.
+MAX_NAME = 72
+
+
+class SchemaError(Exception):
+    """A validation failure. Always becomes a result, never an exception."""
+
+
+def default_faces_path() -> pathlib.Path:
+    """`$XDG_RUNTIME_DIR/hexapod/faces.json`, else the state directory.
+
+    The two-branch default `perception.faces_feed.default_faces_path` and
+    `brain.console.api.default_faces_path` both compute, duplicated here for
+    the third time and for the same recorded reason: the brain's venv is the
+    one `brain.service` runs from and perception is a separate package
+    (CLAUDE.md). `PERCEPTION_FACES_PATH` in both env files is what pins it.
+    """
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return pathlib.Path(runtime) / "hexapod" / FACES_FILENAME
+    return pathlib.Path("~/.local/state/hexapod/" + FACES_FILENAME).expanduser()
+
+
+def faces_path(config: ToolsConfig) -> pathlib.Path:
+    raw = (config.enrolment_faces_path or "").strip()
+    return pathlib.Path(raw).expanduser() if raw else default_faces_path()
+
+
+def provisional_label(name: str) -> str:
+    """"Ryan" -> "probably Ryan"."""
+    return f"{PROVISIONAL_PREFIX}{name}"
+
+
+def entity_key(pid: str) -> str:
+    """`anon:<pid>` -- `perception.persons_store.person_entity_key`."""
+    return f"{ANON_KEY_PREFIX}{pid}"
+
+
+def _now_iso() -> str:
+    return _dt.datetime.now(_dt.UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _name(arguments: Mapping[str, Any]) -> str:
+    value = arguments.get("name")
+    if not isinstance(value, str) or not value.strip():
+        raise SchemaError("name is required")
+    name = " ".join(value.strip().split())[:MAX_NAME]
+    if not NAME_RE.fullmatch(name):
+        raise SchemaError(
+            f"{name!r} is not a name this robot can greet: at most three words, "
+            "each starting with a letter, letters, digits, apostrophes and hyphens "
+            "only. Ask them how they spell it, or leave them unnamed."
+        )
+    return name
+
+
+def _flag(arguments: Mapping[str, Any], key: str) -> bool:
+    value = arguments.get(key)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise SchemaError(f"{key} must be true or false")
+    return value
+
+
+def _unknown(arguments: Mapping[str, Any], allowed: Mapping[str, Any]) -> None:
+    extra = sorted(set(arguments) - set(allowed))
+    if extra:
+        raise SchemaError(f"unknown field(s): {', '.join(extra)}; allowed: {', '.join(allowed)}")
+
+
+# --------------------------------------------------------------------------
+# faces.json
+# --------------------------------------------------------------------------
+
+
+class FeedError(Exception):
+    """The feed cannot be read, parsed, or is stale. Becomes a result body."""
+
+
+def read_feed(path: pathlib.Path, *, stale_s: float, now: float) -> tuple[dict[str, Any], float]:
+    """The document and its age, or `FeedError` with the sentence to say.
+
+    The three failures are kept apart the way `console/api.read_faces_feed`
+    keeps them apart, because they mean different things to the model: nobody
+    is looking (no file), something is wrong (not JSON), and the camera or the
+    tick has stopped (stale). None of them is "there is nobody in the room".
+    """
+    try:
+        raw = path.read_bytes()
+    except FileNotFoundError:
+        raise FeedError(
+            "I cannot see anyone: perception has not written a face list "
+            "(it may not be running)."
+        ) from None
+    except OSError as exc:
+        raise FeedError(f"I cannot read the face list ({exc.__class__.__name__}).") from None
+    try:
+        document = json.loads(raw)
+    except ValueError:
+        raise FeedError("the face list is not readable (malformed).") from None
+    if not isinstance(document, Mapping):
+        raise FeedError("the face list is not readable (not an object).")
+    ts = document.get("ts")
+    if not isinstance(ts, (int, float)) or isinstance(ts, bool):
+        raise FeedError("the face list carries no timestamp.")
+    age = max(0.0, now - float(ts))
+    if age > stale_s:
+        raise FeedError(
+            f"what I can see is {age:.1f} s old and I only trust it for "
+            f"{stale_s:.1f} s -- I am not looking at anyone right now."
+        )
+    return dict(document), age
+
+
+def attentive_unknowns(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """The faces that are unknown, attentive, and have a pid to be named.
+
+    * **unknown** is "carries no label". A face the tracker has resolved to a
+      name is already someone; rules 2's `status` (`identifying` /
+      `unknown_stable` / `known`) is a tracker state and an `identifying` face
+      with no label is exactly the stranger we mean.
+    * **attentive** is rules 3's yaw ratio -- median `<= ATTENTION_YAW_MAX`
+      (0.35), held to 0.35+0.12 by hysteresis. It is *not* recomputed here:
+      `Track.set_attention` already applied it and `faces.json` carries the
+      flag, so there is one implementation of the rule and this reads it.
+    * **a pid** is required because the pid is the bank. A track that has not
+      been assigned to an anonymous person yet has nothing to put a name on.
+    """
+    out: list[dict[str, Any]] = []
+    faces = document.get("faces")
+    if not isinstance(faces, list):
+        return out
+    for face in faces:
+        if not isinstance(face, Mapping):
+            continue
+        if str(face.get("label") or "").strip():
+            continue
+        if not face.get("attentive"):
+            continue
+        pid = str(face.get("pid") or "").strip()
+        if not pid:
+            continue
+        out.append({"pid": pid, "track_id": face.get("track_id"),
+                    "status": face.get("status")})
+    return out
+
+
+# --------------------------------------------------------------------------
+# the provisional row
+# --------------------------------------------------------------------------
+
+
+def read_provisional(store: Any, *, now: float) -> dict[str, dict[str, Any]]:
+    """The live pending names, by pid. Expired entries are not returned."""
+    try:
+        row = store.get("state", PROVISIONAL_STATE_KEY)
+    except Exception:  # noqa: BLE001 -- a read that fails is not a pending name
+        log.warning("enrolment: %s unreadable", PROVISIONAL_STATE_KEY, exc_info=True)
+        return {}
+    payload = row.get("json") if isinstance(row, Mapping) else None
+    pending = payload.get("pending") if isinstance(payload, Mapping) else None
+    if not isinstance(pending, Mapping):
+        return {}
+    live: dict[str, dict[str, Any]] = {}
+    for pid, entry in pending.items():
+        if not isinstance(entry, Mapping):
+            continue
+        expires = entry.get("expires_at")
+        if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+            continue
+        if float(expires) <= now:
+            continue
+        live[str(pid)] = dict(entry)
+    return live
+
+
+def _write_provisional(store: Any, pending: Mapping[str, Mapping[str, Any]]) -> None:
+    store.set(
+        "state",
+        PROVISIONAL_STATE_KEY,
+        {"json": {"version": STATE_VERSION, "at": _now_iso(),
+                  "pending": {k: dict(v) for k, v in pending.items()},
+                  "note": "unconfirmed names heard in conversation; they are NOT "
+                          "labels and perception never sees them. Written only by "
+                          f"{WRITER}."}},
+        writer=WRITER,
+    )
+
+
+# --------------------------------------------------------------------------
+# the tool
+# --------------------------------------------------------------------------
+
+DESCRIPTION = (
+    "Put a name to the face you are looking at, after they have told you it. "
+    "Call it with confirmed omitted the moment they say their name: that records "
+    "the name as provisional and tells you to say it back to them ('Ryan, is that "
+    "right?'). When they agree, on a LATER turn, call it again with the same name "
+    "and confirmed=true, and only then is the name kept. Never pass confirmed=true "
+    "on the same turn you first heard the name -- a name heard once and not checked "
+    "is how a robot ends up calling someone Rich for a year. If nobody is looking "
+    "at you, or more than one person is, the tool says so and you should say so too "
+    "rather than guess which of them you have just been talking to."
+)
+
+PARAMETERS: Mapping[str, Any] = {
+    "type": "object",
+    "properties": {
+        "name": {
+            "type": "string",
+            "description": "The name they gave, as they gave it. One to three words.",
+        },
+        "confirmed": {
+            "type": "boolean",
+            "description": (
+                "True only after you said the name back and they agreed, on an "
+                "earlier turn than the one you first heard it."
+            ),
+        },
+    },
+    "required": ["name"],
+    "additionalProperties": False,
+}
+
+#: One local file read plus one or two SQLite statements. Below `SLOW_TOOL_S`,
+#: so no placeholder and no announcement: the robot is mid-conversation with
+#: the person it is naming and a "one moment" there would be absurd.
+EXPECTED_S = 0.0
+PLACEHOLDER = ""
+
+
+def build(config: ToolsConfig) -> list[Tool]:
+    """The enrolment family: `enrol_face`."""
+    path = faces_path(config)
+    stale_s = float(config.enrolment_stale_s)
+    ttl_s = float(config.enrolment_provisional_ttl_s)
+
+    def _ledger(ctx: Any, event: str, **fields: Any) -> None:
+        try:
+            ctx.store.append(
+                "ledger",
+                {"source": LEDGER_SOURCE,
+                 "json": {"event": event, "family": FAMILY, "run_id": ctx.run_id,
+                          "session_id": ctx.session_id, "at": _now_iso(), **fields}},
+                writer=WRITER,
+            )
+        except Exception:  # noqa: BLE001 -- accounting must not cost the enrolment
+            log.warning("enrolment: ledger row for %s failed", event, exc_info=True)
+
+    def _banked(store: Any, key: str) -> int:
+        """How many prototype rows the store holds for this person.
+
+        Reported, never gated -- see the module header. Reads are unrestricted
+        by the ACL (`acl.READ_METHODS`).
+        """
+        try:
+            return len(store.query("face_prototypes", where={"person_key": key}, limit=32))
+        except Exception:  # noqa: BLE001 -- a store at schema 10 has no such table
+            log.info("enrolment: face_prototypes unreadable (pre-0011 store?)", exc_info=True)
+            return -1
+
+    # ---- the two halves, both on a worker thread ---------------------------
+
+    def _propose(ctx: Any, name: str, now: float) -> dict[str, Any]:
+        try:
+            document, age = read_feed(path, stale_s=stale_s, now=now)
+        except FeedError as exc:
+            return {"ok": False, "error": str(exc), "attentive_unknowns": None}
+        candidates = attentive_unknowns(document)
+        if len(candidates) != 1:
+            # THE WHOLE SAFETY PROPERTY OF THE TOOL (brief B.1): "if there are
+            # none or more than one, the tool returns that and the model says so
+            # rather than guessing".
+            if not candidates:
+                error = ("nobody is looking at me who I do not already know, so I "
+                         "cannot tell who you mean. Say so, and ask them to look at "
+                         "me if you want me to learn their face.")
+            else:
+                error = (f"{len(candidates)} people I do not know are looking at me, "
+                         "so I cannot tell which of them you named. Say so rather "
+                         "than guessing.")
+            return {"ok": False, "error": error, "attentive_unknowns": len(candidates),
+                    "faces_age_s": round(age, 3)}
+        pid = candidates[0]["pid"]
+        key = entity_key(pid)
+        pending = read_provisional(ctx.store, now=now)
+        pending = {p: e for p, e in pending.items()
+                   if str(e.get("session_id")) == str(ctx.session_id)}
+        pending[pid] = {
+            "name": name,
+            "pid": pid,
+            "entity_key": key,
+            "session_id": ctx.session_id,
+            "run_id": ctx.run_id,
+            "at": _now_iso(),
+            "expires_at": now + ttl_s,
+        }
+        _write_provisional(ctx.store, pending)
+        banked = _banked(ctx.store, key)
+        _ledger(ctx, "enrol_face.provisional", name=name, pid=pid, entity_key=key,
+                banked_prototypes=banked, faces_age_s=round(age, 3))
+        return {
+            "ok": True,
+            "status": "provisional",
+            "name": name,
+            "renders_as": provisional_label(name),
+            "pid": pid,
+            "banked_prototypes": banked,
+            "faces_age_s": round(age, 3),
+            "note": (f"I have {name} written down as a guess, not a name. Say it back "
+                     "to them now and ask if that is right; when they say yes, on your "
+                     "next turn, call this again with confirmed=true. If they never "
+                     "confirm it, it is dropped and nothing was learned."),
+        }
+
+    def _confirm(ctx: Any, name: str, now: float) -> dict[str, Any]:
+        pending = read_provisional(ctx.store, now=now)
+        # "dropped if not confirmed within the session" (B.2): a pending name
+        # from an earlier conversation is not evidence about this one, whatever
+        # its clock says. And when two people have been proposed under the SAME
+        # name in one session -- two strangers, two single-person moments, both
+        # called Ryan -- the confirmation belongs to the one proposed LAST,
+        # which is the one the model just said back. `expires_at` orders them
+        # because it is `proposed_at + ttl` and the ttl does not change.
+        candidates = [e for e in pending.values()
+                      if str(e.get("name", "")).casefold() == name.casefold()
+                      and str(e.get("session_id")) == str(ctx.session_id)]
+        candidates.sort(key=lambda e: float(e.get("expires_at") or 0.0), reverse=True)
+        match = candidates[0] if candidates else None
+        if match is None:
+            return {"ok": False, "error": (
+                f"I have no unconfirmed name {name!r} from this conversation to "
+                "confirm. Ask their name and call this without confirmed first.")}
+        if str(match.get("run_id")) == str(ctx.run_id):
+            # THE MIS-HEARD-NAME RULE, ENFORCED RATHER THAN ASKED FOR. "Rich"
+            # for "Reachy", 2026-09-11: one utterance, one run. The confirmation
+            # has to be a SECOND turn or it is not a confirmation at all, and
+            # the run id is the only thing here that knows which turn it is.
+            return {"ok": False, "error": (
+                "I only heard that name a moment ago, on this same turn. Say it back "
+                "to them and confirm it on your next turn, not this one.")}
+        pid = str(match.get("pid") or "")
+        key = str(match.get("entity_key") or entity_key(pid))
+        row = {"kind": "person", "label": name, "enrolled_by": ENROLLED_BY}
+        # THE ACL, HELD TO FROM INSIDE. `acl.py` and `docs/contracts/store.md`:
+        # the ceiling is enforced at the socket and this tool is in the brain, so
+        # it makes the server's own call itself. A `WriteRefused` here is a bug in
+        # this tool, not in the model's arguments -- it is caught by the executor
+        # and reported like any other failure rather than raised.
+        ENROLMENT.check("set", {"table": "entities", "key": key, "value": row})
+        ctx.store.set("entities", key, row, writer=WRITER)
+        remaining = {p: e for p, e in pending.items() if p != pid}
+        _write_provisional(ctx.store, remaining)
+        banked = _banked(ctx.store, key)
+        _ledger(ctx, "enrol_face.confirmed", name=name, pid=pid, entity_key=key,
+                banked_prototypes=banked, enrolled_by=ENROLLED_BY)
+        return {
+            "ok": True,
+            "status": "enrolled",
+            "name": name,
+            "pid": pid,
+            "entity_key": key,
+            "enrolled_by": ENROLLED_BY,
+            "banked_prototypes": banked,
+            "note": (f"{name} is kept. I will know that face from now on; it reaches my "
+                     "eyes on their next gallery pass, within a minute."),
+        }
+
+    async def enrol_face(arguments: Mapping[str, Any], ctx: Any) -> dict[str, Any]:
+        if ctx.store is None:
+            return {"ok": False, "error": "I cannot learn a face right now (no store)."}
+        try:
+            _unknown(arguments, PARAMETERS["properties"])
+            name = _name(arguments)
+            confirmed = _flag(arguments, "confirmed")
+        except SchemaError as exc:
+            return {"ok": False, "error": str(exc)}
+        now = time.time()
+        work = _confirm if confirmed else _propose
+        try:
+            return await asyncio.to_thread(work, ctx, name, now)
+        except Exception as exc:  # noqa: BLE001 -- a refused write is a fact, not a raise
+            log.warning("enrol_face failed (confirmed=%s)", confirmed, exc_info=True)
+            return {"ok": False,
+                    "error": f"I could not write that down: {type(exc).__name__}: {exc}"}
+
+    return [
+        Tool(
+            name="enrol_face",
+            description=DESCRIPTION,
+            parameters=PARAMETERS,
+            executor=enrol_face,
+            family=FAMILY,
+            expected_s=EXPECTED_S,
+            placeholder=PLACEHOLDER,
+            read_only=False,
+        )
+    ]
+
+
+__all__ = [
+    "ANON_KEY_PREFIX",
+    "ENROLLED_BY",
+    "FACES_STALE_S",
+    "FAMILY",
+    "NAME_RE",
+    "PROVISIONAL_PREFIX",
+    "PROVISIONAL_STATE_KEY",
+    "PROVISIONAL_TTL_S",
+    "FeedError",
+    "SchemaError",
+    "attentive_unknowns",
+    "build",
+    "default_faces_path",
+    "entity_key",
+    "faces_path",
+    "provisional_label",
+    "read_feed",
+    "read_provisional",
+]

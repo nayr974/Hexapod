@@ -709,14 +709,29 @@ class RoomStage:
                 confidence = UNCERTAIN_CONFIDENCE
             row = {
                 "kind": ENTITY_KIND,
-                "label": entity.identity,      # NULL for a stranger: the brain
-                                               # falls back to the key itself
-                                               # (`blocks.py:267`)
                 "last_seen": _iso(last_seen_wall),
                 "confidence": confidence,
                 "source": ENTITY_SOURCE,
                 "frame": IDENTITY_TF,
             }
+            # THE `label` COLUMN IS WRITTEN ONLY WHEN THERE IS A NAME, AND THAT
+            # IS TASK 32 PART B, NOT TIDINESS. It used to be unconditional
+            # (`"label": entity.identity`, NULL for a stranger, "the brain falls
+            # back to the key itself", `blocks.py`), and `Store.set` writes every
+            # column it is given -- so this line wrote NULL over `anon:<pid>.label`
+            # on every heartbeat. The enrolment tool's whole job is to put a name
+            # on exactly that row (it is the row that owns the prototype bank, so
+            # it is the row `gallery.load_gallery` joins), and the name survived
+            # about five seconds. Perception proposes the face and never names it
+            # -- it must not un-name it either.
+            #
+            # Nothing is lost: a row is keyed `anon:<pid>` PRECISELY BECAUSE it
+            # has no identity (rules 5: `id:<name>` else `anon:<pid>`), so on an
+            # anon key `entity.identity` is always None and this column was only
+            # ever writing NULL over NULL -- except in the one case that matters.
+            # A row that has a name is keyed `id:<name>` and takes the branch.
+            if entity.identity:
+                row["label"] = entity.identity
             if getattr(entity, "bbox", None) is not None:
                 x1, _, x2, _ = entity.bbox
                 row["yaw"] = round(bearing_rad((x1 + x2) / 2.0, self._frame_w), 4)
@@ -758,10 +773,11 @@ class RoomStage:
         for event in self.persons.last_events:
             if event.type != "person.leave":
                 continue
-            row = dict(self._entity_rows.get(event.key) or {
-                "kind": ENTITY_KIND, "label": event.identity,
-                "source": ENTITY_SOURCE, "frame": IDENTITY_TF,
-            })
+            fallback = {"kind": ENTITY_KIND, "source": ENTITY_SOURCE,
+                        "frame": IDENTITY_TF}
+            if event.identity:
+                fallback["label"] = event.identity   # same rule as `entity_rows`
+            row = dict(self._entity_rows.get(event.key) or fallback)
             row["confidence"] = ABSENT_CONFIDENCE
             out[event.key] = row
         return out

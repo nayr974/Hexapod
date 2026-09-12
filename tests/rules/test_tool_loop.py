@@ -954,7 +954,10 @@ async def test_the_four_slow_core_tools_are_the_announced_ones(store, clock):
     announced = sorted(t.name for t in registry if t.announced)
     assert announced == ["camera", "deep_think", "web_fetch", "web_search"]
     quiet = sorted(t.name for t in registry if not t.announced)
-    assert quiet == ["mark_moment", "note_curiosity", "remember_fact"]
+    # `enrol_face` (task 32 Part B) joins the quiet ones: a file read and one
+    # insert, made mid-conversation with the person being named. "One moment,
+    # checking" in the middle of "Ryan, is that right?" would be absurd.
+    assert quiet == ["enrol_face", "mark_moment", "note_curiosity", "remember_fact"]
     # every announced tool says something, and no two of the four say the
     # same thing back to back on different tools
     lines = [registry.get(name).spoken_placeholder for name in announced]

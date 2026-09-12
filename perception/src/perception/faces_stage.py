@@ -248,7 +248,10 @@ class FaceStage:
         # never asked. `tick.build_stages` passes the store socket's `query`
         # here; a sink that cannot read (the log fallback) passes None and the
         # reason lands on the provenance, as it always did.
-        self.gallery = gallery if gallery is not None else load_gallery(query)
+        self._query = query if callable(query) else None
+        self._gallery_fixed = gallery is not None
+        self.gallery = gallery if gallery is not None else load_gallery(self._query)
+        self.gallery_reloads = 0
         self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
         self.frames_detected = 0
         self.faces_seen = 0
@@ -337,6 +340,49 @@ class FaceStage:
                             "own path is used and quality is not measured", exc_info=True)
             return None
 
+    # ---- the gallery, re-read while the process runs ------------------------
+
+    def reload_gallery(self) -> bool:
+        """Re-read the named gallery from the store. Task 32 Part B.
+
+        WITHOUT THIS THE ENROLMENT TOOL IS A NO-OP UNTIL THE NEXT RESTART.
+        `load_gallery` was called once, in `__init__`, and never again, so a
+        name written into `entities` mid-session -- which is exactly what
+        `enrol_face` does -- could not reach `Gallery.match` and no track could
+        ever become `known` on it. The robot would have agreed to learn a name
+        and then gone on not knowing the face for the rest of the day.
+
+        WHY IT HANGS OFF THE 60 s CONSOLIDATE PASS AND NOT THE TICK. Two store
+        queries (`entities`, then `face_prototypes`) cost up to ~25 ms each over
+        the socket (task 31 B.3), which is a fifth of the 125 ms tick and is not
+        a thing to spend eight times a second on a row that changes when a human
+        says their name. `tick.build_stages` chains this to
+        `AnonLedger.on_consolidate`, **after** the ledger's own save, so the pass
+        that writes a newly banked person's vectors is the pass that reads them
+        back: a person enrolled in their first minute is named and banked in the
+        same 60 s, not in two.
+
+        Fail-soft like everything else this file does: an unreadable store keeps
+        the gallery it has (`load_gallery` returns an EMPTY gallery on a query
+        failure, which would silently un-know everyone, so the swap happens only
+        when the new gallery has entries or the old one had none).
+        """
+        if self._query is None or self._gallery_fixed:
+            return False
+        try:
+            fresh = load_gallery(self._query)
+        except Exception:  # noqa: BLE001 -- a reload must never cost a tick
+            log.warning("perception.faces: gallery reload failed", exc_info=True)
+            return False
+        if fresh.is_empty and not self.gallery.is_empty:
+            log.warning("perception.faces: gallery reload came back empty; keeping "
+                        "the %d entries already loaded (%s)",
+                        len(self.gallery), fresh.describe().get("reason"))
+            return False
+        self.gallery = fresh
+        self.gallery_reloads += 1
+        return True
+
     # ---- what B.2 needs from the frame --------------------------------------
 
     @property
@@ -375,6 +421,7 @@ class FaceStage:
             "faces_seen": self.faces_seen,
             "faces_embedded": self.faces_embedded,
             "stale_ticks": self.stale_ticks,
+            "gallery_reloads": self.gallery_reloads,
         }
 
     def close(self) -> None:

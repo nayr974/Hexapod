@@ -36,17 +36,19 @@ class FakeAppConfig:
 # --------------------------------------------------------------------------
 
 
-def test_all_four_families_register_and_the_names_come_back():
+def test_all_five_families_register_and_the_names_come_back():
+    """Four until task 32 Part B added `enrolment` (`enrol_face`)."""
     registry = ToolRegistry()
     names = register_core_families(
         registry, store=object(), gateway=object(), config=FakeAppConfig()
     )
-    assert names == ["camera", "deep_think", "memory", "web"]
+    assert names == ["camera", "deep_think", "enrolment", "memory", "web"]
     assert list(CORE_FAMILIES) == names
-    assert registry.families() == ("camera", "deep_think", "memory", "web")
+    assert registry.families() == ("camera", "deep_think", "enrolment", "memory", "web")
     assert registry.names() == (
         "camera",
         "deep_think",
+        "enrol_face",
         "mark_moment",
         "note_curiosity",
         "remember_fact",
@@ -59,7 +61,7 @@ def test_every_tool_renders_a_well_formed_function_definition():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     specs = registry.specs()
-    assert len(specs) == 7
+    assert len(specs) == 8
     for spec in specs:
         assert spec["type"] == "function"
         function = spec["function"]
@@ -80,9 +82,9 @@ def test_the_read_only_surface_is_camera_and_web():
 @pytest.mark.parametrize(
     ("store", "gateway", "expected"),
     [
-        (object(), object(), ["camera", "deep_think", "memory", "web"]),
+        (object(), object(), ["camera", "deep_think", "enrolment", "memory", "web"]),
         (None, object(), ["camera", "deep_think", "web"]),
-        (object(), None, ["memory", "web"]),
+        (object(), None, ["enrolment", "memory", "web"]),
         (None, None, ["web"]),
     ],
 )
@@ -121,12 +123,12 @@ def test_registering_twice_is_idempotent():
     registry = ToolRegistry()
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
     register_core_families(registry, store=object(), gateway=object(), config=FakeAppConfig())
-    assert len(registry) == 7
+    assert len(registry) == 8
 
 
 def test_build_core_families_answers_without_a_registry():
     built = build_core_families(ToolsConfig.from_env({}))
-    assert sorted(built) == ["camera", "deep_think", "memory", "web"]
+    assert sorted(built) == ["camera", "deep_think", "enrolment", "memory", "web"]
     assert [t.name for t in built["memory"]] == [
         "remember_fact",
         "mark_moment",
@@ -175,6 +177,12 @@ def test_the_defaults_are_the_documented_ones():
     # `memory` since migration 0005 widened the CHECK on `ledger.source`
     # (docs/results/12-brain-slice-3.md "Migration 0005"); `gateway` until then.
     assert cfg.memory_ledger_source == "memory"
+    # Task 32 Part B. The path is empty by default, meaning "the same default
+    # perception computes"; 1.5 s is rules 12's face-snapshot window and
+    # `perception/faces_feed.py:STALE_S`; 600 s is rules 6's identity linger.
+    assert cfg.enrolment_faces_path == ""
+    assert cfg.enrolment_stale_s == 1.5
+    assert cfg.enrolment_provisional_ttl_s == 600.0
     assert cfg.families == CORE_FAMILIES
 
 
@@ -197,6 +205,9 @@ def test_every_knob_is_read_from_the_environment():
         "BRAIN_WEB_MAX_TEXT": "1500",
         "BRAIN_WEB_MAX_RESULTS": "8",
         "BRAIN_MEMORY_LEDGER_SOURCE": "gateway",
+        "BRAIN_ENROLMENT_FACES_PATH": "/run/elsewhere/faces.json",
+        "BRAIN_ENROLMENT_STALE_S": "2",
+        "BRAIN_ENROLMENT_PROVISIONAL_TTL_S": "90",
         "BRAIN_TOKEN": "shhh",
     }
     cfg = ToolsConfig.from_env(env)
@@ -210,6 +221,8 @@ def test_every_knob_is_read_from_the_environment():
     assert (cfg.web_fetch_timeout_s, cfg.web_search_timeout_s) == (6.0, 4.0)
     assert (cfg.web_max_bytes, cfg.web_max_text, cfg.web_max_results) == (500_000, 1500, 8)
     assert cfg.memory_ledger_source == "gateway"
+    assert cfg.enrolment_faces_path == "/run/elsewhere/faces.json"
+    assert (cfg.enrolment_stale_s, cfg.enrolment_provisional_ttl_s) == (2.0, 90.0)
     assert cfg.token == "shhh"
 
 
@@ -222,6 +235,11 @@ def test_every_knob_is_read_from_the_environment():
         ({"BRAIN_CAMERA_JPEG_QUALITY": "500"}, "camera_jpeg_quality", 95),
         ({"BRAIN_CAMERA_MAX_PX": "-4"}, "camera_max_px", 32),
         ({"BRAIN_CAMERA_URL": ""}, "camera_url", "http://10.0.0.43:8765/camera/latest.jpg"),
+        # `PERCEPTION_FACES_PATH` is the fallback name on purpose: both env
+        # files already carry it and a box should pin the path once.
+        ({"PERCEPTION_FACES_PATH": "/run/p/faces.json"},
+         "enrolment_faces_path", "/run/p/faces.json"),
+        ({"BRAIN_ENROLMENT_STALE_S": "nope"}, "enrolment_stale_s", 1.5),
     ],
 )
 def test_a_nonsense_value_falls_back_rather_than_crashing_the_process(env, field, expected):
@@ -267,5 +285,9 @@ def test_every_knob_appears_in_the_env_example():
         "BRAIN_CAMERA_DETAIL_TIER",
         "BRAIN_TOOL_REALIGN",
         "BRAIN_TOOL_REALIGN_MIN_S",
+        # task 32 Part B
+        "BRAIN_ENROLMENT_FACES_PATH",
+        "BRAIN_ENROLMENT_STALE_S",
+        "BRAIN_ENROLMENT_PROVISIONAL_TTL_S",
     ):
         assert name in text, f"{name} is not in deploy/brain.env.example"

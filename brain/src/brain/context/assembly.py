@@ -92,6 +92,13 @@ _LOG = logging.getLogger(__name__)
 SYSTEM_CONTEXT_HEADER = "--- system_context ---"
 SYSTEM_CONTEXT_DELIM = "\n\n" + SYSTEM_CONTEXT_HEADER + "\n"
 
+#: `brain/tools/enrolment.py:PROVISIONAL_STATE_KEY` -- the one `state` row the
+#: unconfirmed names live in (task 32 Part B.2). Named here rather than imported
+#: so `brain.context` does not depend on `brain.tools`; a test pins the two
+#: strings equal, which is the same arrangement `PROVISIONAL_PREFIX` has in
+#: `blocks.py`.
+ENROLMENT_PROVISIONAL_KEY = "enrolment.provisional"
+
 
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
     """Merge a per-turn directive into the leading system message.
@@ -198,7 +205,35 @@ class LiveBlockSource:
             self.log.debug("live blocks: entities unreadable", exc_info=True)
             entities = []
         return render_room(self._state("room_now"), entities, now=now,
-                           budget=self.room_budget, count_tokens=self.count_tokens)
+                           budget=self.room_budget, count_tokens=self.count_tokens,
+                           provisional=self._provisional(now))
+
+    def _provisional(self, now: float) -> dict[str, str]:
+        """Task 32 Part B.2: entity key -> an unconfirmed name, from one row.
+
+        One `get` of `enrolment.provisional`, not a scan: `brain/tools/enrolment.py`
+        keeps every pending name in that single row precisely so this costs the
+        same as any other live block line. Expired entries are dropped here as
+        well as at the tool, because a block rendered by a brain whose enrolment
+        tool has not run since the expiry would otherwise still show the guess.
+        """
+        payload = self._state(ENROLMENT_PROVISIONAL_KEY)
+        pending = payload.get("pending") if isinstance(payload, Mapping) else None
+        if not isinstance(pending, Mapping):
+            return {}
+        out: dict[str, str] = {}
+        for entry in pending.values():
+            if not isinstance(entry, Mapping):
+                continue
+            expires = entry.get("expires_at")
+            if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+                continue
+            if float(expires) <= now:
+                continue
+            key, name = entry.get("entity_key"), entry.get("name")
+            if isinstance(key, str) and isinstance(name, str) and key and name:
+                out[key] = name
+        return out
 
     def self_block(self, now: float) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}

@@ -41,6 +41,7 @@ import datetime as _dt
 import math
 from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
+from types import MappingProxyType
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -197,7 +198,8 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
                 *, now: float, fresh_s: float = ROOM_FRESH_S,
                 budget: int | None = ROOM_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,
-                max_entities: int = ROOM_MAX_ENTITIES) -> str:
+                max_entities: int = ROOM_MAX_ENTITIES,
+                provisional: Mapping[str, str] = MappingProxyType({})) -> str:
     """The room the robot believes it is in, or the blind block.
 
     `docs/rules/brain-core.md` section 8, "Room model freshness":
@@ -205,6 +207,13 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     dated 2026-06-10 and is the whole of why the roster is not simply headed
     with a staleness note: "The 06-10 camera outage put a 21-min-old ghost
     roster in front of the model under a stale header."
+
+    ``provisional`` is task 32 Part B.2's: entity key -> a name someone has
+    said but has not yet confirmed. Such a name is deliberately NOT in
+    `entities.label` -- perception's gallery treats every label as an enrolment,
+    so a provisional label would be a label (`brain/tools/enrolment.py`, "where
+    provisional lives"). It renders as ``probably Ryan`` and nowhere else, so
+    the model can use the name while knowing it is a guess.
 
     ``room`` is the `state.room_now` row's `json` -- the shape task 11 Part B
     froze in `docs/contracts/store.md` (`ts`, `camera_ok`, `people`,
@@ -244,7 +253,7 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         head += f" ({known} known, {unknown} unidentified)." if unknown else " in view."
     lines = [head]
     ordered = sorted(entities, key=_entity_sort_key(now))[:max_entities]
-    lines += [_entity_line(e, now=now) for e in ordered]
+    lines += [_entity_line(e, now=now, provisional=provisional) for e in ordered]
     dropped = max(0, len(entities) - len(ordered))
     if dropped:
         lines.append(f"({dropped} more not listed.)")
@@ -263,8 +272,22 @@ def _entity_sort_key(now: float):
     return key
 
 
-def _entity_line(e: Mapping[str, Any], *, now: float) -> str:
-    label = _text(e.get("label")) or str(e.get("key") or "someone")
+#: Task 32 Part B.2, verbatim: 'Provisional labels render as "probably Ryan"'.
+#: `brain/tools/enrolment.py:PROVISIONAL_PREFIX` is the other copy of these two
+#: words and a test holds the two together; they are not imported across,
+#: because a context block reaching into the tool families would invert the
+#: dependency for one string.
+PROVISIONAL_PREFIX = "probably "
+
+
+def _entity_line(e: Mapping[str, Any], *, now: float,
+                 provisional: Mapping[str, str] = MappingProxyType({})) -> str:
+    label = _text(e.get("label"))
+    if not label:
+        guess = _text(provisional.get(str(e.get("key") or "")))
+        if guess:
+            label = PROVISIONAL_PREFIX + guess
+    label = label or str(e.get("key") or "someone")
     kind = e.get("kind") or "person"
     seen = as_epoch(e.get("last_seen"))
     parts = [f"- {label} ({kind})"]
