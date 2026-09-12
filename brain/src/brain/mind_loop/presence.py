@@ -529,13 +529,34 @@ def dwell_pid(text: str) -> str | None:
     return match.group(1) if match else None
 
 
+#: The two things an outstanding wake can be waiting for, and the `stage` field
+#: that says which. The row was single-stage until 2026-09-12's walk-in, where
+#: the second half failed the same way the first had: the robot said "Ryan. Is
+#: that right?", Ryan said "Yes.", the model replied "Right then. Ryan." and
+#: **made no call**, so a name the person had agreed to expired unconfirmed.
+#:
+#: `STAGE_NAME` is "I asked who you are and you have not told me yet".
+#: `STAGE_CONFIRM` is "I said a name back to you and you have not agreed to it
+#: yet"; it carries `name`, the provisional that was written.
+#:
+#: One row, two stages, and not two rows: what both stages share is the guard
+#: (a wake this session asked for, one person in view) and the clearing rules,
+#: and a second row would be a second copy of both.
+STAGE_NAME = "name"
+STAGE_CONFIRM = "confirm"
+
+
 def mark_pending(store: Any, *, session_id: str, pid: str, now: float,
-                 run_id: str | None = None) -> None:
+                 run_id: str | None = None, stage: str = STAGE_NAME,
+                 name: str = "") -> None:
     """Record that this session has a dwell wake outstanding about `pid`.
 
     One entry per session: a second wake supersedes the first, because the
     robot has just asked again and the answer that comes back answers the
     question it just asked.
+
+    `stage` is `STAGE_NAME` (the default, and what a dwell wake writes) or
+    `STAGE_CONFIRM`, which `mark_confirming` writes once a provisional exists.
     """
     sessions = _pending_row(store)
     sessions[str(session_id)] = {
@@ -546,12 +567,32 @@ def mark_pending(store: Any, *, session_id: str, pid: str, now: float,
         "ts": float(now),
         "expires_at": float(now) + PENDING_TTL_S,
         "extractions": 0,
+        "stage": str(stage),
+        "name": str(name),
     }
     _write_pending(store, sessions, now=now)
 
 
+def mark_confirming(store: Any, *, session_id: str, pid: str, name: str,
+                    now: float, run_id: str | None = None) -> None:
+    """The name is written down provisionally; now the person must agree to it.
+
+    The same row, moved on a stage, with its TTL restarted -- the clock that
+    matters is "how long since the robot asked the question that is
+    outstanding", and the outstanding question has just changed.
+    """
+    mark_pending(store, session_id=session_id, pid=pid, now=now, run_id=run_id,
+                 stage=STAGE_CONFIRM, name=name)
+
+
 def read_pending(store: Any, *, session_id: str, now: float) -> dict[str, Any] | None:
-    """This session's outstanding wake, or None. An expired one is None."""
+    """This session's outstanding wake, or None. An expired one is None.
+
+    `stage` is filled in for a row written before the field existed: those are
+    all name wakes, which is what the whole row meant when it had one stage.
+    A `STAGE_CONFIRM` row with no `name` is not answerable -- there is nothing
+    to confirm -- and is treated as no pending wake at all.
+    """
     entry = _pending_row(store).get(str(session_id))
     if not isinstance(entry, Mapping):
         return None
@@ -562,7 +603,13 @@ def read_pending(store: Any, *, session_id: str, now: float) -> dict[str, Any] |
         return None
     if not str(entry.get("pid") or ""):
         return None
-    return dict(entry)
+    out = dict(entry)
+    stage = str(out.get("stage") or STAGE_NAME)
+    out["stage"] = stage if stage in (STAGE_NAME, STAGE_CONFIRM) else STAGE_NAME
+    out["name"] = str(out.get("name") or "")
+    if out["stage"] == STAGE_CONFIRM and not out["name"]:
+        return None
+    return out
 
 
 def note_extraction(store: Any, *, session_id: str, now: float) -> None:
@@ -615,6 +662,9 @@ __all__ = [
     "cursor",
     "dwell_pid",
     "last_id",
+    "STAGE_CONFIRM",
+    "STAGE_NAME",
+    "mark_confirming",
     "mark_pending",
     "newest_id",
     "note_extraction",

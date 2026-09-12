@@ -252,13 +252,50 @@ def _name(arguments: Mapping[str, Any]) -> str:
     return name
 
 
+#: What the model is allowed to spell a boolean as, casefolded.
+#:
+#: **Why this exists, 2026-09-12.** Three consecutive `enrol_face` calls died
+#: on `"confirmed must be true or false"` -- the model sent `"true"`, then
+#: `"True"`, then `"true"` again, and then gave up and re-proposed the name
+#: instead of confirming it. The JSON schema says `"type": "boolean"` and is
+#: correct; the model sent a string anyway, three times, and a tool a model
+#: cannot call is a tool the robot does not have.
+#:
+#: So the strings are accepted HERE, at the edge, and the schema is left
+#: saying `boolean` -- the schema is what a correct caller reads, and this is
+#: what an incorrect one gets away with. It is a one-way leniency: nothing in
+#: the brain ever *writes* these spellings, and `_flag` still refuses anything
+#: that is not on one of these two lists, so "confirmed": "maybe" is still an
+#: error and not a quiet False.
+_TRUE_WORDS = frozenset({"true", "yes", "y", "1"})
+_FALSE_WORDS = frozenset({"false", "no", "n", "0"})
+
+
 def _flag(arguments: Mapping[str, Any], key: str) -> bool:
+    """A boolean argument, tolerant of the way this model actually sends one.
+
+    `True`/`False`, `"true"`/`"True"`/`"false"`/`"False"` (and yes/no/1/0),
+    and the integers 1 and 0. Absent is False. Anything else is a
+    `SchemaError` whose message now says what IS accepted, because the old one
+    ("must be true or false") was literally what the model had just sent.
+    """
     value = arguments.get(key)
     if value is None:
         return False
-    if not isinstance(value, bool):
-        raise SchemaError(f"{key} must be true or false")
-    return value
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        word = value.strip().casefold()
+        if word in _TRUE_WORDS:
+            return True
+        if word in _FALSE_WORDS:
+            return False
+    elif isinstance(value, int) and value in (0, 1):
+        return bool(value)
+    raise SchemaError(
+        f"{key} must be a boolean -- true or false, or the strings \"true\" "
+        f'or "false". I got {value!r}.'
+    )
 
 
 def _unknown(arguments: Mapping[str, Any], allowed: Mapping[str, Any]) -> None:
@@ -386,6 +423,26 @@ def read_provisional(store: Any, *, now: float) -> dict[str, dict[str, Any]]:
     return live
 
 
+def drop_provisional(store: Any, *, pid: str, session_id: str, now: float) -> bool:
+    """Forget one unconfirmed name. True when there was one to forget.
+
+    The row's owner is this module, so the one other caller that has to remove
+    an entry -- `RunEngine._confirm_presence_wake`, when the person says the
+    name is wrong -- goes through here rather than rewriting the row itself.
+
+    Scoped to the session that wrote it, for the same reason `_propose` is: a
+    name another conversation is still waiting on is not this one's to drop.
+    """
+    pending = read_provisional(store, now=now)
+    entry = pending.get(str(pid))
+    if not isinstance(entry, Mapping):
+        return False
+    if str(entry.get("session_id")) != str(session_id):
+        return False
+    _write_provisional(store, {p: e for p, e in pending.items() if p != str(pid)})
+    return True
+
+
 def _write_provisional(store: Any, pending: Mapping[str, Mapping[str, Any]]) -> None:
     store.set(
         "state",
@@ -430,7 +487,9 @@ PARAMETERS: Mapping[str, Any] = {
             "type": "boolean",
             "description": (
                 "True only after you said the name back and they agreed, on an "
-                "earlier turn than the one you first heard it."
+                "earlier turn than the one you first heard it. A JSON boolean: "
+                "true or false, not \"true\" in quotes (the quoted spellings "
+                "are accepted, but the bare boolean is what this field is)."
             ),
         },
     },
@@ -500,8 +559,33 @@ def build(config: ToolsConfig) -> list[Tool]:
         pid = candidates[0]["pid"]
         key = entity_key(pid)
         pending = read_provisional(ctx.store, now=now)
-        pending = {p: e for p, e in pending.items()
-                   if str(e.get("session_id")) == str(ctx.session_id)}
+        held = pending.get(pid)
+        if isinstance(held, Mapping) and str(held.get("session_id")) != str(ctx.session_id):
+            # THE CROSS-SESSION RULE, AND WHY IT IS A REFUSAL AND NOT A MERGE.
+            #
+            # 2026-09-12, tonight: Ryan said "I'm Ryan", the conversation wrote
+            # `Ryan` provisionally against pid 450ed9 -- and ninety seconds
+            # later the INNER VOICE's own run, on session `reachy-iv`, called
+            # this tool and replaced it with `Vg`, the speech-to-text's
+            # mishearing of the robot's own wake word. The person in the room
+            # had assented to a name and a run they did not start took it away.
+            #
+            # The inner voice no longer holds this tool (`brain/turn/engine.py`
+            # refuses a call the turn was not offered), but that is a config
+            # and this is the property: **a provisional belongs to the session
+            # that heard it.** Another session may not overwrite it while it is
+            # live, whatever it thinks the name is. It expires on its own TTL
+            # and the next session is free to propose then.
+            #
+            # The SAME session proposing a different name DOES overwrite, and
+            # must: that is the person correcting the robot ("no, with a Y"),
+            # which is the whole reason the row is provisional.
+            return {"ok": False, "pid": pid,
+                    "error": (f"another conversation is already calling this person "
+                              f"{held.get('name')!r} and has not been answered yet; "
+                              "I am not overwriting that from here."),
+                    "held_by": str(held.get("session_id") or ""),
+                    "faces_age_s": round(age, 3)}
         pending[pid] = {
             "name": name,
             "pid": pid,
@@ -616,6 +700,7 @@ def build(config: ToolsConfig) -> list[Tool]:
 
 __all__ = [
     "ANON_KEY_PREFIX",
+    "drop_provisional",
     "ENROLLED_BY",
     "FACES_STALE_S",
     "FAMILY",

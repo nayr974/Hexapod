@@ -101,6 +101,7 @@ from ..gateway import (
     UsageDelta,
 )
 from ..tools import ToolContext, error_result, parse_arguments
+from ..tools import enrolment as _enrolment
 from . import binder as _binder
 from . import enrolment_wake as _enrolment_wake
 from . import why
@@ -143,6 +144,17 @@ def _presence() -> Any:
 
     return presence
 
+
+#: What a model is told when it calls a tool this turn did not carry. Written
+#: as a sentence the model can act on rather than a status: the one caller that
+#: hits it in practice is the inner-voice proposer, whose whole turn is
+#: read-only, and "you are only thinking" is the true and useful thing to say.
+NOT_OFFERED = (
+    "`{name}` is not available on this turn -- it was not among the tools you "
+    "were given. Nothing was done. This is a read-only moment: think, look and "
+    "search, but anything that changes the world has to wait for a turn where "
+    "somebody asked for it."
+)
 
 #: `engine.py:41`, verbatim: a queued turn older than this is not coalesced
 #: into and is dropped rather than promoted.
@@ -1154,18 +1166,43 @@ class RunEngine:
     async def _answer_presence_wake(self, run: Run, face: Any) -> None:
         """The next thing that speaker says, put through the side extraction.
 
-        The five conditions, all of them necessary, none of them the model's
-        to decide:
+        The conditions, all of them necessary, none of them the model's to
+        decide:
 
         1. this is a voice turn with words in it;
-        2. the face binder tied this speaker to exactly one face in frame
-           (`brain/turn/binder.py`: zero binds nothing, two or more bind
-           nothing, because with no direction of arrival there is no fact to
-           bind on);
-        3. that face is the pid the pending wake is about;
-        4. the extraction returns a name;
-        5. `enrol_face` itself accepts it -- a fresh `faces.json` and exactly
+        2. **this session has an unresolved pending wake** -- the robot asked,
+           and has not been answered;
+        3. **exactly one person is in view** right now (`binder.decide`: zero
+           is nobody to enrol, two or more is a guess about which of them
+           spoke, and both mean no extraction, absolutely);
+        4. if a speaker binding for this voice already carries a face, it is
+           that face;
+        5. the extraction returns a name;
+        6. `enrol_face` itself accepts it -- a fresh `faces.json` and exactly
            one attentive unregistered person still in frame.
+
+        **WHAT CHANGED, 2026-09-12, AND WHY.** This used to require that "the
+        face binder tied this SPEAKER to exactly one face", which is a
+        different and much stronger claim, and on the robot it is never true:
+        `turns.speaker` is NULL on every voice turn the Pi sends (the diarizer
+        tag is not in `chat.send`), so `bind_speaker_to_face` returns early,
+        `speaker_bindings` is empty, and the binder ties nothing to anybody. On
+        the walk-in that found this, `state.mind.presence_wakes.pending` read
+        `extractions: 0` -- route 2 had never run once outside the replay gate,
+        where the fixtures do set a speaker.
+
+        The speaker binding is a **refinement for when more than one person is
+        in view, and there is no such case here**: condition 3 has already
+        established that exactly one person is in frame, so "which of them
+        spoke" has one answer whether or not a diarizer tag exists. When a
+        binding does exist it is still checked (condition 4), because a binding
+        that says this voice is a different face is evidence and disagreeing
+        with it would be guessing.
+
+        The negative guard is untouched and absolute: **no pending wake, or
+        more than one person in view, means no extraction.** Those two are what
+        stand between this and enrolling whoever happens to be in frame when a
+        name is said out loud.
 
         On a name the brain calls the tool **itself**, provisionally, and the
         turn's context gains one line saying so. On null the turn proceeds
@@ -1190,17 +1227,74 @@ class RunEngine:
             log.warning("enrolment wake: route 2 failed on run %s", run.run_id,
                         exc_info=True)
 
+    def _one_in_view(self, run: Run, face: Any) -> Any:
+        """The single person in front of the camera right now, or None.
+
+        `face` is `bind_speaker_to_face`'s decision when it ran. It does NOT
+        run on a turn with no `turns.speaker`, which on this robot is every
+        turn the Pi sends, so when it is absent the binder is asked directly:
+        the question here ("is exactly one person in view?") is a fact about
+        `faces.json` and does not need a diarizer tag to have an answer.
+
+        `None` for no binder, an unreadable snapshot, nobody attentive, or two
+        or more attentive -- the last of which is the guard that matters and
+        `binder.decide` is its one implementation.
+        """
+        decision = face
+        if decision is None:
+            binder = self.face_binder
+            if binder is None:
+                return None
+            try:
+                decision = binder.look(time.time())
+            except Exception:  # noqa: BLE001 -- a binder that throws costs no turn
+                log.warning("enrolment wake: look() raised", exc_info=True)
+                return None
+        return decision if getattr(decision, "bound", False) else None
+
+    def _binding_disagrees(self, run: Run, pid: str) -> bool:
+        """True only when a stored binding for this voice names a DIFFERENT face.
+
+        No speaker on the turn, no row, or a row with no `face_id`: no
+        disagreement, because there is nothing here that disagrees. This is
+        condition 4, and it is the whole of what the speaker binding still does
+        for route 2 -- a refinement that can veto, never a requirement that can
+        block.
+        """
+        speaker = (run.turn.speaker or "").strip()
+        if not speaker or self.store is None:
+            return False
+        try:
+            row = self.store.get("speaker_bindings", speaker)
+        except Exception:  # noqa: BLE001 -- an unreadable row is not a veto
+            log.debug("enrolment wake: speaker_bindings[%s] unreadable", speaker,
+                      exc_info=True)
+            return False
+        bound = str((row or {}).get("face_id") or "").strip()
+        if not bound or bound == str(pid):
+            return False
+        log.info("enrolment wake: %s is bound to face %s, not %s -- no extraction",
+                 speaker, bound, pid)
+        return True
+
     async def _answer_presence_wake_inner(self, run: Run, face: Any) -> None:
         if self.store is None or self.gateway is None:
             return
         if run.turn.via != _binder.VIA_VOICE or not (run.turn.text or "").strip():
             return
-        if face is None or not getattr(face, "bound", False):
-            return
         presence = _presence()
         now = time.time()
+        # THE NEGATIVE GUARD, BOTH HALVES, BEFORE ANYTHING ELSE.
         pending = presence.read_pending(self.store, session_id=run.session_id, now=now)
-        if not pending or str(pending.get("pid")) != str(face.pid):
+        if not pending:
+            return
+        view = self._one_in_view(run, face)
+        if view is None:
+            return
+        if self._binding_disagrees(run, view.pid):
+            return
+        if str(pending.get("stage")) == presence.STAGE_CONFIRM:
+            await self._confirm_presence_wake(run, view, pending, now=now)
             return
         result = await _enrolment_wake.extract(
             self.gateway,
@@ -1214,43 +1308,131 @@ class RunEngine:
         if result.refused:
             presence.clear_pending(self.store, session_id=run.session_id, now=now,
                                    why="they would rather not say")
-            self._enrolment_wake_ledger(run, "refused", result, pid=face.pid)
+            self._enrolment_wake_ledger(run, "refused", result, pid=view.pid)
             return
         if not result.has_name:
-            # Null, or a call that failed. Both leave the wake pending: the
-            # question has been asked and not answered.
-            self._enrolment_wake_ledger(run, "no-name" if result.ok else "failed",
-                                        result, pid=face.pid)
+            # Null, a dropped robot-name, or a call that failed. All three
+            # leave the wake pending: the question has been asked and not
+            # answered.
+            outcome = "no-name" if result.ok else "failed"
+            if result.dropped:
+                outcome = "robot-name"
+            self._enrolment_wake_ledger(run, outcome, result, pid=view.pid)
             return
         tool = await self._enrol_provisionally(run, result.name)
         body = tool.result if isinstance(tool.result, Mapping) else {}
         if not body.get("ok"):
             # The tool refused -- nobody in frame any more, two people in
-            # frame, a stale snapshot. The wake stays pending and the model is
-            # told nothing, because nothing happened.
-            self._enrolment_wake_ledger(run, "tool-refused", result, pid=face.pid,
+            # frame, a stale snapshot, or another session holding this pid's
+            # provisional. The wake stays pending and the model is told
+            # nothing, because nothing happened.
+            self._enrolment_wake_ledger(run, "tool-refused", result, pid=view.pid,
                                         tool=tool)
             return
-        presence.clear_pending(self.store, session_id=run.session_id, now=now,
-                               why=f"enrolled provisionally as {result.name}")
+        # NOT cleared: moved on a stage. The robot has said a name back and is
+        # now waiting to be agreed with, and the next thing this person says is
+        # the answer to THAT question (`_confirm_presence_wake`).
+        presence.mark_confirming(self.store, session_id=run.session_id,
+                                 pid=str(view.pid), name=result.name, now=now,
+                                 run_id=run.run_id)
         line = _enrolment_wake.SYSTEM_LINE.format(name=result.name)
         run.turn.system_context = (
             f"{run.turn.system_context}\n{line}" if run.turn.system_context else line
         )
-        self._enrolment_wake_ledger(run, "enrolled", result, pid=face.pid, tool=tool)
+        self._enrolment_wake_ledger(run, "enrolled", result, pid=view.pid, tool=tool)
         log.info("enrolment wake: %s enrolled provisionally as %s on run %s",
-                 face.pid, result.name, run.run_id)
+                 view.pid, result.name, run.run_id)
 
-    async def _enrol_provisionally(self, run: Run, name: str) -> Any:
+    async def _confirm_presence_wake(self, run: Run, view: Any,
+                                     pending: Mapping[str, Any], *,
+                                     now: float) -> None:
+        """They were asked "is that right?"; this is the brain reading the answer.
+
+        **Why the brain and not the model.** 2026-09-12: the robot said "Ryan.
+        Is that right?", Ryan said "Yes.", and the model replied "Right then.
+        Ryan." and called nothing -- so the name he had agreed to sat in a
+        state row until it expired and the robot asked him again. Route 2's
+        first half exists because the model does not reliably make the first
+        call; there was never a reason to believe it makes the second, and an
+        assented name that is dropped is worse than a question never asked,
+        because the person answered and watched it not take.
+
+        Three outcomes, and the middle one is the common one:
+
+        * **agreed** -> `enrol_face(confirmed=true)`, which is the ordinary
+          tool under its own rules: the same session, a LATER run than the
+          proposal (this is a later turn by construction), the provisional
+          matched by name. `entities.label` is written, and only here.
+        * **denied** -> the provisional is abandoned and the wake cleared.
+          They said it is not their name; asking again on the next sentence
+          would be the loop this whole task is about.
+        * **neither** -> nothing at all happens and the wake stays pending,
+          which is the design's standing rule for "asked and not answered".
+        """
+        presence = _presence()
+        name = str(pending.get("name") or "")
+        assent = await _enrolment_wake.extract_assent(
+            self.gateway,
+            run.turn.text,
+            name,
+            tier=self.tier,
+            priority=self.priority,
+            run_id=run.run_id,
+            session_id=run.session_id,
+        )
+        presence.note_extraction(self.store, session_id=run.session_id, now=now)
+        result = _enrolment_wake.Extraction(name=name, ms=assent.ms, error=assent.error,
+                                            raw=assent.raw)
+        if assent.denied:
+            # The provisional goes with the wake. "No, it's Brian" and a room
+            # block that goes on saying "probably Ryan is here" for the next
+            # ten minutes is the same defect this whole route is about, from
+            # the other end.
+            dropped = _enrolment.drop_provisional(
+                self.store, pid=str(view.pid), session_id=run.session_id, now=now)
+            presence.clear_pending(self.store, session_id=run.session_id, now=now,
+                                   why=f"they said {name} is not their name")
+            self._enrolment_wake_ledger(run, "confirm-denied", result, pid=view.pid)
+            log.info("enrolment wake: %s is not %s; provisional %s", view.pid, name,
+                     "dropped" if dropped else "was already gone")
+            return
+        if not assent.agreed:
+            self._enrolment_wake_ledger(
+                run, "confirm-none" if assent.ok else "confirm-failed",
+                result, pid=view.pid)
+            return
+        tool = await self._enrol_provisionally(run, name, confirmed=True)
+        body = tool.result if isinstance(tool.result, Mapping) else {}
+        if not body.get("ok"):
+            self._enrolment_wake_ledger(run, "confirm-tool-refused", result,
+                                        pid=view.pid, tool=tool)
+            return
+        presence.clear_pending(self.store, session_id=run.session_id, now=now,
+                               why=f"confirmed as {name}")
+        line = _enrolment_wake.CONFIRM_SYSTEM_LINE.format(name=name)
+        run.turn.system_context = (
+            f"{run.turn.system_context}\n{line}" if run.turn.system_context else line
+        )
+        self._enrolment_wake_ledger(run, "confirmed", result, pid=view.pid, tool=tool)
+        log.info("enrolment wake: %s confirmed as %s on run %s", view.pid, name,
+                 run.run_id)
+
+    async def _enrol_provisionally(self, run: Run, name: str, *,
+                                   confirmed: bool = False) -> Any:
         """`enrol_face`, called by the brain, through the ordinary registry.
 
         Through the registry and not around it: the tool's guards -- the 1.5 s
         `faces.json` window and the exactly-one-attentive-unknown rule -- are
         the wall that stops this enrolling the wrong person, and a private path
         past them would be a second implementation of the only thing here that
-        is load-bearing. `confirmed` is not passed and never will be from here:
-        a name is confirmed by the person agreeing to it on a later turn, which
-        is the model's conversation to have.
+        is load-bearing.
+
+        `confirmed` is passed only by `_confirm_presence_wake`, and only after
+        the person has been heard agreeing on a LATER turn than the proposal.
+        The tool's own same-run refusal is still the thing that enforces that
+        -- this passes the flag, it does not get to skip the rule, and if this
+        module ever tried to confirm on the proposing run `_confirm` would
+        refuse it exactly as it refuses the model.
 
         The `tool_calls` row is written with **this module's writer**, so the
         table distinguishes a call the brain made from a call the model asked
@@ -1264,8 +1446,11 @@ class RunEngine:
             session_id=run.session_id,
             run_id=run.run_id,
         )
+        arguments: dict[str, Any] = {"name": name}
+        if confirmed:
+            arguments["confirmed"] = True
         result = await self.tools.execute(
-            "enrol_face", json.dumps({"name": name}), context
+            "enrol_face", json.dumps(arguments), context
         )
         try:
             self.store.append(
@@ -1302,6 +1487,7 @@ class RunEngine:
             "name": result.name,
             "refused": result.refused,
             "extraction_ms": round(result.ms, 1),
+            "dropped": getattr(result, "dropped", "") or None,
             "chars": len((run.turn.text or "").strip()),
             "error": result.error,
         }
@@ -2570,6 +2756,71 @@ class RunEngine:
             ],
         }
 
+    def _offered_names(self, run: Run) -> frozenset[str] | None:
+        """The names this turn's request actually carried, or None for no list.
+
+        `None` means "there was no `tools` field" (`_tool_specs` renders `None`
+        and the gateway omits the key), and a model that calls a tool on a
+        request with no tools has invented the whole thing -- that is the
+        registry's existing "not here" error and not this gate's business.
+        """
+        specs = run.tool_specs
+        if not specs:
+            return None
+        names = set()
+        for spec in specs:
+            function = spec.get("function") if isinstance(spec, Mapping) else None
+            name = (function or {}).get("name") if isinstance(function, Mapping) else None
+            if isinstance(name, str) and name:
+                names.add(name)
+        return frozenset(names)
+
+    def _not_offered(self, run: Run, name: str) -> Any:
+        """A result refusing a tool this turn was never offered, or None.
+
+        **THE PROPERTY, AND THE NIGHT IT WAS MISSING.** 2026-09-12: the inner
+        voice's proposer turn on session `reachy-iv` is built with
+        `Turn.read_only`, so `_tool_specs` offered it three tools and
+        `enrol_face` -- `read_only=False` -- was not one of them. Its
+        `tool_loop` row says `tools_offered: 3`. **It called `enrol_face`
+        anyway, twice, and the engine ran it**, because offering was filtered
+        and execution was not: `ToolRegistry.execute` resolves a name against
+        the whole registry. The second call overwrote the provisional name the
+        person in the room had just given the conversation.
+
+        A model can name a tool it was not shown -- from its own history, from
+        another session's transcript in a grounding block, or from nothing at
+        all. So the read-only surface has to be a wall on the execution path
+        and not a hint on the request, and this is the wall: **a run may only
+        execute what its own request offered.** That makes the inner voice's
+        exclusion of `enrol_face` -- and of every other tool that acts on the
+        world through a run the person did not start -- a consequence of one
+        rule rather than a list somebody has to remember to update.
+
+        It is a refusal and not an exception: a tool call that cannot run is a
+        result the model reads and answers, which is plan 432's rule for every
+        other way a call can fail.
+        """
+        offered = self._offered_names(run)
+        if offered is None or name in offered:
+            return None
+        log.warning("run %s (session %s) called %s, which this turn was not "
+                    "offered (%d tools); refused", run.run_id, run.session_id,
+                    name, len(offered))
+        try:
+            self.store.append(
+                "ledger",
+                {"source": "gateway",
+                 "json": {"event": "tool_not_offered", "run_id": run.run_id,
+                          "session_id": run.session_id, "tool": name,
+                          "offered": sorted(offered),
+                          "read_only": bool(getattr(run.turn, "read_only", False))}},
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 -- accounting never costs a turn
+            log.debug("tool_not_offered: ledger row failed", exc_info=True)
+        return error_result(name, NOT_OFFERED.format(name=name))
+
     async def _execute_tool(self, session: _Session, run: Run, call: Any) -> Any:
         """One call, under its own timeout. Never raises into the emit path.
 
@@ -2582,6 +2833,9 @@ class RunEngine:
         `progress` is the run's own inactivity watchdog, handed to the tool:
         see `_tool_progress`.
         """
+        refusal = self._not_offered(run, call.name)
+        if refusal is not None:
+            return refusal
         context = ToolContext(
             store=self.store,
             gateway=self.gateway,

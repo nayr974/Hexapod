@@ -55,6 +55,7 @@ import pathlib
 import tempfile
 import time
 from collections.abc import Callable, Mapping, Sequence
+from types import MappingProxyType
 from typing import Any
 
 from .blocks import (
@@ -144,12 +145,23 @@ def _atomic_write(path: pathlib.Path, text: str) -> None:
 
 
 def render_room_view(room: Mapping[str, Any] | None,
-                     entities: Sequence[Mapping[str, Any]], *, now: float) -> str:
+                     entities: Sequence[Mapping[str, Any]], *, now: float,
+                     provisional: Mapping[str, str] = MappingProxyType({})) -> str:
     """`ROOM.md`: the whole roster, and the staleness above it.
 
     Unlike the prompt block this never withholds. The blind rule exists so a
     ghost roster cannot reach the *model*; a person reading this file wants to
     see the ghost and how old it is.
+
+    **`provisional` is not optional decoration and the default is a trap the
+    2026-09-12 walk-in fell into.** The `As the prompt sees it` fence below
+    calls `render_room`, and it used to call it with no `provisional` -- so
+    with a live unexpired provisional name for `anon:450ed9` this file said
+    *"One person not yet introduced is here."* while the model was being shown
+    *"Probably Vg is here."* The file is the artefact a person reads to find
+    out what the model saw, and for the whole life of task 32 Part C.2 it has
+    been reporting the one line that block exists to produce as absent. It is
+    the view that was broken, not the block.
     """
     stamp = _dt.datetime.fromtimestamp(now, _dt.UTC).isoformat(timespec="milliseconds")
     out = [BANNER, "", "# Room", "", f"Rendered {stamp}.", ""]
@@ -182,7 +194,8 @@ def render_room_view(room: Mapping[str, Any] | None,
             f"confidence={entity.get('confidence')} source={entity.get('source')}"
         )
     out += ["", "## As the prompt sees it", "",
-            "```", render_room(room, entities, now=now), "```", ""]
+            "```", render_room(room, entities, now=now, provisional=provisional),
+            "```", ""]
     return "\n".join(out)
 
 
@@ -530,7 +543,8 @@ class RenderedViews:
         stamp = self.clock() if now is None else now
         _atomic_write(self.room_path,
                       render_room_view(self._state("room_now"),
-                                       self._entities(), now=stamp))
+                                       self._entities(), now=stamp,
+                                       provisional=self._provisional(stamp)))
         _atomic_write(self.self_path,
                       render_self_view(self._self_rows(), now=stamp))
         written = {SELF_FILENAME: self.self_path, ROOM_FILENAME: self.room_path}
@@ -594,3 +608,18 @@ class RenderedViews:
 
     def _entities(self) -> list[dict[str, Any]]:
         return self.store.query("entities", order="last_seen desc", limit=self.entity_limit)
+
+    def _provisional(self, now: float) -> dict[str, str]:
+        """The unconfirmed names, read exactly as the prompt reads them.
+
+        Imported from `assembly` rather than re-derived: the file's job is to
+        say what the model is being shown, and a second implementation of that
+        is a second thing that can be wrong about it.
+        """
+        from .assembly import ENROLMENT_PROVISIONAL_KEY, provisional_names
+
+        try:
+            return provisional_names(self._state(ENROLMENT_PROVISIONAL_KEY), now)
+        except Exception:  # noqa: BLE001 - a view is never worth a failed read
+            self.log.debug("views: provisional names unreadable", exc_info=True)
+            return {}

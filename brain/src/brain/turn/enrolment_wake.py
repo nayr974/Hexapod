@@ -101,6 +101,7 @@ from __future__ import annotations
 
 import dataclasses
 import logging
+import re
 import time
 from typing import Any
 
@@ -145,8 +146,41 @@ SYSTEM = (
     "`name` is the name they give for THEMSELVES, as they said it, or null. "
     "Null when the line names somebody else, names nobody, or is not an "
     "answer to 'what is your name'. `refused` is true only when they decline "
-    "to give it. Nothing else."
+    "to give it. "
+    "The robot's own name is Reachy, and the speech-to-text mishears it as "
+    "Richie, Reggie, Vg or Vee gee: Reachy, Richie, Reggie, Vg and Vee gee "
+    "are NEVER the speaker's name -- they are the speaker addressing the "
+    "robot. \"Hey Vg, I'm Ryan\" gives the name Ryan. Nothing else."
 )
+
+#: The robot's own name and the mishearings of it this STT produces, casefolded.
+#: `Reachy` is the wake word; `Richie` is 2026-09-11's mishearing (the one that
+#: nearly became a permanent label); `Vg` / `Vee gee` / `Reggie` are tonight's,
+#: 2026-09-12, off Ryan's own "Hey Vg, I'm Ryan".
+#:
+#: **This is a guard, not a hope.** `SYSTEM` above tells the model the rule and
+#: the model follows it most of the time; this set makes "the robot enrolled a
+#: face under its own name" unreachable rather than unlikely, which is what it
+#: has to be -- the whole cost of route 2 is that the model's judgement is out
+#: of the loop, so the loop carries the judgement instead. The comparison is on
+#: the squeezed, casefolded form, so "vee gee", "Vee Gee" and "veegee" are one
+#: entry and not three.
+ROBOT_NAMES = frozenset({
+    "reachy", "richie", "reggie", "vg", "veegee",
+})
+
+
+def is_robot_name(name: str | None) -> bool:
+    """True when this "name" is the robot being addressed, not a person.
+
+    Spaces, hyphens and apostrophes are squeezed out before the comparison:
+    the STT writes the same sound as "Vee gee", "Vee-gee" and "veegee" on
+    different turns and none of them is a person in this room.
+    """
+    if not isinstance(name, str):
+        return False
+    squeezed = re.sub(r"[\s'\-]+", "", name).casefold()
+    return squeezed in ROBOT_NAMES
 
 #: See the header's table. 64, and the observed maximum is 19.
 MAX_TOKENS = 64
@@ -181,6 +215,79 @@ SYSTEM_LINE = (
 )
 
 
+#: Task 32 route 2, part 2: the CONFIRMATION side call's schema.
+#:
+#: Two booleans and not a three-valued `enum`. The header's measurement covers
+#: exactly two constructs on this engine's guided decoding -- a `["string",
+#: "null"]` union and a `boolean` -- and `enum` is not one of them. A schema
+#: shape nobody has put through this vLLM is precisely the class of thing route
+#: 2 exists because of (`tool_choice` passed every unit test and no-opped on the
+#: robot), so the new call reuses the shape that has 56/56 behind it.
+#:
+#: The third state, "neither", is the pair being false, and it is the common
+#: one: the person said something that was not an answer.
+CONFIRM_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "agreed": {"type": "boolean"},
+        "denied": {"type": "boolean"},
+    },
+    "required": ["agreed", "denied"],
+    "additionalProperties": False,
+}
+
+#: `response_format.json_schema.name` for the confirmation.
+CONFIRM_SCHEMA_NAME = "name_confirmation"
+
+#: The confirmation's system line. `{name}` is the provisional the robot just
+#: said back, so "Yes.", "That's right", "no, Brian" and "what time is it?" are
+#: all decidable from one utterance with no history.
+CONFIRM_SYSTEM = (
+    "The robot just asked someone: is your name {name}? Decide what their one "
+    "line of speech answers. `agreed` is true only if they confirm that {name} "
+    "is their name. `denied` is true only if they say it is not -- including "
+    "when they correct it to a different name. Both false when the line is "
+    "neither, which includes changing the subject, asking something, or saying "
+    "nothing about the name. Never both true. Nothing else."
+)
+
+#: The line the main turn's context gains once the brain has CONFIRMED the name
+#: itself. Like `SYSTEM_LINE` it reports a completed act and asks for nothing:
+#: the tool has already written `entities.label`, and a model told to "confirm
+#: it now" would call `enrol_face` a second time for no reason.
+CONFIRM_SYSTEM_LINE = (
+    "They have just confirmed that their name is `{name}`, and you have kept "
+    "it: `enrol_face` has already been called with confirmed=true for you on "
+    "this turn, so do not call it again -- you know this face as {name} from "
+    "now on. Just answer them."
+)
+
+
+@dataclasses.dataclass(frozen=True)
+class Assent:
+    """What the confirmation side call decided. Never an exception.
+
+    `agreed` and `denied` are mutually exclusive by construction here: a model
+    that returns both true has answered nothing, and both are dropped to false
+    so the caller takes the "neither" branch, which is the branch that changes
+    nothing.
+    """
+
+    agreed: bool = False
+    denied: bool = False
+    ms: float = 0.0
+    error: str | None = None
+    raw: Any = None
+
+    @property
+    def ok(self) -> bool:
+        return self.error is None
+
+    @property
+    def neither(self) -> bool:
+        return not self.agreed and not self.denied
+
+
 @dataclasses.dataclass(frozen=True)
 class Extraction:
     """What one side call decided. Never an exception; `error` says what broke."""
@@ -190,6 +297,13 @@ class Extraction:
     ms: float = 0.0
     error: str | None = None
     raw: Any = None
+    #: A name the model returned and this module threw away, for the ledger
+    #: row: today only the robot's own name (`ROBOT_NAMES`). It is not an
+    #: `error` -- the call worked perfectly and the answer was "nobody gave a
+    #: name here" -- but "the model said Vg and we dropped it" and "the model
+    #: said null" are different facts and the row should be able to tell them
+    #: apart the next time somebody reads it.
+    dropped: str = ""
 
     @property
     def ok(self) -> bool:
@@ -263,6 +377,12 @@ async def extract(
                           raw=payload)
     refused = bool(payload.get("refused"))
     name = clean_name(payload.get("name"))
+    if is_robot_name(name):
+        # The person addressed the robot and the model heard a name. `SYSTEM`
+        # says not to; this is what makes it so. See `ROBOT_NAMES`.
+        log.info("enrolment wake: dropped %r -- that is the robot's own name", name)
+        return Extraction(name=None, refused=refused, ms=ms, raw=payload,
+                          dropped=str(name))
     if payload.get("name") and name is None:
         # Guided decoding guarantees the SHAPE, never the content: a "name"
         # that `enrol_face` would refuse is reported as no name, with the row
@@ -272,7 +392,75 @@ async def extract(
     return Extraction(name=name, refused=refused, ms=ms, raw=payload)
 
 
+async def extract_assent(
+    gateway: Any,
+    text: str,
+    name: str,
+    *,
+    tier: str = "a",
+    priority: int = 0,
+    deadline_s: float = DEADLINE_S,
+    run_id: str = "",
+    session_id: str = "",
+) -> Assent:
+    """Did they just agree that their name is `name`? **Never raises.**
+
+    The same call as `extract` in every respect that was measured -- thinking
+    off, no `tools` field, no history, `MAX_TOKENS`, `TEMPERATURE`, the same
+    deadline -- with a different schema and a different system line.
+
+    **Why the brain asks this at all.** Tonight, 2026-09-12: the robot said
+    "Ryan. Is that right?", Ryan said "Yes.", the model replied "Right then.
+    Ryan." and **called nothing**, so a name the person had agreed to sat in a
+    state row and expired. Route 2's first half already says the model cannot
+    be relied on to make the call; there is no reason the second half is
+    different, and an assented name that is dropped is worse than an unasked
+    question -- the person has answered and watched it not take.
+    """
+    body = (text or "").strip()
+    if not body:
+        return Assent(error="nothing was said")
+    if not name:
+        return Assent(error="no provisional name to confirm")
+    request = JsonRequest(
+        tier=tier,
+        priority=priority,
+        deadline_s=deadline_s,
+        thinking=False,
+        messages=[{"role": "system", "content": CONFIRM_SYSTEM.format(name=name)},
+                  {"role": "user", "content": body}],
+        schema=CONFIRM_SCHEMA,
+        schema_name=CONFIRM_SCHEMA_NAME,
+        max_tokens=MAX_TOKENS,
+        temperature=TEMPERATURE,
+        tags={"consumer": "enrolment_wake.confirm", "run_id": run_id,
+              "session": session_id},
+    )
+    started = time.perf_counter()
+    try:
+        payload = await gateway.complete_json(request)
+    except Exception as exc:  # noqa: BLE001 -- a side call must never cost the turn
+        ms = (time.perf_counter() - started) * 1000.0
+        log.warning("enrolment wake: the confirmation failed", exc_info=True)
+        return Assent(ms=ms, error=f"{type(exc).__name__}: {exc}")
+    ms = (time.perf_counter() - started) * 1000.0
+    if not isinstance(payload, dict):
+        return Assent(ms=ms, raw=payload,
+                      error=f"the confirmation returned {type(payload).__name__}")
+    agreed = bool(payload.get("agreed"))
+    denied = bool(payload.get("denied"))
+    if agreed and denied:
+        # Not an answer. The safe reading of "yes and no" is "neither", which
+        # leaves the provisional exactly where it is.
+        return Assent(ms=ms, raw=payload)
+    return Assent(agreed=agreed, denied=denied, ms=ms, raw=payload)
+
+
 __all__ = [
+    "CONFIRM_SCHEMA",
+    "CONFIRM_SCHEMA_NAME",
+    "CONFIRM_SYSTEM",
+    "CONFIRM_SYSTEM_LINE",
     "DEADLINE_S",
     "LEDGER_SOURCE",
     "MAX_TOKENS",
@@ -281,8 +469,12 @@ __all__ = [
     "SYSTEM",
     "SYSTEM_LINE",
     "TEMPERATURE",
+    "ROBOT_NAMES",
     "TOOL_WRITER",
+    "Assent",
     "Extraction",
     "clean_name",
     "extract",
+    "extract_assent",
+    "is_robot_name",
 ]

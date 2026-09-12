@@ -100,6 +100,36 @@ SYSTEM_CONTEXT_DELIM = "\n\n" + SYSTEM_CONTEXT_HEADER + "\n"
 ENROLMENT_PROVISIONAL_KEY = "enrolment.provisional"
 
 
+def provisional_names(payload: Any, now: float) -> dict[str, str]:
+    """`state.enrolment.provisional`'s payload -> entity key -> unconfirmed name.
+
+    Expired entries are dropped here as well as at the tool, because a block
+    rendered by a brain whose enrolment tool has not run since the expiry would
+    otherwise still show the guess.
+
+    Module level and not a method because `context/views.py` needs the same
+    mapping for `ROOM.md`'s `As the prompt sees it` fence, and that fence going
+    without it is the whole of 2026-09-12's "the provisional never renders"
+    (see `render_room_view`). One reader, two callers.
+    """
+    pending = payload.get("pending") if isinstance(payload, Mapping) else None
+    if not isinstance(pending, Mapping):
+        return {}
+    out: dict[str, str] = {}
+    for entry in pending.values():
+        if not isinstance(entry, Mapping):
+            continue
+        expires = entry.get("expires_at")
+        if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+            continue
+        if float(expires) <= now:
+            continue
+        key, name = entry.get("entity_key"), entry.get("name")
+        if isinstance(key, str) and isinstance(name, str) and key and name:
+            out[key] = name
+    return out
+
+
 def apply_system_context(messages: list[dict[str, str]], text: str) -> list[dict[str, str]]:
     """Merge a per-turn directive into the leading system message.
 
@@ -213,27 +243,9 @@ class LiveBlockSource:
 
         One `get` of `enrolment.provisional`, not a scan: `brain/tools/enrolment.py`
         keeps every pending name in that single row precisely so this costs the
-        same as any other live block line. Expired entries are dropped here as
-        well as at the tool, because a block rendered by a brain whose enrolment
-        tool has not run since the expiry would otherwise still show the guess.
+        same as any other live block line.
         """
-        payload = self._state(ENROLMENT_PROVISIONAL_KEY)
-        pending = payload.get("pending") if isinstance(payload, Mapping) else None
-        if not isinstance(pending, Mapping):
-            return {}
-        out: dict[str, str] = {}
-        for entry in pending.values():
-            if not isinstance(entry, Mapping):
-                continue
-            expires = entry.get("expires_at")
-            if not isinstance(expires, (int, float)) or isinstance(expires, bool):
-                continue
-            if float(expires) <= now:
-                continue
-            key, name = entry.get("entity_key"), entry.get("name")
-            if isinstance(key, str) and isinstance(name, str) and key and name:
-                out[key] = name
-        return out
+        return provisional_names(self._state(ENROLMENT_PROVISIONAL_KEY), now)
 
     def self_block(self, now: float) -> str:
         rows = {key: self._state(key) for key, _ in SELF_LINES}
