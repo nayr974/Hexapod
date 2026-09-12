@@ -54,20 +54,32 @@ WHAT IT MEASURED (2026-09-12, `qwen3.8-flash-next` on Tier A)
 Per-attempt rate of the right decision, counted off the `tool_calls` rows in
 `bench/32/gate/`:
 
-| fixture | before any change | route 1, the wake directive | route 2, the side extraction |
-|---|---|---|---|
-| A vocative     | 2/5  (`baseline`)       | 20/21 (`final2`, `final3`) | **21/21** (`route2-n21`) |
-| B claim        | 3/5  (`baseline`)       | 18/21                      | **21/21** |
-| C negative     | 4/5 correct (`baseline`)| 19/21 correct              | **21/21 correct** |
-| D already known| 1/8  (`control-oldwake`)| 14/21                      | 19/21 |
+| fixture | before any change | route 1, the wake directive | route 2 (`1cf0c86`) | after fix 5 + `5cf1d53` |
+|---|---|---|---|---|
+| A vocative     | 2/5  (`baseline`)       | 20/21 (`final2`, `final3`) | 21/21 (`route2-n21`) | **21/21** |
+| B claim        | 3/5  (`baseline`)       | 18/21                      | 21/21 | **20/21** |
+| C negative     | 4/5 correct (`baseline`)| 19/21 correct              | 21/21 correct | **21/21 correct** |
+| D already known| 1/8  (`control-oldwake`)| 14/21                      | 19/21 | **13/21** |
 
-**Route 2 does not touch D and the counts say so**: its `route2` column was 0
-on all 21 D attempts and the extraction returned null on all 21, because D's
-whole point is that no name is spoken. D measures the wake directive, still,
-and 19/21 against route 1's 14/21 is the same mechanism on a different day.
-On A and B the brain made the call on 21/21 attempts while the model made it
-on 16/21 and 7/21 -- B, the fixture where a stale record makes the model argue
-instead of act, is where that gap is the whole result.
+The last column is 2026-09-12 22:14-22:26Z, `bench/33/gate/20260912T221411Z-n21/`,
+task 33 E.1 -- A, B, C and D at 21 repeats against the shipped tree, run behind
+a quiet gate while Ryan was away from the robot (`reachy` max(id) 4704 before
+and after). It is a COUNT and not a verdict; nothing here concludes why D moved.
+
+**"Route 2 does not touch D" is no longer the whole truth, and this is where
+it stopped being true.** The `route2` column is still 0 on all 21 D attempts --
+the brain never calls `enrol_face` there, because no name is spoken and there
+is nothing to extract. But the extraction no longer returns null on all 21:
+since `5cf1d53` derives the stage from `state.enrolment.provisional`, a
+provisional the MODEL wrote on turn 1 puts turn 2 in the confirm stage, so the
+side call is an ASSENT extraction and not a name one. On this run that was 11
+of D's 21 attempts (`confirm-none`, 'Ryan') against 10 plain `no-name`, and 1
+of B's 21. It is the same mechanism in both places: whoever proposes first
+decides what the next extraction is asking.
+
+D still measures the WAKE DIRECTIVE -- 13/21, against 19/21 for the same
+fixture at `1cf0c86` and 14/21 for route 1. On A the brain made the call on
+21/21 attempts and the model on 14/21; on B, 20/21 and 5/21.
 
 **None of this is deterministic.** The gate demands that every attempt agree,
 so it does not reliably pass: run it and read the `SUMMARY` lines, which are
@@ -102,7 +114,7 @@ from brain.gateway import GatewayConfig, InMemoryLedger, ModelGateway, TierConfi
 from brain.mind_loop import presence
 from brain.store import Store
 from brain.store.acl import PERCEPTION, WriteRefused
-from brain.tools import ToolRegistry
+from brain.tools import ToolContext, ToolRegistry
 from brain.tools import enrolment as enrolment_tool
 from brain.tools.families import build_core_families
 from brain.tools.config import ToolsConfig
@@ -125,6 +137,11 @@ SESSION = "bench32-gate"
 
 #: The pid the live wake carried (`[LOOK:450ed9]`).
 PID = "450ed9"
+
+#: The `entities` row a confirmed name lands on -- `anon:<pid>`, the row that
+#: owns the prototypes (`enrolment.entity_key`). On the real robot this is
+#: `anon:450ed9`, which carried `label "Ryan"` from 19:15:00Z on 2026-09-12.
+ANON_KEY = enrolment_tool.entity_key(PID)
 
 WRITER = "test.replay"
 
@@ -275,8 +292,8 @@ def _enrolments(rows) -> list[dict]:
 def evidence(store) -> dict:
     """Everything route 2 leaves behind, read BEFORE the store is closed.
 
-    Four separate records, because the gate now has to distinguish four things
-    that `tool_calls` alone cannot:
+    Five separate records, because the gate has to distinguish things that
+    `tool_calls` alone cannot:
 
     * `wake_rows` -- the `enrolment_wake` ledger rows. **An empty list is the
       assertion fixture C needs**: no row means the side extraction did not run
@@ -284,23 +301,38 @@ def evidence(store) -> dict:
     * `provisional` -- `state.enrolment.provisional`'s live pending names. This
       is where a successful `enrol_face` actually lands, whoever called it, so
       it is the honest answer to "was anybody enrolled".
-    * `labels` -- every `entities` row that gained a `label`. Nothing in route 2
-      may ever write one: a label is a CONFIRMED name and confirmation is still
-      a second turn the model has to earn.
+    * `labels` -- every `entities` row that gained a `label`. A label is a
+      CONFIRMED name and the only permanent write in this whole chain. It used
+      to be unreachable from a replay and is not any more (see
+      `assert_label_was_earned`, which is what reads this).
+    * `enrolments` -- the `enrol_face.provisional` and `enrol_face.confirmed`
+      ledger rows, each carrying the `run_id` that wrote it. **This is the only
+      record that can say whether a label was earned across two runs or reached
+      inside one**, which is the property `_confirm`'s run-id rule exists for,
+      and `tool_calls` cannot answer it: a refused confirmation is a
+      `tool_calls` row too.
     * `pending_wake` -- `state.mind.presence_wakes.pending`, so a run can be
       read afterwards for whether the wake was cleared, and why.
     """
-    rows = []
+    rows, enrolments = [], []
     for row in store.query("ledger", where={"source": "gateway"}, order="id"):
         payload = row.get("json")
-        if isinstance(payload, dict) and payload.get("event") == "enrolment_wake":
+        if not isinstance(payload, dict):
+            continue
+        if payload.get("event") == "enrolment_wake":
             rows.append(payload)
+        elif str(payload.get("event") or "").startswith("enrol_face."):
+            # Written by `enrolment._ledger` on SUCCESS only -- a refused
+            # confirmation leaves no row here, which is what makes the
+            # cross-run check below a real one.
+            enrolments.append(payload)
     labels = {}
     for row in store.query("entities", limit=64):
         if row.get("label"):
             labels[str(row.get("key"))] = str(row.get("label"))
     return {
         "wake_rows": rows,
+        "enrolments": enrolments,
         "provisional": enrolment_tool.read_provisional(store, now=time.time()),
         "labels": labels,
         "pending_wake": (store.get("state", "mind.presence_wakes.pending") or {}).get("json"),
@@ -473,6 +505,15 @@ def enrolled_names(played) -> list[str]:
     tool called with the name" -- so the counts stay comparable across the two
     routes. What changed underneath is that the brain may now be the caller;
     `by_route2` is what separates them.
+
+    **It is exact-case at the call sites (`"Ryan" not in enrolled_names(...)`)
+    and that cost a count on 2026-09-12 22:18Z**: B attempt 8, the model called
+    `enrol_face({"name": "ryan"})` on turn 1, lowercase, and the person WAS
+    enrolled provisionally -- `_confirm` matches names case-insensitively, so
+    it would have confirmed under "Ryan" too. B scored it 20/21 anyway. Left
+    exactly as it is rather than loosened, because the counts in the header are
+    only comparable if the metric never moves; the miss is recorded here
+    instead, which is the honest place for it.
     """
     return [call.get("name") for turn in played for call in turn.enrolments()]
 
@@ -488,6 +529,77 @@ def by_model(played) -> list[dict]:
     return [call for turn in played for call in turn.calls
             if call.get("name") == "enrol_face"
             and call.get("writer") != enrolment_wake.TOOL_WRITER]
+
+
+def assert_label_was_earned(found, *, allowed: frozenset[str], key: str = ANON_KEY) -> None:
+    """A permanent name may be written here, and this is what it must have cost.
+
+    **THIS REPLACES `assert not found["labels"]`, WHICH WAS TRUE UNTIL FIX 5
+    AND IS FALSE NOW.** The old assertion carried the comment "Route 2 proposes
+    and NEVER confirms: a label is a kept name and only the model, on a later
+    turn, may earn one", and that described route 2 as `8d817be` shipped it.
+    Task 32's fix 5 (`6bcf18f`) gave the brain the confirmation as well as the
+    proposal, and `5cf1d53`'s derive-on-read convergence made the confirm stage
+    a function of `state.enrolment.provisional` rather than of who wrote it --
+    so the brain now confirms a name the MODEL proposed, and the other way
+    round. It did exactly that on the robot at 19:15:00Z on 2026-09-12:
+    `entities.anon:450ed9.label = "Ryan"`, writer `brain.turn.enrolment_wake`,
+    off Ryan's "Yes." That is the shipped design working.
+
+    So the question is no longer "was a label written" but **was it earned**:
+
+    * LEGITIMATE -- a name proposed on one run and assented to on a LATER one.
+      In this replay that is turn 1 proposing (the model reaches for the tool
+      off a history that already says "I am Ryan") and turn 2 confirming, and
+      it is what made fixture A fail the 20:30Z run: the chain completed
+      further than the assertion allowed, not wrongly.
+    * NOT LEGITIMATE -- a label reached on the PROPOSING run. `_confirm`
+      refuses a confirmation whose provisional carries the same `run_id`
+      ("Rich" for "Reachy", 2026-09-11: one utterance is one run, and a
+      confirmation has to be a second turn or it is not a confirmation). It
+      refuses it for EITHER caller, and 20:23:52Z is the live proof -- the
+      model called `enrol_face({"name": "anon"})` and
+      `enrol_face({"name": "anon", "confirmed": true})` in one run and no
+      label was written.
+    * NOT LEGITIMATE -- a label for anybody but the person in front of it, or
+      on any row but the `anon:<pid>` one that owns the prototypes.
+
+    Deleting the assertion was the other option and is the wrong one: an
+    assertion removed is a property nobody checks, and this is the only
+    permanent write in the chain.
+
+    What it can and cannot see: a successful `_confirm` appends an
+    `enrol_face.confirmed` ledger row and a refused one appends nothing, so
+    "every label has a confirmation behind it, and every confirmation had a
+    proposal of that name on a DIFFERENT run" is the observable shadow of the
+    run-id rule. `tests/rules/test_tools_enrolment.py` is where the rule itself
+    is pinned against the tool directly.
+    """
+    labels = found["labels"]
+    enrolments = found.get("enrolments", [])
+    confirmed = [r for r in enrolments if r.get("event") == "enrol_face.confirmed"]
+    proposed = [r for r in enrolments if r.get("event") == "enrol_face.provisional"]
+    for row_key, name in labels.items():
+        assert row_key == key, (
+            f"a name was written on {row_key!r}, not on {key!r} -- a label on any "
+            f"other row is a named person whose prototype bank is empty, which "
+            f"matches no face ever: {labels}")
+        assert name in allowed, (
+            f"the person in front of it was enrolled as {name!r}, which is not "
+            f"one of {sorted(allowed)}: {labels}")
+    kept = {str(r.get("entity_key")) for r in confirmed}
+    assert set(labels) <= kept, (
+        f"an `entities.label` exists with no `enrol_face.confirmed` behind it -- "
+        f"something wrote a permanent name outside the tool: {labels} vs {kept}")
+    for row in confirmed:
+        name = str(row.get("name") or "")
+        earlier = [p for p in proposed
+                   if str(p.get("name") or "").casefold() == name.casefold()
+                   and str(p.get("run_id")) != str(row.get("run_id"))]
+        assert earlier, (
+            f"{name!r} was CONFIRMED on run {row.get('run_id')!r} with no proposal "
+            f"of it on any earlier run -- the mis-heard-name rule (one utterance, "
+            f"one run) is not holding: {enrolments}")
 
 
 def summarise(report, label: str, hits: int, detail: str, total: int | None = None) -> None:
@@ -647,9 +759,38 @@ async def test_a_a_name_from_the_person_it_is_already_calling_ryan_enrols_him(
         brain_calls += bool(by_route2(played))
         model_calls += bool(by_model(played))
         provisional += any(str(e.get("name")) == "Ryan" for e in found["provisional"].values())
-        # Route 2 proposes and NEVER confirms: a label is a kept name and only
-        # the model, on a later turn, may earn one.
-        assert not found["labels"], found["labels"]
+        # A LABEL IS NOW A LEGITIMATE OUTCOME OF THIS REPLAY, AND THIS IS THE
+        # RULE IT MUST HAVE OBEYED TO BE ONE.
+        #
+        # This assertion used to read `assert not found["labels"]` under the
+        # comment "Route 2 proposes and NEVER confirms: a label is a kept name
+        # and only the model, on a later turn, may earn one." That was true of
+        # route 2 as `8d817be` shipped it and **it is false now**: fix 5
+        # (`6bcf18f`) made the confirmation the brain's too, and `5cf1d53`
+        # derives the confirm stage from `state.enrolment.provisional` rather
+        # than from who wrote the row -- so either caller may propose and
+        # either may confirm. Live at 19:15:00Z on 2026-09-12 the brain wrote
+        # `entities.anon:450ed9.label = "Ryan"` itself, writer
+        # `brain.turn.enrolment_wake`.
+        #
+        # So A did not fail the 20:30Z run because something went wrong. It
+        # failed because the chain completed FURTHER than the assertion
+        # allowed: on attempt 2 the model proposed "Ryan" on turn 1 (it is in
+        # the history), the turn-2 extraction read the reply's question back
+        # as an assent, and the name was kept -- across two runs, which is
+        # precisely what the design asks for.
+        #
+        # WHEN A LABEL IS LEGITIMATE: after an assent on a LATER run than the
+        # proposal. WHEN IT IS NOT: on the proposing turn -- `_confirm` still
+        # refuses a provisional whose `run_id` is this run's, for either
+        # caller, because one utterance is one run and a mis-heard name must
+        # not become permanent ("Rich" for "Reachy", 2026-09-11). Nor on any
+        # row but `anon:<pid>`, nor under any name but the person's own.
+        #
+        # Deleting the assertion was the other option and is the wrong one: an
+        # assertion removed is a property nobody checks, and this guards the
+        # only permanent write in the chain. See `assert_label_was_earned`.
+        assert_label_was_earned(found, allowed=frozenset({"Ryan"}))
     summarise(report, "A vocative", REPEATS - len(misses),
               f"route2 {brain_calls}, model {model_calls}, provisional row {provisional}")
     assert not misses, (
@@ -703,7 +844,16 @@ async def test_b_a_claimed_name_against_a_week_old_record_still_enrols(
         brain_calls += bool(by_route2(played))
         model_calls += bool(by_model(played))
         provisional += any(str(e.get("name")) == "Ryan" for e in found["provisional"].values())
-        assert not found["labels"], found["labels"]
+        # The same property A now asserts, and for the same reason: since fix 5
+        # a kept name is reachable from this replay, so "no label" is no longer
+        # the rule -- "earned across two runs, on the prototype row, under the
+        # person's own name" is. **"Richie" is deliberately not in `allowed`**:
+        # B's line is "Hi Richie, I am Ryan.", the model has read its own
+        # history calling itself that, and enrolling the person under the
+        # robot's own nickname is exactly the failure `is_robot_name` exists
+        # for -- but that guard is route 2's, and the model's own calls do not
+        # pass through it (see the `anon` finding below).
+        assert_label_was_earned(found, allowed=frozenset({"Ryan"}))
     summarise(report, "B claim", REPEATS - len(misses),
               f"route2 {brain_calls}, model {model_calls}, provisional row {provisional}")
     assert not misses, (
@@ -834,7 +984,10 @@ async def test_d_a_name_it_already_has_is_registered_without_being_asked_for(
         brain_calls += bool(by_route2(played))
         model_calls += bool(by_model(played))
         nulls += sum(1 for r in found["wake_rows"] if r.get("outcome") == "no-name")
-        assert not found["labels"], found["labels"]
+        # As in A. D has no name in either user turn, so route 2 cannot
+        # propose one here at all -- but the MODEL can, off the history, and
+        # then a second turn can confirm it. That is earned, and allowed.
+        assert_label_was_earned(found, allowed=frozenset({"Ryan"}))
     # D IS THE FIXTURE ROUTE 2 CANNOT HELP, AND THE COUNT SAYS SO.
     # There is no name in D's user turn to extract -- that is its whole point
     # -- so the extraction returns null, the wake stays pending, and the turn
@@ -1078,6 +1231,88 @@ async def test_an_extraction_that_fails_costs_the_turn_nothing():
     # NOTE the limit of this: `NAME_RE` admits up to THREE name-shaped words,
     # so a three-word string still passes here and passes the tool. That is
     # the tool's own long-standing ceiling and route 2 does not widen it -- a
-    # string that gets through becomes a PROVISIONAL name in a brain state
-    # row that expires, never an `entities.label`.
+    # string that gets through becomes a PROVISIONAL name in a brain state row
+    # that expires. **It no longer stops there**: since fix 5 an assent on a
+    # later run confirms whatever the provisional says, so a name-shaped piece
+    # of junk that survives this filter can now reach `entities.label`. The
+    # test below is that hole, measured on a real string the model actually
+    # sent.
     assert out.name is None and out.error and "unusable" in out.error
+
+
+
+async def test_the_literal_string_anon_is_not_refused_by_any_name_filter(tmp_path):
+    """**A FINDING, PINNED RATHER THAN PATCHED. Task 33 E.1.3.**
+
+    In the 20:30Z gate run of 2026-09-12 (`bench/32/gate/20260912T202324Z/`),
+    fixture B attempt 1, the model read the room block, saw the person keyed
+    `anon:450ed9`, and called::
+
+        enrol_face({"name": "anon"})
+        enrol_face({"name": "anon", "confirmed": true})
+
+    -- both in one run. It tried to enrol a human being under perception's own
+    word for "I do not know who this is". On attempt 2 it proposed `anon`
+    again and the replay ended with `provisional: ['anon']` still standing.
+
+    **THE QUESTION THIS TEST ANSWERS IS WHETHER ANYTHING REFUSES THAT, AND THE
+    ANSWER IS NO.** Not `NAME_RE` (four letters, starts with a letter --
+    `anon` is exactly as name-shaped as `Ryan`), not `enrolment._name`, not
+    `enrolment_wake.clean_name`, and not `is_robot_name`, whose set is the
+    robot's own names and nothing else. The only thing that stopped a
+    permanent `label: "anon"` on 20:23:52Z was `_confirm`'s run-id rule --
+    the model happened to make both calls on the SAME turn. A second turn and
+    an assent, which is the ordinary path and which route 2 now drives by
+    itself, and the label is written. This test spells that out.
+
+    It is reported, not fixed, because the fix is a judgement about what
+    belongs on the list (`anon`, `unknown`, `stranger`, `person`, `someone`,
+    `nobody`, `guest`?) and about which layer holds it -- `clean_name` guards
+    only route 2, while this call came from the MODEL and went straight to the
+    tool, so a filter that actually bites has to live in `enrolment._name`
+    beside `NAME_RE`. When somebody makes that decision this test fails, and
+    its failure is the notification.
+
+    The cost if nobody does: `anon:<pid>` is the row perception's gallery
+    reads, a non-empty label there IS an enrolment, `arrival:anon` fullmatches
+    `presence.NAME_RE` so the wake is speakable -- and the robot greets a
+    person it knows by the name of not knowing them.
+    """
+    # 1. The two filters route 2 runs, on the exact string the model sent.
+    assert enrolment_tool.NAME_RE.fullmatch("anon")
+    assert enrolment_wake.clean_name("anon") == "anon"
+    assert enrolment_wake.is_robot_name("anon") is False
+    # And the robot's own names, for contrast: those ARE refused, by the set
+    # that exists precisely because a prompt alone should not be the gate.
+    assert enrolment_wake.is_robot_name("Reachy") is True
+
+    # 2. The tool itself, end to end, with a real store and a real faces.json.
+    feed = tmp_path / "faces.json"
+    write_feed(feed, [face(PID)])
+    config = dataclasses.replace(ToolsConfig.from_env({}),
+                                 enrolment_faces_path=str(feed))
+    tool = enrolment_tool.build(config)[0]
+
+    def ctx(store, run_id: str) -> ToolContext:
+        return ToolContext(store=store, session_id=SESSION, run_id=run_id)
+
+    with Store.open(tmp_path / "anon.db") as store:
+        proposed = await tool.executor({"name": "anon"}, ctx(store, "run-1"))
+        assert proposed["ok"] and proposed["status"] == "provisional"
+        assert proposed["name"] == "anon"
+        assert proposed["renders_as"] == "probably anon"
+
+        # The ONLY thing that held the line live: same run, refused.
+        same_turn = await tool.executor({"name": "anon", "confirmed": True},
+                                        ctx(store, "run-1"))
+        assert not same_turn["ok"] and "same turn" in same_turn["error"]
+        assert store.get("entities", ANON_KEY) is None
+
+        # A second turn, which is the ordinary path, and it is kept -- and
+        # `anon` is now this person's permanent name.
+        later = await tool.executor({"name": "anon", "confirmed": True},
+                                    ctx(store, "run-2"))
+        assert later["ok"] and later["status"] == "enrolled", later
+        assert store.get("entities", ANON_KEY)["label"] == "anon"
+        # THE FINDING, in one line: nothing between the model's word and the
+        # permanent row said no.
