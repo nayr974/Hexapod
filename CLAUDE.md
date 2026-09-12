@@ -64,18 +64,6 @@ other worker's box; a brief names the box it is for.
   the wrapper leaves the child running, and on 2026-09-12 a perception
   tick reported stopped kept writing the room row for three minutes
   while the robot asked Ryan his name on every turn (task 31).
-- A restart is a publish. The brain unit runs `uv run brain` from this
-  working tree, so `systemctl --user restart brain.service` does not ship
-  the commit you just made -- it ships whatever is on disk at that instant,
-  including any work an agent is halfway through. Restart only when
-  `git status` is clean in `brain/` and `tests/` and every writer has
-  stopped, and name the commit the tree sits on in the step line. On
-  2026-09-12 this bit twice in fifteen minutes in opposite directions: a
-  route that was committed and tested answered 404 because the process
-  predated it, and minutes later a restart would have published a
-  half-written voice gateway that imported cleanly that second and had
-  been broken the minute before (tasks 33 and 34). Running the unit from
-  a built wheel or a pinned checkout instead is its own brief item.
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
@@ -97,8 +85,12 @@ other worker's box; a brief names the box it is for.
   mirror hazard holds too: a route committed but not restarted is not
   live, and a check against `/health` or the tree says nothing about
   the process (task 34, 2026-09-12, both directions within fifteen
-  minutes). Running the unit from a built artefact rather than the tree
-  is its own brief item.
+  minutes): a route committed, tested and driven by the Pi's own parser
+  answered 404 because the process predated it, and minutes later the
+  proposed fix would have published a half-written voice gateway that
+  imported cleanly that second and had been broken the minute before.
+  Running the unit from a built artefact rather than the tree is its own
+  brief item.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
