@@ -1241,44 +1241,47 @@ async def test_an_extraction_that_fails_costs_the_turn_nothing():
 
 
 
-async def test_the_literal_string_anon_is_not_refused_by_any_name_filter(tmp_path):
-    """**A FINDING, PINNED RATHER THAN PATCHED. Task 33 E.1.3.**
+async def test_the_literal_string_anon_is_refused_before_it_can_become_a_label(tmp_path):
+    """**THE FINDING, AND THE FIX THAT CLOSED IT. Task 33 E.1.3.**
+
+    *This test was `test_the_literal_string_anon_is_not_refused_by_any_name_filter`
+    and it PASSED, which is what made it a report. Its passing was the hole. It
+    is kept, renamed and inverted, because the account below is the record of
+    what was wrong and when -- deleting it would delete that.*
 
     In the 20:30Z gate run of 2026-09-12 (`bench/32/gate/20260912T202324Z/`),
-    fixture B attempt 1, the model read the room block, saw the person keyed
-    `anon:450ed9`, and called::
+    fixture B attempt 1, at 20:23:52Z, the model read the room block, saw the
+    person keyed `anon:450ed9`, and called::
 
         enrol_face({"name": "anon"})
         enrol_face({"name": "anon", "confirmed": true})
 
     -- both in one run. It tried to enrol a human being under perception's own
-    word for "I do not know who this is". On attempt 2 it proposed `anon`
-    again and the replay ended with `provisional: ['anon']` still standing.
+    word for "I do not know who this is". On attempt 2 it proposed `anon` again
+    and the replay ended with `provisional: ['anon']` still standing.
 
-    **THE QUESTION THIS TEST ANSWERS IS WHETHER ANYTHING REFUSES THAT, AND THE
-    ANSWER IS NO.** Not `NAME_RE` (four letters, starts with a letter --
-    `anon` is exactly as name-shaped as `Ryan`), not `enrolment._name`, not
+    **NOTHING REFUSED THAT.** Not `NAME_RE` (four letters, starts with a letter
+    -- `anon` is exactly as name-shaped as `Ryan`), not `enrolment._name`, not
     `enrolment_wake.clean_name`, and not `is_robot_name`, whose set is the
-    robot's own names and nothing else. The only thing that stopped a
-    permanent `label: "anon"` on 20:23:52Z was `_confirm`'s run-id rule --
-    the model happened to make both calls on the SAME turn. A second turn and
-    an assent, which is the ordinary path and which route 2 now drives by
-    itself, and the label is written. This test spells that out.
+    robot's own names and nothing else. The only thing that stopped a permanent
+    `label: "anon"` was `_confirm`'s run-id rule -- the model happened to make
+    both calls on the SAME turn. A second turn and an assent, which is the
+    ordinary path and which route 2 now drives by itself, and the label was
+    written. The cost if nobody fixed it: `anon:<pid>` is the row perception's
+    gallery reads, a non-empty label there IS an enrolment, `arrival:anon`
+    fullmatches `presence.NAME_RE` so the wake is speakable -- **and the robot
+    greets a person it knows by the name of not knowing them.**
 
-    It is reported, not fixed, because the fix is a judgement about what
-    belongs on the list (`anon`, `unknown`, `stranger`, `person`, `someone`,
-    `nobody`, `guest`?) and about which layer holds it -- `clean_name` guards
-    only route 2, while this call came from the MODEL and went straight to the
-    tool, so a filter that actually bites has to live in `enrolment._name`
-    beside `NAME_RE`. When somebody makes that decision this test fails, and
-    its failure is the notification.
-
-    The cost if nobody does: `anon:<pid>` is the row perception's gallery
-    reads, a non-empty label there IS an enrolment, `arrival:anon` fullmatches
-    `presence.NAME_RE` so the wake is speakable -- and the robot greets a
-    person it knows by the name of not knowing them.
+    What closed it is `brain/tools/reserved_names.py`, consulted from
+    `enrolment._name`: the layer the old docstring named, because the call came
+    from the MODEL straight to the tool and never went near `clean_name`. Route
+    2's own filters are unchanged and are still not the gate -- the first three
+    assertions below are the old ones, kept exactly, to record that this was
+    never their job.
     """
     # 1. The two filters route 2 runs, on the exact string the model sent.
+    #    UNCHANGED, and still permissive: they are about shape, not about
+    #    meaning, and the fix deliberately did not move them.
     assert enrolment_tool.NAME_RE.fullmatch("anon")
     assert enrolment_wake.clean_name("anon") == "anon"
     assert enrolment_wake.is_robot_name("anon") is False
@@ -1297,22 +1300,30 @@ async def test_the_literal_string_anon_is_not_refused_by_any_name_filter(tmp_pat
         return ToolContext(store=store, session_id=SESSION, run_id=run_id)
 
     with Store.open(tmp_path / "anon.db") as store:
-        proposed = await tool.executor({"name": "anon"}, ctx(store, "run-1"))
-        assert proposed["ok"] and proposed["status"] == "provisional"
-        assert proposed["name"] == "anon"
-        assert proposed["renders_as"] == "probably anon"
+        refused = await tool.executor({"name": "anon"}, ctx(store, "run-1"))
+        assert refused["ok"] is False, "the 20:23:52Z call, refused"
+        assert refused["status"] == "refused" and refused["rule"] == "placeholder"
+        assert refused["insistable"] is False
+        assert "anon" in refused["error"]
 
-        # The ONLY thing that held the line live: same run, refused.
-        same_turn = await tool.executor({"name": "anon", "confirmed": True},
-                                        ctx(store, "run-1"))
-        assert not same_turn["ok"] and "same turn" in same_turn["error"]
+        # BEFORE ANY ROW IS TOUCHED: no provisional, no refusal memory (that is
+        # only for the names a person may insist on), no entity row.
+        assert store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY) is None
+        assert store.get("state", enrolment_tool.REFUSED_STATE_KEY) is None
         assert store.get("entities", ANON_KEY) is None
 
-        # A second turn, which is the ordinary path, and it is kept -- and
-        # `anon` is now this person's permanent name.
-        later = await tool.executor({"name": "anon", "confirmed": True},
+        # And saying it again is the same mistake twice, not insistence: the
+        # placeholder list has no second-statement path, unlike the robot's own
+        # names. The turn that used to write the label writes nothing.
+        again = await tool.executor({"name": "anon", "confirmed": True},
                                     ctx(store, "run-2"))
-        assert later["ok"] and later["status"] == "enrolled", later
-        assert store.get("entities", ANON_KEY)["label"] == "anon"
-        # THE FINDING, in one line: nothing between the model's word and the
-        # permanent row said no.
+        assert again["ok"] is False and again["status"] == "refused"
+        assert store.get("entities", ANON_KEY) is None
+
+        # What is left behind is the record that it was asked for and refused,
+        # which is what the 20:23:52Z call never had.
+        events = [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+                  for r in store.query("ledger", order="id asc")]
+        assert [e["event"] for e in events] == ["enrol_face.refused"] * 2
+        assert all(e["name"] == "anon" and e["family"] == "enrolment"
+                   for e in events)

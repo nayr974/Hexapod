@@ -235,7 +235,7 @@ written only when the person confirms the name on a **later run**.
 |---|---|---|
 | `version` | integer | the payload's shape, `1` |
 | `at` | string | UTC ISO 8601 ms of the write |
-| `pending` | object | `pid -> {name, pid, entity_key (`anon:<pid>`), session_id, run_id, at, expires_at}`. `expires_at` is epoch seconds |
+| `pending` | object | `pid -> {name, pid, entity_key (`anon:<pid>`), session_id, run_id, at, expires_at, insisted}`. `expires_at` is epoch seconds; `insisted` is task 33 E.1.3's flag, true when the name got in by being said twice |
 
 `run_id` is what enforces "not from one utterance": a confirmation whose run is
 the proposing run is refused. `session_id` is what enforces "dropped if not
@@ -243,6 +243,34 @@ confirmed within the session". `expires_at` is `IDENTITY_LINGER_S` (600 s) out:
 past the room model's own linger the robot has stopped claiming the person is
 about, so a guess at their name has nothing left to attach to. A pending name
 renders in the `Room model` block as **"probably Ryan"** and nowhere else.
+
+**`state.enrolment.refused`** -- task 33 E.1.3, the row that lets a man called
+Rich be enrolled anyway. `brain/tools/reserved_names.py` holds two lists: the
+placeholder words (`anon`, `unknown`, `stranger`, `guest`, anything starting
+`anon`, any single letter) which `enrol_face` refuses **always**, and the
+robot's own names and their mishearings (`Reachy`, `Richie`, `Reggie`, `Vg`,
+`Vee gee`, `Rich`) which it refuses on the **first statement only**, telling the
+model to say so out loud and ask again. This row is what remembers that it did,
+so the same person saying the same name again is taken. Writer
+`brain.tools.enrolment`, in-process, read by nothing outside that module.
+
+| key | type | meaning |
+|---|---|---|
+| `version` | integer | the payload's shape, `1` |
+| `at` | string | UTC ISO 8601 ms of the write |
+| `refused` | object | `pid -> squeezed_name -> {name, pid, session_id, run_id, rule, at, expires_at}` |
+
+Keyed **pid first**: "the same person said it again" is a fact about a person,
+and two people in a room must not be able to insist on each other's behalf. The
+inner key is the name with punctuation stripped and casefolded
+(`reserved_names.squeeze`), so `Rich` and `RICH` are one name said twice and
+`Rich` then `Reggie` is not. `session_id` is checked at lookup for the reason
+the provisional row's is, and `expires_at` is the same 600 s: insisting is
+something a person does a sentence later, not something a stale row does for
+them. A refusal writes `ledger.enrol_face.refused`; the statement that is
+accepted after one writes `ledger.enrol_face.provisional` with `insisted: true`
+and `accepted_on: "insistence"`, so the two are told apart by a reader and not
+by timing. **A refused name is never a provisional and is never rendered.**
 
 **`speaker_bindings.face_id` has a writer.** Task 32 Part C.1. The column has
 existed since the schema was laid down and nobody wrote it: `chat.bind` (the

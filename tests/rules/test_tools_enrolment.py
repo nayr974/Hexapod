@@ -247,8 +247,16 @@ async def test_provisional_becomes_enrolled_when_the_person_assents_next_turn(fe
 
 async def test_a_name_heard_once_on_one_turn_can_never_enrol_by_itself(feed, store):
     """"Rich" for "Reachy", 2026-09-11. One utterance is one run, and the
-    confirmation has to be a second turn or it is not a confirmation."""
+    confirmation has to be a second turn or it is not a confirmation.
+
+    Since task 33 E.1.3 "Rich" also costs an extra statement before it becomes
+    a provisional at all (`reserved_names.ROBOT_NAMES`), so the first call here
+    is the refusal and the second is the insistence. The rule under test is
+    unchanged and is the one after that: even an insisted-on name cannot be
+    confirmed on the run that proposed it.
+    """
     write_feed(feed, [face("abc123")])
+    assert (await call(feed, store, name="Rich", run_id="run-0"))["ok"] is False
     await call(feed, store, name="Rich", run_id="run-1")
     same_turn = await call(feed, store, name="Rich", confirmed=True, run_id="run-1")
     assert same_turn["ok"] is False
@@ -302,6 +310,9 @@ async def test_an_unconfirmed_name_is_dropped_and_was_never_a_label(feed, store)
 async def test_an_expired_provisional_cannot_be_confirmed(feed, store):
     write_feed(feed, [face("abc123")])
     short = tool(feed, enrolment_provisional_ttl_s=1.0)
+    # Refused once and insisted on, since task 33 E.1.3; the provisional it
+    # leaves is an ordinary one and expires like any other.
+    await short.executor({"name": "Rich"}, ctx(store, run_id="run-0"))
     await short.executor({"name": "Rich"}, ctx(store, run_id="run-1"))
     # Rewrite the row's expiry into the past rather than sleeping.
     row = store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY)["json"]
@@ -699,3 +710,253 @@ async def test_two_strangers_proposed_under_one_name_confirm_the_later_one(feed,
     assert done["ok"] is True and done["pid"] == "def456"
     assert entity(store, "anon:def456")["label"] == "Ryan"
     assert entity(store, "anon:abc123") is None, "the earlier guess is still a guess"
+
+
+# --------------------------------------------------------------------------
+# 11. the names the tool will not take from one hearing (task 33 E.1.3)
+#
+# `bb7cf7c` pinned the hole: at 20:23:52Z on 2026-09-12 the model called
+# `enrol_face({"name": "anon"})` and NOTHING refused it. `brain/tools/
+# reserved_names.py` is the filter that now does, in two halves that behave
+# differently -- the placeholder words are refused always, the robot's own
+# names are refused once and taken when the same person says them again.
+# --------------------------------------------------------------------------
+
+
+def ledger(store):
+    """Every accounting row this tool wrote, oldest first."""
+    return [json.loads(r["json"]) if isinstance(r["json"], str) else r["json"]
+            for r in store.query("ledger", order="id asc")]
+
+
+def untouched(store) -> bool:
+    """No provisional row, no refusal row, no entity. Nothing was written."""
+    return (store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY) is None
+            and store.get("state", enrolment_tool.REFUSED_STATE_KEY) is None
+            and entity(store, "anon:abc123") is None)
+
+
+async def test_the_20_23_52z_call_is_refused_before_any_row_is_touched(feed, store):
+    """**THE CALL THE FINDING WAS ABOUT**, verbatim, against a real store.
+
+    `enrol_face({"name": "anon"})`, 2026-09-12 20:23:52Z, model straight to the
+    tool. Refused, with a reason it can say, and with the store in exactly the
+    state it was in before the call -- no provisional, no `anon:<pid>` row, no
+    label. The one thing it leaves is the ledger row saying it was asked.
+    """
+    write_feed(feed, [face("abc123")])        # a real person, really attentive
+    result = await call(feed, store, name="anon")
+
+    assert result["ok"] is False
+    assert result["status"] == "refused" and result["insistable"] is False
+    assert "anon" in result["error"]
+    assert untouched(store), "a refusal must not write anything"
+
+    rows = ledger(store)
+    assert [r["event"] for r in rows] == ["enrol_face.refused"]
+    assert rows[0]["name"] == "anon" and rows[0]["rule"] == "placeholder"
+    assert rows[0]["insistable"] is False
+
+
+async def test_anon_is_refused_twice_and_is_never_accepted(feed, store):
+    """Insisting is not evidence when the word is a placeholder. Saying `anon`
+    again is the same mistake twice, and the reason string does not invite it."""
+    write_feed(feed, [face("abc123")])
+    first = await call(feed, store, name="anon", run_id="run-1")
+    second = await call(feed, store, name="Anonymous", run_id="run-2")
+    third = await call(feed, store, name="anon", confirmed=True, run_id="run-3")
+
+    assert not (first["ok"] or second["ok"] or third["ok"])
+    assert untouched(store)
+    assert [r["event"] for r in ledger(store)] == ["enrol_face.refused"] * 3
+    # And it never told the model to try again -- it told it the opposite.
+    assert "Do not call this again" in first["error"]
+
+
+@pytest.mark.parametrize("bad", [
+    "anon", "anonymous", "unknown", "Stranger", "person", "someone", "somebody",
+    "nobody", "user", "guest", "human", "visitor", "friend",
+    "anon450ed9", "Anon-2",                 # the prefix rule
+    "Q", "x",                               # the single-letter rule
+])
+async def test_a_placeholder_is_not_a_name_however_it_is_spelled(feed, store, bad):
+    write_feed(feed, [face("abc123")])
+    result = await call(feed, store, name=bad)
+    assert result["ok"] is False, bad
+    assert result["insistable"] is False
+    assert untouched(store), bad
+
+
+async def test_the_robots_own_name_is_refused_once_then_taken_on_insistence(feed, store):
+    """**THE `Rich` PROBLEM, AND THE SHAPE THAT SOLVES IT.**
+
+    `Rich` is how the speech-to-text wrote "Reachy" on 2026-09-11, and it is
+    also a name a man has. Refused the first time, with a reason that asks him
+    to say it again; taken the second time. It costs a real Rich one sentence
+    and costs a mishearing everything, because nobody insists on a mishearing.
+    """
+    write_feed(feed, [face("abc123")])
+
+    refused = await call(feed, store, name="Rich", run_id="run-1")
+    assert refused["ok"] is False
+    assert refused["insistable"] is True and refused["rule"] == "robot-name"
+    assert "my own name" in refused["error"]
+    assert "again" in refused["error"], "the refusal must ask him to insist"
+    assert entity(store, "anon:abc123") is None
+    assert store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY) is None, \
+        "a refused name is not a provisional"
+
+    insisted = await call(feed, store, name="Rich", run_id="run-2")
+    assert insisted["ok"] is True and insisted["status"] == "provisional"
+    assert insisted["insisted"] is True
+    assert insisted["renders_as"] == "probably Rich"
+
+    kept = await call(feed, store, name="Rich", confirmed=True, run_id="run-3")
+    assert kept["ok"] is True and kept["status"] == "enrolled"
+    assert entity(store, "anon:abc123")["label"] == "Rich"
+
+
+async def test_the_refusal_row_and_the_insistence_row_are_told_apart(feed, store):
+    """Two rows, and a reader can say which is which without inferring from
+    timing: `enrol_face.refused` is the first statement, and the provisional
+    row that follows carries `insisted: true` and the rule it overrode."""
+    write_feed(feed, [face("abc123")])
+    await call(feed, store, name="Rich", run_id="run-1")
+    await call(feed, store, name="Rich", run_id="run-2")
+
+    rows = ledger(store)
+    assert [r["event"] for r in rows] == ["enrol_face.refused",
+                                          "enrol_face.provisional"]
+    assert rows[0]["insistable"] is True and rows[0]["rule"] == "robot-name"
+    assert rows[1]["insisted"] is True
+    assert rows[1]["rule"] == "robot-name" and rows[1]["accepted_on"] == "insistence"
+
+
+async def test_an_ordinary_name_says_it_was_not_insisted_on(feed, store):
+    """The flag is on every provisional row, not only the interesting ones, so
+    `insisted: false` means "nobody had to argue" and not "old row"."""
+    write_feed(feed, [face("abc123")])
+    assert (await call(feed, store, name="Ryan"))["insisted"] is False
+    assert ledger(store)[0]["insisted"] is False
+
+
+async def test_insistence_is_the_same_name_and_not_merely_another_one(feed, store):
+    """"Rich" then "Reggie" is a speech-to-text trying twice, not a person
+    insisting. Both are refused; neither counts as the other's second hearing."""
+    write_feed(feed, [face("abc123")])
+    assert (await call(feed, store, name="Rich", run_id="run-1"))["ok"] is False
+    assert (await call(feed, store, name="Reggie", run_id="run-2"))["ok"] is False
+    assert store.get("state", enrolment_tool.PROVISIONAL_STATE_KEY) is None
+    assert entity(store, "anon:abc123") is None
+
+
+@pytest.mark.parametrize("second", ["RICH", "rich", "  Rich  ", "Ri-ch"])
+async def test_case_and_punctuation_do_not_break_insistence(feed, store, second):
+    """The memory is keyed on `reserved_names.squeeze`, the same normalisation
+    the set is matched with, so "Rich" and "RICH" are one name said twice and
+    the man does not have to be consistent about his own capitals."""
+    write_feed(feed, [face("abc123")])
+    assert (await call(feed, store, name="Rich", run_id="run-1"))["ok"] is False
+    again = await call(feed, store, name=second, run_id="run-2")
+    assert again["ok"] is True and again["insisted"] is True
+
+
+async def test_a_name_the_robot_could_not_greet_never_reaches_the_list(feed, store):
+    """**`"rich."` is refused, but by `NAME_RE` and not by this list.**
+
+    The normalisation the list matches on strips punctuation, so on paper
+    `"Rich"` then `"rich."` is one name said twice. It never gets that far: a
+    trailing full stop fails `NAME_RE`, which is `presence.NAME_RE`, which is
+    what decides whether `arrival:<name>` can be spoken at all -- and that is
+    true of `"Ryan."` exactly as much as of `"rich."`. So the shape gate
+    answers first, with its own message and no ledger row, and the model is
+    told how to spell a name rather than told about a list. Recorded because
+    the two normalisations genuinely differ and somebody will one day read the
+    list and expect `"rich."` to count as insistence.
+    """
+    write_feed(feed, [face("abc123")])
+    shaped = await call(feed, store, name="rich.")
+    assert shaped["ok"] is False
+    assert "status" not in shaped, "not a list refusal"
+    assert "at most three words" in shaped["error"]
+    assert ledger(store) == [], "a malformed argument is not a conversation event"
+
+
+async def test_one_persons_refusal_is_not_another_persons_insistence(feed, store):
+    """**"The same person" means the same pid, not merely the same session.**
+    Two people in a room must not be able to insist on each other's behalf."""
+    write_feed(feed, [face("abc123")])
+    assert (await call(feed, store, name="Rich", run_id="run-1"))["ok"] is False
+
+    write_feed(feed, [face("def456", track_id=2)])          # a different person
+    second = await call(feed, store, name="Rich", run_id="run-2")
+    assert second["ok"] is False, "the other person's refusal is not his to spend"
+    assert second["insistable"] is True
+    assert entity(store, "anon:def456") is None
+
+    # And his own second statement is still his: it is taken.
+    assert (await call(feed, store, name="Rich", run_id="run-3"))["insisted"] is True
+
+
+async def test_another_conversations_refusal_is_not_this_ones_to_spend(feed, store):
+    """Session-scoped for the reason `_propose`'s cross-session rule exists: a
+    refusal heard in another conversation is not evidence about this one."""
+    write_feed(feed, [face("abc123")])
+    first = await call(feed, store, name="Rich", run_id="run-1", session_id="reachy")
+    assert first["ok"] is False
+    second = await call(feed, store, name="Rich", run_id="run-2",
+                        session_id="reachy-iv")
+    assert second["ok"] is False, "the inner voice does not inherit his insistence"
+    assert entity(store, "anon:abc123") is None
+
+
+async def test_a_refusal_does_not_outlive_the_conversation(feed, store):
+    """Insisting is something a person does a sentence later, not something a
+    stale row does for them an hour after they left. The refusal expires on the
+    provisional TTL, and then the next statement is a first statement again."""
+    built = tool(feed, enrolment_provisional_ttl_s=0.0)
+    write_feed(feed, [face("abc123")])
+    assert (await built.executor({"name": "Rich"}, ctx(store, run_id="run-1")))["ok"] is False
+    later = await built.executor({"name": "Rich"}, ctx(store, run_id="run-2"))
+    assert later["ok"] is False, "an expired refusal is not a remembered one"
+    assert entity(store, "anon:abc123") is None
+
+
+async def test_the_two_reasons_are_two_strings_and_must_stay_so(feed, store):
+    """The placeholder refusal must not invite a restatement -- no restatement
+    of `anon` is ever taken, and a model told to try again would spend the
+    conversation trying. The robot-name refusal must invite exactly that."""
+    from brain.tools import reserved_names
+
+    final = reserved_names.refusal_for("anon").message("anon")
+    insistable = reserved_names.refusal_for("Rich").message("Rich")
+    assert final != insistable
+    assert "it will not be taken" in final
+    assert "tell you again" in insistable and "call this again" in insistable
+    # Both name the word, so a person hears which word was refused and can say
+    # "no, that is actually my name".
+    assert '"anon"' in final and '"Rich"' in insistable
+
+
+async def test_the_robot_names_cover_the_wake_consumers_own_set():
+    """`reserved_names.ROBOT_NAMES` is duplicated from
+    `enrolment_wake.ROBOT_NAMES` rather than imported (the tools package does
+    not pull in the turn machinery). Pinned here: a name the extraction drops
+    is a name this tool will not take from one hearing either."""
+    from brain.tools import reserved_names
+    from brain.turn import enrolment_wake
+
+    mine = {reserved_names.squeeze(e.word) for e in reserved_names.ROBOT_NAMES}
+    assert enrolment_wake.ROBOT_NAMES <= mine
+    assert "rich" in mine and "rich" not in enrolment_wake.ROBOT_NAMES
+
+
+async def test_what_the_list_costs_a_real_person_is_written_down():
+    """**`Rich` and `Reggie` are real given names.** The cost is recorded beside
+    the word, not only in a commit message, and `costs()` makes it queryable so
+    that removing the word removes the record of what it cost, deliberately."""
+    from brain.tools import reserved_names
+
+    listed = dict(reserved_names.costs())
+    assert "Rich" in listed and "Reggie" in listed
+    assert "real given name" in listed["Rich"]

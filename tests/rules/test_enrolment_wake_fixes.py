@@ -433,6 +433,15 @@ async def test_the_three_rejected_payloads_are_no_longer_schema_errors(bench, ar
     _engine, store, _feed, _gateway, registry = bench
     # A provisional to confirm, from an EARLIER run -- which is the tool's own
     # rule and is not being relaxed here.
+    #
+    # Since task 33 E.1.3 it takes TWO statements to get there: "Vg" is the
+    # robot's own name as the STT writes it, so `reserved_names` refuses the
+    # first one and asks for it again. That is the point of this file's own
+    # story -- nobody would have insisted on "Vg" -- but what is under test
+    # here is the `confirmed` spelling and not the name, so the insistence is
+    # simply made and the payloads are measured against a real provisional.
+    await run_tool(registry, store, arguments='{"name": "Vg"}',
+                   session_id="reachy", run_id="r-refused")
     await run_tool(registry, store, arguments='{"name": "Vg"}',
                    session_id="reachy", run_id="r-earlier")
 

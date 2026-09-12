@@ -124,6 +124,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..store.acl import ENROLMENT
+from . import reserved_names
 from .config import ToolsConfig
 from .registry import Tool
 
@@ -139,6 +140,28 @@ WRITER = "brain.tools.enrolment"
 #: `like` scan on every room render, and the whole point of the row is that it
 #: is small and short-lived.
 PROVISIONAL_STATE_KEY = "enrolment.provisional"
+
+#: The one `state` row that remembers "I refused this name for this person, and
+#: told them to say it again" -- the other half of `reserved_names`' insistable
+#: list (task 33 E.1.3).
+#:
+#: **WHY A NEW KEY AND NOT SOMEWHERE THAT ALREADY EXISTS.** It cannot live in
+#: `enrolment.provisional`: that row is post-call state, the names that WERE
+#: accepted, and it is read by `brain/context/blocks.py` to render "probably
+#: Ryan" -- a refused name put in there would be spoken as a provisional, which
+#: is precisely the thing being refused. It cannot live in the pending-wake row
+#: either: that belongs to the mind loop, and this tool is not its writer. So a
+#: row of its own, under the `enrolment.` prefix the provisional row already
+#: established, written only by `WRITER` and read by nothing outside this
+#: module.
+#:
+#: Keyed **pid first, then the squeezed name** (`reserved_names.squeeze`), so
+#: "the same person said the same name again" is what it can answer and
+#: "somebody in this session said it" is not: two people in the room must not be
+#: able to insist on each other's behalf. The session id is carried on each
+#: entry and checked at lookup, for the reason `_propose`'s cross-session rule
+#: exists -- another conversation's refusal is not this one's to spend.
+REFUSED_STATE_KEY = "enrolment.refused"
 
 #: The payload's shape version (`persons_store.STATE_VERSION`'s rule: bumped
 #: when a field changes meaning, never when one is added).
@@ -204,6 +227,22 @@ class SchemaError(Exception):
     """A validation failure. Always becomes a result, never an exception."""
 
 
+class RefusedName(SchemaError):
+    """A name `reserved_names` will not let onto a person. Task 33 E.1.3.
+
+    A `SchemaError` subclass so every existing caller still turns it into a
+    result, and its own class so the executor can tell it apart from a
+    malformed argument and write the ledger row the decision asks for: a name
+    refused is a fact about the conversation, where `"confidence" is not a
+    known argument` is a fact about the call.
+    """
+
+    def __init__(self, refusal: reserved_names.Refusal, name: str) -> None:
+        super().__init__(refusal.message(name))
+        self.refusal = refusal
+        self.name = name
+
+
 def default_faces_path() -> pathlib.Path:
     """`$XDG_RUNTIME_DIR/hexapod/faces.json`, else the state directory.
 
@@ -249,6 +288,19 @@ def _name(arguments: Mapping[str, Any]) -> str:
             "each starting with a letter, letters, digits, apostrophes and hyphens "
             "only. Ask them how they spell it, or leave them unnamed."
         )
+    # THE HOLE `bb7cf7c` PINNED, CLOSED HERE. `anon` passes `NAME_RE` -- it is
+    # exactly as name-shaped as `Ryan` -- and on 2026-09-12 at 20:23:52Z the
+    # model sent it straight to this tool, bypassing every filter route 2 runs.
+    # This is the gate that bites, and it bites before the feed is read and
+    # before any row is touched.
+    #
+    # Only the ALWAYS-refused words are checked here. The robot's own names are
+    # refused in `_propose`, where the pid is known, because "the same person
+    # said it again" is a fact about a person and this function has no idea who
+    # is in the room.
+    final = reserved_names.final_refusal_for(name)
+    if final is not None:
+        raise RefusedName(final, name)
     return name
 
 
@@ -443,6 +495,56 @@ def drop_provisional(store: Any, *, pid: str, session_id: str, now: float) -> bo
     return True
 
 
+def read_refusals(store: Any, *, now: float) -> dict[str, dict[str, dict[str, Any]]]:
+    """Names refused-once-already, by pid then by squeezed name. Task 33 E.1.3.
+
+    Expired entries are not returned: insisting is something a person does in
+    the same conversation, a sentence or two later, not something a stale row
+    does for them an hour after they left the room.
+    """
+    try:
+        row = store.get("state", REFUSED_STATE_KEY)
+    except Exception:  # noqa: BLE001 -- a read that fails is not a remembered refusal
+        log.warning("enrolment: %s unreadable", REFUSED_STATE_KEY, exc_info=True)
+        return {}
+    payload = row.get("json") if isinstance(row, Mapping) else None
+    refused = payload.get("refused") if isinstance(payload, Mapping) else None
+    if not isinstance(refused, Mapping):
+        return {}
+    live: dict[str, dict[str, dict[str, Any]]] = {}
+    for pid, names in refused.items():
+        if not isinstance(names, Mapping):
+            continue
+        kept: dict[str, dict[str, Any]] = {}
+        for squeezed, entry in names.items():
+            if not isinstance(entry, Mapping):
+                continue
+            expires = entry.get("expires_at")
+            if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+                continue
+            if float(expires) <= now:
+                continue
+            kept[str(squeezed)] = dict(entry)
+        if kept:
+            live[str(pid)] = kept
+    return live
+
+
+def _write_refusals(store: Any, refused: Mapping[str, Mapping[str, Mapping[str, Any]]]) -> None:
+    store.set(
+        "state",
+        REFUSED_STATE_KEY,
+        {"json": {"version": STATE_VERSION, "at": _now_iso(),
+                  "refused": {pid: {name: dict(entry) for name, entry in names.items()}
+                              for pid, names in refused.items()},
+                  "note": "names refused once because they sound like the robot's "
+                          "own; the same person saying one again is taken. NOT "
+                          "names, NOT labels, never rendered. Written only by "
+                          f"{WRITER}."}},
+        writer=WRITER,
+    )
+
+
 def _write_provisional(store: Any, pending: Mapping[str, Mapping[str, Any]]) -> None:
     store.set(
         "state",
@@ -586,6 +688,65 @@ def build(config: ToolsConfig) -> list[Tool]:
                               "I am not overwriting that from here."),
                     "held_by": str(held.get("session_id") or ""),
                     "faces_age_s": round(age, 3)}
+        # THE INSISTABLE LIST: THE ROBOT'S OWN NAMES, REFUSED ONCE. Task 33
+        # E.1.3. `Rich` and `Reggie` are real given names as well as the way
+        # this house's speech-to-text writes "Reachy", so a flat refusal would
+        # mean a man called Rich could never be enrolled by voice at all. The
+        # first statement is refused with a reason that ASKS HIM TO SAY IT
+        # AGAIN; the second is taken. It costs a real Rich one sentence and
+        # costs a mishearing everything, because nobody insists on a mishearing.
+        #
+        # Here and not in `_name` because the memory is keyed on the PID: two
+        # people in one room must not be able to insist on each other's behalf.
+        insisted = False
+        refusal = reserved_names.refusal_for(name)
+        if refusal is not None and not refusal.insistable:
+            # Defence in depth, and unreachable through the executor: `_name`
+            # refused these before the feed was even read. It is here so that a
+            # future caller reaching `_propose` by some other door cannot turn
+            # an always-refused word into an insistable one by accident.
+            _ledger(ctx, "enrol_face.refused", name=name, pid=pid, entity_key=key,
+                    rule=refusal.rule, insistable=False, because=refusal.because,
+                    faces_age_s=round(age, 3))
+            return {"ok": False, "status": "refused", "name": name, "pid": pid,
+                    "rule": refusal.rule, "insistable": False,
+                    "error": refusal.message(name), "faces_age_s": round(age, 3)}
+        if refusal is not None:
+            squeezed = reserved_names.squeeze(name)
+            refusals = read_refusals(ctx.store, now=now)
+            before = refusals.get(pid, {}).get(squeezed)
+            same_session = (isinstance(before, Mapping)
+                            and str(before.get("session_id")) == str(ctx.session_id))
+            if not same_session:
+                for_pid = dict(refusals.get(pid, {}))
+                for_pid[squeezed] = {
+                    "name": name,
+                    "pid": pid,
+                    "session_id": ctx.session_id,
+                    "run_id": ctx.run_id,
+                    "rule": refusal.rule,
+                    "at": _now_iso(),
+                    "expires_at": now + ttl_s,
+                }
+                _write_refusals(ctx.store, {**refusals, pid: for_pid})
+                _ledger(ctx, "enrol_face.refused", name=name, pid=pid,
+                        entity_key=key, rule=refusal.rule, insistable=True,
+                        because=refusal.because, faces_age_s=round(age, 3))
+                return {"ok": False, "status": "refused", "name": name, "pid": pid,
+                        "rule": refusal.rule, "insistable": True,
+                        "error": refusal.message(name),
+                        "faces_age_s": round(age, 3)}
+            # They said it again. It is theirs. The remembered refusal has done
+            # its work and is dropped, so a LATER mis-hearing in the same
+            # conversation is refused on its own merits rather than waved
+            # through by this one.
+            insisted = True
+            remaining_names = {n: e for n, e in refusals.get(pid, {}).items()
+                               if n != squeezed}
+            kept = {p: dict(n) for p, n in refusals.items() if p != pid}
+            if remaining_names:
+                kept[pid] = remaining_names
+            _write_refusals(ctx.store, kept)
         pending[pid] = {
             "name": name,
             "pid": pid,
@@ -594,11 +755,20 @@ def build(config: ToolsConfig) -> list[Tool]:
             "run_id": ctx.run_id,
             "at": _now_iso(),
             "expires_at": now + ttl_s,
+            "insisted": insisted,
         }
         _write_provisional(ctx.store, pending)
         banked = _banked(ctx.store, key)
+        # TWO ROWS A READER CAN TELL APART: `enrol_face.refused` above is the
+        # first statement, this one is the second. `insisted: true` and the
+        # rule that was overridden say which of the two this was, so nobody
+        # reading the ledger later has to infer from timing that a name which
+        # sounds like the robot's own got in.
         _ledger(ctx, "enrol_face.provisional", name=name, pid=pid, entity_key=key,
-                banked_prototypes=banked, faces_age_s=round(age, 3))
+                banked_prototypes=banked, faces_age_s=round(age, 3),
+                insisted=insisted,
+                **({"rule": refusal.rule, "accepted_on": "insistence"}
+                   if insisted and refusal is not None else {}))
         return {
             "ok": True,
             "status": "provisional",
@@ -607,6 +777,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             "pid": pid,
             "banked_prototypes": banked,
             "faces_age_s": round(age, 3),
+            "insisted": insisted,
             "note": (f"I have {name} written down as a guess, not a name. Say it back "
                      "to them now and ask if that is right; when they say yes, on your "
                      "next turn, call this again with confirmed=true. If they never "
@@ -673,6 +844,18 @@ def build(config: ToolsConfig) -> list[Tool]:
             _unknown(arguments, PARAMETERS["properties"])
             name = _name(arguments)
             confirmed = _flag(arguments, "confirmed")
+        except RefusedName as exc:
+            # BEFORE ANY ROW IS TOUCHED. No feed read, no provisional, no
+            # entity -- the only thing this call leaves behind is the ledger
+            # row saying it was asked and refused, which is the record the
+            # 20:23:52Z call never had.
+            _ledger(ctx, "enrol_face.refused", name=exc.name,
+                    rule=exc.refusal.rule, insistable=False,
+                    because=exc.refusal.because, confirmed=bool(
+                        arguments.get("confirmed")))
+            return {"ok": False, "status": "refused", "name": exc.name,
+                    "rule": exc.refusal.rule, "insistable": False,
+                    "error": str(exc)}
         except SchemaError as exc:
             return {"ok": False, "error": str(exc)}
         now = time.time()
@@ -708,8 +891,12 @@ __all__ = [
     "PROVISIONAL_PREFIX",
     "PROVISIONAL_STATE_KEY",
     "PROVISIONAL_TTL_S",
+    "REFUSED_STATE_KEY",
     "FeedError",
+    "RefusedName",
     "SchemaError",
+    "read_refusals",
+    "reserved_names",
     "attentive_people",
     "attentive_unknowns",
     "build",
