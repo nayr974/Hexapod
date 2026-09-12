@@ -160,6 +160,28 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    gaze frame at 10 to 15 Hz is the contract addition drafted
    separately and is not this slice's.
 
+6. Brain-side, authorised 2026-09-12 01:50Z after B.3 found both
+   gaps, done after B.5 so the brain restarts once: (a) `Store.set`
+   gains a writer ACL of (table, key prefix) by socket client kind;
+   perception may write `state.room_now`, `state.perception.*` and
+   `entities` of kind person and object, and nothing under
+   `state.mind.*` (B.3 found that any socket client could set
+   `state.mind.proposal.ritual` and the robot would speak it within
+   ten seconds; deliberately not exercised); a test that a perception
+   client's write there is refused and logged. (b) The wake consumer:
+   no wake transport exists (every wake today is in-process
+   `engine.submit`, `trigger="presence"` is declared and unused), so
+   the brain's scheduler reads undelivered perception wake rows from
+   the ledger each tick, marks them delivered, and submits a `Turn`
+   with `trigger="presence"` at the declared priority carrying the
+   wake string, through the mind's existing handling of the four event
+   types, never through `chat.send` (which would inject a person
+   speaking); `store.md` names the row; a test per event type. One
+   announced restart for both, then the live check on reachy, which
+   is the robot's behaviour and not a bench: a person enters and
+   dwells, the robot speaks the arrival once, the run recorded with
+   its trigger.
+
 ## Part C: the measurements that decide the slice
 
 1. Tick latency: p50 and p95 per stage and end to end at the pull
@@ -209,6 +231,14 @@ cannot hold 97 ms with these, they run at a lower cadence and the
 results say so.
 
 ## Part E: the state
+
+Before the unit is enabled: the anonymous ledger has no persistence
+(found 2026-09-12 02:01Z), so every perception restart forgets every
+person and re-greets the room after twenty seconds of dwell. Decide
+and record one of: a warm-up during which no dwell wake is delivered
+(the source's 3600 s absence reset suggests the scale), or persisting
+the ledger as the source did (`state/persons.json`, rules 13). The
+check in B.6 relies on the reset, which is why it is stated here.
 
 If Part C's numbers hold the gate (tick p50 under 97 ms, TTS's first
 chunk and real-time ratio within task 19's spread, TTFT within 100 ms
