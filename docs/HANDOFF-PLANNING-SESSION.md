@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 03:12Z: the deployed perception tick ran no detector; Part C prep in
+
+39c519a. `perception.tick.main()` built the tick with no stages, so
+started the deployed way it fetched, decoded and published and would
+have reported `n_present: 0` for a full room while looking healthy;
+every detector figure so far came from bench smoke scripts assembling
+the pipeline by hand. Part E would have enabled a unit that detected
+nothing: the frozen-frame fault a fourth time. `build_stages()` now
+assembles the six stages in rules 10's order; a stage set that will not
+build is logged and recorded while the loop runs. A third Part E gate
+in the brief: enable only after the deployed start's own `tick_started`
+row names the stages and the runtime. TensorRT 11.3 in the tick from
+prebuilt engines, proved from the deployed start's log, native TRT so
+no `onnxruntime-gpu` anywhere near the workspace; the runtime dict is
+on the `tick_started` row. The GPU decoder was losing to the CPU one
+by 10 ms per tick because `as_bgr` reversed RGB to BGR with a numpy
+slice (4.40 ms) charged to detect; `cvtColor` is 0.073 ms; fixed. The
+lesson: a decoder is measured with the stage that consumes its buffer,
+so C.1 runs on both decoders and quotes the pair. `last_etag`/
+`last_seq` populated on 200 and 304; the camera tool logs `fetch_ms`.
+3,307 tests. Next: the announced restart with `BRAIN_CAMERA_URL` on the
+head link, then C.1.
+
 ## 02:55Z: the build resumed on Ryan's word; task 32 briefed
 
 Ryan, 02:50Z: "should it not have registered my face with my name?"
