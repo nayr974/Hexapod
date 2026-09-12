@@ -3127,8 +3127,14 @@ share no samples with the window above:
 
 **+2.56 to +2.72 W across four independent minutes, spread 0.16 W.** The tick at 8 Hz with
 TensorRT, six stages, store sink off, costs gx10-1 about **2.6 W standing and 9 points of
-utilisation**, on a box that idles near 12 W. **This is not a null. It is a small, clearly
-resolved cost**, and gx10-1's own sampler resolves it roughly sixteen times over.
+utilisation**, on a box that idles near 11.6 W — **about 23 %**. **This is not a null. It is
+a small, clearly resolved cost.**
+
+**Confirmed independently by gx10-2 (2026-09-12T05:25Z), which recomputed it from these
+CSVs rather than taking the figure:** p50 difference **+2.65 W** against my +2.66, mean
+difference **+2.69 W at a pooled SE of 0.074 W — 36.2 SE**. **Thirty-six standard errors is
+not near a detection floor**, which is the whole of why importing gx10-2's ~5 W floor onto
+this box was the wrong move. Two instruments, one box's raw rows, agreeing to 0.01 W.
 
 ### The control, from gx10-2, over the same two windows
 
