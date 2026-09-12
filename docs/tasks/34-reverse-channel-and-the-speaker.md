@@ -1,0 +1,95 @@
+# Task 34: the reverse channel, the Pi switch, one row per person, and the speaker tag (Phase 4, slice 4)
+
+For `gx10-1`, with one read on `gx10-2` (the STT service's
+diarization) and one delegated change on the Pi. Ryan's word on
+2026-09-12: "beside re-measurement, let's continue with the phase", and
+at 22:10Z "You can make the Pi change at your discretion, I'm not
+needed." Task 33 enabled perception under systemd and deferred the Pi's
+switch to the brain's faces feed because the switch would silence two
+things the Pi derives from the same URL (results 33 Part B). This slice
+builds those two, makes the switch, merges the person rows that
+migration 0011 left in two, and gives voice turns a speaker so the
+binder from task 32 can bind.
+
+## Part A: the reverse channel from perception's room model
+
+Rules 12: the Pi pulls `GET /attention/object_bearing?ref=<label|id>`
+for `[LOOK:<object>]` and `GET /attention/refresh_target?long=<0|1>` for
+idle glances, from the same host as `faces.json`, with a yaw envelope
+of 60° and explore buckets of ±120° in twelve steps (rules 12 and the
+debug server at `debug_http.py:447-480`). Serve both from the console
+API, bearer gated like `faces.json`, with the old service's exact
+field shapes (read them from RRRobot's `debug_http.py` over the same
+path task 31 B.5 used, not from the rules file's transcription):
+`object_bearing` from `entities` of kind object by label or id, with
+the bearing in the identity TF and the age of the sighting;
+`refresh_target` from the room model's people and admitted objects,
+preferring an attentive person, then the freshest object, then an
+explore bucket not recently visited, with the envelope applied.
+Contract additions with the OpenAPI test (task 23's precedent). Tests:
+each route on an empty store and on task 31's object fixture; the Pi's
+own parser run against the served documents over ssh, as B.5 did.
+
+## Part B: the Pi on the brain's feed
+
+1. By the seven-step procedure in results 33 Part B, announced, the
+   way back recorded first (the live `.env`'s sha256 already matches
+   both repo copies), the token on stdin, the app restarted through the
+   daemon's own route, and the old URL kept in the results. Then the
+   three pulls verified from the Pi's side: `faces.json` parsed,
+   `object_bearing` answering a known label, `refresh_target`
+   answering; the Pi's journal read-only before and after.
+2. Task 33 B.2's gate as it can be measured: the feed's freshness at
+   the Pi's poll from gx10-1's side; the Pi's own telemetry for the
+   hint where it logs any (results 33 found none per poll; say what
+   exists); and a recorded sequence of the head following Ryan with the
+   feed on against the Pi alone, judged by him. The plan's fallback
+   stands: if the Pi alone tracks better, switch back by the way-back
+   step and the feed remains for the binders.
+
+## Part C: one row per person
+
+Migration 0011 rekeys and does not delete: `anon:450ed9` carries the
+label "Ryan" and the 19 prototypes, `id:Ryan` carries neither (results
+33). One entity per person: on a confirmed enrolment the bank and the
+label move to (or become) the named row and the anonymous row is
+retired with a pointer, so the render, the person page, the gallery and
+the wakes all read one row; a migration or a one-time repair for the
+existing pair, recorded; tests on the fixture. `arrival:Ryan` then
+fires for the named row after the linger, and the greeting by name
+(task 32 D.2's last step) is checked live when Ryan next returns after
+ten minutes away, recorded from the rows.
+
+## Part D: the speaker tag
+
+Results 33 Part D: no voice turn in the store's life has a speaker;
+the STT service can diarize and is never asked; a tag on the `final`
+frame would reach `turns.speaker` with no Pi change; a second stop
+writes NULL on every drive=1 socket.
+
+1. gx10-2, read-only: how the STT service exposes diarization on the
+   realtime path (the request field, the response field, its cost in
+   first-token time on its own box), with the lines.
+2. gx10-1: the gateway asks for it, carries the speaker id and epoch on
+   the `final` frame, writes `turns.speaker` and `speaker_epoch`, and
+   the drive=1 stop is fixed; the speaker binder (task 32 Part C) then
+   binds the speaking voice to the one face in frame and
+   `speaker_bindings` gains its first row; the enrolment extraction
+   uses the binding when present. Measured: STT first-token time with
+   diarization on against off (task 04's instrument), and the binder's
+   first live binding from the rows.
+
+## Out of scope
+
+The pushed gaze frame and the head hold (Phase 5), two-person binding
+by direction of arrival (needs the Pi), the gallery and manual
+enrolment views (Phase 7), behaviour rules (deferred by Ryan).
+
+## Rules
+
+Everything in CLAUDE.md and tasks 31 to 33's rules. The Pi's change is
+announced with the way back written first and is reversed by that step
+if Part B.2's judgement goes against it; the brain restarted by its
+unit only, announced, once per landing; every number with its window
+stated; results `docs/results/34-reverse-channel-and-the-speaker.md`,
+raw under `bench/34/`.
