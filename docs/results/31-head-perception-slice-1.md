@@ -3172,3 +3172,47 @@ They are the snapshots `mic_feed` takes per arm. The runner archives them for a
 **completed** arm; the ten-turn arms here were **discarded**, and the discard path left
 theirs in place — so the rule was broken by the failure mode rather than the happy path.
 Worth fixing in the runner rather than by hand next time.
+
+
+## Part F — where perception lives, and why the second arm is now optional (2026-09-12T05:05Z)
+
+**Perception stays on gx10-1.** The decision rests on C.2's numbers rather than on the
+plan's expectation, and the numbers are narrow enough to state in full:
+
+    speech path, matched ~62 s windows, 3 clean runs each
+      first chunk p50   580.944 ms (off)  ->  586.409 ms (on)    +5.465 ms
+      wall s / audio s      0.792  (off)  ->      0.795  (on)    +0.003
+      within-cell spread    14.096 ms  --  LARGER than the between-cell difference
+
+    the box that runs the detector
+      gx10-1 GPU p50        13.68 W  ->  15.04 W                 +1.36 W
+
+    the other box (gx10-2), same windows
+      mean power 28.09 vs 28.08 W (0.01 SE), busy 21/30 both, cadence 18 ms apart,
+      Tier B zero in both, STT within 3 %, ZERO socket overlaps in both
+      -> no effect detectable, DETECTION FLOOR ~5 W
+
+**The brief said the table would say where perception lives: "the box where the timely
+thing it sits beside moves least".** It moved **measurably nowhere on either box** — which
+answers the question by dissolving it. **There is no measured reason to move perception off
+the box that terminates the head link**, and the head link is the reason gx10-1 holds it:
+the camera pull is 20.91 ms p50 there against 52.42 over Wi-Fi, and a second box would pay
+that difference on every frame plus a fabric hop.
+
+**So the gx10-2 arm (C.2.4) becomes OPTIONAL**, not cancelled: it is worth running **only
+if Ryan runs the route scripts and wants the comparison**, because its result cannot move
+the decision unless perception turns out to cost something this slice could not see. **The
+things that would make it worth running are named rather than implied:**
+* a **longer** cell — three runs is three runs, not a sample;
+* a **busier room** — both cells had a room being transcribed, and Part D's scene gist
+  will add Tier B load that perception does not have today;
+* perception **with its store sink on** — measured at 0.150 ms p50 but 25.440 ms max
+  (B.3), which is the only perception path that reaches the live brain.
+
+**What would reverse this:** any of the above showing a cost above the ~5 W floor, or the
+detector growing (Part D's objects and gist) past what 8 Hz on one GPU absorbs.
+
+**Unfinished and honest:** C.2's TTFT and decode half is blocked in both cells by a harness
+defect; C.3's person sequences cannot be captured while the head pans uncommanded and are
+**Ryan's choice**; and the empty-room sequence is captured with an asterisk — *"empty in
+whatever direction the head happened to be looking"*.

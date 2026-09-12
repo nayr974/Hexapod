@@ -830,6 +830,14 @@ def turns_arm(args: argparse.Namespace, cell_dir: pathlib.Path,
             record["table"] = summarise_turns(args, out, label)
             break
         say("ten turns: the arm is discarded whole -- ten turns are one measurement")
+        # ARCHIVE ON DISCARD TOO (2026-09-12T05:05Z). `summarise_turns` archives a
+        # CLEAN arm's ~39 MB store snapshot; a discarded arm never reaches it, so
+        # its snapshot stayed under bench/. Four of them, 157 MB, found by hand
+        # after both cells' ten-turn arms were discarded twice each -- the 5 MB
+        # rule broken by the failure path while the happy path obeyed it.
+        archived = archive_snapshot(out)
+        if archived:
+            say(f"ten turns: discarded arm's snapshot archived -> {archived.get('path')}")
     return {"attempts": attempts, "label": label,
             "harness_speak": args.harness_speak,
             "session": SESSION,
