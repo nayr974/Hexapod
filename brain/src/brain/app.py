@@ -932,6 +932,12 @@ class Brain:
             speech_progress=PROGRESS.get,
             tools=self.tools,
             max_tool_iterations=cfg.tool_max_iterations,
+            # Task 32 Part C.1. Reads the same `faces.json` the enrolment tool
+            # reads, under the same 1.5 s window, through the same reader --
+            # one document, one freshness rule, one parser. `None` when the
+            # tools config is not importable, which is the same tree that has
+            # no `enrol_face` either.
+            face_binder=self._build_face_binder(cfg),
         )
         self.pacing = pacing
         log_decode_pacing(pacing)
@@ -996,6 +1002,31 @@ class Brain:
             # A console that cannot be built must not stop the robot answering.
             log.exception("console: mounting failed; /robot and /health are unaffected")
             self.console = None
+
+    def _build_face_binder(self, cfg: Config) -> Any:
+        """`brain.turn.binder.FaceSpeakerBinder`, or `None`.
+
+        Task 32 Part C.1. The path and the staleness come from `ToolsConfig`
+        (`BRAIN_ENROLMENT_FACES_PATH`, falling back to `PERCEPTION_FACES_PATH`,
+        and `BRAIN_ENROLMENT_STALE_S`), so the binder and `enrol_face` cannot
+        be pointed at two different documents or two different windows by
+        editing one env value. Guarded exactly as the tool families are: a tree
+        without `brain.tools` starts, with no binder and no enrolment.
+        """
+        tools_cfg = getattr(cfg, "tools", None)
+        if tools_cfg is None:
+            log.info("speaker binder: off (no tools config)")
+            return None
+        try:
+            from .tools.enrolment import faces_path
+            from .turn.binder import FaceSpeakerBinder
+        except ImportError as exc:  # pragma: no cover - the pre-Part-B tree
+            log.warning("speaker binder: off (%s)", exc)
+            return None
+        path = faces_path(tools_cfg)
+        log.info("speaker binder: %s, stale after %.2f s",
+                 path, tools_cfg.enrolment_stale_s)
+        return FaceSpeakerBinder(path, stale_s=tools_cfg.enrolment_stale_s)
 
     def _on_speech(self, active: bool, reason: str) -> None:
         """Task 14 Part D: the robot started or stopped speaking.

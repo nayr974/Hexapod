@@ -231,7 +231,10 @@ def test_the_brains_room_block_renders_our_row_and_our_entities():
     rows = [{"key": k, **v} for k, v in _writes(rig.store, "entities")]
     text = blocks.render_room(rig.payload, rows, now=rig.wall[0])
     assert "Blind" not in text
-    assert "1 person" in text
+    # Task 32 Part C.2 changed this sentence, on purpose: the head used to read
+    # `1 person (0 known, 1 unidentified).` and that standing count is what made
+    # the robot ask Ryan his name on every turn of 2026-09-12 02:37.
+    assert "One person not yet introduced is here." in text
     assert any(r["key"].startswith("anon:") for r in rows)
     # No `x`/`y` is written, so the block renders no position rather than a
     # fabricated map-frame one.
@@ -804,6 +807,10 @@ def test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row():
     assert "present" not in text, "section 9's `present Ns` has no slot in the block"
     assert "person.enter" not in text, "the four event types are not rendered"
     assert " m " not in text, "no map-frame position: `_pose_phrase` needs x and y"
-    # What DOES reach it: occupancy, the key, the age, and the tri-state.
-    assert "1 person (0 known, 1 unidentified)." in text
+    # What DOES reach it: who is here, the key, the age, and the tri-state.
+    # Task 32 Part C.2: who, not how many. The count this line used to assert
+    # -- `1 person (0 known, 1 unidentified).` -- is the one that read as an
+    # instruction to ask, and it is gone.
+    assert "One person not yet introduced is here." in text
+    assert "unidentified" not in text
     assert row["roster"][0]["key"] in text and "(person)" in text

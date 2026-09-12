@@ -242,17 +242,11 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         return (ROOM_HEADER + f"\nBlind: the room model is stale ({ago(age)}, "
                 f"the freshness window is {int(fresh_s)} s). The roster is withheld.")
 
-    known = _count(room.get("people"))
-    unknown = _count(room.get("unknowns"))
-    occupancy = known + unknown
-    head = f"Seen {ago(age)}. "
-    if occupancy == 0:
-        head += "The room is empty."
-    else:
-        head += f"{occupancy} " + ("person" if occupancy == 1 else "people")
-        head += f" ({known} known, {unknown} unidentified)." if unknown else " in view."
+    ordered_all = sorted(entities, key=_entity_sort_key(now))
+    head = f"Seen {ago(age)}. " + _room_sentence(
+        room, ordered_all, now=now, provisional=provisional)
     lines = [head]
-    ordered = sorted(entities, key=_entity_sort_key(now))[:max_entities]
+    ordered = ordered_all[:max_entities]
     lines += [_entity_line(e, now=now, provisional=provisional) for e in ordered]
     dropped = max(0, len(entities) - len(ordered))
     if dropped:
@@ -262,6 +256,125 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
 
 def _count(value: Any) -> int:
     return int(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else 0
+
+
+# -- who is in the room, in words rather than in counts (task 32 Part C.2) ---
+#
+# THE LINE THIS REPLACES IS THE ONE THAT MADE THE ROBOT ASK RYAN HIS NAME ON
+# EVERY TURN. It read `Seen 2 s ago. 1 person (0 known, 1 unidentified).` and
+# it was in front of the model on every single voice turn of 2026-09-12 02:37.
+# Nothing anywhere instructed the robot to ask for a name -- `prompts/` has no
+# such line, and a grep for one is part of Part C's record. **The standing
+# count did the work of an instruction**: told "there is one unidentified
+# person here" once a turn, a model does the obvious thing, and it does it
+# again on the next turn because the sentence has not changed. He answered; the
+# sentence did not change; it asked again.
+#
+# So the head names people instead of counting them, and an unknown is "one
+# person not yet introduced" -- a description of a state, which goes stale on
+# its own the moment somebody is introduced, rather than a standing tally that
+# reads as a task. The asking belongs to the dwell wake alone (task 31 Part E's
+# second gate).
+
+#: How recently an `entities` row must have been seen to be one of the people
+#: the head names. Perception rewrites the row of everyone in view on its 5 s
+#: heartbeat (`perception/room.py:HEARTBEAT_S`), so three heartbeats is "the
+#: row is being kept up". It matters because `entities` rows are never deleted
+#: -- there is no delete in the store's four methods -- so the table holds
+#: every `anon:<pid>` the robot has ever seen, and without this an old row
+#: carrying a name could be matched to a stranger standing in the room today.
+ROOM_PRESENT_S = 15.0
+
+#: At most this many people are named in one sentence; the rest become "and N
+#: others". Four for `ROOM_MAX_ENTITIES`'s own reason -- past a handful a list
+#: of people stops being a room and starts being a database -- and because the
+#: head is charged to the same `ROOM_BUDGET_TOKENS` 110 as the roster under it:
+#: at six, a twenty-person room spent enough of the budget on names that the
+#: "(N more not listed.)" line no longer fitted (measured, not guessed).
+ROOM_MAX_NAMES = 4
+
+_NUMBER_WORDS = ("no", "one", "two", "three", "four", "five",
+                 "six", "seven", "eight", "nine")
+
+
+def _number(n: int) -> str:
+    """Small numbers as words, so the line reads as prose and not as a tally."""
+    return _NUMBER_WORDS[n] if 0 <= n < len(_NUMBER_WORDS) else str(n)
+
+
+def _and_list(items: Sequence[str]) -> str:
+    if len(items) <= 1:
+        return items[0] if items else ""
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]],
+                   *, now: float, provisional: Mapping[str, str]) -> str:
+    """Who the robot believes is in the room, named where it can name them.
+
+    The counts (`people`, `unknowns`) are perception's and are authoritative on
+    HOW MANY are in view -- they come from the tracker, which sees people the
+    brain's rows lag behind. The `entities` rows are what can put a NAME on
+    those slots, and they are ahead of the counts at exactly one moment that
+    matters: `enrol_face` writes `entities.label` the instant the person
+    confirms, and perception's own `room_now` does not learn the name until its
+    gallery reload, up to 60 s later (task 32 Part B). For that minute the room
+    is "one unidentified person" and the roster row says "Ryan". Reconciling
+    the two here is what stops the old sentence coming back for a minute after
+    the very moment it was supposed to stop.
+    """
+    known = [n for n in (_text(v) for v in (room.get("names") or ())) if n]
+    people = _count(room.get("people"))
+    unknown = _count(room.get("unknowns"))
+    occupancy = people + unknown
+    if occupancy <= 0:
+        return "The room is empty."
+
+    named = known[:people] if people else []
+    used = {n.casefold() for n in named}
+    open_known = max(0, people - len(named))
+    open_unknown = unknown
+    guessed: list[str] = []
+    for row in ordered:
+        if open_known + open_unknown <= 0:
+            break
+        if (row.get("kind") or "person") != "person":
+            continue
+        seen = as_epoch(row.get("last_seen"))
+        if seen is None or (now - seen) > ROOM_PRESENT_S:
+            continue
+        label = _text(row.get("label"))
+        if label:
+            if label.casefold() in used:
+                continue
+            named.append(label)
+            used.add(label.casefold())
+            # Charged to an unknown slot first: a labelled row that perception
+            # has not put in `names` yet IS the enrolment seam above.
+            if open_unknown:
+                open_unknown -= 1
+            else:
+                open_known -= 1
+        elif open_unknown:
+            guess = _text(provisional.get(str(row.get("key") or "")))
+            if guess:
+                guessed.append(PROVISIONAL_PREFIX + guess)
+                open_unknown -= 1
+
+    items = named[:ROOM_MAX_NAMES]
+    open_known += len(named) - len(items)
+    items += guessed
+    if open_unknown:
+        items.append(f"{_number(open_unknown)} "
+                     f"{'person' if open_unknown == 1 else 'people'} "
+                     "not yet introduced")
+    if open_known:
+        items.append(f"{_number(open_known)} other{'' if open_known == 1 else 's'}")
+    if not items:  # pragma: no cover - occupancy > 0 always fills one slot
+        items = [f"{_number(occupancy)} {'person' if occupancy == 1 else 'people'}"]
+    subject = _and_list(items)
+    return subject[0].upper() + subject[1:] + (" is here." if occupancy == 1
+                                               else " are here.")
 
 
 def _entity_sort_key(now: float):

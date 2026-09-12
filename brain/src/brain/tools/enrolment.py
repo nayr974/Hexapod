@@ -311,19 +311,22 @@ def read_feed(path: pathlib.Path, *, stale_s: float, now: float) -> tuple[dict[s
     return dict(document), age
 
 
-def attentive_unknowns(document: Mapping[str, Any]) -> list[dict[str, Any]]:
-    """The faces that are unknown, attentive, and have a pid to be named.
+def attentive_people(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Every attentive face that has been assigned to a person, named or not.
 
-    * **unknown** is "carries no label". A face the tracker has resolved to a
-      name is already someone; rules 2's `status` (`identifying` /
-      `unknown_stable` / `known`) is a tracker state and an `identifying` face
-      with no label is exactly the stranger we mean.
     * **attentive** is rules 3's yaw ratio -- median `<= ATTENTION_YAW_MAX`
       (0.35), held to 0.35+0.12 by hysteresis. It is *not* recomputed here:
       `Track.set_attention` already applied it and `faces.json` carries the
       flag, so there is one implementation of the rule and this reads it.
-    * **a pid** is required because the pid is the bank. A track that has not
-      been assigned to an anonymous person yet has nothing to put a name on.
+    * **a pid** is required because the pid is the person. A track that has not
+      been assigned to an anonymous person yet is not yet somebody to name or
+      to bind a voice to.
+
+    `label` is carried through rather than filtered on, because the two
+    consumers want opposite halves of it: `enrol_face` wants the people it does
+    NOT know (`attentive_unknowns`), and task 32 Part C.1's speaker binder
+    wants everyone in frame -- a room with one stranger and one Ryan in it is
+    two people, and the binder must refuse it (`brain/turn/binder.py`).
     """
     out: list[dict[str, Any]] = []
     faces = document.get("faces")
@@ -332,16 +335,26 @@ def attentive_unknowns(document: Mapping[str, Any]) -> list[dict[str, Any]]:
     for face in faces:
         if not isinstance(face, Mapping):
             continue
-        if str(face.get("label") or "").strip():
-            continue
         if not face.get("attentive"):
             continue
         pid = str(face.get("pid") or "").strip()
         if not pid:
             continue
         out.append({"pid": pid, "track_id": face.get("track_id"),
-                    "status": face.get("status")})
+                    "status": face.get("status"),
+                    "label": str(face.get("label") or "").strip()})
     return out
+
+
+def attentive_unknowns(document: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """`attentive_people` minus the ones the tracker has already resolved.
+
+    **unknown** is "carries no label". A face the tracker has resolved to a
+    name is already someone; rules 2's `status` (`identifying` /
+    `unknown_stable` / `known`) is a tracker state and an `identifying` face
+    with no label is exactly the stranger we mean.
+    """
+    return [face for face in attentive_people(document) if not face["label"]]
 
 
 # --------------------------------------------------------------------------
@@ -608,6 +621,7 @@ __all__ = [
     "PROVISIONAL_TTL_S",
     "FeedError",
     "SchemaError",
+    "attentive_people",
     "attentive_unknowns",
     "build",
     "default_faces_path",

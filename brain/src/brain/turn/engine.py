@@ -100,6 +100,7 @@ from ..gateway import (
     UsageDelta,
 )
 from ..tools import ToolContext, error_result, parse_arguments
+from . import binder as _binder
 from . import why
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
@@ -358,6 +359,7 @@ class RunEngine:
         embed: Callable[..., Any] | None = None,
         tools: Any = None,
         max_tool_iterations: int = MAX_TOOL_ITERATIONS,
+        face_binder: Any = None,
     ) -> None:
         self.store = store
         self.gateway = gateway
@@ -407,6 +409,21 @@ class RunEngine:
         #: integration probes do (`REWRITE-PLAN.md:494-496`).
         self.tools = tools
         self.max_tool_iterations = max(0, int(max_tool_iterations))
+        #: Task 32 Part C.1, wired here by `brain.app`:
+        #: `brain.turn.binder.FaceSpeakerBinder`, which reads `faces.json` and
+        #: says whether exactly one attentive person is in frame. `None` -- the
+        #: default, and every test that does not care -- is the pre-slice
+        #: behaviour exactly: no voice turn is ever bound to a face and
+        #: `speaker_bindings.face_id` stays unwritten.
+        self.face_binder = face_binder
+        #: `session_id -> (speaker, pid, name)` last written by the binder, and
+        #: `session_id -> True` once the two-people-in-frame case has been
+        #: recorded. Both exist to keep a per-turn decision from becoming a
+        #: per-turn store write and a per-turn `speaker_relabel` on the wire:
+        #: RRRobot's own binder deduped the same way
+        #: (`binder/asd_binder.py:191`, `self._last_sent.get(speaker) != label`).
+        self._face_bound: dict[str, tuple[str, str, str]] = {}
+        self._face_crowd_said: set[str] = set()
         self._holds: dict[str, Any] = {}
         self._sessions: dict[str, _Session] = {}
         self._admit = asyncio.Lock()
@@ -890,6 +907,7 @@ class RunEngine:
         *,
         confidence: float = 1.0,
         bound_by: str = "robot",
+        face_id: str | None = None,
     ) -> dict[str, Any] | None:
         """`chat.bind`: persist the vote, then broadcast `speaker_relabel`.
 
@@ -904,6 +922,12 @@ class RunEngine:
         empty `label`, but the engine is the authority and an empty one here
         would ERASE a standing binding and broadcast the erasure. Debug, not
         warning: a diarizer that votes for nothing is noise, not an incident.
+
+        `face_id` is task 32 Part C.1's, and is the pid of the person the
+        camera had in frame when the voice arrived. Omitted -- which is every
+        caller before that slice -- the column is not written at all rather
+        than written NULL, because `Store.set` writes every column it is given
+        and a NULL here would erase a pid the binder had put there.
         """
         if not (session_id and speaker and label):
             log.debug(
@@ -913,12 +937,14 @@ class RunEngine:
                 label,
             )
             return None
-        self.store.set(
-            "speaker_bindings",
-            speaker,
-            {"name": label, "confidence": float(confidence), "bound_by": bound_by},
-            writer=self.writer,
-        )
+        row: dict[str, Any] = {
+            "name": label,
+            "confidence": float(confidence),
+            "bound_by": bound_by,
+        }
+        if face_id:
+            row["face_id"] = str(face_id)
+        self.store.set("speaker_bindings", speaker, row, writer=self.writer)
         seq_floor = self._next_turn_seq(session_id)
         frame = frames.speaker_relabel(speaker, label, seq_floor)
         self._emit_raw(session_id, frame)
@@ -939,6 +965,131 @@ class RunEngine:
             return str(row["name"])
         return speaker
 
+    # ------------------------------------------------- the face-speaker bind
+
+    def bind_speaker_to_face(self, turn: Turn, *, now: float | None = None) -> Any:
+        """Task 32 Part C.1: attribute this voice turn to the face in frame.
+
+        Called from `_drive` between `submit` and `_persist_user_turn`, which
+        is the only moment that knows a voice turn has just arrived while the
+        camera's 1.5 s snapshot is still fresh. Everything it can decide is in
+        `brain/turn/binder.py`; what is here is the write, because the write
+        needs `seq_floor` and the broadcast, which are the engine's.
+
+        Returns the `binder.Decision` (or `None` when there is no binder), and
+        **never raises**: a snapshot that cannot be read, a store that refuses
+        the row, a broadcast that fails -- none of them may cost the turn the
+        person is waiting on.
+
+        Three things it does not do:
+
+        * it does not write `turns.speaker`. That column holds the raw diarizer
+          tag by contract (`schema.sql`) and the name is resolved at render
+          time, by `label_for`, which now has a name to find;
+        * it does not re-write an unchanged binding, and does not re-broadcast
+          `speaker_relabel` for one. The decision is per turn; the row is not;
+        * it does not guess when two people are in frame. See the binder.
+        """
+        binder = self.face_binder
+        if binder is None:
+            return None
+        speaker = (turn.speaker or "").strip()
+        if not speaker or turn.via != _binder.VIA_VOICE:
+            return None
+        session_id = turn.session_id or "reachy"
+        try:
+            decision = binder.look(now)
+        except Exception:  # noqa: BLE001 -- a binder that throws costs no turn
+            log.warning("speaker binder: look() raised", exc_info=True)
+            return None
+        if decision.outcome == _binder.CROWD:
+            self._record_face_crowd(session_id, speaker, decision)
+            return decision
+        if not decision.bound:
+            return decision
+        mark = (speaker, decision.pid, decision.name)
+        if self._face_bound.get(session_id) == mark:
+            return decision
+        try:
+            if decision.name:
+                # The tracker has already resolved this face to a name, so the
+                # binding carries it and `label_for` reads it on this very
+                # turn's `user_message` frame.
+                self.bind_speaker(
+                    session_id,
+                    speaker,
+                    decision.name,
+                    confidence=decision.confidence,
+                    bound_by=_binder.BOUND_BY,
+                    face_id=decision.pid,
+                )
+            else:
+                # Nobody has named this face yet. The pid goes in, the name
+                # column is left alone (see `binder.py`, "what it binds"), and
+                # no `speaker_relabel` is broadcast -- there is no new label to
+                # relabel anything to.
+                self.store.set(
+                    "speaker_bindings",
+                    speaker,
+                    {
+                        "face_id": decision.pid,
+                        "confidence": decision.confidence,
+                        "bound_by": _binder.BOUND_BY,
+                    },
+                    writer=self.writer,
+                )
+        except Exception:  # noqa: BLE001
+            log.warning("speaker binder: %s -> %s not written", speaker,
+                        decision.pid, exc_info=True)
+            return decision
+        self._face_bound[session_id] = mark
+        self._face_ledger(session_id, speaker, decision, "speaker_bound")
+        log.info("speaker binder: %s is face %s%s (confidence %.2f, snapshot %.2f s)",
+                 speaker, decision.pid,
+                 f" -- {decision.name}" if decision.name else " (unnamed)",
+                 decision.confidence, decision.age_s or 0.0)
+        return decision
+
+    def _record_face_crowd(self, session_id: str, speaker: str, decision: Any) -> None:
+        """Two or more in frame: say so once per session, then stay quiet.
+
+        The rule itself is the binder's; this is the record the brief asks for
+        ("Record that case as the Pi-side list's and leave it unbound"). Once
+        per session, because the condition holds for as long as two people
+        stand there and a row per turn would bury the run it belongs to.
+        """
+        if session_id in self._face_crowd_said:
+            return
+        self._face_crowd_said.add(session_id)
+        self._face_ledger(session_id, speaker, decision, "speaker_unbound")
+        log.info("speaker binder: %d faces in frame, %s left unbound -- %s",
+                 decision.faces, speaker, decision.reason)
+
+    def _face_ledger(self, session_id: str, speaker: str, decision: Any,
+                     event: str) -> None:
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": event,
+                        "session_id": session_id,
+                        "speaker": speaker,
+                        "outcome": decision.outcome,
+                        "pid": decision.pid or None,
+                        "name": decision.name or None,
+                        "confidence": decision.confidence,
+                        "faces": decision.faces,
+                        "snapshot_age_s": decision.age_s,
+                        "reason": decision.reason or None,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:  # noqa: BLE001 -- accounting never costs a turn
+            log.debug("speaker binder: ledger row for %s failed", event, exc_info=True)
+
     # ------------------------------------------------------------- the drive
 
     async def _drive(self, session: _Session, run: Run) -> None:
@@ -951,6 +1102,12 @@ class RunEngine:
         """
         try:
             self._append_run_row(run, RunState.PENDING)
+            # Task 32 Part C.1, and it has to be HERE: before the turn row, so
+            # the binding's `seq_floor` is this turn's own sequence and the
+            # `user_message` frame below can read the name off it; and as close
+            # to the utterance as the drive allows, because what it reads is
+            # only good for 1.5 s (`brain/turn/binder.py`).
+            self.bind_speaker_to_face(run.turn)
             run.user_seq, user_turn_id = self._persist_user_turn(run)
             # The ack is pre-delta and synchronous (`engine.py:1028-1030`).
             self._emit(session, run, frames.user_message_ack(run.turn.client_msg_id, run.run_id))

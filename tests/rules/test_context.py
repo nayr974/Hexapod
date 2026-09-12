@@ -735,7 +735,11 @@ def test_room_block_renders_the_roster_from_state_and_entities():
                         now=ROOM_NOW)
     head, summary, *roster = block.splitlines()
     assert head == "## Room model (live)"
-    assert summary.startswith("Seen 10 s ago.") and "2 people" in summary
+    # Task 32 Part C.2: the summary names people instead of counting them. This
+    # fixture is deliberately short a name (`people=2`, `names=["Ryan"]`), so
+    # the second is "one other" -- a known person perception has not named --
+    # and NOT "not yet introduced", which is reserved for `unknowns`.
+    assert summary == "Seen 10 s ago. Ryan and one other are here."
     assert roster[0].startswith("- Ryan (person), 1.5 m ahead, seen 5 s ago")
     # a map-frame pose becomes distance and bearing, not x/y
     assert "2.0 m to the left" in roster[1]

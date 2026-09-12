@@ -422,3 +422,249 @@ Part B only. No live run and no wakes: Part D.2 speaks to Ryan and is his window
 to give. Part C (the speaker binder and the render's "one person not yet
 introduced") is not in this scope, nor is C.2's render test or D.3's cost pass.
 Nothing committed, nothing pushed.
+
+---
+
+## Part C — the speaker binder, and the sentence that did the asking (2026-09-12T08:10Z)
+
+Two things, and the second is the one Ryan will notice.
+
+**C.1** makes "I'm Ryan" evidence about *the person in front of the camera*.
+Before it, the turn carried a diarizer tag (`speaker_0`), the room carried a pid
+(`anon:9636da`), and no row in the store said they were the same human.
+
+**C.2** deletes the sentence that made the robot ask his name on every turn. It
+read
+
+```
+Seen 2 s ago. 1 person (0 known, 1 unidentified).
+```
+
+and it was in front of the model on every voice turn of 02:37Z. **Nothing
+instructed the robot to ask.** A grep of `prompts/` for a standing instruction
+to ask for names finds none — the only line on the subject is Part B's own
+routing line in `TOOLS.md` ("Someone you don't know tells you their name →
+`enrol_face` …"), which is reactive and fires only after a name has been
+offered. `AGENTS.md` line 121 says "never a stranger" about the *With you:*
+line, and line 155 lists `[camera-presence]` among the wake tags; neither asks
+for anything. The standing count did the work of an instruction on its own:
+told once a turn that there is one unidentified person here, a model does the
+obvious thing, and it does it again next turn because *the sentence has not
+changed*. He answered; the sentence did not change; it asked again.
+
+### The new head, in full
+
+| room | head line |
+|---|---|
+| nobody | `Seen 0 s ago. The room is empty.` |
+| one stranger | `Seen 0 s ago. One person not yet introduced is here.` |
+| that stranger, mid-enrolment | `Seen 0 s ago. Probably Ryan is here.` |
+| enrolled | `Seen 0 s ago. Ryan is here.` |
+| Ryan plus a stranger | `Seen 0 s ago. Ryan and one person not yet introduced are here.` |
+| two strangers | `Seen 0 s ago. Two people not yet introduced are here.` |
+| `people: 2`, one name published | `Seen 10 s ago. Ryan and one other are here.` |
+
+Small numbers are words, so the line reads as prose and not as a tally. Names
+are capped at `ROOM_MAX_NAMES = 4` and the rest become "and N others" — four,
+not six, because the head is charged to the same `ROOM_BUDGET_TOKENS` 110 as
+the roster under it, and at six a twenty-person room spent enough of the budget
+on names that the `(N more not listed.)` line stopped fitting. That was
+measured, not guessed, by the existing budget test.
+
+### The render reconciles two sources, and it has to
+
+`room_now.people` / `.unknowns` are perception's and are authoritative on **how
+many** are in view. The `entities` rows are what can put a **name** on those
+slots — and they are *ahead of the counts* at exactly the moment that matters:
+`enrol_face` writes `entities.label` the instant the person confirms, and
+perception's own `room_now` does not learn the name until its gallery reload,
+**up to 60 s later** (Part B). Without the reconciliation the block would go on
+calling Ryan an unidentified person for a minute after the very moment it was
+supposed to stop. So the head fills perception's slots from the freshest
+`entities` rows, charging a found name to an unknown slot first.
+
+`ROOM_PRESENT_S = 15.0` (three of perception's 5 s heartbeats) bounds which
+rows may be used. It is not tidiness: `entities` rows are **never deleted** —
+there is no delete among the store's four methods and the ACL refuses a fifth —
+so the table holds every `anon:<pid>` the robot has ever met, and without the
+window a stale row carrying a name could be matched to a stranger standing in
+the room today. A test pins that (`…_a_name_on_a_row_nobody_has_seen_for_an_hour_names_nobody`).
+
+### C.1: the pid's column finally has a writer
+
+`speaker_bindings.face_id` has existed since the schema was laid down and
+**nobody wrote it**: `chat.bind` (the Pi's ASD binder) and the console both
+write `name` only. It is the pid's column and this is its writer.
+
+* `face_id` is **always** the pid — that is the binding the brief asks for.
+* `name` is written **only** when the tracker has already resolved that face to
+  a name (`faces.json`'s per-face `label`, set from the gallery). `label_for`
+  then reads it on the same turn's `user_message` frame, which is why the bind
+  happens in `_drive` *before* `_persist_user_turn`: the binding's `seq_floor`
+  is then this turn's own sequence.
+* When there is no name, `name` is **not written at all** — not as the pid
+  (which would put `p4f1a2` in front of a reader as a person's name, through
+  `label_for` and a `speaker_relabel` frame) and not as NULL (which would erase
+  a standing binding: Part B's defect 1 in another table). A test pins that a
+  console-set name survives an unnamed face binding next to it.
+
+`turns.speaker` is untouched: it holds the raw diarizer tag by contract and the
+name is resolved at render time.
+
+An unchanged binding is not rewritten and not re-broadcast — RRRobot's own
+binder deduped the same way (`robot/src/rrrobot/binder/asd_binder.py:191`,
+`self._last_sent.get(speaker) != label`, read-only, cited not ported).
+
+### Two people in frame: nothing, and why that is the answer
+
+Rules 12's binding is **DoA-to-face** — the utterance's direction of arrival
+intersected with the face at that bearing. **The Pi does not send a direction of
+arrival.** `docs/contracts/body-protocol-v1.md` sections 3 and 4 list every
+inbound frame and every field of `chat.send`; there is no bearing, angle or DoA
+among them, and `brain/body/server.py` reads `text`, `speaker`, `speaker_epoch`,
+`client_msg_id`, `system_context`, `supersedes_run_id` and nothing else.
+
+With two faces and no DoA there is no fact to bind on, only a guess, and a wrong
+guess writes one person's name onto another person's voice in the table
+`mind/intentions.speaker_is_ryan` reads to decide whether the speaker is Ryan.
+So it is left unbound and recorded: a `ledger` row `speaker_unbound` (source
+`gateway`) carrying the reason in full, **once per session** rather than once
+per turn, because the condition holds for as long as two people stand there. A
+binding that is made is recorded as `speaker_bound` on the same source, so Part
+D.2's live run can read every step off the rows.
+
+### Confidence: a convention, said to be one
+
+The brief asks for "the confidence rules 12's staleness rule gives". **Rules 12
+gives a threshold and no number** — `docs/rules/perception.md` section 12 has
+"snapshot stale after `1.5 s`" and "DoA-to-face speaker naming (stale 1.5 s)",
+and nothing else. So the mapping from age to confidence is chosen here and
+recorded as a convention rather than passed off as a measurement: the unspent
+fraction of the window, `1 - age / 1.5`. Monotone in the only quantity the rule
+supplies; 1.0 for a snapshot taken this instant. Nothing gates on the value
+today — the console and a person read it, not a branch.
+
+### Part B's reader was reused, not rebuilt
+
+`enrolment.read_feed` is the whole of "can I see anybody right now": the three
+failures kept apart (no file / not JSON / stale), the 1.5 s window, the sentence
+to say. The binder imports it unchanged. `attentive_unknowns` was refactored
+into `attentive_people` (every attentive face with a pid, `label` carried
+through) with `attentive_unknowns` as a one-line filter over it, because the two
+consumers want opposite halves of the same list: the tool wants the people it
+does not know, the binder wants everyone in frame — a room holding one stranger
+and one Ryan is two people, and the binder must refuse it. One reader, one
+freshness rule, one parser.
+
+`brain.turn.engine` already imports `brain.tools` (`ToolContext`), so this adds
+no new package dependency and no import cycle.
+
+### The cost on the turn path
+
+The read is synchronous, on the event loop, in `_drive` — no `to_thread` hop,
+because the ordering matters (the bind must land before the turn row) and the
+document is a few hundred bytes on tmpfs. Measured on this box, 2,000 reads of
+a one-face `faces.json` through `FaceSpeakerBinder.look()`:
+
+```
+look(): n=2000 p50=0.010 ms p95=0.011 ms max=0.076 ms
+```
+
+Against a turn that takes hundreds of milliseconds to first token, that is
+nothing. Everything in the path is guarded: an unreadable feed, a refused store
+write and a failed ledger row each cost the binding and never the turn, and a
+test drives a turn with no `faces.json` at all and asserts the run still ends
+`final`.
+
+### What was built
+
+| file | what |
+|---|---|
+| `brain/src/brain/turn/binder.py` | new. `FaceSpeakerBinder`, `decide()`, `Decision`, `confidence_for()` — the rule, and no store |
+| `brain/src/brain/turn/engine.py` | `face_binder=` (default `None` = the old behaviour exactly); `bind_speaker(..., face_id=)`; `bind_speaker_to_face`, `_record_face_crowd`, `_face_ledger`; one call in `_drive` before `_persist_user_turn` |
+| `brain/src/brain/tools/enrolment.py` | `attentive_people`, with `attentive_unknowns` as a filter over it |
+| `brain/src/brain/context/blocks.py` | `_room_sentence`, `ROOM_PRESENT_S`, `ROOM_MAX_NAMES`, `_number`, `_and_list`; the old counting head deleted |
+| `brain/src/brain/app.py` | `_build_face_binder(cfg)` — same `faces.json` path and same staleness as `enrol_face`, from `ToolsConfig`, so the two cannot be pointed at different documents |
+| `docs/contracts/store.md` | `speaker_bindings` row gains `face_id`'s writer and `bound_by: face`; a paragraph on what is and is not written |
+| `tests/rules/test_speaker_binder.py` | new, 19 tests |
+
+No new env knob: the binder reads `BRAIN_ENROLMENT_FACES_PATH` (falling back to
+`PERCEPTION_FACES_PATH`) and `BRAIN_ENROLMENT_STALE_S`, which already exist.
+No migration: `speaker_bindings.bound_by` has no CHECK.
+
+### The three-turn test, and proof it would have failed
+
+`test_three_turns_from_a_stranger_never_re_ask_after_the_wake` drives a real
+`Store`, a real `faces.json`, the real `enrol_face` tool, a real
+`ContextAssembler` over the repo's own `prompts/`, and the real `RunEngine`, so
+what it asserts on is **the text that reached the model**, not a render called
+by hand. The tally check runs per turn, immediately, so a regression fails on
+the turn that caused it.
+
+Checked by reverting, not asserted. With the old head restored in
+`render_room` and nothing else changed:
+
+```
+$ uv run pytest tests/rules/test_speaker_binder.py -q
+FAILED tests/rules/test_speaker_binder.py::test_an_unknown_is_a_person_not_yet_introduced_and_not_a_count
+FAILED tests/rules/test_speaker_binder.py::test_the_render_before_and_after_enrolment
+FAILED tests/rules/test_speaker_binder.py::test_a_name_on_a_row_nobody_has_seen_for_an_hour_names_nobody
+FAILED tests/rules/test_speaker_binder.py::test_the_head_never_tells_the_model_to_do_anything
+FAILED tests/rules/test_speaker_binder.py::test_three_turns_from_a_stranger_never_re_ask_after_the_wake
+
+$ uv run pytest tests/rules/test_speaker_binder.py::test_three_turns_from_a_stranger_never_re_ask_after_the_wake -q
+>       assert TALLY not in context, f"turn {turn} carried the unidentified count"
+E       AssertionError: turn 1 carried the unidentified count
+E         'unidentified' is contained here:
+E            known, 1 unidentified).
+E           - anon:p1 (person), seen 0 s ago
+E           speaker_0: hi there
+```
+
+That is the 02:37Z sentence, reproduced from the store on turn 1 and every turn
+after it. With the render restored the same test passes.
+
+### Commands and output
+
+```
+$ pgrep -a pytest                              # empty
+$ uv run ruff check .
+All checks passed!
+
+$ uv run pytest tests/rules/test_speaker_binder.py -q
+19 passed
+
+$ uv run pytest <every test file that names render_room, bind_speaker,
+    speaker_bindings, LiveBlockSource, ContextAssembler, room_now or RunEngine,
+    plus test_perception_persist.py and test_mind_presence_wakes.py>
+1794 passed, 4 skipped, 158 warnings in 35.63s
+
+$ uv run python -c "import brain.app"          # ok
+```
+
+`make test` was not run (concurrent suites deadlock); the 39 files above are
+every file in `tests/` that touches a changed surface, run as one sequential
+invocation.
+
+### Three golden assertions changed, each a real statement about the change
+
+* `tests/rules/test_context.py::test_room_block_renders_the_roster_from_state_and_entities`
+  — `"2 people" in summary` became the whole sentence,
+  `Seen 10 s ago. Ryan and one other are here.` That fixture is deliberately
+  short a name (`people=2`, `names=["Ryan"]`), and the second person renders as
+  "one other" and **not** "not yet introduced", which is reserved for `unknowns`.
+* `tests/rules/test_perception_room.py::test_the_brains_room_block_renders_our_row_and_our_entities`
+  — `"1 person" in text` became `"One person not yet introduced is here."`
+* `tests/rules/test_perception_room.py::test_the_section_nine_gaps_are_gaps_in_the_render_and_not_in_our_row`
+  — asserted the old head verbatim; now asserts the new one and that
+  `"unidentified"` does not appear at all.
+
+Nothing was worked around: each of the three pinned the sentence Part C.2 exists
+to change.
+
+### Not done here
+
+Part C only. No live run, no wakes, nothing touched session `reachy`, no restart
+— Part D.2 is Ryan's window to give. D.3's tick-cost pass is not in this scope.
+Nothing committed, nothing pushed; what is on disk is what the next restart
+loads.

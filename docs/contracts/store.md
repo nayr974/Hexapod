@@ -71,7 +71,7 @@ planned client.
 | `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms` (PCM sent, not wall clock), `chunks` | `sessions.db` messages |
 | `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
-| `speaker_bindings` | keyed | speaker id | `name`, `face_id`, `confidence`, `bound_by` | `chat.bind` state |
+| `speaker_bindings` | keyed | speaker id | `name`, `face_id` (perception's pid, task 32 Part C.1), `confidence`, `bound_by` (`robot` from `chat.bind`, `console`, `face` from the speaker binder; **no CHECK**, so a new value needs no migration) | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
 | `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route`, `rituals`, `episodic`, `people`, `intentions`, `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- the five before `console` from migration `0005`, `console` from `0006`, the next four from `0007`, the last ten from `0008`, see below), `json` | every JSONL ledger |
@@ -243,6 +243,25 @@ confirmed within the session". `expires_at` is `IDENTITY_LINGER_S` (600 s) out:
 past the room model's own linger the robot has stopped claiming the person is
 about, so a guess at their name has nothing left to attach to. A pending name
 renders in the `Room model` block as **"probably Ryan"** and nowhere else.
+
+**`speaker_bindings.face_id` has a writer.** Task 32 Part C.1. The column has
+existed since the schema was laid down and nobody wrote it: `chat.bind` (the
+Pi's ASD binder) and the console both write `name` only. When a voice turn
+arrives while **exactly one** attentive person is in frame -- read from
+`faces.json` under rules 12's 1.5 s window, by `enrol_face`'s own reader --
+`RunEngine.bind_speaker_to_face` writes that person's pid to `face_id` with
+`bound_by: "face"` and `confidence` = the unspent fraction of the 1.5 s window.
+When the tracker has already resolved that face to a name, `name` is written
+too and `label_for` reads it on the same turn's `user_message` frame; when it
+has not, **`name` is not written at all** -- not as the pid (which would put
+`p4f1a2` in front of a reader as a person's name) and not as NULL (which would
+erase a standing binding, `Store.set` writing every column it is given). With
+two or more faces in frame nothing is written: rules 12 binds direction of
+arrival to a face, `body-protocol-v1` carries no bearing on `chat.send`, and a
+guess there writes one person's name onto another person's voice in the table
+`mind/intentions.speaker_is_ryan` reads. That case is left unbound and recorded
+once per session in the `ledger` as `speaker_unbound`; a binding that is made
+is recorded as `speaker_bound`, both under source `gateway`.
 
 **`entities.label` is written only when there is a name.** Before task 32 Part B
 `perception/room.py` wrote `label: entity.identity` on every row it published,
