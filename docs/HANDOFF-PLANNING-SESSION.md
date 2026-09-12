@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 34 briefed (2026-09-12 22:20Z): the reverse channel, the Pi switch, one row per person, the speaker tag
+
+`docs/tasks/34-reverse-channel-and-the-speaker.md` (02fab9e): Part A
+the two routes the Pi derives from the faces URL (`object_bearing` by
+ref, `refresh_target`) served from the console API in the old
+service's exact shapes, so the switch silences nothing; Part B the Pi
+switch by results 33's procedure, delegated and announced, and the
+gaze gate as far as it can be measured, the plan's fallback standing;
+Part C one entity per person (the bank and label move to the named row
+on confirmation, a repair for `anon:450ed9` and `id:Ryan`), then the
+arrival-by-name check when Ryan next returns after ten minutes; Part D
+the speaker tag (gx10-2 reads how the STT exposes diarization; the
+gateway asks for it and carries it on the final frame into
+`turns.speaker`, the drive=1 NULL stop fixed, the binder then binds).
+gx10-1 takes it after task 33 Part E; gx10-2 has D.1.
+
 ## 22:07Z: perception is enabled under systemd (task 33 Part A complete)
 
 04fc13b. Gate (c): tick stopped and started with Ryan in frame and
