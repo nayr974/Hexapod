@@ -65,6 +65,8 @@ Read-only, proxied over the perception socket:
 | `GET /api/perception/gallery?person=` | enrolled face gallery thumbnails. **Still 503** after task 33 Part C: there is no face crop anywhere -- `face_prototypes.embedding` is a vector, the aligned tile lives for one tick, and no table has a column for an image. Persisting face images of the people in a home is a decision about a camera in a house, not a console view, and task 33 puts enrolment views beyond the person page in Phase 7. `GET /api/perception/person` carries "prototypes banked" as the bank's shape instead |
 | `POST /api/perception/enroll` | multipart image plus name; forwards to perception; returns the entity id. **Still 503** after task 33 Part C: Part C is read-only, the brain cannot call perception at all (the only socket runs the other way), and console enrolment is `entities.enrolled_by = 'console'`, which is Phase 7. The path that works is the conversation's (`enrolled_by = 'conversation'`, task 32 Part B) |
 | `GET /api/perception/faces.json` | *(task 31 Part B.5, added)* the faces document the robot's `WideFaceClient` polls at 4 Hz: `ts` (epoch seconds), `camera` (`new`\|`unchanged`\|`error`), `frame{w,h}` of the decoded frame, and `faces[{track_id, status, label, pid, attentive, bbox[x,y,w,h] px, landmarks 5x[x,y] px}]`. Those fields exactly, because the deployed client parses them; written by perception every tick and served verbatim. A document older than 1.5 s (the Pi's own staleness window) answers 503 rather than being served, so the client's snapshot ages and its callers fall back to on-robot detection. **Under the token rule like every other route**: this retires the `faces.json` grace path the old debug server carried "until its next deploy" |
+| `GET /api/perception/object_bearing?ref=` | *(task 34 Part A, added)* **the reverse channel's `[LOOK:<object>]` half.** `?ref=` is a class token (`shelf`, `water bottle` -> `water_bottle` -> `bottle`) or an entity key (`obj:shelf:156`); the answer is RRRobot's `resolve_object_bearing` shape plus the two fields its debug server added on the way out: `found`, `ambiguous`, `ref`, `class`, `azimuth_rad`, `elevation_rad`, `bearing_conf`, `n_matches`, `description`, `object_id`, `instance_id`, `last_bearing_age_s`, `yaw_deg`, `azimuth_deg`. **No `/attention` prefix**: the robot builds this address as `base + "/object_bearing"` (`rrrobot/tools/core_tools.py:273`) where it builds the next row's as `base + "/attention/refresh_target"`, and `docs/rules/perception.md` section 12 transcribes both with the prefix. Several instances of one class resolve to the most salient by `(bearing_conf, last_seen)` rather than to a refusal; `ambiguous` is informational and the robot still turns. No match is **200 with `found: false`**, not 404; a missing `?ref=` is **400 with `missing ?ref=<object>`**, the old service's words. Read-only over `entities` (kind `object`) and `state.room_now` |
+| `GET /api/perception/attention/refresh_target?long=` | *(task 34 Part A, added)* **the reverse channel's idle-glance half.** The most overdue off-camera entity to re-verify, else the coldest explore sector: `found`, `mode` (`reverify`\|`explore`), `staleness`, `presence_confident`, `kind`, `ref`, `azimuth_rad`, `elevation_rad`, `last_seen_age_s`, `horizon_s`, `yaw_deg`, `azimuth_deg`, plus `object_id`/`instance_id`/`description` on an object, `identity`/`key`/`pid`/`attentive` on a person, and `last_swept_age_s` on a sector. Staleness is `last_seen_age / horizon` with the horizon **30 s for a person and 120 s for an object** (`room_model.py:90-91`), so a person goes overdue four times sooner; an entity inside the 4 s in-view grace is skipped, being on camera already. `long=1` drops the **60 deg** fast-return envelope and widens the `yaw_deg` clamp to the explore fan's **120 deg**; the robot omits the parameter entirely when it is not long, so absent means short. `1`/`true`/`yes` are all accepted, as the old service accepted them. Twelve explore buckets across +-120 deg. Always `found: true` -- there is always a sector to fall back on |
 
 ## Event stream
 
@@ -309,6 +311,62 @@ imagined.
 
 Each response carries a **`missing`** list, task 23's rule unchanged: a view
 that loses one source shows the others and says so.
+
+### Differences recorded by task 34 Part A (the reverse channel)
+
+1. **`/object_bearing` has no `/attention` prefix; `/attention/refresh_target`
+   does.** `docs/rules/perception.md` section 12's "Reverse channel" row writes
+   `GET /attention/object_bearing?ref=` and `/attention/refresh_target?long=`,
+   citing `debug_http.py:447-480`. That file dispatches `elif path ==
+   "/object_bearing"` at line 170 and `elif path == "/attention/refresh_target"`
+   at line 172, and the deployed Pi builds the two addresses the same asymmetric
+   way (`core_tools.py:273`, `audio_coordinator.py:627`, read read-only over
+   ssh). The rules file is a transcription and it is wrong here. Both addresses
+   are the faces document's own parent plus a literal, which for us makes them
+   `/api/perception/object_bearing` and
+   `/api/perception/attention/refresh_target`.
+2. **`bearing_conf` is persistence, not the detection score.** RRRobot's
+   `ObjectEntity.bearing_conf` was the YOLO score at the tick the bearing was
+   stored. `brain/store/acl.py`'s `PERCEPTION` grant admits no score column, so
+   `perception/objects.py:433` writes `confidence = persistence` (rules 13) and
+   the score reaches neither `entities` nor the `object.enter` ledger row. Both
+   are 0..1 and both mean "how far do I trust this row", so the robot's 0.25
+   floor (`_OBJECT_LOOK_MIN_CONF`) still does its job -- but it is now a floor on
+   how recently and steadily the object was seen rather than on how sure the
+   detector was.
+3. **`elevation_rad` and `description` are always null.** `objects.py:435`
+   writes `yaw` and nothing else -- there is no pitch anywhere in the store --
+   and the VLM characterisation pass that filled RRRobot's `description` is not
+   in this stack. Both fields are served rather than dropped, for `faces.json`'s
+   reason: a field the document has always carried is not ours to retire inside
+   a compatibility shim.
+4. **The explore sweep is stamped by what was seen, not by where the head
+   pointed.** RRRobot stamped `_explore_swept[bucket]` from `set_camera_pose`
+   (`room_model.py:1248-1251`). Body protocol v1 carries no gaze or head-pose
+   frame (rules 12), so the brain never learns where the head is; a bucket
+   counts as swept here when perception last *saw* something inside it, and a
+   bucket nothing has been seen in is "never swept" -- the state RRRobot's `0.0`
+   stamp put an unswept bucket in. Every bearing in this store is measured off
+   the optical axis of a 98 deg camera, so nothing is ever seen beyond +-49 deg
+   and the buckets past that stay permanently cold. Phase 5's pushed gaze frame
+   is what closes this.
+5. **`refresh_target` prefers the most overdue, not the freshest, and never
+   reads `attentive`.** Task 34's brief says "preferring an attentive person,
+   then the freshest object". The service ranks by `last_seen_age / horizon`
+   descending -- a *fresh* object is the one that least needs re-looking at --
+   and a person outranks an object because the horizons are 30 s against 120 s,
+   with `kind_rank` breaking only an exact tie. `attentive` is carried on a
+   person candidate because `room_now.roster[]` has it, and nothing orders on
+   it.
+6. **`object_bearing` accepts an entity key as well as a class.** RRRobot
+   matched `class_label` alone. The brief asks for "by label or id"; the key is
+   additive and cannot collide, because the robot's `[LOOK:(\w+)]` capture can
+   only ever send a single class token.
+7. **`?long=` is parsed leniently, not by `_flag`.** This API's `_flag` is a
+   strict two-value parser that answers 422 to anything but `0`/`1`. The old
+   service accepted `1`, `true` and `yes` case-insensitively
+   (`debug_http.py:469`), and the consumer is a robot with `except Exception ->
+   None` for an error path, so the lenient parse is the compatible one.
 
 ### Differences recorded by task 33 Part C
 

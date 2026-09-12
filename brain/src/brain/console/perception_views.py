@@ -70,6 +70,8 @@ from __future__ import annotations
 import datetime as _dt
 import logging
 import math
+import os
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -795,16 +797,454 @@ def faults(store: Any, *, now: float | None = None,
     }
 
 
+# ==========================================================================
+# 4. The reverse channel (task 34 Part A)
+# ==========================================================================
+#
+# THE TWO ROUTES THE PI DERIVES FROM THE FACES URL, AND WHY THEY ARE NOT
+# SYMMETRICAL.
+#
+# The robot builds both addresses by stripping a trailing `/faces.json` from
+# `FACE_WIDE_SERVICE_URL` and appending a literal:
+#
+#   core_tools.py:269-274        base + "/object_bearing"          ?ref=
+#   audio_coordinator.py:622-628 base + "/attention/refresh_target" ?long=1
+#
+# **Only the second carries the `/attention` prefix.** `docs/rules/perception.md`
+# section 12's "Reverse channel" row writes `GET /attention/object_bearing?ref=`
+# for both, and the debug server it cites dispatches `elif path ==
+# "/object_bearing"` at `debug_http.py:170`. The rules file is a transcription
+# and it is wrong here; the two literals above were read off the deployed Pi
+# (`/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/`, read-only over
+# ssh) and off `~/Repos/RRRobot`, which agree line for line. Serving
+# `/attention/object_bearing` would have answered 404 on every `[LOOK:<object>]`
+# the robot ever makes, into `logger.debug` on a box that writes no log.
+#
+# Both hang off the faces document's own parent, which for us is
+# `/api/perception/`, so the deployed pair of URLs is:
+#
+#   GET /api/perception/object_bearing?ref=<label|key>
+#   GET /api/perception/attention/refresh_target?long=<0|1>
+#
+# --------------------------------------------------------------------------
+# WHAT THE PI ACTUALLY READS, WHICH IS LESS THAN WHAT IS SERVED
+# --------------------------------------------------------------------------
+#
+# `_try_object_look` (core_tools.py:292-315) reads `found`, `bearing_conf`,
+# `yaw_deg`, `n_matches`, `ambiguous`, `azimuth_deg` -- and refuses the turn
+# when `yaw_deg is None or bearing_conf < 0.25` (`_OBJECT_LOOK_MIN_CONF`).
+# `_idle_refresh_loop` (audio_coordinator.py:674-684) reads `found`, `yaw_deg`,
+# `presence_confident`, `mode`, `ref`. Everything else in either document is
+# diagnostic. The full shapes are served anyway, for `faces.json`'s reason: a
+# field the document has always carried is not ours to retire inside a
+# compatibility shim.
+#
+# --------------------------------------------------------------------------
+# THE THREE QUANTITIES THE OLD SERVICE HAD AND THIS STORE DOES NOT
+# --------------------------------------------------------------------------
+#
+# 1. **`bearing_conf` is persistence here, not the detection score.** RRRobot's
+#    `ObjectEntity.bearing_conf` was the YOLO score at the tick the bearing was
+#    stored. `brain/store/acl.py`'s `PERCEPTION` grant admits no score column,
+#    so `perception/objects.py:433` writes `confidence = persistence` (rules 13)
+#    and the score reaches neither `entities` nor the `object.enter` ledger row
+#    (`objects.py:278-282` carries `persistence` too). Both are 0..1 and both
+#    mean "how much do I trust this row", so the Pi's 0.25 floor still does its
+#    job -- but it is now a floor on *how recently and steadily this was seen*
+#    rather than on *how sure the detector was*. Live persistence is preferred
+#    over the stored column when `room_now` still admits the object, which is
+#    what `room()` already does for the same field.
+# 2. **`elevation_rad` is always null.** `objects.py:435` writes `yaw` and
+#    nothing else; `x`/`y`/`z` are never written (`IDENTITY_TF`). There is no
+#    pitch anywhere in the store to serve.
+# 3. **`description` is always null.** RRRobot filled it from a VLM
+#    characterisation pass that this stack does not run.
+#
+# --------------------------------------------------------------------------
+# THE EXPLORE SWEEP, WHICH HAD NO SOURCE AND NOW HAS ONE
+# --------------------------------------------------------------------------
+#
+# RRRobot stamped `_explore_swept[bucket] = now` from `set_camera_pose`
+# (`room_model.py:1248-1251`) -- the head's own commanded yaw. **We do not have
+# that.** Body protocol v1 carries no gaze or head-pose frame (rules 12; and
+# `room.py:617-637` on why `room_now.gaze` is empty), so the brain never learns
+# where the head is pointing. The stand-in is the only sweep evidence the store
+# holds: a bucket was last covered when perception last *saw* something whose
+# bearing falls inside it. A bucket nothing has ever been seen in is "never
+# swept", which is exactly the state RRRobot's `0.0` stamp put an unswept
+# bucket in, and it wins `min()` the same way.
+#
+# The consequence is real and is not hidden: every bearing in this store is
+# measured off the optical axis of a camera with a 98 deg HFOV
+# (`detect_objects`/`pixel_scale`), so nothing is ever seen outside +-49 deg,
+# so the buckets beyond that are permanently cold and explore will keep
+# choosing the outermost reachable one. Under `long=0` the +-60 deg envelope
+# leaves buckets 2..9 reachable and 2 and 9 (centres -70/+70 deg... see
+# `_explore_bucket_centre`) are filtered out; under `long=1` the whole +-120 deg
+# fan is reachable and the two end buckets will win until a head-pose frame
+# exists. Phase 5's pushed gaze frame is what closes this.
+
+#: RRRobot `room_model.py:95`: the fast-return glance envelope in degrees.
+#: `debug_http.py:470` applies it as `yaw_max_rad` only when `long` is falsy;
+#: `long=1` passes `None` and widens the clamp to `EXPLORE_RANGE_DEG`.
+REFRESH_YAW_MAX_DEG = 60.0
+
+#: RRRobot `room_model.py:98-99`: twelve buckets across +-120 deg of reach.
+N_EXPLORE_BUCKETS = 12
+EXPLORE_RANGE_DEG = 120.0
+EXPLORE_RANGE_RAD = math.radians(EXPLORE_RANGE_DEG)
+
+#: RRRobot `room_model.py:90-91`. Staleness is normalised by these, which is
+#: what makes a person outrank an object long before a tie is reached: a person
+#: is overdue at 30 s, an object at 120 s.
+REVERIFY_HORIZON_OBJECT_S = 120.0
+REVERIFY_HORIZON_PERSON_S = 30.0
+
+#: RRRobot `room_model.py:93`: `presence_confident` is "any tracked person at
+#: or above this persistence", the Phase-D voice gate's input.
+PRESENCE_CONFIDENT_TH = 0.67
+
+#: RRRobot `room_model.resolve_object_bearing`'s default (`room_model.py:1412`),
+#: ~25 deg: another instance of the class pointing further away than this makes
+#: the answer `ambiguous`. Informational -- the Pi still turns to `best`.
+AMBIGUITY_TOL_RAD = 0.44
+
+#: `perception/persistence.py:164`. RRRobot's `_in_view_grace_s`: an entity seen
+#: this recently is still on camera and is not a glance target.
+IN_VIEW_GRACE_S = 4.0
+
+#: RRRobot `spatial.py:60`, `COMMANDED_YAW_SIGN = _sign_env(
+#: "PRESENCE_COMMANDED_YAW_SIGN", -1.0)`. `command_yaw_deg` (`spatial.py:150`)
+#: is `COMMANDED_YAW_SIGN * degrees(wrap_pi(azimuth))`, and the Pi feeds the
+#: result straight into `look_yaw_with_hold` / `enter_refresh` without touching
+#: the sign. **Nothing in `~/Repos/RRRobot` sets that variable**, so -1.0 is the
+#: value the deployed service used. It is a calibration constant, not a
+#: derivation -- if the head turns the wrong way, this is the one number to
+#: flip, and `PERCEPTION_COMMANDED_YAW_SIGN` flips it without a code change.
+COMMANDED_YAW_SIGN = -1.0 if str(
+    os.environ.get("PERCEPTION_COMMANDED_YAW_SIGN", "-1")).strip().startswith("-") else 1.0
+
+#: RRRobot's `_normalize_class` (`room_model.py:343`) and our carry of it
+#: (`perception/detect_objects.py:105`, `ALIASES`). Reimplemented rather than
+#: imported: the brain does not import `perception` anywhere and this module is
+#: not the place to start. RRRobot's regex form is used because the query comes
+#: from the robot's `[LOOK:(\w+)]` capture, which may carry underscores.
+OBJECT_CLASS_ALIASES = {"laptop": "screen", "monitor": "screen",
+                        "water_bottle": "bottle"}
+_NORMALISE_RE = re.compile(r"[^a-z0-9]+")
+
+#: `perception/room.py:172`. "the bearing in the identity TF" -- the brief's
+#: words for the frame every bearing in this store is measured in.
+IDENTITY_TF = "head_camera"
+
+
+def _normalise_ref(ref: str) -> str:
+    base = _NORMALISE_RE.sub("_", str(ref).strip().lower()).strip("_")
+    return OBJECT_CLASS_ALIASES.get(base, base)
+
+
+def _command_yaw_deg(azimuth_rad: float) -> float:
+    """RRRobot `spatial.command_yaw_deg`, with its `wrap_pi`."""
+    wrapped = (float(azimuth_rad) + math.pi) % (2.0 * math.pi) - math.pi
+    if wrapped <= -math.pi:
+        wrapped += 2.0 * math.pi
+    return COMMANDED_YAW_SIGN * math.degrees(wrapped)
+
+
+def _explore_bucket_for(azimuth_rad: float) -> int | None:
+    """RRRobot `room_model._explore_bucket_for`, verbatim."""
+    if abs(azimuth_rad) > EXPLORE_RANGE_RAD:
+        return None
+    frac = (azimuth_rad + EXPLORE_RANGE_RAD) / (2.0 * EXPLORE_RANGE_RAD)
+    return min(N_EXPLORE_BUCKETS - 1, max(0, int(frac * N_EXPLORE_BUCKETS)))
+
+
+def _explore_bucket_centre(index: int) -> float:
+    """RRRobot `room_model._explore_bucket_center`, verbatim."""
+    return -EXPLORE_RANGE_RAD + (index + 0.5) * (2.0 * EXPLORE_RANGE_RAD
+                                                 / N_EXPLORE_BUCKETS)
+
+
+def _bearing_of(row: Mapping[str, Any], live: Mapping[str, Any]) -> float | None:
+    """The live bearing when the snapshot still carries one, else the column.
+
+    `room()`'s rule, unchanged: `room_now` holds what the model decided this
+    tick and `entities.yaw` holds what was last durable.
+    """
+    for value in (live.get("bearing_rad"), row.get("yaw")):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            continue
+        return float(value)
+    return None
+
+
+def _instance_of(key: Any) -> str | None:
+    """`obj:<label>:<n>` -> `<n>` (`perception/objects.py:229`, `_mint`)."""
+    if not isinstance(key, str):
+        return None
+    tail = key.rsplit(":", 1)[-1]
+    return tail if tail and tail != key else None
+
+
+def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
+                     missing: list[str], *, now: float,
+                     limit: int = OBJECT_CAP) -> list[dict[str, Any]]:
+    """Every object row that carries a bearing, with the live half folded in.
+
+    RRRobot filtered on `o.admitted and o.azimuth_rad is not None`, where
+    `admitted` was the live model's word. Here `entities` IS the admitted set --
+    `ObjectsStage.entity_rows` writes "one row per ADMITTED object" and never
+    deletes -- so the durable table is the candidate list and `admitted` becomes
+    a per-row flag saying whether the current tick still holds it, exactly as
+    `room()` reports it.
+    """
+    live = {o.get("key"): o for o in ((snapshot or {}).get("objects") or [])
+            if isinstance(o, Mapping)}
+    out: list[dict[str, Any]] = []
+    for row in _rows(store, "entities", missing, where={"kind": "object"},
+                     order="last_seen desc", limit=limit):
+        key = row.get("key")
+        entry = live.get(key) or {}
+        bearing = _bearing_of(row, entry)
+        if bearing is None:
+            continue
+        confidence = entry.get("confidence") if entry else row.get("confidence")
+        label = row.get("label") or entry.get("label")
+        out.append({
+            "key": key,
+            "label": label,
+            "class": _normalise_ref(label) if isinstance(label, str) else None,
+            "azimuth_rad": bearing,
+            "confidence": (float(confidence)
+                           if isinstance(confidence, (int, float))
+                           and not isinstance(confidence, bool) else 0.0),
+            "last_seen": row.get("last_seen"),
+            "age_s": _age_s(row.get("last_seen"), now),
+            "admitted": key in live,
+        })
+    return out
+
+
+# ------------------------------------------------- 4.1 [LOOK:<object>]
+
+
+def object_bearing(store: Any, ref: str, *, now: float | None = None,
+                   ambiguity_tol_rad: float = AMBIGUITY_TOL_RAD,
+                   object_limit: int = OBJECT_CAP) -> dict[str, Any]:
+    """One egocentric bearing for `[LOOK:<ref>]`, in RRRobot's shape.
+
+    `room_model.resolve_object_bearing` (`room_model.py:1411-1452`) plus the two
+    fields `debug_http._send_object_bearing` (`debug_http.py:446-462`) adds on
+    the way out, `yaw_deg` and `azimuth_deg`. Ranked `(confidence, last_seen)`
+    descending -- RRRobot's `(bearing_conf, last_bearing_ts)` -- so several
+    instances of one class resolve to the most salient rather than to a refusal.
+
+    `ambiguous` is informational and never a refusal: the Pi turns to `best`
+    regardless and gates only on `bearing_conf` (`core_tools.py:302-306`).
+
+    The brief asks for "by label or id" where RRRobot matched the class alone.
+    The entity key is accepted as well as the class, which is additive -- the
+    robot's `[LOOK:(\w+)]` capture can only ever send a class token, and an
+    `obj:shelf:156` key cannot collide with one.
+    """
+    at = _now() if now is None else float(now)
+    missing: list[str] = []
+    token = str(ref or "").strip()
+    normalised = _normalise_ref(token)
+
+    snapshot = _state(store, ROOM_STATE_KEY, missing)
+    located = _located_objects(store, snapshot, missing, now=at, limit=object_limit)
+    matches = [o for o in located
+               if (normalised and o["class"] == normalised) or o["key"] == token]
+
+    if not matches:
+        return {"found": False, "ref": token, "class": normalised,
+                "reason": "no located object of that class",
+                "frame": IDENTITY_TF, "missing": missing}
+
+    matches.sort(key=lambda o: (o["confidence"], _epoch(o["last_seen"]) or 0.0),
+                 reverse=True)
+    best = matches[0]
+    ambiguous = any(
+        abs((o["azimuth_rad"] - best["azimuth_rad"] + math.pi) % (2.0 * math.pi)
+            - math.pi) > ambiguity_tol_rad
+        for o in matches[1:])
+
+    return {
+        "found": True,
+        "ambiguous": ambiguous,
+        "ref": token,
+        "class": normalised,
+        "azimuth_rad": best["azimuth_rad"],
+        "elevation_rad": None,
+        "bearing_conf": round(best["confidence"], 3),
+        "n_matches": len(matches),
+        "description": None,
+        "object_id": best["key"],
+        "instance_id": _instance_of(best["key"]),
+        "last_bearing_age_s": best["age_s"],
+        "yaw_deg": round(_command_yaw_deg(best["azimuth_rad"]), 1),
+        "azimuth_deg": round(math.degrees(best["azimuth_rad"]), 1),
+        "admitted": best["admitted"],
+        "frame": IDENTITY_TF,
+        "missing": missing,
+    }
+
+
+# --------------------------------------------------- 4.2 the idle glance
+
+
+def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
+                   people_limit: int = PEOPLE_CAP,
+                   object_limit: int = OBJECT_CAP) -> dict[str, Any]:
+    """What to glance at to keep the world model fresh, in RRRobot's shape.
+
+    `room_model.refresh_target` (`room_model.py:1461-1517`) plus
+    `debug_http._send_refresh_target`'s (`debug_http.py:464-481`) `yaw_deg`
+    clamp and `azimuth_deg`.
+
+    **The order is not the one the brief describes.** The brief (task 34 Part A,
+    and the parent's restatement) says "preferring an attentive person, then the
+    freshest object, then an explore bucket". The service does none of those
+    three things:
+
+    * the pick is the **most overdue** entity, by `age / horizon`, not the
+      freshest -- a *fresh* object is the one that least needs re-looking at;
+    * `attentive` is never read by `refresh_target`, on either side of it.
+      A person outranks an object because `REVERIFY_HORIZON_PERSON_S` is 30 s
+      against 120 s, so a person goes overdue four times sooner; `kind_rank`
+      breaks an exact staleness tie in a person's favour and that is the whole
+      of the preference;
+    * an entity still inside `IN_VIEW_GRACE_S` is skipped entirely -- the target
+      is an **off-camera** thing to go and re-verify, not the thing in frame.
+
+    `attentive` is carried on a person candidate anyway (the store has it, on
+    `room_now.roster[]`) so a future consumer can see it, but nothing here
+    orders on it. Changing the order to the brief's would change where the head
+    goes; recording the difference is the smaller error.
+    """
+    at = _now() if now is None else float(now)
+    missing: list[str] = []
+    long_ = bool(long_)
+    yaw_max_rad = None if long_ else math.radians(REFRESH_YAW_MAX_DEG)
+    cap_deg = EXPLORE_RANGE_DEG if long_ else REFRESH_YAW_MAX_DEG
+
+    snapshot = _state(store, ROOM_STATE_KEY, missing)
+    roster = {r.get("key"): r for r in ((snapshot or {}).get("roster") or [])
+              if isinstance(r, Mapping)}
+
+    # (staleness, kind_rank, candidate) -- RRRobot's tuple, object 0, person 1.
+    cands: list[tuple[float, int, dict[str, Any]]] = []
+    swept: list[float] = [0.0] * N_EXPLORE_BUCKETS
+
+    def _sweep(azimuth_rad: float, seen_at: float | None) -> None:
+        """No head pose exists (see the section header): a bucket counts as
+        swept when perception last saw something inside it."""
+        if seen_at is None:
+            return
+        bucket = _explore_bucket_for(azimuth_rad)
+        if bucket is not None and seen_at > swept[bucket]:
+            swept[bucket] = seen_at
+
+    for obj in _located_objects(store, snapshot, missing, now=at, limit=object_limit):
+        age = obj["age_s"]
+        _sweep(obj["azimuth_rad"], _epoch(obj["last_seen"]))
+        if age is None or age <= IN_VIEW_GRACE_S:
+            continue
+        if yaw_max_rad is not None and abs(obj["azimuth_rad"]) > yaw_max_rad:
+            continue
+        cands.append((age / REVERIFY_HORIZON_OBJECT_S, 0, {
+            "kind": "object", "ref": obj["label"], "azimuth_rad": obj["azimuth_rad"],
+            "elevation_rad": None, "last_seen_age_s": age,
+            "horizon_s": REVERIFY_HORIZON_OBJECT_S, "object_id": obj["key"],
+            "instance_id": _instance_of(obj["key"]), "description": None,
+            "admitted": obj["admitted"]}))
+
+    # RRRobot's `_presence_confident_locked` (`room_model.py:1454-1459`) scans
+    # the LIVE people model, so this scans the roster and not the durable
+    # table: a person with no `entities` row yet still counts, and a row for
+    # somebody who left does not.
+    confident = any(
+        isinstance(r.get("persistence"), (int, float))
+        and not isinstance(r.get("persistence"), bool)
+        and float(r["persistence"]) >= PRESENCE_CONFIDENT_TH
+        for r in roster.values())
+
+    person_rows = _rows(store, "entities", missing, where={"kind": "person"},
+                        order="last_seen desc", limit=people_limit)
+    seen_keys = {r.get("key") for r in person_rows}
+    for row in person_rows + [dict(r) for k, r in roster.items() if k not in seen_keys]:
+        key = row.get("key")
+        entry = roster.get(key) or {}
+        azimuth = _bearing_of(row, entry)
+        if azimuth is None:
+            continue
+        last_seen = entry.get("last_seen") or row.get("last_seen")
+        age = (entry.get("last_seen_age_s") if isinstance(entry.get("last_seen_age_s"),
+                                                          (int, float))
+               else _age_s(last_seen, at))
+        _sweep(azimuth, _epoch(last_seen))
+        if age is None or age <= IN_VIEW_GRACE_S:
+            continue
+        if yaw_max_rad is not None and abs(azimuth) > yaw_max_rad:
+            continue
+        cands.append((float(age) / REVERIFY_HORIZON_PERSON_S, 1, {
+            "kind": "person", "ref": row.get("label") or entry.get("identity") or key,
+            "azimuth_rad": azimuth, "elevation_rad": None,
+            "last_seen_age_s": round(float(age), 3),
+            "horizon_s": REVERIFY_HORIZON_PERSON_S,
+            "identity": row.get("label") or entry.get("identity"),
+            "key": key, "pid": _pid_of(key, row) or entry.get("pid"),
+            "attentive": bool(entry["attentive"]) if "attentive" in entry else None}))
+
+    overdue = max(cands, key=lambda c: (c[0], c[1])) if cands else None
+    if overdue is not None and overdue[0] >= 1.0:
+        answer = {"found": True, "mode": "reverify", "staleness": round(overdue[0], 2),
+                  "presence_confident": confident, **overdue[2]}
+    else:
+        reachable = [i for i in range(N_EXPLORE_BUCKETS)
+                     if yaw_max_rad is None
+                     or abs(_explore_bucket_centre(i)) <= yaw_max_rad]
+        index = min(reachable, key=lambda i: swept[i]) if reachable else 0
+        answer = {"found": True, "mode": "explore", "kind": "sector",
+                  "ref": f"sector{index}", "azimuth_rad": _explore_bucket_centre(index),
+                  "presence_confident": confident,
+                  "last_swept_age_s": (round(at - swept[index], 1)
+                                       if swept[index] else None)}
+
+    yaw = _command_yaw_deg(answer["azimuth_rad"])
+    answer["yaw_deg"] = round(max(-cap_deg, min(cap_deg, yaw)), 1)
+    answer["azimuth_deg"] = round(math.degrees(answer["azimuth_rad"]), 1)
+    answer["long"] = long_
+    answer["yaw_envelope_deg"] = cap_deg
+    answer["frame"] = IDENTITY_TF
+    answer["missing"] = missing
+    return answer
+
+
 __all__ = [
+    "AMBIGUITY_TOL_RAD",
     "BANK_SLOTS",
+    "COMMANDED_YAW_SIGN",
     "DEFAULT_HOURS",
+    "EXPLORE_RANGE_DEG",
+    "EXPLORE_RANGE_RAD",
     "FAULT_STATES",
+    "IDENTITY_TF",
+    "IN_VIEW_GRACE_S",
     "MAX_HOURS",
+    "N_EXPLORE_BUCKETS",
+    "PRESENCE_CONFIDENT_TH",
     "PROTOTYPE_FIELDS",
+    "REFRESH_YAW_MAX_DEG",
+    "REVERIFY_HORIZON_OBJECT_S",
+    "REVERIFY_HORIZON_PERSON_S",
     "UNINTRODUCED",
     "WAKE_SOURCES",
     "faults",
+    "object_bearing",
     "people",
     "person",
+    "refresh_target",
     "room",
 ]

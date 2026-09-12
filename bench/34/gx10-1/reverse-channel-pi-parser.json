@@ -1,0 +1,165 @@
+{
+  "cells": {
+    "1_object_bearing_fetch": {
+      "document": {
+        "admitted": true,
+        "ambiguous": false,
+        "azimuth_deg": -37.8,
+        "azimuth_rad": -0.6596,
+        "bearing_conf": 0.99,
+        "class": "shelf",
+        "description": null,
+        "elevation_rad": null,
+        "found": true,
+        "frame": "head_camera",
+        "instance_id": "156",
+        "last_bearing_age_s": 3576.899,
+        "missing": [],
+        "n_matches": 1,
+        "object_id": "obj:shelf:156",
+        "ref": "shelf",
+        "yaw_deg": 37.8
+      },
+      "how": "rrrobot.tools.core_tools._fetch_object_bearing, verbatim",
+      "ref": "shelf"
+    },
+    "2_try_object_look": {
+      "obj:desk:9": {
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 32.7
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -32.7,
+          "look_at": "obj:desk:9",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 32.7
+        }
+      },
+      "shelf": {
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 37.8
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -37.8,
+          "look_at": "shelf",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 37.8
+        }
+      },
+      "unicorn": {
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null
+      },
+      "water bottle": {
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 43.3
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -43.3,
+          "look_at": "water bottle",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 43.3
+        }
+      }
+    },
+    "3_refresh_target": {
+      "long": {
+        "document": {
+          "attentive": null,
+          "azimuth_deg": -20.0,
+          "azimuth_rad": -0.3493,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "horizon_s": 30.0,
+          "identity": "Ryan",
+          "key": "anon:450ed9",
+          "kind": "person",
+          "last_seen_age_s": 3576.934,
+          "long": true,
+          "missing": [],
+          "mode": "reverify",
+          "pid": "450ed9",
+          "presence_confident": true,
+          "ref": "Ryan",
+          "staleness": 119.23,
+          "yaw_deg": 20.0,
+          "yaw_envelope_deg": 120.0
+        },
+        "how": "AudioCoordinator._fetch_refresh_target, ast-cut, verbatim",
+        "log_line": "idle worldview-refresh glance -> reverify:Ryan yaw=+20",
+        "the_loop_would_glance": true,
+        "world_presence_confident": true,
+        "yaw_rad_commanded": 0.3490658503988659
+      },
+      "short": {
+        "document": {
+          "attentive": null,
+          "azimuth_deg": -20.0,
+          "azimuth_rad": -0.3493,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "horizon_s": 30.0,
+          "identity": "Ryan",
+          "key": "anon:450ed9",
+          "kind": "person",
+          "last_seen_age_s": 3576.929,
+          "long": false,
+          "missing": [],
+          "mode": "reverify",
+          "pid": "450ed9",
+          "presence_confident": true,
+          "ref": "Ryan",
+          "staleness": 119.23,
+          "yaw_deg": 20.0,
+          "yaw_envelope_deg": 60.0
+        },
+        "how": "AudioCoordinator._fetch_refresh_target, ast-cut, verbatim",
+        "log_line": "idle worldview-refresh glance -> reverify:Ryan yaw=+20",
+        "the_loop_would_glance": true,
+        "world_presence_confident": true,
+        "yaw_rad_commanded": 0.3490658503988659
+      }
+    },
+    "4_the_rules_files_path": {
+      "note": "docs/rules/perception.md section 12 writes this path for a route debug_http.py:170 dispatches as /object_bearing",
+      "status": 404,
+      "url_path": "/api/perception/attention/object_bearing"
+    }
+  },
+  "faces_url_given_to_the_pi": "http://127.0.0.1:52571/api/perception/faces.json",
+  "object_look_min_conf": 0.25,
+  "pi_source": {
+    "audio_coordinator.py": {
+      "loaded": "ast cut of AudioCoordinator._fetch_refresh_target, lines 616-633",
+      "sha256": "39b3f0ecc2b16d7d9f37e6f0ecd5b84776488b44a823c65df250f6c11bbcb46e"
+    },
+    "core_tools.py": {
+      "loaded": "whole module, spec_from_file_location",
+      "sha256": "ea4e2c36459928d449f748aba3d084ef852cf16c4fdc1f71d5265df53fce3774"
+    }
+  },
+  "what": "the deployed Pi's own reverse-channel clients, against ours"
+}

@@ -75,6 +75,11 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("GET", "/api/perception/gallery"),
     ("POST", "/api/perception/enroll"),
     ("GET", "/api/perception/faces.json"),  # task 31 Part B.5
+    # Task 34 Part A: the reverse channel. The prefix asymmetry is the Pi's,
+    # not a typo -- `core_tools.py:273` builds `base + "/object_bearing"` and
+    # `audio_coordinator.py:627` builds `base + "/attention/refresh_target"`.
+    ("GET", "/api/perception/object_bearing"),
+    ("GET", "/api/perception/attention/refresh_target"),
     # Task 33 Part C: the perception views. `room` and `frame` above are the
     # same two paths task 13 declared and left as 503 stubs; these two are new.
     ("GET", "/api/perception/person"),

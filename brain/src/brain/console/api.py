@@ -1258,12 +1258,16 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """`faces.json`, verbatim, with the token. See `FACES_STALE_S` above.
 
         The path ends in `faces.json` on purpose and not for decoration: the
-        robot's `audio_coordinator` derives the base of the two `/attention/*`
-        routes by stripping a trailing `/faces.json` from
-        `FACE_WIDE_SERVICE_URL`. We do not serve those two (the reverse channel
-        is out of this slice's scope and its consumer fails quiet), and a URL
-        that does not end this way would have made them resolve against
-        something else instead of 404ing cleanly.
+        robot derives the reverse channel's two addresses by stripping a
+        trailing `/faces.json` from `FACE_WIDE_SERVICE_URL`. **Task 34 Part A
+        serves both**, immediately below, so the base this path leaves behind
+        (`/api/perception`) is now a real prefix and not a 404.
+
+        Task 31 B.5's note here called them "the two `/attention/*` routes",
+        after `docs/rules/perception.md` section 12. Only one of them is under
+        `/attention`; the Pi's own source says `base + "/object_bearing"` and
+        `base + "/attention/refresh_target"`. See `perception_views.py`'s
+        section 4 header.
 
         `Cache-Control: no-store` because this document is only ever correct
         for about 125 ms and there is an `httpx` client, a Wi-Fi link and a
@@ -1275,6 +1279,62 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             document,
             headers={"Cache-Control": "no-store", "X-Faces-Age-S": f"{age:.3f}"},
         )
+
+    # ------------------------------------------------- the reverse channel
+
+    @router.get("/perception/object_bearing",
+                summary="one bearing for [LOOK:<object>] (task 34 Part A)")
+    async def perception_object_bearing(request: Request) -> dict[str, Any]:
+        """`?ref=<label|key>` -> one trusted bearing the robot can turn to.
+
+        **The path has no `/attention` prefix and that is not a typo.** The Pi
+        builds this address as `base + "/object_bearing"`
+        (`rrrobot/tools/core_tools.py:273`, read off the deployed venv) while it
+        builds the idle glance's as `base + "/attention/refresh_target"`
+        (`rrrobot/audio_coordinator.py:627`). The old debug server dispatched
+        them the same asymmetric way (`debug_http.py:170-173`).
+        `docs/rules/perception.md` section 12 writes `/attention/object_bearing`
+        for both and is wrong; serving that would have 404ed every
+        `[LOOK:<object>]` into a `logger.debug` on a box that writes no log.
+
+        A missing `?ref=` is **400 with the old service's own words**
+        (`debug_http.py:453-456`), not this API's 422, because the consumer of
+        that answer is a robot whose error path is `except Exception -> None`
+        and the shape it was written against is the one worth keeping.
+
+        Not found is **200 with `found: false`**, not 404: "there is no located
+        object of that class" is an answer to the question, and
+        `_try_object_look` reads `found` and falls through to the person-look
+        path on it (`core_tools.py:300-301`).
+        """
+        api.authorize(request)
+        ref = request.query_params.get("ref")
+        if not (ref or "").strip():
+            raise ConsoleError(400, "missing ?ref=<object>", None)
+        return perception_views.object_bearing(api.store, ref)
+
+    @router.get("/perception/attention/refresh_target",
+                summary="the idle worldview glance (task 34 Part A)")
+    async def perception_refresh_target(request: Request) -> dict[str, Any]:
+        """`?long=<0|1>` -> what to glance at to keep the world model fresh.
+
+        `long=1` is the robot's IDLE-LONG: it drops the 60 deg fast-return
+        envelope and widens the `yaw_deg` clamp to the explore fan's 120 deg
+        (`debug_http.py:470-478`). The Pi **omits the parameter entirely** when
+        it is not long -- `params=({"long": "1"} if long_ else None)`,
+        `audio_coordinator.py:628` -- so absent must mean short, and it does.
+
+        Anything the old service accepted is accepted: `1`, `true`, `yes`,
+        case-insensitively (`debug_http.py:469`). This route does **not** use
+        `_flag`, which is this API's strict two-value parser and would answer
+        422 to `?long=yes`.
+
+        Always `found: true` -- there is an explore sector to fall back on when
+        nothing is overdue, so the document has no empty answer.
+        """
+        api.authorize(request)
+        raw = (request.query_params.get("long") or "0").strip().lower()
+        return perception_views.refresh_target(api.store, long_=raw in ("1", "true", "yes"))
 
     # ------------------------------------------------------------ the stream
 

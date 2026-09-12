@@ -24,6 +24,7 @@ header written by this file.
 from __future__ import annotations
 
 import json
+import math
 import time
 from pathlib import Path
 
@@ -48,7 +49,17 @@ ROUTES = (
 #: The four the contract's table still lists as 503, plus the two this slice
 #: built. `frame` and `room` are the same paths task 13 declared.
 ALL_PERCEPTION_ROUTES = (*ROUTES, "/api/perception/frame",
-                         "/api/perception/gallery", "/api/perception/faces.json")
+                         "/api/perception/gallery", "/api/perception/faces.json",
+                         "/api/perception/object_bearing",
+                         "/api/perception/attention/refresh_target")
+
+#: Task 34 Part A. The addresses the deployed Pi really builds, by stripping
+#: `/faces.json` off `FACE_WIDE_SERVICE_URL` and appending a literal:
+#: `core_tools.py:269-274` and `audio_coordinator.py:622-628`, read read-only
+#: off `/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/` on 2026-09-12.
+#: **Only the second is under `/attention`.**
+OBJECT_BEARING = "/api/perception/object_bearing"
+REFRESH_TARGET = "/api/perception/attention/refresh_target"
 
 #: Task 32's enrolment, as it really is on gx10-1: the LABEL is on the
 #: `anon:<pid>` row, because that is the row that owns the prototypes
@@ -613,3 +624,302 @@ def test_the_contract_names_the_two_vocabulary_differences() -> None:
     assert "never the `embedding`" in text
     assert pv.FAULT_STATES["transport"] == "error"
     assert pv.WAKE_SOURCES == ("perception", "gateway")
+
+
+# =======================================================================
+# Task 34 Part A: the reverse channel
+# =======================================================================
+#
+# The shapes below were read off `~/Repos/RRRobot/service/app/debug_http.py`
+# and `room_model.py` (read-only; Ryan's repo), and the two PATHS off the
+# deployed Pi's own venv over ssh, not off `docs/rules/perception.md` section
+# 12 -- which writes `/attention/object_bearing` for a route the service
+# dispatches as `/object_bearing`.
+
+#: The object fixture's own stamp (`_seed`). Every assertion about ordering
+#: pins `now` to a fixed offset from it, because the fixture's timestamps are
+#: fixed and a wall-clock `now` would make each age a function of the year.
+SEED_TS = "2026-09-12T21:22:48.784Z"
+
+
+def _at(seconds: float) -> float:
+    """`seconds` after the fixture's stamp, as an epoch float."""
+    return pv._epoch(SEED_TS) + seconds
+
+
+# --------------------------------------------------- the paths themselves
+
+
+def test_the_two_reverse_channel_paths_are_the_ones_the_pi_actually_builds() -> None:
+    """The compatibility claim, executed rather than asserted in prose.
+
+    `rrrobot/tools/core_tools.py:269-274` and
+    `rrrobot/audio_coordinator.py:622-628` both derive their address by
+    stripping a trailing `/faces.json` off `FACE_WIDE_SERVICE_URL` and
+    appending a literal. This reproduces that derivation over OUR faces route
+    and requires the results to be the two routes this slice serves. **Only
+    the second literal carries `/attention`.**
+    """
+    faces = "/api/perception/faces.json"
+    base = faces[:-len("/faces.json")] if faces.endswith("/faces.json") else faces.rstrip("/")
+    assert base + "/object_bearing" == OBJECT_BEARING
+    assert base + "/attention/refresh_target" == REFRESH_TARGET
+
+
+def test_the_rules_files_transcribed_path_is_not_served(client) -> None:
+    """`docs/rules/perception.md` section 12 writes
+    `GET /attention/object_bearing?ref=`. Serving that INSTEAD would have been
+    invisible: the Pi's caller is `except Exception -> None` with one
+    `logger.debug`. Serving it AS WELL would make the wrong path look right to
+    the next reader, so it 404s and the difference stays visible."""
+    r = client.get("/api/perception/attention/object_bearing?ref=shelf", headers=auth())
+    assert r.status_code == 404, r.status_code
+
+
+def test_a_missing_ref_is_the_old_services_400_and_its_words(client) -> None:
+    """`debug_http.py:453-456`: `{"error": "missing ?ref=<object>"}`, status
+    400. Not this API's 422 -- the reader is a robot."""
+    r = client.get(OBJECT_BEARING, headers=auth())
+    assert r.status_code == 400, r.status_code
+    assert "missing ?ref=<object>" in json.dumps(r.json())
+
+
+# ----------------------------------------------------- on an empty store
+
+
+def test_object_bearing_on_an_empty_store_is_found_false_not_404(client) -> None:
+    """`resolve_object_bearing`'s no-candidate branch (`room_model.py:1429`).
+    `_try_object_look` reads `found` and falls through to the person-look path
+    on a false, so a 404 would turn `[LOOK:gavin]` into a transport error."""
+    r = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth())
+    assert r.status_code == 200, r.status_code
+    body = r.json()
+    assert body["found"] is False
+    assert body["ref"] == "shelf"
+    assert body["class"] == "shelf"
+    assert body["reason"] == "no located object of that class"
+
+
+@pytest.mark.parametrize("long_, index, centre_deg", [(0, 3, -50.0), (1, 0, -110.0)])
+def test_refresh_target_on_an_empty_store_explores_the_coldest_reachable_bucket(
+    client, long_: int, index: int, centre_deg: float,
+) -> None:
+    """Nothing overdue and nothing ever swept: every bucket is at RRRobot's
+    `0.0` stamp, `min()` takes the first REACHABLE one, and the envelope is
+    what "reachable" means. `long=0` keeps `|centre| <= 60`, which starts at
+    bucket 3 (-50 deg); `long=1` drops the filter and starts at bucket 0."""
+    body = client.get(f"{REFRESH_TARGET}?long={long_}", headers=auth()).json()
+    assert body["found"] is True
+    assert body["mode"] == "explore"
+    assert body["kind"] == "sector"
+    assert body["ref"] == f"sector{index}"
+    assert body["azimuth_deg"] == pytest.approx(centre_deg, abs=0.05)
+    assert body["last_swept_age_s"] is None
+    assert body["presence_confident"] is False
+    assert body["yaw_envelope_deg"] == (120.0 if long_ else 60.0)
+
+
+def test_the_envelope_and_the_buckets_are_rrrobots_numbers() -> None:
+    """`room_model.py:95` `REFRESH_YAW_MAX_DEG = 60`, `:98` `N_EXPLORE_BUCKETS
+    = 12`, `:99` `EXPLORE_RANGE_RAD = radians(120)`, `:90-91` the two re-verify
+    horizons, `:93` the presence threshold."""
+    assert pv.REFRESH_YAW_MAX_DEG == 60.0
+    assert pv.N_EXPLORE_BUCKETS == 12
+    assert pv.EXPLORE_RANGE_DEG == 120.0
+    assert pv.REVERIFY_HORIZON_OBJECT_S == 120.0
+    assert pv.REVERIFY_HORIZON_PERSON_S == 30.0
+    assert pv.PRESENCE_CONFIDENT_TH == 0.67
+    centres = [round(math.degrees(pv._explore_bucket_centre(i)), 1) for i in range(12)]
+    assert centres == [-110.0, -90.0, -70.0, -50.0, -30.0, -10.0,
+                       10.0, 30.0, 50.0, 70.0, 90.0, 110.0]
+
+
+# ------------------------------------------------ on task 31's object fixture
+
+
+def test_object_bearing_on_the_fixture_store(client, fixture_store: Store) -> None:
+    """The shelf: the one object `room_now` still admits, so its `bearing_conf`
+    is the LIVE persistence and not the column's. Every field
+    `resolve_object_bearing` returns, plus the two `debug_http` adds."""
+    body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
+    assert body["found"] is True
+    assert body["ambiguous"] is False
+    assert body["ref"] == "shelf"
+    assert body["class"] == "shelf"
+    assert body["azimuth_rad"] == pytest.approx(-0.6596)
+    assert body["azimuth_deg"] == pytest.approx(-37.8, abs=0.05)
+    # `command_yaw_deg` is `COMMANDED_YAW_SIGN * degrees(azimuth)`, sign -1.
+    assert body["yaw_deg"] == pytest.approx(37.8, abs=0.05)
+    assert body["bearing_conf"] == pytest.approx(0.99, abs=0.001)
+    assert body["n_matches"] == 1
+    assert body["object_id"] == "obj:shelf:156"
+    assert body["instance_id"] == "156"
+    assert body["admitted"] is True
+    assert body["frame"] == "head_camera"
+    assert body["last_bearing_age_s"] is not None
+    # The two RRRobot fields this store cannot fill, served and null.
+    assert body["elevation_rad"] is None
+    assert body["description"] is None
+
+
+def test_an_unadmitted_object_still_answers_from_the_durable_row(
+    client, fixture_store: Store,
+) -> None:
+    """`room_now.objects` holds only the shelf. The desk is still in
+    `entities` with its bearing and its last persistence, which is what a
+    `[LOOK:desk]` an hour later has to work from."""
+    body = client.get(f"{OBJECT_BEARING}?ref=desk", headers=auth()).json()
+    assert body["found"] is True
+    assert body["admitted"] is False
+    assert body["bearing_conf"] == pytest.approx(0.775, abs=0.001)
+    assert body["azimuth_rad"] == pytest.approx(-0.5710)
+
+
+def test_the_class_alias_table_is_carried_into_the_ref(
+    client, fixture_store: Store,
+) -> None:
+    """`_normalize_class` (`room_model.py:343`) lowercases, collapses
+    non-alphanumerics to `_`, then applies the alias table -- so the robot
+    saying `water bottle` reaches the `bottle` row. Our carry of the table is
+    `perception/detect_objects.py:84`."""
+    body = client.get(f"{OBJECT_BEARING}?ref=Water%20Bottle", headers=auth()).json()
+    assert body["found"] is True
+    assert body["ref"] == "Water Bottle"
+    assert body["class"] == "bottle"
+    assert body["object_id"] == "obj:bottle:6"
+
+
+def test_the_entity_key_resolves_as_well_as_the_class(
+    client, fixture_store: Store,
+) -> None:
+    """The brief's "by label or id". Additive to RRRobot, which matched the
+    class alone; the robot's `[LOOK:(\\w+)]` capture cannot send a key."""
+    body = client.get(f"{OBJECT_BEARING}?ref=obj:desk:9", headers=auth()).json()
+    assert body["found"] is True
+    assert body["object_id"] == "obj:desk:9"
+    assert body["n_matches"] == 1
+
+
+def test_two_instances_of_one_class_pick_the_most_salient_and_flag_ambiguous(
+    fixture_store: Store,
+) -> None:
+    """`ambiguous` is INFORMATIONAL: RRRobot's own comment says the caller
+    still turns to `best`, and `_try_object_look` does -- it gates on
+    `bearing_conf` alone. `best` is `(confidence, last_seen)` descending."""
+    fixture_store.set("entities", "obj:shelf:900", {
+        "kind": "object", "label": "shelf", "yaw": 0.9, "frame": "head_camera",
+        "last_seen": SEED_TS, "confidence": 0.4, "source": "head",
+    }, writer="perception.objects")
+    body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert body["n_matches"] == 2
+    assert body["ambiguous"] is True
+    assert body["object_id"] == "obj:shelf:156"          # the higher confidence
+    assert body["bearing_conf"] == pytest.approx(0.99, abs=0.001)
+
+
+def test_refresh_target_on_the_fixture_picks_the_most_overdue_person(
+    fixture_store: Store,
+) -> None:
+    """Ten minutes on from the fixture's stamp.
+
+    Not "the attentive person" and not "the freshest object", which is what the
+    brief says: the pick is the most OVERDUE by `age / horizon`, and a person
+    wins because the horizon is 30 s against an object's 120 s. `id:Ryan` is
+    the attentive one and is skipped -- the roster puts it 0.4 s old, inside
+    the 4 s in-view grace, so it is on camera and not a glance target.
+    """
+    body = pv.refresh_target(fixture_store, now=_at(600.0))
+    assert body["found"] is True
+    assert body["mode"] == "reverify"
+    assert body["kind"] == "person"
+    assert body["key"] == ANON_KEY
+    assert body["ref"] == "Ryan"
+    assert body["identity"] == "Ryan"
+    assert body["pid"] == PID
+    assert body["horizon_s"] == 30.0
+    assert body["staleness"] == pytest.approx(600.0 / 30.0, abs=0.05)
+    assert body["azimuth_rad"] == pytest.approx(-0.3493)
+    assert body["yaw_deg"] == pytest.approx(20.0, abs=0.05)
+    assert body["presence_confident"] is True           # roster persistence 1.0
+    assert body["attentive"] is None                    # ANON is not on the roster
+
+
+def test_the_attentive_person_on_camera_is_skipped_not_preferred(
+    fixture_store: Store,
+) -> None:
+    """The same run, stated as the negative. `id:Ryan` carries
+    `attentive: True` and `last_seen_age_s: 0.4` on the roster; it is never the
+    answer, at any `long`."""
+    for long_ in (False, True):
+        body = pv.refresh_target(fixture_store, long_=long_, now=_at(600.0))
+        assert body.get("key") != ID_KEY, (long_, body)
+
+
+def test_everything_inside_the_in_view_grace_falls_through_to_explore(
+    fixture_store: Store,
+) -> None:
+    """One second after the fixture's stamp nothing is off camera, so there is
+    nothing to re-verify and the answer is a sector. Buckets 3, 4 and 5 hold
+    the fixture's bearings, so the coldest reachable one is 6."""
+    body = pv.refresh_target(fixture_store, now=_at(1.0))
+    assert body["mode"] == "explore"
+    assert body["ref"] == "sector6"
+    assert body["azimuth_deg"] == pytest.approx(10.0, abs=0.05)
+    assert body["yaw_deg"] == pytest.approx(-10.0, abs=0.05)
+    assert body["last_swept_age_s"] is None
+
+
+def test_a_bucket_a_sighting_falls_in_is_swept_and_is_not_the_explore_pick(
+    fixture_store: Store,
+) -> None:
+    """The stand-in for RRRobot's `set_camera_pose` stamp, which needs a head
+    pose the brain does not have. A bucket holding a sighting is warm; one
+    holding none is at `0.0`, the state RRRobot's unswept bucket was in."""
+    body = pv.refresh_target(fixture_store, now=_at(1.0))
+    picked = int(body["ref"].removeprefix("sector"))
+    warm = {pv._explore_bucket_for(y) for y in (-0.6596, -0.5710, -0.7566, -0.3493)}
+    assert picked not in warm, (picked, sorted(warm))
+
+
+def test_the_long_flag_widens_the_envelope_and_the_clamp(
+    fixture_store: Store,
+) -> None:
+    """`debug_http.py:469-478`: `long` swaps `yaw_max_rad` for `None` and the
+    clamp from 60 to 120. Bucket 0's centre is -110 deg, which only a long
+    glance can reach or command."""
+    body = pv.refresh_target(fixture_store, long_=True, now=_at(1.0))
+    assert body["mode"] == "explore"
+    assert body["ref"] == "sector0"
+    assert body["yaw_envelope_deg"] == 120.0
+    assert body["yaw_deg"] == pytest.approx(110.0, abs=0.05)
+
+
+@pytest.mark.parametrize("raw", ["1", "true", "TRUE", "yes"])
+def test_long_is_parsed_the_lenient_way_the_old_service_parsed_it(
+    client, fixture_store: Store, raw: str,
+) -> None:
+    """`debug_http.py:469`: `in ("1", "true", "yes")` after `.lower()`. This
+    API's own `_flag` would answer 422 to three of these four."""
+    body = client.get(f"{REFRESH_TARGET}?long={raw}", headers=auth()).json()
+    assert body["long"] is True
+    assert body["yaw_envelope_deg"] == 120.0
+
+
+def test_an_absent_long_means_short_because_the_pi_omits_it(
+    client, fixture_store: Store,
+) -> None:
+    """`audio_coordinator.py:628`: `params=({"long": "1"} if long_ else None)`.
+    The short case sends no parameter at all, so absent must not mean long."""
+    body = client.get(REFRESH_TARGET, headers=auth()).json()
+    assert body["long"] is False
+    assert body["yaw_envelope_deg"] == 60.0
+
+
+def test_the_yaw_command_sign_is_rrrobots_and_is_applied_once() -> None:
+    """`spatial.py:60` `COMMANDED_YAW_SIGN` defaults to -1.0 and nothing in
+    `~/Repos/RRRobot` sets `PRESENCE_COMMANDED_YAW_SIGN`, so -1.0 is what the
+    deployed service used. `spatial.py:150` applies it once, and the Pi feeds
+    `yaw_deg` straight to `look_yaw_with_hold` without touching the sign."""
+    assert pv.COMMANDED_YAW_SIGN == -1.0
+    assert pv._command_yaw_deg(math.radians(30.0)) == pytest.approx(-30.0)
+    assert pv._command_yaw_deg(math.radians(-30.0)) == pytest.approx(30.0)
