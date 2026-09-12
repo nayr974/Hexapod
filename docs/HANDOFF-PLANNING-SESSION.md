@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:22Z: diarization live on the STT (task 34 D.1b)
+
+gx10-2 (4e9364e): `diar_streaming_sortformer_4spk-v2` pulled (140 MiB,
+into the tree the unit searches after a first pull landed in the
+wrong one), `--diar-model` on the unit with the way back recorded; two
+restarts, 27.7 s deaf in total, the first wasted because the
+daemon-reload warning was read past (section 9 row added); readiness
+by a real transcription; the gateway reconnected on its own. The flag
+configures the ASR path: `speaker_diarization: true` alone tags 75 of
+75 words (`word_timestamps` not required, tested live, D.1's claim
+withdrawn). Cost: first partial median 28.2 ms off against 28.8 on,
+within the arm's own spread, floor about 3 ms on that instrument; STT
+process 1,110 to 1,320 MiB. Not covered: two speakers separating, a
+two-speaker clip requested (no outage). D.2 can be built now except
+the reduce rule, which waits for the mixed-final shape.
+
 ## 22:30Z: Ryan away; Phase 4 continues without him; the rotation hazard on D.2
 
 Ryan: "let's continue through Phase 4. I won't be around for any
