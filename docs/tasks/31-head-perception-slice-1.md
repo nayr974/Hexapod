@@ -232,6 +232,14 @@ results say so.
 
 ## Part E: the state
 
+Before the unit is enabled: the anonymous ledger has no persistence
+(found 2026-09-12 02:01Z), so every perception restart forgets every
+person and re-greets the room after twenty seconds of dwell. Decide
+and record one of: a warm-up during which no dwell wake is delivered
+(the source's 3600 s absence reset suggests the scale), or persisting
+the ledger as the source did (`state/persons.json`, rules 13). The
+check in B.6 relies on the reset, which is why it is stated here.
+
 If Part C's numbers hold the gate (tick p50 under 97 ms, TTS's first
 chunk and real-time ratio within task 19's spread, TTFT within 100 ms
 of results 28's), the unit is enabled on the chosen box and the
