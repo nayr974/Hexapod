@@ -556,7 +556,7 @@ def test_the_deployed_tick_can_be_asked_for_part_as_bare_loop():
     row, because that row is where a run's own record has to say whether it had
     a detector in it at all.
     """
-    stages, info, close = build_stages(None, mode="ingest")
+    stages, info, close, save = build_stages(None, mode="ingest")
     assert stages == []
     assert info == {"mode": "ingest", "stages": []}
     close()

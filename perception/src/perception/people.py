@@ -504,7 +504,12 @@ class PersonsStage:
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.faces = faces
         self.tracker = tracker or TrackManager(motion=NoCameraMotion())
-        self.ledger = ledger or AnonLedger()
+        # `now=clock()` SEEDS THE CONSOLIDATE TIMER. `AnonLedger` defaults it to
+        # 0.0 and `now` is `time.monotonic()` -- the box's uptime -- so an
+        # unseeded ledger runs its 60 s pass on the FIRST tick of every run.
+        # Task 32 Part A.2 hangs the durable save off that pass, and a save on
+        # tick 1 writes the bank back before the run has seen a face.
+        self.ledger = ledger or AnonLedger(now=clock())
         self.people = people or PeopleModel()
         self._clock = clock
         self._now = clock()
@@ -551,6 +556,10 @@ class PersonsStage:
                 key=track.track_id, embedding=track.embedding,
                 yaw_ratio=track.yaw_ratio, eye_roll_deg=track.eye_roll_deg,
                 brightness=face_brightness(frame, track.bbox),
+                # Task 32 Part A.2: the crop's sharpness, measured once in
+                # `faces_stage.identify_stage` on the aligned tile the
+                # embedding came from and carried on the track beside it.
+                quality=track.quality,
             ))
         tokens = self.ledger.assign_tick(observations, now)
         for track_id, token in tokens.items():

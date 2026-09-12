@@ -38,12 +38,20 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from .align import align_tile
 from .detect_faces import DEFAULT_SIZE, Detection, FaceDetector
 from .embed_faces import FaceEmbedder
 from .gallery import Gallery, Match, load_gallery
 from .ingest_head import FrameSlot
 
 log = logging.getLogger(__name__)
+
+#: The 4-neighbour Laplacian `cv2.Laplacian(..., ksize=1)` applies. Spelled out
+#: so the numpy fallback below is the SAME operator and not a near relative.
+_LAPLACIAN_K1 = ((0.0, 1.0, 0.0), (1.0, -4.0, 1.0), (0.0, 1.0, 0.0))
+
+#: BGR -> grey, the ITU-R 601 weights `cv2.COLOR_BGR2GRAY` uses.
+_GREY_BGR = (0.114, 0.587, 0.299)
 
 
 def _rgb_to_bgr(arr):
@@ -108,6 +116,62 @@ def as_bgr(image: Any):
     raise TypeError(f"cannot turn {type(image)!r} into a BGR frame")
 
 
+def tile_sharpness(tile_bgr) -> float | None:
+    """Laplacian variance of one aligned tile. Task 32 Part A.2's `quality`.
+
+    THE MEASURE IS A PORT; THE FLOOR IS NOT. The old service gated an anonymous
+    crop on `crop_sharpness(...) >= 40` -- "Laplacian variance on aligned tile"
+    (`~/Repos/RRRobot/service/app/presence.py:866-868`, `442-447`,
+    `2527-2531`), with 100 for a known person and the note that it "scales
+    ~quadratically with linear resolution (30 x 1.8**2 ~ 100)". Hexapod had no
+    sharpness measure at all, so the OPERATOR is carried here verbatim -- grey,
+    4-neighbour Laplacian, variance -- and **neither floor is**: 40 and 100 were
+    measured on that service's variable-size padded crop from a different
+    camera, and a detection floor does not travel between boxes. Nothing in
+    this slice compares `quality` to a number; it is written to
+    `face_prototypes.quality` so the distribution on THIS box can be read off
+    the rows before anyone picks a floor (migration 0011 put no CHECK on the
+    column for the same reason).
+
+    WHY THE ALIGNED TILE AND NOT THE CROP. The tile is always 112x112
+    (`align.TILE_SIZE`), so the resolution term the old note had to correct for
+    is gone: one number, comparable across frames, distances and input sizes.
+    The units are squared 8-bit grey levels and the scale is open-ended --
+    single digits for a badly blurred face, hundreds for a sharp one.
+
+    cv2 when it is here, numpy when it is not, exactly as `_rgb_to_bgr` does:
+    this module must stay importable in the brain's venv, which has no cv2.
+    None when the tile is missing or malformed -- `quality` is a record, never
+    a gate, so it has no fallback value to guess.
+    """
+    import numpy as np
+
+    if tile_bgr is None:
+        return None
+    try:
+        arr = np.asarray(tile_bgr)
+        if arr.ndim != 3 or arr.shape[2] != 3 or arr.shape[0] < 3 or arr.shape[1] < 3:
+            return None
+        try:
+            import cv2
+        except ModuleNotFoundError:
+            grey = (arr[:, :, 0] * _GREY_BGR[0] + arr[:, :, 1] * _GREY_BGR[1]
+                    + arr[:, :, 2] * _GREY_BGR[2])
+            grey = np.rint(grey).astype(np.float64)
+            k = np.asarray(_LAPLACIAN_K1, dtype=np.float64)
+            # `cv2.Laplacian` replicates the border; the interior is the whole
+            # of the variance for a 112x112 tile either way, so the fallback
+            # convolves the interior and leaves the one-pixel frame out rather
+            # than inventing a different border rule.
+            out = sum(k[i, j] * grey[i:grey.shape[0] - 2 + i, j:grey.shape[1] - 2 + j]
+                      for i in range(3) for j in range(3))
+            return float(np.var(out))
+        grey = cv2.cvtColor(np.ascontiguousarray(arr), cv2.COLOR_BGR2GRAY)
+        return float(cv2.Laplacian(grey, cv2.CV_64F).var())
+    except Exception:  # noqa: BLE001 -- a record, never a gate
+        return None
+
+
 @dataclass
 class Face:
     """One detected face and, when it was worth embedding, its identity."""
@@ -116,11 +180,15 @@ class Face:
     embedding: Any = None
     match: Match | None = None
     embed_ms: float = 0.0
+    #: `tile_sharpness` of the aligned tile this embedding came from, or None.
+    #: Carried to `persons.Prototype.quality` and on to the store row.
+    quality: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
         row = self.detection.as_dict()
         row["embedded"] = self.embedding is not None
         row["identity"] = self.match.as_dict() if self.match else None
+        row["quality"] = (None if self.quality is None else round(self.quality, 2))
         return row
 
 
@@ -166,18 +234,27 @@ class FaceStage:
     def __init__(self, *, detector: FaceDetector | None = None,
                  embedder: FaceEmbedder | None = None,
                  gallery: Gallery | None = None,
+                 query: Any = None,
                  size: str = DEFAULT_SIZE,
                  embed: bool = True) -> None:
         self.detector = detector if detector is not None else FaceDetector(size=size)
         self.embedder = embedder
         if embedder is None and embed:
             self.embedder = FaceEmbedder()
-        self.gallery = gallery if gallery is not None else load_gallery()
+        # `query` IS THE WHOLE OF WHY THE GALLERY WAS EMPTY. Until task 32 Part
+        # A.2 this line read `load_gallery()` with no argument, so
+        # `gallery.py`'s "if query is None" branch returned an empty gallery
+        # with `provenance["queried"] = False` on EVERY run -- the store was
+        # never asked. `tick.build_stages` passes the store socket's `query`
+        # here; a sink that cannot read (the log fallback) passes None and the
+        # reason lands on the provenance, as it always did.
+        self.gallery = gallery if gallery is not None else load_gallery(query)
         self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
         self.frames_detected = 0
         self.faces_seen = 0
         self.faces_embedded = 0
         self.stale_ticks = 0
+        self._tile_warned = False
 
     # ---- stage 1: detect ---------------------------------------------------
 
@@ -228,7 +305,17 @@ class FaceStage:
                 continue
             t1 = time.perf_counter()
             try:
-                face.embedding = self.embedder.embed_face(frame, face.detection.landmarks)
+                # ONE alignment, two consumers. The tile is what the embedder
+                # takes and what `quality` is measured on, so building it here
+                # costs the warp once instead of twice; `embed_face` is kept as
+                # the path for an embedder with no `embed_tile` (the stubs) and
+                # for a venv with no cv2, where `align_tile` cannot run at all.
+                tile = self._tile(frame, face.detection.landmarks)
+                if tile is not None and hasattr(self.embedder, "embed_tile"):
+                    face.embedding = self.embedder.embed_tile(tile)
+                else:
+                    face.embedding = self.embedder.embed_face(frame, face.detection.landmarks)
+                face.quality = tile_sharpness(tile)
                 face.match = self.gallery.match(face.embedding)
                 self.faces_embedded += 1
             except Exception as exc:  # noqa: BLE001
@@ -238,6 +325,17 @@ class FaceStage:
         result.identify_ms = (time.perf_counter() - t0) * 1000.0
 
     identify_stage.name = "identify"  # type: ignore[attr-defined]
+
+    def _tile(self, frame, landmarks):
+        """The aligned 112x112 tile, or None if this venv cannot warp one."""
+        try:
+            return align_tile(frame, landmarks)
+        except Exception:  # noqa: BLE001 -- no cv2, or landmarks that will not warp
+            if not self._tile_warned:
+                self._tile_warned = True
+                log.warning("perception.faces: cannot align a tile here; the embedder's "
+                            "own path is used and quality is not measured", exc_info=True)
+            return None
 
     # ---- what B.2 needs from the frame --------------------------------------
 
@@ -285,4 +383,4 @@ class FaceStage:
             self.embedder.close()
 
 
-__all__ = ["Face", "FaceStage", "FrameFaces", "as_bgr"]
+__all__ = ["Face", "FaceStage", "FrameFaces", "as_bgr", "tile_sharpness"]

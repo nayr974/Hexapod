@@ -22,35 +22,42 @@ EP cosine agreement is in the results file). Re-measuring the floor itself needs
 a gallery of real faces with known labels, and this box has none -- see below --
 so it is an open item for Phase 7's enrolment tool and is listed as one.
 
-WHAT THE STORE HOLDS: NO ENROLLED FACES, SO IDENTITY IS ANONYMOUS FOR THIS
-SLICE. The brief: "the enrolment set is whatever the store already holds
+WHAT THE STORE HELD WHEN THIS FILE WAS WRITTEN, AND WHAT CHANGED ON 2026-09-12.
+Slice 1's brief said "the enrolment set is whatever the store already holds
 (`entities` of kind person with embeddings, if any; otherwise identity is
 anonymous for this slice and enrolment is Phase 7's tool). ... Do not invent an
-enrolment path." Checked on 2026-09-12 against
-`~/.local/share/hexapod/hexapod.db`:
+enrolment path", and what the store held was nothing usable:
 
-  * `entities` holds four rows, two of kind `person` -- `person:ryan` and
+  * `entities` held four rows, two of kind `person` -- `person:ryan` and
     `person:unknown-2` -- and **both were written by `bench.11.partD.fixture`**.
     They are task 11's test fixtures, they carry x/y/z/yaw and confidence and
-    nothing resembling a face, and `entities` has no embedding column at all
-    (`docs/contracts/store.md`).
+    nothing resembling a face, and `entities` had no embedding column at all.
   * the `embeddings` table is a sqlite-vec `vec0` virtual table declared
     `FLOAT[384]`, and `store.md:78` says what goes in it: "`text`,
     `source_table`, `source_id`, `embedding` (**bge-small**, 384 floats)",
     written "only by the brain's recall module" (`store.md:576`). A 512-d face
     vector cannot be stored there -- the width is wrong by construction, not
-    merely unused.
+    merely unused. That is still true and is why 0011 exists.
 
-So the gallery is empty, `load_gallery` says so with that reason attached, and
-every face this slice sees is anonymous. `Gallery.match` still exists and is
-still tested, because Phase 7 fills it and the rule must already be the rule
-when it does.
+**Task 32 changed the first bullet.** Migration `0011_face_prototypes.sql`
+(Part A.1) added `face_prototypes` and `entities.face_person_id`, and Part A.2
+made `load_gallery` actually read them -- until then this function was called
+with **no query callable at all** (`faces_stage.py:175`, `load_gallery()`), so
+the gallery was empty by construction on every run and the store was never even
+asked. It is asked now, through `tick.build_stages`.
+
+What has NOT changed is that nobody is named. A bank under `anon:<pid>` is the
+anonymous ledger's and is not a gallery entry; only a person row carrying a
+`label` is, and a label is put there by task 32 Part B's `enrol_face` tool or
+Phase 7's console, never by perception. So `NO_ENROLMENT` still stands today and
+still says why -- a different why.
 """
 
 from __future__ import annotations
 
+import base64
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -136,28 +143,80 @@ class Gallery:
         }
 
 
-#: What `load_gallery` reports when the store holds no faces. Kept as a
+#: What `load_gallery` reports when the store holds no NAMED faces. Kept as a
 #: constant so the ledger row, the tests and the results file quote one string.
+#:
+#: REWRITTEN IN TASK 32 PART A.2, BECAUSE THE FIRST SENTENCE OF IT STOPPED
+#: BEING TRUE. It used to read "`entities` has no embedding column ... and the
+#: `embeddings` vec0 table is FLOAT[384] ... which cannot hold a 512-d face
+#: vector", and that was the accurate description of a store with no migration
+#: 0011. `face_prototypes` now exists and this function reads it. What is left
+#: of the old reason is only the part that is still true: nobody has been named
+#: yet, and an unnamed bank must NOT become a gallery entry (see below).
 NO_ENROLMENT = (
-    "no enrolled face embeddings in the store: `entities` has no embedding "
-    "column (docs/contracts/store.md) and the `embeddings` vec0 table is "
-    "FLOAT[384] bge-small text vectors written only by the brain's recall "
-    "module, which cannot hold a 512-d face vector. Identity is anonymous for "
-    "this slice; enrolment is Phase 7's tool (brief B.1)."
+    "no enrolled faces: migration 0011 gave the store `face_prototypes` and the "
+    "anonymous ledger fills it, but a bank becomes a GALLERY entry only when an "
+    "`entities` person row carries a label -- naming is task 32 Part B's "
+    "`enrol_face` tool and Phase 7's console, never perception's own act. Until "
+    "someone is named, identity stays anonymous and every face is a pid. (The "
+    "`embeddings` vec0 table is still FLOAT[384] bge-small text vectors written "
+    "only by the brain's recall module and still cannot hold a 512-d face "
+    "vector; that is why 0011 exists.)"
 )
+
+#: One person's bank is `persons.K_PROTOTYPES` rows, and `load_gallery` asks for
+#: at most 500 people, so this is the ceiling on the prototype read. Spelled as
+#: a product so it moves with either number.
+_PROTOTYPE_LIMIT = 500 * 12
+
+
+def _as_vector(raw: Any):
+    """One stored `embedding` -> a 512-d float32 array, or None.
+
+    Three shapes reach here and all three are the same bytes: `bytes` from an
+    in-process `Store.query`, `{"$b64": ...}` from a socket reply that nobody
+    decoded (`brain/store/server.py`'s wire form), and a plain list of floats
+    from a test stub. Little-endian float32 is the column's declared format
+    (migration 0011: "512 float32, little-endian: 2048 bytes").
+    """
+    import numpy as np
+
+    if raw is None:
+        return None
+    if isinstance(raw, Mapping) and "$b64" in raw:
+        raw = base64.b64decode(str(raw["$b64"]))
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        buf = bytes(raw)
+        if len(buf) % 4:
+            return None
+        return np.frombuffer(buf, dtype="<f4")
+    arr = np.asarray(raw, dtype=np.float32).reshape(-1)
+    return arr if arr.size else None
 
 
 def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
-    """Whatever the store already holds -- which today is nothing.
+    """The NAMED people the store holds, with their banked prototypes.
 
     Takes the same `query(table, where=, order=, limit=)` callable
     `ingest_head.StoreIdleProbe` takes, so the socket client, an in-process
-    `Store` and a test stub all fit. **No enrolment path is invented here**: if
-    a person row ever carries face vectors this reads them, and until then it
-    reports an empty gallery with the reason attached rather than inventing a
-    file, a directory or a format that Phase 7 would then have to undo.
+    `Store` and a test stub all fit.
+
+    TWO QUERIES, AND THE JOIN IS HERE BECAUSE THE STORE NEVER JOINS
+    (`Store.query`: "Never joins -- a join is a view"). First the `entities`
+    person rows, then one `face_prototypes` read for the keys that survived the
+    filter.
+
+    THE FILTER IS THE LABEL, AND IT IS THE WHOLE SAFETY PROPERTY. Only a person
+    row with a non-empty `label` becomes a gallery entry. An anonymous bank --
+    `anon:<pid>`, which after task 32 Part A.2 is most of the table -- is the
+    tracker's business through `persons.AnonLedger` and must never reach
+    `Gallery.match`, because a match here sets `Track.label` and `status =
+    known` (rules 2), and the label it would set is the key: the robot would
+    start greeting people by the string `anon:5f3a1c`. Naming is Part B's tool
+    and Phase 7's console; perception proposes the face and never names it.
     """
-    provenance: dict[str, Any] = {"source": "store.entities", "reason": NO_ENROLMENT}
+    provenance: dict[str, Any] = {"source": "store.entities+face_prototypes",
+                                  "reason": NO_ENROLMENT}
     people: dict[str, Any] = {}
     labels: dict[str, str] = {}
     if query is None:
@@ -175,15 +234,43 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     provenance["queried"] = True
     provenance["person_rows"] = len(rows)
     provenance["writers"] = sorted({str(r.get("writer")) for r in rows})
+    named: dict[str, str] = {}
     for row in rows:
-        vectors = row.get("embeddings") or row.get("embedding")
-        if not vectors:
-            continue
         key = str(row.get("key") or row.get("id"))
-        people[key] = vectors if isinstance(vectors[0], (list, tuple)) else [vectors]
-        labels[key] = str(row.get("label") or key)
+        label = str(row.get("label") or "").strip()
+        if label:
+            named[key] = label
+        # The pre-0011 shape, kept because a test stub and any hand-written
+        # fixture may still carry it: vectors on the entity row itself.
+        inline = row.get("embeddings") or row.get("embedding")
+        if inline and label:
+            people[key] = (inline if isinstance(inline[0], (list, tuple))
+                           else [inline])
+            labels[key] = label
+    provenance["named_rows"] = len(named)
+
+    banks: dict[str, list[Any]] = {}
+    if named:
+        try:
+            protos = query("face_prototypes", where={"person_key": sorted(named)},
+                           order="person_key asc, prototype_index asc",
+                           limit=_PROTOTYPE_LIMIT)
+        except Exception as exc:  # noqa: BLE001 -- same rule as above
+            provenance["error"] = f"{type(exc).__name__}: {exc}"
+            log.warning("perception.gallery: face_prototypes query failed: %s", exc)
+            protos = []
+        provenance["prototype_rows"] = len(protos)
+        for row in protos:
+            vector = _as_vector(row.get("embedding"))
+            if vector is None:
+                continue
+            banks.setdefault(str(row.get("person_key")), []).append(vector)
+    for key, bank in banks.items():
+        people[key] = bank
+        labels[key] = named.get(key, key)
     if people:
-        provenance["reason"] = "loaded from store.entities"
+        provenance["reason"] = "loaded from store.entities + face_prototypes"
+        provenance["vectors"] = sum(len(v) for v in people.values())
     return Gallery(people, labels, provenance=provenance)
 
 

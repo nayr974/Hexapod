@@ -1,0 +1,279 @@
+{
+  "task": "32 A.2",
+  "at": "2026-09-12T06:15:48Z",
+  "frame": {
+    "path": "/home/ryan/bench-archive/31/t1-1920x1080.jpg",
+    "hw": [
+      1080,
+      1920
+    ]
+  },
+  "tile": [
+    112,
+    112
+  ],
+  "stage": {
+    "detector": {
+      "model": "/home/ryan/models/hexapod/31/scrfd_10g_960x544.onnx",
+      "size": "540p",
+      "input_hw": [
+        544,
+        960
+      ],
+      "decoded_frame": [
+        1920,
+        1080
+      ],
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan scrfd_10g_960x544.plan, 19474108 B (prebuilt)"
+      },
+      "runtime_attempts": [
+        "tensorrt: ok (11.3.0.99)"
+      ],
+      "score_threshold": 0.5,
+      "nms_iou": 0.4,
+      "strides": [
+        8,
+        16,
+        32
+      ],
+      "num_anchors": 2,
+      "min_face_px": 116.667,
+      "max_eye_roll_deg": 45.0,
+      "max_yaw_ratio": 0.7
+    },
+    "embedder": {
+      "model": "/home/ryan/models/hexapod/31/adaface_ir101_ms1mv2_b2.onnx",
+      "dim": 512,
+      "tta_hflip": true,
+      "tta_batch": 2,
+      "tile": [
+        112,
+        112
+      ],
+      "colour": "RGB",
+      "normalisation": "(x/255 - 0.5) / 0.5",
+      "runtime": {
+        "name": "tensorrt",
+        "device": "gpu",
+        "version": "11.3.0.99",
+        "detail": "plan adaface_ir101_ms1mv2_b2.plan, 261242188 B (prebuilt)"
+      },
+      "runtime_attempts": [
+        "tensorrt: ok (11.3.0.99)"
+      ]
+    },
+    "gallery": {
+      "people": 0,
+      "vectors": 0,
+      "match_threshold": 0.4,
+      "score_topk": 3,
+      "source": "store.entities+face_prototypes",
+      "reason": "no enrolled faces: migration 0011 gave the store `face_prototypes` and the anonymous ledger fills it, but a bank becomes a GALLERY entry only when an `entities` person row carries a label -- naming is task 32 Part B's `enrol_face` tool and Phase 7's console, never perception's own act. Until someone is named, identity stays anonymous and every face is a pid. (The `embeddings` vec0 table is still FLOAT[384] bge-small text vectors written only by the brain's recall module and still cannot hold a 512-d face vector; that is why 0011 exists.)",
+      "queried": false
+    },
+    "re_derived": {
+      "source_frame": [
+        2304,
+        1296
+      ],
+      "decoded_frame": [
+        1920,
+        1080
+      ],
+      "hfov_deg": 98.0,
+      "scale": 0.833333,
+      "focal_px_decoded": 834.52,
+      "assumed_face_width_m": 0.16,
+      "constants": [
+        {
+          "name": "MIN_FACE_PIXELS",
+          "rules_row": "section 4, \"Detection gates\" (presence.py:347)",
+          "port_note": "re-derive the pixel floor per input resolution",
+          "was": 140.0,
+          "was_at": "2304x1296",
+          "now": 116.667,
+          "now_at": "1920x1080 decoded frame",
+          "why": "the reason recorded for 140 is physical -- 'so two people standing back from the camera don't flicker in/out' (presence.py:348-351) -- and we decode 0.8333x the width the measurement was made on, same 98 deg field, same 16:9",
+          "means": "a 0.16 m face at 1.14 m"
+        },
+        {
+          "name": "MIN_BBOX_MOTION_PX",
+          "rules_row": "section 2, \"MIN_BBOX_MOTION_PX\" (presence.py:421)",
+          "port_note": "re-derive: pixel value is tied to the 2304-wide frame",
+          "was": 5.0,
+          "was_at": "2304x1296",
+          "now": 4.167,
+          "now_at": "1920x1080 decoded frame",
+          "why": "same form: a bar on real head drift written in pixels of a 2304-wide frame. The window is carried in SECONDS (rules 2, WINDOW_SECONDS 10.0), so the 8 Hz tick needs no time term",
+          "means": "about 5.7 mm of lateral head movement over the 10 s window, at the floor distance"
+        }
+      ]
+    }
+  },
+  "counters": {
+    "frames_detected": 1,
+    "faces_seen": 6,
+    "faces_embedded": 6,
+    "stale_ticks": 0
+  },
+  "faces": [
+    {
+      "i": 0,
+      "bbox": [
+        1119.4,
+        513.2,
+        1268.1,
+        720.7
+      ],
+      "score": 0.858,
+      "px": 148.7,
+      "identifiable": true,
+      "yaw_ratio": 0.2669,
+      "eye_roll_deg": 7.078,
+      "quality_cv2": 177.939,
+      "quality_numpy_fallback": 168.232,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    },
+    {
+      "i": 1,
+      "bbox": [
+        1698.6,
+        403.2,
+        1838.9,
+        598.5
+      ],
+      "score": 0.8571,
+      "px": 140.4,
+      "identifiable": true,
+      "yaw_ratio": 0.0876,
+      "eye_roll_deg": -4.904,
+      "quality_cv2": 205.901,
+      "quality_numpy_fallback": 196.939,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    },
+    {
+      "i": 2,
+      "bbox": [
+        405.0,
+        215.4,
+        558.0,
+        397.0
+      ],
+      "score": 0.8555,
+      "px": 153.0,
+      "identifiable": true,
+      "yaw_ratio": 0.0257,
+      "eye_roll_deg": -27.717,
+      "quality_cv2": 81.295,
+      "quality_numpy_fallback": 75.029,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    },
+    {
+      "i": 3,
+      "bbox": [
+        698.5,
+        400.0,
+        858.3,
+        624.9
+      ],
+      "score": 0.8496,
+      "px": 159.8,
+      "identifiable": true,
+      "yaw_ratio": 0.1922,
+      "eye_roll_deg": 13.703,
+      "quality_cv2": 303.276,
+      "quality_numpy_fallback": 291.951,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    },
+    {
+      "i": 4,
+      "bbox": [
+        1355.1,
+        78.8,
+        1522.5,
+        307.0
+      ],
+      "score": 0.7902,
+      "px": 167.4,
+      "identifiable": true,
+      "yaw_ratio": 0.2386,
+      "eye_roll_deg": -6.757,
+      "quality_cv2": 198.19,
+      "quality_numpy_fallback": 192.717,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    },
+    {
+      "i": 5,
+      "bbox": [
+        85.5,
+        393.2,
+        253.8,
+        592.4
+      ],
+      "score": 0.7418,
+      "px": 168.3,
+      "identifiable": true,
+      "yaw_ratio": 0.2805,
+      "eye_roll_deg": -26.093,
+      "quality_cv2": 299.553,
+      "quality_numpy_fallback": 289.304,
+      "embedded": true,
+      "embedding_norm": 1.0,
+      "embedding_dtype": "float32",
+      "embedding_bytes": 2048
+    }
+  ],
+  "quality": {
+    "measure": "Laplacian variance (cv2.Laplacian ksize=1, CV_64F) of the grey aligned 112x112 tile; units are squared 8-bit grey levels, unbounded, no floor applied anywhere",
+    "n": 6,
+    "min": 81.295,
+    "p50": 202.046,
+    "max": 303.276,
+    "old_service_anon_floor": 40.0,
+    "old_service_known_floor": 100.0,
+    "floor_applied_here": null
+  },
+  "round_trip": {
+    "saved": {
+      "saved": true,
+      "persons": 1,
+      "slots": 6,
+      "slots_unchanged": 0,
+      "at": "2026-09-12T06:15:48.556Z",
+      "why": ""
+    },
+    "loaded": {
+      "loaded": true,
+      "persons": 1,
+      "prototypes": 6,
+      "expired": 0,
+      "why": "",
+      "rows": 6,
+      "state_rows": 1,
+      "persons_without_state": 0,
+      "wake_fired": 1,
+      "cutoff": "2026-08-29T06:15:48.556Z"
+    },
+    "bit_identical": true,
+    "wake_fired_survived": true
+  }
+}

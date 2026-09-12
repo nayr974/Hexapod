@@ -472,6 +472,15 @@ class RunObserver:
             self.events.append({"t": round(event.at, 3), "ts": _iso(self.clock.wall()),
                                 **event.as_dict()})
         roster = payload.get("roster") or []
+        # Task 32 Part A.2: the sharpness of every tile embedded on this tick.
+        # `quality` is written to `face_prototypes.quality` and gates nothing,
+        # and this is where its distribution on real frames comes from -- a
+        # replay report is the only place this box produces one without a
+        # camera. `pytest` cannot: the workspace venv has no cv2, so it never
+        # builds a tile at all.
+        last = getattr(self.persons.faces, "last", None)
+        quality = [round(f.quality, 2) for f in (getattr(last, "faces", None) or [])
+                   if getattr(f, "quality", None) is not None]
         self.rows.append({
             "i": len(self.rows),
             "t": round(t, 3),
@@ -483,7 +492,8 @@ class RunObserver:
             "people": payload.get("people"),
             "unknowns": payload.get("unknowns"),
             "names": list(payload.get("names") or []),
-            "faces": len(getattr(getattr(self.persons.faces, "last", None), "faces", []) or []),
+            "faces": len(getattr(last, "faces", None) or []),
+            "quality": quality,
             "roster": [{"key": r.get("key"), "identity": r.get("identity"),
                         "pid": r.get("pid"), "status": r.get("status"),
                         "persistence": r.get("persistence"),

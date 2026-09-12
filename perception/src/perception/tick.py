@@ -64,6 +64,7 @@ rows over the same one connection.
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -221,13 +222,44 @@ class LogLedger:
                  json.dumps(value, default=str))
 
 
+def _wire_encode(value: Any) -> Any:
+    """Bytes are not JSON. `brain/store/server.py`: "Bytes (an embedding
+    vector) are not JSON, so they travel as ``{"$b64": "..."}`` in both
+    directions." Spoken here rather than imported, for the same reason the rest
+    of this client is: perception keeps no dependency on the brain package.
+
+    Task 32 Part A.2 needed it: `face_prototypes.embedding` is 2048 raw bytes
+    and `json.dumps` refuses them outright, so before this the keyed leg could
+    carry every column of that table except the only one that matters.
+    """
+    if isinstance(value, (bytes, bytearray, memoryview)):
+        return {"$b64": base64.b64encode(bytes(value)).decode("ascii")}
+    if isinstance(value, dict):
+        return {k: _wire_encode(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_wire_encode(v) for v in value]
+    return value
+
+
+def _wire_decode(value: Any) -> Any:
+    """The other direction, so a `query` of a BLOB column hands back bytes."""
+    if isinstance(value, dict):
+        if set(value) == {"$b64"}:
+            return base64.b64decode(value["$b64"])
+        return {k: _wire_decode(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_wire_decode(v) for v in value]
+    return value
+
+
 class StoreSocketLedger:
     """`append("ledger", ...)` over the store's unix socket, synchronously.
 
     The wire format is `brain/src/brain/store/server.py`'s: one JSON object per
     line, `{"id", "method", "args"}` out and `{"id", "ok", "result"|"error"}`
-    back. Spoken here rather than imported so perception keeps no dependency on
-    the brain package and can run in its own venv on the other box.
+    back, with `bytes` as `{"$b64": ...}`. Spoken here rather than imported so
+    perception keeps no dependency on the brain package and can run in its own
+    venv on the other box.
 
     A socket that is absent or has gone away never costs the loop a tick: the
     row is logged instead and the connection is retried on the next write.
@@ -281,7 +313,7 @@ class StoreSocketLedger:
         if self._sock is None:
             self._connect()
         self._next_id += 1
-        request = {"id": self._next_id, "method": method, "args": args}
+        request = {"id": self._next_id, "method": method, "args": _wire_encode(args)}
         self._file.write(json.dumps(request).encode("utf-8") + b"\n")
         self._file.flush()
         line = self._file.readline()
@@ -291,7 +323,7 @@ class StoreSocketLedger:
         if not reply.get("ok"):
             err = reply.get("error") or {}
             raise OSError(f"{err.get('type')}: {err.get('message')}")
-        return reply.get("result")
+        return _wire_decode(reply.get("result"))
 
     def append(self, value: dict[str, Any], *, writer: str = WRITER) -> None:
         """One `ledger` row, `source = "perception"`.
@@ -418,6 +450,7 @@ class PerceptionTick:
         sleep: Callable[[float], None] = time.sleep,
         summary_every_s: float = SUMMARY_EVERY_S,
         stages_info: dict[str, Any] | None = None,
+        on_stop: Callable[[float], None] | None = None,
     ) -> None:
         self.config = config or Config.from_env()
         self.ingest = ingest or HeadIngest(self.config, clock=clock)
@@ -432,6 +465,13 @@ class PerceptionTick:
         #: record names its inference runtime instead of leaving it to be
         #: inferred from timings (`build_stages`).
         self.stages_info: dict[str, Any] = dict(stages_info or {})
+        #: Called once with this tick's clock when the loop ends, BEFORE the
+        #: `tick_stopped` row and before the ledger sink is closed. Task 32
+        #: Part A.2 hangs the anonymous ledger's save-at-stop here: the socket
+        #: has to still be open for it, and "saved at stop" has to mean before
+        #: the run says it stopped, or a crash-free shutdown loses the minute
+        #: since the last consolidate pass.
+        self._on_stop = on_stop
         self.counters = WindowCounters(started_mono=clock())
         self._camera_was = CAMERA_OK
         self._fault_started_ts: str | None = None
@@ -639,6 +679,11 @@ class PerceptionTick:
         finally:
             if self.counters.ticks:
                 self.write_summary()
+            if self._on_stop is not None:
+                try:
+                    self._on_stop(self._clock())
+                except Exception:  # noqa: BLE001 -- a failed save is not a failed shutdown
+                    log.exception("perception: on_stop hook failed")
             self.ledger.append({"event": "tick_stopped", "at": utcnow(), "ticks": self.ticks})
             self.ingest.close()
             closer = getattr(self.ledger, "close", None)
@@ -666,7 +711,8 @@ def build_stages(
     wall: Callable[[], float] = time.time,
     wakes: Any = None,
     faces_path: str | None = None,
-) -> tuple[list[Stage], dict[str, Any], Callable[[], None]]:
+    persist: bool = True,
+) -> tuple[list[Stage], dict[str, Any], Callable[[], None], Callable[[float], None]]:
     """Part B's stages, in rules 10's phase order, with what they are built on.
 
     WHY THIS EXISTS AT ALL. Until 2026-09-12 the only place the whole pipeline
@@ -691,16 +737,23 @@ def build_stages(
     """
     mode = (mode or os.environ.get(STAGES_ENV, "full") or "full").strip().lower()
     if mode in INGEST_ONLY:
-        return [], {"mode": mode, "stages": []}, lambda: None
+        return [], {"mode": mode, "stages": []}, lambda: None, lambda _now: None
     if mode != "full":
         raise ValueError(f"{STAGES_ENV}={mode!r}: expected 'full' or 'ingest'")
 
     from .faces_feed import FacesFeed
     from .faces_stage import FaceStage
     from .people import PersonsStage
+    from .persons_store import LedgerStore
     from .room import RoomStage
 
-    faces = FaceStage()
+    # THE STORE'S READ LEG, THREADED IN. `FaceStage` used to call
+    # `load_gallery()` with no argument, so the gallery was empty by
+    # construction on every run this repo has ever made and nobody had asked
+    # the store anything (task 32 Part A.2). A sink with no `query` -- the log
+    # fallback -- passes None and the reason lands on the gallery's provenance.
+    query = getattr(sink, "query", None)
+    faces = FaceStage(query=query if callable(query) else None)
     persons = PersonsStage(faces, clock=clock)
     # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
     # the whole room model running and visible on a box with no store socket,
@@ -719,13 +772,32 @@ def build_stages(
     # ROI hint for a room that is minutes old.
     feed = FacesFeed(persons, faces, path=faces_path)
     stages: list[Stage] = [*faces.stages(), *persons.stages(), room, feed]
+
+    # THE ANONYMOUS LEDGER, LOADED BEFORE THE FIRST TICK AND SAVED ON THE 60 s
+    # PASS (task 32 Part A.2, and task 31 Part E's first gate). The load is
+    # here and not inside the loop because "loaded at tick start" must mean
+    # before tick 1: a person standing in front of the camera when the process
+    # comes up is matched against the bank on their first embedded frame, or
+    # they mint a second pid and get greeted again.
+    ledger_store = LedgerStore(sink, wall=wall)
+    load_record: dict[str, Any] = {"loaded": False, "why": "persist=False"}
+    if persist:
+        load_record = ledger_store.load(persons.ledger, clock())
+        persons.ledger.on_consolidate = (
+            lambda now: ledger_store.save(persons.ledger, now))
+
+    def save(now: float) -> None:
+        if persist:
+            ledger_store.save(persons.ledger, now)
+
     info = {
         "mode": "full",
         "stages": [getattr(s, "name", s.__class__.__name__) for s in stages],
         "faces": faces.describe(),
         "feed": feed.describe(),
+        "persons_store": {**ledger_store.describe(), "load": load_record},
     }
-    return stages, info, faces.close
+    return stages, info, faces.close, save
 
 
 # --------------------------------------------------------------- entry point
@@ -824,10 +896,10 @@ def main(argv: list[str] | None = None) -> int:
     # unhealthy, and "the GPU runtime is missing" is exactly such a condition.
     # The failure is loud, it is on the `tick_started` row, and the loop runs.
     try:
-        stages, stages_info, close_stages = build_stages(sink)
+        stages, stages_info, close_stages, save_ledger = build_stages(sink)
     except Exception as exc:  # noqa: BLE001 -- a stage set that will not build IS the record
         log.exception("perception tick: stages did not build; running the ingest loop only")
-        stages, close_stages = [], (lambda: None)
+        stages, close_stages, save_ledger = [], (lambda: None), (lambda _now: None)
         stages_info = {"mode": "ingest", "stages": [],
                        "error": f"{type(exc).__name__}: {exc}"}
 
@@ -838,6 +910,7 @@ def main(argv: list[str] | None = None) -> int:
         ledger=sink,
         restarter=AppRestarter(config, idle),
         stages_info=stages_info,
+        on_stop=save_ledger,
     )
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
@@ -952,7 +1025,12 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     # Pi turns it into a 2 s ROI hint for its own tracker).
     faces_path = str(seq.dir / "faces-replay.json")
 
-    stages, stages_info, close_stages = build_stages(
+    # `persist` is left ON and does nothing: `--replay` forces the log sink
+    # (see the header), `LedgerStore` refuses a sink with no `query`, and the
+    # reason is on the `tick_started` row. A replay that silently wrote a
+    # recorded person's bank into the live brain is exactly the 02:38Z fault
+    # this flag pair was built to prevent.
+    stages, stages_info, close_stages, save_ledger = build_stages(
         sink, clock=clock.mono, wall=clock.wall, wakes=wake_sink,
         faces_path=faces_path)
     room = next((s for s in stages if getattr(s, "name", "") == "room"), None)
@@ -975,6 +1053,7 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
         sleep=lambda _s: None,
         stages_info={**stages_info, "replay": str(seq.dir),
                      "clock": "the recording's receive times"},
+        on_stop=save_ledger,
     )
     log.info("perception replay: %s -- %s ticks, %.1f s recorded, ledger -> %s",
              seq.dir, len(seq.rows), seq.span_s, where)

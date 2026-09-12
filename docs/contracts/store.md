@@ -206,7 +206,7 @@ when full, drop a person unseen for 14 days.
 | `embedding` | 512 float32, little-endian: 2048 bytes, CHECK-constrained on length. The store does **not** serialize this column -- `embeddings` is the only vector column it owns, and that path is 384-d -- so the caller sends the bytes, which the socket carries as `{"$b64": ...}`. |
 | `bucket` | the (brightness, yaw, roll) triple as `"<bri>,<yaw>,<roll>"`. |
 | `quality` | the crop gate's score for the crop this prototype came from. **No scale is frozen yet** and the column carries no CHECK; task 32 Part B fixes it, and a CHECK on the wrong range costs another table rebuild. |
-| `first_seen`, `last_seen` | UTC ISO 8601 with milliseconds, like every other stamp. `last_seen` is indexed: "drop after 14 days unseen" is a range scan every 60 s. |
+| `first_seen`, `last_seen` | UTC ISO 8601 with milliseconds, like every other stamp. The two are **not the same subject** and task 32 Part A.2 fixed which is which: `first_seen` is THIS CROP's -- `absorb` replaces a slot wholesale, so the row's subject was first seen when it was banked, and that stamp is also what restores the prototype's own `ts` on load. `last_seen` is the **person's**, identical across their twelve rows, because the rule it serves is "drop persons unseen 14 days" and this is the indexed column that scan runs on. |
 
 **`entities.face_person_id`** is perception's own pid for the person. It is not
 the key: `docs/rules/perception.md` section 5 keys a person `id:<name>` once
@@ -221,6 +221,59 @@ It is a column and not a ledger row because the question it answers -- who
 decided this label -- is asked of the row every time the row is rendered, and a
 mis-heard name ("Rich" for "Reachy" on 2026-09-11) is a thing you want the
 provenance of at a glance.
+
+**`state.perception.persons`** -- the third row, and the one migration 0011 did
+not anticipate. Writer `perception.persons`, key under the `perception.` prefix
+the ACL already allows. `face_prototypes` holds the bank and
+`entities.face_person_id` holds the pid, and between them there is nowhere to
+put **`wake_fired`** -- which is the field that actually stops the robot
+greeting someone twice (`docs/rules/perception.md` section 5, "One wake per
+person"). Nor should there be: every `entities` column perception may write is
+the room render's, written by `perception/room.py` every few seconds, and
+whether a person has been greeted is not a fact about the roster. So the
+per-person visit state -- what `state/persons.json` held in the old service
+minus its vectors (rules 13) -- is one `state` row:
+
+| key | type | meaning |
+|---|---|---|
+| `version` | integer | the payload's shape, `1` |
+| `ts` | string | UTC ISO 8601 ms of the save |
+| `theta` | number | the `ANON_THETA` the ledger ran at |
+| `persons[]` | array | one object per person: `pid`, `entity_key` (`anon:<pid>`), `first_seen`, `last_seen`, `visit_start`, `last_matched`, `observations`, `wake_fired`, `wake_fired_at`, `prototypes` (the count) |
+
+Every timestamp in it is **wall clock**, because every timestamp inside the
+anonymous ledger is `time.monotonic()` -- the box's uptime, which means nothing
+to the next process. The save converts through the one pair of readings it
+took and the load converts back, which is what makes rules 5's "> 3600 s clears
+`wake_fired`" and the 20 s dwell clock survive a restart instead of restarting
+with it. Provisional clusters are deliberately not saved: rules 5 drops one
+after 10 s unseen, so one that survived a restart would be a mint decision made
+from evidence older than its own window.
+
+**The 14-day drop is enforced at the READ, and the expired rows stay.** This is
+the decision `0011`'s header left to task 32 Part A.2, and the store settles it:
+there is no `delete` among the four methods, `acl.ClientAcl.check` refuses a
+fifth rather than passing it through, `Store.day_boundary` is documented
+"Deletes nothing", and `DELETE FROM` appears nowhere in `brain/` or `mind/` at
+all. So the loader asks `face_prototypes` for `last_seen >= now - 14 days` --
+precisely the range scan `face_prototypes_last_seen` exists for -- and a person
+past that is never reconstructed, which is the same drop
+`AnonLedger.consolidate` already performs in memory. The cost is recorded
+rather than hidden: at most twelve rows of about 2 KB per person ever minted and
+then unseen for a fortnight, so roughly 25 KB each, or 25 MB for a thousand
+strangers. The day that matters, the answer is a brain-side compaction job with
+the database open in-process -- a task, not a socket method.
+
+**`quality`'s scale, fixed by Part A.2**: the Laplacian variance of the grey,
+aligned **112x112** tile the embedding was taken from
+(`perception/faces_stage.py:tile_sharpness`), in squared 8-bit grey levels,
+unbounded. The old service's floors (40 anonymous, 100 known) are **not**
+carried: they were measured on a differently-sized padded crop from a different
+camera, and its own comment says the measure "scales ~quadratically with linear
+resolution". Nothing in perception compares this column to a number today; six
+real faces on this box measured 81 to 303 (`bench/32/gx10-1/quality-probe.json`),
+which is the distribution a floor should be chosen from. The column still
+carries no CHECK.
 
 ### The perception wake rows, and the brain's wake consumer (task 31 Part B.6)
 
@@ -686,7 +739,7 @@ from those rows if the row is absent or from another day.
 
    | table | may `set` | may `append` |
    |---|---|---|
-   | `state` | `room_now`, `perception.*` | -- |
+   | `state` | `room_now`, `perception.*` (task 32 Part A.2 writes `perception.persons`) | -- |
    | `entities` | any key, with `kind` named on the write and one of `person`, `object`; columns `kind`, `label`, `x`, `y`, `z`, `yaw`, `frame`, `last_seen`, `confidence`, `source`, and `face_person_id` **on a person only** | -- |
    | `face_prototypes` | any key; columns `person_key`, `prototype_index`, `embedding`, `bucket`, `quality`, `first_seen`, `last_seen` | -- |
    | `ledger` | -- | yes |

@@ -445,6 +445,11 @@ class Track:
     eye_roll_deg: float = 0.0
     embedding: Any = None
     last_embedded: float = 0.0
+    #: The sharpness of the tile `embedding` came from
+    #: (`faces_stage.tile_sharpness`), carried beside it so the anonymous
+    #: ledger can record it on the prototype it banks. Task 32 Part A.2. It
+    #: votes on nothing and gates nothing here.
+    quality: float | None = None
     status: str = STATUS_IDENTIFYING
     label: str | None = None
     confidence: float = 0.0
@@ -842,6 +847,7 @@ class TrackManager:
         if det.embedding is not None:
             track.embedding = det.embedding
             track.last_embedded = now
+            track.quality = getattr(det, "quality", None)
             label = det.match.label if det.match is not None else None
             score = det.match.score if det.match is not None else 0.0
             track.vote(label, score, now)

@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import logging
 import secrets
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -199,6 +199,15 @@ class Observation:
     yaw_ratio: float = 0.0
     eye_roll_deg: float = 0.0
     brightness: float | None = None
+    #: The crop's sharpness, `faces_stage.tile_sharpness` -- the Laplacian
+    #: variance of the aligned 112x112 tile. Task 32 Part A.2: it is carried on
+    #: the prototype it becomes and written to `face_prototypes.quality`, and
+    #: **it gates nothing here**. The old service used sharpness as a floor on
+    #: whether to save a crop at all (`presence.py:2527-2531`, anon floor 40);
+    #: that floor was measured on a differently-sized crop from a different
+    #: camera and does not travel, so what is carried is the measure and not
+    #: the number.
+    quality: float | None = None
 
 
 @dataclass
@@ -206,6 +215,10 @@ class Prototype:
     bucket: tuple[int, int, int]
     vector: Any
     ts: float
+    #: The crop's sharpness at the moment it was banked, or None when nothing
+    #: measured it (a tile that was never built, a fallback with no cv2, a bank
+    #: loaded from a store row written before Part A.2). Never a gate.
+    quality: float | None = None
 
 
 @dataclass
@@ -251,7 +264,8 @@ class Person:
 
         return max((cosine(embedding, p.vector) for p in self.prototypes), default=0.0)
 
-    def absorb(self, embedding: Any, bucket: tuple[int, int, int], now: float) -> bool:
+    def absorb(self, embedding: Any, bucket: tuple[int, int, int], now: float,
+               quality: float | None = None) -> bool:
         """rules 5, "Absorb": learn only at cos >= 0.6, one prototype per
         bucket, `K = 12`, replace the most redundant when full.
 
@@ -260,10 +274,10 @@ class Person:
         """
         for i, p in enumerate(self.prototypes):
             if p.bucket == bucket:
-                self.prototypes[i] = Prototype(bucket, embedding, now)
+                self.prototypes[i] = Prototype(bucket, embedding, now, quality)
                 return True
         if len(self.prototypes) < K_PROTOTYPES:
-            self.prototypes.append(Prototype(bucket, embedding, now))
+            self.prototypes.append(Prototype(bucket, embedding, now, quality))
             return True
         # Full and this is a new bucket: evict the MOST REDUNDANT prototype --
         # the one whose nearest neighbour inside the bank is nearest -- which
@@ -276,7 +290,7 @@ class Person:
                        for j, q in enumerate(self.prototypes) if j != i), default=-1.0)
             if sim > worst_sim:
                 worst_i, worst_sim = i, sim
-        self.prototypes[worst_i] = Prototype(bucket, embedding, now)
+        self.prototypes[worst_i] = Prototype(bucket, embedding, now, quality)
         return True
 
     def as_dict(self, now: float) -> dict[str, Any]:
@@ -303,7 +317,11 @@ class Provisional:
     """
 
     prov_id: str
-    vectors: list[tuple[Any, tuple[int, int, int], float]] = field(default_factory=list)
+    #: `(embedding, bucket, ts, quality)`. `quality` joined the tuple in task 32
+    #: Part A.2 so a prototype minted out of a cluster carries the sharpness of
+    #: the crop it came from, exactly as one absorbed into a live bank does.
+    vectors: list[tuple[Any, tuple[int, int, int], float, float | None]] = field(
+        default_factory=list)
     first_hit: float = 0.0
     last_hit: float = 0.0
 
@@ -314,7 +332,7 @@ class Provisional:
     def best_cos(self, embedding: Any) -> float:
         from .track import cosine
 
-        return max((cosine(embedding, v) for v, _b, _t in self.vectors), default=0.0)
+        return max((cosine(embedding, v) for v, _b, _t, _q in self.vectors), default=0.0)
 
 
 @dataclass
@@ -343,15 +361,32 @@ class Wake:
 class AnonLedger:
     """Embeddings in, stable person ids out. rules 5, end to end."""
 
-    def __init__(self, *, theta: float = ANON_THETA) -> None:
+    def __init__(self, *, theta: float = ANON_THETA, now: float | None = None,
+                 on_consolidate: Callable[[float], None] | None = None) -> None:
         self.theta = theta
         self.persons: dict[str, Person] = {}
         self.provisional: dict[str, Provisional] = {}
         self._live_tokens: set[str] = set()
-        self._last_consolidate = 0.0
+        # SEEDED, NOT ZERO, WHEN THE CALLER KNOWS THE CLOCK. `now` is
+        # `time.monotonic()` -- the box's uptime, a number in the thousands --
+        # so a `_last_consolidate` of 0.0 makes `_maybe_consolidate` fire on
+        # the FIRST tick of every run. That was harmless while consolidate only
+        # merged an empty person table; task 32 Part A.2 hangs the save of the
+        # whole bank off the same pass, and a run that saves on tick 1 writes
+        # the ledger it has just loaded straight back over itself before it has
+        # seen a face. `None` keeps the old behaviour for the callers that do
+        # not hold a clock (every existing test).
+        self._last_consolidate = 0.0 if now is None else float(now)
+        #: Called after each 60 s pass with the pass's `now`. Task 32 Part A.2
+        #: hangs `persons_store.LedgerStore.save` here: rules 5's "consolidate
+        #: every 60 s" and the brief's "saved on the 60 s consolidate pass" are
+        #: the same pass, and a second timer would be a second answer to "when
+        #: is the bank durable".
+        self.on_consolidate = on_consolidate
         self.minted = 0
         self.assignments = 0
         self.absorbs = 0
+        self.consolidates = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -406,7 +441,7 @@ class AnonLedger:
             self.assignments += 1
             # rules 5, "Absorb": "match generously, learn conservatively".
             if best_cos >= ABSORB_MIN_COS:
-                person.absorb(o.embedding, bucket, now)
+                person.absorb(o.embedding, bucket, now, o.quality)
                 self.absorbs += 1
             return best_pid
 
@@ -420,7 +455,7 @@ class AnonLedger:
         if cluster is None:
             cluster = Provisional(prov_id=self._new_id(), first_hit=now)
             self.provisional[cluster.prov_id] = cluster
-        cluster.vectors.append((o.embedding, bucket, now))
+        cluster.vectors.append((o.embedding, bucket, now, o.quality))
         cluster.last_hit = now
 
         # 3. mint: rules 5, "8 consistent provisional hits within 5.0 s".
@@ -434,8 +469,8 @@ class AnonLedger:
         del self.provisional[cluster.prov_id]
         person = Person(pid=cluster.prov_id, first_seen=cluster.first_hit,
                         last_seen=cluster.first_hit, visit_start=cluster.first_hit)
-        for vec, bucket, ts in cluster.vectors[-K_PROTOTYPES:]:
-            person.absorb(vec, bucket, ts)
+        for vec, bucket, ts, quality in cluster.vectors[-K_PROTOTYPES:]:
+            person.absorb(vec, bucket, ts, quality)
         person.touch(now)
         # `touch` treats the mint as the continuation of the cluster's visit:
         # first_seen is the cluster's first hit, so the 20 s dwell clock starts
@@ -465,6 +500,16 @@ class AnonLedger:
             return
         self._last_consolidate = now
         self.consolidate(now)
+        self.consolidates += 1
+        if self.on_consolidate is not None:
+            # A save must never cost a tick, the same rule
+            # `tick.StoreSocketLedger._write_call` keeps for a row: the hook
+            # logs and counts its own failures, and anything that escapes it
+            # dies here rather than in the middle of `assign_tick`.
+            try:
+                self.on_consolidate(now)
+            except Exception:  # noqa: BLE001 -- a failed save costs a save, never a tick
+                log.warning("perception.persons: consolidate hook failed", exc_info=True)
 
     def consolidate(self, now: float) -> int:
         """rules 5, "Consolidate and decay": merge persons with `>= 3`
@@ -489,7 +534,7 @@ class AnonLedger:
                     continue
                 keep, gone = (a, b) if a.first_seen <= b.first_seen else (b, a)
                 for p in gone.prototypes:
-                    keep.absorb(p.vector, p.bucket, p.ts)
+                    keep.absorb(p.vector, p.bucket, p.ts, p.quality)
                 keep.last_seen = max(keep.last_seen, gone.last_seen)
                 keep.observations += gone.observations
                 keep.wake_fired = keep.wake_fired or gone.wake_fired
