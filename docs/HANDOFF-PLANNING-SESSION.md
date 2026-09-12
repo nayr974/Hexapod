@@ -19,8 +19,10 @@ which holds the model's own false line "I can't re-register a face
 myself, there's no tool for it on me tonight" (turns row 4604, now
 permanent in reachy's history); replayed as history it suppresses the
 call, the third confabulation of its capabilities this week (the 09-07
-"STT down", the "registration stack down"). `max_tokens` 400 truncated
-replies before the call they narrated; 512 fixed B. The directive that
+"STT down", the "registration stack down"). the gate harness's `max_tokens` 400 truncated
+replies before the call they narrated (512 fixed B); the live run was
+21 tokens with a natural stop, so that was the instrument, not the
+robot. The directive that
 reaches 14/21 nearly scripts the model and names the tool three times;
 softer wording falls to about 12 %. Decision: no walk-in at 3:30 in
 Ryan's morning, and the prompt is the wrong lever: the brain owns the
