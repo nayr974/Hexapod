@@ -3025,3 +3025,40 @@ test per assertion including the two that must **fail** — a person minted at
 The three live sequences. The brief's own division: the orchestrator cues the
 person and runs the captures; this session built the tools and stopped. Nothing
 here was recorded with a person in frame.
+
+
+## The decoder A/B, on identical frames (2026-09-12T03:46Z)
+
+C.1's two cells could not answer this — they saw different rooms. The replay can: **the
+same recorded sequence, frame for frame, decoded two ways.** `31-c3-one-person`, 502
+frames, 240 ticks, everything downstream of the decoder identical.
+
+| | decode p50 | detect p50 | **total p50 / p95** |
+|---|---:|---:|---:|
+| `cv2` | 3.513 | **4.303** | 8.148 / 9.002 |
+| `nvimgcodec` (nvJPEG) | **2.317** | 4.870 | **7.575 / 8.337** |
+
+**nvJPEG wins by 0.573 ms per tick at p50** — it decodes **1.196 ms faster** and costs
+**0.567 ms more** in `detect`, and the decode advantage is the larger of the two.
+
+**This reverses the reading C.1 invited.** There, `cv2` looked 1.6 ms better; that cell had
+an empty room while the nvJPEG cell had a person in it, so the gap was work, not decoding.
+**On identical frames the order flips.** Both readings were of real numbers; only one was
+of the same room.
+
+**The 0.567 ms that `detect` still pays is the residual device-to-host round trip** — the
+frame comes back to the host because `preprocess` is OpenCV (B.1's open item 4). The
+`cvtColor` fix removed ~10 ms of it; **what is left is the copy itself, and closing that
+with CV-CUDA or cupy would widen nvJPEG's margin rather than create it.**
+
+**`total` here excludes `fetch`** (a replay's fetch is the recorded live value, not work
+done now), so the 0.573 ms is the real per-tick difference in production too.
+
+**Recommended default: `nvimgcodec`.** The margin is small and the direction is settled;
+the architecture reason — the buffer is already on the device, where the detector will
+eventually want it — points the same way as the measurement for the first time tonight.
+
+**The method is the point.** Three attempts at this question: decode timed **alone** (Part
+A, chose nvJPEG for the wrong reason), two live cells that **saw different rooms** (C.1,
+unanswerable), and **identical frames replayed twice** (here). Only the third could answer
+it, and it only exists because C.3 needed a recorder.
