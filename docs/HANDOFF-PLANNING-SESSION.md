@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 D.2 (2026-09-12 09:00Z): three walk-ins, no enrolment; the fault is the model's frame, fixed offline first
+
+Between 08:48Z and 08:55Z: TensorRT restored in the tick (the deployed
+ExecStart carries `--with tensorrt==11.3.0.99 --with cuda-python`; a
+launch from results 31's shorter line had dropped them), the four task
+11 fixture rows archived and deleted (`person:ryan` last seen 09-06 was
+the "asleep for a week"), the prompt line added, brain PID 2589589. A
+greeting at 08:49:56Z was composed and never voiced (`silent`, no
+tts_trace row; sixteen seconds after the restart, a reconnect-window
+hypothesis, no socket row either way); Ryan then confirmed the voice
+path. Third walk-in 08:57Z on TensorRT: greeted, asked, he said
+"Ryan.", `tools_offered: 8`, `calls: 0`. Cause from the transcript: at
+08:54 he had said "Richie, are you there?" and the robot had already
+addressed him as Ryan, so "Ryan." read as a vocative from a familiar
+partner, not a name from a stranger; the face is unintroduced while the
+conversation partner is familiar, and no prompt names that split, so
+the model sees nothing to record. Clearing the wake flag works only
+between a tick stop and start (the ledger is in memory and the
+consolidate pass writes it back). His bank is 16 prototypes across two
+pids. Fix: the wake directive names the split and the action
+("register their face now with enrol_face(name) if you know who you are
+talking to; otherwise ask and register when given"), the tool's
+description says it is needed even when the speaker is known, the
+routing line drops its "someone you don't know" precondition; gate:
+three offline fixtures against Tier A (the vocative transcript, the
+08:42 claim transcript, no one in view) must produce or withhold the
+call before Ryan is asked for one more walk-in. Confabulation recorded:
+"registration stack down since yesterday", the 09-07 "STT down" defect
+again; the truthful engine-health fact stays a mind brief item. Ryan
+stood down.
+
 ## Task 32 D.2 in progress (2026-09-12 08:48Z): the greeting passed, the enrolment did not happen
 
 Arming needed one appended line in the brain's env file, which gx10-1's
