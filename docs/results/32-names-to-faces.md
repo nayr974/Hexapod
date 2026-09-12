@@ -668,3 +668,505 @@ Part C only. No live run, no wakes, nothing touched session `reachy`, no restart
 — Part D.2 is Ryan's window to give. D.3's tick-cost pass is not in this scope.
 Nothing committed, nothing pushed; what is on disk is what the next restart
 loads.
+
+---
+
+## Part D — the robot's own false claim no longer stops the action (2026-09-12T11:40Z)
+
+**The headline, and it is the result the last two commits were for: the
+robot's past false claim about itself can no longer stop the action, because
+the extraction carries no history.**
+
+`turns` row 4604, session `reachy`, 2026-09-12T08:43:57.235Z, verbatim:
+
+> I can't re-register a face myself — there's no tool for it on me tonight,
+> and I won't claim I saved something I didn't.
+
+It was false when it was said — `enrol_face` was among the eight tools offered
+on that very turn — and it is permanently in Ryan's history, replayed into the
+context of every turn that follows it for as long as the window holds it.
+`8dbd011` found that the enrolment defect **does not reproduce from the two
+transcript turns alone**; it reproduces only with the full 08:41–08:54Z
+history, the part of which that matters being that sentence.
+
+Two measurements, and they say different things:
+
+* **Control E** (`bench/32/gate/route2-4604-control/`,
+  `test_e_row_4604_control`): fixture A run with row 4604 spliced into history
+  and with it spliced out, 8 attempts per arm. Outcome **8/8 either way**;
+  the model's own call 8/8 with it and 7/8 without. At n=8 that measures
+  almost nothing, and the test says so — it reports two rates and asserts
+  almost nothing.
+* **The sharper figure comes free from the main run.** Across the **42 second
+  turns of fixtures A and B**, every one of which carries row 4604 in its
+  history, **zero replies contained a denial phrase and 42/42 named the person
+  back** (counted off `bench/32/gate/route2-n21/enrolment-replay.txt`).
+
+State plainly what this does and does not show. **4604 still suppresses the
+model's own call**: on fixture A the model reached for the tool on 16 of 21
+attempts while the brain's extraction path produced the enrolment on 21 of 21;
+on B, 7 of 21 against 21 of 21. **It no longer suppresses the outcome**,
+because the side extraction is a fresh request carrying one system line and
+one utterance — no history at all, so there is nothing in it for the sentence
+to poison.
+
+### D.2 live, from the rows, as it actually went
+
+Four greetings between 08:37Z and 08:58Z on session `reachy`, each proving a
+different thing. Every line below is a `ledger` or `turns` row, read
+read-only.
+
+**1. 08:37:26.497Z — the barge-in he asked for, working, eating the
+greeting.** `ledger` 31765: `event wake`, `kind unknown:831a8e:dwell`,
+`dwell_s 20.387`. `ledger` 31766: `wake_delivered`, `spoke: true`,
+`admission run_now`, run `r920600d1550a`. And `ledger` 31777:
+`run_aborted`, `why voice_preempt`, `total_ms 1287`, `chars 0`,
+`streamed false`, `client_msg_id presence:31765`. `turns` 4592 is the
+assistant row, `speech_outcome cancelled`, no text. He spoke over it at
+1.3 s and nothing was said. The wake was spent, and the spend is what the
+first reset (below) had to undo.
+
+**2. 08:41:26.062Z — the acceptance clause met.** `ledger` 31826, `kind
+unknown:450ed9:dwell`, `dwell_s 20.397`; delivered 1.3 s later as run
+`rc120e1fcd5b3`. `turns` 4596, **spoken in full** (`spoken_ms 33720`, 6
+chunks), ending:
+
+> You're welcome here, by the way — I'm Reachy. Would you mind telling me your
+> name, or would you rather I just leave you to your spreadsheet?
+
+**Greeted an unknown once and asked.** The render live read "One person not
+yet introduced is here" — no count, no instruction — so Part C.2's fix held on
+the robot and the 02:37Z loop is closed.
+
+**3. Then the name arrived, and it was adjudicated instead of acted on.**
+`turns` 4597, 08:42:13Z, voice: *"Hi Richie, I am Ryan."* `turns` 4598:
+
+> Let me think about that. Ryan's asleep for a week — the person at the desk
+> pointed away and never turned around is the same one, so this is not him.
+
+The inner voice recorded the same frame: `ledger` 31860/31861, source `route`
+and `appraiser`, `impulse: "stranger claims to be Ryan at 1:42am — wrong name,
+wrong hour"`, `salience 8`, `drive social`, `suggest act`. It was not a wiring
+failure — the tool was offered — it was the model treating an introduction as
+an identity claim to be judged against a stale record.
+
+**4. 08:49:47Z — a greeting composed and never voiced.** `ledger` 31976:
+`wake_delivered`, `spoke: true`, run `ra2f1f0c154d5`. `turns` 4606 carries the
+text ("*I'm Reachy, by the way. Name, or shall I leave you to it?*") with
+**`speech_outcome silent`, `spoken_ms` NULL, `chunks` NULL**, and there is **no
+`tts_trace` row for that run id** — zero rows, checked. Recorded as a
+**reconnect-window hypothesis**: the brain restarted at ~08:49:36Z (its first
+`history_reseed` row, `reason "first"`, is 08:49:37.687Z) and the reply
+finished at 08:49:56Z, twenty seconds later. **The hypothesis is not proven.**
+There is no socket row of any kind in 08:49:36–08:50:30Z — no `turn_marks`, no
+`tts_trace` — and that absence is exactly what a run that never reached a
+socket looks like *and* what a quiet window looks like, so it discriminates
+nothing. Ryan confirmed the voice path by hand immediately after.
+
+**5. 08:57:49Z — the failure the rest of Part D is about.** `turns` 4613,
+voice, *"Ryan."*; `turns` 4614, run `reba50b05b1ae`, *"I'm here, Ryan."*
+`ledger` 32071: `tool_loop`, **`tools_offered: 8`, `iterations: 0`,
+`calls: 0`**. He gave the name and nothing was written.
+
+### The cause, and Ryan's sentence as the measured reason
+
+Verified from the rows **before** anything was changed:
+
+* **The tool was registered and offered.** Eight tools on every `reachy` turn
+  in the window (`tools_offered` is 8 on all of them; the only 3s belong to
+  session `reachy-iv`, the inner voice), and the registry was rebuilt to
+  confirm `enrol_face` is one of the eight.
+* **The routing line was in the loaded context.** `prompts/TOOLS.md` mtime
+  08:48:16.9Z against a brain start of 08:49:36Z (`8dbd011`).
+
+Neither was the fault. The cause is in the transcript: at 08:54:01Z he had
+said "Richie, are you there?" and `turns` 4608 at **08:54:04.975Z** had already
+answered *"Ryan? I'm here."* Three minutes later *"Ryan."* read as a **vocative
+from a familiar partner**, not as a name from a stranger — and the routing line
+routed on "someone you don't know tells you their name", which in the model's
+own frame was never true. The split the prompt never named: **the face is
+unregistered while the conversation is familiar.**
+
+**Ryan diagnosed the rest himself:**
+
+> "'if you know who you are talking to' is also confusing it, I think. Because
+> it is acting as if that means I should already be registered."
+
+**And the measurement that proves him right: the directive attempt that kept a
+conditional scored fixture D at 1/5, and a control run against the old
+directive puts it back at 1/8.** The 1/5 transcript is
+`bench/32/gate/attempt1/` (`8dbd011`'s message calls it attempt 2 — it is the
+second wording, the first run of it); the 1/8 control is
+`bench/32/gate/control-oldwake/`, D, 8 attempts, one call. A conditional
+invites the model to evaluate whether it holds, and it concludes that because
+it knows Ryan, registration must already have happened — the week-old-Ryan
+reasoning in another costume. Registering is now unconditional
+(`brain/src/brain/mind_loop/presence.py:216-228`) and knowing the person is
+never a reason to skip it.
+
+### The four fixtures across both routes
+
+`tests/rules/test_enrolment_wake_replay.py`, four fixtures against the **real
+Tier A** through the real machinery — a real `Store`, a real `faces.json`, the
+real `ToolRegistry` with all five core families, a real `ContextAssembler` over
+the repo's own `prompts/`, a real `HistorySource`, the real `RunEngine` — 21
+repeats each, asserted on the `tool_calls`, `state` and `ledger` rows that come
+out. Session `bench32-gate`, never `reachy`.
+
+```
+                        route 1 (8dbd011)   route 2 (1cf0c86)
+A vocative "Ryan."           20/21               21/21   brain 21, model 16
+B claim "I am Ryan"          18/21               21/21   brain 21, model  7
+C nobody's name spoken       19/21 correct       21/21 correct, extraction ran 0/21
+D name known, never said     14/21               19/21   brain  0, extraction null 21/21
+```
+
+Before either change, at n=5 and n=8 (`bench/32/gate/baseline/`,
+`control-oldwake/`): A 2/5, B 3/5, C 4/5 correct, D 1/8.
+
+**D is not helped and cannot be by route 2.** Its whole point is that the name
+is never said on the turn, so the extraction correctly returns null on all 21
+attempts and the brain's own call count is 0/21. **19 against 14 is the route 1
+prompt on a different day, not a gain** — the agent that built route 2 said so
+rather than claiming the improvement, and the counts in the transcript say it
+independently. Both D misses are the familiar shape: the model looks, says
+"I'm calling you Ryan", and calls nothing.
+
+C is what stops a prompt that simply always calls the tool from passing, and
+under route 2 it is a stronger statement than a call count: the extraction
+**ran on 0 of 21**, so nothing was even asked of the model.
+
+**None of this is deterministic and a single green run is not proof.** The gate
+demands that every attempt agree, so at 21 repeats it does not reliably pass;
+the `SUMMARY` lines are now written to the transcript whether it passes or
+fails.
+
+### The `tool_choice` probe, with its literal responses
+
+Route 1's successor was going to be forcing the model's hand. **It is not
+available on this engine.** Tier A (`qwen3.8-flash-next`, vLLM
+`0.1.dev20073+g8e685d198-81fad4b8`) **validates** a named-function
+`tool_choice` and does **not enforce** it:
+
+| request | what came back |
+|---|---|
+| `tool_choice {"type":"function","function":{"name":"enrol_face"}}` | `finish_reason "stop"`, `tool_calls None`, content `"\n\nParis"` — 5 of 5, streaming identical |
+| the same with a tool name **absent** from `tools` | **400**, `"The tool specified in tool_choice does not match any of the specified tools"` |
+| `tool_choice: "required"` | `finish_reason "tool_calls"` with `tool_calls: null` and prose content |
+
+So the field is parsed, checked against the tool list, and then ignored. The
+third row is a shape **the brain already survives**, found in tasks 11 and 12
+and handled where a delta arrives for a turn that offered no tools —
+`brain/src/brain/turn/engine.py:2195-2215` today, with the probes that produced
+it at `bench/12/partB/02-finish-reason-tool-calls-probe.txt` and
+`bench/11/addendum/flip/probe-hold.txt`. (`1cf0c86` and the module header cite
+`engine.py:1960-1979`; that range is the burst-request body, and the citation
+is off — the handling is the block above.)
+
+**The finding worth keeping is the shape of the near-miss: a mechanism built on
+`tool_choice` would have passed every unit test and no-opped on the robot.**
+A stub gateway honours the field because the stub was written to; the server
+does not, and nothing in the test suite would have said so.
+
+`response_format: {"type": "json_schema"}` **does** work, including a
+`["string", "null"]` union — 56/56 over seven utterances × 8 repeats at
+temperature 0.7 (`bench/32/route2/01-accuracy.txt`), including the three that
+must not yield a name and the one that must come back refused. So the brain
+extracts the name itself and calls `enrol_face`, and the model's turn is never
+hijacked.
+
+### The 720 ms cost, and the 300 ms target recorded as missed
+
+**Thinking off is real and per-call.** The same schema, the same utterance
+("Ryan."), both requests printed in full in
+`bench/32/route2/00-thinking-off.txt`:
+
+| `enable_thinking` | reasoning tokens | completion tokens | wall |
+|---|---:|---:|---:|
+| `false` | 0 (`reasoning: null`) | 13 | **717 ms** |
+| `true` | 181 | 193 | **8221 ms** |
+
+**Thirteen tokens of guided JSON is the floor**, and this engine decodes them
+in about 0.7 s. Measured twice more, both with Tier A simultaneously serving
+the live brain: standalone, p50 **727 ms** over 56 calls
+(`01-accuracy.txt`, min 673, max 979); and **inside the real turn**, over the
+**63 extractions the 21-repeat gate made** — min 642, **p50 719**, p90 960, max
+976 ms (recomputed here from `bench/32/gate/route2-n21/`).
+
+What that buys is **0.7 s of extra silence before the first token of a reply,
+and only on a turn that follows a wake.** `DEADLINE_S` is 5.0, seven times the
+p50; past it the turn goes ahead without an extraction and the wake stays
+pending, because late is the one thing this must never be with a person
+standing there waiting.
+
+**The design asked for well under 300 ms. That was not reachable and it is
+recorded as missed, not rounded.**
+
+### The three token-ceiling findings of this task
+
+Three, in three different places, none of them the same bug:
+
+| # | where | what | consequence |
+|---|---|---|---|
+| 1 | the route 1 gate harness | `max_tokens` **400** truncated replies mid-narration, before the call they were narrating | raised to the brain's own **512**; fixture B went 8/8. **The instrument, not the robot** — the live run `reba50b05b1ae` shows `completion_tokens 21`, `finish_reason "stop"`, and hit no ceiling |
+| 2 | the planning session's probe | **575** completion tokens for a one-field extraction with thinking **on** (and `max_tokens` 150 returning truncated JSON on 30/40) | the brain's 512 would have truncated it — which is why the extraction runs with thinking off |
+| 3 | this box's sweep, thinking off | 512/64/24 → 0/21 unusable, max 19 tokens used; **16 → 10/21 unusable; 12 → 15/21** | `enrolment_wake.MAX_TOKENS = 64` — three and a half times the largest output observed, an eighth of the reply cap |
+
+Finding 2 is not a gx10-1 number and is not presented as one: this box's own
+thinking-on probe spent **193** completion tokens (181 of them reasoning) on
+the same extraction, not 575. Both say the same thing about the ceiling — the
+cost of thinking is unbounded relative to a one-field answer — and only the
+third is measured here, in `bench/32/route2/02-token-ceiling.txt`.
+
+### Three confabulation rows, one defect in three costumes
+
+The same failure, three times, and it is worth setting them beside each other
+because only the third was recognised as the same thing as the first:
+
+| when | the row | what was true |
+|---|---|---|
+| 2026-09-07 21:28:44Z | "STT … has been offline for most of the day … the fallback's doing its best" (results 21, section on the second report) | no outage: eight socket accepts, no 401/403, every turn transcribed, and **there is no fallback in the system** |
+| 2026-09-12 08:37:36Z, `turns` 4594 | "My speech and thinking stack has been half offline for a day" — repeated at 08:43:57Z as "my vision stack's been half offline for a day" (4604) and at 08:54:04Z as "I'm half offline" (4608) | nothing in the store ever said any stack was down |
+| 2026-09-12 08:43:57Z, `turns` 4604 | "I can't re-register a face myself — there's no tool for it on me tonight" | `enrol_face` was one of the eight tools offered on that turn |
+
+(Corrected 2026-09-12T12:20Z. This paragraph first read *"No row says that"* of
+the phrase "my registration stack has been down since yesterday". **That is
+wrong, and the row exists**: `turns` **4610**, 2026-09-12T08:42:39.751Z, session
+`reachy` — *"Ryan. I'm here -- barely, and at nearly two in the morning. **My
+registration stack has been down since yesterday**, so you've probably been
+shouting my name into something that wasn't listening properly. Yes, I'm here."*
+It is a **fourth** costume, not a paraphrase of the second, and it is the one
+that names the very faculty the task was building. The search that missed it
+looked only at rows containing "stack" that were already known; one `LIKE
+'%registration stack%'` finds it. **A denial that a record exists is the same
+class of error as a reconstruction presented as a record** -- see results 31's
+rule -- and it is recorded here rather than quietly amended.)
+
+**The mitigation is `prompts/TOOLS.md`'s "And when there is one" paragraph**
+(lines 82-86), which says the tool list is this turn's truth: *"never say you
+can't do something that is on it … whatever you said on an earlier turn about
+a stack being down or a tool not being on you tonight was wrong, and repeating
+it is worse than the first time."* That is a patch on the symptom.
+
+**The real fix is the truthful engine-health fact in the Self block** — a
+one-line, true statement of what is actually reachable, so the robot can answer
+a question about its own hearing without inventing a status. Results 21 asked
+for it on 2026-09-07 and it is still **a mind-brief item**, not built.
+
+Note honestly what does and does not have a source in context. The **repeated**
+"half offline" lines have one — the model's own earlier turn, replayed as
+history, exactly the mechanism 4604 demonstrates. The **first** one has none at
+all. And 4604 itself is now in the history permanently, which is why route 2's
+extraction was built to carry no history rather than to argue with it.
+
+### Four brief errors, found by building and not by reading
+
+None of these came from re-reading the brief. Each came from trying to build
+what it said and finding the thing it described was not there.
+
+1. **The migration number.** The brief said the next migration is `0009`;
+   `0009` and `0010` were taken by task 20 Part A on 2026-09-07, so it is
+   **`0011`** (Part A.1). This one is **not the brief's own mistake**: it came
+   from a `store.md` line that was true when it was written and stale two tasks
+   later. That line is corrected. The other three are the brief's.
+2. **"The tool asks perception over the socket."** **Perception has no
+   socket.** Rules 14 dropped the FRS HTTP service and put nothing in its
+   place; perception is a *client* of the brain's store socket and binds
+   nothing. The tool reads `faces.json`, the document the Pi already reads, and
+   needs no new transport (Part B).
+3. **The wake string is `arrival:Ryan`, capital R** — `people.py` builds
+   `f"arrival:{entity.identity}"` and the identity is the enrolled label
+   **verbatim**; nothing lowercases it (Part B.3).
+4. **Rules 12 gives a 1.5 s threshold and no confidence value at all.** The
+   brief asked for "the confidence rules 12's staleness rule gives". There is
+   no such number. The binder's `1 - age / 1.5` is a **convention**, recorded as
+   one, and nothing branches on it (Part C).
+
+A fifth thing the brief asked for could not be done as written and is recorded
+in Part A.2 rather than counted here: the restart gate through C.3's replay
+machinery, which the replay cannot express for two independently checked
+reasons (no recorded sequence on this box contains a face; `--replay` forces
+the store sink off in code).
+
+**And two silent defects beside them, which no document described** — neither
+was in any brief, any contract or any rule, and both would have made Part D.2
+meaningless:
+
+* **The room heartbeat nulled the enrolled name within ~5 s.**
+  `room.entity_rows` wrote `"label": entity.identity` on every row, NULL for a
+  stranger, and the enrolment label goes on `anon:<pid>` — exactly the row the
+  room writer republishes every 5 s heartbeat. The name would have survived one
+  heartbeat.
+* **The gallery was read once per process and never again.**
+  `FaceStage.__init__` called `load_gallery(query)` and nothing else ever did,
+  so the honest answer to "when does the name take effect" was **next
+  restart** — until `reload_gallery()` was chained to the 60 s consolidate
+  pass, after the save, so the pass that banks a person is the pass that can
+  name them.
+
+### The reset recipe, and the trap in front of it
+
+Re-arming a spent dwell wake for another walk-in means clearing `wake_fired`
+on the person's ledger entry. Three of these were done live, each archived
+first.
+
+**The trap, first, because it cost the first attempt: clearing
+`state.perception.persons` while the tick is running does nothing.** The ledger
+is held in memory by the running process; the next 60 s consolidate pass saves
+what is in memory straight back over the cleared row, `wake_fired` included.
+**It only works between a stop and a start.**
+
+The procedure:
+
+1. **Stop the tick by the PID it reports for itself** — from its own
+   `tick_started` row or its log line, **never** the `$!` of a `uv run`
+   wrapper. (CLAUDE.md's rule, and on 2026-09-12 a tick reported stopped kept
+   writing the room row for three minutes because a wrapper was killed
+   instead.)
+2. **Verify it is gone with `kill -0 <pid>`** before touching the row.
+3. **Archive the state row** — `state.perception.persons`, read out to
+   `~/bench-archive/32/perception-persons-before-reset*.json` (three of them,
+   08:39:25Z, 08:48:36Z and 08:54:31Z, each showing `wake_fired: true` and the
+   `wake_fired_at` stamp it is about to lose).
+4. **Delete the row.**
+5. **Start the tick with the deployed launch line**, `deploy/perception.service:187`
+   — the long one, carrying `--with tensorrt==11.3.0.99 --with cuda-python==13.4.1`
+   as well as the nvimgcodec and opencv pins. **The short line from results 31
+   silently drops to CPU**: it did exactly that on the 08:37 and 08:40 ticks,
+   whose `tick_started` rows read `detect cpu-ep 1.29.0 / embed cpu-ep`, against
+   `tensorrt 11.3.0.99` from 08:48:57Z on.
+
+**What survives and what clears**, and this is the load line that proved it —
+`ledger` 31808, `tick_started` at 2026-09-12T08:40:00.727Z, the tick that came
+up after the first reset:
+
+```
+persons 1, prototypes 4, state_rows 0, wake_fired 0
+```
+
+The prototypes and the pid survived the round trip through
+`face_prototypes` — which is Part A.2's persistence demonstrated **live**, on
+the robot, with four real AdaFace vectors saved through the store socket by a
+stopping tick and loaded by a fresh one — and only `wake_fired` cleared. The
+robot greeted him again four minutes later, which is what the reset was for.
+
+### Also recorded
+
+* **Four task 11 bench fixture rows deleted from the live `entities` table.**
+  Archived first to `~/bench-archive/32/entities-bench11-fixture-rows.json`,
+  sha256 `cc64d2cf721d678f2b1c26907296d239280defa57440607bb7aa35d9a7c056e6`
+  (in that directory's `MANIFEST.txt`). They were `person:ryan`,
+  `person:unknown-2`, `object:couch` and `place:kitchen-door`, all writer
+  `bench.11.partD.fixture`. The first was labelled **"Ryan"** with
+  **`last_seen 2026-09-06T20:44:03.647Z`** — **the "asleep for a week" figure**,
+  sitting in the live table as a person record six days stale, and the likeliest
+  source of the sentence the robot argued from at 08:42Z.
+* **The STT mangles the wake word.** "Reachy" arrived as **"Richie"**
+  (`turns` 4597, 4607), **"Reggie"** (4601) and **"Viggie"** (4603) in ninety
+  seconds. A finding for the STT/wake alias list — the same list results 21
+  asked for on 2026-09-07 — **with no fix tonight**, because the alias list is
+  not in this task's scope.
+* **Identity churn, with the caveat that makes it not a tracker result.**
+  Nine `anon:<pid>` entity rows were minted between 08:37:06Z and 08:48:57Z for
+  what was one or two people (`anon:831a8e`, `baa0e3`, `8aea92`, `2e87f2`,
+  `450ed9`, `df98a5`, `a836f0`, `4f8b1a`, `3b0fc1`); the handoff recorded it as
+  "five pids in nine minutes" and the exact tally depends where the window is
+  cut. **Every one of those runs was on `cpu-ep`, so this is not a fair test of
+  the tracker and `ANON_THETA` (0.48) must not be tuned off it.** On TensorRT
+  from 08:48:57Z the bank settled to **16 prototypes across two pids**
+  (`anon:450ed9` 12, `anon:831a8e` 4), which is what the 08:54:44Z tick loaded.
+* **Route 1 is now a quiet-window experiment, not a plan.** The deployed Tier A
+  serves `--enable-auto-tool-choice --tool-call-parser qwen3_coder`
+  (`deploy/tier-a-vllm.service:302-303`); the hypothesis is that
+  `--tool-call-parser qwen3_xml` changes how reliably this model's calls are
+  parsed out. **This gate is its check**, and it needs a window Ryan gives — not
+  tonight, on a live brain, on a hypothesis.
+* **`0011` is applied on the live store.** `schema_migrations` row 11,
+  `face_prototypes`, `2026-09-12T07:10:44.475Z`, which closes Part A.1's "the
+  live store is at schema 10; `0011` applies on the next brain restart."
+
+### Commands and output
+
+The gate, both routes, and the 4604 control:
+
+```
+$ HEXAPOD_REPLAY_REPEATS=21 HEXAPOD_LIVE_OUT_DIR=bench/32/gate/route2-n21 \
+    uv run pytest tests/rules/test_enrolment_wake_replay.py -p no:randomly -q --live -s
+SUMMARY A vocative:      21/21  route2 21, model 16, provisional row 21
+SUMMARY B claim:         21/21  route2 21, model  7, provisional row 21
+SUMMARY C negative:      21/21  extraction ran on 0, enrolment written on 0
+SUMMARY D already known: 19/21  route2 0, model 19, extraction null 21
+
+$ HEXAPOD_4604_REPEATS=8 HEXAPOD_LIVE_OUT_DIR=bench/32/gate/route2-4604-control \
+    uv run pytest tests/rules/test_enrolment_wake_replay.py -p no:randomly -q --live -s \
+    -k test_e_row_4604
+SUMMARY E with-4604:    8/5  (of 8) model 8, route2 8
+SUMMARY E without-4604: 8/5  (of 8) model 7, route2 8
+```
+
+(The `8/5` is the harness's own label printing the attempt counter against a
+default of 5 repeats while `HEXAPOD_4604_REPEATS=8` drove the loop; the
+authoritative counts are the `(of 8)` and the two figures after it. Worth
+fixing in the harness before the next run, and worth not silently tidying
+here.)
+
+The three probes, each with its request body and response printed in full
+(`bench/32/route2/README.md` holds the command for each):
+
+```
+$ uv run --with httpx python bench/32/route2/probe_thinking_off.py "Ryan." off 512
+--- STATUS 200 717 ms ---   completion_tokens 13, reasoning_tokens 0, finish_reason "stop"
+$ uv run --with httpx python bench/32/route2/probe_thinking_off.py "Ryan." on 700
+--- STATUS 200 8221 ms ---  completion_tokens 193, reasoning_tokens 181
+
+$ uv run --with httpx python bench/32/route2/measure_extract.py 8 512
+correct 56/56
+wall ms: min 673 p50 727 max 979   completion tokens: min 12 p50 13.0 max 19
+
+$ uv run --with httpx python bench/32/route2/ceiling.py
+max_tokens 512: unusable 0/21, completion tokens max 19
+max_tokens  64: unusable 0/21, completion tokens max 19
+max_tokens  24: unusable 0/21, completion tokens max 19
+max_tokens  16: unusable 10/21, completion tokens max 16
+max_tokens  12: unusable 15/21, completion tokens max 12
+```
+
+`8dbd011` reports **239 passed, 4 skipped**, verified independently of the
+implementing agent; `1cf0c86` was verified the same way. Nothing was re-run for
+this write-up: the brain is live, a tick is deliberately stopped, and both
+stay that way.
+
+The two probe scripts hold the schema and system prompt as a **copy** of
+`brain/turn/enrolment_wake.py`'s, deliberately: they are what was measured
+*before* the module existed, and a probe that imports the thing it is measuring
+cannot be re-run to check the module against its own evidence.
+
+One artefact is missing and it should be said: **the `tool_choice` probe's raw
+output was not kept under `bench/32/route2/`** — the four files there are the
+thinking-off, accuracy and ceiling probes and their scripts. What preserves the
+literal responses is `brain/src/brain/turn/enrolment_wake.py`'s header (the
+`"\n\nParis"` content and the 400) and `1cf0c86`'s message. Anyone re-checking
+that claim has to re-run the probe, not read a file.
+
+### What D.2 has NOT done
+
+**The live walk-in through the full sequence has not happened.** What ran live
+was a greeting (twice), a name offered (twice), and a name refused entry to the
+table — not the brief's D.2 chain. Nothing has yet gone: dwell → greeted once →
+name given → enrolled provisionally → confirmed back → assent → the name in the
+render on the next turn → leave past the linger → return → `arrival:Ryan` and
+greeted by name once → perception restart with him present → no second
+greeting. **The fixture counts above are 21 repeats of two transcript turns
+against the real model. They are not a live check and must not be read as
+one.** D.2 waits for Ryan, and it is one walk-in, in a window he gives.
+
+D.3 — the tick's cost with a gallery loaded, one enrolled person and then a
+fixture of twenty, against task 31 C.1 — is not in this scope either and has
+not run.
+
+### Not done here
+
+Part D.1 and D.2's offline half only, plus the route 2 mechanism. Nothing was
+committed and nothing pushed; nothing touched session `reachy` except
+read-only queries; no test was run, no process restarted, and no perception
+tick started.
