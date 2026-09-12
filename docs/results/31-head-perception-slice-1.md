@@ -2784,3 +2784,22 @@ charging to `detect` is gone.
 with the stage that consumes its buffer.* Part A chose nvJPEG on decode timed **alone**
 and it was the right choice on that number and the wrong one for the tick; the fix did not
 change which decoder is faster at decoding — **it changed what the frame cost after it.**
+
+
+### C.3's recordings: what they contain, where they live, and Ryan's word on it (2026-09-12T03:23Z)
+
+C.3's sequences are **JPEG frames of Ryan's face**, captured from the head camera. Asked
+before any were taken, he said: **"all good."**
+
+* They live under **`~/bench-archive/31/<name>/`** on gx10-1 and **nowhere else**: never
+  under `bench/`, never committed, never sent to gx10-2 or anywhere off the box. **Only
+  the sha256 and the path reach the results.**
+* They are **durable by design, not by accident** — the brief makes them the golden
+  sequences every later slice replays against, which is the whole reason they are worth a
+  person's time to capture.
+* He was told the alternative — treat them as one-run artefacts and delete them once the
+  assertions pass — and chose to keep them.
+
+Recorded here rather than left in a message, because it is a decision about his own face
+and the next session should find it beside the data instead of taking the data's presence
+as consent.
