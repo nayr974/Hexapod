@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 31 Part D measured (2026-09-12 12:06Z): objects and gist fit at the rules' cadences
+
+1a30d59. Two cells in the same room, three 60 s windows each: total
+tick p50 26 to 27 ms off, 27 to 28 on; p95 33 to 34 off, 36 to 37 on;
+Part D costs 1.3 ms p50 and 3 to 4 ms p95 against 97, zero overruns, so
+the fallback cadence is not taken: objects at 1 fps and the gist every
+60 s as the rules file writes them (DESIGN-SUMMARY and the RRRobot
+review say 20 s; conflict recorded). The gist from the in-memory frame
+costs 2.0 ms against 38.7 for the HTTP fetch and second decode. Tier B
+is reached over the fabric (192.168.200.2:8004), not Wi-Fi. "The brain's
+existing gist call" in the brief does not exist; the camera tool's
+request is reproduced at priority 1 (nothing waits on a gist). Bug found
+by building: keying the object write on a decaying confidence wrote one
+entities row per object per tick; fixed by B.3's rule; about 6 writes/s
+at 30 objects on heartbeat alone once the sink is live, worth watching.
+No speech arm: what a 3 to 5 s Tier B gist call every 60 s costs speech
+is a later cell's number. The brain restarts now so route 2 is live
+before Ryan wakes; the tick stays stopped until the walk-in cue; results
+32 being written.
+
 ## Task 32 route 2 built (2026-09-12 11:40Z): the mechanism decides; the walk-in waits for Ryan
 
 60d17ff, end to end through the brain's path, 21 repeats: vocative
