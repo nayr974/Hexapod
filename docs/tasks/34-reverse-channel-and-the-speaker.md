@@ -113,6 +113,24 @@ writes NULL on every drive=1 socket.
    brain logs to `~/.local/state/hexapod/log/brain.log`, not the
    journal; say so in the results.
 
+## Part E: the name filter (added 2026-09-12 22:55Z)
+
+Results 33 E.1: `enrol_face({"name":"anon"})` is refused by nothing;
+the only thing that stopped a permanent label "anon" at 20:23:52Z was
+the confirm step's same-run rule, and `arrival:anon` would pass the
+wake's name pattern, so the robot would greet a person by the name of
+not knowing them. In the tool's own filter (the model's calls never
+pass route 2's `clean_name`): a name is refused when, case-insensitive
+after stripping punctuation, it is in the placeholder set {anon,
+anonymous, unknown, stranger, person, someone, somebody, nobody, user,
+guest, human, visitor, friend}, or starts with "anon", or is one of
+the robot's names and known mishearings {Reachy, Richie, Reggie, Vg,
+Vee gee, Rich}, or is a single letter; the refusal returns a reason the
+model can speak and writes a ledger row; the sets live in one module
+with a reason beside each entry, the planning session's to extend. A
+test replays the 20:23:52Z call and asserts no row is touched. Lands
+with D.2's restart.
+
 ## Out of scope
 
 The pushed gaze frame and the head hold (Phase 5), two-person binding
