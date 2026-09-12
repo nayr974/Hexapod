@@ -6,7 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## 02:42Z: the repeated question was the brain's stale sight model, not the wake
+## 02:43Z, correcting the paragraph below: the tick was never stopped; the room count drove the question
+
+gx10-1 killed the `uv` wrapper's PID at 02:38 and the python child ran
+to its own 300 s limit at 02:41:27, writing `unknowns: 1` into
+`room_now` every five seconds the whole time; the `[camera-presence]`
+directive was injected once and never again. So on every voice turn the
+render told the model an unidentified person was present and it asked
+his name again; the stale-sight reading below was wrong. A hand-written
+empty room row (marked as not an observation) ended it. No tick runs
+tonight. Two rules: the PID is the one the process reports for itself,
+never the shell's `$!` for a wrapper (now in CLAUDE.md); and before the
+unit is enabled, the render's unidentified count must not by itself
+make the model ask, and a spoken name must bind to the seen person
+(task 31 Part E's second gate). The same fault class for the third time
+tonight: a signal that keeps asserting a stale truth.
+
+## 02:42Z: the repeated question was the brain's stale sight model, not the wake (superseded above)
 
 After the greeting Ryan answered "I'm Ryan" and the robot re-ran its
 camera tool, narrated "first frame in twenty hours" and asked his name

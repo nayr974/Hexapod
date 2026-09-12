@@ -232,6 +232,17 @@ results say so.
 
 ## Part E: the state
 
+Before the unit is enabled, a second gate (found 2026-09-12 02:43Z): with
+perception writing `unknowns: 1` every five seconds, the model asked
+Ryan his name on every voice turn after he had answered it, because the
+room render told it on each turn that an unidentified person was
+present. The asking belongs to the one dwell wake; the render's count
+of unidentified people must not by itself instruct the model to ask,
+and a name given in the session must bind to the seen person (the
+speaker binder, rules 12's DoA-to-face and the `speaker_bindings`
+table) so the render can say who it is. Neither is built until this
+gate is met; wakes stay disarmed and the tick stays off meanwhile.
+
 Before the unit is enabled: the anonymous ledger has no persistence
 (found 2026-09-12 02:01Z), so every perception restart forgets every
 person and re-greets the room after twenty seconds of dwell. Decide
