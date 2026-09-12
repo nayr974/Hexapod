@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 32 D.2 (2026-09-12 10:55Z): forcing by tool_choice is impossible on this image; route 2, extraction by schema
+
+gx10-1's own probe: a named-function `tool_choice` is validated (a
+name not in `tools` returns 400) and not enforced (5 of 5 no call,
+`finish_reason stop`, streaming identical); `"required"` returns
+`finish_reason tool_calls` with `tool_calls null` and prose, which the
+brain already survives (engine.py:1960-1979, found in tasks 11 and
+12). A mechanism built on it would have passed every unit test and
+no-oped on the robot. `response_format` json_schema works: a
+speaker-name schema ({name|null, refused}) scored 40/40 over five
+transcripts including "my brother Ryan is coming over" yielding null
+by construction. Decision, route 2: after a pending wake for pid X, the
+bound speaker's next turn first goes through a side extraction on Tier
+A with thinking off (reasoning spent up to 575 tokens on a one-field
+extraction; the brain's 512 ceiling would have truncated it, the third
+token-ceiling finding), the brain calls `enrol_face` itself
+provisionally on a name and gives the main turn one system line to
+confirm the name back; null leaves the wake pending, refused clears it;
+the main turn is never hijacked and the history's false "no tool for
+it" line cannot reach the extraction. Fixtures re-run end to end
+through the brain's path, 21 repeats. Route 1 (`qwen3_xml` tool
+parser) is a quiet-window experiment with the gate as its check. The
+harness's 512 truncation was the instrument, not the live run (21
+tokens, natural stop). Walk-in once when Ryan is up and the counts hold.
+
 ## Task 32 D.2 (2026-09-12 10:30Z): the offline gate passes but not deterministically; the enrolment turn becomes the brain's
 
 8d817be: four fixtures against the real Tier A, 21 attempts each:
