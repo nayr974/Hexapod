@@ -2803,3 +2803,225 @@ before any were taken, he said: **"all good."**
 Recorded here rather than left in a message, because it is a decision about his own face
 and the next session should find it beside the data instead of taking the data's presence
 as consent.
+
+## C.3 — the recorder and the replayer (2026-09-12T03:40Z)
+
+**The tools only.** The three live sequences (empty room; one person arriving,
+dwelling, leaving; two people) are the orchestrator's to cue and capture; this
+section records what was built, the two commands, where the files land, and the
+proof on one short self-recorded clip. **No live sequence with a person in it
+was recorded by this session.**
+
+### Both halves are flags on the deployed entry point
+
+`perception-tick` gained `--record NAME` and `--replay DIR`. Neither is a bench
+script, and that is Part E's third gate: a bench assembly is what hid a
+deployed tick that ran no detector for five parts, so a recorder that was a
+bench script would hide the next one.
+
+* `--record` bolts `replay.RecordingIngest` onto `HeadIngest.poll()` and changes
+  nothing else — same fetch, same decode, same six stages, same ring, same fault
+  line, same summary row.
+* `--replay` swaps **only** `HeadFetcher` for `replay.ReplayFetcher`.
+  `HeadIngest` still decodes, still builds the `Frame` and the `FrameSlot`,
+  still drives `CameraHealth`; `build_stages` builds the same
+  `detect, identify, assign, update, room, faces_feed`.
+
+(a) **Record a named sequence**
+
+```
+PERCEPTION_STORE_SOCKET= PERCEPTION_MODEL_DIR=/home/ryan/models/hexapod/31 \
+PERCEPTION_DECODER=cv2 PERCEPTION_DETECT_SIZE=540p \
+PERCEPTION_FACES_PATH=/run/user/1000/hexapod/faces-c3.json \
+/home/ryan/.local/bin/uv run \
+    --with nvidia-nvimgcodec-cu13==0.9.0.20 \
+    --with opencv-python-headless==5.0.0.93 \
+    --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 \
+    perception-tick --seconds 90 --record 31-c3-one-person \
+    --record-note "one person arrives, dwells 30 s, leaves; 45 s of empty room after"
+```
+
+(b) **Replay one, with the assertions**
+
+```
+PERCEPTION_MODEL_DIR=/home/ryan/models/hexapod/31 PERCEPTION_DECODER=cv2 \
+/home/ryan/.local/bin/uv run \
+    --with nvidia-nvimgcodec-cu13==0.9.0.20 \
+    --with opencv-python-headless==5.0.0.93 \
+    --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 \
+    perception-tick --replay ~/bench-archive/31/31-c3-one-person \
+    --assert-rules --report bench/31/gx10-1/c3-replay-one-person.json
+```
+
+`--assert-rules` makes a failed assertion a non-zero exit. `--expect FILE` (or
+an `expect.json` beside the sequence) supplies the labelled `n_present` spans.
+
+### Where the files land, and their hashes
+
+```
+~/bench-archive/31/<name>/
+    meta.json          what the run was; closed out at the end
+    manifest.jsonl     ONE ROW PER TICK, in order
+    frames/<i>-j<seq>.jpg
+    expect.json        (optional) the labelled n_present spans
+    faces-replay.json  written by a replay, never the live faces path
+```
+
+Per-frame `sha256` is on every manifest row; `meta.manifest_sha256` covers the
+manifest, so one hash pins the whole ordering and the per-frame hashes pin the
+pixels. `--replay` re-hashes every frame against the manifest before it runs
+and exits 2 on a mismatch (`--no-verify` skips it). The tool refuses a
+`--record` path under `bench/` and refuses to overwrite an existing sequence
+without `--force`: these are golden sequences and they stay for every later
+slice. **They contain Ryan's face; they never leave this box, never go under
+`bench/`, and are never committed** — the results carry the path and the sha256
+only.
+
+**One row per TICK, not per frame.** A 304 (the same frame again), a 503 (the
+dark camera) and a transport error are rows with no file. That is what lets the
+replay reproduce caveat 8's two signatures instead of a tidied stream of fresh
+frames. The ETag, the encoder sequence (`"<salt>-j<seq>"`, rules 10) and the
+receive time are on **every** row — the brief needs the first two for C.5 and
+the third is the replay's clock.
+
+### The replay's clock is the file times
+
+`replay.ReplayClock` advances exactly once per tick, inside
+`ReplayFetcher.fetch()` — the first thing a tick does — to that row's
+`recv_monotonic` (rebased to 0 at the first row) and to the wall time parsed
+from its `recv_ts`. It is handed to all four places that age:
+
+| | what it drives |
+|---|---|
+| `HeadIngest(clock=)` | `CameraHealth` — `dark_s`, `frozen_s`, `age_s`, `camera_ok` |
+| `PerceptionTick(clock=)` | the cadence, the overrun count, the summary window |
+| `build_stages(clock=)` | `TrackManager`, `AnonLedger`, `PeopleModel` |
+| `build_stages(wall=)` | `state.room_now.ts` and the `entities` rows' `last_seen` |
+
+`sleep` is a no-op. **Nothing in a replay reads `time.monotonic()` or
+`time.time()` for a decision.** Proved twice: by
+`test_the_replay_clock_is_the_file_times_and_nothing_else` (a 20 s gap in the
+*files* makes the camera `frozen` in a replay that took microseconds), and by
+running the smoke clip twice — the 160-tick timeline, the event list and the
+check statuses came back **byte-identical**, `ts` included
+(`2026-09-12T03:30:31.971Z` … `2026-09-12T03:30:51.831Z` both times).
+
+### The store sink is OFF for both, in code
+
+`--record` and `--replay` force the log sink whatever `PERCEPTION_STORE_SOCKET`
+says, and say so on the first line:
+
+```
+WARNING perception.tick: --record/--replay: the store sink is OFF
+        (results 31, 'why the tick's store sink is OFF for every cell')
+```
+
+The reason is the section above this one: a capture with a person in frame *is*
+C.2's third cell, and a tick writing `unknowns: 1` into the live brain for its
+length re-creates the 02:38Z loop. A replay of one is the same row with older
+pixels. Forced in code rather than left to an env value, because the env file on
+this box points at the live socket. A replay also redirects the faces feed to
+`<sequence>/faces-replay.json`: rebuilding `faces.json` from frames that are
+minutes old and writing it where the robot polls would hand the Pi a stale ROI
+hint (rules 12).
+
+### The assertions: what is asserted, and what cannot be
+
+Each check names the `docs/rules/perception.md` row it comes from. Where the
+brief's wording is the **object** rule, the check asserts the **person** rule and
+says so — caveat 4, and B.2.0's "the rules file wins".
+
+| check | rules row | what it asserts |
+|---|---|---|
+| **R1** people do not ramp | 1, "Linear decay, people" + caveat 4 | every person entity is at persistence **1.0** on its first sighting; none starts at 0.25 and none needs a second sighting to cross 0.35. **The brief's "admit after the ramp" is the object rule**; the person admission rule is R2. |
+| **R2** admission | 5, "Enter/leave hysteresis" | `person.enter` is emitted no sooner than **3.0 s** after `first_seen`, and the observed delay is reported |
+| **R3** `n_present` at every step | 1 "In-view grace" 4.0 s; 5 "Occupancy"; 13 | on **every** tick (not only the written ones) the published `people`/`unknowns`/`n_present` equal the roster's named and unnamed entities inside the 4.0 s grace |
+| **R3b** `n_present` against the room | the brief | the published count against the **labelled** spans in `expect.json` |
+| **R4** the dwell wake, once | 5 "One wake per person"; 7 `unknown:<pid>:dwell` | exactly one wake per pid, each at `dwell_s >= 20.0`, and **every one `delivered: false`** |
+| **R5** forget after absence | 1 "Forget threshold, people", TTL re-derived to 30 s (B.2.3); 5's 12 s leave hold | `person.leave` no sooner than **42 s** after the last sighting, and — the other half — **no entity that was absent longer than that is still held**. Emitted on a one-viewpoint sequence, which is caveat 4's point. |
+
+**R3 and R3b are two different claims and are kept apart.** R3 proves the
+published number is the model's own; R3b proves the model's own number is the
+room's. Only the person who cued the capture can supply the second, so with no
+`expect.json` R3b reports `cannot-assert` — it never quietly passes on R3.
+
+**A check with nothing to check reports `not-exercised`, never `pass`.** The
+smoke clip below reports R1, R2, R4 and R5 that way, with the condition each
+one needs: R4 needs 20 s of dwell, R5 needs the recording to continue **42 s
+after the person leaves frame** (30 s TTL + 12 s hold). *A capture for R5 must
+keep running for at least 42 s of empty room after the walk-out.*
+
+**What cannot be asserted on any sequence this slice can record**, reported on
+every run rather than dropped:
+
+| | needs |
+|---|---|
+| `arrival:<name>` fires on a known person (rules 7) | **a gallery.** B.1.7: no enrolment set, so no track reaches `known` and the wake cannot be minted at all. Asserting the unknown-dwell wake in its place would be asserting a different rule. |
+| identity entry / hysteresis / the 300 s re-greet (rules 2, 7) | **a gallery**, same row |
+| `person.leave` across two viewpoints (rules 1) | **a second viewpoint.** B.2.1: no head-pose frame in body protocol v1 and no retained previous frame for an LK estimate, so `head_positions_since_seen` is always 0. This is an *object* clause; R5 asserts the person rule, which is not a weakened version of it. |
+| the object rules (+0.25, 0.35, < 0.10) | **an object detector** (Part D). Implemented in `persistence.py` and covered as functions by `tests/rules/`; a person sequence must not be used to exercise them. |
+| `ANON_THETA` 0.48 is the right bar (rules 5) | **labelled faces.** Untuned seed, 0.38–0.5 bracket. |
+
+### Proof on a short self-recorded clip, through the deployed entry point
+
+`c3-smoke-empty`, 2026-09-12T03:30:31Z, 20 s at 8 Hz, `PERCEPTION_DECODER=cv2`,
+TensorRT for both models, **recorded and replayed by the deployed
+`perception-tick`**, store sink off.
+
+| | |
+|---|---|
+| sequence | `~/bench-archive/31/c3-smoke-empty` (26 MB — why it is not under `bench/`) |
+| manifest sha256 | `d39651e15324d9839f9df26c0fecc25b1fbfa1e771fe5a8c3fb3af1f7281e79f` |
+| rows | **160 ticks**: 113 fresh, 47 unchanged, 0 dark, 0 error |
+| span | 19.86 s recorded |
+| `tick_started` | six stages named, `tensorrt … plan scrfd_10g_960x544.plan (prebuilt)`, `connection_mode: replay` with `recorded_connection: per-frame` |
+| verify | 113 frames re-hashed against the manifest, all match |
+| **replayed in** | **1.0 s — 19.6x real time** |
+| checks | R3 **pass**; R1, R2, R4, R5 not-exercised (the clip holds no person); R3b + 5 rules cannot-assert |
+| report | `bench/31/gx10-1/c3-replay-smoke-empty.json` (timeline, events, wakes, summary, checks) |
+
+**How long a capture of N seconds takes to replay: about N/20, plus ~15 s of
+start-up** (the TensorRT plans load and the decoder warms). A 90 s capture
+replays in about 5 s of work and returns in well under half a minute. The
+speed-up is the pull rate disappearing: the live tick spends 18–19 ms per tick
+waiting on the link and the replay reads a file instead.
+
+**A replay is not a latency measurement, and the report says so on the row.** In
+a replay's `tick_summary` the `fetch` column is the **recorded** live fetch time
+from the manifest while `total` is the replay's own wall cost, which excludes
+it — so `total` (8.6 ms p50 here) is *below* `fetch` (18.7 ms p50) and must not
+be quoted as a tick latency; C.1 is the latency result. The other stages —
+`decode`, `detect`, `identify`, `assign`, `update`, `room`, `faces_feed` — **are**
+this box's real costs on these exact frames, which is what finally makes an
+honest decoder A/B possible: C.1's two cells did not see the same room, and its
+own note says "the decoder question therefore moves to C.3's recorded
+sequences". Replaying one sequence with `PERCEPTION_DECODER=cv2` and again with
+`nvimgcodec` is that comparison, on identical pixels.
+
+One stage is in a replay that is not in the deployed tick: `observe`, the
+timeline recorder, at **0.003 ms p50**. It decides nothing and is named in the
+ring.
+
+**A recording run is not a latency measurement either.** The recorder writes
+~240 kB per fresh frame synchronously inside `poll()`, which lands in the
+tick's `total` column and nowhere else (`fetch` and `decode` are the ingest's
+own instruments and are untouched). The smoke recording held **8.000 Hz in, 5.65 Hz
+fresh, 0 overruns, 0 faults**, and its `total` p50 of **30.6 ms** sits beside
+C.1's 31.2 ms for the same decoder on the live camera — so the writes cost the
+capture nothing measurable. It still must not be quoted as a tick latency.
+
+### Tests, lint
+
+`tests/rules/test_perception_replay.py`, 13 tests, all offline (no Pi, no CUDA,
+no detector): the per-tick manifest, the file clock (a 20 s gap in the files
+freezes the camera in a replay that took microseconds), the hash check, and one
+test per assertion including the two that must **fail** — a person minted at
+0.25 (the object ramp) and two dwell wakes for one pid — plus one that pins
+`not-exercised` rather than `pass` on a short clip. `make test`: **3320 passed,
+6 skipped, 1 xfailed** in 92.55 s. `make lint`: clean.
+
+### What C.3 did not do
+
+The three live sequences. The brief's own division: the orchestrator cues the
+person and runs the captures; this session built the tools and stopped. Nothing
+here was recorded with a person in frame.

@@ -1,0 +1,290 @@
+"""Task 31 Part C.3: the recorder and the replayer, and the clock they run on.
+
+`docs/tasks/31-head-perception-slice-1.md` C.3: "record three sequences from the
+live pull ... as JPEG files with their receive times under `~/bench-archive/31/`
+..., replay them through the tick with the clock from the file times, and assert
+the rules".
+
+Everything here is offline. The Pi is never contacted, no real detector is
+loaded and no CUDA runtime is needed: the recorder is driven by hand-built
+`FetchResult`s and the replay runs `HeadIngest` with `stages=()`, because what
+these tests pin is the ingest seam and the clock, not Part B (which has its own
+tests). Four things:
+
+  1. A recording keeps the ETag, the encoder sequence and the receive time on
+     EVERY tick -- a 304 and a 503 included -- so the replay can reproduce
+     caveat 8's two signatures instead of a tidied stream of fresh frames.
+  2. **The replay's clock is the file times.** `time.monotonic()` and
+     `time.time()` are not read for any decision: a replayed 15 s gap between
+     two frames makes the camera `frozen` even though the replay took
+     milliseconds.
+  3. The frames are re-hashed against the manifest, so a sequence that has been
+     touched fails loudly rather than replaying something else.
+  4. The assertions are the PERSON rules, not the object ones (caveat 4): a
+     person at persistence 1.0 on its first sighting passes R1, a person minted
+     at 0.25 fails it, two dwell wakes for one pid fail R4, and the rules that
+     need a gallery or a second viewpoint are reported as `cannot-assert`
+     rather than silently dropped.
+"""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from perception.ingest_head import (
+    CAMERA_FROZEN,
+    CAMERA_OK,
+    DARK,
+    FRESH,
+    UNCHANGED,
+    Config,
+    FetchResult,
+    HeadIngest,
+)
+from perception.ingest_head import WARMUP_JPEG as JPEG
+from perception.replay import (
+    ReplayClock,
+    ReplayFetcher,
+    Sequence,
+    SequenceRecorder,
+    assert_rules,
+)
+
+
+def _result(kind: str, *, t: float, seq: int | None = None, payload: bytes | None = None,
+            status: int | None = None) -> FetchResult:
+    etag = f'"salt-j{seq}"' if seq is not None else None
+    return FetchResult(
+        kind=kind, status=status, etag=etag, seq=seq, salt="salt",
+        payload=payload, fetch_ms=12.5, recv_monotonic=1000.0 + t,
+        recv_ts=f"2026-09-12T00:00:{t:06.3f}Z".replace("00:0", "00:0"),
+    )
+
+
+def _record(tmp_path, rows):
+    rec = SequenceRecorder(tmp_path / "seq", name="seq", config=Config())
+    for r in rows:
+        rec.observe(r)
+    rec.close()
+    return Sequence.load(tmp_path / "seq")
+
+
+def test_a_recording_keeps_every_tick_not_every_frame(tmp_path):
+    """A 304 and a 503 are rows with no file. Caveat 8 needs them."""
+    seq = _record(tmp_path, [
+        _result(FRESH, t=0.0, seq=1, payload=JPEG, status=200),
+        _result(UNCHANGED, t=0.125, seq=1, status=304),
+        _result(DARK, t=0.250, status=503),
+        _result(FRESH, t=0.375, seq=2, payload=JPEG, status=200),
+    ])
+    assert [r["kind"] for r in seq.rows] == [FRESH, UNCHANGED, DARK, FRESH]
+    assert [r["seq"] for r in seq.rows] == [1, 1, None, 2]
+    # The ETag and the receive time survive per frame -- the brief's two
+    # reasons: the replay's clock, and C.5's sequence numbers.
+    assert all(r["recv_ts"] for r in seq.rows)
+    assert seq.rows[0]["etag"] == '"salt-j1"'
+    # Only the fresh ticks carry a file, and each carries its own sha256.
+    assert sum(1 for r in seq.rows if r.get("file")) == 2
+    assert all(len(r["sha256"]) == 64 for r in seq.rows if r.get("file"))
+    assert seq.meta["frames_fresh"] == 2
+    assert seq.meta["frames_unchanged"] == 1
+    assert seq.meta["frames_dark"] == 1
+    assert seq.verify() == []
+
+
+def test_the_replay_clock_is_the_file_times_and_nothing_else(tmp_path):
+    """A 15 s gap in the FILES freezes the camera, in a replay that took ms.
+
+    `CameraHealth` calls the camera frozen after `frozen_after_s` (15 s) without
+    a new ETag. Here the wall clock advances by microseconds and the file clock
+    by 20 s, and it is the file clock that decides -- which is the whole claim
+    "the replay's clock comes from the file times" reduced to one assertion.
+    """
+    seq = _record(tmp_path, [
+        _result(FRESH, t=0.0, seq=1, payload=JPEG, status=200),
+        _result(UNCHANGED, t=20.0, seq=1, status=304),
+    ])
+    clock = ReplayClock()
+    fetcher = ReplayFetcher(seq, clock)
+    ingest = HeadIngest(Config(), fetcher=fetcher, clock=clock.mono)
+
+    slot, _ = ingest.poll()
+    assert clock.mono() == 0.0
+    assert slot.camera == CAMERA_OK
+    assert slot.fresh is True
+
+    slot, _ = ingest.poll()
+    assert clock.mono() == pytest.approx(20.0)
+    assert slot.fresh is False
+    assert slot.camera == CAMERA_FROZEN      # 20 s > frozen_after_s, on file time
+    assert slot.camera_ok is False
+    assert slot.age_s == pytest.approx(20.0)
+    # And the slot still carries the LAST DECODED frame, which is what makes a
+    # frozen camera age tracks instead of blanking them (caveat 8).
+    assert slot.frame is not None
+    assert slot.frame.etag == '"salt-j1"'
+    # The recorded receive time is what the frame carries, not "now".
+    assert slot.frame.recv_ts == seq.rows[0]["recv_ts"]
+    assert fetcher.exhausted is False
+    ingest.poll()
+    assert fetcher.exhausted is True
+
+
+def test_a_touched_frame_fails_the_hash_rather_than_replaying_something_else(tmp_path):
+    seq = _record(tmp_path, [_result(FRESH, t=0.0, seq=1, payload=JPEG, status=200)])
+    (seq.dir / seq.rows[0]["file"]).write_bytes(JPEG + b"\x00")
+    bad = seq.verify()
+    assert len(bad) == 1 and "sha256 mismatch" in bad[0]
+
+
+def test_a_missing_manifest_is_not_a_sequence(tmp_path):
+    (tmp_path / "empty").mkdir()
+    with pytest.raises(FileNotFoundError):
+        Sequence.load(tmp_path / "empty")
+
+
+# ---------------------------------------------------------------- assertions
+
+
+class _FakeObserver:
+    """The per-tick timeline `RunObserver` builds, without a tick to build it."""
+
+    def __init__(self, rows, events):
+        self.rows = rows
+        self.events = events
+
+
+def _timeline(persistence: float, *, n: int = 40, dt: float = 0.125):
+    rows = []
+    for i in range(n):
+        t = round(i * dt, 3)
+        rows.append({
+            "i": i, "t": t, "ts": None, "fresh": True, "camera": "ok",
+            "camera_ok": True, "n_present": 1, "people": 0, "unknowns": 1,
+            "names": [], "faces": 1,
+            "roster": [{"key": "anon:p1", "identity": None, "pid": "p1",
+                        "status": "unknown_stable", "persistence": persistence,
+                        "entered": t >= 3.0, "sightings": i + 1,
+                        "last_seen_age_s": 0.0, "present_duration_s": t}],
+        })
+    return rows
+
+
+def _sequence(tmp_path):
+    return _record(tmp_path, [_result(FRESH, t=0.0, seq=1, payload=JPEG, status=200)])
+
+
+def test_r1_is_the_person_rule_not_the_object_ramp(tmp_path):
+    """Caveat 4: a person is 1.0 on the first sighting. 0.25 is the object ramp."""
+    seq = _sequence(tmp_path)
+    ok = assert_rules(_FakeObserver(_timeline(1.0), []), [], sequence=seq)
+    r1 = next(c for c in ok if c.name.startswith("R1"))
+    assert r1.status == "pass"
+
+    ramped = assert_rules(_FakeObserver(_timeline(0.25), []), [], sequence=seq)
+    r1 = next(c for c in ramped if c.name.startswith("R1"))
+    assert r1.status == "fail"
+
+
+def test_r2_fails_an_enter_before_the_three_second_hold(tmp_path):
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0)
+    early = [{"type": "person.enter", "t": 1.0, "key": "anon:p1", "at": 1.0,
+              "identity": None, "pid": "p1"}]
+    late = [{**early[0], "t": 3.1, "at": 3.1}]
+    assert next(c for c in assert_rules(_FakeObserver(rows, early), [], sequence=seq)
+                if c.name.startswith("R2")).status == "fail"
+    assert next(c for c in assert_rules(_FakeObserver(rows, late), [], sequence=seq)
+                if c.name.startswith("R2")).status == "pass"
+
+
+def test_r3_fails_a_published_n_present_the_roster_does_not_support(tmp_path):
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0)
+    rows[7]["n_present"] = 3                      # published 3, roster holds 1
+    r3 = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq)
+              if c.name.startswith("R3 "))
+    assert r3.status == "fail"
+
+
+def test_r3b_says_it_cannot_assert_without_a_label_and_checks_one_when_given(tmp_path):
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0)
+    none = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq)
+                if c.name.startswith("R3b"))
+    assert none.status == "cannot-assert"         # never silently "pass"
+
+    want_one = {"spans": [{"from_s": 0, "to_s": 4, "n_present": 1}]}
+    good = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq,
+                                        expect=want_one) if c.name.startswith("R3b"))
+    assert good.status == "pass"
+    want_none = {"spans": [{"from_s": 0, "to_s": 4, "n_present": 0}]}
+    bad = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq,
+                                       expect=want_none) if c.name.startswith("R3b"))
+    assert bad.status == "fail"
+
+
+def test_r4_is_one_wake_per_pid_at_twenty_seconds_and_nothing_delivered(tmp_path):
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0, n=200)                  # 25 s of dwell
+    one = [{"kind": "unknown:p1:dwell", "pid": "p1", "dwell_s": 20.4,
+            "delivered": False}]
+    assert next(c for c in assert_rules(_FakeObserver(rows, []), one, sequence=seq)
+                if c.name.startswith("R4")).status == "pass"
+
+    twice = one + [{**one[0], "dwell_s": 40.8}]
+    assert next(c for c in assert_rules(_FakeObserver(rows, []), twice, sequence=seq)
+                if c.name.startswith("R4")).status == "fail"
+
+    early = [{**one[0], "dwell_s": 9.0}]
+    assert next(c for c in assert_rules(_FakeObserver(rows, []), early, sequence=seq)
+                if c.name.startswith("R4")).status == "fail"
+
+    spoke = [{**one[0], "delivered": True}]       # nothing may speak
+    assert next(c for c in assert_rules(_FakeObserver(rows, []), spoke, sequence=seq)
+                if c.name.startswith("R4")).status == "fail"
+
+
+def test_r4_and_r5_say_not_exercised_rather_than_passing_on_nothing(tmp_path):
+    """A short clip must not report the dwell wake and the forget as PASSED."""
+    seq = _sequence(tmp_path)
+    checks = assert_rules(_FakeObserver(_timeline(1.0, n=40), []), [], sequence=seq)
+    assert next(c for c in checks if c.name.startswith("R4")).status == "not-exercised"
+    assert next(c for c in checks if c.name.startswith("R5")).status == "not-exercised"
+
+
+def test_r5_fails_a_person_who_was_absent_long_enough_and_was_never_forgotten(tmp_path):
+    """The fourteen-hour fault's shape, and the viewpoint clause caveat 4 removes."""
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0, n=8)
+    # Sixty more seconds of ticks in which nobody is seen, and the entity stays.
+    for i in range(8, 500):
+        t = round(i * 0.125, 3)
+        rows.append({**rows[-1], "i": i, "t": t,
+                     "roster": [{**rows[7]["roster"][0], "last_seen_age_s": t - 0.875}]})
+    r5 = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq)
+              if c.name.startswith("R5"))
+    assert r5.status == "fail"
+    assert "never forgotten" in r5.detail
+
+
+def test_the_rules_that_need_a_gallery_or_a_viewpoint_are_reported_not_dropped(tmp_path):
+    seq = _sequence(tmp_path)
+    checks = assert_rules(_FakeObserver(_timeline(1.0), []), [], sequence=seq)
+    cannot = {c.name: c.detail for c in checks if c.status == "cannot-assert"}
+    assert any("arrival:<name>" in n for n in cannot)
+    assert any("two viewpoints" in n for n in cannot)
+    assert all(("GALLERY" in d or "VIEWPOINT" in d or "OBJECT" in d
+                or "LABELLED" in d or "ground truth" in d) for d in cannot.values())
+    # And every check names the rules-file row it came from.
+    assert all(c.rule for c in checks)
+
+
+def test_the_meta_records_the_path_and_the_hashes_the_results_need(tmp_path):
+    seq = _record(tmp_path, [_result(FRESH, t=0.0, seq=1, payload=JPEG, status=200)])
+    meta = json.loads((seq.dir / "meta.json").read_text())
+    assert len(meta["manifest_sha256"]) == 64
+    assert meta["task"] == "31 C.3"
+    assert "bench-archive" in meta["privacy"]
+    assert meta["bytes"] == len(JPEG)

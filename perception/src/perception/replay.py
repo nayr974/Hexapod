@@ -1,0 +1,866 @@
+"""Record a live frame sequence, and replay it through the tick on the file
+clock. Task 31 Part C.3.
+
+WHAT THE BRIEF ASKS FOR (`docs/tasks/31-head-perception-slice-1.md`, C.3):
+"record three sequences from the live pull (empty room; one person arriving,
+dwelling, leaving; two people) as JPEG files with their receive times under
+`~/bench-archive/31/` (over 5 MB; sha256 and path in the results), replay them
+through the tick with the clock from the file times, and assert the rules:
+admit after the ramp, the dwell wake once, forget after absence, `n_present`
+right at every step."
+
+BOTH HALVES GO THROUGH THE DEPLOYED ENTRY POINT, AND THAT IS THE POINT.
+`perception-tick --record <name>` and `perception-tick --replay <dir>` are
+flags on `perception.tick.main()` -- the same console the unit's ExecStart
+names. Part E's third gate (results 31, "the deployed entry point had been
+building the tick with no stages"): a bench script that assembles the pipeline
+by hand hid a tick that ran no detector for five parts. A recorder that was a
+bench script would hide the next one. So the recorder wraps `HeadIngest` and
+the replayer replaces only its `HeadFetcher`; every stage, the ring, the fault
+line, the summary row and `build_stages` are untouched and are the deployed
+ones.
+
+THE CLOCK COMES FROM THE FILES. `ReplayClock` is handed to
+`PerceptionTick(clock=)`, to `HeadIngest(clock=)` (so `CameraHealth` ages on
+it), to `PersonsStage(clock=)` (so the tracker, the anonymous ledger and the
+room model age on it) and to `RoomStage(wall=)` (so `state.room_now.ts` is the
+recording's wall time). It advances exactly once per tick, inside
+`ReplayFetcher.fetch()`, to the `recv_monotonic` the recorder wrote for that
+frame -- rebased so the first frame is t=0. Nothing in the replay reads
+`time.monotonic()` or `time.time()` for a decision, and `sleep` is a no-op, so
+a 90 s capture replays in about the time its decodes and inferences take and
+gives the same answer every time.
+
+WHAT IS NOT RECORDED, AND WHY THAT IS FINE. The recorder writes one manifest
+row per TICK, not per frame: a 304 (the same frame again), a 503 (the dark
+camera) and a transport error are rows with no file. That is what makes the
+replay reproduce caveat 8's two signatures -- a 304 streak and a 503 streak --
+instead of a tidied-up stream of fresh frames. `fetch_ms` on a replayed row is
+the LIVE fetch time from the recording, not the cost of reading the file: the
+ring's `fetch` column then reports what the link cost when the sequence was
+taken, which is the honest number, and the replay's own disk read is counted
+in `total` like everything else.
+
+THE STORE SINK IS OFF FOR BOTH, IN CODE. results 31, "Part C: why the tick's
+store sink is OFF for every cell": a tick writing `unknowns: 1` into the live
+brain while a person stands in frame re-creates the 02:38Z loop, in which the
+render told the model on every voice turn that an unidentified person was
+present and it asked Ryan his name again and again. A recording of a person is
+exactly that cell. `--record` and `--replay` therefore force the log sink
+whatever `PERCEPTION_STORE_SOCKET` says, and say so on the first line.
+
+THESE RECORDINGS CONTAIN A FACE. They live under `~/bench-archive/31/`, never
+under `bench/` (CLAUDE.md: no file over 5 MB under `bench/`, and a sequence is
+tens of megabytes), are never committed and never leave the box. What goes in
+the results is the path and the sha256.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+import hashlib
+import json
+import logging
+import os
+import pathlib
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+from .ingest_head import (
+    DARK,
+    ERROR,
+    FRESH,
+    UNCHANGED,
+    Config,
+    FetchResult,
+    describe,
+    parse_etag,
+)
+from .people import PERSON_ENTER_STABLE_S, PERSON_LEAVE_HOLD_S
+from .persistence import IN_VIEW_GRACE_S, PERSON_FORGET_TH, PERSON_TTL_S
+from .persons import ANON_WAKE_DWELL_S
+
+log = logging.getLogger(__name__)
+
+#: Where sequences live. CLAUDE.md's large-artefact rule names
+#: `~/bench-archive/<task>/`; the brief names `~/bench-archive/31/`.
+SEQUENCE_ROOT = "~/bench-archive/31"
+
+MANIFEST_NAME = "manifest.jsonl"
+META_NAME = "meta.json"
+FRAMES_DIR = "frames"
+EXPECT_NAME = "expect.json"
+
+#: The manifest's format version, so a later slice replaying a golden sequence
+#: knows what it is reading. These sequences outlive this task by design
+#: ("they stay for every later slice").
+MANIFEST_VERSION = 1
+
+
+def _iso(epoch: float) -> str:
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
+def _parse_iso(ts: str) -> float:
+    return _dt.datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp()
+
+
+# ======================================================================
+# the recorder
+# ======================================================================
+
+
+@dataclass
+class RecorderCounters:
+    ticks: int = 0
+    fresh: int = 0
+    unchanged: int = 0
+    dark: int = 0
+    errors: int = 0
+    bytes: int = 0
+
+
+class SequenceRecorder:
+    """One directory per sequence: the JPEGs, one manifest row per tick, meta.
+
+        ~/bench-archive/31/<name>/
+            meta.json           what the run was, closed out at the end
+            manifest.jsonl      one row per TICK, in order
+            frames/<i>-j<seq>.jpg
+
+    THE ETAG AND THE RECEIVE TIME SURVIVE PER FRAME, which the brief requires
+    for two separate reasons: the replay's clock is the receive times, and C.5
+    wants the encoder's sequence numbers (`"<salt>-j<seq>"`, rules 10) so
+    perception's frame can be put beside the camera tool's. Both are on every
+    manifest row and the sequence is in the file name as well, so a frame that
+    is separated from its manifest still names itself.
+    """
+
+    def __init__(self, directory: str | os.PathLike[str], *, name: str = "",
+                 config: Config | None = None, note: str = "") -> None:
+        self.dir = pathlib.Path(directory).expanduser()
+        self.frames_dir = self.dir / FRAMES_DIR
+        self.frames_dir.mkdir(parents=True, exist_ok=True)
+        self.name = name or self.dir.name
+        self.note = note
+        self.config = config
+        self.counters = RecorderCounters()
+        self._manifest = (self.dir / MANIFEST_NAME).open("w", encoding="utf-8")
+        self._t0: float | None = None
+        self._first_ts: str | None = None
+        self._last_ts: str | None = None
+        self.started_ts = _iso(time.time())
+        self._describe: dict[str, Any] = {}
+
+    # ---- one tick ------------------------------------------------------
+
+    def observe(self, result: FetchResult) -> dict[str, Any]:
+        """Write this tick's row, and its JPEG if the frame was new."""
+        c = self.counters
+        i = c.ticks
+        c.ticks += 1
+        if self._t0 is None:
+            self._t0 = result.recv_monotonic
+        row: dict[str, Any] = {
+            "i": i,
+            "t": round(result.recv_monotonic - self._t0, 6),
+            "kind": result.kind,
+            "status": result.status,
+            "etag": result.etag,
+            "seq": result.seq,
+            "salt": result.salt,
+            "recv_ts": result.recv_ts,
+            "fetch_ms": round(result.fetch_ms, 3),
+        }
+        if result.recv_ts:
+            self._first_ts = self._first_ts or result.recv_ts
+            self._last_ts = result.recv_ts
+        if result.error:
+            row["error"] = result.error
+        if result.kind == FRESH and result.payload is not None:
+            name = f"{i:06d}-j{result.seq if result.seq is not None else 'x'}.jpg"
+            (self.frames_dir / name).write_bytes(result.payload)
+            row["file"] = f"{FRAMES_DIR}/{name}"
+            row["bytes"] = len(result.payload)
+            row["sha256"] = hashlib.sha256(result.payload).hexdigest()
+            c.fresh += 1
+            c.bytes += len(result.payload)
+        elif result.kind == UNCHANGED:
+            c.unchanged += 1
+        elif result.kind == DARK:
+            c.dark += 1
+        elif result.kind == ERROR:
+            c.errors += 1
+        self._manifest.write(json.dumps(row) + "\n")
+        return row
+
+    def describe_ingest(self, described: dict[str, Any]) -> None:
+        """What `ingest_head.describe()` said about the live run, kept on meta."""
+        self._describe = dict(described)
+
+    # ---- the end -------------------------------------------------------
+
+    def close(self) -> dict[str, Any]:
+        if self._manifest.closed:
+            return self.meta()
+        self._manifest.flush()
+        self._manifest.close()
+        meta = self.meta()
+        (self.dir / META_NAME).write_text(json.dumps(meta, indent=2, default=str) + "\n",
+                                          encoding="utf-8")
+        log.info("perception.replay: recorded %s ticks (%s fresh, %.1f MB) to %s",
+                 self.counters.ticks, self.counters.fresh,
+                 self.counters.bytes / 1e6, self.dir)
+        return meta
+
+    def meta(self) -> dict[str, Any]:
+        manifest = self.dir / MANIFEST_NAME
+        span = None
+        if self._first_ts and self._last_ts:
+            span = round(_parse_iso(self._last_ts) - _parse_iso(self._first_ts), 3)
+        cfg = self.config
+        return {
+            "version": MANIFEST_VERSION,
+            "name": self.name,
+            "note": self.note,
+            "task": "31 C.3",
+            "box": os.uname().nodename,
+            "started": self.started_ts,
+            "finished": _iso(time.time()),
+            "first_recv_ts": self._first_ts,
+            "last_recv_ts": self._last_ts,
+            "span_s": span,
+            "ticks": self.counters.ticks,
+            "frames_fresh": self.counters.fresh,
+            "frames_unchanged": self.counters.unchanged,
+            "frames_dark": self.counters.dark,
+            "frames_error": self.counters.errors,
+            "bytes": self.counters.bytes,
+            "camera_url": cfg.camera_url if cfg else None,
+            "pull_hz": cfg.pull_hz if cfg else None,
+            "ingest": self._describe,
+            "manifest_sha256": (hashlib.sha256(manifest.read_bytes()).hexdigest()
+                                if manifest.exists() else None),
+            "privacy": ("These frames contain a face. They stay on this box under "
+                        "~/bench-archive/31/, never under bench/, never committed, "
+                        "never sent anywhere (task 31 C.3)."),
+        }
+
+
+class RecordingIngest:
+    """`HeadIngest` with a recorder bolted to `poll()`. Everything else passes
+    through, so `tick.py` cannot tell the difference and the recording is taken
+    on the deployed path rather than beside it."""
+
+    def __init__(self, inner: Any, recorder: SequenceRecorder) -> None:
+        self._inner = inner
+        self._recorder = recorder
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def poll(self) -> tuple[Any, FetchResult]:
+        slot, result = self._inner.poll()
+        self._recorder.observe(result)
+        return slot, result
+
+    def close(self) -> None:
+        # What the live run turned out to be -- the connection mode the Pi
+        # allowed, the decoder that built, every decoder that did not -- is
+        # only knowable after the first response, so it is taken here and put
+        # on the sequence's meta. A replay of this sequence then says what it
+        # is a replay OF.
+        try:
+            self._recorder.describe_ingest(describe(self._inner))
+        except Exception:  # noqa: BLE001 -- a missing description is not a lost recording
+            log.warning("perception.replay: could not describe the ingest", exc_info=True)
+        self._inner.close()
+        self._recorder.close()
+
+
+# ======================================================================
+# the replay: the clock, the fetcher, the sequence
+# ======================================================================
+
+
+class ReplayClock:
+    """The one clock of a replay, driven by the recorded receive times.
+
+    `mono()` is the monotonic clock every ageing rule in the stack reads
+    (`CameraHealth`, `TrackManager`, `AnonLedger`, `PeopleModel`, the tick's own
+    cadence and summary window). `wall()` is the wall clock `state.room_now.ts`
+    and the `entities` rows are stamped with. Both are the RECORDING's, so two
+    replays of one sequence produce the same timestamps to the millisecond.
+
+    It advances only in `ReplayFetcher.fetch()`, which is the first thing a
+    tick does -- so every stage in a tick sees one consistent reading, the same
+    invariant `PersonsStage.assign_stage` records for the live path.
+    """
+
+    def __init__(self) -> None:
+        self._mono = 0.0
+        self._wall = 0.0
+        self.set = False
+
+    def advance(self, t: float, wall: float) -> None:
+        self._mono = t
+        self._wall = wall
+        self.set = True
+
+    def mono(self) -> float:
+        return self._mono
+
+    def wall(self) -> float:
+        return self._wall
+
+
+@dataclass
+class Sequence:
+    """A recorded sequence, read off disk."""
+
+    dir: pathlib.Path
+    meta: dict[str, Any]
+    rows: list[dict[str, Any]]
+
+    @classmethod
+    def load(cls, directory: str | os.PathLike[str]) -> Sequence:
+        d = pathlib.Path(directory).expanduser()
+        if not d.is_dir():
+            raise FileNotFoundError(f"no such sequence directory: {d}")
+        manifest = d / MANIFEST_NAME
+        if not manifest.exists():
+            raise FileNotFoundError(f"{d} has no {MANIFEST_NAME}; is it a sequence?")
+        rows = [json.loads(line) for line in
+                manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+        if not rows:
+            raise ValueError(f"{manifest} is empty")
+        meta_path = d / META_NAME
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        return cls(dir=d, meta=meta, rows=rows)
+
+    @property
+    def span_s(self) -> float:
+        return float(self.rows[-1]["t"]) - float(self.rows[0]["t"])
+
+    def expectation(self) -> dict[str, Any] | None:
+        p = self.dir / EXPECT_NAME
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+    def verify(self) -> list[str]:
+        """Re-hash every frame against the manifest. Returns the mismatches."""
+        bad: list[str] = []
+        for row in self.rows:
+            f = row.get("file")
+            if not f:
+                continue
+            path = self.dir / f
+            if not path.exists():
+                bad.append(f"{f}: missing")
+                continue
+            if row.get("sha256") and hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+                bad.append(f"{f}: sha256 mismatch")
+        return bad
+
+
+class ReplayFetcher:
+    """A `HeadFetcher` that reads the manifest instead of the link.
+
+    The ONLY piece of the live path this replaces. `HeadIngest` still does the
+    decode, still builds the `Frame` and the `FrameSlot`, still drives
+    `CameraHealth`; `tick.py` still calls every stage on every tick. So a
+    replayed 304 streak ages the tracker exactly as the live one did, which is
+    the whole reason the manifest has a row per tick and not per frame.
+    """
+
+    def __init__(self, sequence: Sequence, clock: ReplayClock) -> None:
+        self.sequence = sequence
+        self.clock = clock
+        self._rows = iter(sequence.rows)
+        self._t0 = float(sequence.rows[0]["t"])
+        first_ts = next((r["recv_ts"] for r in sequence.rows if r.get("recv_ts")), None)
+        self._wall0 = _parse_iso(first_ts) if first_ts else time.time()
+        self.exhausted = False
+        self.served = 0
+        self._last_etag: str | None = None
+
+    @property
+    def connection_mode(self) -> str:
+        return "replay"
+
+    @property
+    def connection_evidence(self) -> dict[str, Any]:
+        return {"replay": str(self.sequence.dir),
+                "recorded_connection": (self.sequence.meta.get("ingest") or {})
+                .get("connection_mode")}
+
+    @property
+    def last_etag(self) -> str | None:
+        return self._last_etag
+
+    def fetch(self) -> FetchResult:
+        try:
+            row = next(self._rows)
+        except StopIteration:
+            self.exhausted = True
+            # One empty tick rather than an exception: the loop's stop check
+            # runs before the next tick, and a half-finished tick would put a
+            # tick's worth of ageing into the timeline that the recording
+            # never had.
+            return FetchResult(kind=ERROR, error="sequence exhausted",
+                               recv_monotonic=self.clock.mono(),
+                               recv_ts=_iso(self.clock.wall()))
+        t = float(row["t"]) - self._t0
+        wall = (_parse_iso(row["recv_ts"]) if row.get("recv_ts") else self._wall0 + t)
+        self.clock.advance(t, wall)
+        self.served += 1
+        salt, seq = parse_etag(row.get("etag"))
+        payload = None
+        if row.get("file"):
+            payload = (self.sequence.dir / row["file"]).read_bytes()
+        if row.get("etag"):
+            self._last_etag = row["etag"]
+        return FetchResult(
+            kind=row["kind"],
+            status=row.get("status"),
+            etag=row.get("etag"),
+            seq=row.get("seq", seq),
+            salt=row.get("salt", salt),
+            payload=payload,
+            fetch_ms=float(row.get("fetch_ms") or 0.0),
+            recv_ts=row.get("recv_ts") or _iso(wall),
+            recv_monotonic=t,
+            error=row.get("error"),
+            http_version="replay",
+            connection_reused=False,
+        )
+
+    def close(self) -> None:
+        return None
+
+
+# ======================================================================
+# what the replay watches
+# ======================================================================
+
+
+class RunObserver:
+    """A stage, appended last, that records what the room said on every tick.
+
+    It reads `RoomStage.last_payload` -- which is set on EVERY tick, including
+    the ones whose write is skipped because nothing changed -- so "n_present
+    right at every step" is checked against every step, not against the subset
+    of steps that happened to be written. It decides nothing and is the only
+    thing in the replay that is not in the deployed tick; it shows in the ring
+    under its own name, `observe`.
+    """
+
+    name = "observe"
+
+    def __init__(self, persons: Any, room: Any, clock: ReplayClock) -> None:
+        self.persons = persons
+        self.room = room
+        self.clock = clock
+        self.rows: list[dict[str, Any]] = []
+        self.events: list[dict[str, Any]] = []
+
+    def __call__(self, slot: Any) -> None:
+        payload = self.room.last_payload or {}
+        t = self.clock.mono()
+        for event in self.persons.last_events:
+            self.events.append({"t": round(event.at, 3), "ts": _iso(self.clock.wall()),
+                                **event.as_dict()})
+        roster = payload.get("roster") or []
+        self.rows.append({
+            "i": len(self.rows),
+            "t": round(t, 3),
+            "ts": payload.get("ts"),
+            "fresh": bool(slot.fresh),
+            "camera": slot.camera,
+            "camera_ok": bool(slot.camera_ok),
+            "n_present": payload.get("n_present"),
+            "people": payload.get("people"),
+            "unknowns": payload.get("unknowns"),
+            "names": list(payload.get("names") or []),
+            "faces": len(getattr(getattr(self.persons.faces, "last", None), "faces", []) or []),
+            "roster": [{"key": r.get("key"), "identity": r.get("identity"),
+                        "pid": r.get("pid"), "status": r.get("status"),
+                        "persistence": r.get("persistence"),
+                        "entered": r.get("entered"), "sightings": r.get("sightings"),
+                        "last_seen_age_s": r.get("last_seen_age_s"),
+                        "present_duration_s": r.get("present_duration_s")}
+                       for r in roster],
+        })
+
+
+class RecordingWakeSink:
+    """Wraps the real wake sink so the replay can assert on what was MINTED.
+
+    Nothing is delivered by either layer: the brain has no wake transport for a
+    second process (results 31 B.3.9), presence wakes are disarmed brain-side
+    for this task, and the store sink is off anyway. `delivered` is recorded
+    from the inner sink's own return value rather than assumed.
+    """
+
+    def __init__(self, inner: Any = None) -> None:
+        self.inner = inner
+        self.wakes: list[dict[str, Any]] = []
+
+    def deliver(self, wake: dict[str, Any]) -> bool:
+        delivered = bool(self.inner.deliver(wake)) if self.inner is not None else False
+        self.wakes.append({**wake, "delivered": delivered})
+        return delivered
+
+
+# ======================================================================
+# the assertions
+# ======================================================================
+
+
+@dataclass
+class Check:
+    """One assertion, its rules-file row, and what it saw."""
+
+    name: str
+    rule: str
+    status: str               # pass | fail | not-exercised | cannot-assert
+    detail: str = ""
+    data: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def ok(self) -> bool:
+        return self.status != "fail"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"name": self.name, "rule": self.rule, "status": self.status,
+                "detail": self.detail, **({"data": self.data} if self.data else {})}
+
+
+#: The rules that CANNOT be asserted on any sequence this slice can record, with
+#: the thing that is missing. The brief: "if an assertion cannot be made because
+#: the condition needs something we do not have (a second viewpoint, a gallery),
+#: say so rather than weakening it."
+CANNOT_ASSERT = (
+    ("arrival:<name> fires on a known person",
+     "rules 7, `arrival:<name>` (presence.py:101, 2073-2084)",
+     "NEEDS A GALLERY. results 31 B.1.7: there is no enrolment set -- `entities` "
+     "holds no person with an embedding -- so `gallery.NO_ENROLMENT` stands, no "
+     "track ever reaches `known`, no entity ever carries a name, and the wake "
+     "cannot be minted at all. Asserting the unknown-dwell wake in its place "
+     "would be asserting a different rule."),
+    ("identity entry, hysteresis and the 300 s re-greet",
+     "rules 2, strict entry / hysteresis hold; rules 7's 300 s clause",
+     "NEEDS A GALLERY, same row as above: every vote in the window is `None`, so "
+     "`status` never leaves `identifying`/`unknown_stable` and neither the entry "
+     "bar (share >= 0.70, mean cos >= 0.40) nor the hold (0.50 / 0.30) is ever "
+     "reached on a recorded sequence."),
+    ("person.leave across two viewpoints",
+     "rules 1, `Forget threshold, objects` / `What counts as a new viewpoint`",
+     "NEEDS A SECOND VIEWPOINT. results 31 B.2.1: body protocol v1 carries no "
+     "head-pose frame and nothing retains the previous frame for an LK estimate, "
+     "so `head_positions_since_seen` is always 0 and `VIEWPOINTS == 1`. The "
+     "viewpoint clause is an OBJECT rule (caveat 4) and `person.leave` has no "
+     "viewpoint condition, which is what R5 asserts instead -- not a weakened "
+     "version of this one."),
+    ("the object rules: ramp +0.25, admit 0.35, forget < 0.10",
+     "rules 1, the object rows",
+     "NOTHING DETECTS AN OBJECT THIS SLICE (Part D). `persistence.py` implements "
+     "all three and `tests/rules/` covers them as functions; no recorded frame "
+     "sequence exercises them, and a person sequence must not be used to, "
+     "because caveat 4 is precisely that these are not the person rules."),
+    ("ANON_THETA 0.48 is the right bar",
+     "rules 5, `ANON_THETA` (persons.py:40-42)",
+     "NEEDS LABELLED FACES. The seed is untuned with a 0.38-0.5 bracket and there "
+     "is no labelled set on this box to tune it on; a replay can show the pid "
+     "count it produced, which is evidence, not an assertion."),
+)
+
+
+def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
+                 *, sequence: Sequence,
+                 expect: dict[str, Any] | None = None) -> list[Check]:
+    """The four the brief names, on what the code actually implements.
+
+    Each check names the `docs/rules/perception.md` row it comes from. Where the
+    brief's wording is the OBJECT rule, the check asserts the PERSON rule and
+    says so on the row -- caveat 4, and results 31 B.2.0: "the rules file wins".
+    """
+    checks: list[Check] = []
+    rows = observer.rows
+    events = observer.events
+    enters = [e for e in events if e["type"] in ("person.enter", "person.reappear")]
+    leaves = [e for e in events if e["type"] == "person.leave"]
+
+    # ---- R1: people do NOT ramp ----------------------------------------
+    first_seen_persistence: dict[str, float] = {}
+    for row in rows:
+        for r in row["roster"]:
+            first_seen_persistence.setdefault(r["key"], r["persistence"])
+    bad = {k: v for k, v in first_seen_persistence.items() if v is not None and v < 1.0}
+    if not first_seen_persistence:
+        checks.append(Check(
+            "R1 people do not ramp: 1.0 on the first sighting",
+            "rules 1, `Linear decay, people` + caveat 4 (`room_model.py:84,613,642`)",
+            "not-exercised",
+            "no person entity appeared in this sequence, so there was no first "
+            "sighting to check. The brief's 'admit after the ramp' is the OBJECT "
+            "rule (+0.25 per sighting, admit 0.35); people are set to 1.0."))
+    else:
+        checks.append(Check(
+            "R1 people do not ramp: 1.0 on the first sighting",
+            "rules 1, `Linear decay, people` + caveat 4 (`room_model.py:84,613,642`)",
+            "fail" if bad else "pass",
+            (f"{len(bad)} entit{'y' if len(bad) == 1 else 'ies'} entered the room "
+             f"model below 1.0: {bad}" if bad else
+             f"every one of {len(first_seen_persistence)} person entities was at "
+             f"persistence 1.0 on its first sighting; none started at 0.25 and "
+             f"none needed a second sighting to cross 0.35. "
+             f"THE BRIEF'S 'admit after the ramp' IS THE OBJECT RULE (caveat 4); "
+             f"the person admission rule is R2."),
+            {"first_persistence": first_seen_persistence}))
+
+    # ---- R2: admission is the 3 s enter hold ---------------------------
+    first_seen_t: dict[str, float] = {}
+    for row in rows:
+        for r in row["roster"]:
+            if r["present_duration_s"] is not None:
+                first_seen_t.setdefault(r["key"], row["t"] - float(r["present_duration_s"]))
+    delays = []
+    for e in enters:
+        key = e["key"]
+        if key in first_seen_t:
+            delays.append((key, round(e["t"] - first_seen_t[key], 3)))
+    early = [d for d in delays if d[1] < PERSON_ENTER_STABLE_S - 0.001]
+    if not enters:
+        checks.append(Check(
+            "R2 admission: an unknown enter is held 3.0 s",
+            "rules 5, `Enter/leave hysteresis` (`room_model.py:109-117,628-633`)",
+            "not-exercised",
+            "no `person.enter` was emitted in this sequence."))
+    else:
+        checks.append(Check(
+            "R2 admission: an unknown enter is held 3.0 s",
+            "rules 5, `Enter/leave hysteresis` (`room_model.py:109-117,628-633`)",
+            "fail" if early else "pass",
+            (f"enters emitted sooner than {PERSON_ENTER_STABLE_S} s after "
+             f"first_seen: {early}" if early else
+             f"{len(enters)} enter event(s); delay from first sighting "
+             f"{[d[1] for d in delays]} s, all >= {PERSON_ENTER_STABLE_S} s "
+             f"(the hold is measured from `first_seen` and only runs while the "
+             f"entity is in view, rules 1's 4.0 s grace)."),
+            {"delays_s": delays}))
+
+    # ---- R3: n_present right at every step -----------------------------
+    inconsistent = []
+    for row in rows:
+        if row["n_present"] is None:
+            continue
+        in_view = [r for r in row["roster"]
+                   if r["last_seen_age_s"] is not None
+                   and r["last_seen_age_s"] <= IN_VIEW_GRACE_S]
+        unknowns = sum(1 for r in in_view if not r["identity"])
+        named = len({r["identity"] for r in in_view if r["identity"]})
+        if (row["n_present"] != row["people"] + row["unknowns"]
+                or row["unknowns"] != unknowns or row["people"] != named):
+            inconsistent.append({"i": row["i"], "t": row["t"],
+                                 "published": [row["people"], row["unknowns"],
+                                               row["n_present"]],
+                                 "roster_says": [named, unknowns, named + unknowns]})
+    checks.append(Check(
+        "R3 n_present == named + unknowns in view, at every step",
+        "rules 1, `In-view grace` 4.0 s; rules 5, `Occupancy`; rules 13 "
+        "(`room_now.n_present`, read by `brain/turn/gates.py:481`)",
+        "fail" if inconsistent else "pass",
+        (f"{len(inconsistent)} of {len(rows)} ticks published an n_present the "
+         f"roster does not support: {inconsistent[:5]}" if inconsistent else
+         f"all {len(rows)} ticks: the published `people`/`unknowns`/`n_present` "
+         f"equal the roster's named and unnamed entities within the 4.0 s "
+         f"in-view grace. Distinct values seen: "
+         f"{sorted({r['n_present'] for r in rows if r['n_present'] is not None})}"),
+        {"bad": inconsistent[:20]}))
+
+    # ---- R3b: against the labelled expectation, when there is one ------
+    checks.append(_expectation_check(rows, expect, sequence))
+
+    # ---- R4: the dwell wake, once --------------------------------------
+    dwell = [w for w in wakes if str(w.get("kind", "")).endswith(":dwell")]
+    per_pid: dict[str, int] = {}
+    for w in dwell:
+        per_pid[w.get("pid") or "?"] = per_pid.get(w.get("pid") or "?", 0) + 1
+    repeats = {k: v for k, v in per_pid.items() if v > 1}
+    too_early = [w for w in dwell if float(w.get("dwell_s") or 0) < ANON_WAKE_DWELL_S]
+    delivered = [w for w in wakes if w.get("delivered")]
+    problems = []
+    if repeats:
+        problems.append(f"more than one wake for a pid: {repeats}")
+    if too_early:
+        problems.append(f"wake(s) minted under {ANON_WAKE_DWELL_S} s of dwell: "
+                        f"{[(w['pid'], w['dwell_s']) for w in too_early]}")
+    if delivered:
+        problems.append(f"{len(delivered)} wake(s) reported DELIVERED; nothing may "
+                        f"speak in this task")
+    if not dwell:
+        longest = max((r["present_duration_s"] or 0.0)
+                      for row in rows for r in row["roster"]) if any(
+                          row["roster"] for row in rows) else 0.0
+        checks.append(Check(
+            "R4 one dwell wake per person, at 20 s",
+            "rules 5, `One wake per person` (`persons.py:72,359-369`); rules 7, "
+            "`unknown:<pid>:dwell`",
+            "not-exercised" if longest < ANON_WAKE_DWELL_S else "fail",
+            (f"no person dwelled {ANON_WAKE_DWELL_S} s in this sequence "
+             f"(longest continuous presence {longest:.1f} s), so the wake was "
+             f"never due. A sequence that exercises this rule must hold one "
+             f"person in frame for at least {ANON_WAKE_DWELL_S} s."
+             if longest < ANON_WAKE_DWELL_S else
+             f"a person was present {longest:.1f} s and NO wake was minted"),
+            {"longest_presence_s": round(longest, 3)}))
+    else:
+        checks.append(Check(
+            "R4 one dwell wake per person, at 20 s",
+            "rules 5, `One wake per person` (`persons.py:72,359-369`); rules 7, "
+            "`unknown:<pid>:dwell`",
+            "fail" if problems else "pass",
+            "; ".join(problems) if problems else
+            (f"{len(dwell)} dwell wake(s), one per pid ({sorted(per_pid)}), each "
+             f"minted at dwell_s "
+             f"{[round(float(w['dwell_s']), 1) for w in dwell]} >= "
+             f"{ANON_WAKE_DWELL_S}; every one recorded `delivered: false` "
+             f"(no wake transport for a second process, results 31 B.3.9, and "
+             f"presence wakes are disarmed brain-side for this task)."),
+            {"wakes": dwell}))
+
+    # ---- R5: forget after absence --------------------------------------
+    last_seen_t: dict[str, float] = {}
+    for row in rows:
+        for r in row["roster"]:
+            if r["last_seen_age_s"] is not None:
+                last_seen_t[r["key"]] = row["t"] - float(r["last_seen_age_s"])
+    floor = PERSON_TTL_S + PERSON_LEAVE_HOLD_S
+    delays = [(e["key"], round(e["t"] - last_seen_t.get(e["key"], e["t"]), 3))
+              for e in leaves]
+    early = [d for d in delays if d[1] < floor - 0.5]
+    # A key that stopped being sighted but never left, and had time to.
+    never_left = []
+    end_t = rows[-1]["t"] if rows else 0.0
+    left_keys = {e["key"] for e in leaves}
+    for key, seen_at in last_seen_t.items():
+        if key not in left_keys and (end_t - seen_at) > floor + 2.0:
+            never_left.append((key, round(end_t - seen_at, 3)))
+    if not leaves and not never_left:
+        headroom = round(end_t - max(last_seen_t.values()), 3) if last_seen_t else 0.0
+        checks.append(Check(
+            "R5 forget after absence, with NO viewpoint condition",
+            "rules 1, `Forget threshold, people` (`room_model.py:85,1350-1358`), "
+            f"re-derived TTL {PERSON_TTL_S} s (results 31 B.2.3); rules 5's "
+            f"{PERSON_LEAVE_HOLD_S} s leave hold",
+            "not-exercised",
+            (f"no person was absent long enough: the recording ends {headroom} s "
+             f"after the last sighting and the rule needs age > {PERSON_TTL_S} s "
+             f"AND persistence < {PERSON_FORGET_TH}, then a "
+             f"{PERSON_LEAVE_HOLD_S} s hold -- {floor} s in all. A sequence that "
+             f"exercises it must keep recording {floor} s after the person "
+             f"leaves frame."
+             if last_seen_t else
+             "no person entity appeared in this sequence.")))
+    else:
+        problems = []
+        if early:
+            problems.append(f"person.leave sooner than {floor} s after the last "
+                            f"sighting: {early}")
+        if never_left:
+            problems.append(f"absent longer than {floor} s and never forgotten: "
+                            f"{never_left} -- this is the shape of the "
+                            f"fourteen-hour fault (caveat 8) and of the viewpoint "
+                            f"clause caveat 4 removes")
+        checks.append(Check(
+            "R5 forget after absence, with NO viewpoint condition",
+            "rules 1, `Forget threshold, people` (`room_model.py:85,1350-1358`), "
+            f"re-derived TTL {PERSON_TTL_S} s (results 31 B.2.3); rules 5's "
+            f"{PERSON_LEAVE_HOLD_S} s leave hold",
+            "fail" if problems else "pass",
+            "; ".join(problems) if problems else
+            (f"{len(leaves)} person.leave event(s), each {[d[1] for d in delays]} s "
+             f"after that person's last sighting, against the floor of "
+             f"{floor} s (age > {PERSON_TTL_S} s and persistence < "
+             f"{PERSON_FORGET_TH}, then the {PERSON_LEAVE_HOLD_S} s hold). "
+             f"Emitted on a one-viewpoint sequence, which is caveat 4's point: "
+             f"`person.leave` has no viewpoint clause, so a person who walks out "
+             f"is forgotten even though `head_positions_since_seen` can never "
+             f"increment on this slice."),
+            {"delays_s": delays}))
+
+    # ---- the ones that cannot be asserted at all -----------------------
+    for name, rule, why in CANNOT_ASSERT:
+        checks.append(Check(name, rule, "cannot-assert", why))
+    return checks
+
+
+def _spans(expect: dict[str, Any]) -> str:
+    return ", ".join(f"{s.get('from_s')}-{s.get('to_s')}s: {s.get('n_present')}"
+                     for s in expect["spans"])
+
+
+def _expectation_check(rows: list[dict[str, Any]], expect: dict[str, Any] | None,
+                       sequence: Sequence) -> Check:
+    """`n_present` against what the operator labelled, span by span.
+
+    R3 proves the published number is the model's own; this proves the model's
+    own number is the ROOM's. The two are different claims and only a human who
+    was there can supply the second, which is why the label is a file the
+    capture writes (`expect.json`) and not something inferred here.
+    """
+    rule = ("the brief, C.3: \"`n_present` right at every step\"; "
+            "`expect.json` beside the sequence")
+    if not expect or not expect.get("spans"):
+        return Check(
+            "R3b n_present against the labelled room", rule, "cannot-assert",
+            f"no {EXPECT_NAME} beside {sequence.dir}. What n_present SHOULD be is "
+            f"ground truth about the room, which only the person who cued the "
+            f"capture has; R3's internal-consistency check stands on its own and "
+            f"is not a substitute. Write "
+            f"{{\"spans\": [{{\"from_s\": 0, \"to_s\": 12, \"n_present\": 0}}]}} "
+            f"to {sequence.dir / EXPECT_NAME} and re-run.")
+    bad = []
+    checked = 0
+    for span in expect["spans"]:
+        lo, hi = float(span["from_s"]), float(span["to_s"])
+        want = span.get("n_present")
+        for row in rows:
+            if not (lo <= row["t"] <= hi) or row["n_present"] is None:
+                continue
+            checked += 1
+            if want is not None and row["n_present"] != want:
+                bad.append({"t": row["t"], "want": want, "got": row["n_present"],
+                            "note": span.get("note", "")})
+    return Check(
+        "R3b n_present against the labelled room", rule,
+        "fail" if bad else ("not-exercised" if not checked else "pass"),
+        (f"{len(bad)} of {checked} labelled ticks disagreed: {bad[:5]}" if bad else
+         f"all {checked} ticks inside the labelled spans published the n_present "
+         f"the label names ({_spans(expect)})"
+         if checked else "the labelled spans cover none of the replayed ticks"),
+        {"bad": bad[:20]})
+
+
+def render(checks: list[Check]) -> str:
+    """The table a human reads. One line per check, the detail under it."""
+    mark = {"pass": "PASS", "fail": "FAIL", "not-exercised": "n/e",
+            "cannot-assert": "----"}
+    out = []
+    for c in checks:
+        out.append(f"[{mark.get(c.status, c.status):4}] {c.name}")
+        out.append(f"        rule: {c.rule}")
+        if c.detail:
+            out.append(f"        {c.detail}")
+    return "\n".join(out)
+
+
+__all__ = [
+    "CANNOT_ASSERT", "EXPECT_NAME", "FRAMES_DIR", "MANIFEST_NAME",
+    "MANIFEST_VERSION", "META_NAME", "SEQUENCE_ROOT",
+    "Check", "RecorderCounters", "RecordingIngest", "RecordingWakeSink",
+    "ReplayClock", "ReplayFetcher", "RunObserver", "Sequence",
+    "SequenceRecorder", "assert_rules", "render",
+]

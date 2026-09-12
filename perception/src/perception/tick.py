@@ -659,7 +659,13 @@ INGEST_ONLY = ("ingest", "a", "none", "off")
 
 
 def build_stages(
-    sink: LedgerSink | None = None, *, mode: str | None = None
+    sink: LedgerSink | None = None,
+    *,
+    mode: str | None = None,
+    clock: Callable[[], float] = time.monotonic,
+    wall: Callable[[], float] = time.time,
+    wakes: Any = None,
+    faces_path: str | None = None,
 ) -> tuple[list[Stage], dict[str, Any], Callable[[], None]]:
     """Part B's stages, in rules 10's phase order, with what they are built on.
 
@@ -695,12 +701,23 @@ def build_stages(
     from .room import RoomStage
 
     faces = FaceStage()
-    persons = PersonsStage(faces, clock=time.monotonic)
+    persons = PersonsStage(faces, clock=clock)
     # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
     # the whole room model running and visible on a box with no store socket,
     # which is how the stage is measured without writing into a live brain.
-    room = RoomStage(persons, faces=faces, store=sink)
-    feed = FacesFeed(persons, faces)
+    #
+    # `clock` and `wall` are the deployed defaults everywhere except a replay
+    # (Part C.3), where both come from the recorded receive times so the run is
+    # deterministic: the tracker, the anonymous ledger and the room model age on
+    # `clock`, and `state.room_now.ts` is stamped from `wall`. Threading them
+    # through here rather than reaching into the stages afterwards is what keeps
+    # "the replay runs the deployed stages" true.
+    room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes)
+    # `faces_path=None` is the deployed behaviour (the env, then
+    # $XDG_RUNTIME_DIR). A replay passes its own path instead, because writing a
+    # recorded frame's faces into the live `faces.json` would hand the robot a
+    # ROI hint for a room that is minutes old.
+    feed = FacesFeed(persons, faces, path=faces_path)
     stages: list[Stage] = [*faces.stages(), *persons.stages(), room, feed]
     info = {
         "mode": "full",
@@ -715,14 +732,52 @@ def build_stages(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`perception-tick`. Reads the environment; no flags, one place to change one."""
+    """`perception-tick`. The deployed entry point, and Part C.3's two flags.
+
+    Three modes, ONE code path. Without a flag this is the loop the unit runs.
+    `--record` bolts a recorder to `HeadIngest.poll()` and changes nothing else.
+    `--replay` swaps `HeadFetcher` for one that reads a recorded manifest and
+    hands the whole stack the recording's clock. Part E's third gate is that
+    C.3's sequences "run through the deployed entry point, never a smoke
+    assembly", and the cheapest way to be sure of that is for there to be no
+    other assembly to run.
+    """
     import argparse
+
+    # Imported here, not at module scope: `replay` pulls in `people`, `persons`
+    # and `persistence` (and through them numpy), and Part A's promise is that a
+    # box with no models and no numpy still runs the fetch, the decode and the
+    # fault line. A flag nobody passed costs that box nothing.
+    from . import replay as replay_mod
 
     ap = argparse.ArgumentParser(description="the head-camera perception tick")
     ap.add_argument("--seconds", type=float, default=0.0,
                     help="stop after this many seconds (0 = run until signalled)")
     ap.add_argument("--max-ticks", type=int, default=0)
     ap.add_argument("--log-level", default=os.environ.get("PERCEPTION_LOG_LEVEL", "INFO"))
+    ap.add_argument("--record", metavar="NAME",
+                    help="record this run as a golden sequence. A bare name lands "
+                         f"under {replay_mod.SEQUENCE_ROOT}/<NAME>; a path with a "
+                         "slash is used as given. The store sink is forced OFF.")
+    ap.add_argument("--record-note", default="",
+                    help="what this sequence is, onto its meta.json")
+    ap.add_argument("--record-root", default=replay_mod.SEQUENCE_ROOT,
+                    help="where a bare --record NAME lands")
+    ap.add_argument("--force", action="store_true",
+                    help="overwrite an existing sequence directory")
+    ap.add_argument("--replay", metavar="DIR",
+                    help="replay a recorded sequence through these same stages on "
+                         "the recording's clock. The store sink is forced OFF.")
+    ap.add_argument("--assert-rules", action="store_true",
+                    help="with --replay: assert the rules and exit non-zero on a "
+                         "failure")
+    ap.add_argument("--expect", metavar="FILE",
+                    help="with --replay: the labelled n_present spans "
+                         f"(default: {replay_mod.EXPECT_NAME} beside the sequence)")
+    ap.add_argument("--report", metavar="FILE",
+                    help="with --replay: write the timeline and the assertions here")
+    ap.add_argument("--no-verify", action="store_true",
+                    help="with --replay: skip re-hashing the frames")
     args = ap.parse_args(argv)
 
     logging.basicConfig(
@@ -730,10 +785,38 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
         stream=sys.stdout,
     )
+    if args.record and args.replay:
+        ap.error("--record and --replay are two different runs; pick one")
 
     config = Config.from_env()
-    sink, where = open_ledger()
+
+    # THE STORE SINK IS OFF FOR EVERY RECORDING AND EVERY REPLAY, IN CODE.
+    # `docs/results/31-head-perception-slice-1.md`, "Part C: why the tick's
+    # store sink is OFF for every cell": a tick writing `unknowns: 1` into the
+    # live brain while a person stands in frame re-creates the 02:38Z loop, in
+    # which the room render told the model on every voice turn that an
+    # unidentified person was present and it asked Ryan his name again after he
+    # had answered. A capture with a person in it IS that cell, and a replay of
+    # one is the same row with older pixels. Forced here rather than left to an
+    # env value, because the env file on this box points at the live socket.
+    if args.record or args.replay:
+        why = ("--record/--replay: the store sink is OFF (results 31, "
+               "'why the tick's store sink is OFF for every cell')")
+        sink: LedgerSink = LogLedger(why)
+        where = "log (store sink forced off for record/replay)"
+        log.warning("perception tick: %s", why)
+    else:
+        sink, where = open_ledger()
     idle = StoreIdleProbe(sink.query) if isinstance(sink, StoreSocketLedger) else NeverIdle()
+
+    if args.replay:
+        return _replay(args, config, sink, where)
+
+    recorder = None
+    ingest = None
+    if args.record:
+        recorder = _open_recorder(args, config, ap)
+        ingest = replay_mod.RecordingIngest(HeadIngest(config), recorder)
 
     # A stage set that will not build must not take the fault line down with
     # it: the whole argument for `After=` and not `Requires=` in the unit is
@@ -750,6 +833,7 @@ def main(argv: list[str] | None = None) -> int:
 
     tick = PerceptionTick(
         config,
+        ingest=ingest,
         stages=stages,
         ledger=sink,
         restarter=AppRestarter(config, idle),
@@ -758,6 +842,8 @@ def main(argv: list[str] | None = None) -> int:
     log.info("perception tick: %s Hz, ledger -> %s", config.pull_hz, where)
     log.info("perception tick: %s", json.dumps(describe(tick.ingest), default=str))
     log.info("perception tick: stages %s", json.dumps(stages_info, default=str))
+    if recorder is not None:
+        log.info("perception tick: RECORDING to %s", recorder.dir)
 
     stopping = False
 
@@ -777,7 +863,185 @@ def main(argv: list[str] | None = None) -> int:
     finally:
         # The detector and the embedder hold CUDA device buffers and a stream.
         close_stages()
+    if recorder is not None:
+        _report_recording(recorder)
     return 0
+
+
+def _open_recorder(args: Any, config: Config, ap: Any) -> Any:
+    """Where a recording lands, and the two guards on it."""
+    import pathlib
+
+    from . import replay as replay_mod
+
+    name = args.record
+    d = (pathlib.Path(name).expanduser() if ("/" in name or name.startswith("~"))
+         else pathlib.Path(args.record_root).expanduser() / name)
+    if (d / replay_mod.MANIFEST_NAME).exists() and not args.force:
+        ap.error(f"{d} already holds a sequence; --force to overwrite it. "
+                 "These are golden sequences and they stay for every later slice.")
+    if "bench/" in str(d) or str(d).endswith("/bench"):
+        ap.error("a sequence never goes under bench/: it contains a face and it is "
+                 "tens of megabytes (CLAUDE.md's large-artefact rule; task 31 C.3). "
+                 f"Use {replay_mod.SEQUENCE_ROOT}/<name>.")
+    return replay_mod.SequenceRecorder(d, name=d.name, config=config,
+                                       note=args.record_note)
+
+
+def _report_recording(recorder: Any) -> None:
+    """What the results file needs: the path, the counts, and the sha256s."""
+    from . import replay as replay_mod
+
+    meta = recorder.close()
+    print(json.dumps(meta, indent=2, default=str))
+    print(f"\nsequence:  {recorder.dir}")
+    print(f"manifest:  {meta.get('manifest_sha256')}  {recorder.dir / replay_mod.MANIFEST_NAME}")
+    print(f"frames:    {meta.get('frames_fresh')} jpeg, {meta.get('bytes', 0) / 1e6:.1f} MB "
+          f"(per-frame sha256 on every manifest row)")
+    print("replay it: perception-tick --replay "
+          f"{recorder.dir} --assert-rules")
+
+
+def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
+    """Part C.3's replay: the recorded frames, the recorded clock, the same stages.
+
+    THE CLOCK IS THE FILE TIMES AND NOTHING ELSE. `ReplayClock` is advanced
+    once per tick, inside `ReplayFetcher.fetch()`, to the `recv_monotonic` the
+    recorder wrote for that tick (rebased to 0 at the first row) and to the wall
+    time parsed from its `recv_ts`. It is handed to:
+
+      * `HeadIngest(clock=)`     -- so `CameraHealth` ages dark/frozen on it;
+      * `PerceptionTick(clock=)` -- so the cadence and the summary window use it;
+      * `build_stages(clock=)`   -- so `TrackManager`, `AnonLedger` and
+                                    `PeopleModel` age on it;
+      * `build_stages(wall=)`    -- so `state.room_now.ts` is the recording's.
+
+    `sleep` is a no-op, so the replay runs as fast as the decodes and the two
+    networks take and gives the same answer every time.
+    """
+    import pathlib
+
+    from .replay import (
+        RecordingWakeSink,
+        ReplayClock,
+        ReplayFetcher,
+        RunObserver,
+        Sequence,
+        assert_rules,
+        render,
+    )
+    from .room import LedgerWakeSink
+
+    seq = Sequence.load(args.replay)
+    if not args.no_verify:
+        bad = seq.verify()
+        if bad:
+            log.error("perception replay: %s frame(s) do not match the manifest: %s",
+                      len(bad), bad[:5])
+            return 2
+        log.info("perception replay: %s frames re-hashed against the manifest, all match",
+                 seq.meta.get("frames_fresh"))
+
+    clock = ReplayClock()
+    fetcher = ReplayFetcher(seq, clock)
+    ingest = HeadIngest(config, fetcher=fetcher, clock=clock.mono)
+    wake_sink = RecordingWakeSink(LedgerWakeSink(sink))
+    # Beside the sequence, never the live path and never under bench/: a replay
+    # rebuilds `faces.json` from frames that are minutes or days old, and the
+    # document the robot polls must never be handed one of them (rules 12: the
+    # Pi turns it into a 2 s ROI hint for its own tracker).
+    faces_path = str(seq.dir / "faces-replay.json")
+
+    stages, stages_info, close_stages = build_stages(
+        sink, clock=clock.mono, wall=clock.wall, wakes=wake_sink,
+        faces_path=faces_path)
+    room = next((s for s in stages if getattr(s, "name", "") == "room"), None)
+    if room is None:
+        log.error("perception replay: no room stage built; PERCEPTION_STAGES=%s. "
+                  "A replay with no room model asserts nothing.",
+                  os.environ.get(STAGES_ENV, "full"))
+        close_stages()
+        return 2
+    observer = RunObserver(room.persons, room, clock)
+    stages = [*stages, observer]
+
+    tick = PerceptionTick(
+        config,
+        ingest=ingest,
+        stages=stages,
+        ledger=sink,
+        restarter=AppRestarter(config, NeverIdle(), clock=clock.mono),
+        clock=clock.mono,
+        sleep=lambda _s: None,
+        stages_info={**stages_info, "replay": str(seq.dir),
+                     "clock": "the recording's receive times"},
+    )
+    log.info("perception replay: %s -- %s ticks, %.1f s recorded, ledger -> %s",
+             seq.dir, len(seq.rows), seq.span_s, where)
+    log.info("perception replay: faces feed redirected to %s (never the live path)",
+             faces_path)
+
+    wall0 = time.perf_counter()
+    try:
+        tick.run(stop=lambda: fetcher.exhausted, max_ticks=len(seq.rows))
+    finally:
+        close_stages()
+    elapsed = time.perf_counter() - wall0
+
+    expect = seq.expectation()
+    if args.expect:
+        expect = json.loads(pathlib.Path(args.expect).expanduser().read_text("utf-8"))
+    checks = assert_rules(observer, wake_sink.wakes, sequence=seq, expect=expect)
+
+    print()
+    print(f"replay {seq.dir.name}: {len(seq.rows)} ticks, {seq.span_s:.1f} s recorded, "
+          f"replayed in {elapsed:.1f} s ({seq.span_s / elapsed:.1f}x real time)")
+    print()
+    print(render(checks))
+    failed = [c for c in checks if c.status == "fail"]
+    print()
+    print(f"  pass {sum(1 for c in checks if c.status == 'pass')}   "
+          f"fail {len(failed)}   "
+          f"not-exercised {sum(1 for c in checks if c.status == 'not-exercised')}   "
+          f"cannot-assert {sum(1 for c in checks if c.status == 'cannot-assert')}")
+
+    if args.report:
+        report = {
+            "sequence": str(seq.dir),
+            "sequence_meta": seq.meta,
+            "replayed_at": utcnow(),
+            "recorded_span_s": round(seq.span_s, 3),
+            "replay_wall_s": round(elapsed, 3),
+            "speedup": round(seq.span_s / elapsed, 2) if elapsed else None,
+            "ticks": len(seq.rows),
+            "clock": "the recording's receive times; no wall-clock read decides anything",
+            "store_sink": "off",
+            "stages": stages_info,
+            "summary": tick.summary_row(),
+            "summary_note": (
+                "A REPLAY IS NOT A LATENCY MEASUREMENT -- C.1 is. In this row "
+                "`fetch` is the LIVE fetch time recorded in the manifest (what "
+                "the link cost when the sequence was taken) while `total` is "
+                "this replay's own wall cost, which reads from a file instead "
+                "and therefore excludes it. `decode`, `detect`, `identify`, "
+                "`assign`, `update`, `room` and `faces_feed` ARE this box's "
+                "real per-stage costs on these exact frames, which is what "
+                "makes a decoder A/B on one sequence honest (results 31 C.1: "
+                "\"the decoder question therefore moves to C.3's recorded "
+                "sequences\"). `overruns` is meaningless in a replay: the "
+                "cadence clock is the recording's."),
+            "room": room.describe(),
+            "wakes": wake_sink.wakes,
+            "events": observer.events,
+            "checks": [c.as_dict() for c in checks],
+            "timeline": observer.rows,
+        }
+        path = pathlib.Path(args.report).expanduser()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
+        print(f"\nreport: {path}")
+
+    return 1 if (failed and args.assert_rules) else 0
 
 
 __all__ = [
