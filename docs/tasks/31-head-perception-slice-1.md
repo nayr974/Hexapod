@@ -189,11 +189,24 @@ placement per `DESIGN-SUMMARY.md` 8.1, decided here by measurement.
    against fresh.
 2. Cost beside Tier A: task 19 Part B's instrument on `bench19-speak`
    (three cells: perception off; perception on with the room empty;
-   perception on with one person in frame), three runs each, first
-   chunk and real-time ratio, plus E.1's ten harness turns for TTFT
-   and decode rate with perception on against results 28's 0.424 s and
-   24.8 tok/s. The overlap column on every run. GPU power on both
-   boxes.
+   perception on with one person standing in the camera's view and
+   speaking to nothing, so the detector sees a human and the speech
+   path sees only the harness), three runs each, first chunk and
+   real-time ratio, plus E.1's ten harness turns for TTFT and decode
+   rate with perception on against results 28's 0.424 s and 24.8
+   tok/s. The overlap column on every run; the driver records its own
+   client socket so a live turn can be separated after the fact.
+   gx10-2's deliverables (settled 2026-09-12 02:55Z): the
+   clause-arrival cadence per cell from the TTS log, which is what
+   attributes a stretch to the brain's box; its GPU trace as the
+   negative control, since perception runs on gx10-1; label
+   `c2-perception`. GPU power on both boxes. The tick's store sink is
+   off for these cells (settled 2026-09-12 02:56Z): with it on, cell 3
+   would write `unknowns: 1` into the live brain for the cell's length
+   and any turn of Ryan's would reproduce the 02:38Z question loop; the
+   write's cost is B.3's measured number (0.150 ms p50, 25.4 ms max on
+   the live socket, 0.526 ms without), cited, and C.2's point is the
+   detector beside Tier A, which the sink does not change.
 3. Presence and wake behaviour on recorded frame sequences: record
    three sequences from the live pull (empty room; one person
    arriving, dwelling, leaving; two people) as JPEG files with their
@@ -231,6 +244,17 @@ cannot hold 97 ms with these, they run at a lower cadence and the
 results say so.
 
 ## Part E: the state
+
+Before the unit is enabled, a second gate (found 2026-09-12 02:43Z): with
+perception writing `unknowns: 1` every five seconds, the model asked
+Ryan his name on every voice turn after he had answered it, because the
+room render told it on each turn that an unidentified person was
+present. The asking belongs to the one dwell wake; the render's count
+of unidentified people must not by itself instruct the model to ask,
+and a name given in the session must bind to the seen person (the
+speaker binder, rules 12's DoA-to-face and the `speaker_bindings`
+table) so the render can say who it is. Neither is built until this
+gate is met; wakes stay disarmed and the tick stays off meanwhile.
 
 Before the unit is enabled: the anonymous ledger has no persistence
 (found 2026-09-12 02:01Z), so every perception restart forgets every

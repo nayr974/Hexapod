@@ -59,7 +59,11 @@ other worker's box; a brief names the box it is for.
 - Stop processes by PID, never by pattern. `pkill -f` on this box has
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the
-  log line and `kill` that.
+  log line and `kill` that. The PID is the one the process reports for
+  itself, never the shell's `$!` for a `uv run` or other wrapper: killing
+  the wrapper leaves the child running, and on 2026-09-12 a perception
+  tick reported stopped kept writing the room row for three minutes
+  while the robot asked Ryan his name on every turn (task 31).
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
