@@ -151,3 +151,27 @@ the diarizer is "already live on this host". The Pi's STT socket terminates at t
 **Task 32's relaxation was justified on this evidence and remains so:** route 2's
 precondition was changed from "the speaker the binder ties to X" to "one attentive
 person in view" precisely because the first can never be true on this robot.
+
+## Owed by the next slice: the two-row person
+
+Ryan is **two rows** in `entities`, and both truthfully display "Ryan":
+
+    anon:450ed9   label "Ryan"   enrolled_by "conversation"   face_person_id 450ed9   12 prototypes
+    id:Ryan       label "Ryan"   enrolled_by NULL             face_person_id NULL      0 prototypes
+
+**This is migration 0011's design, not a bug:** enrolment **rekeys** `anon:<pid>`
+to `id:<name>` and **does not delete**, which is exactly why 0011 declined a
+UNIQUE index on `face_person_id` — one pid legitimately names two rows across
+that seam, and a UNIQUE would have failed perception's write at the moment
+enrolment succeeded (task 32 Part A.1, recorded before it could happen).
+
+**The consequence a reader meets:** the obvious key, `id:Ryan`, shows **an empty
+bank and no pid**; the whole 12-slot bank and the `enrolled_by` are on the
+anonymous row. Part C's person page therefore joins the two on **pid and on
+label** and says which it matched on, and the room page lists both rather than
+deduplicating — **truthful and linked, rather than tidy and wrong.**
+
+**The merge is owed by the next slice and was deliberately not done tonight.**
+Merging means deciding which key survives, what happens to the prototypes'
+`person_key`, and what a consumer holding the old key should see — a schema-level
+decision, not a tidy-up, and not one to take at midnight after a live check.
