@@ -474,3 +474,35 @@ deduplicating — **truthful and linked, rather than tidy and wrong.**
 Merging means deciding which key survives, what happens to the prototypes'
 `person_key`, and what a consumer holding the old key should see — a schema-level
 decision, not a tidy-up, and not one to take at midnight after a live check.
+
+## Part B — delegated by Ryan, and deferred anyway
+
+**Ryan, 2026-09-12 22:10Z, relayed:** *"You can make the Pi change at your
+discretion, I'm not needed."*
+
+**It was not made, and the reason is not caution.** He gave that discretion
+**before anyone told him what the change costs.** Pointing the Pi at
+`/api/perception/faces.json` silences the reverse channel: `[LOOK:<object>]` and
+the idle glance derive their URLs by **stripping `/faces.json`**
+(`core_tools.py:265-276`, `audio_coordinator.py:616-632`), and the console API
+serves **neither** route. Both would fail at `logger.debug` on a Pi whose log goes
+nowhere — so the feature would not break loudly, it would **stop working
+silently**. The old service at `10.0.0.6:18791` is up and answering right now.
+
+**Discretion is not consent to a cost he was not shown.** The switch waits for
+the two reverse-channel routes to exist on the console API from perception's room
+model, which is task 34's first item; then the trade is free and no word is
+needed for it.
+
+The seven-step procedure above stands unchanged and is ready to run on that day.
+
+## The committed token
+
+`~/Repos/RRRobot/robot/.env.cleanup-bak` is tracked in git (`d974a34`,
+2026-07-07), mode 664, and holds literal secrets including a
+`FACE_WIDE_SERVICE_TOKEN`. Found read-only while establishing where the Pi's
+token comes from; **not touched, not printed, not copied** — it is Ryan's repo and
+read-and-cite-only. **Put to him at 22:05Z; his call, 22:10Z, is no action.**
+Recorded here because a token in git history is not removed by deleting the file,
+and the record should say that the decision was made rather than that the finding
+was missed.
