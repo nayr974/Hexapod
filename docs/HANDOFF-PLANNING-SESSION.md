@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 21:47Z: task 33 Parts C and D done
+
+432ba9e, 378b652. Console perception views: four routes, 156 tests, the
+contract additions; the camera thumbnail cannot be read-only over the
+store (no frame anywhere the brain can reach), so a perception-side
+writer exists and ships off until set, because an eighth stage would
+move gate (a); `/gallery` (face crops: no image exists anywhere, and
+persisting faces of the people in Ryan's house is his Phase 7
+decision) and `/enroll` (a second writer of `enrolled_by` without the
+tool's rules) stay stubs. Part D: the speaker tag does not exist: 2,327
+voice turns over the store's life, zero with a speaker or epoch,
+`speaker_bindings` empty; the STT can diarize and is not asked; a tag on
+the `final` frame would reach `turns.speaker` with no Pi change; a
+second latent stop writes NULL on every drive=1 socket; the fix is the
+next brief's. Corrections: 114 object rows, not 30; `id:Ryan` carries
+zero prototypes and a NULL pid, the bank and label still on
+`anon:450ed9` (0011 rekeys, it does not delete), a merge owed by the
+next slice. Two rule breaks recorded: `git add -A` and `rebase
+--autostash` over an agent's files mid-write; nothing lost, explicit
+paths from here. Remaining: gate (c) on Ryan's presence, then the
+enable; Part B's procedure; Part E.
+
 ## 21:28Z: Ryan armed the camera self-heal; gates (a) and (b) pass
 
 Gate (a) passes from ledger 33769 (seven stages, TensorRT detector and
