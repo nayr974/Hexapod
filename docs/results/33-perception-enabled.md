@@ -82,10 +82,20 @@ The second died **while the tick was stopped for task 31 Part D**, so no tick wa
 running to notice. **The self-heal only helps a robot whose tick is up**, which is
 the argument for enabling the unit rather than running it by hand.
 
-**And the restart POST returns nothing on success.** At 18:35Z it gave `http=000`
-after a 20 s timeout and the camera was already back: **a restart that succeeds
-cannot answer the request that caused it.** Read as a failure it would have been
-retried.
+**And the restart POST's return code carries no information about success —
+which is NOT what I first wrote here, and the counter-example was in our own
+results file.** At 18:35Z tonight it gave `http=000` after a 20 s timeout and the
+camera was already back, and I generalised that into *"a restart that succeeds
+cannot answer the request that caused it."* **That is wrong.** Results 30 line
+724 records the same route, thirty-six hours earlier:
+
+    2026-09-11 23:02:42Z   POST .../api/apps/restart-current-app
+                           -> HTTP 200, {"state":"starting"}
+
+**Both calls succeeded. One answered, one did not.** So the rule is narrower and
+duller than the one I reached for: **the POST's status tells you nothing either
+way, and the only thing that does is `current-app-status` reaching `running`.**
+`http=000` must not be read as failure — and `200` must not be read as proof.
 
 ### The gist is NOT configured, deliberately, and Part A.3 needs it
 
@@ -99,6 +109,244 @@ second `EnvironmentFile=` for `brain.env`** (no duplication, but it hands
 perception every brain secret it has no business holding). Recorded in the env
 file itself so the next reader meets it. **Part A.3's "what the gist cost speech"
 cannot be measured until one is chosen.**
+
+## Part B — the Pi on the gaze feed: the procedure, and whose hands it is in
+
+**Nothing on the robot was changed.** This part is the written change and the
+evidence for who may run it.
+
+**Verdict: `make robot-deploy` DOES carry the Pi's config — and it is still not
+the way to make this change.** The brief's fork ("either Ryan runs it or, if the
+deploy path carries the Pi's config, gx10-1 runs it") assumed those were the same
+question. They are not: the deploy path carries the *key*, but there is no
+config-only path through it, and two of the steps it always takes are Ryan's by
+standing rule. **The change is his to make by hand, and the procedure below is
+for him.**
+
+### The feed, measured at the address the Pi would use, tonight
+
+    GET http://192.168.88.1:18792/api/perception/faces.json     -> 200 in 2.1 ms
+    x-faces-age-s: 0.017      cache-control: no-store
+    {"ts":…,"camera":"new","frame":{"w":1920,"h":1080},
+     "faces":[{"track_id":"beafb8","status":"known","label":"Ryan","pid":"450ed9",…}]}
+
+Bearer gated (`CONSOLE_TOKEN`, `console/api.py:342-353`), served from the
+head-link address because `BRAIN_HOST` names it (`127.0.0.1,10.0.0.44,
+192.168.88.1`). **The document the Pi's deployed parser expects, with the
+enrolment bank's name already on it** — `track_id` is 6 hex, which is what
+`core_tools._TRACK_ID_RE` uses to tell a track id from a name, and
+`wide_attention.select` filters on nothing else (`:149-200`).
+
+### Does the deploy path carry it? Yes — the evidence
+
+| step | file | what it does |
+|---|---|---|
+| `make robot-deploy` | `Makefile:91-92` | `python3 body/deploy/robot_deploy.py` |
+| the env is this tool's, not the script's | `robot_deploy.py:15-18` | `-SkipEnv` is **always** passed; the `.env` is written here as *the pulled robot file plus `body/env/overrides.env` applied key by key* |
+| the merge | `robot_deploy.py:297-303`, `_common.py:286+` | an active `KEY=` line is rewritten in place; an absent key is appended |
+| the write | `robot_deploy.py:344-346` | `scp` to `<apps_venv>/lib/python3.12/.env`, `chmod 600` |
+
+So two lines in `body/env/overrides.env` would reach the Pi. **Carried, without
+question.** And the secret half is already solved in that path:
+`FACE_WIDE_SERVICE_TOKEN=@secret:FACE_WIDE_SERVICE_TOKEN` in the tracked file,
+resolved at deploy time from `~/.config/hexapod/robot-secrets.env` (0600) and
+masked in every line the tooling prints (`_common.py:70-72`, `183-234`,
+`266-284`). A literal there is a hard refusal, not a warning.
+
+### Why gx10-1 may not run it anyway — three blockers, any one of them decisive
+
+1. **Sudo on the Reachy.** `robot_deploy.py:322` and `:357` run
+   `ssh … 'sudo -n systemctl restart reachy-mini-daemon'`, and the script it
+   drives runs `sudo -n setcap` at `deploy_to_robot_mac.sh:298`. Ryan's rule:
+   anything under sudo on the Reachy is his.
+2. **It writes into `~/Repos/RRRobot`, which is read-and-cite-only.**
+   `deploy_to_robot_mac.sh:167-171` *"Bumping patch version in pyproject.toml"*
+   on **every** run. The clone is on `hexapod/tts-driven` @ `487a4db` with
+   `robot/pyproject.toml` already modified from the 2026-09-07 deploy; a run
+   would modify it again and build a wheel from Ryan's uncommitted tree.
+3. **There is no config-only run.** The script call is unconditional
+   (`robot_deploy.py:286-290`); `--build-only` stops *before* the robot entirely.
+   Every flag that exists skips a side effect (EOU, PIDs, camera mode, Coral,
+   setcap) — **none skips the wheel build and install.** A two-key change would
+   rebuild and reinstall the app to deliver two lines.
+
+The repository does hold one sudo-free write-to-the-Pi path —
+`robot_rollback.py:100-101`, `156-163`: `--env-only --skip-daemon-restart
+--skip-start-app` scps an `.env` and does nothing else. **But it only ever
+restores a file from `body/env/history/`.** There is no forward-direction target.
+It is step 6 below, the way back — not the way there.
+
+### The way back, written before anything changes
+
+The Pi's live `.env`, read read-only at 2026-09-12, `/venvs/apps_venv/lib/python3.12/.env`:
+
+| line | key | value now |
+|---|---|---|
+| 105 | `FACE_WIDE_SERVICE_URL` | `http://10.0.0.6:18791/faces.json` |
+| 106 | `FACE_WIDE_SERVICE_TOKEN` | `<masked:48 chars>` — the old FRS token, **not** `CONSOLE_TOKEN` (43) |
+| 107 | `#FACE_WIDE_POLL_HZ=4.0` | commented out; the code default 4.0 stands (`config.py:188`) |
+
+**And the record is provably current, which is the part that usually is not.**
+Three files are byte-identical —
+
+    1e030221e9f31bf234a64ef7f412edc127aefa7fd0aeca48c985ec42747f123c
+      body/env/robot.env          (the pull, 2026-09-07T21:19Z)
+      body/env/merged.env         (what was written)
+      pollen@10.0.0.43:/venvs/apps_venv/lib/python3.12/.env   (live now)
+
+— so **nothing has been hand-edited on the Pi since the last deploy**, and the
+restore artefact already exists on disk as
+`body/env/history/20260907T211956Z-deploy.env`.
+
+### The procedure
+
+**1. Re-prove the way back at the moment of the change** (the table above goes
+stale the instant anyone edits the Pi):
+
+    make robot-pull-env          # read-only on the Pi; writes body/env/robot.env
+                                 # + body/env/history/<UTC>-pull.env, masked diff
+
+**2. The URL.** `FACE_WIDE_SERVICE_URL=http://192.168.88.1:18792/api/perception/faces.json`
+— the head link, port 18792 (`BRAIN_PORT`), the console's `/api` prefix, and it
+**must end in `/faces.json`**: `core_tools` and `audio_coordinator` derive the
+reverse channel by stripping exactly that suffix (see "what it costs" below).
+
+**3. The token, and how it reaches the Pi without being printed.** Its source is
+`CONSOLE_TOKEN` in `~/.config/hexapod/brain.env` on gx10-1 (0600, 43 chars) —
+the same one bearer the whole console API takes. It travels on **stdin**, never
+in a terminal, a file, an argv (visible in `ps` on the Pi) or a shell history:
+
+    awk -F= '/^CONSOLE_TOKEN=/{print $2}' ~/.config/hexapod/brain.env \
+      | ssh -i ~/.ssh/id_ed25519 pollen@10.0.0.43 'set -e
+          IFS= read -r TOK
+          E=/venvs/apps_venv/lib/python3.12/.env
+          cp -p "$E" "$E.bak-t33B-$(date -u +%Y%m%dT%H%M%SZ)"
+          umask 077; T=$(mktemp "$(dirname "$E")/.env.t33B.XXXXXX")
+          while IFS= read -r l || [ -n "$l" ]; do case "$l" in
+            FACE_WIDE_SERVICE_URL=*)   printf "%s\n" "FACE_WIDE_SERVICE_URL=http://192.168.88.1:18792/api/perception/faces.json" ;;
+            FACE_WIDE_SERVICE_TOKEN=*) printf "%s\n" "FACE_WIDE_SERVICE_TOKEN=$TOK" ;;
+            *) printf "%s\n" "$l" ;; esac
+          done < "$E" > "$T"
+          chmod 600 "$T" && mv "$T" "$E"
+          grep -n "^FACE_WIDE_SERVICE_URL=" "$E"
+          awk -F= "/^FACE_WIDE_SERVICE_TOKEN=/{print \"token length\", length(\$2)}" "$E"'
+
+A line-for-line rewrite and not `sed -i`, because the replacement is a
+credential: `sed`'s `&` and `\1` are live in the replacement text and `/` would
+need escaping. The only thing it prints about the token is **43**, which is the
+check: it must equal `awk -F= '/^CONSOLE_TOKEN=/{print length($2)}'
+~/.config/hexapod/brain.env` and must no longer be 48.
+
+**4. The restart, through the daemon's route** — no `systemctl`, no sudo:
+
+    curl -m 25 -X POST http://192.168.88.2:8000/api/apps/restart-current-app
+    curl -s     http://192.168.88.2:8000/api/apps/current-app-status   # until "running"
+
+**The POST's own status code carries no information and must not be read as
+one.** It answered `200 {"state":"starting"}` at 2026-09-11T23:02:42Z (results 30
+`:724`) and `http=000` after a 20 s timeout at 2026-09-12T18:35Z (Part A above) —
+**the same route, both outcomes, both successes.** The verification is
+`current-app-status` reaching `running`, and nothing else. Do not POST twice.
+
+**5. Prove the poll** from gx10-1 — read-only, and it has to be indirect because
+the brain runs `access_log=False` (`app.py:2988-2993`, `3039-3044`):
+
+    ss -tn state established '( sport = :18792 )' | grep 192.168.88.2
+
+`httpx` keeps the connection, so one established socket from the Pi is the poll.
+
+**6. The way back, executable and sudo-free:**
+
+    make robot-rollback ARGS="--env-only --skip-daemon-restart --skip-start-app \
+        --env body/env/history/20260907T211956Z-deploy.env"
+    # then step 4 again
+
+or, equivalently and by hand, `mv` the `.env.bak-t33B-*` step 3 left beside it.
+
+**7. Make it survive the next deploy.** A hand edit lives on the Pi only until a
+deploy runs from a stale pull: `robot_deploy.py:251-254` requires *a* pull, not a
+*fresh* one. So after step 4, either run `make robot-pull-env` again (the edit
+then rides through the merge untouched) or add to `body/env/overrides.env`:
+
+    FACE_WIDE_SERVICE_URL=http://192.168.88.1:18792/api/perception/faces.json
+    FACE_WIDE_SERVICE_TOKEN=@secret:FACE_WIDE_SERVICE_TOKEN
+
+with the value appended once to `~/.config/hexapod/robot-secrets.env` (0600,
+which today defines only `REACHYD_TOKEN`) by the same never-printed route:
+
+    umask 077; awk -F= '/^CONSOLE_TOKEN=/{print "FACE_WIDE_SERVICE_TOKEN=" $2}' \
+      ~/.config/hexapod/brain.env >> ~/.config/hexapod/robot-secrets.env
+
+**Neither file was edited tonight.** Staging the override would put the change on
+the next deploy whether or not anyone decided to make it.
+
+### What the change costs: the reverse channel goes silent
+
+`[LOOK:<object>]` and the idle glance derive their URLs from
+`FACE_WIDE_SERVICE_URL` by swapping the `/faces.json` suffix —
+`core_tools.py:265-276` (`base + "/object_bearing"`) and
+`audio_coordinator.py:616-632` (`base + "/attention/refresh_target"`). **The
+console API serves neither**; its only `/perception` routes are `frame`, `room`,
+`person`, `faults`, `gallery`, `enroll` and `faces.json`
+(`console/api.py:1080-1256`). Both consumers fail at `logger.debug` on a Pi
+**whose log goes nowhere**, so after the change `[LOOK:<object>]` silently falls
+through to the person path and the idle-refresh loop silently skips every cycle.
+
+**And this is a working feature, not a dead one:** `10.0.0.6:18791` answered
+tonight — `401` to an unauthenticated GET on `/faces.json`,
+`/object_bearing` and `/attention/refresh_target` alike, 4.2 ms away, 0 % loss.
+The old service is up and the Pi holds its token. **Say this in the announcement:
+the trade is a fresher, enrolment-aware face feed for the object bearings.**
+Repointing also does not stop the old service polling the Pi's camera; it keeps
+its 4 Hz `/camera/latest.jpg` load on the Pi until someone stops it, which is on
+a box that is not ours.
+
+One correction to the rules while it is in view: `docs/rules/perception.md`
+section 12 names the reverse routes `/attention/object_bearing` and
+`/attention/refresh_target`. The service dispatches `/object_bearing` at
+`debug_http.py:170` and `/attention/refresh_target` at `:172` — **only the second
+carries the `/attention` prefix.**
+
+### The gate's measurement: half of it cannot be taken the way the brief says
+
+**The Pi reports neither a hint rate nor a staleness, and has no journal to
+report them in.**
+
+| what was asked | what exists |
+|---|---|
+| "the hint rate … it reports" | `WideFaceClient` logs a start line (`url`, Hz) at `:204-206`, a failure line at the 1st error and every 40th (`:239-251`), a recovery line (`:262-265`). **Nothing per poll, ever.** |
+| "the staleness it reports" | staleness is computed and thrown away: `snap.is_stale(now, 1.5)` decides hint-or-clear in `main.py:772-783` and is never logged or exported |
+| "from the Pi's journal (read-only)" | results 30 `:718` (the 14-hour dark camera) and results 31 `:176`: *"The Pi writes no log and `journalctl _PID=<app>` has no entries"* — its stdout is captured nowhere readable as `pollen` |
+
+What *can* be recorded, and what the measurement should therefore be: the
+established socket of step 5 — the poll is happening at all. Even the client's
+failure lines are unreachable, since they go to the same vanished stdout. So
+**the feed's own freshness must be sampled independently at 4 Hz from gx10-1**:
+the brain keeps no access log, so the age the Pi's own poll saw is recorded
+nowhere on either side of the link. The
+two pollers are unsynchronised, which is exactly what makes an independent 4 Hz
+sample an unbiased estimate of the age the Pi sees rather than a proxy for it.
+Then the head's behaviour on a recorded sequence — the brief's own "otherwise".
+
+**And the comparison has an answer before it is run, which should be stated so
+the number is not mistaken for a verdict:** the feed arrives at 4 Hz / 250 ms
+and seeds the *acquire* ROI only, for 2.0 s (`vision_subprocess.py:137-142`,
+`:649-676`). It cannot beat — and is not competing with — the locked local loop
+at ~17 ms. What it can replace is the **~53 ms full-frame cold acquire throttled
+to 5 Hz**, and it brings an identity the Pi cannot compute. So *better* can only
+mean faster reacquisition and a name; *worse* would mean **lost locks**, because
+a changed `track_id` deliberately drops the local lock to re-acquire
+(`vision_subprocess.py:655-676`). That is the thing to watch on the recorded
+sequence, and it is the failure mode the plan's 6.3 fallback exists for.
+
+**Not measured tonight: the change was not made.**
+
+### Part B.3 — out of scope, and said so
+
+The pushed `gaze` frame at 10–15 Hz and the head hold are **Phase 5's**. Today
+the body pulls and nothing is pushed; `docs/contracts/body-protocol-v1.md` has no
+frame carrying a face or a head target (rules 12, first paragraph). Nothing in
+this slice proposes one.
 
 ## Part D — the binder's blocker, read
 
