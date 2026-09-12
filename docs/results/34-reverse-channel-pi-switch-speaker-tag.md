@@ -36,9 +36,18 @@ model"**. Two names for one feature on two routes; the realtime path wants
 So on `conversation.item.input_audio_transcription.completed` the id is
 `words[i].speaker`. **There is no transcript-level speaker field**, which means a
 final spanning two speakers is reported as one final with mixed per-word tags,
-not as two events. And `words` is only emitted when asked for:
-`word_timestamps` (`api.md:82`) defaults `false`, so **`speaker_diarization`
-without `word_timestamps` has nowhere to put its answer.** Both flags are needed.
+not as two events.
+
+> **Corrected 2026-09-12T22:20Z — `word_timestamps` is NOT required.** This
+> paragraph first concluded that because `words` is "emitted when requested" and
+> `word_timestamps` (`api.md:82`) defaults `false`, both flags were needed. That
+> was an inference from two doc lines, and the docs say otherwise elsewhere:
+> `asr/customization.md:51`, of diarization, **"Word timestamps are enabled
+> automatically."** Tested live against the running service with
+> `word_timestamps` deliberately omitted from `session.update`
+> (`diar_ttfb_no_word_timestamps.py`): **75 words returned, all 75 carrying a
+> speaker.** One flag is enough. The claim was stated more firmly than the
+> evidence and is withdrawn before D.2 could build on it.
 
 Ids are **1-based** on the file route (`api.md:171`, `POST /v1/audio/diarizations`
 returns `{"segments": [{"start", "end", "speaker"}]}` with "1-based speaker ids").
@@ -108,3 +117,116 @@ brief provides for. Two things worth carrying into that measurement from here:
    --query-compute-apps`), and the speech path saturates that GPU for ~58 % of the
    time it is speaking. A diarization cost measured on an idle box is not the cost
    it will have beside the voice.
+
+### Part D.1b — enabling diarization, and measuring what it costs
+
+2026-09-12, 22:12Z–22:20Z. Authorised by the planning session under Ryan's
+standing word for announced short outages. **The robot was deaf 27.7 s in total,
+across two restarts, and the first of the two bought nothing.**
+
+#### Everything provable before the outage, proven before it
+
+| precondition | how |
+|---|---|
+| `--diar-model` exists | `serve --help`: "Optional Sortformer path or indexed model" |
+| model on disk | 140.3 MiB pulled, size and SHA-256 verified by the puller, `.verified` written |
+| in the tree the service searches | see below — the first pull went elsewhere |
+| unit edit safe | `systemd-analyze --user verify` silent |
+| the way back | the previous `ExecStart`, one line removed; backup in scratch, diff in the commit |
+| a baseline | OFF arm measured on the **pre-load** service |
+
+**Three things the brief's plan did not anticipate, all resolved without an
+outage:**
+
+1. **No conversion was needed.** `asr/models.md:154` documents a `convert_model.py`
+   route and that script is **not on this box**; the index delivers a ready
+   `q8_0.gguf`, so the pull alone sufficed. Trusting the doc's route would have
+   produced a "blocked" report.
+2. **The first pull landed in the wrong tree** — `~/.cache/nemo-speech/models/`,
+   while the unit sets `NEMO_SPEECH_MODEL_DIR=/home/ryan/build/nemo-speech/models`.
+   Re-pulled with that variable set. Disk reads **164 G avail / 82 % before and
+   after**: 140 MiB is below `df -h`'s resolution, so the honest statement is *no
+   measurable change*, not *no change*.
+3. **`nvidia-smi` cannot report board memory on GB10** (`[N/A]`, "Not Supported"),
+   but **`nemo-speech doctor --json` can.** That became the before/after
+   instrument.
+
+#### The first restart achieved nothing, and systemd said so
+
+`systemctl --user restart` printed:
+
+    Warning: The unit file ... changed on disk. Run 'systemctl --user daemon-reload'
+
+**and this box read past it.** systemd restarted its *cached* unit, so the new
+process carried the old `ExecStart` — confirmed from `/proc/<pid>/cmdline`, where
+`--diar-model` was **absent**. The service came back healthy and transcribing in
+**14.0 s**; it simply ran the old configuration.
+
+**Every other instance of this pattern tonight and last night was an instrument
+asserting something false. Here the report was accurate and was ignored.** What
+caught it was checking argv instead of trusting `active` — and note that
+`systemctl status` says "in sync" once the restart has re-stat'd the file, so
+**the warning appears exactly once and then is gone.**
+
+Before reloading: `daemon-reload` re-reads every user unit, which is why task 22
+avoided it. Only three user services exist here and **only the STT unit differed
+from systemd's cache**, so the reload changed one definition and left the two live
+engines' untouched.
+
+    restart 1 (no reload, no effect)   14.0 s deaf
+    daemon-reload, restart 2           13.7 s deaf
+    total                              27.7 s
+
+Readiness was a **real transcription** both times, not `/health`. The engine's own
+log is the cleanest proof the flag took:
+
+    first start:   [asr] model=....q8_0.gguf head=rnnt backend=CUDA0
+    second start:  [asr] model=....q8_0.gguf head=rnnt backend=CUDA0 diarization=on
+
+The gateway reconnected on its own: one established connection to `:18801` from
+`192.168.200.1` afterwards. Whether the brain *logged* the reconnect is gx10-1's
+to confirm; what this box can say is that the socket is back.
+
+#### `--diar-model` does configure the ASR path — the open risk closed well
+
+D.1 flagged that `server.md:37-38` distinguishes standalone `diar.*` from
+**`asr.diar.*`** ("use `asr.diar.*` to add speaker labels to ASR results") and
+that `--diar-model`'s target was undocumented — so the outage might have bought
+only `/v1/audio/diarizations`. **It did not: `speaker_diarization: true` on the
+realtime WebSocket returned 75 of 75 words carrying a `speaker`.** No second flag,
+and no second outage.
+
+#### The cost: indistinguishable at n=3
+
+Same clip throughout (`bench/05/ref/ref-librispeech-5105.wav`, 16 kHz mono,
+29.14 s), fed unpaced so the number is engine latency rather than clip duration.
+**Time to first partial**, which is the "first token" asked for:
+
+| arm | runs (ms) | median | mean |
+|---|---|---:|---:|
+| OFF, pre-load (no diarizer in the process) | 25.4, 25.2, 31.8 | 25.4 | 27.5 |
+| OFF, post-load (diarizer loaded, flag off) | 33.7, 27.9, 28.2 | 28.2 | 29.9 |
+| **ON** (`speaker_diarization: true`) | 29.5, 28.8, 28.2 | **28.8** | **28.8** |
+
+    ON - OFF on the same build: median +0.6 ms, mean -1.1 ms, pooled SE 1.57 -> 0.70 SE
+    within-arm spread 5.8 ms and 1.3 ms, both larger than the difference
+
+**Indistinguishable at n=3, with a detection floor of roughly 3 ms** — and that
+floor is this box's instrument over these three runs, not a portable number.
+Diarization does not move time-to-first-partial on this engine.
+
+**GPU cost of the model, which is the real cost:**
+
+    STT process   1,110 MiB -> 1,320 MiB   (+210 MiB)
+    board free    71.35 GiB -> 70.92 GiB   (doctor --json; nvidia-smi gives N/A)
+
+210 MiB resident for a 140 MiB artefact, on a GPU already holding 28.9 GiB across
+three engines.
+
+#### What this does not cover
+
+One speaker in the clip, so every tag is the same id — **nothing here tests
+whether two speakers separate correctly**, which is the thing task 32's binder
+actually needs. One clip, three runs, an idle box. The `speaker_epoch` finding
+from D.1 is unchanged: the engine still has no epoch and no change signal, so ids
+renumber on reconnect and the gateway must keep minting its own.

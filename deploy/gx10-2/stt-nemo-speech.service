@@ -391,6 +391,7 @@ ExecStart=/home/ryan/build/nemo-speech/nemo-speech-0.1.0-linux-aarch64-cuda13/bi
     --no-ui \
     --asr-model /home/ryan/build/nemo-speech/models/nvidia/nemotron-speech-streaming-en-0.6b/ebe59e5a817142986528bbbee5dba8db7b38ed50/nemotron-speech-streaming-en-0.6b.q8_0.gguf \
     --device cuda:0 \
+    --diar-model /home/ryan/build/nemo-speech/models/nvidia/diar_streaming_sortformer_4spk-v2/5240a64075176943f677d30fa2171c780229f341/diar_streaming_sortformer_4spk-v2.q8_0.gguf \
     --asr.batching.enabled=false
 
 Restart=on-failure
