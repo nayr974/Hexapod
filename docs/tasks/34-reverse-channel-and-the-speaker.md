@@ -97,6 +97,22 @@ writes NULL on every drive=1 socket.
    diarization on against off (task 04's instrument), and the binder's
    first live binding from the rows.
 
+3. Added 2026-09-12 22:40Z from the STT restarts: the gateway records
+   per session whether diarization was asked and accepted, asked and
+   refused, or never asked, with the session id and reason, as a
+   ledger row, because every rotation and every reconnect is a new
+   session that must send `session.update` before its first frame and
+   a lost field looks exactly like the last six days. And the
+   reconnect storm: during the 27.7 s of STT restarts the Pi reopened
+   its socket about every 64 ms (47 reconnects in two bursts, 486 log
+   lines) and nothing rate-limited the gateway's STT attempts; the
+   gateway keeps accepting the Pi's reopen but holds its own STT
+   attempts on an exponential backoff (250 ms doubling to 5 s, reset on
+   success), tested with 47 reopens in two seconds producing a bounded
+   number of attempts; the Pi's own backoff is the Pi-side list's. The
+   brain logs to `~/.local/state/hexapod/log/brain.log`, not the
+   journal; say so in the results.
+
 ## Out of scope
 
 The pushed gaze frame and the head hold (Phase 5), two-person binding
