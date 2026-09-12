@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-12 05:10Z: task 31 Part C recorded; perception stays on gx10-1
+
+9664fae. C.2 over matched 62 s windows, three runs a cell: first chunk
+581 ms (perception off) against 586 (on), 0.792 against 0.795 wall s
+per audio s, gx10-1 GPU 13.7 against 15.0 W; cell 1's own runs span 14
+ms, so no cost is detectable at this n; gx10-2's control flat within a
+stated 5 W floor, zero overlaps, Tier B zero in both, STT within 3 %.
+Three caveats dissolved when the window was corrected; the rule, now in
+results 31: say which window a number belongs to before computing it.
+Four over-5 MB snapshots moved off bench/ (the discard path's; the
+runner archives on discard from here). C.5's three latencies recorded
+separately; `frame_ts` needs a Pi change. Decision: perception stays
+on gx10-1 on this evidence; the gx10-2 arm is optional, run only if
+Ryan runs the route scripts and wants it. Remaining in task 31: C.3's
+person sequences (Ryan's choice: his hands on the Pi's tracker,
+opportunistic capture, or deferral to the head hold), Part D (objects
+and gist) and Part E's gates (no re-greeting on restart, the render not
+instructing the question with a spoken name binding to the face, the
+deployed tick naming its stages) which task 32 meets. Wakes disarmed,
+perception not running, brain under its unit, camera live on the head
+link. Next: task 30's three morning numbers, then task 32.
+
 ## Task 31 Part C in progress (2026-09-12 04:45Z)
 
 Brain PID after the 03:15Z restart carries `BRAIN_CAMERA_URL` on the
