@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## Task 33 briefed (2026-09-12 20:45Z): perception enabled, the Pi on the new gaze feed, the console sees the room
+
+Ryan: "beside re-measurement, let's continue with the phase."
+`docs/tasks/33-perception-enabled.md` (61dcf81): Part A the four enable
+gates (stages and runtime on the deployed row; the render never
+instructs the question; a perception restart with Ryan present and no
+second greeting, on cue; the self-heal armed by the unit's env) then
+`enable --now perception` and the first day's numbers including what
+the gist costs speech; Part B the Pi pointed at the brain's faces feed
+(a robot config change, Ryan's or the deploy path's, with the way back
+written first) and the gaze round trip measured against the Pi's local
+loop, the plan's fallback standing; Part C the console's perception
+views (room now, person page, last-frame thumbnail, the fault line)
+with contract additions; Part D the read on why `turns.speaker` is NULL
+(the binder has never bound); Part E the measurement debt (D at 21
+repeats, fixture A's stale assertion, C.3's sequences on Ryan's
+head-hold choice). gx10-1 resumed on it.
+
 ## 20:34Z: gx10-1 stood down; the offline gate left failing on purpose
 
 fd74bb9. The 32-turn gate behind the quiet gate: A fails because its
