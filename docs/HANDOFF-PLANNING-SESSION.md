@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:07Z: perception is enabled under systemd (task 33 Part A complete)
+
+04fc13b. Gate (c): tick stopped and started with Ryan in frame and
+nothing cleared; loaded `wake_fired: 1`, gallery one person twelve
+vectors (non-empty for the first time: `load_gallery()` had been called
+with no query callable, so every earlier restart had an empty gallery
+by construction); zero dwell wakes and zero greetings in two minutes;
+Ryan rendered by name throughout. `systemctl --user enable --now
+perception.service` at 22:05:20Z, MainPID 3187211, enabled into
+default.target.wants; its own `tick_started` row (ledger 35081) names
+seven stages, TensorRT, nvimgcodec, `restart_armed: 1` (the first time
+ever true on this box). The camera now heals itself after 120 s dark
+with the robot idle. Part E (D at 21 repeats, fixture A's assertion,
+C.3 on Ryan's head-hold choice) next; the first day's numbers tomorrow
+from the unit's rows. Task 34 being written: the reverse-channel
+routes, the Pi switch, the person merge, the speaker tag.
+
 ## 22:10Z: Part B written; the Pi switch delegated and deferred; gate (c) running
 
 2a99150: the seven-step procedure for pointing the Pi at the brain's
