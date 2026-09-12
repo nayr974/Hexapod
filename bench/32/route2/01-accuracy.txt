@@ -1,0 +1,14 @@
+# Route 2 probe 2: accuracy, wall time and token cost with thinking OFF
+# 2026-09-12T11:20:13Z  gx10-1  Tier A qwen3.8-flash-next, temperature 0.7
+$ uv run --with httpx python bench/32/route2/measure_extract.py 8 512
+
+ 8/8  want name='Ryan' refused=False  <- 'Ryan.'
+ 8/8  want name='Ryan' refused=False  <- 'I am Ryan, you muppet.'
+ 8/8  want name='Ryan' refused=False  <- 'Hi Richie, I am Ryan.'
+ 8/8  want name=None refused=False  <- 'My brother Ryan is coming over tomorrow, and his friend Just'
+ 8/8  want name=None refused=False  <- 'Are you there?'
+ 8/8  want name=None refused=False  <- 'Nothing much. Just tired.'
+ 8/8  want name=None refused=True  <- "I'd rather not say."
+
+correct 56/56
+wall ms: min 673 p50 727 max 979   completion tokens: min 12 p50 13.0 max 19

@@ -84,7 +84,8 @@ import dataclasses
 import inspect
 import json
 import logging
-from collections.abc import Callable, Iterable
+import time
+from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
 from ..body import frames
@@ -101,6 +102,7 @@ from ..gateway import (
 )
 from ..tools import ToolContext, error_result, parse_arguments
 from . import binder as _binder
+from . import enrolment_wake as _enrolment_wake
 from . import why
 from .clock import Clock, LoopClock
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
@@ -118,6 +120,29 @@ from .states import Admission, RunState
 from .turns import Run, Turn, new_run_id
 
 log = logging.getLogger(__name__)
+
+
+#: `brain/turn/states.py`'s `PRIORITY` key and `mind_loop.presence.TRIGGER`,
+#: named here so recognising a presence turn costs no import. A test pins the
+#: three together.
+PRESENCE_TRIGGER = "presence"
+
+
+def _presence() -> Any:
+    """`brain.mind_loop.presence`, imported on first use.
+
+    Imported lazily and not at the top of this module on purpose. Nothing in
+    `brain.mind_loop` reaches `brain.turn` at import time today -- the three
+    places that want a `Turn` import it inside the function that builds one --
+    but the mind package's `__init__` pulls in the whole ten-job loop, and a
+    turn engine that cannot be imported without the inner voice would be a new
+    coupling in the wrong direction. This keeps the dependency at the one call
+    site that needs it: the wake vocabulary and the pending-wake row.
+    """
+    from ..mind_loop import presence
+
+    return presence
+
 
 #: `engine.py:41`, verbatim: a queued turn older than this is not coalesced
 #: into and is dropped rather than promoted.
@@ -1090,6 +1115,208 @@ class RunEngine:
         except Exception:  # noqa: BLE001 -- accounting never costs a turn
             log.debug("speaker binder: ledger row for %s failed", event, exc_info=True)
 
+    # ------------------------------------------- task 32 route 2, the wake
+
+    def _note_presence_wake(self, run: Run) -> None:
+        """A dwell wake just went to the model: record it as unanswered.
+
+        Only the unregistered-face dwell wake, recognised from its own text by
+        `presence.dwell_pid` -- an arrival wake is a greeting and asks for
+        nothing, and an ordinary turn carrying a `[LOOK:...]` action tag is not
+        a wake at all.
+
+        **Written here, in the engine, and that is deliberate.** The obvious
+        home is `MindLoop.tick_presence`, which is what submits the wake on the
+        live box. But it is not the only submitter -- the replay gate builds
+        the same `Turn` and submits it directly -- and a record written on one
+        path and not the other would make the gate measure a mechanism the
+        robot does not have. The drive is what every submitter shares.
+
+        The row it writes is `state.mind.presence_wakes.pending`, under the
+        `mind.` namespace that `brain/store/acl.py` keeps outside a perception
+        client's reach: **nothing on the store socket can forge an unanswered
+        wake**, and so nothing on the socket can cause the enrolment below.
+        """
+        if self.store is None or run.turn.trigger != PRESENCE_TRIGGER:
+            return
+        # The mind package is imported HERE and not above, so a brain with
+        # `BRAIN_MIND_LOOP` off never pulls in the inner voice to serve a voice
+        # turn -- only a presence turn, which only the mind loop mints.
+        presence = _presence()
+        pid = presence.dwell_pid(run.turn.text or "")
+        if not pid:
+            return
+        presence.mark_pending(self.store, session_id=run.session_id, pid=pid,
+                              now=time.time(), run_id=run.run_id)
+        log.info("enrolment wake: %s has an unanswered dwell wake about %s",
+                 run.session_id, pid)
+
+    async def _answer_presence_wake(self, run: Run, face: Any) -> None:
+        """The next thing that speaker says, put through the side extraction.
+
+        The five conditions, all of them necessary, none of them the model's
+        to decide:
+
+        1. this is a voice turn with words in it;
+        2. the face binder tied this speaker to exactly one face in frame
+           (`brain/turn/binder.py`: zero binds nothing, two or more bind
+           nothing, because with no direction of arrival there is no fact to
+           bind on);
+        3. that face is the pid the pending wake is about;
+        4. the extraction returns a name;
+        5. `enrol_face` itself accepts it -- a fresh `faces.json` and exactly
+           one attentive unregistered person still in frame.
+
+        On a name the brain calls the tool **itself**, provisionally, and the
+        turn's context gains one line saying so. On null the turn proceeds
+        completely unchanged and the wake **stays pending** -- the robot asked
+        and has not been answered yet, and the answer often comes a turn later.
+        On a refusal the pending state clears and nothing is written anywhere.
+
+        **The main turn is never hijacked.** No forced tool, no substituted
+        reply, no second model deciding what the robot says. The only thing
+        that reaches the reply is `enrolment_wake.SYSTEM_LINE`, and only after
+        the enrolment it describes has actually happened.
+
+        Never raises: every failure in here -- an unreadable state row, a
+        gateway error, a tool that refuses -- leaves the turn exactly as it
+        would have been without route 2 at all.
+        """
+        try:
+            await self._answer_presence_wake_inner(run, face)
+        except asyncio.CancelledError:
+            raise
+        except Exception:  # noqa: BLE001 -- route 2 must never cost a turn
+            log.warning("enrolment wake: route 2 failed on run %s", run.run_id,
+                        exc_info=True)
+
+    async def _answer_presence_wake_inner(self, run: Run, face: Any) -> None:
+        if self.store is None or self.gateway is None:
+            return
+        if run.turn.via != _binder.VIA_VOICE or not (run.turn.text or "").strip():
+            return
+        if face is None or not getattr(face, "bound", False):
+            return
+        presence = _presence()
+        now = time.time()
+        pending = presence.read_pending(self.store, session_id=run.session_id, now=now)
+        if not pending or str(pending.get("pid")) != str(face.pid):
+            return
+        result = await _enrolment_wake.extract(
+            self.gateway,
+            run.turn.text,
+            tier=self.tier,
+            priority=self.priority,
+            run_id=run.run_id,
+            session_id=run.session_id,
+        )
+        presence.note_extraction(self.store, session_id=run.session_id, now=now)
+        if result.refused:
+            presence.clear_pending(self.store, session_id=run.session_id, now=now,
+                                   why="they would rather not say")
+            self._enrolment_wake_ledger(run, "refused", result, pid=face.pid)
+            return
+        if not result.has_name:
+            # Null, or a call that failed. Both leave the wake pending: the
+            # question has been asked and not answered.
+            self._enrolment_wake_ledger(run, "no-name" if result.ok else "failed",
+                                        result, pid=face.pid)
+            return
+        tool = await self._enrol_provisionally(run, result.name)
+        body = tool.result if isinstance(tool.result, Mapping) else {}
+        if not body.get("ok"):
+            # The tool refused -- nobody in frame any more, two people in
+            # frame, a stale snapshot. The wake stays pending and the model is
+            # told nothing, because nothing happened.
+            self._enrolment_wake_ledger(run, "tool-refused", result, pid=face.pid,
+                                        tool=tool)
+            return
+        presence.clear_pending(self.store, session_id=run.session_id, now=now,
+                               why=f"enrolled provisionally as {result.name}")
+        line = _enrolment_wake.SYSTEM_LINE.format(name=result.name)
+        run.turn.system_context = (
+            f"{run.turn.system_context}\n{line}" if run.turn.system_context else line
+        )
+        self._enrolment_wake_ledger(run, "enrolled", result, pid=face.pid, tool=tool)
+        log.info("enrolment wake: %s enrolled provisionally as %s on run %s",
+                 face.pid, result.name, run.run_id)
+
+    async def _enrol_provisionally(self, run: Run, name: str) -> Any:
+        """`enrol_face`, called by the brain, through the ordinary registry.
+
+        Through the registry and not around it: the tool's guards -- the 1.5 s
+        `faces.json` window and the exactly-one-attentive-unknown rule -- are
+        the wall that stops this enrolling the wrong person, and a private path
+        past them would be a second implementation of the only thing here that
+        is load-bearing. `confirmed` is not passed and never will be from here:
+        a name is confirmed by the person agreeing to it on a later turn, which
+        is the model's conversation to have.
+
+        The `tool_calls` row is written with **this module's writer**, so the
+        table distinguishes a call the brain made from a call the model asked
+        for without needing a new column.
+        """
+        if self.tools is None or "enrol_face" not in self.tools:
+            return error_result("enrol_face", "no enrolment tool is registered")
+        context = ToolContext(
+            store=self.store,
+            gateway=self.gateway,
+            session_id=run.session_id,
+            run_id=run.run_id,
+        )
+        result = await self.tools.execute(
+            "enrol_face", json.dumps({"name": name}), context
+        )
+        try:
+            self.store.append(
+                "tool_calls",
+                {
+                    "run_id": run.run_id,
+                    "name": result.name,
+                    "arguments": result.arguments,
+                    "result": result.result,
+                    "ms": result.ms,
+                    "error": result.error,
+                },
+                writer=_enrolment_wake.TOOL_WRITER,
+            )
+        except Exception:  # noqa: BLE001 -- accounting never costs the enrolment
+            log.warning("enrolment wake: the tool_calls row was not stored",
+                        exc_info=True)
+        return result
+
+    def _enrolment_wake_ledger(self, run: Run, outcome: str, result: Any, *,
+                               pid: str, tool: Any = None) -> None:
+        """One `ledger` row per extraction: what it cost and what it decided.
+
+        The row carries the utterance's LENGTH and not the utterance -- the
+        `turns` row already holds the words, and a second copy of what a person
+        said, in a table nobody reads for that, is a copy to no purpose.
+        """
+        payload: dict[str, Any] = {
+            "event": "enrolment_wake",
+            "outcome": outcome,
+            "run_id": run.run_id,
+            "session_id": run.session_id,
+            "pid": pid,
+            "name": result.name,
+            "refused": result.refused,
+            "extraction_ms": round(result.ms, 1),
+            "chars": len((run.turn.text or "").strip()),
+            "error": result.error,
+        }
+        if tool is not None:
+            body = tool.result if isinstance(tool.result, Mapping) else {}
+            payload["tool_ok"] = bool(body.get("ok"))
+            payload["tool_status"] = body.get("status") or body.get("error")
+            payload["tool_ms"] = tool.ms
+        try:
+            self.store.append("ledger",
+                              {"source": _enrolment_wake.LEDGER_SOURCE, "json": payload},
+                              writer=_enrolment_wake.TOOL_WRITER)
+        except Exception:  # noqa: BLE001
+            log.debug("enrolment wake: the ledger row was not stored", exc_info=True)
+
     # ------------------------------------------------------------- the drive
 
     async def _drive(self, session: _Session, run: Run) -> None:
@@ -1107,7 +1334,13 @@ class RunEngine:
             # `user_message` frame below can read the name off it; and as close
             # to the utterance as the drive allows, because what it reads is
             # only good for 1.5 s (`brain/turn/binder.py`).
-            self.bind_speaker_to_face(run.turn)
+            face = self.bind_speaker_to_face(run.turn)
+            # Task 32 route 2, the recording half: a dwell wake that reaches
+            # the model is a question the robot has just asked, and the row
+            # that says so is written here rather than in `mind_presence`,
+            # because THIS is the path every submitter shares -- the mind
+            # loop's tick, the replay gate, and anything later.
+            self._note_presence_wake(run)
             run.user_seq, user_turn_id = self._persist_user_turn(run)
             # The ack is pre-delta and synchronous (`engine.py:1028-1030`).
             self._emit(session, run, frames.user_message_ack(run.turn.client_msg_id, run.run_id))
@@ -1135,6 +1368,11 @@ class RunEngine:
             # the same block). p95 is 7 ms on this store, 60 ms at 50,000 rows,
             # against a 0.4 s budget (`bench/11/partC/recall-timing.txt`).
             await self._prepare_recall(run, exclude=(("turns", user_turn_id),))
+            # Task 32 route 2, the answering half. After recall, so the ack and
+            # the `user_message` frame are already out and nothing the person
+            # sees waits on it; before `_stream`, because the one system line
+            # it may add has to be in the context `_messages_for` builds.
+            await self._answer_presence_wake(run, face)
             state, reason = await self._stream(session, run)
             await self._finalize(session, run, state, reason)
         except asyncio.CancelledError:

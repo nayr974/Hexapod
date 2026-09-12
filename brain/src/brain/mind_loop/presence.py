@@ -101,6 +101,56 @@ TRIGGER = "presence"
 #: the cursor and have a wake delivered twice.
 CURSOR_STATE = "mind.presence_wakes"
 
+#: Task 32, route 2. The dwell wake that has NOT yet been answered with a name,
+#: per session. **Why it is here and not in `state.enrolment.provisional`**: the
+#: provisional row is post-call state keyed by a name, and an unanswered wake has
+#: no name yet -- a placeholder in that row would render into the Room model
+#: block as "probably <nothing>" (`brain/context/blocks.py`). What this row holds
+#: is a fact about a *wake*, which is this module's subject.
+#:
+#: **The ACL property, which is the reason for the `mind.` prefix and is
+#: load-bearing.** `brain/store/acl.py`'s `PERCEPTION` may set `state` rows whose
+#: key is `room_now` or begins `perception.`, and nothing else. This key begins
+#: `mind.`, so **nothing on the store socket can forge an unresolved wake** and
+#: so cause the brain to run an extraction and enrol a face. A perception client
+#: can already mint the ledger row that *asks* for a wake; it cannot mint the
+#: brain's record that one is outstanding. A test pins the refusal.
+#:
+#: **Why a sibling key and not a field inside `CURSOR_STATE`.** `save_cursor`
+#: is a read-modify-write on a worker thread and so is this row's writer; folded
+#: into one row, a cursor advance landing between this row's read and its write
+#: would silently drop either the pending wake or the cursor. Two keys, one
+#: writer each, no window. It is the same namespace, the same module and the
+#: same ACL ceiling, which is all the neighbourhood was ever for.
+PENDING_STATE = CURSOR_STATE + ".pending"
+
+#: The payload's shape version (`enrolment.STATE_VERSION`'s rule).
+PENDING_VERSION = 1
+
+#: How long an unanswered dwell wake stays answerable. `IDENTITY_LINGER_S`
+#: (`perception/people.py`, rules 6), the same 600 s `enrolment.PROVISIONAL_TTL_S`
+#: takes and for the same reason: past it the room model has stopped claiming
+#: the person is still about, so a wake about them has nothing left to attach to.
+#: It is a ceiling, not the expected life -- the ordinary end of a pending wake
+#: is a name or a refusal on the very next turn.
+PENDING_TTL_S = 600.0
+
+#: The opening of `_unknown_dwell`'s text, shared with it so the sentence the
+#: model reads and the sentence this module recognises cannot drift. The pid is
+#: read back out of the `[LOOK:...]` tag that the same function writes.
+DWELL_PREFIX = (
+    "[camera-presence] Someone whose face you have not registered has been in "
+    "the room"
+)
+
+#: `DWELL_PREFIX` + the optional dwell clause + the `[LOOK:<pid>]` tag. The
+#: middle is `[^.\[\]]*` and not `.*`, so a wake carrying a second sentence or
+#: a second tag does not match: this decides whether the brain will later enrol
+#: somebody, and it should recognise the sentence it wrote and nothing else.
+DWELL_RE = re.compile(
+    r"^" + re.escape(DWELL_PREFIX) + r"[^.\[\]]*\. \[LOOK:([A-Za-z0-9_\-]{1,24})\]$"
+)
+
 #: How many rows one tick will consume. A backlog drains over several ticks
 #: rather than submitting a burst of turns at once.
 BATCH = 50
@@ -164,8 +214,7 @@ def _unknown_dwell(pid: str, dwell_s: float | None) -> tuple[str, str]:
     """
     held = f" for about {round(dwell_s)} seconds" if dwell_s else ""
     return (
-        f"[camera-presence] Someone whose face you have not registered has been in "
-        f"the room{held}. [LOOK:{pid}]",
+        f"{DWELL_PREFIX}{held}. [LOOK:{pid}]",
         "Call `enrol_face` with the name you have for this person -- the one they "
         "just gave you, or the one you have been calling them in this conversation, "
         "even if they have not said it to you tonight -- and say you have done it. "
@@ -394,9 +443,167 @@ def save_cursor(store: Any, *, now: float, last: int, enabled: bool, **counts: A
     write_state(store, CURSOR_STATE, row, writer=WRITER)
 
 
+
+# ======================================================================
+# task 32 route 2: the wake that has not been answered yet
+# ======================================================================
+#
+# WHAT THIS ROW IS FOR
+# --------------------
+#
+# The dwell wake asks the model to register a face. Route 1 was to make the
+# model's own `enrol_face` call reliable by wording, and 8d817be says plainly
+# how brittle that got: "the directive now nearly scripts the model ... D could
+# not be pushed above ~12% with anything less directive."
+#
+# Route 2 does not ask harder. After a dwell wake, the next thing the person in
+# front of the camera says is put through a **side extraction** with a JSON
+# schema -- `{name, refused}` -- and if it yields a name the brain calls
+# `enrol_face` itself, provisionally, and tells the main turn it has done so.
+# The main turn is never hijacked: no forced tool (this vLLM validates a named
+# `tool_choice` and does not enforce it -- measured 2026-09-12), no substituted
+# reply.
+#
+# This row is the "after a dwell wake" half. It says: session S has an
+# outstanding wake about pid P, nobody has answered it yet. Without it the
+# extraction would have to run on every voice turn the robot ever takes, which
+# is both a Tier A call per turn and -- far worse -- a standing invitation to
+# enrol whoever happens to be in frame when a name is said out loud.
+#
+# THE CLEARING CONDITIONS, WHICH ARE THE WHOLE SAFETY ARGUMENT
+# ------------------------------------------------------------
+#
+# A pending wake ends in exactly four ways and no other:
+#
+#   1. a name was extracted and `enrol_face` accepted it   -> `clear_pending`
+#   2. the person refused to give one                      -> `clear_pending`
+#   3. it expired (`PENDING_TTL_S`)                        -> `read_pending`
+#      stops returning it; the row is rewritten on the next `mark_pending`
+#   4. a newer dwell wake for the same session replaced it -> `mark_pending`
+#
+# **When none of them fire the wake stays pending, deliberately.** An
+# extraction that returned `name: null` -- the person said something that was
+# not a name -- leaves the wake outstanding, because the robot has asked and
+# not yet been answered, and the answer often comes a turn later. The cost is
+# one extraction per voice turn from the bound speaker, bounded by the 600 s
+# TTL; `extractions` counts them so that cost is visible in the row.
+
+
+def _pending_row(store: Any) -> dict[str, Any]:
+    row = read_state(store, PENDING_STATE) or {}
+    sessions = row.get("sessions")
+    return dict(sessions) if isinstance(sessions, Mapping) else {}
+
+
+def _write_pending(store: Any, sessions: Mapping[str, Any], *, now: float) -> None:
+    write_state(
+        store,
+        PENDING_STATE,
+        {
+            "version": PENDING_VERSION,
+            "at": iso(now),
+            "sessions": {str(k): dict(v) for k, v in sessions.items()},
+            "note": "dwell wakes that have been spoken and not yet answered with "
+                    "a name. Written only by the brain; see the ACL note on "
+                    "PENDING_STATE.",
+        },
+        writer=WRITER,
+    )
+
+
+def dwell_pid(text: str) -> str | None:
+    """The pid of an unregistered-face dwell wake, read off its own text.
+
+    `None` for every other turn -- an arrival wake, an ordinary utterance, a
+    reply that happens to carry a `[LOOK:...]` tag (the action-tag grammar of
+    `prompts/AGENTS.md` uses the same brackets, which is exactly why this
+    matches the whole sentence and not the tag alone).
+
+    The wake turn does not carry its `kind`, and the two places that would
+    need it -- `turn_for`, which the mind loop calls, and a `Turn` a replay
+    builds by hand -- must agree, so the text the model was shown is what is
+    parsed. `DWELL_RE` is built from the same constant `_unknown_dwell`
+    writes, and a test pins the round trip.
+    """
+    match = DWELL_RE.match((text or "").strip())
+    return match.group(1) if match else None
+
+
+def mark_pending(store: Any, *, session_id: str, pid: str, now: float,
+                 run_id: str | None = None) -> None:
+    """Record that this session has a dwell wake outstanding about `pid`.
+
+    One entry per session: a second wake supersedes the first, because the
+    robot has just asked again and the answer that comes back answers the
+    question it just asked.
+    """
+    sessions = _pending_row(store)
+    sessions[str(session_id)] = {
+        "pid": str(pid),
+        "session_id": str(session_id),
+        "run_id": run_id,
+        "at": iso(now),
+        "ts": float(now),
+        "expires_at": float(now) + PENDING_TTL_S,
+        "extractions": 0,
+    }
+    _write_pending(store, sessions, now=now)
+
+
+def read_pending(store: Any, *, session_id: str, now: float) -> dict[str, Any] | None:
+    """This session's outstanding wake, or None. An expired one is None."""
+    entry = _pending_row(store).get(str(session_id))
+    if not isinstance(entry, Mapping):
+        return None
+    expires = entry.get("expires_at")
+    if not isinstance(expires, (int, float)) or isinstance(expires, bool):
+        return None
+    if float(expires) <= now:
+        return None
+    if not str(entry.get("pid") or ""):
+        return None
+    return dict(entry)
+
+
+def note_extraction(store: Any, *, session_id: str, now: float) -> None:
+    """Count one extraction against this session's pending wake.
+
+    Observability, not a gate: the design says an unanswered wake stays
+    pending, and this is what makes "it has been pending for nine turns"
+    something a person can read off the row rather than infer.
+    """
+    sessions = _pending_row(store)
+    entry = sessions.get(str(session_id))
+    if not isinstance(entry, Mapping):
+        return
+    entry = dict(entry)
+    try:
+        entry["extractions"] = int(entry.get("extractions") or 0) + 1
+    except (TypeError, ValueError):
+        entry["extractions"] = 1
+    entry["last_extraction_at"] = iso(now)
+    sessions[str(session_id)] = entry
+    _write_pending(store, sessions, now=now)
+
+
+def clear_pending(store: Any, *, session_id: str, now: float, why: str) -> None:
+    """The wake has been answered (a name, or a refusal). Drop it."""
+    sessions = _pending_row(store)
+    if str(session_id) not in sessions:
+        return
+    sessions.pop(str(session_id), None)
+    _write_pending(store, sessions, now=now)
+    log.info("presence: the pending wake for %s cleared -- %s", session_id, why)
+
+
 __all__ = [
     "BATCH",
     "CURSOR_STATE",
+    "DWELL_PREFIX",
+    "DWELL_RE",
+    "PENDING_STATE",
+    "PENDING_TTL_S",
+    "PENDING_VERSION",
     "EVENT_TYPES",
     "MAX_AGE_S",
     "SOURCE",
@@ -404,10 +611,15 @@ __all__ = [
     "WAKES",
     "WAKE_EVENT",
     "Wake",
+    "clear_pending",
     "cursor",
+    "dwell_pid",
     "last_id",
+    "mark_pending",
     "newest_id",
+    "note_extraction",
     "parse",
+    "read_pending",
     "read_undelivered",
     "record",
     "save_cursor",

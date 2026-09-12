@@ -1,0 +1,185 @@
+# Route 2 probe 1: is `enable_thinking: false` real on this engine?
+# 2026-09-12T11:19:59Z  gx10-1  Tier A qwen3.8-flash-next @ 127.0.0.1:18300
+
+$ uv run --with httpx python bench/32/route2/probe_thinking_off.py "Ryan." off 512
+--- REQUEST BODY ---
+{
+  "model": "qwen3.8-flash-next",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Extract the speaker's own name from one line of speech. `name` is the name they give for THEMSELVES, as they said it, or null. Null when the line names somebody else, names nobody, or is not an answer to 'what is your name'. `refused` is true only when they decline to give it. Nothing else."
+    },
+    {
+      "role": "user",
+      "content": "Ryan."
+    }
+  ],
+  "priority": 0,
+  "chat_template_kwargs": {
+    "enable_thinking": false
+  },
+  "max_tokens": 512,
+  "temperature": 0.7,
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "spoken_name",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "refused"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  }
+}
+--- STATUS 200 717 ms ---
+{
+  "id": "chatcmpl-b1df137eeb7550ff",
+  "object": "chat.completion",
+  "created": 1789211999,
+  "model": "qwen3.8-flash-next",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"name\": \"Ryan\", \"refused\": false}",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": null
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "system_fingerprint": "vllm-0.1.dev20073+g8e685d198-81fad4b8",
+  "usage": {
+    "prompt_tokens": 92,
+    "total_tokens": 105,
+    "completion_tokens": 13,
+    "prompt_tokens_details": null,
+    "completion_tokens_details": {
+      "reasoning_tokens": 0
+    }
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}
+
+==========================================================================
+$ uv run --with httpx python bench/32/route2/probe_thinking_off.py "Ryan." on 700
+--- REQUEST BODY ---
+{
+  "model": "qwen3.8-flash-next",
+  "messages": [
+    {
+      "role": "system",
+      "content": "Extract the speaker's own name from one line of speech. `name` is the name they give for THEMSELVES, as they said it, or null. Null when the line names somebody else, names nobody, or is not an answer to 'what is your name'. `refused` is true only when they decline to give it. Nothing else."
+    },
+    {
+      "role": "user",
+      "content": "Ryan."
+    }
+  ],
+  "priority": 0,
+  "chat_template_kwargs": {
+    "enable_thinking": true
+  },
+  "max_tokens": 700,
+  "temperature": 0.7,
+  "response_format": {
+    "type": "json_schema",
+    "json_schema": {
+      "name": "spoken_name",
+      "schema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refused": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "refused"
+        ],
+        "additionalProperties": false
+      },
+      "strict": true
+    }
+  }
+}
+--- STATUS 200 8221 ms ---
+{
+  "id": "chatcmpl-931a9394b0bd2abc",
+  "object": "chat.completion",
+  "created": 1789212000,
+  "model": "qwen3.8-flash-next",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "{\"name\":\"Ryan\",\"refused\":false}",
+        "refusal": null,
+        "annotations": null,
+        "audio": null,
+        "function_call": null,
+        "reasoning": "We need answer user's request. Need extract speaker's own name from one line of speech. Input: \"Ryan.\" It is a line of speech? Need determine if it's answer to what is your name, speaker's own name. Probably yes: name \"Ryan\". refused false. Need output only? User says: Extract speaker's own name from one line of speech. `name` is name they give for THEMSELVES, as they said it, or null. Null when line names somebody else, names nobody, or is not an answer to 'what is your name'. `refused` is true only when they decline to give it. Nothing else.\n\nNeed likely output JSON? They didn't specify format but mentions fields. We should output JSON object only? \"Nothing else.\" Need probably {\"name\":\"Ryan\",\"refused\":false}. Ensure no extra. Analysis done.\n"
+      },
+      "logprobs": null,
+      "finish_reason": "stop",
+      "stop_reason": null,
+      "token_ids": null,
+      "routed_experts": null
+    }
+  ],
+  "service_tier": null,
+  "system_fingerprint": "vllm-0.1.dev20073+g8e685d198-81fad4b8",
+  "usage": {
+    "prompt_tokens": 128,
+    "total_tokens": 321,
+    "completion_tokens": 193,
+    "prompt_tokens_details": null,
+    "completion_tokens_details": {
+      "reasoning_tokens": 181
+    }
+  },
+  "prompt_logprobs": null,
+  "prompt_token_ids": null,
+  "prompt_text": null,
+  "kv_transfer_params": null,
+  "ec_transfer_params": null,
+  "metrics": null
+}

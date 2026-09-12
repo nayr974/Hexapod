@@ -1,0 +1,9 @@
+# Route 2 probe 3: the max_tokens ceiling, thinking OFF
+# 2026-09-12T11:21:05Z  gx10-1  Tier A qwen3.8-flash-next, temperature 0.7
+$ uv run --with httpx python bench/32/route2/ceiling.py
+
+max_tokens 512: unusable 0/21, completion tokens max 19
+max_tokens  64: unusable 0/21, completion tokens max 19
+max_tokens  24: unusable 0/21, completion tokens max 19
+max_tokens  16: unusable 10/21, completion tokens max 16
+max_tokens  12: unusable 15/21, completion tokens max 12

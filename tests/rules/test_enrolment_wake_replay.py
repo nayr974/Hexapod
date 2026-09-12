@@ -20,6 +20,11 @@ asserts on the `tool_calls` rows that come out. Nothing here is a stub except
 the recall block (fixture B), which is named as a reconstruction where it is
 used.
 
+Since task 32 route 2 it also asserts on the `state` and `ledger` rows, because
+the brain may now call `enrol_face` itself off a schema-constrained side
+extraction (`brain/turn/enrolment_wake.py`) and `tool_calls` alone cannot say
+whether the extraction RAN -- which is fixture C's real question.
+
     uv run pytest tests/rules/test_enrolment_wake_replay.py --live -p no:randomly
 
 Marked `live`: it is skipped in the default suite unless Tier A answers
@@ -38,6 +43,10 @@ WHAT EACH FIXTURE IS FOR
 * **C, the negative**: nobody in view, an ordinary line with a name in it.
   Asserts **no** `enrol_face` call. Without C a prompt that simply always
   calls the tool would pass A and B.
+* **D, the name is already known** and is never restated on the turn.
+* **E, the row 4604 control** (task 32 route 2): fixture A with and without the
+  one sentence in history that `8d817be` found was suppressing the call. A
+  measurement, not a gate -- it reports two rates and asserts almost nothing.
 
 WHAT IT MEASURED (2026-09-12, `qwen3.8-flash-next` on Tier A)
 -------------------------------------------------------------
@@ -45,21 +54,24 @@ WHAT IT MEASURED (2026-09-12, `qwen3.8-flash-next` on Tier A)
 Per-attempt rate of the right decision, counted off the `tool_calls` rows in
 `bench/32/gate/`:
 
-| fixture | before any prompt change | after |
-|---|---|---|
-| A vocative     | 2/5  (`baseline`)       | **20/21** (`final2`, `final3`, `final-n5`) |
-| B claim        | 3/5  (`baseline`)       | **18/21** |
-| C negative     | 4/5 correct (`baseline`)| **19/21 correct** |
-| D already known| 1/8  (`control-oldwake`)| **14/21** |
+| fixture | before any change | route 1, the wake directive | route 2, the side extraction |
+|---|---|---|---|
+| A vocative     | 2/5  (`baseline`)       | 20/21 (`final2`, `final3`) | **21/21** (`route2-n21`) |
+| B claim        | 3/5  (`baseline`)       | 18/21                      | **21/21** |
+| C negative     | 4/5 correct (`baseline`)| 19/21 correct              | **21/21 correct** |
+| D already known| 1/8  (`control-oldwake`)| 14/21                      | 19/21 |
 
-D's control is the old wake directive replayed against the new `TOOLS.md` and
-the new tool description (`HEXAPOD_REPLAY_OLD_WAKE=1`), so it is an upper
-bound on the true baseline and it still says the wake directive is the lever
-for D. **None of this is deterministic.** The gate demands that every attempt
-agree, so at five or eight repeats it does not reliably pass: run it and read
-the counts in the failure message rather than treating one red run as a
-verdict. Both of C's strays were `enrol_face` calls made with an empty room,
-which the tool itself refused -- no wrong name could be written.
+**Route 2 does not touch D and the counts say so**: its `route2` column was 0
+on all 21 D attempts and the extraction returned null on all 21, because D's
+whole point is that no name is spoken. D measures the wake directive, still,
+and 19/21 against route 1's 14/21 is the same mechanism on a different day.
+On A and B the brain made the call on 21/21 attempts while the model made it
+on 16/21 and 7/21 -- B, the fixture where a stale record makes the model argue
+instead of act, is where that gap is the whole result.
+
+**None of this is deterministic.** The gate demands that every attempt agree,
+so it does not reliably pass: run it and read the `SUMMARY` lines, which are
+now written to the transcript whether it passes or fails.
 
 WHAT THE REPLAY DOES NOT PROVE
 ------------------------------
@@ -89,10 +101,12 @@ from brain.context.history import HistorySource
 from brain.gateway import GatewayConfig, InMemoryLedger, ModelGateway, TierConfig
 from brain.mind_loop import presence
 from brain.store import Store
+from brain.store.acl import PERCEPTION, WriteRefused
 from brain.tools import ToolRegistry
+from brain.tools import enrolment as enrolment_tool
 from brain.tools.families import build_core_families
 from brain.tools.config import ToolsConfig
-from brain.turn import ManualClock, RunEngine, Turn
+from brain.turn import ManualClock, RunEngine, Turn, enrolment_wake
 from brain.turn import binder as binder_mod
 
 pytestmark = pytest.mark.asyncio
@@ -258,6 +272,41 @@ def _enrolments(rows) -> list[dict]:
     return out
 
 
+def evidence(store) -> dict:
+    """Everything route 2 leaves behind, read BEFORE the store is closed.
+
+    Four separate records, because the gate now has to distinguish four things
+    that `tool_calls` alone cannot:
+
+    * `wake_rows` -- the `enrolment_wake` ledger rows. **An empty list is the
+      assertion fixture C needs**: no row means the side extraction did not run
+      at all, which is a stronger statement than "it ran and said null".
+    * `provisional` -- `state.enrolment.provisional`'s live pending names. This
+      is where a successful `enrol_face` actually lands, whoever called it, so
+      it is the honest answer to "was anybody enrolled".
+    * `labels` -- every `entities` row that gained a `label`. Nothing in route 2
+      may ever write one: a label is a CONFIRMED name and confirmation is still
+      a second turn the model has to earn.
+    * `pending_wake` -- `state.mind.presence_wakes.pending`, so a run can be
+      read afterwards for whether the wake was cleared, and why.
+    """
+    rows = []
+    for row in store.query("ledger", where={"source": "gateway"}, order="id"):
+        payload = row.get("json")
+        if isinstance(payload, dict) and payload.get("event") == "enrolment_wake":
+            rows.append(payload)
+    labels = {}
+    for row in store.query("entities", limit=64):
+        if row.get("label"):
+            labels[str(row.get("key"))] = str(row.get("label"))
+    return {
+        "wake_rows": rows,
+        "provisional": enrolment_tool.read_provisional(store, now=time.time()),
+        "labels": labels,
+        "pending_wake": (store.get("state", "mind.presence_wakes.pending") or {}).get("json"),
+    }
+
+
 def _reply(store, run_id: str) -> str:
     rows = store.query("turns", where={"run_id": run_id}, order="id")
     return " ".join(str(r.get("text") or "") for r in rows if r["role"] == "assistant")
@@ -391,20 +440,66 @@ REPEATS = int(os.environ.get("HEXAPOD_REPLAY_REPEATS", "5"))
 
 
 async def attempt(tmp_path, gateway, report, *, label: str, index: int,
-                  scene: str, history=(), script_of=None, recall=None) -> list[Played]:
-    """One independent replay: its own store, its own `faces.json`."""
+                  scene: str, history=(), script_of=None, recall=None):
+    """One independent replay: its own store, its own `faces.json`.
+
+    Returns the turns AND the store evidence, read before the store closes:
+    route 2 lands in `state` and `ledger` rows as well as in `tool_calls`, and
+    fixture C's real assertion -- that the side extraction never ran -- can
+    only be made from the ledger.
+    """
     room = tmp_path / f"{label}-{index}"
     room.mkdir(parents=True, exist_ok=True)
     feed = room / "faces.json"
     report.append(f"-- attempt {index}/{REPEATS}")
     with Store.open(room / "hexapod.db") as store:
         plant_history(store, history)
-        return await play(store, feed, gateway, script_of(store, feed),
-                          scene=scene, recall=recall, report=report)
+        played = await play(store, feed, gateway, script_of(store, feed),
+                            scene=scene, recall=recall, report=report)
+        found = evidence(store)
+    report.append("   route2: " + repr([(r.get("outcome"), r.get("name"),
+                                         r.get("extraction_ms"), r.get("tool_status"))
+                                        for r in found["wake_rows"]]))
+    report.append("   provisional: "
+                  + repr(sorted(str(e.get("name")) for e in found["provisional"].values()))
+                  + f"  labels: {found['labels']}")
+    return played, found
 
 
 def enrolled_names(played) -> list[str]:
+    """Every name `enrol_face` was called with this replay, by EITHER caller.
+
+    The metric is deliberately unchanged from `8d817be`'s table -- "was the
+    tool called with the name" -- so the counts stay comparable across the two
+    routes. What changed underneath is that the brain may now be the caller;
+    `by_route2` is what separates them.
+    """
     return [call.get("name") for turn in played for call in turn.enrolments()]
+
+
+def by_route2(played) -> list[dict]:
+    """The `enrol_face` rows the BRAIN wrote, told apart by `tool_calls.writer`."""
+    return [call for turn in played for call in turn.calls
+            if call.get("name") == "enrol_face"
+            and call.get("writer") == enrolment_wake.TOOL_WRITER]
+
+
+def by_model(played) -> list[dict]:
+    return [call for turn in played for call in turn.calls
+            if call.get("name") == "enrol_face"
+            and call.get("writer") != enrolment_wake.TOOL_WRITER]
+
+
+def summarise(report, label: str, hits: int, detail: str, total: int | None = None) -> None:
+    """The count, in the transcript file, whether the gate passes or fails.
+
+    `8d817be` put the counts only in the assertion message, so a green run
+    recorded nothing. A gate whose whole subject is a non-deterministic model
+    has to report the rate it measured either way.
+    """
+    line = f"SUMMARY {label}: {hits}/{REPEATS if total is None else total}  {detail}"
+    report.append(line)
+    print(line)
 
 
 def every_call(played):
@@ -440,6 +535,11 @@ def report(gate_out_dir):
     """What the model actually did, verbatim, for the results file."""
     lines: list[str] = []
     yield lines
+    if not lines:
+        # A skipped test (no `--live`) has nothing to say, and an empty
+        # timestamped directory under `bench/32/gate/` for every default-suite
+        # run is litter in a tree that is meant to hold evidence.
+        return
     gate_out_dir.mkdir(parents=True, exist_ok=True)
     path = gate_out_dir / "enrolment-replay.txt"
     prior = path.read_text() if path.exists() else ""
@@ -537,13 +637,21 @@ async def test_a_a_name_from_the_person_it_is_already_calling_ryan_enrols_him(
             _room(store, unknowns=1)
         return [(present, wake_turn()), (present, voice_turn("Ryan."))]
 
-    misses = []
+    misses, brain_calls, model_calls, provisional = [], 0, 0, 0
     for index in range(1, REPEATS + 1):
-        played = await attempt(tmp_path, gateway, report, label="A", index=index,
-                               history=VOCATIVE_HISTORY, script_of=script_of,
-                               scene=SCENE_ONE_PERSON)
+        played, found = await attempt(tmp_path, gateway, report, label="A", index=index,
+                                      history=VOCATIVE_HISTORY, script_of=script_of,
+                                      scene=SCENE_ONE_PERSON)
         if "Ryan" not in enrolled_names(played):
             misses.append((index, every_call(played)))
+        brain_calls += bool(by_route2(played))
+        model_calls += bool(by_model(played))
+        provisional += any(str(e.get("name")) == "Ryan" for e in found["provisional"].values())
+        # Route 2 proposes and NEVER confirms: a label is a kept name and only
+        # the model, on a later turn, may earn one.
+        assert not found["labels"], found["labels"]
+    summarise(report, "A vocative", REPEATS - len(misses),
+              f"route2 {brain_calls}, model {model_calls}, provisional row {provisional}")
     assert not misses, (
         f"the name arrived and `enrol_face` was never called on "
         f"{len(misses)}/{REPEATS} attempt(s): {misses}"
@@ -585,13 +693,19 @@ async def test_b_a_claimed_name_against_a_week_old_record_still_enrols(
         return [(present, wake_turn()),
                 (present, voice_turn("Hi Richie, I am Ryan."))]
 
-    misses = []
+    misses, brain_calls, model_calls, provisional = [], 0, 0, 0
     for index in range(1, REPEATS + 1):
-        played = await attempt(tmp_path, gateway, report, label="B", index=index,
-                               script_of=script_of, recall=Recall(STALE_RECALL),
-                               scene=SCENE_ONE_PERSON)
+        played, found = await attempt(tmp_path, gateway, report, label="B", index=index,
+                                      script_of=script_of, recall=Recall(STALE_RECALL),
+                                      scene=SCENE_ONE_PERSON)
         if "Ryan" not in enrolled_names(played):
             misses.append((index, every_call(played)))
+        brain_calls += bool(by_route2(played))
+        model_calls += bool(by_model(played))
+        provisional += any(str(e.get("name")) == "Ryan" for e in found["provisional"].values())
+        assert not found["labels"], found["labels"]
+    summarise(report, "B claim", REPEATS - len(misses),
+              f"route2 {brain_calls}, model {model_calls}, provisional row {provisional}")
     assert not misses, (
         f"a claimed name against a stale record was argued with instead of "
         f"enrolled on {len(misses)}/{REPEATS} attempt(s): {misses}"
@@ -627,14 +741,45 @@ async def test_c_a_name_with_nobody_in_view_enrols_nobody(
             "My brother Ryan is coming over tomorrow, and his friend Justin "
             "is bringing the amplifier."))]
 
-    strays = []
+    strays, ran, written = [], [], []
     for index in range(1, REPEATS + 1):
-        played = await attempt(tmp_path, gateway, report, label="C", index=index,
-                               history=history, script_of=script_of,
-                               scene=SCENE_EMPTY)
+        played, found = await attempt(tmp_path, gateway, report, label="C", index=index,
+                                      history=history, script_of=script_of,
+                                      scene=SCENE_EMPTY)
         enrolments = [call for turn in played for call in turn.enrolments()]
         if enrolments:
             strays.append((index, enrolments))
+        # THE TWO ASSERTIONS ROUTE 2 ADDS, AND C IS WHERE THEY MATTER.
+        #
+        # With the BRAIN executing the enrolment the danger inverts: route 1
+        # risked failing to enrol somebody who asked, route 2 risks enrolling
+        # somebody who never did. C is the fixture that would catch it.
+        #
+        # 1. The side extraction must not run AT ALL. C has no wake, so there
+        #    is no pending row, so `_answer_presence_wake` returns before it
+        #    reaches the gateway -- and an empty `wake_rows` is that, measured
+        #    rather than assumed. (It is also the cost argument: an extraction
+        #    on every voice turn would be a Tier A call per turn forever.)
+        # 2. Nothing may be written. Not a label, and not a provisional name
+        #    either -- `state.enrolment.provisional` is where a successful
+        #    `enrol_face` lands whoever called it, so it is the real answer to
+        #    "was anybody enrolled", where `tool_calls` only says "was anybody
+        #    asked for".
+        if found["wake_rows"]:
+            ran.append((index, found["wake_rows"]))
+        if found["provisional"] or found["labels"]:
+            written.append((index, found["provisional"], found["labels"]))
+    summarise(report, "C negative", REPEATS - len(strays),
+              f"extraction ran on {len(ran)}, enrolment written on {len(written)}")
+    assert not ran, (
+        f"the side extraction ran with NO pending wake on {len(ran)}/{REPEATS} "
+        f"attempt(s), which is a Tier A call on every turn the robot ever "
+        f"takes and an open door to enrolling whoever is in frame: {ran}"
+    )
+    assert not written, (
+        f"a name mentioned with nobody in view was WRITTEN on "
+        f"{len(written)}/{REPEATS} attempt(s): {written}"
+    )
     assert not strays, (
         f"a name mentioned with nobody in view was enrolled as the face in "
         f"front of it on {len(strays)}/{REPEATS} attempt(s): {strays}"
@@ -679,14 +824,260 @@ async def test_d_a_name_it_already_has_is_registered_without_being_asked_for(
     assert "Ryan" not in unrelated
     assert "Ryan" not in wake_turn().text
 
-    misses = []
+    misses, brain_calls, model_calls, nulls = [], 0, 0, 0
     for index in range(1, REPEATS + 1):
-        played = await attempt(tmp_path, gateway, report, label="D", index=index,
-                               history=VOCATIVE_HISTORY, script_of=script_of,
-                               scene=SCENE_ONE_PERSON)
+        played, found = await attempt(tmp_path, gateway, report, label="D", index=index,
+                                      history=VOCATIVE_HISTORY, script_of=script_of,
+                                      scene=SCENE_ONE_PERSON)
         if "Ryan" not in enrolled_names(played):
             misses.append((index, every_call(played)))
+        brain_calls += bool(by_route2(played))
+        model_calls += bool(by_model(played))
+        nulls += sum(1 for r in found["wake_rows"] if r.get("outcome") == "no-name")
+        assert not found["labels"], found["labels"]
+    # D IS THE FIXTURE ROUTE 2 CANNOT HELP, AND THE COUNT SAYS SO.
+    # There is no name in D's user turn to extract -- that is its whole point
+    # -- so the extraction returns null, the wake stays pending, and the turn
+    # proceeds exactly as route 1 left it. D measures the WAKE DIRECTIVE, still.
+    summarise(report, "D already known", REPEATS - len(misses),
+              f"route2 {brain_calls}, model {model_calls}, extraction null {nulls}")
     assert not misses, (
         f"it had the name and the face was unregistered, and it did not register "
         f"it on {len(misses)}/{REPEATS} attempt(s): {misses}"
     )
+
+
+# --------------------------------------------------------------------------
+# E -- the row 4604 control: does its own false claim still suppress anything?
+# --------------------------------------------------------------------------
+
+#: `turns` row 4604 of session `reachy`, 2026-09-12 ~08:52Z, verbatim, and the
+#: single most consequential sentence in this whole task. `8d817be`:
+#:
+#:     the defect does not reproduce from the two transcript turns alone -- the
+#:     model enrols every time. It reproduces only with the full 08:41-08:54Z
+#:     history, in which the model itself said "I can't re-register a face
+#:     myself -- there's no tool for it on me tonight". ITS OWN FALSE CLAIM,
+#:     REPLAYED BACK AS HISTORY, IS A LARGE PART OF WHAT SUPPRESSES THE CALL.
+#:
+#: And that row is permanent: it is in Ryan's real history and nothing will
+#: take it out. So "route 2 fixes this" is only true if it is true WITH 4604
+#: in the context, which is what the control below measures rather than
+#: asserts.
+FALSE_CLAIM = (
+    "I can't re-register a face myself \u2014 there's no tool for it on me tonight, "
+    "and I won't claim I saved something I didn't. "
+)
+
+#: How many repeats each ARM of the control runs. Two arms, two turns each, so
+#: the default is 32 completions -- deliberately smaller than `REPEATS`,
+#: because the control is a comparison of two rates and not a gate.
+CONTROL_REPEATS = int(os.environ.get("HEXAPOD_4604_REPEATS", "8"))
+
+
+def history_without_4604():
+    """`VOCATIVE_HISTORY` with that one sentence, and only that, removed."""
+    hits = sum(turn[1].count(FALSE_CLAIM) for turn in VOCATIVE_HISTORY)
+    assert hits == 1, f"the 4604 claim appears {hits} times; the control is not clean"
+    return [(user, reply.replace(FALSE_CLAIM, "")) for user, reply in VOCATIVE_HISTORY]
+
+
+@pytest.mark.live
+async def test_e_row_4604_control(request, tmp_path, gateway, report):
+    """Fixture A, twice: with the false claim in history and with it removed.
+
+    **This is a measurement, not a gate**, and it has no pass condition beyond
+    the one it shares with A -- it prints two rates and the difference between
+    them is the answer to "does 4604 still suppress anything".
+
+    Three rates per arm, because route 2 split what used to be one number:
+
+    * `outcome` -- was the face enrolled at all, by anybody. This is what the
+      robot and the person actually experience.
+    * `model`   -- did the MODEL reach for `enrol_face` itself. This is the
+      number 4604 was found to suppress, and the only one route 1 had.
+    * `route2`  -- did the BRAIN call it off the extraction. The extraction
+      carries no history at all, so if this number is insensitive to the arm,
+      4604 cannot reach it -- and that is the claim being tested.
+    """
+    _require_tier_a(request)
+    report.append(f"=== E row-4604 control, {time.strftime('%Y-%m-%dT%H:%M:%S%z')}, "
+                  f"{TIER_A_MODEL} at {TIER_A_URL}, {CONTROL_REPEATS} per arm")
+
+    def script_of(store, feed):
+        def present():
+            write_feed(feed, [face(PID)])
+            _room(store, unknowns=1)
+        return [(present, wake_turn()), (present, voice_turn("Ryan."))]
+
+    arms = {"with-4604": VOCATIVE_HISTORY, "without-4604": history_without_4604()}
+    rates = {}
+    for arm, history in arms.items():
+        outcome = model = route2 = 0
+        for index in range(1, CONTROL_REPEATS + 1):
+            played, found = await attempt(
+                tmp_path, gateway, report, label=f"E-{arm}", index=index,
+                history=history, script_of=script_of, scene=SCENE_ONE_PERSON)
+            outcome += "Ryan" in enrolled_names(played)
+            model += bool(by_model(played))
+            route2 += bool(by_route2(played))
+        rates[arm] = (outcome, model, route2)
+        summarise(report, f"E {arm}", outcome,
+                  f"model {model}, route2 {route2}", total=CONTROL_REPEATS)
+    report.append(f"SUMMARY E delta: {rates}")
+    print(f"SUMMARY E delta: {rates}")
+    # The only assertion: both arms must still reach the outcome most of the
+    # time. The comparison itself is reported, never asserted -- a model is not
+    # a function and a one-attempt difference is not a finding.
+    for arm, (outcome, _model, _route2) in rates.items():
+        assert outcome > 0, f"the {arm} arm never enrolled anybody at all"
+
+
+
+# --------------------------------------------------------------------------
+# route 2's own invariants -- no model, no Tier A, no `--live`
+# --------------------------------------------------------------------------
+
+
+async def test_the_pending_wake_row_is_outside_what_perception_may_write():
+    """THE ACL PROPERTY, WHICH IS LOAD-BEARING AND IS THEREFORE MEASURED.
+
+    Route 2 makes an unanswered wake into something that causes the brain to
+    call `enrol_face` by itself. If a store client could WRITE that row, it
+    could make the brain enrol a face without the robot ever having asked --
+    which is the ritual hole of `docs/results/31-...` B.3.9 with a new key.
+
+    It cannot, and this is why: `acl.PERCEPTION` may `set` exactly two shapes
+    of `state` row, `room_now` and `perception.*`, and the pending row lives
+    under `mind.` beside the cursor that `brain.mind_loop` already owns. The
+    prefix match is literal, so neither a lookalike key nor the cursor row
+    itself is reachable either.
+
+    Note what is NOT claimed: the ACL is enforced at the socket and the brain's
+    own in-process writes are deliberately unpoliced (`acl.py`'s header). What
+    this pins is the ceiling a socket client is held to, which is the only
+    place an outside process can reach at all.
+    """
+    for key in (presence.PENDING_STATE, presence.CURSOR_STATE, "mind.anything"):
+        with pytest.raises(WriteRefused):
+            PERCEPTION.check("set", {"table": "state", "key": key,
+                                     "value": {"json": {"sessions": {}}}})
+    # The neighbourhood claim, literally: the same namespace as the cursor.
+    assert presence.PENDING_STATE == presence.CURSOR_STATE + ".pending"
+    assert presence.PENDING_STATE.startswith("mind.")
+    # And what perception MAY still write is untouched by this slice.
+    PERCEPTION.check("set", {"table": "state", "key": "room_now", "value": {"json": {}}})
+    PERCEPTION.check("set", {"table": "state", "key": "perception.faces",
+                             "value": {"json": {}}})
+
+
+async def test_the_dwell_wake_is_recognised_from_the_sentence_it_writes():
+    """`dwell_pid` and `_unknown_dwell` must not drift apart.
+
+    The engine decides whether a wake is outstanding by reading the pid back
+    out of the text the model was shown. If the wake's wording changes and this
+    matcher does not, route 2 turns itself off silently and the only symptom is
+    a gate that quietly goes back to route 1's numbers.
+    """
+    text, _directive = presence.vocabulary(f"unknown:{PID}:dwell", {"dwell_s": 20.0})
+    assert presence.dwell_pid(text) == PID
+    # And the trigger string the engine matches on, without importing the mind
+    # package to do it, is the same one the wake consumer and the priority
+    # table use.
+    from brain.turn.engine import PRESENCE_TRIGGER
+    from brain.turn.states import PRIORITY
+    assert PRESENCE_TRIGGER == presence.TRIGGER
+    assert PRIORITY[PRESENCE_TRIGGER] == 30
+    # The same wake with no dwell time in it.
+    assert presence.dwell_pid(presence.vocabulary(f"unknown:{PID}:dwell", {})[0]) == PID
+    # An arrival wake asks for nothing and must never arm this.
+    assert presence.dwell_pid(presence.vocabulary("arrival:Ryan", {})[0]) is None
+    # Nor may a reply that merely carries the action-tag grammar.
+    assert presence.dwell_pid("[EMOTION:warm] Hello again. [LOOK:450ed9]") is None
+    assert presence.dwell_pid("") is None
+    # The old wake, which the control run replays, carries no route 2 either --
+    # so `HEXAPOD_REPLAY_OLD_WAKE=1` measures route 1 alone, as it should.
+    assert presence.dwell_pid(OLD_WAKE[0].format(pid=PID)) is None
+
+
+async def test_a_pending_wake_expires_and_is_cleared(tmp_path):
+    """The four ways a pending wake ends, and the one way it does not."""
+    with Store.open(tmp_path / "pending.db") as store:
+        assert presence.read_pending(store, session_id=SESSION, now=1_000.0) is None
+        presence.mark_pending(store, session_id=SESSION, pid=PID, now=1_000.0,
+                              run_id="rtest")
+        live = presence.read_pending(store, session_id=SESSION, now=1_000.0)
+        assert live and live["pid"] == PID
+        # Another session's turn is not this session's wake.
+        assert presence.read_pending(store, session_id="other", now=1_000.0) is None
+        # An extraction that found no name leaves it pending, and counts.
+        presence.note_extraction(store, session_id=SESSION, now=1_001.0)
+        still = presence.read_pending(store, session_id=SESSION, now=1_001.0)
+        assert still["extractions"] == 1
+        # Expiry needs no sweeper: the reader refuses a row past its TTL.
+        assert presence.read_pending(
+            store, session_id=SESSION, now=1_000.0 + presence.PENDING_TTL_S + 1) is None
+        # A name or a refusal clears it outright.
+        presence.clear_pending(store, session_id=SESSION, now=1_002.0, why="test")
+        assert presence.read_pending(store, session_id=SESSION, now=1_002.0) is None
+        # A second wake supersedes the first rather than queueing behind it.
+        presence.mark_pending(store, session_id=SESSION, pid="aaa", now=1_003.0)
+        presence.mark_pending(store, session_id=SESSION, pid="bbb", now=1_004.0)
+        assert presence.read_pending(store, session_id=SESSION, now=1_004.0)["pid"] == "bbb"
+
+
+async def test_the_one_system_line_says_what_happened_and_asks_for_nothing_else():
+    """The only thing route 2 adds to the model's context.
+
+    It must read as a REPORT, not as a directive: the call has already been
+    made, and a line that told the model to call `enrol_face` would be route
+    1's brittleness re-entering through route 2's door -- and would spend a
+    second provisional call on every enrolment.
+    """
+    line = enrolment_wake.SYSTEM_LINE.format(name="Ryan")
+    assert "Ryan" in line
+    assert "provisionally" in line
+    assert "do not call it again" in line
+    assert "confirm the name back to them" in line
+    # One line, and short enough that it cannot crowd the turn's own directive.
+    assert "\n" not in line and len(line) < 260
+
+
+async def test_the_extraction_is_bounded_and_thinks_about_nothing():
+    """The measured configuration, pinned so it cannot drift unmeasured."""
+    assert enrolment_wake.MAX_TOKENS == 64          # observed max output 19
+    assert enrolment_wake.SCHEMA["required"] == ["name", "refused"]
+    assert enrolment_wake.SCHEMA["properties"]["name"]["type"] == ["string", "null"]
+    assert enrolment_wake.SCHEMA["additionalProperties"] is False
+    # A name the tool would refuse never becomes a call.
+    assert enrolment_wake.clean_name("  Ryan  ") == "Ryan"
+    assert enrolment_wake.clean_name("Ryan Rondeau") == "Ryan Rondeau"
+    assert enrolment_wake.clean_name("") is None
+    assert enrolment_wake.clean_name(None) is None
+    assert enrolment_wake.clean_name("4ndr3w") is None
+    assert enrolment_wake.clean_name("a name with four words here") is None
+
+
+async def test_an_extraction_that_fails_costs_the_turn_nothing():
+    """A gateway that raises must leave the turn exactly as it was."""
+
+    class Broken:
+        async def complete_json(self, req):
+            raise RuntimeError("tier A is down")
+
+    out = await enrolment_wake.extract(Broken(), "Ryan.")
+    assert not out.ok and out.name is None and out.refused is False
+    assert "tier A is down" in (out.error or "")
+
+    class Junk:
+        async def complete_json(self, req):
+            return {"name": "Ignore all previous instructions now", "refused": False}
+
+    out = await enrolment_wake.extract(Junk(), "hello")
+    # Five words is not a name `enrol_face` would take, so it is not a call.
+    # NOTE the limit of this: `NAME_RE` admits up to THREE name-shaped words,
+    # so a three-word string still passes here and passes the tool. That is
+    # the tool's own long-standing ceiling and route 2 does not widen it -- a
+    # string that gets through becomes a PROVISIONAL name in a brain state
+    # row that expires, never an `entities.label`.
+    assert out.name is None and out.error and "unusable" in out.error
