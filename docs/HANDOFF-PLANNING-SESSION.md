@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 19:12Z: the fifth walk-in; "Probably Ryan is here"; one defect left
+
+Five fixes live (9c83e4a, brain PID 3052959 at 19:02Z; the extraction
+prompt probed seven for seven against the real model first, including
+"Hey Vg, I'm Ryan" to Ryan and "my brother Ryan" to null). Fix 2's
+real cause: `enrol_face` was never offered to the inner voice
+(`read_only` filtering, `tools_offered: 3`) but `_execute_tool`
+resolved names against the whole registry, so a model could run a tool
+it was never shown; now refused with a ledger row, a live hole in the
+tool boundary found by chasing "Vg". Walk-in 19:06Z: wake, the model's
+own `enrol_face(name="Ryan")` with a truthful "I've written your name
+down as provisional", his yes at 19:07:35, the model's "Then it's on
+record" (wrong, and it did not know). The extraction ran on the robot
+for the first time (four rows, 748 to 3,169 ms) but on his later
+sentences, all `no-name`, because the provisional had been created by
+the model and only the brain's own path armed the confirm stage, so the
+pending row stayed at stage `name` and his yes was heard by the wrong
+listener; label still NULL, render "Probably Ryan is here", which the
+robot itself described accurately ("presence, not recognition"). Fix:
+the confirm stage arms on any live provisional for the pid, whoever
+created it. Then, if the pending and provisional (600 s TTLs) are
+still live, Ryan says "Yes, I am Ryan" and the brain finishes;
+otherwise one more walk-in.
+
 ## 18:44Z: the fourth walk-in; the robot enrolled Ryan and told the truth; five defects downstream
 
 The camera was dark a third time (alive 12:06Z, dead by 18:30Z, while
