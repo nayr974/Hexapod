@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 22:30Z: Ryan away; Phase 4 continues without him; the rotation hazard on D.2
+
+Ryan: "let's continue through Phase 4. I won't be around for any
+testing, so hold that until I am back without blocking work." Code,
+bench measurements and reads proceed; a "when Ryan is back" list in the
+results holds the arrival-by-name check, task 33 B.2's tracking
+judgement and C.3's sequences; the Pi switch proceeds at the planning
+session's discretion once Part A's routes exist. gx10-1's hazard for
+D.2: the gateway rotates the STT socket every 1800 s (task 30), every
+reopen must re-send `session.update` with diarization before its first
+frame, and a reopen that loses the race produces untagged words for
+thirty minutes with `turns.speaker` NULL, indistinguishable from the
+last six days; so D.2 records per session whether diarization was
+accepted, writes a ledger row when it was not, measures end to end
+across at least one rotation, and reduces per-word tags by majority
+with a tie or a split binding nobody.
+
 ## 22:25Z: task 34 D.1 read; the diarizer load on gx10-2 authorised
 
 gx10-2 (3ae1c62): the STT takes `speaker_diarization` in
