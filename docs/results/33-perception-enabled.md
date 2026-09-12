@@ -36,7 +36,58 @@ nothing ever instructed it to ask; the count did the work of an instruction (tas
 on the tally assertion). `test_three_turns_from_a_stranger_never_re_ask_after_the_wake`
 and `test_the_head_never_tells_the_model_to_do_anything` are green.
 
-### Gate (c) — a perception restart with Ryan present produces no second greeting: NOT RUN
+### Gate (c) — a perception restart with Ryan present produces no second greeting: PASSES (2026-09-12T22:04Z)
+
+Ryan in frame, wakes armed, the tick stopped **by the PID it reports for itself**
+and started again **with nothing cleared** — the whole point being that it should
+remember:
+
+    22:01:59Z  before   camera_ok true, people 1, unknowns 0, persons row 1,693 B
+                        cursor enabled, baseline ledger id 35036
+    22:02:1xZ  STOP     PID 3053089, verified gone by kill -0
+    22:02:22Z  START    load: persons 5, prototypes 23, state_rows 5,
+                        persons_without_state 0, WAKE_FIRED 1
+                        gallery: people 1, vectors 12
+    22:04:37Z  after    NEW dwell wakes since 35036:            0
+                        wake_delivered with spoke=true:         0
+                        camera_ok true, people 1, unknowns 0, names ["Ryan"]
+
+**Zero second greetings across two minutes with him sitting in front of it.** The
+reloaded ledger carried `wake_fired: 1`, which is the flag that does the work,
+and **the gallery came back non-empty for the first time ever — one person,
+twelve vectors.** Until tonight `load_gallery()` was called with no query
+callable and the gallery was empty by construction (task 32 Part A.2), so a
+restart could not have recognised anybody even if the rows had existed.
+
+**He stayed rendered by name through the restart**: `names: ["Ryan"]` before and
+after.
+
+## Part A.2 — the unit enabled (2026-09-12T22:05Z)
+
+    22:05:0xZ  the manual tick stopped by its own PID 3186752, verified gone
+    22:05:1xZ  deploy/perception.service installed to ~/.config/systemd/user/,
+               daemon-reload
+    22:05:20Z  systemctl --user enable --now perception.service
+               -> symlink into default.target.wants, MainPID 3187211,
+                  active (running), UnitFileState ENABLED
+
+**Its own `tick_started` row, `ledger` 35081, 22:05:20.460Z** — which is the gate,
+because a row from a bench assembly proves nothing:
+
+    stages         ["detect","identify","assign","update","objects","room","faces_feed"]
+    detector       tensorrt        decoder   nvimgcodec
+    restart_armed  1                          <- the self-heal, ARMED
+    gallery        people 1, vectors 12
+    load           wake_fired 1
+    room_now       camera_ok true, n_present 1, names ["Ryan"]
+
+**`restart_armed: 1` is the first time that flag has ever been true on this box.**
+Every manual launch across tasks 31, 32 and 33 recorded `restart_armed: false`
+with the reason; it is true now because Ryan said yes at 21:28Z and the env file
+exists. **The camera can now heal itself after 120 s of dark with the robot idle,
+without waking anybody.**
+
+### Gate (c), as it was before it ran
 
 Needs him in frame with wakes armed, two minutes, once, on his presence. **The
 offline half is proved** (task 32 A.2: a second process on a different monotonic
