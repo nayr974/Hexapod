@@ -1148,7 +1148,70 @@ literal responses is `brain/src/brain/turn/enrolment_wake.py`'s header (the
 `"\n\nParis"` content and the 400) and `1cf0c86`'s message. Anyone re-checking
 that claim has to re-run the probe, not read a file.
 
+## D.2 PASSED, LIVE, IN RYAN'S OWN SESSION (2026-09-12T19:15Z)
+
+**The robot knows his face and can say his name.** From the rows, `reachy`,
+pid `450ed9`:
+
+    19:14:19.200Z  him:  "Yes, I am Ryan."
+    19:14:20.240Z  ledger enrolment_wake  outcome ENROLLED   name "Ryan"   1037.8 ms
+                   tool_calls 182  writer brain.turn.enrolment_wake
+                                   {"name":"Ryan"}                  -> provisional
+    19:14:27.631Z  it:   "[EMOTION:thinking] Then it's confirmed, and I'll stop
+                          hedging. [LOOK:ryan] Face is on record as Ryan, the
+                          'probably' is gone."
+    19:14:59.283Z  him:  "Yes."
+    19:15:00.372Z  ledger enrolment_wake  outcome CONFIRMED  name "Ryan"   1084.9 ms
+                   tool_calls 183  writer brain.turn.enrolment_wake
+                                   {"name":"Ryan","confirmed":true} -> status "enrolled"
+    19:15:08.960Z  it:   "Then that's settled, and I'll stop asking. [LOOK:ryan]"
+
+    entities anon:450ed9   label "Ryan"   enrolled_by "conversation"
+    entities id:Ryan       created
+    render                 "Seen 1 s ago. Ryan is here."
+                           "- Ryan (person), seen 1 s ago"
+
+**Both calls carry writer `brain.turn.enrolment_wake`, which had never appeared
+on this robot.** Route 2 ran end to end: **the brain extracted the name, enrolled
+him, extracted the assent, and confirmed.** The model's only job was to speak.
+The two extractions cost **1037.8 ms and 1084.9 ms**, in line with the 719 ms p50
+and 0.7–1.0 s probe figures.
+
+**This is the answer to the question that opened the task**, Ryan at 02:50Z:
+*"should it not have registered my face with my name?"* It should have, it could
+not, and now it has — **from the rows, in his own session, with his own assent.**
+
+**One wrinkle recorded rather than smoothed:** at 19:14:27 it said *"Then it's
+confirmed"* while the state was still **provisional**. The real confirmation
+landed **33 s later**. It was right about the outcome and early about the tense.
+
+**It took two attempts, and the first one is the reason the fix in `5cf1d53`
+exists.** At 19:06 the **model** called `enrol_face({"name":"Ryan"})` itself,
+correctly, and told him *"I've written your name down"* — **true, and the second
+truthful capability claim of the night.** But only the brain's path armed the
+confirm stage, so when he said "Yes" the brain was still running a **name**
+extraction. The pending row read `stage "name"`, `extractions 4`, every outcome
+`no-name`, because they ran on his later, nameless sentences. **He was told
+"Then it's on record" when it was not, and the model did not know.** `5cf1d53`
+derives the stage from the provisional row instead, so the two paths cannot
+diverge again.
+
+**And the pass itself needed no patch.** The stuck NAME stage was the stage that
+still worked: one sentence carrying **both** the name and the assent walked it
+through the brain's own path, which arms the confirm stage correctly. The wake's
+600 s TTL had **about ninety seconds left.**
+
 ### What D.2 has NOT done
+
+**The two optional checks did not run tonight** and are named rather than
+implied: the **leave-and-return past the 600 s identity linger**, which should
+produce `arrival:Ryan` and a greeting by name **once**; and a **perception
+restart with him present**, which should produce **no second greeting** and is
+the gate task 31 Part E is waiting on. Neither needs code and neither needs a
+restart. They were left to Ryan's choice at the end of a long night.
+
+**Superseded (2026-09-12T19:22Z).** The paragraph below was written before the
+walk-in and is kept because it was true when written:
 
 **The live walk-in through the full sequence has not happened.** What ran live
 was a greeting (twice), a name offered (twice), and a name refused entry to the
