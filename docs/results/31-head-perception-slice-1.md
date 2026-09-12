@@ -2694,3 +2694,40 @@ next restart needed for another reason, with the fetch time logged either side.
   overlay.
 * The camera tool writes **no ledger row** — the ETag is a log line only, added here
   because threading a store handle into it was not a minutes-long change.
+
+
+## Part C: why the tick's store sink is OFF for every cell (2026-09-12T02:55Z)
+
+**C.1, C.2 and C.3 run with the tick's store sink disabled.** Not for tidiness, and not
+because the write is cheap — because leaving it on would have reproduced a fault we had
+caused and fixed ninety minutes earlier.
+
+**The fault.** After B.6's live check the robot repeated itself: it greeted Ryan, he
+answered *"I'm Ryan"*, and it looked, described him, and asked his name **again**, twice.
+The cause was not the wake — the consumer fired **once** (`woke: 1`, cursor unmoved).
+**A perception tick I believed I had stopped was still writing `unknowns: 1` into
+`room_now` every five seconds**, so the render told the model on *every* voice turn that
+there was an unidentified person present, and the model did what the render told it.
+
+**Why that bears on Part C.** C.2's third cell puts a real person in the camera's view.
+With the sink on, the tick writes `unknowns: 1` into **the live brain** for the length of
+the cell, and any turn Ryan takes during it re-enters the loop. **The wakes being
+disarmed does not protect him: the loop never needed a wake.** Running that cell with a
+live sink would be deliberately re-creating a known fault, as a measurement, on his
+session.
+
+**What is lost, and why nothing is:** the sink's cost is **already measured**, in B.3,
+on the live socket, with a person in frame —
+
+    room stage   0.150 ms p50 / 0.289 p95 / 25.440 max   live socket
+                 0.526 ms max                            --no-store
+
+— and **C.2's question is the detector's cost beside Tier A**, which the sink does not
+change. Re-taking the write cost inside a cell that endangers his session would buy
+precision nobody needs.
+
+**The general rule this leaves:** a measurement that writes into a live system's state is
+not only a measurement. The room row is global; the bench session is not. **When those
+two disagree, the row wins**, and that is the third time in this slice that a true signal,
+repeated, behaved as an instruction — after the frozen frame and `person.leave`'s
+uncountable viewpoint.
