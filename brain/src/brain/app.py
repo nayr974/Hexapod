@@ -227,6 +227,393 @@ WARM_DEADLINE_S = 120.0
 WARM_PRIORITY = 1
 
 
+# ---------------------------------------------------------------------------
+# Task 36 Part K: the engine is the record.
+#
+# K.1's finding, from task 36 E.3 item 2: `deploy/models.lock` pinned
+# `unsloth/Qwen3.8-27B-NVFP4@57926bac` while `GET /v1/models` answered
+# `qwen3.8-flash-next` rooted at a `RadixArk--Qwen3.8-Flash-Next-NVFP4`
+# snapshot, and had done for two days. A manifest says what is on the disk.
+# Only the engine says what is loaded. So the brain asks the engine at every
+# start and writes the answer down beside its own commit.
+#
+# One `ledger` row per start, `source='gateway'`. That is the source
+# `reseal_history` and `RunEngine._record_stripped_cues` already use for "this
+# side of the process", and the store contract's `ledger.source` list has no
+# `deploy` or `boot` value to add without a migration this task does not need
+# (`docs/contracts/store.md`, "the twenty-five values, and what a new one
+# costs": widening the CHECK is a full rebuild of `ledger` and of the external
+# -content FTS5 index over it).
+# ---------------------------------------------------------------------------
+
+#: The row's event name. One constant, shared by the writer and every reader:
+#: CLAUDE.md, "a reader and a writer share the key as one constant, never as
+#: two strings" -- the `pcm_sec`/`pcm_seconds` shape that has now cost five
+#: findings. Read it back with
+#: `select json from ledger where json_extract(json,'$.event')='brain_started'`
+#: (results 35 W.8: the query is `json_extract(json,'$.event')`, not `event`).
+BRAIN_STARTED_EVENT = "brain_started"
+
+#: K.3's row. Not an exception and not a refusal to start: the robot serving a
+#: model the manifest does not name is a fact to record, not a reason to be
+#: silent, and a brain that refused to start over a stale text file would take
+#: the robot down for a bookkeeping error.
+MODELS_LOCK_DISAGREE_EVENT = "models_lock_engine_disagree"
+
+#: Both rows' `ledger.source`, and the module that wrote them.
+START_LEDGER_SOURCE = "gateway"
+START_LEDGER_WRITER = "brain.app"
+
+#: The lock's label for the files Tier A is expected to load, and the lock
+#: itself, relative to the repository root. `deploy/models.lock` is
+#: tab-separated: path, sha256, size, req, label, rel, blob.
+MODELS_LOCK_REL = "deploy/models.lock"
+MODELS_LOCK_TIER_A_LABEL = "tier-a"
+
+#: One bounded GET, once, at start. Never a wait: see `_record_start` for why
+#: an unreachable engine must produce a row rather than delay one.
+ENGINE_PROBE_TIMEOUT_S = 2.0
+
+#: `git rev-parse` and `git status` cost 1 ms and 10 ms on this box
+#: (measured 2026-09-13 in /home/ryan/Repos/Hexapod), but a hung git is not
+#: allowed to hold a start.
+GIT_TIMEOUT_S = 5.0
+
+
+def _utc_now_iso() -> str:
+    """The ledger's timestamp shape, as `scheduler/ledger.py` writes it."""
+    import datetime as _dt
+
+    return (
+        _dt.datetime.now(_dt.UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+
+
+def hf_repo_and_snapshot(root: str | None) -> tuple[str | None, str | None]:
+    """Split a served-model root into (repo, snapshot), or (root, None).
+
+    vLLM's `/v1/models` answers `root` with whatever it was launched on. On
+    this box that is a resolved HF cache path inside the container --
+    `/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b71...
+    -fp8hybrid` -- and `/hf` is a bind mount of `/var/tmp/hf-qwen28`, so the
+    *path* is not comparable across the container boundary but the repo and
+    the snapshot are. That is the whole reason this compares those two fields
+    and not the string: the manifest records host paths and the engine reports
+    container paths, and a comparison on the path would report a disagreement
+    on every start whether or not one existed.
+
+    A root that is not cache-shaped (`vllm serve unsloth/Qwen3.8-27B-NVFP4`
+    with the hub reachable answers the repo id itself) comes back as
+    `(root, None)` rather than as a guess.
+    """
+    if not root:
+        return None, None
+    parts = [p for p in str(root).split("/") if p]
+    repo: str | None = None
+    snapshot: str | None = None
+    for i, part in enumerate(parts):
+        if part.startswith("models--"):
+            repo = part[len("models--"):].replace("--", "/", 1)
+            if i + 2 < len(parts) and parts[i + 1] == "snapshots":
+                snapshot = parts[i + 2]
+            break
+    if repo is None:
+        return str(root), None
+    return repo, snapshot
+
+
+def engine_identity(base_url: str, *, timeout: float = ENGINE_PROBE_TIMEOUT_S) -> dict[str, Any]:
+    """What `GET {base_url}/v1/models` says is loaded. Never raises.
+
+    **An engine that does not answer produces a row that says so**, never an
+    absent row and never a guess: `reachable` is `False` and `error` carries
+    the exception's text. `id`, `root`, `repo` and `snapshot` stay `None`,
+    which is a value and not a blank -- it can never equal a model name, so a
+    start with no engine can never be read as agreeing with anything.
+    """
+    import httpx
+
+    url = base_url.rstrip("/") + "/v1/models"
+    started = time.monotonic()
+    out: dict[str, Any] = {
+        "url": url,
+        "reachable": False,
+        "error": None,
+        "id": None,
+        "root": None,
+        "repo": None,
+        "snapshot": None,
+        "max_model_len": None,
+        "probe_ms": None,
+    }
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.get(url)
+            response.raise_for_status()
+            payload = response.json()
+        data = payload.get("data") or []
+        if not data:
+            out["error"] = "/v1/models answered with an empty data list"
+        else:
+            first = data[0]
+            out["reachable"] = True
+            out["id"] = first.get("id")
+            out["root"] = first.get("root")
+            out["max_model_len"] = first.get("max_model_len")
+            out["repo"], out["snapshot"] = hf_repo_and_snapshot(first.get("root"))
+            if len(data) > 1:
+                # Recorded rather than dropped: a second entry means the
+                # brain's `served_model_name` selects among them and the row
+                # must not imply there was only ever one.
+                out["also_served"] = [entry.get("id") for entry in data[1:]]
+    except Exception as exc:  # noqa: BLE001 - an engine that is down must not stop the brain
+        out["error"] = f"{type(exc).__name__}: {exc}"
+    out["probe_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+    return out
+
+
+def lock_tier_a(lock_path: pathlib.Path,
+                label: str = MODELS_LOCK_TIER_A_LABEL) -> dict[str, Any]:
+    """What `deploy/models.lock` says Tier A's files are. Never raises.
+
+    Reads the label column exactly, not as a prefix: `check-models.sh --label`
+    matches prefixes, and after task 36 K.2 this lock also carries
+    `tier-a-unit-not-served` (the model `deploy/tier-a-vllm.service` would
+    load, which is on this disk and is not running). A prefix match here would
+    fold the two together and report a disagreement that is really two
+    manifests agreeing about two different models.
+    """
+    out: dict[str, Any] = {
+        "path": str(lock_path),
+        "error": None,
+        "files": 0,
+        "repo": None,
+        "snapshot": None,
+        "repos": [],
+    }
+    try:
+        text = lock_path.read_text()
+    except Exception as exc:  # noqa: BLE001
+        out["error"] = f"{type(exc).__name__}: {exc}"
+        return out
+    seen: dict[tuple[str | None, str | None], int] = {}
+    for line in text.splitlines():
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split("	")
+        if len(fields) < 5 or fields[4] != label:
+            continue
+        out["files"] += 1
+        key = hf_repo_and_snapshot(fields[0])
+        seen[key] = seen.get(key, 0) + 1
+    if not out["files"]:
+        out["error"] = f"no line in the lock carries label {label!r}"
+        return out
+    # Sorted so the row is stable, and a lock whose `tier-a` lines name more
+    # than one snapshot says so rather than reporting whichever came first.
+    out["repos"] = sorted(
+        ({"repo": repo, "snapshot": snapshot, "files": count}
+         for (repo, snapshot), count in seen.items()),
+        key=lambda entry: (entry["repo"] or "", entry["snapshot"] or ""),
+    )
+    if len(out["repos"]) == 1:
+        out["repo"] = out["repos"][0]["repo"]
+        out["snapshot"] = out["repos"][0]["snapshot"]
+    else:
+        out["error"] = (
+            f"the lock's {label!r} lines name {len(out['repos'])} different "
+            "snapshots"
+        )
+    return out
+
+
+def tree_provenance(repo_root: pathlib.Path, *,
+                    timeout: float = GIT_TIMEOUT_S) -> dict[str, Any]:
+    """The commit this process's own files came from, and what that cannot say.
+
+    **Which source, and why this one.** `git rev-parse HEAD` in the tree the
+    *loaded module* was imported from -- `pathlib.Path(__file__).parents[3]`,
+    not the process's cwd, because cwd is systemd's `WorkingDirectory=` and
+    happens to be the same tree only by arrangement. Task 36 Part E.2
+    established that `git rev-parse HEAD` at *trace* time is not the commit a
+    process was started on, and took the commit from the reflog at the unit's
+    `ExecMainStartTimestamp` instead; HEAD was five commits on from what the
+    brain was serving while that was written. That finding does not apply
+    here and its fix is not available here: this runs *at* the start instant,
+    so HEAD now and HEAD at exec differ only by the milliseconds between
+    systemd's exec and this line, and the process cannot read a reflog entry
+    for a start that systemd has not finished making.
+
+    **What the row can claim.** That this is what HEAD pointed at in that tree
+    when the row was written, with `pid` and `ts` beside it so a reader can
+    place it.
+
+    **What it cannot claim, and this is the load-bearing half.** The unit runs
+    `uv run brain` from the working tree (`deploy/brain.service`, ExecStart),
+    so the bytes this interpreter imported are whatever was on disk at import,
+    and *no commit describes them* unless the tree was clean then. `dirty` is
+    an honest observation -- `git status --porcelain`, counted at this
+    instant -- but it is taken *after* the import, so `dirty: true` proves the
+    commit does not describe the running code while `dirty: false` does **not**
+    prove that it does: a file written between import and this call reads
+    clean and ran anyway. Nothing inside the process can close that gap, which
+    is why `tree_verified` is `false` **always**, stated rather than implied,
+    exactly as E.2 states it.
+    """
+    import subprocess
+
+    out: dict[str, Any] = {
+        "repo": str(repo_root),
+        "commit": None,
+        "branch": None,
+        "dirty": None,
+        "dirty_paths": None,
+        "tree_verified": False,
+        "commit_source": ("git rev-parse HEAD in the tree this module was "
+                          "imported from, read at start"),
+        "error": None,
+    }
+
+    def _git(*args: str) -> str | None:
+        try:
+            done = subprocess.run(
+                ["git", "-C", str(repo_root), *args],
+                capture_output=True, text=True, timeout=timeout, check=False,
+            )
+        except Exception as exc:  # noqa: BLE001
+            out["error"] = f"{type(exc).__name__}: {exc}"
+            return None
+        if done.returncode != 0:
+            out["error"] = ((done.stderr or "").strip()[:200]
+                            or f"git {args[0]} exit {done.returncode}")
+            return None
+        return done.stdout
+
+    head = _git("rev-parse", "HEAD")
+    if head is not None:
+        out["commit"] = head.strip() or None
+    branch = _git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch is not None:
+        out["branch"] = branch.strip() or None
+    status = _git("status", "--porcelain")
+    if status is not None:
+        paths = [line for line in status.splitlines() if line.strip()]
+        out["dirty_paths"] = len(paths)
+        out["dirty"] = bool(paths)
+    return out
+
+
+def compare_lock_to_engine(lock: dict[str, Any],
+                           engine: dict[str, Any]) -> dict[str, Any]:
+    """Do the manifest and the engine name the same model? Never raises.
+
+    Three outcomes, and the third is not the second. `agrees` is `True`,
+    `False`, or `None` -- **`None` is a value, not a blank** (task 36 E.2's
+    `?`): it means one side could not be read, and it can never equal `False`,
+    so "we did not ask" can never be counted as "they disagree".
+    """
+    out: dict[str, Any] = {
+        "agrees": None,
+        "reason": None,
+        "lock_repo": lock.get("repo"),
+        "lock_snapshot": lock.get("snapshot"),
+        "engine_repo": engine.get("repo"),
+        "engine_snapshot": engine.get("snapshot"),
+    }
+    if not engine.get("reachable"):
+        out["reason"] = f"the engine did not answer ({engine.get('error')})"
+        return out
+    if lock.get("error"):
+        out["reason"] = f"the lock could not be read as a Tier A manifest ({lock['error']})"
+        return out
+    same_repo = lock.get("repo") == engine.get("repo")
+    # A snapshot the engine does not report (a root that is not cache-shaped)
+    # is not evidence of a match: only two known snapshots that are equal are.
+    same_snapshot = (
+        lock.get("snapshot") is not None
+        and lock.get("snapshot") == engine.get("snapshot")
+    )
+    out["agrees"] = bool(same_repo and same_snapshot)
+    if out["agrees"]:
+        out["reason"] = "the lock and the engine name the same repo and snapshot"
+    elif not same_repo:
+        out["reason"] = (
+            f"the lock's Tier A files are {lock.get('repo')!r}; the engine is "
+            f"serving {engine.get('repo')!r}"
+        )
+    else:
+        out["reason"] = (
+            f"same repo {lock.get('repo')!r}, different snapshot: the lock has "
+            f"{lock.get('snapshot')!r}, the engine has {engine.get('snapshot')!r}"
+        )
+    return out
+
+
+def start_rows(*, config: Any, repo_root: pathlib.Path, lock_path: pathlib.Path,
+               version: str, pid: int,
+               probe: Any = engine_identity) -> list[dict[str, Any]]:
+    """The `brain_started` row, and K.3's warning row when there is one.
+
+    Pure apart from the three things it is *for* -- one GET, two `git` reads
+    and one file read -- so the whole decision is testable without a brain,
+    a store or an engine.
+    """
+    engine = probe(config.tier_a_url)
+    lock = lock_tier_a(lock_path)
+    verdict = compare_lock_to_engine(lock, engine)
+    tree = tree_provenance(repo_root)
+    ts = _utc_now_iso()
+
+    started = {
+        "event": BRAIN_STARTED_EVENT,
+        "ts": ts,
+        "pid": pid,
+        "brain_version": version,
+        "commit": tree["commit"],
+        "branch": tree["branch"],
+        "commit_source": tree["commit_source"],
+        "repo": tree["repo"],
+        # `true` proves the commit does NOT describe the running code.
+        # `false` does not prove that it does -- see `tree_provenance`.
+        "tree_dirty": tree["dirty"],
+        "tree_dirty_paths": tree["dirty_paths"],
+        # Always false. Nothing inside the process can bind the bytes it
+        # imported to a commit (task 36 E.2).
+        "tree_verified": False,
+        "git_error": tree["error"],
+        "engine": {
+            "tier": "a",
+            # What the brain will ASK for, which is not what the engine
+            # answers with: on this box `BRAIN_TIER_A_MODEL` and the engine's
+            # `id` happen to match, and the row records both rather than
+            # assuming they always will.
+            "requested_model": config.tier_a_model,
+            **engine,
+        },
+        "lock": lock,
+        "agrees": verdict["agrees"],
+        "agrees_reason": verdict["reason"],
+    }
+    rows = [started]
+    if verdict["agrees"] is False:
+        rows.append({
+            "event": MODELS_LOCK_DISAGREE_EVENT,
+            "ts": ts,
+            "pid": pid,
+            "severity": "warning",
+            **{k: v for k, v in verdict.items() if k != "agrees"},
+            "engine_id": engine.get("id"),
+            "engine_root": engine.get("root"),
+            "engine_url": engine.get("url"),
+            "lock_path": lock.get("path"),
+            "lock_files": lock.get("files"),
+        })
+    return rows
+
+
+
 def _flag(value: str | None, default: bool) -> bool:
     if value is None:
         return default
@@ -1020,6 +1407,7 @@ class Brain:
         self.hub.on_robot_overflow = self.engine.on_robot_overflow
         closed = self.engine.reconcile_boot()
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
+        self._record_start()
 
         self.app = build_app(
             engine=self.engine,
@@ -1479,6 +1867,76 @@ class Brain:
             log.warning("history: the pre-warm seal of session %s failed (%s); "
                         "the warm runs on the region as it stands", session_id, exc)
         return out
+
+    def _record_start(self) -> None:
+        """Task 36 Part K.1 and K.3: one `brain_started` row per unit start.
+
+        **Where, and why here.** After `reconcile_boot` and before
+        `build_app`: the store is open (so the row has a sink and is not
+        buffered anywhere it could be lost), the gateway is built (so
+        `tier_a_url` is the URL this process will actually dial and not the
+        default), and `_align` has already made this process's first Tier A
+        contact -- so the probe adds one GET to a start that already spends up
+        to ten POSTs on `/tokenize`.
+
+        **Before or after the engine is reachable: neither. It does not wait.**
+        One GET with a 2 s ceiling, and the row is written whatever comes
+        back. `deploy/brain.service`'s two ExecStartPre barriers wait on the
+        TTS engine (:8013) and the STT engine (:18801) and *not* on Tier A --
+        that unit's own header says so, and says what follows: "With Tier A
+        down that alignment is skipped with a warning and the brain serves an
+        unaligned prefix". A brain start with Tier A down is therefore a
+        supported, real state of this box, and it is the start most worth
+        recording. A row that waited for reachability would be missing exactly
+        then; worse, an absent row is indistinguishable from a start that
+        never happened, from a store that never opened, and from a brain
+        running code that predates this method. So: a row that says the engine
+        did not answer, never an absent row and never a guess.
+
+        **Failing to record is not a reason to fail to start.** Same rule as
+        `_record_reseed`: the row is the instrument, and an instrument that can
+        take the robot down is worse than one that misses a reading. A store
+        that refuses the insert is logged and stepped over.
+        """
+        rows = start_rows(
+            config=self.config,
+            repo_root=pathlib.Path(__file__).resolve().parents[3],
+            lock_path=pathlib.Path(__file__).resolve().parents[3] / MODELS_LOCK_REL,
+            version=__version__,
+            pid=os.getpid(),
+        )
+        started = rows[0]
+        engine = started["engine"]
+        log.info(
+            "start: commit %s (%s, tree %s, verified false), tier A %s -> %s @ %s (%s), "
+            "lock %s @ %s, agrees=%s",
+            (started["commit"] or "?")[:10],
+            started["branch"] or "?",
+            "dirty" if started["tree_dirty"]
+            else ("clean" if started["tree_dirty"] is False else "?"),
+            engine["url"],
+            engine["id"] or "?",
+            engine["snapshot"] or "?",
+            "reachable" if engine["reachable"] else f"unreachable: {engine['error']}",
+            started["lock"].get("repo") or "?",
+            started["lock"].get("snapshot") or "?",
+            started["agrees"],
+        )
+        for row in rows:
+            if row["event"] == MODELS_LOCK_DISAGREE_EVENT:
+                # K.3: a row, not an exception and not a refusal to start.
+                log.warning("start: %s", row["reason"])
+            try:
+                self.store.append(
+                    "ledger",
+                    {"source": START_LEDGER_SOURCE, "json": row},
+                    writer=START_LEDGER_WRITER,
+                )
+            except Exception:  # noqa: BLE001 - the instrument never stops the start
+                log.warning(
+                    "start: the %s ledger row could not be written", row["event"],
+                    exc_info=True,
+                )
 
     async def _start_store_socket(self, store_server_cls: Any) -> Any:
         path = self.config.store_socket

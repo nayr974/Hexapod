@@ -1,0 +1,434 @@
+"""Task 36 Part K: the engine is the record, and the manifest is not.
+
+The finding these tests exist for is results 36 E.3 item 2. From 2026-09-11 to
+2026-09-13 `deploy/models.lock` pinned `unsloth/Qwen3.8-27B-NVFP4` @
+`57926baca9a82b4d6906b43f2750d55315f5b10f` as Tier A, while
+`GET http://127.0.0.1:18300/v1/models` answered `qwen3.8-flash-next` rooted at
+`models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225...-fp8hybrid`.
+Both verified on gx10-1. A manifest says what is on the disk; only the engine
+says what is loaded, and nothing in this repository had to be edited when the
+model changed, so nothing was.
+
+So the brain asks the engine at every start and writes the answer into a
+`brain_started` ledger row beside its own commit (K.1), and writes a second,
+warning row when the lock and the engine do not name the same model (K.3) --
+a row, not an exception and not a refusal to start.
+
+SEEN TO FAIL, BOTH WAYS. `test_disagreement_fires_on_the_lock_as_it_was` runs
+the check against the exact bytes of `deploy/models.lock` at the commit before
+Part K.2 corrected it, and asserts the warning row IS produced;
+`test_no_warning_row_when_they_agree` asserts it is NOT. The two directions of
+the `agrees` verdict are covered the same way, and `None` is asserted to be
+distinct from `False` in both of the ways it can arise.
+"""
+
+from __future__ import annotations
+
+import pathlib
+
+import pytest
+from brain.app import (
+    BRAIN_STARTED_EVENT,
+    MODELS_LOCK_DISAGREE_EVENT,
+    MODELS_LOCK_REL,
+    Config,
+    compare_lock_to_engine,
+    engine_identity,
+    hf_repo_and_snapshot,
+    lock_tier_a,
+    start_rows,
+    tree_provenance,
+)
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+#: The two models, as this box reported them on 2026-09-13.
+SERVED_ROOT = (
+    "/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/"
+    "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+)
+SERVED_REPO = "RadixArk/Qwen3.8-Flash-Next-NVFP4"
+SERVED_SNAPSHOT = "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+PINNED_REPO = "unsloth/Qwen3.8-27B-NVFP4"
+PINNED_SNAPSHOT = "57926baca9a82b4d6906b43f2750d55315f5b10f"
+
+#: `deploy/models.lock` as it stood while it was wrong. Written out rather
+#: than read from git so the test does not depend on a commit that rebases:
+#: three of its thirteen `tier-a` lines, byte for byte.
+LOCK_AS_IT_WAS = "\n".join([
+    "# hexapod-models-lock/1",
+    "#path\tsha256\tsize\treq\tlabel\trel\tblob",
+    *[
+        "\t".join([
+            f"/home/ryan/.cache/huggingface/hub/models--unsloth--Qwen3.8-27B-NVFP4"
+            f"/snapshots/{PINNED_SNAPSHOT}/{name}",
+            sha, size, "req", "tier-a", name, "/blobs/x",
+        ])
+        for name, sha, size in (
+            ("config.json",
+             "1b3c71868d1299e52df6fc907deb202d5132b1ef0f72aae0ef6d15185dd53a5c", "22564"),
+            ("model.safetensors",
+             "c473512c70eace07e2256fe9fd76596ac03e3295bee7d54cfb72676416afcc05", "22568192096"),
+            ("tokenizer.json",
+             "06b9509352d2af50381ab2247e083b80d32d5c0aba91c272ca9ff729b6a0e523", "19989325"),
+        )
+    ],
+]) + "\n"
+
+
+def _engine(root=SERVED_ROOT, *, reachable=True, error=None, model_id="qwen3.8-flash-next"):
+    repo, snapshot = hf_repo_and_snapshot(root) if reachable else (None, None)
+    return {
+        "url": "http://127.0.0.1:18300/v1/models",
+        "reachable": reachable,
+        "error": error,
+        "id": model_id if reachable else None,
+        "root": root if reachable else None,
+        "repo": repo,
+        "snapshot": snapshot,
+        "max_model_len": 131072 if reachable else None,
+        "probe_ms": 11.9,
+    }
+
+
+# ------------------------------------------------------------------ parsing
+
+
+def test_hf_root_splits_into_repo_and_snapshot():
+    assert hf_repo_and_snapshot(SERVED_ROOT) == (SERVED_REPO, SERVED_SNAPSHOT)
+
+
+def test_a_root_that_is_not_cache_shaped_is_not_guessed_at():
+    """`vllm serve unsloth/Qwen3.8-27B-NVFP4` with the hub up answers the repo
+    id itself. That is a repo with no snapshot, not a snapshot invented from
+    a path that has none."""
+    assert hf_repo_and_snapshot("unsloth/Qwen3.8-27B-NVFP4") == (
+        "unsloth/Qwen3.8-27B-NVFP4", None,
+    )
+    assert hf_repo_and_snapshot(None) == (None, None)
+    assert hf_repo_and_snapshot("") == (None, None)
+
+
+def test_the_container_path_and_the_host_path_compare_equal():
+    """The engine reports `/hf/hub/...` (the bind mount inside container
+    `qwen38-flash`); the lock records `/var/tmp/hf-qwen28/hub/...` (the host).
+    The comparison is on repo and snapshot for exactly this reason -- on the
+    path it would report a disagreement on every start."""
+    host = "/var/tmp/hf-qwen28/hub/" + SERVED_ROOT.split("/hub/", 1)[1]
+    assert host != SERVED_ROOT
+    assert hf_repo_and_snapshot(host) == hf_repo_and_snapshot(SERVED_ROOT)
+
+
+# ------------------------------------------------------- reading the lock
+
+
+def test_the_lock_in_this_tree_names_the_served_model(tmp_path):
+    """K.2's correction, asserted against the file itself."""
+    lock = lock_tier_a(REPO / MODELS_LOCK_REL)
+    assert lock["error"] is None
+    assert lock["repo"] == SERVED_REPO
+    assert lock["snapshot"] == SERVED_SNAPSHOT
+    assert lock["files"] > 0
+
+
+def test_the_unserved_unit_model_is_still_recorded_under_its_own_label():
+    """Nothing was deleted and nothing was re-downloaded: the model
+    `deploy/tier-a-vllm.service` would load is still on this disk and still in
+    the lock. Only the label is corrected, because the label is what lied."""
+    unit = lock_tier_a(REPO / MODELS_LOCK_REL, label="tier-a-unit-not-served")
+    assert unit["error"] is None
+    assert unit["repo"] == PINNED_REPO
+    assert unit["snapshot"] == PINNED_SNAPSHOT
+    assert unit["files"] == 13
+
+
+def test_the_label_is_matched_exactly_not_as_a_prefix():
+    """`check-models.sh --label` matches prefixes, so `--label tier-a` selects
+    both blocks. This must not: folding them together would report a
+    disagreement that is really two manifests agreeing about two models."""
+    served = lock_tier_a(REPO / MODELS_LOCK_REL, label="tier-a")
+    unit = lock_tier_a(REPO / MODELS_LOCK_REL, label="tier-a-unit-not-served")
+    assert served["files"] + unit["files"] > served["files"]
+    assert served["repo"] != unit["repo"]
+    assert served["error"] is None
+
+
+def test_a_lock_with_no_tier_a_lines_says_so_rather_than_reporting_nothing(tmp_path):
+    empty = tmp_path / "models.lock"
+    empty.write_text("# header only\n")
+    lock = lock_tier_a(empty)
+    assert lock["files"] == 0
+    assert "no line in the lock carries label" in lock["error"]
+
+
+def test_a_lock_naming_two_snapshots_under_one_label_says_so(tmp_path):
+    mixed = tmp_path / "models.lock"
+    mixed.write_text(LOCK_AS_IT_WAS + "\t".join([
+        f"/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4"
+        f"/snapshots/{SERVED_SNAPSHOT}/config.json",
+        "-", "1", "req", "tier-a", "config.json", "-",
+    ]) + "\n")
+    lock = lock_tier_a(mixed)
+    assert len(lock["repos"]) == 2
+    assert "2 different snapshots" in lock["error"]
+    assert lock["repo"] is None   # never one of the two, picked at random
+
+
+# ------------------------------------------------------------- the verdict
+
+
+def test_the_verdict_agrees_when_repo_and_snapshot_match():
+    verdict = compare_lock_to_engine(
+        {"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT}, _engine(),
+    )
+    assert verdict["agrees"] is True
+
+
+def test_the_verdict_disagrees_on_the_divergence_that_was_live():
+    verdict = compare_lock_to_engine(
+        {"repo": PINNED_REPO, "snapshot": PINNED_SNAPSHOT}, _engine(),
+    )
+    assert verdict["agrees"] is False
+    assert PINNED_REPO in verdict["reason"]
+    assert SERVED_REPO in verdict["reason"]
+
+
+def test_same_repo_different_snapshot_is_a_disagreement():
+    """The fp8hybrid suffix is the whole difference between the snapshot the
+    conversion produced and the snapshot it was converted from, and both sit
+    in the same repo directory. A check on the repo alone would pass here."""
+    verdict = compare_lock_to_engine(
+        {"repo": SERVED_REPO, "snapshot": "7b719225242aacd3dbd3f9407468c2ee9a9d2594"},
+        _engine(),
+    )
+    assert verdict["agrees"] is False
+    assert "different snapshot" in verdict["reason"]
+
+
+@pytest.mark.parametrize("lock,engine,why", [
+    ({"repo": SERVED_REPO, "snapshot": SERVED_SNAPSHOT},
+     _engine(reachable=False, error="ConnectError: [Errno 111] Connection refused"),
+     "the engine did not answer"),
+    ({"repo": None, "snapshot": None, "error": "no line in the lock carries label 'tier-a'"},
+     _engine(),
+     "the lock could not be read"),
+])
+def test_unknown_is_a_value_and_never_equals_disagreement(lock, engine, why):
+    """Task 36 E.2's `?`, in boolean form. `None` can never be counted as
+    `False`, so "we did not ask" can never be read as "they disagree"."""
+    verdict = compare_lock_to_engine(lock, engine)
+    assert verdict["agrees"] is None
+    assert verdict["agrees"] is not False
+    assert why in verdict["reason"]
+
+
+def test_a_snapshot_the_engine_does_not_report_is_not_a_match():
+    """Two `None` snapshots are equally unknown, not equal."""
+    verdict = compare_lock_to_engine(
+        {"repo": "unsloth/Qwen3.8-27B-NVFP4", "snapshot": None},
+        _engine(root="unsloth/Qwen3.8-27B-NVFP4"),
+    )
+    assert verdict["agrees"] is False
+
+
+# ----------------------------------------------------------------- the rows
+
+
+def _rows(lock_path, engine):
+    return start_rows(
+        config=Config(tier_a_url="http://127.0.0.1:18300",
+                      tier_a_model="qwen3.8-flash-next"),
+        repo_root=REPO, lock_path=lock_path, version="test", pid=4242,
+        probe=lambda _url: engine,
+    )
+
+
+def test_no_warning_row_when_they_agree():
+    """The second half of "seen to fail": the check must also be seen to
+    PASS, or an assertion that never fires reads as a pass for ever."""
+    rows = _rows(REPO / MODELS_LOCK_REL, _engine())
+    assert [row["event"] for row in rows] == [BRAIN_STARTED_EVENT]
+    assert rows[0]["agrees"] is True
+
+
+def test_disagreement_fires_on_the_lock_as_it_was(tmp_path):
+    """SEEN TO FAIL. The bytes that were in the tree on 2026-09-13 morning,
+    against the engine that was running behind them."""
+    was = tmp_path / "models.lock"
+    was.write_text(LOCK_AS_IT_WAS)
+    rows = _rows(was, _engine())
+    assert [row["event"] for row in rows] == [
+        BRAIN_STARTED_EVENT, MODELS_LOCK_DISAGREE_EVENT,
+    ]
+    warning = rows[1]
+    assert warning["severity"] == "warning"
+    assert warning["lock_repo"] == PINNED_REPO
+    assert warning["engine_repo"] == SERVED_REPO
+    assert warning["engine_id"] == "qwen3.8-flash-next"
+    assert warning["engine_root"] == SERVED_ROOT
+
+
+def test_an_engine_that_does_not_answer_writes_a_row_not_a_silence():
+    """Never an absent row and never a guess. `deploy/brain.service`'s two
+    barriers wait on the TTS and STT engines and not on Tier A, so a start
+    with Tier A down is a real state of this box -- and it is the start most
+    worth having a row for."""
+    rows = _rows(REPO / MODELS_LOCK_REL,
+                 _engine(reachable=False, error="ConnectError: refused"))
+    assert [row["event"] for row in rows] == [BRAIN_STARTED_EVENT]
+    engine = rows[0]["engine"]
+    assert engine["reachable"] is False
+    assert engine["error"] == "ConnectError: refused"
+    assert engine["id"] is None and engine["snapshot"] is None
+    assert rows[0]["agrees"] is None
+
+
+def test_the_row_carries_what_the_brain_asked_for_beside_what_it_got():
+    """`BRAIN_TIER_A_MODEL` and the engine's `id` happen to be equal on this
+    box today. The row records both rather than assuming they always will
+    be -- the served name is a launch flag and the id is the engine's."""
+    rows = _rows(REPO / MODELS_LOCK_REL, _engine(model_id="something-else"))
+    engine = rows[0]["engine"]
+    assert engine["requested_model"] == "qwen3.8-flash-next"
+    assert engine["id"] == "something-else"
+
+
+def test_the_commit_is_recorded_and_cleanliness_is_never_implied():
+    """K.1's honesty clause. The unit runs `uv run brain` from the working
+    tree, so a dirty tree publishes files no commit describes.
+    `tree_verified` is false ALWAYS -- stated, not implied -- because nothing
+    inside the process can bind the bytes it imported to a commit."""
+    rows = _rows(REPO / MODELS_LOCK_REL, _engine())
+    started = rows[0]
+    assert started["tree_verified"] is False
+    # False ALWAYS, on both sides of the wire: the observation itself never
+    # promotes to a verification, whatever `git status` said.
+    assert tree_provenance(REPO)["tree_verified"] is False
+    assert started["pid"] == 4242
+    assert "rev-parse HEAD" in started["commit_source"]
+    assert "at start" in started["commit_source"]
+    if started["commit"] is not None:
+        assert len(started["commit"]) == 40
+        assert isinstance(started["tree_dirty"], bool)
+        assert started["tree_dirty_paths"] >= 0
+
+
+def _clean_repo(tmp_path) -> pathlib.Path:
+    """A throwaway checkout with nothing modified in it."""
+    import subprocess
+
+    root = tmp_path / "clean"
+    root.mkdir()
+    (root / "f.txt").write_text("x\n")
+    git = ["git", "-C", str(root), "-c", "user.email=t@t", "-c", "user.name=t"]
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "c"]):
+        done = subprocess.run(git + args, capture_output=True, text=True)
+        if done.returncode != 0:
+            pytest.skip(f"git unavailable: {done.stderr.strip()}")
+    return root
+
+
+def test_a_clean_tree_is_still_not_a_verified_tree(tmp_path):
+    """THE MUTANT THIS EXISTS FOR. `tree_verified` must be false even when
+    `git status` is empty, and the tree this repository is checked out in is
+    usually dirty -- so an assertion taken only against it would pass for a
+    brain that inferred verification from cleanliness, and would never fire.
+    (CLAUDE.md: a checker that reads what the writer never produces passes for
+    ever.) Asserted here against a tree that IS clean.
+
+    The reason it must still be false: `git status` is read after the import,
+    so a file written between import and this line reads clean and ran anyway.
+    Nothing inside the process closes that gap."""
+    root = _clean_repo(tmp_path)
+    tree = tree_provenance(root)
+    assert tree["dirty"] is False and tree["dirty_paths"] == 0
+    assert tree["tree_verified"] is False
+
+    rows = start_rows(
+        config=Config(tier_a_url="http://127.0.0.1:18300", tier_a_model="m"),
+        repo_root=root, lock_path=REPO / MODELS_LOCK_REL, version="t", pid=1,
+        probe=lambda _url: _engine(),
+    )
+    assert rows[0]["tree_dirty"] is False
+    assert rows[0]["tree_verified"] is False
+
+
+def test_tree_provenance_on_a_directory_that_is_not_a_repo(tmp_path):
+    """A brain run from an unpacked artefact rather than a checkout gets a row
+    that says the commit is unknown, not a row with no commit field."""
+    out = tree_provenance(tmp_path)
+    assert out["commit"] is None
+    assert out["tree_verified"] is False
+    assert out["error"]
+
+
+def test_engine_identity_on_a_dead_port_is_a_dict_not_an_exception():
+    """The one call that actually touches the network here. Port 1 is not
+    bound; the probe must come back as a value."""
+    out = engine_identity("http://127.0.0.1:1", timeout=1.0)
+    assert out["reachable"] is False
+    assert out["error"]
+    assert out["id"] is None
+    assert out["probe_ms"] is not None
+
+
+# ----------------------------------------------- the method, not just the rows
+#
+# `Brain.start()` is not called by any test in this tree -- every other test
+# constructs a `Brain` and reaches into it -- so `_record_start` would have
+# reached the robot having only ever been read. These two exercise the method
+# itself against a real store: the row landing, and the store refusing it.
+
+
+def _brain_with_store(tmp_path):
+    from brain.app import Brain
+    from brain.store import Store
+
+    brain = Brain(Config(prompts_root=str(REPO / "prompts"),
+                         tier_a_url="http://127.0.0.1:18300",
+                         tier_a_model="qwen3.8-flash-next"))
+    brain.store = Store.open(tmp_path / "throwaway.db")
+    return brain
+
+
+def test_record_start_lands_a_row_in_a_real_ledger(tmp_path, monkeypatch):
+    """`ledger.source` is CHECK-constrained, so an unknown value is an
+    IntegrityError at the insert. `gateway` is an existing value -- the one
+    `reseal_history` already uses for "this side of the process" -- and this
+    asserts the row survives the constraint and the FTS trigger over it,
+    rather than trusting that it would."""
+    import sqlite3
+
+    import brain.app as app_module
+
+    monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+    brain = _brain_with_store(tmp_path)
+    brain._record_start()
+    brain.store.close()
+
+    con = sqlite3.connect(f"file:{tmp_path / 'throwaway.db'}?mode=ro", uri=True)
+    rows = con.execute(
+        "select source, json_extract(json,'$.event'), json_extract(json,'$.agrees') "
+        "from ledger where json_extract(json,'$.event') = ?",
+        (BRAIN_STARTED_EVENT,),
+    ).fetchall()
+    assert rows == [("gateway", BRAIN_STARTED_EVENT, 1)]
+    # `agrees` reads back as 1/0, and an unknown as SQL NULL -- so
+    # `where agrees = 0` selects disagreements only and never the unknowns.
+    assert con.execute("select count(*) from ledger_fts").fetchone() == (1,)
+
+
+def test_a_store_that_refuses_the_row_does_not_stop_the_start(tmp_path, monkeypatch):
+    """The instrument never takes the robot down. Same rule as
+    `_record_reseed`: a missed reading beats a brain that will not start."""
+    import brain.app as app_module
+
+    monkeypatch.setattr(app_module, "engine_identity", lambda _url, **_kw: _engine())
+    brain = _brain_with_store(tmp_path)
+
+    def _explode(*_args, **_kwargs):
+        raise RuntimeError("the store is having a day")
+
+    monkeypatch.setattr(brain.store, "append", _explode)
+    brain._record_start()          # must not raise
+    brain.store.close()

@@ -1,0 +1,84 @@
+Task 36 Part K -- seen to fail, both ways.
+Host gx10-1, 2026-09-13T22:46:29Z. Every run below was gated on
+`pgrep -a pytest` being empty, verified empty before each.
+  PYTHONPATH=bench/36/partK MUTANT=<name> uv run --no-sync pytest tests/rules/test_brain_started_row.py -p mutants
+
+The mutation is applied to brain.app IN MEMORY, in pytest_configure (which runs
+before the test module is imported, so its own `from brain.app import ...` binds
+the mutant), and NEVER to the file. Task 36 E.2 found that mutating scratchpad
+copies made box-dependent tests silently skip; mutating the tree fixed that, but
+the brain's unit runs `uv run brain` from this working tree, so a mutated app.py
+on disk is one restart away from being published. This keeps E.2's property --
+real tree, real paths -- with no wrong bytes anywhere a restart could reach.
+
+ONE MUTANT SURVIVED THE FIRST PASS: row-verified-when-clean showed 22 passed,
+because this checkout is usually dirty, so 'tree_verified = not dirty' and
+'tree_verified = False' are the same value on this box. The assertion could
+never have fired. test_a_clean_tree_is_still_not_a_verified_tree builds a
+throwaway clean checkout and is what kills it.
+
+=== BASELINE, no mutant ===
+........................                                                 [100%]
+24 passed in 0.40s
+
+=== MUTANT: repo-only ===
+  FAILED tests/rules/test_brain_started_row.py::test_same_repo_different_snapshot_is_a_disagreement
+  FAILED tests/rules/test_brain_started_row.py::test_a_snapshot_the_engine_does_not_report_is_not_a_match
+  2 failed, 22 passed in 0.25s
+
+=== MUTANT: unknown-is-disagreement ===
+  FAILED tests/rules/test_brain_started_row.py::test_unknown_is_a_value_and_never_equals_disagreement[lock0-engine0-the engine did not answer]
+  FAILED tests/rules/test_brain_started_row.py::test_unknown_is_a_value_and_never_equals_disagreement[lock1-engine1-the lock could not be read]
+  FAILED tests/rules/test_brain_started_row.py::test_an_engine_that_does_not_answer_writes_a_row_not_a_silence
+  3 failed, 21 passed in 0.29s
+
+=== MUTANT: never-warn ===
+  FAILED tests/rules/test_brain_started_row.py::test_disagreement_fires_on_the_lock_as_it_was
+  1 failed, 23 passed in 0.23s
+
+=== MUTANT: always-warn ===
+  FAILED tests/rules/test_brain_started_row.py::test_no_warning_row_when_they_agree
+  FAILED tests/rules/test_brain_started_row.py::test_an_engine_that_does_not_answer_writes_a_row_not_a_silence
+  FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+  3 failed, 21 passed in 0.22s
+
+=== MUTANT: label-prefix ===
+  FAILED tests/rules/test_brain_started_row.py::test_the_lock_in_this_tree_names_the_served_model
+  FAILED tests/rules/test_brain_started_row.py::test_the_label_is_matched_exactly_not_as_a_prefix
+  FAILED tests/rules/test_brain_started_row.py::test_no_warning_row_when_they_agree
+  FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+  4 failed, 20 passed in 0.23s
+
+=== MUTANT: root-is-the-key ===
+  FAILED tests/rules/test_brain_started_row.py::test_hf_root_splits_into_repo_and_snapshot
+  FAILED tests/rules/test_brain_started_row.py::test_the_container_path_and_the_host_path_compare_equal
+  FAILED tests/rules/test_brain_started_row.py::test_the_lock_in_this_tree_names_the_served_model
+  FAILED tests/rules/test_brain_started_row.py::test_the_unserved_unit_model_is_still_recorded_under_its_own_label
+  FAILED tests/rules/test_brain_started_row.py::test_the_label_is_matched_exactly_not_as_a_prefix
+  FAILED tests/rules/test_brain_started_row.py::test_a_lock_naming_two_snapshots_under_one_label_says_so
+  FAILED tests/rules/test_brain_started_row.py::test_the_verdict_agrees_when_repo_and_snapshot_match
+  FAILED tests/rules/test_brain_started_row.py::test_the_verdict_disagrees_on_the_divergence_that_was_live
+  FAILED tests/rules/test_brain_started_row.py::test_same_repo_different_snapshot_is_a_disagreement
+  FAILED tests/rules/test_brain_started_row.py::test_no_warning_row_when_they_agree
+  FAILED tests/rules/test_brain_started_row.py::test_disagreement_fires_on_the_lock_as_it_was
+  FAILED tests/rules/test_brain_started_row.py::test_record_start_lands_a_row_in_a_real_ledger
+  12 failed, 12 passed in 0.26s
+
+=== MUTANT: tree-verified-true ===
+  FAILED tests/rules/test_brain_started_row.py::test_the_commit_is_recorded_and_cleanliness_is_never_implied
+  FAILED tests/rules/test_brain_started_row.py::test_a_clean_tree_is_still_not_a_verified_tree
+  FAILED tests/rules/test_brain_started_row.py::test_tree_provenance_on_a_directory_that_is_not_a_repo
+  3 failed, 21 passed in 0.23s
+
+=== MUTANT: row-verified-when-clean ===
+  FAILED tests/rules/test_brain_started_row.py::test_a_clean_tree_is_still_not_a_verified_tree
+  1 failed, 23 passed in 0.22s
+
+=== MUTANT: no-commit-source ===
+  FAILED tests/rules/test_brain_started_row.py::test_the_commit_is_recorded_and_cleanliness_is_never_implied
+  1 failed, 23 passed in 0.24s
+
+=== MUTANT: engine-always-answers ===
+  FAILED tests/rules/test_brain_started_row.py::test_engine_identity_on_a_dead_port_is_a_dict_not_an_exception
+  1 failed, 23 passed in 0.24s
+
