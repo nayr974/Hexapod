@@ -15,8 +15,13 @@ A to D (decided against a restart after A alone, because a window
 with the arrival fix live and the floors not is a window where the
 table keeps filling with banks). The first-day numbers come from the
 rows after 15:00Z, the day cut at tick_started rows into its unit
-instances (22:05Z enable, 07:13:14Z restart after the recorder with
-the 07:09 to 07:13 stop as a known gap, and this slice's restart).
+instances. gx10-1's query (08:22Z) found five, not the three I wrote:
+the unit's enable 22:05:20Z, restarts at 01:15:03Z (gist stage),
+03:35:48Z (Part C), 07:13:16Z (after the recorder), and this slice's
+to come; a manual tick at 22:02:23Z for gate (c) sits before the
+enable and is not the unit's. The stops bound them at 2 to 13 s except
+the recorder window, 07:09:07.915Z to 07:13:16.069Z, 248 s, a known
+stop to subtract from any camera-availability figure.
 For the close-out, the phase's size against the plan's 6k target,
 measured from the commit the phase opened on (a49f6e1, 2026-09-11
 22:40Z) to d2b9cd0 with `git diff --shortstat a49f6e1..HEAD -- <path>`:
