@@ -1153,8 +1153,10 @@ Passing, unmutated: **2 passed**. The `slow` marker is registered in
 
 Watched after Part G's restart and **not caused by it** — the pattern starts at
 20:52:21.067Z, before G landed. `SELECT ts FROM ledger WHERE
-event='person.enter' AND json_extract(json,'$.key')='anon:450ed9'` → **eight rows
-between 20:52:21.067Z and 21:20:18.185Z**, and `SELECT key, label,
+json_extract(json,'$.event')='person.enter' AND
+json_extract(json,'$.key')='anon:450ed9'` → **eight rows between 20:52:21.067Z
+and 21:20:18.185Z** (the first draft of this line wrote `WHERE event=…`;
+`ledger` has no `event` column — corrected from task 36 Part D), and `SELECT key, label,
 face_person_id, merged_into, last_seen FROM entities WHERE kind='person' AND
 (key LIKE '%450ed9%' OR face_person_id='450ed9')`:
 
