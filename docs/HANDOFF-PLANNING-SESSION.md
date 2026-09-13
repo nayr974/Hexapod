@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 01:05Z: the gist stage gets its two values; perception restarts tonight
+
+The deployed perception unit attached no gist stage because `gist.py`
+reads Tier B's URL and key from `brain.env`, which the unit does not
+read. Decision: `perception.env` carries exactly `BRAIN_TIER_B_URL` and
+its key (copied, mode 600, key length 64 in both, URL byte-identical),
+not the model name (`tier-b` is `gist.py`'s own default) and nothing
+else of the brain's; the cost recorded is one key to rotate in two
+files. The unit's next `tick_started` row names eight stages, not gate
+(a)'s seven; written down so a changed gate is not read as a regression.
+The unit's first 2 h 58 m: zero restarts, self-heal armed and
+untriggered, recorded as the first data point; then the roster collapse
+and the route counter land on the brain (one announced restart on a
+clean tree), the perception unit restarts for the gist, and the day-one
+window starts tonight on the configuration we keep. Planning commits
+are local until Ryan restores this box's credential (the credential
+manager's window toolkit crashes; the device-code login without the
+GUI, GitHub Desktop, or `wincred` with a token are the ways out).
+
 ## The Pi-side list (consolidated 2026-09-13 01:05Z), the inputs to Phase 5's thin body app
 
 Everything found since 2026-09-11 that only a change on the Pi can
