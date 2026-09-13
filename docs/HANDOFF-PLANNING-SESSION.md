@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 01:15Z: why does the camera keep failing? An investigation, read-only on the Pi
+
+Ryan: "why does the camera keep failing? the camera didn't fail
+previously", and the baseline: "days or weeks without issue,
+essentially no issue. A change since then is an updated version of the
+robot SDK." Three deaths are known (2026-09-07 morning; 2026-09-11 about
+08:00Z to 23:02Z; 2026-09-12 between 12:06Z and 18:30Z) and none
+coincides with perception pulling frames (the first predates it, the
+second began hours before the first pull, the third fell while the tick
+was stopped). A separate agent on gx10-1, read-only over ssh to the Pi:
+kernel and daemon journals and thermal and throttling history at each
+death time with the 00:34Z self-inflicted fault as the control; what
+changed in the Pi app at the 09-06 redeploy; and first, on Ryan's lead,
+the Reachy Mini SDK and daemon versions before and after, whether the
+new daemon opens or reclaims the camera or the encoder (the hypothesis:
+the updated daemon or its libcamera stack takes the sensor from the
+app's GStreamer graph, which then reports running with no frames), and
+libcamera and v4l2 changes that came with it. Options if supported are
+Ryan's: pin the SDK back, or have Phase 5's app reclaim the camera. The
+perception unit's self-heal covers the symptom meanwhile.
+
 ## 2026-09-13 01:05Z: the gist stage gets its two values; perception restarts tonight
 
 The deployed perception unit attached no gist stage because `gist.py`
