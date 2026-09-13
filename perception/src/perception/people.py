@@ -1023,7 +1023,28 @@ class PersonsStage:
         #    `arrival:<name>` the room model decided (rules 7). Delivery is
         #    Part B.3's; this is the decision and the mark, which must happen
         #    together or the "once" in "one wake per person" is not once.
-        for wake in self.ledger.due_wakes(now):
+        #    TASK 35 PART G.2: THE BINDING IS READ HERE, AND HERE IS WHY IT IS
+        #    HERE. `unknown:<pid>:dwell` fired for `450ed9` -- Ryan's canonical
+        #    bank, on the row keyed `id:Ryan` -- eighteen seconds after he was
+        #    named (results 35, W.4), and it would fire again on every re-mint,
+        #    not only after a restart: three pids resolved to Ryan in the four
+        #    hours before that window. This object ran `tracker.update` at
+        #    step 1 and `_merge_resolved_pids` at step 2b, both above, and
+        #    nothing writes a track's `pid`, `label` or `status` between there
+        #    and here -- so this set is THIS tick's binding and cannot go
+        #    stale inside it. The gallery's `pid_for` (60 s old, canonical pids
+        #    only) and the `entities` row (written a stage later) both can; see
+        #    `AnonLedger.due_wakes` for the three-way comparison.
+        #
+        #    `live()` rather than `detected()`, and the same set
+        #    `_merge_resolved_pids` walks, so the two identity-side rules in
+        #    this tick read one roster: a labelled person coasting on their
+        #    TTL for a frame is still a labelled person.
+        labelled_pids = {
+            track.pid for track in self.tracker.live()
+            if track.pid and track.label and track.status == STATUS_KNOWN
+        }
+        for wake in self.ledger.due_wakes(now, labelled_pids=labelled_pids):
             self.pending_wakes.append(self._wake_row(wake))
             self.ledger.mark_wake_fired(wake.pid, now)
         if self.people.wakes:

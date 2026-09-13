@@ -793,3 +793,125 @@ All three object answers came back with **`ambiguous: true`** and `n_matches`
 the person table was doing before tonight's repair — many rows for one thing —
 and a `[LOOK:shelf]` that now resolves resolves to the most salient of
 twenty-three. Not Part H's; a later slice's.
+
+---
+
+## Part G: the robot stops asking Ryan who he is
+
+Ryan's word on the other half of this part, relayed 2026-09-13 about 21:10Z:
+*"I don't really care if a restart breaks it, that's an exceptional
+circumstance."* **G.1 — seeding `identity_last_seen` at load — is dropped**, and
+task 33's gate (c) is relaxed with it. The gallery half of G.1 had been started
+when that word arrived and was **reverted cleanly**; nothing of it remains in
+the tree, and no convenience version of it is claimed here. The *"`away_s` null
+is never an arrival"* clause is **not implemented**: `people.py:746` still
+writes `"away_s": None if last is None else …`. Recorded as untested and
+unbuilt rather than quietly dropped.
+
+**G.2 stays, because it is not a restart bug.** A restart is an exceptional
+circumstance; a re-mint is an ordinary Tuesday.
+
+### G.1 The measurement that made G.2 the whole part
+
+Correlating each dwell wake against the last `person.identity_resolved` for the
+same pid before it:
+
+    SELECT w.ts, json_extract(w.json,'$.kind'),
+      (SELECT max(r.ts) FROM ledger r WHERE r.source='perception'
+        AND json_extract(r.json,'$.event')='person.identity_resolved'
+        AND json_extract(r.json,'$.pid')=json_extract(w.json,'$.pid')
+        AND r.ts < w.ts) AS named_before
+    FROM ledger w WHERE w.source='perception'
+      AND json_extract(w.json,'$.event')='wake'
+      AND json_extract(w.json,'$.kind') LIKE 'unknown:%:dwell'
+      AND w.ts >= '2026-09-13' ORDER BY w.ts;
+
+**Six of today's eighteen dwell wakes fired for a pid that had already been
+resolved to a name**, each about eighteen seconds after the resolve:
+
+    450ed9  00:09:26  (named 00:09:09)     7e02e9  16:45:24  (16:45:06)
+    450ed9  02:30:45  (02:30:27)           7e02e9  20:20:11  (20:19:53)
+    d7c99f  05:26:12  (05:25:54)           450ed9  20:52:40  (20:52:22)
+
+and the only identity in the day's resolutions is `Ryan`. **With Part F's
+transport the robot would have asked Ryan who he is six times today**, not once
+after a restart. The re-mint spread behind it:
+`450ed9` 24, `7e02e9` 16, `d7c99f` 1, `bc079e` 1, `016727` 1.
+
+### G.2 The gate, and why the caller is the only honest source
+
+`AnonLedger.due_wakes(now, *, labelled_pids=())` skips a token in
+`labelled_pids`, counts it in the new `wakes_withheld_labelled`, and
+**deliberately does not set `wake_fired`** — the pid is not owed an unknown
+greeting that has been used up, it is owed none at all; if the label is later
+withdrawn the dwell rule applies again from the same visit, which is the
+conservative answer. `PersonsStage.update_stage` builds the set from
+`{track.pid for track in self.tracker.live() if track.pid and track.label and
+track.status == STATUS_KNOWN}`.
+
+Three places know a pid belongs to a name and two are stale by construction:
+
+* `Gallery.pid_for(label)` is the **store's** answer (`entities.face_person_id`),
+  loaded once and refreshed on the 60 s consolidate pass. It names the
+  **canonical** pid — precisely what a re-mint is not — so it would have caught
+  the restart row and **missed every drift**.
+* the `entities` row is written by `RoomStage` in the **publish** stage, one
+  stage after `update`. Inside the tick the wake is decided, it is last tick's
+  answer at best.
+* the **caller** ran `tracker.update` at step 1 and `_merge_resolved_pids` at
+  step 2b of this same tick, and nothing writes a track's `pid`, `label` or
+  `status` between there and the wake at step 4. It cannot go stale inside a
+  tick — it **is** this tick. Its domain is right too: `_live_tokens` is rebuilt
+  every `assign_tick` from this tick's observations, so there is no pid
+  `due_wakes` can be asked about that the caller cannot answer for.
+
+### G.3 Seen to fail, twice, in both directions
+
+`tests/rules/test_perception_named_dwell_wake.py`, 5 tests, offline.
+
+* **gate disabled** (`if False and token in labelled`): **4 failed, 1 passed** —
+  `AssertionError: the robot would ask Ryan who he is: ['unknown:5637e2:dwell']`.
+  The one that passes is the unnamed control, which must pass either way.
+* **gate blanket** (`if True`): **3 failed, including the control** —
+  `assert [] == ['unknown:5858a5:dwell']`.
+
+So neither a dead gate nor an over-eager one can pass this file, which is the
+point of the second run and the reason the control exists. The stage-level tests
+carry a guard on the guard (`assert dwell_s >= ANON_WAKE_DWELL_S`, status and
+label asserted off the real vote) so they cannot pass on a wake that was never
+due. 298 passed, 1 skipped across the fifteen perception test files.
+
+### G.4 `wake_fired` is persisted and restored — and this restart re-armed one anyway
+
+It **is** persisted per pid in `state.perception.persons` and restored by
+`LedgerStore._person_from` (`persons_store.py:460`), so a restart does not
+re-arm the room in general. But the window's `tick_started` records
+`persons_store.load.wake_fired: 0` of 1 restored, with
+`persons_without_state: 1`. From the pre-repair archive, the fifteen pids in the
+state list do **not** include `450ed9` — Ryan's live pid at the stop was
+`f1d0c1` — and the repair made `450ed9` canonical. `450ed9` had a bank in
+`face_prototypes` and no entry in the state list, so the loader took its
+documented conservative branch and re-armed the dwell wake.
+
+**The general rule, recorded and not fixed: any pid whose bank is in
+`face_prototypes` while its pid is absent from `state.perception.persons` comes
+back re-armed — which is exactly what a merge or a repair that changes the
+canonical pid produces.** G.2's gate covers the case that matters (the pid is
+labelled) regardless of `wake_fired`, so this is masked rather than closed.
+Watch `persons_without_state` on the next start.
+
+### G.5 Two things in the brief that were wrong
+
+1. **G.1's premise about where the last-seen lives.** The persisted anonymous
+   ledger carries last-seen **per pid** and never learns a name (rules 5:
+   perception proposes the face and never names it), so it cannot seed
+   `identity_last_seen`. The per-identity last-seen that does exist is
+   `entities.last_seen` on the `id:<name>` row, written by `room.py:806` on
+   every publish — and `gallery.load_gallery` already queries exactly those rows
+   and discards the column. Whoever picks G.1 up needs about fifteen lines, no
+   new query and no new persisted field.
+2. **The threshold named in G.1.** The brief says an arrival needs an absence
+   past `IDENTITY_LINGER_S` (600 s). The carried rule (rules 7,
+   `people.py:155`) is `REGREET_AFTER_SECONDS` **300**; `IDENTITY_LINGER_S` is
+   the tri-state horizon. Moot now that G.1 is dropped, but it would have been
+   a silent rule change.

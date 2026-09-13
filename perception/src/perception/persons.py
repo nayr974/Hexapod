@@ -532,6 +532,11 @@ class AnonLedger:
         #: must not learn what a crop is. `people.PersonsStage` drains it.
         self._expired: list[str] = []
         self.expirations = 0
+        #: TASK 35 PART G.2: dwell wakes refused because the pid was bound to
+        #: a labelled person on the tick they came due. Counted rather than
+        #: silently dropped, so the tick report can say the gate is doing
+        #: something (`describe()`); nothing reads it as a gate.
+        self.wakes_withheld_labelled = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -877,20 +882,88 @@ class AnonLedger:
         (`people.PeopleModel.unknowns`)."""
         return len(self._live_tokens)
 
-    def due_wakes(self, now: float) -> list[Wake]:
+    def due_wakes(self, now: float, *,
+                  labelled_pids: Iterable[str] = ()) -> list[Wake]:
         """rules 5, "One wake per person": `dwell_s >= 20 s` and not
         `wake_fired`, **from live tokens only** -- a person who has left does
         not get greeted on their way out. An un-minted cluster cannot fire:
         it has no pid to be "once per" yet, which is the mint rule's purpose.
+
+        TASK 35 PART G.2: AND THE PID MUST NOT BE BOUND TO A LABELLED PERSON.
+
+        THE ROW THAT FOUND IT (results 35, "The restart window", W.4). At
+        20:52:22.053Z perception named Ryan on the row keyed `id:Ryan`, and
+        eighteen seconds later it wrote
+
+            {"event":"wake","kind":"unknown:450ed9:dwell",
+             "pid":"450ed9","dwell_s":20.099}
+
+        for `450ed9` -- Ryan's own canonical bank, the `face_person_id` on that
+        very row. The text `unknown:<pid>:dwell` renders into begins "Someone
+        whose face you have not registered has been in the room"
+        (`brain/src/brain/mind_loop/presence.py`, `DWELL_PREFIX`), so with
+        Part F's transport the robot greets Ryan by name and then asks him who
+        he is, twenty seconds later.
+
+        THIS IS NOT A RESTART BUG AND THAT IS THE POINT. A restart is an
+        exceptional circumstance; a RE-MINT is an ordinary Tuesday. Ryan's
+        `face_id` drifts under him while he sits still -- three pids resolved
+        to him in the four hours before that window (`SELECT
+        json_extract(json,'$.pid'), count(*) FROM ledger WHERE
+        json_extract(json,'$.event')='person.identity_resolved' GROUP BY 1`,
+        results 35 Part C) -- and every drift mints a pid whose `wake_fired` is
+        False and whose dwell clock starts at zero. Twenty seconds later the
+        robot asks the man it just greeted by name who he is. Part C.1's merge
+        retires the re-mint but cannot un-ask the question, because the merge
+        and the wake are decided on the same tick.
+
+        WHERE THE BINDING COMES FROM: THE CALLER, AND ONLY THE CALLER. Three
+        places know that a pid belongs to a name and two of them are stale by
+        construction:
+
+          * `gallery.Gallery.pid_for(label)` is the STORE's answer
+            (`entities.face_person_id`), loaded once in `FaceStage.__init__`
+            and refreshed only on the 60 s consolidate pass. It names the
+            CANONICAL pid, which is precisely the pid a re-mint is not -- so it
+            would have caught the restart row and missed every drift.
+          * the `entities` row is written by `room.RoomStage` in the tick's
+            PUBLISH stage, one stage AFTER `update`, and only when its
+            signature changed. Within the tick the wake is decided it is last
+            tick's answer at best.
+          * `people.PersonsStage.update_stage` holds the `TrackManager`, ran
+            `tracker.update(now, ...)` at step 1 of THIS tick, re-pointed
+            `track.pid` to the canonical pid at step 2b
+            (`_merge_resolved_pids`), and calls this at step 4. Nothing writes
+            a track's `pid`, `label` or `status` in between, so the caller's
+            reading cannot go stale inside a tick -- it IS this tick.
+
+        The caller's domain is also exactly right: `_live_tokens` is rebuilt
+        every `assign_tick` from this tick's observations, and every
+        observation is keyed by a live track. So there is no pid this can be
+        asked about that the caller cannot answer for.
+
+        `labelled_pids` defaults empty so a direct unit call behaves as before;
+        the deployed caller always passes it.
         """
+        labelled = {str(pid) for pid in labelled_pids if pid}
         out: list[Wake] = []
         for token in sorted(self._live_tokens):
             person = self.persons.get(token)
             if person is None or person.wake_fired:
                 continue
             dwell = person.dwell_s(now)
-            if dwell >= ANON_WAKE_DWELL_S:
-                out.append(Wake(pid=person.pid, dwell_s=dwell, at=now))
+            if dwell < ANON_WAKE_DWELL_S:
+                continue
+            if token in labelled:
+                # NOT marked `wake_fired`: this pid is not owed an unknown
+                # greeting that has been "used up", it is owed none at all.
+                # If the label is later withdrawn -- the vote loses the track,
+                # the person turns out to be somebody else -- the dwell rule
+                # applies again from the same visit, which is the honest
+                # answer and the conservative one.
+                self.wakes_withheld_labelled += 1
+                continue
+            out.append(Wake(pid=person.pid, dwell_s=dwell, at=now))
         return out
 
     def mark_wake_fired(self, pid: str, now: float) -> None:
@@ -957,6 +1030,9 @@ class AnonLedger:
             # Task 35 Part D: rows the 14-day sweep dropped, which is also the
             # number of crop directories it asked to have deleted.
             "expirations": self.expirations,
+            # Task 35 Part G.2: unknown-dwell wakes refused because the pid was
+            # bound to a labelled person on the tick they came due.
+            "wakes_withheld_labelled": self.wakes_withheld_labelled,
         }
 
 
