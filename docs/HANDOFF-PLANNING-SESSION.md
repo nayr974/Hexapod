@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 05:20Z: Ryan's two-person test; the diarizer was right and our reduce rule discarded it
+
+Ryan had a second person speak; he saw both voices as speaker_1 and no
+name match. The rows: her turn (4874, 05:17:03Z) carried speaker_2 with
+27 words against speaker_1's 3, a 0.9 majority in the same utterance
+and the same epoch (dfa06817, stable across eight turns), so the
+diarizer distinguished them and the numbering did not restart; her
+`turns.speaker` is NULL because the reduce rule treated any multi-voice
+turn as a split and a split binds nobody, which discarded a 90/10
+majority. Ryan's own turns bound cleanly to speaker_1. The per-commit
+restart hypothesis is excluded; the session-positional claim stands; a
+new socket still renumbers. Threshold set: bind the majority speaker at
+0.75 or more of the words and at least 5 words, below either bar bind
+nobody, the split recorded alongside either way; her turn then reads as
+an unidentified second voice within the epoch until a face is enrolled
+for her, since the voice id is per socket and only the face is durable.
+Lands with the next natural restart.
+
 ## State at rest, 2026-09-13 04:00Z (supersedes the 2026-09-12 22:40Z section)
 
 Both workers stood down, trees clean, origin at bff969a plus this
