@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 06:05Z: the per-turn key is live
+
+gx10-1 landed task 34's redesign at 6453cb6 and restarted the brain at
+06:00:35Z on a clean tree (PID 3559007, schema 14 after migration
+0014; the restart record was in chat at the time of writing and is
+being appended to results 34). What landed, from the file: the binding
+key is `<speaker_epoch>:<turn_seq>:<speaker_N>`, minted before the
+bind so the key, `seq_floor`, `turns.turn_seq` and the user_message
+frame carry one integer (an off-by-one in the standing rows went with
+it); migration 0014 clears the name on every row whose key is not
+three fields, by shape, idempotent, a no-op on the live store because
+the two rows were cleared by hand at 05:24Z; the reduce rule binds the
+only speaker at any length when the turn is not split and binds the
+majority of a split turn at 0.75 or more of the words and at least 5,
+otherwise nobody, the split recorded either way. The rows behind the
+scoping: 174 of 328 single-speaker turns since 23:00Z are under five
+words (53.0%); over the 19 contested turns on the robot the rule binds
+9, refuses 6 by share, 4 by both or tie, and none by the count alone,
+so the count bar is tested synthetically (4 against 1 clears the share
+and fails the count; 6 against 4 the reverse). The replay of Part C's
+single row showed the fault was bidirectional: the second speaker's
+name overwrote the row and Ryan's own turn rendered as the other
+person. Two trades recorded: the binding-disagreement check now reads
+only this turn's row, so an earlier binding on the socket can no
+longer veto an extraction; and one test hung for eight and a half
+minutes on a relabel that correctly never came, killed by PID, written
+up as the "passes a shallow check, hangs in the real path" shape.
+gx10-1 also withdrew its 38389-38391 citation: those are ledger ids,
+and D.1's wordless seat competes as their explanation. Next for
+gx10-1: task 33 E.1's measurement debt, then the first-day numbers
+after 15:00Z. The live evidence for the key is Ryan's next voice turn
+with one face in view, read from the rows when it comes.
+
 ## 2026-09-13 05:45Z: the gap hypothesis refuted; the third fault is the audio inside a commit
 
 gx10-2 (cec6ba8) ran the gap as a grid rather than a line: gaps of 0,
