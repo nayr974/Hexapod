@@ -1,4 +1,4 @@
-# DRAFT, not issued: Task 36, the thin body app, slice 1 (Phase 5)
+# DRAFT, not issued: Task 37, the thin body app, slice 1 (Phase 5)
 
 Drafted 2026-09-13 08:40Z while task 35 runs; issued only when Phase 4
 closes (task 35 recorded, the close-out entry written). Anything here
@@ -84,7 +84,7 @@ back from every slice.
    console click, which the results say). What the shell does in this
    slice: comes up with no brain and stays up (6.6's measured fault:
    the old app exits two minutes after start when the gateway is
-   unreachable); connects to `/robot` with the token, verify the brain identity,
+   unreachable); connects to `/robot` with the token, verifies the brain identity,
    reconnects with exponential backoff (250 ms to 5 s); sends `status`
    every 5 s and on change; logs to the journal under its own
    identifier so `journalctl -u` and `_COMM` find it (list item 8);
@@ -119,5 +119,5 @@ only with the way back written first and Ryan's standing word
 (2026-09-12 22:10Z) for the app switch; every Pi step announced; the
 old app restored at the end of the slice unless Ryan says otherwise;
 the brain restarted by its unit only, once per landing, on a clean
-tree; no file over 5 MB under `bench/36/`; results
-`docs/results/36-thin-body-app-slice-1.md`.
+tree; no file over 5 MB under `bench/37/`; results
+`docs/results/37-thin-body-app-slice-1.md`.

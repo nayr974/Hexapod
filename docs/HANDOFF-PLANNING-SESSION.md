@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:50Z: task 35 done; the gist pushes speech below real time; task 36 is the close-out slice
+
+Task 33 A.3 is six of six (777b762): nine runs on bench19-speak
+21:39Z to 21:44Z; the first chunk is untouched (p50 586.4 ms against
+the 579 ms remote-idle baseline) and the stream crosses below real
+time when a gist call sits six seconds or more inside it (RTF p50
+0.963 on three runs against 1.238 on five, the five agreeing to nine
+ten-thousandths), because the gist's Tier B and the TTS share gx10-2;
+stated as an inference from two ports on one host. Three runs would
+have said the opposite (fast, slow, fast with the slow one gist-free);
+the slow one had a live reachy turn inside its window (Ryan spoke to
+the robot mid-bench; nothing of the bench reached him), excluded by
+hand, and the instrument's quiet gate checks only at a run's start:
+both are task 36 items. That turn bound a speaker (speaker_bound
+21:40:24.827Z), the composite key's first unprompted live binding.
+Results 35 at b8c59c1 adds Part F proven live: four person.enter rows
+consumed, refused by name, nothing spoke. Task 35 Parts A to H are
+landed; the two live judgements (the greeting on Ryan's return, no
+dwell wake after a named re-mint) are read from the rows when they
+come. Task 36 (docs/tasks/36-phase-4-close-out.md) is the Phase 4
+close-out slice: A the brain's shutdown path; B the gist yields to
+speech and leaves a ledger row; C one row per object; D the write path
+honours tombstones and state moves with the bank; E the instrument's
+gate through the run; F the match threshold measured, not tuned; G the
+untested-rules list, the gates table, the size against the target,
+with the plan's section 9 rows and the design summary's entry
+planning's to write from results 36. The Phase 5 draft is renumbered
+task 37 (docs/tasks/drafts/37-thin-body-app-slice-1.md), still not
+issued.
+
 ## 2026-09-13 22:30Z: the brain restarted (9cdb3c9); the wake transport is live; the brain has no shutdown path
 
 Everything pushed at 42b5924 then 9cdb3c9 (nine commits: E, F, G, H,

@@ -1,0 +1,160 @@
+# Task 36: the Phase 4 close-out slice
+
+For `gx10-1`, after task 35 (results 35, landed 2026-09-13 through
+b8c59c1). Ryan's word on 2026-09-13 08:15Z: "can we start task 35 now
+and continue through phase 4?" Task 35 landed the arrival wake's three
+fixes, the floors, one bank per person, the mint crops, the replay
+gate and the wake transport, and perception's wakes reach speech for
+the first time. What remains of Phase 4 is the list the day produced,
+each item with its measurement already in a results file, plus the
+close-out itself. The two live judgements (the greeting by name on
+Ryan's return; no dwell wake after a named re-mint) are not this
+task's to stage; they are read from the rows when they happen and go
+in results 36 whichever way they fall.
+
+## Part A: the brain has no shutdown path
+
+Results 35, "The brain does not stop cleanly": the 21:34:19Z stop was
+the first stop of the brain by its unit in its life; SIGTERM was
+ignored for the 30 s default, SIGKILL took `uv`, `brain` and a
+`python3` child, and the unit ended `failed`. Every restart-as-publish
+so far has ended in a kill; nothing was lost because SQLite is
+crash-safe, and that is luck, not design.
+
+1. Read what holds the event loop past SIGTERM (the body websocket to
+   the Pi, the voice gateway's sockets, the store's writer, the mind
+   loop's scheduler, a thread without a daemon flag), with the lines.
+2. A shutdown path: SIGTERM closes the sockets with their close
+   frames, flushes the store, stops the scheduler, and exits within a
+   bound that is a decision (say the number and why; 5 s is the
+   starting proposal); `TimeoutStopSec` in `deploy/brain.service` set
+   to that decision with the reason beside it; `KillMode` stated.
+3. Tests: a stop by the unit twice in a row ends `inactive` both
+   times within the bound, the store opens clean, the Pi's socket
+   sees a close frame (read from the gateway's own log, not the Pi).
+   The stop is announced; it is a publish.
+
+## Part B: the gist yields to speech, and leaves a row
+
+Results 33 A.3.6: nine runs on `bench19-speak`; the first chunk is
+untouched (p50 586.4 ms against the 579 ms `remote-idle` baseline);
+the stream crosses below real time when a gist call sits six seconds
+or more inside it (RTF p50 0.963 against 1.238), because the gist's
+Tier B and the TTS share gx10-2. Results 33 A.3 also found the gist
+writes no ledger row at all (869 calls in the day, readable only from
+`perception.log`).
+
+1. No gist call starts while a run is speaking or queued on the
+   session (the store's speech outcome rows already say which); the
+   cadence slot is skipped and the skip recorded; a gist already in
+   flight is not cancelled (the cost is at most one call).
+2. One ledger row per gist call (ok or not, call_ms, tokens, the
+   skip reason when skipped), so the cadence and its cost are readable
+   from the store; the console's camera health line shows the last
+   gist and the last skip.
+3. Measured again with task 19 Part B's instrument on `bench19-speak`
+   behind the quiet gate: three clean runs with a gist slot falling
+   inside each, RTF back to the no-overlap figure, the skips in the
+   rows. The contention itself stays an inference until gx10-2 reads
+   it (optional: one read of gx10-2's GPU during a gist call while TTS
+   streams).
+
+## Part C: one row per object
+
+Results 35, "The route answers today": `object_bearing` answers
+`found: true` with `ambiguous: true` and 23 shelf instances, 14
+bottles, 12 armchairs; 623 object rows across 26 labels. The object
+table is doing what the person table did before task 35: many rows
+for one thing, and a look resolves to the most salient of twenty-three.
+
+1. Objects associate across ticks the way people do (rules 1 and 4:
+   admission at 0.35 after the persistence ramp, the association
+   phases, forgetting), so a shelf seen at the same bearing and size
+   across minutes is one row, updated; a new row needs a new bearing
+   beyond the tolerance or a new class. Say the tolerance and why.
+2. The route answers unambiguous when one instance fits; the render
+   collapses to one line per instance, not per class alone.
+3. A one-time consolidation of the existing rows, archive first, with
+   counts before and after; tests on task 31's object fixture and on
+   the one-person recording (objects in frame).
+
+## Part D: the write path honours the tombstone; state moves with the bank
+
+Results 35 W.8: eight `person.enter` rows for `anon:450ed9` after the
+repair against an `entities` row whose `merged_into` is `id:Ryan`; the
+tombstone is visible to the reader and not to the writer, so "one row
+per person, kept" holds on the read side only. Results 35 G.4: a pid
+whose bank is in `face_prototypes` while its pid is absent from
+`state.perception.persons` comes back with its dwell wake re-armed,
+which is what a merge or a repair that changes the canonical pid
+produces (task 35 C.4, placed for this slice).
+
+1. Every write to a person row resolves `merged_into` first and writes
+   the canonical row; a write that would have touched a retired row is
+   counted on the tick summary.
+2. A merge or repair moves the pid's state entry (`wake_fired`,
+   last-seen, dwell) with the bank. Tests on the repair fixture (the
+   450ed9 case) and on a consolidate merge of two anonymous pids; one
+   dwell wake per person across the merge.
+
+## Part E: the instrument's quiet gate, through the run
+
+Results 33 A.3.6, run 8: a live `reachy` turn arrived mid-run (three
+runs, `speaker_bound` at 21:40:24.827Z among them) and the measurement
+read as the effect under study; the quiet gate is checked at a run's
+start and not during it. The instrument marks a run contaminated in
+its own row when a live turn's rows fall inside its window, and the
+summary excludes it by rule rather than by hand.
+
+## Part F: the match threshold, measured
+
+Results 35 C.4 and the repair: two of the four pids that resolved to
+Ryan matched his bank at best cosines 0.499 and 0.468, below the 0.6
+absorb bar; `ANON_THETA` 0.48 was never tuned (rules 15 item 13). Not
+a tuning: the measurement that a tuning would need. From the rows since
+the repair (every identity resolution carries its best cosine, or is
+made to), the distribution of best cosine at resolution for Ryan, for
+the phantoms that were retired, and for any other person, with the
+crops from task 35 Part D beside the low ones. The number is decided
+from that by the planning session; the results say what the
+distribution supports.
+
+## Part G: the close-out
+
+1. The untested-rules list, in results 36, one line each with where
+   each would be exercised: the voice socket's STT reconnect backoff
+   (task 34 D.3, unexercised through a five-hour outage because the
+   Pi was absent, not flapping), Part A.3's arrival greeting until
+   Ryan's return, G's seen-to-work until a re-mint, and any rule the
+   slices marked "never fires on this slice".
+2. The phase's gates, a table: each gate from REWRITE-PLAN.md section
+   7, where it is recorded, and its state (met, met with a stated
+   caveat, relaxed by Ryan's word with the quote, open). Tick p50
+   (results 33 A.3, 34.9 ms on healthy windows); presence and wake on
+   recorded sequences (results 35 Part E); gaze against the Pi's loop
+   (results 34 B.2, judged good, the proposal's numbers); task 33 gate
+   (c) relaxed 2026-09-13 21:20Z.
+3. The size against the target, from `git diff --shortstat a49f6e1..HEAD
+   -- perception/ brain/ tests/` (the handoff's 08:20Z figures as the
+   baseline), with one sentence per package on what the target did not
+   count.
+4. The planning session writes the REWRITE-PLAN.md section 9 rows and
+   the DESIGN-SUMMARY.md entry from results 36; they are not this
+   task's.
+
+## Out of scope
+
+The Pi-side list (Phase 5; fourteen items in the handoff), head pose
+and the fixed-picture rule, the pushed gaze frame, behaviour rules
+(deferred by Ryan), any change to the speaker key.
+
+## Rules
+
+Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
+publish, announced, on a clean tree, the step line naming the commit:
+the perception unit once for Parts B, C and D together, the brain once
+for Parts A and B together (Part A's stop is itself the test). Archive
+before any write to the object or person tables. A count carries its
+query; a check is seen to fail; a tool under an overlay names the
+overlay; a rule that cannot be exercised is listed as untested.
+Results `docs/results/36-phase-4-close-out.md`, raw under `bench/36/`.
