@@ -599,6 +599,76 @@ class PerceptionTick:
         if (self._clock() - self.counters.started_mono) >= self._summary_every_s:
             self.write_summary()
 
+    def stage_counters(self) -> dict[str, dict[str, Any]]:
+        """Every stage's counters, by the path they live at. TASK 36 PART I.
+
+        **THIS EXISTS BECAUSE THE SAME THING WENT WRONG THREE TIMES.** A stage
+        counts something, publishes it in its own `describe()`, and nobody can
+        read it live:
+
+          * task 35 Part G added `wakes_withheld_labelled` to say the dwell-wake
+            gate had bitten. `describe()` is called at `tick.py`'s `_replay`
+            and nowhere else, so it reached the **replay report only** --
+            `SELECT COUNT(*) FROM ledger WHERE json LIKE
+            '%wakes_withheld_labelled%'` was 0 the night it landed.
+          * task 36 Part D went looking for somewhere to put the count of writes
+            redirected off a retired row, read `StageRing.summary` (p50, p95,
+            max, mean, n -- and nothing else), and had to publish a row of its
+            own instead.
+          * task 36 Part H's linger counts would have been the third.
+
+        `tick_summary` is the row a reader already has, once a minute, for the
+        life of the unit. The timings have always been on it; the counters had
+        nowhere to be. Now they are the sibling of `stages`.
+
+        **The shape is a walk, not a list of names.** A stage's `describe()` is
+        its own business and gets rearranged; hard-coding paths here would rot
+        silently, which is the failure this method exists to end. So: walk each
+        stage's `describe()`, and collect every dict called `counters`, keyed by
+        the path it was found at -- `room`, `persons.tracker`, `objects`, and so
+        on. A stage with no `describe()`, or none with counters in it, simply
+        contributes nothing.
+
+        The one thing a stage must do to be visible here is put its counters
+        **in a dict called `counters`**. That is the whole contract, and it is
+        worth saying in a docstring because `AnonLedger.describe()` currently
+        does not -- its `expirations` and `wakes_withheld_labelled` sit at the
+        top level beside its thresholds, so they are not collected. Moving them
+        under `counters` is a one-line change in `persons.py` and makes them
+        visible with no change here.
+        """
+        out: dict[str, dict[str, Any]] = {}
+
+        def walk(node: Any, path: str, depth: int) -> None:
+            # A bound on the walk, because `describe()` is arbitrary nesting
+            # written by whoever wrote the stage; four levels reaches
+            # `persons.ledger.counters` with room to spare.
+            if depth > 4 or not isinstance(node, dict):
+                return
+            for name, value in node.items():
+                if name == "counters" and isinstance(value, dict):
+                    # Only the scalars: a counter is a number, and a nested
+                    # dict under `counters` is somebody's structured record,
+                    # not something to sum or graph.
+                    scalars = {k: v for k, v in value.items()
+                               if isinstance(v, (int, float)) and not isinstance(v, bool)}
+                    if scalars:
+                        out[path] = {**out.get(path, {}), **scalars}
+                    continue
+                if isinstance(value, dict):
+                    walk(value, f"{path}.{name}" if path else name, depth + 1)
+
+        for stage in self.stages:
+            describe = getattr(stage, "describe", None)
+            if not callable(describe):
+                continue
+            try:
+                walk(describe(), getattr(stage, "name", "") or "", 0)
+            except Exception:  # noqa: BLE001 -- a report must never kill a tick
+                log.warning("perception: %s.describe() failed for the counter row",
+                            getattr(stage, "name", "?"), exc_info=True)
+        return out
+
     def summary_row(self) -> dict[str, Any]:
         c = self.counters
         window = max(1e-9, self._clock() - c.started_mono)
@@ -616,6 +686,9 @@ class PerceptionTick:
             "fresh_hz": round(c.frames_fresh / window, 3),
             "pull_hz": self.config.pull_hz,
             "stages": self.ring.summary(),
+            # TASK 36 PART I: the counters, beside the timings, on the row a
+            # reader already has. See `stage_counters` for why this exists.
+            "stage_counters": self.stage_counters(),
             "faults": {
                 "dark": c.frames_dark,
                 "errors": c.frames_errors,

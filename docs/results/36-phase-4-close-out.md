@@ -494,3 +494,52 @@ there is nothing left to carry. The live proof of the state carry arrives on the
 next repair or consolidate merge. **That is the fix being invisible because the
 defect is currently absent, not the fix being absent**, and it is written here
 rather than discovered as a disappointment.
+
+---
+
+## Part I: the counters, on the row a reader already has
+
+**The same thing went wrong three times in two days.** A stage counts
+something, publishes it in its own `describe()`, and nobody can read it live:
+
+* task 35 Part G added `wakes_withheld_labelled` to say the dwell-wake gate had
+  bitten — `describe()` is called at `tick.py`'s `_replay` and nowhere else, so
+  it reached the **replay report only**; `SELECT COUNT(*) FROM ledger WHERE
+  json LIKE '%wakes_withheld_labelled%'` read **0** the night it landed.
+* task 36 Part D went looking for somewhere to put its redirected-write count,
+  read `StageRing.summary` (p50, p95, max, mean, n — and nothing else), and had
+  to publish a row of its own.
+* **Part H's linger counts would have been the third.**
+
+`tick_summary` is the row a reader already has, once a minute, for the life of
+the unit. The timings have always been on it; the counters had nowhere to be.
+Now `"stage_counters"` is the sibling of `"stages"`.
+
+**The shape is a walk, not a list of names**, and that is the whole design. A
+stage's `describe()` is its own business and gets rearranged; hard-coding paths
+in `tick.py` would rot silently, which is the failure this part exists to end.
+So: walk each stage's `describe()` to a bounded depth and collect **every dict
+called `counters`**, keyed by the path it was found at — `room`,
+`persons.tracker`, `objects`. Only scalars, and `bool` is not a counter. A stage
+with no `describe()`, or none with counters in it, contributes nothing; a
+`describe()` that raises is logged and skipped, because a report must never kill
+a tick.
+
+**The one thing a stage must do to be visible is put its counters in a dict
+called `counters`.** `AnonLedger.describe()` does not today — `expirations` and
+`wakes_withheld_labelled` sit at the top level beside its thresholds — so it is
+moved there with Part H, which is adding its own counters to the same object.
+
+**Seen to fail, both directions**, which for this part means something specific:
+
+    the row does not carry them          -> 2 failed
+    a hard-coded list of counter names   -> 4 failed, including
+                                            test_a_counter_invented_tomorrow_needs_no_change_here
+
+The second is the mutation that matters. A test asserting only that today's keys
+are present would pass against the very rot this part closes; the test that
+earns its place is the one that fails when someone reintroduces a list of names.
+9 tests, `tests/rules/test_perception_stage_counters.py`.
+
+The console's camera-health line showing them lands with Part C, which holds
+`perception_views.py`.

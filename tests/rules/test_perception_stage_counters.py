@@ -1,0 +1,102 @@
+"""Task 36 Part I: every stage's counters on the row a reader already has.
+
+THE FAULT THIS CLOSES HAPPENED THREE TIMES IN TWO DAYS. A stage counts
+something, publishes it in its own `describe()`, and no one can read it live:
+task 35 Part G's `wakes_withheld_labelled` reached the replay report only; task
+36 Part D went looking for somewhere to put its redirected-write count, found
+`StageRing.summary` carries timings and nothing else, and published a row of its
+own; Part H's linger counts would have been the third.
+
+The test that matters is not "the key exists". It is **that a counter a stage
+invents tomorrow appears without anyone editing `tick.py`** -- because the
+failure mode being closed is exactly a hard-coded list of names going stale.
+"""
+
+from __future__ import annotations
+
+import perception.tick as tick_mod
+
+
+class _Stage:
+    """A stage in the only sense the tick cares about: a name and a call."""
+
+    def __init__(self, name, described):
+        self.name = name
+        self._described = described
+        self.calls = 0
+
+    def __call__(self, slot):        # pragma: no cover - never called here
+        raise AssertionError("the counter row must not run the stage")
+
+    def describe(self):
+        self.calls += 1
+        return self._described
+
+
+def _tick(*stages):
+    return tick_mod.PerceptionTick(stages=list(stages), ledger=tick_mod.LogLedger("test"))
+
+
+def test_a_stage_with_counters_is_collected_under_its_own_name():
+    t = _tick(_Stage("objects", {"counters": {"runs": 7, "dropped": 2}}))
+    assert t.stage_counters() == {"objects": {"runs": 7, "dropped": 2}}
+
+
+def test_a_counter_invented_tomorrow_needs_no_change_here():
+    """The whole point: no list of names lives in `tick.py`."""
+    t = _tick(_Stage("room", {"counters": {"a_name_nobody_has_written_yet": 3}}))
+    assert t.stage_counters()["room"]["a_name_nobody_has_written_yet"] == 3
+
+
+def test_nested_counters_carry_the_path_they_were_found_at():
+    t = _tick(_Stage("persons", {
+        "tracker": {"counters": {"admitted": 4}},
+        "ledger": {"counters": {"wakes_withheld_labelled": 1}},
+    }))
+    assert t.stage_counters() == {
+        "persons.tracker": {"admitted": 4},
+        "persons.ledger": {"wakes_withheld_labelled": 1},
+    }
+
+
+def test_a_stage_with_no_describe_contributes_nothing():
+    class Bare:
+        name = "bare"
+        def __call__(self, slot): ...        # pragma: no cover
+    assert _tick(Bare()).stage_counters() == {}
+
+
+def test_a_describe_that_raises_does_not_kill_the_row():
+    class Angry(_Stage):
+        def describe(self):
+            raise RuntimeError("no")
+    t = _tick(Angry("angry", None), _Stage("fine", {"counters": {"n": 1}}))
+    assert t.stage_counters() == {"fine": {"n": 1}}
+
+
+def test_only_scalars_are_taken_and_bools_are_not_counters():
+    t = _tick(_Stage("s", {"counters": {
+        "n": 5, "ms": 1.5, "armed": True, "why": "text", "nested": {"x": 1}}}))
+    assert t.stage_counters() == {"s": {"n": 5, "ms": 1.5}}
+
+
+def test_the_walk_is_bounded():
+    deep = {"counters": {"too_deep": 1}}
+    for _ in range(8):
+        deep = {"down": deep}
+    assert _tick(_Stage("s", deep)).stage_counters() == {}
+
+
+def test_the_summary_row_carries_the_counters_beside_the_timings():
+    """The row a reader already has -- `tick_summary`, once a minute."""
+    t = _tick(_Stage("room", {"counters": {"retired_entity_writes": 2}}))
+    row = t.summary_row()
+    assert row["event"] == "tick_summary"
+    assert "stages" in row, "the timings must still be there"
+    assert row["stage_counters"] == {"room": {"retired_entity_writes": 2}}
+
+
+def test_the_row_is_built_without_running_a_stage():
+    s = _Stage("room", {"counters": {"n": 1}})
+    _tick(s).summary_row()
+    assert s.calls == 1, "describe is called exactly once per summary"
