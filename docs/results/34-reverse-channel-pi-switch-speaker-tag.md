@@ -471,3 +471,62 @@ class of error as D.1c's word boundary, one level up.**
                         how many speakers were established
     no commit           no final at all; this engine has no VAD loaded
     a lone turn tagged 2  means its audio began with ~1 s of another voice
+
+### Part D.1h — the wordless seat is real, and it is the robot's own voice
+
+2026-09-13T05:33Z. Read-only, one TTS synthesis and six STT probes, no outage.
+
+gx10-1's 13 rows are **lone by id and still `speaker_2`** — no speaker-1 words at
+all — which the 1 s speech sliver of D.1g does not reproduce, since that always
+yields 3 words for speaker 1. So the question was whether the diarizer will seat a
+speaker for audio that produces **no word of its own**.
+
+**Attenuated speech does not do it.** 1 s of 5105 at −12, −20, −30 and −40 dB
+(RMS 490 down to 20, i.e. −64 dBFS) **still gives 3 words** — "To the surprise" —
+and still seats speaker 1. The ASR is far more robust to level than expected.
+
+**White noise does not do it either.** 1 s at RMS 115 and RMS 35 gives **one** run:
+the real voice as speaker 1. Noise seats nothing.
+
+**Real TTS output at echo-residue level does it exactly.** A 0.96 s synthesis of
+`"Ryan."` from this box's own TTS engine, prepended to 7021 at three levels:
+
+| leading fragment | result |
+|---|---|
+| TTS at 0 dB (RMS 1446) | speaker 1 × **1 word** "Brian.", speaker 2 × 26 |
+| TTS at −20 dB (RMS 145) | speaker 1 × **1 word** "Ryan,", speaker 2 × 26 |
+| **TTS at −35 dB (RMS 26)** | **one run: speaker 2 × 27 words, NO speaker 1** |
+
+**At −35 dB the numbering starts at 2.** The transcript is *"Ryan so saying she led
+the way…"* — the TTS word survives into the text but is attributed to **speaker 2**
+along with the human's, while **id 1 has been consumed by audio that contributed no
+word.** 27 words, lone by id, speaker 2.
+
+**gx10-1's rows read "speaker_2 with 27 words."** This is 27 words, all speaker 2,
+no speaker 1. The match is exact.
+
+**So the mechanism is the robot hearing itself.** The echo residue of its own TTS,
+at roughly the level the Pi's echo cancellation leaves behind, **silently takes
+speaker id 1** and pushes the human to 2 — on every turn where it bleeds in. Not a
+diarizer fault, not a gap, not the reduce rule: **the robot's own voice occupying
+the first speaker slot of the turn that answers it.**
+
+#### What this does and does not establish
+
+It establishes that a wordless seat exists and that TTS residue produces it where
+attenuated speech and noise do not — plausibly because residue is speech-like
+enough for the diarizer's embedding and too degraded for the recogniser. **The
+exact threshold is bracketed only between −20 dB (1 word, id 1) and −35 dB (0
+words, id skipped)**, on one phrase, one voice, one clip. It does not establish
+that this is what happened in Ryan's room — that needs the first second of a
+`speaker_2` turn's audio compared against the preceding TTS, which is gx10-1's
+read of its own buffers.
+
+#### The design depends on none of this
+
+The binding key is `epoch:turn_seq:speaker`, bindings do not outlive their
+utterance, and the face is the durable anchor. **Every finding in D.1f, D.1g and
+D.1h is about why a row looked wrong, not about whether the key is right.** The key
+was already correct before any of it, and remains so: a turn whose id-1 slot was
+taken by an echo is still one turn with one `turn_seq`, and the face still says who
+it was.
