@@ -25,7 +25,11 @@ other worker's box; a brief names the box it is for.
   and the results path.
 - Results live in `docs/results/NN-name.md`, written by the GX10 session, in
   the structure the brief asks for. Raw numbers, logs and scripts go under
-  `bench/NN/`. A result that exists only in chat does not exist.
+  `bench/NN/`. A result that exists only in chat does not exist, and
+  neither does one that exists only in a commit, a test file or a gate
+  file: the results file is the record, and a commit is not a record
+  (task 33 E.1 was done at `e43a164` on 2026-09-12 and read as owed
+  until it was written into results 33 the next day).
 - Every measurement is recorded with the command that produced it, the
   software versions involved (driver, CUDA, kernel, vLLM or engine version,
   model repo and revision), and the time. Failures are recorded the same
