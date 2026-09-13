@@ -1,0 +1,53 @@
+Task 36 Part B: the test files this part touched, gx10-1, 2026-09-13T22:45:23Z.
+Gate: pgrep -a pytest -> empty. No whole-tree run, no make test.
+
+$ uv run --no-sync python -m pytest tests/rules/test_perception_gist_yield.py \
+      tests/rules/test_perception_part_d.py tests/rules/test_perception_stage_counters.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.12.14, pytest-9.1.1, pluggy-1.6.0
+rootdir: /home/ryan/Repos/Hexapod
+configfile: pyproject.toml
+plugins: anyio-4.15.1, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=function, asyncio_default_test_loop_scope=function
+collected 75 items
+
+tests/rules/test_perception_gist_yield.py ..................             [ 24%]
+tests/rules/test_perception_part_d.py .................................. [ 69%]
+......                                                                   [ 77%]
+tests/rules/test_perception_stage_counters.py .................          [100%]
+
+============================== 75 passed in 0.50s ==============================
+
+$ uv run --no-sync python -c "import brain.app, perception.tick"
+import ok
+$ uv run --no-sync python -c "import onnxruntime as ort; print(ort.get_available_providers())"
+['AzureExecutionProvider', 'CPUExecutionProvider']
+$ uv run --no-sync ruff check <the three files> + bench/36/gx10-1/partB/
+All checks passed!
+
+Named, since pyproject's addopts is -q:
+$ uv run --no-sync python -m pytest ... -v --no-header -rA -p no:warnings
+============================== 75 passed in 0.50s ==============================
+============================= test session starts ==============================
+collecting ... collected 18 items
+
+tests/rules/test_perception_gist_yield.py::test_the_gist_runs_when_nothing_is_speaking PASSED [  5%]
+tests/rules/test_perception_gist_yield.py::test_the_gist_does_not_run_while_a_run_is_streaming PASSED [ 11%]
+tests/rules/test_perception_gist_yield.py::test_a_queued_run_counts_as_speech_before_a_byte_of_audio_exists PASSED [ 16%]
+tests/rules/test_perception_gist_yield.py::test_a_finished_run_does_not_stop_the_gist_for_ever PASSED [ 22%]
+tests/rules/test_perception_gist_yield.py::test_the_reply_is_still_being_spoken_after_the_run_is_final PASSED [ 27%]
+tests/rules/test_perception_gist_yield.py::test_an_outcome_that_never_arrives_costs_two_slots_and_no_more PASSED [ 33%]
+tests/rules/test_perception_gist_yield.py::test_a_read_that_raises_yields_and_names_the_read PASSED [ 38%]
+tests/rules/test_perception_gist_yield.py::test_no_session_is_exempt_from_the_yield PASSED [ 44%]
+tests/rules/test_perception_gist_yield.py::test_a_sink_with_no_query_leg_does_not_yield_and_says_why PASSED [ 50%]
+tests/rules/test_perception_gist_yield.py::test_a_call_in_flight_is_not_cancelled_when_speech_starts PASSED [ 55%]
+tests/rules/test_perception_gist_yield.py::test_one_row_per_skipped_slot_and_not_one_per_tick PASSED [ 61%]
+tests/rules/test_perception_gist_yield.py::test_the_cadence_grid_is_not_pushed_out_by_a_skip PASSED [ 66%]
+tests/rules/test_perception_gist_yield.py::test_one_ledger_row_per_call_with_its_cadence_and_its_cost PASSED [ 72%]
+tests/rules/test_perception_gist_yield.py::test_the_ledger_row_never_carries_the_description PASSED [ 77%]
+tests/rules/test_perception_gist_yield.py::test_a_failed_call_is_a_row_and_not_an_absence PASSED [ 83%]
+tests/rules/test_perception_gist_yield.py::test_the_last_call_row_is_drained_at_close PASSED [ 88%]
+tests/rules/test_perception_gist_yield.py::test_the_brains_own_acl_admits_both_rows PASSED [ 94%]
+tests/rules/test_perception_gist_yield.py::test_the_yield_counters_are_on_the_tick_summary_row PASSED [100%]
+
+============================== 18 passed in 0.37s ==============================

@@ -1,0 +1,54 @@
+Task 36 Part B: the yield, seen to fail BOTH ways.
+gx10-1, 2026-09-13T22:41:40Z. Tree at 19cdfdd plus this part's
+uncommitted work in perception/src/perception/{gist,tick}.py.
+Gate before each run: pgrep -a pytest -> empty.
+
+THE PASS IT IS READ AGAINST
+  uv run --no-sync python -m pytest tests/rules/test_perception_gist_yield.py -q
+..................                                                       [100%]
+
+==============================================================
+MUTANT 1 -- SpeechProbe.busy() NEVER yields.
+The gist behaves exactly as it did before Part B; A.3.6's collapse stands.
+  GIST_MUTANT=never PYTHONPATH=bench/36/gx10-1/partB \
+    uv run --no-sync python -m pytest tests/rules/test_perception_gist_yield.py -q -p mutants
+==============================================================
+
+tests/rules/test_perception_gist_yield.py:474: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_gist_yield.py::test_the_gist_does_not_run_while_a_run_is_streaming
+FAILED tests/rules/test_perception_gist_yield.py::test_a_queued_run_counts_as_speech_before_a_byte_of_audio_exists
+FAILED tests/rules/test_perception_gist_yield.py::test_the_reply_is_still_being_spoken_after_the_run_is_final
+FAILED tests/rules/test_perception_gist_yield.py::test_an_outcome_that_never_arrives_costs_two_slots_and_no_more
+FAILED tests/rules/test_perception_gist_yield.py::test_a_read_that_raises_yields_and_names_the_read
+FAILED tests/rules/test_perception_gist_yield.py::test_no_session_is_exempt_from_the_yield
+FAILED tests/rules/test_perception_gist_yield.py::test_a_call_in_flight_is_not_cancelled_when_speech_starts
+FAILED tests/rules/test_perception_gist_yield.py::test_one_row_per_skipped_slot_and_not_one_per_tick
+FAILED tests/rules/test_perception_gist_yield.py::test_the_cadence_grid_is_not_pushed_out_by_a_skip
+FAILED tests/rules/test_perception_gist_yield.py::test_the_brains_own_acl_admits_both_rows
+FAILED tests/rules/test_perception_gist_yield.py::test_the_yield_counters_are_on_the_tick_summary_row
+
+==============================================================
+MUTANT 2 -- SpeechProbe.busy() ALWAYS yields, so the gist never runs again.
+The likelier bug of the two, and the one the append-only `runs` table hands
+you for free: see SpeechProbe's docstring and idle-probe-append-only.txt.
+  GIST_MUTANT=always PYTHONPATH=bench/36/gx10-1/partB \
+    uv run --no-sync python -m pytest tests/rules/test_perception_gist_yield.py -q -p mutants
+==============================================================
+
+tests/rules/test_perception_gist_yield.py:450: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_gist_yield.py::test_the_gist_runs_when_nothing_is_speaking
+FAILED tests/rules/test_perception_gist_yield.py::test_a_queued_run_counts_as_speech_before_a_byte_of_audio_exists
+FAILED tests/rules/test_perception_gist_yield.py::test_a_finished_run_does_not_stop_the_gist_for_ever
+FAILED tests/rules/test_perception_gist_yield.py::test_the_reply_is_still_being_spoken_after_the_run_is_final
+FAILED tests/rules/test_perception_gist_yield.py::test_an_outcome_that_never_arrives_costs_two_slots_and_no_more
+FAILED tests/rules/test_perception_gist_yield.py::test_a_read_that_raises_yields_and_names_the_read
+FAILED tests/rules/test_perception_gist_yield.py::test_no_session_is_exempt_from_the_yield
+FAILED tests/rules/test_perception_gist_yield.py::test_a_call_in_flight_is_not_cancelled_when_speech_starts
+FAILED tests/rules/test_perception_gist_yield.py::test_the_cadence_grid_is_not_pushed_out_by_a_skip
+FAILED tests/rules/test_perception_gist_yield.py::test_one_ledger_row_per_call_with_its_cadence_and_its_cost
+FAILED tests/rules/test_perception_gist_yield.py::test_the_ledger_row_never_carries_the_description
+FAILED tests/rules/test_perception_gist_yield.py::test_a_failed_call_is_a_row_and_not_an_absence
+FAILED tests/rules/test_perception_gist_yield.py::test_the_last_call_row_is_drained_at_close
+FAILED tests/rules/test_perception_gist_yield.py::test_the_brains_own_acl_admits_both_rows

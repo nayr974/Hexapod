@@ -1,0 +1,9 @@
+StoreIdleProbe.idle(), against the live store, read-only:
+    select * from runs where state IN (?,?) order by id desc limit 1   ['PENDING', 'STREAMING']
+
+  idle=False  why='a run is in flight (r4e0bc08f7c53)'
+
+  the row it found: r4e0bc08f7c53 STREAMING 2026-09-13T21:40:25.483Z
+  that run's NEWEST row: FINAL 2026-09-13T21:40:25.945Z  <- it finished
+
+  runs rows: 7402   distinct run_id: 2503   runs whose NEWEST row is non-terminal: 0
