@@ -121,6 +121,17 @@ other worker's box; a brief names the box it is for.
   twice. A new assertion is run once against input that must fail it,
   and the failure is in the results beside the pass; a reader and a
   writer share the key as one constant, never as two strings.
+- A tool that runs under an environment overlay is run with the
+  overlay in the command, never assumed, and a run that could not do
+  its work fails loudly instead of reporting zero. Task 35: two
+  golden-sequence replays run from the bare workspace venv (which
+  carries no cv2 or TensorRT on purpose) had the detector raise on
+  every fresh frame, the stage swallow it per tick by design, and the
+  run exit 0 with a complete report in which an all-zero roster passed
+  one rule and the others read not-exercised; 1111 and 2047 copies of
+  the error sat in the logs. The replay now exits 2 with no report when
+  the detector ran on none of the fresh frames, and names the overlay
+  command. A report is read against its own log before it is believed.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

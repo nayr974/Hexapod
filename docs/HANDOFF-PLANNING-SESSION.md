@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 21:35Z: finding 4 withdrawn; Part E unblocked; the overlay rule
+
+The replay regression was the environment, not the code: the replays
+were run from the bare workspace venv, which carries no cv2,
+nvimgcodec or TensorRT on purpose, so the detector raised on every
+fresh frame, the face stage swallowed it per tick by design, and the
+run exited 0 with a full report (1111 and 2047 copies of the error in
+the two logs). beb80fd produces the same zero under the bare venv and
+both commits produce a person under the overlay the unit carries
+(deploy/perception.service:187). Re-run under the overlay at 21:05Z:
+one-person 559 ticks, 44 entity writes, one dwell wake at 20.001 s,
+pass 4 fail 0; enter-dwell-leave 999 ticks, 41 entity writes, one
+dwell wake at 20.375 s, R1 to R5 all pass, so Part B.3's fix of R3 at
+tick 157 is real and R2 and R4 have their first real pass. The guard:
+FaceStage counts detect_errors with the last error's words, and the
+replay exits 2 with no report, naming the overlay command, when any
+frame was fresh and the detector ran on none (seen to fail 21:06:35Z
+on the bare venv). Results 35 W.6 rewritten as the withdrawal, W.7 the
+guard, committed locally at ccb9888, push held until the three agents
+release their files. Part E's gate is exactly those two commands with
+the overlay in them. CLAUDE.md gained the rule.
+
 ## 2026-09-13 21:25Z: Ryan relaxes the restart gate; Part H
 
 Ryan on the arrival wake firing after a restart with him present: "I
