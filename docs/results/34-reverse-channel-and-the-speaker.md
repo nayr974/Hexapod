@@ -769,3 +769,58 @@ The three new files are `tests/rules/test_one_row_per_person.py` (11),
 twelve rows is the most any one `person_key` can have. The live count of 19 is
 either the whole table or more than one pid. The repair's correctness does not
 depend on the number; the fixture uses twelve and says why.
+
+## D.1 — why a lone voice is sometimes `speaker_2` (2026-09-13T05:44Z)
+
+**The mechanism is shown on the bench; the source in the room is open.**
+
+**What was seen live.** Of **318** single-speaker turns between 23:00Z and
+05:20Z, **305** were `speaker_1`, **13** `speaker_2` and **1** `speaker_3` —
+a lone voice is **not** always numbered 1.
+
+    sqlite3 hexapod.db "select json_extract(json,'$.speaker.majority'), count(*)
+      from ledger where json like '%turn_marks%'
+       and json_extract(json,'$.speaker.split')=0
+       and ts>'2026-09-12T23:00' group by 1 order by 2 desc;"
+
+**The mechanism, from gx10-2's probes** (`cec6ba8`, `bb94178`): the diarizer is
+a **sortformer**, whose slots are ordered by **first arrival within the
+commit**. So a lone voice in slot 2 means **something was seated in slot 1 that
+produced no word and no turn**. Attenuated clean speech down to **-40 dB** still
+transcribes and seats slot 1 *with* words; **white noise seats nothing**; but
+**0.96 s of TTS at -35 dB (RMS 26)** prepended to a clean clip gives **one run of
+27 words, all `speaker_2`, no `speaker_1`** — the exact signature.
+**Speech-like audio too degraded for the recogniser still seats a diarizer
+slot.**
+
+**What it is NOT, from this box's timings.** The robot's own voice is
+**excluded for 13 of 14**: the gap from each lone non-`speaker_1` turn back to
+the most recent `tts_trace` runs **14.1 s** for one and **58.5 s to 2,148.8 s**
+for the rest. A TTS residual cannot be in the commit window of a turn that began
+half an hour after the last audio played.
+
+**And the leading-fragment-from-the-previous-turn version explains at most half:**
+**7 of 14** are within 20 s of the previous transcribed utterance (2.7–11.1 s);
+**7 are 37.9 s to 240.3 s after it**, with no speech of any kind in front of
+them on our side.
+
+**So the source in the room is open**, and the honest list is: the far end of a
+phone call (Ryan told us on 2026-09-11 the robot had overheard one), a person
+elsewhere in the house, or a television — **riding in on whatever the Pi streams
+before the VAD onset.** Head-motor noise is a candidate the probe argues
+*against*, since white noise seats nothing and motors are not speech-like.
+
+**Why the check cannot be made here: the gateway retains no inbound audio.** It
+streams the microphone through to the STT without keeping it. (`pcm_bytes` and
+`pcm_seconds` on `turn_marks` are the robot's **outgoing** TTS to the Pi —
+`session.py:620-631`, *"what actually left through `send_bytes`"* — and are
+correctly zero on a turn where it did not speak.) **The capture therefore belongs
+on `bench19-speak` in a quiet window, not on the live session.**
+
+**The fix is Pi-side** — what the Pi streams before VAD onset — **or gateway
+windowing**, and is on the Pi-side list.
+
+**What this settles for the design:** the **majority rule is the reduce that
+survives a leading fragment**, where a first-tag rule would be fooled by one
+every time. That is the strongest argument for it and better than the one it was
+adopted on.

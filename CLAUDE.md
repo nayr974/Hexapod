@@ -30,6 +30,15 @@ other worker's box; a brief names the box it is for.
   software versions involved (driver, CUDA, kernel, vLLM or engine version,
   model repo and revision), and the time. Failures are recorded the same
   way as successes; a build that did not work is a result.
+- A count is reported with the query that produced it, in the same message.
+  The rule exists because on 2026-09-12/13 four counts were sent that one
+  query would have refuted: "no camera faults" (there were three, one 35 s
+  episode), "19 prototypes" (twelve -- 0011 caps a person at twelve and the
+  19 was the whole table), "`speaker_bindings` has 0 rows" (it had bound two
+  hours earlier), and "`pcm_bytes` is never filled" (the field is
+  `pcm_seconds`; asking for a key that does not exist returns nothing, which
+  is not the same as a field being empty). Carrying the query makes the
+  fourth case impossible to send, because writing it down is reading it.
 - When a brief cannot be completed as written, do every part that can be
   done, record what was blocked and why, and stop. Do not substitute a
   different task.
