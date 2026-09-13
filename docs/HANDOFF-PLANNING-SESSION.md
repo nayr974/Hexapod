@@ -39,7 +39,21 @@ solo stays true meanwhile. Put back to gx10-1 before the restart:
 presence is a detection fact and identity an embedding fact, so
 n_present must come from the tracker's admitted tracks whether or not a
 pid exists, and what solo gates must be stated so the residual is
-weighed. Part C (the archive copy first) follows.
+weighed. gx10-1's read (10:38Z): presence genuinely required an
+embedding (people.py:419-421, on purpose by its docstring), so a face
+detected in profile past MAX_YAW_RATIO 0.7 is tracked, never embedded,
+never counted; and gates.py:476-478 returns "nobody-visible" and does
+not admit the turn when the count is zero (fail-open to 1 only when
+perception is blind), so the asymmetry is sharp: a phantom counted
+present makes the robot answer an empty room, a person in profile
+uncounted makes it go silent on someone in front of it. Decision at
+10:40Z, arm 3: n_present from tracked-and-stable detections, identity
+from embeddings, the one constant (eight consistent observations in
+five seconds) applied to detections for presence and to embeddings for
+identity; entities admitted on the mint as B built, pid, bank and name
+attaching when the embedder gets a look; the phantom residual accepted
+on the side the gate already chose; the first-second gap goes with it.
+Part C and this land together, one restart after D.
 
 ## 2026-09-13 10:05Z: task 35 Part A landed (beb80fd)
 
