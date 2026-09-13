@@ -1049,3 +1049,132 @@ is named for.
 It also shows the shape the next section is waiting for, from the other side:
 `person.enter` under `anon:450ed9` and the rekey to `id:Ryan` one second later,
 with the pid unchanged across a six-and-a-half-minute absence.
+
+---
+
+## The landings, 2026-09-13 23:15–23:21Z
+
+### The perception window, and the consolidation before it
+
+    23:15:33.530Z  window open, commit c2b6f79, tree clean
+    23:15:37.xxxZ  archive ~/bench-archive/36/hexapod-pre-36c-live.db
+                   sha256 360964103902a62884bce05cb7960777340e99e07ea370e115b8ad927acba357
+    23:15:40.368Z  consolidation --apply
+    23:15:40.446Z  done, 78 ms
+    23:15:49.109Z  systemctl --user restart perception
+    23:15:51.288Z  tick_started, PID 179947
+    23:16:51.303Z  the first tick_summary
+
+Carrying **B, C, D, G.1, H, I and L**.
+
+**The consolidation**: 713 object rows, **none deleted**; live 713 → **390**,
+retired 0 → **323**; shelf 69 → 32, bottle 57 → 23, armchair 62 → 33. The
+invariant checked against the table afterwards rather than trusted —
+`SELECT COUNT(*) FROM entities a JOIN entities b ON a.merged_into = b.key WHERE
+a.kind='object' AND b.kind='object' AND a.last_seen > b.last_seen` → **0**.
+
+**And Part C's rehydration read the consolidation back from the other side**,
+which is the shape a repair should end with: `objects.rehydrated` **390**,
+`rehydrate_skipped` **323** — the consolidation's own two numbers, produced by a
+different mechanism in a different process.
+
+**Part G.1 bit**: `identity_seed` on the `tick_started` row reads
+`{"seeded": 1, "names": ["Ryan"], "skipped": {"unparseable": 0, "in_the_future":
+0}}`. One seeded, nothing skipped — so a null-`away_s` first sighting is now a
+finding rather than the default.
+
+**Part I is live**: `stage_counters` is on the minute row, and every counter
+below had until tonight been readable only inside a replay report that nothing
+ran.
+
+    persons.tracker  identity_lingering_live 0, identity_lingering_dead 0
+    persons.ledger   expirations 0, wakes_withheld_labelled 0, identity_pid_kept 0,
+                     linger_unassigned 0, wakes_withheld_lingering 0
+    objects          runs 319, detections 64, admitted 1, entity_writes 160,
+                     rehydrated 390, rehydrate_skipped 323
+    gist             ticks 2876, handoffs 7, ok 6, yield_checks 7, rows_written 6,
+                     skipped_speech 0, skipped_store_unreadable 0
+
+**Part B's first ledger row in the system's life**, carrying `started_at` **and**
+`at` so the overlap can never be computed backwards again, and **no `text`**:
+
+    gist_call ok true, tier b, started_at 23:16:51.445Z, at 23:16:55.028Z,
+    call_ms 3582.5, prompt_tokens 306, completion_tokens 68, chars 345
+
+Seven calls in the first six minutes, every one `ok`, `call_ms` 1920–4350.
+
+**Part D**: `retired_write_summary` rows **0**, and writes to `anon:450ed9`
+since the restart **0**, against **43** in the hour before. The zero is the right
+one, though not yet proof — he has not been in frame to be written about.
+
+Health: 480 ticks in 60.015 s, `in_hz` 7.998, all faults zero, **tick total p50
+22.362 ms** against 32.967 before the window. The object stage rehydrating
+instead of re-minting is most of a third off the tick.
+
+### The brain window, and the first stop proved the other fault
+
+    STOP 1  23:19:13.270Z  10.233 s  Result=timeout   ActiveState=failed    SIGKILL
+    START   23:19:50.439Z                              PID 180672, on c2b6f79
+    STOP 2  23:20:15.131Z   0.200 s  Result=success   ActiveState=inactive  exit 143
+    START   23:20:36.967Z                              PID 180880
+    STOP 3  23:20:49.051Z   0.254 s  Result=success   ActiveState=inactive  exit 143
+    START   23:20:53.xxxZ                              PID 180994, /health 200
+
+**Stop 1 was the old code.** The process it killed started at 21:35:12Z, before
+Part A was committed at 22:16 — so the fix was on disk and not in the process,
+and the log ends on exactly the two lines it ended on the night before:
+`Waiting for application shutdown.` then `scheduler stopped`, and nothing. That
+is task 34's mirror hazard, arriving inside the check built to prove a fix for a
+different fault. It also priced the unit change on its own: **the same failure
+now costs ten seconds of deafness instead of thirty.**
+
+**Stops 2 and 3 are the fix, with perception connected** — `ss -x | grep -c
+hexapod/store.sock` → **1** before each, the exact condition that caused the
+hang. The third exists because one clean stop could be luck.
+
+**A.3's close-frame half is tested, not untested — the body line is present:**
+
+    23:20:15,175  brain.body.server: robot robot-b9240464 disconnected from
+                  session reachy (close 1012 service restart)
+    23:20:15,177  brain.gateway_voice.server: voice: socket closed on session
+                  reachy (close 1012 service restart)
+    23:20:15,275  scheduler stopped
+    23:20:15,281  brain stopped
+    23:20:15,281  brain: shutdown finished in 0.006 s (budget 3.0 s, last step 'stop')
+
+`brain stopped` is the line that never came. The teardown measures **0.006 s**
+against a 3 s budget. `PRAGMA integrity_check` → **ok** after all three stops,
+including the killed one; `NRestarts` 0 throughout.
+
+**`make units-install` was not run: it was already in place.** The installed
+`brain.service` is byte-identical to the repo's and the **loaded**
+`TimeoutStopUSec` reads **10s** (`systemctl --user show`, after a
+`daemon-reload`), file mtime 22:15:53. All six units check identical. **Which
+step wrote it at 22:15:53 is unknown and is recorded as an unknown, not
+explained.**
+
+**Part K's first `brain_started` row in the system's life**, from the 23:19:51
+start:
+
+    commit c2b6f795…, branch main, tree_dirty true, tree_verified false
+    engine reachable, id qwen3.8-flash-next,
+      repo RadixArk/Qwen3.8-Flash-Next-NVFP4,
+      snapshot 7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid, probe 5.2 ms
+    agrees TRUE
+
+The lock and the engine name the same thing for the first time, and **the row
+says so rather than the manifest claiming it.**
+
+### Still untested after all of it
+
+* **The greeting.** He has been out of frame since 22:58:13.807Z. No arrival, no
+  reappear, no wake. The brain was down 62 s and 34 s during the stops; had he
+  returned inside one, `MAX_AGE_S` 120 would have carried the greeting to the
+  other side. He did not.
+* **Part G.2 and H.3's gates**, which need an unlabelled re-mint or a linger to
+  reach twenty seconds — every counter reads 0 in an empty room, correctly.
+* **Part B's `skipped_store_unreadable`**, which reads 0: the gist's slots at
+  23:19:56 and 23:20:53 bracket both brain-down windows without falling inside
+  one. The unreadable-store path remains **unexercised**.
+* **Part L's effect**: `AppRestarter`'s idle gate can now open, and nothing has
+  asked it.
