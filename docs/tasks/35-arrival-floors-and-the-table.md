@@ -143,6 +143,49 @@ perception gate that task 31 Part E named, skipped with a reason when
 the archive path is absent. The note on each recording (the head was
 tracking Ryan from the brain's feed during capture) stays.
 
+## Part F: the brain's consumer is wedged (added 2026-09-13 20:55Z)
+
+The read for the window found it: the brain's presence consumer
+(`brain/src/brain/mind_loop/presence.py`, cursor
+`state.mind.presence_wakes`, `BRAIN_MIND_PRESENCE_WAKES=1` live) is
+the transport for perception's `person.enter` and
+`person.identity_resolved` rows, and it has been parked at ledger id
+34130 since 2026-09-12 19:20:22Z, about 12,000 rows behind, while
+`mind_presence` reported success on every spin. `read_undelivered`
+(`presence.py:331`) reads 50 rows of any perception event past the
+cursor and returns the ones `parse` recognises; `loop.py:695` returns
+without saving the cursor when none parsed, so 50 consecutive unowned
+rows (48 `tick_summary` rows across one quiet stretch, one
+`wake_delivered`, one `object.enter`) wedge it for ever. Perception's
+own `delivered: 0` / "no wake transport for a second process" on its
+wake rows (`room.py:363-371`) is its in-process flag and not the
+transport's state; that sentence in results 34 is withdrawn.
+
+1. The fix, brain-side and small: `read_undelivered` reports the
+   high-water mark of what it scanned; the loop saves the cursor to it
+   when the batch parsed nothing and read rows; a batch that read no
+   rows leaves the cursor alone. At landing the cursor is set forward
+   to `presence.newest_id` rather than draining 12,000 stale rows at
+   50 per ten-second tick (`MAX_AGE_S` 120 would mark every one stale
+   over about forty minutes).
+2. Tests seen to fail first: a consumer wedged on 50 unowned rows
+   advances past them; a batch of zero rows does not move the cursor;
+   the first owned row after a quiet stretch is consumed.
+3. Before the brain restart, in the results, from the code: the exact
+   chain from a person's return to speech (perception's enter and
+   resolved rows, the consumer, the presence turn at priority 30, the
+   wake vocabulary it renders), whether the `arrival:<name>` row Parts
+   A and C write is read by anything, and what suppresses a second
+   greeting on the brain's side given that Part C's rekey re-asks the
+   enter questions on every key change and three pids resolved to Ryan
+   in four hours on 2026-09-13. If the brain would greet on every
+   re-mint, say so before the restart and stop there.
+4. One brain restart, its own landing, announced, clean tree, the step
+   line naming the commit; the rules line below is amended for it.
+5. The job's own report: `mind_presence` says how many rows it scanned
+   and how many it consumed, so a job that succeeds while consuming
+   nothing is visible in the log.
+
 ## Out of scope
 
 Head pose to the brain and the rule for a face fixed in the room
@@ -156,8 +199,9 @@ task 34).
 Everything in CLAUDE.md and tasks 31 to 34's rules. Task 33 A.3's
 numbers after 15:00Z, from the rows. The perception unit restarted by its unit only, once,
 announced (the robot is blind to presence for the restart); the brain
-restarted only if Part B.3's fix touches the brain side, once, on a
-clean tree, the step line naming the commit. No prototype of Ryan's is
+restarted once for Part F (and once more only if Part B.3's fix
+touches the brain side), on a clean tree, the step line naming the
+commit. No prototype of Ryan's is
 deleted; the archive copy precedes every write to the table; no
 enrolment of anyone but Ryan without his word. Every count with the
 query that produced it, in the same line. Results
