@@ -29,7 +29,16 @@ voice id only splits a multi-voice utterance, two faces bind nobody
 until direction of arrival exists; the standing rows are retired by the
 migration that does it. Results 34's "session-positional" becomes
 "utterance-positional". Part C's other half stands: the merge holds and
-the binder bound live with one face in view, refusing with two.
+the binder bound live with one face in view, refusing with two. gx10-2's
+A-B-A probe (adfcd90): one commit of voice A, then B, then A comes back
+1, 2, 1, so within a commit the id is a stable identity handle, not a
+switch counter; within-utterance attribution is safe and the commit
+boundary is the only thing that does not survive. Decisions at 05:27Z:
+the `name` on the two standing rows (`dfa06817:speaker_1` and the bare
+`speaker_1`) is cleared now, not deleted, reversible in one statement,
+so a stranger speaking alone in this epoch is not addressed as Ryan;
+the key becomes `<epoch>:<turn_seq>:<speaker_N>`; then the majority
+rule; one announced restart when both land.
 
 ## 2026-09-13 05:20Z: Ryan's two-person test; the diarizer was right and our reduce rule discarded it
 
