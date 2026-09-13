@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 08:10Z: the night closed; task 35 written
+
+Results 34's night section is at 5f1ebe6. After Ryan's two answers on
+the wall art, gx10-1's (b) and (c) reads: the eleven phantoms lived
+42.1 to 42.3 s (PERSON_TTL 30 plus PERSON_LEAVE_HOLD_S 12, a face seen
+once), all at image bearings between 21 and 46 degrees (camera-
+relative; perception has no head pose, so a wall picture seen from one
+glance bucket and a lens habit are both consistent, and the 24-degree
+spread matches one explore bucket's width); no dwell wake fired
+because the anonymous ledger needs eight hits in five seconds before
+a pid exists (persons.py:99-100), while the tracker admits a person on
+3.0 s and banking has no floor at all (anon:cda8c2, 58.7 s, ten
+prototypes; 16 banks, 102 prototypes, 352 anonymous rows against one
+human). Both recordings replay with every frame re-hashed; the
+enter-dwell-leave sequence exercised R5 (forget after absence) and
+failed R3 for one tick (i 157, t 19.626 s: published n_present 1
+against a roster of 2, and gates.py:481 reads the published number);
+the arrival rule is not exercised by a replay because a replay has no
+gallery, so the fixture must seed one. Task 35
+(`docs/tasks/35-arrival-floors-and-the-table.md`) is written from the
+file: A the arrival ordering with a seeded-gallery replay test and the
+live check as Ryan's first morning entry; B the three floors aligned
+to the ledger's eight-in-five, banking moved to dwell, the R3 fault
+fixed from the recording; C one bank per labelled person as a tick
+rule plus the archive-first repair of the table (Ryan's second bank
+merged, phantom banks retired, no prototype of his deleted); D the
+crop of every mint kept on the box so the next phantom is a picture;
+E the two sequences as the perception gate in make test. Order: task
+33 A.3's first-day numbers after 15:00Z first, then task 35. CLAUDE.md
+gained the line that a rule which cannot be exercised yet is recorded
+as untested, not implemented. Both boxes idle; brain PID 3559007,
+perception PID 3604795, camera ok, room empty.
+
 ## 2026-09-13 07:45Z: Ryan in frame; the key verified, C.3 captured, the arrival wake unreachable
 
 Ryan was in frame from about 06:25Z. Three tests in order, all read

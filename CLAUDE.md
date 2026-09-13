@@ -104,6 +104,15 @@ other worker's box; a brief names the box it is for.
   imported cleanly that second and had been broken the minute before.
   Running the unit from a built artefact rather than the tree is its own
   brief item.
+- A rule that cannot be exercised yet is recorded as untested, not as
+  implemented. Two tonight-correct-looking pieces of code were found
+  wrong on the first night they could run: the arrival wake (written
+  for an empty gallery, suppressed by its own bookkeeping the first
+  time the gallery held a person, task 35) and a field read by a key
+  that did not exist (task 34). A docstring saying "never fires on
+  this slice" is what made the first an hour's find instead of a week's;
+  the results file carries the same sentence in a list of untested
+  rules, so the next slice knows what it is the first to exercise.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
