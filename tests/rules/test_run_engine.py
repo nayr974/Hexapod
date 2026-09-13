@@ -963,23 +963,33 @@ async def test_overheard_is_stored_with_no_run_and_no_frame(store, clock):
 
 async def test_bind_persists_and_broadcasts_speaker_relabel(store, clock):
     """Contract 3.4 and 4.10."""
+    # Task 34 Part C: the store's key is the pair `<speaker_epoch>:<speaker_N>`
+    # and the FRAME is unchanged -- contract 4.10 carries "the raw tag that was
+    # bound", so the Pi's parser sees exactly what it always saw.
+    epoch = "f3484d44"
     engine, sink = make_engine(store, ScriptedGateway([]), clock)
-    engine.bind_speaker("reachy", "speaker_0", "ryan", confidence=0.9)
-    assert store.get("speaker_bindings", "speaker_0")["name"] == "ryan"
+    engine.bind_speaker("reachy", "speaker_0", "ryan", confidence=0.9,
+                        speaker_epoch=epoch)
+    assert store.get("speaker_bindings", f"{epoch}:speaker_0")["name"] == "ryan"
     assert sink.of("speaker_relabel") == [
         {"type": "speaker_relabel", "speaker": "speaker_0", "label": "ryan", "seq_floor": 1}
     ]
-    assert engine.label_for("speaker_0") == "ryan"
-    assert engine.label_for("speaker_9") == "speaker_9"
+    assert engine.label_for("speaker_0", epoch) == "ryan"
+    assert engine.label_for("speaker_0", "a1b2c3d4") == "speaker_0", (
+        "the next socket renumbers everyone: this tag is not ryan there")
+    assert engine.label_for("speaker_9", epoch) == "speaker_9"
     assert engine.label_for(None) is None
 
 
 async def test_a_bound_label_reaches_the_user_message_frame(store, clock):
+    epoch = "f3484d44"
     engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock)
-    engine.bind_speaker("reachy", "speaker_0", "ryan")
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    engine.bind_speaker("reachy", "speaker_0", "ryan", speaker_epoch=epoch)
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=epoch))
     await settle(engine)
     assert sink.of("user_message")[0]["label"] == "ryan"
+    assert sink.of("user_message")[0]["speaker"] == "speaker_0", (
+        "the raw tag on the wire, the pair in the store")
 
 
 async def test_boot_reconcile_closes_non_terminal_runs(store, clock):

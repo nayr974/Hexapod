@@ -1029,6 +1029,22 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     @router.post("/speakers/{speaker_id}/relabel", summary="rename a speaker and tell the robot")
     async def speaker_relabel(speaker_id: str, request: Request) -> dict[str, Any]:
+        """Task 34 Part C: the row is keyed `<speaker_epoch>:<speaker_N>`.
+
+        The path segment may be either half of that. A whole key --
+        `f3484d44:speaker_1`, which is what the console renders from a turn
+        row -- is used verbatim. A bare tag needs an epoch, taken from
+        `{"epoch": ...}` in the body if it is there and otherwise from the
+        newest turn of this session carrying that tag, which is the same
+        resolution `RunEngine.bind_speaker` does for `chat.bind`.
+
+        A bare tag with no epoch anywhere is **422 and no write**. It is the
+        one refusal worth making loudly: the diarizer's ids are positional and
+        renumber on every STT rotation (48 a day here), so a row keyed on the
+        tag alone relabels whoever speaks first on the next socket. A console
+        that used to be able to write such a row now gets a message telling it
+        which epoch to name.
+        """
         api.authorize(request)
         body = await _json_body(request)
         label = str(body.get("name") or body.get("label") or "").strip()
@@ -1046,23 +1062,53 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                 "turns", where={"session_id": session}, order="turn_seq desc", limit=1
             )
             seq_floor = int((rows[0].get("turn_seq") if rows else 0) or 0)
+
+        from ..turn import binder as _binder
+
+        epoch = str(body.get("epoch") or body.get("speaker_epoch") or "").strip()
+        if not epoch and _binder.SPEAKER_KEY_SEP not in speaker_id:
+            with contextlib.suppress(Exception):
+                seen = api.store.query(
+                    "turns",
+                    where={"session_id": session, "speaker": speaker_id},
+                    order="turn_seq desc",
+                    limit=1,
+                )
+                epoch = str((seen[0].get("speaker_epoch") if seen else "") or "").strip()
+        key = _binder.binding_key(speaker_id, epoch)
+        if key is None:
+            raise ConsoleError(
+                422,
+                "a diarizer tag is only half a binding key: the ids are positional "
+                "and renumber on every STT rotation, so the row is keyed "
+                "'<speaker_epoch>:<speaker_N>'. Send the whole key in the path, or "
+                'an {"epoch": "..."} in the body. No turn of this session carries '
+                f"the tag {speaker_id!r}.",
+                {"speaker": speaker_id, "session": session},
+            )
+        tag = _binder.speaker_of_key(key)
         api.store.set(
             "speaker_bindings",
-            speaker_id,
+            key,
             {"name": label, "confidence": confidence, "bound_by": "console"},
             writer=WRITER,
         )
         from ..body import frames
 
-        frame = frames.speaker_relabel(speaker_id, label, seq_floor)
+        # Contract 4.10: the frame carries "the raw tag that was bound". The
+        # epoch is the store's key, never the wire's.
+        frame = frames.speaker_relabel(tag, label, seq_floor)
         clients = api.broadcast(frame, session)
         api.ledger(
             request,
             "speaker_relabel",
-            {"speaker": speaker_id, "label": label, "session": session, "clients": clients},
+            {"speaker": tag, "key": key, "label": label, "session": session,
+             "clients": clients},
         )
         return {
-            "speaker": speaker_id,
+            "speaker": tag,
+            "key": key,
+            "speaker_epoch": key.split(_binder.SPEAKER_KEY_SEP, 1)[0],
             "name": label,
             "confidence": confidence,
             "seq_floor": seq_floor,

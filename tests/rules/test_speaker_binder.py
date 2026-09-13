@@ -40,6 +40,13 @@ pytestmark = pytest.mark.asyncio
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 
+#: Task 34 Part C: `speaker_bindings` is keyed `<speaker_epoch>:<speaker_N>`,
+#: because the diarizer's ids are positional and renumber on every STT
+#: rotation. Every turn below carries an epoch, which is what every live voice
+#: turn has carried since diarization went on at 23:00:51Z; the key itself is
+#: tested in `test_speaker_binding_key.py`.
+EPOCH = "f3484d44"
+
 #: The sentence Part C.2 exists to delete, and the word it turned on.
 OLD_HEAD = "(0 known, 1 unidentified)."
 TALLY = "unidentified"
@@ -127,8 +134,8 @@ def engine_for(store, feed, gateway=None, *, assembler=None, **kw):
     )
 
 
-def bindings(store, speaker="speaker_0"):
-    return store.get("speaker_bindings", speaker)
+def bindings(store, speaker="speaker_0", epoch=EPOCH):
+    return store.get("speaker_bindings", f"{epoch}:{speaker}")
 
 
 def ledger(store, event: str) -> list[dict]:
@@ -227,13 +234,13 @@ async def test_a_voice_turn_from_one_unknown_writes_the_pid_and_no_name(store, f
     write_feed(feed, [face("p1")])
     sink = Sink()
     engine = engine_for(store, feed, sink=sink)
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     row = bindings(store)
     assert row["face_id"] == "p1", "the column the schema has always had, finally written"
     assert row["bound_by"] == "face"
     assert row["name"] is None, "a pid is not a name; label_for must not read one"
-    assert engine.label_for("speaker_0") == "speaker_0"
+    assert engine.label_for("speaker_0", EPOCH) == "speaker_0"
     assert sink.of("speaker_relabel") == [], "no new label, so nothing to relabel"
     assert sink.of("user_message")[0]["label"] == "speaker_0"
 
@@ -246,12 +253,12 @@ async def test_a_voice_turn_from_a_known_face_puts_the_name_on_this_turn(store, 
     write_feed(feed, [face("p1", label="Ryan", status="known")])
     sink = Sink()
     engine = engine_for(store, feed, sink=sink)
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     row = bindings(store)
     assert (row["name"], row["face_id"], row["bound_by"]) == ("Ryan", "p1", "face")
     assert 0.0 < row["confidence"] <= 1.0
-    assert engine.label_for("speaker_0") == "Ryan"
+    assert engine.label_for("speaker_0", EPOCH) == "Ryan"
     assert sink.of("user_message")[0]["label"] == "Ryan"
     assert sink.of("speaker_relabel")[0]["speaker"] == "speaker_0"
 
@@ -260,7 +267,7 @@ async def test_two_people_leave_the_row_alone_and_are_recorded_once(store, feed)
     write_feed(feed, [face("p1", track_id=1), face("p2", track_id=2)])
     engine = engine_for(store, feed)
     for i in range(3):
-        await engine.submit(Turn(text=f"turn {i}", speaker="speaker_0"))
+        await engine.submit(Turn(text=f"turn {i}", speaker="speaker_0", speaker_epoch=EPOCH))
         await engine.drain()
     assert bindings(store) is None, "no binding from the face alone"
     rows = ledger(store, "speaker_unbound")
@@ -273,9 +280,10 @@ async def test_an_existing_name_is_not_erased_by_an_unnamed_face(store, feed):
     """Part B's defect 1 in another table: `Store.set` writes every column it
     is given, so the column you have nothing to say about is left out."""
     engine = engine_for(store, feed)
-    engine.bind_speaker("reachy", "speaker_0", "Ryan", bound_by="console")
+    engine.bind_speaker("reachy", "speaker_0", "Ryan", bound_by="console",
+                        speaker_epoch=EPOCH)
     write_feed(feed, [face("p1")])
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     row = bindings(store)
     assert row["name"] == "Ryan", "the console said so; a pid does not unsay it"
@@ -288,7 +296,7 @@ async def test_an_unchanged_binding_is_not_rewritten_every_turn(store, feed):
     sink = Sink()
     engine = engine_for(store, feed, sink=sink)
     for i in range(3):
-        await engine.submit(Turn(text=f"turn {i}", speaker="speaker_0"))
+        await engine.submit(Turn(text=f"turn {i}", speaker="speaker_0", speaker_epoch=EPOCH))
         await engine.drain()
     assert len(sink.of("speaker_relabel")) == 1
     assert len(ledger(store, "speaker_bound")) == 1
@@ -309,17 +317,18 @@ async def test_a_brain_with_no_binder_is_byte_for_byte_the_old_one(store, feed):
     write_feed(feed, [face("p1", label="Ryan", status="known")])
     engine = RunEngine(store=store, gateway=Gateway(), broadcast=Sink(),
                        clock=ManualClock(1_000.0))
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     assert store.query("speaker_bindings") == []
-    assert engine.bind_speaker_to_face(Turn(text="x", speaker="speaker_0")) is None
+    assert engine.bind_speaker_to_face(
+        Turn(text="x", speaker="speaker_0", speaker_epoch=EPOCH)) is None
 
 
 async def test_an_unreadable_snapshot_costs_the_binding_and_not_the_turn(store, feed):
     """There is no feed at all -- perception is not running."""
     sink = Sink()
     engine = engine_for(store, feed, sink=sink)
-    await engine.submit(Turn(text="hello", speaker="speaker_0"))
+    await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     assert store.query("speaker_bindings") == []
     assert sink.of("run_state")[-1]["state"] == "final"
@@ -371,13 +380,20 @@ async def test_the_render_before_and_after_enrolment(feed, store):
     assert "not yet introduced" not in provisional
 
     await enrol(feed, store, name="Ryan", confirmed=True, run_id="run-2")
-    named = [dict(store.get("entities", "anon:p1"), last_seen=now - 1.0)]
+    # TASK 34 PART C: THE NAME IS ON `id:Ryan` NOW, and `anon:p1` is retired
+    # with a pointer to it. Both rows are handed to the render, which is what
+    # the live store holds, and the render must make one person of them.
+    named = [dict(store.get("entities", "id:Ryan"), last_seen=now - 1.0),
+             dict(store.get("entities", "anon:p1"), last_seen=now - 1.0)]
+    assert named[1]["merged_into"] == "id:Ryan" and named[1]["label"] is None
     # Perception's own count is still `unknowns: 1` here and will be for up to
     # 60 s -- the gallery reloads on the consolidate pass (Part B). The head
     # must not say "unidentified" for that minute.
     after = render_room(room, named, now=now)
     assert head_of(after) == "Seen 0 s ago. Ryan is here."
     assert "probably" not in after and TALLY not in after
+    assert after.count("- Ryan (person)") == 1, "one person, one roster line"
+    assert "anon:p1" not in after
 
 
 async def test_a_name_on_a_row_nobody_has_seen_for_an_hour_names_nobody():
@@ -460,7 +476,7 @@ async def test_three_turns_from_a_stranger_never_re_ask_after_the_wake(store, fe
     # Turn 1 -- the wake. He is a stranger and the robot may say so; this is
     # the one moment the asking belongs to (task 31 Part E's second gate).
     perception_writes(unknowns=1)
-    await engine.submit(Turn(text="hi there", speaker="speaker_0"))
+    await engine.submit(Turn(text="hi there", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     context_after(1)
     assert "One person not yet introduced" in heads[0]
@@ -470,7 +486,7 @@ async def test_three_turns_from_a_stranger_never_re_ask_after_the_wake(store, fe
     perception_writes(unknowns=1)
     result = await enrol(feed, store, name="Ryan", run_id="r-turn-2")
     assert result["ok"] and result["status"] == "provisional"
-    await engine.submit(Turn(text="I'm Ryan", speaker="speaker_0"))
+    await engine.submit(Turn(text="I'm Ryan", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     context_after(2)
     assert "Probably Ryan is here." in heads[1]
@@ -479,7 +495,7 @@ async def test_three_turns_from_a_stranger_never_re_ask_after_the_wake(store, fe
     perception_writes(unknowns=1)
     done = await enrol(feed, store, name="Ryan", confirmed=True, run_id="r-turn-3")
     assert done["ok"] and done["status"] == "enrolled"
-    await engine.submit(Turn(text="yes, that's right", speaker="speaker_0"))
+    await engine.submit(Turn(text="yes, that's right", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
     context_after(3)
     assert "Ryan is here." in heads[2] and "Probably" not in heads[2]
@@ -493,4 +509,12 @@ async def test_three_turns_from_a_stranger_never_re_ask_after_the_wake(store, fe
     # turn 2 he is somebody, whatever perception's own count still says.
     assert "not yet introduced" not in heads[1]
     assert "not yet introduced" not in heads[2]
-    assert store.get("entities", "anon:p1")["label"] == "Ryan"
+    # Task 34 Part C: one entity per person. The name is on the surviving
+    # `id:Ryan` row with the pid beside it, and `anon:p1` is retired with a
+    # pointer rather than left standing as a second Ryan.
+    survivor = store.get("entities", "id:Ryan")
+    retired = store.get("entities", "anon:p1")
+    assert survivor["label"] == "Ryan"
+    assert survivor["face_person_id"] == "p1"
+    assert survivor["enrolled_by"] == "conversation"
+    assert retired["label"] is None and retired["merged_into"] == "id:Ryan"

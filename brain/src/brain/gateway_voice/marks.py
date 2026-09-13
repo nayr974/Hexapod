@@ -210,10 +210,11 @@ def build_diarization_row(
     rotation: int,
     engine: str,
     now_wall: float,
+    empty: int = 0,
 ) -> dict[str, Any]:
     """One row per STT session: did it get diarization, and why (task 34 D.2).
 
-    Three states -- `accepted`, `refused`, `not_asked` -- each written
+    Four states -- `accepted`, `refused`, `not_asked`, `empty` -- each written
     positively, with the reason and the `speaker_epoch` the session minted. It
     is a separate event from `turn_marks` because its subject is the STT
     socket, not the turn: one row covers the up-to-30-minute session and every
@@ -221,6 +222,18 @@ def build_diarization_row(
 
         select json from ledger where source='gateway'
           and json_extract(json,'$.event')='stt_diarization'
+
+    `empty` is task 34 Part C's third fix and is a COUNT, not a transition:
+    how many completed events on this socket carried no words at all. A
+    silent utterance is nobody speaking, not a diarizer refusing, so it never
+    moves `state` -- an accepted socket that then heard three silences is
+    `{"state": "accepted", "empty": 3}`. The whole argument is in
+    `stt.DIAR_EMPTY`. To count the sessions that really lost diarization:
+
+        select json_extract(json,'$.state'), count(*) from ledger
+          where source='gateway'
+            and json_extract(json,'$.event')='stt_diarization'
+          group by 1
     """
     return {
         "event": DIARIZATION_EVENT,
@@ -232,6 +245,8 @@ def build_diarization_row(
         #: 0 is the socket's first STT session; n is its nth rotation.
         "rotation": int(rotation),
         "engine": engine,
+        #: Silent utterances on this socket. See the docstring.
+        "empty": int(empty),
         "ts": _iso(now_wall),
     }
 

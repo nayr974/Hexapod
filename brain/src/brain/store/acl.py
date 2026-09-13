@@ -226,7 +226,8 @@ PERCEPTION = ClientAcl(
 #:
 #: | table | may set | may append |
 #: |---|---|---|
-#: | `entities` | any key, `kind` person, columns `kind`, `label`, `enrolled_by` | -- |
+#: | `entities` | any key, `kind` person, columns `kind`, `label`,
+#:   `enrolled_by`, `merged_into`, and `face_person_id` on a person | -- |
 #: | everything else | no | no |
 #:
 #: Why it is a separate kind and not three more columns on `PERCEPTION`: the
@@ -249,13 +250,28 @@ PERCEPTION = ClientAcl(
 #: It may not append to `ledger`: the enrolment row belongs to the brain's own
 #: accounting, written in-process with `source: gateway`, and an append ceiling
 #: here would be a licence nothing needs.
+#: Task 34 Part C adds two columns to this ceiling and neither to
+#: `PERCEPTION`'s, which is the whole of how the merge holds:
+#:
+#: * `face_person_id` -- already perception's on a person row, and now also
+#:   the enroller's, because the surviving `id:<name>` row is created BY the
+#:   enrolment and the pid has to go on it at that moment. Without it the
+#:   named row has no way back to its prototype bank, which is 0011's `id:Ryan`
+#:   with an empty bank all over again;
+#: * `merged_into` -- the retirement pointer, and **deliberately absent from
+#:   `PERCEPTION`**. Perception goes on writing the retired `anon:<pid>` row
+#:   every time that person is in frame before their face locks, and
+#:   `Store.set` writes only the columns it is given, so a column perception
+#:   cannot name is a column perception cannot clear. The tombstone survives
+#:   every tick because of this line.
 ENROLMENT = ClientAcl(
     kind="enrolment",
     set_rules={
         "entities": KeyRule(
             any_key=True,
             kinds=frozenset({"person"}),
-            columns=frozenset({"kind", "label", "enrolled_by"}),
+            columns=frozenset({"kind", "label", "enrolled_by", "merged_into"}),
+            kind_columns=MappingProxyType({"person": frozenset({"face_person_id"})}),
         ),
     },
     append_tables=frozenset(),

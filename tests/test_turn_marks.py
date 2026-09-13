@@ -147,10 +147,17 @@ def test_a_stubbed_turn_writes_one_turn_marks_row(tmp_path) -> None:
     # filters on.
     assert {r["source"] for r in raw} == {"gateway"}
     assert [r["writer"] for r in raw] == ["brain.gateway_voice"] * len(raw)
-    # The acceptance row lands first: it is settled by the engine's answer,
-    # which arrives with the final, and the marks row is written when the
-    # turn's audio ends.
-    assert [r["json"].get("event") for r in raw] == ["stt_diarization", "turn_marks"]
+    # THE ORDER IS THE TURN'S, and task 34 Part C changed it for this harness.
+    # The stub answers the commit with a transcript and NO WORDS, which is
+    # silence -- and silence is no longer evidence that diarization was
+    # refused, so the acceptance record stays pending through the turn and
+    # settles at the close, after the marks row. On the robot, where the
+    # words come back tagged, the acceptance row still lands first.
+    assert [r["json"].get("event") for r in raw] == ["turn_marks", "stt_diarization"]
+    diar = raw[1]["json"]
+    assert diar["state"] == "empty" and diar["empty"] == 1, (
+        "nobody spoke into the stub: an empty word list is silence, not a "
+        "diarizer refusing")
     assert rows[0]["reason"] == "audio_end"
 
 

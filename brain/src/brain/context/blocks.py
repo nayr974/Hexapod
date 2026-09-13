@@ -368,8 +368,22 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
             break
         if (row.get("kind") or "person") != "person":
             continue
+        # Task 34 Part C: a retired row is the same person as the row that
+        # replaced it (migration 0012). Counting it would spend an unknown
+        # slot on somebody already named two lines up.
+        if str(row.get("merged_into") or "").strip():
+            continue
+        # **A row with no `last_seen` at all is admitted**, exactly as
+        # `_roster_admits` admits one and for the reason written out there:
+        # the gate is here to drop rows KNOWN to be old, and a null stamp is
+        # not old, it is unstamped. Task 34 Part C made that case the normal
+        # one rather than a corner: the confirmed enrolment now writes the
+        # name onto `id:<name>`, a row perception has not stamped yet, so
+        # requiring a stamp here would say "one person not yet introduced" in
+        # the same breath as a roster line reading "Ryan" -- the block
+        # contradicting itself at the one moment it must not.
         seen = as_epoch(row.get("last_seen"))
-        if seen is None or (now - seen) > ROOM_PRESENT_S:
+        if seen is not None and (now - seen) > ROOM_PRESENT_S:
             continue
         label = _text(row.get("label"))
         if label:
@@ -441,7 +455,17 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
 #: blank the person out of the roster for exactly the minute the enrolment
 #: existed to fill. The 06-10 ghosts were rows carrying *stale timestamps*, and
 #: those are what the comparison below removes.
+#: Task 34 Part C: **a retired row is never on the roster.** Migration 0012
+#: folds the `anon:<pid>` row of a named person into their `id:<name>` row and
+#: leaves a `merged_into` pointer behind, because nothing in this system can
+#: delete an `entities` row and perception goes on writing that key every time
+#: the person is in frame before their face locks -- which is a FRESH
+#: `last_seen`, so the age gate above does not catch it. Without this line the
+#: roster of 01:00Z comes back for the same reason it did then: `Ryan (0 s)`
+#: and `Ryan (39 s)`, one person, two rows, in front of the model.
 def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> bool:
+    if str(e.get("merged_into") or "").strip():
+        return False
     if (e.get("kind") or "person") != "person":
         return True
     seen = as_epoch(e.get("last_seen"))

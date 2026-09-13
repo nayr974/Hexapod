@@ -206,6 +206,18 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     person rows, then one `face_prototypes` read for the keys that survived the
     filter.
 
+    **THE JOIN IS ON THE PID SINCE TASK 34 PART C, not on the entity key.**
+    Migration 0012 makes `id:<name>` the key a named person survives under and
+    retires the `anon:<pid>` row, but the BANK does not move: every slot is
+    written by `persons_store.save` under `person_entity_key(pid)` on its 60 s
+    consolidate pass, by the one process that never learns the name. So a
+    named row's `face_person_id` is what says where its twelve vectors are,
+    and the `person_key == entity key` join is kept beside it for rows named
+    before 0012 and for fixtures. Get this wrong in one direction and a named
+    person has an empty bank and is never recognised again; get it wrong in
+    the other and an anonymous bank reaches `match` and the robot greets
+    somebody by the string `anon:5f3a1c`.
+
     THE FILTER IS THE LABEL, AND IT IS THE WHOLE SAFETY PROPERTY. Only a person
     row with a non-empty `label` becomes a gallery entry. An anonymous bank --
     `anon:<pid>`, which after task 32 Part A.2 is most of the table -- is the
@@ -235,11 +247,31 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     provenance["person_rows"] = len(rows)
     provenance["writers"] = sorted({str(r.get("writer")) for r in rows})
     named: dict[str, str] = {}
+    #: Task 34 Part C: `person_key -> the named entity key whose bank it is`.
+    #: The bank never moves -- `persons_store.save` writes every slot under
+    #: `person_entity_key(pid)` (`anon:<pid>`) on its 60 s pass and never
+    #: learns the name -- so the JOIN moves instead. A named row's
+    #: `face_person_id` is the pid, `anon:<pid>` is where its twelve slots
+    #: are, and this maps one back to the other. The identity entry
+    #: (`key -> key`) is kept beside it, because a row named BEFORE migration
+    #: 0012 carries its own bank under its own key and must go on matching.
+    owners: dict[str, str] = {}
+    merged = 0
     for row in rows:
         key = str(row.get("key") or row.get("id"))
+        # A retired row (migration 0012): the person is somewhere else in this
+        # same result set. Skipped outright -- its label is already cleared,
+        # so this is belt and braces, and it is the line that says why.
+        if str(row.get("merged_into") or "").strip():
+            merged += 1
+            continue
         label = str(row.get("label") or "").strip()
         if label:
             named[key] = label
+            owners[key] = key
+            pid = str(row.get("face_person_id") or "").strip()
+            if pid:
+                owners[f"anon:{pid}"] = key
         # The pre-0011 shape, kept because a test stub and any hand-written
         # fixture may still carry it: vectors on the entity row itself.
         inline = row.get("embeddings") or row.get("embedding")
@@ -248,11 +280,12 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
                            else [inline])
             labels[key] = label
     provenance["named_rows"] = len(named)
+    provenance["merged_rows"] = merged
 
     banks: dict[str, list[Any]] = {}
-    if named:
+    if owners:
         try:
-            protos = query("face_prototypes", where={"person_key": sorted(named)},
+            protos = query("face_prototypes", where={"person_key": sorted(owners)},
                            order="person_key asc, prototype_index asc",
                            limit=_PROTOTYPE_LIMIT)
         except Exception as exc:  # noqa: BLE001 -- same rule as above
@@ -264,7 +297,10 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
             vector = _as_vector(row.get("embedding"))
             if vector is None:
                 continue
-            banks.setdefault(str(row.get("person_key")), []).append(vector)
+            owner = owners.get(str(row.get("person_key")))
+            if owner is None:  # pragma: no cover - the query asked for these keys
+                continue
+            banks.setdefault(owner, []).append(vector)
     for key, bank in banks.items():
         people[key] = bank
         labels[key] = named.get(key, key)

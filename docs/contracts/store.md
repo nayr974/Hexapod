@@ -71,7 +71,7 @@ planned client.
 | `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms` (PCM sent, not wall clock), `chunks` | `sessions.db` messages |
 | `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
-| `speaker_bindings` | keyed | speaker id | `name`, `face_id` (perception's pid, task 32 Part C.1), `confidence`, `bound_by` (`robot` from `chat.bind`, `console`, `face` from the speaker binder; **no CHECK**, so a new value needs no migration) | `chat.bind` state |
+| `speaker_bindings` | keyed | **`"<speaker_epoch>:<speaker_N>"`** (task 34 Part C; the bare tag before it) | `name`, `face_id` (perception's pid, task 32 Part C.1), `confidence`, `bound_by` (`robot` from `chat.bind`, `console`, `face` from the speaker binder; **no CHECK**, so a new value needs no migration) | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
 | `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route`, `rituals`, `episodic`, `people`, `intentions`, `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- the five before `console` from migration `0005`, `console` from `0006`, the next four from `0007`, the last ten from `0008`, see below), `json` | every JSONL ledger |
@@ -212,8 +212,41 @@ when full, drop a person unseen for 14 days.
 the key: `docs/rules/perception.md` section 5 keys a person `id:<name>` once
 they are named and `anon:<pid>` only while they are a stranger, which is exactly
 the rename enrolment causes. Its index is deliberately **not** unique -- the
-`anon:` row is not deleted at the seam, so one pid legitimately names two rows
-until the consolidate pass reaps one.
+`anon:` row is not deleted at the seam, so one pid legitimately names two rows.
+
+**`entities.merged_into` -- ONE ENTITY PER PERSON (migration 0012, task 34
+Part C).** There is no consolidate pass to reap the second row and there cannot
+be one: the store's four methods are `get`, `set`, `append`, `query` and
+`acl.py` refuses a fifth, so nothing in this system can delete an `entities`
+row. On gx10-1 that left Ryan as two rows, `anon:450ed9` with the label and the
+bank and `id:Ryan` with neither. The three decisions:
+
+* **`id:<name>` survives.** It is the top of rules 5's ladder, the key
+  perception's own `PeopleModel` migrates a live entity *to*, and the key the
+  `arrival:<name>` wake and the console person page already speak. It does not
+  depend on the pid, so a person keeps their name across the anonymous
+  ledger's 14-day drop or a rebuilt bank. On a confirmed enrolment it gets the
+  label, `enrolled_by`, and **the pid**.
+* **`face_prototypes.person_key` does not move.** It stays `anon:<pid>`, for
+  ever, and that is now its definition: it is perception's key, written by
+  `persons_store.save` on its 60 s pass from the one process that never learns
+  the name. A rekeyed bank would be twelve blob rewrites, twelve orphans
+  nothing can delete, and a lost race with the next consolidate pass. The JOIN
+  moved instead: `perception/gallery.py` resolves a named row's bank through
+  `entities.face_person_id`, keeping `person_key == entity key` as the
+  fallback for rows named before 0012 and for fixtures.
+* **A consumer holding the old key sees its row**, with `label` NULL,
+  `face_person_id` unchanged and `merged_into` naming the survivor -- one
+  `get` from the name. Nothing 404s. A consumer that LISTS people skips rows
+  carrying `merged_into`; a consumer that has not been taught the column sees
+  a nameless stranger row rather than a second Ryan, so the failure mode is
+  "one row too few names" and never "two Ryans".
+
+The retired row is **not inert**: perception goes on writing it every time that
+person is in frame before their face locks, which is the honest meaning of
+`anon:<pid>`. `merged_into` survives those writes because it is not in
+`acl.PERCEPTION`'s column allow-list and `Store.set` writes only the columns it
+is given.
 
 **`entities.enrolled_by`** is `conversation` (task 32 Part B's `enrol_face`
 tool), `console` (Phase 7's enrolment view), or NULL for a person nobody named.
@@ -289,6 +322,20 @@ row, and does not refresh the row's 600 s. A refusal writes
 `accepted_on: "insistence"`, so the two are told apart by a reader and not by
 timing. **A refused name is never a provisional and is never rendered.**
 
+**`speaker_bindings.key` is the pair `"<speaker_epoch>:<speaker_N>"`** (task 34
+Part C). The diarizer's speaker ids are **positional and session-local**: 
+`speaker_1` means "the first voice to speak on this socket", and this box
+replaces its STT socket every 30 minutes, renumbering everyone about 48 times a
+day. Ryan's turns of 2026-09-13 at 02:43:50, 02:45:29 and 02:52:22 all read
+`speaker_1`, on epochs `13046f51`, `d28f4e14` and `f3484d44` -- one person,
+three sockets, three meanings of the same tag. The column is `TEXT NOT NULL
+UNIQUE` with no CHECK, so the pair needed no migration. `brain/turn/binder.py`
+`binding_key` is the one place it is built, and it returns **None** for a tag
+with no epoch: nothing writes a bare-tag key, because such a row relabels
+whoever speaks first on the next socket. The **wire is unchanged** --
+`user_message.speaker` and `speaker_relabel.speaker` carry the raw tag, as
+`body-protocol-v1` says they do.
+
 **`speaker_bindings.face_id` has a writer.** Task 32 Part C.1. The column has
 existed since the schema was laid down and nobody wrote it: `chat.bind` (the
 Pi's ASD binder) and the console both write `name` only. When a voice turn
@@ -310,8 +357,11 @@ is recorded as `speaker_bound`, both under source `gateway`.
 
 **`entities.label` is written only when there is a name.** Before task 32 Part B
 `perception/room.py` wrote `label: entity.identity` on every row it published,
-which is NULL for a stranger, on the `anon:<pid>` key -- the very row `enrol_face`
-names, because it is the row `face_prototypes.person_key` joins to. `Store.set`
+which is NULL for a stranger, on the `anon:<pid>` key -- which was then the row
+`enrol_face` named, because it is the row `face_prototypes.person_key` joins to.
+(Since task 34 Part C `enrol_face` names `id:<name>` instead and the bank is
+joined through the pid; the rule below is unchanged and matters more, because
+the retired `anon:<pid>` row must stay unlabelled.) `Store.set`
 writes every column it is given, so the room heartbeat erased an enrolled name
 within about five seconds. It now omits the column when there is no identity.
 Nothing is lost: a row is keyed `anon:<pid>` *because* it has no identity, so on

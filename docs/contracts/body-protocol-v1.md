@@ -229,9 +229,27 @@ Direction: Pi to brain. A vote that a diarizer speaker tag is a named person
 | `label` | string | yes (non-empty, else ignored) | | person name | `app.py:412-413` |
 | `confidence` | number | no | `1.0`; unparseable values also become `1.0` | | `app.py:414-417`, `brain_bridge.py:192` |
 | `session_id` | string | no | the socket's session | session the binding applies to | `app.py:418-419`, `brain_bridge.py:193-194` |
+| `speaker_epoch` | string | no (**added task 34 Part C**) | resolved from `turns` | the diarizer instance the tag belongs to, as `chat.send` carries it | `brain/turn/engine.py` `bind_speaker` |
 
 Brain behaviour: persists the binding, then broadcasts `speaker_relabel` to
 every client in that session (`engine.py:1534-1558`). No ack.
+
+**The binding is keyed on the pair `<speaker_epoch>:<speaker_N>`** (task 34
+Part C; `docs/contracts/store.md`, `speaker_bindings`). The diarizer's ids are
+positional and session-local -- `speaker_1` is "the first voice on this socket"
+and the brain rotates its STT socket every 30 minutes -- so the tag alone names
+a different person within the hour. **The deployed Pi does not send
+`speaker_epoch`** and is not required to: the field is optional here (the
+frame's `additionalProperties` is true, so this is an addition and not a
+break), and when it is absent the brain resolves the epoch from the newest
+`turns` row of that session carrying the tag, which is its own record of which
+socket the tag was minted on. A vote with no epoch and no such turn is
+**ignored and nothing is written**, and the brain logs a warning saying so: a
+bare-tag key is a binding that relabels whoever speaks first on the next
+socket, and writing one is worse than writing none.
+
+`speaker_relabel` (4.10) still carries the **raw tag**. The epoch is the
+store's key and never the wire's.
 
 Example: `{"type": "chat.bind", "speaker": "speaker_0", "label": "ryan", "confidence": 0.9}`
 

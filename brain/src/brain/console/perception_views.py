@@ -210,6 +210,32 @@ def _provisional(store: Any, now: float, missing: list[str]) -> dict[str, dict[s
         return {}
 
 
+def _merged_into(row: Mapping[str, Any] | None) -> str | None:
+    """The entity key this row was folded into, or None (migration 0012).
+
+    A row with a value here is a person's retired `anon:<pid>` key: the label
+    has moved to `id:<name>` and this is the forwarding address. Every view
+    that LISTS people skips it, and the person page FOLLOWS it, so one person
+    is one line and one page whichever key you arrive holding.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    target = str(row.get("merged_into") or "").strip()
+    return target or None
+
+
+def _bank_key(row: Mapping[str, Any] | None, key: Any) -> str:
+    """Where this person's prototype bank is keyed (task 34 Part C).
+
+    `anon:<pid>`, always, because `persons_store.save` writes every slot under
+    `person_entity_key(pid)` and never learns the name. A row with no pid
+    falls back to its own key, which is the shape a person named before
+    migration 0012 has and the shape every hand-written fixture has.
+    """
+    pid = _pid_of(key, row)
+    return f"{ANON_KEY_PREFIX}{pid}" if pid else str(key)
+
+
 def _pid_of(key: Any, row: Mapping[str, Any] | None = None) -> str | None:
     """The perception pid a row is about.
 
@@ -353,7 +379,12 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
 
     entity_rows = _rows(store, "entities", missing, where={"kind": "person"},
                         order="last_seen desc", limit=people_limit)
-    entities = {r.get("key"): r for r in entity_rows if isinstance(r.get("key"), str)}
+    # Task 34 Part C: one line per person. A retired row (migration 0012) is
+    # the same human as the row it points at -- perception keeps writing it
+    # for the seconds before a face locks, so it is fresh, not stale, and only
+    # the pointer tells them apart.
+    entities = {r.get("key"): r for r in entity_rows
+                if isinstance(r.get("key"), str) and _merged_into(r) is None}
 
     banked: dict[str, int] = {}
     for proto in _rows(store, "face_prototypes", missing, order="person_key asc",
@@ -364,6 +395,13 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
 
     roster = list((snapshot or {}).get("roster") or [])
     live = {r.get("key"): r for r in roster if isinstance(r, Mapping)}
+    # The live roster is perception's, keyed the way perception keys a track
+    # RIGHT NOW -- which is `anon:<pid>` for the seconds before a face locks,
+    # including for somebody already named. Task 34 Part C: if the store says
+    # that key is retired, the durable row it points at is the person's line
+    # and this one is dropped rather than shown beside it.
+    retired = {r.get("key") for r in entity_rows if _merged_into(r) is not None}
+    live = {k: v for k, v in live.items() if k not in retired}
 
     people: list[dict[str, Any]] = []
     for key in list(live) + [k for k in entities if k not in live]:
@@ -399,7 +437,10 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "bearing_deg": _deg(bearing),
             "confidence": (entry.get("confidence") if entry
                            else row.get("confidence")),
-            "prototypes": banked.get(key, 0),
+            # The bank is keyed on the pid (task 34 Part C); `key` is kept as
+            # the fallback for a person named before migration 0012.
+            "prototypes": max(banked.get(_bank_key(row, key), 0),
+                              banked.get(key, 0)),
             "first_seen": row.get("ts"),
             "frame": row.get("frame") or entry.get("frame"),
         })
@@ -512,10 +553,18 @@ def person(store: Any, key: str, *, now: float | None = None,
     """One person: the bank, who named them, first and last seen, their wakes.
 
     `key` is the entity key -- `id:<name>` once named, `anon:<pid>` while a
-    stranger (rules 5). Both are accepted and neither is rewritten: enrolment
-    *rekeys* a person and leaves the old row standing (migration 0011, "No
-    UNIQUE on `entities.face_person_id`"), so the two rows are two pages and
-    `also_keyed` on each names the other rather than silently merging them.
+    stranger (rules 5). Both are accepted. **Task 34 Part C changed what
+    happens next**: enrolment now folds the two rows into one, so an
+    `anon:<pid>` key that has been merged FORWARDS to the surviving
+    `id:<name>` page rather than rendering a second half-answer beside it
+    (migration 0012). `requested_key` and `merged_from` say the forward
+    happened; `also_keyed` still lists any other row carrying the same pid or
+    the same label, now marked `retired` when it is this person's own old key
+    and not when it is a same-name coincidence.
+
+    Before 0012 the two rows were deliberately two pages, on the argument that
+    silently merging them would hide the seam. The seam is now recorded in the
+    row itself, so the page can follow it and stay honest.
 
     A key with no row is **not** a 404 here: it is a page that says the store
     holds nothing about this person, which is the honest answer on an empty
@@ -529,10 +578,25 @@ def person(store: Any, key: str, *, now: float | None = None,
     row = rows[0] if rows else None
     if row is None:
         missing.append(f"entities.{key}")
+    # TASK 34 PART C: THE PAGE FOLLOWS THE POINTER. Migration 0012 retires the
+    # `anon:<pid>` row of a named person and leaves `merged_into` on it. A
+    # reader who arrives holding the old key -- a ledger row, a bookmark, a
+    # `faces.json` pid -- gets the person, not a half-answer, and `merged_from`
+    # below says which key they came in on. One person, one page, either door.
+    merged_into = _merged_into(row)
+    requested = key
+    if merged_into:
+        forward = _rows(store, "entities", missing, where={"key": merged_into}, limit=1)
+        if forward:
+            key, row = merged_into, forward[0]
     pid = _pid_of(key, row)
 
+    # The bank is keyed on the pid and never moves (task 34 Part C); the
+    # entity key is asked for too, because a person named before 0012 carries
+    # their bank under their own key and so does every fixture.
+    bank_keys = sorted({_bank_key(row, key), str(key)})
     protos = sorted(
-        _rows(store, "face_prototypes", missing, where={"person_key": key},
+        _rows(store, "face_prototypes", missing, where={"person_key": bank_keys},
               order="prototype_index asc", limit=BANK_SLOTS * 4),
         key=lambda r: (r.get("prototype_index") is None, r.get("prototype_index") or 0),
     )
@@ -611,6 +675,10 @@ def person(store: Any, key: str, *, now: float | None = None,
         also.append({"key": other_key, "matched_on": why,
                      "label": other.get("label"),
                      "enrolled_by": other.get("enrolled_by"),
+                     # Migration 0012: says outright whether this other row is
+                     # the retired half of this person or a separate one.
+                     "merged_into": other.get("merged_into"),
+                     "retired": _merged_into(other) == key,
                      "last_seen": other.get("last_seen")})
 
     first_seen = (row or {}).get("ts")
@@ -626,6 +694,13 @@ def person(store: Any, key: str, *, now: float | None = None,
         "view": "person",
         "at": _iso(at),
         "key": key,
+        #: The key the caller asked for, and where it went. Equal to `key` on
+        #: every live row; different only when the pointer was followed.
+        "requested_key": requested,
+        "merged_from": requested if requested != key else None,
+        #: Set when this row is ITSELF retired and the survivor could not be
+        #: read -- the pointer is shown rather than silently dropped.
+        "merged_into": (row or {}).get("merged_into"),
         "exists": row is not None,
         "pid": pid,
         "name": (row or {}).get("label"),
@@ -677,13 +752,17 @@ def people(store: Any, *, now: float | None = None,
     for row in _rows(store, "entities", missing, where={"kind": "person"},
                      order="last_seen desc", limit=limit):
         key = row.get("key")
+        # One line per person: the retired half of a merge is not a person.
+        if _merged_into(row) is not None:
+            continue
         out.append({
             "key": key,
             "name": row.get("label"),
             "display": _display(row.get("label"), None)[0],
             "enrolled_by": row.get("enrolled_by"),
             "pid": _pid_of(key, row),
-            "prototypes": banked.get(key, 0),
+            "prototypes": max(banked.get(_bank_key(row, key), 0),
+                              banked.get(key, 0)),
             "first_seen": row.get("ts"),
             "last_seen": row.get("last_seen"),
             "last_seen_age_s": _age_s(row.get("last_seen"), at),
@@ -1170,8 +1249,13 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
         and float(r["persistence"]) >= PRESENCE_CONFIDENT_TH
         for r in roster.values())
 
-    person_rows = _rows(store, "entities", missing, where={"kind": "person"},
-                        order="last_seen desc", limit=people_limit)
+    person_rows = [r for r in _rows(store, "entities", missing,
+                                    where={"kind": "person"},
+                                    order="last_seen desc", limit=people_limit)
+                   # Task 34 Part C: a retired row is the same person as the
+                   # row it points at, so it must not be a second glance
+                   # target at the same bearing.
+                   if _merged_into(r) is None]
     seen_keys = {r.get("key") for r in person_rows}
     for row in person_rows + [dict(r) for k, r in roster.items() if k not in seen_keys]:
         key = row.get("key")

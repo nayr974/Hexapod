@@ -1169,10 +1169,12 @@ def _v10_schema() -> str:
     """
     head = (MIGRATIONS_DIR.parent / "schema.sql").read_text(encoding="utf-8")
 
-    # `entities` loses the two columns and the comma that introduced them.
+    # `entities` loses 0011's two columns and 0012's `merged_into` -- one
+    # contiguous block since task 34 Part C -- and the comma that introduced
+    # them.
     start = head.index("    -- Migration 0011: who this is")
-    end = head.index("('conversation', 'console'))\n", start) + len(
-        "('conversation', 'console'))\n"
+    end = head.index("    merged_into    TEXT\n", start) + len(
+        "    merged_into    TEXT\n"
     )
     head = head[:start] + head[end:]
     head = head.replace(
@@ -1189,6 +1191,7 @@ def _v10_schema() -> str:
     assert "face_prototypes" not in head, "schema.sql no longer matches the v10 patch"
     assert "enrolled_by" not in head, "schema.sql no longer matches the v10 patch"
     assert "face_person_id" not in head, "schema.sql no longer matches the v10 patch"
+    assert "merged_into" not in head, "schema.sql no longer matches the v10 patch"
     assert "entities_kind" in head, "the v10 patch cut too much"
     return head
 

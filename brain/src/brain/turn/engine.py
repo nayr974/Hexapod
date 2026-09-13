@@ -936,6 +936,43 @@ class RunEngine:
             log.exception("overheard row was not stored")
             return None
 
+    def _epoch_for_speaker(self, session_id: str, speaker: str) -> str | None:
+        """The epoch the brain last saw this diarizer tag on, from `turns`.
+
+        **`chat.bind` carries no `speaker_epoch`.** The frame's four fields are
+        `speaker`, `label`, `confidence`, `session_id`
+        (`docs/contracts/body-protocol-v1.md` 3.4) and the Pi's emitter sends
+        exactly those, so a vote arriving from the body has a positional id and
+        nothing to make it mean anything. The brain, however, minted the epoch
+        itself and wrote it beside the tag on every turn
+        (`turns.speaker_epoch`, task 34 D.2), so "which socket was this tag
+        on" is a question this store can answer: the newest turn of this
+        session carrying this tag.
+
+        It is the newest and not the only one because a tag recurs across
+        sockets by construction, and a vote is about the conversation
+        happening now. No turn, no epoch, and then `bind_speaker` writes
+        nothing at all -- see `binder.binding_key`.
+        """
+        if self.store is None or not (session_id and speaker):
+            return None
+        try:
+            rows = self.store.query(
+                "turns",
+                where={"session_id": session_id, "speaker": speaker},
+                order="turn_seq desc",
+                limit=1,
+            )
+        except Exception:  # noqa: BLE001 -- an unreadable turn is not a binding
+            log.debug("chat.bind: turns unreadable for the epoch of %r", speaker,
+                      exc_info=True)
+            return None
+        for row in rows:
+            epoch = str(row.get("speaker_epoch") or "").strip()
+            if epoch:
+                return epoch
+        return None
+
     def bind_speaker(
         self,
         session_id: str,
@@ -945,6 +982,7 @@ class RunEngine:
         confidence: float = 1.0,
         bound_by: str = "robot",
         face_id: str | None = None,
+        speaker_epoch: str | None = None,
     ) -> dict[str, Any] | None:
         """`chat.bind`: persist the vote, then broadcast `speaker_relabel`.
 
@@ -965,6 +1003,18 @@ class RunEngine:
         caller before that slice -- the column is not written at all rather
         than written NULL, because `Store.set` writes every column it is given
         and a NULL here would erase a pid the binder had put there.
+
+        **THE ROW IS KEYED ON THE PAIR** `<speaker_epoch>:<speaker_N>` (task
+        34 Part C; `binder.binding_key` carries the argument). A caller that
+        knows the epoch passes it; a caller that does not -- `chat.bind`,
+        which has no such field -- gets one resolved from `turns` here. A vote
+        that still has no epoch is **refused**, loudly enough to find in the
+        log, because a bare-tag key is a binding that names the wrong person
+        within thirty minutes and writing one is worse than writing none.
+
+        The `speaker_relabel` frame keeps the **bare tag**: contract 4.10
+        calls it "the raw tag that was bound" and `user_message.speaker`
+        carries the same, so the epoch is the store's and never the wire's.
         """
         if not (session_id and speaker and label):
             log.debug(
@@ -974,6 +1024,16 @@ class RunEngine:
                 label,
             )
             return None
+        epoch = speaker_epoch or self._epoch_for_speaker(session_id, speaker)
+        key = _binder.binding_key(speaker, epoch)
+        if key is None:
+            log.warning(
+                "chat.bind ignored: %r has no speaker_epoch on this session and "
+                "no turn to take one from; a bare diarizer tag is not a binding "
+                "key (the ids renumber on every STT rotation)",
+                speaker,
+            )
+            return None
         row: dict[str, Any] = {
             "name": label,
             "confidence": float(confidence),
@@ -981,21 +1041,31 @@ class RunEngine:
         }
         if face_id:
             row["face_id"] = str(face_id)
-        self.store.set("speaker_bindings", speaker, row, writer=self.writer)
+        self.store.set("speaker_bindings", key, row, writer=self.writer)
         seq_floor = self._next_turn_seq(session_id)
-        frame = frames.speaker_relabel(speaker, label, seq_floor)
+        frame = frames.speaker_relabel(_binder.speaker_of_key(speaker), label, seq_floor)
         self._emit_raw(session_id, frame)
         return frame
 
-    def label_for(self, speaker: str | None) -> str | None:
+    def label_for(self, speaker: str | None,
+                  speaker_epoch: str | None = None) -> str | None:
         """The bound name for a diarizer tag, else the tag, else None.
 
         Contract 4.2's `label` column (`engine.py:981`, `session.py:305-308`).
+
+        Task 34 Part C: the lookup is on the pair. A turn with a tag and no
+        epoch has no key to look up (`binder.binding_key` returns None) and
+        falls through to the tag, which is exactly what the contract says the
+        column holds when nothing is bound -- so a pre-diarization turn renders
+        as it always did rather than reading somebody else's binding.
         """
         if not speaker:
             return None
+        key = _binder.binding_key(speaker, speaker_epoch)
+        if key is None:
+            return speaker
         try:
-            row = self.store.get("speaker_bindings", speaker)
+            row = self.store.get("speaker_bindings", key)
         except Exception:
             return speaker
         if row and row.get("name"):
@@ -1033,6 +1103,14 @@ class RunEngine:
         speaker = (turn.speaker or "").strip()
         if not speaker or turn.via != _binder.VIA_VOICE:
             return None
+        # Task 34 Part C: the binding is keyed on the pair, and this turn is
+        # where both halves are in hand. No epoch, no key, no binding -- the
+        # tag alone would bind the wrong person after the next rotation.
+        binding_key = _binder.binding_key(speaker, turn.speaker_epoch)
+        if binding_key is None:
+            log.debug("speaker binder: %r arrived with no speaker_epoch; not bound",
+                      speaker)
+            return None
         session_id = turn.session_id or "reachy"
         try:
             decision = binder.look(now)
@@ -1059,6 +1137,7 @@ class RunEngine:
                     confidence=decision.confidence,
                     bound_by=_binder.BOUND_BY,
                     face_id=decision.pid,
+                    speaker_epoch=turn.speaker_epoch,
                 )
             else:
                 # Nobody has named this face yet. The pid goes in, the name
@@ -1067,7 +1146,7 @@ class RunEngine:
                 # relabel anything to.
                 self.store.set(
                     "speaker_bindings",
-                    speaker,
+                    binding_key,
                     {
                         "face_id": decision.pid,
                         "confidence": decision.confidence,
@@ -1270,10 +1349,15 @@ class RunEngine:
         speaker = (run.turn.speaker or "").strip()
         if not speaker or self.store is None:
             return False
+        # Task 34 Part C: on the pair, like every other read of this table. A
+        # turn with no epoch has no binding to disagree with it.
+        key = _binder.binding_key(speaker, run.turn.speaker_epoch)
+        if key is None:
+            return False
         try:
-            row = self.store.get("speaker_bindings", speaker)
+            row = self.store.get("speaker_bindings", key)
         except Exception:  # noqa: BLE001 -- an unreadable row is not a veto
-            log.debug("enrolment wake: speaker_bindings[%s] unreadable", speaker,
+            log.debug("enrolment wake: speaker_bindings[%s] unreadable", key,
                       exc_info=True)
             return False
         bound = str((row or {}).get("face_id") or "").strip()
@@ -1619,7 +1703,8 @@ class RunEngine:
                         run_id=run.run_id,
                         text=run.turn.text,
                         speaker=run.turn.speaker,
-                        label=self.label_for(run.turn.speaker),
+                        label=self.label_for(run.turn.speaker,
+                                             run.turn.speaker_epoch),
                         seq=run.user_seq,
                         via=run.turn.via,
                         trigger=run.turn.trigger,

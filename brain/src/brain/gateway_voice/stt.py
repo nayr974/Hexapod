@@ -67,6 +67,7 @@ __all__ = [
     "DIARIZATION_STATES",
     "DIAR_ACCEPTED",
     "DIAR_ASKED",
+    "DIAR_EMPTY",
     "DIAR_NOT_ASKED",
     "DIAR_REFUSED",
     "STT_UPLOAD_LIMIT_BYTES",
@@ -110,13 +111,41 @@ COMPLETED = "conversation.item.input_audio_transcription.completed"
 DIAR_NOT_ASKED = "not_asked"
 DIAR_ACCEPTED = "accepted"
 DIAR_REFUSED = "refused"
+#: **Task 34 Part C's third fix: an empty transcription is silence, not a
+#: refusal.** The live record read 10 refused against 20 accepted, which says
+#: a third of sessions lost diarization; all ten carried the same reason, "the
+#: completed event carried no words at all, so nothing was tagged". That is
+#: not evidence that diarization was refused -- it is evidence that **nobody
+#: said anything**: a silent or noise-only utterance produces a completed
+#: event with an empty `words[]` whether or not a diarizer is loaded, so the
+#: engine's answer to "is diarization on" is not in it either way.
+#:
+#: So `empty` is BOTH a count and a state, and never a transition:
+#:
+#: * as a **count** (`NemoSpeechWsStream.diarization_empty`) it rides on every
+#:   row, so an accepted socket that then heard three silences is still
+#:   `accepted`, with `empty: 3`. It NEVER overwrites `accepted` or `refused`;
+#: * as a **state** it is written in exactly one case -- the socket ended
+#:   still pending and the only thing that ever happened on it was silence.
+#:   That session has no word evidence either way and calling it `refused`
+#:   was the false alarm.
+#:
+#: The three real refusals are untouched: an `error` answering
+#: `session.update`, an echo saying `false`, and **a completed event that
+#: carried words with none tagged**. The last is the one that matters and the
+#: one easiest to lose while fixing this, so `_note_words` keeps it and a test
+#: puts it beside the empty case.
+DIAR_EMPTY = "empty"
 #: Internal only: asked, no evidence yet. It resolves on the reply to
 #: `session.update` or on the first completed transcription, both of which
-#: arrive in milliseconds; a socket that closes still pending is written as
-#: `refused` with "no evidence" as its reason, because what the ledger answers
-#: is "did the turns on this socket get a speaker", and the answer was no.
+#: arrive in milliseconds; a socket that closes still pending having heard
+#: nothing at all is written as `refused` with "no evidence" as its reason,
+#: because what the ledger answers is "did the turns on this socket get a
+#: speaker", and the answer was no. A socket that closes still pending having
+#: heard only SILENCE is written `empty` instead -- there were no turns on it
+#: to lose.
 DIAR_ASKED = "asked"
-DIARIZATION_STATES = (DIAR_ACCEPTED, DIAR_REFUSED, DIAR_NOT_ASKED)
+DIARIZATION_STATES = (DIAR_ACCEPTED, DIAR_REFUSED, DIAR_NOT_ASKED, DIAR_EMPTY)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -401,6 +430,10 @@ class NemoSpeechWsStream:
         #: Awaited whenever the state resolves or changes, so the session can
         #: write its ledger row from the evidence rather than from a guess.
         self.on_diarization: Callable[[NemoSpeechWsStream], Awaitable[None]] | None = None
+        #: How many completed events on this socket carried no words at all.
+        #: Silence, counted rather than mistaken for a refusal (see
+        #: `DIAR_EMPTY`). It rides on the ledger row beside the state.
+        self.diarization_empty = 0
         self._audio_started = False
         self._words: tuple[SpeakerWord, ...] = ()
 
@@ -492,9 +525,19 @@ class NemoSpeechWsStream:
         This is the evidence that matters, because it is the same fact the
         turn needs. It can also DOWNGRADE an accepted session: a diarizer that
         stops tagging mid-socket is exactly the silent failure the ledger row
-        is for.
+        is for. **Words with none tagged is that downgrade and it stays.**
+
+        **An empty `words[]` is not evidence and never moves the state.** It
+        is silence -- nobody spoke into that utterance -- and it looks exactly
+        the same whether a diarizer is loaded or not. It is counted
+        (`diarization_empty`) so the row still says how much of this socket
+        was silence, and the state stands where the last real evidence left
+        it. See `DIAR_EMPTY`.
         """
         if self.diarization == DIAR_NOT_ASKED:
+            return
+        if not words:
+            self.diarization_empty += 1
             return
         tagged = sum(1 for word in words if word.speaker is not None)
         if tagged:
@@ -502,15 +545,10 @@ class NemoSpeechWsStream:
                 DIAR_ACCEPTED,
                 f"{tagged} of {len(words)} words on the completed event carried a speaker",
             )
-        elif words:
-            await self._resolve_diarization(
-                DIAR_REFUSED,
-                f"the completed event carried {len(words)} words and none had a speaker",
-            )
         else:
             await self._resolve_diarization(
                 DIAR_REFUSED,
-                "the completed event carried no words at all, so nothing was tagged",
+                f"the completed event carried {len(words)} words and none had a speaker",
             )
 
     async def _resolve_diarization(self, state: str, reason: str) -> None:
@@ -768,6 +806,7 @@ class StubSttStream:
             "stub: asked" if engine.diarization else "stub: not asked"
         )
         self.on_diarization: Callable[[Any], Awaitable[None]] | None = None
+        self.diarization_empty = 0
         self.final_words: tuple[SpeakerWord, ...] = ()
 
     async def push(self, pcm16: bytes) -> list[SttEvent]:
@@ -791,6 +830,10 @@ class StubSttStream:
     async def resolve_diarization(self, words: tuple[SpeakerWord, ...]) -> None:
         """The real stream's evidence rule, so the ledger row is exercised."""
         if self.diarization == DIAR_NOT_ASKED:
+            return
+        if not words:
+            # The real stream's rule: silence is counted, never resolved.
+            self.diarization_empty += 1
             return
         tagged = sum(1 for word in words if word.speaker is not None)
         state = DIAR_ACCEPTED if tagged else DIAR_REFUSED

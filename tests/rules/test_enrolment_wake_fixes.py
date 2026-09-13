@@ -131,9 +131,17 @@ async def bench(tmp_path):
         store.close()
 
 
+#: Task 34 Part C: `speaker_bindings` is keyed `<speaker_epoch>:<speaker_N>`,
+#: so a turn that carries a tag carries the epoch that gives it meaning --
+#: which every live voice turn has since diarization went on at 23:00:51Z.
+EPOCH = "f3484d44"
+
+
 def make_run(*, text: str, session_id: str = SESSION, speaker: str | None = None,
-             run_id: str = "r-one", via: str | None = "voice") -> Run:
-    turn = Turn(text=text, session_id=session_id, speaker=speaker, via=via)
+             run_id: str = "r-one", via: str | None = "voice",
+             speaker_epoch: str | None = EPOCH) -> Run:
+    turn = Turn(text=text, session_id=session_id, speaker=speaker, via=via,
+                speaker_epoch=speaker_epoch if speaker else None)
     return Run(run_id=run_id, session_id=session_id, turn=turn, generation=0,
                started_at=time.time(), state=RunState.PENDING)
 
@@ -142,11 +150,25 @@ def provisional_of(store) -> dict:
     return enrolment_tool.read_provisional(store, now=time.time())
 
 
-def label_of(store) -> Any:
-    """`entities.anon:<pid>.label`, or None when the row does not exist at all
-    -- which is the ordinary state, because only a CONFIRMED name creates it."""
-    row = store.get("entities", "anon:" + PID)
-    return None if row is None else row.get("label")
+def label_of(store, name: str | None = None) -> Any:
+    """The label a confirmed enrolment left, or None when nothing was written.
+
+    **Task 34 Part C: it is on `id:<name>` now.** The confirm makes the named
+    row the surviving one and retires `anon:<pid>` with a pointer, so the
+    question "did this enrol anybody" is asked of whichever row carries the
+    pid and is not retired.
+    """
+    for key in ([f"id:{name}"] if name else []) + ["anon:" + PID]:
+        row = store.get("entities", key)
+        if row and row.get("label"):
+            return row.get("label")
+    if name is None:
+        # No name expected: scan for any surviving labelled row for this pid,
+        # so "nothing was written" stays a real assertion.
+        for row in store.query("entities", where={"face_person_id": PID}, limit=10):
+            if row.get("label") and not row.get("merged_into"):
+                return row.get("label")
+    return None
 
 
 def ledger_outcomes(store) -> list[str]:
@@ -227,7 +249,7 @@ async def test_nobody_in_view_means_no_extraction(bench):
 async def test_a_binding_that_names_another_face_vetoes(bench):
     """Condition 4: when a speaker binding DOES exist it must match."""
     engine, store, _feed, gateway, _registry = bench
-    store.set("speaker_bindings", "speaker_0",
+    store.set("speaker_bindings", f"{EPOCH}:speaker_0",
               {"face_id": "someone_else", "confidence": 0.9, "bound_by": "face"},
               writer="test")
     presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
@@ -242,7 +264,7 @@ async def test_a_binding_that_names_another_face_vetoes(bench):
 @asyncio
 async def test_a_binding_that_matches_does_not_veto(bench):
     engine, store, _feed, gateway, _registry = bench
-    store.set("speaker_bindings", "speaker_0",
+    store.set("speaker_bindings", f"{EPOCH}:speaker_0",
               {"face_id": PID, "confidence": 0.9, "bound_by": "face"}, writer="test")
     presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
     gateway.payloads = [{"name": "Ryan", "refused": False}]
@@ -450,7 +472,7 @@ async def test_the_three_rejected_payloads_are_no_longer_schema_errors(bench, ar
 
     assert result.result["ok"] is True, result.result
     assert result.result["status"] == "enrolled"
-    assert label_of(store) == "Vg"
+    assert label_of(store, "Vg") == "Vg"
 
 
 def test_confirmed_still_refuses_a_value_that_is_not_a_boolean():
@@ -571,8 +593,12 @@ async def test_yes_confirms_the_name_without_the_model(bench):
     second = await enrol_then(engine, store, gateway,
                               answer={"agreed": True, "denied": False})
 
-    assert label_of(store) == "Ryan"
-    assert store.get("entities", "anon:" + PID)["enrolled_by"] == "conversation"
+    assert label_of(store, "Ryan") == "Ryan"
+    # Task 34 Part C: the surviving row is `id:<name>` and it carries the
+    # provenance and the pid; `anon:<pid>` is retired with a pointer to it.
+    assert store.get("entities", "id:Ryan")["enrolled_by"] == "conversation"
+    assert store.get("entities", "id:Ryan")["face_person_id"] == PID
+    assert store.get("entities", "anon:" + PID)["merged_into"] == "id:Ryan"
     assert provisional_of(store) == {}
     assert presence.read_pending(store, session_id=SESSION, now=time.time()) is None
     assert "confirmed that their name is `Ryan`" in (second.turn.system_context or "")
@@ -808,8 +834,12 @@ async def test_the_models_own_provisional_arms_the_confirm_stage(bench):
 
     # An ASSENT extraction, not a name one. This is the whole fix.
     assert gateway.requests[-1].schema == enrolment_wake.CONFIRM_SCHEMA
-    assert label_of(store) == "Ryan"
-    assert store.get("entities", "anon:" + PID)["enrolled_by"] == "conversation"
+    assert label_of(store, "Ryan") == "Ryan"
+    # Task 34 Part C: the surviving row is `id:<name>` and it carries the
+    # provenance and the pid; `anon:<pid>` is retired with a pointer to it.
+    assert store.get("entities", "id:Ryan")["enrolled_by"] == "conversation"
+    assert store.get("entities", "id:Ryan")["face_person_id"] == PID
+    assert store.get("entities", "anon:" + PID)["merged_into"] == "id:Ryan"
     assert provisional_of(store) == {}
     assert presence.read_pending(store, session_id=SESSION, now=time.time()) is None
     assert "confirmed that their name is `Ryan`" in (second.turn.system_context or "")
@@ -845,7 +875,7 @@ async def test_the_brains_own_provisional_still_confirms(bench):
     second = await enrol_then(engine, store, gateway,
                               answer={"agreed": True, "denied": False})
 
-    assert label_of(store) == "Ryan"
+    assert label_of(store, "Ryan") == "Ryan"
     assert provisional_of(store) == {}
     assert "confirmed that their name is `Ryan`" in (second.turn.system_context or "")
 

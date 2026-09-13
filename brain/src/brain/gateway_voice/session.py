@@ -71,6 +71,7 @@ from .marks import build_diarization_row, build_turn_marks_row
 from .stt import (
     DIAR_ACCEPTED,
     DIAR_ASKED,
+    DIAR_EMPTY,
     DIAR_REFUSED,
     STT_UPLOAD_LIMIT_BYTES,
     SttEngine,
@@ -375,7 +376,7 @@ class VoiceSession:
         #: What has already been written to the ledger for the current STT
         #: socket, so the three-state record is one row per state per socket
         #: rather than one per event: `(speaker_epoch, state)`.
-        self._diar_written: tuple[str | None, str] | None = None
+        self._diar_written: tuple[str | None, str, int] | None = None
         #: How many STT sockets this gateway socket has had. 0 is the first.
         self._stt_rotations = 0
 
@@ -910,6 +911,10 @@ class VoiceSession:
             open_ms,
         )
         if old is not None:
+            # The rotating socket's record is final: settle it and write its
+            # silence count BEFORE the callback is dropped, or a socket that
+            # rotated while still pending would leave no row at all.
+            self._close_diarization_record(old)
             old.on_event = None
             old.on_diarization = None
             self._spawn(old.aclose(), "voice:stt-rotate-close")
@@ -990,33 +995,43 @@ class VoiceSession:
     def _record_diarization(self, stream: Any) -> None:
         """Task 34 D.2's positive check: one `ledger` row per STT session.
 
-        **Three states, not two**, each written with the session id, the
-        socket, the `speaker_epoch` and the REASON: `accepted`, `refused`,
-        `not_asked`. A session that did not get diarization says so in the
-        ledger, because the symptom of a lost field -- `turns.speaker` going
-        NULL -- is byte-identical to the state this store has been in for all
-        2,327 of its voice turns, and a silence that looks like the last six
-        days is not a signal. `asked` is pending and is never written as a
-        state: it is written as `refused` when the socket closes on it, with
-        "no evidence" as its reason, because what this row answers is "did the
-        turns on this socket get a speaker".
+        **Four states, not two**, each written with the session id, the
+        socket, the `speaker_epoch`, the REASON and the count of silent
+        utterances: `accepted`, `refused`, `not_asked`, `empty`. A session
+        that did not get diarization says so in the ledger, because the
+        symptom of a lost field -- `turns.speaker` going NULL -- is
+        byte-identical to the state this store has been in for all 2,327 of
+        its voice turns, and a silence that looks like the last six days is
+        not a signal.
+
+        `asked` is pending and is never written as a state. It resolves at
+        close: `empty` when the only thing that ever happened on the socket
+        was silence, `refused` when nothing happened at all (task 34 Part C's
+        third fix, and `stt.DIAR_EMPTY` carries the whole argument).
 
             select json from ledger where source='gateway'
               and json_extract(json,'$.event')='stt_diarization'
+
+        The dedupe key carries the empty count as well as the state, so the
+        closing call writes one more row exactly when the socket heard silence
+        after its state settled -- "accepted, and then three people said
+        nothing" -- and writes nothing at all when it did not.
         """
         state = getattr(stream, "diarization", None)
         if state is None:
             return
         epoch = getattr(stream, "speaker_epoch", None)
         reason = str(getattr(stream, "diarization_reason", "") or "")
+        empty = int(getattr(stream, "diarization_empty", 0) or 0)
         if state == DIAR_ASKED:
             return  # pending: nothing has happened yet to record
-        if self._diar_written == (epoch, state):
+        if self._diar_written == (epoch, state, empty):
             return
-        self._diar_written = (epoch, state)
-        if state == DIAR_ACCEPTED:
+        self._diar_written = (epoch, state, empty)
+        if state in (DIAR_ACCEPTED, DIAR_EMPTY):
             log.info(
-                "voice: STT diarization accepted on epoch %s (%s)", epoch, reason
+                "voice: STT diarization %s on epoch %s (%s; %d silent utterance(s))",
+                state, epoch, reason, empty,
             )
         else:
             log.warning(
@@ -1039,23 +1054,45 @@ class VoiceSession:
                     rotation=self._stt_rotations,
                     engine=str(getattr(self.stt_engine, "version", "") or ""),
                     now_wall=time.time(),
+                    empty=empty,
                 )
             )
         except Exception:  # noqa: BLE001 - the ledger never breaks a turn
             log.exception("voice: writing the stt_diarization row failed")
 
     def _close_diarization_record(self, stream: Any) -> None:
-        """A socket that ended still pending did not get diarization. Say so."""
-        if getattr(stream, "diarization", None) != DIAR_ASKED:
+        """The socket is over: settle a pending record and write the final count.
+
+        A socket that ended still pending resolves here, and **which way it
+        resolves is task 34 Part C's third fix**: `empty` when every completed
+        event it saw carried no words -- nobody spoke on it, so there is no
+        word evidence either way and `refused` was a false alarm -- and
+        `refused`, exactly as D.2 wrote it, when nothing happened on it at
+        all. A socket whose state had already settled is re-recorded only if
+        it heard silence since, which the dedupe key in `_record_diarization`
+        decides.
+        """
+        state = getattr(stream, "diarization", None)
+        if state is None:
             return
-        try:
-            stream.diarization = DIAR_REFUSED
-            stream.diarization_reason = (
-                "the STT socket closed with no answer to session.update and no "
-                "tagged word: no evidence that diarization was ever on"
-            )
-        except Exception:  # noqa: BLE001 - a stub may not carry the fields
-            return
+        if state == DIAR_ASKED:
+            empty = int(getattr(stream, "diarization_empty", 0) or 0)
+            try:
+                if empty:
+                    stream.diarization = DIAR_EMPTY
+                    stream.diarization_reason = (
+                        f"the STT socket closed with no answer to session.update "
+                        f"and {empty} completed event(s) carrying no words at all: "
+                        "nobody spoke on it, so there is no evidence either way"
+                    )
+                else:
+                    stream.diarization = DIAR_REFUSED
+                    stream.diarization_reason = (
+                        "the STT socket closed with no answer to session.update and no "
+                        "tagged word: no evidence that diarization was ever on"
+                    )
+            except Exception:  # noqa: BLE001 - a stub may not carry the fields
+                return
         self._record_diarization(stream)
 
     def _note_heard(self, event: SttEvent) -> None:

@@ -236,12 +236,20 @@ async def test_provisional_becomes_enrolled_when_the_person_assents_next_turn(fe
     second = await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
     assert second["ok"] is True
     assert second["status"] == "enrolled"
-    assert second["entity_key"] == "anon:abc123"
+    # TASK 34 PART C: ONE ENTITY PER PERSON. The surviving key is `id:<name>`
+    # and the `anon:<pid>` row is retired with a pointer to it -- not deleted,
+    # because nothing here can delete an `entities` row and perception goes on
+    # writing that key every time he is in frame before his face locks.
+    assert second["entity_key"] == "id:Ryan"
+    assert second["merged_from"] == "anon:abc123"
 
-    row = entity(store, "anon:abc123")
+    row = entity(store, "id:Ryan")
     assert row["kind"] == "person"
     assert row["label"] == "Ryan"
     assert row["enrolled_by"] == "conversation"
+    assert row["face_person_id"] == "abc123", "the pid, which is where the bank is"
+    retired = entity(store, "anon:abc123")
+    assert retired["label"] is None and retired["merged_into"] == "id:Ryan"
     assert enrolment_tool.read_provisional(store, now=time.time()) == {}, "no longer pending"
 
 
@@ -358,17 +366,32 @@ async def test_the_write_is_one_the_enrolment_acl_would_have_permitted(feed, sto
     await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
     store.set = real_set  # type: ignore[method-assign]
 
+    # Task 34 Part C: the confirm is TWO writes now, the survivor and the
+    # retirement, and both are held to the ceiling the same way.
     entity_writes = [w for w in writes if w[0] == "entities"]
-    assert len(entity_writes) == 1
-    _, key, value, writer = entity_writes[0]
-    ENROLMENT.check("set", {"table": "entities", "key": key, "value": value})
-    assert set(value) == {"kind", "label", "enrolled_by"}
-    assert writer == enrolment_tool.WRITER
+    assert len(entity_writes) == 2
+    for _, key, value, writer in entity_writes:
+        ENROLMENT.check("set", {"table": "entities", "key": key, "value": value})
+        assert writer == enrolment_tool.WRITER
+    assert set(entity_writes[0][2]) == {"kind", "label", "enrolled_by",
+                                        "face_person_id"}
+    assert entity_writes[0][1] == "id:Ryan"
+    assert set(entity_writes[1][2]) == {"kind", "label", "merged_into"}
+    assert entity_writes[1][1] == "anon:abc123"
 
-    # And the ceiling is real: the pid is perception's column, not this one's.
+    # And the ceiling is still real: `enrolled_by` and `merged_into` are this
+    # kind's and NOT perception's -- a camera may not claim a person decided
+    # something, and a process that re-writes the retired row every tick may
+    # not clear the pointer on it.
+    from brain.store.acl import PERCEPTION
+
     with pytest.raises(WriteRefused):
-        ENROLMENT.check("set", {"table": "entities", "key": key,
-                                "value": {"kind": "person", "face_person_id": "abc123"}})
+        PERCEPTION.check("set", {"table": "entities", "key": "anon:abc123",
+                                 "value": {"kind": "person",
+                                           "merged_into": "id:Ryan"}})
+    with pytest.raises(WriteRefused):
+        ENROLMENT.check("set", {"table": "entities", "key": "obj:chair:1",
+                                "value": {"kind": "object", "label": "chair"}})
 
 
 async def test_enrolled_by_is_the_columns_check_constrained_value(feed, store):
@@ -377,7 +400,8 @@ async def test_enrolled_by_is_the_columns_check_constrained_value(feed, store):
     await call(feed, store, name="Ryan", run_id="run-1")
     await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
     # Migration 0011's CHECK would have rejected anything else at the insert.
-    assert entity(store, "anon:abc123")["enrolled_by"] == "conversation"
+    # On the surviving row since task 34 Part C.
+    assert entity(store, "id:Ryan")["enrolled_by"] == "conversation"
 
 
 # --------------------------------------------------------------------------
@@ -448,10 +472,15 @@ async def test_the_name_reaches_perceptions_gallery(feed, store):
     and after the confirmation it answers "Ryan" for the face perception banked
     under `anon:<pid>` while nobody knew who he was.
 
-    The label goes on the `anon:<pid>` row because that row OWNS THE BANK --
-    `load_gallery` joins `face_prototypes.person_key` to the entity key, so a
-    label written on any other key is a named person with no vectors, which
-    matches no face ever.
+    **TASK 34 PART C MOVED THE LABEL AND NOT THE BANK.** The label used to go
+    on the `anon:<pid>` row because that row owns the bank. It now goes on
+    `id:<name>`, with the pid beside it, and `load_gallery` resolves the bank
+    through `entities.face_person_id` instead -- because the bank CANNOT
+    follow: `persons_store.save` writes every slot under
+    `person_entity_key(pid)` on its 60 s pass and never learns the name, so a
+    rekeyed bank would be written straight back under the old key. Either way
+    the property this test exists for is the same one: a named person must
+    have vectors, or they match no face ever.
     """
     from perception.gallery import load_gallery
 
@@ -467,10 +496,13 @@ async def test_the_name_reaches_perceptions_gallery(feed, store):
     assert load_gallery(store.query).is_empty, "and neither is a provisional one"
 
     await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
+    assert store.query("face_prototypes", where={"person_key": key}), (
+        "the bank did not move")
     gallery = load_gallery(store.query)
     assert not gallery.is_empty
+    assert gallery.keys() == ["id:Ryan"], "one entry, under the surviving key"
     match = gallery.match(base)
-    assert match is not None and match.label == "Ryan" and match.key == key
+    assert match is not None and match.label == "Ryan" and match.key == "id:Ryan"
 
 
 async def test_the_banked_count_is_reported_and_never_gated(feed, store):
@@ -482,7 +514,7 @@ async def test_the_banked_count_is_reported_and_never_gated(feed, store):
     assert first["banked_prototypes"] == 0
     done = await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
     assert done["ok"] is True and done["banked_prototypes"] == 0
-    assert entity(store, "anon:abc123")["label"] == "Ryan"
+    assert entity(store, "id:Ryan")["label"] == "Ryan"
 
 
 # --------------------------------------------------------------------------
@@ -514,9 +546,13 @@ async def test_once_confirmed_the_room_block_simply_says_the_name(feed, store):
     await call(feed, store, name="Ryan", confirmed=True, run_id="run-2")
     now = time.time()
     room = {"ts": now, "camera_ok": True, "people": 1, "unknowns": 0}
-    row = dict(entity(store, "anon:abc123"))
-    rendered = render_room(room, [row], now=now)
+    # Both rows, which is what the store holds. One line comes out.
+    rows = [dict(entity(store, "id:Ryan"), last_seen=now),
+            dict(entity(store, "anon:abc123"), last_seen=now)]
+    rendered = render_room(room, rows, now=now)
     assert "Ryan" in rendered and "probably" not in rendered
+    assert rendered.count("- Ryan (person)") == 1
+    assert "anon:abc123" not in rendered
 
 
 async def test_every_call_leaves_one_ledger_row_saying_what_it_did(feed, store):
@@ -708,7 +744,9 @@ async def test_two_strangers_proposed_under_one_name_confirm_the_later_one(feed,
 
     done = await call(feed, store, name="Ryan", confirmed=True, run_id="run-3")
     assert done["ok"] is True and done["pid"] == "def456"
-    assert entity(store, "anon:def456")["label"] == "Ryan"
+    assert entity(store, "id:Ryan")["label"] == "Ryan"
+    assert entity(store, "id:Ryan")["face_person_id"] == "def456"
+    assert entity(store, "anon:def456")["merged_into"] == "id:Ryan"
     assert entity(store, "anon:abc123") is None, "the earlier guess is still a guess"
 
 
@@ -813,7 +851,7 @@ async def test_the_robots_own_name_is_refused_once_then_taken_on_insistence(feed
 
     kept = await call(feed, store, name="Rich", confirmed=True, run_id="run-3")
     assert kept["ok"] is True and kept["status"] == "enrolled"
-    assert entity(store, "anon:abc123")["label"] == "Rich"
+    assert entity(store, "id:Rich")["label"] == "Rich"
 
 
 async def test_the_model_cannot_insist_on_the_persons_behalf_in_one_turn(feed, store):

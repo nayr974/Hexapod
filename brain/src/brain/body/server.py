@@ -310,9 +310,16 @@ async def dispatch(engine: Any, session_id: str, frame: Any) -> None:
             confidence = float(frame.get("confidence", 1.0))
         except (TypeError, ValueError):
             confidence = 1.0
+        # Task 34 Part C: `speaker_epoch` is a NEW OPTIONAL field on this
+        # frame and the deployed Pi does not send it (contract 3.4's field
+        # table; `additionalProperties` is true, so it is an addition and not
+        # a break). Read here so a Pi that learns to send it needs no brain
+        # change, and resolved from `turns` by `bind_speaker` when it is
+        # absent -- which is every vote today.
         engine.bind_speaker(
             str(frame.get("session_id") or session_id),
             speaker,
             label,
             confidence=confidence,
+            speaker_epoch=frame.get("speaker_epoch"),
         )

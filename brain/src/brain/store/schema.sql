@@ -239,14 +239,27 @@ CREATE TABLE IF NOT EXISTS entities (
     -- console view (`console`) -- and is NULL for a person nobody named.
     face_person_id TEXT,
     enrolled_by    TEXT CHECK (enrolled_by IS NULL OR enrolled_by IN
-                       ('conversation', 'console'))
+                       ('conversation', 'console')),
+    -- Migration 0012: ONE ROW PER PERSON. Enrolment rekeys a person from
+    -- `anon:<pid>` to `id:<name>` and the store has no delete, so the old row
+    -- stays. It is RETIRED rather than deleted: `label` cleared,
+    -- `face_person_id` kept, and this column pointing at the entity key that
+    -- now carries the name. NULL on every live row -- a row with a value here
+    -- is a tombstone with a forwarding address, and every consumer that LISTS
+    -- people skips it while every consumer that HOLDS the old key follows it.
+    -- Perception keeps writing the retired `anon:<pid>` row (it is the key of
+    -- a person in frame whose face has not locked yet) and never writes this
+    -- column: it is not in `acl.PERCEPTION`'s allow-list, so the pointer
+    -- survives every tick.
+    merged_into    TEXT
 );
 
 CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);
 -- Migration 0011: pid -> the row that carries the name, for the enrolment tool.
 -- Not UNIQUE: rules 5 rekeys a person from `anon:<pid>` to `id:<name>` when they
 -- are named and the old row is not deleted, so one pid legitimately names two
--- rows across the enrolment seam.
+-- rows across the enrolment seam. Still not unique after 0012, which marks
+-- which of the two is the retired one but cannot stop both existing.
 CREATE INDEX IF NOT EXISTS entities_face_person ON entities (face_person_id);
 
 -- Replaces `state/persons.json` (docs/rules/perception.md section 13): the

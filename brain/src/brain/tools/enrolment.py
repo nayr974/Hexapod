@@ -200,6 +200,14 @@ NAME_RE = re.compile(r"[^\W\d_][\w'\-]{0,23}(?: [^\W\d_][\w'\-]{0,23}){0,2}")
 #: matches no face ever.
 ANON_KEY_PREFIX = "anon:"
 
+#: rules 5's top rung, and **since task 34 Part C the key a named person
+#: survives under**. `perception/people.py:entity_key` keys a matched track
+#: `id:<name>`, `perception/room.py` writes that row, the `arrival:<name>`
+#: wake and the console person page both speak it -- so it is the one key
+#: every name-shaped consumer already builds, and the merge makes it the one
+#: that has the label, the pid and (through the pid) the bank.
+ID_KEY_PREFIX = "id:"
+
 #: `perception/faces_feed.py:STALE_S`, which is rules 12's own 1.5 s and the
 #: brain console route's `FACES_STALE_S`. Duplicated for the same reason
 #: `console/api.py` duplicates the path default: perception is a different
@@ -271,6 +279,16 @@ def provisional_label(name: str) -> str:
 def entity_key(pid: str) -> str:
     """`anon:<pid>` -- `perception.persons_store.person_entity_key`."""
     return f"{ANON_KEY_PREFIX}{pid}"
+
+
+def named_key(name: str) -> str:
+    """`id:<name>` -- `perception.people.entity_key`'s top rung.
+
+    The key a confirmed enrolment survives under (task 34 Part C). `name` has
+    already been through `_name`, so it matches `NAME_RE` and carries no
+    colon: the key grammar cannot be confused by it.
+    """
+    return f"{ID_KEY_PREFIX}{name}"
 
 
 def _now_iso() -> str:
@@ -624,17 +642,32 @@ def build(config: ToolsConfig) -> list[Tool]:
         except Exception:  # noqa: BLE001 -- accounting must not cost the enrolment
             log.warning("enrolment: ledger row for %s failed", event, exc_info=True)
 
-    def _banked(store: Any, key: str) -> int:
+    def _banked(store: Any, key: str, pid: str = "") -> int:
         """How many prototype rows the store holds for this person.
 
         Reported, never gated -- see the module header. Reads are unrestricted
         by the ACL (`acl.READ_METHODS`).
+
+        **Task 34 Part C: the bank is keyed on the pid, not on the person's
+        surviving entity key.** `persons_store.save` writes every slot under
+        `person_entity_key(pid)` -- `anon:<pid>` -- on its 60 s pass and never
+        learns the name, so that is where the bank is before the enrolment and
+        where it stays after. Both keys are asked for and the answer is the
+        larger: `person_key == key` is the shape a row named before this
+        change has, and every fixture written against it still counts.
         """
-        try:
-            return len(store.query("face_prototypes", where={"person_key": key}, limit=32))
-        except Exception:  # noqa: BLE001 -- a store at schema 10 has no such table
-            log.info("enrolment: face_prototypes unreadable (pre-0011 store?)", exc_info=True)
-            return -1
+        keys = {k for k in (key, entity_key(pid) if pid else "") if k}
+        best = -1
+        for candidate in sorted(keys):
+            try:
+                rows = store.query("face_prototypes",
+                                   where={"person_key": candidate}, limit=32)
+            except Exception:  # noqa: BLE001 -- a store at schema 10 has no such table
+                log.info("enrolment: face_prototypes unreadable (pre-0011 store?)",
+                         exc_info=True)
+                return -1
+            best = max(best, len(rows))
+        return best
 
     # ---- the two halves, both on a worker thread ---------------------------
 
@@ -803,7 +836,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             "insisted": insisted,
         }
         _write_provisional(ctx.store, pending)
-        banked = _banked(ctx.store, key)
+        banked = _banked(ctx.store, key, pid)
         # TWO ROWS A READER CAN TELL APART: `enrol_face.refused` above is the
         # first statement, this one is the second. `insisted: true` and the
         # rule that was overridden say which of the two this was, so nobody
@@ -828,6 +861,58 @@ def build(config: ToolsConfig) -> list[Tool]:
                      "next turn, call this again with confirmed=true. If they never "
                      "confirm it, it is dropped and nothing was learned."),
         }
+
+    def _merge(ctx: Any, *, name: str, pid: str, anon: str) -> str:
+        """ONE ENTITY PER PERSON. Task 34 Part C, and the reason it is here.
+
+        Migration 0011 rekeys and does not delete, and this tool was half of
+        why: it put the label on the `anon:<pid>` row, and perception then
+        keyed the same live track `id:<name>` as soon as the gallery matched
+        the face -- two rows, both truthfully displaying "Ryan", one of them
+        with the bank and the other with the key every name-shaped consumer
+        builds. This makes the confirm write BOTH sides of that seam in one
+        act, so the pair is never created again.
+
+        **The surviving key is `id:<name>`** (migration 0012's header carries
+        the whole argument). It gets the label, the provenance and **the
+        pid**, which is what lets `gallery.load_gallery` find the bank: the
+        bank stays keyed `anon:<pid>` for ever, because that is perception's
+        key and perception never learns the name.
+
+        **The anonymous row is retired, not deleted** -- nothing in this
+        system can delete an `entities` row, and it should not be deleted
+        anyway: perception writes it every time this person is in frame before
+        their face locks. Its `label` is cleared so nothing lists them twice,
+        `merged_into` points at the survivor so a consumer holding the old key
+        is one `get` from the name, and `face_person_id` is left exactly where
+        it is.
+
+        Returns the surviving key. The retirement is best-effort and logged:
+        the name is on the right row the instant the first write lands, and a
+        person's name must not be lost to a second write that failed.
+        """
+        key = named_key(name)
+        row: dict[str, Any] = {"kind": "person", "label": name,
+                               "enrolled_by": ENROLLED_BY}
+        if pid:
+            row["face_person_id"] = pid
+        # THE ACL, HELD TO FROM INSIDE. `acl.py` and `docs/contracts/store.md`:
+        # the ceiling is enforced at the socket and this tool is in the brain, so
+        # it makes the server's own call itself. A `WriteRefused` here is a bug in
+        # this tool, not in the model's arguments -- it is caught by the executor
+        # and reported like any other failure rather than raised.
+        ENROLMENT.check("set", {"table": "entities", "key": key, "value": row})
+        ctx.store.set("entities", key, row, writer=WRITER)
+        if not anon or anon == key:
+            return key
+        tomb = {"kind": "person", "label": None, "merged_into": key}
+        try:
+            ENROLMENT.check("set", {"table": "entities", "key": anon, "value": tomb})
+            ctx.store.set("entities", anon, tomb, writer=WRITER)
+        except Exception:  # noqa: BLE001 -- the name is already on the right row
+            log.warning("enrolment: %s was not retired into %s", anon, key,
+                        exc_info=True)
+        return key
 
     def _confirm(ctx: Any, name: str, now: float) -> dict[str, Any]:
         pending = read_provisional(ctx.store, now=now)
@@ -856,19 +941,14 @@ def build(config: ToolsConfig) -> list[Tool]:
                 "I only heard that name a moment ago, on this same turn. Say it back "
                 "to them and confirm it on your next turn, not this one.")}
         pid = str(match.get("pid") or "")
-        key = str(match.get("entity_key") or entity_key(pid))
-        row = {"kind": "person", "label": name, "enrolled_by": ENROLLED_BY}
-        # THE ACL, HELD TO FROM INSIDE. `acl.py` and `docs/contracts/store.md`:
-        # the ceiling is enforced at the socket and this tool is in the brain, so
-        # it makes the server's own call itself. A `WriteRefused` here is a bug in
-        # this tool, not in the model's arguments -- it is caught by the executor
-        # and reported like any other failure rather than raised.
-        ENROLMENT.check("set", {"table": "entities", "key": key, "value": row})
-        ctx.store.set("entities", key, row, writer=WRITER)
+        anon = str(match.get("entity_key") or entity_key(pid))
+        key = _merge(ctx, name=name, pid=pid, anon=anon)
         remaining = {p: e for p, e in pending.items() if p != pid}
         _write_provisional(ctx.store, remaining)
-        banked = _banked(ctx.store, key)
+        banked = _banked(ctx.store, key, pid)
+        retired = anon if anon != key else None
         _ledger(ctx, "enrol_face.confirmed", name=name, pid=pid, entity_key=key,
+                merged_from=retired,
                 banked_prototypes=banked, enrolled_by=ENROLLED_BY)
         return {
             "ok": True,
@@ -876,6 +956,7 @@ def build(config: ToolsConfig) -> list[Tool]:
             "name": name,
             "pid": pid,
             "entity_key": key,
+            "merged_from": retired,
             "enrolled_by": ENROLLED_BY,
             "banked_prototypes": banked,
             "note": (f"{name} is kept. I will know that face from now on; it reaches my "
@@ -928,6 +1009,8 @@ def build(config: ToolsConfig) -> list[Tool]:
 
 __all__ = [
     "ANON_KEY_PREFIX",
+    "ID_KEY_PREFIX",
+    "named_key",
     "drop_provisional",
     "ENROLLED_BY",
     "FACES_STALE_S",

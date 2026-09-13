@@ -277,6 +277,34 @@ def _age_days(created_at: Any, day: str, created_ts: Any, horizon: float) -> flo
 # ------------------------------------------------------------ speaker gate
 
 
+#: `brain/turn/binder.py`'s `SPEAKER_KEY_SEP` and `binding_key`, duplicated
+#: rather than imported because the mind package declares **no dependencies**
+#: (`mind/pyproject.toml`) and has never imported the brain. Pinned equal to
+#: the brain's by a test, the same way `tools/enrolment.NAME_RE` is pinned
+#: equal to `mind_loop/presence`'s.
+SPEAKER_KEY_SEP = ":"
+
+
+def binding_key(speaker: Any, speaker_epoch: Any) -> str | None:
+    """`speaker_bindings.key`: `"<speaker_epoch>:<speaker_N>"`, or None.
+
+    The diarizer's ids are positional and session-local -- `speaker_1` is "the
+    first voice on this socket" and this box rotates its STT socket every 30
+    minutes -- so the epoch is half the key. See `brain/turn/binder.py` for
+    the whole argument. None means "there is no key here", and this gate then
+    answers False, which is the fail-closed it already promises.
+    """
+    tag = str(speaker or "").strip()
+    if not tag:
+        return None
+    if SPEAKER_KEY_SEP in tag:
+        return tag
+    epoch = str(speaker_epoch or "").strip()
+    if not epoch:
+        return None
+    return f"{epoch}{SPEAKER_KEY_SEP}{tag}"
+
+
 def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
     """s8's E5c gate, fail-closed. "the fired ask renders HIS words".
 
@@ -285,14 +313,23 @@ def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
     not newer than the turn (`seq_floor ≤ seq`; the store's binding row carries
     `bound_by` and the relabel frame carries the floor, so a binding written
     after the turn does not retroactively claim it). Any error is False.
+
+    **Task 34 Part C: the indirect half reads the pair.** The turn row carries
+    `speaker_epoch` beside `speaker` (migration 0002, written since D.2), and
+    the two together are the binding's key. A turn with a tag and no epoch --
+    every voice turn before 2026-09-12 23:00Z -- keys on the bare tag, which
+    is the shape the rows written before this change have; nothing writes that
+    shape any more, so the fallback can only ever find a legacy row and can
+    never collide with a new one.
     """
     speaker = str(turn.get("speaker") or "").strip()
     if not speaker:
         return False
     if slug(speaker) == MINT_PERSON:
         return True
+    key = binding_key(speaker, turn.get("speaker_epoch")) or speaker
     try:
-        row = store.get("speaker_bindings", speaker)
+        row = store.get("speaker_bindings", key)
     except Exception:  # noqa: BLE001 - "DB error → not verified"
         return False
     if not row:
@@ -544,6 +581,8 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "SPEAKER_KEY_SEP",
+    "binding_key",
     "DEFAULT_REFRACTORY_S",
     "DURABLE_HISTORY_KEEP",
     "DURABLE_MAX_AGE_DAYS",

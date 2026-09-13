@@ -863,22 +863,58 @@ def test_stt_substitutions_replace_the_table_and_are_validated(client, seeded: S
 def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
     client, hub: Hub, seeded: Store
 ) -> None:
+    """Task 34 Part C: the row is keyed on the pair, the frame is not.
+
+    The path segment takes the whole key, which is what the console renders
+    from a turn row (`turns.speaker` beside `turns.speaker_epoch`). The
+    broadcast frame still carries the bare tag, because contract 4.10 says it
+    does and the Pi parses it.
+    """
     from brain.body import frames as body_frames
 
     hub_client = hub.register("reachy", "robot")
     response = client.post(
-        "/api/speakers/speaker_0/relabel", headers=auth(), json={"name": "Ryan"}
+        "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(), json={"name": "Ryan"}
     )
     assert response.status_code == 200
     frame = response.json()["frame"]
     assert frame["type"] == "speaker_relabel" and frame["label"] == "Ryan"
+    assert frame["speaker"] == "speaker_1", "the wire carries the raw tag"
     body_frames.validate_out(frame)
     assert list(hub_client.queue)[-1] == frame
-    assert seeded.get("speaker_bindings", "speaker_0")["name"] == "Ryan"
-    assert seeded.get("speaker_bindings", "speaker_0")["bound_by"] == "console"
+    assert response.json()["key"] == "f3484d44:speaker_1"
+    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["name"] == "Ryan"
+    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["bound_by"] == "console"
     assert client.post(
-        "/api/speakers/speaker_0/relabel", headers=auth(), json={}
+        "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(), json={}
     ).status_code == 422
+
+
+def test_speaker_relabel_refuses_a_bare_tag_it_cannot_place(
+    client, seeded: Store
+) -> None:
+    """Task 34 Part C. Half a key is not a key, and the refusal says which half.
+
+    The diarizer's ids are positional and renumber on every STT rotation (48 a
+    day here), so a row keyed on `speaker_1` alone relabels whoever speaks
+    first on the next socket. An epoch may be named in the body; with none
+    anywhere and no turn carrying the tag, the route refuses and writes
+    nothing.
+    """
+    refused = client.post(
+        "/api/speakers/speaker_9/relabel", headers=auth(), json={"name": "Ryan"}
+    )
+    assert refused.status_code == 422
+    assert "speaker_epoch" in refused.text
+    assert seeded.get("speaker_bindings", "speaker_9") is None
+
+    accepted = client.post(
+        "/api/speakers/speaker_9/relabel", headers=auth(),
+        json={"name": "Ryan", "epoch": "13046f51"},
+    )
+    assert accepted.status_code == 200
+    assert accepted.json()["key"] == "13046f51:speaker_9"
+    assert seeded.get("speaker_bindings", "13046f51:speaker_9")["name"] == "Ryan"
 
 
 def test_session_reset_runs_the_day_boundary_and_tells_the_robot(
@@ -1193,7 +1229,8 @@ def test_rule_4_every_write_lands_in_the_ledger_as_source_console(
     client.put("/api/knobs/gate.rest", headers=auth(), json={"value": "off"})
     client.post("/api/robot/mute", headers=auth(), json={})
     client.put("/api/stt/substitutions", headers=auth(), json={"substitutions": []})
-    client.post("/api/speakers/speaker_0/relabel", headers=auth(), json={"name": "R"})
+    client.post("/api/speakers/f3484d44:speaker_0/relabel", headers=auth(),
+                json={"name": "R"})
     client.post("/api/session/reset", headers=auth(), json={})
     rows = seeded.query("ledger", where={"source": "console"}, order="id asc", limit=1000)
     assert len(rows) - before == 5

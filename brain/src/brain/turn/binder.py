@@ -108,6 +108,71 @@ CROWD = "crowd"
 UNREADABLE = "unreadable"
 OFF = "off"
 
+#: The separator in `speaker_bindings.key`. Task 34 Part C, applying D.2's
+#: decided-and-not-applied composite key.
+SPEAKER_KEY_SEP = ":"
+
+
+def binding_key(speaker: Any, speaker_epoch: Any) -> str | None:
+    """`speaker_bindings.key`: `"<speaker_epoch>:<speaker_N>"`, or None.
+
+    --------------------------------------------------------------------
+    WHY THE KEY IS A PAIR, AND WHY A BARE TAG IS NOT A KEY AT ALL
+    --------------------------------------------------------------------
+
+    **The diarizer's ids are positional and session-local.** Results 34 D.1c
+    measured it: `speaker_1` means "the first voice to speak on this socket",
+    and this box replaces its STT socket every 30 minutes
+    (`BRAIN_VOICE_STT_MAX_SESSION_S=1800`), which renumbers everyone about 48
+    times a day. Ryan's own turns say the same thing from the other side:
+    02:43:50, 02:45:29 and 02:52:22 all carry `speaker_1`, with epochs
+    `13046f51`, `d28f4e14` and `f3484d44` -- **one person, three sockets,
+    three different meanings of `speaker_1`**. A binding keyed on the bare tag
+    collapses those three into one row, so the name bound at 02:43 is read
+    against whoever happens to speak first at 02:52. On this robot that means
+    it calls a stranger Ryan, or asks Ryan his name again.
+
+    `speaker_bindings.key` is `TEXT NOT NULL UNIQUE` with **no CHECK**
+    (`brain/store/schema.sql`), so the pair fits with no migration. D.2 fixed
+    this shape and deliberately did not apply it, because the key is produced
+    and consumed in six places and a half-applied change silently resolves
+    nothing. This function is the one place it is produced, so the six sites
+    agree by construction.
+
+    **A bare tag with no epoch returns None, and None means "do not write and
+    do not read".** Fail-closed is the whole point: writing `speaker_1` as a
+    key would be exactly the silent collision above, and a row that cannot be
+    keyed correctly is better not written. The one caller that legitimately
+    has no epoch -- `chat.bind` from the Pi, whose frame carries no
+    `speaker_epoch` field -- resolves one from the brain's own `turns` rows
+    before it gets here (`RunEngine.bind_speaker`).
+
+    A `speaker` that already carries the separator is passed through: the
+    console hands whole keys back, and a key must survive a round trip.
+    """
+    tag = str(speaker or "").strip()
+    if not tag:
+        return None
+    if SPEAKER_KEY_SEP in tag:
+        return tag
+    epoch = str(speaker_epoch or "").strip()
+    if not epoch:
+        return None
+    return f"{epoch}{SPEAKER_KEY_SEP}{tag}"
+
+
+def speaker_of_key(key: Any) -> str:
+    """The bare diarizer tag inside a binding key. The wire's half.
+
+    `speaker_relabel` carries "the raw tag that was bound"
+    (`docs/contracts/body-protocol-v1.md` 4.10) and `user_message.speaker`
+    carries the raw tag too, so the epoch stays out of every frame: the client
+    sees `speaker_1`, the store sees `f3484d44:speaker_1`.
+    """
+    text = str(key or "").strip()
+    return text.rsplit(SPEAKER_KEY_SEP, 1)[-1] if SPEAKER_KEY_SEP in text else text
+
+
 #: Said once per session, in the ledger and the log, when the two-person case
 #: is met. Written out rather than summarised because the next person to read
 #: it will be deciding whether to add the DoA field to the Pi.
@@ -197,6 +262,9 @@ class FaceSpeakerBinder:
 
 
 __all__ = [
+    "SPEAKER_KEY_SEP",
+    "binding_key",
+    "speaker_of_key",
     "BOUND",
     "BOUND_BY",
     "CROWD",

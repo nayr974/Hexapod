@@ -133,21 +133,42 @@ def test_the_rule_table_is_the_one_the_contract_names():
     )
 
 
-def test_the_enrolment_kind_is_exactly_label_and_enrolled_by_on_a_person():
+def test_the_enrolment_kind_is_exactly_the_merge_on_a_person():
     """Task 32 Part A.1's second kind. Naming someone is a decision a *person*
-    makes, so it is not on perception's ceiling and this is where it lives."""
+    makes, so it is not on perception's ceiling and this is where it lives.
+
+    **Task 34 Part C widened it by two columns and no more.** `face_person_id`
+    because the enrolment now CREATES the surviving `id:<name>` row and the
+    pid has to go on it at that moment -- without it the named row has no way
+    back to its prototype bank, which is 0011's `id:Ryan` with an empty bank
+    all over again. `merged_into` because the retirement pointer is the
+    enrolment's to write, and **deliberately not perception's**: perception
+    re-writes the retired `anon:<pid>` row every time that person is in frame
+    before their face locks, and a column it cannot name is a column it cannot
+    clear.
+    """
     assert ENROLMENT.kind == "enrolment"
     assert set(ENROLMENT.set_rules) == {"entities"}
     assert ENROLMENT.append_tables == frozenset()
     rule = ENROLMENT.set_rules["entities"]
     assert rule.kinds == frozenset({"person"})
-    assert rule.allowed_columns("person") == frozenset({"kind", "label", "enrolled_by"})
+    assert rule.columns == frozenset({"kind", "label", "enrolled_by", "merged_into"})
+    assert rule.allowed_columns("person") == frozenset(
+        {"kind", "label", "enrolled_by", "merged_into", "face_person_id"})
     ENROLMENT.check(
         "set",
         {"table": "entities", "key": "id:ryan",
-         "value": {"kind": "person", "label": "Ryan", "enrolled_by": "conversation"},
+         "value": {"kind": "person", "label": "Ryan", "enrolled_by": "conversation",
+                   "face_person_id": "p1"},
          "writer": "brain.tools.enrol_face"},
     )
+    ENROLMENT.check(
+        "set",
+        {"table": "entities", "key": "anon:p1",
+         "value": {"kind": "person", "label": None, "merged_into": "id:ryan"},
+         "writer": "brain.tools.enrol_face"},
+    )
+    assert "merged_into" not in PERCEPTION.set_rules["entities"].allowed_columns("person")
 
 
 @pytest.mark.parametrize(
@@ -157,7 +178,11 @@ def test_the_enrolment_kind_is_exactly_label_and_enrolled_by_on_a_person():
         ("face_prototypes", "id:ryan#0", {"person_key": "id:ryan", "prototype_index": 0}),
         # The tool names a person; it does not move them or judge the camera.
         ("entities", "id:ryan", {"kind": "person", "confidence": 0.99}),
-        ("entities", "id:ryan", {"kind": "person", "label": "Ryan", "face_person_id": "p1"}),
+        # `face_person_id` became the enrolment's in task 34 Part C (it writes
+        # the surviving row), so the column next door is now `last_seen`: the
+        # tool names a person, it does not say when the camera saw them.
+        ("entities", "id:ryan", {"kind": "person", "label": "Ryan",
+                                 "last_seen": "2026-09-13T00:00:00.000Z"}),
         # ...and it does not name a chair.
         ("entities", "obj:kettle", {"kind": "object", "label": "kettle"}),
         ("state", "room_now", {"json": {}}),

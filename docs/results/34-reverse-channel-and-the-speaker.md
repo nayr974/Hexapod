@@ -575,3 +575,197 @@ threshold and the onset agree, from two different sources.**
 **Recorded because the next reader will trip on it**: a BST stamp read as UTC
 would move every Pi-side time an hour and would have made event 2's onset
 disagree with its own kernel warning.
+
+## Part C: one row per person, and D.2's composite key applied (2026-09-13, on disk only)
+
+Three things in one change, because two of them cannot be half-done: the person
+merge, D.2's decided-and-not-applied binding key at all six sites, and the
+false alarm in the diarization record. **Nothing was restarted and no live row
+was touched.** The migration below rewrites live rows the next time the brain
+starts, which is the repair.
+
+### The three merge decisions, stated
+
+Migration 0011 rekeys and does not delete, and there is no consolidate pass to
+reap the second row — nor can there be: the store's four methods are `get`,
+`set`, `append`, `query`, and `acl.py` refuses a fifth, so **nothing in this
+system can delete an `entities` row**. So Ryan is two rows and both truthfully
+display "Ryan". Two writers make the pair and each is correct on its own:
+`enrol_face._confirm` put the label on `anon:<pid>` (the row that owns the
+bank), and `perception/people.py:entity_key` then keyed the same live track
+`id:<name>` as soon as the gallery matched the face. Perception's own model
+holds **one** entity and migrates it up rules 5's ladder; it is the store that
+keeps both, because a rekey there is an insert.
+
+**1. Which key survives: `id:<name>`.** It is the top of rules 5's ladder and
+the key perception's own `PeopleModel._bind` migrates a live entity *to*; it is
+what `room.py`'s linger rows, `identity_states`, the `arrival:<name>` wake and
+the console person page already speak; and it does not depend on the pid, so a
+person keeps their name across the anonymous ledger's 14-day drop or a rebuilt
+bank. On a confirmed enrolment it gets the label, `enrolled_by` and **the pid**.
+
+The `anon:<pid>` row is **retired, not deleted and not made inert**: `label`
+cleared, `merged_into` pointing at the survivor, `face_person_id` left alone.
+Not inert because perception legitimately writes that key **every time this
+person is in frame before their face locks** — which is a *fresh* `last_seen`,
+not a stale one, so no age gate would ever have caught it. The pointer survives
+those writes for one reason: `merged_into` is in `acl.ENROLMENT`'s column
+allow-list and **not** in `acl.PERCEPTION`'s, and `Store.set` writes only the
+columns it is given.
+
+**2. What happens to `face_prototypes.person_key`: nothing.** It stays
+`anon:<pid>` for ever, and that is now its definition — it is *perception's*
+key, minted by the embedding matcher, written by `persons_store.save` on its
+60 s pass from the one process that never learns the name. Moving it would mean
+twelve 2048-byte blob rewrites per enrolment, twelve orphans nothing can
+delete, and a lost race with the very next consolidate pass, which writes the
+old keys straight back. **So the join moved instead**: `gallery.load_gallery`
+resolves a named row's bank through `entities.face_person_id`, keeping
+`person_key == entity key` as the fallback for rows named before 0012 and for
+fixtures. Get this wrong one way and `id:Ryan` is a named person with an empty
+bank — 0011's defect exactly — and the robot stops knowing him; get it wrong
+the other way and an anonymous bank reaches `Gallery.match` and the robot
+greets somebody by the string `anon:450ed9`. Both directions have a test.
+
+**3. What a consumer holding the old key sees: its row, where it was.**
+`get("entities", "anon:450ed9")` still answers, with `label` NULL,
+`face_person_id` unchanged and `merged_into: "id:Ryan"` — one `get` from the
+name and the enrolment. Nothing 404s and nothing raises. Consumers that LIST
+people skip rows carrying `merged_into` (`context/blocks.py` `_roster_admits`
+and `_room_sentence`, `console/perception_views.py`'s room, people index and
+glance target, `perception/gallery.py`); the console person page **follows** the
+pointer and reports `requested_key` / `merged_from`. A consumer that has not
+been taught the column sees a nameless stranger row rather than a second Ryan:
+the failure mode is "one row too few names", never "two Ryans", which is the
+direction it has to point on a robot that greets people by name.
+
+### The repair, and how it runs
+
+`brain/src/brain/store/migrations/0012_one_row_per_person.sql`. The column and
+the repair are in **one file** because the pair exists because of 0011's seam,
+so the file that closes the seam repairs it; the migrator runs it exactly once,
+in one transaction, records it in `schema_migrations`, and needs no operator
+step beyond the restart the orchestrator already owns. It is set-based, so it
+repairs every pair 0011 left and not only Ryan's: mint the `id:<label>` row
+where there is none, fold the pid, provenance and the later `last_seen` into
+the survivor, then retire the `anon:` row.
+
+**It rewrites live rows when the brain next starts. That is the repair, and it
+is Ryan's to run.**
+
+**RESTART ORDER MATTERS: perception first, then the brain.** The new
+`load_gallery` reads a bank through `face_person_id` *and* through the old
+`person_key == key` path, so it is correct before and after the migration. The
+**old** gallery is correct only before. Restart the brain first and a perception
+still on the old join would find `id:Ryan` named with an empty bank and stop
+recognising him until it was restarted too.
+
+### The composite key, at all six sites
+
+`speaker_bindings.key` is now `"<speaker_epoch>:<speaker_N>"`. `TEXT NOT NULL
+UNIQUE`, no CHECK — **no migration**, exactly as D.2 said. Built in one place,
+`brain/turn/binder.py:binding_key`, which returns **None** for a tag with no
+epoch, so a bare-tag key is never written by anybody.
+
+| site | what changed |
+|---|---|
+| `engine.bind_speaker` | takes `speaker_epoch`; keys the row on the pair; refuses and logs when there is none |
+| `engine.label_for` | takes the epoch; a turn with no epoch falls through to the tag, which is what contract 4.2 says the column holds when nothing is bound |
+| `engine.bind_speaker_to_face` | builds the key from `turn.speaker_epoch`; binds nothing without one |
+| `engine._binding_disagrees` | reads the pair; the previous socket's row cannot veto this socket's extraction |
+| `mind/intentions.speaker_is_ryan` | builds the key from the turn row's `speaker` + `speaker_epoch` (the function is duplicated into `mind`, which declares no dependencies and cannot import the brain, and is **pinned equal by a test**) |
+| `console/api.py` relabel route | `{id}` may be a whole key or a bare tag plus an `epoch`; a bare tag with no epoch anywhere is **422 and no write** |
+
+**The wire did not change.** `user_message.speaker` and
+`speaker_relabel.speaker` carry the raw tag, as `body-protocol-v1` 4.10 says
+they do. The epoch is the store's key and never the wire's.
+
+**What was done about `chat.bind` having no epoch.** Two things, and the second
+is the one that matters. (a) `speaker_epoch` is added to the frame as an
+**optional** field in `body-protocol-v1.md` 3.4 and its schema — the frame's
+`additionalProperties` is already true, so this is an addition and not a break,
+and the deployed Pi is unaffected. (b) When it is absent — which is every vote
+today — `bind_speaker` resolves the epoch from **the brain's own `turns` rows**:
+the newest turn of that session carrying that tag. The brain minted the epoch
+itself and wrote it beside the tag on every turn, so "which socket was this tag
+on" is a question this store can answer. With no such turn the vote is
+**ignored and nothing is written**, with a warning naming the reason. That is
+deliberate: a bare-tag key is a binding that relabels whoever speaks first on
+the next socket, and writing one is worse than writing none. The Pi's mouth
+binder has been off since 02:50Z and `chat.bind` has no live producer, so this
+refusal costs nothing today and closes the hole for good.
+
+**The acceptance argument, on rows that already exist.** Ryan's turns at
+02:43:50, 02:45:29 and 02:52:22 all read `speaker_1`, on epochs `13046f51`,
+`d28f4e14` and `f3484d44` — one person, three sockets, three meanings of the
+same tag. `test_ryans_three_epochs_are_three_bindings` asserts those are three
+distinct keys, and
+`test_three_sockets_make_three_rows_and_not_one` drives the real face binder
+over all three and asserts three rows. **The first live row is still owed**: it
+needs Ryan's next voice turn with one face in view, after the restart.
+
+### The diarization record's false alarm
+
+`10 refused against 20 accepted` was **not** a third of sessions losing
+diarization. All ten carried the same reason — "the completed event carried no
+words at all, so nothing was tagged" — and an empty word list is not evidence
+that diarization was refused. It is evidence that **nobody said anything**: a
+silent or noise-only utterance produces a completed event with an empty
+`words[]` whether or not a diarizer is loaded, so the engine's answer to "is
+diarization on" is not in it either way.
+
+**Four states now, and `empty` is both a count and a state:**
+
+```
+accepted     asked and the service gave it
+refused      asked and it did not
+not_asked    the knob is off
+empty        a completed event carried no words at all -- nobody spoke
+```
+
+As a **count** (`empty: n` on every row) it never overwrites `accepted` or
+`refused`: a session that was accepted and then heard three silences is still
+`accepted`, with `empty: 3`. The closing call writes one extra row exactly when
+silence arrived after the state settled, and none when it did not — the dedupe
+key carries the count. As a **state** it is written in one case only: the socket
+ended still pending and silence was the only thing that ever happened on it.
+That session has no word evidence either way, and D.2's `refused` was the false
+alarm. A socket that closed pending having heard *nothing at all* is still
+`refused`, unchanged, because there were no turns and no answer.
+
+**The three real refusals are untouched and each is tested beside the empty
+case** so the two cannot be confused: an `error` answering `session.update`, an
+echo saying `false`, and **a completed event that carried words with none
+tagged**.
+
+`not_asked` keeps its stored spelling and was **not** renamed to `never_asked`:
+rows carrying it are already on the robot and the record's whole value is that
+it is one query over all of them.
+
+One visible consequence, recorded because a reader will meet it: in the stubbed
+turn harness the STT answers with a transcript and no words, so the acceptance
+record now stays pending through the turn and settles at the close — the
+`stt_diarization` row lands *after* `turn_marks` rather than before. On the
+robot, where the words come back tagged, it still lands first.
+
+### Test command and result
+
+```
+$ pgrep -a pytest          # empty
+$ uv run pytest tests/rules tests/contract tests/golden tests/test_turn_marks.py -p no:warnings
+...
+3600 passed, 11 skipped, 1 xfailed in 104.03s (0:01:44)
+```
+
+The three new files are `tests/rules/test_one_row_per_person.py` (11),
+`tests/rules/test_speaker_binding_key.py` (13) and
+`tests/rules/test_diarization_silence.py` (10). No `--live` gate was run.
+
+### What the brief said that the code does not bear out
+
+**`anon:450ed9` cannot hold 19 prototypes.** Migration 0011 puts
+`CHECK (prototype_index BETWEEN 0 AND 11)` on the column and
+`UNIQUE (person_key, prototype_index)` on the pair — rules 5's `K = 12` — so
+twelve rows is the most any one `person_key` can have. The live count of 19 is
+either the whole table or more than one pid. The repair's correctness does not
+depend on the number; the fixture uses twelve and says why.

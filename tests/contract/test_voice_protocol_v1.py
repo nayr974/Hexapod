@@ -467,17 +467,49 @@ def test_each_stt_session_writes_its_own_acceptance_row() -> None:
 
 
 def test_a_session_that_did_not_get_diarization_says_so_in_the_ledger() -> None:
-    """The half that matters: absence is recorded, not inferred."""
+    """The half that matters: absence is recorded, not inferred.
+
+    **Task 34 Part C sharpened what counts as absence.** A final with WORDS
+    and none tagged is the diarizer answering and not tagging -- a refusal,
+    and it stays one. A final with no words at all is nobody speaking, and
+    saying "refused" about it was the false alarm that read 10 refused against
+    20 accepted on the live record.
+    """
     rows: list = []
     app, _, stt, _ = build(ledger=rows.append)
     with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
         ws.send_bytes(PCM_FRAME)
-        wait_for_stream(stt).final_text = "hello"  # no words: nothing tagged
+        stream = wait_for_stream(stt)
+        stream.final_text = "hello"
+        stream.final_words = (
+            SpeakerWord(word="hello", speaker=None, start=0.0, end=0.4),
+        )
         ws.send_json({"type": "commit"})
         drain(ws, 2)
     diar = [row for row in rows if row.get("event") == "stt_diarization"]
     assert [row["state"] for row in diar] == ["refused"]
     assert "words carried a speaker" in diar[0]["reason"]
+
+
+def test_a_silent_utterance_is_recorded_as_silence_and_not_as_a_refusal() -> None:
+    """Task 34 Part C, fix 3. No words at all is nobody speaking.
+
+    The socket never got any word evidence either way, so it closes `empty`
+    with the count of silences beside it -- not `refused`, which would say the
+    service had declined to diarize when it had never been asked a question it
+    could answer.
+    """
+    rows: list = []
+    app, _, stt, _ = build(ledger=rows.append)
+    with TestClient(app) as client, client.websocket_connect("/v1/realtime") as ws:
+        ws.send_bytes(PCM_FRAME)
+        wait_for_stream(stt).final_text = ""  # silence: a final with no words
+        ws.send_json({"type": "commit"})
+        drain(ws, 2)
+    diar = [row for row in rows if row.get("event") == "stt_diarization"]
+    assert [row["state"] for row in diar] == ["empty"]
+    assert diar[0]["empty"] == 1
+    assert "nobody spoke" in diar[0]["reason"]
 
 
 def test_a_build_that_never_asked_records_that_rather_than_a_refusal() -> None:
