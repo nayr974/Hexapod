@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:50Z: the phase's last gate met: "Hey, Ryan." on a measured absence
+
+Ryan, about 23:45Z: "it just greeted me with 'hey'". The rows
+(results 36, 288c2cc): person.enter id:Ryan 23:44:33.202Z, born named
+because G.1 seeded the map; identity_resolved 23:44:33.837Z; wake
+arrival:Ryan 23:44:33.841Z with away_s 2822.134, the first arrival in
+the store's life to carry a measured absence; at 23:44:40.9Z the
+consumer refused person.enter and person.identity_resolved by name
+("does not wake") and spoke the wake row, run r2221696e50df, gate
+not-voice, the presence turn reading "[camera-presence] Ryan just
+arrived. It has been about 47 minutes since you last saw them."; the
+assistant at 23:44:43.027Z: "Hey, Ryan. [EMOTION:happy] [LOOK:ryan]",
+ttft 1382 ms, total 2103 ms, seven seconds from the wake row to speech.
+A second person.enter twelve seconds later was refused, not spoken.
+Judged by c2b6f79 (tick_started 23:15:51Z). The minute after: no dwell
+wake, no name question, no second greeting; roster known on pid 450ed9,
+no drift; wakes_withheld_labelled and wakes_withheld_lingering 0,
+correctly, since he was labelled and recognised throughout, so G's and
+H's wake-side seen-to-work still wait for an unlabelled re-mint;
+identity_pid_kept 6 in two minutes is H.2 working live (six
+hand-over-the-face observations that under the previous night's code
+were each a fresh pid). Task 32 D.2's gate, and the phase's last, is
+met on the code that ships. The warmth of "Hey, Ryan" and the
+unanswered [LOOK:ryan] are Ryan's to judge and Phase 5's. Git on the
+Windows box: a pull killed by its 90 s timeout mid-checkout left a
+missing blob and half-written copies of origin's files; recovered by
+moving the copies aside, deleting the remote ref and refetching (the
+blob came down), fsck clean; rule in memory: no timeout on a command
+that moves the worktree. J is running on the clean tree.
+
 ## 2026-09-13 23:40Z: E.4 (3f3d16a) and B.3 (cbf6e99) done; the gist yield fired live; J is the last part
 
 At 23:36:54Z the gist wrote gist_skipped, reason run_queued, naming
