@@ -993,6 +993,21 @@ def build_stages(
         mint_crops = MintCrops(enabled=enabled_from_env())
         crops_record = {"attached": True, **mint_crops.describe()}
     persons = PersonsStage(faces, clock=clock, crops=mint_crops)
+    # TASK 36 PART G.1: WHAT THIS PROCESS ALREADY KNEW BEFORE IT STARTED.
+    # `identity_last_seen` is in memory, so a fresh process cannot tell "never
+    # met" from "seen a second ago" and fires `arrival:<name>` on its FIRST
+    # sighting of a known person. Both arrival rows in this store's life are
+    # that -- `away_s: null`, minutes after a restart -- and since the wake
+    # transport went live on 2026-09-13 at 21:35Z they would be SPOKEN. The
+    # seed is `entities.last_seen` on the named row, carried out of the join
+    # `load_gallery` already runs; both clocks are read HERE, in one breath, so
+    # the wall-to-monotonic conversion is consistent.
+    seeded = persons.people.seed_identity_last_seen(
+        faces.gallery.last_seen, now=clock(), wall_now=time.time())
+    seed_record = {"seeded": len(seeded), "names": sorted(seeded),
+                   "skipped": dict(getattr(persons.people, "seed_skipped", {})),
+                   "why": ("entities.last_seen on the id:<name> rows, so the "
+                           "first sighting after a restart is not a return")}
     # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
     # the whole room model running and visible on a box with no store socket,
     # which is how the stage is measured without writing into a live brain.
@@ -1085,6 +1100,7 @@ def build_stages(
         "faces": faces.describe(),
         "feed": feed.describe(),
         "persons_store": {**ledger_store.describe(), "load": load_record},
+        "identity_seed": seed_record,
         "objects": object_record,
         "gist": gist_record,
         "snapshot": snapshot_record,

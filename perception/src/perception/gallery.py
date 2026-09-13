@@ -95,6 +95,7 @@ class Gallery:
                  labels: dict[str, str] | None = None,
                  *, pids: dict[str, str] | None = None,
                  retired: dict[str, str] | None = None,
+                 last_seen: dict[str, str] | None = None,
                  provenance: dict[str, Any] | None = None) -> None:
         self._people = dict(people or {})
         self._labels = dict(labels or {})
@@ -113,7 +114,18 @@ class Gallery:
         #: person's bank keyed by" -- and therefore which pid a re-minted one
         #: has to be merged INTO. Perception never writes it; it only reads it.
         self._pids = dict(pids or {})
+        #: TASK 36 PART G.1: label -> `entities.last_seen`, the ISO wall stamp.
+        #: See `load_gallery`. Read once at load and never updated here: the
+        #: live map is `people.PeopleModel.identity_last_seen`, which this only
+        #: SEEDS, so that a fresh process does not mistake its first sighting
+        #: for a return from infinity.
+        self._last_seen = {str(k): str(v) for k, v in (last_seen or {}).items() if v}
         self.provenance = dict(provenance or {})
+
+    @property
+    def last_seen(self) -> dict[str, str]:
+        """`label -> the ISO wall stamp on that name's row`. A copy."""
+        return dict(self._last_seen)
 
     def pid_for(self, label: str) -> str | None:
         """The canonical pid of a NAMED person, or None.
@@ -315,10 +327,21 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     pids: dict[str, str] = {}
     #: Task 36 Part D.1: retired key -> the survivor's key, for the write path.
     retired: dict[str, str] = {}
+    #: TASK 36 PART G.1: `label -> entities.last_seen`, the ISO wall stamp on
+    #: the named row. Carried out of a join that already runs and already reads
+    #: this column and throws it away. It is the ONLY per-identity last-seen
+    #: this system persists -- the anonymous ledger's is per PID and never
+    #: learns a name (rules 5: perception proposes the face and never names
+    #: it) -- and without it a fresh process cannot tell "I have never seen
+    #: this person" from "I saw them a second ago", so the first sighting
+    #: after every restart looks like a return from infinity and fires
+    #: `arrival:<name>`. Both arrival rows in this store's life are that, and
+    #: since the wake transport went live at 21:35Z they would be SPOKEN.
+    last_seen: dict[str, str] = {}
     if query is None:
         provenance["queried"] = False
         return Gallery(people, labels, pids=pids, retired=retired,
-                       provenance=provenance)
+                       last_seen=last_seen, provenance=provenance)
 
     try:
         rows = query("entities", where={"kind": "person"}, order="id asc", limit=500)
@@ -327,7 +350,7 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         provenance["error"] = f"{type(exc).__name__}: {exc}"
         log.warning("perception.gallery: entities query failed: %s", exc)
         return Gallery(people, labels, pids=pids, retired=retired,
-                       provenance=provenance)
+                       last_seen=last_seen, provenance=provenance)
 
     provenance["queried"] = True
     provenance["person_rows"] = len(rows)
@@ -362,6 +385,10 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         if label:
             named[key] = label
             owners[key] = key
+            # Task 36 Part G.1: one field out of the row already in hand.
+            seen_at = str(row.get("last_seen") or "").strip()
+            if seen_at:
+                last_seen[label] = seen_at
             pid = str(row.get("face_person_id") or "").strip()
             if pid:
                 owners[f"anon:{pid}"] = key
@@ -405,7 +432,7 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         provenance["reason"] = "loaded from store.entities + face_prototypes"
         provenance["vectors"] = sum(len(v) for v in people.values())
     return Gallery(people, labels, pids=pids, retired=retired,
-                   provenance=provenance)
+                   last_seen=last_seen, provenance=provenance)
 
 
 __all__ = [

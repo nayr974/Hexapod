@@ -37,6 +37,7 @@ import contextlib
 import logging
 import math
 import time
+import datetime as _dt
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -389,6 +390,57 @@ class PeopleModel:
 
     # ---- the tick ------------------------------------------------------
 
+
+    def seed_identity_last_seen(self, wall_seen: dict[str, str], *,
+                                now: float, wall_now: float) -> dict[str, float]:
+        """TASK 36 PART G.1: what this process already knew before it started.
+
+        `identity_last_seen` is in memory, so a fresh process reads an empty
+        map -- and `_maybe_arrival_wake` cannot tell "I have never seen this
+        person" from "I saw them a second ago". It takes the absent entry as an
+        absence of unbounded length and fires `arrival:<name>`. **Both arrival
+        rows in this store's life are that**, minutes after a restart, with
+        `away_s: null`; and since the wake transport went live at 2026-09-13
+        21:35Z they would be SPOKEN -- the robot greeting a man it has simply
+        never met before, once per restart.
+
+        The seed is `entities.last_seen` on the `id:<name>` row, carried out of
+        the join `gallery.load_gallery` already runs. It is the only
+        per-identity last-seen this system persists: the anonymous ledger's is
+        per pid and never learns a name (rules 5, "perception proposes the face
+        and never names it").
+
+        **The conversion is the whole of the difficulty.** `identity_last_seen`
+        is monotonic seconds (`time.monotonic`, which restarts at an arbitrary
+        origin every process) and the column is an ISO wall stamp. So a wall
+        age is measured and subtracted from the tick's own clock:
+        `now - (wall_now - last_wall)`. Both clocks are read by the caller in
+        the same breath, so the pair is consistent even though neither value
+        means anything to the other.
+
+        A stamp in the FUTURE is ignored rather than trusted -- a wall clock
+        that stepped backwards (this box had an NTP jump of 5 h 21 m on
+        2026-09-13) would otherwise seed a negative age and make a real return
+        look like a sighting that has not happened yet. An unparseable stamp is
+        skipped, and both are counted so a seed that silently does nothing is
+        visible rather than assumed.
+        """
+        seeded: dict[str, float] = {}
+        self.seed_skipped = {"unparseable": 0, "in_the_future": 0}
+        for name, stamp in (wall_seen or {}).items():
+            try:
+                when = _dt.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                self.seed_skipped["unparseable"] += 1
+                continue
+            age = wall_now - when.timestamp()
+            if age < 0:
+                self.seed_skipped["in_the_future"] += 1
+                continue
+            seeded[name] = now - age
+        self.identity_last_seen.update(seeded)
+        self.seeded_identities = dict(seeded)
+        return seeded
     def tick(self, tracks: Sequence[Track], now: float) -> list[Event]:
         """One room-model pass. An empty `tracks` is a legal, expected call."""
         emitted: list[Event] = []
