@@ -6,6 +6,47 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:56Z: Parts B (3759576), K (f21a2c5) and H.4/H.5 (6bae67a) landed; every agent in; the greeting needs ten minutes, not five
+
+B: the gist yields to a run speaking or queued, the skip recorded, one
+ledger row per call without text (recall's LEDGER_SOURCES includes
+perception and ledger_fts indexes the whole row, so prose on a gist
+row would become retrievable memory 1,440 times a day, unpruned; next-
+slice item: recall indexes only sources meant as memory); no
+starvation floor; a store read that raises yields. Results 33 A.3.6
+corrected (b74b965): the gist's ts is the call's start; recomputed,
+every overlapping run slow and every non-overlapping run fast to four
+decimals; the tail-overlap reading withdrawn; below six seconds
+unprobed. A rule that has never fired: StoreIdleProbe.idle() reads
+the newest PENDING/STREAMING row of any run and runs is append-only
+(2,503 runs, none with a non-terminal newest row), so the self-heal's
+idle gate has never opened: Part L with the perception restart; B's
+own check reads the newest row per run_id. speak_trace --via tts
+writes no runs row, so B.3 cannot see the yield: E.4 before the
+re-measurement. K: Tier A is served by no deploy/ unit (the container
+qwen38-flash from ~/Repos/qwen3.8-Flash-DGX; the four engine units
+inactive), so the manifest could not have noticed and the divergence
+never touched a turn; of 43 citing lines 13 are dated records, one
+(results 14:163's DISK_MIN_GB argument, also a comment at
+vitals.py:90) is a standing threshold with a stale argument and an
+adequate floor; gen-models-lock.py regenerates from models.md and
+would undo the fix, so K.5 (models.md and the live-units statement)
+lands with the brain restart. H.4/H.5: the stamp gated on the carried
+identity and misses == 0, not on "alive"; the effective greeting floor
+is 600 s (PERSON_ENTER_REFRACTORY_S, people.py:662, person.reappear
+and return before the arrival check), measured: 301 s no wake, 700 s
+and 1300 s arrival; so Ryan's absence must exceed ten minutes, not
+five, and between five and ten the rows show person.reappear and
+silence, which is correct. No arrival on this box has ever fired from
+a measured absence (both rows away_s null, the first face a process
+saw); the first real one carries away_s >= 600. Twenty minutes of hand
+over the face now reads: one pid, resolved twice, no leave, no enter,
+no arrival, roster uncertain throughout. Slips recorded: gx10-1 staged
+tick.py with B's uncommitted line in it; ran pytest beside a live run.
+Nineteen commits held; every agent in. Next: L and E.4 (gx10-1),
+consolidate, perception restart (B, C, D, H, I, L), rows,
+units-install, A's two stops, B.3, J last.
+
 ## 2026-09-13 22:45Z: task 36 Part H landed (031f75d); Part I was blind to the persons stage; H.4 added
 
 H: the uncertain state lives on the track (IDENTITY_LINGER_S moved to
