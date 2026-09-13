@@ -20,10 +20,21 @@ been null. Ryan's judgement of B.2, in the two-part form: "the
 headtracking is working well" (not the wrong way, not worse; the
 fallback is not taken), "but it doesn't able to or know how to turn
 its head to look at an object": the reverse channel did not produce a
-look; gx10-1 is reading which link broke (no `[LOOK:]` directive from
-the model, no pull by the Pi, the route's answer, or the Pi's attention
-loop not acting on it). `object_bearing` for "shelf" answers 20
-matches, ambiguous, 26.7 degrees.
+look; Which link broke (00:44Z): the model never
+emitted an object look, both replies carrying `[LOOK:ryan]`, so the Pi
+never pulled and the route is untouched. Three causes, all ours: the
+prompt (`AGENTS.md:54, 141`) names a room-block section, "Recently
+seen (off-camera)", that `blocks.py` never renders, written against
+RRRobot's block; the live block is a flat roster with "(7 more not
+listed)"; and neither "cup" nor "vacuum" is in the detector's baked
+forty classes, so what the robot can see (the camera tool described the
+mug) and what it can turn to are two vocabularies, only the second
+baked. "When I aimed at the vacuum" is the fourth capability claim
+without a call. Fixes: the prompt points at the rendered roster with
+the truncation note and says looking is limited to the detector's
+names (one announced restart); adding cup, mug and vacuum to the
+YOLO-World vocabulary is a plan rebuild, its own item. Ryan retrying
+with shelf, poster or vinyl record.
 
 ## 23:56Z: the insistence rule closed on both paths (fccd96e); the restart go
 
