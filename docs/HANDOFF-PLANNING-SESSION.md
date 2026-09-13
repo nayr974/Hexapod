@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 00:20Z: E.2 landed (67dda0d); three findings become Parts J and K and E.3
+
+E.2: the fifteen remote-idle runs are two states (six on the TTS at
+10.0.0.46, eight on 192.168.200.2 over the ConnectX-7 path; first
+chunk 579 against 582 ms, RTF 1.268 against 1.236) and cells.py now
+refuses to print one row across them; the commit recorded is the one
+each process started on (reflog at ExecMainStartTimestamp), never HEAD
+at trace time (five commits ahead of what the brain served while this
+was written); tree_verified is false always and stated; ? is a value
+that never merges; thirteen mutants applied in the tree after
+scratchpad copies made the box-dependent tests skip silently. Three
+findings: (1) PERCEPTION_GIST is on by default and set nowhere, so the
+env file gives the wrong answer silently; the key reads the process's
+environment. (2) deploy/models.lock pins unsloth Qwen3.8-27B-NVFP4 at
+57926bac while /v1/models serves RadixArk Qwen3.8-Flash-Next-NVFP4
+7b719225; the manifest is not authoritative, the engine is; results
+citing the manifest cite the wrong thing. (3) speak_trace's
+HEALTH_KEYS has named five /health keys since task 19 that never
+existed, trimmed quietly: the fifth reader-writer key mismatch this
+week. Placed: Part J, the reader-writer key check enforced in make
+test (keys declared once per surface, a lint on literals, a round-trip
+fixture of every row kind, the five cases as regression tests); Part
+K, the engine is the record (a brain_started row with /v1/models'
+answer, models.lock corrected with its history, a warning row on
+disagreement, results corrected by one line each, tick_started carrying
+every PERCEPTION_ switch with value and source); E.3, HEALTH_KEYS
+matched to /health. The brain restart now carries A, B, J and K.
+Twelve commits held; C and H out; B running.
+
 ## 2026-09-14 00:10Z: task 36 Part I built (7df0a6c); Part B started; ten commits held
 
 tick_summary carries stage_counters beside stages: a bounded walk of

@@ -120,7 +120,19 @@ rewritten, the verdict lives in the summary. By rule: 1 contaminated,
    it and refuses to print one row across two software states without
    saying so; the fifteen `remote-idle` runs (six from 2026-09-07
    before the gist existed, nine from 2026-09-13) split into their two
-   cells by that key.
+   cells by that key. Landed (67dda0d): the fifteen runs are two
+   states (six at first chunk 579 ms / RTF 1.268 on the TTS at
+   10.0.0.46, eight at 582 / 1.236 on 192.168.200.2, the ConnectX-7
+   path), and the combined figure appears nowhere; the commit is the
+   one each process was started on (the reflog at
+   ExecMainStartTimestamp), never HEAD at trace time; `tree_verified`
+   is false always and stated; `?` is a value that never merges.
+3. Added 2026-09-14 00:20Z: `speak_trace.py`'s `HEALTH_KEYS` has listed
+   `engines`, `tts`, `stt`, `tier_a` and `tier_b` since task 19 and
+   none has ever existed on `/health`; `trim_health` degrades quietly.
+   Either `/health` gains the engine block (Part K) or the instrument
+   reads what is written, your call with the reason; the quiet trim
+   becomes loud either way.
 
 ## Part F: the match threshold, measured
 
@@ -217,6 +229,44 @@ shows them. Test: the row carries every stage's counters and a stage
 that withholds a wake is visible on the next row. Lands with B, C, D
 and H's perception restart.
 
+## Part J: a reader's key is a writer's key, enforced (added 2026-09-14 00:20Z)
+
+Five times in one week a reader named a key the writer does not write
+and passed silently for days: `pcm_sec` against `pcm_seconds` (task
+34), `present_duration_s` against `present_s` (task 35 B.4), the
+replay's detector (task 35 W.6), the stage counters (task 36 I), and
+`HEALTH_KEYS` (task 36 E.3). CLAUDE.md's rule is right and nothing
+enforces it. Every row surface a reader depends on (ledger event rows
+by event, `tick_summary`, `room_now`, `/health`, the speech outcome
+rows) has its keys declared once in a keys module that the writer and
+every reader import; a lint in `make test` forbids string literals for
+those keys in reader code; a round-trip test has the writers produce a
+fixture of every row kind and asserts that every key any reader names
+is present in the row that kind produces. The five cases are its first
+regression tests, each seen to fail against the pre-fix shape.
+
+## Part K: the engine is the record, not the manifest (added 2026-09-14 00:20Z)
+
+E.2 found `deploy/models.lock` pins `unsloth--Qwen3.8-27B-NVFP4@57926bac`
+while `GET /v1/models` answers `qwen3.8-flash-next` rooted at
+`models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225…`; task
+01's pin outlived task 28's launch line (results 28 Part F, the
+source). Every results line that cites "the model" from the manifest
+cites the wrong thing.
+
+1. The brain writes a `brain_started` ledger row at unit start carrying
+   `/v1/models`' answer (id, root, snapshot) beside its own commit and
+   the process's start instant; a check at start writes a warning row
+   when the lock and the engine disagree.
+2. `deploy/models.lock` corrected to what is served, with the history of
+   the divergence in its comment.
+3. The results that cited the manifest get one correction line each,
+   counted in results 36.
+4. `tick_started` carries every `PERCEPTION_` switch with its effective
+   value and its source (env file, process environment, default), since
+   `PERCEPTION_GIST` is on by default and set nowhere, and an env file
+   is what someone intended at a past moment, not what is true.
+
 ## Out of scope
 
 The Pi-side list (Phase 5; fourteen items in the handoff), head pose
@@ -228,7 +278,7 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
 the perception unit once for Parts B, C, D, H and I together, the brain once
-for Parts A and B together (Part A's stop is itself the test). Archive
+for Parts A, B, J and K together (Part A's stop is itself the test). Archive
 before any write to the object or person tables. A count carries its
 query; a check is seen to fail; a tool under an overlay names the
 overlay; a rule that cannot be exercised is listed as untested.
