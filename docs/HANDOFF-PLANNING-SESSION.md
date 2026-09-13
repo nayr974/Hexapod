@@ -28,7 +28,15 @@ whenever he is out of frame. L landed (765ff2a); the tree clean at
 labels, none skipped, shelf 69 to 31, glasses 51 to 25, microphone
 stand 50 to 25, headphones 45 to 25, toy airplane 41 to 23, mouse 40 to
 20, the older-row invariant armed. Ryan told to stay out past ten
-minutes if he can and to report what the robot says.
+minutes if he can and to report what the robot says. G.1 landed at
+83ff2c9 (23:02Z): only an age crosses between the monotonic map and
+the ISO column, both clocks read in one breath; a stamp in the future
+(the box had a 5 h 21 m NTP jump today) is ignored and counted on
+tick_started as identity_seed rather than trusted, since a negative age
+would suppress a real greeting for as long as the skew lasted; both
+shapes pinned, the return test asserting against max(300, 600) with
+the live 393 s in its failure message. Tonight's return is judged by
+the pre-G.1 process that was live when the question was asked.
 
 ## 2026-09-13 22:56Z: Parts B (3759576), K (f21a2c5) and H.4/H.5 (6bae67a) landed; every agent in; the greeting needs ten minutes, not five
 
