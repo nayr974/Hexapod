@@ -323,16 +323,77 @@ EnvironmentFile=-/home/ryan/.config/hexapod/brain.env
 # flag is passed here on purpose, so there is exactly one place to change one.
 ExecStart=/home/ryan/.local/bin/uv run brain
 
+# ================= THE STOP, AND ITS BOUND (task 36 Part A.2) ============
 # SIGTERM is the stop. uvicorn catches it, runs the ASGI lifespan shutdown,
 # and the brain's teardown hangs on that lifespan (not on a `finally` after
 # serve(), which uvicorn's signal handling does not reach): every live run is
 # aborted, the gateway's pools close, the store socket stops and the store
-# closes. Measured by hand in Part C, 2026-09-06: "brain stopped" is logged
-# between "Waiting for application shutdown" and "Application shutdown
-# complete". 30 s is generous for that; a run in flight is aborted, not waited
-# for.
+# closes.
+#
+# THE PARAGRAPH THAT USED TO BE HERE WAS WRONG, and it was wrong for seven
+# days. It said: 'Measured by hand in Part C, 2026-09-06: "brain stopped" is
+# logged between "Waiting for application shutdown" and "Application shutdown
+# complete". 30 s is generous for that.' That measurement was taken on a brain
+# with no store socket client, because perception did not exist yet. The first
+# time this unit was ever asked to stop the brain -- 2026-09-13T21:34:19.097Z,
+# results 35 -- it went:
+#
+#     brain.service: State 'stop-sigterm' timed out. Killing.
+#     Killing process 3559007 (uv) with signal SIGKILL
+#     Killing process 3559014 (brain) with signal SIGKILL
+#     Killing process 3688230 (python3) with signal SIGKILL
+#     Failed with result 'timeout'
+#
+# and brain.log stops dead after "scheduler stopped": `StoreServer.stop` was
+# sitting in `asyncio.Server.wait_closed()`, which on Python 3.12 waits for
+# every accepted connection to be dropped, and perception's connection was
+# not going anywhere. 30 s of SIGTERM ignored, SIGKILL, `failed`. Nothing was
+# lost because SQLite is crash-safe; that is luck, not design.
+#
+# TWO NUMBERS, AND THEY ARE NOT THE SAME NUMBER.
+#
+#   * THE BRAIN'S OWN DEADLINE IS 5 s (`BRAIN_SHUTDOWN_TIMEOUT_S`,
+#     `brain/app.py DEFAULT_SHUTDOWN_TIMEOUT_S`, which carries the argument
+#     for it): 2 s for uvicorn to drain connections and ASGI tasks, 3 s for
+#     the teardown, and it ALWAYS RETURNS -- on the deadline it logs the step
+#     it died on at ERROR and exits anyway. A clean stop measured 0.306 s on
+#     this box (bench/36/partA/repro_sigterm.sh), so 5 s is sixteen times the
+#     real cost, sized for a TTS chunk in flight and a SQLite write holding
+#     the store's lock.
+#
+#   * TimeoutStopSec IS 10 s, and it is deliberately NOT 5. TimeoutStopSec is
+#     not the brain's promise, it is the deadline after which systemd KILLS,
+#     and it measures things the brain does not control: the interpreter's own
+#     exit after the loop returns, the `uv` wrapper waiting on its child, and
+#     the `multiprocessing.resource_tracker` child (the `python3` in the kill
+#     list above; `resource_tracker.main` sets SIGTERM to SIG_IGN on purpose
+#     and exits only when the parent's pipe closes). Setting it equal to the
+#     brain's own budget would mean a stop that used its whole budget raced
+#     the killer and the unit ended `failed` anyway. 10 s is the promise plus
+#     an equal margin. If systemd ever has to use it, the unit SHOULD end
+#     `failed`: that is the alarm, and it is now 10 s of deafness instead of
+#     30.
+#
+# Lower TimeoutStopSec only together with BRAIN_SHUTDOWN_TIMEOUT_S, and never
+# below it.
 KillSignal=SIGTERM
-TimeoutStopSec=30
+TimeoutStopSec=10
+
+# KillMode, stated rather than inherited (task 36 Part A.2 asked for it
+# explicitly). `control-group` IS systemd's default and it is also the right
+# one here, for a reason this unit's shape makes load-bearing: ExecStart is
+# `uv run brain`, so THE UNIT'S MAIN PROCESS IS THE `uv` WRAPPER AND THE BRAIN
+# IS ITS CHILD. `control-group` SIGTERMs every process in the cgroup, so the
+# signal reaches the brain itself -- verified at 21:34:19Z, where the python
+# process logged uvicorn's "Shutting down" 97 ms after the stop. `mixed` would
+# send SIGTERM to the main process ONLY and depend on `uv` forwarding it to
+# the child; if it did not, the brain would never see a SIGTERM at all and
+# every stop would be a 10 s timeout and a kill. `process` is worse again.
+# The cost of `control-group` is that the resource_tracker child is signalled
+# too, and it ignores SIGTERM by design; that is harmless -- it exits when the
+# brain's end of its pipe closes, which is the brain exiting.
+KillMode=control-group
+# =========================================================================
 
 # A CLEAN STOP IS EXIT 143, NOT A FAILURE (task 10 Part B phase 2). uvicorn
 # does not re-raise SIGTERM after its handler, so it exits 128+15=143 and

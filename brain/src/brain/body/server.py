@@ -44,6 +44,7 @@ from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from .. import SERVICE_RESTART_CLOSE_CODE
 from ..turn import why
 from ..turn.turns import Turn
 from . import frames
@@ -178,6 +179,7 @@ def build_app(
         task = asyncio.get_running_loop().create_task(
             pump(client, send_out(websocket)), name=f"pump:{client.id}"
         )
+        close_code: int | None = None
         try:
             while True:
                 frame = await websocket.receive_json()
@@ -193,14 +195,33 @@ def build_app(
                     except frames.FrameSchemaError as exc:
                         log.warning("inbound frame failed the protocol schema: %s", exc)
                 await dispatch(engine, session_id, frame)
-        except WebSocketDisconnect:
-            pass
+        except WebSocketDisconnect as disconnect:
+            # Task 36 Part A.3: the close code, so the shutdown's close frame
+            # is READABLE FROM THIS PROCESS'S OWN LOG and does not have to be
+            # asked of the Pi. On a `systemctl stop` uvicorn's websocket
+            # protocol puts a real CLOSE frame on the wire and queues the
+            # matching ASGI message in the same three statements --
+            # `self.queue.put_nowait({"type": "websocket.disconnect", "code":
+            # 1012}); self.conn.send_close(1012); self.transport.write(...)`
+            # (`uvicorn/protocols/websockets/websockets_sansio_impl.py:185-189`,
+            # and `ws="auto"` selects that implementation on this box because
+            # `websockets` is installed -- `websockets/auto.py`). So 1012
+            # here is not an inference about what the Pi received: it is the
+            # code uvicorn wrote to the socket, read back off the message it
+            # queued beside it. 1012 is "service restart", which is what a
+            # stop by the unit is.
+            close_code = getattr(disconnect, "code", None)
         finally:
             hub.unregister(client)
             task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await task
-            log.info("robot %s disconnected from session %s", client.id, session_id)
+            log.info(
+                "robot %s disconnected from session %s (close %s%s)",
+                client.id, session_id,
+                close_code if close_code is not None else "none",
+                " service restart" if close_code == SERVICE_RESTART_CLOSE_CODE else "",
+            )
 
     return app
 

@@ -41,6 +41,7 @@ from typing import Any
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
+from .. import SERVICE_RESTART_CLOSE_CODE
 from . import protocol
 from .config import VoiceConfig
 from .driven import RunObservers
@@ -173,11 +174,19 @@ def mount_voice(
             await session.aclose()
             await websocket.close(code=protocol.ENGINE_UNAVAILABLE_CLOSE_CODE)
             return
+        close_code: int | None = None
         try:
             while True:
                 message = await websocket.receive()
                 kind = message.get("type")
                 if kind == "websocket.disconnect":
+                    # Task 36 Part A.3: the code travels on the message, and
+                    # on a stop by the unit it is 1012 -- uvicorn queued it in
+                    # the same three statements that wrote the CLOSE frame to
+                    # the socket (`websockets_sansio_impl.py:185-189`). Logged
+                    # below, so "the Pi's socket saw a close frame" is read
+                    # from THIS log and not asked of the Pi.
+                    close_code = message.get("code")
                     break
                 if message.get("bytes") is not None:
                     await session.on_binary(message["bytes"])
@@ -200,12 +209,17 @@ def mount_voice(
                     except protocol.FrameSchemaError as exc:
                         log.warning("voice: inbound frame failed the schema: %s", exc)
                 await session.on_json(frame)
-        except WebSocketDisconnect:
-            pass
+        except WebSocketDisconnect as disconnect:
+            close_code = getattr(disconnect, "code", None)
         finally:
             app.state.voice_sessions.discard(session)
             await session.aclose()
-            log.info("voice: socket closed on session %s", session_id)
+            log.info(
+                "voice: socket closed on session %s (close %s%s)",
+                session_id,
+                close_code if close_code is not None else "none",
+                " service restart" if close_code == SERVICE_RESTART_CLOSE_CODE else "",
+            )
 
 
 def _authorized(websocket: WebSocket, token: str | None) -> bool:

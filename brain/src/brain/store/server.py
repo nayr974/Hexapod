@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextlib
 import json
 import logging
 import os
@@ -89,6 +90,11 @@ class StoreServer:
         self._store = store
         self._path = Path(path)
         self._server: asyncio.AbstractServer | None = None
+        #: Every live client connection's writer (task 36 Part A.1). See
+        #: `stop()`: on Python 3.12 `asyncio.Server.wait_closed()` waits for
+        #: these handlers to finish, so the shutdown path has to end them
+        #: itself rather than wait for a client that has no reason to leave.
+        self._clients: set[asyncio.StreamWriter] = set()
         #: The ACL every client of this socket is held to. Defaults to
         #: `acl.PERCEPTION` because the contract says perception is the only
         #: planned client; `acl=None` is an explicit, deliberate opt-out and
@@ -116,10 +122,53 @@ class StoreServer:
         log.info("store socket listening on %s", self._path)
 
     async def stop(self) -> None:
+        """Stop accepting, end every live client connection, unlink the path.
+
+        **THIS IS WHAT HELD THE EVENT LOOP PAST SIGTERM** (task 36 Part A.1,
+        the 2026-09-13T21:34:19.097Z stop, results 35 "The brain does not stop
+        cleanly"). `asyncio.Server.wait_closed()` on Python 3.12 waits until
+        the server is closed **and every accepted connection has been
+        dropped** -- the 3.12.1 fix to the historical bug, and its docstring
+        says so in as many words. `close()` only wakes the waiters when
+        `_active_count == 0` (`asyncio/base_events.py`, `Server.close`).
+
+        `_serve` sits in `await reader.readline()` for the life of a client,
+        and perception's client is a long-lived connection that has no reason
+        to leave: it is not being stopped, so it does not close, so
+        `_active_count` never reaches 0, so `wait_closed()` never returns.
+        The brain then never reached `log.info("brain stopped")`, uvicorn
+        never finished "Waiting for application shutdown", and systemd killed
+        all three processes 30 s later.
+
+        Reproduced with one idle client and no brain at all in
+        `bench/36/partA/repro_storeserver.py` (blocked past a 5 s wait_for),
+        and end to end against a throwaway brain in
+        `bench/36/partA/repro_sigterm.sh` (0.31 s without a client, still
+        alive after 61 s with one).
+
+        So the listening socket is closed AND every live connection is ended
+        from here. Closing the writer feeds EOF to the handler's reader,
+        `readline()` returns `b""`, `_serve` returns, the server detaches the
+        connection and `wait_closed()` can finish. A client that goes on
+        writing into a closed transport gets what it would get from a brain
+        that had exited, which is what every client here has always had to
+        survive: until tonight the only way this service ever stopped was
+        SIGKILL. Checked rather than assumed -- perception does NOT use the
+        `StoreClient` below, it has its own (`perception/tick.py:268-341`),
+        and its `_write_call` retries once, closing and reconnecting on
+        `OSError` (`tick.py:292-309`), while a read raises on purpose so
+        `StoreIdleProbe` never guesses. So a write across a brain stop costs
+        one retry, and this fix does not change that; it changes only when
+        the close happens, from 30 s late to immediately.
+        """
         if self._server is not None:
             self._server.close()
+            for writer in list(self._clients):
+                with contextlib.suppress(Exception):
+                    writer.close()
             await self._server.wait_closed()
             self._server = None
+        self._clients.clear()
         if self._path.exists():
             self._path.unlink()
 
@@ -131,6 +180,7 @@ class StoreServer:
         await self.stop()
 
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        self._clients.add(writer)
         try:
             while True:
                 line = await reader.readline()
@@ -144,6 +194,7 @@ class StoreServer:
         except (ConnectionResetError, BrokenPipeError):
             return
         finally:
+            self._clients.discard(writer)
             writer.close()
 
     def _check(self, method: str, args: dict[str, Any]) -> None:

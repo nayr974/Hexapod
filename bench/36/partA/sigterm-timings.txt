@@ -1,0 +1,45 @@
+# task 36 Part A: SIGTERM-to-exit, throwaway brain (port 18999, own store, own socket)
+# run: bench/36/partA/repro_sigterm.sh <scratch> [client|noclient]
+# 2026-09-13T22:08:17Z  tree: 24720c6 + this slice, uncommitted
+
+## AFTER the fix
+brain up, pid 103798, health 200
+RESULT [noclient] exited rc=143 after .307975190 s
+--- tail of its log ---
+INFO:     Waiting for application shutdown.
+2026-09-13 22:08:18,300 INFO    brain.scheduler: scheduler stopped
+2026-09-13 22:08:18,307 INFO    brain.app: brain stopped
+2026-09-13 22:08:18,307 INFO    brain.app: brain: shutdown finished in 0.007 s (budget 3.0 s, last step 'stop')
+INFO:     Application shutdown complete.
+INFO:     Finished server process [103798]
+
+brain up, pid 103890, health 200
+store-socket client connected (idle, like perception)
+RESULT [client] exited rc=143 after .205850268 s
+--- tail of its log ---
+INFO:     Waiting for application shutdown.
+2026-09-13 22:08:20,230 INFO    brain.scheduler: scheduler stopped
+2026-09-13 22:08:20,236 INFO    brain.app: brain stopped
+2026-09-13 22:08:20,237 INFO    brain.app: brain: shutdown finished in 0.007 s (budget 3.0 s, last step 'stop')
+INFO:     Application shutdown complete.
+INFO:     Finished server process [103890]
+
+## BEFORE the fix, same script, same box, 2026-09-13 21:55Z and 22:02Z
+##   (recorded from the pre-fix tree; reproducible now by running
+##    bench/36/partA/seen_to_fail.py, whose first two cases restore the old
+##    StoreServer.stop and time out)
+brain up, pid 95277, health 200
+RESULT [noclient] exited rc=143 after .306480831 s
+  -- log ends: "brain stopped" / "Application shutdown complete."
+
+brain up, pid 95414, health 200
+store-socket client connected (idle, like perception)
+RESULT [client] STILL ALIVE after 61.115548111 s of SIGTERM
+  -- log ends: "Waiting for application shutdown." / "scheduler stopped"
+  -- and nothing after it: the same last two lines as the live brain at
+     2026-09-13T21:34:19Z, which systemd then SIGKILLed.
+
+## the isolated form, no brain at all
+##   uv run --no-sync python bench/36/partA/repro_storeserver.py
+before: RESULT stop() STILL BLOCKED after 5.005 s (one idle client connected)
+after:  RESULT stop() returned in 0.000 s

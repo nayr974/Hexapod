@@ -133,6 +133,52 @@ HISTORY_RESEAL_MIN_S = 30.0
 #: `docs/contracts/body-protocol-v1.md` section 1: the Pi's `REACHYD_URL`
 #: default is `ws://localhost:18792/robot`, so the contract's port is 18792.
 DEFAULT_PORT = 18792
+
+#: THE SHUTDOWN BUDGET (task 36 Part A.2), in seconds, and it is a decision.
+#:
+#: Until this landed the brain had no bound at all: `systemctl stop brain` on
+#: 2026-09-13T21:34:19.097Z was the first stop of this service by its unit in
+#: its life and it ended in SIGKILL on all three processes 30 s later, unit
+#: state `failed` (results 35, "The brain does not stop cleanly"). Every
+#: restart-as-publish before it had ended the same way.
+#:
+#: WHY 5 s, and not the 0.3 s a clean stop actually costs. Measured on this
+#: box against a throwaway brain (`bench/36/partA/repro_sigterm.sh`, no
+#: store-socket client): SIGTERM to exit **0.306 s**, rc 143. The budget is
+#: sixteen times that because three things in the path are allowed to be slow
+#: and none of them is a hang:
+#:   * a TTS chunk in flight. `RunEngine.aclose` aborts every live run and
+#:     awaits its drive task (`turn/engine.py:517-528`); the drive task is
+#:     cancelled, not waited for, so the cost is one cancellation delivered
+#:     through httpx, not the rest of the clause. Task 33 A.3.6's first-chunk
+#:     p50 is 586.4 ms and a whole clause chunk is under two seconds, so even
+#:     if a chunk were waited for it fits.
+#:   * the store's writer. `Store.close` takes a `threading.RLock`
+#:     (`store/store.py:169-174`) that a worker thread can be holding for the
+#:     length of one SQLite write. Writes here are milliseconds; a pathological
+#:     one is not.
+#:   * the store socket's clients. Ended from `StoreServer.stop` in one loop
+#:     turn now (Part A.1), rather than waited for forever.
+#: Under 5 s and a run mid-stream would start losing its abort; over 5 s and
+#: the robot is deaf and mute for longer than the thing being fixed.
+#:
+#: `BRAIN_SHUTDOWN_TIMEOUT_S` overrides it. `deploy/brain.service`'s
+#: `TimeoutStopSec` is the OUTER guard and is deliberately larger; see the
+#: unit file.
+DEFAULT_SHUTDOWN_TIMEOUT_S = 5.0
+
+#: The share of the budget uvicorn is given to drain connections and ASGI
+#: tasks before the lifespan teardown starts -- `uvicorn.Config
+#: (timeout_graceful_shutdown=)`, which bounds `Server._wait_tasks_to_complete`
+#: (`uvicorn/server.py:287-292`; with the default `None` that `asyncio.wait_for`
+#: never fires and one stuck connection is a permanent hang).
+#:
+#: 2 s of the 5. Measured on the live stop: uvicorn's "Shutting down" at
+#: 21:34:19.097Z and BOTH sockets closed by 21:34:19.199Z -- the body socket
+#: and the voice socket, 102 ms for the pair, and uvicorn's own fixed
+#: `await asyncio.sleep(0.1)` after `connection.shutdown()` is most of it.
+#: The rest of the budget belongs to the teardown, which is where the work is.
+DEFAULT_SHUTDOWN_DRAIN_S = 2.0
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_STORE_PATH = "~/.local/share/hexapod/hexapod.db"
 DEFAULT_PROMPTS_ROOT = "prompts"
@@ -292,6 +338,11 @@ class Config:
     debug_frames: bool = False
     max_tokens: int = 512
     log_level: str = "INFO"
+    #: Task 36 Part A.2: the whole of SIGTERM-to-exit, in seconds. See
+    #: `DEFAULT_SHUTDOWN_TIMEOUT_S` for the argument for the number.
+    shutdown_timeout_s: float = DEFAULT_SHUTDOWN_TIMEOUT_S
+    #: The share of it uvicorn gets for connections and ASGI tasks.
+    shutdown_drain_s: float = DEFAULT_SHUTDOWN_DRAIN_S
     #: Task 10 Part D: `turn.decode_pacing` and its three sizes, all
     #: `BRAIN_PACING_*` except the mode itself (`BRAIN_DECODE_PACING`).
     #: Default `off`, which is the continuous path.
@@ -487,6 +538,12 @@ class Config:
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
+            shutdown_timeout_s=float(
+                get("BRAIN_SHUTDOWN_TIMEOUT_S", str(DEFAULT_SHUTDOWN_TIMEOUT_S))
+            ),
+            shutdown_drain_s=float(
+                get("BRAIN_SHUTDOWN_DRAIN_S", str(DEFAULT_SHUTDOWN_DRAIN_S))
+            ),
             pacing=PacingConfig.from_env(env),
             voice=VoiceConfig.from_env(env),
             gates=GateConfig.from_env(env),
@@ -729,6 +786,10 @@ class Brain:
         self._warm_dropped = 0
         self._warm_resumed = 0
         self._stopped = False
+
+    #: The teardown step in flight, for the line `shutdown` logs on the
+    #: deadline. Task 36 Part A.2.
+    _shutdown_step: str = "none"
 
     async def start(self) -> Any:
         from .body import ConvergeState, Hub, build_app
@@ -1182,16 +1243,12 @@ class Brain:
                 self.nightly.attach(self.scheduler)
         await self.scheduler.start()
         yield
-        await self.scheduler.stop()
-        for task in (self._warm_task, self._warm_resume):
-            # Task 18: the deferred warm's resume task is cancelled with the
-            # startup warm, and for the same reason -- a warm in flight must
-            # not hold "Waiting for application shutdown" open.
-            if task is not None and not task.done():
-                task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, Exception):
-                    await task
-        await self.stop()
+        # Task 36 Part A.2: the teardown runs under ONE deadline, and it
+        # always returns. `_lifespan` is inside uvicorn's "Waiting for
+        # application shutdown", and `LifespanOn.shutdown` waits on its event
+        # with no timeout of its own, so a teardown that does not return is a
+        # process that does not exit. That is what 2026-09-13T21:34:19Z was.
+        await self.shutdown()
 
     def warm_tool_specs(self) -> list[dict[str, Any]] | None:
         """The `tools` field the warm sends: the registry's, or `None`.
@@ -2852,6 +2909,61 @@ class Brain:
             },
         }
 
+    async def shutdown(self) -> None:
+        """The whole of SIGTERM-to-exit, under one deadline. Task 36 Part A.2.
+
+        The order is the one the unit's header has always claimed: the
+        scheduler stops, a warm in flight is cancelled, every live run is
+        aborted, the pools and the sockets close, the store is flushed and
+        closed. What is new is that it is BOUNDED and that it says where it
+        got to. Nothing in `stop()` was time-bounded before -- every step sits
+        under `contextlib.suppress(Exception)`, which bounds errors and not
+        time -- so one step that never returned was a process that never
+        exited, and the only thing that ever ended it was SIGKILL.
+
+        **It always returns.** On the deadline the remaining work is cancelled
+        and the fact is logged at ERROR with the step it died on, because a
+        brain that exits late and loudly is strictly better than one that is
+        killed silently: SQLite is crash-safe either way (results 35), and
+        the difference between the two is whether the next person knows which
+        step to read. `_step` is that record.
+        """
+        budget = max(0.1, float(self.config.shutdown_timeout_s)
+                     - float(self.config.shutdown_drain_s))
+        began = time.monotonic()
+        self._shutdown_step = "start"
+        try:
+            await asyncio.wait_for(self._teardown(), timeout=budget)
+        except TimeoutError:
+            log.error(
+                "brain: shutdown did not finish inside its %.1f s budget; "
+                "last step %r, abandoning the rest and exiting (task 36 A.2)",
+                budget, self._shutdown_step,
+            )
+        except Exception:  # noqa: BLE001 - a failed teardown is still an exit
+            log.exception("brain: shutdown failed at step %r", self._shutdown_step)
+        log.info(
+            "brain: shutdown finished in %.3f s (budget %.1f s, last step %r)",
+            time.monotonic() - began, budget, self._shutdown_step,
+        )
+
+    async def _teardown(self) -> None:
+        """The steps, in order, each naming itself before it runs."""
+        self._shutdown_step = "scheduler"
+        if self.scheduler is not None:
+            await self.scheduler.stop()
+        self._shutdown_step = "warm"
+        for task in (self._warm_task, self._warm_resume):
+            # Task 18: the deferred warm's resume task is cancelled with the
+            # startup warm, and for the same reason -- a warm in flight must
+            # not hold "Waiting for application shutdown" open.
+            if task is not None and not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, Exception):
+                    await task
+        self._shutdown_step = "stop"
+        await self.stop()
+
     async def stop(self) -> None:
         """Abort every run, close the pools, the socket and the store. Idempotent."""
         if self._stopped:
@@ -2865,7 +2977,14 @@ class Brain:
             # Same: a history reseal asleep on its own throttle.
             self._history_task.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
-                await self._realign_task
+                # Task 36 Part A.1: this awaited `self._realign_task`, the
+                # task the branch ABOVE cancels, and when that one was `None`
+                # the `await None` raised TypeError into the `suppress
+                # (Exception)` beside it -- so the history reseal was
+                # cancelled and never awaited, and the mistake could not be
+                # seen. It is not what held the loop; it was found reading for
+                # what did.
+                await self._history_task
         if self.integrations is not None:
             with contextlib.suppress(Exception):
                 await self.integrations.aclose()
@@ -2999,6 +3118,16 @@ async def serve(config: Config) -> None:
         # "auto" rather than "websockets": uvicorn 0.52 deprecates the
         # named implementation and will repoint it at websockets-sansio.
         ws="auto",
+        # Task 36 Part A.2. uvicorn's default here is `None`, and
+        # `Server.shutdown` then does `asyncio.wait_for
+        # (self._wait_tasks_to_complete(), timeout=None)` around two
+        # `while ...: await asyncio.sleep(0.1)` loops over live connections
+        # and live ASGI tasks (`uvicorn/server.py:280-306`). One connection
+        # that does not go away is a shutdown that never reaches the lifespan.
+        # It was not the 21:34:19Z hang -- the body and voice sockets were
+        # both gone 102 ms in, and the lifespan was reached -- but it is the
+        # same unbounded shape one layer up, and nothing else bounds it.
+        timeout_graceful_shutdown=config.shutdown_drain_s,
     )
     server = uvicorn.Server(uconfig)
     voice = config.voice
