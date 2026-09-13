@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## State at rest, 2026-09-13 04:00Z (supersedes the 2026-09-12 22:40Z section)
+
+Both workers stood down, trees clean, origin at bff969a plus this
+handoff. gx10-1: brain PID 3465573 (schema 12; 0013 pending the next
+natural restart), perception unit PID 3465359 with eight stages on
+TensorRT and the self-heal armed, camera ok, `room_now` names Ryan,
+recognised four hours after enrolment across five restarts, two
+migrations and a row merge. gx10-2: three engines active, diarization
+on as the resting state. The Pi: on the brain's faces feed and
+reverse-channel routes since 00:34Z, two pipeline branches since
+02:50Z. Phase 4: tasks 31, 32 and 33 closed; task 34 owes the first
+composite-key `speaker_bindings` row (Ryan's next voice turn with one
+face in view) and the morning numbers (five of six until the gist has
+run a day); Part E's measurement debt stands (D at 21, the stale
+fixture assertions, C.3's person sequences on the head-hold choice).
+Phase 5's inputs are the Pi-side list (the object look breaking inside
+the Pi's attention loop; abort reasons; final dispositions; the
+reconnect backoff; the frame timestamp; the gaze and head-hold frames;
+direction of arrival; the app's silent pipeline death). Open
+experiments: whether the camera wedges again on two branches (the SDK
+pin to 1.8.4 is Ryan's if it does). Ryan's own items: none urgent (the
+route scripts only for the gx10-2 comparison; the STT key in argv on
+gx10-2; the Windows box's memory and credential manager). The rules
+this week added to CLAUDE.md and section 9, in the order they cost the
+most: a results file is not a source; a restart is a publish; the live
+session is never a bench; the PID a process reports, never a wrapper's;
+a unit restart runs the cached definition; anchor the check at the last
+consumer; say which window a number belongs to; an instrument reports a
+property of itself as the system's.
+
 ## 2026-09-13 03:56Z: the binding floor stored (migration 0013); a latent fix, not a live bug
 
 bff969a. `speaker_bindings` gains `seq_floor` as a column (`turn_seq`,
