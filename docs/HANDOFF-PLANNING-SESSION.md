@@ -34,10 +34,17 @@ longer veto an extraction; and one test hung for eight and a half
 minutes on a relabel that correctly never came, killed by PID, written
 up as the "passes a shallow check, hangs in the real path" shape.
 gx10-1 also withdrew its 38389-38391 citation: those are ledger ids,
-and D.1's wordless seat competes as their explanation. Next for
-gx10-1: task 33 E.1's measurement debt, then the first-day numbers
-after 15:00Z. The live evidence for the key is Ryan's next voice turn
-with one face in view, read from the rows when it comes.
+and D.1's wordless seat competes as their explanation. At 06:07Z
+(fd085cb) the restart record was appended to results 34, and task 33
+E.1 turned out done at e43a164 on 2026-09-12 and never written down:
+21 repeats behind the quiet gate, A 21, B 20, C 21, D 13 of 21 with
+nothing concluded, the stale assertion in three fixtures rewritten to
+four checks, eleven of D's attempts having run an assent extraction
+rather than a name extraction (the gate file's header corrected). That
+gap earned a CLAUDE.md line (59fb693): a commit is not a record either.
+Next for gx10-1: the first-day numbers after 15:00Z; C.3 on Ryan's
+head-hold choice. The live evidence for the key is Ryan's next voice
+turn with one face in view, read from the rows when it comes.
 
 ## 2026-09-13 05:45Z: the gap hypothesis refuted; the third fault is the audio inside a commit
 
