@@ -28,8 +28,14 @@ The speaker gate is the interesting rule
 Ryan-approved 2026-07-02: "the fired ask renders HIS words, never the model's
 paraphrase", and hardened to fail closed on 2026-07-03. The port keeps both
 halves: the store's `speaker_bindings` table is the resolver, and every failure
-path -- a missing row, an unreadable table, a name that is not `ryan` -- leaves
-`speaker_verified` false and the quote off.
+path -- a missing row, an unreadable table, a name that is not `ryan`, a
+binding that cannot say which turns it speaks for -- leaves `speaker_verified`
+false and the quote off.
+
+The floor half of that gate was **inert from the port until migration 0013**:
+it read a `seq_floor` column `speaker_bindings` did not have, so a binding
+written at 03:00 could claim a turn spoken at 02:00. The column exists now and
+every writer of a binding sets it.
 
 Extraction bug 1 is fixed here too: D3 lists `intentions.py mint-from-lived`
 among the children that used wall-clock now. Both entry points take the target
@@ -310,9 +316,15 @@ def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
 
     Direct: the turn's own `speaker` resolves to `ryan`. Indirect: the
     `speaker_bindings` row for that speaker tag names `ryan` and its binding is
-    not newer than the turn (`seq_floor ≤ seq`; the store's binding row carries
-    `bound_by` and the relabel frame carries the floor, so a binding written
-    after the turn does not retroactively claim it). Any error is False.
+    not newer than the turn (`seq_floor ≤ seq`, so a binding written after the
+    turn does not retroactively claim it). Any error is False.
+
+    **The floor half of that sentence did nothing until migration 0013.** The
+    row had no `seq_floor` column, so the field was always `None` and every
+    binding claimed every turn -- including turns spoken before the person had
+    been identified at all. 0013 adds the column, every writer of a binding
+    sets it (`RunEngine.bind_speaker`, the face binder's unnamed branch, the
+    console's relabel route), and a row that still has none does not verify.
 
     **Task 34 Part C: the indirect half reads the pair.** The turn row carries
     `speaker_epoch` beside `speaker` (migration 0002, written since D.2), and
@@ -338,7 +350,15 @@ def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
         return False
     floor = row.get("seq_floor")
     if floor is None:
-        return True
+        # Fail closed, which is what the rule says in its own words: "the
+        # latest binding with `seq_floor <= seq`" is not satisfied by a row
+        # that has no floor -- it cannot be compared, so it has not been met.
+        # The permissive reading here until migration 0013 was the port's
+        # compromise with a column that did not exist; every writer of a
+        # binding sets it now and 0013 backfilled the rows that predate it, so
+        # a row without one is a fixture or a bug, and neither should put a
+        # stranger's sentence in front of Ryan as his own.
+        return False
     return as_int(floor) <= as_int(turn.get("turn_seq"))
 
 

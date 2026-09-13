@@ -1034,15 +1034,21 @@ class RunEngine:
                 speaker,
             )
             return None
+        # Migration 0013: the SAME number goes into the row and onto the wire.
+        # It was computed here for the frame and thrown away; the column the
+        # mint's speaker gate reads (`mind/intentions.speaker_is_ryan`) is the
+        # one that says this binding does not reach back and claim the turns
+        # spoken before it.
+        seq_floor = self._next_turn_seq(session_id)
         row: dict[str, Any] = {
             "name": label,
             "confidence": float(confidence),
             "bound_by": bound_by,
+            "seq_floor": int(seq_floor),
         }
         if face_id:
             row["face_id"] = str(face_id)
         self.store.set("speaker_bindings", key, row, writer=self.writer)
-        seq_floor = self._next_turn_seq(session_id)
         frame = frames.speaker_relabel(_binder.speaker_of_key(speaker), label, seq_floor)
         self._emit_raw(session_id, frame)
         return frame
@@ -1151,6 +1157,14 @@ class RunEngine:
                         "face_id": decision.pid,
                         "confidence": decision.confidence,
                         "bound_by": _binder.BOUND_BY,
+                        # Migration 0013, and this branch needs it as much as
+                        # the named one: the name arrives later on THIS row,
+                        # and a row that reached its name with an empty floor
+                        # would claim every turn back to the beginning of the
+                        # session. `_peek_turn_seq` rather than
+                        # `_next_turn_seq` because this branch broadcasts
+                        # nothing and must not consume a sequence number.
+                        "seq_floor": self._peek_turn_seq(session_id),
                     },
                     writer=self.writer,
                 )
@@ -3482,6 +3496,16 @@ class RunEngine:
         session = self._session(session_id)
         session.turn_seq += 1
         return session.turn_seq
+
+    def _peek_turn_seq(self, session_id: str) -> int:
+        """The sequence the next persisted turn will get, without taking it.
+
+        Migration 0013's `speaker_bindings.seq_floor` is "the first turn this
+        binding speaks for", which is exactly that number -- and the one caller
+        writes a row and broadcasts nothing, so it must not consume a sequence
+        the way `_next_turn_seq` does.
+        """
+        return self._session(session_id).turn_seq + 1
 
     def _persist_user_turn(self, run: Run) -> tuple[int, int]:
         """The user row, before the ack (`engine.py:1002`).

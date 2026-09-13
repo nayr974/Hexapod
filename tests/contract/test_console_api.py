@@ -885,6 +885,14 @@ def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
     assert response.json()["key"] == "f3484d44:speaker_1"
     assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["name"] == "Ryan"
     assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["bound_by"] == "console"
+    # Migration 0013: this route is the third writer of a binding, and the
+    # floor it broadcasts is now also the floor it stores -- the wire and the
+    # store saying the same thing about which turns the binding speaks for.
+    # A row written here with no floor would be the inert guard task 34 Part C
+    # found, in a new costume (`mind.intentions.speaker_is_ryan`).
+    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["seq_floor"] == (
+        frame["seq_floor"])
+    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["seq_floor"] is not None
     assert client.post(
         "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(), json={}
     ).status_code == 422

@@ -156,14 +156,20 @@ CREATE INDEX IF NOT EXISTS ledger_source_ts ON ledger (source, ts);
 -- Replaces chat.bind state.
 CREATE TABLE IF NOT EXISTS speaker_bindings (
     id         INTEGER PRIMARY KEY,
-    key        TEXT NOT NULL UNIQUE,   -- speaker id
+    key        TEXT NOT NULL UNIQUE,   -- "<speaker_epoch>:<speaker_N>" (task 34 Part C)
     ts         TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     writer     TEXT NOT NULL,
     name       TEXT,
     face_id    TEXT,
     confidence REAL,
-    bound_by   TEXT
+    bound_by   TEXT,
+    -- Migration 0013. The first `turns.turn_seq` of the session this binding
+    -- speaks for: a binding written after a turn does not reach back and claim
+    -- it. `speaker_relabel.seq_floor` has carried this number on the wire since
+    -- task 08 and nothing stored it, so `mind.intentions.speaker_is_ryan` read
+    -- a column that did not exist and its guard never ran.
+    seq_floor  INTEGER
 );
 
 -- Replaces scheduler state.

@@ -1090,7 +1090,16 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.store.set(
             "speaker_bindings",
             key,
-            {"name": label, "confidence": confidence, "bound_by": "console"},
+            # Migration 0013: the floor is STORED, not only broadcast. The same
+            # integer goes into the row and into the frame below, so the wire
+            # and the store say the same thing about which turns this binding
+            # speaks for -- which is what `mind.intentions.speaker_is_ryan`
+            # reads. Zero is the honest value on a session with no turns yet (it
+            # claims every turn there will be, and there are none behind it);
+            # the query cannot fail its way to a silent zero, because a store
+            # that refuses the read above refuses this write too.
+            {"name": label, "confidence": confidence, "bound_by": "console",
+             "seq_floor": int(seq_floor)},
             writer=WRITER,
         )
         from ..body import frames

@@ -22,11 +22,20 @@ The eight dropped tests are the speaker-binding render join
 `purge_clears_bindings`, `render_kill_switch_off_returns_raw_speaker`) and
 `read_only_db_without_table`. The `speaker_bindings` table exists
 (`docs/contracts/store.md`) and `RunEngine.bind_speaker` / `label_for` write
-and read it, but nothing joins it onto `turns` at read time and there is no
-`seq_floor` or `diar_epoch` scoping in `brain/src/brain/` (grep), so the
+and read it, but nothing joins it onto `turns` at read time, so the
 retroactive-render rules those eight pin have no implementation to test.
 That is a coverage gap, not a passing test; it is listed in
 `docs/results/13-...`, Part C.
+
+**Both halves of the scoping those tests named do now exist**, and neither is
+the render join: task 34 Part C keys the binding on `<speaker_epoch>:<tag>`,
+which is `epoch_scopes_bindings_no_stale_inherit`'s rule in the key rather
+than in a join, and migration 0013 stores `seq_floor`, which is the mint
+speaker gate's (`mind/intentions.speaker_is_ryan`,
+`tests/rules/test_speaker_binding_seq_floor.py`). Note that `seq_floor` there
+is the OPPOSITE of `binding_is_retroactive`: rendering an old turn's label
+under a new name is a display choice, while quoting a person's words back to
+them as verified is not, and s8 says the mint's binding must not reach back.
 """
 
 from __future__ import annotations

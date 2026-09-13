@@ -284,12 +284,16 @@ def test_the_speaker_gate_fails_closed(store):
     assert intentions.speaker_is_ryan(store, {}) is False
     assert intentions.speaker_is_ryan(store, {"speaker": "spk-1"}) is False   # no binding
 
+    # Migration 0013: a binding says which turns it speaks for, and one that
+    # does not say is not a verification (see the floor test below).
     store.set("speaker_bindings", "spk-1", {"name": "ryan", "confidence": 0.9,
-                                            "bound_by": "diarizer"}, writer="t")
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1"}) is True
+                                            "bound_by": "diarizer",
+                                            "seq_floor": 1}, writer="t")
+    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 4}) is True
     store.set("speaker_bindings", "spk-2", {"name": "sam", "confidence": 0.9,
-                                            "bound_by": "diarizer"}, writer="t")
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-2"}) is False
+                                            "bound_by": "diarizer",
+                                            "seq_floor": 1}, writer="t")
+    assert intentions.speaker_is_ryan(store, {"speaker": "spk-2", "turn_seq": 4}) is False
 
     class Broken:
         def get(self, table, key):
@@ -298,17 +302,19 @@ def test_the_speaker_gate_fails_closed(store):
     assert intentions.speaker_is_ryan(Broken(), {"speaker": "spk-1"}) is False
 
 
-def test_the_seq_floor_half_of_the_gate_has_no_column_to_read(store):
-    """[s8] "the latest binding with `seq_floor ≤ seq`" -- a difference, recorded.
+def test_the_seq_floor_half_of_the_gate_has_a_column_to_read(store):
+    """[s8] "the latest binding with `seq_floor <= seq`", which now runs.
 
-    The store's `speaker_bindings` row is `name`, `face_id`, `confidence`,
-    `bound_by` (`docs/contracts/store.md`, Tables): there is **no `seq_floor`
-    column**. The floor exists in this repo only on the wire, in the
-    `speaker_relabel` frame (`brain/turn/engine.py`, `bind`), so a binding
-    written today cannot say which turns it claims. The gate honours a floor
-    when a row carries one and accepts the binding otherwise; the fail-closed
-    half -- an unknown or non-ryan speaker -- is unaffected, which is the half
-    the rule was hardened for on 2026-07-03.
+    THIS TEST USED TO RECORD A DIFFERENCE. `speaker_bindings` was `name`,
+    `face_id`, `confidence`, `bound_by` and no `seq_floor`, so the field this
+    gate reads was always `None`, the guard always passed, and a binding
+    written at 03:00 could claim a turn spoken at 02:00 -- for two months, and
+    task 34 Part C found it. Migration 0013 adds the column, every writer of a
+    binding sets it, and the rule reads as it was written.
+
+    The whole path -- the writers, the order, the one row already on the robot
+    -- is `tests/rules/test_speaker_binding_seq_floor.py`. What is here is the
+    gate's own half of it.
     """
     import sqlite3
 
@@ -317,14 +323,20 @@ def test_the_seq_floor_half_of_the_gate_has_no_column_to_read(store):
         columns = {row[1] for row in conn.execute("PRAGMA table_info(speaker_bindings)")}
     finally:
         conn.close()
-    assert "seq_floor" not in columns
+    assert "seq_floor" in columns
 
-    store.set("speaker_bindings", "spk-1", {"name": "ryan"}, writer="t")
+    store.set("speaker_bindings", "spk-1", {"name": "ryan", "seq_floor": 4}, writer="t")
     assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 4}) is True
-    # and if a row ever carries one, it is honoured
+    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 3}) is False, (
+        "the binding was written after this turn and does not reach back for it")
     assert intentions.speaker_is_ryan(
-        {"get": None} and _RowStore({"name": "ryan", "seq_floor": 10}),
+        _RowStore({"name": "ryan", "seq_floor": 10}),
         {"speaker": "spk-1", "turn_seq": 4}) is False
+    assert intentions.speaker_is_ryan(
+        _RowStore({"name": "ryan"}),
+        {"speaker": "spk-1", "turn_seq": 4}) is False, (
+        "and a row that cannot say which turns it speaks for has not met the "
+        "rule: fail closed, the way this gate was hardened on 2026-07-03")
 
 
 class _RowStore:

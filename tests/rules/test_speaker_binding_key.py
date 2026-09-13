@@ -302,8 +302,12 @@ def test_binding_disagrees_reads_the_pair(store):
 
 
 def test_the_mint_gate_reads_the_pair(store):
+    # `seq_floor` is migration 0013's, and the gate refuses a row without one;
+    # which turns a binding speaks for is
+    # `tests/rules/test_speaker_binding_seq_floor.py`, not this file's subject.
     store.set("speaker_bindings", "f3484d44:speaker_1",
-              {"name": "ryan", "confidence": 0.9, "bound_by": "face"}, writer="t")
+              {"name": "ryan", "confidence": 0.9, "bound_by": "face",
+               "seq_floor": 1}, writer="t")
     ryan = {"speaker": "speaker_1", "speaker_epoch": "f3484d44", "turn_seq": 9}
     stranger = {"speaker": "speaker_1", "speaker_epoch": "a1b2c3d4", "turn_seq": 9}
     assert mind_intentions.speaker_is_ryan(store, ryan) is True
@@ -319,5 +323,7 @@ def test_the_mint_gate_still_reads_a_pre_diarization_row(store):
     row written before this change and can never collide with a new one.
     """
     store.set("speaker_bindings", "spk-1",
-              {"name": "ryan", "confidence": 0.9, "bound_by": "robot"}, writer="t")
-    assert mind_intentions.speaker_is_ryan(store, {"speaker": "spk-1"}) is True
+              {"name": "ryan", "confidence": 0.9, "bound_by": "robot",
+               "seq_floor": 1}, writer="t")
+    assert mind_intentions.speaker_is_ryan(
+        store, {"speaker": "spk-1", "turn_seq": 9}) is True

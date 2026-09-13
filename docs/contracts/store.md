@@ -71,7 +71,7 @@ planned client.
 | `turns` | append | | `session_id`, `turn_seq`, `role` (`user`, `assistant`, `system`), `text`, `speaker`, `speaker_epoch`, `source` (`voice`, `web`, `overheard`), `run_id`, `speech_outcome` (`spoken`, `cut`, `cancelled`, `silent`, or null), `spoken_ms` (PCM sent, not wall clock), `chunks` | `sessions.db` messages |
 | `runs` | append | | `run_id`, `session_id`, `state` (the 6.1 machine: `PENDING`, `STREAMING`, `FINAL`, `SILENT`, `ABORTED`, `ERROR`), `admission_priority`, `gate` (which of the three gates decided, and how; see below), `ttft_ms`, `total_ms`, `prompt_tokens`, `cached_tokens`, `completion_tokens`, `error` | run ledger JSONL |
 | `tool_calls` | append | | `run_id`, `name`, `arguments` (json), `result` (json), `ms`, `error` | tool ledger |
-| `speaker_bindings` | keyed | **`"<speaker_epoch>:<speaker_N>"`** (task 34 Part C; the bare tag before it) | `name`, `face_id` (perception's pid, task 32 Part C.1), `confidence`, `bound_by` (`robot` from `chat.bind`, `console`, `face` from the speaker binder; **no CHECK**, so a new value needs no migration) | `chat.bind` state |
+| `speaker_bindings` | keyed | **`"<speaker_epoch>:<speaker_N>"`** (task 34 Part C; the bare tag before it) | `name`, `face_id` (perception's pid, task 32 Part C.1), `confidence`, `bound_by` (`robot` from `chat.bind`, `console`, `face` from the speaker binder; **no CHECK**, so a new value needs no migration), `seq_floor` (migration 0013: the first `turns.turn_seq` this binding speaks for) | `chat.bind` state |
 | `jobs` | keyed | job name | `schedule`, `misfire_policy`, `after_guards` (json), `last_start`, `last_end`, `last_status`, `running_pid`, `wall_cap_s` | scheduler state |
 | `state` | keyed | dotted name | `json`, `writer` | `state/*.json` |
 | `ledger` | append | | `source` (`model_gateway`, `scheduler`, `perception`, `gateway`, `integration`, `memory`, `mood`, `soma`, `appraiser`, `becoming`, `console`, `taste`, `rhythm`, `intent`, `route`, `rituals`, `episodic`, `people`, `intentions`, `predict`, `loom`, `reverie`, `replay`, `preoccupation`, `belief` -- the five before `console` from migration `0005`, `console` from `0006`, the next four from `0007`, the last ten from `0008`, see below), `json` | every JSONL ledger |
@@ -335,6 +335,23 @@ with no epoch: nothing writes a bare-tag key, because such a row relabels
 whoever speaks first on the next socket. The **wire is unchanged** --
 `user_message.speaker` and `speaker_relabel.speaker` carry the raw tag, as
 `body-protocol-v1` says they do.
+
+**`speaker_bindings.seq_floor` says which turns a binding speaks for.**
+Migration 0013. The value is the first `turns.turn_seq` of the session the
+binding applies to, so **a binding written after a turn does not reach back and
+claim it** -- the person had not been identified when they said it.
+`mind/intentions.speaker_is_ryan` is the reader (`docs/rules/mind-faculties.md`
+s8: "the latest binding with `seq_floor <= seq`"), and until 0013 it read a
+column that did not exist, so the field was always NULL and the guard never ran.
+The number itself is not new: `speaker_relabel.seq_floor` has carried it on the
+wire since task 08 and the console derived one for every frame it broadcast
+without ever storing it; 0013 is where the wire and the store start agreeing.
+**Every writer of a binding sets it** -- `RunEngine.bind_speaker` (the
+`chat.bind` vote and the named half of the face binder), the face binder's
+unnamed branch, and the console's relabel route -- because a column that is NULL
+half the time is the same inert guard in a new costume; the reader fails closed
+on a row that has none. The rows written before 0013 are backfilled with
+`MAX(turn_seq) + 1` over the turns that existed when they were written.
 
 **`speaker_bindings.face_id` has a writer.** Task 32 Part C.1. The column has
 existed since the schema was laid down and nobody wrote it: `chat.bind` (the
