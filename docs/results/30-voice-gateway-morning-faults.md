@@ -719,6 +719,19 @@ and `journalctl _PID=13777` returns **no entries** — its stdout is captured no
 readable as `pollen`. So there is no line naming the moment the frames stopped, and
 the incident is dated only by what the robot said about itself.
 
+**CORRECTED 2026-09-13T02:52Z — this is WRONG and was inherited three times.**
+The Pi app's stdout **is** captured: it lands in the **system** journal under
+`reachy-mini-daemon.service` as `daemon_launcher.sh[13629]: …`, because the app is a
+**child** whose output is piped to the launcher. `journalctl _PID=<app>` is empty for
+exactly that reason, and reading the child's own PID is how the original reading went
+wrong. Verified 2026-09-13: 200 matching lines in the system journal, zero in the user
+journal. It also prints `rrrobot.camera_pipeline: <sink>: N frames / 10.0s` per sink —
+**zero through the 2026-09-12 dead window and 363 in the 24 minutes after recovery**, so
+the death signature was recorded all along and unread. Two caveats that make it less
+useful than it sounds: the journal is **tmpfs, about 35 hours deep**, and it prints
+**BST (+0100)** while our rows are UTC. See results 34, the camera section.
+
+
 ### The fix, and the times
 
     23:02:42Z   POST http://192.168.88.2:8000/api/apps/restart-current-app

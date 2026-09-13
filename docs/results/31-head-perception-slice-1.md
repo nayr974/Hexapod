@@ -177,6 +177,19 @@ only** — so a camera frozen on one frame kept everyone present, and on
 entries, so this fault line is the only thing that will ever date the next
 occurrence.
 
+**CORRECTED 2026-09-13T02:52Z — this is WRONG and was inherited three times.**
+The Pi app's stdout **is** captured: it lands in the **system** journal under
+`reachy-mini-daemon.service` as `daemon_launcher.sh[13629]: …`, because the app is a
+**child** whose output is piped to the launcher. `journalctl _PID=<app>` is empty for
+exactly that reason, and reading the child's own PID is how the original reading went
+wrong. Verified 2026-09-13: 200 matching lines in the system journal, zero in the user
+journal. It also prints `rrrobot.camera_pipeline: <sink>: N frames / 10.0s` per sink —
+**zero through the 2026-09-12 dead window and 363 in the 24 minutes after recovery**, so
+the death signature was recorded all along and unread. Two caveats that make it less
+useful than it sounds: the journal is **tmpfs, about 35 hours deep**, and it prints
+**BST (+0100)** while our rows are UTC. See results 34, the camera section.
+
+
 `CameraHealth` has **three** faults and never merges them:
 
 | state | what it is | horizon | ledger row |

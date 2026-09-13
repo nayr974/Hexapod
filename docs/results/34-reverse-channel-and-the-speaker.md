@@ -519,3 +519,59 @@ needs root, so it is Ryan's, and I stopped there.** The conclusion does not
 depend on it: `--no-media`, the zero media-route hits, and the kernel's
 `do_exit`-path codec release each independently show the app never lost the
 camera.
+
+## The two-branch experiment (2026-09-13T02:50Z)
+
+**The cheaper of the two options, taken under Ryan's delegation of Pi config
+changes (2026-09-12 22:10Z), by the B.1 procedure.**
+
+    02:49:40Z  backup on the Pi FIRST:
+               /venvs/apps_venv/lib/python3.12/.env.bak-t34asd-20260913T024940Z
+               the way back: line 194, ASD_BINDER_ENABLED=true
+    02:49:4xZ  ASD_BINDER_ENABLED=false   (line-for-line rewrite, 235 lines in
+                                          and 235 out)
+    02:49:5xZ  POST restart-current-app -> 200, read as carrying no information;
+               current-app-status -> "running" is the evidence
+    02:50:0xZ  camera 200, 210,212 B
+
+**The pipeline's own line is the proof, and it names the branches:**
+
+    BEFORE  03:49:40 BST  hd_sink: 241 frames / 10.0s = 24.1 Hz
+    AFTER   03:50:00 BST  CameraPipeline started: 2304x1296@30fps
+                          -> lores 320x180, JPEG 1920x1080 (q65)
+            03:50:10 BST  jpeg_sink 7.8 Hz   lores_sink 16.7 Hz
+            03:50:20 BST  jpeg_sink 7.8 Hz   lores_sink 14.6 Hz
+
+**No `hd_sink` line after the restart.** The third branch — `queue2:src`, the one
+the kernel named parked in `v4l2_m2m_fop_poll` — **is gone, and the two the
+app's own comment says were verified are the two that remain.**
+
+**Dated so the next death, or its absence, is attributable: from
+2026-09-13T02:50:00Z the Pi runs two branches.** If the codec wedges again on
+two, the branch count is excluded and **the SDK pin to 1.8.4 is the next
+experiment — and that one is Ryan's**, being 38 packages.
+
+**What is lost, stated rather than buried:** the Pi's **mouth-motion active
+speaker binder**. The brain's own speaker binder is meant to replace it — **but
+it has never bound**: `speaker_bindings` has **0 rows**, because `turns.speaker`
+was NULL for all 2,327 voice turns until diarization went live at 23:00:51Z
+tonight. **So the replacement is a few hours old and unproven**, and this trade
+is a real one until a binding appears.
+
+### The Pi logs in BST, and the conversion was done
+
+`timedatectl` on the robot: **`Europe/London (BST, +0100)`**. Its journal and
+`dmesg -T` print **local** time, one hour ahead of UTC, while every row in our
+store is UTC. **The clocks themselves agree** — epoch 1789267837 against
+1789267838, one second apart — so only the *printing* differs.
+
+**The investigation converted correctly and the arithmetic confirms the
+diagnosis rather than merely surviving it:** the kernel's warning is stamped
+`Fri Sep 11 05:42:55` **BST** = **04:42:55Z**, and a hung-task warning fires at
+**120 s**, which puts the thread's death at **04:40:55Z** — matching the
+independently derived onset of **04:40Z** to within seconds. **The 120 s
+threshold and the onset agree, from two different sources.**
+
+**Recorded because the next reader will trip on it**: a BST stamp read as UTC
+would move every Pi-side time an hour and would have made event 2's onset
+disagree with its own kernel warning.

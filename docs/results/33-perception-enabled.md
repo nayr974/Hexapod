@@ -367,7 +367,7 @@ report them in.**
 |---|---|
 | "the hint rate … it reports" | `WideFaceClient` logs a start line (`url`, Hz) at `:204-206`, a failure line at the 1st error and every 40th (`:239-251`), a recovery line (`:262-265`). **Nothing per poll, ever.** |
 | "the staleness it reports" | staleness is computed and thrown away: `snap.is_stale(now, 1.5)` decides hint-or-clear in `main.py:772-783` and is never logged or exported |
-| "from the Pi's journal (read-only)" | results 30 `:718` (the 14-hour dark camera) and results 31 `:176`: *"The Pi writes no log and `journalctl _PID=<app>` has no entries"* — its stdout is captured nowhere readable as `pollen` |
+| "from the Pi's journal (read-only)" | results 30 `:718` (the 14-hour dark camera) and results 31 `:176`: *"The Pi writes no log and `journalctl _PID=<app>` has no entries"* — its stdout is captured nowhere readable as `pollen` — **CORRECTED 2026-09-13: it is in the system journal under `daemon_launcher.sh[13629]`; `_PID=<app>` is empty because the app is a child. The substitute below was therefore unnecessary.** |
 
 What *can* be recorded, and what the measurement should therefore be: the
 established socket of step 5 — the poll is happening at all. Even the client's
