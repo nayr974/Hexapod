@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## The Pi-side list (consolidated 2026-09-13 01:05Z), the inputs to Phase 5's thin body app
+
+Everything found since 2026-09-11 that only a change on the Pi can
+close, for the Phase 5 brief: (1) the object look breaks inside the
+app between `core_tools.look("shelf")` and the body turning; the tag
+arrives, parses and maps, and the routes answer from the Pi's shell
+(results 34 B.2; `wide_attention.py` treats a LOOK as a person while
+`core_tools` runs the object path first). (2) `chat.abort` carries no
+reason on any path, so every body abort is `body_abort` in the ledger.
+(3) The Pi's disposition of each final it receives (submitted, or
+dropped by which of its rules: echo, trust words, name gate, cooldown,
+overhear) is never reported, so "Hey Rich" could not be attributed
+(results 30 B). (4) The Pi reopens its voice socket every 64 ms when
+the STT is down (47 reconnects in two bursts; results 34 D), with no
+backoff. (5) No frame timestamp on `latest.jpg` (ETag is a counter,
+`Date` is one second), so perception's latency cannot be split from
+the link's (gaze proposal). (6) The head pans uncommanded and nothing
+can hold it, so no recorded sequence with a person is reproducible
+(task 31 C.3; the `gaze` hold shape in the proposal). (7) The pushed
+`gaze` and `head_pose` frames (the proposal), the camera-motion
+compensation and the two-viewpoint forgetting that depend on head pose.
+(8) The app writes no log at all, so none of the above can be traced
+from the Pi's side (results 30, 31, 33, 34). (9) `camera_look` in the
+contract is an example, not a frame. (10) Direction of arrival for
+two-person speaker binding. (11) The old app's camera pipeline dies
+silently about every two days while the app reports running; the
+perception unit's self-heal restarts it, but Phase 5's app must report a
+dead pipeline as a fault (section 9).
+
 ## 2026-09-13 01:00Z: the object look is proved to the Pi's door; the break is inside the Pi
 
 Ryan's retry after d447fd0: "look at the shelf" produced `[LOOK:shelf]`
