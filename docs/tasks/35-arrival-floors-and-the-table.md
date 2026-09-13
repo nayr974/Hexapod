@@ -209,17 +209,36 @@ label. With Part F's transport these two would have the robot greet
 Ryan by name and then ask him who he is, after every restart and every
 re-mint. Perception-side, small, landed with F as one landing:
 
-1. `identity_last_seen` seeded at load from the persisted ledger's
-   last-seen per identity; an arrival needs a measured absence past the
-   linger, and `away_s` null is never an arrival. Test: a restart with
-   a known person present produces no arrival wake; a restart after a
-   known person's absence past the linger, followed by their return,
-   produces one.
+1. Dropped 2026-09-13 21:20Z on Ryan's word ("I don't really care if
+   a restart breaks it, that's an exceptional circumstance"): seeding
+   `identity_last_seen` from the ledger at load is a convenience if the
+   agent has already written it, not a gate; task 33 gate (c), no
+   second greeting on a restart with him present, is relaxed on that
+   word and the results record the quote.
 2. `due_wakes` gates on the pid not being bound to a labelled person.
    Test: a named pid at 20 s dwell produces no unknown wake; an
    anonymous one still does, once.
 3. One perception restart, announced, on a clean tree, before F's
    brain restart; the live check is Ryan's first return after both.
+
+## Part H: the reverse channel answers for a person (added 2026-09-13 21:20Z)
+
+Results 35 (the object_bearing read): the route works for objects
+(shelf, bottle, armchair answer with bearings), and every ask this
+brain process has seen was for `ryan` (829 counter rows against 33 for
+shelf); over the store's life the model emitted `[LOOK:...]` 491
+times, overwhelmingly `[LOOK:ryan]`, and the route answered "no located
+object of that class" every time. The head has never once turned to
+Ryan because it was asked to. Console-side, landing on Part F's brain
+restart: `object_bearing` answers for a person from `room_now`'s
+roster in the same shape (class the identity, the ids the key and pid,
+the age from `last_seen_age_s`), matching the ref on identity or on
+pid case-normalised, because the dwell wake's text asks the model to
+`[LOOK:<pid>]` for an unknown person (rules 7). Contract row and the
+OpenAPI test updated; tests on an empty store and on rosters of one
+and two; the Pi's own parser run against the served document over ssh
+as task 34 Part A did. The object table's duplicates (23 shelf
+instances, `ambiguous: true` on every found) are the next slice's item.
 
 ## Out of scope
 

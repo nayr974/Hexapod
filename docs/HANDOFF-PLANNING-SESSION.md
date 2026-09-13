@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 21:25Z: Ryan relaxes the restart gate; Part H
+
+Ryan on the arrival wake firing after a restart with him present: "I
+don't really care if a restart breaks it, that's an exceptional
+circumstance." Part G.1 (seeding last-seen at load) dropped unless
+already written; task 33 gate (c) relaxed on his word. G.2 stays (the
+dwell wake for a named pid fires on every re-mint). The object_bearing
+read: the route works for objects from localhost with the bearer
+(shelf 19.9 deg, bottle 46.4, armchair 40.3, each `ambiguous: true`
+with 12 to 23 instances); every ask this brain process saw was for
+`ryan` (829 counter rows, 33 shelf under the previous process before
+the object table had rows); the model has emitted `[LOOK:...]` 491
+times in the store's life, overwhelmingly `[LOOK:ryan]`, answered "no
+located object of that class" every time, so the head has never once
+turned to Ryan on request. Part H added: the route answers for a person
+from room_now's roster, same shape, ref by identity or pid, landing on
+F's brain restart. The object table's duplicates go to the next slice.
+G.2, F and H are with agents; the landing is G.2's perception restart,
+then F and H on the brain restart; the replay regression's bisect runs
+beside them.
+
 ## 2026-09-13 21:10Z: the window ran; the first arrival wake ever; two more blockers; Parts F and G
 
 The perception window: 20:49:31Z stop (PID 3604795) to 20:52:17.960Z
