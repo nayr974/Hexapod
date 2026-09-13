@@ -1115,3 +1115,163 @@ never used. `_drive` now mints the sequence **before** the bind and
 **Still owed and deliberately not asked for:** the first three-field key,
 `<epoch>:<turn_seq>:<speaker_N>`, from Ryan's next voice turn with one face in
 view. **It is read from the rows when it comes.**
+
+## The night's three live tests (2026-09-13T06:25Z–08:02Z)
+
+### 1. The three-field binding key — PASSES
+
+Nineteen rows, **one per turn**, nothing inheritable:
+
+    19935c07:3645:speaker_1  Ryan  face_id 450ed9  face  seq_floor 3645
+    ... twelve more on that epoch ...
+    273750e3:3696:speaker_1  Ryan  face_id 7e02e9  face  seq_floor 3696
+
+`turns` carries the tag, the epoch and `turn_seq`; the render reads
+`names: ["Ryan"]`; **key, floor and `turn_seq` are one integer on every row.**
+
+**But the `face_id` drifted mid-session, 450ed9 to 7e02e9:**
+
+    faces.json        label "Ryan"   pid 7e02e9      <- the gallery matched him
+    entities          id:Ryan        face_person_id 450ed9
+                      anon:450ed9    merged_into id:Ryan
+                      anon:7e02e9    NO label, NO merged_into   <- an orphan
+    face_prototypes   anon:450ed9 12      anon:7e02e9 12        <- a SECOND bank
+
+**The correction this forces: it is the GALLERY that is durable, not the pid.**
+Part C merged the two rows that existed and **nothing keeps a merge merged** —
+every re-mint makes a new orphan with its own bank, and `id:Ryan.face_person_id`
+still points at the old one.
+
+### 2. The person sequences — both captured, both replay
+
+    34-c3-one-person          370 frames, 87 MB, n_present 1 throughout
+      manifest f7d7b2afef23ce386d1b217388798b53d016e8abe39aaf8f7ec39eb10e84ffa0
+      replay: 370 re-hashed, ALL MATCH; pass 4, fail 0, not-exercised 1,
+              cannot-assert 6
+    34-c3-enter-dwell-leave   682 frames, 140 MB, the arc: 0 on 51 ticks, 1 on 25,
+                              2 on 8
+      manifest 99b24e0cfc6db28285bfb5f182b66bf7c4d390d79a868130e9482dbb6c7f6c8c
+      replay: 682 re-hashed, ALL MATCH
+        [PASS] R1 people do not ramp        [PASS] R2 admission held 3.0 s
+        [FAIL] R3 n_present == roster       [PASS] R4 one dwell wake at 20 s
+        [PASS] R5 forget after absence, NO viewpoint condition
+
+Both under `~/bench-archive/31/`, per-frame sha256 on every manifest row, and a
+note saying the head **moves** during each because the Pi is tracking from the
+brain's feed. **These are the first recorded sequences on this box containing a
+face** — results 31 recorded that `31-c3-one-person` holds none.
+
+**R5 passes only on the arc**: the seated sequence cannot exercise a departure.
+
+**R3 FAILS ON ONE TICK IN 999, and it is reproducible on demand:**
+
+    i 157, t = 19.626 s
+      published   named 0, unknowns 1, n_present 1
+      roster says named 0, unknowns 2, in view 2
+
+**`brain/turn/gates.py:481` reads `room_now.n_present`** — that is the number the
+floor gate uses to decide whether the robot is alone — and for one tick it
+under-counted the roster by one person, **a third of a second before the 20 s
+dwell threshold and at the instant the second face appeared.**
+
+**`arrival:<name>` is not-exercised on both**: a replay's gallery is empty
+(`queried: false`, the store socket is absent by design on a replay). **A replay
+cannot test the arrival wake as recorded; the fixture must seed a gallery.**
+
+### 3. The arrival wake — IT CAN NEVER FIRE
+
+The enter **did** carry his identity:
+
+    41274  07:36:59.109Z  person.identity_resolved  id:Ryan  Ryan  was_key anon:7e02e9
+    41275  07:36:59.109Z  person.enter              id:Ryan  Ryan
+
+So `_maybe_arrival_wake` **was** called (`people.py:332-333`). It returned
+without appending, and the reason is an ordering inside one tick:
+
+    people.py:240-249   for every track this tick:
+                          if track.status == STATUS_KNOWN and track.label:
+                              self.identity_last_seen[track.label] = now   <- STAMPED
+    people.py:257-258   then, same update():  self._maybe_enter(...)
+    people.py:369-371     last = self.identity_last_seen.get(entity.identity)
+                          if last is not None and (now - last) < REGREET_AFTER_SECONDS:
+                              return                                       <- SUPPRESSED
+
+**`now - last == 0`, against `REGREET_AFTER_SECONDS = 300` (`people.py:93`). On
+the very tick a person becomes known, the code concludes it saw them zero seconds
+ago.** No absence can satisfy it — Ryan's twenty-four minutes were never going to
+be enough, and neither would twenty-four hours.
+
+**Its own docstring says why nobody caught it** (`people.py:361-368`): *"Never
+fires on this slice — the gallery is empty … It is implemented because Phase 7's
+enrolment tool fills the gallery and the rule must already be the rule when it
+does."* **It was written knowing it could not be exercised, and tonight is the
+first time the gallery has ever had anyone in it.**
+
+**Withdrawn:** my 07:42 line, *"no arrival wake because the tracker gives the
+gallery a stranger."* The tracker resolved him and the enter carried his name.
+The churn is real and is a **separate** defect; **this ordering is what blocked
+the greeting, and it would have blocked it on a perfectly stable tracker.**
+
+### The eleven phantoms
+
+Minted in a room Ryan had left, 07:17Z–07:37Z, **every one anonymous, zero
+wakes, one resolution.** Lifetimes:
+
+    68a480 42.237  9381ff 42.348  964c23 42.108  b02d69 42.122
+    f11e21 42.120  268d3e 42.240  499b03 42.125  7182c2 42.116
+    a60d39 79.994  cda8c2 58.724  ebcba3 150.853        (id:Ryan 122.116)
+
+**Eight within 0.24 s of each other — a fixed lifetime, not a person walking
+through.** `PERSON_TTL_S` 30 plus `PERSON_LEAVE_HOLD_S` 12.0 (`people.py:76`) to
+the tenth: **detected, never re-detected, forty-two seconds to die.**
+
+**Image bearings, `entities.yaw`, frame `head_camera`** — `room.py:784` computes
+`bearing_rad((x1+x2)/2, frame_w)`, **the box centre in the image**:
+
+    a60d39 21.4 deg   68a480 26.4   268d3e 29.6   7182c2 30.0   9381ff 32.9
+    499b03 35.0       f11e21 36.0   b02d69 39.2   964c23 40.3   ebcba3 44.9
+    cda8c2 45.7
+
+**All positive, 21–46 degrees, mean about 34.**
+
+**Two readings, and the record carries both.** *Camera-fixed*: the head was
+moving throughout, so a cluster in the **image** suggests the camera — but an
+artefact fixed in pixels would repeat **within a degree**, not spread over 24.
+*Room-fixed*: the explore buckets are **240 degrees in twelve steps, 20 degrees
+wide**, which is the spread; the one-to-three-minute cadence is the glance
+returning to one bucket and the 42 s lifetime is the glance moving on. **The
+second explains the cluster, the spread, the cadence and the lifetime together.**
+
+**Ryan, asked what sits in that direction, 2026-09-13, in order:** *"no, there
+isn't."* Then, a minute later: *"possibly actually, there are two small pieces of
+art that have a face on the wall."* **The second restores the room-fixed
+reading**, and makes `cda8c2`'s bank of ten a consistent face across one longer
+glance.
+
+**Nothing is proved until a crop shows the art.** **The arbiter is head pose,
+which is Phase 5's gaze frame** — with no head pose and no retained frames, the
+cause is not knowable tonight, and the brief says both rather than pretending.
+
+### Three floors, and they do not agree
+
+    the anon ledger   MINT_FRAMES 8 hits within MINT_WINDOW_S 5.0   persons.py:99-100
+    the tracker       PERSON_ENTER_STABLE_S 3.0                     people.py:69
+    banking           (none)
+
+**That mismatch is why no dwell wake fired** and why the phantoms still reached
+`entities`: a one-tick ghost never becomes an anon person, never gets a live
+token, and cannot mint `unknown:<pid>:dwell` — **but three seconds admits it to
+the room model.** The number to align to **already exists**.
+
+**And banking is the loose one:** `anon:cda8c2` holds **ten prototypes** and
+lived 58.7 s. **A bank is what the gallery matches against, so every phantom bank
+is a chance to match a real person to a ghost.**
+
+### The table tonight
+
+    face_prototypes   16 distinct banks, 102 prototypes
+    entities          352 anon: rows
+    the banks         450ed9 12, 7e02e9 12, 831a8e 11, cda8c2 10, bc079e 9,
+                      20658d 8, ...
+
+**Ryan is two of those sixteen.** The cleanup is task 35's, **archive-first**.
