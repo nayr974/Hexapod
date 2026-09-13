@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:22Z: Part A proved; the brain stops cleanly for the first time; K's first brain_started row
+
+Three stops. Stop 1 at 23:19:13Z took 10.233 s, Result timeout,
+SIGKILL, unit failed: the old process (started 21:35:12Z, before Part A
+was committed at 22:16Z), the fix on disk and not in the process, the
+log ending on the same two lines as the night before; task 34's mirror
+hazard demonstrated inside the check built for another fault, and the
+unit change priced on its own: ten seconds of deafness instead of
+thirty. Stops 2 and 3 at 23:20:15Z and 23:20:49Z, with perception's
+store socket connected (ss reads 1 before each, the exact condition
+that hung it): 0.200 s and 0.254 s, exit 143, Result success, unit
+inactive. The close-frame half is tested, not untested: the body
+socket's close 1012 "service restart" line and the voice socket's are
+in the log, then "scheduler stopped", "brain stopped", "shutdown
+finished in 0.006 s (budget 3.0 s)". PRAGMA integrity_check ok after
+every stop including the killed one; /health 200; NRestarts 0; the
+brain up on c2b6f79 as PID 180994. units-install was not run: the
+installed brain.service is byte-identical to the repo's and the loaded
+TimeoutStopUSec reads 10s, file mtime 22:15:53Z, written by a step
+gx10-1 cannot name; recorded as already installed and as an unknown,
+not chased. K's first brain_started row (23:19:51Z): commit c2b6f79,
+tree_dirty true, tree_verified false, engine reachable,
+qwen3.8-flash-next from RadixArk/Qwen3.8-Flash-Next-NVFP4 snapshot
+7b719225-fp8hybrid, probe 5.2 ms, agrees true: the lock and the engine
+name the same thing for the first time, and the row says so. Ryan out
+twenty-two minutes; the brain was down 62 s and 34 s during the stops
+and he did not return inside either. Next on gx10-1: E.4, B.3's
+re-measurement, J on a quiet tree; none needs him.
+
 ## 2026-09-13 23:19Z: consolidated and restarted on c2b6f79; the seed took; every counter on the minute row
 
 Window 23:15:33Z to 23:15:51Z: archive hexapod-pre-36c-live.db
