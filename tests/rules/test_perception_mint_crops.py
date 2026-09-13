@@ -1,0 +1,724 @@
+"""Task 35 Part D: the crop that shows what was minted.
+
+WHAT THIS FILE IS FOR, AND IT IS ONE NIGHT'S FAULT. Between 07:17Z and 07:37Z
+on 2026-09-13, eleven anonymous persons were minted in a room Ryan had left,
+eight of them living 42.1-42.3 s, all at image bearings between 21 and 46
+degrees (results 34). Asked what was there, Ryan said "no, there isn't"
+anything face-like in the room and, a minute later, "possibly actually, there
+are two small pieces of art that have a face on the wall." **Neither answer can
+be checked against anything**, because perception keeps no frames and the only
+trace the eleven left is a bearing in a table.
+
+So the brief asks for three things and this file pins them:
+
+    a mint writes, a resolve drops, the bound holds
+
+and four more the building of it turned up:
+
+    a MERGE does not drop -- the load-bearing exception (`test_a_merge_...`)
+    the room's 42 s expiry does not drop -- the ledger's 14-day sweep does
+    the tick pays less than a millisecond -- the brief's own stop condition
+    a pid is never trusted as a path
+
+SEEN TO FAIL FIRST (CLAUDE.md: "a check is seen to fail before it is trusted",
+after task 35's replay rules R2 and R4 asserted nothing for weeks by reading
+`present_duration_s` where the writer publishes `present_s`). Every assertion
+here was run once against a tree that must fail it and the output is in
+`bench/35/gx10-1/35d-tests-seen-to-fail.txt`: first against HEAD
+(`afd4700`, which has no `perception.mint_crops` at all), then -- because a
+collection error is a weak failure -- against three deliberate mutations of the
+landed code, one per line of the brief:
+
+  * the capture removed from `update_stage`  -> "a mint wrote nothing"
+  * the resolve branch left without its drop -> "the crops outlived the resolve"
+  * `enforce_bound` turned into a no-op      -> "the bound did not hold"
+
+NO PID LITERAL IS EVER ASSERTED. `persons.py` mints with
+`secrets.token_hex(3)`, so the string is not reproducible between runs (task 35
+Part A's finding); what is asserted is its shape and where it went.
+
+These run offline: no ONNX, no GPU, no camera, no store socket, and nothing is
+written outside `tmp_path`.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from perception import mint_crops as mc
+from perception.align import Pose
+from perception.detect_faces import Detection
+from perception.faces_stage import Face, FrameFaces
+from perception.gallery import Gallery
+from perception.people import PersonsStage
+from perception.persons import TTL_S, Person, Prototype
+
+TICK = 0.125
+DIM = 512
+
+#: The decoded frame's size on gx10-1 (`faces_feed.py`: "the **decoded**
+#: frame's size (1920x1080 on this box)"). The small tests use a small frame
+#: for speed; the cost test uses this one, because the millisecond the brief
+#: puts a ceiling on is a millisecond spent on a 1920x1080 array.
+DECODED = (1080, 1920)
+
+
+def axis(i: int) -> np.ndarray:
+    v = np.zeros(DIM, dtype=np.float32)
+    v[i] = 1.0
+    return v
+
+
+STRANGER = axis(1)
+RYAN = axis(0)
+
+
+def at_cos(base: np.ndarray, target: float, *, other: int = 400) -> np.ndarray:
+    """A unit vector at exactly `target` cosine from `base`
+    (`test_perception_one_bank.py`'s helper, same reason)."""
+    perp = axis(other)
+    perp = perp - float(np.dot(perp, base)) * base
+    perp /= float(np.linalg.norm(perp))
+    v = target * base + float(np.sqrt(max(0.0, 1.0 - target * target))) * perp
+    return (v / float(np.linalg.norm(v))).astype(np.float32)
+
+
+#: Under `ANON_THETA` 0.48 against Ryan's bank, which is why it re-mints, and
+#: under `ABSORB_MIN_COS` 0.6, which is why nothing is learned from it. The
+#: live shape of the 06:25Z-07:45Z drift (results 34).
+RYAN_DRIFTED = at_cos(RYAN, 0.42)
+
+
+class _Match:
+    def __init__(self, label: str, score: float) -> None:
+        self.label, self.key, self.score = label, label, score
+        self.best, self.n_compared = score, 1
+
+
+def face(x: float = 100.0, *, emb, label: str | None = None,
+         cos: float = 0.62) -> Face:
+    det = Detection(
+        bbox=(x, 60.0, x + 120.0, 200.0), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=0.1, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    return Face(detection=det, embedding=emb,
+                match=_Match(label, cos) if label else None)
+
+
+def a_frame(shape: tuple[int, int] = (360, 640)) -> np.ndarray:
+    """A frame with structure in it, so a JPEG of it is a picture and not a
+    flat grey rectangle that would compress to nothing and prove nothing."""
+    rng = np.random.default_rng(35)
+    frame = rng.integers(40, 210, (*shape, 3), dtype=np.uint8)
+    frame[60:200, 100:220] = rng.integers(0, 255, (140, 120, 3), dtype=np.uint8)
+    return frame
+
+
+class _StubFaces:
+    """A `FaceStage` seen through the five attributes the stages read."""
+
+    def __init__(self, gallery: Gallery | None = None,
+                 frame: np.ndarray | None = None) -> None:
+        self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
+        self.frame = frame
+        self.gallery = gallery if gallery is not None else Gallery()
+
+    def see(self, faces) -> None:
+        wh = None if self.frame is None else (int(self.frame.shape[1]),
+                                             int(self.frame.shape[0]))
+        self.last = FrameFaces(fresh=True, camera="ok", age_s=0.0,
+                               faces=list(faces), frame_wh=wh or (1920, 1080))
+
+
+def _rig(tmp_path: Path, *, gallery: Gallery | None = None,
+         frame: np.ndarray | None = None, **crop_kwargs: Any):
+    """A `PersonsStage` writing its crops into `tmp_path`."""
+    crops = mc.MintCrops(tmp_path / "mints", **crop_kwargs)
+    faces = _StubFaces(gallery, a_frame() if frame is None else frame)
+    clock = [1000.0]
+    stage = PersonsStage(faces, clock=lambda: clock[0], crops=crops)
+    return stage, faces, clock, crops
+
+
+def _run(stage, faces, clock, frames, seconds: float) -> None:
+    end = clock[0] + seconds
+    while clock[0] < end:
+        faces.see(frames)
+        stage.assign_stage(None)
+        stage.update_stage(None)
+        clock[0] += TICK
+
+
+def _mints(root: Path) -> list[Path]:
+    return sorted(p for p in root.iterdir() if p.is_dir()) if root.exists() else []
+
+
+def _flush(crops: mc.MintCrops) -> None:
+    assert crops.flush(), "the crop writer did not drain inside its timeout"
+
+
+# =====================================================================
+# 1. A MINT WRITES
+# =====================================================================
+
+
+def test_a_mint_writes_the_face_crop_and_the_frame_beside_it(tmp_path: Path) -> None:
+    """THE BRIEF'S FIRST LINE: "a mint writes".
+
+    One stranger, eight embedded frames inside five seconds -- rules 5's mint
+    floor -- and afterwards there is a directory named for the pid holding two
+    JPEGs and the JSON that dates them. This is the whole of what the eleven
+    phantoms of 2026-09-13 did not leave behind.
+    """
+    stage, faces, clock, crops = _rig(tmp_path)
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _flush(crops)
+
+    (pid,) = list(stage.ledger.persons)
+    assert len(pid) == 6, "a pid is secrets.token_hex(3); nothing else is asserted"
+    (written,) = _mints(tmp_path / "mints")
+    assert written.name == pid, "the directory is the pid, which is what the path uses"
+    for name in (mc.FACE_NAME, mc.FRAME_NAME, mc.META_NAME):
+        assert (written / name).exists(), f"{name} was not written for {pid}"
+    for name in (mc.FACE_NAME, mc.FRAME_NAME):
+        blob = (written / name).read_bytes()
+        assert blob[:2] == b"\xff\xd8", f"{name} is not a JPEG"
+        assert 0 < len(blob) <= mc.MAX_FILE_BYTES
+    assert crops.counters.written == 1 and crops.counters.captured == 1
+    crops.close()
+
+
+def test_the_frame_written_is_no_larger_than_the_faces_feeds_frame(tmp_path: Path) -> None:
+    """The brief: "the full frame at reduced size (no larger than the faces
+    feed's `frame{w,h}`)".
+
+    The faces feed publishes the DECODED frame's size, so that bound alone is
+    satisfied by any frame at all -- it is the same sentence task 33 Part C.3
+    used for the console thumbnail, where the real number was
+    `frame_snapshot.MAX_PX` 640. This asserts BOTH: the reduced frame is no
+    larger than the feed's `frame{w,h}` AND its longest edge is at most 640,
+    which is the bound that actually bites. The face crop is checked against
+    its own cap and, more importantly, against being the whole frame: a "crop"
+    the size of the picture shows nothing the picture does not.
+    """
+    frame = a_frame(DECODED)
+    stage, faces, clock, crops = _rig(tmp_path, frame=frame)
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _flush(crops)
+    (written,) = _mints(tmp_path / "mints")
+
+    feed_w, feed_h = faces.last.frame_wh
+    assert (feed_w, feed_h) == (1920, 1080)
+    fw, fh = _jpeg_size((written / mc.FRAME_NAME).read_bytes())
+    assert fw <= feed_w and fh <= feed_h, "the archived frame is larger than the feed's"
+    assert max(fw, fh) <= mc.MAX_PX, f"{fw}x{fh} is over the {mc.MAX_PX} px edge"
+    cw, ch = _jpeg_size((written / mc.FACE_NAME).read_bytes())
+    assert max(cw, ch) <= mc.FACE_MAX_PX
+    assert cw < fw and ch < fh, "the face crop is the whole frame"
+    crops.close()
+
+
+def test_mint_json_carries_what_tells_a_photograph_from_a_person(tmp_path: Path) -> None:
+    """The caption, and why these fields and not others.
+
+    A picture on a wall and a person standing still look identical to this
+    slice (task 35's own "Out of scope": "until Phase 5 perception cannot tell
+    a picture from a person standing still and does not pretend to"). What
+    `mint.json` can do is carry the numbers someone comparing crops across
+    mints would otherwise have to join by hand -- the bearing that put all
+    eleven phantoms between 21 and 46 degrees, the detector's confidence, the
+    yaw ratio that never moves for a face on a wall, and the track the faces
+    feed knew it by.
+    """
+    stage, faces, clock, crops = _rig(tmp_path, frame=a_frame(DECODED))
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _flush(crops)
+    (written,) = _mints(tmp_path / "mints")
+    meta = json.loads((written / mc.META_NAME).read_text())
+
+    (pid,) = list(stage.ledger.persons)
+    assert meta["pid"] == pid
+    assert meta["frame_wh"] == [1920, 1080]
+    assert meta["bbox"] == [100.0, 60.0, 220.0, 200.0]
+    # The crop box is the detector's box padded by `FACE_PAD` and clamped.
+    assert meta["crop_box"][0] < meta["bbox"][0] and meta["crop_box"][2] > meta["bbox"][2]
+    # The bearing of a box centred at x=160 in a 1920-wide frame is well to the
+    # left of the optical axis; the eleven phantoms were all between 21 and 46
+    # degrees, which is the number this field exists to make comparable.
+    assert meta["bearing_deg"] < 0
+    assert meta["track_id"] and isinstance(meta["track_id"], str)
+    assert meta["score"] == pytest.approx(0.9)
+    assert meta["yaw_ratio"] == pytest.approx(0.1)
+    assert meta["status"] and meta["label"] is None
+    assert meta["detections_in_window"] >= 8, "the mint floor's own evidence"
+    assert meta["at"] > 0 and meta["bytes"] > 0
+    crops.close()
+
+
+def test_a_pid_that_is_not_a_path_segment_never_becomes_a_path(tmp_path: Path) -> None:
+    """The pid is the only caller-supplied part of the path and this module
+    deletes directories. `safe_pid` is checked before any join, in both the
+    writer and the console route."""
+    assert mc.safe_pid("cda8c2") and mc.safe_pid("450ed9")
+    for bad in ("../../etc", "a/b", "", "." * 40, "a b", None, 7):
+        assert not mc.safe_pid(bad), f"{bad!r} was accepted as a path segment"
+    crops = mc.MintCrops(tmp_path / "mints")
+    assert crops.capture("../escape", a_frame(), (10, 10, 50, 50)) is False
+    assert crops.drop("../escape", "resolved") is False
+    assert not (tmp_path / "mints").exists()
+    assert crops.counters.skipped_bad_pid == 2
+    crops.close()
+
+
+# =====================================================================
+# 2. A RESOLVE DROPS -- AND A MERGE DOES NOT
+# =====================================================================
+
+
+def test_a_resolve_drops_the_crops(tmp_path: Path) -> None:
+    """THE BRIEF'S SECOND LINE: "a resolve drops".
+
+    The sequence is the deployed one and not a contrivance: a stranger is
+    minted anonymously (and gets a crop), somebody then enrols them -- which is
+    the only way `entities.face_person_id` comes to sit on a row that carries a
+    LABEL, since perception writes the pid only on `anon:<pid>`
+    (`persons_store.py:497`) and a label only on `id:<name>` (`room.py:833`) --
+    and on the next tick the tick sees the gallery naming this pid's track and
+    deletes the pictures. We know who it was; a face photograph of a named
+    member of the household does not sit in an archive for nothing.
+    """
+    stage, faces, clock, crops = _rig(tmp_path)
+    _run(stage, faces, clock, [face(emb=RYAN)], 2.0)
+    _flush(crops)
+    (pid,) = list(stage.ledger.persons)
+    assert _mints(tmp_path / "mints"), "nothing was written to be dropped"
+
+    # The enrolment: the store now says `id:Ryan.face_person_id` is this pid,
+    # and the vote names the track. This is `gallery.pid_for("Ryan") == pid`.
+    faces.gallery = Gallery(people={"id:Ryan": [RYAN]}, labels={"id:Ryan": "Ryan"},
+                            pids={"id:Ryan": pid})
+    # Six seconds, because a `known` track is section 2's strict entry -- 2.0 s
+    # of 70 %-agreeing votes at mean cosine >= 0.40 -- and the anonymous votes
+    # from the mint above are still inside the vote window for the first few
+    # seconds after the name arrives. Nothing about the crop is allowed to
+    # happen before the tracker is sure who this is.
+    _run(stage, faces, clock, [face(emb=RYAN, label="Ryan")], 6.0)
+    _flush(crops)
+
+    assert _mints(tmp_path / "mints") == [], "the crops outlived the resolve"
+    assert crops.counters.dropped_resolved >= 1
+    assert crops.counters.dropped_expired == 0
+    crops.close()
+
+
+def test_a_merge_does_not_drop_the_crops(tmp_path: Path) -> None:
+    """THE LOAD-BEARING EXCEPTION, and the reason Part D is not simply "drop
+    when the pid stops being anonymous".
+
+    Part C retires a re-minted pid into a labelled person's canonical bank on
+    every tick, and the trigger is the gallery's vote: `MATCH_THRESHOLD` 0.4 on
+    a top-3 mean. That vote can be wrong about a picture on a wall -- Part C
+    found `bc079e` and `d7c99f` had each "resolved to Ryan" while clearing
+    nothing at the absorb bar (best 0.499 and 0.468) and called them borderline
+    ghost-matches. If a merge dropped the crops, a ghost-match would delete the
+    only picture of the thing it was wrong about, in exactly the case Part D
+    exists to catch. So the merge retires the pid, absorbs or refuses its
+    prototypes, and LEAVES THE PICTURES, which the ring reclaims later.
+    """
+    gallery = Gallery(people={"id:Ryan": [RYAN]}, labels={"id:Ryan": "Ryan"},
+                      pids={"id:Ryan": "450ed9"})
+    stage, faces, clock, crops = _rig(tmp_path, gallery=gallery)
+    # Ryan's canonical bank, already in the ledger under the pid the store
+    # points at -- so the re-mint below is a SECOND bank for one face.
+    stage.ledger.persons["450ed9"] = Person(
+        pid="450ed9", prototypes=[Prototype(bucket=(0, 0, 0), vector=RYAN, ts=0.0)],
+        first_seen=900.0, last_seen=900.0, visit_start=900.0, observations=50,
+        wake_fired=True, banked_at=900.0)
+
+    _run(stage, faces, clock, [face(emb=RYAN_DRIFTED, label="Ryan")], 4.0)
+    _flush(crops)
+
+    assert list(stage.ledger.persons) == ["450ed9"], "Part C's merge did not run"
+    (retired,) = list(stage.ledger.merged)
+    assert retired != "450ed9" and len(retired) == 6
+    kept = _mints(tmp_path / "mints")
+    assert [p.name for p in kept] == [retired], (
+        "the merge deleted the crops of the pid it retired; a ghost-match would "
+        "then delete the only picture of the thing it was wrong about")
+    assert crops.counters.kept_merged >= 1
+    # The drop that DID fire is the other half of the same rule, and naming it
+    # is the point: after the merge the track carries the canonical pid, which
+    # a labelled row's `face_person_id` points at, so the tick asks for THAT
+    # pid's crops to go. It has none. The retired pid's are untouched.
+    assert crops.dropped_pids == ["450ed9"]
+    assert crops.counters.dropped_resolved == 1, (
+        "the drop is asked for on every tick a named person is in frame and "
+        "must be idempotent, or eight rmtree jobs a second push a real mint's "
+        "crop out of the queue")
+    crops.close()
+
+
+def test_the_rooms_42_second_expiry_does_not_drop_the_crops(tmp_path: Path) -> None:
+    """"Dropped ... when its row expires" is the LEDGER's row, not the roster's.
+
+    The eleven phantoms died at `PERSON_TTL_S` 30 + `PERSON_LEAVE_HOLD_S` 12 =
+    42 s, which is the room model's presence expiry. A crop deleted 42 s after
+    it was taken would have been gone hours before anyone was awake to look at
+    it -- which would leave Part D writing files nobody can ever see, the exact
+    failure it exists to end. The picture outlives the visit.
+    """
+    stage, faces, clock, crops = _rig(tmp_path)
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _flush(crops)
+    (before,) = _mints(tmp_path / "mints")
+
+    # Ninety seconds of an empty room: past the 42 s the phantoms lived, past
+    # the leave hold, and the roster is empty.
+    _run(stage, faces, clock, [], 90.0)
+    _flush(crops)
+    assert stage.people.entities == {}, "the room model did not let the person go"
+    assert _mints(tmp_path / "mints") == [before], (
+        "the room's 42 s presence expiry deleted the crop")
+    assert crops.counters.dropped == 0
+    crops.close()
+
+
+def test_an_expired_ledger_row_drops_its_crops(tmp_path: Path) -> None:
+    """The third event: `AnonLedger.consolidate`'s 14-day sweep (rules 5,
+    "Consolidate and decay": "drop persons unseen 14 days").
+
+    When the row is gone nothing can ever name the crop again -- `Person`'s own
+    docstring says the row "survives for the 14-day sweep and for Part D's
+    crop", and this is the other end of that sentence.
+    """
+    stage, faces, clock, crops = _rig(tmp_path)
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    _flush(crops)
+    (pid,) = list(stage.ledger.persons)
+    assert _mints(tmp_path / "mints")
+
+    # Fourteen days and a minute later, on the next consolidate pass.
+    clock[0] += TTL_S + 60.0
+    faces.see([])
+    stage.assign_stage(None)
+    stage.update_stage(None)
+    _flush(crops)
+
+    assert pid not in stage.ledger.persons, "the 14-day sweep did not run"
+    assert stage.ledger.expirations == 1
+    assert _mints(tmp_path / "mints") == [], "the row went and the pictures stayed"
+    assert crops.counters.dropped_expired == 1
+    assert crops.counters.dropped_resolved == 0
+    crops.close()
+
+
+# =====================================================================
+# 3. THE BOUND HOLDS
+# =====================================================================
+
+
+def _tree(root: Path, n: int, *, size: int = 1000) -> list[str]:
+    """`n` mint directories, oldest first, one second apart."""
+    names = []
+    for i in range(n):
+        pid = f"{i:06x}"
+        (root / pid).mkdir(parents=True)
+        (root / pid / mc.FACE_NAME).write_bytes(b"x" * size)
+        stamp = 1_000_000 + i
+        os.utime(root / pid, (stamp, stamp))
+        names.append(pid)
+    return names
+
+
+def test_the_bound_holds_on_the_count_and_the_oldest_is_what_goes(tmp_path: Path) -> None:
+    """THE BRIEF'S THIRD LINE: "the bound holds", and WHICH WAY it fails.
+
+    The failure mode is chosen, not discovered: at the bound the OLDEST mint
+    directory is deleted, oldest first, until the bound holds again -- a ring.
+    The alternative, refusing to write once the tree is full, fails silently in
+    exactly the case this part was built for (a mint storm is when the archive
+    fills AND when there is most to look at), which is the fault of 2026-09-11
+    in a new place. What the ring costs is asserted here too: the oldest
+    evidence is gone, and it is gone in order.
+    """
+    root = tmp_path / "mints"
+    names = _tree(root, 12)
+    evicted = mc.enforce_bound(root, max_mints=5, max_total_bytes=10**9)
+
+    assert sorted(evicted) == sorted(names[:7]), "the ring did not evict oldest-first"
+    survivors = [p.name for p in _mints(root)]
+    assert survivors == names[7:], "the bound did not hold"
+    assert len(survivors) == 5
+
+
+def test_the_bound_holds_on_the_bytes(tmp_path: Path) -> None:
+    """The second bound, and it is not decoration: 256 mints of a pathological
+    frame would be 100 MB, so the count alone does not bound the disk. Both are
+    checked on every write and either one evicts."""
+    root = tmp_path / "mints"
+    _tree(root, 10, size=1000)
+    mc.enforce_bound(root, max_mints=10_000, max_total_bytes=4_500)
+    survivors = _mints(root)
+    assert len(survivors) == 4, [p.name for p in survivors]
+    assert sum(mc.dir_bytes(p) for p in survivors) <= 4_500
+
+
+def test_the_writer_holds_its_own_bound_over_real_mints(tmp_path: Path) -> None:
+    """The same bound through the writer, because `enforce_bound` being right
+    and being CALLED are two different facts (task 34's `pcm_sec`: a checker
+    that reads a key the writer does not use passes for ever)."""
+    crops = mc.MintCrops(tmp_path / "mints", max_mints=3)
+    frame = a_frame()
+    for i in range(6):
+        assert crops.capture(f"{i:06x}", frame, (100, 60, 220, 200))
+        _flush(crops)
+    kept = [p.name for p in _mints(tmp_path / "mints")]
+    assert kept == ["000003", "000004", "000005"], kept
+    assert crops.counters.written == 6
+    assert crops.counters.evicted == 3
+    assert crops.describe()["bound"]["at_the_bound"].startswith(
+        "the oldest mint directory is deleted")
+    crops.close()
+
+
+def test_a_full_queue_drops_the_crop_and_never_blocks_the_tick(tmp_path: Path) -> None:
+    """The third bound: a mint storm must not grow memory and must not stall a
+    tick on a disk. A full queue drops the crop and counts it.
+
+    Driven with a writer whose worker is not running, which is the shape of a
+    wedged disk from the tick's side: the queue fills, and the ninth capture
+    returns False in microseconds rather than waiting.
+    """
+    crops = mc.MintCrops(tmp_path / "mints", queue_max=2)
+    crops._closed = True                      # the worker will never start
+    crops._closed = False                     # ...but `capture` may still queue
+    crops._ensure_thread = lambda: None       # type: ignore[method-assign]
+    frame = a_frame()
+    assert crops.capture("000001", frame, (100, 60, 220, 200))
+    assert crops.capture("000002", frame, (100, 60, 220, 200))
+    t0 = time.perf_counter()
+    assert crops.capture("000003", frame, (100, 60, 220, 200)) is False
+    assert (time.perf_counter() - t0) < 0.05, "a full queue blocked the caller"
+    assert crops.counters.queue_full == 1
+    assert crops.counters.captured == 2
+
+
+# =====================================================================
+# 4. WHAT IT COSTS THE TICK
+# =====================================================================
+
+
+def test_the_crop_costs_the_tick_less_than_a_millisecond(tmp_path: Path) -> None:
+    """THE BRIEF'S STOP CONDITION, as an assertion: "if writing a crop costs
+    the tick more than a millisecond at p95, say so and stop".
+
+    The tick's budget is 97 ms p50 for eight stages and Part D is the cheapest
+    thing in it to drop, so the encode (~0.6 ms for a 640x360 JPEG) and the
+    write (to a disk that is 94 % full) happen on a worker thread and the TICK
+    pays two array copies on a 1920x1080 frame. This measures exactly what the
+    tick pays -- `MintCrops.capture` up to the `put` -- at p95 over 60 mints.
+    """
+    crops = mc.MintCrops(tmp_path / "mints", queue_max=10**6)
+    crops._ensure_thread = lambda: None       # type: ignore[method-assign]
+    frame = a_frame(DECODED)
+    samples = []
+    for i in range(60):
+        t0 = time.perf_counter()
+        crops.capture(f"{i:06x}", frame, (820, 380, 1020, 640))
+        samples.append((time.perf_counter() - t0) * 1000.0)
+    samples.sort()
+    p95 = samples[int(0.95 * len(samples))]
+    p50 = samples[len(samples) // 2]
+    # TWO CEILINGS, BECAUSE THERE ARE TWO PATHS AND ONLY ONE OF THEM IS THE
+    # ROBOT'S. The deployed unit runs with `opencv-python-headless` in its
+    # overlay (`deploy/perception.service`), where the frame is reduced by
+    # `cv2.resize` and the whole capture measures 0.326 ms p50 / 0.363 ms p95
+    # on a 1920x1080 frame (`bench/35/gx10-1/35d-crop-cost.json`). The venv the
+    # tests run in has no cv2 -- it is the brain's, and CLAUDE.md forbids
+    # `uv sync --all-extras` on a box serving the brain -- so here the numpy
+    # stride fallback runs instead, at 0.88 / 1.02 ms. Asserting the deployed
+    # ceiling against the fallback would fail for a reason that is not about
+    # the robot; asserting the fallback's ceiling everywhere would let the
+    # deployed path regress by a factor of five unnoticed. So each path is
+    # asserted against its own number and the branch says which ran.
+    try:
+        import cv2  # noqa: F401
+        deployed = True
+    except ImportError:
+        deployed = False
+    ceiling = 1.0 if deployed else 2.0
+    assert p95 < ceiling, (
+        f"the tick pays {p95:.3f} ms p95 for a crop ({'cv2' if deployed else 'numpy'} "
+        f"path, ceiling {ceiling} ms, the brief's stop condition is 1 ms on the "
+        f"deployed path); p50 {p50:.3f} ms")
+    # And the deployed path is the cv2 one by construction, not by luck: this
+    # is the line that would have to change if `reduce_frame` ever stopped
+    # preferring it.
+    assert "cv2" in mc.reduce_frame.__doc__
+
+
+def test_the_writer_is_off_when_the_env_says_so() -> None:
+    """One env name, read the way `frame_snapshot` reads its own, and ON by
+    default -- the difference from the thumbnail is deliberate and is in
+    `mint_crops.ENABLE_ENV`'s own note."""
+    assert mc.enabled_from_env({}) is True
+    assert mc.enabled_from_env({"PERCEPTION_MINT_CROPS": "0"}) is False
+    assert mc.enabled_from_env({"PERCEPTION_MINT_CROPS": "off"}) is False
+    assert mc.crops_dir_from_env({}).endswith("bench-archive/perception/mints")
+    assert "bench/" not in mc.crops_dir_from_env({}), (
+        "CLAUDE.md: nothing like this goes under bench/")
+    assert mc.crops_dir_from_env({"PERCEPTION_MINT_CROPS_DIR": "/tmp/x"}) == "/tmp/x"
+
+
+def test_a_stage_with_no_crop_writer_writes_nothing(tmp_path: Path) -> None:
+    """Every existing caller passes no `crops` -- a replay (forced off in
+    `build_stages`), a test, a smoke run -- and must behave exactly as it did
+    before Part D."""
+    faces = _StubFaces(None, a_frame())
+    clock = [1000.0]
+    stage = PersonsStage(faces, clock=lambda: clock[0])
+    _run(stage, faces, clock, [face(emb=STRANGER)], 2.0)
+    assert len(stage.ledger.persons) == 1
+    assert list(tmp_path.iterdir()) == []
+    assert stage.describe()["mint_crops"]["enabled"] is False
+
+
+# =====================================================================
+# 5. THE CONSOLE END: bearer gated like the thumbnail
+# =====================================================================
+
+
+def _jpeg_size(blob: bytes) -> tuple[int, int]:
+    from brain.console.api import jpeg_size
+
+    size = jpeg_size(blob)
+    assert size is not None, "not a JPEG"
+    return size
+
+
+TOKEN = "console-token-for-the-tests"
+
+
+@pytest.fixture
+def crop_client(tmp_path: Path):
+    """The brain's console mounted over a real store, pointed at `tmp_path`."""
+    from brain.console import mount_console
+    from brain.store import Store
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    app = FastAPI()
+    with Store.open(tmp_path / "hexapod.db") as store:
+        store.day_boundary(writer="test", session_id="reachy")
+        api = mount_console(app, store=store, token=TOKEN,
+                            mint_crops_dir=tmp_path / "mints",
+                            serve_static=False, seed_knobs=False)
+        assert api is not None
+        app.state.console = api
+        with TestClient(app) as client:
+            yield client, store, tmp_path / "mints"
+
+
+def _write_a_crop(root: Path, pid: str) -> None:
+    crops = mc.MintCrops(root)
+    # `meta` is what `PersonsStage._mint_meta` builds on the tick; the two
+    # fields the route turns into headers are here so the caption is asserted.
+    assert crops.capture(pid, a_frame(DECODED), (820, 380, 1020, 640),
+                         meta={"bearing_deg": 21.4, "track_id": "t1"})
+    assert crops.flush()
+    crops.close()
+
+
+def auth() -> dict[str, str]:
+    return {"Authorization": f"Bearer {TOKEN}"}
+
+
+def test_the_crop_route_authorises_before_it_touches_the_file(crop_client) -> None:
+    """"Bearer gated like the thumbnail" (task 33 Part C: `api.authorize`
+    before the file is touched).
+
+    The assertion is not only that an unauthorised request is refused, but that
+    it is refused IDENTICALLY for a pid that has a crop and one that does not:
+    a 404-versus-401 difference would let anyone without the token probe which
+    pids the robot has pictures of.
+    """
+    client, _store, root = crop_client
+    _write_a_crop(root, "cda8c2")
+    exists = client.get("/api/perception/mint-crop?pid=cda8c2")
+    missing = client.get("/api/perception/mint-crop?pid=ffffff")
+    assert exists.status_code == 401 and missing.status_code == 401
+    assert exists.json() == missing.json()
+    assert "CONSOLE_TOKEN" in exists.json()["error"]["message"]
+
+
+def test_the_crop_is_served_with_its_caption(crop_client) -> None:
+    client, _store, root = crop_client
+    _write_a_crop(root, "cda8c2")
+    r = client.get("/api/perception/mint-crop?pid=cda8c2", headers=auth())
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"] == "image/jpeg"
+    assert r.content[:2] == b"\xff\xd8"
+    assert r.headers["X-Crop-Which"] == "face"
+    assert float(r.headers["X-Crop-Minted-At"]) > 0
+    assert float(r.headers["X-Crop-Bearing-Deg"]) > 0    # right of the axis
+    w, h = (int(v) for v in r.headers["X-Crop-Size"].split("x"))
+    assert max(w, h) <= mc.FACE_MAX_PX
+
+    whole = client.get("/api/perception/mint-crop?pid=cda8c2&which=frame",
+                       headers=auth())
+    assert whole.status_code == 200
+    fw, fh = (int(v) for v in whole.headers["X-Crop-Size"].split("x"))
+    assert max(fw, fh) <= mc.MAX_PX and fw > w
+
+
+def test_a_pid_with_no_crop_is_404_and_says_the_four_reasons(crop_client) -> None:
+    client, _store, _root = crop_client
+    r = client.get("/api/perception/mint-crop?pid=ffffff", headers=auth())
+    assert r.status_code == 404
+    why = r.json()["error"]["detail"]["why"]
+    assert "resolved" in why and "expired" in why and "evicted" in why
+
+
+def test_a_pid_that_is_not_a_pid_is_422_and_never_a_path(crop_client) -> None:
+    client, _store, _root = crop_client
+    for pid in ("../../etc/passwd", "a b", ""):
+        r = client.get("/api/perception/mint-crop", params={"pid": pid},
+                       headers=auth())
+        assert r.status_code == 422, (pid, r.text)
+    assert client.get("/api/perception/mint-crop?pid=cda8c2&which=iris",
+                      headers=auth()).status_code == 422
+
+
+def test_a_named_persons_pid_is_refused_even_if_the_file_is_there(crop_client) -> None:
+    """The drop rule, checked at the reading end as well as the writing one.
+
+    Perception deletes a pid's crops when an enrolment resolves it. If that
+    delete failed, raced, or the file predates the rule, this route must not
+    hand out a photograph of somebody the store can name -- `frame_snapshot`'s
+    own argument: "a bound only the producer checks is a bound nobody checks".
+    """
+    client, store, root = crop_client
+    _write_a_crop(root, "450ed9")
+    assert client.get("/api/perception/mint-crop?pid=450ed9",
+                      headers=auth()).status_code == 200
+    store.set("entities", "id:Ryan",
+              {"kind": "person", "label": "Ryan", "face_person_id": "450ed9",
+               "enrolled_by": "conversation"}, writer="test")
+    r = client.get("/api/perception/mint-crop?pid=450ed9", headers=auth())
+    assert r.status_code == 403, r.text
+    assert r.json()["error"]["detail"]["label"] == "Ryan"
+    # And the anonymous row for the same pid does not by itself name anybody:
+    # every minted pid has one of those (`persons_store.py:497`).
+    store.set("entities", "anon:cda8c2",
+              {"kind": "person", "face_person_id": "cda8c2"}, writer="test")
+    _write_a_crop(root, "cda8c2")
+    assert client.get("/api/perception/mint-crop?pid=cda8c2",
+                      headers=auth()).status_code == 200

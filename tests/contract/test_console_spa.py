@@ -63,6 +63,7 @@ CONTRACT_PATHS = {
     "/api/stt/substitutions",
     "/api/speakers/{}/relabel",
     "/api/session/reset",
+    "/api/perception/mint-crop",          # task 35 Part D
     "/api/perception/frame",
     "/api/perception/room",
     "/api/perception/gallery",

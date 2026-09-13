@@ -253,6 +253,74 @@ def default_frame_path() -> pathlib.Path:
     return pathlib.Path("~/.local/state/hexapod/" + FRAME_FILENAME).expanduser()
 
 
+#: ---------------------------------------------------------------------------
+#: `GET /api/perception/mint-crop` -- task 35 Part D.
+#:
+#: "The console person page shows the crop for anonymous rows, bearer gated
+#: like the thumbnail."
+#:
+#: WHY THERE IS A PICTURE TO SERVE AT ALL. Perception keeps no frames, so the
+#: eleven anonymous persons minted in an empty room on 2026-09-13 (results 34)
+#: are bearings in a table, and the cause -- two small pieces of art on a wall,
+#: a detector habit, a reflection -- is a reading nobody can check. Since Part D
+#: perception writes the face crop and the reduced frame under
+#: `<mint crops dir>/<pid>/` on every mint (`perception/mint_crops.py`), and
+#: this route is the end a human looks through.
+#:
+#: A FILE, FOR `FRAME_FILENAME`'S REASONS, WHICH ARE NOT REPEATED HERE: the
+#: brain has no camera, perception is a separate package on a separate venv,
+#: and the only socket between the two runs the other way. One env name
+#: (`PERCEPTION_MINT_CROPS_DIR`) is read by both sides, and both defaults
+#: resolve to the same absolute path so the live env file needs no change.
+#:
+#: IT IS NOT ON TMPFS AND IT IS NOT STALENESS-CHECKED. The thumbnail is "the
+#: camera's last frame" and a stale one is a lie about now, so that route
+#: refuses anything older than `FRAME_STALE_S`. This is the opposite kind of
+#: document: it is a picture of a moment that has already passed, dated by the
+#: `mint.json` beside it, and its whole value is that it is still there
+#: tomorrow morning when somebody asks what the robot saw at 07:17Z. The age
+#: is served in a header and never used to refuse.
+#:
+#: THE NAMED-PERSON REFUSAL IS THE DROP RULE, ENFORCED AT THE SECOND END.
+#: Perception deletes a pid's crops when an enrolment resolves that pid to a
+#: person (`mint_crops.MintCrops.drop`). This route also refuses to serve a
+#: crop whose pid is carried by an `entities` row with a **label** -- one store
+#: read, no join -- so a delete that failed, or raced, or was written before
+#: the rule existed cannot turn into the console handing out a photograph of a
+#: named member of the household. Two ends check it, for
+#: `frame_snapshot`'s stated reason: "a bound only the producer checks is a
+#: bound nobody checks".
+MINT_CROP_FILENAMES = {"face": "face.jpg", "frame": "frame.jpg"}
+MINT_CROP_META = "mint.json"
+MINT_CROP_MAX_BYTES = 400_000
+MINT_CROP_MEDIA_TYPE = "image/jpeg"
+
+
+def default_mint_crops_dir() -> pathlib.Path:
+    """`~/bench-archive/perception/mints`, `perception.mint_crops.DEFAULT_DIR`.
+
+    Duplicated rather than imported for `default_faces_path`'s reason: the
+    brain never imports perception. `PERCEPTION_MINT_CROPS_DIR` pins it on both
+    sides when it is set, and it is deliberately unset on gx10-1 -- the two
+    defaults are the same path.
+    """
+    return pathlib.Path(
+        os.environ.get("PERCEPTION_MINT_CROPS_DIR")
+        or "~/bench-archive/perception/mints"
+    ).expanduser()
+
+
+def safe_pid(pid: str) -> bool:
+    """Is this pid usable as one path segment? `mint_crops.safe_pid`.
+
+    A pid is `secrets.token_hex(3)` on the writing side. Here it arrives in a
+    query string from a browser, so it is checked before any path is built
+    from it and `..` never reaches a `pathlib` join.
+    """
+    return bool(pid) and len(pid) <= 32 and all(
+        c.isalnum() or c in "-_" for c in pid)
+
+
 def jpeg_size(blob: bytes) -> tuple[int, int] | None:
     """`(width, height)` from a JPEG's SOF segment, or None if it is not one.
 
@@ -314,6 +382,7 @@ class ConsoleAPI:
         faces_stale_s: float = FACES_STALE_S,
         frame_path: str | pathlib.Path | None = None,
         frame_stale_s: float = FRAME_STALE_S,
+        mint_crops_dir: str | pathlib.Path | None = None,
     ) -> None:
         self.store = store
         self.token = token or None
@@ -323,6 +392,9 @@ class ConsoleAPI:
         self.frame_path = pathlib.Path(frame_path).expanduser() if frame_path \
             else default_frame_path()
         self.frame_stale_s = float(frame_stale_s)
+        #: Task 35 Part D: the tree perception writes a mint's crops into.
+        self.mint_crops_dir = pathlib.Path(mint_crops_dir).expanduser() \
+            if mint_crops_dir else default_mint_crops_dir()
         self.bus = bus if bus is not None else EventBus()
         self.brain = brain
         self.hub = hub if hub is not None else getattr(brain, "hub", None)
@@ -511,6 +583,98 @@ class ConsoleAPI:
         return {"jpeg": blob, "age_s": age, "w": width, "h": height,
                 "bytes": len(blob), "bound": {"w": bound[0], "h": bound[1],
                                               "from": bound_from}}
+
+    # ------------------------------------------------- the mint crop (35 D)
+
+    def read_mint_crop(self, pid: str, which: str = "face") -> dict[str, Any]:
+        """One image from `<mint crops dir>/<pid>/`, with what is known about it.
+
+        Returns `{"jpeg", "age_s", "w", "h", "bytes", "which", "meta"}` and
+        raises `ConsoleError` for every reason it cannot. The shapes are
+        `read_frame_snapshot`'s, minus staleness (see the module block) and
+        plus the one this document has that a thumbnail does not:
+
+          * **the pid belongs to a named person** -- 403, and it is not a
+            permission error dressed up: the crop of a pid an enrolment has
+            resolved is supposed to have been deleted by perception, so this
+            says the drop did not happen rather than serving the picture.
+        """
+        if not safe_pid(pid):
+            raise ConsoleError(422, "pid must be a short alphanumeric id",
+                               {"pid": pid[:64]})
+        if which not in MINT_CROP_FILENAMES:
+            raise ConsoleError(422, "which must be face or frame",
+                               {"which": which[:32],
+                                "allowed": sorted(MINT_CROP_FILENAMES)})
+        label = self._named_pid(pid)
+        if label is not None:
+            raise ConsoleError(
+                403, "this pid belongs to a named person",
+                {"pid": pid, "label": label,
+                 "why": "perception drops a mint's crops when an enrolment "
+                        "resolves the pid to a person (task 35 Part D); this "
+                        "file should not exist and is not served"},
+            )
+        directory = self.mint_crops_dir / pid
+        path = directory / MINT_CROP_FILENAMES[which]
+        try:
+            stat = path.stat()
+        except FileNotFoundError:
+            raise ConsoleError(
+                404, "no crop was written for this pid",
+                {"pid": pid, "which": which, "path": str(path),
+                 "why": "the pid was minted before task 35 Part D, or its "
+                        "crops were dropped (the pid resolved to a person or "
+                        "its ledger row expired), or the archive's bound "
+                        "evicted the oldest mints"},
+            ) from None
+        except OSError as exc:
+            raise ConsoleError(503, "the crop could not be read",
+                               {"path": str(path), "error": str(exc)}) from None
+        if stat.st_size > MINT_CROP_MAX_BYTES:
+            raise ConsoleError(
+                503, "the crop is larger than the cap",
+                {"path": str(path), "bytes": stat.st_size,
+                 "max_bytes": MINT_CROP_MAX_BYTES})
+        try:
+            blob = path.read_bytes()
+        except OSError as exc:
+            raise ConsoleError(503, "the crop could not be read",
+                               {"path": str(path), "error": str(exc)}) from None
+        size = jpeg_size(blob)
+        if size is None:
+            raise ConsoleError(503, "the crop is not a JPEG",
+                               {"path": str(path), "bytes": len(blob)})
+        meta: dict[str, Any] = {}
+        try:
+            meta = json.loads((directory / MINT_CROP_META).read_text("utf-8"))
+        except (OSError, ValueError):
+            # `mint.json` is written last, so its absence means the mint was
+            # still being written or the writer died between the two. The
+            # picture is still a picture; the caption is what is missing.
+            meta = {}
+        return {"jpeg": blob, "which": which, "bytes": len(blob),
+                "w": size[0], "h": size[1],
+                "age_s": max(0.0, time.time() - stat.st_mtime),
+                "meta": meta if isinstance(meta, dict) else {}}
+
+    def _named_pid(self, pid: str) -> str | None:
+        """The label of an `entities` row carrying this pid, or None.
+
+        One read, no join, and a store that cannot answer is treated as "not
+        named": the console must not go dark on every crop because the store is
+        busy, and perception's own drop is the first of the two checks.
+        """
+        try:
+            rows = self.store.query("entities", where={"face_person_id": pid},
+                                    limit=10)
+        except Exception:  # noqa: BLE001 -- an unreadable store is not a name
+            return None
+        for row in rows or ():
+            label = str((row or {}).get("label") or "").strip()
+            if label and not str((row or {}).get("merged_into") or "").strip():
+                return label
+        return None
 
     def frame_bound(self) -> tuple[tuple[int, int], str]:
         """The brief's "no larger than the faces feed's frame size", as numbers.
@@ -1220,6 +1384,46 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                                  f" ({shot['bound']['from']})",
             },
         )
+
+    @router.get("/perception/mint-crop",
+                summary="the crop perception wrote when a pid was minted (task 35 D)")
+    async def perception_mint_crop(request: Request) -> Response:
+        """What the camera saw at the moment this pid came into existence.
+
+        `?pid=<pid>&which=face|frame`. Bearer gated exactly like
+        `GET /api/perception/frame`, and for the harder reason: that route
+        serves a room, this one serves a face. `api.authorize` runs **before
+        the path is built and before any file is touched**, which is task 33
+        Part C's shape and is why an unauthorised request cannot even probe
+        whether a pid has a crop.
+
+        Three answers other than the picture, each with its own status:
+        **422** for a pid that is not a pid or a `which` that is not one of the
+        two names; **404** when nothing was written or the crops have been
+        dropped, with the four reasons in the detail; **403** when the pid
+        belongs to a named person, because then the file should have been
+        deleted and serving it would be the console handing out a photograph of
+        somebody it can name.
+        """
+        api.authorize(request)
+        pid = (request.query_params.get("pid") or "").strip()
+        which = (request.query_params.get("which") or "face").strip()
+        crop = api.read_mint_crop(pid, which)
+        meta = crop["meta"]
+        headers = {
+            "Cache-Control": "no-store",
+            "X-Crop-Which": crop["which"],
+            "X-Crop-Size": f"{crop['w']}x{crop['h']}",
+            "X-Crop-Age-S": f"{crop['age_s']:.3f}",
+        }
+        # The caption, from `mint.json`, so the page can say when and where
+        # without a second request. Absent keys are simply absent headers.
+        if isinstance(meta.get("at"), (int, float)):
+            headers["X-Crop-Minted-At"] = f"{float(meta['at']):.3f}"
+        if isinstance(meta.get("bearing_deg"), (int, float)):
+            headers["X-Crop-Bearing-Deg"] = f"{float(meta['bearing_deg']):.2f}"
+        return Response(content=crop["jpeg"], media_type=MINT_CROP_MEDIA_TYPE,
+                        headers=headers)
 
     @router.get("/perception/room", summary="the room now (task 33 Part C.1)")
     async def perception_room(request: Request) -> dict[str, Any]:

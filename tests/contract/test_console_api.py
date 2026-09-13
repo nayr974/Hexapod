@@ -72,6 +72,7 @@ CONTRACT_ROUTES: tuple[tuple[str, str], ...] = (
     ("POST", "/api/session/reset"),
     # Perception proxies
     ("GET", "/api/perception/frame"),
+    ("GET", "/api/perception/mint-crop"),  # task 35 Part D
     ("GET", "/api/perception/room"),
     ("GET", "/api/perception/gallery"),
     ("POST", "/api/perception/enroll"),

@@ -1,0 +1,5 @@
+task 35 Part D, the affected files, on the landed tree
+2026-09-13T11:41:12Z
+$ pgrep -a pytest   (empty)
+$ uv run pytest <20 files>
+613 passed, 3 skipped, 3 warnings in 9.96s

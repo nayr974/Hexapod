@@ -1,0 +1,102 @@
+================================================================
+RUN 1: the new tests against HEAD (afd4700), 35d-tests-seen-to-fail
+  every Part D source change reverted, perception/mint_crops.py removed
+  $ git stash-equivalent; uv run pytest tests/rules/test_perception_mint_crops.py
+  at 2026-09-13T11:34:44Z
+================================================================
+
+==================================== ERRORS ====================================
+__________ ERROR collecting tests/rules/test_perception_mint_crops.py __________
+ImportError while importing test module '/home/ryan/Repos/Hexapod/tests/rules/test_perception_mint_crops.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests/rules/test_perception_mint_crops.py:54: in <module>
+    from perception import mint_crops as mc
+E   ImportError: cannot import name 'mint_crops' from 'perception' (/home/ryan/Repos/Hexapod/perception/src/perception/__init__.py)
+=========================== short test summary info ============================
+ERROR tests/rules/test_perception_mint_crops.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+================================================================
+MUTATION: the capture removed from PersonsStage.update_stage
+  in perception/src/perception/people.py
+  at 2026-09-13T11:35:09Z
+================================================================
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       (written,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       assert _mints(tmp_path / "mints"), "nothing was written to be dropped"
+E       AssertionError: nothing was written to be dropped
+E       assert []
+E        +  where [] = _mints((PosixPath('/tmp/pytest-of-ryan/pytest-482/test_a_resolve_drops_the_crops0') / 'mints'))
+>       assert [p.name for p in kept] == [retired], (
+E       AssertionError: the merge deleted the crops of the pid it retired; a ghost-match would then delete the only picture of the thing it was wrong about
+E       assert [] == ['520de4']
+E         
+E         Right contains one more item: '520de4'
+E         Use -v to get more diff
+>       (before,) = _mints(tmp_path / "mints")
+E       ValueError: not enough values to unpack (expected 1, got 0)
+>       assert _mints(tmp_path / "mints")
+E       AssertionError: assert []
+E        +  where [] = _mints((PosixPath('/tmp/pytest-of-ryan/pytest-482/test_an_expired_ledger_row_dro0') / 'mints'))
+FAILED tests/rules/test_perception_mint_crops.py::test_a_mint_writes_the_face_crop_and_the_frame_beside_it
+FAILED tests/rules/test_perception_mint_crops.py::test_the_frame_written_is_no_larger_than_the_faces_feeds_frame
+FAILED tests/rules/test_perception_mint_crops.py::test_mint_json_carries_what_tells_a_photograph_from_a_person
+FAILED tests/rules/test_perception_mint_crops.py::test_a_resolve_drops_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_a_merge_does_not_drop_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_the_rooms_42_second_expiry_does_not_drop_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_an_expired_ledger_row_drops_its_crops
+================================================================
+MUTATION: the resolve branch left without its drop
+  in perception/src/perception/people.py
+  at 2026-09-13T11:35:11Z
+================================================================
+>       assert _mints(tmp_path / "mints") == [], "the crops outlived the resolve"
+E       AssertionError: the crops outlived the resolve
+E       assert [PosixPath('/...ints/3aeff9')] == []
+E         
+E         Left contains one more item: PosixPath('/tmp/pytest-of-ryan/pytest-483/test_a_resolve_drops_the_crops0/mints/3aeff9')
+E         Use -v to get more diff
+>       assert crops.dropped_pids == ["450ed9"]
+E       AssertionError: assert [] == ['450ed9']
+E         
+E         Right contains one more item: '450ed9'
+E         Use -v to get more diff
+FAILED tests/rules/test_perception_mint_crops.py::test_a_resolve_drops_the_crops
+FAILED tests/rules/test_perception_mint_crops.py::test_a_merge_does_not_drop_the_crops
+================================================================
+MUTATION: enforce_bound turned into a no-op
+  in perception/src/perception/mint_crops.py
+  at 2026-09-13T11:35:12Z
+================================================================
+>       assert sorted(evicted) == sorted(names[:7]), "the ring did not evict oldest-first"
+E       AssertionError: the ring did not evict oldest-first
+E       assert [] == ['000000', '0...'000005', ...]
+E         
+E         Right contains 7 more items, first extra item: '000000'
+E         Use -v to get more diff
+>       assert len(survivors) == 4, [p.name for p in survivors]
+E       AssertionError: ['000000', '000001', '000002', '000003', '000004', '000005', ...]
+E       assert 10 == 4
+E        +  where 10 = len([PosixPath('/tmp/pytest-of-ryan/pytest-484/test_the_bound_holds_on_the_by0/mints/000000'), PosixPath('/tmp/pytest-of-r..._the_by0/mints/000004'), PosixPath('/tmp/pytest-of-ryan/pytest-484/test_the_bound_holds_on_the_by0/mints/000005'), ...])
+>       assert kept == ["000003", "000004", "000005"], kept
+E       AssertionError: ['000000', '000001', '000002', '000003', '000004', '000005']
+E       assert ['000000', '0...04', '000005'] == ['000003', '000004', '000005']
+E         
+E         At index 0 diff: '000000' != '000003'
+E         Left contains 3 more items, first extra item: '000003'
+E         Use -v to get more diff
+FAILED tests/rules/test_perception_mint_crops.py::test_the_bound_holds_on_the_count_and_the_oldest_is_what_goes
+FAILED tests/rules/test_perception_mint_crops.py::test_the_bound_holds_on_the_bytes
+FAILED tests/rules/test_perception_mint_crops.py::test_the_writer_holds_its_own_bound_over_real_mints
+
+================================================================
+RUN 5: the landed tree, all three mutations reverted
+  at 2026-09-13T11:36:40Z
+================================================================
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+20 passed, 2 warnings in 0.94s

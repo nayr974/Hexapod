@@ -109,6 +109,12 @@ CONSOLIDATE_MIN_COS = 0.6
 TTL_DAYS = 14
 TTL_S = TTL_DAYS * 86400.0
 
+#: Task 35 Part D: how many expired pids `take_expired` will hold for a caller
+#: that has not drained. `PersonsStage` drains on every tick, so on the
+#: deployed path this is never reached; it is here because an unbounded list
+#: fed by a 14-day sweep is a leak nobody would notice for a fortnight.
+EXPIRED_QUEUE_CAP = 1000
+
 #: rules 5, "Dwell" (`persons.py:67-71`, `294-300`): a gap `> 5.0 s` restarts
 #: the visit; `> 3600 s` clears `wake_fired`, "so a returning stranger
 #: re-greets next week". CARRY.
@@ -512,6 +518,20 @@ class AnonLedger:
         #: the store growing a `delete` (`persons_store`'s header).
         self.merged: dict[str, dict[str, Any]] = {}
         self.merges = 0
+        #: TASK 35 PART D: pids the 14-day sweep has dropped since the last
+        #: `take_expired`, and the count for the life of the process.
+        #:
+        #: The sweep used to delete a row and say nothing, which was fine while
+        #: nothing outside this module owned anything keyed on a pid. Part D
+        #: writes a crop under `<pid>/` on every mint and has to delete it when
+        #: the row goes, so the sweep has to be able to say which rows went.
+        #: A LIST AND NOT A CALLBACK: `consolidate` is called from inside
+        #: `assign_tick`, a callback would run a filesystem delete inside the
+        #: tick's hot path, and this module's boundary rule ("the only thing
+        #: that crosses is a 512-d vector and a little crop metadata") means it
+        #: must not learn what a crop is. `people.PersonsStage` drains it.
+        self._expired: list[str] = []
+        self.expirations = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -822,7 +842,25 @@ class AnonLedger:
         for pid, person in list(self.persons.items()):
             if now - person.last_seen > TTL_S:
                 del self.persons[pid]
+                self.expirations += 1
+                # Task 35 Part D: the pid whose row has just ceased to exist.
+                # Bounded like every other queue in this codebase -- a caller
+                # that never drains must not be able to grow this without
+                # limit, and the oldest pid is the one whose crop the archive's
+                # own ring has most likely already evicted.
+                self._expired.append(pid)
+                del self._expired[:-EXPIRED_QUEUE_CAP]
         return merges
+
+    def take_expired(self) -> list[str]:
+        """The pids the 14-day sweep dropped since the last call, once.
+
+        `people.PersonsStage._drop_expired_crops` is the only caller. Draining
+        rather than accumulating, for `PersonsStage.take_wakes`'s reason: the
+        hand-over is what makes "dropped once" once.
+        """
+        out, self._expired = self._expired, []
+        return out
 
     # ---- occupancy and wakes -------------------------------------------
 
@@ -916,6 +954,9 @@ class AnonLedger:
             "absorbs": self.absorbs,
             "bank_withheld": self.bank_withheld,
             "evidence_expired": self.evidence_expired,
+            # Task 35 Part D: rows the 14-day sweep dropped, which is also the
+            # number of crop directories it asked to have deleted.
+            "expirations": self.expirations,
         }
 
 
@@ -924,7 +965,8 @@ __all__ = [
     "ANON_HYSTERESIS_WINDOW_S", "ANON_THETA", "ANON_THETA_BRACKET",
     "ANON_THETA_PRE", "ANON_THETA_PRE_OFFSET", "ANON_WAKE_DWELL_S", "AnonLedger",
     "BRIGHTNESS_EDGES", "CONSOLIDATE_EVERY_S", "CONSOLIDATE_MIN_COS",
-    "CONSOLIDATE_MIN_PAIRS", "DWELL_CONTINUOUS_GAP_S", "K_PROTOTYPES",
+    "CONSOLIDATE_MIN_PAIRS", "DWELL_CONTINUOUS_GAP_S", "EXPIRED_QUEUE_CAP",
+    "K_PROTOTYPES",
     "MINT_FRAMES", "MINT_WINDOW_S", "Observation", "PROV_TTL_S", "Person",
     "Prototype", "Provisional", "ROLL_EDGES", "TTL_DAYS", "TTL_S",
     "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES", "bank_is_open",

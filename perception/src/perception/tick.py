@@ -770,6 +770,7 @@ def build_stages(
     faces_path: str | None = None,
     frame_path: str | None = None,
     persist: bool = True,
+    crops: bool = True,
 ) -> tuple[list[Stage], dict[str, Any], Callable[[], None], Callable[[float], None]]:
     """Part B's stages, in rules 10's phase order, with what they are built on.
 
@@ -814,7 +815,23 @@ def build_stages(
     # fallback -- passes None and the reason lands on the gallery's provenance.
     query = getattr(sink, "query", None)
     faces = FaceStage(query=query if callable(query) else None)
-    persons = PersonsStage(faces, clock=clock)
+    # TASK 35 PART D: THE MINT'S CROP, AND IT IS NOT A STAGE. `MintCrops` is
+    # handed to `PersonsStage` because that is the one object holding the
+    # frame, the track's box and the ledger's answer in the same tick; it adds
+    # nothing to the ring's stage table, which task 33 Part A's gate counts.
+    # ON BY DEFAULT (`mint_crops.ENABLE_ENV`), unlike the console thumbnail,
+    # and OFF for a replay for the reason `--replay` forces the log sink: a
+    # replay's crops would land in the live archive under pids minted from
+    # pixels that are minutes or days old, and results 35 is to show "the
+    # first one caught after the restart".
+    mint_crops = None
+    crops_record: dict[str, Any] = {"attached": False, "why": "crops=False"}
+    if crops:
+        from .mint_crops import MintCrops, enabled_from_env
+
+        mint_crops = MintCrops(enabled=enabled_from_env())
+        crops_record = {"attached": True, **mint_crops.describe()}
+    persons = PersonsStage(faces, clock=clock, crops=mint_crops)
     # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
     # the whole room model running and visible on a box with no store socket,
     # which is how the stage is measured without writing into a live brain.
@@ -902,6 +919,7 @@ def build_stages(
         "objects": object_record,
         "gist": gist_record,
         "snapshot": snapshot_record,
+        "mint_crops": crops_record,
     }
 
     def close_all() -> None:
@@ -912,6 +930,15 @@ def build_stages(
                 log.exception("perception: closing %s failed",
                               getattr(stage, "name", stage))
         faces.close()
+        if mint_crops is not None:
+            # The worker owns a queue of pending writes; a stop that did not
+            # drain it would lose the crop of the mint that happened in the
+            # last second of the run, which on a restart is the most
+            # interesting second there is.
+            try:
+                mint_crops.close()
+            except Exception:          # noqa: BLE001 -- a close never fails a stop
+                log.exception("perception: closing the mint crops failed")
 
     return stages, info, close_all, save
 
@@ -1152,7 +1179,7 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
     # this flag pair was built to prevent.
     stages, stages_info, close_stages, save_ledger = build_stages(
         sink, clock=clock.mono, wall=clock.wall, wakes=wake_sink,
-        faces_path=faces_path, frame_path=frame_path)
+        faces_path=faces_path, frame_path=frame_path, crops=False)
     room = next((s for s in stages if getattr(s, "name", "") == "room"), None)
     if room is None:
         log.error("perception replay: no room stage built; PERCEPTION_STAGES=%s. "

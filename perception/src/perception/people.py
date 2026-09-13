@@ -33,7 +33,9 @@ the store contract and `brain.turn.gates` measure freshness from.
 
 from __future__ import annotations
 
+import contextlib
 import logging
+import math
 import time
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
@@ -904,8 +906,15 @@ class PersonsStage:
                  tracker: TrackManager | None = None,
                  ledger: AnonLedger | None = None,
                  people: PeopleModel | None = None,
+                 crops: Any = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
         self.faces = faces
+        #: TASK 35 PART D: the mint's crop writer (`mint_crops.MintCrops`), or
+        #: None. This object is where it belongs because this is the only one
+        #: that holds the frame, the track's box and the ledger's answer in the
+        #: same tick. `build_stages` supplies it on the deployed path; a test,
+        #: a replay and every existing caller pass nothing and write no files.
+        self.crops = crops
         self.tracker = tracker or TrackManager(motion=NoCameraMotion())
         # `now=clock()` SEEDS THE CONSOLIDATE TIMER. `AnonLedger` defaults it to
         # 0.0 and `now` is `time.monotonic()` -- the box's uptime -- so an
@@ -972,7 +981,18 @@ class PersonsStage:
                 # embedding came from and carried on the track beside it.
                 quality=track.quality,
             ))
+        # TASK 35 PART D: WHAT A MINT IS, FROM OUT HERE. `_mint` is the only
+        # thing inside `assign_tick` that adds a key to `ledger.persons` (a
+        # merge retires one, the 14-day sweep removes one), so the keys that
+        # appear across this one call ARE this tick's mints. The ledger is not
+        # asked to announce them: rules 5's principle is that "the only thing
+        # that crosses this module's boundary is a 512-d vector and a little
+        # crop metadata", and a pixel buffer is neither.
+        before_mint = set(self.ledger.persons) if self.crops is not None else ()
         tokens = self.ledger.assign_tick(observations, now)
+        if self.crops is not None:
+            self._write_mint_crops(before_mint, tokens, frame)
+            self._drop_expired_crops()
         for track_id, token in tokens.items():
             track = self.tracker.tracks.get(track_id)
             if track is not None:
@@ -1009,6 +1029,98 @@ class PersonsStage:
         if self.people.wakes:
             self.pending_wakes.extend(self.people.wakes)
             self.people.wakes = []
+
+    def _write_mint_crops(self, before: Any, tokens: dict[str, str],
+                          frame: Any) -> None:
+        """TASK 35 PART D: on every mint, the crop and the frame.
+
+        THE FAULT, IN ONE SENTENCE FROM THE BRIEF: "perception keeps no frames,
+        so the eleven phantoms are bearings in a table and the cause -- art on
+        the wall, a detector habit, a reflection -- is a reading, not a fact."
+        Ryan was asked and answered twice, differently, within a minute, and
+        neither answer could be checked against anything. This writes the thing
+        that could have been checked.
+
+        The box is the TRACK's, not the ledger's: the ledger has no idea where
+        in the frame the face was (it holds a 512-d vector and nothing else,
+        rules 5), and this object is holding both. One crop per pid per mint,
+        even when two tracks were handed the same fresh pid in the same tick --
+        which is one face the tracker had forked, and one picture of it.
+        """
+        new_pids = [pid for pid in self.ledger.persons if pid not in before]
+        if not new_pids:
+            return
+        # The DECODED frame's width, which is the space `Detection.bbox` and
+        # `room.bearing_rad` are both in (`faces_feed.py`). Read off the row
+        # the detector wrote rather than assumed, so a camera that is not
+        # 1920x1080 gets its own bearing and not this box's.
+        wh = getattr(getattr(self.faces, "last", None), "frame_wh", None)
+        frame_w = float(wh[0]) if wh else None
+        fresh = set(new_pids)
+        done: set[str] = set()
+        for track_id, token in tokens.items():
+            if token not in fresh or token in done:
+                continue
+            track = self.tracker.tracks.get(track_id)
+            if track is None:  # pragma: no cover - the token came from a track
+                continue
+            done.add(token)
+            self.crops.capture(token, frame, track.bbox,
+                               meta=self._mint_meta(track, frame_w))
+        # A pid minted with no track to point at it cannot happen through
+        # `assign_tick` (every observation carries a track's key), so there is
+        # nothing to count here; `MintCrops` counts every refusal it makes.
+
+    @staticmethod
+    def _mint_meta(track: Track, frame_w: float | None = None) -> dict[str, Any]:
+        """What `mint.json` says beside the two images.
+
+        Everything here is what someone comparing a picture to a table would
+        otherwise have to join by hand, plus the three numbers a HUMAN reading
+        several of these side by side would look at first: the detector's
+        confidence, the yaw ratio (rules 3 -- a face on a wall never turns its
+        head, so its yaw ratio never moves across mints) and the tile
+        sharpness. Perception itself cannot tell a picture from a person
+        standing still and does not pretend to; that is Phase 5's gaze frame,
+        and task 35's "Out of scope" says so. `track_id` is here and nowhere
+        near `entities`: Part C removed `tr:<track_id>` rows because "nothing
+        may be keyed on a track id", and this is a sidecar for a human lining
+        the crop up against `faces.json` and the replay report, not a key.
+        """
+        from .room import bearing_rad
+
+        x1, _y1, x2, _y2 = track.bbox
+        bearing = None
+        with contextlib.suppress(Exception):
+            centre = (x1 + x2) / 2.0
+            bearing = round(math.degrees(
+                bearing_rad(centre) if frame_w is None
+                else bearing_rad(centre, frame_w)), 2)
+        yaw = track.yaw_ratio
+        return {
+            "track_id": track.track_id,
+            "bearing_deg": bearing,
+            "score": round(float(track.score), 4),
+            "yaw_ratio": None if yaw != yaw or yaw == float("inf") else round(yaw, 4),
+            "eye_roll_deg": round(float(track.eye_roll_deg), 2),
+            "quality": None if track.quality is None else round(float(track.quality), 2),
+            "attentive": bool(track.attentive),
+            "status": track.status,
+            "label": track.label,
+            "sightings": int(track.sightings),
+            "detections_in_window": len(track.seen_at),
+        }
+
+    def _drop_expired_crops(self) -> None:
+        """The 14-day sweep took the row; take the pictures with it.
+
+        `AnonLedger.consolidate` runs inside `assign_tick` on its 60 s pass and
+        drops a person unseen `TTL_DAYS` (rules 5). `take_expired` is how it
+        says which, and this is the only caller. **Not** the room model's 42 s
+        presence expiry -- see `mint_crops.MintCrops.drop`.
+        """
+        for pid in self.ledger.take_expired():
+            self.crops.drop(pid, "expired")
 
     def _merge_resolved_pids(self, now: float) -> None:
         """TASK 35 PART C.1: when a pid resolves to a labelled person, its
@@ -1048,9 +1160,35 @@ class PersonsStage:
             if track.status != STATUS_KNOWN or not track.label or not track.pid:
                 continue
             canonical = gallery.pid_for(track.label)
-            if not canonical or canonical == track.pid:
+            if not canonical:
+                continue
+            if canonical == track.pid:
+                # TASK 35 PART D: THIS IS THE RESOLVE, AND IT IS THE ONLY ONE.
+                # The store's `face_person_id` on a row that carries a NAME
+                # says this pid is that person's bank, and perception cannot
+                # write that pair (it writes `face_person_id` only on
+                # `anon:<pid>`, `persons_store.py:497`, and a label only on
+                # `id:<name>`, `room.py:833`). So an enrolment -- a person's
+                # decision -- has resolved this pid to a person, and the crop
+                # has nothing left to show: we know who it was, and a face
+                # photograph of a named member of the household does not sit in
+                # an archive for no reason. The MERGE below is a different
+                # event and deliberately drops nothing; see `MintCrops.drop`.
+                if self.crops is not None:
+                    self.crops.drop(track.pid, "resolved")
                 continue
             record = self.ledger.merge_into(canonical, track.pid, now)
+            if self.crops is not None:
+                # The retired pid keeps its pictures. A merge runs on the
+                # gallery's vote (`MATCH_THRESHOLD` 0.4 on a top-3 mean), and
+                # Part C found two pids that had "resolved to Ryan" clearing
+                # nothing at the absorb bar -- best 0.499 and 0.468, named in
+                # that commit as borderline ghost-matches. If this dropped the
+                # crops, a ghost-match would delete the only picture of the
+                # thing it was wrong about, which is the one case Part D exists
+                # for. `AnonLedger.merged[pid]` still names the pid, and the
+                # pid still names the directory.
+                self.crops.note_merge_kept()
             track.pid = canonical
             if record is not None:
                 self.merges.append(record)
@@ -1120,6 +1258,13 @@ class PersonsStage:
                 "identity_from": "embeddings",
                 "sightings_not_admitted": self.people.not_admitted,
             },
+            # Task 35 Part D: where the mint's crop went, what the bound is and
+            # what happens at it. On the tick report so a reader who wants the
+            # picture of a phantom is told the path and the ring before they go
+            # looking for a directory the ring has already evicted.
+            "mint_crops": (self.crops.describe() if self.crops is not None
+                           else {"enabled": False,
+                                 "why": "no MintCrops was passed to this stage"}),
             "re_derived": {
                 "persistence": persistence.derivation_record(),
                 "tracker": track_mod.derivation_record(),

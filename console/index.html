@@ -113,6 +113,13 @@ input[type=number]{width:8rem} input[type=text],input[type=password]{width:14rem
    keeps whatever it does serve inside the card on a narrow window. */
 .shot img{max-width:100%;width:640px;border:1px solid var(--line);border-radius:7px;display:block}
 .shot p{margin:.2rem 0}
+/* Task 35 Part D: the two pictures of one mint, side by side. The face keeps
+   its own size -- an interpolated 320px version of a 60px face shows less
+   than the 60px one does, which is the same argument mint_crops.py makes
+   about not upscaling. */
+.shot figure{margin:.3rem .6rem .3rem 0;display:inline-block;vertical-align:top}
+.shot figure img{width:auto;max-width:min(100%,480px)}
+.shot figcaption{margin-top:.2rem}
 /* A bearing is an angle across the lens, not a position: the room model's
    frame is the head camera (rules 9). +-60 deg spans the bar. */
 .bearing{position:relative;min-width:7rem;height:1.05rem;border-radius:4px;
@@ -1128,7 +1135,47 @@ VIEWS.push({ id: "room", label: "Room", render(root) {
   let timer = null, url = null;
 
   const shot = el("div", { class: "shot" });
+  // The blob: URLs this view has minted for mint crops, revoked when the page
+  // is rebuilt and when the view is torn down. Same rule as the thumbnail
+  // above: an <img> cannot carry an Authorization header, so the JPEG comes
+  // back through fetch with the bearer and the token never reaches the DOM.
+  let cropUrls = [];
+  const dropCrops = () => { cropUrls.forEach(u => URL.revokeObjectURL(u)); cropUrls = []; };
+
+  const cropCard = pid => {
+    const box = el("div", null,
+      el("h3", null, "what the camera saw when this pid was minted"),
+      el("p", { class: "note" },
+        "Written on the mint and dropped when the pid resolves to a person or " +
+        "its ledger row expires (task 35 Part D). The archive is bounded: the " +
+        "oldest mints are evicted first, so an old pid may have no picture."));
+    const row = el("div", { class: "shot" });
+    box.appendChild(row);
+    ["face", "frame"].forEach(async which => {
+      let got;
+      try { got = await apiBlob("/api/perception/mint-crop" + qs({ pid, which })); }
+      catch (e) {
+        row.appendChild(el("p", { class: "dim" },
+          which + ": " + (e.status || "") + " " + (e.message || e) +
+          (e.detail && e.detail.why ? " — " + e.detail.why : "")));
+        return;
+      }
+      const url = URL.createObjectURL(got.blob);
+      cropUrls.push(url);
+      const at = got.headers.get("X-Crop-Minted-At");
+      row.appendChild(el("figure", null,
+        el("img", { src: url, alt: "the " + which + " of the mint of " + pid }),
+        el("figcaption", { class: "dim2 mono" },
+          which + " " + (got.headers.get("X-Crop-Size") || "") +
+          (at ? ", " + clock(Number(at) * 1000) : "") +
+          (got.headers.get("X-Crop-Bearing-Deg")
+            ? ", " + got.headers.get("X-Crop-Bearing-Deg") + "°" : ""))));
+    });
+    return box;
+  };
+
   const showPerson = async key => {
+    dropCrops();
     page.textContent = ""; page.appendChild(el("h2", null, "Person"));
     page.classList.remove("hidden");
     page.scrollIntoView({ block: "nearest" });
@@ -1152,6 +1199,13 @@ VIEWS.push({ id: "room", label: "Room", render(root) {
         [el("a", { href: "#", onclick: e => { e.preventDefault(); showPerson(a.key); } },
           a.key), " (matched on " + a.matched_on + ") "]),
        "— enrolment rekeys a person and does not delete the old row."]));
+    // TASK 35 PART D: THE PICTURE OF WHAT WAS MINTED, for an anonymous row.
+    // Eleven phantoms were minted in an empty room on 2026-09-13 and all they
+    // left was a bearing; perception now writes the face crop and the reduced
+    // frame on every mint, and this is where a person looks at them. Only for
+    // a row with no name: a named person's crops are dropped by the tick, and
+    // the route refuses them anyway (403).
+    if (r.pid && !r.name) page.appendChild(cropCard(r.pid));
     page.appendChild(el("h3", null, "the bank — " + r.bank.banked + " of " +
       r.bank.slots + " slots, " + r.bank.free + " free"));
     page.appendChild(el("p", { class: "note" }, r.bank.note));
@@ -1283,7 +1337,7 @@ VIEWS.push({ id: "room", label: "Room", render(root) {
 
   load(); loadShot();
   timer = setInterval(() => { load(); loadShot(); }, 5000);
-  return { stop() { clearInterval(timer); if (url) URL.revokeObjectURL(url); } };
+  return { stop() { clearInterval(timer); if (url) URL.revokeObjectURL(url); dropCrops(); } };
 }});
 
 VIEWS.push({ id: "faults", label: "Faults", render(root) {
@@ -1351,7 +1405,7 @@ VIEWS.push({ id: "faults", label: "Faults", render(root) {
 VIEWS.push({ id: "notyet", label: "Not yet", render(root) {
   const items = [
     ["Face galleries", ["GET /api/perception/gallery?person="],
-     "Still 503, and not for want of a view: no face crop is stored anywhere. face_prototypes.embedding is a 2048-byte vector and the aligned tile lives for one tick, so a gallery means deciding to persist face images of the people in this house \u2014 a Phase 7 decision. The Room view's person page shows the bank's shape instead (task 33 Part C)."],
+     "Still 503, and not for want of a view: no crop of a NAMED person is stored anywhere. face_prototypes.embedding is a 2048-byte vector and the aligned tile lives for one tick, so a gallery means deciding to persist face images of the people in this house \u2014 a Phase 7 decision. Task 35 Part D writes a crop on every ANONYMOUS mint and deletes it the moment an enrolment names that pid, which is the opposite of an enrolled gallery; it is on the Room view's person page, beside the bank's shape (task 33 Part C)."],
     ["Enrollment from the console", ["POST /api/perception/enroll"],
      "Still 503. Task 33 Part C is read-only, the brain cannot call perception (the store socket runs the other way), and enrolled_by='console' is Phase 7. The path that works is the conversation's, enrolled_by='conversation' (task 32 Part B)."],
     ["Voice clone management", ["POST /api/voice/clone", "PUT /api/voice/settings", "PUT /api/knobs/tts.voice"],

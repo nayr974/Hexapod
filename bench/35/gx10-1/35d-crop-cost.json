@@ -1,0 +1,44 @@
+{
+  "at": "2026-09-13T11:36:25Z",
+  "frame": {
+    "path": "/home/ryan/bench-archive/31/34-c3-one-person/frames/000557-j125000.jpg",
+    "wh": [
+      1920,
+      1080
+    ],
+    "jpeg_bytes_on_disk": 242563
+  },
+  "bbox_xyxy": [
+    787.82,
+    415.38,
+    952.69,
+    657.0799999999999
+  ],
+  "cv2": "5.0.0",
+  "numpy": "2.5.2",
+  "n": 200,
+  "tick_capture_ms": {
+    "p50": 0.336,
+    "p95": 0.4001,
+    "max": 7.7424,
+    "budget_ms": 1.0,
+    "note": "two array copies and a put; the encode and the write are the worker's. Each iteration here keeps its arrays (the queue is never drained), so every allocation is a fresh page and this OVERSTATES the deployed cost."
+  },
+  "worker_ms": {
+    "face_encode_p50": 0.4887,
+    "frame_encode_p50": 0.4542,
+    "end_to_end_one_mint": 6.8057
+  },
+  "bytes_per_mint": {
+    "face.jpg": 13890,
+    "frame.jpg": 58113,
+    "mint.json": 251,
+    "total": 72254
+  },
+  "bound": {
+    "max_mints": 256,
+    "max_total_bytes": 64000000,
+    "worst_case_at_the_count_bound": 18497024,
+    "at_the_bound": "the oldest mint directory is deleted, oldest first, until both bounds hold (a ring)"
+  }
+}

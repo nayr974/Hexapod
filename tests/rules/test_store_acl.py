@@ -152,9 +152,19 @@ def test_the_enrolment_kind_is_exactly_the_merge_on_a_person():
     assert ENROLMENT.append_tables == frozenset()
     rule = ENROLMENT.set_rules["entities"]
     assert rule.kinds == frozenset({"person"})
-    assert rule.columns == frozenset({"kind", "label", "enrolled_by", "merged_into"})
+    # TASK 35 PART C.2 ADDED A THIRD COLUMN AND THIS ASSERTION WAS LEFT BEHIND:
+    # `retired_reason` (migration 0015) is why a row was retired when there is
+    # no survivor to point `merged_into` at -- an anonymous bank whose pid never
+    # resolved to anybody. Held to `merged_into`'s rule and for `merged_into`'s
+    # reason: perception re-writes the retired `anon:<pid>` row on every tick
+    # that pid is in frame, and a column it cannot name is a column it cannot
+    # clear. Found red by task 35 Part D's run of this file (`afd4700` did not
+    # run it), fixed here rather than left red.
+    assert rule.columns == frozenset({"kind", "label", "enrolled_by", "merged_into",
+                                      "retired_reason"})
     assert rule.allowed_columns("person") == frozenset(
-        {"kind", "label", "enrolled_by", "merged_into", "face_person_id"})
+        {"kind", "label", "enrolled_by", "merged_into", "retired_reason",
+         "face_person_id"})
     ENROLMENT.check(
         "set",
         {"table": "entities", "key": "id:ryan",
