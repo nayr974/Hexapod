@@ -3,12 +3,269 @@
 `gx10-1`, 2026-09-13. Brief: `docs/tasks/35-arrival-floors-and-the-table.md`.
 Raw under `bench/35/gx10-1/`.
 
-> **Parts A, B and C's sections are owed by the sessions that landed them**
-> (`beb80fd`, `e830554`, `afd4700`); their handoff commits carry the findings
-> and the numbers in the meantime. This file was created by Part D's session
-> because CLAUDE.md's rule is that a result living only in a commit is not a
-> record, and Part D's numbers had nowhere else to go. Nothing below is Part A,
-> B or C's account of itself.
+> **Parts A, B and C's sections below are written by the orchestrator from the
+> landing commits (`beb80fd`, `e830554`, `afd4700`), from the code as it stands
+> at `81cf96d`, and from the bench artefacts -- not by the sessions that did the
+> work.** Where a number could be re-read on the box it was re-read and carries
+> the query; where it could not, the commit it comes from is named. The rule
+> being satisfied is CLAUDE.md's: a result that lives only in a commit is not a
+> record. Part D's section was written by the session that landed it.
+
+---
+
+## Part A: the arrival wake suppresses itself
+
+**The fault.** `people.py:249` stamped `identity_last_seen[label] = now` for
+every known track in the sighting loop; `:258` then ran the enter pass; `:369`
+read that same stamp and returned because `(now - last) == 0` is less than
+`REGREET_AFTER_SECONDS` 300 (`:93`). **No absence of any length could satisfy
+it.** Ryan returned at 07:36:59.109Z on 2026-09-13 after twenty-four minutes
+out of view, past `IDENTITY_LINGER_S` 600; `person.identity_resolved` and
+`person.enter` fired for `id:Ryan` in the same millisecond and no wake
+followed. The function's own docstring said it could never have fired on
+slice 1 because the gallery was empty -- which is what turned this into an
+hour's find instead of a week's, and is why CLAUDE.md now carries "a rule that
+cannot be exercised yet is recorded as untested, not as implemented".
+
+### A.1 The ordering, and the brief's premise for choosing was wrong
+
+The third ordering was taken: **the pre-tick value is passed in**. The stamp
+stays in the sighting loop; `tick()` records, per label sighted this tick, what
+the map held *before* the stamp (`setdefault`, so the first reading wins when
+two tracks carry one label) and hands that to the enter pass. The parameter is
+optional, so a direct unit call reads the map as before.
+
+The brief asked which ordering was right given "what else reads that map inside
+a tick", naming `identity_states` at `people.py:388`. **That premise is wrong
+and the landing session said so rather than quietly relying on it**: `:388` and
+`room.py:791` both read the map in the *publish* stage, after `tick()` has
+returned. Nothing reads it between the sighting loop and the end of `tick()`,
+so all three orderings are observationally equivalent today. The third was
+chosen anyway, for a reason that is about the next reader rather than this one:
+it makes "the map is current the instant sightings are processed" structural
+rather than dependent on the order of two loops, and it states "before this
+tick" in a signature instead of implying it by loop position.
+
+### A.2 Seen to fail first
+
+Against the unfixed file, 5 of 6 new tests fail, including
+`assert [] == ['arrival:Ryan']`, and the seeded-gallery replay fails with
+"expected exactly one arrival:Ryan at the re-entry, got []". The sixth passes
+either way **by design** -- it is the guard that the track really reaches
+`known` -- and is named as a guard rather than counted as a pass.
+
+### A.3 The seeded-gallery replay, and what the seeding is for
+
+A replay's gallery is empty by design (`queried: false`, no store socket), so
+the fixture replays `34-c3-enter-dwell-leave` twice against one continuous
+model: pass 0 replays it with the deployed empty gallery and **harvests the
+anonymous ledger's bank**, which is then served as one labelled `entities` row
+plus its `face_prototypes` rows through the exact two-query shape
+`load_gallery` reads. Nothing comes from the live store.
+
+    682 of 999 frames re-hashed against the manifest, ALL MATCH
+    pass 1  names ['Ryan'], wakes ['unknown:c42fe8:dwell']   <- no arrival
+    900 s empty, person.leave for id:Ryan
+    pass 2  arrival:Ryan at 1026.876, away_s 999.375, key id:Ryan
+
+An interpretation recorded as an interpretation: the recording holds a single
+124.9 s entry, so a re-entry and 300 s of absence cannot fit inside it; the two
+passes and the 900 s gap are the fixture's construction, not the recording's
+content. `identity_last_seen["Ryan"]` is seeded to t0 -- the live state at
+07:17Z, the robot having just seen him.
+
+**"682 frames" is 682 *fresh* frames across 999 manifest rows**; 317 were
+unchanged, 0 dark, 0 error. Corrected from the first report of it.
+
+### A.4 Two findings outside Part A, recorded and not acted on
+
+* **pids are not reproducible across replays.** `persons.py:485` mints with
+  `secrets.token_hex(3)`, so the same frames gave `4f0a43`, `c9ce67` and
+  `2f6f43` on three runs. Behaviour is deterministic; pid *strings* are not.
+  **Part E's gate must never assert a pid literal.**
+* the deployed baseline reproduces R3's failure at i=157, t=19.626 s, published
+  `n_present` 1 against a roster of 2 -- which is Part B.3's.
+
+6 new tests; 179 passed with the neighbouring perception suites. Landed at
+`beb80fd`.
+
+---
+
+## Part B: the three floors, one number
+
+### B.1 One constant, named once -- and the brief was wrong about what it stops
+
+`persons.MINT_FRAMES` 8 within `MINT_WINDOW_S` 5.0 is the one constant, kept
+where the evidence is gathered. `people.PERSON_ENTER_STABLE_S` 3.0 is
+**deleted** rather than re-timed, and deliberately **not aliased**: an alias is
+a second name to keep true. The two floors are joined by `track.pid_minted`,
+set in the one object that holds both tracker and ledger, because the pid
+string alone cannot say which side of the mint it is on -- rules 5 makes the
+provisional id *become* the pid.
+
+Measured on Ryan's own recording: the old floor gave **one human two entity
+rows** and two enter/leave pairs on `34-c3-enter-dwell-leave`; the aligned
+floor gives one of each.
+
+**And the brief was wrong about what this stops, which the landing session said
+rather than letting the number look like the fix.** The eleven phantoms of the
+night of the 13th were *minted*, so each was seen at least eight times inside
+five seconds -- one head glance at 8 Hz is eight frames. **Aligning admission
+does not stop the eleven.** It stops a different phantom: a track the embedder
+never once looked at, which used to enter on a 3 s timer with no pid at all.
+What stops the eleven is B.2. The brief's own synthetic test (one detection
+every two minutes) passes on B.1 *for the wrong reason* -- 120 s between
+detections is far longer than the 10 s evidence TTL -- so a test was added for
+the case the eleven actually were.
+
+### B.2 Banking moves from mint to dwell, and the second list that had to exist
+
+`bank_is_open` is `attentive AND dwell >= ANON_WAKE_DWELL_S 20 s`, in front of
+absorb in the match branch; `_mint` no longer absorbs at all. The absorb rule
+(cos 0.6, K 12 by bucket) is untouched.
+
+A design decision taken and stated rather than buried: **a minted pid with an
+empty bank scores `best_cos` 0.0, so the same face re-clusters and re-mints
+every second** -- a mint storm worse than the phantoms. So a `Person` now
+carries two lists: the **bank** (persisted, matched by the gallery) and
+**evidence** (the mint cluster, in memory, dropped 10 s after the visit ends).
+A glance-phantom therefore ends with no bank and no evidence and is
+unmatchable for ever, which closes the ghost-match harm on the in-memory side
+too. The cost, stated rather than discovered: a real visitor who leaves for
+more than 10 s before reaching 20 s of dwell re-mints.
+
+### B.3 R3 is not two counts disagreeing -- it is one fact published at two precisions
+
+At tick 157 an entity's true age was 4.0000-and-a-bit seconds, so `in_view` on
+the raw float said gone and `unknowns` published 1, while the row published
+`round(age, 3) = 4.0` and any consumer re-deriving membership from it got 2.
+The count and the roster were **five independent walks of `entities`**, each
+asking `in_view(now)` again, with the rounding *behind* the decision instead of
+in front of it. Now `age_s()` rounds before the rule, `in_view` is measured on
+the rounded value, `occupancy()` walks `entities` once, and `room.payload`
+stamps each row's `in_view` from that set. R3's arithmetic is byte-for-byte
+what failed -- not weakened -- with a second clause added.
+
+Also corrected: tick 157 is **not** "a second face appearing" as the brief
+says. The frame count is 1; the second roster row is the *older* entity ageing
+out through the grace.
+
+### B.4 And R2 had been asserting nothing
+
+`RunObserver` read `present_duration_s`; `room.py` publishes `present_s`. Every
+row was `None`, so `delays` was empty, so `early` was empty, so R2 printed
+"delay from first sighting [] s, all >= 3.0 s" and **passed** on both
+sequences -- in results 34, and again in Part A's baseline, where it was
+reported as a pass. R4's "longest dwell" `max` had the same dead key. Both
+fixed. **Results 34's R2 line is withdrawn.** This is the second instance of
+the family (task 34's `pcm_bytes` against `pcm_seconds` was the first) and is
+why CLAUDE.md now carries "a check is seen to fail before it is trusted".
+
+### B.5 A behaviour change flagged before the restart rather than found after
+
+`n_present` now reads 0 for roughly the first second of a new face, and a
+person the yaw gate never lets the embedder see is never counted present at
+all -- so `gates.py:481`'s `solo` stays true for that first second. Asserted
+explicitly rather than left to be met. **Part C then reversed the second half
+of this**, for a reason recorded in C.2.
+
+12 new tests; 809 passed, 10 skipped across 25 perception-adjacent files.
+Landed at `e830554`.
+
+---
+
+## Part C: one bank per person, kept
+
+### C.1 Presence and identity are two facts with two sources
+
+`MINT_FRAMES` 8 within `MINT_WINDOW_S` 5.0 is now asked of **detections** for
+presence (`Track.detections_in`, "consistent" meaning rules 4's association put
+them on one track) and of **embeddings** for identity (the ledger, unchanged).
+The detection floor is strictly the weaker of the two -- every embedded
+observation is a detection -- which is what makes it safe as the presence
+floor, and that is asserted rather than assumed.
+
+Part B's defending sentence is quoted in the new docstring and **marked
+wrong**: "Nothing about a face the embedder has never once been able to look at
+is evidence that a human is in the room." It is wrong about a person in profile
+-- detected, past rules 4's `MAX_YAW_RATIO` 0.7, never embedded -- and
+`gates.py:476-478` turns that into silence toward someone standing in front of
+the robot, which is the failure the gate exists to prevent. The phantom
+residual and the 0.875 s first-window gap are accepted on the side the gate
+already chose, and both are in the docstring rather than left to be
+rediscovered.
+
+### C.2 The finding that matters most: Part A reached one entry in forty
+
+`arrival:<name>` only ever fired from `_maybe_enter`, i.e. for a row **born**
+`id:<name>`. On this box, of 380 `person.enter` rows at the time of the
+landing: 337 `anon:<pid>`, 34 `tr:<id>`, **nine** `id:<name>`. The deployed
+pipeline mints a pid about a second in and names the track at two seconds, so
+the row is born anonymous and **migrates**, and `_maybe_enter` never runs
+again. Part A's ordering fix was necessary and nowhere near sufficient.
+
+Re-read at 20:46Z on 2026-09-13, `SELECT CASE WHEN key LIKE 'anon:%' ... END,
+COUNT(*) FROM ledger WHERE source='perception' AND event='person.enter' GROUP
+BY 1` -> **anon: 360, tr: 41, id: 11**. Same shape, same conclusion.
+
+`_rekeyed` now re-asks the two identity-shaped questions where the **key**
+changes -- `person.reappear` for a same-key re-enter inside 600 s, else the
+arrival check -- and `person.enter` is not re-emitted. **This is what produced
+the first `arrival:Ryan` in the store's life** (see "the restart window"
+below): the row was born `anon:450ed9` and migrated, so Part A alone would have
+missed it.
+
+`tr:<track_id>` rows are no longer written to `entities`: section 5 says
+nothing may be keyed on a track id, such a row can never be matched, merged,
+named or retired, and `entities` has no delete. The old 3.0 s floor had already
+left 34 of them (41 by the re-read above). The person still appears in
+`state.room_now`, which is what `gates.py` reads.
+
+### C.3 One bank per person, kept
+
+A known track whose pid is not the canonical one merges into it every tick,
+absorb at cos 0.6 and K 12 by bucket unchanged, the pid retired into the
+ledger's merged map -- which `persons_store` publishes and `load` refuses to
+rebuild, so it survives two restarts. That is "nothing keeps a merge merged"
+closed **without giving the store a delete**. Perception may not write
+`entities.merged_into` (deliberately outside its ACL), so the tombstone is the
+repair's enrolment-kind write.
+
+### C.4 Four things the brief got wrong, all found by building it
+
+* **"no prototype of Ryan's is deleted" and "K 12 by bucket" cannot both hold
+  literally.** A full bank absorbing into a full bank evicts the most
+  redundant, and three of Ryan's twelve are displaced. The repair deletes zero
+  rows belonging to any pid that resolved to him, and writes the displaced
+  vectors out base64 in full so they are recoverable without the archive.
+* **it is not two pids but four** at the time of the landing: `450ed9`,
+  `7e02e9`, `bc079e`, `d7c99f` all resolved to Ryan; `bc079e` and `d7c99f`
+  clear nothing at cos 0.6 (best 0.499 and 0.468) and are borderline
+  ghost-matches, retired contributing nothing. By the window it was
+  **fourteen** -- see the window section, where the counting rule itself turned
+  out to be too narrow.
+* **the table moved**: 16 banks / 102 prototypes / 352 anonymous rows at
+  07:52Z read 17 / 107 / 398 at 11:07Z and 19 / 112 / 430 at 20:49Z.
+* **`retired_reason` did not exist**; migration 0015 adds it, `ENROLMENT` only.
+
+### C.5 The re-mint mechanism makes most absorption impossible by construction
+
+A pid re-mints because `best_cos < ANON_THETA 0.48`, while the absorb bar is
+0.6 **on the same quantity** -- so 8 of 12 are refused. That is the rule
+working, not failing, and the asymmetry is a standing item rather than a bug.
+
+30 new tests, **all seen to fail first**: against HEAD, 21 failed and 3 errored,
+including `assert 0 == 1` on the person-in-profile test. The 6 that pass either
+way are named as guards rather than counted. 715 passed, 7 skipped across the
+17 affected files. Landed at `afd4700`.
+
+**One thing that count did not cover, found by Part D:**
+`tests/rules/test_store_acl.py` was **red** at `afd4700` -- Part C added
+`retired_reason` to `acl.ENROLMENT` and left two assertions on the old column
+set. Confirmed by checkout rather than by report (`git checkout afd4700 &&
+pytest tests/rules/test_store_acl.py` -> `FAILED
+test_the_enrolment_kind_is_exactly_the_merge_on_a_person`), fixed in Part D.
+The "17 affected files" did not include it.
 
 ---
 
@@ -255,3 +512,163 @@ one synthetic mint written to `~/bench-archive/perception/mints/5m0k30/`
 * The live console cannot serve this route yet: the brain process (PID 3559007)
   predates it. Task 34's rule stands — a route committed and not restarted is
   not live.
+
+---
+
+## The restart window, 2026-09-13
+
+Announced to the planning session and authorised by it on Ryan's standing word;
+Ryan was in the room for the whole of it and had been told the robot would be
+blind to presence. The session was quiet: last run `rb94998037421` FINAL at
+19:05:46.542Z, last turn 19:05:46.535Z. Tree at `81cf96d`, `git status
+--porcelain` 0 entries at the stop. **Blind for 2 min 46.6 s.**
+
+    20:49:31.155Z  window open, tree 81cf96d clean
+    20:49:31.392Z  systemctl --user stop perception   (was PID 3604795)
+    20:51:20.312Z  archive re-taken, VACUUM INTO
+                   ~/bench-archive/35/hexapod-pre-repair-20260913T2055Z.db
+                   sha256 2102e112d649b1f872ca65ecd9786787a58a6a95a16c88895bc52777b8ce9a63
+                   58,040,320 bytes
+    20:51:25.879Z  repair --apply (the script re-computes the sha itself)
+    20:51:26.006Z  repair done, 127 ms
+    20:51:36.397Z  replay 1: 34-c3-one-person,        370 frames re-hashed, all match
+    20:52:00.257Z  replay 2: 34-c3-enter-dwell-leave, 682 frames re-hashed, all match
+    20:52:17.960Z  systemctl --user start perception  -> PID 32937
+    20:52:19.888Z  tick_started
+    20:56:20.020Z  the fourth tick_summary; one minute of rows read
+
+An earlier archive was taken at 20:49:38.381Z (sha256
+`6645abbc22c8b47014e115942142430b907b17dd8290485ebd0cc6478bbc3c69`) and kept;
+the second was taken because the repair script was edited between the two, and
+"the archive precedes every write" is about the write, not about the window.
+
+### W.1 The dry run against the live table caught the repair breaking the brief's hardest rule
+
+`resolved_pids` asked only `person.identity_resolved`. `anon:f1d0c1` holds 6
+prototypes and has **no** such row, so the first plan classed it a phantom and
+**would have deleted it**. But the ledger holds
+
+    {"event": "person.leave", "key": "id:Ryan", "identity": "Ryan",
+     "pid": "f1d0c1"}   at 2026-09-13T20:29:59.708Z
+
+Part C's own `_rekeyed` path changes the pid under a row that is **already**
+`id:<name>`, and a re-mint under a known row emits no fresh
+`identity_resolved` — the name never "resolved" again because it was never
+lost. So the repair's notion of *resolved* was narrower than the brief's by
+exactly the mechanism Part C had introduced three hours earlier.
+
+Widened to any perception row carrying both a pid and a labelled identity:
+
+    SELECT DISTINCT json_extract(json,'$.pid'), json_extract(json,'$.identity')
+      FROM ledger WHERE source='perception'
+       AND json_extract(json,'$.pid') IS NOT NULL
+       AND json_extract(json,'$.identity') IS NOT NULL
+       AND json_extract(json,'$.identity') <> ''
+
+resolved pids 5 → **14**; `f1d0c1` moved from *clear* to *merge*; phantom banks
+15 → 14; phantom prototypes 74 → **68**. `tests/rules/test_task35_repair.py`
+10 passed after the edit. The change is in `bench/35/gx10-1/repair_one_bank.py`
+with the reason in the docstring.
+
+### W.2 What the repair did, each count with the query the script printed
+
+| | before | after |
+|---|---|---|
+| `SELECT count(DISTINCT person_key) FROM face_prototypes` | 19 | **5** |
+| `SELECT count(*) FROM face_prototypes` | 112 | **44** |
+| `SELECT count(*) FROM entities WHERE COALESCE(merged_into,'')<>'' OR COALESCE(retired_reason,'')<>''` | 1 | **19** |
+| `SELECT count(*) FROM entities WHERE kind='person'` | 503 | 503 |
+| `PRAGMA table_info(entities)` → `retired_reason` | false | **true** |
+
+**No prototype of Ryan's was deleted.** 44 = 12 (`450ed9`, canonical) + 12
+(`7e02e9`) + 10 (`bc079e`) + 4 (`d7c99f`) + 6 (`f1d0c1`): all five of his pids'
+rows are intact, and the merge changed which twelve the ledger loads, not which
+rows the table holds. Six of his prototypes were displaced from the canonical
+bank by absorption and their vectors are written out base64 in
+`bench/35/gx10-1/35c-repair-applied-live.json`. The 503 person rows are left to
+the 14-day rule. Migration 0015 was applied by `Store.open` during `--apply`,
+as Part C designed.
+
+### W.3 The proof it took is in the new instance's own `tick_started` row
+
+    gallery            people 1, vectors 12, queried true, source store.entities+face_prototypes
+    persons_store.load loaded true, persons 1, prototypes 12, rows 44,
+                       retired_banks_skipped 4, 18 retired pids listed
+    mint_crops         attached true, enabled true, root ~/bench-archive/perception/mints
+    stages             detect, identify, assign, update, objects, gist, room, faces_feed
+    restart_armed      true
+
+The gallery has read `people 0, vectors 0` on every previous start in this
+store's life. `retired_banks_skipped` is the thing that undid task 34 Part C's
+merge: the retirement map is published into `state.perception.persons.merged`
+and `load` refuses to rebuild from it.
+
+### W.4 The first `arrival:<name>` ever written — and two defects it exposed
+
+    20:52:21.067Z  person.enter              key anon:450ed9, identity null, pid 450ed9
+    20:52:22.046Z  person.identity_resolved  key id:Ryan, was_key anon:450ed9, pid 450ed9
+    20:52:22.053Z  wake  kind "arrival:Ryan", key id:Ryan, identity Ryan, away_s null
+    20:52:40.047Z  wake  kind "unknown:450ed9:dwell", pid 450ed9, dwell_s 20.099
+
+`SELECT COUNT(*) FROM ledger WHERE source='perception' AND
+json_extract(json,'$.event')='wake' AND json_extract(json,'$.kind') LIKE
+'arrival:%'` read **0** over the whole store an hour before this. Note the
+shape: the row was **born `anon:450ed9` and migrated**, so Part A's ordering fix
+alone would have missed it and Part C.2's `_rekeyed` is what caught it — one
+entry in forty, demonstrated live.
+
+**Defect 1: it fired for a man who never left.** `away_s` is **null**, not a
+number. `identity_last_seen` is in-memory only, so a cold start reads an empty
+map and is indistinguishable from a return from infinity. Task 33's gate (c) —
+"a perception restart with Ryan present produces no second greeting" — does not
+hold today. It is silent only because nothing consumes the row.
+
+**Defect 2: the dwell wake fires for the enrolled man.** `450ed9` is Ryan's
+canonical bank on the row keyed `id:Ryan`, named and resolved 18 s earlier.
+`persons.due_wakes` (`persons.py:880-894`) gates on `dwell_s >= 20` and `not
+wake_fired` and asks nothing about whether the pid now carries a label. The
+text that wake produces begins "Someone whose face you have not registered has
+been in the room", so with a transport the robot would greet Ryan by name and
+then ask him who he is, twenty seconds later, after every restart and after
+every re-mint — and three pids resolved to him in the four hours before this
+window. Both defects are **Part G**, perception-side.
+
+### W.5 The minute of rows
+
+First `tick_summary` after the start: 480 ticks in 60.008 s, `in_hz` 7.999,
+`fresh_hz` 5.749, camera ok, **faults all zero** (dark 0, errors 0,
+restart_requests 0, restart_suppressions 0, overruns 0). Tick total **p50
+32.967 ms / p95 45.091 ms / max 78.006 ms** against Phase 4's 97 ms gate.
+Stage p50s: fetch 15.889, decode 3.912, detect 5.275, identify 6.476, assign
+0.076, update 0.300, objects 0.066, gist 0.002, room 0.286, faces_feed 0.262.
+
+`state.room_now` at 20:53:14.183Z: `n_present` 1, `names ["Ryan"]`, status
+known, attentive true, confidence 0.7356, bearing −4.39°, **pid `450ed9`** —
+the canonical bank, where earlier the same day it drifted to `7e02e9` and then
+`f1d0c1`.
+
+Zero anonymous mints in the first four minutes, so `ls
+~/bench-archive/perception/mints/ | wc -l` → **0**: the first crop is still
+owed, and Ryan being in the room is not a clean test of the floors.
+
+### W.6 Finding 4: both golden sequences now produce no person at all
+
+At `beb80fd` this morning, `34-c3-enter-dwell-leave` produced a pid, a 20.375 s
+dwell wake (`unknown:4f0a43:dwell`) and R3's failure at tick 157. At `81cf96d`
+the **same 682 frames, re-hashed and matching**, produce
+
+    room.counters   ticks 999, entity_writes 0, wakes 0, events 2
+    n_present       0 at every state write
+    verdicts        "no person entity appeared in this sequence" (R1, R5)
+                    "longest continuous presence 0.0 s" (R4)
+    identify        p50 0.0 ms, max 0.013 ms over n=479 — the embedder ran on nothing
+
+The same is true of `34-c3-one-person`. **R3 therefore passes vacuously on both
+sequences** — `pass 1  fail 0  not-exercised 4  cannot-assert 6` — and the
+replays are not offered as a gate in that state. The live pipeline on the same
+commit identifies normally (`identify` p50 6.476 ms), so this is the replay path
+or its pacing, not the models. **Part E is blocked until the replays mint a
+person again**; a bisect across `beb80fd → e830554 → afd4700` is running with
+instructions to demonstrate the flip rather than assert it. This is the third
+member of the family the last two nights have named: a check that passes
+because it is measuring nothing.

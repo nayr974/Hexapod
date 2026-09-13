@@ -174,12 +174,30 @@ def resolved_pids(conn: sqlite3.Connection) -> dict[str, str]:
     A pid that is the `face_person_id` of a LABELLED row counts too, even with
     no event: that is the enrolment tool's own statement about whose bank it
     is, and it is what `gallery.load_gallery` joins on.
+
+    WIDENED 2026-09-13T20:52Z, in the window, by the dry run against the live
+    table -- and this is the one change that stops the repair breaking the
+    brief's hardest rule. `anon:f1d0c1` holds 6 prototypes and has NO
+    `person.identity_resolved` row, so the first plan classed it a phantom and
+    would have DELETED it; but the ledger also holds
+    `{"event": "person.leave", "key": "id:Ryan", "identity": "Ryan",
+      "pid": "f1d0c1"}` at 2026-09-13T20:29:59.708Z. Part C's `_rekeyed` path
+    changes the pid under a row that is ALREADY `id:<name>`, and a re-mint
+    under a known row emits no fresh identity_resolved -- the name never
+    "resolved" again because it was never lost. So the question is asked of
+    every perception row that carries both a pid and an identity, not of one
+    event name: "did this pid ever appear under a labelled identity", which is
+    what the brief means by resolved and what identity_resolved only
+    approximates.
     """
     sql = ("SELECT DISTINCT json_extract(json, '$.pid') AS pid, "
            "json_extract(json, '$.identity') AS identity FROM ledger "
-           "WHERE json_extract(json, '$.event') = ?")
+           "WHERE source = 'perception' "
+           "AND json_extract(json, '$.pid') IS NOT NULL "
+           "AND json_extract(json, '$.identity') IS NOT NULL "
+           "AND json_extract(json, '$.identity') <> ''")
     out: dict[str, str] = {}
-    for row in read_rows(conn, sql, (RESOLVED_EVENT,)):
+    for row in read_rows(conn, sql):
         pid, identity = row.get("pid"), row.get("identity")
         if pid and identity:
             out[str(pid)] = str(identity)
