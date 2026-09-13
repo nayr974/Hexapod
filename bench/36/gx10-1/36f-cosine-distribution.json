@@ -1,0 +1,276 @@
+{
+  "at": "2026-09-13T21:57:46Z",
+  "live_db": "/home/ryan/bench-archive/36/hexapod-36f-20260913T2157Z.db",
+  "archive_db": "/home/ryan/bench-archive/35/hexapod-pre-repair-20260913T2055Z.db",
+  "canonical": "anon:450ed9",
+  "canonical_prototypes": 12,
+  "duplicates_excluded": 3,
+  "duplicates_note": "prototypes scoring >= 0.99999 against the canonical bank: the repair's own absorbed copies, the same vector in two banks, not a re-mint",
+  "thresholds": {
+    "gallery.MATCH_THRESHOLD": 0.4,
+    "gallery.MATCH_THRESHOLD_is_on": "Match.score, the top-3 MEAN cosine",
+    "persons.ANON_THETA": 0.48,
+    "absorb_min_cos": 0.6,
+    "both_of_those_are_on": "the best SINGLE cosine"
+  },
+  "best_single_cosine": [
+    {
+      "what": "within the enrolled bank (same person, leave-one-out)",
+      "n": 12,
+      "min": 0.4215,
+      "p50": 0.6898,
+      "p95": 0.8574,
+      "max": 0.8574,
+      "mean": 0.6725
+    },
+    {
+      "what": "Ryan's merged pids against his bank (re-mints)",
+      "n": 34,
+      "min": 0.0721,
+      "p50": 0.423,
+      "p95": 0.7829,
+      "max": 0.7953,
+      "mean": 0.4178
+    },
+    {
+      "what": "deleted phantom banks against his bank (ghost risk)",
+      "n": 68,
+      "min": 0.0189,
+      "p50": 0.1528,
+      "p95": 0.5242,
+      "max": 0.5381,
+      "mean": 0.2219
+    }
+  ],
+  "top3_mean_cosine": [
+    {
+      "what": "Ryan's merged pids, as the gallery scores them",
+      "n": 37,
+      "min": 0.0313,
+      "p50": 0.3801,
+      "p95": 0.7195,
+      "max": 0.7218,
+      "mean": 0.3874
+    },
+    {
+      "what": "phantoms, as the gallery scores them",
+      "n": 68,
+      "min": -0.0052,
+      "p50": 0.1265,
+      "p95": 0.4699,
+      "max": 0.5154,
+      "mean": 0.188
+    }
+  ],
+  "per_pid_best_single": {
+    "anon:7e02e9": {
+      "what": "anon:7e02e9",
+      "n": 9,
+      "min": 0.5394,
+      "p50": 0.693,
+      "p95": 0.7953,
+      "max": 0.7953,
+      "mean": 0.6691
+    },
+    "anon:968b92": {
+      "what": "anon:968b92",
+      "n": 5,
+      "min": 0.2673,
+      "p50": 0.2766,
+      "p95": 0.3298,
+      "max": 0.3298,
+      "mean": 0.2914
+    },
+    "anon:bc079e": {
+      "what": "anon:bc079e",
+      "n": 10,
+      "min": 0.3113,
+      "p50": 0.4483,
+      "p95": 0.5118,
+      "max": 0.5118,
+      "mean": 0.4278
+    },
+    "anon:d7c99f": {
+      "what": "anon:d7c99f",
+      "n": 4,
+      "min": 0.3762,
+      "p50": 0.4416,
+      "p95": 0.537,
+      "max": 0.537,
+      "mean": 0.4491
+    },
+    "anon:f1d0c1": {
+      "what": "anon:f1d0c1",
+      "n": 6,
+      "min": 0.0721,
+      "p50": 0.1,
+      "p95": 0.1653,
+      "max": 0.1653,
+      "mean": 0.1085
+    },
+    "anon:0f0082": {
+      "what": "anon:0f0082 (deleted)",
+      "n": 5,
+      "min": 0.1233,
+      "p50": 0.4405,
+      "p95": 0.5381,
+      "max": 0.5381,
+      "mean": 0.4093
+    },
+    "anon:197333": {
+      "what": "anon:197333 (deleted)",
+      "n": 1,
+      "min": 0.3348,
+      "p50": 0.3348,
+      "p95": 0.3348,
+      "max": 0.3348,
+      "mean": 0.3348
+    },
+    "anon:20658d": {
+      "what": "anon:20658d (deleted)",
+      "n": 8,
+      "min": 0.1233,
+      "p50": 0.3356,
+      "p95": 0.5381,
+      "max": 0.5381,
+      "mean": 0.3356
+    },
+    "anon:2a6c83": {
+      "what": "anon:2a6c83 (deleted)",
+      "n": 6,
+      "min": 0.0369,
+      "p50": 0.1024,
+      "p95": 0.162,
+      "max": 0.162,
+      "mean": 0.1025
+    },
+    "anon:2fc47b": {
+      "what": "anon:2fc47b (deleted)",
+      "n": 3,
+      "min": 0.0857,
+      "p50": 0.1133,
+      "p95": 0.1287,
+      "max": 0.1287,
+      "mean": 0.1092
+    },
+    "anon:330fd9": {
+      "what": "anon:330fd9 (deleted)",
+      "n": 3,
+      "min": 0.4545,
+      "p50": 0.5242,
+      "p95": 0.5301,
+      "max": 0.5301,
+      "mean": 0.5029
+    },
+    "anon:4cd23b": {
+      "what": "anon:4cd23b (deleted)",
+      "n": 2,
+      "min": 0.2242,
+      "p50": 0.2258,
+      "p95": 0.2273,
+      "max": 0.2273,
+      "mean": 0.2258
+    },
+    "anon:4fc45d": {
+      "what": "anon:4fc45d (deleted)",
+      "n": 4,
+      "min": 0.4201,
+      "p50": 0.4264,
+      "p95": 0.4401,
+      "max": 0.4401,
+      "mean": 0.4282
+    },
+    "anon:801cf4": {
+      "what": "anon:801cf4 (deleted)",
+      "n": 5,
+      "min": 0.0774,
+      "p50": 0.1265,
+      "p95": 0.3124,
+      "max": 0.3124,
+      "mean": 0.1636
+    },
+    "anon:831a8e": {
+      "what": "anon:831a8e (deleted)",
+      "n": 11,
+      "min": 0.0804,
+      "p50": 0.1402,
+      "p95": 0.1891,
+      "max": 0.1891,
+      "mean": 0.1386
+    },
+    "anon:b6ba03": {
+      "what": "anon:b6ba03 (deleted)",
+      "n": 3,
+      "min": 0.2869,
+      "p50": 0.312,
+      "p95": 0.3405,
+      "max": 0.3405,
+      "mean": 0.3131
+    },
+    "anon:b9d11a": {
+      "what": "anon:b9d11a (deleted)",
+      "n": 2,
+      "min": 0.0587,
+      "p50": 0.0945,
+      "p95": 0.1303,
+      "max": 0.1303,
+      "mean": 0.0945
+    },
+    "anon:cda8c2": {
+      "what": "anon:cda8c2 (deleted)",
+      "n": 10,
+      "min": 0.0189,
+      "p50": 0.1079,
+      "p95": 0.1829,
+      "max": 0.1829,
+      "mean": 0.1073
+    },
+    "anon:d8a271": {
+      "what": "anon:d8a271 (deleted)",
+      "n": 5,
+      "min": 0.1339,
+      "p50": 0.1536,
+      "p95": 0.2546,
+      "max": 0.2546,
+      "mean": 0.172
+    }
+  },
+  "separation": {
+    "0.40": {
+      "re-mints below it (a re-mint refused, the drift we see)": 16,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 15,
+      "of_phantoms": 68
+    },
+    "0.45": {
+      "re-mints below it (a re-mint refused, the drift we see)": 18,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 7,
+      "of_phantoms": 68
+    },
+    "0.48": {
+      "re-mints below it (a re-mint refused, the drift we see)": 22,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 6,
+      "of_phantoms": 68
+    },
+    "0.50": {
+      "re-mints below it (a re-mint refused, the drift we see)": 22,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 6,
+      "of_phantoms": 68
+    },
+    "0.55": {
+      "re-mints below it (a re-mint refused, the drift we see)": 26,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 0,
+      "of_phantoms": 68
+    },
+    "0.60": {
+      "re-mints below it (a re-mint refused, the drift we see)": 28,
+      "of": 34,
+      "phantoms above it (a ghost matched to him)": 0,
+      "of_phantoms": 68
+    }
+  }
+}
