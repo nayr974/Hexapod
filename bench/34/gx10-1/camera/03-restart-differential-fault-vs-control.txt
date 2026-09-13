@@ -1,0 +1,87 @@
+# event 3 recovery: app shutdown hung, SIGKILL (UTC)
+Sep 12 18:33:26 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Stopping app rrrobot
+Sep 12 18:33:26 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 19:33:26.436 [INFO] __main__: Stopping...
+Sep 12 18:33:31 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 19:33:31.478 [INFO] rrrobot.camera_worker: Camera worker stopped
+Sep 12 18:33:46 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - App did not stop within timeout, forcing termination
+Sep 12 18:33:46 reachy-mini kernel: vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -512
+Sep 12 18:33:46 reachy-mini kernel: bcm2835_mmal_vchiq: vchiq_mmal_submit_buffer: vc_sm_import_dmabuf_fd failed, ret -512
+Sep 12 18:33:46 reachy-mini kernel: bcm2835-codec bcm2835-codec: device_run: Failed submitting ip buffer
+Sep 12 18:33:46 reachy-mini kernel: ------------[ cut here ]------------
+Sep 12 18:33:46 reachy-mini kernel: WARNING: CPU: 3 PID: 739235 at drivers/media/common/videobuf2/videobuf2-core.c:2215 __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+Sep 12 18:33:46 reachy-mini kernel: Modules linked in: tcp_diag inet_diag rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep v3d gpu_sched brcmfmac_wcc binfmt_misc drm_shmem_helper hci_uart cdc_mbim brcmfmac btbcm cdc_wdm brcmutil raspberrypi_hwmon bluetooth vc4 cfg80211 emc2305 snd_soc_hdmi_codec ecdh_generic drm_display_helper cec imx708 ecc dw9807_vcm drm_dma_helper libaes rfkill cdc_ncm cdc_ether rpi_hevc_dec bcm2835_isp(C) drm_kms_helper bcm2835_codec(C) bcm2835_unicam_legacy bcm2835_v4l2(C) v4l2_mem2mem v4l2_dv_timings bcm2835_mmal_vchiq(C) v4l2_fwnode vc_sm_cma(C) v4l2_async videobuf2_vmalloc videobuf2_dma_contig snd_usb_audio snd_soc_core videobuf2_memops cdc_acm snd_hwdep snd_usbmidi_lib snd_compress snd_rawmidi videobuf2_v4l2 videodev raspberrypi_gpiomem snd_pcm_dmaengine snd_seq_device snd_bcm2835(C) videobuf2_common snd_pcm mc snd_timer snd uio_pdrv_genirq uio sch_fq_codel i2c_dev zram lz4_compress drm fuse drm_panel_orientation_quirks backlight nfnetlink ip_tables x_tables ipv6 i2c_mux_pinctrl i2c_mux
+Sep 12 18:33:46 reachy-mini kernel:  i2c_brcmstb i2c_bcm2835 nvmem_rmem
+Sep 12 18:33:46 reachy-mini kernel: CPU: 3 UID: 1000 PID: 739235 Comm: python Tainted: G        WC         6.12.62+rpt-rpi-v8 #1  Debian 1:6.12.62-1+rpt1
+Sep 12 18:33:46 reachy-mini kernel: Tainted: [W]=WARN, [C]=CRAP
+Sep 12 18:33:46 reachy-mini kernel: Hardware name: Raspberry Pi Compute Module 4 Rev 1.1 (DT)
+Sep 12 18:33:46 reachy-mini kernel: pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+Sep 12 18:33:46 reachy-mini kernel: pc : __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+Sep 12 18:33:46 reachy-mini kernel: lr : __vb2_queue_cancel+0x34/0x2d8 [videobuf2_common]
+Sep 12 18:33:46 reachy-mini kernel: sp : ffffffc09446ba30
+Sep 12 18:33:46 reachy-mini kernel: x29: ffffffc09446ba30 x28: ffffff8052f84200 x27: 0000000000000009
+Sep 12 18:33:46 reachy-mini kernel: x26: 0000000000000001 x25: 0000000000000000 x24: ffffff8052f84800
+Sep 12 18:33:46 reachy-mini kernel: x23: ffffff80407f04a0 x22: ffffff80808a5af0 x21: ffffff80422535a8
+Sep 12 18:33:46 reachy-mini kernel: x20: ffffff8042253650 x19: ffffff80422535a8 x18: 0000000000000003
+Sep 12 18:33:46 reachy-mini kernel: x17: 0000000100000000 x16: ffffffdf42765c18 x15: ffffff806a5de598
+Sep 12 18:33:46 reachy-mini kernel: x14: 0000000000000000 x13: ffffff8042000028 x12: ffffff806a5de480
+Sep 12 18:33:46 reachy-mini kernel: x11: 0000000000000000 x10: ffffff8042000030 x9 : ffffffdf42765e4c
+Sep 12 18:33:46 reachy-mini kernel: x8 : ffffffc09446b940 x7 : 0000000000000000 x6 : 0000000040000000
+Sep 12 18:33:46 reachy-mini kernel: x5 : 0000000000150007 x4 : fffffffec115d5e0 x3 : 0000000000000000
+Sep 12 18:33:46 reachy-mini kernel: x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000001
+Sep 12 18:33:46 reachy-mini kernel: Call trace:
+Sep 12 18:33:46 reachy-mini kernel:  __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+Sep 12 18:33:46 reachy-mini kernel:  vb2_core_queue_release+0x2c/0x88 [videobuf2_common]
+Sep 12 18:33:46 reachy-mini kernel:  vb2_queue_release+0x18/0x30 [videobuf2_v4l2]
+Sep 12 18:33:46 reachy-mini kernel:  v4l2_m2m_ctx_release+0x30/0x58 [v4l2_mem2mem]
+Sep 12 18:33:46 reachy-mini kernel:  bcm2835_codec_release+0x64/0x110 [bcm2835_codec]
+Sep 12 18:33:46 reachy-mini kernel:  v4l2_release+0xc4/0x100 [videodev]
+Sep 12 18:33:46 reachy-mini kernel:  __fput+0xd0/0x2e0
+Sep 12 18:33:46 reachy-mini kernel:  ____fput+0x1c/0x30
+Sep 12 18:33:46 reachy-mini kernel:  task_work_run+0x78/0xf0
+Sep 12 18:33:46 reachy-mini kernel:  do_exit+0x2e8/0x9a8
+Sep 12 18:33:46 reachy-mini kernel:  do_group_exit+0x3c/0xa0
+Sep 12 18:33:46 reachy-mini kernel:  get_signal+0x960/0xa20
+Sep 12 18:33:46 reachy-mini kernel:  do_signal+0xa0/0x1060
+Sep 12 18:33:46 reachy-mini kernel:  do_notify_resume+0xd8/0x160
+Sep 12 18:33:46 reachy-mini kernel:  el0_svc+0xd4/0xf8
+Sep 12 18:33:46 reachy-mini kernel:  el0t_64_sync_handler+0x120/0x130
+Sep 12 18:33:46 reachy-mini kernel:  el0t_64_sync+0x190/0x198
+Sep 12 18:33:46 reachy-mini kernel: ---[ end trace 0000000000000000 ]---
+Sep 12 18:33:46 reachy-mini kernel: videobuf2_common: driver bug: stop_streaming operation is leaving buffer 1 in active state
+Sep 12 18:33:46 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Returning robot to zero position
+Sep 12 18:33:47 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Starting app rrrobot
+Sep 12 18:33:51 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 12 18:33:51 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 12 18:33:51 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 12 18:33:51 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 12 18:33:51 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 12 18:33:53 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 12 18:33:53 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 19:33:53.304 [INFO] rrrobot.camera_pipeline: CameraPipeline started: 2304x1296@30fps → lores 320x180, JPEG 1920x1080 (q65), HD 960x540
+Sep 12 18:34:05 reachy-mini kernel: usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd
+
+# CONTROL C: clean restart (UTC)
+Sep 13 00:34:31 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Stopping app rrrobot
+Sep 13 00:34:31 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 01:34:31.661 [INFO] __main__: Stopping...
+Sep 13 00:34:37 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 01:34:37.105 [INFO] rrrobot.camera_worker: Camera worker stopped
+Sep 13 00:34:38 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Returning robot to zero position
+Sep 13 00:34:39 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - INFO - Starting app rrrobot
+Sep 13 00:34:43 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 13 00:34:43 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 13 00:34:43 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 13 00:34:43 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 13 00:34:43 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: dw9807_ramp I2C failure: -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 13 00:34:45 reachy-mini kernel: dw9807 10-000c: I2C write CTL fail ret = -5
+Sep 13 00:34:45 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 01:34:45.542 [INFO] rrrobot.camera_pipeline: CameraPipeline started: 2304x1296@30fps → lores 320x180, JPEG 1920x1080 (q65), HD 960x540
+Sep 13 00:34:55 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 01:34:55.730 [INFO] rrrobot.camera_worker: Camera worker started (own-camera)
+Sep 13 00:34:58 reachy-mini kernel: usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd

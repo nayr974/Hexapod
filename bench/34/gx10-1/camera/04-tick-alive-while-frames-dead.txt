@@ -1,0 +1,27 @@
+# camera_pipeline sink lines: 0 during the 09-12 fault window, 363 in 24 min after recovery
+count 14:25Z-18:30Z (faulted): 0
+count 18:36Z-19:00Z (healthy): 363
+
+# camera_worker message kinds, faulted window:
+   2927 rrrobot.camera_worker: camera-tick
+    162 rrrobot.camera_worker: Scan body rotation 
+
+# camera_worker message kinds, healthy window:
+    645 rrrobot.camera_worker: camera-tick
+     71 rrrobot.camera_worker: Body follow
+     20 rrrobot.camera_worker: Scan body rotation 
+     17 rrrobot.camera_worker: Camera worker tick error
+      3 rrrobot.camera_worker: Calm-hold elapsed 
+      1 rrrobot.camera_worker: Face detected for the first time
+
+# sample camera-tick FAULTED (all sub-timers 0.0 ms, vision 0%):
+Sep 12 15:00:00 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 16:00:00.474 [INFO] __main__: cpu: cores=[24, 25, 26, 21] | main=28% audio=16% vision=0% (process % is of one core)
+Sep 12 15:00:02 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 16:00:02.460 [INFO] rrrobot.camera_worker: camera-tick: 124 ticks / 5.0s = 24.7 Hz | cacheread avg=0.0 max=0.0 | downsample avg=0.0 max=0.0 | submit avg=0.0 | state avg=0.0 | tick avg=0.1 max=0.2 (all ms)
+Sep 12 15:00:07 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 16:00:07.498 [INFO] rrrobot.camera_worker: camera-tick: 125 ticks / 5.0s = 24.8 Hz | cacheread avg=0.0 max=0.0 | downsample avg=0.0 max=0.0 | submit avg=0.0 | state avg=0.0 | tick avg=0.1 max=0.2 (all ms)
+Sep 12 15:00:10 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 16:00:10.480 [INFO] __main__: cpu: cores=[19, 17, 24, 18] | main=23% audio=14% vision=0% (process % is of one core)
+
+# sample camera-tick HEALTHY (submit ~0.8, state ~1.0, vision 4%):
+Sep 13 01:10:01 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 02:10:01.637 [INFO] __main__: cpu: cores=[56, 48, 49, 47] | main=61% audio=15% vision=4% (process % is of one core)
+Sep 13 01:10:04 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 02:10:04.527 [INFO] rrrobot.camera_worker: camera-tick: 123 ticks / 5.0s = 24.4 Hz | cacheread avg=0.0 max=0.0 | downsample avg=0.0 max=0.1 | submit avg=0.8 | state avg=0.8 | tick avg=3.1 max=16.0 (all ms)
+Sep 13 01:10:09 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 02:10:09.565 [INFO] rrrobot.camera_worker: camera-tick: 123 ticks / 5.0s = 24.4 Hz | cacheread avg=0.0 max=0.2 | downsample avg=0.0 max=0.2 | submit avg=0.9 | state avg=0.8 | tick avg=3.5 max=17.4 (all ms)
+Sep 13 01:10:11 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 02:10:11.649 [INFO] __main__: cpu: cores=[52, 46, 46, 44] | main=61% audio=14% vision=4% (process % is of one core)

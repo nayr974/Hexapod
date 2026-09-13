@@ -1,0 +1,87 @@
+# SDK / daemon / libcamera provenance (read-only)
+
+## reachy_mini SDK install history (uv cache mtimes = install dates, local BST)
+Apr 30 03:12  reachy_mini-1.7.0.dist-info
+Jun 30 01:13  reachy_mini-1.8.4.dist-info
+Jun 3 21:05  reachy_mini-1.8.0.dist-info
+May 14 04:05  reachy_mini-1.7.3.dist-info
+May 6 08:02  reachy_mini-1.7.1.dist-info
+Sep 6 02:41  reachy_mini-1.10.0.dist-info
+
+## installed now
+Name: reachy_mini
+Version: 1.10.0
+drwxr-xr-x 3 pollen pollen 4096 Sep  6 02:41 /venvs/apps_venv/lib/python3.12/site-packages/reachy_mini-1.10.0.dist-info
+drwxr-xr-x 3 pollen pollen 4096 Sep  6 02:41 /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini-1.10.0.dist-info
+
+## apps_venv packages reinstalled 2026-09-06 02:41 (38 of 139)
+Sep 6 02:41 aiohappyeyeballs-2.7.1.dist-info
+Sep 6 02:41 aiohttp-3.14.3.dist-info
+Sep 6 02:41 annotated_doc-0.0.5.dist-info
+Sep 6 02:41 annotated_types-0.8.0.dist-info
+Sep 6 02:41 anyio-4.15.1.dist-info
+Sep 6 02:41 asgiref-3.12.1.dist-info
+Sep 6 02:41 certifi-2026.7.22.dist-info
+Sep 6 02:41 charset_normalizer-3.5.1.dist-info
+Sep 6 02:41 click-8.5.0.dist-info
+Sep 6 02:41 fastapi-0.141.1.dist-info
+Sep 6 02:41 filelock-3.32.5.dist-info
+Sep 6 02:41 fsspec-2026.7.0.dist-info
+Sep 6 02:41 hf_xet-1.6.0.dist-info
+Sep 6 02:41 huggingface_hub-1.30.0.dist-info
+Sep 6 02:41 idna-3.19.dist-info
+Sep 6 02:41 libusb_package-1.0.30.0.dist-info
+Sep 6 02:41 numpy-2.5.2.dist-info
+Sep 6 02:41 onnxruntime-1.27.0.dist-info
+Sep 6 02:41 packaging-26.3.dist-info
+Sep 6 02:41 pip-26.2.1.dist-info
+Sep 6 02:41 platformdirs-4.11.7.dist-info
+Sep 6 02:41 prompt_toolkit-3.0.53.dist-info
+Sep 6 02:41 protobuf-7.36.1.dist-info
+Sep 6 02:41 pycairo-1.29.1.dist-info
+Sep 6 02:41 pydantic-2.13.5.dist-info
+Sep 6 02:41 pydantic_core-2.46.5.dist-info
+Sep 6 02:41 pygments-2.21.0.dist-info
+Sep 6 02:41 python_dotenv-1.2.3.dist-info
+Sep 6 02:41 reachy_mini-1.10.0.dist-info
+Sep 6 02:41 rustypot-1.7.0.dist-info
+Sep 6 02:41 scipy-1.18.1.dist-info
+Sep 6 02:41 tqdm-4.70.0.dist-info
+Sep 6 02:41 typing_extensions-4.16.0.dist-info
+Sep 6 02:41 typing_inspection-0.4.4.dist-info
+Sep 6 02:41 uvicorn-0.52.4.dist-info
+Sep 6 02:41 wcwidth-0.8.3.dist-info
+Sep 6 02:41 yarl-1.24.5.dist-info
+Sep 6 02:41 zeroconf-0.151.3.dist-info
+
+## OS camera packages - NO dpkg activity since 2026-07-09
+ii  gstreamer1.0-libcamera:arm64          0.6.0+rpt20251202-1                  arm64        complex camera support library (GStreamer plugin)
+ii  libcamera-ipa:arm64                   0.6.0+rpt20251202-1                  arm64        complex camera support library (IPA modules)
+ii  libcamera0.6:arm64                    0.6.0+rpt20251202-1                  arm64        complex camera support library
+ii  librpicam-app1:arm64                  1.11.0-1                             arm64        Framework for rpicam-apps camera applications
+ii  libspa-0.2-libcamera:arm64            1.4.2-1+rpt2                         arm64        libraries for the PipeWire multimedia server - libcamera plugin
+ii  rpicam-apps-core                      1.11.0-1                             arm64        Camera based applications for Raspberry Pi using the libcamera framework
+ii  rpicam-apps-lite                      1.11.0-1                             all          transitional package
+
+-rw-r--r-- 1 root root   0 Jul 10 00:45 /var/log/dpkg.log
+-rw-r--r-- 1 root root 826 Jul  9 23:52 /var/log/dpkg.log.1
+
+## daemon runs --no-media (bypass live since 2026-07-10)
+total 64
+drwxr-xr-x 2 root root  4096 Jul 11 05:03 .
+drwxr-xr-x 5 root root  4096 May 19 19:07 ..
+-rwxr-xr-x 1 root root  2092 Jul 10 17:34 daemon_launcher.sh
+-rw-r--r-- 1 root root 51120 Jul 11 05:03 daemon_main.py
+exec python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+
+## daemon media/camera/webrtc API hits in the whole journal:
+0
+## all daemon routes seen:
+   8860 "GET /api/apps/current-app-status HTTP
+   4085 "GET /api/daemon/status HTTP
+    142 "GET /api/apps/check-updates HTTP
+     13 "POST /api/volume/set HTTP
+      6 "GET /api/apps/startup-app HTTP
+      4 "GET /api/state/full HTTP
+      3 "GET /api/volume/microphone/current HTTP
+      3 "GET /api/volume/current HTTP

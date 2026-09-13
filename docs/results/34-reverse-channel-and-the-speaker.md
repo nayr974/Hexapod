@@ -182,3 +182,340 @@ and the gateway's other files, unchanged by this work but reading its ledger:
         tests/golden/test_turn_end.py tests/rules/test_clause_cut_points.py \
         tests/rules/test_clause_emit_reason.py tests/rules/test_yield.py -q
     rc=0   (345 tests)
+
+## Why the camera keeps failing — read-only investigation, 2026-09-13
+
+Ryan, 2026-09-13: *"why does the camera keep failing? the camera didn't fail
+previously"*, and then the clue that reordered the work: *"days or weeks
+without issue, essentially no issue. A change since then is an updated version
+of the robot SDK."*
+
+Read-only throughout. Nothing was changed on the Pi: no restart, no
+`systemctl`, no file write, no sudo. Raw captures under
+`bench/34/gx10-1/camera/` (112 KB, five files).
+
+**The short answer.** The Pi does record the death, in three places nobody had
+read: the kernel ring buffer, the app's `camera_pipeline` sink counters, and
+the shape of the app's shutdown. The frame source is the app's **own**
+in-process GStreamer graph, and it dies by **wedging the Pi's hardware JPEG/ISP
+mem2mem codec (`bcm2835-codec`)** — a thread parks uninterruptibly in
+`v4l2_m2m_fop_poll` and never comes back. Nobody takes the camera away from the
+app; the app still owns it, wedged, right up to the moment it is SIGKILLed.
+Ryan's SDK clue survives as **the only change in the stack** in the right
+window, but as a correlation, not a demonstrated mechanism.
+
+### What the logs say, at each death time
+
+Two instruments survive, with very different reach.
+
+* **`journalctl` is volatile and short.** `/var/log/journal/` is **empty**; the
+  journal lives in `/run/log/journal/` (tmpfs) and is capped at ~73 MB, which
+  at this log rate is about **35 hours**. The machine has been up since
+  2026-09-10T18:53Z but the earliest retained entry is
+  **2026-09-12T14:25:08Z**. `journalctl --list-boots` lists exactly one boot.
+  So events 1 and 2 are gone from it entirely, and event 3's *onset* (12:06Z)
+  is 2 h 19 m before the window opens.
+* **`dmesg -T` reaches back to boot.** Only 964 lines for 2¼ days, so the whole
+  boot's kernel log is intact — it covers events 2, 3 and the control.
+  `kernel.dmesg_restrict=0`, so no root was needed.
+
+**Event 1 — 2026-09-06/07.** No kernel evidence: it predates this boot. What
+exists is results 21's handoff and `bench/21/partB/90-incident-camera-black.txt`,
+and the app-level signature there is identical to the later ones: `503 38B`
+from `:8765/camera/latest.jpg` while `camera-tick` ran at 24.7–24.9 Hz, and
+**no `camera_pipeline` sink lines at all** in the capture until the restart at
+21:20:17Z, after which they resume (`lores_sink … 13.x Hz`, `jpeg_sink … 8.4 Hz`,
+`hd_sink … 19.0 Hz`). Note the date: the fix on 09-07T21:19Z was a redeploy of
+the *same* wheel to force a restart — the failure **predates** it.
+
+**Event 2 — 2026-09-11.** The kernel names the dying thread:
+
+    [Fri Sep 11 05:40:06 2026] vc_sm_cma_vchi_rx_ack: received response 2668687, throw away...
+    [Fri Sep 11 05:42:55 2026] INFO: task queue2:src:13811 blocked for more than 120 seconds.
+    [Fri Sep 11 05:42:55 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629
+    [Fri Sep 11 05:42:55 2026]  __mutex_lock_slowpath+0x1c/0x30
+    [Fri Sep 11 05:42:55 2026]  mutex_lock+0x50/0x70
+    [Fri Sep 11 05:42:55 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+    [Fri Sep 11 05:42:55 2026]  v4l2_poll+0x50/0xc8 [videodev]
+    [Fri Sep 11 05:42:55 2026]  __arm64_sys_ppoll+0xb4/0x148
+
+(dmesg prints local time, BST = UTC+1.) The report repeats at 120, 241, 362,
+483, 604, 724, 845, 966, 1087 and **1208 seconds**, then:
+
+    [Fri Sep 11 06:01:02 2026] Future hung task reports are suppressed, see sysctl kernel.hung_task_warnings
+
+`ppid 13629` is `daemon_launcher.sh`, i.e. this is the rrrobot app's own
+thread. Blocked ≥1208 s at 05:01:02Z means it went into D state at about
+**04:40:54Z**, which coincides with the `vc_sm_cma_vchi_rx_ack … throw away`
+at 04:40:06Z — a VideoCore shared-memory reply arriving after the requester had
+already given up, i.e. a VPU-side timeout.
+
+**This is 3 h 20 m before the 08:00Z onset in the task's table.** The camera
+died at 04:40Z; 08:00Z is when it was noticed.
+
+The recovery at 23:02Z is recorded too, and it is the important half:
+
+    [Sat Sep 12 00:03:04 2026] vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -512
+    [Sat Sep 12 00:03:04 2026] bcm2835_mmal_vchiq: vchiq_mmal_submit_buffer: vc_sm_import_dmabuf_fd failed, ret -512
+    [Sat Sep 12 00:03:04 2026] bcm2835-codec bcm2835-codec: device_run: Failed submitting ip buffer
+    [Sat Sep 12 00:03:04 2026] vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -12
+    [Sat Sep 12 00:03:04 2026] WARNING: CPU: 0 PID: 13858 at drivers/media/common/videobuf2/videobuf2-core.c:2215 __vb2_queue_cancel
+    [Sat Sep 12 00:03:04 2026]  bcm2835_codec_release+0x64/0x110 [bcm2835_codec]
+    [Sat Sep 12 00:03:04 2026]  v4l2_release+0xc4/0x100 [videodev]
+    [Sat Sep 12 00:03:04 2026]  __fput+0xd0/0x2e0
+    [Sat Sep 12 00:03:04 2026]  do_exit+0x2e8/0x9a8
+    [Sat Sep 12 00:03:04 2026]  get_signal+0x960/0xa20
+    [Sat Sep 12 00:03:04 2026] videobuf2_common: driver bug: stop_streaming operation is leaving buffer 0 in active state
+
+Read that call chain: `get_signal → do_exit → __fput → v4l2_release →
+bcm2835_codec_release`. The process is **being killed**, and only then is the
+codec fd closed — and the codec still has buffers the hardware never returned.
+
+**Event 3 — 2026-09-12.** The onset at 12:06Z is **unrecorded, and we now know
+why**: `kernel.hung_task_warnings` reads **0**. The budget (default 10) was
+spent on event 2 at 05:01:02Z and does not refill until reboot. Every hang
+after that one is silent. The kernel's only entries between are two more
+VideoCore complaints that did *not* kill the pipeline —
+`vc_sm_cma_vchi_rx_ack … throw away` at 02:56:51Z and `vc_sm_vpu_event: Unknown
+vpu cmd acd16dc0` at 05:34:21Z — so those warnings are necessary-but-not-
+sufficient and cannot be used as a death marker on their own.
+
+The recovery at 18:33Z is recorded, and it is the same signature as event 2
+(PID 739235, `leaving buffer 1 in active state`), preceded in the app log by
+the line that matters:
+
+    18:33:26Z  reachy_mini.apps.manager.runner - INFO - Stopping app rrrobot
+    18:33:31Z  [INFO] rrrobot.camera_worker: Camera worker stopped
+    18:33:46Z  reachy_mini.apps.manager.runner - WARNING - App did not stop within timeout, forcing termination
+    18:33:46Z  kernel: videobuf2_common: driver bug: stop_streaming operation is leaving buffer 1 in active state
+
+The Python camera-worker thread exits cleanly in 5 s. The **process** cannot
+exit, and is SIGKILLed 15 s later, because a different thread is parked in the
+kernel on the codec.
+
+**Control C — 2026-09-13T00:34:31Z.** Subtracting it is what makes the rest
+readable:
+
+    00:34:31Z  Stopping app rrrobot
+    00:34:37Z  [INFO] rrrobot.camera_worker: Camera worker stopped
+    00:34:38Z  Returning robot to zero position          <- no "did not stop within timeout"
+    00:34:39Z  Starting app rrrobot
+    00:34:43Z  kernel: dw9807 10-000c: I2C write STATUS address fail ret = -5   (x12)
+    00:34:45Z  [INFO] rrrobot.camera_pipeline: CameraPipeline started: 2304x1296@30fps -> lores 320x180, JPEG 1920x1080 (q65), HD 960x540
+    00:34:55Z  [INFO] rrrobot.camera_worker: Camera worker started (own-camera)
+    00:34:58Z  kernel: usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd
+
+So the **`dw9807` autofocus-VCM I2C errors and the USB reset appear in all four
+events and are ordinary restart noise — not fault markers.** The differential
+between a real fault and a clean restart is exactly three things, present in
+events 2 and 3 and absent in C:
+
+1. `App did not stop within timeout, forcing termination` (the app must be SIGKILLed);
+2. `bcm2835-codec … device_run: Failed submitting ip buffer` / `vc_sm_cma_import_dmabuf … failed`;
+3. `videobuf2_common: driver bug: stop_streaming … leaving buffer N in active state`.
+
+### Does the Pi record the pipeline's death?
+
+**Yes — contradicting results 30 and 31.** Three corrections:
+
+* **The app is not logless.** Its stdout is captured under
+  `reachy-mini-daemon.service` as `daemon_launcher.sh[13629]: …`. The reason
+  `journalctl _PID=<app>` is empty is that the app is a *child* whose output is
+  piped to the launcher, so entries carry the launcher's PID, not the app's.
+  Everything the app logs is there.
+* **The pipeline has a health counter, and its silence is the record.**
+  `rrrobot.camera_pipeline` emits `lores_sink / jpeg_sink / hd_sink: N frames /
+  10.0s = X Hz` every 10 s per branch. Counted over event 3's dead window
+  (14:25Z–18:30Z): **0 lines**. Counted over 24 minutes after the restart:
+  **363 lines**. Same in the event-1 capture. It is unambiguous, and it is
+  detectable by absence.
+* **What the app logs *instead* is a decoy.** Through the whole 4-hour dead
+  window `rrrobot.camera_worker` logged exactly two kinds of line —
+  `camera-tick` (2927×) and `Scan body rotation` (162×) — and nothing else. No
+  error, no warning, no state change. And the tick looks healthy:
+
+      faulted  camera-tick: 124 ticks / 5.0s = 24.7 Hz | cacheread avg=0.0 | downsample avg=0.0 | submit avg=0.0 | state avg=0.0 | tick avg=0.1     vision=0%
+      healthy  camera-tick: 123 ticks / 5.0s = 24.4 Hz | cacheread avg=0.0 | downsample avg=0.0 | submit avg=0.8 | state avg=0.8 | tick avg=3.1     vision=4%
+
+  **All four sub-timers collapsing to 0.0 ms, with `vision=0%`, is the fault
+  signature hiding inside the healthy-looking Hz.** The reason is in the code:
+  with no frame, `submit` never runs; with no frame submitted, the vision
+  subprocess never emits `EvtFaceLost`; with no `EvtFaceLost`, `_latest_face`
+  stays pinned at the last detection ever seen, so every tick re-drives the
+  same stale face, the IK memo hits, and `state` collapses too
+  (`camera_worker.py:1453-1476`, `vision_subprocess.py:938-941`). The robot
+  sits at 25 Hz staring at a face that left hours ago.
+
+What the Pi does **not** record is an affirmative fault line, and the two
+instruments that would have produced one are both disabled by construction:
+`pull-sample` (`camera_pipeline.py:212`) blocks with **no timeout**, and the
+10 s throughput log sits *after* it in the same loop — so a stalled branch
+never even prints `0.0 Hz`; and `CameraPipeline` **never watches the GStreamer
+bus**, so the encoder's `GST_MESSAGE_ERROR` is never read. There is no
+staleness watchdog, no thread-liveness check and no restart path anywhere in
+the camera code.
+
+### The candidates
+
+| # | candidate | verdict | evidence |
+|---|---|---|---|
+| 1 | libcamera / ISP errors at the death times | **excluded as the trigger** | Not one `libcamera`, `imx708`, `unicam` or `rp1-cfe` error in the whole boot's kernel log. The errors are all downstream of libcamera, in `bcm2835-codec` / `vc_sm_cma`. |
+| 2 | hardware JPEG encoder (`/dev/video31`) stalling | **SUPPORTED — the primary finding** | `queue2:src` in D state ≥1208 s in `v4l2_m2m_fop_poll`; `bcm2835-codec: device_run: Failed submitting ip buffer`; `__vb2_queue_cancel` WARNING reached only via `do_exit`; `leaving buffer N in active state` at both real recoveries and at neither clean restart. `/dev/video31` confirmed as `bcm2835-codec-encode_image`. |
+| 3 | thermal throttling | **excluded** (for this boot) | `vcgencmd get_throttled` = **0x0** — the sticky "has-occurred" bits are clear since boot, so no throttle or under-voltage event at any of events 2, 3 or C. 58.4 °C now; the only thermal line in the kernel log is the governor registering at boot. Untestable for event 1, which predates this boot. |
+| 4 | pipeline thread dying on a swallowed exception | **excluded as the cause of the outage** | The thread did not die — it ticked at 24.7 Hz throughout. Separately, the swallow *is* real (`camera_worker.py:1475`, broad `except Exception` → log → continue forever) and it did fire on 09-12 *after* recovery: `AssertionError: u must be in [0, 2304]` at 25 Hz, from `yunet_tracker.py:230-233` emitting an unclamped `eye_center_norm` that `_velocity_lead`'s early returns never clamp. That is a genuine unguarded bug, but it is a different bug — it floods the log rather than silencing the camera. |
+| 5 | memory pressure | **excluded** | Zero OOM kills in the kernel log; `MemAvailable` 2.8 GB of 3.8 GB; swap entirely unused; `CmaFree` 404 MB of 512 MB; no `cma: alloc failed` / `page allocation failure`. App RSS 192 MB. The one `-12` (ENOMEM) is `vc_sm_cma_get_buffer` inside the *teardown* of an already-wedged codec, not a cause. |
+| 6 | a sensor-mode or pipeline change in the 09-07 redeploy | **excluded** | `diff` of `body/env/history/20260906T092248Z-deploy.env` against `20260907T211956Z-deploy.env` is **two lines**, both host addresses (`REACHYD_URL`, `CORTEX_WS_URL`: `10.0.0.42` → `192.168.88.1`). No camera knob changed. `RRROBOT_OWN_CAMERA=1` and `ASD_BINDER_ENABLED=true` are identical across every deploy record. In RRRobot, `git log --since=2026-09-01 -- robot/src/rrrobot/` is one voice-only commit (`487a4db`); the camera files last changed **2026-07-10**. The wheel went 0.2.565 → 0.2.566, voice work only. And event 1 *predates* the redeploy — the redeploy was the fix. |
+| **7** | **the reachy_mini SDK update (Ryan's clue)** | **SUPPORTED as correlation; its proposed mechanism EXCLUDED** | see below |
+
+### Ryan's clue, tested
+
+The proposed mechanism — *the updated daemon or its libcamera stack takes the
+camera away from the app's graph* — is **excluded**, on four independent
+readings:
+
+* The daemon runs **`--no-media`** (`/opt/reachy_overrides/daemon_launcher.sh`,
+  `exec python -u /opt/reachy_overrides/daemon_main.py --wireless-version
+  --no-wake-up-on-start --no-media`), whose own comment reads: *"the daemon does
+  NOT own the camera/mic/WebRTC … no tee/IPC, no camera grab at boot, no
+  release_media handoff."* That file is dated **2026-07-10**, two months before
+  the failures — so the bypass is not the new thing either.
+* **Zero** hits on any daemon media/camera/WebRTC route across the entire
+  journal. The daemon served only `current-app-status`, `daemon/status`,
+  `check-updates`, `volume/*` — and exactly one `POST /api/apps/restart-current-app`.
+* No second process holds `/dev/video*`.
+* Most decisively, the kernel evidence is the **opposite** of a device being
+  taken away. A revoked device returns an error; it does not park a thread in
+  uninterruptible D state for 20 minutes inside the m2m device's own mutex, and
+  it does not leave the app still holding queued codec buffers at `do_exit`.
+  The app never lost the camera. It was still holding it, wedged, when it was
+  killed.
+
+But the **correlation survives, and it is the only one that does.** The SDK
+install history, from uv's cache:
+
+    Apr 30  reachy_mini 1.7.0
+    May  6  reachy_mini 1.7.1
+    May 14  reachy_mini 1.7.3
+    Jun  3  reachy_mini 1.8.0
+    Jun 30  reachy_mini 1.8.4        <- ran from here ...
+    Sep  6 02:41  reachy_mini 1.10.0 <- ... to here
+
+The Pi ran **1.8.4 from 2026-06-30 to 2026-09-06** — including the eight weeks
+after the own-camera bypass went live on 07-10 — with no camera failure. That
+is Ryan's *"days or weeks without issue."* On **2026-09-06 at 02:41 local
+(01:41Z)** the SDK jumped **1.8.4 → 1.10.0**, reinstalling **38 of the 139
+packages in the app's own venv** (`reachy_mini` 1.10.0, `numpy` 2.5.2, `scipy`
+1.18.1, `onnxruntime` 1.27.0, `pycairo` 1.29.1, …). The first camera-black is
+**the same day** — the robot's own 2026-09-06 digest, *"I explained my camera
+has been black"*, quoted in results 21.
+
+Nothing else in the camera-adjacent stack moved. `dpkg` has had **no package
+activity since 2026-07-09** (`/var/log/dpkg.log` is empty, `dpkg.log.1` ends
+2026-07-09 23:52), so libcamera 0.6.0+rpt20251202-1, `gstreamer1.0-libcamera`
+and `rpicam-apps` 1.11.0 are unchanged. The kernel is unchanged. The camera
+code is unchanged since 07-10. The camera env is unchanged.
+
+**So: supported as the only candidate change in the right window, not as a
+demonstrated mechanism.** I could not find a path by which a Python-level SDK
+upgrade wedges a kernel m2m codec, and I will not invent one. The honest
+statement is that the SDK update is the sole surviving correlate and the
+experiment that would settle it is Ryan's option 1 — pin the SDK back to 1.8.4
+and run. **There is nothing the Pi could log that would distinguish it; only
+the pin will.**
+
+### What actually wedges, and a contradiction nobody had ruled out
+
+The app owns the camera in-process: one `Gst.parse_launch` graph,
+`libcamerasrc` at 2304x1296 YUY2 @30 → `tee` → three branches, each its own
+`queue` + `v4l2convert` (a `bcm2835-codec` mem2mem instance), with the JPEG
+branch adding `v4l2video31jpegenc` (`camera_pipeline.py:321-358`). GStreamer
+names the plain queues `queue0/1/2`, and `<name>:src` is that queue's streaming
+task — so the kernel's **`queue2:src` is the third branch**, the 960x540 ASD HD
+branch, which exists only because `ASD_BINDER_ENABLED=true`. Live thread names
+on the Pi confirm the topology: `queue0:src`, `queue1:src`, `queue2:src`,
+`jpeg_enc:src`, `CameraManager`, `IPAProxyRPi`.
+
+**RRRobot's own source already documents this exact wedge**, for the daemon
+path, in `robot/tools/camera_override/daemon_main.py:237-244`:
+
+> *"CURRENTLY OFF: adding this branch's v4l2convert + v4l2video31jpegenc to the
+> daemon's live pipeline wedged the WHOLE shared pipeline (lores + full-res +
+> jpeg all stopped delivering — sockets bound, zero frames, stuck pre-PLAYING).
+> Root cause under investigation (suspected bcm2835 codec-instance interaction
+> with the real ISP dmabuf source …)"*
+
+`camera_pipeline.py:17-22` asserts the in-process version is safe because it was
+"verified standalone" — but that verification was of **two** branches, and the
+deployed configuration runs **three**. That is the topology the kernel is
+complaining about.
+
+**And the contradiction to flag, since nobody had ruled it out: the three
+deaths may not share a cause, and the evidence only proves two of them do.**
+Events 2 and 3 share the recovery signature exactly (SIGKILL + stuck codec
+buffers), and the control lacks it — those two are the same failure with high
+confidence. Event 1 shares the *app-level* signature (503, ticks at 24.8 Hz,
+`cacheread avg=0`, no sink lines) but there is **no kernel evidence for it at
+all**, because it predates this boot and the journal is volatile. Event 1 is
+*consistent with* the same cause and unproven. Two further caveats on the
+framing: the durations in the task's table are **noticed**-times, not death
+times — event 2's real death was 04:40Z, 3 h 20 m earlier than the 08:00Z in
+the table, and event 3's true onset is simply unknown; and the intervals
+between a restart and the next death (≈79 h, then ≤13 h) show no periodicity,
+which argues against a leak with a fixed threshold and for a stochastic
+VideoCore-side timeout.
+
+### What would make the next failure diagnosable
+
+The Pi can be made to record this properly, and none of it is exotic. In
+descending order of value:
+
+1. **Make the journal persistent.** `/var/log/journal/` exists but is empty, so
+   journald falls back to tmpfs and keeps ~35 h. `systemd-tmpfiles --create
+   --prefix /var/log/journal` (root) plus a `SystemMaxUse=` would have retained
+   all three onsets. This is the single change that costs nothing and would have
+   answered the question outright.
+2. **A frame-age watchdog in the app.** `CameraWorker` already has everything it
+   needs: if `camera_pipeline.get_lores_frame()` returns `None` for more than N
+   seconds, log one `ERROR` and set a health flag. Today the staleness check
+   exists but is per-read and silent (`camera_pipeline.py:190`, returns `None`,
+   logs nothing).
+3. **Move the 10 s throughput log off the blocking path**, or give `pull-sample`
+   a timeout. As written, the one counter that would say `0.0 Hz` can never
+   print, because it sits after the call that hangs.
+4. **Watch the GStreamer bus.** `CameraPipeline` never calls `get_bus()` /
+   `add_signal_watch()`, so `GST_MESSAGE_ERROR` from the wedged encoder is
+   thrown away.
+5. **Restore the hung-task budget**, e.g. `kernel.hung_task_warnings=-1` (root,
+   Ryan's). At 0 it is currently guaranteed to miss the next hang.
+
+### For Phase 5's list — Ryan's options, not ours
+
+* **Pin the SDK back to 1.8.4** (the version that ran 06-30 → 09-06 without a
+  failure) and run. This is the experiment that tests his clue; nothing else
+  will.
+* **Have the app reclaim the camera** — a watchdog that tears the
+  `CameraPipeline` down and rebuilds it when frames stop, which is what the
+  manual `restart-current-app` achieves in 51 s today.
+* **Or drop the third branch**: set `ASD_BINDER_ENABLED=false` to return to the
+  two-branch topology that was actually validated, and see whether the wedge
+  stops. Cheap, reversible, and it tests the mechanism the kernel is pointing at.
+
+The independent bug found on the way, worth its own line: **`eye_center_norm` is
+unclamped** (`yunet_tracker.py:230-233`; `_velocity_lead`'s early returns at
+`camera_worker.py:1537/1543/1557` bypass the `[-1,1]` clamp), so a YuNet box
+extending past the frame edge throws `AssertionError: u must be in [0, 2304]`
+out of `look_at_image` — caught by the broad `except` at
+`camera_worker.py:1475` and re-thrown **every tick at 25 Hz**, because the IK
+memo is only written after the throwing call. It flooded the journal for
+minutes at a time on 09-12. Unrelated to the outage; still real.
+
+### One reading that needs root, and was not attempted
+
+Confirming which process holds each `/dev/video*` fd would settle the ownership
+question by direct observation rather than by inference. `fuser` returned
+nothing and `lsof` is not installed; `/proc/<pid>/fd` symlinks do not resolve
+for a non-descendant process under the running ptrace policy. **That reading
+needs root, so it is Ryan's, and I stopped there.** The conclusion does not
+depend on it: `--no-media`, the zero media-route hits, and the kernel's
+`do_exit`-path codec release each independently show the app never lost the
+camera.

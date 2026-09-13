@@ -1,0 +1,964 @@
+[Thu Sep 10 19:52:49 2026] Booting Linux on physical CPU 0x0000000000 [0x410fd083]
+[Thu Sep 10 19:52:49 2026] Linux version 6.12.62+rpt-rpi-v8 (serge@raspberrypi.com) (aarch64-linux-gnu-gcc-14 (Debian 14.2.0-19) 14.2.0, GNU ld (GNU Binutils for Debian) 2.44) #1 SMP PREEMPT Debian 1:6.12.62-1+rpt1 (2025-12-18)
+[Thu Sep 10 19:52:49 2026] KASLR enabled
+[Thu Sep 10 19:52:49 2026] random: crng init done
+[Thu Sep 10 19:52:49 2026] Machine model: Raspberry Pi Compute Module 4 Rev 1.1
+[Thu Sep 10 19:52:49 2026] efi: UEFI not found.
+[Thu Sep 10 19:52:49 2026] Reserved memory: created CMA memory pool at 0x000000000e000000, size 512 MiB
+[Thu Sep 10 19:52:49 2026] OF: reserved mem: initialized node linux,cma, compatible id shared-dma-pool
+[Thu Sep 10 19:52:49 2026] OF: reserved mem: 0x000000000e000000..0x000000002dffffff (524288 KiB) map reusable linux,cma
+[Thu Sep 10 19:52:49 2026] OF: reserved mem: 0x000000003ef73340..0x000000003ef734f3 (0 KiB) nomap non-reusable nvram@0
+[Thu Sep 10 19:52:49 2026] OF: reserved mem: 0x000000003ef73100..0x000000003ef732ff (0 KiB) nomap non-reusable nvram@1
+[Thu Sep 10 19:52:49 2026] NUMA: Faking a node at [mem 0x0000000000000000-0x00000000fbffffff]
+[Thu Sep 10 19:52:49 2026] Faking node 0 at [mem 0x0000000000000000-0x000000007fffffff] (2048MB)
+[Thu Sep 10 19:52:49 2026] Faking node 1 at [mem 0x0000000080000000-0x00000000fbffffff] (1984MB)
+[Thu Sep 10 19:52:49 2026] NUMA: Initialized distance table, cnt=2
+[Thu Sep 10 19:52:49 2026] NODE_DATA(0) allocated [mem 0x7fffd300-0x7fffffff]
+[Thu Sep 10 19:52:49 2026] NODE_DATA(1) allocated [mem 0xfb7f7300-0xfb7f9fff]
+[Thu Sep 10 19:52:49 2026] Zone ranges:
+[Thu Sep 10 19:52:49 2026]   DMA      [mem 0x0000000000000000-0x000000003fffffff]
+[Thu Sep 10 19:52:49 2026]   DMA32    [mem 0x0000000040000000-0x00000000fbffffff]
+[Thu Sep 10 19:52:49 2026]   Normal   empty
+[Thu Sep 10 19:52:49 2026] Movable zone start for each node
+[Thu Sep 10 19:52:49 2026] Early memory node ranges
+[Thu Sep 10 19:52:49 2026]   node   0: [mem 0x0000000000000000-0x000000003b3fffff]
+[Thu Sep 10 19:52:49 2026]   node   0: [mem 0x0000000040000000-0x000000007fffffff]
+[Thu Sep 10 19:52:49 2026]   node   1: [mem 0x0000000080000000-0x00000000fbffffff]
+[Thu Sep 10 19:52:49 2026] Initmem setup node 0 [mem 0x0000000000000000-0x000000007fffffff]
+[Thu Sep 10 19:52:49 2026] Initmem setup node 1 [mem 0x0000000080000000-0x00000000fbffffff]
+[Thu Sep 10 19:52:49 2026] On node 0, zone DMA32: 19456 pages in unavailable ranges
+[Thu Sep 10 19:52:49 2026] On node 1, zone DMA32: 16384 pages in unavailable ranges
+[Thu Sep 10 19:52:49 2026] percpu: Embedded 33 pages/cpu s95256 r8192 d31720 u135168
+[Thu Sep 10 19:52:49 2026] pcpu-alloc: s95256 r8192 d31720 u135168 alloc=33*4096
+[Thu Sep 10 19:52:49 2026] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+[Thu Sep 10 19:52:49 2026] Detected PIPT I-cache on CPU0
+[Thu Sep 10 19:52:49 2026] CPU features: detected: Spectre-v2
+[Thu Sep 10 19:52:49 2026] CPU features: detected: Spectre-v3a
+[Thu Sep 10 19:52:49 2026] CPU features: detected: Spectre-v4
+[Thu Sep 10 19:52:49 2026] CPU features: detected: Spectre-BHB
+[Thu Sep 10 19:52:49 2026] CPU features: kernel page table isolation forced ON by KASLR
+[Thu Sep 10 19:52:49 2026] CPU features: detected: Kernel page table isolation (KPTI)
+[Thu Sep 10 19:52:49 2026] CPU features: detected: ARM erratum 1742098
+[Thu Sep 10 19:52:49 2026] CPU features: detected: ARM errata 1165522, 1319367, or 1530923
+[Thu Sep 10 19:52:49 2026] alternatives: applying boot alternatives
+[Thu Sep 10 19:52:49 2026] Kernel command line: coherent_pool=1M 8250.nr_uarts=1 snd_bcm2835.enable_headphones=0 cgroup_disable=memory numa_policy=interleave nvme.max_host_mem_size_mb=0 snd_bcm2835.enable_hdmi=0  numa=fake=2 system_heap.max_order=0 smsc95xx.macaddr=88:A2:9E:8D:20:F1 vc_mem.mem_base=0x3ec00000 vc_mem.mem_size=0x40000000  console=ttyS0,115200 console=tty1 root=PARTUUID=756660fd-02 rootfstype=ext4 fsck.repair=yes rootwait cfg80211.ieee80211_regdom=US
+[Thu Sep 10 19:52:49 2026] cgroup: Disabling memory control group subsystem
+[Thu Sep 10 19:52:49 2026] mempolicy: NUMA default policy overridden to 'interleave:0-1'
+[Thu Sep 10 19:52:49 2026] Fallback order for Node 0: 0 1 
+[Thu Sep 10 19:52:49 2026] Fallback order for Node 1: 1 0 
+[Thu Sep 10 19:52:49 2026] Built 2 zonelists, mobility grouping on.  Total pages: 1012736
+[Thu Sep 10 19:52:49 2026] Policy zone: DMA32
+[Thu Sep 10 19:52:49 2026] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[Thu Sep 10 19:52:49 2026] software IO TLB: area num 4.
+[Thu Sep 10 19:52:49 2026] software IO TLB: mapped [mem 0x0000000037400000-0x000000003b400000] (64MB)
+[Thu Sep 10 19:52:49 2026] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=4, Nodes=2
+[Thu Sep 10 19:52:49 2026] ftrace: allocating 45312 entries in 177 pages
+[Thu Sep 10 19:52:49 2026] ftrace: allocated 177 pages with 4 groups
+[Thu Sep 10 19:52:49 2026] rcu: Preemptible hierarchical RCU implementation.
+[Thu Sep 10 19:52:49 2026] rcu: 	RCU event tracing is enabled.
+[Thu Sep 10 19:52:49 2026] 	Trampoline variant of Tasks RCU enabled.
+[Thu Sep 10 19:52:49 2026] 	Rude variant of Tasks RCU enabled.
+[Thu Sep 10 19:52:49 2026] 	Tracing variant of Tasks RCU enabled.
+[Thu Sep 10 19:52:49 2026] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.
+[Thu Sep 10 19:52:49 2026] RCU Tasks: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[Thu Sep 10 19:52:49 2026] RCU Tasks Rude: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[Thu Sep 10 19:52:49 2026] RCU Tasks Trace: Setting shift to 2 and lim to 1 rcu_task_cb_adjust=1 rcu_task_cpu_ids=4.
+[Thu Sep 10 19:52:49 2026] NR_IRQS: 64, nr_irqs: 64, preallocated irqs: 0
+[Thu Sep 10 19:52:49 2026] Root IRQ handler: gic_handle_irq
+[Thu Sep 10 19:52:49 2026] GIC: Using split EOI/Deactivate mode
+[Thu Sep 10 19:52:49 2026] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[Thu Sep 10 19:52:49 2026] arch_timer: cp15 timer(s) running at 54.00MHz (phys).
+[Thu Sep 10 19:52:49 2026] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0xc743ce346, max_idle_ns: 440795203123 ns
+[Thu Sep 10 19:52:49 2026] sched_clock: 56 bits at 54MHz, resolution 18ns, wraps every 4398046511102ns
+[Thu Sep 10 19:52:49 2026] Console: colour dummy device 80x25
+[Thu Sep 10 19:52:49 2026] printk: legacy console [tty1] enabled
+[Thu Sep 10 19:52:49 2026] Calibrating delay loop (skipped), value calculated using timer frequency.. 108.00 BogoMIPS (lpj=216000)
+[Thu Sep 10 19:52:49 2026] pid_max: default: 32768 minimum: 301
+[Thu Sep 10 19:52:49 2026] LSM: initializing lsm=capability
+[Thu Sep 10 19:52:49 2026] Dentry cache hash table entries: 524288 (order: 10, 4194304 bytes, vmalloc hugepage)
+[Thu Sep 10 19:52:49 2026] Inode-cache hash table entries: 262144 (order: 9, 2097152 bytes, vmalloc)
+[Thu Sep 10 19:52:49 2026] Mount-cache hash table entries: 8192 (order: 4, 65536 bytes, vmalloc)
+[Thu Sep 10 19:52:49 2026] Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, vmalloc)
+[Thu Sep 10 19:52:49 2026] rcu: Hierarchical SRCU implementation.
+[Thu Sep 10 19:52:49 2026] rcu: 	Max phase no-delay instances is 1000.
+[Thu Sep 10 19:52:49 2026] Timer migration: 2 hierarchy levels; 8 children per group; 1 crossnode level
+[Thu Sep 10 19:52:49 2026] EFI services will not be available.
+[Thu Sep 10 19:52:49 2026] smp: Bringing up secondary CPUs ...
+[Thu Sep 10 19:52:49 2026] Detected PIPT I-cache on CPU1
+[Thu Sep 10 19:52:49 2026] CPU1: Booted secondary processor 0x0000000001 [0x410fd083]
+[Thu Sep 10 19:52:49 2026] Detected PIPT I-cache on CPU2
+[Thu Sep 10 19:52:49 2026] CPU2: Booted secondary processor 0x0000000002 [0x410fd083]
+[Thu Sep 10 19:52:49 2026] Detected PIPT I-cache on CPU3
+[Thu Sep 10 19:52:49 2026] CPU3: Booted secondary processor 0x0000000003 [0x410fd083]
+[Thu Sep 10 19:52:49 2026] smp: Brought up 2 nodes, 4 CPUs
+[Thu Sep 10 19:52:49 2026] SMP: Total of 4 processors activated.
+[Thu Sep 10 19:52:49 2026] CPU: All CPU(s) started at EL2
+[Thu Sep 10 19:52:49 2026] CPU features: detected: 32-bit EL0 Support
+[Thu Sep 10 19:52:49 2026] CPU features: detected: 32-bit EL1 Support
+[Thu Sep 10 19:52:49 2026] CPU features: detected: CRC32 instructions
+[Thu Sep 10 19:52:49 2026] alternatives: applying system-wide alternatives
+[Thu Sep 10 19:52:49 2026] Memory: 3329500K/4050944K available (14336K kernel code, 2418K rwdata, 4832K rodata, 2048K init, 577K bss, 180868K reserved, 524288K cma-reserved)
+[Thu Sep 10 19:52:50 2026] devtmpfs: initialized
+[Thu Sep 10 19:52:50 2026] Enabled cp15_barrier support
+[Thu Sep 10 19:52:50 2026] Enabled setend support
+[Thu Sep 10 19:52:50 2026] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns
+[Thu Sep 10 19:52:50 2026] futex hash table entries: 1024 (order: 4, 65536 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] 2G module region forced by RANDOMIZE_MODULE_REGION_FULL
+[Thu Sep 10 19:52:50 2026] 0 pages in range for non-PLT usage
+[Thu Sep 10 19:52:50 2026] 518176 pages in range for PLT usage
+[Thu Sep 10 19:52:50 2026] pinctrl core: initialized pinctrl subsystem
+[Thu Sep 10 19:52:50 2026] DMI not present or invalid.
+[Thu Sep 10 19:52:50 2026] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[Thu Sep 10 19:52:50 2026] DMA: preallocated 1024 KiB GFP_KERNEL pool for atomic allocations
+[Thu Sep 10 19:52:50 2026] DMA: preallocated 1024 KiB GFP_KERNEL|GFP_DMA pool for atomic allocations
+[Thu Sep 10 19:52:50 2026] DMA: preallocated 1024 KiB GFP_KERNEL|GFP_DMA32 pool for atomic allocations
+[Thu Sep 10 19:52:50 2026] audit: initializing netlink subsys (disabled)
+[Thu Sep 10 19:52:50 2026] audit: type=2000 audit(0.024:1): state=initialized audit_enabled=0 res=1
+[Thu Sep 10 19:52:50 2026] thermal_sys: Registered thermal governor 'step_wise'
+[Thu Sep 10 19:52:50 2026] cpuidle: using governor menu
+[Thu Sep 10 19:52:50 2026] hw-breakpoint: found 6 breakpoint and 4 watchpoint registers.
+[Thu Sep 10 19:52:50 2026] ASID allocator initialised with 32768 entries
+[Thu Sep 10 19:52:50 2026] Serial: AMBA PL011 UART driver
+[Thu Sep 10 19:52:50 2026] /soc/csi@7e800000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@0/imx708@1a
+[Thu Sep 10 19:52:50 2026] /soc/csi@7e801000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@1/imx708@1a
+[Thu Sep 10 19:52:50 2026] /soc/interrupt-controller@40041000: Fixed dependency cycle(s) with /soc/interrupt-controller@40041000
+[Thu Sep 10 19:52:50 2026] /soc/i2c0mux/i2c@0/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e800000
+[Thu Sep 10 19:52:50 2026] /soc/i2c0mux/i2c@1/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e801000
+[Thu Sep 10 19:52:50 2026] bcm2835-mbox fe00b880.mailbox: mailbox enabled
+[Thu Sep 10 19:52:50 2026] /soc/csi@7e800000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@0/imx708@1a
+[Thu Sep 10 19:52:50 2026] /soc/csi@7e801000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@1/imx708@1a
+[Thu Sep 10 19:52:50 2026] raspberrypi-firmware soc:firmware: Attached to firmware from 2025-08-20T17:02:31, variant start
+[Thu Sep 10 19:52:50 2026] raspberrypi-firmware soc:firmware: Firmware hash is cd866525580337c0aee4b25880e1f5f9f674fb24
+[Thu Sep 10 19:52:50 2026] /soc/i2c0mux/i2c@0/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e800000
+[Thu Sep 10 19:52:50 2026] /soc/i2c0mux/i2c@1/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e801000
+[Thu Sep 10 19:52:50 2026] /scb/pcie@7d500000: Fixed dependency cycle(s) with /scb/pcie@7d500000
+[Thu Sep 10 19:52:50 2026] /scb/pcie@7d500000: Fixed dependency cycle(s) with /scb/pcie@7d500000
+[Thu Sep 10 19:52:50 2026] bcm2835-dma fe007000.dma-controller: DMA legacy API manager, dmachans=0x1
+[Thu Sep 10 19:52:50 2026] iommu: Default domain type: Translated
+[Thu Sep 10 19:52:50 2026] iommu: DMA domain TLB invalidation policy: strict mode
+[Thu Sep 10 19:52:50 2026] SCSI subsystem initialized
+[Thu Sep 10 19:52:50 2026] usbcore: registered new interface driver usbfs
+[Thu Sep 10 19:52:50 2026] usbcore: registered new interface driver hub
+[Thu Sep 10 19:52:50 2026] usbcore: registered new device driver usb
+[Thu Sep 10 19:52:50 2026] pps_core: LinuxPPS API ver. 1 registered
+[Thu Sep 10 19:52:50 2026] pps_core: Software ver. 5.3.6 - Copyright 2005-2007 Rodolfo Giometti <giometti@linux.it>
+[Thu Sep 10 19:52:50 2026] PTP clock support registered
+[Thu Sep 10 19:52:50 2026] vgaarb: loaded
+[Thu Sep 10 19:52:50 2026] clocksource: Switched to clocksource arch_sys_counter
+[Thu Sep 10 19:52:50 2026] VFS: Disk quotas dquot_6.6.0
+[Thu Sep 10 19:52:50 2026] VFS: Dquot-cache hash table entries: 512 (order 0, 4096 bytes)
+[Thu Sep 10 19:52:50 2026] NET: Registered PF_INET protocol family
+[Thu Sep 10 19:52:50 2026] IP idents hash table entries: 65536 (order: 7, 524288 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] tcp_listen_portaddr_hash hash table entries: 2048 (order: 3, 32768 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] TCP established hash table entries: 32768 (order: 6, 262144 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] TCP bind hash table entries: 32768 (order: 8, 1048576 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] TCP: Hash tables configured (established 32768 bind 32768)
+[Thu Sep 10 19:52:50 2026] MPTCP token hash table entries: 4096 (order: 5, 98304 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] UDP hash table entries: 2048 (order: 4, 65536 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] UDP-Lite hash table entries: 2048 (order: 4, 65536 bytes, vmalloc)
+[Thu Sep 10 19:52:50 2026] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[Thu Sep 10 19:52:50 2026] RPC: Registered named UNIX socket transport module.
+[Thu Sep 10 19:52:50 2026] RPC: Registered udp transport module.
+[Thu Sep 10 19:52:50 2026] RPC: Registered tcp transport module.
+[Thu Sep 10 19:52:50 2026] RPC: Registered tcp-with-tls transport module.
+[Thu Sep 10 19:52:50 2026] RPC: Registered tcp NFSv4.1 backchannel transport module.
+[Thu Sep 10 19:52:50 2026] PCI: CLS 0 bytes, default 64
+[Thu Sep 10 19:52:50 2026] Trying to unpack rootfs image as initramfs...
+[Thu Sep 10 19:52:50 2026] kvm [1]: nv: 554 coarse grained trap handlers
+[Thu Sep 10 19:52:50 2026] kvm [1]: IPA Size Limit: 44 bits
+[Thu Sep 10 19:52:50 2026] kvm [1]: vgic interrupt IRQ9
+[Thu Sep 10 19:52:50 2026] kvm [1]: Hyp nVHE mode initialized successfully
+[Thu Sep 10 19:52:50 2026] Initialise system trusted keyrings
+[Thu Sep 10 19:52:50 2026] workingset: timestamp_bits=42 max_order=20 bucket_order=0
+[Thu Sep 10 19:52:50 2026] NFS: Registering the id_resolver key type
+[Thu Sep 10 19:52:50 2026] Key type id_resolver registered
+[Thu Sep 10 19:52:50 2026] Key type id_legacy registered
+[Thu Sep 10 19:52:50 2026] nfs4filelayout_init: NFSv4 File Layout Driver Registering...
+[Thu Sep 10 19:52:50 2026] nfs4flexfilelayout_init: NFSv4 Flexfile Layout Driver Registering...
+[Thu Sep 10 19:52:50 2026] Key type asymmetric registered
+[Thu Sep 10 19:52:50 2026] Asymmetric key parser 'x509' registered
+[Thu Sep 10 19:52:50 2026] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 247)
+[Thu Sep 10 19:52:50 2026] io scheduler mq-deadline registered
+[Thu Sep 10 19:52:50 2026] io scheduler kyber registered
+[Thu Sep 10 19:52:50 2026] io scheduler bfq registered
+[Thu Sep 10 19:52:50 2026] irq_brcmstb_l2: registered L2 intc (/soc/interrupt-controller@7ef00100, parent irq: 23)
+[Thu Sep 10 19:52:50 2026] pinctrl-bcm2835 fe200000.gpio: GPIO_OUT persistence: yes
+[Thu Sep 10 19:52:50 2026] Freeing initrd memory: 15664K
+[Thu Sep 10 19:52:50 2026] ledtrig-cpu: registered to indicate activity on CPUs
+[Thu Sep 10 19:52:50 2026] brcm-pcie fd500000.pcie: host bridge /scb/pcie@7d500000 ranges:
+[Thu Sep 10 19:52:50 2026] brcm-pcie fd500000.pcie:   No bus range found for /scb/pcie@7d500000, using [bus 00-ff]
+[Thu Sep 10 19:52:50 2026] brcm-pcie fd500000.pcie:      MEM 0x0600000000..0x063fffffff -> 0x00c0000000
+[Thu Sep 10 19:52:50 2026] brcm-pcie fd500000.pcie:   IB MEM 0x0000000000..0x00ffffffff -> 0x0400000000
+[Thu Sep 10 19:52:50 2026] brcm-pcie fd500000.pcie: PCI host bridge to bus 0000:00
+[Thu Sep 10 19:52:50 2026] pci_bus 0000:00: root bus resource [bus 00-ff]
+[Thu Sep 10 19:52:50 2026] pci_bus 0000:00: root bus resource [mem 0x600000000-0x63fffffff] (bus address [0xc0000000-0xffffffff])
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0: [14e4:2711] type 01 class 0x060400 PCIe Root Port
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0: PCI bridge to [bus 00]
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0:   bridge window [mem 0x00000000-0x000fffff]
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0:   bridge window [mem 0x00000000-0x000fffff 64bit pref]
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0: PME# supported from D0 D3hot
+[Thu Sep 10 19:52:50 2026] pci 0000:00:00.0: bridge configuration invalid ([bus 00-00]), reconfiguring
+[Thu Sep 10 19:52:50 2026] pci_bus 0000:01: supply vpcie3v3 not found, using dummy regulator
+[Thu Sep 10 19:52:50 2026] pci_bus 0000:01: supply vpcie3v3aux not found, using dummy regulator
+[Thu Sep 10 19:52:50 2026] pci_bus 0000:01: supply vpcie12v not found, using dummy regulator
+[Thu Sep 10 19:52:51 2026] brcm-pcie fd500000.pcie: link down
+[Thu Sep 10 19:52:51 2026] pci_bus 0000:01: busn_res: [bus 01-ff] end is updated to 01
+[Thu Sep 10 19:52:51 2026] pci 0000:00:00.0: PCI bridge to [bus 01]
+[Thu Sep 10 19:52:51 2026] pci_bus 0000:00: resource 4 [mem 0x600000000-0x63fffffff]
+[Thu Sep 10 19:52:51 2026] pcieport 0000:00:00.0: PME: Signaling with IRQ 27
+[Thu Sep 10 19:52:51 2026] pcieport 0000:00:00.0: AER: enabled with IRQ 27
+[Thu Sep 10 19:52:51 2026] pci_bus 0000:01: busn_res: [bus 01] is released
+[Thu Sep 10 19:52:51 2026] pci_bus 0000:00: busn_res: [bus 00-ff] is released
+[Thu Sep 10 19:52:51 2026] Serial: 8250/16550 driver, 1 ports, IRQ sharing enabled
+[Thu Sep 10 19:52:51 2026] iproc-rng200 fe104000.rng: hwrng registered
+[Thu Sep 10 19:52:51 2026] vc-mem: phys_addr:0x00000000 mem_base=0x3ec00000 mem_size:0x40000000(1024 MiB)
+[Thu Sep 10 19:52:51 2026] brd: module loaded
+[Thu Sep 10 19:52:51 2026] loop: module loaded
+[Thu Sep 10 19:52:51 2026] Loading iSCSI transport class v2.0-870.
+[Thu Sep 10 19:52:51 2026] bcmgenet fd580000.ethernet: GENET 5.0 EPHY: 0x0000
+[Thu Sep 10 19:52:51 2026] unimac-mdio unimac-mdio.-19: Broadcom UniMAC MDIO bus
+[Thu Sep 10 19:52:51 2026] usbcore: registered new interface driver lan78xx
+[Thu Sep 10 19:52:51 2026] usbcore: registered new interface driver smsc95xx
+[Thu Sep 10 19:52:51 2026] xhci-hcd fe9c0000.xhci: xHCI Host Controller
+[Thu Sep 10 19:52:51 2026] xhci-hcd fe9c0000.xhci: new USB bus registered, assigned bus number 1
+[Thu Sep 10 19:52:51 2026] xhci-hcd fe9c0000.xhci: USB3 root hub has no ports
+[Thu Sep 10 19:52:51 2026] xhci-hcd fe9c0000.xhci: hcc params 0x0220fe65 hci version 0x110 quirks 0x0000000000000010
+[Thu Sep 10 19:52:51 2026] xhci-hcd fe9c0000.xhci: irq 30, io mem 0xfe9c0000
+[Thu Sep 10 19:52:51 2026] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.12
+[Thu Sep 10 19:52:51 2026] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[Thu Sep 10 19:52:51 2026] usb usb1: Product: xHCI Host Controller
+[Thu Sep 10 19:52:51 2026] usb usb1: Manufacturer: Linux 6.12.62+rpt-rpi-v8 xhci-hcd
+[Thu Sep 10 19:52:51 2026] usb usb1: SerialNumber: fe9c0000.xhci
+[Thu Sep 10 19:52:51 2026] hub 1-0:1.0: USB hub found
+[Thu Sep 10 19:52:51 2026] hub 1-0:1.0: 1 port detected
+[Thu Sep 10 19:52:51 2026] dwc_otg: version 3.00a 10-AUG-2012 (platform bus)
+[Thu Sep 10 19:52:51 2026] dwc_otg: FIQ enabled
+[Thu Sep 10 19:52:51 2026] dwc_otg: NAK holdoff enabled
+[Thu Sep 10 19:52:51 2026] dwc_otg: FIQ split-transaction FSM enabled
+[Thu Sep 10 19:52:51 2026] Module dwc_common_port init
+[Thu Sep 10 19:52:51 2026] usbcore: registered new interface driver uas
+[Thu Sep 10 19:52:51 2026] usbcore: registered new interface driver usb-storage
+[Thu Sep 10 19:52:51 2026] mousedev: PS/2 mouse device common for all mice
+[Thu Sep 10 19:52:51 2026] sdhci: Secure Digital Host Controller Interface driver
+[Thu Sep 10 19:52:51 2026] sdhci: Copyright(c) Pierre Ossman
+[Thu Sep 10 19:52:51 2026] sdhci-pltfm: SDHCI platform and OF driver helper
+[Thu Sep 10 19:52:51 2026] hid: raw HID events driver (C) Jiri Kosina
+[Thu Sep 10 19:52:51 2026] usbcore: registered new interface driver usbhid
+[Thu Sep 10 19:52:51 2026] usbhid: USB HID core driver
+[Thu Sep 10 19:52:51 2026] bcm2835_vchiq fe00b840.mailbox: there is not valid maps for state default
+[Thu Sep 10 19:52:51 2026] hw perfevents: enabled with armv8_cortex_a72 PMU driver, 7 (0,8000003f) counters available
+[Thu Sep 10 19:52:51 2026] NET: Registered PF_PACKET protocol family
+[Thu Sep 10 19:52:51 2026] Key type dns_resolver registered
+[Thu Sep 10 19:52:51 2026] registered taskstats version 1
+[Thu Sep 10 19:52:51 2026] Loading compiled-in X.509 certificates
+[Thu Sep 10 19:52:51 2026] Demotion targets for Node 0: null
+[Thu Sep 10 19:52:51 2026] Demotion targets for Node 1: null
+[Thu Sep 10 19:52:51 2026] Key type .fscrypt registered
+[Thu Sep 10 19:52:51 2026] Key type fscrypt-provisioning registered
+[Thu Sep 10 19:52:51 2026] pl011-axi fe201000.serial: there is not valid maps for state default
+[Thu Sep 10 19:52:51 2026] pl011-axi fe201000.serial: cts_event_workaround enabled
+[Thu Sep 10 19:52:51 2026] fe201000.serial: ttyAMA1 at MMIO 0xfe201000 (irq = 36, base_baud = 0) is a PL011 AXI
+[Thu Sep 10 19:52:51 2026] serial serial0: tty port ttyAMA1 registered
+[Thu Sep 10 19:52:51 2026] fe201600.serial: ttyAMA3 at MMIO 0xfe201600 (irq = 36, base_baud = 0) is a PL011 AXI
+[Thu Sep 10 19:52:51 2026] bcm2835-aux-uart fe215040.serial: there is not valid maps for state default
+[Thu Sep 10 19:52:51 2026] printk: legacy console [ttyS0] disabled
+[Thu Sep 10 19:52:51 2026] fe215040.serial: ttyS0 at MMIO 0xfe215040 (irq = 37, base_baud = 62500000) is a 16550
+[Thu Sep 10 19:52:51 2026] printk: legacy console [ttyS0] enabled
+[Thu Sep 10 19:52:53 2026] bcm2835-wdt bcm2835-wdt: Broadcom BCM2835 watchdog timer
+[Thu Sep 10 19:52:53 2026] bcm2835-power bcm2835-power: Broadcom BCM2835 power domains driver
+[Thu Sep 10 19:52:53 2026] mmc-bcm2835 fe300000.mmcnr: mmc_debug:0 mmc_debug2:0
+[Thu Sep 10 19:52:53 2026] mmc-bcm2835 fe300000.mmcnr: DMA channel allocated
+[Thu Sep 10 19:52:53 2026] of_cfs_init
+[Thu Sep 10 19:52:53 2026] of_cfs_init: OK
+[Thu Sep 10 19:52:53 2026] clk: Disabling unused clocks
+[Thu Sep 10 19:52:53 2026] PM: genpd: Disabling unused power domains
+[Thu Sep 10 19:52:53 2026] mmc0: SDHCI controller on fe340000.mmc [fe340000.mmc] using ADMA
+[Thu Sep 10 19:52:53 2026] Freeing unused kernel memory: 2048K
+[Thu Sep 10 19:52:53 2026] Run /init as init process
+[Thu Sep 10 19:52:53 2026]   with arguments:
+[Thu Sep 10 19:52:53 2026]     /init
+[Thu Sep 10 19:52:53 2026]   with environment:
+[Thu Sep 10 19:52:53 2026]     HOME=/
+[Thu Sep 10 19:52:53 2026]     TERM=linux
+[Thu Sep 10 19:52:53 2026] usb 1-1: new high-speed USB device number 2 using xhci-hcd
+[Thu Sep 10 19:52:53 2026] mmc1: new high speed SDIO card at address 0001
+[Thu Sep 10 19:52:53 2026] mmc0: new DDR MMC card at address 0001
+[Thu Sep 10 19:52:53 2026] mmcblk0: mmc0:0001 AJTD4R 14.6 GiB
+[Thu Sep 10 19:52:53 2026]  mmcblk0: p1 p2
+[Thu Sep 10 19:52:53 2026] mmcblk0: mmc0:0001 AJTD4R 14.6 GiB
+[Thu Sep 10 19:52:53 2026] mmcblk0boot0: mmc0:0001 AJTD4R 4.00 MiB
+[Thu Sep 10 19:52:53 2026] mmcblk0boot1: mmc0:0001 AJTD4R 4.00 MiB
+[Thu Sep 10 19:52:53 2026] mmcblk0rpmb: mmc0:0001 AJTD4R 4.00 MiB, chardev (243:0)
+[Thu Sep 10 19:52:53 2026] usb 1-1: New USB device found, idVendor=1a40, idProduct=0101, bcdDevice= 1.11
+[Thu Sep 10 19:52:53 2026] usb 1-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+[Thu Sep 10 19:52:53 2026] usb 1-1: Product: USB 2.0 Hub
+[Thu Sep 10 19:52:53 2026] hub 1-1:1.0: USB hub found
+[Thu Sep 10 19:52:53 2026] hub 1-1:1.0: 4 ports detected
+[Thu Sep 10 19:52:53 2026] /soc/csi@7e800000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@0/imx708@1a
+[Thu Sep 10 19:52:53 2026] /soc/i2c0mux/i2c@0/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e800000
+[Thu Sep 10 19:52:53 2026] i2c i2c-22: Added multiplexed i2c bus 0
+[Thu Sep 10 19:52:53 2026] brcmstb-i2c fef04500.i2c:  @97500hz registered in polling mode
+[Thu Sep 10 19:52:53 2026] /soc/csi@7e801000: Fixed dependency cycle(s) with /soc/i2c0mux/i2c@1/imx708@1a
+[Thu Sep 10 19:52:53 2026] /soc/i2c0mux/i2c@1/imx708@1a: Fixed dependency cycle(s) with /soc/csi@7e801000
+[Thu Sep 10 19:52:53 2026] i2c i2c-22: Added multiplexed i2c bus 10
+[Thu Sep 10 19:52:53 2026] brcmstb-i2c fef09500.i2c:  @97500hz registered in polling mode
+[Thu Sep 10 19:52:54 2026] EXT4-fs (mmcblk0p2): mounted filesystem c6b2d76b-7f14-47e0-985c-80d771e10b2a ro with ordered data mode. Quota mode: none.
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: new high-speed USB device number 3 using xhci-hcd
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: New USB device found, idVendor=38fb, idProduct=1001, bcdDevice= 2.12
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: Product: Reachy Mini Audio
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: Manufacturer: Pollen Robotics
+[Thu Sep 10 19:52:54 2026] usb 1-1.1: SerialNumber: 100090917260202593
+[Thu Sep 10 19:52:54 2026] input: Pollen Robotics Reachy Mini Audio as /devices/platform/scb/fe9c0000.xhci/usb1/1-1/1-1.1/1-1.1:1.5/0003:38FB:1001.0001/input/input0
+[Thu Sep 10 19:52:54 2026] systemd[1]: System time advanced to timestamp on /var/lib/systemd/timesync/clock: Wed 2026-09-09 18:23:22 BST
+[Thu Sep 10 19:52:54 2026] input: Pollen Robotics Reachy Mini Audio Consumer Control as /devices/platform/scb/fe9c0000.xhci/usb1/1-1/1-1.1/1-1.1:1.5/0003:38FB:1001.0001/input/input1
+[Thu Sep 10 19:52:54 2026] input: Pollen Robotics Reachy Mini Audio as /devices/platform/scb/fe9c0000.xhci/usb1/1-1/1-1.1/1-1.1:1.5/0003:38FB:1001.0001/input/input2
+[Thu Sep 10 19:52:54 2026] hid-generic 0003:38FB:1001.0001: input,hiddev96,hidraw0: USB HID v1.11 Device [Pollen Robotics Reachy Mini Audio] on usb-fe9c0000.xhci-1.1/input5
+[Thu Sep 10 19:52:54 2026] NET: Registered PF_INET6 protocol family
+[Thu Sep 10 19:52:54 2026] Segment Routing with IPv6
+[Thu Sep 10 19:52:54 2026] In-situ OAM (IOAM) with IPv6
+[Thu Sep 10 19:52:54 2026] systemd[1]: systemd 257.9-1~deb13u1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +IPTC +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+[Thu Sep 10 19:52:54 2026] systemd[1]: Detected architecture arm64.
+[Thu Sep 10 19:52:54 2026] systemd[1]: Hostname set to <reachy-mini>.
+[Thu Sep 10 19:52:54 2026] usb 1-1.2: new high-speed USB device number 4 using xhci-hcd
+[Thu Sep 10 19:52:54 2026] systemd[1]: bpf-restrict-fs: BPF LSM hook not enabled in the kernel, BPF LSM not supported.
+[Thu Sep 10 19:52:54 2026] systemd[1]: Using hardware watchdog 'Broadcom BCM2835 Watchdog timer', version 0, device /dev/watchdog0
+[Thu Sep 10 19:52:54 2026] systemd[1]: Watchdog running with a hardware timeout of 1min.
+[Thu Sep 10 19:52:54 2026] usb 1-1.2: New USB device found, idVendor=214b, idProduct=7260, bcdDevice= 1.00
+[Thu Sep 10 19:52:54 2026] usb 1-1.2: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+[Thu Sep 10 19:52:55 2026] usb 1-1.2: Product: USB2.0 HUB
+[Thu Sep 10 19:52:55 2026] zram_generator::config[225]: zram0: system has too much memory (3796MB), limit is 0MB, ignoring.
+[Thu Sep 10 19:52:55 2026] hub 1-1.2:1.0: USB hub found
+[Thu Sep 10 19:52:55 2026] hub 1-1.2:1.0: 4 ports detected
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: new high-speed USB device number 5 using xhci-hcd
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: New USB device found, idVendor=0b95, idProduct=1790, bcdDevice= 2.00
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: Product: AX88179B
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: Manufacturer: ASIX
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.1: SerialNumber: 004CCCC1
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.2: new high-speed USB device number 6 using xhci-hcd
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.2: New USB device found, idVendor=1a6e, idProduct=089a, bcdDevice= 1.00
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.2: New USB device strings: Mfr=0, Product=0, SerialNumber=0
+[Thu Sep 10 19:52:55 2026] systemd[1]: Queued start job for default target graphical.target.
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: new full-speed USB device number 7 using xhci-hcd
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-getty.slice - Slice /system/getty.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-rpi\x2dsetup\x2dloop.slice - Slice /system/rpi-setup-loop.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice system-systemd\x2dzram\x2dsetup.slice - Slice /system/systemd-zram-setup.
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: New USB device found, idVendor=2e8a, idProduct=10fc, bcdDevice= 0.03
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: Product: Reachy Mini Eyes
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: Manufacturer: Daniel Ritchie
+[Thu Sep 10 19:52:55 2026] usb 1-1.2.3: SerialNumber: 9688CA7E19B92F0E
+[Thu Sep 10 19:52:55 2026] systemd[1]: Created slice user.slice - User and Session Slice.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Started systemd-ask-password-console.path - Dispatch Password Requests to Console Directory Watch.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Expecting device dev-disk-by\x2dpartuuid-756660fd\x2d01.device - /dev/disk/by-partuuid/756660fd-01...
+[Thu Sep 10 19:52:55 2026] systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+[Thu Sep 10 19:52:55 2026] systemd[1]: Expecting device dev-zram0.device - /dev/zram0...
+[Thu Sep 10 19:52:55 2026] systemd[1]: Reached target paths.target - Path Units.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Reached target remote-fs.target - Remote File Systems.
+[Thu Sep 10 19:52:55 2026] systemd[1]: Reached target slices.target - Slice Units.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-initctl.socket - initctl Compatibility Named Pipe.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+[Thu Sep 10 19:52:56 2026] systemd[1]: dev-hugepages.mount - Huge Pages File System was skipped because of an unmet condition check (ConditionPathExists=/sys/kernel/mm/hugepages).
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounting run-lock.mount - Legacy Locks Directory /run/lock...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting modprobe@configfs.service - Load Kernel Module configfs...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting modprobe@drm.service - Load Kernel Module drm...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting modprobe@fuse.service - Load Kernel Module fuse...
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-fsck-root.service - File System Check on Root Device was skipped because of an unmet condition check (ConditionPathExists=!/run/initramfs/fsck-root).
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info was skipped because of an unmet condition check (ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67).
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting systemd-journald.service - Journal Service...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+[Thu Sep 10 19:52:56 2026] fuse: init (API version 7.41)
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting systemd-remount-fs.service - Remount Root and Kernel File Systems...
+[Thu Sep 10 19:52:56 2026] systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup was skipped because of an unmet condition check (ConditionSecurity=measured-uki).
+[Thu Sep 10 19:52:56 2026] zram: Added device: zram0
+[Thu Sep 10 19:52:56 2026] i2c_dev: i2c /dev entries driver
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+[Thu Sep 10 19:52:56 2026] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[Thu Sep 10 19:52:56 2026] systemd-journald[306]: Collecting audit messages is disabled.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounted dev-mqueue.mount - POSIX Message Queue File System.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounted run-lock.mount - Legacy Locks Directory /run/lock.
+[Thu Sep 10 19:52:56 2026] EXT4-fs (mmcblk0p2): re-mounted c6b2d76b-7f14-47e0-985c-80d771e10b2a r/w.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounted sys-kernel-debug.mount - Kernel Debug File System.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Mounted sys-kernel-tracing.mount - Kernel Trace File System.
+[Thu Sep 10 19:52:56 2026] systemd[1]: Started systemd-journald.service - Journal Service.
+[Thu Sep 10 19:52:56 2026] systemd-journald[306]: Received client request to flush runtime journal.
+[Thu Sep 10 19:52:56 2026] loop0: detected capacity change from 0 to 2662400
+[Thu Sep 10 19:52:57 2026] zram: setup backing device /dev/disk/by-backingfile/var-swap
+[Thu Sep 10 19:52:57 2026] zram0: detected capacity change from 0 to 4194304
+[Thu Sep 10 19:52:57 2026] Adding 2097148k swap on /dev/zram0.  Priority:100 extents:1 across:2097148k SS
+[Thu Sep 10 19:52:57 2026] mc: Linux media interface: v0.10
+[Thu Sep 10 19:52:57 2026] snd_bcm2835: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] rpi-gpiomem fe200000.gpiomem: window base 0xfe200000 size 0x00001000
+[Thu Sep 10 19:52:57 2026] rpi-gpiomem fe200000.gpiomem: initialised 1 regions as /dev/gpiomem
+[Thu Sep 10 19:52:57 2026] videodev: Linux video capture interface: v2.00
+[Thu Sep 10 19:52:57 2026] vc_sm_cma: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] bcm2835_vc_sm_cma_probe: Videocore shared memory driver
+[Thu Sep 10 19:52:57 2026] [vc_sm_connected_init]: start
+[Thu Sep 10 19:52:57 2026] [vc_sm_connected_init]: installed successfully
+[Thu Sep 10 19:52:57 2026] bcm2835_mmal_vchiq: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] bcm2835_v4l2: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] bcm2835_codec: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] cdc_acm 1-1.2.3:1.0: ttyACM0: USB ACM device
+[Thu Sep 10 19:52:57 2026] bcm2835_isp: module is from the staging directory, the quality is unknown, you have been warned.
+[Thu Sep 10 19:52:57 2026] usbcore: registered new interface driver cdc_acm
+[Thu Sep 10 19:52:57 2026] cdc_acm: USB Abstract Control Model driver for USB modems and ISDN adapters
+[Thu Sep 10 19:52:57 2026] usbcore: registered new interface driver cdc_ether
+[Thu Sep 10 19:52:57 2026] bcm2835-codec bcm2835-codec: Device registered as /dev/video10
+[Thu Sep 10 19:52:57 2026] bcm2835-codec bcm2835-codec: Loaded V4L2 decode
+[Thu Sep 10 19:52:57 2026] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video13
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video14
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Device registered as /dev/video11
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Loaded V4L2 encode
+[Thu Sep 10 19:52:58 2026] usbcore: registered new interface driver snd-usb-audio
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video15
+[Thu Sep 10 19:52:58 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 19:52:58 2026] imx708 0-001a: camera module ID 0x0302
+[Thu Sep 10 19:52:58 2026] imx708 0-001a: ctrl(id:0x9f0902,val:0x232aaf80) is not handled
+[Thu Sep 10 19:52:58 2026] imx708 0-001a: ctrl(id:0x9e0902,val:0x2b20) is not handled
+[Thu Sep 10 19:52:58 2026] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[Thu Sep 10 19:52:58 2026] rpi-hevc-dec feb00000.codec: Device registered as /dev/video19
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Device registered as /dev/video12
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Loaded V4L2 isp
+[Thu Sep 10 19:52:58 2026] cdc_ncm 1-1.2.1:2.0: MAC-Address: 9c:69:d3:4c:cc:c1
+[Thu Sep 10 19:52:58 2026] cdc_ncm 1-1.2.1:2.0: setting rx_max = 16384
+[Thu Sep 10 19:52:58 2026] cdc_ncm 1-1.2.1:2.0: setting tx_max = 16384
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video16
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[Thu Sep 10 19:52:58 2026] cdc_ncm 1-1.2.1:2.0 eth1: register 'cdc_ncm' at usb-fe9c0000.xhci-1.2.1, CDC NCM (NO ZLP), 9c:69:d3:4c:cc:c1
+[Thu Sep 10 19:52:58 2026] usbcore: registered new interface driver cdc_ncm
+[Thu Sep 10 19:52:58 2026] Loaded X.509 cert 'benh@debian.org: 577e021cb980e0e820821ba7b54b4961b8b4fadf'
+[Thu Sep 10 19:52:58 2026] Loaded X.509 cert 'romain.perier@gmail.com: 3abbc6ec146e09d1b6016ab9d6cf71dd233f0328'
+[Thu Sep 10 19:52:58 2026] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[Thu Sep 10 19:52:58 2026] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Device registered as /dev/video18
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Loaded V4L2 image_fx
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node output[0] registered as /dev/video20
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node capture[0] registered as /dev/video21
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node capture[1] registered as /dev/video22
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Device node stats[2] registered as /dev/video23
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register output node 0 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 1 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 2 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Register capture node 3 with media controller
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Device registered as /dev/video31
+[Thu Sep 10 19:52:58 2026] bcm2835-codec bcm2835-codec: Loaded V4L2 encode_image
+[Thu Sep 10 19:52:58 2026] Bluetooth: Core ver 2.22
+[Thu Sep 10 19:52:58 2026] NET: Registered PF_BLUETOOTH protocol family
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI device and connection manager initialized
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI socket layer initialized
+[Thu Sep 10 19:52:58 2026] Bluetooth: L2CAP socket layer initialized
+[Thu Sep 10 19:52:58 2026] Bluetooth: SCO socket layer initialized
+[Thu Sep 10 19:52:58 2026] imx708 10-001a: failed to read chip id 708, with error -5
+[Thu Sep 10 19:52:58 2026] bcm2835-isp bcm2835-isp: Loaded V4L2 bcm2835-isp
+[Thu Sep 10 19:52:58 2026] usbcore: registered new interface driver cdc_wdm
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe400000.hvs (ops vc4_hvs_ops [vc4])
+[Thu Sep 10 19:52:58 2026] imx708 10-001a: probe with driver imx708 failed with error -5
+[Thu Sep 10 19:52:58 2026] brcmfmac: F1 signature read @0x18000000=0x15264345
+[Thu Sep 10 19:52:58 2026] brcmfmac: brcmf_fw_alloc_request: using brcm/brcmfmac43455-sdio for chip BCM4345/6
+[Thu Sep 10 19:52:58 2026] usbcore: registered new interface driver brcmfmac
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI UART driver ver 2.3
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI UART protocol H4 registered
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI UART protocol Three-wire (H5) registered
+[Thu Sep 10 19:52:58 2026] usbcore: registered new interface driver cdc_mbim
+[Thu Sep 10 19:52:58 2026] Bluetooth: HCI UART protocol Broadcom registered
+[Thu Sep 10 19:52:58 2026] hci_uart_bcm serial0-0: supply vbat not found, using dummy regulator
+[Thu Sep 10 19:52:58 2026] hci_uart_bcm serial0-0: supply vddio not found, using dummy regulator
+[Thu Sep 10 19:52:58 2026] Registered IR keymap rc-cec
+[Thu Sep 10 19:52:58 2026] rc rc0: vc4-hdmi-0 as /devices/platform/soc/fef00700.hdmi/rc/rc0
+[Thu Sep 10 19:52:58 2026] input: vc4-hdmi-0 as /devices/platform/soc/fef00700.hdmi/rc/rc0/input3
+[Thu Sep 10 19:52:58 2026] input: vc4-hdmi-0 HDMI Jack as /devices/platform/soc/fef00700.hdmi/sound/card1/input4
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fef00700.hdmi (ops vc4_hdmi_ops [vc4])
+[Thu Sep 10 19:52:58 2026] Registered IR keymap rc-cec
+[Thu Sep 10 19:52:58 2026] rc rc1: vc4-hdmi-1 as /devices/platform/soc/fef05700.hdmi/rc/rc1
+[Thu Sep 10 19:52:58 2026] input: vc4-hdmi-1 as /devices/platform/soc/fef05700.hdmi/rc/rc1/input5
+[Thu Sep 10 19:52:58 2026] brcmfmac: brcmf_c_process_txcap_blob: no txcap_blob available (err=-2)
+[Thu Sep 10 19:52:58 2026] brcmfmac: brcmf_c_preinit_dcmds: Firmware: BCM4345/6 wl0: Aug 29 2023 01:47:08 version 7.45.265 (28bca26 CY) FWID 01-b677b91b
+[Thu Sep 10 19:52:58 2026] v3d fec00000.v3d: [drm] Transparent Hugepage support is recommended for optimal performance on this platform!
+[Thu Sep 10 19:52:58 2026] Bluetooth: hci0: BCM: chip id 107
+[Thu Sep 10 19:52:58 2026] Bluetooth: hci0: BCM: features 0x2f
+[Thu Sep 10 19:52:58 2026] Bluetooth: hci0: BCM4345C0
+[Thu Sep 10 19:52:58 2026] Bluetooth: hci0: BCM4345C0 (003.001.025) build 0000
+[Thu Sep 10 19:52:58 2026] Bluetooth: hci0: BCM4345C0 'brcm/BCM4345C0.raspberrypi,4-compute-module.hcd' Patch
+[Thu Sep 10 19:52:58 2026] [drm] Initialized v3d 1.0.0 for fec00000.v3d on minor 1
+[Thu Sep 10 19:52:58 2026] input: vc4-hdmi-1 HDMI Jack as /devices/platform/soc/fef05700.hdmi/sound/card2/input6
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fef05700.hdmi (ops vc4_hdmi_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe004000.txp (ops vc4_txp_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe206000.pixelvalve (ops vc4_crtc_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe207000.pixelvalve (ops vc4_crtc_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe20a000.pixelvalve (ops vc4_crtc_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fe216000.pixelvalve (ops vc4_crtc_ops [vc4])
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: bound fec12000.pixelvalve (ops vc4_crtc_ops [vc4])
+[Thu Sep 10 19:52:58 2026] [drm] Initialized vc4 0.0.0 for gpu on minor 0
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: [drm] Cannot find any crtc or sizes
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: [drm] Cannot find any crtc or sizes
+[Thu Sep 10 19:52:58 2026] vc4-drm gpu: [drm] Cannot find any crtc or sizes
+[Thu Sep 10 19:52:59 2026] Bluetooth: hci0: BCM: features 0x2f
+[Thu Sep 10 19:52:59 2026] Bluetooth: hci0: BCM43455 37.4MHz Raspberry Pi 3+-0190
+[Thu Sep 10 19:52:59 2026] Bluetooth: hci0: BCM4345C0 (003.001.025) build 0382
+[Thu Sep 10 19:53:00 2026] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+[Thu Sep 10 19:53:00 2026] Bluetooth: BNEP filters: protocol multicast
+[Thu Sep 10 19:53:00 2026] Bluetooth: BNEP socket layer initialized
+[Thu Sep 10 19:53:00 2026] Bluetooth: MGMT ver 1.23
+[Thu Sep 10 19:53:00 2026] NET: Registered PF_ALG protocol family
+[Thu Sep 10 19:53:00 2026] Bluetooth: RFCOMM TTY layer initialized
+[Thu Sep 10 19:53:00 2026] Bluetooth: RFCOMM socket layer initialized
+[Thu Sep 10 19:53:00 2026] Bluetooth: RFCOMM ver 1.11
+[Thu Sep 10 19:53:02 2026] bcmgenet fd580000.ethernet: configuring instance for external RGMII (RX delay)
+[Thu Sep 10 19:53:02 2026] bcmgenet fd580000.ethernet eth0: Link is Down
+[Thu Sep 10 19:53:02 2026] brcmfmac: brcmf_cfg80211_set_power_mgmt: power save enabled
+[Thu Sep 10 19:53:03 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 19:53:03 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 19:53:03 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 19:53:03 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 19:53:03 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:14 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 20:55:27 2026] usb 1-1.2.2: reset high-speed USB device number 6 using xhci-hcd
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: reset high-speed USB device number 6 using xhci-hcd
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: device firmware changed
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: USB disconnect, device number 6
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: new high-speed USB device number 8 using xhci-hcd
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: New USB device found, idVendor=18d1, idProduct=9302, bcdDevice= 1.00
+[Thu Sep 10 20:55:29 2026] usb 1-1.2.2: New USB device strings: Mfr=0, Product=0, SerialNumber=0
+[Thu Sep 10 21:32:56 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 21:32:56 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 21:32:56 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 21:32:56 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 21:32:56 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 21:39:15 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Thu Sep 10 21:39:28 2026] usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd
+[Fri Sep 11 05:40:06 2026] vc_sm_cma_vchi_rx_ack: received response 2668687, throw away...
+[Fri Sep 11 05:42:55 2026] INFO: task queue2:src:13811 blocked for more than 120 seconds.
+[Fri Sep 11 05:42:55 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:42:55 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:42:55 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:42:55 2026] Call trace:
+[Fri Sep 11 05:42:55 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:42:55 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:42:55 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:42:55 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:42:55 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:42:55 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:42:55 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:42:55 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:42:55 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:42:55 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:42:55 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:42:55 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:42:55 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:42:55 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:42:55 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:42:55 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:42:55 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:44:56 2026] INFO: task queue2:src:13811 blocked for more than 241 seconds.
+[Fri Sep 11 05:44:56 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:44:56 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:44:56 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:44:56 2026] Call trace:
+[Fri Sep 11 05:44:56 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:44:56 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:44:56 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:44:56 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:44:56 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:44:56 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:44:56 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:44:56 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:44:56 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:44:56 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:44:56 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:44:56 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:44:56 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:44:56 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:44:56 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:44:56 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:44:56 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:46:57 2026] INFO: task queue2:src:13811 blocked for more than 362 seconds.
+[Fri Sep 11 05:46:57 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:46:57 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:46:57 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:46:57 2026] Call trace:
+[Fri Sep 11 05:46:57 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:46:57 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:46:57 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:46:57 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:46:57 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:46:57 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:46:57 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:46:57 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:46:57 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:46:57 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:46:57 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:46:57 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:46:57 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:46:57 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:46:57 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:46:57 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:46:57 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:48:57 2026] INFO: task queue2:src:13811 blocked for more than 483 seconds.
+[Fri Sep 11 05:48:57 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:48:57 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:48:57 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:48:57 2026] Call trace:
+[Fri Sep 11 05:48:57 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:48:57 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:48:57 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:48:57 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:48:57 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:48:57 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:48:57 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:48:57 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:48:57 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:48:57 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:48:57 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:48:57 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:48:57 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:48:57 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:48:57 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:48:57 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:48:57 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:50:58 2026] INFO: task queue2:src:13811 blocked for more than 604 seconds.
+[Fri Sep 11 05:50:58 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:50:58 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:50:58 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:50:58 2026] Call trace:
+[Fri Sep 11 05:50:58 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:50:58 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:50:58 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:50:58 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:50:58 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:50:58 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:50:58 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:50:58 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:50:58 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:50:58 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:50:58 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:50:58 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:50:58 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:50:58 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:50:58 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:50:58 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:50:58 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:52:59 2026] INFO: task queue2:src:13811 blocked for more than 724 seconds.
+[Fri Sep 11 05:52:59 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:52:59 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:52:59 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:52:59 2026] Call trace:
+[Fri Sep 11 05:52:59 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:52:59 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:52:59 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:52:59 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:52:59 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:52:59 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:52:59 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:52:59 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:52:59 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:52:59 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:52:59 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:52:59 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:52:59 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:52:59 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:52:59 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:52:59 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:52:59 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:55:00 2026] INFO: task queue2:src:13811 blocked for more than 845 seconds.
+[Fri Sep 11 05:55:00 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:55:00 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:55:00 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:55:00 2026] Call trace:
+[Fri Sep 11 05:55:00 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:55:00 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:55:00 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:55:00 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:55:00 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:55:00 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:55:00 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:55:00 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:55:00 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:55:00 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:55:00 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:55:00 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:55:00 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:55:00 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:55:00 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:55:00 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:55:00 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:57:01 2026] INFO: task queue2:src:13811 blocked for more than 966 seconds.
+[Fri Sep 11 05:57:01 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:57:01 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:57:01 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:57:01 2026] Call trace:
+[Fri Sep 11 05:57:01 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:57:01 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:57:01 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:57:01 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:57:01 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:57:01 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:57:01 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:57:01 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:57:01 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:57:01 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:57:01 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:57:01 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:57:01 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:57:01 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:57:01 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:57:01 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:57:01 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 05:59:02 2026] INFO: task queue2:src:13811 blocked for more than 1087 seconds.
+[Fri Sep 11 05:59:02 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 05:59:02 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 05:59:02 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 05:59:02 2026] Call trace:
+[Fri Sep 11 05:59:02 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 05:59:02 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 05:59:02 2026]  schedule+0x3c/0x148
+[Fri Sep 11 05:59:02 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 05:59:02 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 05:59:02 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 05:59:02 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 05:59:02 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 05:59:02 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 05:59:02 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 05:59:02 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 05:59:02 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 05:59:02 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 05:59:02 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 05:59:02 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 05:59:02 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 05:59:02 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 06:01:02 2026] INFO: task queue2:src:13811 blocked for more than 1208 seconds.
+[Fri Sep 11 06:01:02 2026]       Tainted: G         C         6.12.62+rpt-rpi-v8 #1 Debian 1:6.12.62-1+rpt1
+[Fri Sep 11 06:01:02 2026] "echo 0 > /proc/sys/kernel/hung_task_timeout_secs" disables this message.
+[Fri Sep 11 06:01:02 2026] task:queue2:src      state:D stack:0     pid:13811 tgid:13777 ppid:13629  flags:0x00000004
+[Fri Sep 11 06:01:02 2026] Call trace:
+[Fri Sep 11 06:01:02 2026]  __switch_to+0xe8/0x148
+[Fri Sep 11 06:01:02 2026]  __schedule+0x390/0xb68
+[Fri Sep 11 06:01:02 2026]  schedule+0x3c/0x148
+[Fri Sep 11 06:01:02 2026]  schedule_preempt_disabled+0x2c/0x50
+[Fri Sep 11 06:01:02 2026]  __mutex_lock.constprop.0+0x464/0x940
+[Fri Sep 11 06:01:02 2026]  __mutex_lock_slowpath+0x1c/0x30
+[Fri Sep 11 06:01:02 2026]  mutex_lock+0x50/0x70
+[Fri Sep 11 06:01:02 2026]  v4l2_m2m_fop_poll+0x38/0x80 [v4l2_mem2mem]
+[Fri Sep 11 06:01:02 2026]  v4l2_poll+0x50/0xc8 [videodev]
+[Fri Sep 11 06:01:02 2026]  do_sys_poll+0x298/0x540
+[Fri Sep 11 06:01:02 2026]  __arm64_sys_ppoll+0xb4/0x148
+[Fri Sep 11 06:01:02 2026]  invoke_syscall+0x50/0x120
+[Fri Sep 11 06:01:02 2026]  el0_svc_common.constprop.0+0x48/0xf0
+[Fri Sep 11 06:01:02 2026]  do_el0_svc+0x24/0x38
+[Fri Sep 11 06:01:02 2026]  el0_svc+0x30/0xf8
+[Fri Sep 11 06:01:02 2026]  el0t_64_sync_handler+0x120/0x130
+[Fri Sep 11 06:01:02 2026]  el0t_64_sync+0x190/0x198
+[Fri Sep 11 06:01:02 2026] Future hung task reports are suppressed, see sysctl kernel.hung_task_warnings
+[Sat Sep 12 00:03:04 2026] vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -512
+[Sat Sep 12 00:03:04 2026] bcm2835_mmal_vchiq: vchiq_mmal_submit_buffer: vc_sm_import_dmabuf_fd failed, ret -512
+[Sat Sep 12 00:03:04 2026] bcm2835-codec bcm2835-codec: device_run: Failed submitting ip buffer
+[Sat Sep 12 00:03:04 2026] vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -12
+[Sat Sep 12 00:03:04 2026] bcm2835_mmal_vchiq: vchiq_mmal_submit_buffer: vc_sm_import_dmabuf_fd failed, ret -12
+[Sat Sep 12 00:03:04 2026] bcm2835-codec bcm2835-codec: device_run: Failed submitting ip buffer
+[Sat Sep 12 00:03:04 2026] ------------[ cut here ]------------
+[Sat Sep 12 00:03:04 2026] WARNING: CPU: 0 PID: 13858 at drivers/media/common/videobuf2/videobuf2-core.c:2215 __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] Modules linked in: tcp_diag inet_diag rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep v3d gpu_sched brcmfmac_wcc binfmt_misc drm_shmem_helper hci_uart cdc_mbim brcmfmac btbcm cdc_wdm brcmutil raspberrypi_hwmon bluetooth vc4 cfg80211 emc2305 snd_soc_hdmi_codec ecdh_generic drm_display_helper cec imx708 ecc dw9807_vcm drm_dma_helper libaes rfkill cdc_ncm cdc_ether rpi_hevc_dec bcm2835_isp(C) drm_kms_helper bcm2835_codec(C) bcm2835_unicam_legacy bcm2835_v4l2(C) v4l2_mem2mem v4l2_dv_timings bcm2835_mmal_vchiq(C) v4l2_fwnode vc_sm_cma(C) v4l2_async videobuf2_vmalloc videobuf2_dma_contig snd_usb_audio snd_soc_core videobuf2_memops cdc_acm snd_hwdep snd_usbmidi_lib snd_compress snd_rawmidi videobuf2_v4l2 videodev raspberrypi_gpiomem snd_pcm_dmaengine snd_seq_device snd_bcm2835(C) videobuf2_common snd_pcm mc snd_timer snd uio_pdrv_genirq uio sch_fq_codel i2c_dev zram lz4_compress drm fuse drm_panel_orientation_quirks backlight nfnetlink ip_tables x_tables ipv6 i2c_mux_pinctrl i2c_mux
+[Sat Sep 12 00:03:04 2026]  i2c_brcmstb i2c_bcm2835 nvmem_rmem
+[Sat Sep 12 00:03:04 2026] CPU: 0 UID: 1000 PID: 13858 Comm: python Tainted: G         C         6.12.62+rpt-rpi-v8 #1  Debian 1:6.12.62-1+rpt1
+[Sat Sep 12 00:03:04 2026] Tainted: [C]=CRAP
+[Sat Sep 12 00:03:04 2026] Hardware name: Raspberry Pi Compute Module 4 Rev 1.1 (DT)
+[Sat Sep 12 00:03:04 2026] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[Sat Sep 12 00:03:04 2026] pc : __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] lr : __vb2_queue_cancel+0x34/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] sp : ffffffc082c73a30
+[Sat Sep 12 00:03:04 2026] x29: ffffffc082c73a30 x28: ffffff8081244200 x27: 0000000000000009
+[Sat Sep 12 00:03:04 2026] x26: 0000000000000001 x25: 0000000000000000 x24: ffffff8081244800
+[Sat Sep 12 00:03:04 2026] x23: ffffff80407f04a0 x22: ffffff80808a5af0 x21: ffffff8042cdeda8
+[Sat Sep 12 00:03:04 2026] x20: ffffff8042cdee50 x19: ffffff8042cdeda8 x18: 0000000000000003
+[Sat Sep 12 00:03:04 2026] x17: 0000000100000000 x16: ffffffdf42765c18 x15: ffffff8053f275a0
+[Sat Sep 12 00:03:04 2026] x14: 0000000000000000 x13: ffffff8042000028 x12: ffffff8053f27478
+[Sat Sep 12 00:03:04 2026] x11: 0000000000000000 x10: ffffff8042000030 x9 : ffffffdf42765e4c
+[Sat Sep 12 00:03:04 2026] x8 : ffffffc082c73940 x7 : 0000000000000000 x6 : 0000000100000000
+[Sat Sep 12 00:03:04 2026] x5 : 000000000015000c x4 : fffffffec1050960 x3 : 0000000000000000
+[Sat Sep 12 00:03:04 2026] x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000001
+[Sat Sep 12 00:03:04 2026] Call trace:
+[Sat Sep 12 00:03:04 2026]  __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026]  vb2_core_queue_release+0x2c/0x88 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026]  vb2_queue_release+0x18/0x30 [videobuf2_v4l2]
+[Sat Sep 12 00:03:04 2026]  v4l2_m2m_ctx_release+0x30/0x58 [v4l2_mem2mem]
+[Sat Sep 12 00:03:04 2026]  bcm2835_codec_release+0x64/0x110 [bcm2835_codec]
+[Sat Sep 12 00:03:04 2026]  v4l2_release+0xc4/0x100 [videodev]
+[Sat Sep 12 00:03:04 2026]  __fput+0xd0/0x2e0
+[Sat Sep 12 00:03:04 2026]  ____fput+0x1c/0x30
+[Sat Sep 12 00:03:04 2026]  task_work_run+0x78/0xf0
+[Sat Sep 12 00:03:04 2026]  do_exit+0x2e8/0x9a8
+[Sat Sep 12 00:03:04 2026]  do_group_exit+0x3c/0xa0
+[Sat Sep 12 00:03:04 2026]  get_signal+0x960/0xa20
+[Sat Sep 12 00:03:04 2026]  do_signal+0xa0/0x1060
+[Sat Sep 12 00:03:04 2026]  do_notify_resume+0xd8/0x160
+[Sat Sep 12 00:03:04 2026]  el0_svc+0xd4/0xf8
+[Sat Sep 12 00:03:04 2026]  el0t_64_sync_handler+0x120/0x130
+[Sat Sep 12 00:03:04 2026]  el0t_64_sync+0x190/0x198
+[Sat Sep 12 00:03:04 2026] ---[ end trace 0000000000000000 ]---
+[Sat Sep 12 00:03:04 2026] videobuf2_common: driver bug: stop_streaming operation is leaving buffer 0 in active state
+[Sat Sep 12 00:03:04 2026] ------------[ cut here ]------------
+[Sat Sep 12 00:03:04 2026] WARNING: CPU: 0 PID: 13858 at drivers/media/common/videobuf2/videobuf2-core.c:2215 __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] Modules linked in: tcp_diag inet_diag rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep v3d gpu_sched brcmfmac_wcc binfmt_misc drm_shmem_helper hci_uart cdc_mbim brcmfmac btbcm cdc_wdm brcmutil raspberrypi_hwmon bluetooth vc4 cfg80211 emc2305 snd_soc_hdmi_codec ecdh_generic drm_display_helper cec imx708 ecc dw9807_vcm drm_dma_helper libaes rfkill cdc_ncm cdc_ether rpi_hevc_dec bcm2835_isp(C) drm_kms_helper bcm2835_codec(C) bcm2835_unicam_legacy bcm2835_v4l2(C) v4l2_mem2mem v4l2_dv_timings bcm2835_mmal_vchiq(C) v4l2_fwnode vc_sm_cma(C) v4l2_async videobuf2_vmalloc videobuf2_dma_contig snd_usb_audio snd_soc_core videobuf2_memops cdc_acm snd_hwdep snd_usbmidi_lib snd_compress snd_rawmidi videobuf2_v4l2 videodev raspberrypi_gpiomem snd_pcm_dmaengine snd_seq_device snd_bcm2835(C) videobuf2_common snd_pcm mc snd_timer snd uio_pdrv_genirq uio sch_fq_codel i2c_dev zram lz4_compress drm fuse drm_panel_orientation_quirks backlight nfnetlink ip_tables x_tables ipv6 i2c_mux_pinctrl i2c_mux
+[Sat Sep 12 00:03:04 2026]  i2c_brcmstb i2c_bcm2835 nvmem_rmem
+[Sat Sep 12 00:03:04 2026] CPU: 0 UID: 1000 PID: 13858 Comm: python Tainted: G        WC         6.12.62+rpt-rpi-v8 #1  Debian 1:6.12.62-1+rpt1
+[Sat Sep 12 00:03:04 2026] Tainted: [W]=WARN, [C]=CRAP
+[Sat Sep 12 00:03:04 2026] Hardware name: Raspberry Pi Compute Module 4 Rev 1.1 (DT)
+[Sat Sep 12 00:03:04 2026] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[Sat Sep 12 00:03:04 2026] pc : __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] lr : __vb2_queue_cancel+0x34/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026] sp : ffffffc082c73a30
+[Sat Sep 12 00:03:04 2026] x29: ffffffc082c73a30 x28: ffffff8081244200 x27: 0000000000000009
+[Sat Sep 12 00:03:04 2026] x26: 0000000000000001 x25: 0000000000000000 x24: ffffff8081244800
+[Sat Sep 12 00:03:04 2026] x23: ffffff80407f04a0 x22: ffffff80808a5af0 x21: ffffff8042cddda8
+[Sat Sep 12 00:03:04 2026] x20: ffffff8042cdde50 x19: ffffff8042cddda8 x18: 0000000000000003
+[Sat Sep 12 00:03:04 2026] x17: 0000000100000000 x16: ffffffdf42765c18 x15: ffffff8053f27588
+[Sat Sep 12 00:03:04 2026] x14: 0000000000000000 x13: ffffff8042000028 x12: ffffff8053f27478
+[Sat Sep 12 00:03:04 2026] x11: 0000000000000000 x10: ffffff8042000030 x9 : ffffffdf42765e4c
+[Sat Sep 12 00:03:04 2026] x8 : ffffffc082c73940 x7 : 0000000000000000 x6 : 0000000020000000
+[Sat Sep 12 00:03:04 2026] x5 : 000000000015000b x4 : fffffffec1050960 x3 : 0000000000000000
+[Sat Sep 12 00:03:04 2026] x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000001
+[Sat Sep 12 00:03:04 2026] Call trace:
+[Sat Sep 12 00:03:04 2026]  __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026]  vb2_core_queue_release+0x2c/0x88 [videobuf2_common]
+[Sat Sep 12 00:03:04 2026]  vb2_queue_release+0x18/0x30 [videobuf2_v4l2]
+[Sat Sep 12 00:03:04 2026]  v4l2_m2m_ctx_release+0x30/0x58 [v4l2_mem2mem]
+[Sat Sep 12 00:03:04 2026]  bcm2835_codec_release+0x64/0x110 [bcm2835_codec]
+[Sat Sep 12 00:03:04 2026]  v4l2_release+0xc4/0x100 [videodev]
+[Sat Sep 12 00:03:04 2026]  __fput+0xd0/0x2e0
+[Sat Sep 12 00:03:04 2026]  ____fput+0x1c/0x30
+[Sat Sep 12 00:03:04 2026]  task_work_run+0x78/0xf0
+[Sat Sep 12 00:03:04 2026]  do_exit+0x2e8/0x9a8
+[Sat Sep 12 00:03:04 2026]  do_group_exit+0x3c/0xa0
+[Sat Sep 12 00:03:04 2026]  get_signal+0x960/0xa20
+[Sat Sep 12 00:03:04 2026]  do_signal+0xa0/0x1060
+[Sat Sep 12 00:03:04 2026]  do_notify_resume+0xd8/0x160
+[Sat Sep 12 00:03:04 2026]  el0_svc+0xd4/0xf8
+[Sat Sep 12 00:03:04 2026]  el0t_64_sync_handler+0x120/0x130
+[Sat Sep 12 00:03:04 2026]  el0t_64_sync+0x190/0x198
+[Sat Sep 12 00:03:04 2026] ---[ end trace 0000000000000000 ]---
+[Sat Sep 12 00:03:04 2026] videobuf2_common: driver bug: stop_streaming operation is leaving buffer 0 in active state
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 00:03:10 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 00:03:23 2026] usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd
+[Sat Sep 12 03:56:51 2026] vc_sm_cma_vchi_rx_ack: received response 84217859, throw away...
+[Sat Sep 12 06:34:21 2026] vc_sm_vpu_event: Unknown vpu cmd acd16dc0
+[Sat Sep 12 19:33:49 2026] vc_sm_cma_import_dmabuf: imported vc_sm_cma_get_buffer failed -512
+[Sat Sep 12 19:33:49 2026] bcm2835_mmal_vchiq: vchiq_mmal_submit_buffer: vc_sm_import_dmabuf_fd failed, ret -512
+[Sat Sep 12 19:33:49 2026] bcm2835-codec bcm2835-codec: device_run: Failed submitting ip buffer
+[Sat Sep 12 19:33:49 2026] ------------[ cut here ]------------
+[Sat Sep 12 19:33:49 2026] WARNING: CPU: 3 PID: 739235 at drivers/media/common/videobuf2/videobuf2-core.c:2215 __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 19:33:49 2026] Modules linked in: tcp_diag inet_diag rfcomm cmac algif_hash aes_arm64 aes_generic algif_skcipher af_alg bnep v3d gpu_sched brcmfmac_wcc binfmt_misc drm_shmem_helper hci_uart cdc_mbim brcmfmac btbcm cdc_wdm brcmutil raspberrypi_hwmon bluetooth vc4 cfg80211 emc2305 snd_soc_hdmi_codec ecdh_generic drm_display_helper cec imx708 ecc dw9807_vcm drm_dma_helper libaes rfkill cdc_ncm cdc_ether rpi_hevc_dec bcm2835_isp(C) drm_kms_helper bcm2835_codec(C) bcm2835_unicam_legacy bcm2835_v4l2(C) v4l2_mem2mem v4l2_dv_timings bcm2835_mmal_vchiq(C) v4l2_fwnode vc_sm_cma(C) v4l2_async videobuf2_vmalloc videobuf2_dma_contig snd_usb_audio snd_soc_core videobuf2_memops cdc_acm snd_hwdep snd_usbmidi_lib snd_compress snd_rawmidi videobuf2_v4l2 videodev raspberrypi_gpiomem snd_pcm_dmaengine snd_seq_device snd_bcm2835(C) videobuf2_common snd_pcm mc snd_timer snd uio_pdrv_genirq uio sch_fq_codel i2c_dev zram lz4_compress drm fuse drm_panel_orientation_quirks backlight nfnetlink ip_tables x_tables ipv6 i2c_mux_pinctrl i2c_mux
+[Sat Sep 12 19:33:49 2026]  i2c_brcmstb i2c_bcm2835 nvmem_rmem
+[Sat Sep 12 19:33:49 2026] CPU: 3 UID: 1000 PID: 739235 Comm: python Tainted: G        WC         6.12.62+rpt-rpi-v8 #1  Debian 1:6.12.62-1+rpt1
+[Sat Sep 12 19:33:49 2026] Tainted: [W]=WARN, [C]=CRAP
+[Sat Sep 12 19:33:49 2026] Hardware name: Raspberry Pi Compute Module 4 Rev 1.1 (DT)
+[Sat Sep 12 19:33:49 2026] pstate: 60000005 (nZCv daif -PAN -UAO -TCO -DIT -SSBS BTYPE=--)
+[Sat Sep 12 19:33:49 2026] pc : __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 19:33:49 2026] lr : __vb2_queue_cancel+0x34/0x2d8 [videobuf2_common]
+[Sat Sep 12 19:33:49 2026] sp : ffffffc09446ba30
+[Sat Sep 12 19:33:49 2026] x29: ffffffc09446ba30 x28: ffffff8052f84200 x27: 0000000000000009
+[Sat Sep 12 19:33:49 2026] x26: 0000000000000001 x25: 0000000000000000 x24: ffffff8052f84800
+[Sat Sep 12 19:33:49 2026] x23: ffffff80407f04a0 x22: ffffff80808a5af0 x21: ffffff80422535a8
+[Sat Sep 12 19:33:49 2026] x20: ffffff8042253650 x19: ffffff80422535a8 x18: 0000000000000003
+[Sat Sep 12 19:33:49 2026] x17: 0000000100000000 x16: ffffffdf42765c18 x15: ffffff806a5de598
+[Sat Sep 12 19:33:49 2026] x14: 0000000000000000 x13: ffffff8042000028 x12: ffffff806a5de480
+[Sat Sep 12 19:33:49 2026] x11: 0000000000000000 x10: ffffff8042000030 x9 : ffffffdf42765e4c
+[Sat Sep 12 19:33:49 2026] x8 : ffffffc09446b940 x7 : 0000000000000000 x6 : 0000000040000000
+[Sat Sep 12 19:33:49 2026] x5 : 0000000000150007 x4 : fffffffec115d5e0 x3 : 0000000000000000
+[Sat Sep 12 19:33:49 2026] x2 : 0000000000000000 x1 : 0000000000000000 x0 : 0000000000000001
+[Sat Sep 12 19:33:49 2026] Call trace:
+[Sat Sep 12 19:33:49 2026]  __vb2_queue_cancel+0x23c/0x2d8 [videobuf2_common]
+[Sat Sep 12 19:33:49 2026]  vb2_core_queue_release+0x2c/0x88 [videobuf2_common]
+[Sat Sep 12 19:33:49 2026]  vb2_queue_release+0x18/0x30 [videobuf2_v4l2]
+[Sat Sep 12 19:33:49 2026]  v4l2_m2m_ctx_release+0x30/0x58 [v4l2_mem2mem]
+[Sat Sep 12 19:33:49 2026]  bcm2835_codec_release+0x64/0x110 [bcm2835_codec]
+[Sat Sep 12 19:33:49 2026]  v4l2_release+0xc4/0x100 [videodev]
+[Sat Sep 12 19:33:49 2026]  __fput+0xd0/0x2e0
+[Sat Sep 12 19:33:49 2026]  ____fput+0x1c/0x30
+[Sat Sep 12 19:33:49 2026]  task_work_run+0x78/0xf0
+[Sat Sep 12 19:33:49 2026]  do_exit+0x2e8/0x9a8
+[Sat Sep 12 19:33:49 2026]  do_group_exit+0x3c/0xa0
+[Sat Sep 12 19:33:49 2026]  get_signal+0x960/0xa20
+[Sat Sep 12 19:33:49 2026]  do_signal+0xa0/0x1060
+[Sat Sep 12 19:33:49 2026]  do_notify_resume+0xd8/0x160
+[Sat Sep 12 19:33:49 2026]  el0_svc+0xd4/0xf8
+[Sat Sep 12 19:33:49 2026]  el0t_64_sync_handler+0x120/0x130
+[Sat Sep 12 19:33:49 2026]  el0t_64_sync+0x190/0x198
+[Sat Sep 12 19:33:49 2026] ---[ end trace 0000000000000000 ]---
+[Sat Sep 12 19:33:49 2026] videobuf2_common: driver bug: stop_streaming operation is leaving buffer 1 in active state
+[Sat Sep 12 19:33:54 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 19:33:54 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 19:33:54 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 19:33:54 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 19:33:54 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 19:33:56 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sat Sep 12 19:34:09 2026] usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd
+[Sun Sep 13 01:34:46 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sun Sep 13 01:34:46 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sun Sep 13 01:34:46 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sun Sep 13 01:34:46 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sun Sep 13 01:34:46 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: I2C write STATUS address fail ret = -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: dw9807_ramp I2C failure: -5
+[Sun Sep 13 01:34:48 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sun Sep 13 01:34:49 2026] dw9807 10-000c: I2C write CTL fail ret = -5
+[Sun Sep 13 01:35:01 2026] usb 1-1.2.2: reset high-speed USB device number 8 using xhci-hcd

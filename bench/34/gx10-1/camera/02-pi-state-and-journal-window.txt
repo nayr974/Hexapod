@@ -1,0 +1,63 @@
+# journal window + storage (read-only, Sun 13 Sep 01:15:21 UTC 2026)
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+  0 99d43fa4a56e446e8255c31bc5c4a88f Sat 2026-09-12 15:25:08 BST Sun 2026-09-13 02:15:21 BST
+
+total 8
+drwxr-sr-x+ 2 root systemd-journal 4096 Jan 14  2026 .
+drwxr-xr-x  6 root root            4096 Sep 10 20:27 ..
+
+total 74964
+drwxr-s---+ 2 root systemd-journal     220 Sep 13 01:50 .
+drwxr-sr-x+ 3 root systemd-journal      60 Sep  9 18:23 ..
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 12 17:07 system@b63910a819bc4c9aa5ba64270e56802d-0000000000109c93-00065b49f7c78e74.journal
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 12 18:51 system@b63910a819bc4c9aa5ba64270e56802d-000000000010cf09-00065b4b65299c94.journal
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 12 19:54 system@b63910a819bc4c9aa5ba64270e56802d-0000000000110179-00065b4cd804431a.journal
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 12 21:04 system@b63910a819bc4c9aa5ba64270e56802d-0000000000113b7f-00065b4db9aafcbe.journal
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 12 22:28 system@b63910a819bc4c9aa5ba64270e56802d-0000000000117ae8-00065b4eb5e3b933.journal
+-rw-r-----+ 1 root systemd-journal 8388608 Sep 12 23:37 system@b63910a819bc4c9aa5ba64270e56802d-000000000011b8c8-00065b4fe084b627.journal
+-rw-r-----+ 1 root systemd-journal 8388608 Sep 13 00:46 system@b63910a819bc4c9aa5ba64270e56802d-000000000011ec13-00065b50d904ad74.journal
+-rw-r-----+ 1 root systemd-journal 9953280 Sep 13 01:50 system@b63910a819bc4c9aa5ba64270e56802d-0000000000121f6e-00065b51cddcfedf.journal
+-rw-r-----+ 1 root systemd-journal 8388608 Sep 13 02:15 system.journal
+
+# earliest entry
+2026-09-12T14:25:08+00:00 reachy-mini daemon_launcher.sh[13629]: reachy_mini.apps.manager.runner - WARNING - 15:25:08.053 [INFO] __main__: cpu-threads(main): MainThread=5% movement-loop=5% Thread-1 (recv_events)=3% Thread-3 (_recv_loop)=3% touch-sensor=3% movement-sender=2%
+
+# sysctls
+hung_task_warnings=0
+hung_task_timeout_secs=120
+
+# throttling / thermal
+throttled=0x0
+temp=58.9'C
+
+# memory
+MemTotal:        3887788 kB
+MemAvailable:    2873808 kB
+SwapCached:            0 kB
+SwapTotal:       2097148 kB
+SwapFree:        2097148 kB
+CmaTotal:         524288 kB
+CmaFree:          404040 kB
+
+# wheel
+drwxrwxr-x 3 pollen pollen 4096 Sep  7 22:19 /venvs/apps_venv/lib/python3.12/site-packages/rrrobot-0.2.566.dist-info
+
+# app threads
+     21 python
+      3 CameraManager
+      2 python-ust
+      1 task0
+      1 queue2:src
+      1 queue1:src
+      1 queue0:src
+      1 pool-spawner
+      1 jpeg_enc:src
+      1 IPAProxyRPi
+
+# /dev/video31
+Driver Info:
+	Driver name      : bcm2835-codec
+	Card type        : bcm2835-codec-encode_image
+	Bus info         : platform:bcm2835-codec
+	Driver version   : 6.12.62
+	Capabilities     : 0x84204000
