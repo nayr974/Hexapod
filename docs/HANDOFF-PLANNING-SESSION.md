@@ -6,6 +6,45 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 20:50Z: a five-hour power outage; Part D landed (81cf96d); the wake transport in question; the window opened
+
+Ryan: "robot lost power for a while, back now." From the rows: camera
+bad 11:21:09Z to 16:40:47Z, 19178.7 s (5 h 19 min 39 s), 1538 fault
+rows all state error (timeout, then connection refused), the Pi's
+frame sequence restarting from zero; to subtract from the first-day
+availability with the 248 s recorder window. The self-heal did not
+fire and could not: it acts only on dark (server up, no frame), a
+powered-off Pi is error, restart_requests 0 over 1229 tick_summary
+rows today; its refusal is correct and stays. The voice socket wrote
+one row during the outage; there was no storm because there was no Pi,
+so D.3's backoff is still unexercised (untested-rules list). Since
+16:40Z one socket with eight rotations, diarization accepted on every
+one. Ryan at about 20:20Z: "when I return from an absence, the robot
+does not greet me": expected on the pre-fix unit, and recorded as the
+before-record: person.leave 18:34:51Z, absence 6302 s, resolved and
+entered 20:19:53.990Z in the same millisecond, no wake; no arrival
+wake has ever been written in the store's life. Part D landed at
+81cf96d: 3828 tests passed, the ACL test seen to fail at afd4700 and
+green at 81cf96d, crops on by default with no env change, none
+written by the running unit (the first crop is a product of the
+restart). The new question from the read: every perception wake row
+in the store (30, since 2026-09-12 01:34Z) carries delivered 0 with
+"no wake transport for a second process" (room.py:363-371, from task
+33 A.2 when perception became its own unit). Either that is
+perception's flag for its own in-process path and the brain's ledger
+consumer (BRAIN_MIND_PRESENCE_WAKES, the cursor read at 07:13Z) has
+been the transport all along, or no wake has reached the brain since
+the 12th and task 32 D.2's greeting cannot pass after this restart
+either; gx10-1 is reading the brain's side (the env flag, the
+consumer's cursor against the 30 rows, whether any of today's 17
+dwell wakes produced a run). If missing, a Part F on task 35: the
+brain's ledger consumer as the transport. Three pids resolved to Ryan
+in four hours today (016727, 7e02e9, f1d0c1), Part C's rule now
+landed for it. Window opened at about 20:50Z with Ryan in the room
+under his standing word, announced; sequence: archive re-taken,
+repair, both replays against the repaired table, unit started, one
+minute of rows.
+
 ## 2026-09-13 11:15Z: task 35 Part C landed (afd4700); A alone would have looked like a failed fix
 
 The finding: `arrival:<name>` fired only from the enter pass, for a
