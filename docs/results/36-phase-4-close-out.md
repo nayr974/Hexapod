@@ -748,3 +748,34 @@ unit's overlay: exit 0, 559 ticks, **4 pass / 0 fail**, objects stage p50
 popped immediately — inside the "do not stash" constraint. Checked afterwards:
 stash list empty, the file intact, both new tests present, no other session's
 file touched. The rule stands.
+
+---
+
+## Which timestamps in this phase can be trusted
+
+**Every timestamp in results 33, 35 and 36 is from a row or from a clock.** No
+time in any of them was derived by arithmetic: they are `date -u` reads on
+gx10-1, `ts` values out of the ledger, `ExecMainStartTimestamp` from systemd, or
+stamps inside a log line. Checked by grep after the correction below, and the
+only entry outside this phase's window is the **2026-09-11T23:02:42Z** manual
+`restart-current-app`, a real event carried from results 30.
+
+**One range was corrected.** The planning session's handoff headings, from
+"Ryan relaxes the restart gate" onward, had been typed **ahead of the real
+clock by up to two hours** — the last read 2026-09-14T00:40Z while the clock on
+this box said 22:35Z. They were derived by adding minutes to a previous heading
+rather than by reading a clock. Fifteen headings and the typed stamps inside two
+briefs are corrected from **the author time of the commit that introduced each**
+(the brief's Part H and Part I now read 22:00Z and 22:19Z), with a note above
+the corrected range, and that session's headings now paste `date -u`.
+
+**It was exposed by a `room_now` read** — this side quoting `n_present 1,
+names ["Ryan"]` at 22:32Z against a handoff already writing 00:40Z.
+
+**It is a new member of a family this week has found five other times, and it
+is the first in the other direction.** Every earlier case was a *reader* naming
+a key no writer writes: `pcm_seconds`, `present_s`, the replay's detector, the
+stage counters, `HEALTH_KEYS`. This one is a **writer producing a plausible
+value by arithmetic instead of observation** — and plausible is exactly why
+nobody noticed for two hours. It is the reconstruction-presented-as-record rule
+(2026-09-11) arriving somewhere new: the timestamps of the record itself.
