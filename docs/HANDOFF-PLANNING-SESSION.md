@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 00:51Z: the object-look prompt fixed (d447fd0); three more dead prompt references counted
+
+Brain PID 3327624 on d447fd0. The object-look clause had pointed at a
+heading ("Recently seen (off-camera)") that does not exist, in a file
+(`ROOM.md`) that by design is written and never read back, so both
+halves were wrong; it now points at the rendered roster with the
+truncation note and says looking is limited to the detector's names.
+Three more of the same defect counted, not fixed: `PRESENCE.md` (cited
+in both prompt files, exists nowhere but those two lines), and the
+headings `## Camera presence (live)` and `## Scene description`, while
+the live blocks are exactly `## Now`, `## Room model (live)`, `## Self
+(live)`. Process defect: results 31 line 2089 already recorded the
+off-camera line as not rendered and nobody walked it back into
+prompts/. Next brief: a test that every file name and heading cited in
+prompts/ resolves to a rendered block or a file the model receives. Link
+3 (cup, mug, vacuum into the YOLO-World vocabulary) is a plan rebuild,
+its own item. Ryan retrying with shelf, poster or vinyl record.
+
 ## 2026-09-13 00:40Z: the brain restarted on fccd96e; the Pi is on the brain's feed; tracking passes, look-at does not fire
 
 Brain PID 3243537 at 23:00:51Z on fccd96e, all three routes 200 on the
