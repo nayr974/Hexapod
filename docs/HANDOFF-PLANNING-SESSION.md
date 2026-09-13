@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 02:55Z: the Pi runs two pipeline branches; the binder has never bound
+
+277a775. `ASD_BINDER_ENABLED=false` on the Pi from 02:50:00Z (backup
+first, way back recorded, the app restarted through the daemon's route,
+the pipeline's own start line naming two sinks and no hd_sink), so the
+thread the kernel named is gone and the app runs the topology its own
+comment says was verified. The trade stated plainly: the Pi's mouth
+binder is removed and the brain's binder that replaces it has never
+bound (`speaker_bindings` 0 rows; tags only exist since 23:00:51Z), so a
+capability is removed and not yet restored until Part C's first live
+binding. The Pi logs in BST; the investigation converted correctly and
+the hung-task arithmetic (warning at 04:42:55Z, fires at 120 s, death
+04:40:55Z) matches the independently derived onset to seconds. Results
+30, 31 and 33's "the Pi app writes no log" corrected in place with the
+date. Section 9 gains "a results file is not a source". Next: Part C
+with the binder's composite key in one change, its acceptance the first
+live binding; then the morning numbers.
+
 ## 2026-09-13 01:15Z: the roster collapse, the route counters and the gist stage are live
 
 Brain PID 3334123 on 05d7dd1 (clean tree) at 01:14:54Z; perception
