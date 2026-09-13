@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 08:20Z: task 35 started on Ryan's word; the Phase 4 line count
+
+Ryan at 08:15Z: "can we start task 35 now and continue through phase
+4?" gx10-1 started on d2b9cd0 at 08:18Z, Parts A to E sequential
+(all three of A, B, C touch people.py), one perception restart after
+A to D (decided against a restart after A alone, because a window
+with the arrival fix live and the floors not is a window where the
+table keeps filling with banks). The first-day numbers come from the
+rows after 15:00Z, the day cut at tick_started rows into its unit
+instances (22:05Z enable, 07:13:14Z restart after the recorder with
+the 07:09 to 07:13 stop as a known gap, and this slice's restart).
+For the close-out, the phase's size against the plan's 6k target,
+measured from the commit the phase opened on (a49f6e1, 2026-09-11
+22:40Z) to d2b9cd0 with `git diff --shortstat a49f6e1..HEAD -- <path>`:
+perception/ and its unit 24 files, 12,223 insertions; brain/ 39 files,
+9,303 insertions, 113 deletions; tests/ 39 files, 15,397 insertions.
+The perception package alone is about twice the target; the close-out
+entry says so and why (TensorRT stages, the recorder and replayer,
+the enrolment route, the console views and the reverse channel were
+not in the 6k). Phase 5's brief is being drafted under
+docs/tasks/drafts/ from the Pi-side list while task 35 runs; it is not
+issued until Phase 4 closes.
+
 ## 2026-09-13 08:10Z: the night closed; task 35 written
 
 Results 34's night section is at 5f1ebe6. After Ryan's two answers on
