@@ -767,7 +767,14 @@ def test_the_idle_probe_reads_runs_and_unspoken_replies():
     probe = StoreIdleProbe(query, now=lambda: 1789000000.0)
     idle, why = probe.idle()
     assert idle is True and "nothing speaking" in why
-    assert calls[0][1] == {"state": ["PENDING", "STREAMING"]}
+    # TASK 36 PART L: this asserted `{"state": ["PENDING", "STREAMING"]}` --
+    # the query that could never answer, because `runs` is append-only and the
+    # newest PENDING/STREAMING row ever written is not a run in flight. The
+    # probe now reads a window and keeps the newest row per `run_id`, so what
+    # is pinned here is the WINDOW, and the state test moved into the loop.
+    # See `tests/rules/test_perception_idle_probe.py` for the 2503-run shape.
+    assert set(calls[0][1]) == {"ts"}, calls[0][1]
+    assert ">=" in calls[0][1]["ts"]
 
     def busy(table, where=None, order=None, limit=None):
         return [{"run_id": "r-9", "state": "STREAMING"}] if table == "runs" else []

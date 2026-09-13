@@ -111,7 +111,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .ingest_head import FrameSlot, _iso, _split_url, utcnow
+from .ingest_head import (FrameSlot, RUN_LIVE, RUN_LOOKBACK_S, RUN_QUEUED,
+                          RUN_ROWS_LIMIT, RUN_STREAMING_STATE, RUN_TERMINAL,
+                          _iso, _split_url, utcnow)
 
 log = logging.getLogger(__name__)
 
@@ -143,32 +145,11 @@ PRIORITY = 1
 
 # ------------------------------------------- TASK 36 PART B.1: the yield
 
-#: `docs/contracts/store.md`, `runs`: "the 6.1 machine". The two non-terminal
-#: states are the whole of "speaking or queued"; the other four close a run.
-#: Named as ONE constant each because the writer and the reader must not be two
-#: strings (CLAUDE.md, "a reader and a writer share the key as one constant").
-RUN_QUEUED = "PENDING"
-RUN_STREAMING_STATE = "STREAMING"
-RUN_LIVE = frozenset({RUN_QUEUED, RUN_STREAMING_STATE})
-RUN_TERMINAL = frozenset({"FINAL", "SILENT", "ABORTED", "ERROR"})
-
-#: WHY A LOOKBACK AT ALL, AND WHY THIS NUMBER. `runs` is **append-only, one row
-#: per state transition** (`schema.sql:74`), so "the state of a run" is the
-#: state on its NEWEST row and never a row selected by state. The probe reads a
-#: window of rows, keeps the newest row per `run_id`, and asks about that.
-#: 900 s is `bench/19/partB/speak_trace.py`'s
-#: `DEFAULT_CONTAMINATION_LOOKBACK_S`, chosen there for the same question with
-#: the same reasoning -- "above the longest turn this store has ever held
-#: (753.6 s)". The two numbers are deliberately the same: the instrument's
-#: "was a turn live inside this window" and the gist's "is a turn live now" are
-#: one question asked at two times, and they must not disagree.
-RUN_LOOKBACK_S = 900.0
-
-#: How many `runs` rows the probe reads. Ordered `id desc`, so a truncation can
-#: only drop OLD rows -- every run whose newest row is inside the window is
-#: still in the result, which is the only thing the probe reads. A busy hour is
-#: about 3 rows per turn and a turn every twenty seconds; 400 is an hour of that.
-RUN_ROWS_LIMIT = 400
+#: THESE FOUR LIVE IN `ingest_head.py`, NOT HERE, and are imported rather than
+#: re-spelled. `StoreIdleProbe` asks the same question about the same rows
+#: (task 36 Part L), `ingest_head` is the lower module -- it cannot import this
+#: one, which imports it -- and two spellings of "which states are live" is the
+#: fault CLAUDE.md names. One constant, two readers.
 
 #: THE AUDIO TAIL AFTER THE RUN ENDS, AND IT IS NOT SECONDS. A run reaches
 #: FINAL when *generation* stops; the reply is still being spoken after that.

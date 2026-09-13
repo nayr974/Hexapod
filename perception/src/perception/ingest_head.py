@@ -936,6 +936,36 @@ class NeverIdle:
         return False, "no idle probe: the robot cannot be shown to be idle"
 
 
+# ---------------------------------- the run-state facts, shared with gist.py
+
+#: `docs/contracts/store.md`, `runs`: "the 6.1 machine". The two non-terminal
+#: states are the whole of "speaking or queued"; the other four close a run.
+#: Named as ONE constant each because the writer and the reader must not be two
+#: strings (CLAUDE.md, "a reader and a writer share the key as one constant").
+RUN_QUEUED = "PENDING"
+RUN_STREAMING_STATE = "STREAMING"
+RUN_LIVE = frozenset({RUN_QUEUED, RUN_STREAMING_STATE})
+RUN_TERMINAL = frozenset({"FINAL", "SILENT", "ABORTED", "ERROR"})
+
+#: WHY A LOOKBACK AT ALL, AND WHY THIS NUMBER. `runs` is **append-only, one row
+#: per state transition** (`schema.sql:74`), so "the state of a run" is the
+#: state on its NEWEST row and never a row selected by state. The probe reads a
+#: window of rows, keeps the newest row per `run_id`, and asks about that.
+#: 900 s is `bench/19/partB/speak_trace.py`'s
+#: `DEFAULT_CONTAMINATION_LOOKBACK_S`, chosen there for the same question with
+#: the same reasoning -- "above the longest turn this store has ever held
+#: (753.6 s)". The two numbers are deliberately the same: the instrument's
+#: "was a turn live inside this window" and the gist's "is a turn live now" are
+#: one question asked at two times, and they must not disagree.
+RUN_LOOKBACK_S = 900.0
+
+#: How many `runs` rows the probe reads. Ordered `id desc`, so a truncation can
+#: only drop OLD rows -- every run whose newest row is inside the window is
+#: still in the result, which is the only thing the probe reads. A busy hour is
+#: about 3 rows per turn and a turn every twenty seconds; 400 is an hour of that.
+RUN_ROWS_LIMIT = 400
+
+
 class StoreIdleProbe:
     """Idle from the store: no run in flight, and no reply still unspoken.
 
@@ -960,14 +990,42 @@ class StoreIdleProbe:
         self._now = now
 
     def idle(self) -> tuple[bool, str]:
+        # TASK 36 PART L: THE STATE OF A RUN IS THE STATE ON ITS NEWEST ROW.
+        #
+        # This asked `where={"state": ["PENDING", "STREAMING"]}, order="id
+        # desc", limit=1` -- the newest row that is PENDING or STREAMING, which
+        # in an APPEND-ONLY table (`schema.sql`, one row per transition) is the
+        # newest such row EVER WRITTEN. On this box that is `r4e0bc08f7c53` at
+        # 2026-09-13T21:40:25.483Z, a run that reached FINAL 462 ms later; the
+        # probe answered "a run is in flight" for it, and would have for ever.
+        #
+        # Measured before the fix, 2026-09-13: over **2503 runs, ZERO have a
+        # non-terminal newest row** (`WITH newest AS (SELECT run_id, state,
+        # ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY id DESC) rn FROM runs)
+        # SELECT COUNT(*), SUM(state IN ('PENDING','STREAMING')) FROM newest
+        # WHERE rn=1`), and yet the old query returned a row. So this has
+        # answered "not idle" since the first run of its life, and
+        # `AppRestarter`'s idle gate -- one of the four conditions on the
+        # camera self-heal -- HAS NEVER PASSED. Found by task 36 Part B while
+        # building the gist's own speaking-or-queued check, which does not copy
+        # the shape (`gist.SpeechProbe.busy`, and its docstring says why).
+        #
+        # The window, the row limit and the two state sets are the constants
+        # above, which `gist.py` imports from here: one question, one spelling.
         try:
-            live = self._query(
-                "runs", where={"state": ["PENDING", "STREAMING"]}, order="id desc", limit=1
-            )
+            rows = self._query("runs",
+                               where={"ts": {">=": _iso(self._now() - RUN_LOOKBACK_S)}},
+                               order="id desc", limit=RUN_ROWS_LIMIT) or []
         except Exception as exc:  # noqa: BLE001 -- unknown is not idle
             return False, f"runs query failed ({type(exc).__name__}); not assumed idle"
-        if live:
-            return False, f"a run is in flight ({live[0].get('run_id')})"
+        seen: set[Any] = set()
+        for row in rows:                    # newest first, so the first row per
+            run_id = row.get("run_id")      # run_id IS that run's newest row
+            if run_id in seen:
+                continue
+            seen.add(run_id)
+            if row.get("state") in RUN_LIVE:
+                return False, f"a run is in flight ({run_id})"
         try:
             recent = self._query(
                 "turns", where={"role": "assistant"}, order="id desc", limit=5
