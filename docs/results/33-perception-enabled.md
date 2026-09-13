@@ -705,15 +705,20 @@ existed. Nine runs, numbered 7–15, `bench/19/partB/runs/remote-idle/`.
 
 **It costs the stream while it is in flight, and the effect is a threshold, not
 a slope.** Each run's window was intersected with the gist's own call windows
-from `perception.log` (`ts` is the call's end, `call_ms` its duration):
+from `perception.log`. **The parenthetical this section first carried — "`ts` is
+the call's end" — was wrong**, found by task 36 Part B: `ts` is the call's
+**start**, and the log line is written at the end. Proved on a live line:
+log-line stamp 22:47:08.717 minus json `ts` 22:47:06.060 = **2.657 s**, against
+`call_ms` 2655.528 + `encode_ms` 1.632 = **2.657 s**. Recomputed with the window
+as `[ts, ts + call_ms]`:
 
 | run | first chunk ms | RTF audio s/wall s | gist overlap s | live `reachy` run in the window |
 |---|---|---|---|---|
-| 7 | 569.0 | 1.2445 | 2.80 | 0 |
+| 7 | 569.0 | 1.2445 | **0.00** | 0 |
 | 8 | 593.7 | 0.8611 | 0.00 | **3** |
-| 9 | 588.4 | 1.2383 | 1.71 | 0 |
+| 9 | 588.4 | 1.2383 | **0.00** | 0 |
 | 10 | 593.5 | 1.2392 | 0.00 | 0 |
-| 11 | 586.4 | 0.8957 | 7.85 | 0 |
+| 11 | 586.4 | 0.8957 | **8.90** | 0 |
 | 12 | 573.9 | 1.2367 | 0.00 | 0 |
 | 13 | 578.6 | 1.0020 | 6.56 | 0 |
 | 14 | 576.4 | 1.2360 | 0.00 | 0 |
@@ -754,9 +759,17 @@ inside the stream takes speech from 1.238 to 0.963 audio seconds per wall
 second — from comfortably faster than real time to slower than it.** On this
 18.72 s reply that is 15.1 s of wall becoming 19.4 s: **about 4.3 s of added
 production, and the crossing of 1.0 is the part that matters**, because below it
-the robot cannot keep its own mouth fed. A short tail overlap costs nothing
-measurable (runs 7 and 9, 1.71–2.80 s, both at full speed), so it is the
-*duration inside the stream* that counts, not the presence of a call.
+the robot cannot keep its own mouth fed. **The correction does not change the conclusion, and sharpens it**: the three
+slow runs keep 8.90, 6.56 and 6.00 s, and the five fast ones now read **exactly
+0.00** where they showed 2.80 and 1.71. Every run that overlapped a call at all
+was slow; every run that did not was fast. The grouped figures are unchanged to
+four decimal places.
+
+One reading is **withdrawn**: "a short tail overlap costs nothing" was an
+artefact of the wrong timestamp — runs 7 and 9 did not overlap a call at all.
+There is now **no measured case of a small overlap**, so the threshold between
+six seconds and zero is **unprobed**. What these nine runs support is "a call
+inside the stream costs it", not a figure for how little is harmless.
 
 **Why: they are the same box.** The gist calls Tier B at
 `http://192.168.200.2:8004` and the TTS engine answers at `192.168.200.2:8013`.
