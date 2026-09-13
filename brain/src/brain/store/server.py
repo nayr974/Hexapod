@@ -136,6 +136,14 @@ class StoreServer:
         and perception's client is a long-lived connection that has no reason
         to leave: it is not being stopped, so it does not close, so
         `_active_count` never reaches 0, so `wait_closed()` never returns.
+
+        THE CLIENT'S HALF IS WRITTEN DOWN BESIDE THIS ONE, because neither side
+        can see both: `docs/contracts/store.md`, "Shutdown, and what a client
+        may assume" -- the brain closes every client connection at shutdown, a
+        client's write retries once on `OSError`, a client's read raises and the
+        client reopens (`perception/tick.py`'s `_write_call`). So this close
+        costs a client one retry on a write in flight, and that was already the
+        cost before -- only paid thirty seconds later, after the kill.
         The brain then never reached `log.info("brain stopped")`, uvicorn
         never finished "Waiting for application shutdown", and systemd killed
         all three processes 30 s later.

@@ -386,3 +386,22 @@ files. **Recorded as untested until it has run.**
 
 One thing that check is careful about: if the body line is absent entirely, the
 Pi was not connected, and A.3's close-frame half is **untested, not passed**.
+
+### A.7 Two rules that come out of it
+
+**The cross-unit behaviour is a contract line, not two docstrings.**
+`docs/contracts/store.md` gains, on the socket: *the brain closes every client
+connection at shutdown; a client's write retries once on `OSError`; a client's
+read raises and the client reopens.* `StoreServer.stop()` and
+`perception/tick.py`'s `_write_call` now point at it rather than each describing
+half. The reason it cannot live in a docstring is the fault itself: neither side
+could see both halves, so the brain waited for a client that had no reason to
+leave.
+
+**Every restart step line names `make units-install` before the stop**, and the
+results record `TimeoutStopUSec` **as read from `systemctl show` after the
+install, never from the file.** `systemctl --user show brain -p
+TimeoutStopUSec` read **30s** while `deploy/brain.service` on disk said 10 —
+which is REWRITE-PLAN section 9's "a unit restart runs the cached definition"
+come round again, and it would have made this part's live check measure the very
+thing it replaced.

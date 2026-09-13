@@ -64,6 +64,21 @@ The socket form is the same four calls as JSON lines, one request per line,
 one reply per line, over `/run/hexapod/store.sock`. Perception is the only
 planned client.
 
+**Shutdown, and what a client may assume** (task 36 Part A, 2026-09-13). **The
+brain closes every client connection at shutdown**; a client's **write** retries
+once on `OSError`; a client's **read** raises, and the client reopens. The rule
+is here rather than in two docstrings because it is a cross-unit behaviour and
+each side can only see half of it.
+
+The half that is not obvious: before this, the brain's `StoreServer.stop()`
+awaited `wait_closed()`, and asyncio wakes that waiter only once the active
+connection count reaches zero. `_serve` sits in `await reader.readline()` for
+the life of a client, so **a perfectly healthy client kept the brain alive** —
+the first unit stop of the brain's life, 2026-09-13T21:34:19Z, ignored SIGTERM
+for thirty seconds and died by SIGKILL because perception was doing its job. A
+server that waits on its clients to leave cannot be shut down by anything but a
+kill, so the server closes them instead.
+
 ## Tables
 
 | table | kind | key | payload columns | replaces |

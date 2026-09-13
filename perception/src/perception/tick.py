@@ -296,6 +296,14 @@ class StoreSocketLedger:
         methods: a read (`query`) must raise so `StoreIdleProbe` never guesses,
         and a write must cost a row and never a tick -- Part A's rule, kept as
         Part B.3 adds `set` beside `append`.
+
+        THE OTHER HALF OF THIS IS THE BRAIN'S, and it is written down where both
+        halves can be seen at once: `docs/contracts/store.md`, "Shutdown, and
+        what a client may assume" -- the brain closes every client connection at
+        shutdown, a write retries once on `OSError`, a read raises and the
+        client reopens. Task 36 Part A added the brain's half; before it, a
+        healthy client held the brain open past SIGTERM until it was killed, so
+        this retry used to be paid thirty seconds later than it is now.
         """
         for attempt in (1, 2):
             try:
