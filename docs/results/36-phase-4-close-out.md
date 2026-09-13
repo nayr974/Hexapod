@@ -147,3 +147,112 @@ Ryan's twelve are untouched, and keeping is the conservative direction — but t
 justification was wrong in substance. **"Carries a pid and a labelled identity"
 is not the same claim as "this bank is that person's face."** Only the vectors
 say that, and I did not look at them until now.
+
+---
+
+## Part E: the instrument's quiet gate, through the run
+
+### E.1 It was not checked at the start either
+
+The brief and results 33 A.3.6 both say the gate is checked at a run's start and
+not during it. **Part E found there was no gate in the instrument at all** — not
+at the start, not anywhere. The 60 s quiet gate lived in the *wrapper* around
+`speak_trace.py`, so it did not travel with the instrument and **did not run for
+the nine runs of 2026-09-13**. Confirmed by reading `one_run`, `main` and
+`build_parser` end to end.
+
+### E.2 The rule
+
+> **A run is contaminated when the interval of any turn it did not itself start
+> intersects the run's window, as closed intervals.**
+
+Four decisions inside that sentence, each with its reason:
+
+* **A turn is one `run_id`, not one row.** Run 8's contamination is three rows
+  (`PENDING`/`STREAMING`/`FINAL`) and **one turn**. The count a results table
+  quotes is the turn count; the row count is evidence beside it.
+* **Its interval** is `[min(ts), max(ts)]` over its rows, with the start also
+  derived as `terminal_ts − total_ms`. The two agree to within
+  **−18.0 ms to +31.0 ms over 2,499 turns**. A turn with no terminal row is
+  still decoding and runs to now (`SELECT COUNT(DISTINCT run_id) FROM runs WHERE
+  run_id NOT IN (SELECT run_id FROM runs WHERE state IN ('FINAL','ABORTED',
+  'ERROR','SILENT'))` → **0** today).
+* **Intersection, not `ts BETWEEN`** — and this is the part that matters. The
+  hand query in A.3.6 counted *rows inside the window*: it catches a turn that
+  begins inside and one that ends inside, and is **blind to the worst case**, a
+  turn admitted before the run and finished after it, which has no row in the
+  window at all and reads clean while Tier A was busy for every second of the
+  measurement. Not hypothetical: `SELECT run_id, session_id, state, ts, total_ms
+  FROM runs ORDER BY total_ms DESC LIMIT 1` → `rdd727ec05094`, `reachy`,
+  `ABORTED`, **753,606 ms** — thirty times a bench window.
+* **Whose turns: everyone's except the run's own.** Tier A and the TTS are
+  shared by every turn whatever session it is on, so a whitelist of `reachy`
+  would pass silently for a turn on the console's session or a harness that does
+  not exist yet. "Ours" is exactly the driver's own voice session, the busy
+  probe's turn **when this run started one** (in a `-busy` cell the probe is the
+  effect under study; in an `-idle` cell a stray `busy-probe` turn **is**
+  contamination), and the traced turn itself under `--via run`, **by `run_id`
+  only, never by session**, so a second `reachy` turn inside a run-borne trace
+  is still caught.
+
+### E.3 Seen to fail, six ways, and the two that matter are a pair
+
+| mutant | the wrong rule | result |
+|---|---|---|
+| A | a row's `ts` inside the window — **the rule this replaces** | 5 failed, incl. the spanning-turn case |
+| B | no exemption at all | 3 failed |
+| C | a whitelist of `reachy` | 3 failed |
+| **D** | `live_turns` returns `[]` — the passes-for-ever failure | **19 failed**, incl. run 8's flag |
+| **E** | the intersection filter removed — everything contaminated | **12 failed**, incl. all eight clean runs |
+| F | `cells.py` stops excluding | 1 failed |
+
+**D and E are the pair**: D shows run 8's flag can fail, E shows the eight clean
+verdicts can fail. Neither direction is a check passing over an empty list. 36
+tests, `uv run pytest bench/19/partB/test_quiet_gate.py` → **36 passed in
+0.26 s**, verified here after `pgrep -a pytest` came back empty.
+
+### E.4 The nine, judged by rule
+
+    1 contaminated, 32 clean, 0 not judged, of 33 run files
+
+Run 8 names the turn that did it: `r4e0bc08f7c53` on `reachy`,
+21:40:24.827Z–21:40:25.945Z, **1.118 s inside the window**. `cells.py` now
+prints `Runs excluded by rule: 1 of 9`, a **runs used / excluded / unjudged**
+triple per cell, and a section listing each excluded run with the RTF it would
+have contributed and the query that condemned it — because **a cell whose median
+silently dropped two runs is its own kind of lie**. Over the eight kept:
+`remote-idle` first chunk p50 **582 ms (569–594)**, RTF **1.236**. A.3.6's figure,
+now reached by rule instead of by hand.
+
+**The nine `run.json` files were not rewritten.** Marking a raw run record after
+the fact is the reconstruction-as-record hazard; `--in-place` exists and is one
+flag away if the record should carry it, and that is a decision, not a tidy-up.
+
+### E.5 Refuse, retry, or read something cheaper
+
+* **Refuse when busy at the start: yes, default on.** Gate and through-run check
+  call the same function, so they cannot drift apart. It refuses before anything
+  is connected, submitted or written.
+* **Retry automatically: no.** A retry inside the instrument turns one bench run
+  into an unbounded number of turns while a person is in the room; replacing run
+  8 with a second attempt numbered 8 makes the raw directory a reconstruction;
+  and the wrapper that owns pacing already asks for N clean runs. **The
+  instrument marks, the harness decides**, and a discarded run that still exists
+  on disk is evidence.
+* **Something cheaper than the store: no, and the store is the point.**
+  `/health` is a snapshot with no per-turn window, so it can only answer "busy
+  now" — the question that already missed run 8. Being durable is what let the
+  nine be re-judged today without re-running anything.
+
+### E.6 Two things this corrects in results 33, and one hazard left standing
+
+The A.3.6 section is corrected in place: its series end was the harness's own
+finish, **1.456 s after the last run ended at 21:44:05.940Z**; and the
+contaminating turn's interval is **1.118 s**, not the 21:40:21–29 ledger span I
+first quoted, which is the surrounding ledger activity plus the Pi's playback.
+
+Left standing and flagged: **`runs/remote-idle/` holds fifteen runs across two
+evenings and two software states** — six from 2026-09-07 before the gist existed
+and nine from 2026-09-13 — so a default `cells.py` prints one row whose median
+is a mix, for exactly the reason run 8 was. It needs a run-level provenance key.
+Not this part's.

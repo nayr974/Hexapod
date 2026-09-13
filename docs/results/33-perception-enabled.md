@@ -693,7 +693,7 @@ worth recording. 869 records parsed from it, 01:15:03.406Z to 21:09:22.431Z:
 
 ### A.3.6 What the gist costs speech: nothing at the first byte, and real time while it is in flight
 
-Run 2026-09-13 **21:39:41.655Z to 21:44:07.396Z**, on `bench19-speak` — its own
+Run 2026-09-13 **21:39:41.655Z to 21:44:05.940Z**, on `bench19-speak` — its own
 session, which the Pi never speaks — with the brain armed **remote**
 (`BRAIN_VOICE_TTS_URL` → gx10-2:8013), so the cell is `remote-idle` and the
 comparison is against that cell's six runs of 2026-09-07, taken before the gist
@@ -721,12 +721,25 @@ from `perception.log` (`ts` is the call's end, `call_ms` its duration):
 
 **Run 8 is excluded and the reason is in the table**: a live `reachy` turn ran
 inside its window — `SELECT COUNT(*) FROM runs WHERE ts BETWEEN … AND
-session_id='reachy'` → 3, with `turn_marks`, `decode_pacing`, `tool_loop`,
-`recall`, `history_reseed` and six `model_gateway` rows at 21:40:21–29. Ryan
-spoke to the robot while the bench was running. The bench never reached the Pi
-(`bench19-speak` is not his session) but Tier A and the TTS are shared, so the
-number is contaminated. **That is a finding about the instrument**: its quiet
-gate is checked at the start of a run and not during one.
+session_id='reachy'` → 3 rows, which are **one turn**, `r4e0bc08f7c53`, PENDING
+21:40:24.827Z to FINAL 21:40:25.945Z: **1.118 s inside the window**. Ryan spoke
+to the robot while the bench was running. (The wider 21:40:21–29 span in the
+first draft of this section is the surrounding *ledger* activity plus the Pi's
+playback, `ws-speak` 21:40:25.529–21:40:28.679, which is in run 8's own
+`pi.rows`. Both are real; only the turn's own `runs` interval is what the rule
+measures — corrected by task 36 Part E.) The bench never reached the Pi, but
+Tier A and the TTS are shared, so the number is contaminated. **That is a
+finding about the instrument**: its quiet gate is checked at the start of a run
+and not during one — and task 36 Part E found it was not even checked there: the
+60 s gate lived in the wrapper, not in `speak_trace.py`, so it did not travel
+with the instrument and did not run for these nine at all.
+
+One correction to this section's own wording, from Part E: "`bench19-speak` is
+not his session" is right, but "the driver writes no turn rows" would not be —
+`SELECT COUNT(DISTINCT run_id) FROM runs WHERE session_id='bench19-speak'` →
+**101**, all between 2026-09-11T17:21:45.909Z and 2026-09-12T05:01:48.072Z, none
+inside these nine windows. The exemption for the driver's own session is
+therefore named in code rather than assumed.
 
 On the eight clean runs:
 

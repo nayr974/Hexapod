@@ -23,6 +23,18 @@ Task 05, task 06 and task 17 C.2 report the reciprocal (wall per audio, 0.734
 standalone on `gx10-2`); both columns are printed so neither reader has to
 invert the other's.
 
+CONTAMINATED RUNS ARE DROPPED BY RULE, AND THE TABLE SAYS SO. A run whose
+window a live turn ran inside is not a measurement of its cell: Tier A and the
+TTS are shared with the robot's own conversation, and results 33 A.3.6's run 8
+read as the very effect it was measuring because Ryan spoke to the robot
+seventeen seconds into it. `speak_trace.py` marks such a run in its own
+`run.json` (`summary.contaminated`, evidence under `contamination`); this drops
+it from every median and prints how many it dropped, from which cells, and
+which turn did it. A median that silently lost two runs is its own kind of lie,
+so the count of excluded runs is a column in the first table and never only a
+footnote. A run taken before that check existed is `contaminated: null`, which
+is neither clean nor excluded: it is counted as UNJUDGED, used, and said.
+
 THE HEAD LINK'S SHARE, and when it is empty. `brain - Pi` is the gateway's own
 production wall for the reply minus the wall the Pi took to play it. It exists
 only for a run the **Pi** spoke, i.e. one taken with `speak_trace.py --via
@@ -40,6 +52,12 @@ import statistics
 import sys
 
 HERE = pathlib.Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+# The writer and the reader share the key as one constant, never as two
+# strings (CLAUDE.md, after task 34's `pcm_sec` against `pcm_seconds`).
+from speak_trace import CONTAMINATED_FLAG, CONTAMINATION_KEY  # noqa: E402
+
 CELLS = ("local-idle", "local-busy", "remote-idle", "remote-busy")
 GX10_2_STANDALONE_FIRST_CHUNK_MS = 556.2
 
@@ -71,6 +89,30 @@ def load(runs_dir: pathlib.Path) -> dict[str, list[dict]]:
 
 def _order(name: str) -> tuple[int, str]:
     return (0, f"{int(name):09d}") if name.isdigit() else (1, name)
+
+
+def flag(record: dict):
+    """The run's contamination verdict: True, False, or None for not judged."""
+    return (record.get("summary") or {}).get(CONTAMINATED_FLAG)
+
+
+def split(records: list[dict]) -> tuple[list[dict], list[dict], list[dict]]:
+    """`(used, excluded, unjudged)`.
+
+    `used` is every run that is not marked contaminated -- the clean ones and
+    the unjudged ones, which are also listed separately so the unjudged are
+    never mistaken for a verdict. `excluded` is the rule's work, and it is
+    printed, never silent.
+    """
+    used = [r for r in records if flag(r) is not True]
+    excluded = [r for r in records if flag(r) is True]
+    unjudged = [r for r in records if flag(r) is None]
+    return used, excluded, unjudged
+
+
+def why(record: dict) -> str:
+    block = record.get(CONTAMINATION_KEY) or {}
+    return str(block.get("why") or "no reason recorded")
 
 
 def values(records: list[dict], key: str) -> list[float]:
@@ -110,6 +152,8 @@ def table(headers: list[str], rows: list[list[str]]) -> str:
 
 
 def cell_row(cell: str, records: list[dict]) -> list[str]:
+    used, excluded, unjudged = split(records)
+    records = used
     first = values(records, "first_chunk_engine_ms")
     rtf = values(records, "produce_audio_s_per_wall_s")
     inverse = values(records, "produce_wall_s_per_audio_s")
@@ -120,6 +164,8 @@ def cell_row(cell: str, records: list[dict]) -> list[str]:
     return [
         f"`{cell}`",
         str(len(records)),
+        (f"**{len(excluded)}**" if excluded else "0"),
+        (str(len(unjudged)) if unjudged else "0"),
         f"{num(med(first), 0)} ({spread(first)})" if first else "—",
         num(med(rtf)),
         num(med(inverse)),
@@ -131,6 +177,7 @@ def cell_row(cell: str, records: list[dict]) -> list[str]:
 
 
 def hop_row(cell: str, records: list[dict]) -> list[str] | None:
+    records = split(records)[0]
     hops = values(records, "lan_hop_ms")
     if not hops:
         return None
@@ -154,6 +201,10 @@ def run_row(cell: str, record: dict) -> list[str]:
         flags.append("text not fixed")
     if record.get("trace") is None:
         flags.append("NO TRACE ROW")
+    if flag(record) is True:
+        flags.append(f"**EXCLUDED, contaminated**: {why(record)}")
+    elif flag(record) is None:
+        flags.append("contamination not judged")
     if record.get("arm_matches_cell") is False:
         flags.append(f"arm={arm.get('arm')}")
     if (record.get("driver") or {}).get("error"):
@@ -183,11 +234,25 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
     out.append("than real time**. The next column is the reciprocal, the sense task 05,")
     out.append("06 and 17 report (`gx10-2` standalone: 0.734).")
     out.append("")
+    total = sum(len(rs) for rs in by_cell.values())
+    dropped = [(c, r) for c, rs in sorted(by_cell.items()) for r in split(rs)[1]]
+    unj = sum(len(split(rs)[2]) for rs in by_cell.values())
+    out.append(
+        f"**Runs excluded by rule: {len(dropped)} of {total}.** A run is excluded when a "
+        "turn it did not start was live inside its window, which `speak_trace.py` marks "
+        f"in the run's own `run.json`. Every median below is over the runs that were "
+        f"kept, and the excluded ones are listed with their reasons under *Runs excluded "
+        f"by rule*. {unj} run(s) predate the check and are counted as **unjudged**: they "
+        "are used, and they are not evidence of being clean."
+    )
+    out.append("")
     out.append(
         table(
             [
                 "cell",
-                "runs",
+                "runs used",
+                "**excluded**",
+                "unjudged",
                 "**first chunk** ms (engine→brain), p50 (min–max)",
                 "**RTF** audio s / wall s",
                 "wall s / audio s",
@@ -220,6 +285,37 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
         )
     else:
         out.append("No run on the remote arm yet, so the hop's share has nothing to subtract.")
+    out.append("")
+
+    out.append("## Runs excluded by rule")
+    out.append("")
+    if dropped:
+        out.append(
+            table(
+                ["cell", "run", "started", "RTF it would have contributed", "why it was excluded"],
+                [
+                    [
+                        f"`{cell}`",
+                        str(record.get("run")),
+                        record.get("started_ts", "—"),
+                        num((record.get("summary") or {}).get("produce_audio_s_per_wall_s")),
+                        why(record),
+                    ]
+                    for cell, record in dropped
+                ],
+            )
+        )
+        out.append("")
+        for cell, record in dropped:
+            block = record.get(CONTAMINATION_KEY) or {}
+            out.append(f"- `{cell}` run {record.get('run')}: "
+                       f"`{block.get('query', 'no query recorded')}`")
+    else:
+        out.append("Nothing was excluded: no run carries a live turn inside its window.")
+        if unj:
+            out.append("")
+            out.append(f"That is over {total - unj} judged run(s); {unj} predate the "
+                       "check and were not judged, so they are not part of that claim.")
     out.append("")
 
     out.append("## Every run behind those medians")
@@ -257,6 +353,13 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
             out.append(
                 f"- `{cell}`: runs {no_trace} have no `tts_trace` row "
                 "(the brain was not running with `BRAIN_TTS_TRACE=1`)"
+            )
+        unjudged = [r["run"] for r in split(records)[2]]
+        if unjudged:
+            out.append(
+                f"- `{cell}`: runs {unjudged} were taken before the contamination check "
+                "existed and carry no verdict. They are used and counted as unjudged; "
+                "`speak_trace.py --judge` marks them from the store."
             )
         no_pi = [r["run"] for r in records if not r.get("pi_row")]
         if no_pi:

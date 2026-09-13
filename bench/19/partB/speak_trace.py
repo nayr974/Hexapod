@@ -62,6 +62,18 @@ one `/robot` text turn on the session `busy-probe` asking for a long answer,
 started and left decoding while the trace runs, then aborted. `busy-probe` is
 not the robot's session, so the Pi neither hears it nor speaks it.
 
+THE QUIET GATE, BEFORE AND THROUGH THE RUN (task 36 Part E). Tier A and the
+TTS are shared with the robot's live conversation, so a turn on any other
+session inside a run's window is contention and the run's numbers are not the
+cell's. The gate is asked twice with the same code: once before anything is
+connected (`--quiet-gate`, on by default -- the run is refused, nothing is
+written), and once over the whole window after the run (`contamination` in
+`run.json`, `summary.contaminated`). `cells.py` drops the marked runs by rule
+and prints what it dropped. Runs taken before the check existed are marked by
+`--judge`. The full rule, and why it is an interval intersection rather than
+the `ts BETWEEN` the hand query used, is in the block comment above
+`CONTAMINATION_KEY`.
+
 WHAT THIS SCRIPT DOES NOT DO: it starts nothing, stops nothing, restarts
 nothing, and writes nothing anywhere but its own output directory. Its only
 contact with the Pi is one read-only `journalctl` over SSH, masked before it
@@ -280,6 +292,312 @@ def new_gateway_rows(path: pathlib.Path, after_id: int) -> list[dict]:
             body["_ts"] = ts
             out.append(body)
     return out
+
+
+# --------------------------------------------- the live-turn contamination check
+#
+# THE FAULT THIS FIXES (task 36 Part E, from results 33 A.3.6). The quiet gate
+# was checked before a run and never again. On 2026-09-13 run 8 of
+# `remote-idle` came out at RTF 0.8611 against its neighbours' 1.236-1.245, and
+# the cause was not the gist overlap under study but a live `reachy` turn that
+# arrived 17 s into the run: Ryan spoke to the robot while the bench was
+# running. Nothing of the bench reached him -- `bench19-speak` is not his
+# session -- but Tier A and the TTS are shared, so the number was contaminated,
+# and it looked exactly like the effect being measured. It was excluded by
+# hand, and only because the correlation it broke was strong enough to send
+# someone looking; a weaker effect would have been reported as a result.
+#
+# WHAT COUNTS AS "A LIVE TURN'S ROWS", precisely:
+#
+#   * A turn is a `run_id` in the `runs` table, NOT a row. One turn writes
+#     PENDING, then STREAMING, then one of FINAL/ABORTED/ERROR/SILENT; run 8's
+#     contaminating turn is three rows, not three turns.
+#   * Its interval is [start, end]:
+#       start -- the earliest of its rows' `ts`, and, when a terminal row
+#                carries `total_ms`, also `terminal_ts - total_ms`, which is
+#                the admission instant. The two agree over all 2499 turns that
+#                have both, to within -18..+31 ms:
+#                `with p as (select run_id, min(ts) pts from runs where
+#                state='PENDING' group by run_id), f as (select run_id, ts fts,
+#                total_ms from runs where state in
+#                ('FINAL','ABORTED','ERROR','SILENT')) select count(*),
+#                min((julianday(f.fts)-julianday(p.pts))*86400000-f.total_ms),
+#                max((julianday(f.fts)-julianday(p.pts))*86400000-f.total_ms)
+#                from f join p using(run_id) where f.total_ms is not null`
+#                -> 2499, -18.0, 31.0.
+#       end   -- the latest of its rows' `ts`, or *now* when no terminal row
+#                has landed, because a turn with no terminal is a turn that is
+#                still decoding. (The store currently holds none:
+#                `select count(distinct run_id) from runs where run_id not in
+#                (select run_id from runs where state in
+#                ('FINAL','ABORTED','ERROR','SILENT'))` -> 0.)
+#   * A run is contaminated when any such interval INTERSECTS the run's own
+#     window as closed intervals: `start <= until and end >= since`. Touching
+#     at an endpoint counts; the check errs towards flagging, because a turn
+#     that ends on the instant the run begins is still draining Tier A and the
+#     TTS into it.
+#
+# WHY INTERSECTION AND NOT `ts BETWEEN started_ts AND finished_ts`. The hand
+# query in results 33 A.3.6 counted ROWS inside the window. That catches a turn
+# that begins inside the run, and a turn that ends inside it, but it is blind
+# to the worst case: a turn admitted before the run and still decoding after it
+# has no row inside the window at all and reads as clean, while Tier A was busy
+# for every second of the measurement. Turns that long are not hypothetical on
+# this box -- `select run_id, session_id, state, ts, total_ms from runs order by
+# total_ms desc limit 1` -> `rdd727ec05094  reachy  ABORTED
+# 2026-09-06T10:16:45.728Z  753606`, i.e. 753.6 s, which spans a 22 s bench
+# window thirty times over.
+#
+# WHOSE TURNS COUNT: every session's, except the turns this run started itself.
+# The contention is Tier A and the TTS, and every turn shares them whatever
+# session it is on, so a whitelist of `reachy` would pass silently for a turn
+# on the console's session, on another bench's, or on a harness that does not
+# exist yet. The rule is "any turn that is not ours", and "ours" is exactly:
+#
+#   - the driver's own voice session (`--session`, default `bench19-speak`).
+#     The `--via tts` path speaks over a play-only socket and writes no turn
+#     rows at all today, but it has written them before -- `select
+#     count(distinct run_id) from runs where session_id='bench19-speak'` -> 101,
+#     all between 2026-09-11T17:21:45.909Z and 2026-09-12T05:01:48.072Z -- so
+#     the exemption is named rather than assumed.
+#   - the busy probe's turn, when THIS run started one. In a `-busy` cell the
+#     probe is the effect under study, not contamination. It is excused by its
+#     `run_id` when the probe reported one, and by `--busy-session` otherwise.
+#     In an `-idle` cell nothing excuses it, so a stray `busy-probe` turn there
+#     IS contamination -- which is the right answer.
+#   - the traced turn itself under `--via run`, by `run_id` only, never by
+#     session: a SECOND `reachy` turn arriving inside a run-borne trace is
+#     still contamination.
+#
+# WHY THE STORE. It is the only place that reports a turn's INTERVAL: `/health`
+# is a snapshot with no per-session turn window in it, so it could only answer
+# "busy now", which is the question that was already being asked and is the
+# question that missed run 8. The read is one query on `runs`, read-only, once
+# per run after the run has ended, and it is durable -- which is what let the
+# nine runs of 2026-09-13 be re-judged today without re-running anything. The
+# evidence is copied into `run.json`, so `cells.py` never touches the store.
+
+#: The block's key in `run.json`, and the flag's key inside it and in the
+#: summary. One constant each, imported by `cells.py`, because CLAUDE.md's rule
+#: is that a reader and a writer share the key as one constant, never as two
+#: strings (task 34's `pcm_sec` against `pcm_seconds`).
+CONTAMINATION_KEY = "contamination"
+CONTAMINATED_FLAG = "contaminated"
+#: ... and the same for the start gate's block.
+QUIET_AT_START_KEY = "quiet_at_start"
+
+#: The states that close a turn. A `run_id` with none of these has not finished.
+TERMINAL_STATES = ("FINAL", "ABORTED", "ERROR", "SILENT")
+
+#: How far before a window to look for rows. It matters ONLY for a turn that is
+#: still in flight when the check runs: a turn that has finished and overlaps
+#: the window necessarily has its terminal row at `ts >= since`, so it is found
+#: with no lookback at all. 900 s is above the longest turn this store has ever
+#: held (753.6 s, the query is in the comment above) with room to spare.
+DEFAULT_CONTAMINATION_LOOKBACK_S = 900.0
+
+LIVE_TURN_SQL = "select run_id, session_id, state, ts, total_ms from runs where ts >= ? order by ts asc"
+
+RULE = (
+    "a run is contaminated when the interval of any turn it did not itself start "
+    "intersects its window, as closed intervals; a turn is one run_id in `runs`, "
+    "its interval is [min(ts), max(ts)] with the start also taken from "
+    "terminal_ts - total_ms, and an unterminated turn runs to now"
+)
+
+
+def parse_ts(text) -> float | None:
+    """`2026-09-13T21:40:24.827Z` -> epoch seconds. None if it is not one."""
+    if not isinstance(text, str) or not text:
+        return None
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def live_turns(
+    store: pathlib.Path,
+    since: float,
+    until: float,
+    *,
+    ours_sessions=(),
+    ours_run_ids=(),
+    lookback_s: float = DEFAULT_CONTAMINATION_LOOKBACK_S,
+    now: float | None = None,
+) -> list[dict]:
+    """Every turn not ours whose interval intersects `[since, until]`.
+
+    Read-only, one query, `runs` grouped by `run_id` in process. The rule and
+    the reasons are in the block comment above this one.
+    """
+    ours_sessions = set(ours_sessions)
+    ours_run_ids = {r for r in ours_run_ids if r}
+    conn = sqlite3.connect(store_uri(store), uri=True)
+    try:
+        rows = conn.execute(LIVE_TURN_SQL, (iso(since - lookback_s),)).fetchall()
+    finally:
+        conn.close()
+
+    by_turn: dict[str, dict] = {}
+    for run_id, session_id, state, ts, total_ms in rows:
+        at = parse_ts(ts)
+        if at is None:
+            continue
+        turn = by_turn.setdefault(
+            run_id,
+            {"run_id": run_id, "session_id": session_id, "states": [], "rows": 0,
+             "_first": at, "_last": at, "total_ms": None, "terminal": None},
+        )
+        turn["rows"] += 1
+        turn["states"].append(state)
+        turn["_first"] = min(turn["_first"], at)
+        turn["_last"] = max(turn["_last"], at)
+        if state in TERMINAL_STATES:
+            turn["terminal"] = state
+            if isinstance(total_ms, int | float):
+                turn["total_ms"] = float(total_ms)
+
+    now = time.time() if now is None else now
+    out: list[dict] = []
+    for turn in by_turn.values():
+        start = turn["_first"]
+        if turn["total_ms"] is not None:
+            start = min(start, turn["_last"] - turn["total_ms"] / 1000.0)
+        still_open = turn["terminal"] is None
+        end = max(turn["_last"], now) if still_open else turn["_last"]
+        # closed-interval intersection; touching at an endpoint counts
+        if not (start <= until and end >= since):
+            continue
+        if turn["session_id"] in ours_sessions or turn["run_id"] in ours_run_ids:
+            continue
+        out.append(
+            {
+                "run_id": turn["run_id"],
+                "session_id": turn["session_id"],
+                "states": turn["states"],
+                "rows": turn["rows"],
+                "start_ts": iso(start),
+                "end_ts": iso(end),
+                "still_open": still_open,
+                "total_ms": turn["total_ms"],
+                "overlap_s": round(min(end, until) - max(start, since), 3),
+            }
+        )
+    return sorted(out, key=lambda t: t["start_ts"])
+
+
+def contamination(
+    store: pathlib.Path,
+    *,
+    since: float,
+    until: float,
+    ours_sessions=(),
+    ours_run_ids=(),
+    lookback_s: float = DEFAULT_CONTAMINATION_LOOKBACK_S,
+    judged: str = "at run",
+    now: float | None = None,
+) -> dict:
+    """The block that lands in `run.json` under `CONTAMINATION_KEY`.
+
+    `contaminated` is a THREE-valued flag: True, False, or None when the store
+    could not be read -- a check that cannot do its work says so rather than
+    reporting a clean zero (CLAUDE.md, task 35's replays).
+    """
+    ours_sessions = sorted(set(ours_sessions))
+    ours_run_ids = sorted({r for r in ours_run_ids if r})
+    window = {"since": iso(since), "until": iso(until)}
+    query = (
+        f"select run_id, session_id, state, ts, total_ms from runs where ts >= "
+        f"'{iso(since - lookback_s)}'  -- grouped by run_id; interval [min(ts), max(ts)], "
+        f"start also terminal_ts-total_ms/1000, unterminated runs to now; kept when it "
+        f"intersects ['{window['since']}','{window['until']}']; "
+        f"sessions {ours_sessions} and run_ids {ours_run_ids} are this run's own and excused"
+    )
+    block = {
+        CONTAMINATED_FLAG: None,
+        "rule": RULE,
+        "window": window,
+        "lookback_s": lookback_s,
+        "excused_sessions": ours_sessions,
+        "excused_run_ids": ours_run_ids,
+        "store": str(store),
+        "judged": judged,
+        "judged_ts": iso(),
+        "query": query,
+    }
+    try:
+        turns = live_turns(
+            store, since, until,
+            ours_sessions=ours_sessions, ours_run_ids=ours_run_ids,
+            lookback_s=lookback_s, now=now,
+        )
+    except sqlite3.Error as exc:
+        block["error"] = f"{type(exc).__name__}: {exc}"
+        block["why"] = f"NOT JUDGED: the `runs` table could not be read ({block['error']})"
+        return block
+    block[CONTAMINATED_FLAG] = bool(turns)
+    block["turns"] = turns
+    block["n_turns"] = len(turns)
+    block["n_rows"] = sum(turn["rows"] for turn in turns)
+    if turns:
+        who = "; ".join(
+            f"{t['run_id']} on '{t['session_id']}' {t['start_ts']}..{t['end_ts']}"
+            f" ({'/'.join(t['states'])}, {t['overlap_s']:g} s inside"
+            f"{', still open' if t['still_open'] else ''})"
+            for t in turns
+        )
+        block["why"] = (
+            f"{block['n_rows']} row(s) from {len(turns)} live turn(s) not this run's "
+            f"overlapped the window: {who}"
+        )
+    else:
+        block["why"] = "no turn outside this run's own overlapped the window"
+    return block
+
+
+def quiet_at_start(
+    store: pathlib.Path, at: float, *, ours_sessions=(), lookback_s: float = DEFAULT_CONTAMINATION_LOOKBACK_S
+) -> dict:
+    """The same rule over a zero-length window: is any turn live at `at`?
+
+    This is the gate the instrument did NOT have. The one that ran the nine
+    runs of results 33 A.3.6 lived in the wrapper around it
+    (`bench/28/gx10-1/partE2/run_cells.py`-style, 60 s of silence on `reachy`
+    before an attempt), so it did not travel with the script and it asked only
+    about the instant before the run. This asks the same question with the same
+    code the through-the-run check uses, so the two cannot drift apart.
+    """
+    return contamination(
+        store, since=at, until=at, ours_sessions=ours_sessions,
+        lookback_s=lookback_s, judged="at start",
+    )
+
+
+def judge_record(record: dict, store: pathlib.Path, *, lookback_s: float, judged: str) -> dict:
+    """Re-judge one already-written `run.json` from its own recorded window.
+
+    This is how runs taken before this check existed are marked. It is stamped
+    `judged: "backfill"` and with the moment it was judged, so nobody can read a
+    later judgement as something the run recorded about itself.
+    """
+    window = record.get("window") or {}
+    since = parse_ts(window.get("since")) or parse_ts(record.get("started_ts"))
+    until = parse_ts(window.get("until")) or parse_ts(record.get("finished_ts"))
+    if since is None or until is None:
+        return {CONTAMINATED_FLAG: None, "judged": judged, "judged_ts": iso(),
+                "why": "NOT JUDGED: the run records no window"}
+    ours_sessions = {(record.get("driver") or {}).get("session")}
+    ours_sessions.add((record.get("turn") or {}).get("session"))
+    ours_sessions.add((record.get("busy") or {}).get("session"))
+    ours_run_ids = {(record.get("turn") or {}).get("run_id"),
+                    (record.get("busy") or {}).get("run_id")}
+    return contamination(
+        store, since=since, until=until,
+        ours_sessions={s for s in ours_sessions if s},
+        ours_run_ids={r for r in ours_run_ids if r},
+        lookback_s=lookback_s, judged=judged,
+    )
 
 
 #: `/health` carries the whole brain; only these say which arm answered and
@@ -652,6 +970,13 @@ def summarise(record: dict) -> dict:
     else:
         summary["pi_behind_ms"] = None
         summary["pi_note"] = record.get("pi", {}).get("note") or "no ws-speak row for this reply"
+    # Where the contamination lands in the summary, and the only place
+    # `cells.py` looks: three-valued, True / False / None for "not judged"
+    # (a run taken before this check existed, or a store that would not read).
+    block = record.get(CONTAMINATION_KEY)
+    summary[CONTAMINATED_FLAG] = (
+        None if not isinstance(block, dict) else block.get(CONTAMINATED_FLAG)
+    )
     return summary
 
 
@@ -768,6 +1093,28 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             "was not started with it, there will be no tts_trace row."
         )
 
+    # THE START GATE. Before anything is connected, submitted or written.
+    ours_sessions = {args.session}
+    if args.busy:
+        ours_sessions.add(args.busy_session)
+    if args.via == "run":
+        ours_sessions.discard(args.session)
+    gate = quiet_at_start(
+        store, time.time(), ours_sessions=ours_sessions,
+        lookback_s=args.contamination_lookback,
+    )
+    record[QUIET_AT_START_KEY] = gate
+    print(f"  quiet gate: {'BUSY' if gate[CONTAMINATED_FLAG] else 'quiet'} -- {gate['why']}"
+          f"   [{gate['query']}]")
+    if gate[CONTAMINATED_FLAG] and args.quiet_gate:
+        print("  ! REFUSED: a turn is live at the start of this run. Nothing was "
+              "connected, submitted, read or written. (--no-quiet-gate to take it "
+              "anyway; it will be marked contaminated and the summary will drop it.)")
+        return None
+    if gate[CONTAMINATED_FLAG] is None:
+        print("  ! the start gate could not read the store; the run is taken and "
+              "will be reported as NOT JUDGED, never as clean")
+
     last_id = store_max_id(store)
     busy: RobotTurn | None = None
     turn: RobotTurn | None = None
@@ -845,6 +1192,23 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
                 else ""
             )
         )
+    # THE THROUGH-THE-RUN CHECK. After `row_wait`, so a turn that finished
+    # inside the window has had the same grace to write its terminal row that
+    # the gateway rows get.
+    ours_run_ids = {
+        (record.get("busy") or {}).get("run_id"),
+        (record.get("turn") or {}).get("run_id"),
+    }
+    record[CONTAMINATION_KEY] = contamination(
+        store, since=t_start, until=t_end,
+        ours_sessions=ours_sessions, ours_run_ids=ours_run_ids,
+        lookback_s=args.contamination_lookback,
+    )
+    if record[CONTAMINATION_KEY][CONTAMINATED_FLAG]:
+        print(f"  ! CONTAMINATED: {record[CONTAMINATION_KEY]['why']}")
+        print(f"    query: {record[CONTAMINATION_KEY]['query']}")
+        print("    the run is kept on disk and marked; cells.py excludes it by rule.")
+
     record["summary"] = summarise(record)
 
     rows_csv = write_run(record, out_dir)
@@ -889,6 +1253,8 @@ def one_line(record: dict) -> str:
         parts.append(f"Pi behind {fmt(s.get('pi_behind_pct_of_wall'))}% of wall")
     if s.get("lan_hop_ms") is not None:
         parts.append(f"LAN hop {fmt(s.get('lan_hop_ms'))} ms")
+    flag = s.get(CONTAMINATED_FLAG)
+    parts.append("CONTAMINATED" if flag else ("clean" if flag is False else "not judged"))
     return " | ".join(parts)
 
 
@@ -1063,6 +1429,66 @@ def self_check(out_dir: pathlib.Path) -> int:
 # ------------------------------------------------------------------- main
 
 
+def judge_tree(args) -> int:
+    """`--judge`: mark already-written runs for contamination, from their own
+    recorded windows and the store, and write the judged copies out.
+
+    The nine `remote-idle` runs of 2026-09-13 (7-15) were taken before this
+    check existed, and results 33 A.3.6 excluded run 8 by hand. This is the
+    same exclusion made by rule. It is stamped `judged: "backfill"` with the
+    moment it ran, because a judgement made a day later is not something the
+    run recorded about itself -- and it writes to `--judge-out` by default,
+    since a run directory is a record and rewriting one needs `--in-place`
+    said out loud.
+    """
+    root = pathlib.Path(args.judge).expanduser().resolve()
+    store = pathlib.Path(args.store).expanduser()
+    if not args.in_place and not args.judge_out:
+        raise SystemExit("--judge needs --judge-out DIR, or --in-place to rewrite in place")
+    out_root = None if args.in_place else pathlib.Path(args.judge_out).expanduser().resolve()
+    paths = sorted([root] if root.name == "run.json" else root.rglob("run.json"))
+    print(f"# bench/19/partB/speak_trace.py --judge  {iso()}")
+    print(f"  runs:      {root}  ({len(paths)} run.json)")
+    print(f"  store:     {store}  (read-only)")
+    print(f"  out:       {'IN PLACE' if args.in_place else out_root}")
+    print(f"  lookback:  {args.contamination_lookback:g} s")
+    print(f"  rule:      {RULE}")
+    print()
+    counts = {"contaminated": 0, "clean": 0, "not judged": 0}
+    for path in paths:
+        try:
+            record = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            print(f"  !! {path}: {exc}")
+            counts["not judged"] += 1
+            continue
+        block = judge_record(
+            record, store, lookback_s=args.contamination_lookback, judged="backfill"
+        )
+        record[CONTAMINATION_KEY] = block
+        record["summary"] = summarise(record)
+        flag = block.get(CONTAMINATED_FLAG)
+        word = "CONTAMINATED" if flag else ("clean" if flag is False else "not judged")
+        counts["contaminated" if flag else ("clean" if flag is False else "not judged")] += 1
+        rel = path.relative_to(root if root.is_dir() else root.parent)
+        target = path if args.in_place else (out_root / rel)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+        csv_src = path.parent / "chunks.csv"
+        if not args.in_place and csv_src.is_file():
+            target.parent.joinpath("chunks.csv").write_bytes(csv_src.read_bytes())
+        print(f"  {word:12s}  {rel}  RTF "
+              f"{fmt((record.get('summary') or {}).get('produce_audio_s_per_wall_s'))}"
+              f"  -- {block.get('why')}")
+        print(f"                query: {block.get('query')}")
+    print()
+    print(f"# {counts['contaminated']} contaminated, {counts['clean']} clean, "
+          f"{counts['not judged']} not judged, of {len(paths)}")
+    print(f"# next: uv run python bench/19/partB/cells.py --runs-dir "
+          f"{root if args.in_place else out_root}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cell", choices=CELLS, help="which of the four cells")
@@ -1103,6 +1529,25 @@ def build_parser() -> argparse.ArgumentParser:
     pi = parser.add_mutually_exclusive_group()
     pi.add_argument("--pi", dest="pi", action="store_true", default=True)
     pi.add_argument("--no-pi", dest="pi", action="store_false")
+    gate = parser.add_mutually_exclusive_group()
+    gate.add_argument("--quiet-gate", dest="quiet_gate", action="store_true", default=True,
+                      help="refuse to take a run while a turn that is not this run's is "
+                           "live (default)")
+    gate.add_argument("--no-quiet-gate", dest="quiet_gate", action="store_false",
+                      help="take the run anyway; it is still marked contaminated")
+    parser.add_argument("--contamination-lookback", type=float,
+                        default=DEFAULT_CONTAMINATION_LOOKBACK_S,
+                        help="seconds before the window to look for a turn still in flight")
+    parser.add_argument("--judge", metavar="PATH",
+                        help="judge already-written run.json files under PATH for "
+                             "contamination and write the judged copies out. Nothing is "
+                             "connected, submitted or spoken.")
+    parser.add_argument("--judge-out", metavar="DIR",
+                        help="--judge: write the judged copies under here (required "
+                             "unless --in-place)")
+    parser.add_argument("--in-place", action="store_true",
+                        help="--judge: rewrite the run.json files where they are. A run "
+                             "directory is a record; this edits one, so it is opt-in.")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--self-check", action="store_true",
                         help="check the summariser and the CSV join against known numbers")
@@ -1111,6 +1556,8 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.judge:
+        return judge_tree(args)
     if args.self_check:
         return self_check(pathlib.Path(args.out) / "self-check" / "1")
     if not args.cell:
@@ -1149,14 +1596,27 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     records = []
+    refused = 0
     for offset in range(args.runs):
         index = args.start_run + offset
         print(f"\n== run {index} of {args.start_run + args.runs - 1}  {iso()}")
         record = asyncio.run(one_run(args, index, text, clauses, out_root / str(index)))
-        records.append(record)
+        if record is None:
+            # The gate refused it. The index is spent, not retried: retrying
+            # inside the instrument is how a bench turns into an unbounded
+            # number of turns against a live robot. The wrapper that owns the
+            # pacing decides whether to ask for another (see `--want N clean`
+            # in `bench/28/gx10-1/partE2/run_cells.py`).
+            refused += 1
+        else:
+            records.append(record)
         if offset + 1 < args.runs:
             time.sleep(args.gap)
-    print(f"\n# done: {len(records)} run(s) under {out_root}")
+    marked = sum(
+        1 for r in records if (r.get("summary") or {}).get(CONTAMINATED_FLAG)
+    )
+    print(f"\n# done: {len(records)} run(s) under {out_root}; "
+          f"{refused} refused by the start gate; {marked} taken and marked contaminated")
     print("# next: uv run python bench/19/partB/cells.py")
     return 0
 
