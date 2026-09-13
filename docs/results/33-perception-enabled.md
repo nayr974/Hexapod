@@ -581,3 +581,120 @@ plus 63 side extractions, over 12.7 minutes. **My earlier figure of ~32 was
 wrong.** Budget a quiet window against 210.
 
 **C.3's person sequences still wait on Ryan's head-hold choice**, unchanged.
+
+---
+
+## Part A.3: the first day's numbers, taken 2026-09-13 after 15:00Z
+
+Owed since the unit was enabled. Read from the ledger rows and from
+`~/.local/state/hexapod/log/perception.log`, over 2026-09-13T00:00Z to
+21:09Z. **Five of six items; the sixth needs Ryan's voice.**
+
+### A.3.0 The day was not one instance, and it had a five-hour hole
+
+Four `tick_started` rows today, so five instances counting the one running at
+midnight (`SELECT ts, event, ticks FROM ledger WHERE source='perception' AND
+event IN ('tick_started','tick_stopped') AND ts>='2026-09-13T00:00:00Z'`):
+
+    stopped 01:15:01.106Z after  91,000 ticks | started 01:15:03.335Z
+    stopped 03:35:46.127Z after  67,521 ticks | started 03:35:48.141Z
+    stopped 07:09:07.915Z after 102,356 ticks | started 07:13:16.069Z
+    stopped 20:49:31.207Z after 246,187 ticks | started 20:52:19.888Z  <- task 35's window
+
+The 22:02:23Z manual tick of 2026-09-12 is excluded and labelled, as before.
+Two windows come off availability: the **248 s** recorder window, and the
+**19,178.7 s** camera outage of 11:21:09.074Z to 16:40:47.734Z — the robot lost
+power, and the Pi did not bring its app back by itself (results 35's Pi read).
+
+`SELECT COUNT(*), SUM(window_s), SUM(ticks) FROM ledger WHERE
+event='tick_summary' AND ts>='2026-09-13T00:00:00Z'` → **1,250 windows,
+75,707.6 s covered (21.03 h), 459,984 ticks**.
+
+### A.3.1 Tick cost, split by camera health because the fault dominates it
+
+A windowed summary cannot yield a true day percentile, so what is reported is
+the **distribution of the per-window figures**, which is what the rows hold.
+
+| | windows | ticks | seconds | median of p50 | median of p95 | worst tick |
+|---|---|---|---|---|---|---|
+| camera healthy | 942 | 451,627 | 56,470.4 | **34.9 ms** | **51.0 ms** | 647.1 ms |
+| camera faulted | 308 | 8,357 | 19,237.2 | 3014.6 ms | — | — |
+
+**Zero camera-healthy windows exceeded Phase 4's 97 ms gate on p95** (`sum(1 for
+r in ok if r[4] > 97.0)` → 0). Of the day's 1,250 windows, 303 had a p95 over
+the gate and 308 had `camera_ok` false — the two sets are the same event. The
+faulted windows' 3014.6 ms p50 is the fetch timeout, not the pipeline: with the
+Pi off, `fetch` blocks for its 3 s and the tick's `total` carries it. **The gate
+is met, and it is only meaningful over healthy windows**; reporting the day
+undivided would have failed a gate the pipeline passed.
+
+After task 35's window, on the repaired table: 480 ticks in 60.008 s, total p50
+**32.967 ms**, p95 45.091 ms, faults all zero.
+
+### A.3.2 Camera faults and the self-heal
+
+Three fault episodes today, by a gap>60 s grouping over `event='camera_fault'`:
+20.2 s at 00:34:46.846Z, 20.3 s at 02:50:01.466Z, and the outage — 1,538 rows,
+11:21:25.702Z to 16:40:42.325Z, max `consecutive` 7,868. Three
+`camera_recovered` rows match them.
+
+**The self-heal never fired, and could not have.** Every one of the 1,538 rows
+is `state=error` with `dark_s 0.0` and `http_status null`
+(`TimeoutError: timed out`, then `ConnectionRefusedError`), and
+`AppRestarter.consider` (`ingest_head.py:1050`) returns None unless the state is
+`CAMERA_DARK` — the 503 case, camera server up and handing out no frame. A
+powered-off Pi refuses the connection, which is not dark. Summed over the day's
+tick_summary rows: `restart_requests` **0**, `restart_suppressions` **0**,
+`dark` **0**, `camera_dark_s` **0.0**, `errors` 8,491; and
+`grep -c 'camera dark' perception.log` → **0**, the only line `_issue` writes.
+The hourly hold-off was never touched because no request was issued. The design
+met a case it was not built for by declining to act, which is the right
+outcome: a POST to a dead Pi fixes nothing.
+
+### A.3.3 Wakes delivered, and what the robot said
+
+`SELECT delivered, COUNT(*) FROM ledger WHERE event='wake' AND
+ts>='2026-09-13T00:00:00Z' GROUP BY 1` → **19 rows, every one `delivered: 0`**.
+Over the store's life, 32 wake rows and **not one delivered**. The robot said
+nothing, on any of them, all day.
+
+The reason is not the one perception's own rows give. Their `why_not` is "no
+wake transport for a second process" (`room.py:371`), which is perception's
+in-process flag; the actual transport is the brain's mind loop reading the
+ledger (`brain/src/brain/mind_loop/presence.py`, `BRAIN_MIND_PRESENCE_WAKES=1`
+live). **That consumer has been wedged since 2026-09-12T19:20:22.934Z** at
+ledger id 34130, `consumed: 184`, while the ledger ran on ~12,000 rows: its
+batch of 50 rows past the cursor is 48 `tick_summary`, one `wake_delivered` and
+one `object.enter`, none of which it owns, and the loop returns without saving
+the cursor when nothing parsed. `mind_presence` reported success on every spin
+throughout. That is task 35 Part F.
+
+### A.3.4 Objects written per hour
+
+`SELECT substr(ts,12,2), COUNT(*) FROM ledger WHERE event='object.enter' AND
+ts>='2026-09-13T00:00:00Z' GROUP BY 1` → **416 rows over 26 labels**, from 15 in
+hour 00 to a peak of 87 in hour 01, and **hours 12, 13, 14 and 15 empty** — the
+outage, corroborating A.3.0's window from a second source entirely.
+
+### A.3.5 The gist's Tier B cadence — it has run all day and never failed
+
+Not in the ledger: the gist writes to `perception.log` only, which is itself
+worth recording. 869 records parsed from it, 01:15:03.406Z to 21:09:22.431Z:
+
+* **every one `ok: true`, tier `b`, `error: None`.** Zero failures.
+* **cadence: median interval 60.1 s, p95 60.4 s**, against the 60 s rule
+  (`docs/rules/perception.md` section 9). Minimum 19.3 s, and exactly one gap
+  over 300 s: **19,198.1 s**, the outage again, from a third source.
+* cost per call, on gx10-2's Tier B at `http://192.168.200.2:8004`:
+  `call_ms` **p50 3864.4 / p95 5466.1 / max 8184.8 ms**; `encode_ms` p50 2.3 ms
+  on this box; `jpeg_bytes` p50 49,869; `prompt_tokens` **306 on every single
+  call**; `completion_tokens` p50 72 / p95 102 / max 142, **63,505 completion
+  tokens** for the day.
+
+### A.3.6 What the gist cost speech — still owed
+
+Task 19 Part B's instrument on `bench19-speak`, three runs with the gist firing,
+needs the robot to speak and therefore Ryan's window; he asked on 2026-09-13
+that testing wait until he is back. **Not run.** Everything needed to run it is
+in place: the gist is live, its cadence is proven, and its per-call cost above
+is the quantity the speech measurement is meant to price.
