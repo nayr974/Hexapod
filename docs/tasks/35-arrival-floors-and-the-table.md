@@ -164,7 +164,15 @@ transport's state; that sentence in results 34 is withdrawn.
 1. The fix, brain-side and small: `read_undelivered` reports the
    high-water mark of what it scanned; the loop saves the cursor to it
    when the batch parsed nothing and read rows; a batch that read no
-   rows leaves the cursor alone. At landing the cursor is set forward
+   rows leaves the cursor alone. And the consumer's subject changes
+   (decided 2026-09-13 21:05Z after the window): `WAKES` becomes the
+   `wake` rows (`arrival:<name>`, `unknown:<pid>:dwell`, the vocabulary
+   rules 7 names), not `person.enter` or `person.identity_resolved`,
+   so perception's own rules (linger, regreet, one dwell wake per
+   person, Part G) are the sole arbiter of when the robot speaks about
+   presence and the brain renders the wake's text into the presence
+   turn; raw enters and resolutions are records, not triggers. This
+   makes "greet on every re-mint" impossible by construction. At landing the cursor is set forward
    to `presence.newest_id` rather than draining 12,000 stale rows at
    50 per ten-second tick (`MAX_AGE_S` 120 would mark every one stale
    over about forty minutes).
@@ -186,6 +194,33 @@ transport's state; that sentence in results 34 is withdrawn.
    and how many it consumed, so a job that succeeds while consuming
    nothing is visible in the log.
 
+## Part G: the arrival that was not one, and the dwell wake for a named man (added 2026-09-13 21:05Z)
+
+The window (results 35 A to C): the first `arrival:Ryan` in the store's
+life was written four seconds after the repaired unit started, born
+`anon:450ed9` and caught by Part C's rekey path; it fired for a man
+who never left (`away_s` null) because `identity_last_seen` is in
+memory only and a cold start reads an empty map, which breaks task 33
+gate (c) (a restart with Ryan present produces no second greeting); and
+eighteen seconds later `unknown:450ed9:dwell` fired for his canonical
+pid on the row keyed `id:Ryan`, because `persons.due_wakes`
+(`persons.py:880-894`) asks nothing about whether the pid carries a
+label. With Part F's transport these two would have the robot greet
+Ryan by name and then ask him who he is, after every restart and every
+re-mint. Perception-side, small, landed with F as one landing:
+
+1. `identity_last_seen` seeded at load from the persisted ledger's
+   last-seen per identity; an arrival needs a measured absence past the
+   linger, and `away_s` null is never an arrival. Test: a restart with
+   a known person present produces no arrival wake; a restart after a
+   known person's absence past the linger, followed by their return,
+   produces one.
+2. `due_wakes` gates on the pid not being bound to a labelled person.
+   Test: a named pid at 20 s dwell produces no unknown wake; an
+   anonymous one still does, once.
+3. One perception restart, announced, on a clean tree, before F's
+   brain restart; the live check is Ryan's first return after both.
+
 ## Out of scope
 
 Head pose to the brain and the rule for a face fixed in the room
@@ -200,8 +235,8 @@ Everything in CLAUDE.md and tasks 31 to 34's rules. Task 33 A.3's
 numbers after 15:00Z, from the rows. The perception unit restarted by its unit only, once,
 announced (the robot is blind to presence for the restart); the brain
 restarted once for Part F (and once more only if Part B.3's fix
-touches the brain side), on a clean tree, the step line naming the
-commit. No prototype of Ryan's is
+touches the brain side), the perception unit once more for Part G, each
+on a clean tree, the step line naming the commit. No prototype of Ryan's is
 deleted; the archive copy precedes every write to the table; no
 enrolment of anyone but Ryan without his word. Every count with the
 query that produced it, in the same line. Results

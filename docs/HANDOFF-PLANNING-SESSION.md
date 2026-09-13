@@ -6,6 +6,57 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 21:10Z: the window ran; the first arrival wake ever; two more blockers; Parts F and G
+
+The perception window: 20:49:31Z stop (PID 3604795) to 20:52:17.960Z
+start (PID 32937), 2 min 47 s blind, tree 81cf96d clean; archive
+re-taken 20:51:20Z (hexapod-pre-repair-20260913T2055Z.db, sha256
+2102e112..., 58,040,320 bytes); repair applied in 127 ms; both
+replays re-hashed and matching; the new instance's tick_started read
+gallery people 1, vectors 12, queried true (the first start in the
+store's life with anybody in the gallery) and persons_store.load
+persons 1, prototypes 12, retired_banks_skipped 4. Table: banks 19 to
+5, prototypes 112 to 44, retired rows 1 to 19, person rows 503. The
+dry run against the live table caught the repair about to delete
+anon:f1d0c1 (six of Ryan's prototypes): resolved_pids asked only
+identity_resolved rows, and Part C's rekey changes the pid under a row
+already named without a fresh resolution; widened to any row carrying
+a pid and a labelled identity (resolved pids 5 to 14), zero of Ryan's
+rows deleted, 44 = 12+12+10+4+6 across his five pids. First minute:
+480 ticks, in_hz 7.999, fresh 5.749, faults zero, total p50 32.967 ms,
+p95 45.091, identify p50 6.476 ms; room_now Ryan on pid 450ed9, the
+canonical bank. Findings: (1) arrival:Ryan written at 20:52:22.053Z,
+the first ever, born anon:450ed9 and caught by C's rekey path. (2) It
+fired for a man who never left: away_s null, identity_last_seen is
+in-memory only, a cold start is a return from infinity; task 33 gate
+(c) is broken by it. (3) unknown:450ed9:dwell fired eighteen seconds
+later for his canonical pid on the named row; due_wakes asks nothing
+about labels. (4) Both golden sequences now produce no person at all
+at 81cf96d (entity_writes 0, identify p50 0.0 ms over 479) where
+beb80fd produced a pid and a dwell wake from the same frames; the live
+pipeline on the same commit identifies normally, so it is the replay
+path or pacing; a bisect beb80fd to e830554 to afd4700 is running;
+Part E is blocked until the replays mint a person again and no
+vacuous pass is offered. The chain after F as the code stands:
+perception enter/resolved rows to the consumer's WAKES set to a
+presence turn at priority 30; nothing reads arrival:Ryan; the brain
+would greet on every re-mint and every restart and then ask the man
+his name. Decisions at 21:05Z: Part G (perception): identity_last_seen
+seeded from the persisted last-seen at load, due_wakes gated on the
+pid not bound to a labelled person; Part F's subject becomes the wake
+rows, not raw enters, so perception's rules are the sole arbiter of
+presence speech; F and G as one landing, G's perception restart then
+F's brain restart, each announced, the live check Ryan's first return
+after both. Pi: booted 16:36:44Z, the app did not return on its own
+(idle until a manual start from 10.0.0.32 at 16:40:17Z); no RTC and a
+volatile journal (pre-NTP stamps about 5 h 21 m early); both task 34
+settings survived; the console's counters put the outage at
+11:20:46.680Z to 16:40:34.461Z (19220 s); object_bearing has 21 pulls
+and 21 not_found with last_ref "ryan", never once answered. Pi-side
+list gains 12 (the app starts on boot) and 13 (RTC/journal);
+object_bearing is a read for results 35. Results 35 A to C being
+written with the window's files.
+
 ## 2026-09-13 20:50Z: a five-hour power outage; Part D landed (81cf96d); the wake transport in question; the window opened
 
 Ryan: "robot lost power for a while, back now." From the rows: camera
