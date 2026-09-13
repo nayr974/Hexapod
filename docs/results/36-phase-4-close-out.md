@@ -883,3 +883,149 @@ nonzero value is the defect being caught, not noise.
 *Every reader of the two moved keys was grepped first — all read the attribute,
 not the dict path — so nothing was left reading a stale path while closing a
 stale-path fault.*
+
+---
+
+## Part B: the gist yields to speech, and leaves a row either way
+
+### B.1 "Speaking or queued", in rows that exist, with both failure directions priced
+
+Busy when **either** the **newest `runs` row per `run_id`** (within 900 s) is
+`PENDING` or `STREAMING`, **or** an assistant `turns` row has `speech_outcome`
+NULL and is younger than 120 s. Every session, no exemption — the TTS is one
+engine on one box, and results 33 A.3.6's run 8 is what an exemption costs.
+
+* **`PENDING` counts.** The first chunk is 586 ms behind admission and a call is
+  3.9 s at p50, so a call started at `PENDING` lands **entirely inside** the
+  reply. Yielding only at `STREAMING` would yield too late to matter.
+* **The 120 s tail is measured, not asserted.** Audio end (`tts_trace.t0_ts +
+  totals.t_last_sent_ms`) minus the run's terminal `runs.ts`, over **826
+  traces**: p50 **9.29 s**, p95 **30.44 s**, max **123.14 s**.
+  `StoreIdleProbe`'s docstring says "seconds after the row lands, not minutes";
+  the number 120 is right for the wrong stated reason.
+* **Too strict costs one gist slot per false positive.** 1,516 assistant rows
+  have `speech_outcome` NULL for ever; one of those suppresses **at most two**
+  60 s slots, each leaving a row naming the turn.
+* **Too loose costs the mouth**: RTF 1.238 → 0.963.
+* **No starvation floor, deliberately.** Forcing a call after N skips puts
+  3.9 s of Tier B inside the exact stream this exists to protect; the fold
+  going stale at 180 s is the correct consequence.
+* **A read that raises yields**, counted separately. A store that cannot be
+  read is usually a brain that is not running, so the yield costs a gist and no
+  speech; the other direction costs the robot's mouth.
+
+### B.2 `text` is not on the ledger row, and the argument is not size
+
+`brain/src/brain/context/recall.py`'s `LEDGER_SOURCES` includes **`perception`**,
+and `ledger_fts` indexes the whole `json`. **A gist row carrying prose becomes
+MATCHable and is rendered into the model's context as a retrieved memory** —
+about **1,440 a day**, competing with the turns that actually are memories.
+Nobody decided the room's minute-by-minute description should be memory; it
+would simply become it. The ledger is never pruned while `perception.log`
+rotates, and the live rows describe a man in his own house. `chars` +
+`completion_tokens` + `etag` answer the instrumentation question: *did this call
+produce a description, and how long a one.* The text stays live on
+`state.room_now` via `fold()` and in the log for the day. What would change this
+is a deliberate remembering path with a retention and a consent — not an
+instrumentation row. `text` was also removed from `describe()["last"]`, which
+reaches the `tick_started` row and was safe only by accident.
+
+### B.3 Three timestamps, because two were ambiguous
+
+Results 33 A.3.6 said "`ts` is the call's end". **It is the call's start** — log
+stamp 22:47:08.717 minus json `ts` 22:47:06.060 = **2.657 s**, against
+`call_ms` 2655.528 + `encode_ms` 1.632 = **2.657 s**. The row now carries
+`started_at` **and** `at`, so the overlap query cannot be written backwards
+again. Results 33 is corrected, and the finding survived the recomputation
+**sharper**: the five fast runs read exactly 0.00 s of overlap, not 2.80 and
+1.71.
+
+### B.4 What the re-measurement cannot show as the brief writes it
+
+`speak_trace.py --via tts` — the default, and the path of all nine A.3.6 runs —
+opens its own voice socket and writes **no `runs` and no `turns` row**. So the
+instrument is **invisible to the yield it is meant to test**. `--via run` is not
+a substitute: it makes the Pi speak. The fix is one `runs` PENDING row at the
+first `tts` request and a FINAL at close on the driver's own session, which the
+contamination rule already excuses — **Part E.4**, and B.3's re-measurement
+proves the yield only after it lands.
+
+---
+
+## Part L: the state of a run is the state on its newest row
+
+`StoreIdleProbe.idle()` asked `runs WHERE state IN ('PENDING','STREAMING')
+ORDER BY id desc LIMIT 1`. **`runs` is append-only** — one row per transition —
+so that returns the newest such row **ever written**, not a run in flight.
+
+    WITH newest AS (SELECT run_id, state,
+                    ROW_NUMBER() OVER (PARTITION BY run_id ORDER BY id DESC) rn
+                    FROM runs)
+    SELECT COUNT(*), SUM(state IN ('PENDING','STREAMING')) FROM newest WHERE rn=1;
+    -> 2503 runs, 0 with a non-terminal newest row
+
+and yet the old query returns `r4e0bc08f7c53` STREAMING from
+2026-09-13T21:40:25.483Z — a run that reached FINAL 462 ms later. **So the probe
+has answered "not idle" since the first run of its life, and `AppRestarter`'s
+idle gate — one of the four conditions on the camera self-heal — has never
+passed.** A rule that cannot fire is not a rule; it is a comment. Results 33
+A.3.2 says the self-heal never fired because the camera was never dark; it is
+now also true that a dark camera would have been blocked by a gate that cannot
+open.
+
+It reads a window and keeps the newest row per `run_id`. The window, the row
+limit and the two state sets **move into `ingest_head.py`**, which `gist.py`
+imports from — `gist.SpeechProbe` asks this exact question, and `gist` imports
+`ingest_head`, so the lower module owns the fact. A test asserts they are **the
+same object**, not merely equal.
+
+### L.1 My first seen-to-fail was a no-op, which is this week's fault inside the test for it
+
+The stub returned every row whatever was asked for, so the old broken query got
+the same answer as the new one, the mutation restoring it changed nothing, and
+**nine tests passed against the bug they were written to catch**. The stub now
+honours `where` and `limit`; restoring the old query then fails two tests,
+including the 2503-run shape. One existing test pinned the old query shape and
+is **updated with the reason beside it** rather than deleted — what it pins now
+is the window.
+
+---
+
+## Part G.1: a restart is not a return
+
+Dropped on Ryan's word at 2026-09-13 21:10Z — *"I don't really care if a restart
+breaks it, that's an exceptional circumstance"* — and **revisited at 23:00Z for
+a reason that did not exist when he said it: the wake transport went live at
+21:35Z.** From that moment the defect stopped being a wrong row and became **the
+robot greeting, out loud, a man it has simply never met, once per restart** —
+and that greeting would look exactly like the live judgement this task is
+waiting to read. His word covered not caring; it did not forbid fifteen lines
+that make every restart safe to run whenever he is out of frame.
+
+Both arrival rows in this store's life are that shape: 20:52:22.053Z and
+21:13:57.071Z, each minutes after a restart, each `away_s: null`.
+
+The seed is `entities.last_seen` on the `id:<name>` row, carried out of the join
+`load_gallery` already runs and already discards — the only per-identity
+last-seen this system persists, since the anonymous ledger's is per pid and
+never learns a name.
+
+**The conversion is the whole of the difficulty.** `identity_last_seen` is
+monotonic seconds with an arbitrary per-process origin; the column is an ISO
+wall stamp. Only an **age** crosses between them — `now - (wall_now -
+last_wall)` — with both clocks read in one breath at the call site.
+
+**A stamp in the future is ignored rather than trusted.** This box had an NTP
+jump of 5 h 21 m on 2026-09-13; a backwards wall clock would otherwise seed a
+**negative age** and make a real return look like a sighting that has not
+happened yet — the greeting silently suppressed for as long as the skew lasted.
+Unparseable stamps are skipped. **Both are counted onto the `tick_started` row**
+as `identity_seed`, because a seed that silently does nothing is the shape this
+week keeps finding.
+
+Seen to fail both ways: read the column and discard it again → 2 failures;
+trust a future stamp → the NTP test fails. The two shapes are pinned — a restart
+with a known person present produces **no** arrival, and a return past the floor
+still does, the second asserting against `max(REGREET_AFTER_SECONDS 300,
+PERSON_ENTER_REFRACTORY_S 600)` with the live 393 s measurement in its failure
+message.
