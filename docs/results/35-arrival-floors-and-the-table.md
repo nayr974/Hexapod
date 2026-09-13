@@ -1092,3 +1092,46 @@ But the row count was never the real argument. Of the backlog's 21 wake rows all
 would be marked stale by `MAX_AGE_S` 120 — **and a wake minted *during* the
 drain would be fresh by the time the cursor reached it, and would be spoken.**
 That is why the cursor is set forward at landing rather than drained.
+
+---
+
+## Part E: the sequences as `make test`'s perception gate
+
+`tests/replay/test_perception_gate.py`, two parametrised cases. It **runs** the
+replay rather than reading a report somebody ran by hand — that is the whole
+difference between this and `tests/rules/test_perception_floors.py`, which reads
+the stored reports and is the fast half.
+
+**The overlay is read out of `deploy/perception.service`'s `ExecStart` line, not
+retyped**, so the gate and the deployed tick cannot drift. Retyping it is how
+this gate would come to test a configuration nothing runs.
+
+**A pid literal is never asserted.** `persons.py` mints with
+`secrets.token_hex(3)`, so the same frames gave `4f0a43`, `c9ce67` and `2f6f43`
+on three runs (Part A.4). The wake is asserted by its shape,
+`unknown:[0-9a-f]{6}:dwell` with `dwell_s >= 20.0`.
+
+What each case asserts: exit 0; a report exists; `ticks > 0`; **no check has
+status `fail`** (`not-exercised` and `cannot-assert` are verdicts with reasons,
+not failures); R3 by name, because a rule that stopped being emitted would
+otherwise pass by absence; `room.counters.entity_writes > 0`; and at least one
+wake. The last two are exactly what the 2026-09-13 detector-less runs did not do
+while reporting zero failures.
+
+**Skipped, not failed, where the recordings are absent** — they live under
+`~/bench-archive/31/` on gx10-1 and are not in the repo (CLAUDE.md's 5 MB rule).
+The skip names the path and the `--record` command.
+
+**Seen to fail, at 21:18Z**, by the one mutation that matters — `_overlay()`
+returning `[]`, which is precisely the mistake of a few hours earlier:
+
+    FAILED …[34-c3-one-person-370]        assert 2 == 0
+    FAILED …[34-c3-enter-dwell-leave-682] assert 2 == 0
+
+The 2 is `_replay`'s own guard (W.7) refusing to write a report. So the guard
+and the gate catch the same fault from both sides, and the gate's failure
+message carries the guard's words, which name the overlay. Mutation reverted;
+`grep -c SEEN-TO-FAIL` → 0. Raw at `bench/35/gx10-1/35e-gate-seen-to-fail.log`.
+
+Passing, unmutated: **2 passed**. The `slow` marker is registered in
+`pyproject.toml` with what it costs and why it runs in `make test` anyway.

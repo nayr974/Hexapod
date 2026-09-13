@@ -58,7 +58,14 @@ python_files = ["test_*.py"]
 # the gateway smoke test and the context aligner against Tier A's /tokenize).
 # Each such test skips itself when its tier is down, so the default run is
 # still offline; `-m "not live"` skips them without asking.
-markers = ["live: needs a running Tier A or Tier B on loopback; skips when down"]
+markers = [
+    "live: needs a running Tier A or Tier B on loopback; skips when down",
+    # Task 35 Part E: the perception gate shells out to `perception-tick
+    # --replay` under the unit's overlay, so it costs a model load and about
+    # twenty seconds a sequence. It runs in `make test` on purpose -- that is
+    # what a gate is -- and skips itself anywhere the recordings are absent.
+    "slow: shells out to a replay; ~20 s a sequence, gx10-1 only",
+]
 # pytest-asyncio: strict mode, so every async test carries its own
 # `@pytest.mark.asyncio` and nothing is collected by accident. The fixture loop
 # scope is pinned only to silence the unset-default deprecation warning.
