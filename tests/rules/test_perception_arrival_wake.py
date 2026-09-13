@@ -144,7 +144,18 @@ def test_a_known_identity_returning_after_the_linger_wakes_exactly_once():
     assert [w["kind"] for w in first] == ["arrival:Ryan"]
     assert first[0]["away_s"] is None                 # never seen before
     assert first[0]["key"] == "id:Ryan"
-    assert any(t == "person.enter" and k == "id:Ryan" for _, t, k in room.events)
+    # TASK 35 PART C AMENDED THIS LINE, AND THE AMENDMENT IS THE DEPLOYED
+    # TRUTH RATHER THAN A WEAKENING. A person is admitted on DETECTIONS about
+    # 0.9 s into a visit and named by section 2's vote at 2.0 s, so the room
+    # says "somebody came in" under the anonymous key and then "it is Ryan".
+    # That is already what the box does with a ledger attached: of 372
+    # `person.enter` rows on gx10-1 today, 329 are keyed `anon:<pid>`, 34
+    # `tr:<id>` and 9 `id:<name>`. What must be true is that the pair arrives
+    # and that the wake is keyed on the name -- both asserted.
+    enters = [(t, k) for _, t, k in room.events if t == "person.enter"]
+    assert len(enters) == 1 and not enters[0][1].startswith("id:")
+    assert any(t == "person.identity_resolved" and k == "id:Ryan"
+               for _, t, k in room.events)
 
     # --- he leaves. The entity dies at TTL + hold; the clock runs on --
     left_at = room.t
@@ -217,8 +228,18 @@ def test_a_return_inside_three_hundred_seconds_mints_no_wake():
     room.run(20.0, present(ryan))                     # and back
     assert room.take_wakes() == []
     kinds = [t for _, t, _ in room.events]
+    # `person.reappear` is the load-bearing one and it is keyed on the NAME:
+    # rules 5's "a same-key re-enter within 600 s". Task 35 Part C moved the
+    # check to where the key changes (`PeopleModel._rekeyed`), because the row
+    # is now born anonymous and is re-keyed `id:Ryan` a second later -- before
+    # that, a person who stepped out and back in entered twice as a stranger
+    # and never reappeared at all. The two `person.enter` rows are the two
+    # anonymous arrivals; the name's own story is reappear, not enter.
     assert kinds.count("person.reappear") == 1
-    assert kinds.count("person.enter") == 1           # the first visit only
+    assert [k for _, t, k in room.events if t == "person.reappear"] == ["id:Ryan"]
+    assert kinds.count("person.enter") == 2
+    assert not any(k.startswith("id:") for _, t, k in room.events
+                   if t == "person.enter")
 
 
 def test_the_three_hundred_second_clause_reads_the_pre_tick_sighting():
@@ -282,8 +303,14 @@ def test_a_second_known_person_arriving_wakes_for_the_second_only():
     # both are still there; neither arrives again
     room.run(20.0, present(ryan, sam))
     assert room.take_wakes() == []
+    # Two people, two entries, each named a second later -- and the names
+    # arrive in the order the people did. The enter keys are anonymous (see
+    # the first test in this file); `person.identity_resolved` is where the
+    # names land.
     keys = [k for _, t, k in room.events if t == "person.enter"]
-    assert keys == ["id:Ryan", "id:Sam"]
+    assert len(keys) == 2 and not any(k.startswith("id:") for k in keys)
+    assert [k for _, t, k in room.events
+            if t == "person.identity_resolved"] == ["id:Ryan", "id:Sam"]
 
 
 def test_the_known_transition_is_the_real_state_machine_not_a_hand_set_flag():

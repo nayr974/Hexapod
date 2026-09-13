@@ -263,7 +263,17 @@ CREATE TABLE IF NOT EXISTS entities (
     -- a person in frame whose face has not locked yet) and never writes this
     -- column: it is not in `acl.PERCEPTION`'s allow-list, so the pointer
     -- survives every tick.
-    merged_into    TEXT
+    merged_into    TEXT,
+    -- Migration 0015: WHY a row was retired, for the retirement that has no
+    -- survivor to point at. `merged_into` answers "this row is the same person
+    -- as that row"; an anonymous bank that NEVER resolved to a person -- one
+    -- of the eleven phantoms of results 34, a face on a wall carried across
+    -- one head glance -- has nobody to forward to and still must not read as
+    -- live. Task 35 Part C.2's one-time repair writes
+    -- `phantom_bank_2026-09-13` here on the banks it clears. A row with either
+    -- column set is retired; a row with neither is live. Same ACL rule as
+    -- `merged_into`: the enrolment kind may write it, perception may not.
+    retired_reason TEXT
 );
 
 CREATE INDEX IF NOT EXISTS entities_kind ON entities (kind);

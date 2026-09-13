@@ -152,18 +152,39 @@ def run(mgr: TrackManager, faces, now: float):
 
 
 def _minted(mgr: TrackManager, prefix: str = "pid") -> None:
-    """Task 35 Part B.1: stand in for the ledger's word.
+    """Task 35 Part B.1: stand in for the ledger's word -- the IDENTITY side.
 
-    `PeopleModel` will not open an `entities` row for an anonymous track the
-    anonymous ledger has not minted a pid for, and these tests drive the
-    tracker WITHOUT a ledger (no embeddings, no `PersonsStage`). So the
-    attestation `people.PersonsStage.update_stage` would make is made here, by
-    hand and visibly, rather than by a default that would hide the floor.
+    These tests drive the tracker WITHOUT a ledger (no embeddings, no
+    `PersonsStage`), so the attestation `people.PersonsStage.update_stage`
+    would make is made here, by hand and visibly, rather than by a default
+    that would hide the floor.
+
+    TASK 35 PART C SPLIT WHAT THIS USED TO STAND IN FOR. A minted pid is the
+    ledger's answer about WHO, and since Part C's correction it is no longer
+    what admits a track to `entities` -- `_present` below is. Both are kept,
+    separately, because a test that needs one and not the other is exactly the
+    test the split exists for.
     """
     for track in mgr.live():
         if track.pid is None:
             track.pid = f"{prefix}{track.track_id}"
         track.pid_minted = True
+
+
+def _present(mgr: TrackManager, now: float) -> None:
+    """Task 35 Part C: stand in for the ledger-free PRESENCE evidence.
+
+    `PeopleModel.admitted` counts `MINT_FRAMES` detections inside
+    `MINT_WINDOW_S` on one track. A test that drives `mgr.assign` once has one
+    detection, so it fills the rest of the window here -- at the tick rate, as
+    the camera would have delivered them, ending at `now` so the track's own
+    `_prune` keeps them.
+    """
+    from perception.persons import MINT_FRAMES
+
+    for track in mgr.live():
+        for i in range(MINT_FRAMES):
+            track.seen_at.appendleft(now - i * TICK)
 
 
 # =====================================================================
@@ -706,6 +727,7 @@ def test_one_human_stays_one_row_as_the_key_migrates():
     run(mgr, [face(emb=A)], t)
     track = mgr.live()[0]
     track.pid, track.pid_minted = "abc123", True   # the ledger minted them
+    _present(mgr, t)                               # task 35 C: and it is seen
     model.tick([track], t)
     assert len(model.entities) == 1
     assert list(model.entities) == ["anon:abc123"]
@@ -731,18 +753,39 @@ def test_an_unknown_enter_waits_for_the_ledgers_mint_and_not_for_a_timer():
     model = PeopleModel()
     t = 1000.0
     kinds: list[str] = []
+    seen = 0
     while t < 1030.0:                       # ten times the old hold
         run(mgr, [face(emb=A)], t)
-        kinds += [e.type for e in model.tick(mgr.live(), t)]
+        # TASK 35 PART C AMENDS WHAT THIS TEST CAN ASSERT, and the amendment
+        # is the correction itself. Part B.1 asserted that a track the ledger
+        # never spoke for NEVER enters -- "for three seconds, for thirty, or
+        # for ever" -- and that sentence was the defect: the only real person
+        # it describes is one in profile, past rules 4's yaw gate, who the
+        # embedder is never allowed to look at. Presence is now served on
+        # detections, so what survives of this test is the half that was
+        # always right: there is no TIMER. The eighth detection admits, the
+        # seventh does not, and no amount of elapsed time does it on its own.
+        if seen < MINT_FRAMES - 1:
+            seen += 1
+            kinds += [e.type for e in model.tick(mgr.live(), t)]
+            assert model.entities == {}, (
+                f"{seen} detections opened a row before the floor")
+        else:
+            # Detections stop arriving; the track coasts on its TTL, which is
+            # where a timer would have entered it and a counter does not.
+            for track in mgr.live():
+                track.misses = 0            # still live, simply not re-detected
+            kinds += [e.type for e in model.tick([], t)]
         t += TICK
     assert "person.enter" not in kinds, (
-        "a track with no minted pid entered the room on a timer")
+        "a track that never reached the floor entered the room on a timer")
     assert model.entities == {}, "and it must not even have a row"
     assert model.not_admitted > 0
 
-    # Now the ledger speaks, which is the only thing that changes.
+    # Now the detections arrive, which is the only thing that changes.
     track = mgr.live()[0]
     track.pid, track.pid_minted = "abc123", True
+    _present(mgr, t)
     kinds = [e.type for e in model.tick(mgr.live(), t)]
     assert kinds.count("person.enter") == 1
     assert list(model.entities) == ["anon:abc123"]
@@ -807,6 +850,7 @@ def test_occupancy_counts_each_person_once_and_never_double_counts_a_name():
     known, stranger = mgr.live()
     known.pid, known.status, known.label = "abc123", STATUS_KNOWN, "ryan"
     stranger.pid, stranger.pid_minted = "def456", True     # task 35 B.1
+    _present(mgr, 1000.0)                                  # task 35 C
     model.tick([known, stranger], 1000.0)
     assert model.names(1000.0) == ["ryan"]
     assert model.unknowns(1000.0, ["abc123", "def456"]) == 1      # not 2

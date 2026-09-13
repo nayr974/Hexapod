@@ -341,6 +341,21 @@ def test_the_recorded_sequences_replay_report_says_the_same(name):
                     f"--assert-rules --report {report}` on the box")
     data = json.loads(report.read_text(encoding="utf-8"))
 
+    # TASK 35 PART C: A REPORT FROM BEFORE THE CORRECTION IS AS GOOD AS ABSENT,
+    # AND IS SKIPPED FOR THE SAME REASON. Part C moved the admission floor from
+    # the ledger's EMBEDDINGS to the track's DETECTIONS -- so `n_present`, the
+    # roster, the `person.enter` keys and `sightings_not_admitted` in these
+    # reports were all produced by a rule this tree no longer runs. Asserting
+    # against them would be asserting that the OLD code passed, which it did.
+    # `admission.counted_over` is the field the corrected build writes; its
+    # absence dates the file. Re-run the replay and this test measures again.
+    if "counted_over" not in (data.get("persons", {}).get("admission") or {}):
+        pytest.skip(
+            f"{report.name} predates task 35 Part C's presence correction "
+            "(no `persons.admission.counted_over`): re-run "
+            f"`perception-tick --replay ~/bench-archive/31/{name} "
+            f"--assert-rules --report {report}` on the box before Part E")
+
     checks = {c["name"].split(":")[0].split(" ")[0]: c for c in data["checks"]}
     assert checks["R2"]["status"] == "pass", checks["R2"]["detail"]
     assert checks["R3"]["status"] == "pass", checks["R3"]["detail"]
@@ -422,6 +437,13 @@ def test_the_occupancy_pass_counts_one_human_once_and_returns_its_keys():
     known.pid, known.pid_minted = "aaa111", True
     known.status, known.label = "known", "ryan"
     stranger.pid, stranger.pid_minted = "bbb222", True
+    # Task 35 Part C: presence is counted over DETECTIONS, so the stranger
+    # needs the window's worth of them. `mgr.assign` was called once here;
+    # the rest are filled in as the camera would have delivered them. The
+    # `known` track does not need them (section 2's strict entry is the
+    # longer hold), and that asymmetry is the point of the two counters.
+    for i in range(MINT_FRAMES):
+        stranger.seen_at.appendleft(1000.0 - i * TICK)
     model.tick([known, stranger], 1000.0)
 
     occ = model.occupancy(1000.0)

@@ -224,6 +224,26 @@ def _merged_into(row: Mapping[str, Any] | None) -> str | None:
     return target or None
 
 
+def _retired_reason(row: Mapping[str, Any] | None) -> str | None:
+    """Why this row was retired, when there is nobody to forward to.
+
+    Migration 0015, task 35 Part C. `merged_into` answers "this row is the
+    same person as that row"; an anonymous bank whose pid NEVER resolved to a
+    person -- one of the eleven phantoms of results 34 -- has no survivor to
+    point at and still must not read as live. The repair writes
+    `phantom_bank_2026-09-13` here on the banks it clears.
+    """
+    if not isinstance(row, Mapping):
+        return None
+    reason = str(row.get("retired_reason") or "").strip()
+    return reason or None
+
+
+def _retired(row: Mapping[str, Any] | None) -> bool:
+    """Either retirement. Task 35 Part C.3."""
+    return _merged_into(row) is not None or _retired_reason(row) is not None
+
+
 def _bank_key(row: Mapping[str, Any] | None, key: Any) -> str:
     """Where this person's prototype bank is keyed (task 34 Part C).
 
@@ -678,7 +698,8 @@ def person(store: Any, key: str, *, now: float | None = None,
                      # Migration 0012: says outright whether this other row is
                      # the retired half of this person or a separate one.
                      "merged_into": other.get("merged_into"),
-                     "retired": _merged_into(other) == key,
+                     "retired_reason": _retired_reason(other),
+                     "retired": _merged_into(other) == key or _retired(other),
                      "last_seen": other.get("last_seen")})
 
     first_seen = (row or {}).get("ts")
@@ -701,6 +722,12 @@ def person(store: Any, key: str, *, now: float | None = None,
         #: Set when this row is ITSELF retired and the survivor could not be
         #: read -- the pointer is shown rather than silently dropped.
         "merged_into": (row or {}).get("merged_into"),
+        #: Task 35 Part C.3, migration 0015. Shown for an anonymous row whose
+        #: bank was cleared because its pid never resolved to anybody -- the
+        #: page then says WHY the bank below it is empty instead of leaving a
+        #: person who looks forgotten.
+        "retired_reason": _retired_reason(row),
+        "retired": _retired(row),
         "exists": row is not None,
         "pid": pid,
         "name": (row or {}).get("label"),
@@ -760,6 +787,11 @@ def people(store: Any, *, now: float | None = None,
             "name": row.get("label"),
             "display": _display(row.get("label"), None)[0],
             "enrolled_by": row.get("enrolled_by"),
+            # Task 35 Part C.3: an anonymous row whose bank was cleared is
+            # still listed -- it is left to the 14-day rule, not deleted --
+            # and says so, so a reader is not left wondering why a person with
+            # a pid has no prototypes.
+            "retired_reason": _retired_reason(row),
             "pid": _pid_of(key, row),
             "prototypes": max(banked.get(_bank_key(row, key), 0),
                               banked.get(key, 0)),

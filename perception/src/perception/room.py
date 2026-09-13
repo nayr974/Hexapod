@@ -778,6 +778,30 @@ class RoomStage:
         states = dict(snapshot.get("identity_states") or {})
         rows: dict[str, dict[str, Any]] = {}
         for entity in self.persons.people.entities.values():
+            # TASK 35 PART C: A ROW KEYED ON A TRACK ID IS NOT WRITTEN HERE,
+            # AND PART C'S PRESENCE CORRECTION IS WHY THE QUESTION CAME UP.
+            # Presence is now served on detections, so a person the embedder
+            # has never been able to look at -- a face in profile, a picture
+            # on a wall -- is admitted to the room model with no pid and is
+            # therefore keyed `tr:<track_id>`, the bottom of rules 5's ladder.
+            # That key is the one thing section 5 says outright must never be
+            # persisted: "the face tracker churns hard (589 track births/day,
+            # 77 % die `identifying`), so anything keyed on a track id starves
+            # the moment a still person's bbox shifts". Such a row can never
+            # be matched, merged, named or retired -- it is a tombstone the
+            # minute it is written, and `entities` cannot delete one. On this
+            # box the 3.0 s floor Part B.1 replaced had already left 64 of
+            # them (`SELECT count(*) FROM entities WHERE key LIKE 'tr:%'`),
+            # and a lower floor would make more.
+            #
+            # NOTHING IS LOST THAT THE CORRECTION EXISTS FOR. The person is
+            # in `state.room_now` -- the roster row, `unknowns` and
+            # `n_present` -- which is what `brain/turn/gates.py` reads to
+            # decide whether the robot answers, and that is the whole of what
+            # being counted present buys. `entities` is the durable WHO
+            # table; a track id is not a who.
+            if entity.identity is None and not entity.pid:
+                continue
             last_seen_wall = wall - (mono - entity.last_seen)
             state = (states.get(entity.identity) if entity.identity else None)
             confidence = round(max(0.0, min(1.0, entity.persistence)), 4)

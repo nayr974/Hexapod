@@ -348,8 +348,26 @@ class LedgerStore:
 
         by_key = {str(p.get("entity_key") or person_entity_key(str(p.get("pid")))): p
                   for p in (state.get("persons") or ()) if isinstance(p, Mapping)}
+        # TASK 35 PART C.1: WHAT MAKES A MERGE STAY MERGED, WITHOUT A DELETE.
+        # The store has none -- see this module's header, which decided "nobody
+        # reaps them; the loader does not load them" for the 14-day rule. A
+        # retired pid is the same shape of problem and gets the same answer:
+        # its `face_prototypes` rows are left exactly where they are, for the
+        # 14-day sweep, for the console and for anyone auditing the repair, and
+        # THIS LOADER DOES NOT READ THEM. Without this, the next restart would
+        # rebuild `anon:7e02e9` out of the store and the ledger would have two
+        # banks for Ryan again by the first tick -- which is precisely how task
+        # 34 Part C's merge came undone ("nothing keeps a merge merged").
+        #
+        # The map is restored onto the ledger as well as applied here, so the
+        # NEXT save re-publishes it. A retirement that survived one restart and
+        # not two is not a retirement.
+        retired = {str(pid): str((row or {}).get("into") or "")
+                   for pid, row in (state.get("merged") or {}).items()
+                   if isinstance(row, Mapping)}
         restored: dict[str, Person] = {}
         no_state = 0
+        skipped_retired = 0
         for key, prototypes in banks.items():
             pid = pid_from_entity_key(key)
             fields = by_key.get(key)
@@ -358,6 +376,9 @@ class LedgerStore:
                 if not pid:
                     record["bad_rows"] = int(record.get("bad_rows", 0)) + len(prototypes)
                     continue
+            if pid in retired:
+                skipped_retired += 1
+                continue
             if fields is None:
                 no_state += 1
             person = self._person_from(pid, prototypes, fields, seen_at.get(key),
@@ -368,6 +389,9 @@ class LedgerStore:
             restored[person.pid] = person
 
         ledger.persons.update(restored)
+        for pid, into in retired.items():
+            ledger.merged.setdefault(pid, {"pid": pid, "into": into,
+                                           "restored_from_store": True})
         self.loads += 1
         # A restored bank is the state a save would produce, so the first save
         # after a load must not rewrite all of it: seed the write cache with
@@ -380,6 +404,10 @@ class LedgerStore:
             "rows": len(rows),
             "state_rows": len(by_key),
             "persons_without_state": no_state,
+            # Task 35 Part C.1: banks that exist in the table and were NOT
+            # loaded because their pid had been merged into a labelled person.
+            "retired_banks_skipped": skipped_retired,
+            "retired_pids": sorted(retired),
             "wake_fired": sum(1 for p in restored.values() if p.wake_fired),
             "cutoff": cutoff,
             "why": "",
@@ -527,6 +555,19 @@ class LedgerStore:
             "ts": iso(wall_now),
             "theta": ledger.theta,
             "persons": persons,
+            # TASK 35 PART C.1: `retired pid -> {into, ...}`. Perception may
+            # NOT write `entities.merged_into` -- it is deliberately absent
+            # from `acl.PERCEPTION`'s column list so that perception, which
+            # goes on writing the retired `anon:<pid>` row every time that
+            # person is in frame before their face locks, cannot clear a
+            # tombstone the enrolment side put there (`acl.py`, the ENROLMENT
+            # docstring). So the retirement is published HERE, in the one
+            # `state` row under the `perception.` prefix the ACL does allow,
+            # and `load` above is what acts on it. The `entities.merged_into`
+            # pointer for a human reader is an enrolment-kind write and is
+            # made by task 35 Part C.2's one-time repair.
+            "merged": {pid: {k: v for k, v in rec.items() if k != "at"}
+                       for pid, rec in sorted(ledger.merged.items())},
             # The provisional clusters are deliberately NOT here: rules 5 drops
             # one after 10 s unseen, so a cluster that survived a restart would
             # be a mint decision made from evidence older than its own window.
@@ -538,7 +579,8 @@ class LedgerStore:
         self.slots_written += slots
         self.persons_saved = len(persons)
         record = {"saved": True, "persons": len(persons), "slots": slots,
-                  "slots_unchanged": skipped, "at": payload["ts"], "why": ""}
+                  "slots_unchanged": skipped, "merged": len(ledger.merged),
+                  "at": payload["ts"], "why": ""}
         self.last_save = record
         return record
 

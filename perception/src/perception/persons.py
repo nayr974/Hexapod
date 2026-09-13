@@ -504,6 +504,14 @@ class AnonLedger:
         #: number the results quote to say how much banking the floor stopped.
         self.bank_withheld = 0
         self.evidence_expired = 0
+        #: TASK 35 PART C.1: `retired pid -> {into, at, absorbed, refused}`.
+        #: A pid that resolved to a labelled person and was folded into that
+        #: person's one bank. Kept for the life of the process, published in
+        #: `persons_store`'s state row, and read back by `LedgerStore.load` --
+        #: which is what makes a merge STAY merged across a restart without
+        #: the store growing a `delete` (`persons_store`'s header).
+        self.merged: dict[str, dict[str, Any]] = {}
+        self.merges = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -617,6 +625,113 @@ class AnonLedger:
         self.persons[person.pid] = person
         self.minted += 1
         return person.pid
+
+    def merge_into(self, keep_pid: str, gone_pid: str, now: float) -> dict[str, Any] | None:
+        """TASK 35 PART C.1: ONE BANK PER PERSON, AND IT STAYS ONE.
+
+        WHAT WENT WRONG (results 34, and it is still wrong in the table as
+        this is written). Ryan's `face_id` drifted `450ed9` -> `7e02e9`
+        **while he sat continuously in frame**: the embedding moved far enough
+        that `_assign_one` found no person above theta, clustered him afresh,
+        and minted a second pid. The gallery went on naming him -- it matches
+        on cosine against `id:Ryan`'s bank, which is keyed `anon:450ed9` -- so
+        the room was right about WHO he was and the ledger had two banks for
+        one face. `id:Ryan.face_person_id` still points at the old one and the
+        twelve fresh prototypes under `anon:7e02e9` are an orphan nothing will
+        ever read. Task 34 Part C merged the two rows that existed and nothing
+        kept the merge merged.
+
+        THE RULE. When a pid resolves to a labelled person -- the tracker's
+        vote names the track and `gallery.Gallery.pid_for(label)` says which
+        pid that name's bank is keyed by -- the pid's prototypes are absorbed
+        into the labelled person's bank by the EXISTING absorb rule (cos
+        `>= ABSORB_MIN_COS`, `K_PROTOTYPES` by bucket, most redundant evicted)
+        and the pid row is retired. A labelled person never has two banks.
+
+        THE COSINE BAR IS NOT DECORATION, and it is why this is not simply a
+        dictionary move. Four pids have resolved to "Ryan" on gx10-1 today
+        (`450ed9` 31 times, `7e02e9` 9, `bc079e` once, `d7c99f` once --
+        `SELECT json_extract(json,'$.pid'), count(*) FROM ledger WHERE
+        json_extract(json,'$.event') = 'person.identity_resolved' GROUP BY 1`).
+        The gallery names a frame at `MATCH_THRESHOLD` 0.4 on a top-3 mean;
+        `ABSORB_MIN_COS` 0.6 on the best single prototype is the "learn
+        conservatively" half of rules 5 and is what stops one lucky frame
+        putting a stranger's -- or a picture's -- vector into an enrolled
+        person's bank for ever. A prototype that does not clear it is NOT
+        absorbed, and the pid is still retired: the invariant is one bank, and
+        evidence that is not good enough to learn from is not good enough to
+        keep a second bank alive for either. Both counts are returned so the
+        results can say which.
+
+        WHEN THE LABELLED PERSON'S OWN BANK IS NOT IN MEMORY -- the 14-day
+        read dropped it, or this process has not loaded it -- the gone pid is
+        REKEYED to `keep_pid` rather than merged. `persons_store.save` writes
+        every slot under `person_entity_key(person.pid)`, so a rekey puts the
+        bank exactly where `id:<name>.face_person_id` already points, which is
+        the whole repair for the orphan case in one move.
+
+        Returns the record, or None if `gone_pid` is not in the ledger.
+        """
+        gone = self.persons.pop(gone_pid, None)
+        if gone is None or keep_pid == gone_pid:
+            if gone is not None:  # pragma: no cover - a caller asking for a no-op
+                self.persons[gone_pid] = gone
+            return None
+        record: dict[str, Any] = {
+            "pid": gone_pid, "into": keep_pid, "at": now,
+            "had": len(gone.prototypes), "absorbed": 0, "refused": 0,
+            "rekeyed": False,
+        }
+        keep = self.persons.get(keep_pid)
+        if keep is None:
+            # The rekey: the bank does not change, only the key it is saved
+            # under, which is the key the named row already points at.
+            gone.pid = keep_pid
+            self.persons[keep_pid] = gone
+            record["rekeyed"] = True
+            record["absorbed"] = len(gone.prototypes)
+        else:
+            from .track import cosine
+
+            for proto in gone.prototypes:
+                best = max((cosine(proto.vector, q.vector)
+                            for q in keep.prototypes), default=0.0)
+                if best < ABSORB_MIN_COS:
+                    record["refused"] += 1
+                    continue
+                if keep.absorb(proto.vector, proto.bucket, proto.ts, proto.quality):
+                    record["absorbed"] += 1
+            # The visit's recognition memory follows the bank, exactly as it
+            # does in `consolidate`: a merge must not cost the survivor the
+            # memory of the visit still in progress.
+            for proto in gone.evidence:
+                keep.remember(proto.vector, proto.bucket, proto.ts, proto.quality)
+            # The VISIT in progress is the one that was seen most recently,
+            # and its start is what the 20 s dwell and `bank_is_open` are
+            # measured from. A re-mint happens mid-visit -- Ryan's drifted
+            # while he sat in frame -- so taking the newer pid's visit start
+            # would restart his dwell clock at the drift and shut his bank for
+            # another twenty seconds.
+            if gone.last_seen > keep.last_seen:
+                keep.visit_start = min(keep.visit_start, gone.visit_start)
+            keep.first_seen = min(keep.first_seen, gone.first_seen)
+            keep.last_seen = max(keep.last_seen, gone.last_seen)
+            keep.last_matched = max(keep.last_matched, gone.last_matched)
+            keep.observations += gone.observations
+            # `wake_fired` is sticky across the merge, or the person the robot
+            # has already greeted gets greeted again under the surviving pid.
+            keep.wake_fired = keep.wake_fired or gone.wake_fired
+            if keep.wake_fired_at is None:
+                keep.wake_fired_at = gone.wake_fired_at
+        if gone_pid in self._live_tokens:
+            self._live_tokens.discard(gone_pid)
+            self._live_tokens.add(keep_pid)
+        self.merged[gone_pid] = record
+        self.merges += 1
+        log.info("perception.persons: %s merged into %s (%s of %s prototypes "
+                 "absorbed, %s below cos %s)", gone_pid, keep_pid,
+                 record["absorbed"], record["had"], record["refused"], ABSORB_MIN_COS)
+        return record
 
     def _new_id(self) -> str:
         while True:
@@ -793,6 +908,10 @@ class AnonLedger:
             "banked_persons": sum(1 for p in self.persons.values() if p.prototypes),
             "provisional": len(self.provisional),
             "minted": self.minted,
+            # Task 35 Part C.1: how many re-minted pids were folded back into
+            # the labelled person they turned out to be.
+            "merges": self.merges,
+            "merged": dict(self.merged),
             "assignments": self.assignments,
             "absorbs": self.absorbs,
             "bank_withheld": self.bank_withheld,

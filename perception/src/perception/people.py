@@ -91,20 +91,42 @@ log = logging.getLogger(__name__)
 # `person.enter`/`person.leave` pair around it, and it admitted tracks the
 # ledger had never once been able to embed.
 #
-# SO THE ADMISSION FLOOR IS THE LEDGER'S MINT FLOOR, BY REFERENCE:
-# `persons.MINT_FRAMES` consistent hits within `persons.MINT_WINDOW_S`, named
-# ONCE, in `persons.py`, where that evidence is actually gathered. Nothing in
-# this module owns a second number that has to be kept equal to it -- not even
-# an alias, because an alias is a second name to keep true. `track.Track`
-# carries the ledger's own answer (`pid_minted`, set in `PersonsStage`, the one
-# object that holds both), `_bind` refuses to open an `entities` row for an
-# anonymous track without it, and `_maybe_enter` has no separate hold left to
-# run: the evidence IS the hold. A `known` track is admitted as before --
-# section 2's strict entry (2.0 s of 70 %-agreeing votes at mean cosine
-# >= 0.40) is a longer and stricter hold than either of these.
+# SO THE ADMISSION FLOOR IS THE MINT FLOOR, BY REFERENCE:
+# `persons.MINT_FRAMES` consistent observations within `persons.MINT_WINDOW_S`,
+# named ONCE, in `persons.py`, where the embedding half of that evidence is
+# gathered. Nothing in this module owns a second number that has to be kept
+# equal to it -- not even an alias, because an alias is a second name to keep
+# true. `_maybe_enter` has no separate hold left to run: the evidence IS the
+# hold. A `known` track is admitted as before -- section 2's strict entry
+# (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is a longer and
+# stricter hold than either of these.
 #
-# `MINT_FRAMES` and `MINT_WINDOW_S` are imported above for the citations in
-# this module's docstrings and for `describe()`; they are never re-tested here.
+# TASK 35 PART C CORRECTED WHICH EVIDENCE THAT FLOOR IS COUNTED OVER, AND THE
+# CORRECTION IS THE PART OF THIS COMMENT THAT MATTERS MOST. Part B.1 counted
+# the LEDGER's evidence for both questions -- it admitted a track only once
+# `track.pid_minted` said the ledger had minted a pid from eight EMBEDDINGS --
+# and a pid needs an embedding, so a person whose face never cleared rules 4's
+# `MAX_YAW_RATIO` 0.7 (a person in profile, turned towards a screen, talking to
+# somebody else) was never admitted and never counted for as long as they stood
+# there. `gates.py:476-478` turns an uncounted room into silence, while its own
+# `n_present_from` returns 1 when perception is blind -- the gate already
+# chooses to answer rather than go quiet, and Part B.1 had put the floor on the
+# other side of that choice. So:
+#
+#     PRESENCE  is counted over DETECTIONS  -- `Track.seen_at`, eight of them
+#               inside five seconds on one track, counted in `admitted`
+#     IDENTITY  is counted over EMBEDDINGS  -- `AnonLedger._assign_one`, eight
+#               of them clustering above `ANON_THETA_PRE` inside five seconds,
+#               which mints the pid
+#
+# One constant, two counters, two questions. `track.pid_minted` is still set in
+# `PersonsStage` and still attests to the identity side; it no longer gates
+# presence, and nothing else reads it as a gate. See `PeopleModel.admitted` for
+# what this buys, what it costs, and why the cost is taken on this side.
+#
+# `MINT_FRAMES` and `MINT_WINDOW_S` are imported above for `admitted`, for the
+# citations in this module's docstrings and for `describe()`; the constants
+# themselves are never re-defined here.
 
 #: rules 5, same row: a leave is held `12.0 s` and **cancelled by a re-enter**.
 #: CARRY. This is the hold that makes `PERSON_TTL_S`'s re-derivation safe: the
@@ -194,8 +216,8 @@ class PersonEntity:
     sightings: int = 1
     entered: bool = False
     #: Task 35 Part B.1 removed the only reader of this field: the 3.0 s
-    #: unknown-enter hold it timed is now the ledger's mint floor, served
-    #: before the row exists. Kept as a field because `room.py` and the
+    #: unknown-enter hold it timed is now the mint floor counted over
+    #: detections (`PeopleModel.admitted`), served before the row exists. Kept as a field because `room.py` and the
     #: console read `PersonEntity` by attribute and a removed name is a
     #: crash there, not a rule change; it stays None for ever.
     enter_pending_since: float | None = None
@@ -329,7 +351,8 @@ class PeopleModel:
         self._last_tick: float | None = None
         self.wakes: list[dict[str, Any]] = []
         #: Task 35 Part B.1: sightings dropped because the track had not
-        #: cleared the ledger's mint floor. The number the results quote to
+        #: cleared the mint floor -- since Part C's correction, eight
+        #: DETECTIONS within five seconds. The number the results quote to
         #: say how much the aligned floor actually stopped.
         self.not_admitted = 0
 
@@ -366,7 +389,7 @@ class PeopleModel:
             if track.misses != 0:
                 continue
             key = entity_key(track)
-            entity = self._bind(key, track, now, emitted)
+            entity = self._bind(key, track, now, emitted, prior_seen)
             if entity is None:
                 # Task 35 Part B.1: no row, no sighting, no presence. The
                 # ledger has not minted this face, so as far as the room model
@@ -400,28 +423,95 @@ class PeopleModel:
     # ---- keying and migration -------------------------------------------
 
     @staticmethod
-    def admitted(track: Track) -> bool:
-        """TASK 35 PART B.1: may this track open an `entities` row?
+    def admitted(track: Track, now: float) -> bool:
+        """May this track open an `entities` row? PRESENCE, and only presence.
 
-        The answer is the anonymous ledger's, not a second opinion: an
-        anonymous track is admitted when the ledger has MINTED its pid -- the
-        `persons.MINT_FRAMES` consistent hits within `persons.MINT_WINDOW_S`
-        that `track.pid_minted` attests to. A `known` track is admitted
-        outright, having already cleared section 2's strict entry, which is
-        longer and stricter than both.
+        TASK 35 PART C CORRECTS PART B HERE, AND THE CORRECTION IS THE WHOLE
+        OF WHY THIS DOCSTRING IS LONG. Part B.1 wrote this function as
 
-        A track with no pid at all -- never embedded, because rules 4's yaw
-        gate never let it be -- is not admitted, and that is a deliberate,
-        visible change: such a track used to become a person after 3.0 s and
-        count in `n_present`. Nothing about a face the embedder has never once
-        been able to look at is evidence that a human is in the room.
+            if track.status == STATUS_KNOWN and track.label: return True
+            return bool(track.pid) and bool(track.pid_minted)
+
+        and defended it with the sentence "Nothing about a face the embedder
+        has never once been able to look at is evidence that a human is in the
+        room." **That sentence is wrong**, and it is wrong about a person who
+        is really standing there.
+
+        WHO IT WAS WRONG ABOUT, EXACTLY. Not someone facing away: SCRFD would
+        not detect them at all, so there is no track and nothing to admit. It
+        is a face that IS detected and is past rules 4's `MAX_YAW_RATIO` 0.7 --
+        a person **in profile**. `faces_stage.identify_stage` skips the
+        embedder for a detection whose `identifiable` is False, so that track
+        never gets an embedding, never reaches `AnonLedger`, never gets a pid,
+        and under Part B's rule was never admitted and never counted -- for as
+        long as the person stood there. A person turned towards a screen,
+        talking to somebody else in the room, is exactly that track.
+
+        AND THE ASYMMETRY DECIDES IT. `brain/turn/gates.py:476-478` admits a
+        voice turn when `people > 0 or unknowns > 0` and otherwise returns
+        `(False, "nobody-visible")` -- the robot says nothing. The same file's
+        `n_present_from` returns **1 when perception is blind**, because
+        "fail-open means SOLO means respond -- the floor gate must never mute a
+        one-on-one chat over a dead perception file". So the gate has already
+        chosen its side:
+
+            a phantom counted present -> the robot answers an empty room
+            a real person uncounted   -> the robot goes silent on someone
+                                         standing in front of it
+
+        The first is visible and cheap. The second is the failure the gate
+        exists to prevent, and Part B put the fix on the wrong side of it.
+
+        SO: PRESENCE FROM TRACKED-AND-STABLE **DETECTIONS**, IDENTITY FROM
+        **EMBEDDINGS**. Two questions, two counters, and one number shared
+        between them -- `persons.MINT_FRAMES` consistent observations within
+        `persons.MINT_WINDOW_S`, still named once, in `persons.py`:
+
+            presence   `Track.detections_in(now, MINT_WINDOW_S) >=
+                        MINT_FRAMES` -- eight detections that rules 4's
+                        association put on ONE track inside five seconds.
+                        Counted here.
+            identity   `AnonLedger._assign_one` -- eight EMBEDDINGS that
+                        cluster above `ANON_THETA_PRE` inside five seconds,
+                        which mints the pid `track.pid_minted` attests to.
+                        Counted there, unchanged.
+
+        "One number" therefore means the same threshold asked of two kinds of
+        evidence, not one counter answering both questions. The detection
+        floor is the weaker of the two by construction -- every embedded
+        observation is a detection, so a minted pid has always cleared it --
+        which is why it can be the presence floor without ever taking presence
+        away from someone the ledger has already recognised.
+
+        A `known` track is admitted outright, as before: section 2's strict
+        entry (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is a
+        longer and stricter hold than either counter.
+
+        WHAT THIS BUYS AND WHAT IT COSTS, BOTH STATED.
+
+          * A person in profile is **counted present and never recognised**.
+            That is not a compromise between the two answers; it is the truth
+            of the room, and the two counters are what let the model say it.
+          * The phantom residual comes back with it: a picture on a wall
+            caught in one head glance is eight detections in one second, so it
+            is counted present for up to `PERSON_TTL_S` + `PERSON_LEAVE_HOLD_S`
+            = 42 s. **Accepted**, on the side the gate already chose. What the
+            eleven phantoms of results 34 actually cost was a durable
+            gallery-matchable BANK, and Part B.2's dwell gate -- which is
+            untouched by this correction -- is what stops that.
+          * The first-second gap goes with it: eight detections at 8 Hz is
+            0.875 s, so `n_present` reads 0 for the first seven eighths of a
+            second of a new face and `gates.py`'s `solo` stays true across it.
+            Accepted for the same reason, and it is still shorter than the
+            3.0 s hold this floor replaced.
         """
         if track.status == STATUS_KNOWN and track.label:
             return True
-        return bool(track.pid) and bool(track.pid_minted)
+        return track.detections_in(now, MINT_WINDOW_S) >= MINT_FRAMES
 
     def _bind(self, key: str, track: Track, now: float,
-              emitted: list[Event]) -> PersonEntity | None:
+              emitted: list[Event],
+              prior_seen: dict[str, float | None] | None = None) -> PersonEntity | None:
         """Find, migrate or create the entity this track belongs to.
 
         Returns None when the track has no row and has not earned one
@@ -446,6 +536,8 @@ class PeopleModel:
                     emitted.append(Event("person.identity_resolved", now, key,
                                          identity=track.label, pid=track.pid,
                                          detail={"was_key": old_key}))
+                    moving.identity = track.label
+                self._rekeyed(moving, now, emitted, prior_seen)
                 return moving
             # Both keys exist: one human, two rows. Keep the older row's
             # history -- `first_seen` is what `present_duration_s` and the
@@ -456,7 +548,7 @@ class PeopleModel:
             return existing
         if existing is not None:
             return existing
-        if not self.admitted(track):
+        if not self.admitted(track, now):
             return None
         entity = PersonEntity(key=key, track_id=track.track_id,
                               first_seen=track.first_seen, last_seen=now,
@@ -464,6 +556,62 @@ class PeopleModel:
                               status=track.status)
         self.entities[key] = entity
         return entity
+
+    def _rekeyed(self, entity: PersonEntity, now: float, emitted: list[Event],
+                 prior_seen: dict[str, float | None] | None = None) -> None:
+        """A row that is already in the room has just moved UP rules 5's
+        ladder. Task 35 Part C.
+
+        WHY THIS FUNCTION HAD TO EXIST, AND IT IS THE SAME REASON TWICE. The
+        enter pass answers two questions at once -- is this row in the room,
+        and is this person somebody we have a name or a pid for -- and it
+        answers them at the moment the ROW IS BORN. That was safe while the
+        row could not be born before the answer: the 3.0 s unknown-enter hold
+        this part deleted was longer than section 2's 2.0 s strict entry, so a
+        person who was going to be recognised was recognised first and entered
+        as `id:<name>`. Part C's presence floor is 8 detections, about 0.9 s,
+        so the row is now born BEFORE the name and before the pid, migrates
+        afterwards, and `_maybe_enter` will never run for it again
+        (`entity.entered`). Both of the enter pass's identity-shaped
+        consequences would have been lost in that gap:
+
+          * `arrival:<name>` -- task 32 D.2's greeting by name on return, and
+            the whole of Part A. Note what the live rows already said before
+            this part: of 372 `person.enter` events on gx10-1 today, **329
+            are keyed `anon:<pid>` and 9 are keyed `id:<name>`**
+            (`SELECT ... FROM ledger WHERE json_extract(json,'$.event') =
+            'person.enter'`), because the deployed pipeline has a ledger and
+            mints a pid a second before the vote names anybody. So the wake
+            was already firing on one entry in forty, and Part A's arithmetic
+            fix could not reach the other thirty-nine. This is not a
+            regression Part C introduced; it is one Part C made visible in a
+            unit test that had no ledger in it.
+          * `person.reappear` -- rules 5's "a same-key re-enter within 600 s".
+            The key it is same-as is the NEW key, so the check has to run
+            where the key changes or a person who steps out and back in enters
+            twice as a stranger and never reappears at all.
+
+        The `person.enter` itself is NOT re-emitted: the room said somebody
+        came in when they came in, and `person.identity_resolved` (emitted by
+        the caller) is what says who it turned out to be.
+        """
+        if not entity.entered:
+            # It has not entered the room yet, so the enter pass a few lines
+            # later in `tick()` will ask both questions itself, under the new
+            # key, and asking them twice would pop `_departed` here and turn
+            # that row's `person.reappear` into a second `person.enter`.
+            return
+        left_at = self._departed.pop(entity.key, None)
+        if left_at is not None and (now - left_at) <= PERSON_ENTER_REFRACTORY_S:
+            emitted.append(Event("person.reappear", now, entity.key,
+                                 identity=entity.identity, pid=entity.pid,
+                                 detail={"away_s": round(now - left_at, 3)}))
+            return
+        # Not a re-enter, so this is the first time this name has been present
+        # in this visit: the same question `_maybe_enter` asks for a row that
+        # is born already named, asked at the moment the name arrives instead.
+        if entity.identity:
+            self._maybe_arrival_wake(entity, now, prior_seen)
 
     # ---- enter / leave ---------------------------------------------------
 
@@ -475,13 +623,12 @@ class PeopleModel:
         TASK 35 PART B.1 TOOK THE 3.0 s HOLD OUT OF THIS FUNCTION, and did not
         replace it with a shorter one. The hold existed to keep a 2 s
         face-lock wobble from emitting an enter/leave pair; the floor that
-        decides whether this row exists at all is now the ledger's mint
-        evidence -- `persons.MINT_FRAMES` consistent hits within
-        `persons.MINT_WINDOW_S`, see the comment by the imports -- which a
-        wobble cannot produce and which is gathered before `PeopleModel` is
-        ever told about the track. Holding an admitted row for a further three
-        seconds would be a second floor again, and the part is that there is
-        one.
+        decides whether this row exists at all is `persons.MINT_FRAMES`
+        consistent observations within `persons.MINT_WINDOW_S` -- counted over
+        DETECTIONS by `admitted` since Part C's correction -- which a wobble
+        cannot produce and which is served before the row is opened. Holding an
+        admitted row for a further three seconds would be a second floor again,
+        and the part is that there is one.
 
         A **known** identity enters at once, as before: section 2's strict
         entry (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is a
@@ -774,6 +921,10 @@ class PersonsStage:
         self.pending_wakes: list[dict[str, Any]] = []
         self.ticks = 0
         self.stale_ticks = 0
+        #: Task 35 Part C.1: the merges this process has performed, in order.
+        #: `persons_store` publishes them; the console and the results read
+        #: them; nothing gates on them.
+        self.merges: list[dict[str, Any]] = []
 
     # ---- stage: assign ---------------------------------------------------
 
@@ -826,16 +977,24 @@ class PersonsStage:
             track = self.tracker.tracks.get(track_id)
             if track is not None:
                 track.pid = token
-                # TASK 35 PART B.1, AND THIS IS WHERE THE TWO FLOORS BECOME
-                # ONE. `token` is the ledger's answer, and rules 5 makes the
+                # `token` is the ledger's answer, and rules 5 makes the
                 # provisional id BECOME the pid, so the string alone cannot
                 # say whether the mint has happened. This object holds both
                 # the tracker and the ledger, so this is the only place that
-                # can say it; `PeopleModel.admitted` reads nothing else.
-                # Sticky by design: once minted, always minted, even on a
-                # tick where the ledger hands this track a fresh provisional
-                # id after an embedding drift.
+                # can say it. Sticky by design: once minted, always minted,
+                # even on a tick where the ledger hands this track a fresh
+                # provisional id after an embedding drift.
+                #
+                # TASK 35 PART C: THIS IS THE IDENTITY SIDE AND NOTHING ELSE.
+                # Part B.1 had `PeopleModel.admitted` read it as the presence
+                # floor too; presence is now counted over detections, so this
+                # flag attests to the mint and gates nothing. It is published
+                # on `Track.as_dict` and read by the console and the replay
+                # report, which is why it is kept rather than deleted.
                 track.pid_minted = track.pid_minted or token in self.ledger.persons
+
+        # 2b. TASK 35 PART C.1: one bank per person, kept.
+        self._merge_resolved_pids(now)
 
         # 3. the room model (rules 1, 5, 6, 7).
         self.last_events = self.people.tick(self.tracker.live(), now)
@@ -850,6 +1009,51 @@ class PersonsStage:
         if self.people.wakes:
             self.pending_wakes.extend(self.people.wakes)
             self.people.wakes = []
+
+    def _merge_resolved_pids(self, now: float) -> None:
+        """TASK 35 PART C.1: when a pid resolves to a labelled person, its
+        prototypes are absorbed into that person's bank and the pid is retired.
+
+        THE DEFECT, IN ONE LINE: Ryan's `face_id` drifted `450ed9` -> `7e02e9`
+        while he sat continuously in frame, perception banked twelve fresh
+        prototypes under `anon:7e02e9`, and `id:Ryan.face_person_id` still
+        points at `450ed9` -- so the bank the gallery reads and the bank
+        perception is filling are two different rows for one face. Task 34
+        Part C merged the two rows that existed; nothing kept the merge
+        merged, because nothing ran again.
+
+        THIS IS WHERE IT RUNS AGAIN: every tick, in the one object that holds
+        the tracker, the ledger and the gallery. The track's `label` is the
+        vote's answer to WHO (section 2, strict entry); `Gallery.pid_for` is
+        the store's answer to which pid that name's bank is keyed by
+        (`entities.face_person_id`, written by the enrolment tool and never by
+        perception). When the two disagree, the tracker's pid is the re-mint
+        and the gallery's is canonical -- because the gallery's is the one
+        `load_gallery` will read next time, and a bank nothing reads is not a
+        bank.
+
+        THE TRACK IS RE-POINTED TOO, not only the ledger, so `entity_key` and
+        the `face_person_id` column both say the canonical pid from this tick
+        on. The room key is `id:<name>` either way (rules 5's ladder), so
+        nothing about the room render moves.
+
+        A gallery this box cannot read -- no store socket, a replay -- returns
+        no pid for any label and this is a no-op, which is the right answer:
+        without the store there is nothing to be canonical.
+        """
+        gallery = getattr(self.faces, "gallery", None)
+        if gallery is None or not hasattr(gallery, "pid_for"):
+            return
+        for track in self.tracker.live():
+            if track.status != STATUS_KNOWN or not track.label or not track.pid:
+                continue
+            canonical = gallery.pid_for(track.label)
+            if not canonical or canonical == track.pid:
+                continue
+            record = self.ledger.merge_into(canonical, track.pid, now)
+            track.pid = canonical
+            if record is not None:
+                self.merges.append(record)
 
     update_stage.name = "update"  # type: ignore[attr-defined]
 
@@ -906,6 +1110,14 @@ class PersonsStage:
                 "floor": f"{MINT_FRAMES} consistent hits within {MINT_WINDOW_S} s",
                 "is": "persons.MINT_FRAMES / persons.MINT_WINDOW_S, the ledger's "
                       "own mint floor -- no second constant lives in people.py",
+                # Task 35 Part C's correction, said where a reader of the tick
+                # report will see it: ONE constant, TWO counters.
+                "counted_over": "DETECTIONS on one track (track.seen_at). The "
+                                "same floor over EMBEDDINGS is what mints a pid "
+                                "(persons.AnonLedger) -- presence and identity "
+                                "are two facts with two sources and one number",
+                "presence_from": "detections",
+                "identity_from": "embeddings",
                 "sightings_not_admitted": self.people.not_admitted,
             },
             "re_derived": {

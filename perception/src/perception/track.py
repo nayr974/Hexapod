@@ -476,6 +476,23 @@ class Track:
     yaws: deque[tuple[float, float]] = field(default_factory=deque)
     centres: deque[tuple[float, float, float]] = field(default_factory=deque)
     deltas: deque[tuple[float, float, float]] = field(default_factory=deque)
+    #: TASK 35 PART C'S CORRECTION TO PART B: one timestamp per DETECTION that
+    #: landed on this track, pruned to `WINDOW_SECONDS` with everything else.
+    #:
+    #: This is the PRESENCE counter. `people.PeopleModel.admitted` counts the
+    #: entries inside `persons.MINT_WINDOW_S` and admits at
+    #: `persons.MINT_FRAMES` -- the same floor the anonymous ledger applies to
+    #: EMBEDDINGS to mint a pid, applied here to detections. "Consistent" means
+    #: the same thing on both sides: the ledger's hits are consistent because
+    #: they cluster above `ANON_THETA_PRE`, and these are consistent because
+    #: rules 4's association put them on one track. Two counters, one constant,
+    #: two questions -- is somebody there, and who are they.
+    #:
+    #: Not `sightings` (a lifetime total, never pruned, so a face seen twice an
+    #: hour apart would reach eight in a day) and not `centres` (rules 2's
+    #: motion history, which exists to answer a different question and whose
+    #: window is free to change).
+    seen_at: deque[float] = field(default_factory=deque)
     merged_from: list[str] = field(default_factory=list)
 
     # ---- geometry -----------------------------------------------------
@@ -492,6 +509,18 @@ class Track:
 
     def age_s(self, now: float) -> float:
         return now - self.first_seen
+
+    def detections_in(self, now: float, window_s: float) -> int:
+        """How many detections landed on this track in the last `window_s`.
+
+        Task 35 Part C's correction: the PRESENCE side of the one floor. The
+        window must be no longer than `WINDOW_SECONDS`, which is where
+        `_prune` cuts the history off; `persons.MINT_WINDOW_S` (5.0 s) is half
+        of it. A track that is not being detected simply stops adding to it,
+        so the count decays on its own and nothing has to reset it.
+        """
+        cutoff = now - float(window_s)
+        return sum(1 for t in self.seen_at if t >= cutoff)
 
     def predict(self, now: float) -> tuple[float, float, float, float]:
         """rules 4, "Velocity prediction": mean velocity over the last <= 3
@@ -548,6 +577,7 @@ class Track:
         self.last_seen = now
         self.misses = 0
         self.sightings += 1
+        self.seen_at.append(now)
         cx, cy = self.centre
         self.centres.append((now, cx, cy))
         if math.isfinite(yaw_ratio):
@@ -574,6 +604,8 @@ class Track:
             self.votes.popleft()
         while self.centres and self.centres[0][0] < cutoff:
             self.centres.popleft()
+        while self.seen_at and self.seen_at[0] < cutoff:
+            self.seen_at.popleft()
         acut = now - ATTENTION_WINDOW_S
         while self.yaws and self.yaws[0][0] < acut:
             self.yaws.popleft()
@@ -969,11 +1001,20 @@ class TrackManager:
         track.first_seen = min(track.first_seen, other.first_seen)
         track.sightings += other.sightings
         track.motion_validated = track.motion_validated or other.motion_validated
+        # Task 35 Part C's correction: the detection history merges with the
+        # vote history, for the same reason -- two fragments of one person are
+        # one person, and the presence floor must not be re-served from zero
+        # because rules 4 forked and re-joined a track around a head pan.
+        track.seen_at = deque(sorted(set(track.seen_at) | set(other.seen_at)))
         merged = sorted(list(track.votes) + list(other.votes), key=lambda v: v.ts)
         track.votes = deque(merged)
         track.merged_from.append(other.track_id)
         if track.pid is None:
             track.pid = other.pid
+            # The attestation travels with the pid it attests to, and only
+            # with it: inheriting `pid_minted` beside a pid this track already
+            # had would claim the ledger minted a string it never saw.
+            track.pid_minted = track.pid_minted or other.pid_minted
 
     # ---- views --------------------------------------------------------
 

@@ -93,10 +93,35 @@ class Gallery:
 
     def __init__(self, people: dict[str, Any] | None = None,
                  labels: dict[str, str] | None = None,
-                 *, provenance: dict[str, Any] | None = None) -> None:
+                 *, pids: dict[str, str] | None = None,
+                 provenance: dict[str, Any] | None = None) -> None:
         self._people = dict(people or {})
         self._labels = dict(labels or {})
+        #: TASK 35 PART C.1: entity key -> the `face_person_id` on that row.
+        #: The bank never moves off `anon:<pid>` (migration 0012's decision 2),
+        #: so this is the store's own answer to "which pid is this named
+        #: person's bank keyed by" -- and therefore which pid a re-minted one
+        #: has to be merged INTO. Perception never writes it; it only reads it.
+        self._pids = dict(pids or {})
         self.provenance = dict(provenance or {})
+
+    def pid_for(self, label: str) -> str | None:
+        """The canonical pid of a NAMED person, or None.
+
+        Task 35 Part C.1. `id:Ryan.face_person_id` is `450ed9`, so `450ed9` is
+        the one bank Ryan is allowed to have; a track that the gallery names
+        Ryan while carrying `7e02e9` is a re-mint of the same face and the two
+        banks have to become one. Matched case-insensitively because the label
+        is the same string `Track.label` carries from `Match.label`, and a
+        gallery with two rows for one name is exactly the state this rule
+        exists to stop -- so the FIRST row, in key order, wins, and the tie is
+        resolved the same way on every tick rather than by dict order.
+        """
+        want = str(label).strip().casefold()
+        for key in sorted(self._pids):
+            if str(self._labels.get(key, "")).strip().casefold() == want:
+                return self._pids[key] or None
+        return None
 
     def __len__(self) -> int:
         return len(self._people)
@@ -231,9 +256,10 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
                                   "reason": NO_ENROLMENT}
     people: dict[str, Any] = {}
     labels: dict[str, str] = {}
+    pids: dict[str, str] = {}
     if query is None:
         provenance["queried"] = False
-        return Gallery(people, labels, provenance=provenance)
+        return Gallery(people, labels, pids=pids, provenance=provenance)
 
     try:
         rows = query("entities", where={"kind": "person"}, order="id asc", limit=500)
@@ -241,7 +267,7 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         provenance["queried"] = False
         provenance["error"] = f"{type(exc).__name__}: {exc}"
         log.warning("perception.gallery: entities query failed: %s", exc)
-        return Gallery(people, labels, provenance=provenance)
+        return Gallery(people, labels, pids=pids, provenance=provenance)
 
     provenance["queried"] = True
     provenance["person_rows"] = len(rows)
@@ -272,6 +298,9 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
             pid = str(row.get("face_person_id") or "").strip()
             if pid:
                 owners[f"anon:{pid}"] = key
+                # Task 35 Part C.1: carried out of the join so the tick can ask
+                # "which pid is this name's bank" without a second query.
+                pids[key] = pid
         # The pre-0011 shape, kept because a test stub and any hand-written
         # fixture may still carry it: vectors on the entity row itself.
         inline = row.get("embeddings") or row.get("embedding")
@@ -307,7 +336,7 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     if people:
         provenance["reason"] = "loaded from store.entities + face_prototypes"
         provenance["vectors"] = sum(len(v) for v in people.values())
-    return Gallery(people, labels, provenance=provenance)
+    return Gallery(people, labels, pids=pids, provenance=provenance)
 
 
 __all__ = [

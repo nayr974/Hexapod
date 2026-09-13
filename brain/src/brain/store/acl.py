@@ -258,6 +258,10 @@ PERCEPTION = ClientAcl(
 #:   enrolment and the pid has to go on it at that moment. Without it the
 #:   named row has no way back to its prototype bank, which is 0011's `id:Ryan`
 #:   with an empty bank all over again;
+#: * `retired_reason` (migration 0015, task 35 Part C.2) -- why a row was
+#:   retired when there is no survivor to point `merged_into` at: an anonymous
+#:   bank whose pid never resolved to anybody. Same rule, same reason;
+#:   **deliberately absent from `PERCEPTION`** for the sentence below.
 #: * `merged_into` -- the retirement pointer, and **deliberately absent from
 #:   `PERCEPTION`**. Perception goes on writing the retired `anon:<pid>` row
 #:   every time that person is in frame before their face locks, and
@@ -270,7 +274,15 @@ ENROLMENT = ClientAcl(
         "entities": KeyRule(
             any_key=True,
             kinds=frozenset({"person"}),
-            columns=frozenset({"kind", "label", "enrolled_by", "merged_into"}),
+            columns=frozenset({"kind", "label", "enrolled_by", "merged_into",
+                               # Migration 0015, task 35 Part C.2: the retirement
+                               # that has no survivor to point at. Held to the
+                               # same rule as `merged_into` and for the same
+                               # reason -- perception writes the retired
+                               # `anon:<pid>` row on every tick that pid is in
+                               # frame, and a column it cannot name is a column
+                               # it cannot clear.
+                               "retired_reason"}),
             kind_columns=MappingProxyType({"person": frozenset({"face_person_id"})}),
         ),
     },
