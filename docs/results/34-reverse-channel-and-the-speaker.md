@@ -824,3 +824,260 @@ windowing**, and is on the Pi-side list.
 survives a leading fragment**, where a first-tag rule would be fooled by one
 every time. That is the strongest argument for it and better than the one it was
 adopted on.
+
+## Part C.2 — the binding key carries the turn, and a contested turn can bind its majority (2026-09-13, on disk only)
+
+**Two changes that land together.** Part C's key was `<speaker_epoch>:<speaker_N>`;
+it is now **`<speaker_epoch>:<turn_seq>:<speaker_N>`**. And D.2's "a split binds
+nobody" becomes "a **contested** turn binds its majority when that majority holds
+**≥ 0.75** of the tagged words **and ≥ 5** of them".
+
+### What the evidence actually supports about the ids
+
+**The claim Part C rested on was too strong, and so is its opposite.** Part C
+said the ids are **session**-positional — `speaker_1` is "the first voice on this
+socket" — which would make a row keyed on the pair safe for the life of one
+socket. Three sets of evidence, and they disagree:
+
+* **gx10-2's cross-commit probe**: two **different** voices in two separate
+  commits of one session, same epoch, and **both came back `speaker_1`** —
+  three times, including with the order reversed. The speaker cache does not
+  survive a commit there, and the service's docs are silent on it.
+* **This robot's own rows carried the numbering across a boundary.** Ledger ids
+  38389–38391 (all `turn_marks`, session `reachy`):
+
+      38389  04:07:28  speaker_1 alone, 2 words
+      38390  04:07:38  CONTESTED  {"speaker_2": 6, "speaker_1": 2}
+      38391  04:07:41  speaker_2 alone, 5 words   <- 3.2 s later, STILL speaker_2
+
+* **A lone voice is not always number 1**: of the single-voice turns since
+  23:00Z, **305 were `speaker_1`, 13 `speaker_2`, 1 `speaker_3`** (D.1 above,
+  with its query).
+
+**The honest statement is narrower than any of these: the id cannot be relied on
+across an utterance boundary.** A short-gap hypothesis fits both sets and so does
+D.1's slot-seating one — 38391's `speaker_2` is equally explained by something
+seating slot 1 that produced no word, which D.1 measured on the bench. **Neither
+is established, both go to gx10-2, and nothing here is built on either.**
+
+**That is the argument for the per-turn key, and it is stronger than the one in
+the brief.** `<epoch>:<turn_seq>:<tag>` is correct if the cache resets at every
+commit, correct if it never resets, and correct if it resets sometimes — because
+**a row keyed on a turn is read by that turn and by no other turn that will ever
+exist**. It assumes neither behaviour.
+
+**And `adfcd90` is the discriminator that makes it safe rather than merely
+cautious:** an **A-B-A clip in one commit comes back `1, 2, 1`**. Within a commit
+the id is a **stable identity handle**, not a switch counter — so
+**within-utterance attribution is sound**, which is the one job the voice id
+still does. **The commit boundary is the only thing that does not survive.**
+
+**The face is the durable anchor and that rule is unchanged.** A turn's speaker
+is the one face in view at that turn; the name travels on the face's gallery
+label, and the binder writes a fresh row every turn the person is visible for.
+**With two faces in view a single-voice turn binds nobody**, until the Pi sends
+a direction of arrival.
+
+### The live row this removes
+
+    id 2  key dfa06817:speaker_1  ts 05:15:02.574Z  face_id 450ed9
+          confidence 0.988  bound_by face  seq_floor 3632
+
+Written from Ryan's face at 05:15:02Z, and from that moment a **standing map**:
+the next lone speaker on socket `dfa06817` would have inherited it and been
+addressed as Ryan. **Ryan cleared `name` to NULL on that row and on the older
+bare-tag `speaker_1` row by hand at 05:24:17Z**, keeping `face_id`. Migration
+**0014** does the same to any other copy, by key SHAPE and not by id:
+
+```sql
+UPDATE speaker_bindings SET name = NULL
+ WHERE name IS NOT NULL AND key NOT GLOB '*:*:*';
+```
+
+Cleared, not deleted — `face_id`, `confidence`, `bound_by`, `seq_floor`, `ts`
+and `updated_at` all stay, so the rows remain evidence of what the binder did.
+`name` is the only column that can put somebody else's name in front of a
+person. Dry-run on a `VACUUM INTO` copy of the live store: both rows matched,
+a seeded `dfa06817:3633:speaker_1` was left alone, `face_id` and `seq_floor`
+intact on all three.
+
+### The key at all six sites, moved together
+
+| site | what changed |
+|---|---|
+| `binder.binding_key` | takes `turn_seq` as a **required** third argument; returns None without it, and refuses a two-field Part C key handed back |
+| `engine.bind_speaker` | resolves epoch **and** turn from **one** `turns` row for a `chat.bind` vote; `seq_floor` is the turn in the key |
+| `engine.label_for` | takes the turn; reads the row this turn wrote and no other |
+| `engine.bind_speaker_to_face` | keys on the turn `_drive` minted; **writes the row on every turn**, broadcasts `speaker_relabel` only on a change |
+| `engine._binding_disagrees` | reads the triple (and is narrower for it — see below) |
+| `mind.intentions.speaker_is_ryan` | reads the triple; **the bare-tag fallback is removed** |
+| `console` relabel route | `{id}` may be a whole triple, or a tag plus `{"epoch", "turn_seq"}`; anything short of three is **422 and no write** |
+
+**The wire did not change.** `user_message.speaker` and
+`speaker_relabel.speaker` still carry the raw tag.
+
+**Three consequences, said out loud rather than found later:**
+
+1. **`_drive` mints the turn sequence before the bind** and `_persist_user_turn`
+   reuses it, so the key, `seq_floor`, the `turns` row and the `user_message`
+   frame are **one integer**. Before this, `bind_speaker` called
+   `_next_turn_seq` and **consumed** a sequence the vote never used, which is
+   why live row 2 has `seq_floor` 3632 against a bound turn of 3633. The gaps
+   Part C recorded as "left alone deliberately" are gone.
+2. **`_binding_disagrees` is narrower.** The row it reads is this turn's own, so
+   it can only disagree when the face changed between two reads inside one turn;
+   it can no longer be vetoed by a binding made earlier in the socket. That is
+   the price of a key that cannot be inherited, and it is the cheaper half — a
+   stale veto blocks an enrolment, a stale **binding** calls a stranger by a
+   name.
+3. **`seq_floor` is now the same number as the key's `turn_seq`**, so the floor
+   comparison is a tautology on every row a live writer produces. It is kept: it
+   is the rule as `mind-faculties.md` s8 writes it, it still refuses a row with
+   no floor at all, and it is the one check that would catch a writer whose key
+   and floor disagreed.
+
+### The majority rule, and why the bars apply to the contested case only
+
+    not split                                  -> bind the only speaker, any length
+    split, majority >= 0.75 AND >= 5 words     -> bind the majority
+    split, otherwise                           -> bind nobody
+    the split is recorded in every case
+
+**A uniform five-word bar was the obvious mistake and the rows refuse it.** Of
+the single-speaker turns since 23:00Z, **174 of 328 are under five words —
+53.0%**:
+
+```
+$ sqlite3 hexapod.db "select json_extract(json,'$.speaker.words'),
+    json_extract(json,'$.speaker.split') from ledger where source='gateway'
+    and json_extract(json,'$.event')='turn_marks'
+    and json_extract(json,'$.speaker.words') is not null
+    and ts>'2026-09-12T23:00'"
+  words   1   2   3   4   5   6   7+
+  turns  37  48  43  46  34  30  90        (328 single-speaker, 19 contested)
+```
+
+A five-word bar applied to every turn would refuse **53% of this robot's clean
+attributions** to fix one contested turn. So the bars are for the contested case
+and a lone voice binds at any length, exactly as it did before.
+
+**Replayed over the 19 contested turns actually on the robot** (same query,
+`split=1`, the shipped constants):
+
+    would bind: 9      refused by the share alone: 6
+    refused by both/tie: 4      refused by the COUNT alone: 0
+
+**The count bar has no live case yet**, which is precisely why it is tested
+synthetically: `4-vs-1` clears the share (0.8) and fails the count, `6-vs-4`
+clears the count and fails the share (0.6). **Without both of those tests one
+bar could be dead and every test would still pass.**
+
+The turn that motivated the change is ledger id 39290, 05:17:03Z:
+`{"speaker_2": 27, "speaker_1": 3}`, fraction **0.9** — plainly hers, bound
+nobody under D.2's rule, binds `speaker_2` now. The two ties in the data
+(`1/1`, `2/2`) still bind nobody, and so does `18/15` at 0.545.
+
+**What is still untested, and why the bars are not lower.** D.1c is two voices
+at the floor of a similarity scale, taking turns with silence, on a clean file.
+Overlapping speech, similar voices and a live mic are unmeasured. Binding a name
+to the loudest half of a genuinely two-person turn is the failure that costs a
+person their name.
+
+**The split is recorded in both cases** — `speaker`, `split`, `majority`,
+`majority_fraction`, `words` and `talk_s` ride on the `turn_marks` row through
+`session._speaker_block` whenever the turn was tagged at all — so the bars can
+be argued with from the rows rather than from memory. That is how the nine-of-
+nineteen number above was produced.
+
+### The earlier agent's work on disk
+
+`majority-rule-WIP.patch` (17 insertions) **applied cleanly and was reused.** Its
+shape is right and better than a fresh write: it hoists `majority_fraction`
+above the `return` so **the value the bind is decided on and the value recorded
+are the same object**, and its `if not split: bound = order[0]` branch is
+exactly the correction the planning session made. What it was missing is why it
+was reverted rather than left: it referenced `MAJORITY_FRACTION_MIN` and
+`MAJORITY_WORDS_MIN`, **which did not exist** — the module still *imported*, so
+an import check would have passed, while **every multi-voice turn would have
+raised `NameError` inside `reduce_words` before `protocol.final`**, and a
+restart would have published a brain that drops the reply frame whenever two
+people speak. The constants are now defined, exported, and asserted by
+`test_the_bars_are_where_the_module_says_they_are`.
+
+### The two-consecutive-speakers test, and it was seen to fail first
+
+The test the error deserved: **two consecutive single-voice turns by two
+different people, both tagged `speaker_1`, on ONE epoch** — exactly what
+gx10-2's probe produced three times. Run through the real binder and the real
+store, with only `binding_key` swapped between Part C's shape and C.2's:
+
+```
+$ uv run python .../two_speakers.py
+
+--- PART C  <epoch>:<tag>
+    row  key=dfa06817:speaker_1           name=Sam      face_id=77c31a seq_floor=1
+    label_for(speaker_1, dfa06817, turn 1) -> Sam
+    label_for(speaker_1, dfa06817, turn 2) -> Sam
+    label_for(speaker_1, dfa06817, turn 3) -> Sam
+--- PART C.2 <epoch>:<turn_seq>:<tag>
+    row  key=dfa06817:1:speaker_1         name=Ryan     face_id=450ed9 seq_floor=1
+    row  key=dfa06817:2:speaker_1         name=Sam      face_id=77c31a seq_floor=2
+    label_for(speaker_1, dfa06817, turn 1) -> Ryan
+    label_for(speaker_1, dfa06817, turn 2) -> Sam
+    label_for(speaker_1, dfa06817, turn 3) -> speaker_1
+```
+
+**Under Part C there is ONE row and the last writer owns it**, so Ryan's own
+turn renders as *Sam* — not merely "the second person inherits the first
+person's name", but every turn on that socket renaming itself to whoever spoke
+last. Under C.2 each turn reads its own row, and **turn 3 inherits nothing at
+all**, which is the property the whole change is for.
+
+**With two faces in view both turns bind nobody**, unchanged
+(`test_the_same_two_turns_bind_nobody_when_two_faces_are_in_view`): the crowd
+branch is `binder.decide`'s and C.2 did not touch it.
+
+### Test command and result
+
+```
+$ pgrep -a pytest          # empty
+$ uv run pytest -q -p no:warnings \
+    tests/rules/test_turn_scoped_binding.py tests/rules/test_speaker_binding_key.py \
+    tests/rules/test_speaker_binding_seq_floor.py tests/rules/test_speaker_binder.py \
+    tests/rules/test_mind_intentions.py tests/rules/test_enrolment_wake_fixes.py \
+    tests/rules/test_run_engine.py tests/rules/test_diarization_silence.py \
+    tests/rules/test_speaker_tag_and_backoff.py tests/rules/test_store_acl.py \
+    tests/contract/test_console_api.py tests/contract/test_body_protocol_v1.py \
+    tests/contract/test_voice_protocol_v1.py tests/contract/test_store.py \
+    tests/test_turn_marks.py tests/golden/test_run_state_machine.py \
+    tests/golden/test_store_session.py
+556 passed          (exit 0)
+$ uv run python -c "import brain.app"    # clean
+```
+
+The new file is `tests/rules/test_turn_scoped_binding.py` (22). No `--live`
+gate was run, `make test` was not run, and the whole `tests/` tree was not run.
+
+**One of those 556 hung before it failed, and it is worth recording as the same
+class of defect the earlier agent reverted for.**
+`tests/contract/test_body_protocol_v1.py::test_chat_bind_persists_and_answers_speaker_relabel`
+does `ws.receive_json()` for the `speaker_relabel` a vote provokes. With the
+turn added to the key and **no turn in that harness's store**, `bind_speaker`
+correctly refused, broadcast nothing, and the test **blocked forever** rather
+than failing — 8½ minutes of futex wait on 5 s of CPU. A `chat.bind` vote is
+about an utterance, so the fixture now seats one. **It is not a live failure
+mode** — Part C already refused a vote it could not resolve an epoch for, and
+every turn row that carries an epoch carries a `turn_seq` — but a test that
+hangs instead of failing is a test that can be waited out and lost, and the
+lookup was tightened at the same time: when the vote names an epoch, the turn
+it is bound to must be a turn **on that epoch**, not merely the newest one
+wearing the tag.
+
+### Nothing is live
+
+The brain was **not restarted** (PID 3465573 and `perception.service` 3465359
+untouched), nothing was committed or pushed, no `systemctl`, and the live store
+was opened **read-only** (`file:...?mode=ro`) for every count in this section.
+**The two rows Ryan cleared by hand were not touched**; migration 0014 is a
+no-op against them today because their `name` is already NULL, which was
+confirmed on a `VACUUM INTO` copy and not on the live file.

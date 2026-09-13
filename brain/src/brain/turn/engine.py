@@ -936,8 +936,10 @@ class RunEngine:
             log.exception("overheard row was not stored")
             return None
 
-    def _epoch_for_speaker(self, session_id: str, speaker: str) -> str | None:
-        """The epoch the brain last saw this diarizer tag on, from `turns`.
+    def _epoch_and_seq_for_speaker(
+        self, session_id: str, speaker: str, epoch: str | None = None
+    ) -> tuple[str | None, int | None]:
+        """The epoch **and the turn** the brain last saw this tag on, from `turns`.
 
         **`chat.bind` carries no `speaker_epoch`.** The frame's four fields are
         `speaker`, `label`, `confidence`, `session_id`
@@ -953,25 +955,40 @@ class RunEngine:
         sockets by construction, and a vote is about the conversation
         happening now. No turn, no epoch, and then `bind_speaker` writes
         nothing at all -- see `binder.binding_key`.
+
+        **Part C.2: the same row answers both halves of the key.** The key is
+        now `<epoch>:<turn_seq>:<speaker_N>`, and a `chat.bind` vote is about
+        an utterance that has already happened -- this one, the newest turn of
+        this session carrying that tag. So the vote binds THAT turn and no
+        other, which is the same thing every other writer of this table does.
+        One query, both fields, so they can never come from two different
+        turns. When the caller already knows the epoch -- `chat.bind` may now
+        carry one -- the query is narrowed to it, so the turn the vote is bound
+        to is a turn on the socket the caller named and not merely the newest
+        one wearing that tag.
         """
         if self.store is None or not (session_id and speaker):
-            return None
+            return None, None
+        where: dict[str, Any] = {"session_id": session_id, "speaker": speaker}
+        if epoch:
+            where["speaker_epoch"] = epoch
         try:
             rows = self.store.query(
                 "turns",
-                where={"session_id": session_id, "speaker": speaker},
+                where=where,
                 order="turn_seq desc",
                 limit=1,
             )
         except Exception:  # noqa: BLE001 -- an unreadable turn is not a binding
             log.debug("chat.bind: turns unreadable for the epoch of %r", speaker,
                       exc_info=True)
-            return None
+            return None, None
         for row in rows:
             epoch = str(row.get("speaker_epoch") or "").strip()
-            if epoch:
-                return epoch
-        return None
+            seq = row.get("turn_seq")
+            if epoch and seq is not None:
+                return epoch, int(seq)
+        return None, None
 
     def bind_speaker(
         self,
@@ -983,6 +1000,8 @@ class RunEngine:
         bound_by: str = "robot",
         face_id: str | None = None,
         speaker_epoch: str | None = None,
+        turn_seq: int | None = None,
+        broadcast: bool = True,
     ) -> dict[str, Any] | None:
         """`chat.bind`: persist the vote, then broadcast `speaker_relabel`.
 
@@ -1004,13 +1023,22 @@ class RunEngine:
         than written NULL, because `Store.set` writes every column it is given
         and a NULL here would erase a pid the binder had put there.
 
-        **THE ROW IS KEYED ON THE PAIR** `<speaker_epoch>:<speaker_N>` (task
-        34 Part C; `binder.binding_key` carries the argument). A caller that
-        knows the epoch passes it; a caller that does not -- `chat.bind`,
-        which has no such field -- gets one resolved from `turns` here. A vote
-        that still has no epoch is **refused**, loudly enough to find in the
-        log, because a bare-tag key is a binding that names the wrong person
-        within thirty minutes and writing one is worse than writing none.
+        **THE ROW IS KEYED ON THE TRIPLE** `<speaker_epoch>:<turn_seq>:<speaker_N>`
+        (task 34 Part C.2; `binder.binding_key` carries the argument). A
+        caller that knows the epoch and the turn passes both -- the face
+        binder does; a caller that knows neither -- `chat.bind`, whose frame
+        has no such fields -- gets both resolved from the same `turns` row
+        here. A vote that still has no epoch or no turn is **refused**, loudly
+        enough to find in the log: a key missing either half is a key a later
+        utterance can inherit, and writing one is worse than writing none.
+
+        **`seq_floor` is the turn in the key**, and that is now one number
+        rather than two. It used to be `_next_turn_seq`, which both consumed a
+        sequence the vote never used and named a turn one past the one the
+        binding was about; the same integer still goes into the row and onto
+        the wire, so `speaker_relabel.seq_floor` and
+        `mind.intentions.speaker_is_ryan` keep agreeing, and they now agree on
+        the turn this binding is actually evidence about.
 
         The `speaker_relabel` frame keeps the **bare tag**: contract 4.10
         calls it "the raw tag that was bound" and `user_message.speaker`
@@ -1024,22 +1052,28 @@ class RunEngine:
                 label,
             )
             return None
-        epoch = speaker_epoch or self._epoch_for_speaker(session_id, speaker)
-        key = _binder.binding_key(speaker, epoch)
+        epoch, seq = speaker_epoch, turn_seq
+        if not epoch or seq is None:
+            found_epoch, found_seq = self._epoch_and_seq_for_speaker(
+                session_id, speaker, epoch)
+            epoch = epoch or found_epoch
+            seq = found_seq if seq is None else seq
+        key = _binder.binding_key(speaker, epoch, seq)
         if key is None:
             log.warning(
-                "chat.bind ignored: %r has no speaker_epoch on this session and "
-                "no turn to take one from; a bare diarizer tag is not a binding "
-                "key (the ids renumber on every STT rotation)",
+                "chat.bind ignored: %r has no speaker_epoch/turn_seq on this "
+                "session and no turn to take them from; a diarizer tag alone is "
+                "not a binding key -- a key without the turn is one a later "
+                "utterance inherits",
                 speaker,
             )
             return None
-        # Migration 0013: the SAME number goes into the row and onto the wire.
-        # It was computed here for the frame and thrown away; the column the
-        # mint's speaker gate reads (`mind/intentions.speaker_is_ryan`) is the
-        # one that says this binding does not reach back and claim the turns
-        # spoken before it.
-        seq_floor = self._next_turn_seq(session_id)
+        # Migration 0013, narrowed by 0014: the SAME number goes into the row,
+        # into the key, and onto the wire. The floor is the turn the binding is
+        # about, which is the only turn whose key can reach this row at all.
+        seq_floor = _binder.turn_seq_of_key(key)
+        if seq_floor is None:  # pragma: no cover - binding_key guarantees it
+            return None
         row: dict[str, Any] = {
             "name": label,
             "confidence": float(confidence),
@@ -1050,24 +1084,35 @@ class RunEngine:
             row["face_id"] = str(face_id)
         self.store.set("speaker_bindings", key, row, writer=self.writer)
         frame = frames.speaker_relabel(_binder.speaker_of_key(speaker), label, seq_floor)
-        self._emit_raw(session_id, frame)
+        # Part C.2: the row is per turn, so the face binder calls this on every
+        # turn the person is in view. The FRAME is not per turn -- it says a
+        # name changed -- so the one caller that can tell passes
+        # `broadcast=False` when it did not. `chat.bind` and the console always
+        # broadcast: a vote is a change by definition.
+        if broadcast:
+            self._emit_raw(session_id, frame)
         return frame
 
     def label_for(self, speaker: str | None,
-                  speaker_epoch: str | None = None) -> str | None:
+                  speaker_epoch: str | None = None,
+                  turn_seq: int | None = None) -> str | None:
         """The bound name for a diarizer tag, else the tag, else None.
 
         Contract 4.2's `label` column (`engine.py:981`, `session.py:305-308`).
 
-        Task 34 Part C: the lookup is on the pair. A turn with a tag and no
-        epoch has no key to look up (`binder.binding_key` returns None) and
-        falls through to the tag, which is exactly what the contract says the
-        column holds when nothing is bound -- so a pre-diarization turn renders
-        as it always did rather than reading somebody else's binding.
+        Task 34 Part C.2: the lookup is on the triple, so **this turn reads
+        this turn's row and nothing else**. That row was written moments
+        earlier in `_drive` by `bind_speaker_to_face`, from the face in view,
+        which is why a name still renders on every turn the person is visible
+        for: the name travels on the FACE, not on the diarizer id. A turn with
+        a tag but no epoch or no turn number has no key to look up
+        (`binder.binding_key` returns None) and falls through to the tag,
+        which is exactly what the contract says the column holds when nothing
+        is bound.
         """
         if not speaker:
             return None
-        key = _binder.binding_key(speaker, speaker_epoch)
+        key = _binder.binding_key(speaker, speaker_epoch, turn_seq)
         if key is None:
             return speaker
         try:
@@ -1080,7 +1125,8 @@ class RunEngine:
 
     # ------------------------------------------------- the face-speaker bind
 
-    def bind_speaker_to_face(self, turn: Turn, *, now: float | None = None) -> Any:
+    def bind_speaker_to_face(self, turn: Turn, *, now: float | None = None,
+                             turn_seq: int | None = None) -> Any:
         """Task 32 Part C.1: attribute this voice turn to the face in frame.
 
         Called from `_drive` between `submit` and `_persist_user_turn`, which
@@ -1099,9 +1145,16 @@ class RunEngine:
         * it does not write `turns.speaker`. That column holds the raw diarizer
           tag by contract (`schema.sql`) and the name is resolved at render
           time, by `label_for`, which now has a name to find;
-        * it does not re-write an unchanged binding, and does not re-broadcast
-          `speaker_relabel` for one. The decision is per turn; the row is not;
+        * it does not re-broadcast `speaker_relabel` for a binding that has
+          not changed -- the row is written every turn, because the row IS the
+          turn's evidence, but the frame that tells the client a name changed
+          goes out only when one did;
         * it does not guess when two people are in frame. See the binder.
+
+        **`turn_seq` is this turn's sequence, and it is in the key.** `_drive`
+        mints it before calling here so the same integer reaches the binding
+        and the `turns` row; a caller that does not pass one gets
+        `_peek_turn_seq`, which is that same number without consuming it.
         """
         binder = self.face_binder
         if binder is None:
@@ -1109,15 +1162,17 @@ class RunEngine:
         speaker = (turn.speaker or "").strip()
         if not speaker or turn.via != _binder.VIA_VOICE:
             return None
-        # Task 34 Part C: the binding is keyed on the pair, and this turn is
-        # where both halves are in hand. No epoch, no key, no binding -- the
-        # tag alone would bind the wrong person after the next rotation.
-        binding_key = _binder.binding_key(speaker, turn.speaker_epoch)
+        session_id = turn.session_id or "reachy"
+        # Task 34 Part C.2: the binding is keyed on the triple, and this turn
+        # is where all three halves are in hand. No epoch and no turn, no key,
+        # no binding -- a key short of either is one a later utterance can
+        # inherit, and the inherited binding calls a stranger Ryan.
+        seq = self._peek_turn_seq(session_id) if turn_seq is None else int(turn_seq)
+        binding_key = _binder.binding_key(speaker, turn.speaker_epoch, seq)
         if binding_key is None:
             log.debug("speaker binder: %r arrived with no speaker_epoch; not bound",
                       speaker)
             return None
-        session_id = turn.session_id or "reachy"
         try:
             decision = binder.look(now)
         except Exception:  # noqa: BLE001 -- a binder that throws costs no turn
@@ -1129,8 +1184,13 @@ class RunEngine:
         if not decision.bound:
             return decision
         mark = (speaker, decision.pid, decision.name)
-        if self._face_bound.get(session_id) == mark:
-            return decision
+        # **The row is written on EVERY turn**, because the row is this turn's
+        # evidence and no other turn can read it -- that is what the turn in
+        # the key means. Only the `speaker_relabel` broadcast and the ledger
+        # row are still per-change: a frame that says "the name changed" must
+        # not go out on a turn where it did not, and a ledger row per turn
+        # would bury the run it belongs to.
+        unchanged = self._face_bound.get(session_id) == mark
         try:
             if decision.name:
                 # The tracker has already resolved this face to a name, so the
@@ -1144,6 +1204,8 @@ class RunEngine:
                     bound_by=_binder.BOUND_BY,
                     face_id=decision.pid,
                     speaker_epoch=turn.speaker_epoch,
+                    turn_seq=seq,
+                    broadcast=not unchanged,
                 )
             else:
                 # Nobody has named this face yet. The pid goes in, the name
@@ -1164,7 +1226,9 @@ class RunEngine:
                         # session. `_peek_turn_seq` rather than
                         # `_next_turn_seq` because this branch broadcasts
                         # nothing and must not consume a sequence number.
-                        "seq_floor": self._peek_turn_seq(session_id),
+                        # Part C.2: it is the turn in the key, so the floor and
+                        # the key can never name two different turns.
+                        "seq_floor": seq,
                     },
                     writer=self.writer,
                 )
@@ -1172,12 +1236,15 @@ class RunEngine:
             log.warning("speaker binder: %s -> %s not written", speaker,
                         decision.pid, exc_info=True)
             return decision
+        if unchanged:
+            return decision
         self._face_bound[session_id] = mark
         self._face_ledger(session_id, speaker, decision, "speaker_bound")
-        log.info("speaker binder: %s is face %s%s (confidence %.2f, snapshot %.2f s)",
+        log.info("speaker binder: %s is face %s%s on turn %d "
+                 "(confidence %.2f, snapshot %.2f s)",
                  speaker, decision.pid,
                  f" -- {decision.name}" if decision.name else " (unnamed)",
-                 decision.confidence, decision.age_s or 0.0)
+                 seq, decision.confidence, decision.age_s or 0.0)
         return decision
 
     def _record_face_crowd(self, session_id: str, speaker: str, decision: Any) -> None:
@@ -1363,9 +1430,19 @@ class RunEngine:
         speaker = (run.turn.speaker or "").strip()
         if not speaker or self.store is None:
             return False
-        # Task 34 Part C: on the pair, like every other read of this table. A
-        # turn with no epoch has no binding to disagree with it.
-        key = _binder.binding_key(speaker, run.turn.speaker_epoch)
+        # Task 34 Part C.2: on the triple, like every other read of this
+        # table. A turn with no epoch or no sequence has no binding to
+        # disagree with it.
+        #
+        # **This veto is narrower than it was and that is said out loud.** The
+        # row it reads is this turn's own, written minutes-of-microseconds ago
+        # by `bind_speaker_to_face` from the same `faces.json` snapshot this
+        # route is about to read, so it can only disagree when the face in
+        # view changed between the two reads -- it can no longer be vetoed by
+        # a binding made earlier in the socket. That is the price of a key
+        # that cannot be inherited, and the cheaper half of it: a stale veto
+        # blocks an enrolment, a stale BINDING calls a stranger by a name.
+        key = _binder.binding_key(speaker, run.turn.speaker_epoch, run.user_seq)
         if key is None:
             return False
         try:
@@ -1699,7 +1776,13 @@ class RunEngine:
             # `user_message` frame below can read the name off it; and as close
             # to the utterance as the drive allows, because what it reads is
             # only good for 1.5 s (`brain/turn/binder.py`).
-            face = self.bind_speaker_to_face(run.turn)
+            # Part C.2: the turn's sequence is minted HERE, before the bind,
+            # because it is half of the binding key and all of `seq_floor`.
+            # `_persist_user_turn` reuses this number rather than taking a new
+            # one, so the key, the floor, the `turns` row and the
+            # `user_message` frame are one integer and not four.
+            run.user_seq = self._next_turn_seq(run.session_id)
+            face = self.bind_speaker_to_face(run.turn, turn_seq=run.user_seq)
             # Task 32 route 2, the recording half: a dwell wake that reaches
             # the model is a question the robot has just asked, and the row
             # that says so is written here rather than in `mind_presence`,
@@ -1707,6 +1790,8 @@ class RunEngine:
             # loop's tick, the replay gate, and anything later.
             self._note_presence_wake(run)
             run.user_seq, user_turn_id = self._persist_user_turn(run)
+            # `label_for` reads the binding this turn just wrote, on this
+            # turn's key. Nothing else can read it, and it reads nothing else.
             # The ack is pre-delta and synchronous (`engine.py:1028-1030`).
             self._emit(session, run, frames.user_message_ack(run.turn.client_msg_id, run.run_id))
             if run.turn.text:
@@ -1718,7 +1803,8 @@ class RunEngine:
                         text=run.turn.text,
                         speaker=run.turn.speaker,
                         label=self.label_for(run.turn.speaker,
-                                             run.turn.speaker_epoch),
+                                             run.turn.speaker_epoch,
+                                             run.user_seq),
                         seq=run.user_seq,
                         via=run.turn.via,
                         trigger=run.turn.trigger,
@@ -3513,8 +3599,14 @@ class RunEngine:
         Returns `(turn_seq, row id)`. The row id is the store's own, and it is
         what an `embeddings` row's `source_id` must be (store contract rule 6);
         `turn_seq` is the per-session counter the body protocol echoes.
+
+        Part C.2: `run.user_seq` is minted in `_drive` before the speaker
+        binder runs, because the binding key carries it. When it is already
+        set this reuses it rather than taking a second number -- otherwise the
+        row and the binding would name two different turns and the binding
+        would be unreadable by the only turn allowed to read it.
         """
-        seq = self._next_turn_seq(run.session_id)
+        seq = run.user_seq or self._next_turn_seq(run.session_id)
         row_id = self.store.append(
             "turns",
             {

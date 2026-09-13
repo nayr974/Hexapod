@@ -550,15 +550,26 @@ def test_chat_overheard_is_stored_and_answers_nothing(tmp_path):
 def test_chat_bind_persists_and_answers_speaker_relabel(tmp_path):
     """Contract 3.4 and 4.10 (`engine.py:1534-1558`).
 
-    **TASK 34 PART C CHANGED THE KEY AND NOT THE WIRE.** The row is keyed
-    `<speaker_epoch>:<speaker_N>`, because the diarizer's ids are positional
-    and renumber on every STT rotation. The FRAME still carries the bare tag
-    -- contract 4.10 calls it "the raw tag that was bound" -- so the Pi's
+    **TASK 34 PART C/C.2 CHANGED THE KEY AND NOT THE WIRE.** The row is keyed
+    `<speaker_epoch>:<turn_seq>:<speaker_N>`, because the diarizer's id cannot
+    be relied on across an utterance boundary. The FRAME still carries the bare
+    tag -- contract 4.10 calls it "the raw tag that was bound" -- so the Pi's
     parser sees exactly what it always saw. `speaker_epoch` is a new OPTIONAL
     field on `chat.bind` (`additionalProperties` is true on that frame, so it
     is an addition and not a break) and the deployed Pi does not send it.
+
+    **A vote is about an utterance, so there has to be one.** The frame carries
+    no turn and never will; `bind_speaker` takes it from the newest turn of
+    this session carrying this tag on this epoch -- the one the person just
+    spoke -- and that turn is seeded here.
     """
     harness = build(tmp_path)
+    harness.store.append(
+        "turns",
+        {"session_id": "reachy", "turn_seq": 1, "role": "user", "text": "hello",
+         "speaker": "speaker_0", "speaker_epoch": "f3484d44", "source": "voice"},
+        writer="test",
+    )
     with harness.client() as client, client.websocket_connect("/robot") as ws:
         drain_converge(ws)
         ws.send_json(
@@ -572,21 +583,25 @@ def test_chat_bind_persists_and_answers_speaker_relabel(tmp_path):
         "label": "ryan",
         "seq_floor": 1,
     }
-    assert harness.store.get("speaker_bindings", "f3484d44:speaker_0")["confidence"] == 0.9
+    assert (harness.store.get("speaker_bindings",
+                              "f3484d44:1:speaker_0")["confidence"] == 0.9)
     assert harness.store.get("speaker_bindings", "speaker_0") is None, (
         "nothing writes the bare tag any more: a row keyed on it names the "
         "wrong person within thirty minutes")
+    assert harness.store.get("speaker_bindings", "f3484d44:speaker_0") is None, (
+        "and nothing writes the pair either: without the turn it is a standing "
+        "map the next lone speaker on this socket inherits")
 
 
 def test_chat_bind_with_no_epoch_anywhere_writes_nothing(tmp_path):
-    """Task 34 Part C, fail-closed. The Pi's own vote has no epoch field.
+    """Task 34 Part C/C.2, fail-closed. The Pi's own vote has no epoch field.
 
     `chat.bind` from the deployed Pi carries `speaker`, `label` and
-    `confidence` and nothing else, so `bind_speaker` resolves the epoch from
-    the newest turn of this session carrying that tag. With no such turn there
-    is no key, and a binding that cannot be keyed correctly is not written:
-    writing `speaker_0` would be a row that relabels whoever speaks first on
-    the next socket.
+    `confidence` and nothing else, so `bind_speaker` resolves the epoch **and
+    the turn** from the newest turn of this session carrying that tag. With no
+    such turn there is no key, and a binding that cannot be keyed correctly is
+    not written: writing `speaker_0` would be a row that relabels whoever
+    speaks first on the next socket.
     """
     harness = build(tmp_path)
     with harness.client() as client, client.websocket_connect("/robot") as ws:
@@ -612,12 +627,18 @@ def test_chat_bind_with_an_empty_field_is_ignored(tmp_path):
 def test_chat_bind_coerces_an_unparseable_confidence_to_one(tmp_path):
     """`app.py:414-417`."""
     harness = build(tmp_path)
+    harness.store.append(
+        "turns",
+        {"session_id": "reachy", "turn_seq": 1, "role": "user", "text": "hello",
+         "speaker": "s0", "speaker_epoch": "f3484d44", "source": "voice"},
+        writer="test",
+    )
     with harness.client() as client, client.websocket_connect("/robot") as ws:
         drain_converge(ws)
         ws.send_json({"type": "chat.bind", "speaker": "s0", "label": "ryan",
                       "confidence": "x", "speaker_epoch": "f3484d44"})
         check(ws.receive_json())
-    assert harness.store.get("speaker_bindings", "f3484d44:s0")["confidence"] == 1.0
+    assert harness.store.get("speaker_bindings", "f3484d44:1:s0")["confidence"] == 1.0
 
 
 def test_an_unknown_inbound_type_is_ignored(tmp_path):

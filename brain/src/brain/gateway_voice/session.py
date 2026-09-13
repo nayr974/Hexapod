@@ -124,6 +124,13 @@ def _speaker_block(speakers: TurnSpeaker | None) -> dict[str, Any] | None:
 
     `None` when the turn had no tags, so nothing is added to the row and every
     reader of the 2,327 rows already written sees the shape it has always had.
+
+    **This is where "the split is recorded in both cases" lives.** `speaker`
+    says who bound; `split`, `majority`, `majority_fraction`, `words` and
+    `talk_s` say what it was bound over -- or refused over. A contested turn
+    that binds nobody leaves exactly the same evidence as one that binds, so
+    the bars in `diarization` can be argued with from the rows rather than
+    from memory.
     """
     if speakers is None or not speakers.tagged:
         return None
@@ -1842,10 +1849,17 @@ class VoiceSession:
                 epoch,
             )
         elif speakers.split:
+            # Part C.2: a contested turn may now bind its majority. The line
+            # says which way it went and over what, because the counts are the
+            # whole of the argument either way.
             log.info(
-                "voice: split turn on epoch %s (%s): it binds nobody",
+                "voice: contested turn on epoch %s (%s, majority %s at %.2f): %s",
                 epoch,
                 ", ".join(f"{spk}x{count}" for spk, count in speakers.counts),
+                speakers.majority,
+                speakers.majority_fraction,
+                (f"bound to {speakers.speaker}" if speakers.speaker
+                 else "it binds nobody"),
             )
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))

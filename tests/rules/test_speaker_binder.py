@@ -40,11 +40,12 @@ pytestmark = pytest.mark.asyncio
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 
-#: Task 34 Part C: `speaker_bindings` is keyed `<speaker_epoch>:<speaker_N>`,
-#: because the diarizer's ids are positional and renumber on every STT
-#: rotation. Every turn below carries an epoch, which is what every live voice
-#: turn has carried since diarization went on at 23:00:51Z; the key itself is
-#: tested in `test_speaker_binding_key.py`.
+#: Task 34 Part C.2: `speaker_bindings` is keyed
+#: `<speaker_epoch>:<turn_seq>:<speaker_N>`, because the diarizer's id cannot
+#: be relied on across an utterance boundary. Every turn below carries an
+#: epoch, which is what every live voice turn has carried since diarization
+#: went on at 23:00:51Z; the key itself is tested in
+#: `test_speaker_binding_key.py` and `test_turn_scoped_binding.py`.
 EPOCH = "f3484d44"
 
 #: The sentence Part C.2 exists to delete, and the word it turned on.
@@ -134,8 +135,24 @@ def engine_for(store, feed, gateway=None, *, assembler=None, **kw):
     )
 
 
-def bindings(store, speaker="speaker_0", epoch=EPOCH):
-    return store.get("speaker_bindings", f"{epoch}:{speaker}")
+def last_user_seq(store, session="reachy") -> int:
+    """The `turn_seq` of the newest user turn -- half of this turn's key."""
+    rows = store.query("turns", where={"session_id": session, "role": "user"},
+                       order="turn_seq desc", limit=1)
+    return int(rows[0]["turn_seq"]) if rows else 0
+
+
+def bindings(store, speaker="speaker_0", epoch=EPOCH, seq=None):
+    """The binding for one turn. Newest when no turn is named.
+
+    Part C.2: there is a row per turn, so "the binding" is only a question
+    with a turn attached to it.
+    """
+    if seq is not None:
+        return store.get("speaker_bindings", f"{epoch}:{seq}:{speaker}")
+    rows = [r for r in store.query("speaker_bindings")
+            if r["key"].startswith(f"{epoch}:") and r["key"].endswith(f":{speaker}")]
+    return rows[-1] if rows else None
 
 
 def ledger(store, event: str) -> list[dict]:
@@ -240,7 +257,7 @@ async def test_a_voice_turn_from_one_unknown_writes_the_pid_and_no_name(store, f
     assert row["face_id"] == "p1", "the column the schema has always had, finally written"
     assert row["bound_by"] == "face"
     assert row["name"] is None, "a pid is not a name; label_for must not read one"
-    assert engine.label_for("speaker_0", EPOCH) == "speaker_0"
+    assert engine.label_for("speaker_0", EPOCH, last_user_seq(store)) == "speaker_0"
     assert sink.of("speaker_relabel") == [], "no new label, so nothing to relabel"
     assert sink.of("user_message")[0]["label"] == "speaker_0"
 
@@ -258,7 +275,7 @@ async def test_a_voice_turn_from_a_known_face_puts_the_name_on_this_turn(store, 
     row = bindings(store)
     assert (row["name"], row["face_id"], row["bound_by"]) == ("Ryan", "p1", "face")
     assert 0.0 < row["confidence"] <= 1.0
-    assert engine.label_for("speaker_0", EPOCH) == "Ryan"
+    assert engine.label_for("speaker_0", EPOCH, last_user_seq(store)) == "Ryan"
     assert sink.of("user_message")[0]["label"] == "Ryan"
     assert sink.of("speaker_relabel")[0]["speaker"] == "speaker_0"
 
@@ -280,8 +297,10 @@ async def test_an_existing_name_is_not_erased_by_an_unnamed_face(store, feed):
     """Part B's defect 1 in another table: `Store.set` writes every column it
     is given, so the column you have nothing to say about is left out."""
     engine = engine_for(store, feed)
+    # Part C.2: the console names the turn it is about, and here that is the
+    # one about to arrive -- turn 1 of an empty session.
     engine.bind_speaker("reachy", "speaker_0", "Ryan", bound_by="console",
-                        speaker_epoch=EPOCH)
+                        speaker_epoch=EPOCH, turn_seq=1)
     write_feed(feed, [face("p1")])
     await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=EPOCH))
     await engine.drain()
@@ -290,16 +309,31 @@ async def test_an_existing_name_is_not_erased_by_an_unnamed_face(store, feed):
     assert row["face_id"] == "p1"
 
 
-async def test_an_unchanged_binding_is_not_rewritten_every_turn(store, feed):
-    """RRRobot's binder deduped the same way (`binder/asd_binder.py:191`)."""
+async def test_the_row_is_per_turn_but_the_relabel_is_per_change(store, feed):
+    """RRRobot's binder deduped the write (`binder/asd_binder.py:191`); Part
+    C.2 dedupes only the FRAME.
+
+    The row is this turn's evidence and nothing else can read it, so it is
+    written on every turn -- otherwise turn 2 would render without his name
+    even though he is still standing there. The `speaker_relabel` frame says a
+    name CHANGED, and it did not, so it goes out once. So does the ledger row.
+    """
     write_feed(feed, [face("p1", label="Ryan", status="known")])
     sink = Sink()
     engine = engine_for(store, feed, sink=sink)
     for i in range(3):
         await engine.submit(Turn(text=f"turn {i}", speaker="speaker_0", speaker_epoch=EPOCH))
         await engine.drain()
+    rows = store.query("speaker_bindings")
+    assert len(rows) == 3, "one row per turn"
+    assert len({r["key"] for r in rows}) == 3
+    assert all(r["name"] == "Ryan" for r in rows), (
+        "and every one of them names him, because the FACE named him every time")
     assert len(sink.of("speaker_relabel")) == 1
     assert len(ledger(store, "speaker_bound")) == 1
+    assert [f["label"] for f in sink.of("user_message")] == ["Ryan"] * 3, (
+        "which is the point: the name renders on every turn without any row "
+        "being inherited")
 
 
 async def test_nothing_is_bound_for_a_turn_nobody_spoke(store, feed):
@@ -321,7 +355,7 @@ async def test_a_brain_with_no_binder_is_byte_for_byte_the_old_one(store, feed):
     await engine.drain()
     assert store.query("speaker_bindings") == []
     assert engine.bind_speaker_to_face(
-        Turn(text="x", speaker="speaker_0", speaker_epoch=EPOCH)) is None
+        Turn(text="x", speaker="speaker_0", speaker_epoch=EPOCH), turn_seq=1) is None
 
 
 async def test_an_unreadable_snapshot_costs_the_binding_and_not_the_turn(store, feed):

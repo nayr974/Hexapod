@@ -1,0 +1,95 @@
+-- 0014: a binding is evidence about ONE TURN, so the turn is in the key.
+--
+-- WHY. Part C keyed `speaker_bindings` on `<speaker_epoch>:<speaker_N>` on the
+-- strength of a claim -- that the diarizer's ids are SESSION-positional, so a
+-- row keyed on the pair is safe for the life of one socket. **The claim is not
+-- supported and the evidence points both ways:**
+--
+--   * gx10-2's cross-commit probe put two DIFFERENT voices in two separate
+--     commits of one session, same epoch, and both came back `speaker_1` --
+--     three times, including with the order reversed. The speaker cache does
+--     not survive a commit there, and the service's docs are silent.
+--   * this robot's own rows say the opposite at least once: turns 38389-38391
+--     of 2026-09-13 read `speaker_1` alone, then a split `speaker_2`x6 /
+--     `speaker_1`x2, then `speaker_2` ALONE 3.2 s later -- the numbering
+--     carried straight across two boundaries.
+--   * and of 318 single-voice turns that night, 305 were `speaker_1`, 13 were
+--     `speaker_2` and one `speaker_3`, so a lone voice is not always number 1.
+--
+-- The honest statement is narrower than either reading: **the id cannot be
+-- relied on across an utterance boundary.** A short-gap hypothesis fits both
+-- sets, it is gx10-2's to test, and nothing here is built on it.
+--
+-- THE FIX ASSUMES NEITHER BEHAVIOUR. `<speaker_epoch>:<turn_seq>:<speaker_N>`
+-- is correct if the cache resets at every commit, correct if it never resets,
+-- and correct if it resets sometimes -- because a row keyed on a turn is read
+-- by that turn and by no other turn that will ever exist. Nothing can inherit
+-- a binding. `speaker_bindings` rows stop being a standing map and become
+-- per-turn evidence, which is what they always were in truth.
+--
+-- The FACE is still the durable anchor and that rule is unchanged: a turn's
+-- speaker is the one face in view at that turn, and it is the face's gallery
+-- label that carries a name from one turn to the next. The voice id does one
+-- job -- attributing the parts of a multi-voice utterance to different
+-- speakers WITHIN that utterance, which `adfcd90`'s A-B-A clip licenses (one
+-- commit, ids 1, 2, 1: within a commit the id is a stable identity handle).
+--
+-- ------------------------------------------------------------------------
+-- WHAT THIS FILE DOES TO THE TWO STANDING ROWS
+-- ------------------------------------------------------------------------
+--
+-- The column is `TEXT NOT NULL UNIQUE` with no CHECK, so the triple needs no
+-- schema change. What it needs is the two rows on gx10-1 whose keys are the
+-- old, inheritable shape RETIRED:
+--
+--   id 1  key `speaker_1`           face_id 450ed9  seq_floor 3514  bound_by face
+--   id 2  key `dfa06817:speaker_1`  face_id 450ed9  seq_floor 3632  bound_by face
+--
+-- Both named Ryan. Row 2 was written at 05:15:02Z from his face at confidence
+-- 0.988 and was, from that moment, a **standing map**: the next lone speaker
+-- on socket `dfa06817` would have inherited it and been addressed as Ryan.
+-- Ryan cleared `name` to NULL on both by hand at 05:24:17Z, before this was
+-- built. This file does the same thing to any copy of the store that has not
+-- had that hand edit -- a dev copy, a restored backup, another box.
+--
+-- CLEARED, NOT DELETED, and that is the same choice Ryan made: `face_id`,
+-- `confidence`, `bound_by`, `seq_floor`, `ts` and `updated_at` all stay, so
+-- the rows remain evidence of what the binder did and when. Only `name` goes,
+-- because `name` is the only column that can put somebody else's name in
+-- front of a person -- `RunEngine.label_for` renders it and
+-- `mind.intentions.speaker_is_ryan` reads it. A row with no name resolves to
+-- the bare tag, which is exactly what the contract says the label column holds
+-- when nothing is bound.
+--
+-- THE PREDICATE IS THE KEY SHAPE, NOT THE TWO IDS. `key NOT GLOB
+-- '*:*:*'` retires every row that is not a whole triple, which is the two
+-- above and anything of that shape anybody else's copy holds. It is
+-- deliberately not `id IN (1, 2)`: the rule is "a key that can be inherited
+-- does not carry a name", and a file that names two ids is a file that is only
+-- correct on one machine. On a fresh database it matches nothing.
+--
+-- Nothing writes the old shapes any more: `brain/turn/binder.py:binding_key`
+-- is the one place a key is built, it now refuses a key without a `turn_seq`,
+-- and it refuses a two-field key handed back to it. The six sites Part C
+-- touched all moved together in the same change.
+--
+-- SAFE TO RE-RUN AND SAFE ON A FRESH DATABASE: it is one UPDATE with a
+-- predicate, no DDL, no rebuild. `schema.sql` is the head of the schema and
+-- 0001 includes it, so a fresh database is created with the current
+-- `speaker_bindings` and then runs this file over an empty table.
+--
+-- The migrator runs each file with `executescript` on an autocommit
+-- connection, so the BEGIN/COMMIT below is the transaction.
+
+BEGIN;
+
+-- Retire every binding whose key is not `<epoch>:<turn_seq>:<tag>`. GLOB is
+-- case-sensitive and `*` spans anything, so `*:*:*` is "at least two
+-- separators" -- the two-field Part C keys and the bare Part B tags both fail
+-- it, and every key a live writer can now produce passes it.
+UPDATE speaker_bindings
+   SET name = NULL
+ WHERE name IS NOT NULL
+   AND key NOT GLOB '*:*:*';
+
+COMMIT;

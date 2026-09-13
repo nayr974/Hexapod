@@ -21,6 +21,17 @@ THE ORDER THAT MATTERS. A binding written *during* a turn claims that turn --
 that is `bind_speaker_to_face`, which runs in `_drive` before the turn row is
 persisted, precisely so the name reaches the `user_message` frame. A binding
 written *after* a turn does not reach back for it, which is this file.
+
+WHAT PART C.2 DID TO THIS FILE, SAID PLAINLY. The key became
+`<speaker_epoch>:<turn_seq>:<speaker_N>`, so a binding is reachable by exactly
+one turn and `seq_floor` is that turn's own sequence. **The floor comparison is
+therefore a tautology on every row a live writer produces**, and the tests below
+say so rather than pretending otherwise. It is kept, and worth keeping, for
+three reasons: it is the rule as s8 writes it; it still refuses a row that
+arrives with no floor at all, which is the fail-closed half; and it is the one
+check that would catch a writer whose key and floor disagreed. What now does
+the work the floor used to do is the KEY -- a later turn cannot read an earlier
+turn's binding because it cannot build its key.
 """
 
 from __future__ import annotations
@@ -111,19 +122,22 @@ def test_a_binding_cannot_claim_a_turn_earlier_than_its_own_floor(store):
     """
     a_turn(store, 3548, text="What do you mean?")
     engine = engine_for(store)
+    # Part C.2: the vote is about the newest turn carrying this tag, so it is
+    # 3548's binding and it is written with 3548 in the key.
     assert engine.bind_speaker(SESSION, "speaker_1", "Ryan", speaker_epoch=EPOCH)
     a_turn(store, 3549, text="I'll water the plants tonight")
 
     earlier, later = turn_rows(store)
     assert earlier["turn_seq"] == 3548 and later["turn_seq"] == 3549
-    assert mind_intentions.speaker_is_ryan(store, earlier) is False, (
-        "the binding was written after this turn: it does not reach back for it")
-    assert mind_intentions.speaker_is_ryan(store, later) is True, (
-        "and it speaks for every turn from its floor onward")
+    assert mind_intentions.speaker_is_ryan(store, earlier) is True, (
+        "the vote is about the turn he had just spoken, and that turn is his")
+    assert mind_intentions.speaker_is_ryan(store, later) is False, (
+        "and it does NOT reach forward either: 3549 has its own key, and "
+        "whoever the diarizer numbers 1 on it gets no name from this row")
 
-    row = store.get("speaker_bindings", f"{EPOCH}:speaker_1")
-    assert row["seq_floor"] is not None, (
-        "a binding with no floor is the inert guard task 34 Part C found")
+    row = store.get("speaker_bindings", f"{EPOCH}:3548:speaker_1")
+    assert row["seq_floor"] == 3548, (
+        "the floor is the turn in the key: one number, not two")
 
 
 def test_the_floor_admits_the_turn_the_binding_was_made_on(store, tmp_path):
@@ -140,14 +154,20 @@ def test_the_floor_admits_the_turn_the_binding_was_made_on(store, tmp_path):
                 speaker="speaker_1", speaker_epoch=EPOCH, via="voice")
     decision = engine.bind_speaker_to_face(turn)
     assert decision is not None and decision.bound
-    floor = store.get("speaker_bindings", f"{EPOCH}:speaker_1")["seq_floor"]
+    key, = [r["key"] for r in store.query("speaker_bindings")]
+    floor = store.get("speaker_bindings", key)["seq_floor"]
     assert floor is not None
 
-    # The turn is persisted after the bind, exactly as `_drive` does it.
+    # The turn is persisted after the bind, exactly as `_drive` does it. Part
+    # C.2: `_drive` mints the sequence first and `_persist_user_turn` reuses
+    # it, so a run that already carries one keeps it -- and a run that does
+    # not takes the same number the binder peeked.
     seq, _ = engine._persist_user_turn(
         type("R", (), {"session_id": SESSION, "turn": turn, "run_id": "r000000000001",
                        "user_seq": 0})())
-    assert floor <= seq, "the turn being spoken is the binding's own"
+    assert floor == seq, "the turn being spoken is the binding's own"
+    assert binder_mod.turn_seq_of_key(key) == seq, (
+        "and it is the turn in the key, so nothing else can read this row")
     assert mind_intentions.speaker_is_ryan(
         store, {"speaker": "speaker_1", "speaker_epoch": EPOCH, "turn_seq": seq}) is True
     assert mind_intentions.speaker_is_ryan(
@@ -164,13 +184,14 @@ def test_no_writer_of_a_binding_leaves_the_floor_null(store, tmp_path):
     console's is in `tests/contract/test_console_api.py`, where its rig lives.
     """
     engine = engine_for(store)
-    engine.bind_speaker(SESSION, "speaker_1", "Ryan", speaker_epoch=EPOCH)
-    assert store.get("speaker_bindings", f"{EPOCH}:speaker_1")["seq_floor"] is not None
+    engine.bind_speaker(SESSION, "speaker_1", "Ryan", speaker_epoch=EPOCH,
+                        turn_seq=4)
+    assert store.get("speaker_bindings", f"{EPOCH}:4:speaker_1")["seq_floor"] == 4
 
     unnamed = engine_for(store, feed=faces(tmp_path))          # no label: pid only
     unnamed.bind_speaker_to_face(Turn(text="hm", session_id=SESSION, speaker="speaker_7",
-                                      speaker_epoch=EPOCH, via="voice"))
-    row = store.get("speaker_bindings", f"{EPOCH}:speaker_7")
+                                      speaker_epoch=EPOCH, via="voice"), turn_seq=5)
+    row = store.get("speaker_bindings", f"{EPOCH}:5:speaker_7")
     assert row["name"] is None and row["face_id"] == "450ed9", (
         "the unnamed branch writes the pid and leaves the name alone")
     assert row["seq_floor"] is not None, (
@@ -190,11 +211,11 @@ def test_a_binding_with_no_floor_does_not_verify(store):
     every row written by this brain carries one, and a row that does not is
     either older than migration 0013 -- which backfills them -- or a fixture.
     """
-    store.set("speaker_bindings", f"{EPOCH}:speaker_1",
+    store.set("speaker_bindings", f"{EPOCH}:9:speaker_1",
               {"name": "ryan", "confidence": 0.9, "bound_by": "robot"}, writer="t")
     turn = {"speaker": "speaker_1", "speaker_epoch": EPOCH, "turn_seq": 9}
     assert mind_intentions.speaker_is_ryan(store, turn) is False
-    store.set("speaker_bindings", f"{EPOCH}:speaker_1", {"seq_floor": 9}, writer="t")
+    store.set("speaker_bindings", f"{EPOCH}:9:speaker_1", {"seq_floor": 9}, writer="t")
     assert mind_intentions.speaker_is_ryan(store, turn) is True
     assert mind_intentions.speaker_is_ryan(store, {"speaker": "ryan"}) is True, (
         "the direct half never touched the table and is unchanged")
@@ -263,8 +284,14 @@ def test_migration_0013_gives_an_existing_row_the_floor_it_had_when_it_was_writt
         "for is 3514 -- and the one no-epoch turn that can still read it, seq "
         "3548, is after that and is his")
 
+    # AND WHAT PART C.2 THEN DID TO THAT SAME ROW, on the next line of the
+    # same story. The gate no longer falls back to a bare tag, so this row is
+    # unreachable by any turn at all -- and migration 0014 clears its `name`
+    # for the same reason Ryan cleared it by hand: a key short of the turn is
+    # a standing map. 0013's backfill is still the right number, and it is
+    # still the one the row carries; it is simply no longer read.
     with Store.open(path) as store:
         assert mind_intentions.speaker_is_ryan(
-            store, {"speaker": "speaker_1", "turn_seq": 3548}) is True
+            store, {"speaker": "speaker_1", "turn_seq": 3548}) is False
         assert mind_intentions.speaker_is_ryan(
             store, {"speaker": "speaker_1", "turn_seq": 3513}) is False

@@ -131,10 +131,16 @@ async def bench(tmp_path):
         store.close()
 
 
-#: Task 34 Part C: `speaker_bindings` is keyed `<speaker_epoch>:<speaker_N>`,
-#: so a turn that carries a tag carries the epoch that gives it meaning --
-#: which every live voice turn has since diarization went on at 23:00:51Z.
+#: Task 34 Part C.2: `speaker_bindings` is keyed
+#: `<speaker_epoch>:<turn_seq>:<speaker_N>`, so a turn that carries a tag
+#: carries the epoch AND the sequence that give it meaning -- an epoch on
+#: every live voice turn since diarization went on at 23:00:51Z, and a
+#: sequence on every turn there has ever been.
 EPOCH = "f3484d44"
+#: The sequence `_drive` would have minted for these runs.
+SEQ = 7
+#: The key the binder would have written for such a turn.
+BINDING = f"{EPOCH}:{SEQ}:speaker_0"
 
 
 def make_run(*, text: str, session_id: str = SESSION, speaker: str | None = None,
@@ -142,8 +148,12 @@ def make_run(*, text: str, session_id: str = SESSION, speaker: str | None = None
              speaker_epoch: str | None = EPOCH) -> Run:
     turn = Turn(text=text, session_id=session_id, speaker=speaker, via=via,
                 speaker_epoch=speaker_epoch if speaker else None)
-    return Run(run_id=run_id, session_id=session_id, turn=turn, generation=0,
-               started_at=time.time(), state=RunState.PENDING)
+    run = Run(run_id=run_id, session_id=session_id, turn=turn, generation=0,
+              started_at=time.time(), state=RunState.PENDING)
+    # `_drive` mints this before the binder runs and `_persist_user_turn`
+    # reuses it; route 2 reads it back to build the same key the binder wrote.
+    run.user_seq = SEQ
+    return run
 
 
 def provisional_of(store) -> dict:
@@ -249,7 +259,7 @@ async def test_nobody_in_view_means_no_extraction(bench):
 async def test_a_binding_that_names_another_face_vetoes(bench):
     """Condition 4: when a speaker binding DOES exist it must match."""
     engine, store, _feed, gateway, _registry = bench
-    store.set("speaker_bindings", f"{EPOCH}:speaker_0",
+    store.set("speaker_bindings", BINDING,
               {"face_id": "someone_else", "confidence": 0.9, "bound_by": "face"},
               writer="test")
     presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
@@ -264,7 +274,7 @@ async def test_a_binding_that_names_another_face_vetoes(bench):
 @asyncio
 async def test_a_binding_that_matches_does_not_veto(bench):
     engine, store, _feed, gateway, _registry = bench
-    store.set("speaker_bindings", f"{EPOCH}:speaker_0",
+    store.set("speaker_bindings", BINDING,
               {"face_id": PID, "confidence": 0.9, "bound_by": "face"}, writer="test")
     presence.mark_pending(store, session_id=SESSION, pid=PID, now=time.time())
     gateway.payloads = [{"name": "Ryan", "refused": False}]

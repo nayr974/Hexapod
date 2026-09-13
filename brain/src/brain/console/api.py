@@ -1029,21 +1029,23 @@ def build_router(api: ConsoleAPI) -> APIRouter:
 
     @router.post("/speakers/{speaker_id}/relabel", summary="rename a speaker and tell the robot")
     async def speaker_relabel(speaker_id: str, request: Request) -> dict[str, Any]:
-        """Task 34 Part C: the row is keyed `<speaker_epoch>:<speaker_N>`.
+        """Task 34 Part C.2: the row is keyed `<speaker_epoch>:<turn_seq>:<speaker_N>`.
 
-        The path segment may be either half of that. A whole key --
-        `f3484d44:speaker_1`, which is what the console renders from a turn
-        row -- is used verbatim. A bare tag needs an epoch, taken from
-        `{"epoch": ...}` in the body if it is there and otherwise from the
-        newest turn of this session carrying that tag, which is the same
-        resolution `RunEngine.bind_speaker` does for `chat.bind`.
+        The path segment may be the whole key --
+        `f3484d44:3633:speaker_1`, which is what the console renders from a
+        turn row -- and it is then used verbatim. A bare tag needs an epoch
+        AND a turn, taken from `{"epoch": ..., "turn_seq": ...}` in the body
+        if they are there and otherwise from the newest turn of this session
+        carrying that tag, which is the same resolution
+        `RunEngine.bind_speaker` does for `chat.bind`.
 
-        A bare tag with no epoch anywhere is **422 and no write**. It is the
-        one refusal worth making loudly: the diarizer's ids are positional and
-        renumber on every STT rotation (48 a day here), so a row keyed on the
-        tag alone relabels whoever speaks first on the next socket. A console
-        that used to be able to write such a row now gets a message telling it
-        which epoch to name.
+        A bare tag that cannot be resolved to both is **422 and no write**,
+        and so is a half key (`<epoch>:<speaker_N>`, the shape before C.2). It
+        is the one refusal worth making loudly: a row keyed short of the turn
+        is a **standing map**, and the next lone speaker inherits it. That is
+        not hypothetical here -- `dfa06817:speaker_1 -> Ryan` was exactly such
+        a row and was cleared by hand before it could greet a stranger by his
+        name.
         """
         api.authorize(request)
         body = await _json_body(request)
@@ -1066,7 +1068,11 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         from ..turn import binder as _binder
 
         epoch = str(body.get("epoch") or body.get("speaker_epoch") or "").strip()
-        if not epoch and _binder.SPEAKER_KEY_SEP not in speaker_id:
+        bound_seq: Any = body.get("turn_seq")
+        if _binder.SPEAKER_KEY_SEP not in speaker_id and (not epoch or bound_seq is None):
+            # One query for both halves, so they can never come from two
+            # different turns. The relabel is about the utterance the console
+            # is looking at, which is the newest one carrying this tag.
             with contextlib.suppress(Exception):
                 seen = api.store.query(
                     "turns",
@@ -1074,19 +1080,30 @@ def build_router(api: ConsoleAPI) -> APIRouter:
                     order="turn_seq desc",
                     limit=1,
                 )
-                epoch = str((seen[0].get("speaker_epoch") if seen else "") or "").strip()
-        key = _binder.binding_key(speaker_id, epoch)
+                row = seen[0] if seen else {}
+                epoch = epoch or str(row.get("speaker_epoch") or "").strip()
+                if bound_seq is None:
+                    bound_seq = row.get("turn_seq")
+        key = _binder.binding_key(speaker_id, epoch, bound_seq)
         if key is None:
             raise ConsoleError(
                 422,
-                "a diarizer tag is only half a binding key: the ids are positional "
-                "and renumber on every STT rotation, so the row is keyed "
-                "'<speaker_epoch>:<speaker_N>'. Send the whole key in the path, or "
-                'an {"epoch": "..."} in the body. No turn of this session carries '
-                f"the tag {speaker_id!r}.",
+                "a diarizer tag is not a binding key, and neither is a tag plus an "
+                "epoch: a key short of the turn is a standing map that the next "
+                "lone speaker inherits. The row is keyed "
+                "'<speaker_epoch>:<turn_seq>:<speaker_N>'. Send the whole key in "
+                'the path, or an {"epoch": "...", "turn_seq": N} in the body. No '
+                f"turn of this session carries the tag {speaker_id!r}.",
                 {"speaker": speaker_id, "session": session},
             )
         tag = _binder.speaker_of_key(key)
+        # Part C.2: the floor is the turn in the key, and the SAME integer
+        # goes into the row and into the frame below. The console used to
+        # derive it as the session's newest turn; that is the same number when
+        # the relabel is about the newest turn and the honest one when it is
+        # not -- a row that speaks for turn N must not claim to speak from
+        # turn N+5.
+        seq_floor = int(_binder.turn_seq_of_key(key) or seq_floor)
         api.store.set(
             "speaker_bindings",
             key,
@@ -1099,7 +1116,7 @@ def build_router(api: ConsoleAPI) -> APIRouter:
             # the query cannot fail its way to a silent zero, because a store
             # that refuses the read above refuses this write too.
             {"name": label, "confidence": confidence, "bound_by": "console",
-             "seq_floor": int(seq_floor)},
+             "seq_floor": seq_floor},
             writer=WRITER,
         )
         from ..body import frames
@@ -1117,7 +1134,8 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         return {
             "speaker": tag,
             "key": key,
-            "speaker_epoch": key.split(_binder.SPEAKER_KEY_SEP, 1)[0],
+            "speaker_epoch": _binder.epoch_of_key(key),
+            "turn_seq": _binder.turn_seq_of_key(key),
             "name": label,
             "confidence": confidence,
             "seq_floor": seq_floor,

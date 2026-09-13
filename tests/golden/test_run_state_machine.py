@@ -186,21 +186,29 @@ async def test_accept_binding_vote_persists_and_junk_votes_are_ignored(store, cl
     itself, because nothing joins bindings onto `turns` yet (see
     `test_store_session.py`).
     """
-    # Task 34 Part C: the row is keyed `<speaker_epoch>:<speaker_N>`, because
-    # the diarizer's ids are positional and renumber on every STT rotation. A
-    # vote with no epoch and no turn to take one from is a FOURTH kind of junk
-    # vote and is ignored the same way.
+    # Task 34 Part C.2: the row is keyed `<speaker_epoch>:<turn_seq>:<speaker_N>`,
+    # because the diarizer's id cannot be relied on across an utterance
+    # boundary. A vote with no epoch and no turn to take one from is a FOURTH
+    # kind of junk vote and is ignored the same way, and so is a vote whose
+    # utterance this store has never seen.
     epoch = "f3484d44"
     engine, _sink, _ = make_engine(store, clock, [[]])
+    store.append("turns",
+                 {"session_id": "reachy", "turn_seq": 1, "role": "user",
+                  "text": "hello", "speaker": "speaker_0",
+                  "speaker_epoch": epoch, "source": "voice"}, writer="test")
     engine.bind_speaker("reachy", "speaker_0", "Ryan", confidence=0.8,
                         speaker_epoch=epoch)
-    assert store.get("speaker_bindings", f"{epoch}:speaker_0")["name"] == "Ryan"
+    assert store.get("speaker_bindings", f"{epoch}:1:speaker_0")["name"] == "Ryan"
 
     engine.bind_speaker("reachy", "", "Ryan", speaker_epoch=epoch)  # no speaker
     engine.bind_speaker("reachy", "speaker_0", "", speaker_epoch=epoch)  # no label
-    engine.bind_speaker("reachy", "speaker_0", "Sam")  # no epoch anywhere
-    assert store.get("speaker_bindings", f"{epoch}:speaker_0")["name"] == "Ryan"
+    engine.bind_speaker("reachy", "speaker_9", "Sam")  # no epoch, no turn
+    assert store.get("speaker_bindings", f"{epoch}:1:speaker_0")["name"] == "Ryan"
     assert store.get("speaker_bindings", "speaker_0") is None
+    assert store.get("speaker_bindings", f"{epoch}:speaker_0") is None
+    assert [r["key"] for r in store.query("speaker_bindings")] == [
+        f"{epoch}:1:speaker_0"], "one vote, one row, and the junk wrote nothing"
 
 
 async def test_voice_tool_use_streams_preamble_then_followup(store, clock):

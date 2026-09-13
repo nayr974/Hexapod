@@ -46,6 +46,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import logging
+import re as _re
 from collections.abc import Mapping, Sequence
 from datetime import date as _date
 from typing import Any
@@ -290,25 +291,51 @@ def _age_days(created_at: Any, day: str, created_ts: Any, horizon: float) -> flo
 #: equal to `mind_loop/presence`'s.
 SPEAKER_KEY_SEP = ":"
 
+#: `<speaker_epoch>:<turn_seq>:<speaker_N>`, pinned equal to the brain's.
+SPEAKER_KEY_RE = _re.compile(r"^(?P<epoch>[^:]+):(?P<seq>[0-9]+):(?P<tag>[^:]+)$")
 
-def binding_key(speaker: Any, speaker_epoch: Any) -> str | None:
-    """`speaker_bindings.key`: `"<speaker_epoch>:<speaker_N>"`, or None.
 
-    The diarizer's ids are positional and session-local -- `speaker_1` is "the
-    first voice on this socket" and this box rotates its STT socket every 30
-    minutes -- so the epoch is half the key. See `brain/turn/binder.py` for
-    the whole argument. None means "there is no key here", and this gate then
+def _turn_seq(raw: Any) -> int | None:
+    """`turns.turn_seq` as the key spells it, or None. The brain's twin."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        value = raw
+    elif isinstance(raw, float):
+        if not raw.is_integer():
+            return None
+        value = int(raw)
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if not text.isdigit():
+            return None
+        value = int(text)
+    else:
+        return None
+    return value if value >= 0 else None
+
+
+def binding_key(speaker: Any, speaker_epoch: Any, turn_seq: Any) -> str | None:
+    """`speaker_bindings.key`: `"<speaker_epoch>:<turn_seq>:<speaker_N>"`, or None.
+
+    The diarizer's ids **cannot be relied on across an utterance boundary** --
+    the evidence points both ways and neither reading is established -- so the
+    key names the turn and assumes neither. See `brain/turn/binder.py` for the
+    whole argument. None means "there is no key here", and this gate then
     answers False, which is the fail-closed it already promises.
     """
     tag = str(speaker or "").strip()
     if not tag:
         return None
     if SPEAKER_KEY_SEP in tag:
-        return tag
+        return tag if SPEAKER_KEY_RE.match(tag) else None
     epoch = str(speaker_epoch or "").strip()
-    if not epoch:
+    if not epoch or SPEAKER_KEY_SEP in epoch:
         return None
-    return f"{epoch}{SPEAKER_KEY_SEP}{tag}"
+    seq = _turn_seq(turn_seq)
+    if seq is None:
+        return None
+    return f"{epoch}{SPEAKER_KEY_SEP}{seq}{SPEAKER_KEY_SEP}{tag}"
 
 
 def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
@@ -326,20 +353,30 @@ def speaker_is_ryan(store: StoreLike, turn: Mapping[str, Any]) -> bool:
     sets it (`RunEngine.bind_speaker`, the face binder's unnamed branch, the
     console's relabel route), and a row that still has none does not verify.
 
-    **Task 34 Part C: the indirect half reads the pair.** The turn row carries
-    `speaker_epoch` beside `speaker` (migration 0002, written since D.2), and
-    the two together are the binding's key. A turn with a tag and no epoch --
-    every voice turn before 2026-09-12 23:00Z -- keys on the bare tag, which
-    is the shape the rows written before this change have; nothing writes that
-    shape any more, so the fallback can only ever find a legacy row and can
-    never collide with a new one.
+    **Task 34 Part C.2: the indirect half reads the triple.** The turn row
+    carries `speaker_epoch` and `turn_seq` beside `speaker`, and the three
+    together are the binding's key. **The bare-tag fallback is gone**: it was
+    the one read left in this tree that could reach an inheritable key, and an
+    inheritable key is how a stranger's sentence gets quoted back to Ryan as
+    his own. The two rows on this robot that had such keys have had their
+    names cleared (migration 0014), so removing the fallback changes no answer
+    it could give today and closes the shape for good.
+
+    With the turn in the key the floor test below is a tautology on every row
+    a live writer produces -- `seq_floor` IS the turn in the key -- and it is
+    kept rather than dropped, because it is the rule as `mind-faculties.md` s8
+    writes it, it still refuses a row that arrives with no floor at all, and a
+    fixture or a future writer that disagrees with itself should not be
+    believed.
     """
     speaker = str(turn.get("speaker") or "").strip()
     if not speaker:
         return False
     if slug(speaker) == MINT_PERSON:
         return True
-    key = binding_key(speaker, turn.get("speaker_epoch")) or speaker
+    key = binding_key(speaker, turn.get("speaker_epoch"), turn.get("turn_seq"))
+    if key is None:
+        return False
     try:
         row = store.get("speaker_bindings", key)
     except Exception:  # noqa: BLE001 - "DB error → not verified"
@@ -601,6 +638,7 @@ def register_faculties() -> None:
 
 
 __all__ = [
+    "SPEAKER_KEY_RE",
     "SPEAKER_KEY_SEP",
     "binding_key",
     "DEFAULT_REFRACTORY_S",

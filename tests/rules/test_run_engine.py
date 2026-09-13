@@ -963,28 +963,34 @@ async def test_overheard_is_stored_with_no_run_and_no_frame(store, clock):
 
 async def test_bind_persists_and_broadcasts_speaker_relabel(store, clock):
     """Contract 3.4 and 4.10."""
-    # Task 34 Part C: the store's key is the pair `<speaker_epoch>:<speaker_N>`
-    # and the FRAME is unchanged -- contract 4.10 carries "the raw tag that was
-    # bound", so the Pi's parser sees exactly what it always saw.
+    # Task 34 Part C.2: the store's key is the triple
+    # `<speaker_epoch>:<turn_seq>:<speaker_N>` and the FRAME is unchanged --
+    # contract 4.10 carries "the raw tag that was bound", so the Pi's parser
+    # sees exactly what it always saw. `seq_floor` is the turn in the key.
     epoch = "f3484d44"
     engine, sink = make_engine(store, ScriptedGateway([]), clock)
     engine.bind_speaker("reachy", "speaker_0", "ryan", confidence=0.9,
-                        speaker_epoch=epoch)
-    assert store.get("speaker_bindings", f"{epoch}:speaker_0")["name"] == "ryan"
+                        speaker_epoch=epoch, turn_seq=1)
+    assert store.get("speaker_bindings", f"{epoch}:1:speaker_0")["name"] == "ryan"
     assert sink.of("speaker_relabel") == [
         {"type": "speaker_relabel", "speaker": "speaker_0", "label": "ryan", "seq_floor": 1}
     ]
-    assert engine.label_for("speaker_0", epoch) == "ryan"
-    assert engine.label_for("speaker_0", "a1b2c3d4") == "speaker_0", (
+    assert engine.label_for("speaker_0", epoch, 1) == "ryan"
+    assert engine.label_for("speaker_0", epoch, 2) == "speaker_0", (
+        "the next utterance builds its own key and inherits nothing")
+    assert engine.label_for("speaker_0", "a1b2c3d4", 1) == "speaker_0", (
         "the next socket renumbers everyone: this tag is not ryan there")
-    assert engine.label_for("speaker_9", epoch) == "speaker_9"
+    assert engine.label_for("speaker_9", epoch, 1) == "speaker_9"
     assert engine.label_for(None) is None
 
 
 async def test_a_bound_label_reaches_the_user_message_frame(store, clock):
     epoch = "f3484d44"
     engine, sink = make_engine(store, ScriptedGateway(text("hi")), clock)
-    engine.bind_speaker("reachy", "speaker_0", "ryan", speaker_epoch=epoch)
+    # Part C.2: the vote names the turn it is about, which is the one about to
+    # arrive -- turn 1 of an empty session.
+    engine.bind_speaker("reachy", "speaker_0", "ryan", speaker_epoch=epoch,
+                        turn_seq=1)
     await engine.submit(Turn(text="hello", speaker="speaker_0", speaker_epoch=epoch))
     await settle(engine)
     assert sink.of("user_message")[0]["label"] == "ryan"

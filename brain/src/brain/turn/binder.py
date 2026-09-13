@@ -11,8 +11,12 @@ are the same human.
 WHAT IT BINDS, AND TO WHICH COLUMN
 --------------------------------------------------------------------------
 
-`speaker_bindings` (`brain/store/schema.sql`) is keyed by the speaker id and
-carries `name`, `face_id`, `confidence`, `bound_by`. Before this slice
+`speaker_bindings` (`brain/store/schema.sql`) is keyed by
+`<speaker_epoch>:<turn_seq>:<speaker_N>` (see `binding_key`) and carries
+`name`, `face_id`, `confidence`, `bound_by`, `seq_floor`. **A row is evidence
+about one turn, not a standing map**: the turn is in the key, so no later turn
+can read an earlier turn's binding, and the thing that actually carries a name
+forward is the face. Before this slice
 **`face_id` was written by nobody** -- the column has existed since the schema
 was laid down and both writers (`chat.bind` from the Pi's ASD binder, and the
 console) only ever wrote `name`. It is the pid's column and this is its writer.
@@ -82,6 +86,7 @@ from __future__ import annotations
 import dataclasses
 import logging
 import pathlib
+import re
 import time
 from collections.abc import Mapping
 from typing import Any
@@ -108,57 +113,122 @@ CROWD = "crowd"
 UNREADABLE = "unreadable"
 OFF = "off"
 
-#: The separator in `speaker_bindings.key`. Task 34 Part C, applying D.2's
-#: decided-and-not-applied composite key.
+#: The separator in `speaker_bindings.key`. Task 34 Part C built the pair;
+#: Part C.2 narrowed it to the triple below.
 SPEAKER_KEY_SEP = ":"
 
+#: `<speaker_epoch>:<turn_seq>:<speaker_N>`. Pinned as a pattern because the
+#: key is the only thing standing between a stranger and somebody else's name,
+#: and a key that is one field short must be refused rather than parsed.
+SPEAKER_KEY_RE = re.compile(r"^(?P<epoch>[^:]+):(?P<seq>[0-9]+):(?P<tag>[^:]+)$")
 
-def binding_key(speaker: Any, speaker_epoch: Any) -> str | None:
-    """`speaker_bindings.key`: `"<speaker_epoch>:<speaker_N>"`, or None.
+
+def binding_key(speaker: Any, speaker_epoch: Any, turn_seq: Any) -> str | None:
+    """`speaker_bindings.key`: `"<speaker_epoch>:<turn_seq>:<speaker_N>"`, or None.
 
     --------------------------------------------------------------------
-    WHY THE KEY IS A PAIR, AND WHY A BARE TAG IS NOT A KEY AT ALL
+    WHY THE KEY CARRIES THE TURN, AND WHY THAT ASSUMES NOTHING
     --------------------------------------------------------------------
 
-    **The diarizer's ids are positional and session-local.** Results 34 D.1c
-    measured it: `speaker_1` means "the first voice to speak on this socket",
-    and this box replaces its STT socket every 30 minutes
-    (`BRAIN_VOICE_STT_MAX_SESSION_S=1800`), which renumbers everyone about 48
-    times a day. Ryan's own turns say the same thing from the other side:
-    02:43:50, 02:45:29 and 02:52:22 all carry `speaker_1`, with epochs
-    `13046f51`, `d28f4e14` and `f3484d44` -- **one person, three sockets,
-    three different meanings of `speaker_1`**. A binding keyed on the bare tag
-    collapses those three into one row, so the name bound at 02:43 is read
-    against whoever happens to speak first at 02:52. On this robot that means
-    it calls a stranger Ryan, or asks Ryan his name again.
+    Part C keyed the row on `<epoch>:<speaker_N>` on the strength of a claim
+    that the diarizer's ids are **session**-positional -- `speaker_1` is "the
+    first voice on this socket" -- so a row keyed on the pair was safe for the
+    life of one socket. **That claim is not supported by the evidence, in
+    either direction, and the honest statement is narrower: the id cannot be
+    relied on across an utterance boundary.**
 
-    `speaker_bindings.key` is `TEXT NOT NULL UNIQUE` with **no CHECK**
-    (`brain/store/schema.sql`), so the pair fits with no migration. D.2 fixed
-    this shape and deliberately did not apply it, because the key is produced
-    and consumed in six places and a half-applied change silently resolves
-    nothing. This function is the one place it is produced, so the six sites
-    agree by construction.
+    Both directions are on the record and they disagree:
 
-    **A bare tag with no epoch returns None, and None means "do not write and
-    do not read".** Fail-closed is the whole point: writing `speaker_1` as a
-    key would be exactly the silent collision above, and a row that cannot be
-    keyed correctly is better not written. The one caller that legitimately
-    has no epoch -- `chat.bind` from the Pi, whose frame carries no
-    `speaker_epoch` field -- resolves one from the brain's own `turns` rows
-    before it gets here (`RunEngine.bind_speaker`).
+    * gx10-2's cross-commit probe put **two different voices in two separate
+      commits of one session, same epoch, and both came back `speaker_1`** --
+      three times, including with the order reversed. The speaker cache does
+      not survive a commit there, and the service's docs say nothing about it.
+    * this robot's own rows say the opposite at least once. Turns 38389-38391
+      of 2026-09-13: `speaker_1` alone, then a split `speaker_2`x6 /
+      `speaker_1`x2, then **`speaker_2` alone 3.2 s later** -- the numbering
+      carried straight across two commit boundaries.
+    * and a lone voice is not always number 1: of 318 single-voice turns that
+      night, **305 were `speaker_1`, 13 `speaker_2`, one `speaker_3`**.
 
-    A `speaker` that already carries the separator is passed through: the
-    console hands whole keys back, and a key must survive a round trip.
+    A short-gap hypothesis fits both sets and is gx10-2's to test. It is not a
+    fact and nothing here is built on it. **The per-turn key assumes NEITHER
+    behaviour**: it is correct if the cache resets at every commit, correct if
+    it never resets, and correct if it resets sometimes -- because a row keyed
+    on a turn is read by that turn and by no other turn that will ever exist.
+
+    What that buys, concretely. `dfa06817:speaker_1 -> Ryan` was a **standing
+    map**: written when Ryan was the one face in view, then inherited by the
+    next lone speaker on that socket, who would have been addressed as Ryan.
+    With the turn in the key nothing can inherit a binding, because no later
+    turn carries an earlier turn's `turn_seq`. **`speaker_bindings` rows stop
+    being a standing map and become per-turn evidence**, which is what they
+    always were in truth.
+
+    **The face is the durable anchor and that rule is unchanged.** A turn's
+    speaker is the one face in view at that turn (`decide`, below), and it is
+    the face -- through the tracker's gallery label -- that carries a name from
+    one turn to the next. The voice id does exactly one job: attributing the
+    parts of a multi-voice utterance to different speakers **within** that
+    utterance, which `adfcd90`'s A-B-A clip licenses (one commit, ids `1, 2,
+    1` -- within a commit the id is a stable identity handle, not a switch
+    counter). With two faces in view a single-voice turn still binds nobody,
+    until the Pi sends a direction of arrival.
+
+    --------------------------------------------------------------------
+    FAIL CLOSED, THREE WAYS
+    --------------------------------------------------------------------
+
+    None means "do not write and do not read", and there are three ways to
+    get it: **no tag**, **no epoch**, and **no `turn_seq`**. The third is new
+    and is the point of the change -- a key without a turn is an inheritable
+    key, and no site may build one. A caller that cannot supply a turn gets
+    None and writes nothing, which is how `chat.bind` behaves when the brain's
+    own `turns` rows cannot say which turn a vote was about.
+
+    A `speaker` that already carries the separator is passed through **only
+    when it is a whole key** -- three fields, the middle one digits. The
+    console hands whole keys back and a key must survive a round trip; a
+    two-field Part C key handed back is exactly the standing map this change
+    removes, so it is refused rather than reused.
     """
     tag = str(speaker or "").strip()
     if not tag:
         return None
     if SPEAKER_KEY_SEP in tag:
-        return tag
+        # A whole key round-tripping, or nothing.
+        return tag if SPEAKER_KEY_RE.match(tag) else None
     epoch = str(speaker_epoch or "").strip()
-    if not epoch:
+    if not epoch or SPEAKER_KEY_SEP in epoch:
         return None
-    return f"{epoch}{SPEAKER_KEY_SEP}{tag}"
+    seq = _turn_seq(turn_seq)
+    if seq is None:
+        return None
+    return f"{epoch}{SPEAKER_KEY_SEP}{seq}{SPEAKER_KEY_SEP}{tag}"
+
+
+def _turn_seq(raw: Any) -> int | None:
+    """`turns.turn_seq` as the key spells it, or None.
+
+    A bool is not a sequence (`True` is 1 in Python and would key a binding to
+    turn 1), a float that is not whole is not a sequence, and a negative one
+    names no turn. Everything refused here ends as a key that is not built.
+    """
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        value = raw
+    elif isinstance(raw, float):
+        if not raw.is_integer():
+            return None
+        value = int(raw)
+    elif isinstance(raw, str):
+        text = raw.strip()
+        if not text.isdigit():
+            return None
+        value = int(text)
+    else:
+        return None
+    return value if value >= 0 else None
 
 
 def speaker_of_key(key: Any) -> str:
@@ -166,11 +236,24 @@ def speaker_of_key(key: Any) -> str:
 
     `speaker_relabel` carries "the raw tag that was bound"
     (`docs/contracts/body-protocol-v1.md` 4.10) and `user_message.speaker`
-    carries the raw tag too, so the epoch stays out of every frame: the client
-    sees `speaker_1`, the store sees `f3484d44:speaker_1`.
+    carries the raw tag too, so neither the epoch nor the turn reaches a
+    frame: the client sees `speaker_1`, the store sees
+    `f3484d44:3633:speaker_1`.
     """
     text = str(key or "").strip()
     return text.rsplit(SPEAKER_KEY_SEP, 1)[-1] if SPEAKER_KEY_SEP in text else text
+
+
+def epoch_of_key(key: Any) -> str:
+    """The epoch half of a whole key, or "". The console reports it."""
+    match = SPEAKER_KEY_RE.match(str(key or "").strip())
+    return match.group("epoch") if match else ""
+
+
+def turn_seq_of_key(key: Any) -> int | None:
+    """The turn half of a whole key, or None. The one row-per-turn proof."""
+    match = SPEAKER_KEY_RE.match(str(key or "").strip())
+    return int(match.group("seq")) if match else None
 
 
 #: Said once per session, in the ledger and the log, when the two-person case
@@ -262,9 +345,12 @@ class FaceSpeakerBinder:
 
 
 __all__ = [
+    "SPEAKER_KEY_RE",
     "SPEAKER_KEY_SEP",
     "binding_key",
+    "epoch_of_key",
     "speaker_of_key",
+    "turn_seq_of_key",
     "BOUND",
     "BOUND_BY",
     "CROWD",

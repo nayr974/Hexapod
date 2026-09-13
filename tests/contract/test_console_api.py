@@ -863,18 +863,19 @@ def test_stt_substitutions_replace_the_table_and_are_validated(client, seeded: S
 def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
     client, hub: Hub, seeded: Store
 ) -> None:
-    """Task 34 Part C: the row is keyed on the pair, the frame is not.
+    """Task 34 Part C.2: the row is keyed on the triple, the frame is not.
 
     The path segment takes the whole key, which is what the console renders
-    from a turn row (`turns.speaker` beside `turns.speaker_epoch`). The
-    broadcast frame still carries the bare tag, because contract 4.10 says it
-    does and the Pi parses it.
+    from a turn row (`turns.speaker` beside `turns.speaker_epoch` and
+    `turns.turn_seq`). The broadcast frame still carries the bare tag, because
+    contract 4.10 says it does and the Pi parses it.
     """
     from brain.body import frames as body_frames
 
     hub_client = hub.register("reachy", "robot")
     response = client.post(
-        "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(), json={"name": "Ryan"}
+        "/api/speakers/f3484d44:1:speaker_1/relabel", headers=auth(),
+        json={"name": "Ryan"}
     )
     assert response.status_code == 200
     frame = response.json()["frame"]
@@ -882,30 +883,38 @@ def test_speaker_relabel_updates_the_binding_and_emits_the_frame(
     assert frame["speaker"] == "speaker_1", "the wire carries the raw tag"
     body_frames.validate_out(frame)
     assert list(hub_client.queue)[-1] == frame
-    assert response.json()["key"] == "f3484d44:speaker_1"
-    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["name"] == "Ryan"
-    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["bound_by"] == "console"
+    assert response.json()["key"] == "f3484d44:1:speaker_1"
+    assert response.json()["turn_seq"] == 1
+    assert seeded.get("speaker_bindings", "f3484d44:1:speaker_1")["name"] == "Ryan"
+    assert seeded.get("speaker_bindings", "f3484d44:1:speaker_1")["bound_by"] == "console"
     # Migration 0013: this route is the third writer of a binding, and the
     # floor it broadcasts is now also the floor it stores -- the wire and the
     # store saying the same thing about which turns the binding speaks for.
     # A row written here with no floor would be the inert guard task 34 Part C
     # found, in a new costume (`mind.intentions.speaker_is_ryan`).
-    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["seq_floor"] == (
-        frame["seq_floor"])
-    assert seeded.get("speaker_bindings", "f3484d44:speaker_1")["seq_floor"] is not None
+    # Part C.2: and that number is the TURN IN THE KEY, so the floor and the
+    # key can never name two different turns.
+    assert seeded.get("speaker_bindings", "f3484d44:1:speaker_1")["seq_floor"] == (
+        frame["seq_floor"]) == 1
     assert client.post(
-        "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(), json={}
+        "/api/speakers/f3484d44:1:speaker_1/relabel", headers=auth(), json={}
     ).status_code == 422
+    assert client.post(
+        "/api/speakers/f3484d44:speaker_1/relabel", headers=auth(),
+        json={"name": "Ryan"}
+    ).status_code == 422, (
+        "a PART C key in the path is half a key now: a row keyed short of the "
+        "turn is a standing map the next lone speaker inherits")
 
 
 def test_speaker_relabel_refuses_a_bare_tag_it_cannot_place(
     client, seeded: Store
 ) -> None:
-    """Task 34 Part C. Half a key is not a key, and the refusal says which half.
+    """Task 34 Part C.2. Part of a key is not a key, and the refusal says which.
 
-    The diarizer's ids are positional and renumber on every STT rotation (48 a
-    day here), so a row keyed on `speaker_1` alone relabels whoever speaks
-    first on the next socket. An epoch may be named in the body; with none
+    A row keyed on `speaker_1` alone relabels whoever speaks first on the next
+    socket; a row keyed on `<epoch>:speaker_1` relabels whoever speaks next on
+    THIS one. The epoch and the turn may be named in the body; with neither
     anywhere and no turn carrying the tag, the route refuses and writes
     nothing.
     """
@@ -913,16 +922,24 @@ def test_speaker_relabel_refuses_a_bare_tag_it_cannot_place(
         "/api/speakers/speaker_9/relabel", headers=auth(), json={"name": "Ryan"}
     )
     assert refused.status_code == 422
-    assert "speaker_epoch" in refused.text
+    assert "speaker_epoch" in refused.text and "turn_seq" in refused.text
     assert seeded.get("speaker_bindings", "speaker_9") is None
 
-    accepted = client.post(
+    half = client.post(
         "/api/speakers/speaker_9/relabel", headers=auth(),
         json={"name": "Ryan", "epoch": "13046f51"},
     )
+    assert half.status_code == 422, "an epoch without a turn is still a standing map"
+    assert seeded.query("speaker_bindings", where={"key": "13046f51:speaker_9"}) == []
+
+    accepted = client.post(
+        "/api/speakers/speaker_9/relabel", headers=auth(),
+        json={"name": "Ryan", "epoch": "13046f51", "turn_seq": 7},
+    )
     assert accepted.status_code == 200
-    assert accepted.json()["key"] == "13046f51:speaker_9"
-    assert seeded.get("speaker_bindings", "13046f51:speaker_9")["name"] == "Ryan"
+    assert accepted.json()["key"] == "13046f51:7:speaker_9"
+    assert seeded.get("speaker_bindings", "13046f51:7:speaker_9")["name"] == "Ryan"
+    assert seeded.get("speaker_bindings", "13046f51:7:speaker_9")["seq_floor"] == 7
 
 
 def test_session_reset_runs_the_day_boundary_and_tells_the_robot(
@@ -1237,7 +1254,7 @@ def test_rule_4_every_write_lands_in_the_ledger_as_source_console(
     client.put("/api/knobs/gate.rest", headers=auth(), json={"value": "off"})
     client.post("/api/robot/mute", headers=auth(), json={})
     client.put("/api/stt/substitutions", headers=auth(), json={"substitutions": []})
-    client.post("/api/speakers/f3484d44:speaker_0/relabel", headers=auth(),
+    client.post("/api/speakers/f3484d44:1:speaker_0/relabel", headers=auth(),
                 json={"name": "R"})
     client.post("/api/session/reset", headers=auth(), json={})
     rows = seeded.query("ledger", where={"source": "console"}, order="id asc", limit=1000)

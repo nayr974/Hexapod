@@ -156,7 +156,12 @@ CREATE INDEX IF NOT EXISTS ledger_source_ts ON ledger (source, ts);
 -- Replaces chat.bind state.
 CREATE TABLE IF NOT EXISTS speaker_bindings (
     id         INTEGER PRIMARY KEY,
-    key        TEXT NOT NULL UNIQUE,   -- "<speaker_epoch>:<speaker_N>" (task 34 Part C)
+    -- "<speaker_epoch>:<turn_seq>:<speaker_N>" (task 34 Part C.2, migration
+    -- 0014). The TURN is in the key, so a row is evidence about one utterance
+    -- and no later utterance can inherit it. Built in exactly one place,
+    -- `brain/turn/binder.py:binding_key`, which returns None -- and so writes
+    -- nothing -- for a key missing any of the three.
+    key        TEXT NOT NULL UNIQUE,
     ts         TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     writer     TEXT NOT NULL,
@@ -166,7 +171,8 @@ CREATE TABLE IF NOT EXISTS speaker_bindings (
     bound_by   TEXT,
     -- Migration 0013. The first `turns.turn_seq` of the session this binding
     -- speaks for: a binding written after a turn does not reach back and claim
-    -- it. `speaker_relabel.seq_floor` has carried this number on the wire since
+    -- it. Since 0014 that is the same number as the key's `turn_seq`, so the
+    -- floor and the key can never name two different turns. `speaker_relabel.seq_floor` has carried this number on the wire since
     -- task 08 and nothing stored it, so `mind.intentions.speaker_is_ryan` read
     -- a column that did not exist and its guard never ran.
     seq_floor  INTEGER

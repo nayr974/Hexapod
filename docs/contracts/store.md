@@ -322,19 +322,33 @@ row, and does not refresh the row's 600 s. A refusal writes
 `accepted_on: "insistence"`, so the two are told apart by a reader and not by
 timing. **A refused name is never a provisional and is never rendered.**
 
-**`speaker_bindings.key` is the pair `"<speaker_epoch>:<speaker_N>"`** (task 34
-Part C). The diarizer's speaker ids are **positional and session-local**: 
-`speaker_1` means "the first voice to speak on this socket", and this box
-replaces its STT socket every 30 minutes, renumbering everyone about 48 times a
-day. Ryan's turns of 2026-09-13 at 02:43:50, 02:45:29 and 02:52:22 all read
-`speaker_1`, on epochs `13046f51`, `d28f4e14` and `f3484d44` -- one person,
-three sockets, three meanings of the same tag. The column is `TEXT NOT NULL
-UNIQUE` with no CHECK, so the pair needed no migration. `brain/turn/binder.py`
-`binding_key` is the one place it is built, and it returns **None** for a tag
-with no epoch: nothing writes a bare-tag key, because such a row relabels
-whoever speaks first on the next socket. The **wire is unchanged** --
-`user_message.speaker` and `speaker_relabel.speaker` carry the raw tag, as
-`body-protocol-v1` says they do.
+**`speaker_bindings.key` is the triple `"<speaker_epoch>:<turn_seq>:<speaker_N>"`**
+(task 34 Part C.2, migration 0014). **A row is evidence about ONE TURN, not a
+standing map.** The diarizer's speaker id **cannot be relied on across an
+utterance boundary** -- and that is the whole of what the evidence supports,
+in either direction. gx10-2's cross-commit probe put two different voices in
+two commits of one session, same epoch, and both came back `speaker_1`, three
+times; this robot's own turns 38389-38391 of 2026-09-13 carried the numbering
+straight across two boundaries (`speaker_1` alone, a split, then `speaker_2`
+alone 3.2 s later); and of 318 single-voice turns that night 305 were
+`speaker_1`, 13 `speaker_2` and one `speaker_3`. The turn in the key assumes
+**neither** behaviour: no later turn can build an earlier turn's key, so
+nothing can inherit a binding whichever way the service behaves.
+
+The column is `TEXT NOT NULL UNIQUE` with no CHECK, so the triple needed no
+schema change; migration 0014 **retires** every row whose key is not a whole
+triple by clearing `name` (keeping `face_id`, `seq_floor` and the timestamps),
+because such a row is exactly the standing map. `brain/turn/binder.py`
+`binding_key` is the one place a key is built, and it returns **None** -- and
+so writes nothing -- for a key missing any of the three. The **wire is
+unchanged**: `user_message.speaker` and `speaker_relabel.speaker` carry the raw
+tag, as `body-protocol-v1` says they do.
+
+**What carries a name from one turn to the next is the FACE**, not the voice
+id: a turn's speaker is the one face in view at that turn, and the binder
+writes a fresh row on every turn the person is visible for. With two faces in
+view a single-voice turn still binds nobody, until the Pi sends a direction of
+arrival.
 
 **`speaker_bindings.seq_floor` says which turns a binding speaks for.**
 Migration 0013. The value is the first `turns.turn_seq` of the session the
@@ -343,6 +357,10 @@ claim it** -- the person had not been identified when they said it.
 `mind/intentions.speaker_is_ryan` is the reader (`docs/rules/mind-faculties.md`
 s8: "the latest binding with `seq_floor <= seq`"), and until 0013 it read a
 column that did not exist, so the field was always NULL and the guard never ran.
+**Since 0014 the floor is the same number as the key's `turn_seq`**, so the
+comparison is a tautology on every row a live writer produces; it is kept
+because it is the rule as s8 writes it and because it still refuses a row that
+carries no floor at all. The work it used to do is done by the key.
 The number itself is not new: `speaker_relabel.seq_floor` has carried it on the
 wire since task 08 and the console derived one for every frame it broadcast
 without ever storing it; 0013 is where the wire and the store start agreeing.

@@ -232,8 +232,8 @@ def test_a_minted_intention_carries_the_rules_shape(store):
     "(#5) passive, fired only as a NOTE hint" (2026-06-30)."""
     lived(store, [{"turn_id": "t1", "type": "plan", "statement": "water the plants",
                    "quote": "I'll water the plants tonight", "ts": 1}])
-    store.set("speaker_bindings", "spk-1", {"name": "ryan", "confidence": 0.9,
-                                            "bound_by": "test"}, writer="t")
+    store.set("speaker_bindings", "e1:1:spk-1", {"name": "ryan", "confidence": 0.9,
+                                                 "bound_by": "test"}, writer="t")
     gateway = Gateway({"intention": {"turn_id": "t1", "classes": ["plants"],
                                      "verbs": ["water"], "action": "remind him"}})
     outcome = intentions.nightly_mint(store, ctx(gateway), DAY)
@@ -282,24 +282,39 @@ def test_the_speaker_gate_fails_closed(store):
     2026-07-03."""
     assert intentions.speaker_is_ryan(store, {"speaker": "ryan"}) is True
     assert intentions.speaker_is_ryan(store, {}) is False
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1"}) is False   # no binding
+    ryan_4 = {"speaker": "spk-1", "speaker_epoch": "e1", "turn_seq": 4}
+    assert intentions.speaker_is_ryan(store, ryan_4) is False   # no binding
+
+    # Task 34 Part C.2: the key is `<epoch>:<turn_seq>:<tag>`, so a turn
+    # missing either half has no key and the gate refuses it outright. That is
+    # the fail-closed this gate was hardened for, applied to the one read left
+    # in this tree that could have reached an inheritable row.
+    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1"}) is False
+    assert intentions.speaker_is_ryan(
+        store, {"speaker": "spk-1", "turn_seq": 4}) is False
+    assert intentions.speaker_is_ryan(
+        store, {"speaker": "spk-1", "speaker_epoch": "e1"}) is False
 
     # Migration 0013: a binding says which turns it speaks for, and one that
     # does not say is not a verification (see the floor test below).
-    store.set("speaker_bindings", "spk-1", {"name": "ryan", "confidence": 0.9,
-                                            "bound_by": "diarizer",
-                                            "seq_floor": 1}, writer="t")
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 4}) is True
-    store.set("speaker_bindings", "spk-2", {"name": "sam", "confidence": 0.9,
-                                            "bound_by": "diarizer",
-                                            "seq_floor": 1}, writer="t")
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-2", "turn_seq": 4}) is False
+    store.set("speaker_bindings", "e1:4:spk-1", {"name": "ryan", "confidence": 0.9,
+                                                 "bound_by": "diarizer",
+                                                 "seq_floor": 4}, writer="t")
+    assert intentions.speaker_is_ryan(store, ryan_4) is True
+    assert intentions.speaker_is_ryan(
+        store, {"speaker": "spk-1", "speaker_epoch": "e1", "turn_seq": 5}) is False, (
+        "the NEXT utterance builds its own key and inherits nothing")
+    store.set("speaker_bindings", "e1:4:spk-2", {"name": "sam", "confidence": 0.9,
+                                                 "bound_by": "diarizer",
+                                                 "seq_floor": 4}, writer="t")
+    assert intentions.speaker_is_ryan(
+        store, {"speaker": "spk-2", "speaker_epoch": "e1", "turn_seq": 4}) is False
 
     class Broken:
         def get(self, table, key):
             raise RuntimeError("the database is locked")
 
-    assert intentions.speaker_is_ryan(Broken(), {"speaker": "spk-1"}) is False
+    assert intentions.speaker_is_ryan(Broken(), ryan_4) is False
 
 
 def test_the_seq_floor_half_of_the_gate_has_a_column_to_read(store):
@@ -325,16 +340,20 @@ def test_the_seq_floor_half_of_the_gate_has_a_column_to_read(store):
         conn.close()
     assert "seq_floor" in columns
 
-    store.set("speaker_bindings", "spk-1", {"name": "ryan", "seq_floor": 4}, writer="t")
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 4}) is True
-    assert intentions.speaker_is_ryan(store, {"speaker": "spk-1", "turn_seq": 3}) is False, (
-        "the binding was written after this turn and does not reach back for it")
+    store.set("speaker_bindings", "e1:4:spk-1", {"name": "ryan", "seq_floor": 4},
+              writer="t")
+    assert intentions.speaker_is_ryan(
+        store, {"speaker": "spk-1", "speaker_epoch": "e1", "turn_seq": 4}) is True
+    # Part C.2: the floor and the key now name the same turn, so the two halves
+    # agree by construction and the interesting cases are the ones where a row
+    # DISAGREES with itself -- a fixture, or a writer with a bug.
     assert intentions.speaker_is_ryan(
         _RowStore({"name": "ryan", "seq_floor": 10}),
-        {"speaker": "spk-1", "turn_seq": 4}) is False
+        {"speaker": "spk-1", "speaker_epoch": "e1", "turn_seq": 4}) is False, (
+        "a row whose floor is past the turn that reached it is not believed")
     assert intentions.speaker_is_ryan(
         _RowStore({"name": "ryan"}),
-        {"speaker": "spk-1", "turn_seq": 4}) is False, (
+        {"speaker": "spk-1", "speaker_epoch": "e1", "turn_seq": 4}) is False, (
         "and a row that cannot say which turns it speaks for has not met the "
         "rule: fail closed, the way this gate was hardened on 2026-07-03")
 
