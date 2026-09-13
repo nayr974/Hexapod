@@ -142,6 +142,39 @@ distribution supports.
    the DESIGN-SUMMARY.md entry from results 36; they are not this
    task's.
 
+## Part H: the linger applied to minting and waking (added 2026-09-13 23:05Z)
+
+Task 35 Part D's crops answered the face_id drift on their first
+night: three of the first four mints were Ryan with his hand over the
+side of his face, headphones on, in profile; `anon:968b92`'s five
+prototypes score 0.293 to 0.330 best-single against his canonical
+bank, against `ANON_THETA` 0.48, so the ledger minted a new pid as
+told, four times in an hour. Eight minutes after task 35 Part G
+landed, `unknown:968b92:dwell` fired at 21:21:43Z for a pid with
+`status: identifying, label: None`; G.2's labelled check correctly did
+not apply. With the transport live, the robot greets Ryan and then asks
+him who he is when he rests his chin on his hand for twenty seconds.
+There is no bar that separates a hand-occluded face from a phantom
+(Part F's table: at 0.48 eight of 68 phantom prototypes pass, the
+phantom maximum 0.566 against a re-mint median 0.460). The fix is a
+rule that exists and is not applied where it matters: rules 6, a lost
+identity lingers as uncertain for `IDENTITY_LINGER_S` 600 rather than
+becoming unknown.
+
+1. A track that was known and lost its match is `uncertain` for the
+   linger, visible in the row, not `identifying` or `unknown_stable`.
+2. The anonymous ledger does not mint a new pid, and banks nothing,
+   under a track in its linger; the track keeps its pid.
+3. `due_wakes` withholds for a pid whose track is in its linger,
+   beside G.2's labelled check.
+4. Tests, seen to fail both ways: the crops' own case (a known track
+   whose embeddings fall to 0.3 for a minute and recover: one pid
+   throughout, no wake, no new bank) and the control (a genuinely new
+   track still mints and wakes once). Lands with B, C and D's
+   perception restart. The transport stays live meanwhile on Ryan's
+   word (behaviour gaps wait; one wrong question), and he is told the
+   exact trigger.
+
 ## Out of scope
 
 The Pi-side list (Phase 5; fourteen items in the handoff), head pose
@@ -152,7 +185,7 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
-the perception unit once for Parts B, C and D together, the brain once
+the perception unit once for Parts B, C, D and H together, the brain once
 for Parts A and B together (Part A's stop is itself the test). Archive
 before any write to the object or person tables. A count carries its
 query; a check is seen to fail; a tool under an overlay names the

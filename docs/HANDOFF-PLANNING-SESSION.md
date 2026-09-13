@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:05Z: the crops explain the drift; the linger is the fix; the transport stays live
+
+Task 35 Part D's first four mint crops: three are Ryan with his hand
+over the side of his face, in profile, headphones on. The face_id drift
+in results 33, 34 and 35 was never a clustering bug: a hand-occluded
+face embeds at 0.29 to 0.33 against his bank (ANON_THETA 0.48), so the
+ledger mints a new pid each time, four in the hour after the crops
+went live. Eight minutes after G landed, unknown:968b92:dwell fired
+for a pid with status identifying and no label, so G.2's labelled
+check did not apply; silent then because the cursor was parked, live
+now. Decision: the transport stays live (Ryan's word on behaviour gaps;
+the failure is one wrong question; he is told the trigger is his chin
+on his hand for twenty seconds). The fix is task 36 Part H: rules 6's
+identity linger applied to minting and waking, so a track that was
+known and lost its match is uncertain for 600 s, keeps its pid, banks
+nothing and gets no dwell wake; a genuinely new track still mints and
+wakes once. Not a bar: Part F's table (bench/36/gx10-1/
+cosine_distribution.py) shows no threshold separates his re-mints
+(median 0.460) from the deleted phantoms (max 0.566), and three
+thresholds live on two quantities (gallery.MATCH_THRESHOLD 0.4 on the
+top-3 mean; ANON_THETA 0.48 and the absorb bar 0.6 on the best single
+cosine). Correction from gx10-1 on its own work: anon:f1d0c1's bank is
+not Ryan's face (0.07 to 0.17 against his bank); the widened
+"resolved" rule kept it because a person.leave row carried the
+entity's current pid, which says nothing about whose face a bank
+holds; only the vectors do; no harm (nothing absorbed), the words go
+in results 36. Task 36 A, C, D and E are with agents.
+
 ## 2026-09-13 22:50Z: task 35 done; the gist pushes speech below real time; task 36 is the close-out slice
 
 Task 33 A.3 is six of six (777b762): nine runs on bench19-speak
