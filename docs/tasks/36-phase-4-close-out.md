@@ -101,10 +101,26 @@ produces (task 35 C.4, placed for this slice).
 
 Results 33 A.3.6, run 8: a live `reachy` turn arrived mid-run (three
 runs, `speaker_bound` at 21:40:24.827Z among them) and the measurement
-read as the effect under study; the quiet gate is checked at a run's
-start and not during it. The instrument marks a run contaminated in
-its own row when a live turn's rows fall inside its window, and the
-summary excludes it by rule rather than by hand.
+read as the effect under study. Corrected 2026-09-13 23:30Z from
+building it: there was no gate in the instrument at all; the 60 s
+quiet gate lived in a wrapper around `speak_trace.py` and did not run
+for the nine runs. Landed (d11a451): a run is contaminated when the
+interval of any turn it did not itself start intersects the run's
+window as closed intervals (rows inside the window would miss a turn
+admitted before the run and finished after it; the longest run in the
+store is 753.6 s); a turn is one run_id; everyone's turns count except
+the run's own; the instrument refuses to start when busy, from the
+same function; no automatic retry; the raw run files are not
+rewritten, the verdict lives in the summary. By rule: 1 contaminated,
+32 clean, 0 unjudged of 33; the kept eight give the A.3.6 figures.
+
+2. Provenance (added 23:30Z): each run carries a provenance key (the
+   brain and perception commits, the engine's model and revision, the
+   gist on or off, the instrument's version), and `cells.py` groups by
+   it and refuses to print one row across two software states without
+   saying so; the fifteen `remote-idle` runs (six from 2026-09-07
+   before the gist existed, nine from 2026-09-13) split into their two
+   cells by that key.
 
 ## Part F: the match threshold, measured
 

@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:30Z: task 36 Part E landed (d11a451, push held); the instrument had no gate at all
+
+The 60 s quiet gate lived in a wrapper around speak_trace.py, not in
+the instrument, so it ran for none of the nine runs; results 33 A.3.6
+and the brief said "checked at the start and not during", both
+corrected. The rule landed: a run is contaminated when the interval of
+any turn it did not itself start intersects the run's window as
+closed intervals (rows inside the window would miss a turn admitted
+before and finished after; the store's longest run is 753.6 s, an
+aborted reachy turn); a turn is one run_id; everyone's turns but the
+run's own; refuse-at-start from the same function; no automatic
+retry; raw run files untouched (no --in-place). Seen to fail six ways,
+the pair that matters being an empty live-turn list (19 fail) and the
+intersection removed (12 fail). By rule 1 contaminated, 32 clean, 0
+unjudged of 33; the kept eight give remote-idle first chunk p50 582
+ms, RTF 1.236. Two corrections to A.3.6 in place (the series end was
+the harness's; the contaminating interval is 1.118 s). Hazard: runs/
+remote-idle mixes six 09-07 runs and nine 09-13 runs in one cell; Part
+E.2 added, a provenance key per run. The agent bent the pgrep-empty
+rule for two intermediate batches and said so; the recorded run
+honoured it; recorded, not chased. A, C, D still out; H waits on their
+files.
+
 ## 2026-09-13 23:05Z: the crops explain the drift; the linger is the fix; the transport stays live
 
 Task 35 Part D's first four mint crops: three are Ryan with his hand
