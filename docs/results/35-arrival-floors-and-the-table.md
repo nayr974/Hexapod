@@ -770,8 +770,21 @@ and the model is why:
 
 **The robot's commonest use of the tag, by a wide margin, is to look at the
 person it is speaking to, and the reverse channel has answered "no located
-object of that class" every time.** The head has never once turned toward Ryan
-because it was asked to; it has only ever tracked him through the faces feed.
+object of that class" every time.**
+
+**Corrected the same evening, before Part H landed.** I first wrote "the head
+has never once turned toward Ryan because it was asked to", and that is **wrong**.
+`core_tools._handle_look` on the Pi tries the object route first and, on
+`found: false`, **falls through** to the wide-attention selector
+(`_TRACK_ID_RE.fullmatch(target)` → `selector.request_track_id`, else
+`selector.request_label(target)`, `core_tools.py:344-365`) — and that client is
+live and busy: `faces.json` reads **142,262 pulls, 141,343 found** since
+06:00:36.941Z. So `[LOOK:ryan]` today almost certainly *does* turn the head,
+closed-loop off the faces feed, by the fall-through. The 21 `not_found`s were the
+route declining and the Pi doing the right thing anyway. **The true fault is
+narrower: the reverse channel has never answered for a person** — and the
+consequence is the opposite of what I assumed, because an answer would *stop*
+the fall-through. See Part H.
 
 ### It is ours
 
