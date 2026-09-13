@@ -1148,3 +1148,28 @@ message carries the guard's words, which name the overlay. Mutation reverted;
 
 Passing, unmutated: **2 passed**. The `slow` marker is registered in
 `pyproject.toml` with what it costs and why it runs in `make test` anyway.
+
+### W.8 The retired row is still being written to
+
+Watched after Part G's restart and **not caused by it** — the pattern starts at
+20:52:21.067Z, before G landed. `SELECT ts FROM ledger WHERE
+event='person.enter' AND json_extract(json,'$.key')='anon:450ed9'` → **eight rows
+between 20:52:21.067Z and 21:20:18.185Z**, and `SELECT key, label,
+face_person_id, merged_into, last_seen FROM entities WHERE kind='person' AND
+(key LIKE '%450ed9%' OR face_person_id='450ed9')`:
+
+    anon:450ed9        face_person_id 450ed9  merged_into id:Ryan  last_seen 21:20:18.184Z
+    id:Ryan     Ryan   face_person_id 450ed9                        last_seen 21:21:13.452Z
+
+So the repair retired `anon:450ed9` into `id:Ryan` — and **perception goes on
+writing `person.enter` and `last_seen` to the retired row**, because a track is
+born at the anonymous key and migrates, and nothing on the write path asks
+whether the row it is about to touch has a `merged_into`. The tombstone is a
+tombstone to the *reader* (`persons_store.load` skips it, `retired_banks_skipped`
+4) and invisible to the writer.
+
+It does no harm tonight — Part F's subject change means only a `wake` row can
+speak, and `id:Ryan` is what `room_now` publishes — but it means "one row per
+person, kept" (Part C.3) is kept on the read side only, and the `entities` table
+will go on accumulating `last_seen` traffic on rows that are supposed to be
+closed. Recorded for the next slice beside the object table's duplicates.
