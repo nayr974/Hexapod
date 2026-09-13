@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:45Z: task 36 Part H landed (031f75d); Part I was blind to the persons stage; H.4 added
+
+H: the uncertain state lives on the track (IDENTITY_LINGER_S moved to
+track.py, its first reader; people.STATE_UNCERTAIN is the same object
+as track.STATUS_UNCERTAIN), the label cleared on the flip; the hard
+part was placement: keep-the-pid ahead of the match search ends all
+banking for recognised people (now a standing assertion), and the
+rule had to cover the still-known track too, since rules 2's
+hysteresis holds known for about five seconds while the ledger mints
+at one, else the crops case re-mints and 35 C.1 merges it, a storm.
+The 600 s governs none of the three test cases (the graveyard purges a
+dead track at 300 s; the alive clause has no clock; a fresh track has
+no identity history); its only arithmetic is a dwell wake owed to a
+pid whose carrier died within five minutes, pinned in the docstring.
+H's agent found Part I blind to the very stage it was written for:
+build_stages lists bound methods for faces and persons, which carry a
+name and no describe, so persons reported nothing and every test
+passed on stage objects; fixed by resolving the owner, keyed on it,
+de-duplicated, the test class named PersonsStage. Probed, not fixed
+by H: after a twenty-minute occlusion recovery produced arrival:Ryan
+(identity_last_seen stamped only while known, stale by design under
+the linger); H.4 added at 22:45Z on H.1's principle, the stamp kept
+while a track is alive and uncertain, which does not change the path
+being observed (a real departure kills the track). The brief's Part H
+numbers reconciled to results 36 Part F's frozen figures (0.267 to
+0.330; six of 68 at 0.48; phantom max 0.5381; re-mint p50 0.4230). An
+app.py mid-save by K's agent seen at 22:39Z: harmless, nobody
+restarted, git status before the stops. B and K are the last two out.
+
 ## 2026-09-13 22:40Z: a correction to this file's own clock
 
 The fifteen headings below from "21:05Z: Ryan relaxes the restart

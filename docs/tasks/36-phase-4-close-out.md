@@ -176,16 +176,19 @@ distribution supports.
 Task 35 Part D's crops answered the face_id drift on their first
 night: three of the first four mints were Ryan with his hand over the
 side of his face, headphones on, in profile; `anon:968b92`'s five
-prototypes score 0.293 to 0.330 best-single against his canonical
-bank, against `ANON_THETA` 0.48, so the ledger minted a new pid as
+prototypes score 0.267 to 0.330 best-single against his canonical
+bank (results 36 Part F, frozen-archive figures; the first read said
+0.293), against `ANON_THETA` 0.48, so the ledger minted a new pid as
 told, four times in an hour. Eight minutes after task 35 Part G
 landed, `unknown:968b92:dwell` fired at 21:21:43Z for a pid with
 `status: identifying, label: None`; G.2's labelled check correctly did
 not apply. With the transport live, the robot greets Ryan and then asks
 him who he is when he rests his chin on his hand for twenty seconds.
 There is no bar that separates a hand-occluded face from a phantom
-(Part F's table: at 0.48 eight of 68 phantom prototypes pass, the
-phantom maximum 0.566 against a re-mint median 0.460). The fix is a
+(Part F's table on the frozen archive: at 0.48 six of 68 phantom
+prototypes pass, the phantom maximum 0.5381 against a re-mint p50 of
+0.4230; the first read's 0.566 and 0.460 counted the repair's own
+absorbed copies twice). The fix is a
 rule that exists and is not applied where it matters: rules 6, a lost
 identity lingers as uncertain for `IDENTITY_LINGER_S` 600 rather than
 becoming unknown.
@@ -211,7 +214,20 @@ becoming unknown.
    throughout, no wake, no bank; then the track lost, and a fresh face
    eleven minutes later is a stranger, which is the inheritance
    behaving as designed and the results say which case the 600 s
-   governs. Lands with B, C and D's perception restart. The transport stays live meanwhile on Ryan's
+   governs. Landed (031f75d): the uncertain state lives on the track,
+   `IDENTITY_LINGER_S` moved to `track.py`, the label cleared on the
+   flip; the 600 s governs none of the three cases (the graveyard
+   purges a dead track at 300 s; the alive clause has no clock; a
+   fresh track has no identity history), pinned in the docstring.
+5. H.4 (added 2026-09-13 22:45Z): after a twenty-minute occlusion on
+   one live track, recovery produced `arrival:Ryan`, because
+   `REGREET_AFTER_SECONDS` reads `identity_last_seen`, stamped only
+   while a track is `known`. The regreet rule measures absence and a
+   man with his hand on his face is not absent: `identity_last_seen`
+   is stamped while a track is alive and uncertain too, so recovery on
+   a live track never produces an arrival, and a real departure (the
+   track lost, the stamp stopped, a return after 300 s) still does.
+   Test both. Lands with the same perception restart. The transport stays live meanwhile on Ryan's
    word (behaviour gaps wait; one wrong question), and he is told the
    exact trigger.
 
