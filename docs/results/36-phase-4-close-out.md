@@ -479,9 +479,13 @@ changed modules; ruff clean; both packages import with CPU providers only.
     SELECT json_extract(json,'$.event'), COUNT(*), MIN(ts), MAX(ts) FROM ledger
      WHERE source='perception' AND json_extract(json,'$.key')='anon:450ed9'
        AND ts >= '2026-09-13T21:13:54.907Z' GROUP BY 1;
-    -> 27 person.enter rows, 21:14:48.687Z to 22:12:05.447Z
+    -> 27 person.enter rows, 21:14:48.687Z to 22:12:05.447Z   (read 22:12Z)
+    -> 30 person.enter rows, 21:14:48.687Z to 22:15:17.577Z   (read 22:15Z)
 
-against W.8's eight. After the restart that must read **zero**, and
+**It is a moving count, which is the point**: eight in W.8, 27 three minutes
+before this section was written, 30 three minutes after — about **one every two
+minutes**, every one of them a write to a row whose `merged_into` has said
+`id:Ryan` since 20:51:26Z. After the restart that must read **zero**, and
 `retired_from` must start appearing on the survivor's rows instead.
 
 **D.2's load record will read `persons_without_state 0`, `wake_fired 1`,
