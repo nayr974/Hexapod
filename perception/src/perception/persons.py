@@ -836,9 +836,36 @@ class AnonLedger:
                 keep.last_seen = max(keep.last_seen, gone.last_seen)
                 keep.observations += gone.observations
                 keep.wake_fired = keep.wake_fired or gone.wake_fired
+                if keep.wake_fired_at is None:
+                    keep.wake_fired_at = gone.wake_fired_at
                 del self.persons[gone.pid]
                 dropped.add(gone.pid)
                 self._live_tokens.discard(gone.pid)
+                # TASK 36 PART D.2: AND THE RETIREMENT IS RECORDED, exactly as
+                # `merge_into` records one.
+                #
+                # WITHOUT THIS LINE THE MERGE DOES NOT SURVIVE A RESTART, and
+                # the survivor comes back re-armed. `self.merged` is what
+                # `persons_store.save` publishes into
+                # `state.perception.persons.merged` and what its `load` reads
+                # to (a) refuse to rebuild the retired bank out of
+                # `face_prototypes` -- the store has no delete, so the gone
+                # pid's twelve rows are still in the table -- and (b), from
+                # task 36 Part D.2, carry the gone pid's state entry onto the
+                # survivor. `merge_into` has recorded it since task 35 Part
+                # C.1; this path, rules 5's "Consolidate and decay", did not,
+                # so an anonymous pid merged into another anonymous pid came
+                # back with a second bank and `wake_fired` False and was owed
+                # a second "someone whose face you have not registered".
+                #
+                # That is the case task 35 Part G.2's gate does NOT cover: G
+                # withholds the unknown dwell wake for a pid bound to a
+                # LABELLED person, and neither of these two has a name.
+                self.merged[gone.pid] = {
+                    "pid": gone.pid, "into": keep.pid, "at": now,
+                    "had": len(gone.prototypes), "absorbed": len(gone.prototypes),
+                    "refused": 0, "rekeyed": False, "by": "consolidate",
+                }
                 if keep.pid is a_pid:
                     a = keep
                 merges += 1

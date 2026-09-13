@@ -1,0 +1,128 @@
+========================================================================
+M1 room._set_entity does not resolve the tombstone   [room.py]
+========================================================================
+      Use -v to get more diff
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:365: AssertionError: assert ['anon:450ed9'] == ['id:Ryan']
+E   AssertionError: the first redirect is reported at once, not in a minute
+    assert 0 == 1
+     +  where 0 = len([])
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:399: AssertionError: the first redirect is reported at once, not in a minute
+E   assert 0 == 1
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:424: assert 0 == 1
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_an_entities_write_to_a_retired_row_goes_to_the_survivor
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_live_run_writes_nothing_to_the_retired_row
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_departure_on_a_retired_key_does_not_close_a_live_survivor
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_redirect_is_published_to_the_ledger_on_the_summary_cadence
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_counter_is_on_the_stage_report_too
+
+========================================================================
+M2 room._ledger_event does not resolve the tombstone   [room.py]
+========================================================================
+E   AssertionError: the retired key is still on the row
+    assert 'anon:450ed9' == 'id:Ryan'
+      - id:Ryan
+      + anon:450ed9
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:295: AssertionError: the retired key is still on the row
+E   AssertionError: person.enter keys: ['anon:450ed9']
+    assert ([{'event': 'person.enter', 'at': '2027-01-15T08:00:00.875Z', 'key': 'anon:450ed9', 'identity': None, ...}] and False)
+     +  where False = all(<generator object test_a_live_run_writes_nothing_to_the_retired_row.<locals>.<genexpr> at 0xeeca830d64d0>)
+------------------------------ Captured log call -------------------------------
+WARNING  perception.room:room.py:401 perception.room: wake 'unknown:450ed9:dwell' recorded to the ledger only -- this brain has no wake transport for another process (no HTTP wake route; the store socket carries get/set/append/query only; the mind's wakes are in-process engine.submit). See docs/results/31-*.md, Part B.3.
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:317: AssertionError: person.enter keys: ['anon:450ed9']
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_room_event_for_a_retired_key_is_written_to_the_survivor
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_live_run_writes_nothing_to_the_retired_row
+
+========================================================================
+M3 the redirect count is never published to the ledger   [room.py]
+========================================================================
+........F.......                                                         [100%]
+=================================== FAILURES ===================================
+E   AssertionError: the first redirect is reported at once, not in a minute
+    assert 0 == 1
+     +  where 0 = len([])
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:399: AssertionError: the first redirect is reported at once, not in a minute
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_redirect_is_published_to_the_ledger_on_the_summary_cadence
+
+========================================================================
+M4 load_gallery drops the merged_into pointer again   [gallery.py]
+========================================================================
+F...............                                                         [100%]
+=================================== FAILURES ===================================
+E   AssertionError: the row results 35 W.8 counted eight person.enter rows against
+    assert 'anon:450ed9' == 'id:Ryan'
+      - id:Ryan
+      + anon:450ed9
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:232: AssertionError: the row results 35 W.8 counted eight person.enter rows against
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_gallery_carries_the_retirement_pointer
+
+========================================================================
+M5 canonical_key redirects EVERYTHING (over-firing)   [gallery.py]
+========================================================================
+      + id:Ryan
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:234: AssertionError: assert 'id:Ryan' == 'anon:7e02e9'
+E   AssertionError: assert 'id:Ryan' in {'anon:a', 'anon:b'}
+     +  where 'id:Ryan' = canonical_key('anon:a')
+     +    where canonical_key = <perception.gallery.Gallery object at 0xf309caf30da0>.canonical_key
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:253: AssertionError: assert 'id:Ryan' in {'anon:a', 'anon:b'}
+E   AssertionError: assert ['id:Ryan'] == ['anon:7e02e9']
+      At index 0 diff: 'id:Ryan' != 'anon:7e02e9'
+      Use -v to get more diff
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:327: AssertionError: assert ['id:Ryan'] == ['anon:7e02e9']
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_gallery_carries_the_retirement_pointer
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_pointer_is_followed_through_a_chain_and_survives_a_cycle
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_row_that_is_not_retired_is_written_where_it_says
+
+========================================================================
+M6 the state entry does not move with the bank   [persons_store.py]
+========================================================================
+=================================== FAILURES ===================================
+E   AssertionError: the survivor came back re-armed: G.4's defect, live
+    assert 0 == 1
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:477: AssertionError: the survivor came back re-armed: G.4's defect, live
+E   AssertionError: wake_fired is sticky across the carry
+    assert False is True
+     +  where False = Person(pid='450ed9', prototypes=[Prototype(bucket=(0, 0, 0), vector=array([0.99      , 0.        , 0.        , 0.     ...90.0, last_matched=4990.0, visit_start=4700.0, observations=9, wake_fired=False, wake_fired_at=None, banked_at=-2200.0).wake_fired
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:522: AssertionError: wake_fired is sticky across the carry
+E   assert 0 == 1
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:545: assert 0 == 1
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_repair_fixture_brings_450ed9_back_greeted
+FAILED tests/rules/test_perception_tombstone_writes.py::test_the_carried_entry_does_not_overwrite_one_the_survivor_already_has
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_retirement_with_no_survivor_carries_nothing
+
+========================================================================
+M8 a departure on a retired key is redirected blindly   [room.py]
+========================================================================
+......F.........                                                         [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert ['id:Ryan', 'id:Ryan'] == ['id:Ryan']
+      Left contains one more item: 'id:Ryan'
+      Use -v to get more diff
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:354: AssertionError: assert ['id:Ryan', 'id:Ryan'] == ['id:Ryan']
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_departure_on_a_retired_key_does_not_close_a_live_survivor
+
+========================================================================
+M7 a consolidate merge leaves no retirement behind   [persons.py]
+========================================================================
+E   AssertionError: the restart rebuilt the merged bank: ['aaa111', 'bbb222']
+    assert ['aaa111', 'bbb222'] == ['aaa111']
+      Left contains one more item: 'bbb222'
+      Use -v to get more diff
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:603: AssertionError: the restart rebuilt the merged bank: ['aaa111', 'bbb222']
+E   AssertionError: a second unknown dwell wake for a person already greeted: ['aaa111', 'bbb222']
+    assert [Wake(pid='bb...0, at=5020.0)] == []
+      Left contains one more item: Wake(pid='bbb222', dwell_s=25.0, at=5020.0)
+      Use -v to get more diff
+/home/ryan/Repos/Hexapod/tests/rules/test_perception_tombstone_writes.py:646: AssertionError: a second unknown dwell wake for a person already greeted: ['aaa111', 'bbb222']
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_tombstone_writes.py::test_a_consolidate_merge_records_the_retirement
+FAILED tests/rules/test_perception_tombstone_writes.py::test_an_anonymous_merge_is_not_re_armed_by_the_restart
+FAILED tests/rules/test_perception_tombstone_writes.py::test_one_dwell_wake_per_person_across_the_merge
+
+mutant tree restored to the real sources

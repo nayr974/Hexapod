@@ -94,9 +94,19 @@ class Gallery:
     def __init__(self, people: dict[str, Any] | None = None,
                  labels: dict[str, str] | None = None,
                  *, pids: dict[str, str] | None = None,
+                 retired: dict[str, str] | None = None,
                  provenance: dict[str, Any] | None = None) -> None:
         self._people = dict(people or {})
         self._labels = dict(labels or {})
+        #: TASK 36 PART D.1: retired entity key -> `entities.merged_into`, the
+        #: key of the row that survived. Read out of the SAME `entities` query
+        #: the join below already runs -- the loop already looked at
+        #: `merged_into` to skip the row and threw the pointer away -- so the
+        #: write path gets the tombstone for no extra query and on the same
+        #: 60 s `FaceStage.reload_gallery` refresh as everything else here.
+        #: Perception never writes this column (it is deliberately absent from
+        #: `acl.PERCEPTION`); it only reads it.
+        self._retired = {str(k): str(v) for k, v in (retired or {}).items() if v}
         #: TASK 35 PART C.1: entity key -> the `face_person_id` on that row.
         #: The bank never moves off `anon:<pid>` (migration 0012's decision 2),
         #: so this is the store's own answer to "which pid is this named
@@ -122,6 +132,52 @@ class Gallery:
             if str(self._labels.get(key, "")).strip().casefold() == want:
                 return self._pids[key] or None
         return None
+
+    @property
+    def retired(self) -> dict[str, str]:
+        """The tombstones this gallery was loaded with. A copy: a caller that
+        mutated it would change what the writer resolves to."""
+        return dict(self._retired)
+
+    def canonical_key(self, key: str) -> str:
+        """TASK 36 PART D.1: the `entities` row a write for `key` belongs on.
+
+        THE ROWS THAT MADE THIS A METHOD (results 35, W.8). The task 35 Part
+        C.2 repair retired `anon:450ed9` into `id:Ryan`, and then
+
+            SELECT ts FROM ledger WHERE source='perception'
+              AND json_extract(json,'$.event')='person.enter'
+              AND json_extract(json,'$.key')='anon:450ed9'
+
+        returned eight rows between 20:52:21.067Z and 21:20:18.185Z, against a
+        row whose `merged_into` was already `id:Ryan` and whose `last_seen`
+        kept advancing. A track is born at the anonymous key and migrates to
+        the named one, and nothing on the write path asked whether the row it
+        was about to touch had been retired. The tombstone was a tombstone to
+        the READER (`persons_store.load` skips retired banks,
+        `retired_banks_skipped` 4) and invisible to the writer.
+
+        THE WALK IS BOUNDED AND THE BOUND IS NOT DECORATION. `merged_into` is
+        written by `brain/tools/enrolment.py` and by a one-time repair script,
+        neither of which promises a single hop: a pid retired into a pid that
+        is later retired into a name is two. Nothing either writer can do
+        makes a cycle, but this runs inside the tick's publish stage, and a
+        resolver that looped on a hand-edited table would take the tick with
+        it -- so the visited set ends the walk and the last key stands.
+
+        A key with no tombstone -- which is every key on a healthy table --
+        resolves to itself, so a `Gallery` built with no `retired` map (a
+        replay, a box with no store socket, every caller that predates this)
+        behaves exactly as it did before.
+        """
+        current = str(key)
+        seen = {current}
+        while True:
+            nxt = self._retired.get(current)
+            if not nxt or nxt in seen:
+                return current
+            seen.add(nxt)
+            current = nxt
 
     def __len__(self) -> int:
         return len(self._people)
@@ -257,9 +313,12 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     people: dict[str, Any] = {}
     labels: dict[str, str] = {}
     pids: dict[str, str] = {}
+    #: Task 36 Part D.1: retired key -> the survivor's key, for the write path.
+    retired: dict[str, str] = {}
     if query is None:
         provenance["queried"] = False
-        return Gallery(people, labels, pids=pids, provenance=provenance)
+        return Gallery(people, labels, pids=pids, retired=retired,
+                       provenance=provenance)
 
     try:
         rows = query("entities", where={"kind": "person"}, order="id asc", limit=500)
@@ -267,7 +326,8 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         provenance["queried"] = False
         provenance["error"] = f"{type(exc).__name__}: {exc}"
         log.warning("perception.gallery: entities query failed: %s", exc)
-        return Gallery(people, labels, pids=pids, provenance=provenance)
+        return Gallery(people, labels, pids=pids, retired=retired,
+                       provenance=provenance)
 
     provenance["queried"] = True
     provenance["person_rows"] = len(rows)
@@ -288,8 +348,15 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
         # A retired row (migration 0012): the person is somewhere else in this
         # same result set. Skipped outright -- its label is already cleared,
         # so this is belt and braces, and it is the line that says why.
-        if str(row.get("merged_into") or "").strip():
+        into = str(row.get("merged_into") or "").strip()
+        if into:
             merged += 1
+            # TASK 36 PART D.1: and the pointer is KEPT, not only counted.
+            # This loop is the one place in perception that reads the whole
+            # person table, so it is the cheapest place in the process to
+            # learn which rows are closed -- and `Gallery` is already handed
+            # to `RoomStage` through `FaceStage`, which is the writer.
+            retired[key] = into
             continue
         label = str(row.get("label") or "").strip()
         if label:
@@ -310,6 +377,7 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
             labels[key] = label
     provenance["named_rows"] = len(named)
     provenance["merged_rows"] = merged
+    provenance["retired_rows"] = len(retired)
 
     banks: dict[str, list[Any]] = {}
     if owners:
@@ -336,7 +404,8 @@ def load_gallery(query: Callable[..., list[dict]] | None = None) -> Gallery:
     if people:
         provenance["reason"] = "loaded from store.entities + face_prototypes"
         provenance["vectors"] = sum(len(v) for v in people.values())
-    return Gallery(people, labels, pids=pids, provenance=provenance)
+    return Gallery(people, labels, pids=pids, retired=retired,
+                   provenance=provenance)
 
 
 __all__ = [

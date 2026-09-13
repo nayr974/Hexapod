@@ -1,0 +1,4 @@
+    def test_a_row_supplied_text_is_ignored_because_the_brain_owns_the_words(store):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+768 passed, 6 skipped, 6 warnings in 12.53s

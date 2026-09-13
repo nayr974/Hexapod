@@ -202,6 +202,46 @@ LUMA_STRIDE = 8
 #: treat `uncertain` as not-absent".
 UNCERTAIN_CONFIDENCE = 0.5
 
+#: TASK 36 PART D.1: the ledger event that carries the redirect count, and how
+#: often it may be written.
+#:
+#: WHY THE ROOM PUBLISHES THIS ITSELF. The brief asks for the count "on the
+#: tick summary". `tick.PerceptionTick.summary_row`'s `stages` block is
+#: `StageRing.summary()` -- p50/p95/max/mean/n per stage, nothing else -- and
+#: no stage counter reaches a live row anywhere: `RoomStage.describe()` and
+#: `PersonsStage.describe()` are read by `tick.py:1288-1293`, which is inside
+#: `_replay`. That is exactly how task 35 Part G's `wakes_withheld_labelled`
+#: became a counter nobody can see (results 35 G.6: `SELECT COUNT(*) FROM
+#: ledger WHERE source='perception' AND json LIKE '%wakes_withheld_labelled%'`
+#: -> 0), and putting this counter in the same place would repeat it. Adding a
+#: stage-counter seam to `summary_row` is the right long-term answer and is a
+#: change to `tick.py`; until somebody makes it, the room writes its own row
+#: through the ledger leg it already holds, on the tick summary's own 60 s
+#: cadence, so the fix is readable from the rows.
+#:
+#: THE CADENCE IS A BOUND, NOT A STYLE. A person sitting in front of a retired
+#: row redirects an `entities` write every heartbeat (5 s) plus one per room
+#: event; one row per redirect would be the same unbounded traffic the
+#: tombstone exists to stop. So: the FIRST redirect is reported at once -- a
+#: restart that fixes this must show it in the first minute -- and after that
+#: at most one row per window, carrying the window's count and the running
+#: total.
+#: A BARE NAME, NOT A `person.*` ONE, AND THAT IS DELIBERATE. `person.enter`,
+#: `person.leave`, `person.reappear` and `person.identity_resolved` are rules
+#: 7's room-event vocabulary and are read by exact name by
+#: `brain/console/perception_views.py:118` and
+#: `brain/mind_loop/presence.py:101,320`. A counter row is not a room event and
+#: must not look like one; it sits beside `tick_summary` and `camera_fault`,
+#: which are named the same way and for the same reason.
+RETIRED_WRITE_EVENT = "retired_write_summary"
+RETIRED_REPORT_EVERY_S = 60.0
+
+#: How many distinct `retired key -> survivor` pairs one row names. The map is
+#: the useful half of the row and it is bounded by the number of retired rows
+#: this process has actually written to, which is small; the cap is here so a
+#: table somebody repaired badly cannot put a thousand keys in a ledger row.
+RETIRED_KEYS_IN_ROW = 20
+
 #: A departure writes the row one last time at zero. `entities` is a keyed
 #: table and the contract has no delete (`store.md`, "API": four calls), so
 #: "absent" has to be said in the columns that exist: confidence 0.0 with the
@@ -391,6 +431,21 @@ class RoomCounters:
     wakes_delivered: int = 0
     events: int = 0
     write_failures: int = 0
+    #: TASK 36 PART D.1: writes that would have landed on a retired row and
+    #: were sent to the survivor instead. Split because they are two different
+    #: symptoms of one defect: results 35 W.8 counted eight `person.enter`
+    #: ledger rows (`retired_events`) against an `entities` row whose
+    #: `last_seen` kept advancing (`retired_entity_writes`).
+    retired_entity_writes: int = 0
+    retired_events: int = 0
+    #: Departures on a retired key whose survivor was live this tick. See
+    #: `_write_entities`: redirecting one would publish `ABSENT_CONFIDENCE`
+    #: over a person who is in the room.
+    retired_departures_dropped: int = 0
+
+    @property
+    def retired_writes(self) -> int:
+        return self.retired_entity_writes + self.retired_events
 
 
 class RoomStage:
@@ -447,6 +502,14 @@ class RoomStage:
         #: room event queue is capped at `EVENT_QUEUE_CAP` and the row's window
         #: is 60 s, so this is bounded by the queue and is pruned with it.
         self._event_ts: dict[tuple[str, str, float], str] = {}
+        #: TASK 36 PART D.1. `retired key -> survivor key` for the pairs this
+        #: window redirected, the window's two counts, and when the last row
+        #: was written (monotonic; None means "never", which is what makes the
+        #: first redirect report at once rather than in a minute).
+        self._redirected: dict[str, str] = {}
+        self._redirected_entity_writes = 0
+        self._redirected_events = 0
+        self._redirect_reported_at: float | None = None
 
     # ---- the stage ---------------------------------------------------
 
@@ -477,6 +540,10 @@ class RoomStage:
         #    called once per decision, which is what makes "one wake per
         #    person" once.
         self._drain_wakes(wall)
+
+        # 5. Task 36 Part D.1: the redirect count, into a row, on the tick
+        #    summary's cadence. Last, because it reports what steps 3 and 4 did.
+        self._maybe_report_redirects(mono)
 
     # ---- lighting ----------------------------------------------------
 
@@ -856,7 +923,23 @@ class RoomStage:
                         wall: float) -> None:
         rows = self.entity_rows(snapshot, mono=mono, wall=wall)
         departed = self._departed_rows()
+        # TASK 36 PART D.1, THE ONE PLACE THE REDIRECT COULD MAKE THINGS WORSE.
+        # A departure writes `ABSENT_CONFIDENCE` one last time (see the
+        # constant). Redirected, a departure on a RETIRED key would write that
+        # zero over the SURVIVOR's row -- and if the survivor is in the frame
+        # right now, perception would publish "Ryan left" while Ryan is
+        # sitting there. That can happen with two live tracks, which is
+        # precisely the state a retired row exists in. So a departure whose
+        # survivor is among this tick's live rows is dropped: the retired
+        # row's own closure is already meaningless (nothing reads it), and the
+        # survivor's live row is the truth.
+        live_targets = {self._canonical(key) for key in rows}
         for key, row in {**rows, **departed}.items():
+            if key in departed and key not in rows:
+                target = self._canonical(key)
+                if target != key and target in live_targets:
+                    self.counters.retired_departures_dropped += 1
+                    continue
             mark = (row.get("label"), row.get("confidence"), row.get("last_seen"))
             if self._entity_written.get(key) == mark and key not in departed:
                 continue
@@ -882,9 +965,92 @@ class RoomStage:
             out[event.key] = row
         return out
 
+    # ---- the tombstone, on the write path --------------------------------
+
+    def _canonical(self, key: str) -> str:
+        """TASK 36 PART D.1: the row this write belongs on.
+
+        `entities.merged_into` is the retirement pointer (migration 0015, task
+        35 Part C). `gallery.Gallery.canonical_key` follows it, out of the
+        `entities` query `load_gallery` already runs -- so this costs the tick
+        a dict lookup and no store call, and it is refreshed on the same 60 s
+        `FaceStage.reload_gallery` pass as the names. A box with no gallery (a
+        replay, no store socket) resolves every key to itself, which is the
+        pre-D.1 behaviour and the only honest answer without the table.
+
+        FRESHNESS, STATED RATHER THAN ASSUMED: a retirement written by the
+        enrolment tool is invisible here for up to `CONSOLIDATE_EVERY_S` (60 s)
+        after it is written. That is the same staleness `Gallery.pid_for`
+        already has and the same window the merge in `people.PersonsStage`
+        runs on; W.8's eight rows spanned twenty-eight minutes.
+        """
+        gallery = getattr(self.faces, "gallery", None)
+        resolve = getattr(gallery, "canonical_key", None)
+        if not callable(resolve):
+            return key
+        try:
+            return str(resolve(key) or key)
+        except Exception:  # noqa: BLE001 -- a broken gallery costs the redirect, not the row
+            log.warning("perception.room: canonical_key(%s) raised", key, exc_info=True)
+            return key
+
+    def _redirect(self, key: str) -> str:
+        target = self._canonical(key)
+        if target != key:
+            self._redirected[key] = target
+        return target
+
+    def _maybe_report_redirects(self, mono: float) -> None:
+        """One ledger row per window in which something was redirected.
+
+        See `RETIRED_WRITE_EVENT`: this exists because no stage counter in this
+        process reaches a live row, and a counter nobody can see is the defect
+        results 35 G.6 recorded rather than a fix.
+        """
+        if not (self._redirected_entity_writes or self._redirected_events):
+            return
+        if (self._redirect_reported_at is not None
+                and (mono - self._redirect_reported_at) < RETIRED_REPORT_EVERY_S):
+            return
+        window_s = (None if self._redirect_reported_at is None
+                    else round(mono - self._redirect_reported_at, 3))
+        row = {
+            "event": RETIRED_WRITE_EVENT,
+            "at": _iso(self._wall()),
+            "window_s": window_s,
+            "entity_writes": self._redirected_entity_writes,
+            "events": self._redirected_events,
+            "total": self.counters.retired_writes,
+            "keys": dict(sorted(self._redirected.items())[:RETIRED_KEYS_IN_ROW]),
+            "keys_total": len(self._redirected),
+            "writer": self.writer,
+        }
+        self._redirect_reported_at = mono
+        self._redirected_entity_writes = 0
+        self._redirected_events = 0
+        self._redirected = {}
+        if self.store is None:
+            return
+        try:
+            self.store.append(row, writer=self.writer)
+        except Exception:  # noqa: BLE001 -- a counter row never costs a tick
+            log.warning("perception.room: %s row failed", RETIRED_WRITE_EVENT,
+                        exc_info=True)
+
     def _set_entity(self, key: str, row: dict[str, Any]) -> None:
         if self.store is None:
             return
+        # TASK 36 PART D.1: RESOLVE THE TOMBSTONE FIRST. Results 35 W.8:
+        # `entities.anon:450ed9.last_seen` went on advancing for twenty-eight
+        # minutes after the repair set its `merged_into` to `id:Ryan`, because
+        # a track is born at the anonymous key and migrates, and nothing here
+        # asked. This is the one place every `entities` write in this module
+        # passes through, which is why it is the place that asks.
+        target = self._redirect(key)
+        if target != key:
+            self.counters.retired_entity_writes += 1
+            self._redirected_entity_writes += 1
+            key = target
         try:
             self.store.set("entities", key, row, writer=self.writer)
             self.counters.entity_writes += 1
@@ -900,10 +1066,25 @@ class RoomStage:
         self.counters.events += 1
         if self.store is None:
             return
+        row = {"event": event.type, "at": _iso(self._wall()),
+               **{k: v for k, v in event.as_dict().items()
+                  if k not in ("type", "at")}}
+        # TASK 36 PART D.1, the eight rows themselves. `SELECT ts FROM ledger
+        # WHERE source='perception' AND json_extract(json,'$.event')=
+        # 'person.enter' AND json_extract(json,'$.key')='anon:450ed9'` gave
+        # eight rows between 20:52:21.067Z and 21:20:18.185Z against a retired
+        # row. The row now names the survivor, and keeps `retired_from` so the
+        # redirect is auditable from the row rather than only from a counter.
+        key = row.get("key")
+        if isinstance(key, str) and key:
+            target = self._redirect(key)
+            if target != key:
+                self.counters.retired_events += 1
+                self._redirected_events += 1
+                row["key"] = target
+                row["retired_from"] = key
         try:
-            self.store.append({"event": event.type, "at": _iso(self._wall()),
-                               **{k: v for k, v in event.as_dict().items()
-                                  if k not in ("type", "at")}}, writer=self.writer)
+            self.store.append(row, writer=self.writer)
         except Exception:  # noqa: BLE001
             log.warning("perception.room: event row failed", exc_info=True)
 
@@ -933,7 +1114,9 @@ class RoomStage:
                          "stable_ticks": LIGHT_STABLE_TICKS,
                          "event_every_s": LIGHTING_EVENT_EVERY_S,
                          "luma_stride": LUMA_STRIDE},
-            "counters": self.counters.__dict__,
+            "counters": {**self.counters.__dict__,
+                         "retired_writes": self.counters.retired_writes},
+            "retired_write_event": RETIRED_WRITE_EVENT,
         }
 
     def stages(self) -> list[Any]:
@@ -943,6 +1126,7 @@ class RoomStage:
 __all__ = [
     "ABSENT_CONFIDENCE", "ENTITY_KIND", "ENTITY_SOURCE", "HEARTBEAT_S",
     "IDENTITY_TF", "LIGHTING_EVENT_EVERY_S", "LIGHT_BRIGHT",
+    "RETIRED_KEYS_IN_ROW", "RETIRED_REPORT_EVERY_S", "RETIRED_WRITE_EVENT",
     "LIGHT_DIM", "LIGHT_DIM_MAX", "LIGHT_NORMAL", "LIGHT_NORMAL_MAX",
     "LIGHT_STABLE_TICKS", "LUMA_STRIDE", "ROOM_STATE_KEY",
     "UNCERTAIN_CONFIDENCE", "WRITER", "LedgerWakeSink", "Lighting",

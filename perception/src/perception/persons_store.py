@@ -218,6 +218,108 @@ def vector_from_bytes(raw: Any):
     return arr if arr.size * 4 == EMBEDDING_BYTES else None
 
 
+def _resolve_retired(pid: str, retired: Mapping[str, str]) -> str:
+    """The pid a retired pid's state belongs to, following chains, cycle-safe.
+
+    `merged` is written by `AnonLedger.merge_into`, by `AnonLedger.consolidate`
+    and by the task 35 Part C.2 repair script, none of which promises a single
+    hop: a pid merged into a pid that is later merged into a third is two.
+    `""` and `None` mean "retired with no survivor" -- the repair's phantom
+    branch (`repair_one_bank.py`, `{"into": None}`) -- and resolve to nothing.
+    """
+    seen = {pid}
+    current = pid
+    while True:
+        nxt = str(retired.get(current) or "")
+        if not nxt or nxt in seen:
+            return "" if current == pid else current
+        seen.add(nxt)
+        current = nxt
+
+
+def _merge_state_fields(keep: Mapping[str, Any],
+                        gone: Mapping[str, Any]) -> dict[str, Any]:
+    """Fold a retired pid's state entry into the survivor's.
+
+    The field rules are `AnonLedger.merge_into`'s, because this is the same
+    merge seen one restart later: `wake_fired` is STICKY (or the person the
+    robot has already greeted is greeted again under the surviving pid),
+    `first_seen`/`visit_start` take the earlier -- the visit in progress
+    started when the person appeared, not when their pid was re-minted --
+    `last_seen`/`last_matched` the later, and observations add.
+    """
+    def earlier(a: Any, b: Any) -> Any:
+        pair = [v for v in (a, b) if parse_iso(v) is not None]
+        return min(pair, key=lambda v: parse_iso(v)) if pair else (a or b)
+
+    def later(a: Any, b: Any) -> Any:
+        pair = [v for v in (a, b) if parse_iso(v) is not None]
+        return max(pair, key=lambda v: parse_iso(v)) if pair else (a or b)
+
+    out = dict(keep)
+    out["first_seen"] = earlier(keep.get("first_seen"), gone.get("first_seen"))
+    out["visit_start"] = earlier(keep.get("visit_start"), gone.get("visit_start"))
+    out["last_seen"] = later(keep.get("last_seen"), gone.get("last_seen"))
+    out["last_matched"] = later(keep.get("last_matched"), gone.get("last_matched"))
+    out["observations"] = (int(keep.get("observations") or 0)
+                           + int(gone.get("observations") or 0))
+    if gone.get("wake_fired"):
+        out["wake_fired"] = True
+        out["wake_fired_at"] = earlier(keep.get("wake_fired_at"),
+                                       gone.get("wake_fired_at"))
+    return out
+
+
+def _carry_state_entries(by_key: dict[str, Mapping[str, Any]],
+                         retired: Mapping[str, str]) -> int:
+    """TASK 36 PART D.2: A MERGE OR A REPAIR MOVES THE STATE ENTRY WITH THE BANK.
+
+    THE ROWS (results 35 G.4). At the 2026-09-13T20:52Z start
+    `persons_store.load` read `wake_fired: 0` of 1 restored with
+    `persons_without_state: 1`. Ryan's live pid at the stop was `f1d0c1`; the
+    task 35 Part C.2 repair made `450ed9` canonical and wrote
+    `merged["f1d0c1"] = {"into": "450ed9"}` into this very `state` row while
+    leaving `persons` alone. So `450ed9` had twelve prototypes in
+    `face_prototypes` and NO entry here -- and `_person_from` took its
+    documented conservative branch and re-armed his dwell wake, twenty seconds
+    after the robot had greeted him by name.
+
+    THE GENERAL RULE IT CLOSES: any pid whose bank exists while its pid is
+    absent from this row comes back re-armed, which is exactly what a merge or
+    a repair that changes the canonical pid produces. It healed by itself on
+    the next save -- which is why it had to be fixed rather than watched: a
+    defect that heals silently is rediscovered, not remembered.
+
+    Task 35 Part G.2's gate does NOT close this. G withholds the unknown dwell
+    wake when the pid is bound to a LABELLED person, so it masks the named
+    case (Ryan's) and leaves the unnamed one open: an anonymous pid merged into
+    another anonymous pid has no label for the gate to see.
+
+    Mutates `by_key` in place and returns how many entries were carried.
+    """
+    carried = 0
+    for pid in sorted(retired):
+        into = _resolve_retired(pid, retired)
+        if not into or into == pid:
+            continue
+        gone = by_key.get(person_entity_key(pid))
+        if gone is None:
+            continue
+        keep_key = person_entity_key(into)
+        keep = by_key.get(keep_key)
+        if keep is None:
+            fields = {k: v for k, v in gone.items()
+                      if k not in ("pid", "entity_key", "prototypes")}
+            by_key[keep_key] = {**fields, "pid": into, "entity_key": keep_key,
+                                "carried_from": pid}
+        else:
+            by_key[keep_key] = {**_merge_state_fields(keep, gone),
+                                "pid": into, "entity_key": keep_key,
+                                "carried_from": pid}
+        carried += 1
+    return carried
+
+
 class LedgerStore:
     """Load and save one `AnonLedger` through a store-shaped object.
 
@@ -365,6 +467,10 @@ class LedgerStore:
         retired = {str(pid): str((row or {}).get("into") or "")
                    for pid, row in (state.get("merged") or {}).items()
                    if isinstance(row, Mapping)}
+        # TASK 36 PART D.2: THE STATE ENTRY MOVES WITH THE BANK. Counted
+        # before the carry, so `state_rows` stays "what the row held".
+        state_rows = len(by_key)
+        carried = _carry_state_entries(by_key, retired)
         restored: dict[str, Person] = {}
         no_state = 0
         skipped_retired = 0
@@ -402,11 +508,16 @@ class LedgerStore:
             "persons": len(restored),
             "prototypes": sum(len(p.prototypes) for p in restored.values()),
             "rows": len(rows),
-            "state_rows": len(by_key),
+            "state_rows": state_rows,
             "persons_without_state": no_state,
             # Task 35 Part C.1: banks that exist in the table and were NOT
             # loaded because their pid had been merged into a labelled person.
             "retired_banks_skipped": skipped_retired,
+            # Task 36 Part D.2: state entries carried from a retired pid onto
+            # the pid its bank now lives under. `persons_without_state` above
+            # is what this is measured against -- it was 1 at the 20:52 start
+            # and re-armed Ryan's dwell wake (results 35 G.4).
+            "state_carried_from_merged": carried,
             "retired_pids": sorted(retired),
             "wake_fired": sum(1 for p in restored.values() if p.wake_fired),
             "cutoff": cutoff,
