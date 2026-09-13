@@ -118,6 +118,17 @@ human.
    in the same restart so the table does not refill.
 3. The console person page shows `merged_into` and `retired_reason`
    for anonymous rows; the room view names Ryan from one row.
+4. Added 2026-09-13 22:00Z from G's landing: when a merge or a repair
+   changes a person's canonical pid, the pid's state entry
+   (`wake_fired`, last-seen, dwell) moves with the bank, so "one wake
+   per person" survives the change. The 20:52Z load read `wake_fired
+   0 of 1, persons_without_state 1`: Ryan's live pid at the stop was
+   `f1d0c1`, the repair made `450ed9` canonical, `450ed9` had a bank
+   and no state entry, and the loader's conservative branch re-armed
+   its dwell wake. G.2 masks the named case; the unnamed case (two
+   anonymous pids merged by the 60 s consolidate) is the one this
+   closes. Tests on the repair fixture and on a consolidate merge.
+   Lands with the next natural perception restart, not as its own.
 
 ## Part D: the crop that shows what was minted
 
@@ -200,8 +211,9 @@ The window (results 35 A to C): the first `arrival:Ryan` in the store's
 life was written four seconds after the repaired unit started, born
 `anon:450ed9` and caught by Part C's rekey path; it fired for a man
 who never left (`away_s` null) because `identity_last_seen` is in
-memory only and a cold start reads an empty map, which breaks task 33
-gate (c) (a restart with Ryan present produces no second greeting); and
+memory only and a cold start reads an empty map (the carried rule is
+`REGREET_AFTER_SECONDS` 300, not the 600 s linger, which is the
+tri-state horizon; corrected 22:00Z), which breaks task 33 gate (c) (a restart with Ryan present produces no second greeting); and
 eighteen seconds later `unknown:450ed9:dwell` fired for his canonical
 pid on the row keyed `id:Ryan`, because `persons.due_wakes`
 (`persons.py:880-894`) asks nothing about whether the pid carries a

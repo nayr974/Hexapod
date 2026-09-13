@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:00Z: G's perception window (ba7888f); six dwell wakes a day for a named man
+
+gx10-1 opened G's window at about 21:55Z, announced: perception only,
+ba7888f, `git status --porcelain perception/` empty (F's and H's dirty
+files are brain-side and perception imports nothing from brain), about
+three minutes blind, Ryan in the room and quiet since 21:00:53Z. The
+measurement behind G.2: six of today's eighteen dwell wakes fired for a
+pid already resolved to a name, each about eighteen seconds after the
+resolve (450ed9 three times, d7c99f once, 7e02e9 twice), and the only
+identity in the day's resolutions is Ryan, so with F's transport the
+robot would have asked him who he is six times today; his face drifted
+across five pids (450ed9 24 resolutions, 7e02e9 16, three singles).
+The gate test fails in both directions: dead gate, four of five fail;
+blanket gate, three fail including the unnamed control. Corrections
+from building it: the persisted ledger is per pid and nameless (rules
+5), so G.1 would have had to read entities.last_seen on the named row
+(about fifteen lines, unwanted now); the carried re-greet rule is
+REGREET_AFTER_SECONDS 300, not the 600 s linger. A defect recorded,
+placed as Part C.4 for the next natural perception restart: a pid whose
+bank is in face_prototypes but whose pid is absent from
+state.perception.persons comes back with its dwell wake re-armed,
+which is exactly what a merge or repair that changes the canonical pid
+produces (the 20:52Z load: wake_fired 0 of 1, persons_without_state
+1); the merge moves the state entry with the bank. After the restart
+gx10-1 watches: tick_started carrying wakes_withheld_labelled (its
+absence is the mirror hazard), zero dwell wakes with a named_before
+after the restart, dwell wakes still appearing for unbound pids (none
+at all would be measuring nothing), and wakes_withheld_labelled at
+least 1 once Ryan has sat past twenty seconds on a re-minted pid. Six
+local commits on gx10-1 wait for F and H to release the tree.
+
 ## 2026-09-13 21:45Z: the first day's numbers (task 33 A.3) written
 
 Committed locally on gx10-1 at 75f02cd, push held behind the three
