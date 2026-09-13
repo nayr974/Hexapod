@@ -77,7 +77,10 @@ def test_a_describe_that_raises_does_not_kill_the_row():
 def test_only_scalars_are_taken_and_bools_are_not_counters():
     t = _tick(_Stage("s", {"counters": {
         "n": 5, "ms": 1.5, "armed": True, "why": "text", "nested": {"x": 1}}}))
-    assert t.stage_counters() == {"s": {"n": 5, "ms": 1.5}}
+    counters = t.stage_counters()
+    assert counters["s"] == {"n": 5, "ms": 1.5}
+    # and the three that are not counters are dropped LOUDLY -- see below
+    assert counters["dropped"]["n"] == 3
 
 
 def test_the_walk_is_bounded():
@@ -100,3 +103,48 @@ def test_the_row_is_built_without_running_a_stage():
     s = _Stage("room", {"counters": {"n": 1}})
     _tick(s).summary_row()
     assert s.calls == 1, "describe is called exactly once per summary"
+
+
+# --------------------------------------------------------------- the drop
+
+
+def test_a_nested_dict_under_counters_is_dropped_but_not_silently():
+    """Part I's own lesson, turned on itself.
+
+    Scalars only is the right rule -- a structured record belongs under its own
+    key -- but a stage that publishes a dict under `counters` must find out on
+    the next row rather than never. That is the whole fault this part closes,
+    and it would be a poor joke to reintroduce it one level down.
+    """
+    t = _tick(_Stage("objects", {"counters": {"runs": 3, "per_class": {"shelf": 2}}}))
+    counters = t.stage_counters()
+    assert counters["objects"] == {"runs": 3}
+    assert counters["dropped"]["n"] == 1
+    assert counters["dropped"]["paths"] == 1
+    assert "objects.per_class" in counters["dropped"]
+
+
+def test_nothing_dropped_means_no_dropped_key_at_all():
+    t = _tick(_Stage("objects", {"counters": {"runs": 3}}))
+    assert "dropped" not in t.stage_counters()
+
+
+def test_the_named_paths_on_the_row_are_bounded():
+    """This row goes in the ledger every minute for the life of the unit."""
+    many = {f"k{i}": {"a": 1} for i in range(tick_mod.DROPPED_PATHS_ON_ROW + 5)}
+    t = _tick(_Stage("s", {"counters": many}))
+    dropped = t.stage_counters()["dropped"]
+    assert dropped["n"] == tick_mod.DROPPED_PATHS_ON_ROW + 5
+    assert dropped["paths"] == tick_mod.DROPPED_PATHS_ON_ROW + 5
+    named = [k for k in dropped if k not in ("n", "paths")]
+    assert len(named) == tick_mod.DROPPED_PATHS_ON_ROW
+
+
+def test_the_warning_is_once_per_process_per_path(caplog):
+    t = _tick(_Stage("s", {"counters": {"n": 1, "record": {"x": 1}}}))
+    with caplog.at_level("WARNING"):
+        t.stage_counters()
+        t.stage_counters()
+        t.stage_counters()
+    said = [r for r in caplog.records if "is not a scalar" in r.getMessage()]
+    assert len(said) == 1, "a warning a minute for ever is its own kind of silence"

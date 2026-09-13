@@ -541,5 +541,18 @@ are present would pass against the very rot this part closes; the test that
 earns its place is the one that fails when someone reintroduces a list of names.
 9 tests, `tests/rules/test_perception_stage_counters.py`.
 
+**And the drop is not silent, which is this part's own lesson turned on itself.**
+Scalars only is the right rule — a structured record belongs under its own key —
+but a stage that publishes a dict under `counters` must find that out on the next
+row rather than never, or the fault comes back one level down. So the walk counts
+what it dropped: `stage_counters["dropped"]` carries `n`, the number of distinct
+`paths`, and up to **8** of the path names (bounded, because this row goes in the
+ledger every minute for the life of the unit and a stage with a pathological
+`counters` must not be able to grow it without limit), and each path is logged
+**once per process** — a warning a minute for ever is its own kind of silence.
+
+Seen to fail: with the drop made silent again, **4 tests fail**, including
+`test_the_warning_is_once_per_process_per_path`. 13 tests in all.
+
 The console's camera-health line showing them lands with Part C, which holds
 `perception_views.py`.

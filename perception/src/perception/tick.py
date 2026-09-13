@@ -106,6 +106,13 @@ SUMMARY_EVERY_S = 60.0
 #: fewer ticks than the window had.
 RING_TICKS = 1024
 
+#: How many distinct dropped `counters` paths are named on the tick_summary
+#: row. The count and the path total are always there; the names are a courtesy
+#: and are bounded, because this row is written every minute for the life of the
+#: unit and a stage with a pathological `counters` must not be able to grow it
+#: without limit (task 36 Part I).
+DROPPED_PATHS_ON_ROW = 8
+
 #: The writer name on every row. `docs/contracts/store.md`: "`writer` is the
 #: process or module name". `perception.room` is reserved for Part B's room
 #: writes (store.md, `state.room_now`), so the tick uses its own.
@@ -466,6 +473,9 @@ class PerceptionTick:
         self.ledger = ledger if ledger is not None else open_ledger()[0]
         self.restarter = restarter or AppRestarter(self.config, NeverIdle(), clock=clock)
         self.ring = ring or StageRing()
+        #: Dropped `counters` paths already logged, so the warning is once per
+        #: process per path rather than once a minute for ever (Part I).
+        self._counter_drops_logged: set[str] = set()
         self._clock = clock
         self._sleep = sleep
         self._summary_every_s = summary_every_s
@@ -638,6 +648,7 @@ class PerceptionTick:
         visible with no change here.
         """
         out: dict[str, dict[str, Any]] = {}
+        dropped: list[str] = []
 
         def walk(node: Any, path: str, depth: int) -> None:
             # A bound on the walk, because `describe()` is arbitrary nesting
@@ -649,9 +660,18 @@ class PerceptionTick:
                 if name == "counters" and isinstance(value, dict):
                     # Only the scalars: a counter is a number, and a nested
                     # dict under `counters` is somebody's structured record,
-                    # not something to sum or graph.
-                    scalars = {k: v for k, v in value.items()
-                               if isinstance(v, (int, float)) and not isinstance(v, bool)}
+                    # not something to sum or graph -- it belongs under its own
+                    # key. BUT THE DROP IS NOT SILENT, which is this part's own
+                    # lesson turned on itself: a stage that publishes a dict
+                    # under `counters` must see that on the next row rather
+                    # than never. Each dropped path is counted in
+                    # `stage_counters["dropped"]` and logged once per process.
+                    scalars: dict[str, Any] = {}
+                    for k, v in value.items():
+                        if isinstance(v, (int, float)) and not isinstance(v, bool):
+                            scalars[k] = v
+                        else:
+                            dropped.append(f"{path}.{k}" if path else k)
                     if scalars:
                         out[path] = {**out.get(path, {}), **scalars}
                     continue
@@ -667,6 +687,25 @@ class PerceptionTick:
             except Exception:  # noqa: BLE001 -- a report must never kill a tick
                 log.warning("perception: %s.describe() failed for the counter row",
                             getattr(stage, "name", "?"), exc_info=True)
+
+        # WHAT WAS DROPPED, SAID OUT LOUD. Bounded, because this is a row that
+        # goes in the ledger every minute for the life of the unit and a stage
+        # with a pathological `counters` must not be able to grow it without
+        # limit. The log line is once per process per path: the first tick after
+        # a deploy says it, and a minute later nobody is reading the log anyway
+        # -- which is why the count is on the row as well.
+        if dropped:
+            unique = sorted(set(dropped))
+            out["dropped"] = {"n": len(dropped),
+                              "paths": len(unique),
+                              **{p: 1 for p in unique[:DROPPED_PATHS_ON_ROW]}}
+            for path in unique:
+                if path not in self._counter_drops_logged:
+                    self._counter_drops_logged.add(path)
+                    log.warning(
+                        "perception: %s under a `counters` dict is not a scalar "
+                        "and is not on the tick_summary row; a structured record "
+                        "belongs under its own key (task 36 Part I)", path)
         return out
 
     def summary_row(self) -> dict[str, Any]:
