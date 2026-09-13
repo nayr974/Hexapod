@@ -405,3 +405,88 @@ TimeoutStopUSec` read **30s** while `deploy/brain.service` on disk said 10 —
 which is REWRITE-PLAN section 9's "a unit restart runs the cached definition"
 come round again, and it would have made this part's live check measure the very
 thing it replaced.
+
+---
+
+## Part D: the write path honours the tombstone; the state entry moves with the bank
+
+### D.1 The resolver rides a query that was already throwing the answer away
+
+`load_gallery`'s `entities` loop already read `merged_into` to skip a retired row
+and **discarded the pointer**. It now keeps it (`gallery.py:359`), and
+`Gallery.canonical_key()` follows chains with a visited set. `room.py` resolves
+at its two chokepoints — `_set_entity`, which every `entities` write in the
+module passes through, and `_ledger_event`, which writes the survivor's key and
+keeps `retired_from` on the row. No second query, refreshed on the same 60 s
+reload pass.
+
+**A hazard the brief does not anticipate, which the redirect itself creates.** A
+`person.leave` on a retired key writes `ABSENT_CONFIDENCE` 0.0 — and redirected
+blindly that **closes the survivor's row while the survivor is in frame**. A
+departure whose survivor is live this tick is dropped and counted. Mutation M8
+is the proof: without the guard the test sees `['id:Ryan', 'id:Ryan']`.
+
+### D.2 The counter does not land where the brief says, and the writer was read
+
+`tick_summary` carries **no stage counter of any kind**: `StageRing.summary`
+returns only `p50_ms/p95_ms/max_ms/mean_ms/n`, confirmed against the live row,
+and `room.describe()` is read **only inside `_replay`** — which is exactly how
+task 35 Part G's `wakes_withheld_labelled` became invisible. The brief's own
+warning is what caught it.
+
+So the room publishes its own live row instead: **`retired_write_summary`**,
+first redirect reported at once and then at most one a minute, carrying the
+window's `entity_writes` and `events`, the cumulative total, and the retired →
+survivor map. A bare event name, not `person.*`, because the console and the
+brain's presence consumer both match room events by exact name.
+
+**Still owed, and named rather than done**: a one-line `"stage_counters"` sibling
+of `"stages"` in `tick.summary_row`, fed from each stage's
+`describe()["counters"]`. It is in `tick.py`, which was outside this part's file
+set. Until it exists, **every stage counter in this system is invisible live** —
+this is the third time that has cost us.
+
+### D.3 D.2 is not one hole in `merge_into`, it is two elsewhere
+
+`merge_into` already moved `wake_fired` and dwell in memory, and `save`
+republishes it — which is why G.4 healed itself on the 21:13 restart. The real
+holes were:
+
+* **the loader**, which never applied the `merged` map to the state list; and
+* **`consolidate`, which never recorded a retirement at all.** An anonymous pid
+  merged into another anonymous pid left no retirement, so the next restart
+  rebuilt the merged bank out of `face_prototypes` **and** brought it back with
+  `wake_fired` False. **That is precisely the case task 35 Part G.2's labelled
+  gate cannot reach** — and M7 shows what it costs: a second unknown dwell wake
+  for a person already greeted.
+
+### D.4 Seen to fail, eight ways, including the over-firing direction
+
+Run against a **copy** of the package on `PYTHONPATH`, so the real tree was never
+mutated. M1 `_set_entity` does not resolve → `assert ['anon:450ed9'] ==
+['id:Ryan']`. M2 `_ledger_event` does not resolve → `the retired key is still on
+the row`. M3 the count is never published. M4 `load_gallery` drops the pointer.
+**M5 `canonical_key` redirects everything** — the over-firing direction, caught
+by three tests. M6 no state carry → `the survivor came back re-armed: G.4's
+defect, live`. M7 consolidate leaves no retirement. M8 the departure redirected
+blindly.
+
+16 new tests; **768 passed, 6 skipped** across the 26 files importing the four
+changed modules; ruff clean; both packages import with CPU providers only.
+
+### D.5 The defect is still live, and the expectation for the restart is set honestly
+
+    SELECT json_extract(json,'$.event'), COUNT(*), MIN(ts), MAX(ts) FROM ledger
+     WHERE source='perception' AND json_extract(json,'$.key')='anon:450ed9'
+       AND ts >= '2026-09-13T21:13:54.907Z' GROUP BY 1;
+    -> 27 person.enter rows, 21:14:48.687Z to 22:12:05.447Z
+
+against W.8's eight. After the restart that must read **zero**, and
+`retired_from` must start appearing on the survivor's rows instead.
+
+**D.2's load record will read `persons_without_state 0`, `wake_fired 1`,
+`state_carried_from_merged 0`** — because G.4 healed on the 21:13 restart and
+there is nothing left to carry. The live proof of the state carry arrives on the
+next repair or consolidate merge. **That is the fix being invisible because the
+defect is currently absent, not the fix being absent**, and it is written here
+rather than discovered as a disappointment.
