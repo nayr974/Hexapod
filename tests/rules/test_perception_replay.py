@@ -163,10 +163,17 @@ def _timeline(persistence: float, *, n: int = 40, dt: float = 0.125):
             "i": i, "t": t, "ts": None, "fresh": True, "camera": "ok",
             "camera_ok": True, "n_present": 1, "people": 0, "unknowns": 1,
             "names": [], "faces": 1,
+            # Task 35 Part B.1: the fake timeline now carries what the real
+            # one does -- the ledger's minted pids and, per row, `present_s`
+            # (the key `room.RoomStage._person` actually publishes; the old
+            # fixture wrote `present_duration_s`, which nothing produces, and
+            # that is why R2 asserted nothing against real recordings) and the
+            # row's own `in_view` flag.
+            "minted": ["p1"], "banked": ["p1"],
             "roster": [{"key": "anon:p1", "identity": None, "pid": "p1",
                         "status": "unknown_stable", "persistence": persistence,
-                        "entered": t >= 3.0, "sightings": i + 1,
-                        "last_seen_age_s": 0.0, "present_duration_s": t}],
+                        "entered": t >= 3.0, "in_view": True,
+                        "last_seen_age_s": 0.0, "present_s": t}],
         })
     return rows
 
@@ -187,16 +194,36 @@ def test_r1_is_the_person_rule_not_the_object_ramp(tmp_path):
     assert r1.status == "fail"
 
 
-def test_r2_fails_an_enter_before_the_three_second_hold(tmp_path):
+def test_r2_fails_a_person_admitted_without_the_ledgers_mint(tmp_path):
+    """TASK 35 PART B.1. R2's rule changed, so this test did: there is no 3.0 s
+    hold to be early for. What R2 now catches is a row BORN without the mint
+    evidence -- the shape of the eleven phantoms, and the shape of the second
+    entity the old floor opened for one human on `34-c3-enter-dwell-leave`."""
     seq = _sequence(tmp_path)
-    rows = _timeline(1.0)
-    early = [{"type": "person.enter", "t": 1.0, "key": "anon:p1", "at": 1.0,
+    enter = [{"type": "person.enter", "t": 1.0, "key": "anon:p1", "at": 1.0,
               "identity": None, "pid": "p1"}]
-    late = [{**early[0], "t": 3.1, "at": 3.1}]
-    assert next(c for c in assert_rules(_FakeObserver(rows, early), [], sequence=seq)
-                if c.name.startswith("R2")).status == "fail"
-    assert next(c for c in assert_rules(_FakeObserver(rows, late), [], sequence=seq)
+
+    ok = _timeline(1.0)
+    assert next(c for c in assert_rules(_FakeObserver(ok, enter), [], sequence=seq)
                 if c.name.startswith("R2")).status == "pass"
+
+    # The ledger never minted p1: the row appeared on a timer.
+    unminted = [{**r, "minted": []} for r in _timeline(1.0)]
+    assert next(c for c in assert_rules(_FakeObserver(unminted, enter), [],
+                                        sequence=seq)
+                if c.name.startswith("R2")).status == "fail"
+
+    # A `tr:<track_id>` row is the same fault wearing the old key.
+    keyed = [{**r, "roster": [{**r["roster"][0], "key": "tr:t1", "pid": None}]}
+             for r in _timeline(1.0)]
+    assert next(c for c in assert_rules(_FakeObserver(keyed, enter), [], sequence=seq)
+                if c.name.startswith("R2")).status == "fail"
+
+    # And an enter later than the mint window could not have come from it.
+    late = [{**enter[0], "t": 6.0, "at": 6.0}]
+    assert next(c for c in assert_rules(_FakeObserver(_timeline(1.0), late), [],
+                                        sequence=seq)
+                if c.name.startswith("R2")).status == "fail"
 
 
 def test_r3_fails_a_published_n_present_the_roster_does_not_support(tmp_path):
@@ -206,6 +233,21 @@ def test_r3_fails_a_published_n_present_the_roster_does_not_support(tmp_path):
     r3 = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq)
               if c.name.startswith("R3 "))
     assert r3.status == "fail"
+
+
+def test_r3_fails_a_roster_row_whose_in_view_flag_and_age_disagree(tmp_path):
+    """TASK 35 PART B.3's second clause. The count, the flag and the age are
+    one occupancy pass at one instant; a row that publishes an age inside the
+    4.0 s grace and a flag saying otherwise is the pass having come apart,
+    which is exactly the fault at tick 157 of `34-c3-enter-dwell-leave` seen
+    from the roster's side."""
+    seq = _sequence(tmp_path)
+    rows = _timeline(1.0)
+    rows[7]["roster"] = [{**rows[7]["roster"][0], "last_seen_age_s": 0.5,
+                          "in_view": False}]
+    r3 = next(c for c in assert_rules(_FakeObserver(rows, []), [], sequence=seq)
+              if c.name.startswith("R3 "))
+    assert r3.status == "fail" and "in_view" in r3.detail
 
 
 def test_r3b_says_it_cannot_assert_without_a_label_and_checks_one_when_given(tmp_path):

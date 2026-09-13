@@ -77,9 +77,9 @@ from .ingest_head import (
     describe,
     parse_etag,
 )
-from .people import PERSON_ENTER_STABLE_S, PERSON_LEAVE_HOLD_S
+from .people import PERSON_LEAVE_HOLD_S
 from .persistence import IN_VIEW_GRACE_S, PERSON_FORGET_TH, PERSON_TTL_S
-from .persons import ANON_WAKE_DWELL_S
+from .persons import ANON_WAKE_DWELL_S, MINT_FRAMES, MINT_WINDOW_S
 
 log = logging.getLogger(__name__)
 
@@ -494,12 +494,32 @@ class RunObserver:
             "names": list(payload.get("names") or []),
             "faces": len(getattr(last, "faces", None) or []),
             "quality": quality,
+            # Task 35 Part B: the ledger's minted pids, so R2 can assert that
+            # an entity reached the roster on the mint evidence and not on a
+            # timer of its own.
+            "minted": sorted(self.persons.ledger.persons),
+            "banked": sorted(pid for pid, p in self.persons.ledger.persons.items()
+                             if p.prototypes),
             "roster": [{"key": r.get("key"), "identity": r.get("identity"),
                         "pid": r.get("pid"), "status": r.get("status"),
                         "persistence": r.get("persistence"),
-                        "entered": r.get("entered"), "sightings": r.get("sightings"),
+                        "entered": r.get("entered"),
+                        "in_view": r.get("in_view"),
                         "last_seen_age_s": r.get("last_seen_age_s"),
-                        "present_duration_s": r.get("present_duration_s")}
+                        # TASK 35 PART B: `present_duration_s` WAS READ HERE
+                        # AND `room.RoomStage._person` HAS NEVER PUBLISHED IT
+                        # -- the key is `present_s`. Every row carried None,
+                        # so R2's `first_seen_t` map was empty, so its
+                        # `delays` list was empty, so `early` was empty, and
+                        # R2 PASSED WITHOUT ASSERTING ANYTHING on both
+                        # recorded sequences ("delay from first sighting []
+                        # s, all >= 3.0 s" in its own pass line, results 34
+                        # and `bench/35/gx10-1/35a-replay-baseline.json`).
+                        # Same class of fault as task 34's `pcm_bytes`:
+                        # asking for a key that does not exist returns
+                        # nothing, which is not the same as a field being
+                        # empty.
+                        "present_s": r.get("present_s")}
                        for r in roster],
         })
 
@@ -630,39 +650,105 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
              f"the person admission rule is R2."),
             {"first_persistence": first_seen_persistence}))
 
-    # ---- R2: admission is the 3 s enter hold ---------------------------
+    # ---- R2: admission IS the ledger's mint floor -----------------------
+    #
+    # TASK 35 PART B.1 REPLACED THIS CHECK, because the rule it asserted no
+    # longer exists: there is no 3.0 s unknown-enter hold, and there is no
+    # constant in `people.py` to import for one. A track becomes a person in
+    # `entities` on the evidence the anonymous ledger needs to mint its pid --
+    # `persons.MINT_FRAMES` consistent hits within `persons.MINT_WINDOW_S` --
+    # and nothing else.
+    #
+    # WHAT IS ASSERTED, AND WHY IT IS ABOUT BIRTHS AND NOT ABOUT ROWS. The
+    # floor gates the BIRTH of an `entities` row. An existing row keeps being
+    # sighted through whatever the ledger calls the face afterwards, because
+    # rules 5's "token churn on one live track migrates the entity" is the
+    # 2026-07-11 phantom-flap fix and outranks this one -- and a migration is
+    # visible here, at tick 251 of `34-c3-one-person`, where one human's key
+    # moves to an `anon:<id>` the ledger has not minted YET (it mints that
+    # same string a few frames later; rules 5 makes the provisional id become
+    # the pid). Asserting "no roster row ever carries an unminted pid" would
+    # be asserting the wrong rule, and it fails on that honest migration. So:
+    #
+    #   a. no roster row is ever keyed `tr:<track_id>` and no unnamed row is
+    #      ever pid-less -- the signature of a face admitted on a timer with
+    #      no ledger evidence at all;
+    #   b. a key that APPEARS on the roster with an unminted pid must be
+    #      accounted for by a key that vanished on the same tick (a
+    #      migration). An unaccounted appearance is a birth, and a birth
+    #      needs the mint;
+    #   c. the delay from an entity's first sighting to its `person.enter` is
+    #      inside the mint window, because the evidence has to be gathered
+    #      inside it.
+    #
+    # (c) is measured from the roster's `present_s`, which is also the key the
+    # old check got wrong -- see `RunObserver`.
     first_seen_t: dict[str, float] = {}
+    keyless: list[dict[str, Any]] = []
+    unearned: list[dict[str, Any]] = []
+    previous: set[str] = set()
     for row in rows:
+        minted = set(row.get("minted") or ())
+        here = {r["key"] for r in row["roster"]}
         for r in row["roster"]:
-            if r["present_duration_s"] is not None:
-                first_seen_t.setdefault(r["key"], row["t"] - float(r["present_duration_s"]))
+            if r.get("present_s") is not None:
+                first_seen_t.setdefault(r["key"], row["t"] - float(r["present_s"]))
+            if r["identity"]:
+                continue                      # a named row is section 2's entry
+            if not r["pid"] or str(r["key"]).startswith("tr:"):
+                keyless.append({"i": row["i"], "t": row["t"], "key": r["key"]})
+        gone = previous - here
+        appeared = [r for r in row["roster"]
+                    if r["key"] not in previous and not r["identity"]
+                    and (r["pid"] or "?") not in minted]
+        if len(appeared) > len(gone):
+            unearned.extend({"i": row["i"], "t": row["t"], "key": r["key"],
+                             "pid": r["pid"], "vanished_same_tick": sorted(gone)}
+                            for r in appeared[len(gone):])
+        previous = here
     delays = []
     for e in enters:
-        key = e["key"]
-        if key in first_seen_t:
-            delays.append((key, round(e["t"] - first_seen_t[key], 3)))
-    early = [d for d in delays if d[1] < PERSON_ENTER_STABLE_S - 0.001]
+        if e["key"] in first_seen_t:
+            delays.append((e["key"], round(e["t"] - first_seen_t[e["key"]], 3)))
+    late = [d for d in delays if d[1] > MINT_WINDOW_S + 0.001]
+    bad = keyless[:5] + unearned[:5] + late[:5]
+    name = (f"R2 admission: a person reaches `entities` on the ledger's mint "
+            f"evidence ({MINT_FRAMES} hits / {MINT_WINDOW_S} s)")
+    rule = ("rules 5, `Mint` (`persons.py:56-60,278-286,335-348`), which task 35 "
+            "Part B.1 made the admission floor too: one constant, named once, in "
+            "`persons.py`")
     if not enters:
-        checks.append(Check(
-            "R2 admission: an unknown enter is held 3.0 s",
-            "rules 5, `Enter/leave hysteresis` (`room_model.py:109-117,628-633`)",
-            "not-exercised",
-            "no `person.enter` was emitted in this sequence."))
+        checks.append(Check(name, rule, "not-exercised",
+                            "no `person.enter` was emitted in this sequence."))
     else:
         checks.append(Check(
-            "R2 admission: an unknown enter is held 3.0 s",
-            "rules 5, `Enter/leave hysteresis` (`room_model.py:109-117,628-633`)",
-            "fail" if early else "pass",
-            (f"enters emitted sooner than {PERSON_ENTER_STABLE_S} s after "
-             f"first_seen: {early}" if early else
-             f"{len(enters)} enter event(s); delay from first sighting "
-             f"{[d[1] for d in delays]} s, all >= {PERSON_ENTER_STABLE_S} s "
-             f"(the hold is measured from `first_seen` and only runs while the "
-             f"entity is in view, rules 1's 4.0 s grace)."),
-            {"delays_s": delays}))
+            name, rule, "fail" if bad else "pass",
+            (f"admitted without the mint evidence -- pid-less or `tr:` rows "
+             f"{keyless[:5]}, rows born unminted {unearned[:5]}, enters later "
+             f"than the mint window {late[:5]}" if bad else
+             f"{len(enters)} enter event(s). In all {len(rows)} ticks no roster "
+             f"row was keyed `tr:<track_id>` and no unnamed row was pid-less, "
+             f"and every anonymous key that appeared on the roster was either "
+             f"already minted or a migration of a key that vanished on the same "
+             f"tick -- no row was born without the {MINT_FRAMES}-in-"
+             f"{MINT_WINDOW_S} s evidence. Delay from first sighting to enter "
+             f"{[d[1] for d in delays]} s, each inside the {MINT_WINDOW_S} s "
+             f"mint window. There is no separate enter hold left to measure."),
+            {"delays_s": delays, "keyless_rows": keyless[:20],
+             "born_unminted": unearned[:20]}))
 
     # ---- R3: n_present right at every step -----------------------------
+    #
+    # THE ARITHMETIC IS UNCHANGED FROM THE CHECK THAT FAILED (task 35 Part
+    # B.3): membership is still re-derived from each roster row's PUBLISHED
+    # `last_seen_age_s` against rules 1's 4.0 s grace, which is what a consumer
+    # holding the row can do. What was added is the second clause -- the row's
+    # own `in_view` flag must agree with that re-derivation -- because the fix
+    # is that the count, the flag and the age are one pass and one
+    # measurement, and a check that only compared two of the three would not
+    # see the third come apart.
     inconsistent = []
+    flag_disagrees = []
     for row in rows:
         if row["n_present"] is None:
             continue
@@ -677,18 +763,31 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
                                  "published": [row["people"], row["unknowns"],
                                                row["n_present"]],
                                  "roster_says": [named, unknowns, named + unknowns]})
+        for r in row["roster"]:
+            if r.get("in_view") is None or r["last_seen_age_s"] is None:
+                continue
+            if bool(r["in_view"]) != (r["last_seen_age_s"] <= IN_VIEW_GRACE_S):
+                flag_disagrees.append({"i": row["i"], "t": row["t"],
+                                       "key": r["key"], "in_view": r["in_view"],
+                                       "age_s": r["last_seen_age_s"]})
+    bad3 = inconsistent or flag_disagrees
     checks.append(Check(
         "R3 n_present == named + unknowns in view, at every step",
         "rules 1, `In-view grace` 4.0 s; rules 5, `Occupancy`; rules 13 "
         "(`room_now.n_present`, read by `brain/turn/gates.py:481`)",
-        "fail" if inconsistent else "pass",
+        "fail" if bad3 else "pass",
         (f"{len(inconsistent)} of {len(rows)} ticks published an n_present the "
-         f"roster does not support: {inconsistent[:5]}" if inconsistent else
+         f"roster does not support: {inconsistent[:5]}; "
+         f"{len(flag_disagrees)} roster row(s) whose `in_view` flag and "
+         f"published age disagree: {flag_disagrees[:5]}" if bad3 else
          f"all {len(rows)} ticks: the published `people`/`unknowns`/`n_present` "
          f"equal the roster's named and unnamed entities within the 4.0 s "
-         f"in-view grace. Distinct values seen: "
+         f"in-view grace, AND every roster row's `in_view` flag equals the same "
+         f"grace applied to its own published `last_seen_age_s` -- the count, "
+         f"the flag and the age are one occupancy pass at one instant. "
+         f"Distinct values seen: "
          f"{sorted({r['n_present'] for r in rows if r['n_present'] is not None})}"),
-        {"bad": inconsistent[:20]}))
+        {"bad": inconsistent[:20], "flag_disagrees": flag_disagrees[:20]}))
 
     # ---- R3b: against the labelled expectation, when there is one ------
     checks.append(_expectation_check(rows, expect, sequence))
@@ -711,7 +810,11 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
         problems.append(f"{len(delivered)} wake(s) reported DELIVERED; nothing may "
                         f"speak in this task")
     if not dwell:
-        longest = max((r["present_duration_s"] or 0.0)
+        # Task 35 Part B: `present_s`, the key the payload actually carries
+        # (the old `present_duration_s` read None on every row and this max
+        # was always 0.0, which made the "nobody dwelled long enough" branch
+        # say so on no evidence).
+        longest = max((r["present_s"] or 0.0)
                       for row in rows for r in row["roster"]) if any(
                           row["roster"] for row in rows) else 0.0
         checks.append(Check(

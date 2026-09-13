@@ -120,6 +120,10 @@ ABSENT_RESET_S = 3600.0
 #: **from live tokens only**. CARRY. "Fire ONCE per anon person ... (not per
 #: track id -- the old 56-wakes/day per-fragment spam dies)". Caveat 14 records
 #: that 20 s itself has no reason beyond the spec line.
+#:
+#: TASK 35 PART B.2 GIVES IT A SECOND JOB AND DELIBERATELY DOES NOT GIVE IT A
+#: SECOND NUMBER: this is also the floor a pid must clear before it LEARNS a
+#: prototype. "Banking moves from mint to dwell" -- see `bank_is_open` below.
 ANON_WAKE_DWELL_S = 20.0
 
 #: rules 5, "Unknown-arrival mood refractory" (`presence.py:222-230`): one
@@ -129,6 +133,37 @@ ANON_WAKE_DWELL_S = 20.0
 #: **on the mind side**", so the number lives here for one citation and the
 #: refractory is not implemented in perception. Recorded, not applied.
 UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S = 600.0
+
+
+def bank_is_open(person: Person, *, attentive: bool, now: float) -> bool:
+    """TASK 35 PART B.2: may this pid learn a prototype right now?
+
+    THE DEFECT THIS EXISTS FOR (results 34). Eleven anonymous persons were
+    minted in a room Ryan had left, 07:17Z-07:37Z, all at image bearings
+    21-46 degrees; asked what is there, Ryan said "no, there isn't", then
+    "possibly actually, there are two small pieces of art that have a face on
+    the wall". `anon:cda8c2` lived 58.7 s, was never seen again, and holds
+    **ten prototypes**. A bank is what the gallery matches against, so every
+    phantom bank is a standing chance to match a real person to a ghost.
+
+    THE FLOOR IS THE ONE THAT ALREADY EXISTS. rules 5's `ANON_WAKE_DWELL_S`
+    already says how long a stranger must be there before the robot is allowed
+    to care about them; this asks the same question about the bank, with the
+    same number, plus rules 3's attention. A face carried across one head
+    glance is neither present for 20 s nor looking at the robot, so it never
+    gets a bank -- and, being a picture, it never will.
+
+    `attentive` is the TRACK's flag, not a per-frame yaw test: rules 3 is a
+    median over `ATTENTION_WINDOW_S` with `ATTENTION_YAW_HYST` hysteresis
+    (`track.Track.update_attention`), which is the rule as written. A raw
+    `yaw_ratio <= 0.35` here would be a second, worse answer to the same
+    question.
+
+    WHAT THIS DOES **NOT** CHANGE: the absorb rule itself -- cos >= 0.6, K 12,
+    one per (brightness, yaw, roll) bucket, evict the most redundant. That is
+    still `Person.absorb`, untouched. This is the gate in front of it.
+    """
+    return bool(attentive) and person.dwell_s(now) >= ANON_WAKE_DWELL_S
 
 
 # ======================================================================
@@ -198,6 +233,12 @@ class Observation:
     embedding: Any
     yaw_ratio: float = 0.0
     eye_roll_deg: float = 0.0
+    #: rules 3's attention flag as the TRACK computes it -- the median yaw
+    #: ratio over `ATTENTION_WINDOW_S` with `ATTENTION_YAW_HYST` hysteresis,
+    #: not this frame's raw yaw. Task 35 Part B.2 reads it in `bank_is_open`
+    #: and **nowhere else**: it gates learning, never matching ("match
+    #: generously, learn conservatively" now has a second clause).
+    attentive: bool = False
     brightness: float | None = None
     #: The crop's sharpness, `faces_stage.tile_sharpness` -- the Laplacian
     #: variance of the aligned 112x112 tile. Task 32 Part A.2: it is carried on
@@ -223,10 +264,38 @@ class Prototype:
 
 @dataclass
 class Person:
-    """An anonymous person: a bank of prototypes and a visit."""
+    """An anonymous person: a bank of prototypes and a visit.
+
+    TASK 35 PART B.2 SPLITS TWO THINGS THAT USED TO BE ONE LIST, and the split
+    is the whole of the fix, so it is worth being exact about which is which.
+
+      `prototypes`  THE BANK. Durable. `persons_store.save` writes these and
+                    only these into `face_prototypes`, which is what
+                    `gallery.load_gallery` reads and what a labelled person is
+                    matched against. Learning into it is gated by
+                    `bank_is_open` -- 20 s of dwell and attentive.
+
+      `evidence`    THE LEDGER'S OWN RECOGNITION MEMORY. In-memory only, never
+                    written anywhere, dropped `PROV_TTL_S` after the visit
+                    ends. It exists for exactly one reason: a pid with no
+                    vectors at all cannot be matched, so the same face would
+                    re-cluster and re-mint a NEW pid every ~1 s -- a mint storm
+                    far worse than the phantoms. It is the provisional
+                    cluster's evidence, kept past the mint under the pid it
+                    became, and it expires on the provisional cluster's own
+                    10 s horizon (rules 5, "Mint").
+
+    So a face carried across one head glance still gets a pid (it cleared
+    8-in-5) and still gets no bank, and ten seconds after it stops being seen
+    it cannot be matched by anything ever again: no bank, no evidence. The
+    row survives for the 14-day sweep and for Part D's crop; the *matching
+    surface* is gone, which is the harm the brief names.
+    """
 
     pid: str
     prototypes: list[Prototype] = field(default_factory=list)
+    #: See the class docstring. Never persisted, never exported, never a bank.
+    evidence: list[Prototype] = field(default_factory=list)
     first_seen: float = 0.0
     last_seen: float = 0.0
     last_matched: float = -1e9
@@ -234,6 +303,9 @@ class Person:
     observations: int = 0
     wake_fired: bool = False
     wake_fired_at: float | None = None
+    #: When the bank first opened (`bank_is_open`), or None while it is shut.
+    #: Carried for the results and the console, and it gates nothing itself.
+    banked_at: float | None = None
 
     def dwell_s(self, now: float) -> float:
         """Seconds of the CURRENT visit. rules 5, "Dwell": a gap > 5.0 s
@@ -259,10 +331,17 @@ class Person:
         top-k**. (The gallery's top-3 mean, rules 2, is a different rule for a
         different bank: an enrolled gallery is curated, a prototype bank is
         self-collected and its outliers are the thing it is defending against.)
+
+        Task 35 Part B.2: the max is over the bank AND the visit's `evidence`,
+        because assignment is what keeps one human on one pid and it must not
+        wait 20 s for the bank to open. Only the bank is durable, so the
+        moment the visit's evidence expires the pid's matching surface is
+        whatever it actually earned.
         """
         from .track import cosine
 
-        return max((cosine(embedding, p.vector) for p in self.prototypes), default=0.0)
+        return max((cosine(embedding, p.vector)
+                    for p in (*self.prototypes, *self.evidence)), default=0.0)
 
     def absorb(self, embedding: Any, bucket: tuple[int, int, int], now: float,
                quality: float | None = None) -> bool:
@@ -270,33 +349,37 @@ class Person:
         bucket, `K = 12`, replace the most redundant when full.
 
         Returns True if the bank changed. The gate is the caller's (`assign`
-        checks the cosine); this enforces the bank's shape.
+        checks the cosine, and task 35 Part B.2's `bank_is_open` checks the
+        dwell and the attention); this enforces the bank's shape, unchanged.
         """
-        for i, p in enumerate(self.prototypes):
-            if p.bucket == bucket:
-                self.prototypes[i] = Prototype(bucket, embedding, now, quality)
-                return True
-        if len(self.prototypes) < K_PROTOTYPES:
-            self.prototypes.append(Prototype(bucket, embedding, now, quality))
-            return True
-        # Full and this is a new bucket: evict the MOST REDUNDANT prototype --
-        # the one whose nearest neighbour inside the bank is nearest -- which
-        # is the "anti-drift defense" read literally: keep the bank spread.
-        from .track import cosine
+        changed = _absorb_into(self.prototypes, embedding, bucket, now, quality)
+        if changed and self.banked_at is None:
+            self.banked_at = now
+        return changed
 
-        worst_i, worst_sim = 0, -2.0
-        for i, p in enumerate(self.prototypes):
-            sim = max((cosine(p.vector, q.vector)
-                       for j, q in enumerate(self.prototypes) if j != i), default=-1.0)
-            if sim > worst_sim:
-                worst_i, worst_sim = i, sim
-        self.prototypes[worst_i] = Prototype(bucket, embedding, now, quality)
-        return True
+    def remember(self, embedding: Any, bucket: tuple[int, int, int], now: float,
+                 quality: float | None = None) -> bool:
+        """Task 35 Part B.2: the same shape, into `evidence` instead.
+
+        This is NOT banking. Nothing here is written to `face_prototypes`, is
+        read by the gallery, or survives `PROV_TTL_S` past the visit. It is
+        what makes a minted pid keep matching itself before -- and whether or
+        not -- it ever earns a bank.
+        """
+        return _absorb_into(self.evidence, embedding, bucket, now, quality)
+
+    def forget_evidence(self) -> int:
+        """Drop the visit's recognition memory. Returns how much was dropped."""
+        n = len(self.evidence)
+        self.evidence = []
+        return n
 
     def as_dict(self, now: float) -> dict[str, Any]:
         return {
             "pid": self.pid,
             "prototypes": len(self.prototypes),
+            "evidence": len(self.evidence),
+            "banked": self.banked_at is not None,
             "first_seen": self.first_seen,
             "last_seen": self.last_seen,
             "last_seen_age_s": round(now - self.last_seen, 3),
@@ -304,6 +387,35 @@ class Person:
             "observations": self.observations,
             "wake_fired": self.wake_fired,
         }
+
+
+def _absorb_into(bank: list[Prototype], embedding: Any,
+                 bucket: tuple[int, int, int], now: float,
+                 quality: float | None = None) -> bool:
+    """rules 5, "Absorb", as one function so the bank and the visit's evidence
+    cannot drift apart in shape: one per bucket, `K = 12`, replace the most
+    redundant when full. Task 35 Part B.2 moved the body here and changed
+    nothing in it."""
+    for i, p in enumerate(bank):
+        if p.bucket == bucket:
+            bank[i] = Prototype(bucket, embedding, now, quality)
+            return True
+    if len(bank) < K_PROTOTYPES:
+        bank.append(Prototype(bucket, embedding, now, quality))
+        return True
+    # Full and this is a new bucket: evict the MOST REDUNDANT prototype -- the
+    # one whose nearest neighbour inside the bank is nearest -- which is the
+    # "anti-drift defense" read literally: keep the bank spread.
+    from .track import cosine
+
+    worst_i, worst_sim = 0, -2.0
+    for i, p in enumerate(bank):
+        sim = max((cosine(p.vector, q.vector)
+                   for j, q in enumerate(bank) if j != i), default=-1.0)
+        if sim > worst_sim:
+            worst_i, worst_sim = i, sim
+    bank[worst_i] = Prototype(bucket, embedding, now, quality)
+    return True
 
 
 @dataclass
@@ -387,6 +499,11 @@ class AnonLedger:
         self.assignments = 0
         self.absorbs = 0
         self.consolidates = 0
+        #: Task 35 Part B.2: observations that passed the cos 0.6 absorb bar
+        #: and were NOT banked because the dwell/attention gate was shut. The
+        #: number the results quote to say how much banking the floor stopped.
+        self.bank_withheld = 0
+        self.evidence_expired = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -413,6 +530,7 @@ class AnonLedger:
                 out[o.key] = token
                 self._live_tokens.add(token)
         self._expire_provisional(now)
+        self._expire_evidence(now)
         self._maybe_consolidate(now)
         return out
 
@@ -441,8 +559,18 @@ class AnonLedger:
             self.assignments += 1
             # rules 5, "Absorb": "match generously, learn conservatively".
             if best_cos >= ABSORB_MIN_COS:
-                person.absorb(o.embedding, bucket, now, o.quality)
-                self.absorbs += 1
+                # The visit's own recognition memory, always. In-memory, never
+                # a bank (see `Person`): without it a pid whose bank has not
+                # opened yet stops matching itself and re-mints.
+                person.remember(o.embedding, bucket, now, o.quality)
+                # TASK 35 PART B.2, AND THIS ONE LINE IS THE WHOLE BANKING
+                # GATE: the durable bank learns only past 20 s of dwell and
+                # while the track is attentive.
+                if bank_is_open(person, attentive=o.attentive, now=now):
+                    person.absorb(o.embedding, bucket, now, o.quality)
+                    self.absorbs += 1
+                else:
+                    self.bank_withheld += 1
             return best_pid
 
         # 2. provisional clustering at theta_pre (rules 5, "`ANON_THETA_PRE`").
@@ -465,12 +593,22 @@ class AnonLedger:
         return cluster.prov_id
 
     def _mint(self, cluster: Provisional, now: float) -> str:
-        """The provisional id **becomes** the pid -- no new id is allocated."""
+        """The provisional id **becomes** the pid -- no new id is allocated.
+
+        TASK 35 PART B.2: THE MINT NO LONGER BANKS. It used to `absorb` the
+        cluster's last twelve vectors straight into `prototypes`, which is why
+        a face that cleared 8-in-5 during one head glance and was never seen
+        again owned a durable, gallery-matchable bank of ten or twelve
+        prototypes forever (results 34, `anon:cda8c2`). The same vectors are
+        kept as the visit's `evidence` -- matchable, in memory, gone
+        `PROV_TTL_S` after the visit -- and the bank stays empty until
+        `bank_is_open` says otherwise.
+        """
         del self.provisional[cluster.prov_id]
         person = Person(pid=cluster.prov_id, first_seen=cluster.first_hit,
                         last_seen=cluster.first_hit, visit_start=cluster.first_hit)
         for vec, bucket, ts, quality in cluster.vectors[-K_PROTOTYPES:]:
-            person.absorb(vec, bucket, ts, quality)
+            person.remember(vec, bucket, ts, quality)
         person.touch(now)
         # `touch` treats the mint as the continuation of the cluster's visit:
         # first_seen is the cluster's first hit, so the 20 s dwell clock starts
@@ -492,6 +630,21 @@ class AnonLedger:
         for pid, c in list(self.provisional.items()):
             if now - c.last_hit > PROV_TTL_S:
                 del self.provisional[pid]
+
+    def _expire_evidence(self, now: float) -> None:
+        """Task 35 Part B.2: the visit's recognition memory dies on the
+        provisional cluster's own horizon.
+
+        `evidence` is the cluster's evidence kept past the mint (see
+        `Person`), so it is dropped on the cluster's rule -- `PROV_TTL_S` 10 s
+        unseen -- and not on the person's 14-day one. A pid that never earned
+        a bank is then unmatchable by construction: no prototypes, no
+        evidence, `best_cos` 0.0. That is the point. A pid that DID earn a
+        bank loses nothing that matters; the bank is what it is recognised by.
+        """
+        for person in self.persons.values():
+            if person.evidence and (now - person.last_seen) > PROV_TTL_S:
+                self.evidence_expired += person.forget_evidence()
 
     # ---- consolidate and decay ----------------------------------------
 
@@ -535,6 +688,11 @@ class AnonLedger:
                 keep, gone = (a, b) if a.first_seen <= b.first_seen else (b, a)
                 for p in gone.prototypes:
                     keep.absorb(p.vector, p.bucket, p.ts, p.quality)
+                # Task 35 Part B.2: the visit's evidence follows the bank, or
+                # a merge would cost the survivor the recognition memory of
+                # the visit still in progress.
+                for p in gone.evidence:
+                    keep.remember(p.vector, p.bucket, p.ts, p.quality)
                 keep.last_seen = max(keep.last_seen, gone.last_seen)
                 keep.observations += gone.observations
                 keep.wake_fired = keep.wake_fired or gone.wake_fired
@@ -598,6 +756,10 @@ class AnonLedger:
                             for c in self.provisional.values()],
             "live_tokens": sorted(self._live_tokens),
             "unknown_count": self.unknown_count,
+            # Task 35 Part B.2: how many pids hold a durable bank, against how
+            # many exist. Before this part the two were the same number by
+            # construction -- every mint banked.
+            "banked": sum(1 for p in self.persons.values() if p.prototypes),
         }
 
     def describe(self) -> dict[str, Any]:
@@ -615,11 +777,26 @@ class AnonLedger:
             "mint": {"frames": MINT_FRAMES, "window_s": MINT_WINDOW_S,
                      "prov_ttl_s": PROV_TTL_S},
             "wake_dwell_s": ANON_WAKE_DWELL_S,
+            # Task 35 Part B: the two floors, said in one place, with the one
+            # number each stands on.
+            "bank_gate": {"dwell_s": ANON_WAKE_DWELL_S, "attentive": True,
+                          "why": ("task 35 B.2: banking moves from mint to dwell; "
+                                  "a face carried across one head glance never "
+                                  "gets a bank, and a bank is what the gallery "
+                                  "matches against")},
+            "admission_floor": {"frames": MINT_FRAMES, "window_s": MINT_WINDOW_S,
+                                "why": ("task 35 B.1: the tracker admits a person "
+                                        "to `entities` on the same evidence this "
+                                        "ledger needs to mint a pid -- one floor, "
+                                        "named here")},
             "persons": len(self.persons),
+            "banked_persons": sum(1 for p in self.persons.values() if p.prototypes),
             "provisional": len(self.provisional),
             "minted": self.minted,
             "assignments": self.assignments,
             "absorbs": self.absorbs,
+            "bank_withheld": self.bank_withheld,
+            "evidence_expired": self.evidence_expired,
         }
 
 
@@ -631,5 +808,6 @@ __all__ = [
     "CONSOLIDATE_MIN_PAIRS", "DWELL_CONTINUOUS_GAP_S", "K_PROTOTYPES",
     "MINT_FRAMES", "MINT_WINDOW_S", "Observation", "PROV_TTL_S", "Person",
     "Prototype", "Provisional", "ROLL_EDGES", "TTL_DAYS", "TTL_S",
-    "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES", "prototype_bucket",
+    "UNKNOWN_ARRIVAL_MOOD_REFRACTORY_S", "Wake", "YAW_EDGES", "bank_is_open",
+    "prototype_bucket",
 ]

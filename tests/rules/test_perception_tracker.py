@@ -38,7 +38,6 @@ from perception.faces_stage import Face, FrameFaces
 from perception.people import (
     IDENTITY_LINGER_S,
     PERSON_ENTER_REFRACTORY_S,
-    PERSON_ENTER_STABLE_S,
     PERSON_LEAVE_HOLD_S,
     REGREET_AFTER_SECONDS,
     ROOM_EVENT_TYPES,
@@ -109,6 +108,8 @@ from perception.track import (
     displacement_for_iou,
 )
 
+from perception import people as people_mod
+
 TICK = 0.125  # 8 Hz, the pull rate Part A runs at
 
 
@@ -148,6 +149,21 @@ def run(mgr: TrackManager, faces, now: float):
     result = mgr.assign(list(faces), now)
     mgr.update(now, result)
     return result
+
+
+def _minted(mgr: TrackManager, prefix: str = "pid") -> None:
+    """Task 35 Part B.1: stand in for the ledger's word.
+
+    `PeopleModel` will not open an `entities` row for an anonymous track the
+    anonymous ledger has not minted a pid for, and these tests drive the
+    tracker WITHOUT a ledger (no embeddings, no `PersonsStage`). So the
+    attestation `people.PersonsStage.update_stage` would make is made here, by
+    hand and visibly, rather than by a default that would hide the floor.
+    """
+    for track in mgr.live():
+        if track.pid is None:
+            track.pid = f"{prefix}{track.track_id}"
+        track.pid_minted = True
 
 
 # =====================================================================
@@ -293,7 +309,16 @@ def test_every_carried_constant_is_the_carried_value():
     assert EMBEDDING_MERGE_GRAVEYARD_S == 120.0
     assert IN_VIEW_GRACE_S == 4.0                      # rules 1
     assert IDENTITY_LINGER_S == 600.0                  # rules 6
-    assert (PERSON_ENTER_STABLE_S, PERSON_LEAVE_HOLD_S) == (3.0, 12.0)   # rules 5
+    # TASK 35 PART B.1: `PERSON_ENTER_STABLE_S` (3.0) IS GONE, and the row it
+    # pinned is now pinned in one place, `persons.py`. The tracker's admission
+    # floor is the anonymous ledger's mint floor -- 8 consistent hits within
+    # 5.0 s -- so there is no second number here to keep equal to it. rules 5's
+    # 12 s leave hold is untouched.
+    assert PERSON_LEAVE_HOLD_S == 12.0                 # rules 5
+    assert not hasattr(people_mod, "PERSON_ENTER_STABLE_S"), (
+        "the 3.0 s unknown-enter hold was deleted in task 35 Part B.1; a "
+        "re-added constant here is a second floor again")
+    assert (MINT_FRAMES, MINT_WINDOW_S) == (8, 5.0)    # rules 5, `Mint`
     assert PERSON_ENTER_REFRACTORY_S == IDENTITY_LINGER_S == 600.0
     assert REGREET_AFTER_SECONDS == 300.0              # rules 7
     assert ROOM_EVENT_TYPES == ("person.enter", "person.leave",
@@ -680,9 +705,10 @@ def test_one_human_stays_one_row_as_the_key_migrates():
     t = 1000.0
     run(mgr, [face(emb=A)], t)
     track = mgr.live()[0]
+    track.pid, track.pid_minted = "abc123", True   # the ledger minted them
     model.tick([track], t)
     assert len(model.entities) == 1
-    track.pid = "abc123"                       # the ledger minted them
+    assert list(model.entities) == ["anon:abc123"]
     t += TICK
     track.misses = 0
     model.tick([track], t)
@@ -693,21 +719,33 @@ def test_one_human_stays_one_row_as_the_key_migrates():
     assert len(model.entities) == 1 and "id:ryan" in model.entities
 
 
-def test_an_unknown_enter_is_held_three_seconds():
+def test_an_unknown_enter_waits_for_the_ledgers_mint_and_not_for_a_timer():
+    """TASK 35 PART B.1, and this test replaces `..._is_held_three_seconds`.
+
+    The rule it asserted is gone: there is no 3.0 s hold. A track becomes a
+    person on the evidence the ledger needs to mint its pid, and nothing else,
+    so a track the ledger has not spoken for never enters -- for three seconds,
+    for thirty, or for ever.
+    """
     mgr = TrackManager()
     model = PeopleModel()
     t = 1000.0
     kinds: list[str] = []
-    while t < 1000.0 + PERSON_ENTER_STABLE_S - TICK:
+    while t < 1030.0:                       # ten times the old hold
         run(mgr, [face(emb=A)], t)
         kinds += [e.type for e in model.tick(mgr.live(), t)]
         t += TICK
-    assert "person.enter" not in kinds
-    while t < 1000.0 + PERSON_ENTER_STABLE_S + 2 * TICK:
-        run(mgr, [face(emb=A)], t)
-        kinds += [e.type for e in model.tick(mgr.live(), t)]
-        t += TICK
+    assert "person.enter" not in kinds, (
+        "a track with no minted pid entered the room on a timer")
+    assert model.entities == {}, "and it must not even have a row"
+    assert model.not_admitted > 0
+
+    # Now the ledger speaks, which is the only thing that changes.
+    track = mgr.live()[0]
+    track.pid, track.pid_minted = "abc123", True
+    kinds = [e.type for e in model.tick(mgr.live(), t)]
     assert kinds.count("person.enter") == 1
+    assert list(model.entities) == ["anon:abc123"]
 
 
 def test_a_departure_is_declared_at_the_ttl_and_delivered_after_the_hold():
@@ -716,6 +754,7 @@ def test_a_departure_is_declared_at_the_ttl_and_delivered_after_the_hold():
     t = 1000.0
     while t < 1005.0:
         run(mgr, [face(emb=A)], t)
+        _minted(mgr)                           # task 35 B.1: the ledger's word
         model.tick(mgr.live(), t)
         t += TICK
     left = 1005.0
@@ -737,6 +776,7 @@ def test_a_re_enter_cancels_the_leave_hold():
     t = 1000.0
     while t < 1005.0:
         run(mgr, [face(emb=A)], t)
+        _minted(mgr)
         model.tick(mgr.live(), t)
         t += TICK
     while t < 1005.0 + PERSON_TTL_S + 2 * TICK:      # into the hold
@@ -747,6 +787,7 @@ def test_a_re_enter_cancels_the_leave_hold():
     kinds: list[str] = []
     while t < 1005.0 + PERSON_TTL_S + PERSON_LEAVE_HOLD_S + 2.0:
         run(mgr, [face(emb=A)], t)                   # they came back
+        _minted(mgr)
         kinds += [e.type for e in model.tick(mgr.live(), t)]
         t += TICK
     assert "person.leave" not in kinds
@@ -765,6 +806,7 @@ def test_occupancy_counts_each_person_once_and_never_double_counts_a_name():
     run(mgr, [face(x=100, emb=A), face(x=900, emb=B)], 1000.0)
     known, stranger = mgr.live()
     known.pid, known.status, known.label = "abc123", STATUS_KNOWN, "ryan"
+    stranger.pid, stranger.pid_minted = "def456", True     # task 35 B.1
     model.tick([known, stranger], 1000.0)
     assert model.names(1000.0) == ["ryan"]
     assert model.unknowns(1000.0, ["abc123", "def456"]) == 1      # not 2
@@ -781,6 +823,7 @@ def test_occupancy_does_not_flap_across_a_stale_tick():
     faces = _StubFaces()
     stage = PersonsStage(faces, clock=lambda: clock[0])
     counts = set()
+    before_mint = set()
     for i in range(40):
         if i % 3 != 2:                 # two fresh ticks, then a stale one
             faces.see([face(emb=A)])
@@ -789,7 +832,15 @@ def test_occupancy_does_not_flap_across_a_stale_tick():
         stage.assign_stage(None)
         stage.update_stage(None)
         clock[0] += TICK
-        counts.add(stage.snapshot()["n_present"])
+        n = stage.snapshot()["n_present"]
+        (counts if stage.ledger.persons else before_mint).add(n)
+    # TASK 35 PART B.1 ADDED THE FIRST HALF OF THIS ASSERTION. Until the ledger
+    # mints, the room is EMPTY: a face the ledger has not spoken for is not a
+    # person in `entities`, so `n_present` reads 0 for the first second or so
+    # of a new face where it used to read 1 from the very first frame. That is
+    # the floor, and it is asserted here rather than tolerated.
+    assert before_mint == {0}
+    # After the mint, the original point stands: no flap across stale ticks.
     assert counts == {1}
 
 

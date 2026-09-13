@@ -509,15 +509,31 @@ class RoomStage:
         this module's additions; every reader in the brain and the mind takes
         the keys it knows and ignores the others.
         """
+        # TASK 35 PART B.3: THE COUNT AND THE ROSTER COME FROM ONE PASS.
+        # `people.PeopleModel.occupancy` walked `entities` once, inside
+        # `snapshot()`, and put its answer here: the counts AND the set of
+        # entity keys it counted. This function does not re-derive membership
+        # -- it stamps each roster row's `in_view` from that set. Before this
+        # part `names`, `unknowns`, `n_present` and every roster row asked
+        # `entity.in_view(mono)` for themselves, and the published
+        # `last_seen_age_s` was rounded to the millisecond while the count was
+        # not, so a row whose true age was 4.0000-and-change seconds published
+        # an age of 4.0 (in view) and was counted as gone. That is R3's
+        # failure on `34-c3-enter-dwell-leave` tick 157, t 19.626 s:
+        # `n_present` 1, roster 2. `gates.py:481` reads this number to decide
+        # whether the robot is alone.
         names = list(snapshot.get("names") or [])
         unknowns = int(snapshot.get("unknowns") or 0)
         people = len(names)
-        n_present = people + unknowns
+        n_present = int(snapshot.get("n_present", people + unknowns))
+        in_view_keys = snapshot.get("in_view")
         ts = _iso(wall)
         if n_present > 0:
             self._last_present_ts = ts
 
-        roster = [self._person(entity, mono=mono, wall=wall)
+        roster = [self._person(entity, mono=mono, wall=wall,
+                               in_view=(None if in_view_keys is None
+                                        else entity.key in in_view_keys))
                   for entity in self.persons.people.entities.values()]
         roster.sort(key=lambda r: r["last_seen_age_s"])
 
@@ -637,11 +653,17 @@ class RoomStage:
         """
         return {}
 
-    def _person(self, entity: Any, *, mono: float, wall: float) -> dict[str, Any]:
+    def _person(self, entity: Any, *, mono: float, wall: float,
+                in_view: bool | None = None) -> dict[str, Any]:
         """One roster entry: the brief's four fields and what they cost.
 
         "the people (id or anonymous key, attention, last seen, bearing in the
         identity TF)".
+
+        `in_view` is the tick's one occupancy pass speaking (task 35 Part B.3).
+        None means no pass was handed down -- a direct call, or a snapshot from
+        before this part -- and the entity is asked itself, which is what the
+        whole roster used to do.
         """
         last_seen_wall = wall - (mono - entity.last_seen)
         bearing = None
@@ -655,9 +677,16 @@ class RoomStage:
             "status": entity.status,
             "attentive": bool(entity.attentive),
             "last_seen": _iso(last_seen_wall),
-            "last_seen_age_s": round(max(0.0, mono - entity.last_seen), 3),
+            # `age_s` IS the rounding, and the in-view rule is made on it --
+            # see `people.PersonEntity.age_s`. Rounding here a second time
+            # would be the fault all over again.
+            "last_seen_age_s": entity.age_s(mono),
             "present_s": round(max(0.0, mono - entity.first_seen), 3),
-            "in_view": entity.in_view(mono),
+            #: Task 35 Part B.3: THE ROW AND THE COUNT AGREE BECAUSE THEY ARE
+            #: THE SAME PASS. A consumer may read this flag or re-derive it
+            #: from `last_seen_age_s` against rules 1's 4.0 s grace; both give
+            #: the same answer at every tick, which is what R3 asserts.
+            "in_view": entity.in_view(mono) if in_view is None else bool(in_view),
             "entered": entity.entered,
             "confidence": round(entity.confidence, 4),
             "persistence": round(entity.persistence, 4),

@@ -721,8 +721,14 @@ def test_quality_travels_from_the_crop_to_the_row_and_back(store):
     a floor (0011 put no CHECK on the column for the same reason)."""
     sink = DirectSink(store)
     run = Run(sink, mono0=1000.0, wall0=1_800_000_000.0)
-    run.run(6.0, [face(PERSON_A, quality=137.5)])
+    # TASK 35 PART B.2 MADE THIS RUN LONGER, and nothing else about the test.
+    # A pid learns prototypes only past `ANON_WAKE_DWELL_S` of dwell while
+    # attentive, so the six seconds this used to run banked nothing -- which
+    # is the point of the part, not a fault in it. `yaw` 0.1 keeps the track
+    # inside rules 3's attention gate throughout.
+    run.run(ANON_WAKE_DWELL_S + 4.0, [face(PERSON_A, quality=137.5, yaw=0.1)])
     person = next(iter(run.persons.ledger.persons.values()))
+    assert person.banked_at is not None
     assert person.prototypes and all(p.quality == 137.5 for p in person.prototypes)
     run.stop()
     rows = store.query("face_prototypes")

@@ -47,7 +47,13 @@ from .persistence import (
     person_should_leave,
     sight_person,
 )
-from .persons import AnonLedger, Observation, Wake
+from .persons import (
+    MINT_FRAMES,
+    MINT_WINDOW_S,
+    AnonLedger,
+    Observation,
+    Wake,
+)
 from .track import (
     STATUS_KNOWN,
     NoCameraMotion,
@@ -61,12 +67,44 @@ log = logging.getLogger(__name__)
 # section 5's enter/leave hysteresis, section 6's linger, section 7's events
 # ======================================================================
 
-#: rules 5, "Enter/leave hysteresis" (`room_model.py:109-117`, `628-633`,
-#: `648-669`, `1360-1367`, `1380-1385`): an **unknown** enter is held `3.0 s`.
-#: CARRY. The recorded reason is a real incident: "a 2s face-lock wobble
-#: emitted a full `person.leave`+`person.enter` pair into ROOM.md and the
-#: inner-voice brief" (`7215701`, 2026-06-09).
-PERSON_ENTER_STABLE_S = 3.0
+# TASK 35 PART B.1 DELETED A NUMBER HERE AND PUT A CITATION IN ITS PLACE, AND
+# THAT IS THE WHOLE OF THE PART. What stood here was
+#
+#     PERSON_ENTER_STABLE_S = 3.0
+#
+# from rules 5, "Enter/leave hysteresis" (`room_model.py:109-117`, `628-633`,
+# `648-669`, `1360-1367`, `1380-1385`): an unknown enter held `3.0 s`, for a
+# real incident -- "a 2s face-lock wobble emitted a full
+# `person.leave`+`person.enter` pair into ROOM.md and the inner-voice brief"
+# (`7215701`, 2026-06-09).
+#
+# THREE FLOORS EXISTED AND DISAGREED (results 34, the 07:17Z-07:37Z phantoms:
+# eleven anonymous persons minted in a room Ryan had left, eight of them alive
+# 42.1-42.3 s, all at image bearings 21-46 degrees):
+#
+#     the anon ledger mints a pid   8 consistent hits within 5.0 s
+#     the tracker admits to entities  3.0 s of ANY track, embedded or not
+#     a pid is banked                 nothing beyond the mint
+#
+# The 3.0 s hold is what let a face seen in one glance take
+# `PERSON_TTL_S` + `PERSON_LEAVE_HOLD_S` = 42 s to die with a full
+# `person.enter`/`person.leave` pair around it, and it admitted tracks the
+# ledger had never once been able to embed.
+#
+# SO THE ADMISSION FLOOR IS THE LEDGER'S MINT FLOOR, BY REFERENCE:
+# `persons.MINT_FRAMES` consistent hits within `persons.MINT_WINDOW_S`, named
+# ONCE, in `persons.py`, where that evidence is actually gathered. Nothing in
+# this module owns a second number that has to be kept equal to it -- not even
+# an alias, because an alias is a second name to keep true. `track.Track`
+# carries the ledger's own answer (`pid_minted`, set in `PersonsStage`, the one
+# object that holds both), `_bind` refuses to open an `entities` row for an
+# anonymous track without it, and `_maybe_enter` has no separate hold left to
+# run: the evidence IS the hold. A `known` track is admitted as before --
+# section 2's strict entry (2.0 s of 70 %-agreeing votes at mean cosine
+# >= 0.40) is a longer and stricter hold than either of these.
+#
+# `MINT_FRAMES` and `MINT_WINDOW_S` are imported above for the citations in
+# this module's docstrings and for `describe()`; they are never re-tested here.
 
 #: rules 5, same row: a leave is held `12.0 s` and **cancelled by a re-enter**.
 #: CARRY. This is the hold that makes `PERSON_TTL_S`'s re-derivation safe: the
@@ -107,6 +145,11 @@ ROOM_EVENT_TYPES = (
 )
 ROOM_EVENT_WINDOW_S = 60.0
 ROOM_EVENT_MAX = 5
+
+#: TASK 35 PART B.3. The number of decimal places a published age is quoted to,
+#: and therefore the precision the in-view decision is made at. See
+#: `PersonEntity.age_s` -- this is not a formatting choice, it is the fix.
+AGE_PRECISION = 3
 
 #: rules 6, "Tri-state" (`presence.py:1688-1706`): `present` = a live known
 #: track; `uncertain` = confirmed within 600 s **and** some unresolved track is
@@ -150,6 +193,11 @@ class PersonEntity:
     persistence: float = 1.0
     sightings: int = 1
     entered: bool = False
+    #: Task 35 Part B.1 removed the only reader of this field: the 3.0 s
+    #: unknown-enter hold it timed is now the ledger's mint floor, served
+    #: before the row exists. Kept as a field because `room.py` and the
+    #: console read `PersonEntity` by attribute and a removed name is a
+    #: crash there, not a rule change; it stays None for ever.
     enter_pending_since: float | None = None
     leave_pending_since: float | None = None
     #: The last bbox this person was SEEN at, in decoded-frame pixels. Part
@@ -160,10 +208,33 @@ class PersonEntity:
     #: entity outlives it by `PERSON_LEAVE_HOLD_S`.
     bbox: tuple[float, float, float, float] | None = None
 
+    def age_s(self, now: float) -> float:
+        """Seconds since the last sighting, **as published**.
+
+        TASK 35 PART B.3 PUT THE ROUNDING HERE, IN FRONT OF THE DECISION,
+        INSTEAD OF BEHIND IT. `room.RoomStage` publishes this number as
+        `roster[].last_seen_age_s` rounded to the millisecond, and a consumer
+        that asks "who is in view" from the row it was given re-derives the
+        answer from the rounded number. The room model used to decide from the
+        raw float, so for a half-millisecond band on either side of the 4.0 s
+        grace the published count and the published roster disagreed -- and
+        that is not a hypothetical: on `34-c3-enter-dwell-leave`, tick 157,
+        t 19.626 s, `n_present` published 1 while the roster held two rows the
+        published ages put in view (`bench/35/gx10-1/35a-replay-baseline.json`,
+        the R3 failure). One entity's true age was 4.0000-and-change seconds;
+        `round(..., 3)` is 4.0.
+
+        Measuring once, at the precision the answer is published at, makes
+        every derivation of "in view" -- this module's counts, the roster row's
+        own flag, and anything downstream doing the arithmetic itself -- agree
+        by construction rather than by luck.
+        """
+        return round(max(0.0, now - self.last_seen), AGE_PRECISION)
+
     def in_view(self, now: float) -> bool:
         """rules 1, "In-view grace": 4.0 s since the last sighting still counts
-        as currently in view."""
-        return (now - self.last_seen) <= IN_VIEW_GRACE_S
+        as currently in view. Measured on `age_s`, the published age."""
+        return self.age_s(now) <= IN_VIEW_GRACE_S
 
     def sight(self, track: Track, now: float) -> None:
         # rules 1 + caveat 4: **set** to 1.0, never ramped.
@@ -192,12 +263,44 @@ class PersonEntity:
             "sightings": self.sightings,
             "first_seen": self.first_seen,
             "last_seen": self.last_seen,
-            "last_seen_age_s": round(now - self.last_seen, 3),
-            "present_duration_s": round(now - self.first_seen, 3),
+            "last_seen_age_s": self.age_s(now),
+            "present_duration_s": round(now - self.first_seen, AGE_PRECISION),
             "in_view": self.in_view(now),
             "entered": self.entered,
             "bbox": None if self.bbox is None else [round(v, 2) for v in self.bbox],
         }
+
+
+@dataclass(frozen=True)
+class Occupancy:
+    """Who is in view, and how many, decided in ONE pass. Task 35 Part B.3.
+
+    Everything the room publishes about occupancy comes from one of these:
+    `names`, `unknowns`, `n_present`, the tri-state, and the `in_view` flag on
+    every roster row. Before this part each of those walked `entities` for
+    itself and asked `in_view(now)` again, which is three chances to disagree
+    and, in `room.payload`, a fourth -- the roster published a rounded age a
+    consumer could re-derive membership from. `gates.py:481` reads
+    `room_now.n_present` to decide whether the robot is alone, so the two
+    halves of that row disagreeing is not a cosmetic fault.
+    """
+
+    now: float
+    #: The entity KEYS in view. The roster's flag is stamped from this set, so
+    #: the row and the count cannot come apart.
+    in_view: frozenset[str]
+    names: tuple[str, ...]
+    unknowns: int
+
+    @property
+    def people(self) -> int:
+        """`room_now.people`: distinct NAMES, not entities (one human with two
+        rows mid-migration is one person)."""
+        return len(self.names)
+
+    @property
+    def n_present(self) -> int:
+        return len(self.names) + self.unknowns
 
 
 def entity_key(track: Track) -> str:
@@ -225,6 +328,10 @@ class PeopleModel:
         self._departed: dict[str, float] = {}          # key -> when it left
         self._last_tick: float | None = None
         self.wakes: list[dict[str, Any]] = []
+        #: Task 35 Part B.1: sightings dropped because the track had not
+        #: cleared the ledger's mint floor. The number the results quote to
+        #: say how much the aligned floor actually stopped.
+        self.not_admitted = 0
 
     # ---- the tick ------------------------------------------------------
 
@@ -260,6 +367,12 @@ class PeopleModel:
                 continue
             key = entity_key(track)
             entity = self._bind(key, track, now, emitted)
+            if entity is None:
+                # Task 35 Part B.1: no row, no sighting, no presence. The
+                # ledger has not minted this face, so as far as the room model
+                # is concerned nobody is standing there yet.
+                self.not_admitted += 1
+                continue
             entity.sight(track, now)
             seen.add(entity.key)
             if track.status == STATUS_KNOWN and track.label:
@@ -286,9 +399,38 @@ class PeopleModel:
 
     # ---- keying and migration -------------------------------------------
 
+    @staticmethod
+    def admitted(track: Track) -> bool:
+        """TASK 35 PART B.1: may this track open an `entities` row?
+
+        The answer is the anonymous ledger's, not a second opinion: an
+        anonymous track is admitted when the ledger has MINTED its pid -- the
+        `persons.MINT_FRAMES` consistent hits within `persons.MINT_WINDOW_S`
+        that `track.pid_minted` attests to. A `known` track is admitted
+        outright, having already cleared section 2's strict entry, which is
+        longer and stricter than both.
+
+        A track with no pid at all -- never embedded, because rules 4's yaw
+        gate never let it be -- is not admitted, and that is a deliberate,
+        visible change: such a track used to become a person after 3.0 s and
+        count in `n_present`. Nothing about a face the embedder has never once
+        been able to look at is evidence that a human is in the room.
+        """
+        if track.status == STATUS_KNOWN and track.label:
+            return True
+        return bool(track.pid) and bool(track.pid_minted)
+
     def _bind(self, key: str, track: Track, now: float,
-              emitted: list[Event]) -> PersonEntity:
-        """Find, migrate or create the entity this track belongs to."""
+              emitted: list[Event]) -> PersonEntity | None:
+        """Find, migrate or create the entity this track belongs to.
+
+        Returns None when the track has no row and has not earned one
+        (`admitted`). The floor gates the BIRTH of a row only: a track that
+        already has one keeps being sighted through it whatever its pid is
+        doing, which is rules 5's "token churn on one live track migrates the
+        entity" and must not regress into a person flickering out of the room
+        because their embedding drifted into a fresh provisional cluster.
+        """
         existing = self.entities.get(key)
         # The same live track under a different (weaker) key: migrate the row
         # rather than open a second one. rules 5: "token churn on one live
@@ -314,6 +456,8 @@ class PeopleModel:
             return existing
         if existing is not None:
             return existing
+        if not self.admitted(track):
+            return None
         entity = PersonEntity(key=key, track_id=track.track_id,
                               first_seen=track.first_seen, last_seen=now,
                               identity=track.label, pid=track.pid,
@@ -326,24 +470,26 @@ class PeopleModel:
     def _maybe_enter(self, entity: PersonEntity, now: float,
                      emitted: list[Event],
                      prior_seen: dict[str, float | None] | None = None) -> None:
-        """rules 5: an unknown enter is held `3.0 s`; a same-key re-enter
-        within `600 s` is a `person.reappear`.
+        """rules 5: a same-key re-enter within `600 s` is a `person.reappear`.
 
-        A **known** identity enters at once: the 3.0 s hold exists for "a 2s
-        face-lock wobble", and a track that has cleared section 2's strict
-        entry (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is not a
-        wobble -- it has already served a longer and stricter hold.
+        TASK 35 PART B.1 TOOK THE 3.0 s HOLD OUT OF THIS FUNCTION, and did not
+        replace it with a shorter one. The hold existed to keep a 2 s
+        face-lock wobble from emitting an enter/leave pair; the floor that
+        decides whether this row exists at all is now the ledger's mint
+        evidence -- `persons.MINT_FRAMES` consistent hits within
+        `persons.MINT_WINDOW_S`, see the comment by the imports -- which a
+        wobble cannot produce and which is gathered before `PeopleModel` is
+        ever told about the track. Holding an admitted row for a further three
+        seconds would be a second floor again, and the part is that there is
+        one.
+
+        A **known** identity enters at once, as before: section 2's strict
+        entry (2.0 s of 70 %-agreeing votes at mean cosine >= 0.40) is a
+        longer and stricter hold than either.
         """
         if entity.entered or not entity.in_view(now):
             return
-        known = entity.status == STATUS_KNOWN and bool(entity.identity)
-        if not known:
-            if entity.enter_pending_since is None:
-                entity.enter_pending_since = entity.first_seen
-            if (now - entity.enter_pending_since) < PERSON_ENTER_STABLE_S:
-                return
         entity.entered = True
-        entity.enter_pending_since = None
         left_at = self._departed.get(entity.key)
         if left_at is not None and (now - left_at) <= PERSON_ENTER_REFRACTORY_S:
             emitted.append(Event("person.reappear", now, entity.key,
@@ -453,12 +599,36 @@ class PeopleModel:
 
     # ---- views -----------------------------------------------------------
 
-    def identity_states(self, now: float, *, unresolved_in_frame: bool) -> dict[str, str]:
-        """rules 6, "Tri-state": present / uncertain / (absent omitted)."""
+    def occupancy(self, now: float) -> Occupancy:
+        """TASK 35 PART B.3: the ONE pass. Everything the room publishes about
+        who is present is derived from the object this returns, so the count,
+        the names, the tri-state and each roster row's `in_view` flag are one
+        reading of `entities` at one instant and cannot contradict each other.
+        """
+        in_view: set[str] = set()
+        names: set[str] = set()
+        unknowns = 0
+        for entity in self.entities.values():
+            if not entity.in_view(now):
+                continue
+            in_view.add(entity.key)
+            if entity.identity:
+                names.add(entity.identity)
+            else:
+                unknowns += 1
+        return Occupancy(now=now, in_view=frozenset(in_view),
+                         names=tuple(sorted(names)), unknowns=unknowns)
+
+    def identity_states(self, now: float, *, unresolved_in_frame: bool,
+                        occupancy: Occupancy | None = None) -> dict[str, str]:
+        """rules 6, "Tri-state": present / uncertain / (absent omitted).
+
+        `occupancy` is the tick's single pass when there is one; called without
+        it (a direct unit call) it takes its own.
+        """
+        occ = self.occupancy(now) if occupancy is None else occupancy
         out: dict[str, str] = {}
-        present = {e.identity for e in self.entities.values()
-                   if e.identity and e.in_view(now)}
-        for name in present:
+        for name in occ.names:
             out[name] = STATE_PRESENT
         if unresolved_in_frame:
             for name, ts in self.identity_last_seen.items():
@@ -469,9 +639,10 @@ class PeopleModel:
         return out
 
     def names(self, now: float) -> list[str]:
-        """The known names currently in view. `room_now.people` (rules 13)."""
-        return sorted({e.identity for e in self.entities.values()
-                       if e.identity and e.in_view(now)})
+        """The known names currently in view. `room_now.people` (rules 13).
+
+        Task 35 Part B.3: derived from `occupancy`, never from its own walk."""
+        return list(self.occupancy(now).names)
 
     def unknowns(self, now: float, live_tokens: Iterable[str] = ()) -> int:  # noqa: ARG002
         """`room_now.unknown_count`: the unnamed people **in view**.
@@ -506,9 +677,10 @@ class PeopleModel:
         wants the instantaneous figure; `live_tokens` is accepted and ignored
         here so the two can be compared at a call site without a signature
         change.
+
+        Task 35 Part B.3: derived from `occupancy`, never from its own walk.
         """
-        return sum(1 for e in self.entities.values()
-                   if e.identity is None and e.in_view(now))
+        return self.occupancy(now).unknowns
 
     def room_events(self, now: float) -> list[Event]:
         """rules 7: the four ROOM.md types, at most 5, within 60 s."""
@@ -517,16 +689,24 @@ class PeopleModel:
         return recent[-ROOM_EVENT_MAX:]
 
     def snapshot(self, now: float, *, live_tokens: Iterable[str] = ()) -> dict[str, Any]:
-        tokens = list(live_tokens)
+        """TASK 35 PART B.3: ONE `occupancy()` call feeds every occupancy key
+        in this dict, and `in_view` carries the pass's own membership so
+        `room.RoomStage.payload` stamps each roster row from it instead of
+        asking a fourth time. Before this part `names`, `unknowns`,
+        `n_present` (which called both again), `identity_states` and the
+        roster were five independent walks of `entities`."""
+        occ = self.occupancy(now)
         unresolved = any(e.identity is None for e in self.entities.values()
-                         if e.in_view(now))
+                         if e.key in occ.in_view)
         return {
             "now": now,
             "people": [e.as_dict(now) for e in self.entities.values()],
-            "names": self.names(now),
-            "unknowns": self.unknowns(now, tokens),
-            "n_present": len(self.names(now)) + self.unknowns(now, tokens),
-            "identity_states": self.identity_states(now, unresolved_in_frame=unresolved),
+            "names": list(occ.names),
+            "unknowns": occ.unknowns,
+            "n_present": occ.n_present,
+            "in_view": sorted(occ.in_view),
+            "identity_states": self.identity_states(
+                now, unresolved_in_frame=unresolved, occupancy=occ),
             "events": [e.as_dict() for e in self.room_events(now)],
         }
 
@@ -631,6 +811,10 @@ class PersonsStage:
             observations.append(Observation(
                 key=track.track_id, embedding=track.embedding,
                 yaw_ratio=track.yaw_ratio, eye_roll_deg=track.eye_roll_deg,
+                # Task 35 Part B.2: rules 3's attention flag, as the track
+                # computed it (median over the window, with hysteresis). The
+                # ledger reads it in `bank_is_open` and nowhere else.
+                attentive=track.attentive,
                 brightness=face_brightness(frame, track.bbox),
                 # Task 32 Part A.2: the crop's sharpness, measured once in
                 # `faces_stage.identify_stage` on the aligned tile the
@@ -642,6 +826,16 @@ class PersonsStage:
             track = self.tracker.tracks.get(track_id)
             if track is not None:
                 track.pid = token
+                # TASK 35 PART B.1, AND THIS IS WHERE THE TWO FLOORS BECOME
+                # ONE. `token` is the ledger's answer, and rules 5 makes the
+                # provisional id BECOME the pid, so the string alone cannot
+                # say whether the mint has happened. This object holds both
+                # the tracker and the ledger, so this is the only place that
+                # can say it; `PeopleModel.admitted` reads nothing else.
+                # Sticky by design: once minted, always minted, even on a
+                # tick where the ledger hands this track a fresh provisional
+                # id after an embedding drift.
+                track.pid_minted = track.pid_minted or token in self.ledger.persons
 
         # 3. the room model (rules 1, 5, 6, 7).
         self.last_events = self.people.tick(self.tracker.live(), now)
@@ -706,6 +900,14 @@ class PersonsStage:
             "ledger": self.ledger.describe(),
             "ticks": self.ticks,
             "stale_ticks": self.stale_ticks,
+            # Task 35 Part B.1: the admission floor, quoted from the one place
+            # it is defined, with the count of sightings it turned away.
+            "admission": {
+                "floor": f"{MINT_FRAMES} consistent hits within {MINT_WINDOW_S} s",
+                "is": "persons.MINT_FRAMES / persons.MINT_WINDOW_S, the ledger's "
+                      "own mint floor -- no second constant lives in people.py",
+                "sightings_not_admitted": self.people.not_admitted,
+            },
             "re_derived": {
                 "persistence": persistence.derivation_record(),
                 "tracker": track_mod.derivation_record(),
@@ -714,9 +916,9 @@ class PersonsStage:
 
 
 __all__ = [
-    "EVENT_QUEUE_CAP", "IDENTITY_LINGER_S", "PERSON_ENTER_REFRACTORY_S",
-    "PERSON_ENTER_STABLE_S", "PERSON_LEAVE_HOLD_S", "REGREET_AFTER_SECONDS",
+    "AGE_PRECISION", "EVENT_QUEUE_CAP", "IDENTITY_LINGER_S",
+    "PERSON_ENTER_REFRACTORY_S", "PERSON_LEAVE_HOLD_S", "REGREET_AFTER_SECONDS",
     "ROOM_EVENT_MAX", "ROOM_EVENT_TYPES", "ROOM_EVENT_WINDOW_S",
-    "STATE_PRESENT", "STATE_UNCERTAIN", "Event", "PeopleModel", "PersonEntity",
-    "PersonsStage", "entity_key", "face_brightness",
+    "STATE_PRESENT", "STATE_UNCERTAIN", "Event", "Occupancy", "PeopleModel",
+    "PersonEntity", "PersonsStage", "entity_key", "face_brightness",
 ]

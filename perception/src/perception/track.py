@@ -458,6 +458,18 @@ class Track:
     motion_validated: bool = False
     attentive: bool = False
     pid: str | None = None
+    #: TASK 35 PART B.1. `pid` is the anonymous ledger's answer, and before the
+    #: mint that answer is a PROVISIONAL cluster id -- the same string the pid
+    #: will be, by rules 5's design ("the provisional id becomes the pid"), so
+    #: the string itself cannot say which side of the mint it is on. This flag
+    #: does, and it is set in exactly one place: `people.PersonsStage`, which
+    #: is the only object that holds both the tracker and the ledger.
+    #:
+    #: `people.PeopleModel` will not open an `entities` row for an anonymous
+    #: track without it -- "a track becomes a person on the same evidence the
+    #: ledger needs to mint it" -- so the default is False: nothing has
+    #: attested to this track, and nothing may be admitted on no evidence.
+    pid_minted: bool = False
     dead_at: float | None = None
     became_known_at: float | None = None
     votes: deque[Vote] = field(default_factory=deque)
@@ -651,6 +663,7 @@ class Track:
             "status": self.status,
             "identity": self.label,
             "pid": self.pid,
+            "pid_minted": self.pid_minted,
             "confidence": round(self.confidence, 4),
             "first_seen": self.first_seen,
             "seconds_present": round(now - self.first_seen, 3),

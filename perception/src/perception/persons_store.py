@@ -432,6 +432,16 @@ class LedgerStore:
             observations=int(fields.get("observations") or 0),
             wake_fired=bool(fields.get("wake_fired")),
             wake_fired_at=mono(fields.get("wake_fired_at"), None),
+            # Task 35 Part B.2: a restored bank is a bank that was EARNED --
+            # only `bank_is_open` can put a prototype in `face_prototypes`, so
+            # a row with slots passed the 20 s dwell and the attention gate at
+            # some point before the restart. `banked_at` is the oldest
+            # prototype's own stamp, which is when that happened; without it a
+            # restored person would report `banked: false` while holding
+            # twelve prototypes. `evidence` is deliberately NOT restored: it
+            # is the visit's, and the visit did not survive the restart.
+            banked_at=(min(p.ts for p in prototypes[:K_PROTOTYPES])
+                       if prototypes else None),
         )
         return person
 

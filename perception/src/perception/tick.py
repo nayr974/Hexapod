@@ -1230,6 +1230,11 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
                 "sequences\"). `overruns` is meaningless in a replay: the "
                 "cadence clock is the recording's."),
             "room": room.describe(),
+            # Task 35 Part B: the floors as the run actually ran them -- the
+            # admission floor and the count it turned away, the banking gate
+            # and the absorbs it withheld. `describe()` quotes both from the
+            # one place each is defined.
+            "persons": room.persons.describe(),
             "wakes": wake_sink.wakes,
             "events": observer.events,
             "checks": [c.as_dict() for c in checks],

@@ -37,14 +37,13 @@ from perception.faces_stage import Face, FrameFaces
 from perception.ingest_head import FrameSlot
 from perception.people import (
     IDENTITY_LINGER_S,
-    PERSON_ENTER_STABLE_S,
     ROOM_EVENT_MAX,
     ROOM_EVENT_TYPES,
     ROOM_EVENT_WINDOW_S,
     PersonsStage,
 )
 from perception.persistence import PERSON_TTL_S
-from perception.persons import ANON_WAKE_DWELL_S
+from perception.persons import ANON_WAKE_DWELL_S, MINT_WINDOW_S
 from perception.pixel_scale import DECODED_W
 from perception.room import (
     ABSENT_CONFIDENCE,
@@ -184,7 +183,7 @@ def test_the_row_is_the_shape_the_contract_froze_and_people_is_an_int():
     four people stand in it. The roster gets its own key.
     """
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     row = rig.payload
     for key in ("ts", "camera_ok", "people", "unknowns"):
         assert key in row, key
@@ -207,7 +206,7 @@ def test_the_brains_own_gate_reads_our_row_and_decides_present():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     row, wall = rig.payload, rig.wall[0]
 
     respond, why = gates.presence_decision(row, wall, fresh_s=60.0)
@@ -227,7 +226,7 @@ def test_the_brains_room_block_renders_our_row_and_our_entities():
     from brain.context import blocks
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     rows = [{"key": k, **v} for k, v in _writes(rig.store, "entities")]
     text = blocks.render_room(rig.payload, rows, now=rig.wall[0])
     assert "Blind" not in text
@@ -250,7 +249,7 @@ def test_the_minds_presence_and_room_sense_read_the_same_row():
     from mind import vitals
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
 
     class _Store:
         def get(self, table, key):
@@ -277,7 +276,7 @@ def test_ts_is_the_wall_clock_and_keeps_ticking_through_a_dead_camera():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     rig.run(600.0, camera="dark", dark=600.0)          # ten minutes blind
 
     row, wall = rig.payload, rig.wall[0]
@@ -301,7 +300,7 @@ def test_a_frozen_ts_would_have_handed_the_floor_gate_the_solo_bypass():
     from brain.turn import gates
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A), face(x=200, emb=B)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A), face(x=200, emb=B)])
     assert rig.payload["n_present"] == 2
     last_frame_ts = rig.payload["ts"]          # the last tick with a fresh frame
 
@@ -334,7 +333,7 @@ def test_camera_ok_is_false_for_every_blind_state_and_the_row_says_which(camera)
     from brain.context import blocks
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     rig.tick(camera=camera, frozen=20.0)
     row = rig.payload
     assert row["camera_ok"] is False
@@ -347,7 +346,7 @@ def test_a_frozen_camera_empties_the_room_in_the_row_as_a_dark_one_does():
     out = {}
     for camera in ("frozen", "dark"):
         rig = Rig()
-        rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+        rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
         rig.run(PERSON_TTL_S + 20.0, camera=camera, frozen=60.0, dark=60.0)
         out[camera] = (rig.payload["n_present"], rig.payload["camera_ok"])
     assert out["frozen"] == out["dark"] == (0, False)
@@ -362,7 +361,7 @@ def test_a_present_person_writes_an_entity_row_with_last_seen_and_confidence():
     """The brief: "`entities` rows for people with `last_seen` and
     `confidence`". `kind` and `source` are the contract's enums."""
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     rows = dict(_writes(rig.store, "entities"))
     assert len(rows) == 1
     key, row = next(iter(rows.items()))
@@ -403,7 +402,7 @@ def test_a_departure_writes_the_row_once_more_at_zero():
     """`entities` is keyed and the contract has no delete, so "gone" is said in
     the columns that exist: confidence 0.0 on the last `last_seen`."""
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     key = next(iter(dict(_writes(rig.store, "entities"))))
     rig.run(PERSON_TTL_S + 20.0)
     final = [v for k, v in _writes(rig.store, "entities") if k == key][-1]
@@ -456,7 +455,7 @@ def test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz():
     the monotonic stamp every tick would flip its last millisecond on clock
     drift and write `room_now` at the full pull rate for a whole minute."""
     rig = Rig(entities=False)
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])          # emits person.enter
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])          # emits person.enter
     assert rig.payload["events"] and rig.payload["events"][0]["at"].endswith("Z")
     stamp = rig.payload["events"][0]["at"]
 
@@ -472,11 +471,21 @@ def test_an_event_in_the_window_does_not_make_the_row_flicker_at_eight_hertz():
 
 def test_an_occupancy_change_does_not_wait_for_the_heartbeat():
     rig = Rig(entities=False)
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     before = rig.room.counters.state_writes
     at = rig.mono[0]
-    rig.tick([face(emb=A), face(x=200, emb=B)])         # a second person arrives
+    # TASK 35 PART B.1 MOVED WHERE THIS TEST STARTS COUNTING, not what it
+    # asserts. A second person's arrival is no longer an occupancy change on
+    # the tick their first frame lands: they are not in `entities` until the
+    # ledger has minted them, which takes MINT_FRAMES frames. The row is still
+    # written on the change and NOT on the heartbeat, which is the rule -- so
+    # the mint is run through and the write is asserted to have happened well
+    # inside HEARTBEAT_S of the second face first appearing.
+    while rig.room.counters.state_writes == before:
+        rig.tick([face(emb=A), face(x=200, emb=B)])     # a second person arrives
+        assert (rig.mono[0] - at) < HEARTBEAT_S, "no write before the heartbeat"
     assert rig.room.counters.state_writes == before + 1
+    assert rig.payload["n_present"] == 2
     assert (rig.mono[0] - at) < HEARTBEAT_S
 
 
@@ -491,7 +500,7 @@ def test_a_store_that_refuses_costs_a_row_and_never_a_tick():
             raise OSError("gone")
 
     rig = Rig(store=_Angry())
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     assert rig.room.counters.ticks > 20
     assert rig.room.counters.write_failures > 0
     assert rig.payload["n_present"] == 1                # the model is unharmed
@@ -625,7 +634,7 @@ def test_every_roster_entry_names_the_frame_its_bearing_is_in():
     identity TF is the frame itself; say so". The row says so per person, and
     once for the roster."""
     rig = Rig(entities=False)
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(x=1600, emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(x=1600, emb=A)])
     person = rig.payload["roster"][0]
     assert person["frame"] == IDENTITY_TF == "head_camera"
     assert rig.payload["roster_frame"] == IDENTITY_TF
@@ -650,7 +659,7 @@ def test_the_gaze_map_is_empty_so_the_live_floor_gate_is_unchanged():
     from brain.turn import gates
 
     rig = Rig(entities=False)
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A, yaw=0.0)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A, yaw=0.0)])
     assert rig.payload["gaze"] == {}
     assert gates.gaze_on_robot(rig.payload, None, rig.wall[0]) is False
     assert "attentive" in rig.payload["roster"][0]
@@ -679,7 +688,7 @@ async def test_the_room_writes_land_in_a_real_store_over_the_real_socket(tmp_pat
         sink = StoreSocketLedger(str(sock))
         try:
             rig = Rig(store=sink)
-            await asyncio.to_thread(rig.run, PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+            await asyncio.to_thread(rig.run, MINT_WINDOW_S + 1.0, [face(emb=A)])
             row = await asyncio.to_thread(sink.get, "state", ROOM_STATE_KEY)
             entities = await asyncio.to_thread(sink.query, "entities", None, None, 10)
         finally:
@@ -756,7 +765,7 @@ def test_the_brains_two_renderers_are_pure_functions_of_what_we_write():
     from brain.context import blocks, views
 
     rig = Rig()
-    rig.run(PERSON_ENTER_STABLE_S + 1.0, [face(emb=A)])
+    rig.run(MINT_WINDOW_S + 1.0, [face(emb=A)])
     row, now = rig.payload, rig.wall[0]
     entities = _stored(rig)
 
