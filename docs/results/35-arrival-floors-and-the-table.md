@@ -915,3 +915,52 @@ Watch `persons_without_state` on the next start.
    `people.py:155`) is `REGREET_AFTER_SECONDS` **300**; `IDENTITY_LINGER_S` is
    the tri-state horizon. Moot now that G.1 is dropped, but it would have been
    a silent rule change.
+
+### G.6 The landing, and the counter nobody can see
+
+    21:13:52.759Z  window open, commit ba7888f, `git status --porcelain perception/` 0
+    21:13:54.906Z  tick_started, PID 43402
+    21:13:59.108Z  active
+
+Six seconds of blindness, against the earlier window's 2 min 46.6 s: a restart
+that carries no repair and no replay costs almost nothing.
+
+**The repair survives a second restart, which is the claim Part C.3 made and
+task 34's merge failed.** `gallery` reads people 1, vectors 12, queried true
+again, and `persons_store.load` reads persons 1, prototypes 12, rows 44,
+`retired_banks_skipped` 4.
+
+**And G.4's re-arm is gone by itself**: `persons_without_state` **0** (was 1)
+and `wake_fired` **1** restored (was 0), because `450ed9` acquired a state entry
+during the previous instance's life. The defect is exactly as G.4 describes it —
+a pid whose bank exists while its state entry does not — and it heals on the
+next save. That is why it needs the Part C addendum rather than a rule here: it
+recurs on every merge that moves the canonical pid, and heals silently, so it
+will be rediscovered rather than remembered.
+
+**The counter is not observable live, and the agent's watch item was wrong about
+where it lands.** `AnonLedger.describe()` carries `wakes_withheld_labelled`, and
+`PersonsStage.describe()` carries the ledger — but the only caller is
+`tick.py:1293`, inside `_replay`, so it reaches the **replay report only**.
+`SELECT COUNT(*) FROM ledger WHERE source='perception' AND json LIKE
+'%wakes_withheld_labelled%'` → **0**. So the gate has no live visibility at all,
+which is the one thing the counter was added for. It should be published in
+`tick_summary` alongside the other stage counters, and that rides the Part C
+addendum's restart.
+
+**What is observable, and what it says so far.** `SELECT ... FROM ledger w WHERE
+event='wake' AND kind LIKE 'unknown:%:dwell' AND w.ts>='2026-09-13T21:13:54Z'`
+→ **no rows**, so nothing to fail yet; the gate bites only on a re-mint, and
+Ryan came back on `450ed9` with `wake_fired` restored true, which would have
+suppressed the wake anyway. **The live seen-to-work is still owed** and arrives
+with his next drift.
+
+The first row after the restart is Part A's path rather than Part C's, for the
+first time:
+
+    21:13:57.070Z  person.enter  key **id:Ryan**, identity Ryan, pid 450ed9
+    21:13:57.071Z  wake  kind "arrival:Ryan", away_s null
+
+Born named rather than migrating, because the gallery was loaded before the
+first sighting — so `_maybe_enter` fired it. `away_s` is null again, which is
+G.1 dropped on Ryan's word and is recorded here rather than presented as passing.
