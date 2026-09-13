@@ -1178,3 +1178,74 @@ says so rather than the manifest claiming it.**
   one. The unreadable-store path remains **unexercised**.
 * **Part L's effect**: `AppRestarter`'s idle gate can now open, and nothing has
   asked it.
+
+---
+
+## B.3: the re-measurement, and the yield fired
+
+Six runs on `bench19-speak`, 23:34:32.546Z → 23:37:41.953Z, `remote-idle`, with
+the instrument announcing itself (Part E.4). The room was empty and the session
+quiet throughout; the start gate refused none and marked none contaminated.
+
+| run | first chunk ms | RTF | gist slot inside it |
+|---|---|---|---|
+| 16 | 581.7 | 1.2345 | no |
+| 17 | 569.2 | 1.2469 | no |
+| 18 | 576.6 | 1.2362 | no |
+| **19** | 587.6 | **1.2266** | **yes — and the gist yielded** |
+| 20 | 578.6 | 1.2441 | no |
+| 21 | 576.0 | 1.2319 | no |
+
+**The first three proved nothing about the yield and said so.** The gist's 60 s
+cadence landed in the eleven-second gaps *between* runs each time: one
+`gist_call` at 23:34:57.318Z, no skip, `skipped_speech` 0. Three clean runs at
+full speed is a fact about speech, not about the yield, and reporting it as the
+latter would have been the whole fault this slice exists to stop.
+
+**So the fourth was timed.** The last slot began at 23:35:53.945Z; a run started
+six seconds before the next one was due puts the slot inside the stream. Run 19
+opened at 23:36:48.184Z, and:
+
+    23:36:54.063Z  gist_skipped  reason run_queued
+                   detail.run_id  bench19-speak-trace-8f375a70e6f2
+                   detail.session_id  bench19-speak
+                   skipped_slots 1, last_good_age_s 56.977
+
+**The gist saw a bench reply queued, refused its own slot, named the run it
+yielded to, and did not call Tier B.** And run 19's RTF is **1.2266** — full
+speed, where an unyielded call sitting six seconds inside the stream took it to
+0.963 on the night of the measurement.
+
+The counters carry it on the minute row (Part I), read at 23:37:53.195Z:
+`skipped_speech` **1**, `skipped_run_queued` **1**, `yield_checks` 22,
+`rows_written` 22, `skipped_store_unreadable` 0.
+
+**The chain is proven end to end, and every link was built tonight**: the
+instrument announces itself so the yield can see it (E.4); the yield reads the
+newest `runs` row per `run_id` (B.1, and Part L's fix to the same shape
+elsewhere); it refuses the slot and leaves a row saying which run it yielded to
+(B.1, B.2); the counter is readable on `tick_summary` (Part I); and the
+instrument's own contamination rule confirmed the runs were clean (Part E).
+
+### One thing the instrument says about itself that is not true
+
+Each run printed **"announced as PENDING but never closed"** — and all six have
+their `FINAL` row:
+
+    bench19-speak-trace-df4406169d54  PENDING 23:34:32.570Z   FINAL 23:34:47.766Z
+    bench19-speak-trace-f91f1373dbfd  PENDING 23:34:59.073Z   FINAL 23:35:14.127Z
+    bench19-speak-trace-cadc0bce0b25  PENDING 23:35:25.485Z   FINAL 23:35:40.678Z
+
+The summary line is composed **before** `close()` runs in the `finally`, so it
+is a stale read of the announcement's own state, not a behaviour fault. It is
+recorded here rather than fixed in the same breath because it is a message and
+not a measurement — but it is exactly the family this week has been chasing, and
+a reader who trusted it would have gone looking for a dangling-row bug that does
+not exist.
+
+### Still not exercised
+
+`skipped_store_unreadable` reads **0**. The gist's slots at 23:19:56 and
+23:20:53 bracketed both brain-down windows without falling inside one, and no
+slot has fallen inside a store outage since. The unreadable-store direction of
+B.1 remains **untested live**.
