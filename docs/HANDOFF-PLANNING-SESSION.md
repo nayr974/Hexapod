@@ -6,6 +6,45 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:30Z: the brain restarted (9cdb3c9); the wake transport is live; the brain has no shutdown path
+
+Everything pushed at 42b5924 then 9cdb3c9 (nine commits: E, F, G, H,
+the window, the repair, results 33 A.3, two corrections); full suite
+3,880 passed on the clean tree; secrets gate clean. H ships dark:
+PERCEPTION_OBJECT_BEARING_PERSONS defaults false and lives in
+brain.env (the brain reads it; the prefix names the domain, not the
+process, written into the constant and the contract row); off means
+task 34's bytes for every ref with no kind field; twelve mutations
+seen to fail. The brain window: stop 21:34:19Z (PID 3559007), stopped
+21:34:49Z by SIGKILL after the 30 s SIGTERM timeout, cursor set
+forward with the unit stopped at 21:35:06Z (34130 to 46524, the two
+fields set_forward_from and set_forward_at on the row; a drain would
+have spoken a wake minted during its sixteen minutes), start 21:35:12Z
+on 42b5924, active 21:35:24Z PID 90913, 65 s deaf and mute. At
+21:36:03Z the cursor advanced unattended through rows it does not own
+("scanned 1 perception row(s) past id 46524, none of them this
+consumer's; cursor advanced to 46533"), the exact case that held it
+for twenty-five hours; scanned is carried on the cursor row itself,
+which is F.5's better half. H dark on the live process (ref=ryan
+found false, no kind; ref=shelf found true, no kind). Nothing spoke,
+correctly: no wake since the restart because Ryan has not left and
+returned. What is live for the first time: perception's wake rows are
+a transport to speech; the next arrival after an absence past 300 s
+becomes a presence turn at priority 30, task 32 D.2's gate, Ryan's to
+judge; G's live seen-to-work (no dwell wake after a named re-mint) is
+still owed and cannot be staged. New finding, its own item at the top
+of the close-out slice: the brain has no shutdown path. Tonight was the
+first stop by its unit in its life; SIGTERM was ignored for 30 s,
+SIGKILL took uv, brain and a python3 child, and the unit ended failed,
+not inactive; nothing was lost (SQLite crash-safe, the store opened
+clean), but every restart-as-publish so far has ended in a kill. Next
+on gx10-1: A.3 item six (what the gist costs speech) on bench19-speak
+behind the quiet gate, three runs. The close-out slice's list so far:
+the shutdown path; the object table's duplicates (23 shelf rows,
+ambiguous on every found); the gist's missing ledger rows; W.8 (the
+write path touches retired rows); C.4 (the state entry moves with the
+bank); ANON_THETA never tuned (two ghost-resolutions at 0.47 to 0.50).
+
 ## 2026-09-13 22:15Z: F and E landed; H held behind a flag; the look-tag sentence corrected
 
 gx10-1: F and E are landed and clean; H is built and tested (156
