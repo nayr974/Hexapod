@@ -6,6 +6,42 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:45Z: task 36 Part A built (4831589, 3fd3c53, local): perception's socket held the brain open
+
+The brain could not stop because perception was working: StoreServer.
+stop() awaits wait_closed(), asyncio's Server.close() wakes waiters
+only when the active connection count is zero, and _serve sits in
+readline() for the life of a client, which perception's store client
+is and never closes. The journal ends at "scheduler stopped"
+(21:34:19.298Z) and "brain stopped" never came, which dates the hang
+to the step after the scheduler. Reproduced twice in a sandbox
+(STILL BLOCKED after 5 s to returned in 0.000 s; a throwaway brain on
+port 18999 STILL ALIVE after 61 s of SIGTERM to rc 143 in 0.2 s).
+The brief's four supposed holders cleared with evidence: body and
+voice sockets gone 102 ms into the stop (uvicorn sends close 1012 and
+does not wait); no non-daemon thread outside console/; our own
+scheduler stopped in 99 ms; Store.close() is a synchronous conn.close()
+and the holder is the socket server; the third killed process is
+multiprocessing's resource_tracker, SIG_IGN by design. The fix closes
+every client connection from the brain's side at shutdown. The bound:
+5 s inside the brain (2 s drain, 3 s teardown) against a measured
+clean stop of 0.306 s; TimeoutStopSec 10, a different quantity (what
+the brain does not control), so a stop that uses its budget does not
+race the killer and a stop reaching 10 s ends failed as the alarm;
+KillMode control-group stated, load-bearing because the main process
+is the uv wrapper. A latent bug on the way: app.py awaited
+_realign_task while None, a TypeError swallowed by suppress(); fixed.
+13 of 13 assertions seen to fail; 221 passed. A.6 untested: systemctl
+show reads TimeoutStopUSec 30s, the installed unit is not the repo's,
+so the live check needs make units-install first (a no-op for the
+other five, verified byte-identical) and then two stops with
+perception connected, after C, D and H; if the body line is absent the
+close-frame half reads untested. CLAUDE.md's restart rule gained: the
+unit file is part of the publish, units-install named before the
+stop, settings read from systemctl show. The cross-unit behaviour (a
+client's write retries once, a read raises and the client reopens)
+becomes a store.md contract line.
+
 ## 2026-09-13 23:30Z: task 36 Part E landed (d11a451, push held); the instrument had no gate at all
 
 The 60 s quiet gate lived in a wrapper around speak_trace.py, not in
