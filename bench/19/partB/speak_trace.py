@@ -62,6 +62,15 @@ one `/robot` text turn on the session `busy-probe` asking for a long answer,
 started and left decoding while the trace runs, then aborted. `busy-probe` is
 not the robot's session, so the Pi neither hears it nor speaks it.
 
+THE RUN ANNOUNCES ITSELF (task 36 Part E.4). Perception's gist yields to
+speech by reading the store, and `--via tts` writes nothing to the store, so
+the instrument was invisible to the very behaviour it was built to measure.
+Each `--via tts` run now writes one `PENDING` row before its first request and
+one terminal row at close, on the driver's OWN session, with a `run_id` nothing
+else could produce. The block comment above `ANNOUNCE_KEY` says how it writes,
+why not through the socket or `Store.open`, what happens when the write fails,
+and the four things that stop a dead driver wedging the yield.
+
 THE PROVENANCE KEY (task 36 Part E.2). Every run records the state it was
 taken in -- this file's own measurement version, the commits the brain and
 perception PROCESSES were started on, Tier A's model and revision as Tier A
@@ -108,6 +117,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import atexit
 import contextlib
 import csv
 import hashlib
@@ -612,6 +622,308 @@ def judge_record(record: dict, store: pathlib.Path, *, lookback_s: float, judged
     )
 
 
+# ----------------------------------------- announcing the run to the yield
+#
+# WHY (task 36 Part E.4). Task 36 Part B made the gist yield to speech: no
+# Tier B call starts while a run is speaking or queued, read from the store by
+# `perception.gist.SpeechProbe.busy()` -- the newest `runs` row per `run_id`
+# inside 900 s being PENDING or STREAMING, or an assistant `turns` row with
+# `speech_outcome` NULL inside 120 s.
+#
+# `--via tts` -- the default, and the path of all nine runs of 2026-09-13 --
+# opens its own voice socket and drives the TTS directly. It writes NO `runs`
+# row and NO `turns` row, so to that probe the bench is silence:
+#
+#   select json_extract(json,'$.session_id'), json_extract(json,'$.run_id'),
+#          count(*) from ledger where source='gateway'
+#      and json_extract(json,'$.event')='tts_trace' and ts >= '2026-09-13T21:39:00Z'
+#    group by 1,2
+#   -> bench19-speak | null | 9      and      reachy | r4e0bc08f7c53 | 1
+#
+# The robot's one turn is visible to the yield; the instrument's nine are not.
+# A re-measurement would show the gist calling Tier B straight through nine
+# bench replies and would prove nothing. So the instrument announces itself:
+# one `PENDING` row when the first `tts` request goes out, one terminal row at
+# close, on the driver's OWN session.
+#
+# HOW IT WRITES, and why not the other two ways:
+#
+#   * NOT the store socket. Its ACL kind is `PERCEPTION`
+#     (`brain/store/server.py:88`), whose `append_tables` is
+#     `{"ledger", "embeddings"}` (`brain/store/acl.py:206-222`). It may not
+#     append to `runs`, and this is not perception.
+#   * NOT `brain.store.Store.open`. It MIGRATES: `_migrate.migrate(conn, ...)`
+#     then `_load_views()`, which DROPs and CREATEs the views
+#     (`brain/store/store.py:138-166`). Running DDL against a live database
+#     from a second process, while the brain holds it open, is not a risk a
+#     bench script gets to take.
+#   * SO: a plain `sqlite3.connect` in autocommit, `busy_timeout = 5000`, and
+#     one single-row `INSERT INTO runs` per state -- which is exactly what
+#     `Store.append` emits (`brain/store/store.py`, `append`), without the
+#     migration and view machinery.
+#
+#     Why that is safe: the store is WAL (`PRAGMA journal_mode = WAL`, set at
+#     `store.py:153` and persistent in the file), and WAL is designed for
+#     multiple processes -- readers never block, writers serialise on one lock,
+#     and `busy_timeout` makes the loser wait rather than fail. Each write here
+#     is ONE statement in autocommit, so the lock is held for microseconds and
+#     no transaction is ever open across an await. The connection sets no
+#     PRAGMA that could change the file for anyone else: `journal_mode` is
+#     already WAL and is deliberately not re-set.
+#
+#     The one thing it must not do is write a row the reader cannot use, so
+#     the columns are checked against `PRAGMA table_info(runs)` before the
+#     first write and a missing one is a loud failure, not a silent skip.
+#
+# WHEN THE WRITE FAILS the run is still taken -- the speech numbers are still
+# the speech numbers -- but it is marked `announced: false` in `run.json` with
+# the error, `summary.announced` is false, and `cells.py` prints it on the
+# run's row. A run the yield could not see is not evidence about the yield, and
+# it says so instead of passing for one. `--require-announce` refuses the run
+# instead, for a measurement whose whole point is the yield.
+#
+# WHAT THE ROWS MUST NOT DO:
+#
+#   * Not make the run look contaminated to Part E's rule. That rule excuses
+#     turns on `--session`, which is where these rows go -- but "it is excused"
+#     is checked (`test_the_announcement_does_not_contaminate_its_own_run`),
+#     not assumed.
+#   * Not pass for a real turn. Three independent markers say otherwise: the
+#     `run_id` carries `BENCH_RUN_ID_PREFIX`, the `writer` is
+#     `bench19.speak_trace` and not `brain.turn`, and the `session_id` is the
+#     driver's own, which the Pi never speaks. Nothing is written to `turns`,
+#     which is what the robot's history actually reads.
+#   * Not leave a dangling PENDING. `runs` is append-only and a run's state is
+#     its NEWEST row, so a driver killed between the two rows leaves the yield
+#     reading busy. Three things close it, in order of how soon they fire:
+#     the `finally` and the `atexit` hook here (every exit but SIGKILL); the
+#     sweep at the start of the next run, which closes any of THIS
+#     instrument's dangling rows on its OWN session older than
+#     `--announce-stale-s` with an `ERROR` row, exactly as the brain's own
+#     `reconcile_boot` does for its runs (`brain/turn/engine.py:480-512`, and
+#     that reconcile is a fourth backstop: it closes these rows too, on the
+#     brain's next start); and finally the probe's own 900 s lookback
+#     (`perception.ingest_head.RUN_LOOKBACK_S`), which is the hard bound on how
+#     long a crash can wedge the yield even if the instrument is never run
+#     again.
+#
+# ONLY `--via tts`. Under `--via run` the turn is a real turn on the robot's
+# own path and the brain announces it already; a second announcement would be
+# a duplicate run in the store for one reply.
+
+#: The two states, imported from the module that READS them rather than typed
+#: again here (CLAUDE.md: a reader and a writer share the constant). The
+#: fallback keeps the instrument runnable on a box with no perception, and
+#: `test_the_states_written_are_the_states_the_probe_reads` asserts the two
+#: agree, so the fallback cannot drift in silence.
+try:
+    from perception.ingest_head import (  # noqa: PLC0415
+        RUN_LIVE as PROBE_RUN_LIVE,
+        RUN_QUEUED as PROBE_RUN_QUEUED,
+        RUN_TERMINAL as PROBE_RUN_TERMINAL,
+    )
+    RUN_STATE_SOURCE = "perception.ingest_head"
+except Exception as _exc:  # noqa: BLE001 -- perception may be absent or mid-edit
+    PROBE_RUN_QUEUED = "PENDING"
+    PROBE_RUN_LIVE = frozenset({"PENDING", "STREAMING"})
+    PROBE_RUN_TERMINAL = frozenset({"FINAL", "ERROR", "SILENT", "ABORTED"})
+    RUN_STATE_SOURCE = f"this file's fallback ({type(_exc).__name__}: {_exc})"
+
+#: The state a finished announcement closes with, and the one a sweep uses.
+ANNOUNCE_OPEN_STATE = PROBE_RUN_QUEUED
+ANNOUNCE_CLOSE_STATE = "FINAL"
+ANNOUNCE_SWEEP_STATE = "ERROR"
+
+ANNOUNCE_KEY = "announcement"
+ANNOUNCED_FLAG = "announced"
+#: Unmistakable, and unmistakably not a turn: the brain's ids are `r` + 12 hex.
+BENCH_RUN_ID_PREFIX = "bench19-speak-trace-"
+BENCH_WRITER = "bench19.speak_trace"
+#: A dangling row older than this is a crashed run, not a live one. A run is
+#: ~22 s of speech plus at most `--row-wait` (30 s) of waiting for the ledger,
+#: so 120 s is comfortably past any legitimate one and well inside the probe's
+#: 900 s lookback.
+DEFAULT_ANNOUNCE_STALE_S = 120.0
+
+ANNOUNCE_COLUMNS = ("run_id", "session_id", "state", "ttft_ms", "total_ms", "error")
+
+
+def bench_run_id() -> str:
+    return BENCH_RUN_ID_PREFIX + uuid.uuid4().hex[:12]
+
+
+def announce_conn(store: pathlib.Path) -> sqlite3.Connection:
+    """A read-write connection that changes nothing about the file.
+
+    `journal_mode` is NOT set: it is already WAL and persistent, and re-setting
+    it from a second process is the one PRAGMA here that could affect the
+    brain. `busy_timeout` and autocommit are per-connection.
+    """
+    conn = sqlite3.connect(str(store), isolation_level=None, timeout=10.0)
+    conn.execute("PRAGMA busy_timeout = 5000")
+    return conn
+
+
+def check_runs_columns(conn: sqlite3.Connection) -> None:
+    """Fail loudly if the row this writes is not the row the probe reads."""
+    have = {row[1] for row in conn.execute("PRAGMA table_info(runs)").fetchall()}
+    missing = [name for name in ANNOUNCE_COLUMNS if name not in have]
+    if missing:
+        raise RuntimeError(
+            f"the `runs` table has no column(s) {missing}; it has {sorted(have)}. "
+            "Refusing to write a row the yield cannot read."
+        )
+
+
+def sweep_stale_announcements(
+    store: pathlib.Path, session: str, *, older_than_s: float, now: float | None = None
+) -> list[dict]:
+    """Close this instrument's own dangling rows, and only its own.
+
+    Scoped three ways -- the run id prefix, the writer and the session -- so it
+    can never close a turn that belongs to the robot.
+    """
+    now = time.time() if now is None else now
+    cutoff = iso(now - older_than_s)
+    closed: list[dict] = []
+    conn = announce_conn(store)
+    try:
+        check_runs_columns(conn)
+        rows = conn.execute(
+            "select run_id, max(id) from runs "
+            " where run_id like ? and writer = ? and session_id = ? group by run_id",
+            (BENCH_RUN_ID_PREFIX + "%", BENCH_WRITER, session),
+        ).fetchall()
+        for run_id, last_id in rows:
+            state, ts = conn.execute(
+                "select state, ts from runs where id = ?", (last_id,)
+            ).fetchone()
+            if state in PROBE_RUN_TERMINAL or ts > cutoff:
+                continue
+            cur = conn.execute(
+                "insert into runs (ts, writer, run_id, session_id, state, error) "
+                "values (?,?,?,?,?,?)",
+                (iso(), BENCH_WRITER, run_id, session, ANNOUNCE_SWEEP_STATE,
+                 "bench19-speak-trace: no terminal row; closed by a later run of the "
+                 "instrument so the gist's yield does not read it as busy"),
+            )
+            closed.append({"run_id": run_id, "was": state, "since": ts,
+                           "closed_as": ANNOUNCE_SWEEP_STATE, "id": cur.lastrowid})
+    finally:
+        conn.close()
+    return closed
+
+
+class RunAnnouncement:
+    """Two `runs` rows so the gist's yield can see this bench run.
+
+    Nothing else in this file writes to the store; everything else opens it
+    `mode=ro`.
+    """
+
+    def __init__(self, store: pathlib.Path, session: str, *, enabled: bool = True) -> None:
+        self.store = store
+        self.session = session
+        self.enabled = enabled
+        self.run_id = bench_run_id()
+        self.rows: list[dict] = []
+        self.error: str | None = None
+        self.opened = False
+        self.closed = False
+        self._atexit_registered = False
+
+    # ------------------------------------------------------------- the rows
+
+    def _append(self, state: str, **cols) -> dict:
+        conn = announce_conn(self.store)
+        try:
+            check_runs_columns(conn)
+            names = ["ts", "writer", "run_id", "session_id", "state", *cols]
+            values = [iso(), BENCH_WRITER, self.run_id, self.session, state, *cols.values()]
+            cur = conn.execute(
+                f"insert into runs ({', '.join(names)}) "
+                f"values ({', '.join('?' * len(names))})",
+                values,
+            )
+            row = {"state": state, "id": cur.lastrowid, "ts": values[0], **cols}
+        finally:
+            conn.close()
+        self.rows.append(row)
+        return row
+
+    def open(self) -> dict:
+        """The `PENDING` row, written before the first `tts` request goes out."""
+        if not self.enabled:
+            return self.record()
+        try:
+            self._append(ANNOUNCE_OPEN_STATE)
+            self.opened = True
+            if not self._atexit_registered:
+                atexit.register(self._at_exit)
+                self._atexit_registered = True
+        except (sqlite3.Error, RuntimeError, OSError) as exc:
+            self.error = f"{type(exc).__name__}: {exc}"
+        return self.record()
+
+    def close(self, *, ttft_ms: float | None = None, total_ms: float | None = None,
+              state: str = ANNOUNCE_CLOSE_STATE, error: str | None = None) -> dict:
+        """The terminal row. Idempotent, and safe to call from a `finally`."""
+        if not self.enabled or not self.opened or self.closed:
+            return self.record()
+        try:
+            self._append(
+                state,
+                ttft_ms=None if ttft_ms is None else int(round(ttft_ms)),
+                total_ms=None if total_ms is None else int(round(total_ms)),
+                error=error,
+            )
+            self.closed = True
+        except (sqlite3.Error, RuntimeError, OSError) as exc:
+            self.error = f"{type(exc).__name__}: {exc}"
+        return self.record()
+
+    def _at_exit(self) -> None:
+        """Every exit but SIGKILL. The sweep and the probe's lookback cover that."""
+        with contextlib.suppress(Exception):
+            self.close(state=ANNOUNCE_SWEEP_STATE,
+                       error="bench19-speak-trace: the driver exited before its terminal row")
+
+    # ------------------------------------------------------------ the record
+
+    def record(self) -> dict:
+        announced = None if not self.enabled else (self.opened and self.error is None)
+        return {
+            ANNOUNCED_FLAG: announced,
+            "enabled": self.enabled,
+            "run_id": self.run_id,
+            "session_id": self.session,
+            "writer": BENCH_WRITER,
+            "store": str(self.store),
+            "states": {"open": ANNOUNCE_OPEN_STATE, "close": ANNOUNCE_CLOSE_STATE,
+                       "swept": ANNOUNCE_SWEEP_STATE, "source": RUN_STATE_SOURCE},
+            "rows": self.rows,
+            "closed": self.closed,
+            "error": self.error,
+            "why": self._why(announced),
+        }
+
+    def _why(self, announced) -> str:
+        if announced is None:
+            return ("--no-announce: this run wrote no `runs` row, so "
+                    "perception's gist could not see it and did not yield to it. "
+                    "Its numbers are not evidence about the yield.")
+        if not announced:
+            return (f"the run could NOT announce itself ({self.error}); the gist's "
+                    "yield could not see it. The speech numbers stand; the yield "
+                    "numbers do not.")
+        if not self.closed:
+            return (f"announced as {ANNOUNCE_OPEN_STATE} but never closed -- the next "
+                    "run's sweep, or the probe's 900 s lookback, will close it")
+        return (f"{len(self.rows)} `runs` row(s) on {self.session!r} as {self.run_id}: "
+                f"{'/'.join(row['state'] for row in self.rows)}, so the gist's yield "
+                "saw this run the way it sees the robot's")
+
+
 # ------------------------------------------------------- the provenance key
 #
 # THE HAZARD THIS FIXES (task 36 Part E.2). `runs/remote-idle/` holds FIFTEEN
@@ -709,13 +1021,18 @@ UNKNOWN = "?"
 
 #: This file's measurement version. BUMP IT when the measurement changes --
 #: not when a comment, a message or the output format changes.
-MEASUREMENT_VERSION = 3
+MEASUREMENT_VERSION = 4
 MEASUREMENT_VERSIONS = {
     1: "the three-point trace as task 19 Part B shipped it, 2026-09-07: no "
        "contamination check, no provenance key",
     2: "task 36 Part E: the quiet gate at the start of a run and the "
        "through-the-run contamination check",
     3: "task 36 Part E.2: the provenance key, recorded per run",
+    4: "task 36 Part E.4: the run announces itself in `runs` on the driver's own "
+       "session, so perception's gist yields to it as it yields to the robot. This "
+       "is the version that changes what the measurement DOES to the system it "
+       "measures, not only what it records about it -- which is why it is its own "
+       "number and not a footnote on 3.",
 }
 
 BRAIN_UNIT = "brain.service"
@@ -1443,6 +1760,12 @@ def summarise(record: dict) -> dict:
     summary[CONTAMINATED_FLAG] = (
         None if not isinstance(block, dict) else block.get(CONTAMINATED_FLAG)
     )
+    # Part E.4, the same three-valued shape: True, False, or None for a run
+    # that never tried (an older run, or `--no-announce`).
+    announced = record.get(ANNOUNCE_KEY)
+    summary[ANNOUNCED_FLAG] = (
+        None if not isinstance(announced, dict) else announced.get(ANNOUNCED_FLAG)
+    )
     return summary
 
 
@@ -1585,6 +1908,27 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
         print("  ! the start gate could not read the store; the run is taken and "
               "will be reported as NOT JUDGED, never as clean")
 
+    # THE ANNOUNCEMENT (Part E.4). `--via run` announces itself: the brain
+    # writes that turn's rows already, and a second set would be a duplicate
+    # run in the store for one reply.
+    announce = RunAnnouncement(
+        store, args.session, enabled=args.announce and args.via == "tts"
+    )
+    if announce.enabled:
+        try:
+            swept = sweep_stale_announcements(
+                store, args.session, older_than_s=args.announce_stale_s
+            )
+        except (sqlite3.Error, RuntimeError, OSError) as exc:
+            swept = []
+            print(f"  ! the stale-announcement sweep could not run: "
+                  f"{type(exc).__name__}: {exc}")
+        if swept:
+            print(f"  swept {len(swept)} dangling announcement(s) from an earlier "
+                  f"run of this instrument: {[row['run_id'] for row in swept]}")
+    else:
+        swept = []
+
     last_id = store_max_id(store)
     busy: RobotTurn | None = None
     turn: RobotTurn | None = None
@@ -1600,6 +1944,13 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             await asyncio.sleep(args.busy_warmup)
 
         if args.via == "tts":
+            announce.open()
+            if announce.enabled:
+                print(f"  announced: {announce.record()['why']}")
+                if announce.error and args.require_announce:
+                    print("  ! REFUSED: --require-announce and the run could not "
+                          "announce itself, so the gist would not have yielded to it.")
+                    return None
             record["driver"] = await speak_over_socket(args, clauses, headers)
         else:
             turn = RobotTurn(args.robot_url, args.run_session, robot_headers)
@@ -1611,6 +1962,11 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             record["turn"] = turn.record()
     finally:
         t_end = time.time()
+        driver = record.get("driver") or {}
+        announce.close(
+            ttft_ms=driver.get("t_first_binary_ms"),
+            total_ms=(t_end - t_start) * 1000.0,
+        )
         if busy is not None:
             record["busy"] = busy.record()
             record["busy"]["aborted"] = await busy.abort()
@@ -1679,6 +2035,11 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
         print(f"    query: {record[CONTAMINATION_KEY]['query']}")
         print("    the run is kept on disk and marked; cells.py excludes it by rule.")
 
+    record[ANNOUNCE_KEY] = announce.record()
+    record[ANNOUNCE_KEY]["swept"] = swept
+    if record[ANNOUNCE_KEY][ANNOUNCED_FLAG] is False:
+        print(f"  ! NOT ANNOUNCED: {record[ANNOUNCE_KEY]['why']}")
+
     record["summary"] = summarise(record)
 
     rows_csv = write_run(record, out_dir)
@@ -1725,6 +2086,8 @@ def one_line(record: dict) -> str:
         parts.append(f"LAN hop {fmt(s.get('lan_hop_ms'))} ms")
     flag = s.get(CONTAMINATED_FLAG)
     parts.append("CONTAMINATED" if flag else ("clean" if flag is False else "not judged"))
+    heard = s.get(ANNOUNCED_FLAG)
+    parts.append("announced" if heard else ("NOT ANNOUNCED" if heard is False else "unannounced"))
     return " | ".join(parts)
 
 
@@ -2028,6 +2391,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--in-place", action="store_true",
                         help="--judge: rewrite the run.json files where they are. A run "
                              "directory is a record; this edits one, so it is opt-in.")
+    ann = parser.add_mutually_exclusive_group()
+    ann.add_argument("--announce", dest="announce", action="store_true", default=True,
+                     help="write two `runs` rows on the driver's own session so "
+                          "perception's gist yields to this run (default)")
+    ann.add_argument("--no-announce", dest="announce", action="store_false",
+                     help="write nothing to the store; the gist will not see the run")
+    parser.add_argument("--require-announce", action="store_true",
+                        help="refuse the run if it could not announce itself")
+    parser.add_argument("--announce-stale-s", type=float, default=DEFAULT_ANNOUNCE_STALE_S,
+                        help="a dangling announcement older than this is swept")
     parser.add_argument("--no-provenance", action="store_true",
                         help="--judge: leave the provenance key alone")
     parser.add_argument("--dry-run", action="store_true")

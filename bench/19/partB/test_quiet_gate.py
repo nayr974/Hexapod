@@ -35,9 +35,11 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import re
 import sqlite3
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -46,6 +48,13 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from speak_trace import (  # noqa: E402
+    ANNOUNCE_CLOSE_STATE,
+    ANNOUNCE_KEY,
+    ANNOUNCE_OPEN_STATE,
+    ANNOUNCE_SWEEP_STATE,
+    ANNOUNCED_FLAG,
+    BENCH_RUN_ID_PREFIX,
+    BENCH_WRITER,
     CONTAMINATED_FLAG,
     CONTAMINATION_KEY,
     MEASUREMENT_VERSION,
@@ -67,6 +76,7 @@ from speak_trace import (  # noqa: E402
     quiet_at_start,
     tier_a_engine,
 )
+from speak_trace import RunAnnouncement, sweep_stale_announcements  # noqa: E402
 
 #: The real store, read-only. The fixture tests need it; nothing writes to it.
 STORE = pathlib.Path("~/.local/share/hexapod/hexapod.db").expanduser()
@@ -439,7 +449,7 @@ def test_the_store_is_opened_read_only():
 
 
 def write_run_json(root: pathlib.Path, cell: str, n: int, rtf: float, flag, why="",
-                   prov: dict | None = None) -> None:
+                   prov: dict | None = None, announced=None) -> None:
     record = {
         "schema": "bench19-speak-trace/1",
         "cell": cell,
@@ -464,6 +474,9 @@ def write_run_json(root: pathlib.Path, cell: str, n: int, rtf: float, flag, why=
         }
     if prov is not None:
         record[PROVENANCE_KEY] = prov
+    if announced is not None:
+        record["summary"][ANNOUNCED_FLAG] = announced
+        record[ANNOUNCE_KEY] = {ANNOUNCED_FLAG: announced}
     out = root / cell / str(n)
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
@@ -633,7 +646,7 @@ def test_the_measurement_version_is_inferred_and_never_assumed_current():
     assert infer_measurement_version(
         {CONTAMINATION_KEY: {"judged": "backfill"}})[0] == 1, "backfill is not a run-time judge"
     assert infer_measurement_version({PROVENANCE_KEY: block(version=7)})[0] == 7
-    assert MEASUREMENT_VERSION == 3
+    assert MEASUREMENT_VERSION == 4
 
 
 # ------------------------------------------------------------- the gist
@@ -848,11 +861,56 @@ def test_the_fifteen_remote_idle_runs_are_two_states_six_and_nine():
     assert new_key[1] == NEW_BRAIN[:7]
     # perception did not exist on 2026-09-07, and its process is long gone
     assert old_key[2] == UNKNOWN and old_key[4] == UNKNOWN
-    # the perception process that served the nine is still running, so its
-    # environment is authoritative for them
-    assert new_key[2] != UNKNOWN and new_key[4] == "on"
+    assert new_key[2] != UNKNOWN, "the reflog resolves the commit whatever has restarted since"
+    # THE GIST FIELD IS NOT A CONSTANT, AND MUST NOT BE ASSERTED AS ONE. It is
+    # `on` only while the perception process that served those runs is STILL
+    # RUNNING -- that is the one case where its environment is authoritative
+    # for them. Perception restarted at 23:15:49Z, after the nine, so the same
+    # judgement that read `on` at 22:18Z reads `?` now. That is the rule
+    # working: it loses a fact it can no longer observe instead of reporting
+    # today's state as that evening's. So the assertion is on the RULE.
+    import speak_trace
+
+    live = speak_trace.unit_process("perception.service")
+    started = parse_ts(live.get("started_ts"))
+    ran_at = parse_ts(load_run(7)["window"]["since"])
+    still_the_same_process = bool(live.get("pid")) and started is not None and started <= ran_at
+    assert new_key[4] == ("on" if still_the_same_process else UNKNOWN), (
+        f"perception started {live.get('started_ts')}, the runs began {iso(ran_at)}"
+    )
     # and the arms differ too: the ConnectX-7 link landed between the evenings
     assert "10.0.0.46" in old_key[3] and "192.168.200.2" in new_key[3]
+
+
+@needs_box
+def test_a_still_running_perception_is_authoritative_only_for_runs_inside_its_life():
+    """The one exception in the backfill, tested on the rule and not on a
+    calendar date.
+
+    A run's gist state is recoverable after the fact ONLY when the perception
+    process that served it is still running -- then its `/proc/<pid>/environ`
+    IS the environment that run saw. This asserts both sides from the live
+    unit, so it keeps its teeth across restarts: the perception restart at
+    2026-09-13T23:15:49Z is what took them away from
+    `test_the_fifteen_remote_idle_runs_are_two_states_six_and_nine`, which
+    until then was the only thing checking this branch.
+    """
+    import speak_trace
+
+    live = speak_trace.unit_process("perception.service")
+    started = parse_ts(live.get("started_ts"))
+    if not live.get("pid") or started is None:
+        pytest.skip("perception is not running on this box")
+    arm = {"BRAIN_VOICE_TTS_URL": "http://192.168.200.2:8013", "tts_host": "192.168.200.2"}
+    inside = provenance(arm=arm, judged="backfill", at=started + 60.0, record={})
+    before = provenance(arm=arm, judged="backfill", at=started - 60.0, record={})
+    assert inside["gist"]["state"] in ("on", "off"), inside["gist"]
+    assert "is still running" in inside["gist"]["authoritative_for"]
+    assert str(live["pid"]) in inside["gist"]["authoritative_for"]
+    assert inside["gist"]["pid"] == live["pid"]
+    assert before["gist"]["state"] == UNKNOWN
+    assert "is gone" in before["gist"]["why"]
+    assert provenance_key(inside)[4] != provenance_key(before)[4]
 
 
 @needs_box
@@ -861,3 +919,275 @@ def test_the_nine_runs_are_measurement_version_1_not_todays():
         record = load_run(n)
         version, why = infer_measurement_version(record)
         assert version == 1, f"run {n}: {why}"
+
+
+# ================================================================ Part E.4:
+# the instrument is visible to the yield it measures.
+#
+# The pairing under test is the real one: `RunAnnouncement` writes with raw
+# sqlite3, and `perception.gist.SpeechProbe` reads through the real
+# `brain.store.Store.query` -- imported, never reimplemented -- over a
+# THROWAWAY store. Nothing here touches `~/.local/share/hexapod/hexapod.db`.
+
+
+@pytest.fixture
+def live_store(tmp_path):
+    """A real, empty store: `Store.open` creates and migrates it."""
+    from brain.store import Store
+
+    store = Store.open(tmp_path / "hexapod.db")
+    try:
+        yield store
+    finally:
+        store.close()
+
+
+@pytest.fixture
+def probe(live_store):
+    from perception.gist import SpeechProbe
+
+    return SpeechProbe(live_store.query)
+
+
+def announcement(live_store, session="bench19-speak", **kwargs) -> RunAnnouncement:
+    return RunAnnouncement(pathlib.Path(live_store.path), session, **kwargs)
+
+
+# ------------------------------------------------------------ the yield sees it
+
+
+def test_the_gist_yields_to_an_announced_run_and_stops_when_it_closes(live_store, probe):
+    """The whole of Part E.4, in three reads of the same probe."""
+    ann = announcement(live_store)
+    assert probe.busy()[0] is False, "nothing has started"
+
+    ann.open()
+    busy, reason, detail = probe.busy()
+    assert busy is True
+    assert reason == "run_queued"
+    assert detail["session_id"] == "bench19-speak"
+    assert detail["run_id"] == ann.run_id
+
+    ann.close(ttft_ms=586.4, total_ms=21763.7)
+    assert probe.busy()[0] is False, "the terminal row ends the yield"
+
+
+def test_without_the_rows_the_yield_never_sees_the_run(live_store, probe):
+    """Today's behaviour, and the bug: nine bench replies the gist called
+    straight through. `--no-announce` reproduces it exactly."""
+    ann = announcement(live_store, enabled=False)
+    ann.open()
+    assert probe.busy() == (False, "", {}), "the gist would call Tier B here"
+    ann.close(total_ms=21763.7)
+    assert probe.busy()[0] is False
+    assert ann.record()[ANNOUNCED_FLAG] is None
+    assert "did not yield to it" in ann.record()["why"]
+    assert live_store.query("runs") == []
+
+
+def test_the_states_written_are_the_states_the_probe_reads():
+    """One constant, not two strings. If perception's states ever move, this
+    fails rather than the instrument writing a row the yield ignores."""
+    from perception.ingest_head import RUN_LIVE, RUN_QUEUED, RUN_TERMINAL
+
+    assert ANNOUNCE_OPEN_STATE == RUN_QUEUED
+    assert ANNOUNCE_OPEN_STATE in RUN_LIVE
+    assert ANNOUNCE_CLOSE_STATE in RUN_TERMINAL
+    assert ANNOUNCE_SWEEP_STATE in RUN_TERMINAL
+
+
+def test_the_announcement_writes_nothing_to_turns(live_store, probe):
+    """`turns` is what the robot's history reads. It is never touched."""
+    ann = announcement(live_store)
+    ann.open()
+    ann.close(total_ms=1000.0)
+    assert live_store.query("turns") == []
+    assert len(live_store.query("runs")) == 2
+
+
+def test_the_rows_are_recognisably_the_instruments(live_store):
+    ann = announcement(live_store)
+    ann.open()
+    ann.close(total_ms=1000.0)
+    rows = live_store.query("runs")
+    for row in rows:
+        assert row["run_id"].startswith(BENCH_RUN_ID_PREFIX)
+        assert row["writer"] == BENCH_WRITER != "brain.turn"
+        assert row["session_id"] == "bench19-speak"
+    # the brain's ids are `r` + 12 hex; this cannot be mistaken for one
+    assert not re.fullmatch(r"r[0-9a-f]{12}", ann.run_id)
+    assert len(set(RunAnnouncement(pathlib.Path(live_store.path), "s").run_id
+                   for _ in range(200))) == 200
+
+
+def test_the_terminal_row_carries_the_numbers_the_contamination_rule_needs(live_store):
+    """`total_ms` on the terminal row is how Part E reconstructs a turn's start."""
+    ann = announcement(live_store)
+    ann.open()
+    ann.close(ttft_ms=586.4, total_ms=21763.7)
+    final = live_store.query("runs", where={"state": ANNOUNCE_CLOSE_STATE})[0]
+    assert final["ttft_ms"] == 586
+    assert final["total_ms"] == 21764
+
+
+# ------------------------------------------------- it does not contaminate itself
+
+
+def test_the_announcement_does_not_contaminate_its_own_run(live_store):
+    """Part E excuses turns on `--session`. Checked, not assumed -- and checked
+    in both directions, so the pass is not an empty query."""
+    ann = announcement(live_store)
+    since = time.time()
+    ann.open()
+    ann.close(total_ms=1000.0)
+    until = time.time()
+    store = pathlib.Path(live_store.path)
+    excused = contamination(store, since=since, until=until,
+                            ours_sessions={"bench19-speak"}, now=until)
+    assert excused[CONTAMINATED_FLAG] is False, excused["why"]
+    unexcused = contamination(store, since=since, until=until,
+                              ours_sessions=(), now=until)
+    assert unexcused[CONTAMINATED_FLAG] is True, "the rows are there to be seen"
+    assert unexcused["turns"][0]["run_id"] == ann.run_id
+
+
+# --------------------------------------------------------------- the crash case
+
+
+def test_a_driver_that_dies_between_the_rows_leaves_the_yield_busy(live_store, probe):
+    """The hazard, stated before it is fixed: append-only `runs` means a run's
+    state is its newest row, so a PENDING with no terminal reads busy."""
+    ann = announcement(live_store)
+    ann.open()
+    del ann  # the driver is gone; no `finally`, no atexit
+    assert probe.busy()[0] is True
+
+
+def test_the_next_run_sweeps_a_dead_drivers_dangling_row(live_store, probe):
+    ann = announcement(live_store)
+    ann.open()
+    store = pathlib.Path(live_store.path)
+    closed = sweep_stale_announcements(store, "bench19-speak", older_than_s=0.0)
+    assert [row["run_id"] for row in closed] == [ann.run_id]
+    assert closed[0]["was"] == ANNOUNCE_OPEN_STATE
+    assert closed[0]["closed_as"] == ANNOUNCE_SWEEP_STATE
+    assert probe.busy()[0] is False, "the yield is free again"
+
+
+def test_the_sweep_does_not_close_a_run_that_is_still_going(live_store, probe):
+    """A live run must not be swept out from under itself."""
+    ann = announcement(live_store)
+    ann.open()
+    store = pathlib.Path(live_store.path)
+    assert sweep_stale_announcements(store, "bench19-speak", older_than_s=120.0) == []
+    assert probe.busy()[0] is True
+
+
+def test_the_sweep_touches_only_this_instruments_own_rows(live_store, probe):
+    """Scoped three ways: the run id prefix, the writer, and the session. A
+    dangling turn of the robot's is not this instrument's to close."""
+    live_store.append("runs", {"run_id": "r4e0bc08f7c53", "session_id": "reachy",
+                               "state": "PENDING"}, writer="brain.turn")
+    store = pathlib.Path(live_store.path)
+    assert sweep_stale_announcements(store, "bench19-speak", older_than_s=0.0) == []
+    assert sweep_stale_announcements(store, "reachy", older_than_s=0.0) == []
+    assert probe.busy()[0] is True, "the robot's dangling run is left exactly as it was"
+    assert len(live_store.query("runs")) == 1
+
+
+def test_a_closed_announcement_is_not_swept_again(live_store):
+    ann = announcement(live_store)
+    ann.open()
+    ann.close(total_ms=1.0)
+    store = pathlib.Path(live_store.path)
+    assert sweep_stale_announcements(store, "bench19-speak", older_than_s=0.0) == []
+
+
+def test_the_probes_lookback_is_the_hard_bound_on_a_wedged_yield(live_store, probe):
+    """Even if the instrument is never run again, a dangling row ages out of
+    the probe's window. That is the bound, and it is 900 s."""
+    from perception.ingest_head import RUN_LOOKBACK_S
+
+    assert RUN_LOOKBACK_S == 900.0
+    old = iso(time.time() - RUN_LOOKBACK_S - 60)
+    conn = sqlite3.connect(str(live_store.path), isolation_level=None)
+    try:
+        conn.execute("insert into runs (ts, writer, run_id, session_id, state) "
+                     "values (?,?,?,?,?)",
+                     (old, BENCH_WRITER, BENCH_RUN_ID_PREFIX + "deadbeef0000",
+                      "bench19-speak", ANNOUNCE_OPEN_STATE))
+    finally:
+        conn.close()
+    assert probe.busy()[0] is False
+
+
+def test_the_atexit_hook_closes_an_open_announcement(live_store, probe):
+    ann = announcement(live_store)
+    ann.open()
+    assert probe.busy()[0] is True
+    ann._at_exit()
+    assert probe.busy()[0] is False
+    assert live_store.query("runs", where={"state": ANNOUNCE_SWEEP_STATE})[0]["error"]
+    ann._at_exit()   # idempotent
+    assert len(live_store.query("runs")) == 2
+
+
+# ------------------------------------------------------- when the write fails
+
+
+def test_a_write_that_fails_is_recorded_and_never_silent(tmp_path):
+    """A bench run that could not announce itself is a run whose measurement
+    means less, and it says so."""
+    missing = tmp_path / "no-such-dir" / "hexapod.db"
+    ann = RunAnnouncement(missing, "bench19-speak")
+    ann.open()
+    record = ann.record()
+    assert record[ANNOUNCED_FLAG] is False
+    assert record["error"]
+    assert "could NOT announce itself" in record["why"]
+    assert record["rows"] == []
+
+
+def test_a_store_whose_runs_table_is_wrong_is_refused_not_written(tmp_path):
+    """Refusing to write a row the yield cannot read."""
+    path = tmp_path / "wrong.db"
+    conn = sqlite3.connect(str(path))
+    conn.execute("create table runs (id integer primary key, ts text, writer text)")
+    conn.commit()
+    conn.close()
+    ann = RunAnnouncement(path, "bench19-speak")
+    ann.open()
+    assert ann.record()[ANNOUNCED_FLAG] is False
+    assert "Refusing to write a row the yield cannot read" in ann.record()["error"]
+
+
+def test_the_summary_carries_the_flag_three_valued():
+    import speak_trace
+
+    for block, want in (({ANNOUNCED_FLAG: True}, True), ({ANNOUNCED_FLAG: False}, False),
+                        ({ANNOUNCED_FLAG: None}, None), (None, None)):
+        record = {"trace": {"totals": {}}}
+        if block is not None:
+            record[ANNOUNCE_KEY] = block
+        assert speak_trace.summarise(record)[ANNOUNCED_FLAG] is want
+
+
+def test_the_measurement_version_is_four():
+    """Part E.4 changes what the measurement DOES to the system it measures."""
+    assert MEASUREMENT_VERSION == 4
+    assert "announces itself" in speak_trace_versions()[4]
+
+
+def speak_trace_versions():
+    import speak_trace
+
+    return speak_trace.MEASUREMENT_VERSIONS
+
+
+def test_cells_says_which_runs_the_gist_could_not_see(tmp_path):
+    root = tmp_path / "runs"
+    write_run_json(root, "remote-idle", 1, 1.24, False, announced=True)
+    write_run_json(root, "remote-idle", 2, 1.25, False, announced=False)
+    text = run_cells(root)
+    assert "**NOT ANNOUNCED**: the gist could not see this run" in text
+    assert "runs [2] wrote no `runs` row of their own" in text

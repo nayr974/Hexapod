@@ -74,6 +74,7 @@ if str(HERE) not in sys.path:
 # The writer and the reader share the key as one constant, never as two
 # strings (CLAUDE.md, after task 34's `pcm_sec` against `pcm_seconds`).
 from speak_trace import (  # noqa: E402
+    ANNOUNCED_FLAG,
     CONTAMINATED_FLAG,
     CONTAMINATION_KEY,
     PROVENANCE_FIELDS,
@@ -258,6 +259,11 @@ def run_row(cell: str, record: dict, state: str = "—") -> list[str]:
         flags.append(f"**EXCLUDED, contaminated**: {why(record)}")
     elif flag(record) is None:
         flags.append("contamination not judged")
+    heard = (record.get("summary") or {}).get(ANNOUNCED_FLAG)
+    if heard is False:
+        flags.append("**NOT ANNOUNCED**: the gist could not see this run")
+    elif heard is None:
+        flags.append("unannounced: the gist did not see this run")
     if record.get("arm_matches_cell") is False:
         flags.append(f"arm={arm.get('arm')}")
     if (record.get("driver") or {}).get("error"):
@@ -466,6 +472,15 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
             out.append(
                 f"- `{cell}`: runs {no_trace} have no `tts_trace` row "
                 "(the brain was not running with `BRAIN_TTS_TRACE=1`)"
+            )
+        unheard = [r["run"] for r in records
+                   if (r.get("summary") or {}).get(ANNOUNCED_FLAG) is not True]
+        if unheard:
+            out.append(
+                f"- `{cell}`: runs {unheard} wrote no `runs` row of their own, so "
+                "perception's gist could not see them and did not yield to them. "
+                "Their speech numbers stand; they are **not** evidence about the "
+                "yield (`speak_trace.py` Part E.4)."
             )
         no_prov = [r["run"] for r in records if prov(r) is None]
         if no_prov:
