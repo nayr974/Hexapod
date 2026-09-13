@@ -622,6 +622,36 @@ class Track:
             return True
         return (now - self.dead_at) <= IDENTITY_LINGER_S
 
+    def carried_identity(self, now: float) -> str | None:
+        """TASK 36 PART H.5: whose face this track is evidence of, right now.
+
+        THE NAME, NOT THE STATUS WORD, AND THAT IS THE WHOLE POINT OF THE
+        METHOD. Two facts about this track answer the same question:
+
+          * it is voting a label this tick (`known`), or
+          * it was, and the vote has let go of it while the track went on being
+            followed (`in_identity_linger`).
+
+        Either way the honest sentence is the same -- *we know whose face this
+        is and we are looking at it* -- and every rule that wants that sentence
+        should ask for it once, here, instead of re-deriving it from a status
+        string. `people.PeopleModel.tick` stamps `identity_last_seen` from it
+        (H.5) and `people.PersonsStage.update_stage` decides `identity_pid`
+        from it (H.2); before this method those were two spellings of one idea
+        in two files, which is the shape CLAUDE.md's constant rule exists to
+        stop.
+
+        It says nothing about whether the track is being DETECTED this tick --
+        that is `misses == 0`, and it is the caller's guard, kept where it
+        already is (`PeopleModel.tick`'s sighting loop) so a frozen camera
+        still ages everybody out (caveat 8).
+        """
+        if self.status == STATUS_KNOWN and self.label:
+            return self.label
+        if self.in_identity_linger(now):
+            return self.was_known_as
+        return None
+
     def detections_in(self, now: float, window_s: float) -> int:
         """How many detections landed on this track in the last `window_s`.
 

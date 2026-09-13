@@ -429,13 +429,39 @@ class PeopleModel:
                 continue
             entity.sight(track, now)
             seen.add(entity.key)
-            if track.status == STATUS_KNOWN and track.label:
+            # TASK 36 PART H.5: THE RE-GREET RULE MEASURES ABSENCE, AND A MAN
+            # WITH HIS HAND ON HIS FACE IS NOT ABSENT.
+            #
+            # This used to read `track.status == STATUS_KNOWN and track.label`,
+            # so the stamp stopped the moment the vote let go -- and the clock
+            # `arrival:<name>` is measured against ran on while he sat there.
+            # Measured on the rig before the fix: one minute of hand over the
+            # face and recovery is silent; TWENTY minutes and recovery fires
+            # `arrival:Ryan`, a greeting for a man who never left, because
+            # 20 min > `REGREET_AFTER_SECONDS` 300. H.1 fixed the question the
+            # robot asks a lingering face ("who are you"); this is the other
+            # half of the same sentence.
+            #
+            # `Track.carried_identity` IS THE FACT AND NOT THE STATUS WORD: the
+            # name this track is evidence of, whether it is voting the label
+            # right now or has lost the match while going on being followed.
+            # For a `known` track it returns exactly what the old condition
+            # produced, so nothing about a recognised person changed.
+            #
+            # AND THE STAMP STILL STOPS WHEN THE SIGHTINGS DO, which is what
+            # keeps a real departure greetable: this loop runs only for tracks
+            # with a detection THIS tick (`misses == 0`, above), so a track
+            # coasting on its TTL stamps nothing and a dead track has no
+            # sighting to stamp from at all. A departure kills the track, the
+            # clock stops with it, and the absence is measured from his last
+            # real sighting, exactly as before.
+            name = track.carried_identity(now)
+            if name:
                 # `setdefault`: the FIRST reading wins, so two tracks carrying
                 # one label on one tick cannot overwrite the pre-tick value
                 # with this tick's own stamp.
-                prior_seen.setdefault(track.label,
-                                      self.identity_last_seen.get(track.label))
-                self.identity_last_seen[track.label] = now
+                prior_seen.setdefault(name, self.identity_last_seen.get(name))
+                self.identity_last_seen[name] = now
 
         # 2. decay everyone who was not seen (rules 1, "Linear decay, people").
         for entity in self.entities.values():
@@ -1022,9 +1048,8 @@ class PersonsStage:
                 # it mints as it always did, which is how a named person gets a
                 # first pid at all.
                 identity_linger=linger,
-                identity_pid=(track.pid if (
-                    linger or (track.status == STATUS_KNOWN and track.label))
-                    else None),
+                identity_pid=(track.pid if track.carried_identity(now)
+                              else None),
                 # Task 35 Part B.2: rules 3's attention flag, as the track
                 # computed it (median over the window, with hysteresis). The
                 # ledger reads it in `bank_is_open` and nowhere else.

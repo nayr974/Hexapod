@@ -39,7 +39,11 @@ fail output is in results 36 Part H):
   H.3  `due_wakes` withholds for a pid whose track is in its linger, beside
        task 35 G.2's labelled check;
   H.4  the three cases: the crops' own minute, the control, and twenty minutes
-       of chin on fist followed by a stranger eleven minutes later.
+       of chin on fist followed by a stranger eleven minutes later;
+  H.5  the re-greet rule measures absence too -- `identity_last_seen` is
+       stamped while a track is being detected and carries an identity, lost
+       match or not, so recovery after an occlusion of any length is silent
+       and a real departure still greets.
 
 Offline: no ONNX, no GPU, no camera, no store socket.
 """
@@ -47,6 +51,7 @@ Offline: no ONNX, no GPU, no camera, no store socket.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
@@ -514,3 +519,127 @@ def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():
 
     _run(stage, faces, clock, [face(emb=HAND)], 20.0)
     assert stage.describe()["tracker"]["counters"]["identity_lingering_live"] == 1
+
+
+# =====================================================================
+# H.5 -- the re-greet rule measures absence, and he is not absent
+# =====================================================================
+
+
+def test_twenty_minutes_behind_a_hand_and_he_is_not_greeted_on_the_way_back():
+    """H.5's case, and it is the other half of H.1's sentence.
+
+    Probed on this rig before the fix (results 36 Part H): one minute of hand
+    over the face and recovery was already silent, because 60 s < 300 s; TWENTY
+    minutes and recovery fired `arrival:Ryan` -- the robot greeting a man who
+    never left, for the same reason H.1 had it asking him who he was. The
+    re-greet clause is `now - identity_last_seen[name] >= REGREET_AFTER_SECONDS`
+    and the stamp stopped the moment the vote let go.
+    """
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    stamped_when_known = stage.people.identity_last_seen["Ryan"]
+
+    _run(stage, faces, clock, [face(emb=HAND)], 20 * 60.0)
+    assert stage.tracker.live()[0].status == STATUS_UNCERTAIN
+    lingering_stamp = stage.people.identity_last_seen["Ryan"]
+    assert lingering_stamp - stamped_when_known > 19 * 60.0, (
+        "the guard on the guard: the clock has to have RUN for this test to be "
+        "about anything -- before H.5 it froze where the vote let go")
+    assert lingering_stamp == pytest.approx(stage.now, abs=2 * TICK), (
+        "and it is stamped from the sighting, not from some other clock")
+
+    stage.pending_wakes.clear()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert _statuses(stage) == [STATUS_KNOWN]
+    assert [w["kind"] for w in stage.pending_wakes] == [], (
+        "he never left: `arrival:Ryan` after twenty minutes of chin on fist is "
+        "the greeting half of the same defect")
+
+
+def test_a_real_departure_still_greets_exactly_once_on_his_return():
+    """THE CONTROL, and the whole reason H.5 is safe.
+
+    A departure KILLS the track: `TRACK_TTL_S` 4 s of misses moves it to the
+    graveyard, the sighting loop never runs for it again, and the stamp stops
+    with it. The absence is then measured from his last real sighting, exactly
+    as before this part.
+
+    THE ABSENCE HERE IS 700 s, NOT 301, AND THAT IS A FINDING RATHER THAN A
+    CHOICE OF ROUND NUMBER. `REGREET_AFTER_SECONDS` is 300, but a row that
+    departed under `id:<name>` comes back through `_maybe_enter`'s re-enter
+    branch for `PERSON_ENTER_REFRACTORY_S` 600 s, and that branch emits
+    `person.reappear` and RETURNS -- it never reaches the arrival check. So the
+    effective floor for a greeting is `max(300, 600)` = 600 s. Pinned in the
+    test below rather than left as a surprise.
+    """
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 30.0)
+    last_seen_stamp = stage.people.identity_last_seen["Ryan"]
+
+    _run(stage, faces, clock, [], 700.0, tick=1.0)
+    assert stage.tracker.live() == []
+    assert stage.people.identity_last_seen["Ryan"] == last_seen_stamp, (
+        "THE PROPERTY THE GREETING STANDS ON: no sighting, no stamp")
+    assert any(e.type == "person.leave" for e in stage.people.events)
+
+    stage.pending_wakes.clear()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert [w["kind"] for w in stage.pending_wakes] == ["arrival:Ryan"]
+
+    # and not twice for one return
+    stage.pending_wakes.clear()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert [w["kind"] for w in stage.pending_wakes] == []
+
+
+def test_the_stamp_stops_the_tick_the_sightings_do():
+    """The fact the control rests on, on its own, at tick resolution.
+
+    This is the "applies too widely" direction for H.5: a stamp taken for every
+    LIVE track rather than every DETECTED one would run on for `TRACK_TTL_S`
+    after he walked out, and one taken for a dead track would run for ever.
+    The loop's own `misses == 0` guard is what prevents both, so this asserts
+    on the guard rather than on the rule.
+    """
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    stamped = stage.people.identity_last_seen["Ryan"]
+    assert stamped == pytest.approx(stage.now, abs=2 * TICK)
+
+    # three seconds of empty frames: the track is still ALIVE (TRACK_TTL_S is
+    # 4.0 s) and is no longer detected.
+    _run(stage, faces, clock, [], 3.0)
+    assert stage.tracker.live(), "still alive -- this is the window that matters"
+    assert stage.tracker.live()[0].misses > 0
+    assert stage.people.identity_last_seen["Ryan"] == stamped, (
+        "a track coasting on its TTL is not a sighting (caveat 8: a frozen "
+        "camera must not hold everybody present for ever)")
+
+    # and past the TTL, with the track dead, it still does not move
+    _run(stage, faces, clock, [], 30.0)
+    assert stage.tracker.live() == []
+    assert stage.people.identity_last_seen["Ryan"] == stamped
+
+
+def test_a_return_inside_the_enter_refractory_is_a_reappear_not_a_greeting():
+    """PRE-EXISTING, PINNED HERE BECAUSE H.5 IS THE PART THAT MAKES IT VISIBLE.
+
+    301 s away -- past `REGREET_AFTER_SECONDS` 300, inside
+    `PERSON_ENTER_REFRACTORY_S` 600 -- produces `person.reappear` and NO
+    greeting, today and before task 36. Task 35 Part A fixed the arithmetic of
+    the re-greet clause; this is a second gate in front of it that the two live
+    `arrival:Ryan` rows (20:52:22Z and 21:13:57Z, both minutes after a process
+    start, with an empty `_departed` map) could not have exposed.
+
+    Recorded rather than changed: the refractory is rules 5's and moving it is
+    not this part's to do.
+    """
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 30.0)
+    _run(stage, faces, clock, [], 301.0, tick=1.0)
+    stage.pending_wakes.clear()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+
+    assert [w["kind"] for w in stage.pending_wakes] == []
+    assert [e.type for e in stage.people.events][-1] == "person.reappear"
