@@ -304,3 +304,68 @@ Two voices at the floor of a similarity scale, not two similar ones; no overlap
 a room would interrupt); a clean 16 kHz file, not a live mic; and 4 speakers is
 Sortformer v2's documented ceiling, untested here. **"They separate" is
 established for the easy case and should not be read further than that.**
+
+### Part D.1d — the numbering restarts per commit, and that is a second fault
+
+2026-09-13T05:21Z. Read-only, one session per run, no outage. Asked for because
+Ryan's turn and another person's turn both came back tagged `speaker_1`, which
+D.1c could not explain: D.1c had put both voices inside **one** commit.
+
+**Three runs, one session each, diarization on:**
+
+| run | commit 1 | commit 2 |
+|---|---|---|
+| 1 | 5105 → 75 words, **all speaker 1** | 7021 → 26 words, **all speaker 1** |
+| 2 | 7021 → 26 words, **all speaker 1** | 5105 → 75 words, **all speaker 1** |
+| 3 | 7021 → 26 words, **all speaker 1** | 5105+7021 → **speaker 1 ×75, then speaker 2 ×26** |
+
+**Two different voices, two commits, one session, one epoch — both `speaker_1`.
+Three times, including reversed order.** Ryan's symptom, reproduced on a bench.
+
+**Run 3 settles the mechanism.** In commit 2 the voice that *was* speaker 1 in
+commit 1 (7021) returns as **speaker 2**, while 5105 — absent from commit 1 — is
+**speaker 1**. So the id is assigned **by order of first speech within that
+commit, with no memory of the previous commit.** `asr.diar.spkcache` (160 frames)
+does not survive a commit boundary.
+
+#### The corrected model
+
+    within one commit   ids 1, 2, … by order of first speech; boundary exact on word start
+    across commits      numbering RESTARTS at 1 -- no identity carried, same epoch or not
+    across sessions     no identity carried (D.1c's reversed-clip control)
+
+**An id is meaningful only inside one utterance.**
+
+#### Two faults, not one
+
+The planning session read its own rows — *"the other person's turn tagged
+`speaker_2` with 27 words against Ryan's 3 **in the same utterance**"* — as showing
+the numbering had not restarted, and attributed the symptom to the gateway's
+reduce rule treating any multi-voice turn as a split.
+
+**Those rows and these runs do not disagree; they are about different cases.** A
+single utterance containing two voices separates correctly — that is D.1c, and it
+is run 3's second commit. **The rows contain no instance of the cross-commit
+case**, so they cannot speak to it, and *"the numbering did not restart"* is true
+of that sample and false in general.
+
+**The consequence is the part that matters.** If bindings key on `(epoch, id)` and
+the epoch changes only on diarizer reconnect, then **two different people speaking
+in two consecutive turns are both `(epoch, 1)`**, and the binder gives the second
+person the first person's name. That is task 32's failure mode and it is not
+reachable by fixing a reduce rule. The reduce rule may also be wrong — the rows
+show it — but these are two faults and only one of them is in the gateway.
+
+#### The docs say nothing either way
+
+`asr/customization.md` and `asr/configuration.md` were searched for any tie
+between diarizer state and commits: **nothing**. The speaker cache is
+configurable (`asr.diar.spkcache` 160 frames, `asr.diar.update_period` 80) and its
+lifetime is undocumented. So this is behaviour that had to be measured rather than
+read, and the measurement says it does not span a commit.
+
+Probe: `bench/34/gx10-2/diar_two_commits.py`, which also reports whether the
+second commit is accepted at all — `api.md:67-68` says a session "finish[es] with
+`input_audio_buffer.commit`" and the vendor's playground closes the socket on
+`committed`, so a refusal would itself have been the answer. It is accepted: two
+`.completed` events arrive on one socket.
