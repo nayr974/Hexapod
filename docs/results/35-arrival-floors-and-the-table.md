@@ -1400,3 +1400,24 @@ null, and `SELECT COUNT(*) FROM runs WHERE ts>='2026-09-13T21:41:00Z'` → **0**
 The consumer is walking, deciding, writing down what it decided, and speaking
 for nothing but a wake row. That is Part F whole: F.1 advancing, F.2 refusing,
 F.5 leaving a record — and none of it needed a person to do anything.
+
+### The composite key's first unprompted live binding
+
+Noted from the same window that contaminated A.3's run 8, and left alone:
+
+    21:40:24.827Z  gateway speaker_bound  session reachy, speaker_1, outcome bound,
+                   pid 450ed9, name Ryan, confidence 0.991, faces 1,
+                   snapshot_age_s 0.0137, reason null
+
+and the row it wrote, `speaker_bindings` id 30:
+
+    key 4af57035:3738:speaker_1   name Ryan   face_id 450ed9
+    confidence 0.991   bound_by face   seq_floor 3738
+
+**`<epoch>:<turn_seq>:<speaker_N>`, bound by face, to the canonical pid** — the
+key task 34 Part D settled and the pid the repair made canonical four hours
+earlier, on a turn nobody staged. `snapshot_age_s` 0.0137 says the room model
+was thirteen milliseconds old when the binder asked it. 30 rows in the table,
+the previous one at 21:00:44.760Z under a different epoch. Recorded here because
+it is the first one seen unprompted since the composite key landed; it is task
+34's to account for, not this slice's.
