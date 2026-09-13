@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 05:45Z: the gap hypothesis refuted; the third fault is the audio inside a commit
+
+gx10-2 (cec6ba8) ran the gap as a grid rather than a line: gaps of 0,
+1, 3, 10 and 30 s, one arm with two speakers established before the
+second commit and one with one; ten runs, every one a reset of the
+numbering; and a session with voices and silence and no commit produced
+zero finals (the STT unit runs no `--vad-model`), so the gateway does
+commit per turn. The short-gap hypothesis below is refuted. What
+replaced it reproduces Ryan's row to the word count: a one-second
+sliver of voice A prepended to all of voice B in one commit gives
+speaker 1 with 3 words and speaker 2 with 26 (300 ms gives speaker 1
+only); Ryan's partner's turn read 3 against 27. So a lone turn tagged
+speaker_2 is a turn whose committed audio begins with about a second of
+someone else's speech, and the fault is a third one, in the gateway's
+turn window carrying a tail of the previous speech; the reduce rule and
+the per-commit renumbering are the other two. The diarizer was right
+throughout, and the majority rule is the reduce that survives a
+leading fragment where a first-tag rule would not. Sent to gx10-1: read
+the first second of the 13 rows' committed audio against the end of
+the preceding turn if the gateway retains it (a bench19-speak capture
+if not), and rule the robot's own voice in or out as the fragment,
+since a barge-in turn begins in the Pi's echo residual and a diarizer
+may seat a speaker the ASR gives no words, which would also explain a
+turn lone by id and still speaker_2, which the 1 s sliver (it produced
+words) does not yet show. Sent to gx10-2: one wordless-fragment clip if
+cheap. The design depends on none of it: the per-turn key, the
+scoped bars and one restart proceed.
+
 ## 2026-09-13 05:35Z: the bars scoped to the split case; the claim is what may be depended on; the 13 rows go to gx10-2
 
 gx10-1 (05:30Z) found that applying the 0.75 and 5-word bars to every
