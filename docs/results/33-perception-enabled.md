@@ -691,10 +691,67 @@ worth recording. 869 records parsed from it, 01:15:03.406Z to 21:09:22.431Z:
   call**; `completion_tokens` p50 72 / p95 102 / max 142, **63,505 completion
   tokens** for the day.
 
-### A.3.6 What the gist cost speech — still owed
+### A.3.6 What the gist costs speech: nothing at the first byte, and real time while it is in flight
 
-Task 19 Part B's instrument on `bench19-speak`, three runs with the gist firing,
-needs the robot to speak and therefore Ryan's window; he asked on 2026-09-13
-that testing wait until he is back. **Not run.** Everything needed to run it is
-in place: the gist is live, its cadence is proven, and its per-call cost above
-is the quantity the speech measurement is meant to price.
+Run 2026-09-13 **21:39:41.655Z to 21:44:07.396Z**, on `bench19-speak` — its own
+session, which the Pi never speaks — with the brain armed **remote**
+(`BRAIN_VOICE_TTS_URL` → gx10-2:8013), so the cell is `remote-idle` and the
+comparison is against that cell's six runs of 2026-09-07, taken before the gist
+existed. Nine runs, numbered 7–15, `bench/19/partB/runs/remote-idle/`.
+
+**The gist does not delay the first byte.** All nine: first chunk p50
+**586.4 ms**, range 569.0–593.7, against the 2026-09-07 baseline's **579 ms
+(567–654)**. There is nothing in it.
+
+**It costs the stream while it is in flight, and the effect is a threshold, not
+a slope.** Each run's window was intersected with the gist's own call windows
+from `perception.log` (`ts` is the call's end, `call_ms` its duration):
+
+| run | first chunk ms | RTF audio s/wall s | gist overlap s | live `reachy` run in the window |
+|---|---|---|---|---|
+| 7 | 569.0 | 1.2445 | 2.80 | 0 |
+| 8 | 593.7 | 0.8611 | 0.00 | **3** |
+| 9 | 588.4 | 1.2383 | 1.71 | 0 |
+| 10 | 593.5 | 1.2392 | 0.00 | 0 |
+| 11 | 586.4 | 0.8957 | 7.85 | 0 |
+| 12 | 573.9 | 1.2367 | 0.00 | 0 |
+| 13 | 578.6 | 1.0020 | 6.56 | 0 |
+| 14 | 576.4 | 1.2360 | 0.00 | 0 |
+| 15 | 589.1 | 0.9625 | 6.00 | 0 |
+
+**Run 8 is excluded and the reason is in the table**: a live `reachy` turn ran
+inside its window — `SELECT COUNT(*) FROM runs WHERE ts BETWEEN … AND
+session_id='reachy'` → 3, with `turn_marks`, `decode_pacing`, `tool_loop`,
+`recall`, `history_reseed` and six `model_gateway` rows at 21:40:21–29. Ryan
+spoke to the robot while the bench was running. The bench never reached the Pi
+(`bench19-speak` is not his session) but Tier A and the TTS are shared, so the
+number is contaminated. **That is a finding about the instrument**: its quiet
+gate is checked at the start of a run and not during one.
+
+On the eight clean runs:
+
+| | n | RTF p50 (range) | first chunk p50 |
+|---|---|---|---|
+| gist overlap **≥ 6 s** | 3 | **0.9625** (0.8957–1.0020) | 586.4 ms |
+| gist overlap **< 6 s** | 5 | **1.2383** (1.2360–1.2445) | 576.4 ms |
+
+The five low-overlap runs agree to within nine ten-thousandths of RTF, which is
+what makes the other three legible. **A gist call that sits six seconds or more
+inside the stream takes speech from 1.238 to 0.963 audio seconds per wall
+second — from comfortably faster than real time to slower than it.** On this
+18.72 s reply that is 15.1 s of wall becoming 19.4 s: **about 4.3 s of added
+production, and the crossing of 1.0 is the part that matters**, because below it
+the robot cannot keep its own mouth fed. A short tail overlap costs nothing
+measurable (runs 7 and 9, 1.71–2.80 s, both at full speed), so it is the
+*duration inside the stream* that counts, not the presence of a call.
+
+**Why: they are the same box.** The gist calls Tier B at
+`http://192.168.200.2:8004` and the TTS engine answers at `192.168.200.2:8013`.
+Every 60 s the gist takes 3.9 s at p50 and up to 8.2 s (A.3.5), and for that
+window the TTS is sharing gx10-2 with it.
+
+**What this does not say.** It is nine runs on one box on one evening, the Pi
+column is empty on all of them (`bench19-speak` has no `ws-speak` row), and
+`remote-busy` was not re-measured. The mechanism above is an inference from two
+ports on one host, not a measurement of contention inside gx10-2 — that would be
+a read on the other box and is not this task's.
