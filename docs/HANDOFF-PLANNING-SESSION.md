@@ -16,8 +16,14 @@ not the model name (`tier-b` is `gist.py`'s own default) and nothing
 else of the brain's; the cost recorded is one key to rotate in two
 files. The unit's next `tick_started` row names eight stages, not gate
 (a)'s seven; written down so a changed gate is not read as a regression.
-The unit's first 2 h 58 m: zero restarts, self-heal armed and
-untriggered, recorded as the first data point; then the roster collapse
+The unit's first 2 h 59 m: zero restarts; three camera-fault rows,
+one episode of 35.4 s of state "error" at 00:34Z, self-inflicted by
+B.1's Pi app restart; zero self-heals fired, correctly, because 35 s is
+under the 120 s threshold, so the threshold did what a threshold is for
+and did not POST a restart into an app already restarting (the first
+reading, "no faults", had inferred faults from the self-heal count and
+matched the substring "restart" in the tick_started row; the count was
+three and one query showed it); then the roster collapse
 and the route counter land on the brain (one announced restart on a
 clean tree), the perception unit restarts for the gist, and the day-one
 window starts tonight on the configuration we keep. Planning commits
