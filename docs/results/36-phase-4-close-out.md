@@ -779,3 +779,107 @@ stage counters, `HEALTH_KEYS`. This one is a **writer producing a plausible
 value by arithmetic instead of observation** — and plausible is exactly why
 nobody noticed for two hours. It is the reconstruction-presented-as-record rule
 (2026-09-11) arriving somewhere new: the timestamps of the record itself.
+
+---
+
+## Part H: the linger, applied where it matters
+
+### H.1 The uncertain state lives on the track, and the constant moved to its first reader
+
+`IDENTITY_LINGER_S` moves from `people.py` to `track.py` — its first reader,
+which cannot import `people.py` — and `people.STATE_UNCERTAIN` is now **the same
+object** as `track.STATUS_UNCERTAIN`, so the tri-state's word and the track's
+word cannot drift into two strings. A track that was known and lost its match
+becomes `uncertain` with **`label = None`**, as the *last* clause in `recompute`,
+after rules 2's motion guard. The label is cleared deliberately: leaving it set
+would publish a presence the votes do not support, and both `entity_key` and the
+roster read `label`.
+
+**The linger measures absence, not unrecognisability.** Alive → lingering **with
+no clock at all**; dead → `now - dead_at <= 600`.
+
+### H.2 The ledger keeps the pid, and the placement is the whole difficulty
+
+After the match search, **before** the clustering. Ahead of the match search it
+ends all banking for recognised people — the agent wrote it there first, and that
+is now a standing assertion as well as mutant M4. A track in its linger with no
+pid gets no answer at all; a **known** track with no pid still mints, which is
+how a named person gets a first pid.
+
+**One deliberate widening beyond the brief**, and it is necessary rather than
+tidy: the clause also covers a track that is `known` *right now* whose face
+matches nothing. Rules 2's 10 s hysteresis holds `known` for about five seconds
+after the hand goes up, while the ledger mints at one second — so without it the
+crops case still re-mints, and with task 35 C.1's merge path that is a
+mint-and-merge storm rather than one stray pid.
+
+### H.3 Seen to fail, eight ways, and the too-wide direction fails the control
+
+| mutant | result |
+|---|---|
+| M1 H.1 off | 4 failed |
+| **M2 H.1 too wide** (every track lingers) | 5 failed **including the control** |
+| M3 H.2 off | 2 failed |
+| **M4 H.2 too wide** (keep-the-pid ahead of the match search) | `absorbs > absorbs_before` — **the bank stops learning** |
+| M5 H.3 off | 3 failed |
+| **M6 H.3 too wide** (withhold every dwell wake) | failed **the control** |
+| M7 / M8 the 600 s in each direction | the +601 s and +599 s assertions |
+
+M2 and M6 failing the **control** are the pair that stops this being a gate that
+passes by never firing.
+
+### H.4 Which case the 600 s governs: none of the three
+
+The graveyard purges a dead track at `GRAVEYARD_PURGE_S` **300 s**, and the
+linger lives on the track object, so nothing can ask the question of a track that
+died more than five minutes ago. The crops case and the first twenty minutes of
+the long-occlusion case are governed **entirely by the alive clause, with no
+clock**. The eleven-minute stranger is a stranger by two independent rules — the
+300 s purge, and a fresh track having no identity history at all (rules 4). The
+only window where the 600 does arithmetic is **0–300 s after a track's death**,
+for a dwell wake owed to a pid whose carrier has just died. Pinned at the unit
+level at ±1 s and written into the docstring, rather than left looking
+load-bearing when it is not.
+
+### H.5 What H does not fix, probed rather than assumed
+
+**`arrival:Ryan` still fires after a long occlusion.** Probed: after a
+one-minute occlusion, recovery produces **no** wake; after twenty minutes it
+produces **`arrival:Ryan`** — one pid, one mint, no dwell wake, but a greeting
+for a man who never left. The clause is `REGREET_AFTER_SECONDS` 300 against
+`identity_last_seen`, which is stamped only while a track is `known`, so the
+linger leaves it stale **by design**. Not touched: it is outside H's four items,
+and "the greeting by name on Ryan's return" is one of the two live judgements
+this task is waiting to read from the rows — **changing it now would change the
+thing being observed.**
+
+### H.6 And Part I was blind to the stage that matters
+
+The fault Part I exists to close, **committed inside the fix for it**, and found
+by H's agent rather than by me. `build_stages` puts `*faces.stages(),
+*persons.stages()` in the stage list, and those return **bound methods** — they
+carry a `.name` for the ring and have no `describe` at all. So
+`getattr(stage, "describe", None)` found nothing, and `persons` — the stage
+holding G's withheld wakes, H's linger counts and the ledger's expirations —
+reported `{}`.
+
+`stage_counters` now resolves `__self__`, keys on the **owner** (both `assign`
+and `update` belong to one `PersonsStage` and would otherwise report the same
+counters twice under two names, which is its own quiet lie), de-duplicates by
+identity, and derives the path from the owner's class so `persons` appears in
+both halves of the row. Seen to fail: no owner resolution fails 3, no
+de-duplication fails 1.
+
+**What it will read.** Ledger counters: `expirations`,
+`wakes_withheld_labelled` (moved under `counters`, names unchanged),
+`identity_pid_kept`, `linger_unassigned`, `wakes_withheld_lingering`. Tracker
+gauges: `identity_lingering_live`, `identity_lingering_dead`. Measured on the
+rig — healthy tick, Ryan recognised, 30 s: all the H counters **0**. After 40 s
+of hand over the face: `identity_pid_kept` **320**, `wakes_withheld_lingering`
+**280**, `identity_lingering_live` **1**. `identity_pid_kept` ticks once per
+embedded observation and is **0 whenever the face matches its own bank**, so a
+nonzero value is the defect being caught, not noise.
+
+*Every reader of the two moved keys was grepped first — all read the attribute,
+not the dict path — so nothing was left reading a stale path while closing a
+stale-path fault.*
