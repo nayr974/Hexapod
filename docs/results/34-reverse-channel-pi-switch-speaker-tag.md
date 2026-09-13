@@ -505,22 +505,50 @@ word.** 27 words, lone by id, speaker 2.
 **gx10-1's rows read "speaker_2 with 27 words."** This is 27 words, all speaker 2,
 no speaker 1. The match is exact.
 
-**So the mechanism is the robot hearing itself.** The echo residue of its own TTS,
-at roughly the level the Pi's echo cancellation leaves behind, **silently takes
-speaker id 1** and pushes the human to 2 — on every turn where it bleeds in. Not a
-diarizer fault, not a gap, not the reduce rule: **the robot's own voice occupying
-the first speaker slot of the turn that answers it.**
+**So the mechanism is that speech-like audio too degraded for the recogniser still
+seats the first diarizer slot**, silently taking id 1 and pushing the human to 2.
+Not a diarizer fault, not a gap, not the reduce rule.
+
+> **Corrected 2026-09-13T05:36Z — the source is NOT the robot's own voice.** This
+> paragraph first read *"the mechanism is the robot hearing itself"* and named the
+> TTS echo as the cause. gx10-1 then measured each of the 14 lone
+> non-`speaker_1` turns against the last `tts_trace`: **13 sit between one and
+> thirty-six minutes after the robot last spoke**, so its own voice is excluded as
+> the room's source for all but one.
+>
+> **The mechanism stands; the source was mine to leave open and I closed it.** The
+> TTS clip was used because it was the suggested way to reach echo-residue *level*,
+> and the level is what matters — I let the source travel with it. Two paragraphs
+> later this same section says the bench "does not establish that this is what
+> happened in Ryan's room", and then the headline said it anyway. **A correct
+> observation, a plausible cause, and a conclusion one step past the evidence** —
+> the shape this pair of boxes has now caught nine or ten times, and the TTS
+> engine's own output was a more seductive cause than most because it produced the
+> signature exactly.
+>
+> **The live source is open**: faint speech from something the Pi's echo
+> cancellation does not touch and which never opened a turn of its own — the far
+> end of a phone call, a person elsewhere in the house, a television. All fit the
+> bench result, which is about level and speech-likeness and says nothing about
+> whose voice it is.
 
 #### What this does and does not establish
 
-It establishes that a wordless seat exists and that TTS residue produces it where
-attenuated speech and noise do not — plausibly because residue is speech-like
-enough for the diarizer's embedding and too degraded for the recogniser. **The
-exact threshold is bracketed only between −20 dB (1 word, id 1) and −35 dB (0
-words, id skipped)**, on one phrase, one voice, one clip. It does not establish
-that this is what happened in Ryan's room — that needs the first second of a
-`speaker_2` turn's audio compared against the preceding TTS, which is gx10-1's
-read of its own buffers.
+It establishes that **a wordless seat exists**, and that the audio which produces it
+is **speech-like but too degraded to recognise** — TTS residue at −35 dB does it
+where clean speech attenuated to −64 dBFS does not (still 3 words) and where noise
+does not (seats nothing). **The threshold is bracketed only between −20 dB (1 word,
+id 1) and −35 dB (0 words, id skipped)**, on one phrase, one synthetic voice, one
+clip.
+
+**It establishes nothing about whose voice.** The clip is TTS because TTS was the
+suggested route to that *level*; the result turns on level and speech-likeness, not
+on the speaker. gx10-1's timing excludes the robot for 13 of the 14 live rows.
+
+**The two halves, and neither box could produce both:** this bench has the
+mechanism and no access to the room; gx10-1 has the room and could not make a
+wordless seat to look for. The mechanism needed the engine; the exclusion needed
+the ledger.
 
 #### The design depends on none of this
 
@@ -530,3 +558,20 @@ D.1h is about why a row looked wrong, not about whether the key is right.** The 
 was already correct before any of it, and remains so: a turn whose id-1 slot was
 taken by an echo is still one turn with one `turn_seq`, and the face still says who
 it was.
+
+#### D.1 closing summary: three faults, one design unaffected
+
+| # | fault | where | evidence |
+|---|---|---|---|
+| 1 | reduce rule treats any multi-voice turn as a split | gateway | gx10-1's rows |
+| 2 | ids renumber from 1 at every commit — at gaps 0–30 s, one or two speakers established | engine, by design | this bench, D.1d/D.1f, 10 runs |
+| 3 | a **wordless seat**: faint speech-like audio takes id 1 and pushes the human to 2 | the room, reaching the mic | this bench, D.1h; the live source open, the robot excluded by gx10-1's timing for 13 of 14 |
+
+**The fix for 3 is Pi-side or in the gateway's turn windowing** — not on gx10-2,
+and not in the engine, which is behaving correctly in every measurement here.
+
+**And the design depends on none of the three.** The binding key is
+`epoch:turn_seq:speaker`, bindings do not outlive their utterance, and the face is
+the durable anchor. A turn whose id-1 slot was taken by a television is still one
+turn with one `turn_seq`, and the face still says who spoke. Every finding in D.1f,
+D.1g and D.1h explains why a row *looked* wrong; none of them moves the key.
