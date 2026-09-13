@@ -191,6 +191,7 @@ class HealthMonitor:
         ttl_s: float = TTL_S,
         clock: Callable[[], float] = time.monotonic,
         started_at: float | None = None,
+        pulls: Any = None,
     ) -> None:
         self.brain = brain
         self.store = store
@@ -201,6 +202,10 @@ class HealthMonitor:
         self.ttl_s = float(ttl_s)
         self.clock = clock
         self.started_at = clock() if started_at is None else started_at
+        #: `console.pulls.PullCounters`, set here or by `ConsoleAPI`. None in
+        #: a monitor built without one, and the key below then reads `null`
+        #: rather than vanishing -- an absent instrument must look absent.
+        self.pulls = pulls
         self._cache: list[dict[str, Any]] | None = None
         self._cached_at = -1e9
         self._lock = asyncio.Lock()
@@ -293,10 +298,31 @@ class HealthMonitor:
             "recall": brain_health.get("recall"),
             "voice": brain_health.get("voice"),
             "perception": self._perception_health(),
+            # Task 34: what the Pi pulled. `brain/console/pulls.py` has the
+            # whole argument; the short version is that the listener runs
+            # `access_log=False`, so without this there is no row anywhere
+            # saying whether the reverse channel was ever reached.
+            "pulls": self._pulls_health(),
             "events": self.bus.health() if self.bus is not None else None,
         }
         self._maybe_publish(obj, units, store)
         return obj
+
+    def _pulls_health(self) -> dict[str, Any] | None:
+        """The counters, and the once-a-minute sample they are flushed by.
+
+        Reading `/api/health` is one of the two things that can trigger a
+        flush (a pull is the other), which is deliberate and costs nothing: the
+        flush writes only when a minute has passed AND a counter moved, so a
+        console left open on an idle brain writes no rows at all.
+        """
+        if self.pulls is None:
+            return None
+        with contextlib.suppress(Exception):
+            self.pulls.maybe_flush()
+        with contextlib.suppress(Exception):
+            return self.pulls.snapshot()
+        return None  # pragma: no cover - snapshot() touches nothing that raises
 
     def _versions(self, brain_health: dict[str, Any], store: dict[str, Any]) -> dict[str, Any]:
         from .. import __version__

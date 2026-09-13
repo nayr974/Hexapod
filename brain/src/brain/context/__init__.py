@@ -41,6 +41,8 @@ from .align import (
     resolve_block_size,
 )
 from .assembly import (
+    ENTITY_SCAN,
+    PERSON_SCAN,
     SYSTEM_CONTEXT_DELIM,
     SYSTEM_CONTEXT_HEADER,
     AssembledContext,
@@ -48,11 +50,14 @@ from .assembly import (
     LiveBlockSource,
     TurnUsage,
     apply_system_context,
+    scan_entities,
 )
 from .blocks import (
     DEFAULT_TZ,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
+    ROOM_MAX_NAMES,
+    ROOM_PRESENT_S,
     SELF_BUDGET_TOKENS,
     SELF_LINES,
     SOMA_FRESH_S,
@@ -207,6 +212,11 @@ __all__ = [
     "render_bootstrap",
     "render_now",
     "render_prelude",
+    "ROOM_MAX_NAMES",
+    "ROOM_PRESENT_S",
+    "ENTITY_SCAN",
+    "PERSON_SCAN",
+    "scan_entities",
     "render_room",
     "render_room_view",
     "render_self",

@@ -31,8 +31,12 @@ from brain.context import (
     DEFAULT_TIER_A_LOG,
     PRELUDE_HEADER,
     PRELUDE_TOTAL_TOKENS,
+    ENTITY_SCAN,
+    PERSON_SCAN,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
+    ROOM_MAX_NAMES,
+    ROOM_PRESENT_S,
     SELF_BUDGET_TOKENS,
     SOMA_FRESH_S,
     SYSTEM_CONTEXT_DELIM,
@@ -58,6 +62,7 @@ from brain.context import (
     render_room,
     render_self,
     resolve_block_size,
+    scan_entities,
     tier_a_counter,
 )
 
@@ -775,6 +780,160 @@ def test_room_block_says_empty_and_stays_inside_its_budget():
                         count_tokens=stub_tokens)
     assert stub_tokens(block) <= ROOM_BUDGET_TOKENS
     assert "more not listed" in block                   # cut by entities, not mid-word
+
+
+# -- task 34: the roster is a vocabulary, and duplicates starve it ---------
+#
+# The live roster of 2026-09-13 00:52Z, verbatim from the turn Ryan ran:
+#
+#     - Ryan (person), seen 3 s ago
+#     - shelf (object), seen 1 s ago, unsure (0.00)
+#     - shelf (object), seen 1 s ago, unsure (0.48)
+#     - armchair (object), seen 2 s ago, unsure (0.25)
+#     - shelf (object), seen 2 s ago, unsure (0.00)
+#     (7 more not listed.)
+#
+# `8c66f1e` had just told the model that these `- <name> (object)` lines ARE
+# the look vocabulary. Asked to look at the poster -- one of the seven not
+# listed -- it correctly emitted no look at all. The behaviour was right; the
+# vocabulary was two words wide out of the twenty-two classes in `entities`.
+
+
+def object_row(label: str, n: int, *, age_s: float, confidence: float = 0.9):
+    """An `entities` object row as `perception/objects.py` mints them: a fresh
+    `obj:<class>:<n>` key per re-acquisition, and no `x`/`y` (`IDENTITY_TF`)."""
+    row = entity_row(f"obj:{label}:{n}", label, kind="object",
+                     age_s=age_s, confidence=confidence)
+    row["x"] = row["y"] = row["z"] = None
+    return row
+
+
+def test_the_roster_collapses_object_instances_to_one_line_per_class():
+    """00:52Z, rebuilt: three shelves and an armchair spent all four slots."""
+    roster = [entity_row("id:Ryan", "Ryan", age_s=3.0),
+              object_row("shelf", 607, age_s=1.0, confidence=0.00),
+              object_row("shelf", 629, age_s=1.0, confidence=0.48),
+              object_row("armchair", 23, age_s=2.0, confidence=0.25),
+              object_row("shelf", 468, age_s=2.0, confidence=0.00),
+              object_row("poster", 600, age_s=3.0, confidence=0.88),
+              object_row("desk", 7, age_s=4.0, confidence=1.00),
+              object_row("bottle", 1, age_s=5.0, confidence=1.00)]
+    block = render_room(room_row(people=1), roster, now=ROOM_NOW)
+    lines = block.splitlines()
+    names = [line.split(" (object)")[0][2:] for line in lines if "(object)" in line]
+
+    # Four object slots, four DIFFERENT words -- where it used to be two.
+    assert names == ["shelf", "armchair", "poster", "desk"]
+    assert len(set(names)) == len(names)
+    # The poster, the thing he asked for, is now on the list.
+    assert any(line.startswith("- poster (object)") for line in lines)
+
+    # The count is of SIGHTINGS, never of objects: `entities` holds 23 `shelf`
+    # rows for one shelf, because a re-acquired track is minted a new key.
+    assert "- shelf (object), 3 sightings," in block
+    assert "x3" not in block
+    # One instance carries no count at all.
+    assert "- armchair (object), seen" in block
+
+    # The `- <name> (object)` prefix both prompt files name is untouched.
+    for name in names:
+        assert f"- {name} (object)" in block
+
+
+def test_a_collapsed_line_carries_the_confidence_the_look_is_gated_on():
+    """`unsure (...)` must agree with `object_bearing`'s `bearing_conf`.
+
+    The Pi refuses the turn below `_OBJECT_LOOK_MIN_CONF` = 0.25 and
+    `console/perception_views.object_bearing` answers with the best instance of
+    the class, not the newest. On the live table the newest `keyboard` row
+    carries 0.00 and the best carries 1.00: a line that printed the newest
+    would talk the model out of a turn the robot would make without hesitating.
+    """
+    roster = [object_row("keyboard", 4, age_s=1.0, confidence=0.00),
+              object_row("keyboard", 177, age_s=9.0, confidence=1.00)]
+    block = render_room(room_row(people=0), roster, now=ROOM_NOW)
+    assert "- keyboard (object), 2 sightings, seen 1 s ago" in block
+    assert "unsure" not in block            # the class's best, 1.00, not 0.00
+
+    # A class that really is unsure everywhere still says so.
+    faint = [object_row("mouse", 11, age_s=1.0, confidence=0.00),
+             object_row("mouse", 20, age_s=9.0, confidence=0.10)]
+    assert "unsure (0.10)" in render_room(room_row(people=0), faint, now=ROOM_NOW)
+
+
+def test_a_person_row_is_on_the_roster_only_while_it_is_being_kept_up():
+    """People are not collapsed, and a row that stopped being rewritten is not
+    a person in the room. Until task 34 the only thing keeping a 24-min-old
+    `tr:` row off the roster was a narrow `last_seen desc` window."""
+    roster = [entity_row("id:Ryan", "Ryan", age_s=1.0),
+              entity_row("anon:5e25b8", "", age_s=16 * 60.0),
+              entity_row("tr:71a5f2", "", age_s=24 * 60.0),
+              object_row("shelf", 468, age_s=2.0)]
+    block = render_room(room_row(people=1), roster, now=ROOM_NOW)
+    assert "- Ryan (person), 1.5 m ahead, seen 1 s ago" in block   # unchanged
+    assert "anon:5e25b8" not in block and "tr:71a5f2" not in block
+    assert "- shelf (object)" in block                   # and the object got the slot
+    # Two people dropped as absent are not counted as "more not listed" either.
+    assert "more not listed" not in block
+
+    # A row with NO `last_seen` is unstamped, not stale, and stays: that is
+    # `enrol_face` putting a label on a face the instant it is confirmed, up to
+    # 60 s before perception's gallery reload teaches `room_now` the name.
+    fresh_label = {"key": "anon:abc123", "kind": "person", "label": "Ryan",
+                   "last_seen": None, "confidence": None}
+    assert "- Ryan (person)" in render_room(
+        {"ts": _iso(ROOM_NOW, 1.0), "camera_ok": True, "people": 1, "unknowns": 0},
+        [fresh_label], now=ROOM_NOW)
+
+    # The freshness window is the head's own, and the two agree at its edge.
+    inside = entity_row("id:Ryan", "Ryan", age_s=ROOM_PRESENT_S - 1)
+    outside = entity_row("id:Ryan", "Ryan", age_s=ROOM_PRESENT_S + 1)
+    assert "- Ryan (person)" in render_room(room_row(people=1), [inside], now=ROOM_NOW)
+    assert "- Ryan (person)" not in render_room(room_row(people=1), [outside], now=ROOM_NOW)
+
+
+def test_the_more_not_listed_line_is_never_what_the_budget_drops():
+    """It is the line that makes "absence from the roster is not absence from
+    the room" true, so it is reserved and a roster ROW goes instead.
+
+    `ROOM_MAX_NAMES` was cut from 6 to 4 in task 34 Part C because a longer
+    head pushed this line out of the budget. It stays at 4; this is the belt.
+    """
+    assert ROOM_MAX_NAMES == 4
+    crowd = [entity_row(f"person:{i}", f"Person {i}", x=float(i)) for i in range(20)]
+    block = render_room(room_row(people=20), crowd, now=ROOM_NOW,
+                        count_tokens=stub_tokens)
+    assert stub_tokens(block) <= ROOM_BUDGET_TOKENS
+    assert block.splitlines()[-1].endswith("more not listed.)")
+
+    # Squeeze the budget until only the head fits: the tail is still the last
+    # line, and what disappeared is roster rows.
+    for budget in range(8, 40, 4):
+        tight = render_room(room_row(people=20), crowd, now=ROOM_NOW,
+                            budget=budget, count_tokens=stub_tokens)
+        assert tight.splitlines()[-1].endswith("more not listed.)"), budget
+    # Never a bare header with no tail.
+    assert "more not listed" in render_room(room_row(people=20), crowd,
+                                            now=ROOM_NOW, budget=1,
+                                            count_tokens=stub_tokens)
+
+
+def test_the_roster_scan_reads_people_and_objects_at_different_widths():
+    """`assembly.scan_entities`: a single wider scan promotes stale person rows
+    past every object, because `_entity_sort_key` ranks people first with no
+    freshness test. Two reads, and only the object half is wide."""
+    seen: list[dict] = []
+
+    class _Store:
+        def query(self, table, where=None, order=None, limit=None):
+            seen.append({"table": table, "where": where, "limit": limit})
+            return []
+
+    rows = scan_entities(_Store())
+    assert rows == []
+    assert [(s["where"], s["limit"]) for s in seen] == [
+        ({"kind": "person"}, PERSON_SCAN), ({"kind": "object"}, ENTITY_SCAN)]
+    assert PERSON_SCAN == 12 and ENTITY_SCAN > PERSON_SCAN
 
 
 # -- the `Self (live)` block -----------------------------------------------

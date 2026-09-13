@@ -20,6 +20,7 @@ import json
 import re
 import sqlite3
 import threading
+import time
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -1314,3 +1315,151 @@ def test_body_protocol_v1_really_has_no_volume_frame() -> None:
     assert '"volume"' not in found
     for name in SCHEMA_OUT_FRAMES:
         assert f'"{name}"' in found
+
+
+# ------------------------------------------------- task 34: the Pi's pulls
+#
+# `brain.app` runs its listener with `access_log=False`. Ryan, 2026-09-13:
+# "when the Pi pulls `object_bearing` there is no row on our side -- I could
+# not tell whether the reverse channel was exercised at all. That is a gap in
+# our instruments, not evidence either way."
+
+
+def test_the_reverse_channel_routes_are_counted_on_health(client, seeded: Store) -> None:
+    """Five fields per route, live on `/api/health`, and `found` is the answer
+    the robot got rather than the HTTP status: a miss is a 200 with
+    `found: false`, which is what `_try_object_look` reads."""
+    before = client.get("/api/health", headers=auth()).json()["pulls"]
+    assert before["routes"]["object_bearing"]["pulls"] == 0
+    assert before["process_lifetime"] is True
+
+    assert client.get("/api/perception/object_bearing?ref=unicorn",
+                      headers=auth()).json()["found"] is False
+    client.get("/api/perception/attention/refresh_target", headers=auth())
+    client.get("/api/perception/attention/refresh_target?long=1", headers=auth())
+    # A `?ref=`-less call is a 400 and is not a pull: the robot never sends one.
+    assert client.get("/api/perception/object_bearing", headers=auth()).status_code == 400
+
+    routes = client.get("/api/health", headers=auth()).json()["pulls"]["routes"]
+    bearing = routes["object_bearing"]
+    assert bearing == {"pulls": 1, "found": 0, "not_found": 1,
+                       "last_ref": "unicorn", "last_pull_ts": bearing["last_pull_ts"]}
+    assert bearing["last_pull_ts"].endswith("Z")
+
+    glance = routes["attention/refresh_target"]
+    assert (glance["pulls"], glance["found"], glance["not_found"]) == (2, 2, 0)
+    # `found` is always true on this route, so `modes` is the real split.
+    assert sum(glance["modes"].values()) == 2
+    assert set(glance["modes"]) == {"reverify", "explore"}
+    assert glance["last_ref"]
+
+
+def test_the_faces_feed_is_counted_on_both_of_its_outcomes(client, tmp_path: Path) -> None:
+    """`faces.json` is the forward feed, not the reverse channel, but the robot
+    derives *both* reverse addresses by stripping `/faces.json` from its
+    `FACE_WIDE_SERVICE_URL` -- so a zero here explains a zero below it, and
+    `object_bearing: 0` cannot otherwise be told from "pointed elsewhere".
+
+    Both outcomes are counted. The 503s are half this feed's traffic when
+    perception stops, and they are exactly as invisible as the 200s.
+    """
+    api = client.app.state.console
+    written = tmp_path / "faces.json"
+    written.write_text(json.dumps({"ts": time.time(), "faces": [],
+                                   "frame": {"w": 1920, "h": 1080}}), encoding="utf-8")
+
+    api.faces_path = written
+    assert client.get("/api/perception/faces.json", headers=auth()).status_code == 200
+    api.faces_path = tmp_path / "never-written.json"
+    assert client.get("/api/perception/faces.json", headers=auth()).status_code == 503
+
+    counts = client.get("/api/health", headers=auth()).json()["pulls"]["routes"]["faces.json"]
+    assert (counts["pulls"], counts["found"], counts["not_found"]) == (2, 1, 1)
+    assert counts["last_ref"] is None          # this route takes no ref
+    assert counts["last_pull_ts"].endswith("Z")
+
+
+def test_the_counters_reach_the_ledger_once_a_minute_and_not_once_a_pull() -> None:
+    """The Pi polls at 4 Hz: a row per pull is ~345,000 rows a day per route."""
+    from brain.console.pulls import LEDGER_EVENT, OBJECT_BEARING, PullCounters
+
+    written: list[dict] = []
+
+    class _Store:
+        def append(self, table, value, *, writer):
+            assert table == "ledger" and value["source"] == "console"
+            written.append(value["json"])
+            return len(written)
+
+    clock = [1_788_600_000.0]
+    counters = PullCounters(_Store(), clock=lambda: clock[0])
+
+    # 240 pulls inside one minute -- the Pi's own rate -- and one row.
+    for i in range(240):
+        clock[0] += 0.25
+        counters.record(OBJECT_BEARING, found=True, ref="shelf")
+    assert len(written) == 1                        # the very first pull
+    assert written[0]["event"] == LEDGER_EVENT
+    assert written[0]["routes"][OBJECT_BEARING]["pulls"] == 1
+
+    clock[0] += 60.0
+    counters.record(OBJECT_BEARING, found=False, ref="unicorn")
+    assert len(written) == 2
+    latest = written[-1]["routes"][OBJECT_BEARING]
+    # Cumulative within the process, so the minute in between is not lost.
+    assert (latest["pulls"], latest["found"], latest["not_found"]) == (241, 240, 1)
+    assert latest["last_ref"] == "unicorn"
+
+    # An idle minute writes nothing at all: a GAP in the rows is the reading.
+    for _ in range(10):
+        clock[0] += 60.0
+        assert counters.maybe_flush() is None
+    assert len(written) == 2
+
+
+def test_the_counters_are_process_lifetime_and_the_ledger_is_what_survives() -> None:
+    """A restart zeroes them; nothing is restored from the store, because a
+    counter resumed from a row would claim pulls this process never served."""
+    from brain.console.pulls import OBJECT_BEARING, PullCounters
+
+    rows: list[dict] = []
+
+    class _Store:
+        def append(self, table, value, *, writer):
+            rows.append(value["json"])
+            return len(rows)
+
+    store = _Store()
+    clock = [1_788_600_000.0]
+    first = PullCounters(store, clock=lambda: clock[0])
+    for _ in range(3):
+        clock[0] += 61.0
+        first.record(OBJECT_BEARING, found=True, ref="shelf")
+    assert first.snapshot()["routes"][OBJECT_BEARING]["pulls"] == 3
+
+    clock[0] += 61.0
+    restarted = PullCounters(store, clock=lambda: clock[0])          # the restart
+    assert restarted.snapshot()["routes"][OBJECT_BEARING]["pulls"] == 0
+    assert restarted.snapshot()["since"] != first.snapshot()["since"]
+
+    # The rows on either side of the gap still add up, and each says which
+    # process it came from, so a fall from 3 to 0 reads as a restart.
+    assert [r["routes"][OBJECT_BEARING]["pulls"] for r in rows] == [1, 2, 3]
+    assert len({r["since"] for r in rows}) == 1
+
+
+def test_a_broken_store_never_costs_the_robot_its_answer(client) -> None:
+    """An instrument must not fail the request it is measuring."""
+    from brain.console.pulls import OBJECT_BEARING, PullCounters
+
+    class _Broken:
+        def append(self, *a, **k):
+            raise RuntimeError("the store is gone")
+
+    api = client.app.state.console
+    api.pulls = PullCounters(_Broken(), clock=lambda: 1_788_600_000.0)
+    api.monitor.pulls = api.pulls
+    assert client.get("/api/perception/object_bearing?ref=shelf",
+                      headers=auth()).status_code == 200
+    assert api.pulls.flush_errors == 1
+    assert api.pulls.snapshot()["routes"][OBJECT_BEARING]["pulls"] == 1

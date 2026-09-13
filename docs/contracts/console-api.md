@@ -33,7 +33,7 @@ Every store table (`docs/contracts/store.md`) is readable:
 | `GET /api/mind/route?since=&limit=` | *(task 23 Part A, added)* the route decisions with the fields `docs/rules/mind-inner-voice.md` names — floor score, route pressure, identity gates — carried under their own names, each row linked to its `run_id`/`session_id`, plus the durable intents split open/resolved/expired |
 | `GET /api/mind/night?date=` | *(task 23 Part A, added)* one target date: the window table from the `nightly:` stamps (faculty, start, end, ms, calls, tokens, outcome, gaps), any `weekly:` stamp whose week contains that date, the digest's eight fields verbatim, and the `daily_digest` including its spoken-against-attempted line per session. Defaults to today |
 | `GET /api/mind/speech?date=` | *(task 23 Part A, added; task 30 Part B extended)* a day's turns grouped by session, each assistant turn with `speech_outcome`, `spoken_ms`, `chunks` and becoming's own corpus mark, with per-session and whole-day totals. The totals are `attempted` (every outcome but `silent`), `heard` (`spoken` plus `cut`), and one count per outcome under its own name, so `heard` and `spoken` are never the same number by accident. **Every row also carries `gate` and `reason`**: null on a turn that produced a run, and the deciding gate's own name and reason string (`GateStack`'s vocabulary -- `presence:empty-room`, `rest:stir`, `floor:margin:ambient`, `gateway:no-speech`) on a turn that produced none. Those turns have no `turns` row to read, so they are read from the `turn_null_run` ledger rows, appear with `role` `user`, a null `text` (a dropped turn persists no transcript), `transcript_chars`, `transcript_words`, `n_present`, `n_present_fresh` and `turn_marks_id`, and are counted by the `no_run` total. Defaults to today |
-| `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions |
+| `GET /api/health` | brain, each engine's `/health`, store, perception socket, integrations' reachability, uptime, versions, and *(task 34, added)* `pulls` — what the robot has fetched from this brain |
 | `GET /api/knobs` | *(task 13 Part A, added)* every declared knob with its `type`, `min`, `max`, `choices`, `restart_required` and whether a write applies live. The knobs editor's list; `GET /api/state/knobs` returns the same rows undecoded |
 
 ## Write paths
@@ -367,6 +367,71 @@ that loses one source shows the others and says so.
    service accepted `1`, `true` and `yes` case-insensitively
    (`debug_http.py:469`), and the consumer is a robot with `except Exception ->
    None` for an error path, so the lenient parse is the compatible one.
+
+### `health.pulls` — the robot's own fetches, counted (task 34, added)
+
+The brain's listener runs `access_log=False`, so **a pull of `object_bearing`
+leaves no row anywhere on our side.** On the night of 2026-09-12 the reverse
+channel was built, deployed and prompted for, and afterwards there was no way to
+answer "did the Pi ever fetch it" — an absent instrument reads exactly like a
+dead feature. `GET /api/health` now carries:
+
+```json
+"pulls": {
+  "since": "2026-09-13T01:10:00.000Z",
+  "uptime_s": 612.004,
+  "process_lifetime": true,
+  "flush_s": 60.0,
+  "ledger_event": "pull_counters",
+  "ledger_rows": 10,
+  "last_ledger_ts": "2026-09-13T01:19:31.118Z",
+  "routes": {
+    "faces.json":               {"pulls": 2448, "found": 2448, "not_found": 0,
+                                 "last_ref": null, "last_pull_ts": "..."},
+    "object_bearing":           {"pulls": 3, "found": 2, "not_found": 1,
+                                 "last_ref": "poster", "last_pull_ts": "..."},
+    "attention/refresh_target": {"pulls": 1224, "found": 1224, "not_found": 0,
+                                 "last_ref": "sector9", "last_pull_ts": "...",
+                                 "modes": {"reverify": 61, "explore": 1163}}
+  }
+}
+```
+
+Five fields per route — `pulls`, `found`, `not_found`, `last_ref`,
+`last_pull_ts` — and one extra on the idle glance, because that route answers
+`found: true` by construction (there is always an explore sector) so its
+`not_found` can never move; `modes` is the split that says whether anything was
+actually overdue. `last_ref` is the `?ref=` the robot asked for on
+`object_bearing`, the target the glance chose on `refresh_target`, and null on
+`faces.json`, which takes no ref. A `?ref=`-less `object_bearing` (the 400) is
+not counted: the robot never sends one.
+
+**Read `faces.json` first.** It is the forward feed, not the reverse channel,
+but the robot derives *both* reverse addresses by stripping `/faces.json` from
+its `FACE_WIDE_SERVICE_URL`, so a zero there means the robot is not pointed at
+this brain at all and the two counters below it cannot be anything else. Without
+it, `object_bearing: 0` cannot distinguish "the model never emitted an object
+look" from "the robot is still pointed at the old service".
+
+**The counters are process-lifetime and a restart zeroes them.** Nothing is
+restored from the store at start, deliberately: a counter resumed from a row
+would claim pulls this process never served. What survives is the `ledger`:
+`source: console`, `event: pull_counters`, one row carrying the whole object
+above, **at most one a minute** and only when a counter has moved since the last
+row. Every row carries `since` and `uptime_s`, so a reader watching `pulls` fall
+from 14,000 to 12 is reading a restart rather than a lost feature.
+
+Once a minute, and not per pull, because the Pi polls at 4 Hz: a row per request
+is ~345,000 rows a day per route, which would bury every other source in the
+table `GET /api/ledger` reads. A gap in the rows is itself the reading — no rows
+in an hour means no pulls in that hour. The cost is the tail: pulls in the last
+under-a-minute before the brain stops reach no row. Counts are cumulative within
+a process, so a merely *quiet* robot loses nothing; the next pull's row carries
+everything before it.
+
+Two things trigger the flush and neither is a timer: serving a pull, and reading
+`GET /api/health`. Both write only when a minute has passed *and* a counter
+moved, so a console left open on an idle brain writes nothing.
 
 ### Differences recorded by task 33 Part C
 

@@ -75,6 +75,16 @@ SELF_BUDGET_TOKENS = 130
 #: starts being a database.
 ROOM_MAX_ENTITIES = 5
 
+#: How recently an `entities` row must have been seen to be one of the people
+#: the head names, and -- since task 34 -- one of the people the ROSTER
+#: lists (`_roster_admits`). Perception rewrites the row of everyone in view on its 5 s
+#: heartbeat (`perception/room.py:HEARTBEAT_S`), so three heartbeats is "the
+#: row is being kept up". It matters because `entities` rows are never deleted
+#: -- there is no delete in the store's four methods -- so the table holds
+#: every `anon:<pid>` the robot has ever seen, and without this an old row
+#: carrying a name could be matched to a stranger standing in the room today.
+ROOM_PRESENT_S = 15.0
+
 # bench/03/loadgen.py, "TOKEN APPROXIMATION": words = tokens * 0.75. The same
 # ratio the task 03 runs sized their prompts by, so a tail budgeted here and a
 # tail budgeted there mean the same thing.
@@ -168,26 +178,40 @@ def _text(value: Any) -> str:
 
 
 def _cap_lines(lines: Sequence[str], header: str, budget: int | None,
-               count_tokens: TokenCounter) -> str:
+               count_tokens: TokenCounter, *, tail: str = "") -> str:
     """`header` plus as many of `lines`, in order, as `budget` holds.
 
     Whole lines, from the end: the order the rules give is a priority order,
     so what falls off the bottom is what the rule ranked last.
+
+    ``tail`` is a line that is **not** subject to that priority order and is
+    never what falls off: it is measured with every candidate and printed last.
+    The roster's "(N more not listed.)" is the only one, and it is exempt for
+    the reason task 34 gave it: the prompt now tells the model that absence
+    from the roster is not absence from the room *because the roster says it is
+    truncated*, so a budget that silently ate that line would leave the model
+    reading a four-line list as an inventory. Before this, the tail was simply
+    the last element of ``lines`` and so was the first line the budget dropped
+    -- which is exactly what `ROOM_MAX_NAMES` was cut from 6 to 4 to prevent
+    (see its note). Dropping a roster row to keep the tail is the right trade
+    in both directions: a row costs the model one name, the tail costs it the
+    knowledge that names are missing at all.
     """
     body = [line for line in lines if line.strip()]
+    tail = tail.strip()
     if not body:
-        return ""
+        return (header + "\n" + tail) if tail else ""
     if budget is None:
-        return header + "\n" + "\n".join(body)
+        return header + "\n" + "\n".join([*body, *([tail] if tail else [])])
     kept: list[str] = []
     for line in body:
-        candidate = header + "\n" + "\n".join([*kept, line])
+        candidate = "\n".join([header, *kept, line, *([tail] if tail else [])])
         if kept and count_tokens(candidate) > budget:
             break
         kept.append(line)
     if not kept:
-        return ""
-    return header + "\n" + "\n".join(kept)
+        return (header + "\n" + tail) if tail else ""
+    return "\n".join([header, *kept, *([tail] if tail else [])])
 
 
 # -- `## Room model (live)` --------------------------------------------------
@@ -199,6 +223,7 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
                 budget: int | None = ROOM_BUDGET_TOKENS,
                 count_tokens: TokenCounter = approx_tokens,
                 max_entities: int = ROOM_MAX_ENTITIES,
+                present_s: float = ROOM_PRESENT_S,
                 provisional: Mapping[str, str] = MappingProxyType({})) -> str:
     """The room the robot believes it is in, or the blind block.
 
@@ -246,12 +271,14 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     head = f"Seen {ago(age)}. " + _room_sentence(
         room, ordered_all, now=now, provisional=provisional)
     lines = [head]
-    ordered = ordered_all[:max_entities]
-    lines += [_entity_line(e, now=now, provisional=provisional) for e in ordered]
-    dropped = max(0, len(entities) - len(ordered))
-    if dropped:
-        lines.append(f"({dropped} more not listed.)")
-    return _cap_lines(lines, ROOM_HEADER, budget, count_tokens)
+    collapsed = _collapse_objects(
+        [e for e in ordered_all if _roster_admits(e, now=now, present_s=present_s)])
+    ordered = collapsed[:max_entities]
+    lines += [_entity_line(e, now=now, provisional=provisional, sightings=n)
+              for e, n in ordered]
+    dropped = max(0, len(collapsed) - len(ordered))
+    tail = f"({dropped} more not listed.)" if dropped else ""
+    return _cap_lines(lines, ROOM_HEADER, budget, count_tokens, tail=tail)
 
 
 def _count(value: Any) -> int:
@@ -276,14 +303,9 @@ def _count(value: Any) -> int:
 # reads as a task. The asking belongs to the dwell wake alone (task 31 Part E's
 # second gate).
 
-#: How recently an `entities` row must have been seen to be one of the people
-#: the head names. Perception rewrites the row of everyone in view on its 5 s
-#: heartbeat (`perception/room.py:HEARTBEAT_S`), so three heartbeats is "the
-#: row is being kept up". It matters because `entities` rows are never deleted
-#: -- there is no delete in the store's four methods -- so the table holds
-#: every `anon:<pid>` the robot has ever seen, and without this an old row
-#: carrying a name could be matched to a stranger standing in the room today.
-ROOM_PRESENT_S = 15.0
+#: `ROOM_PRESENT_S` moved to the head of the module (task 34): `render_room`
+#: now takes it as a default argument and a name cannot be defaulted to itself
+#: from below. Its note travelled with it.
 
 #: At most this many people are named in one sentence; the rest become "and N
 #: others". Four for `ROOM_MAX_ENTITIES`'s own reason -- past a handful a list
@@ -291,6 +313,12 @@ ROOM_PRESENT_S = 15.0
 #: head is charged to the same `ROOM_BUDGET_TOKENS` 110 as the roster under it:
 #: at six, a twenty-person room spent enough of the budget on names that the
 #: "(N more not listed.)" line no longer fitted (measured, not guessed).
+#:
+#: Task 34 made that line un-droppable (`_cap_lines`'s ``tail``), so the
+#: failure this constant was cut to 4 to avoid can no longer happen. It stays
+#: at 4 anyway: the head is still charged to the same 110 tokens as the roster
+#: under it, so a six-name head now costs *roster rows* instead -- and a roster
+#: row is a name the model can aim at, which is what this whole task is about.
 ROOM_MAX_NAMES = 4
 
 _NUMBER_WORDS = ("no", "one", "two", "three", "four", "five",
@@ -377,6 +405,142 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
                                                else " are here.")
 
 
+#: Task 34: **a person is on the roster only while their row is being kept up**
+#: -- objects are never age-gated, because an object look is defined as
+#: reaching "an object you've recently seen, even when it's now off-camera".
+#:
+#: This gate is new and it is not tidying. `_entity_sort_key` ranks every
+#: person above every object with no freshness test, so until today the only
+#: thing keeping a stale person row off the roster was that fresher object rows
+#: crowded it out of a narrow `last_seen desc` window. That is luck, not a
+#: rule, and widening the object scan spent it: on gx10-1 at 01:00Z the roster
+#: came back as `Ryan (0 s)`, `Ryan (39 s)`, `anon:5e25b8 (16 min)`,
+#: `tr:218035 (24 min)`, `tr:71a5f2 (24 min)` and not one object -- five person
+#: lines under a header reading "Seen 0 s ago", four of them people who had
+#: left. The 06-10 scar behind the blind rule is precisely this ("a 21-min-old
+#: ghost roster in front of the model under a stale header"); the blind rule
+#: catches it only when the whole room model is stale, and here the room model
+#: was 0 s old and the *rows* were the ghosts.
+#:
+#: `ROOM_PRESENT_S` is the right window and is already the head's: perception
+#: rewrites the row of everyone in view on its 5 s heartbeat, so three
+#: heartbeats is "the row is being kept up". Using it here makes the roster
+#: agree with the sentence above it -- the head has named only people inside
+#: this window since task 32 Part C.2, and a roster line for somebody the head
+#: refuses to name is the block contradicting itself. It also makes the person
+#: lines exactly the person-look vocabulary: `[LOOK:<name>]` needs "a currently
+#: detected identity", because the driver can only track someone on camera now.
+#:
+#: **A row with no `last_seen` at all is admitted**, and the distinction is the
+#: enrolment seam rather than a nicety. The gate is here to drop rows *known*
+#: to be old; a null `last_seen` is not old, it is unstamped, and the one thing
+#: that writes a person row without stamping it is `brain/tools/enrolment.py`
+#: putting a label on a face the instant somebody confirms it -- the very
+#: moment the roster must say the name. Perception's `room_now` does not learn
+#: that name for up to 60 s (task 32 Part B), so dropping the row here would
+#: blank the person out of the roster for exactly the minute the enrolment
+#: existed to fill. The 06-10 ghosts were rows carrying *stale timestamps*, and
+#: those are what the comparison below removes.
+def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> bool:
+    if (e.get("kind") or "person") != "person":
+        return True
+    seen = as_epoch(e.get("last_seen"))
+    return seen is None or (now - seen) <= present_s
+
+
+#: Task 34: **one roster line per object class**, not one per `entities` row.
+#:
+#: THE LIVE ROSTER OF 2026-09-13 00:52Z IS WHY. The prompt had just been
+#: re-pointed at these lines as the look vocabulary ("the object names in your
+#: live `## Room model (live)` roster"), and what it pointed at was:
+#:
+#:     - Ryan (person), seen 3 s ago
+#:     - shelf (object), seen 1 s ago, unsure (0.00)
+#:     - shelf (object), seen 1 s ago, unsure (0.48)
+#:     - armchair (object), seen 2 s ago, unsure (0.25)
+#:     - shelf (object), seen 2 s ago, unsure (0.00)
+#:     (7 more not listed.)
+#:
+#: Four object lines, three of them the same word: the model's entire aimable
+#: vocabulary was `shelf` and `armchair`, while `entities` held 22 distinct
+#: object classes. Asked to look at the poster it emitted no look at all, which
+#: was the *right* behaviour on a starved list.
+#:
+#: The duplicates are not duplicate objects. `perception/objects.py` mints a
+#: new `obj:<class>:<n>` key every time a track is re-acquired, so gx10-1's
+#: table carries 23 `shelf` rows and 21 `armchair` rows for a room that holds
+#: one of each -- they are **sightings**, and the count below is worded that
+#: way for exactly that reason. `x23` on a roster line would have told the
+#: model there are twenty-three shelves in the room, which is the same kind of
+#: false statement task 34 was opened to remove.
+#:
+#: Two fields of the surviving line are the **class's**, not the representative
+#: row's, and deliberately:
+#:
+#:   * `last_seen` is the class's newest, because the representative IS the
+#:     most recent instance;
+#:   * `confidence` is the class's **best**, because the number the roster
+#:     prints as `unsure (0.00)` has one consumer -- the model deciding whether
+#:     a `[LOOK:<class>]` is worth making -- and the number that turn is
+#:     actually gated on is `object_bearing`'s `bearing_conf`, which is the max
+#:     over the class (`console/perception_views.py:object_bearing` ranks
+#:     `(confidence, last_seen)` and returns the best). On the live table the
+#:     most recent `keyboard` row carries 0.00 and the best carries 1.00: the
+#:     old line would have talked the model out of a turn the robot would have
+#:     made without hesitation.
+#:
+#: **Nothing positional is lost by collapsing.** `_pose_phrase` needs `x`/`y`,
+#: and `objects.py` writes neither (`IDENTITY_TF`; the bearing lives in `yaw`,
+#: which this block has never rendered) -- every object row in the live store
+#: has `x IS NULL`, so an object line carries no direction at all, before or
+#: after. The instances of one class are in any case within 9.2 deg of each
+#: other across the whole live table, and the Pi turns to `object_bearing`'s
+#: pick regardless of which instance this block named.
+def _collapse_objects(ordered: Sequence[Mapping[str, Any]]
+                      ) -> list[tuple[Mapping[str, Any], int]]:
+    """`(row, sightings)` pairs: people untouched, objects one per class.
+
+    ``ordered`` must already be in `_entity_sort_key` order, so the first row
+    of a class is its most recent instance and the output keeps the roster's
+    people-then-recency order.
+    """
+    out: list[tuple[Mapping[str, Any], int]] = []
+    seen: dict[str, int] = {}
+    for row in ordered:
+        if (row.get("kind") or "person") != "object":
+            out.append((row, 1))
+            continue
+        # The class is the label. A row with no label cannot be collapsed
+        # against anything -- its key (`obj:shelf:468`) is unique per sighting
+        # -- and falls through as its own entry, which is what an unnameable
+        # object should do on a list of names.
+        name = _text(row.get("label"))
+        if not name:
+            out.append((row, 1))
+            continue
+        index = seen.get(name.casefold())
+        if index is None:
+            seen[name.casefold()] = len(out)
+            out.append((dict(row), 1))
+            continue
+        best, count = out[index]
+        out[index] = (_with_best_confidence(best, row), count + 1)
+    return out
+
+
+def _with_best_confidence(best: Mapping[str, Any],
+                          other: Mapping[str, Any]) -> Mapping[str, Any]:
+    """`best` carrying whichever of the two confidences is higher. See above:
+    this is the number `object_bearing` will answer with."""
+    values = [v for v in (best.get("confidence"), other.get("confidence"))
+              if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not values:
+        return best
+    row = dict(best)
+    row["confidence"] = max(values)
+    return row
+
+
 def _entity_sort_key(now: float):
     def key(e: Mapping[str, Any]) -> tuple:
         seen = as_epoch(e.get("last_seen"))
@@ -394,7 +558,8 @@ PROVISIONAL_PREFIX = "probably "
 
 
 def _entity_line(e: Mapping[str, Any], *, now: float,
-                 provisional: Mapping[str, str] = MappingProxyType({})) -> str:
+                 provisional: Mapping[str, str] = MappingProxyType({}),
+                 sightings: int = 1) -> str:
     label = _text(e.get("label"))
     if not label:
         guess = _text(provisional.get(str(e.get("key") or "")))
@@ -404,6 +569,11 @@ def _entity_line(e: Mapping[str, Any], *, now: float,
     kind = e.get("kind") or "person"
     seen = as_epoch(e.get("last_seen"))
     parts = [f"- {label} ({kind})"]
+    # The count goes AFTER `(<kind>)` and never inside it: both prompt files
+    # name the `- <name> (object)` line as the look vocabulary, so that prefix
+    # is a contract with the model and stays byte-for-byte what it was.
+    if sightings > 1:
+        parts.append(f"{sightings} sightings")
     where = _pose_phrase(e)
     if where:
         parts.append(where)

@@ -189,6 +189,55 @@ class TurnUsage:
                    as_int(usage.get("completion_tokens")))
 
 
+#: How many `entities` rows one turn reads, `last_seen desc`. **It is a scan
+#: width, not a roster length** -- `render_room` still prints at most
+#: `ROOM_MAX_ENTITIES` lines, so widening this cannot lengthen the block; it
+#: only changes *which* names reach it and what the "(N more not listed.)"
+#: line counts.
+#:
+#: Twelve was the old value and twelve is not enough now that object lines
+#: collapse by class. A class reaches the roster only if one of its rows is
+#: inside this window, and gx10-1's window is packed with re-mints of the same
+#: few things: at 00:56Z on 2026-09-13 the freshest 12 rows held 7 distinct
+#: object classes out of the table's 22, the freshest 32 held 13, and the
+#: freshest 64 held 14. At 00:52Z, the roster that started this fix, the top of
+#: that window was three `shelf` rows and an `armchair` -- collapsing a
+#: window that narrow would have freed slots and had nothing to put in them.
+#:
+#: 64 rows of a 246-row table, ordered on an indexed column, read once per turn
+#: out of a local SQLite file on NVMe. `LiveBlockSource` already reads on every
+#: turn rather than caching, for the 06-10 ghost-roster reason, and this is the
+#: same read with a larger LIMIT.
+ENTITY_SCAN = 64
+
+#: **People are scanned at the old width and objects at the new one**, and the
+#: asymmetry is not tidiness -- it is the whole of why a single wider scan was
+#: abandoned. `_entity_sort_key` ranks every person above every object with no
+#: freshness test at all, so widening one shared scan promotes *stale* person
+#: rows past every object: on gx10-1 at 01:00Z a flat 64-row scan put `Ryan
+#: (seen 2 min ago)` and `anon:5e25b8 (seen 15 min ago)` on the roster and cut
+#: the object classes reaching the model from four to two. That is the same
+#: starvation this task exists to fix, arriving from the other side.
+#:
+#: Twelve is what the prompt path has always read, so person lines come out
+#: byte-for-byte what they were; only the object half of the roster is wider.
+PERSON_SCAN = 12
+
+
+def scan_entities(store: Any, *, persons: int = PERSON_SCAN,
+                  objects: int = ENTITY_SCAN) -> list[dict[str, Any]]:
+    """The `entities` rows a roster is rendered from: two reads, one list.
+
+    Ordering is `render_room`'s job (`_entity_sort_key`), so this concatenates
+    and does not sort. A store error in either read is the caller's to swallow.
+    """
+    rows = list(store.query("entities", where={"kind": "person"},
+                            order="last_seen desc", limit=persons))
+    rows += list(store.query("entities", where={"kind": "object"},
+                             order="last_seen desc", limit=objects))
+    return rows
+
+
 class LiveBlockSource:
     """The `state` and `entities` rows the two live blocks are rendered from.
 
@@ -205,7 +254,8 @@ class LiveBlockSource:
     no turn is lost to a read.
     """
 
-    def __init__(self, store: Any, *, entity_limit: int = 12,
+    def __init__(self, store: Any, *, entity_limit: int = ENTITY_SCAN,
+                 person_limit: int = PERSON_SCAN,
                  count_tokens: TokenCounter = approx_tokens,
                  room_budget: int | None = ROOM_BUDGET_TOKENS,
                  self_budget: int | None = SELF_BUDGET_TOKENS,
@@ -213,6 +263,7 @@ class LiveBlockSource:
                  logger: logging.Logger | None = None) -> None:
         self.store = store
         self.entity_limit = entity_limit
+        self.person_limit = person_limit
         self.count_tokens = count_tokens
         self.room_budget = room_budget
         self.self_budget = self_budget
@@ -229,8 +280,8 @@ class LiveBlockSource:
 
     def room(self, now: float) -> str:
         try:
-            entities = self.store.query("entities", order="last_seen desc",
-                                        limit=self.entity_limit)
+            entities = scan_entities(self.store, persons=self.person_limit,
+                                     objects=self.entity_limit)
         except Exception:  # noqa: BLE001
             self.log.debug("live blocks: entities unreadable", exc_info=True)
             entities = []

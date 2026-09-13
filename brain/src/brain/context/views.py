@@ -607,7 +607,17 @@ class RenderedViews:
         return None if row is None else row.get("json")
 
     def _entities(self) -> list[dict[str, Any]]:
-        return self.store.query("entities", order="last_seen desc", limit=self.entity_limit)
+        """The same two reads the prompt path makes (`assembly.scan_entities`).
+
+        Not `store.query(...)` flat, which is what this was: the fence below
+        the listing is headed "As the prompt sees it", and a flat scan has not
+        been what the prompt sees since the roster started scanning people and
+        objects at different widths. One reader, two callers -- the note on
+        `render_room_view` about `provisional` is the same lesson.
+        """
+        from .assembly import scan_entities
+
+        return scan_entities(self.store, objects=self.entity_limit)
 
     def _provisional(self, now: float) -> dict[str, str]:
         """The unconfirmed names, read exactly as the prompt reads them.

@@ -59,6 +59,7 @@ from . import voice as voicemod
 from .errors import ConsoleError
 from .events import HEARTBEAT_S, EventBus, parse_last_event_id, sse_stream
 from .health import HealthMonitor
+from .pulls import FACES, OBJECT_BEARING, REFRESH_TARGET, PullCounters
 
 log = logging.getLogger("brain.console")
 
@@ -334,7 +335,30 @@ class ConsoleAPI:
         from .health import run_systemctl
 
         self.systemctl = systemctl or run_systemctl
+        # The Pi's pulls, counted, because `access_log=False` counts nothing.
+        # Hung on the API and handed to the monitor, so `GET /api/health` shows
+        # the same object the `ledger` rows are sampled from.
+        self.pulls = PullCounters(store)
         self.monitor = monitor or HealthMonitor(brain=brain, store=store, bus=self.bus)
+
+    @property
+    def monitor(self) -> Any:
+        return self._monitor
+
+    @monitor.setter
+    def monitor(self, value: Any) -> None:
+        """Whoever the monitor is, it counts the same pulls.
+
+        A setter and not an assignment because the monitor is replaced after
+        `mount_console` in more than one place (the contract tests do it to
+        inject a stub `systemctl` and prober), and a replacement that quietly
+        lost the counters would leave `GET /api/health` reporting `pulls: null`
+        on a brain that is serving the robot -- an instrument that reads
+        "absent" while it is in fact running is worse than no instrument.
+        """
+        self._monitor = value
+        if value is not None and getattr(value, "pulls", None) is None:
+            value.pulls = self.pulls
 
     # ------------------------------------------------------------------ auth
 
@@ -1274,7 +1298,15 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         router between us and its reader.
         """
         api.authorize(request)
-        document, age = api.read_faces_feed()
+        try:
+            document, age = api.read_faces_feed()
+        except ConsoleError:
+            # Counted before it is raised: the 503s are the half of this feed's
+            # traffic that says perception stopped, and they are exactly as
+            # invisible as the 200s under `access_log=False`.
+            api.pulls.record(FACES, found=False)
+            raise
+        api.pulls.record(FACES, found=True)
         return JSONResponse(
             document,
             headers={"Cache-Control": "no-store", "X-Faces-Age-S": f"{age:.3f}"},
@@ -1310,8 +1342,12 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         api.authorize(request)
         ref = request.query_params.get("ref")
         if not (ref or "").strip():
+            # Not counted as a pull: a request with no `ref` is not the robot
+            # asking about an object, and `_try_object_look` never sends one.
             raise ConsoleError(400, "missing ?ref=<object>", None)
-        return perception_views.object_bearing(api.store, ref)
+        answer = perception_views.object_bearing(api.store, ref)
+        api.pulls.record(OBJECT_BEARING, found=bool(answer.get("found")), ref=ref)
+        return answer
 
     @router.get("/perception/attention/refresh_target",
                 summary="the idle worldview glance (task 34 Part A)")
@@ -1334,7 +1370,13 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         """
         api.authorize(request)
         raw = (request.query_params.get("long") or "0").strip().lower()
-        return perception_views.refresh_target(api.store, long_=raw in ("1", "true", "yes"))
+        answer = perception_views.refresh_target(
+            api.store, long_=raw in ("1", "true", "yes"))
+        # `found` is always true here, so `mode` is what distinguishes an idle
+        # glance that had something overdue from one that swept a cold sector.
+        api.pulls.record(REFRESH_TARGET, found=bool(answer.get("found")),
+                         ref=answer.get("ref"), mode=answer.get("mode"))
+        return answer
 
     # ------------------------------------------------------------ the stream
 
