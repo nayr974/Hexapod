@@ -1081,3 +1081,37 @@ was opened **read-only** (`file:...?mode=ro`) for every count in this section.
 **The two rows Ryan cleared by hand were not touched**; migration 0014 is a
 no-op against them today because their `name` is already NULL, which was
 confirmed on a `VACUUM INTO` copy and not on the live file.
+
+## The landing (2026-09-13T06:00:35Z)
+
+**Appended after the fact: the section above says "the brain was not restarted",
+which was true of the tree at `6453cb6` and stopped being true six minutes
+later.** The restart is the thing that makes the landing a result rather than a
+commit, so it belongs in the file and not only in a message.
+
+    06:00:35Z  brain restarted by its unit on 6453cb6, clean tree, no writers
+               PID 3465573 -> 3559007, active, clean start
+               migration 0014 applied -> schema 14 (turn_scoped_binding_key)
+    06:01:xxZ  room_now: camera_ok true, n_present 1, names ["Ryan"]
+
+**The two standing rows after it, which is what 0014 was for:**
+
+    speaker_1           name NULL  face_id 450ed9  bound_by face  seq_floor 3514
+    dfa06817:speaker_1  name NULL  face_id 450ed9  bound_by face  seq_floor 3632
+
+**Cleared, not deleted** — `face_id`, `confidence`, `bound_by`, `seq_floor` and
+the timestamps all survive, so the first live composite binding remains readable
+as evidence while resolving to nobody. **0014 was already a no-op against the
+live store**, because the same two names were cleared by hand at **05:24:17Z**,
+when the row was still reachable and a second person was in the room.
+
+**And the off-by-one the new key removes is visible in those very rows:**
+`dfa06817:speaker_1` carries `seq_floor 3632` against a bound turn of **3633**,
+because `bind_speaker` called `_next_turn_seq` and consumed a sequence the vote
+never used. `_drive` now mints the sequence **before** the bind and
+`_persist_user_turn` reuses it, so the key, the floor, `turns.turn_seq` and the
+`user_message` frame are **one integer**.
+
+**Still owed and deliberately not asked for:** the first three-field key,
+`<epoch>:<turn_seq>:<speaker_N>`, from Ryan's next voice turn with one face in
+view. **It is read from the rows when it comes.**

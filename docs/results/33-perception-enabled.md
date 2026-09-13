@@ -506,3 +506,78 @@ read-and-cite-only. **Put to him at 22:05Z; his call, 22:10Z, is no action.**
 Recorded here because a token in git history is not removed by deleting the file,
 and the record should say that the decision was made rather than that the finding
 was missed.
+
+## Part E.1 — the measurement debt, and the hole it opened (2026-09-12T22:26Z)
+
+**Recorded 2026-09-13T06:05Z. The work landed at `e43a164` and was never written
+into a results file** — which is why it read as owed. **The commit is not the
+record; this is.**
+
+**One run, 21 repeats, 22:14:12Z–22:26:52Z**, shipped working tree, behind the
+quiet gate (60 s of silence on `reachy`, abort by PID if he speaks; it never
+aborted — his last turn was 20:22:04Z and the baseline id was unchanged at the
+end). Raw under `bench/33/gate/20260912T221411Z-n21/`.
+
+    A vocative       21/21   route2 21, model 14, provisional row 8
+    B claim          20/21   route2 20, model  5, provisional row 20
+    C negative       21/21   extraction ran on 0, enrolment written on 0
+    D already known  13/21   route2  0, model 13, extraction null 10
+
+**D is 13/21 and nothing is concluded from it.** It sits below `1cf0c86`'s 19/21
+and the earlier 2/5 was five attempts against a prompt that had since moved
+twice. **A count, not a verdict.**
+
+**Two things from the same run bear on reading D:** eleven of its 21 attempts
+never ran a *name* extraction at all — they ran an **assent** extraction, because
+the model had written a provisional on turn 1 and `5cf1d53` derives the stage
+from the provisional row. Only ten were plain `no-name`. So the gate file's own
+header claim that *"the extraction returned null on all 21"* was false and is
+corrected. **B's single miss** is the model calling `enrol_face({"name":
+"ryan"})` in **lowercase**; the person *was* enrolled provisionally, since
+`_confirm` matches case-insensitively, and the gate's metric is exact-case. The
+metric is left alone so the counts stay comparable.
+
+### Fixture A's assertion, rewritten rather than deleted
+
+It read:
+
+    # Route 2 proposes and NEVER confirms: a label is a kept name and only
+    # the model, on a later turn, may earn one.
+    assert not found["labels"], found["labels"]
+
+**True of route 2 as `8d817be` shipped it; false after fix 5 and `5cf1d53`.** It
+is now `assert_label_was_earned(...)`, which checks four things rather than
+forbidding one: every label is on `anon:<pid>`; every name is allowed; every
+label has an `enrol_face.confirmed` ledger row behind it; and **every
+confirmation had a proposal of that name on a DIFFERENT `run_id`.** Strictly
+more permissive than what it replaced, so **no count moved because of it** — and
+it bit for real: **A wrote a label on 13 of 21 attempts and held every time**,
+where the old assertion would have failed 13.
+
+**The stale assertion was in THREE fixtures, not one.** B and D carried it with
+the same false premise; **B survived the 20:30Z run only because a propose and a
+confirm happened to land in one run.**
+
+### B's `anon` miss, kept as a finding — and it was a hole
+
+**`anon` was refused by nothing.** Not `NAME_RE` (*"anon" is exactly as
+name-shaped as "Ryan"*), not `is_robot_name`, not the tool's own filter. **The
+only thing that stopped a permanent `label: "anon"` at 20:23:52Z was `_confirm`'s
+same-run rule**, because the model happened to make both calls on one turn.
+
+**What it would have cost:** `anon:<pid>` is the gallery's row, a non-empty label
+there **is** an enrolment, and `arrival:anon` fullmatches `presence.NAME_RE` —
+**so the robot would have greeted a person by the name of not knowing them.**
+
+Closed in task 34 at `b01908b` and `fccd96e`: a placeholder set refused always,
+the robot's own names and mishearings refused once and **accepted on insistence**
+by the same person in the same session on a **later run**, both paths, each word
+carrying the cost of listing it.
+
+### Not run, and why
+
+**The gate is ~210 Tier A calls** — 42 completions each for A, B and D, 21 for C,
+plus 63 side extractions, over 12.7 minutes. **My earlier figure of ~32 was
+wrong.** Budget a quiet window against 210.
+
+**C.3's person sequences still wait on Ryan's head-hold choice**, unchanged.
