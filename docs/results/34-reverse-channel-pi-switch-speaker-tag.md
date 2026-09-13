@@ -401,3 +401,73 @@ cache works *within* a commit and resets *at* one. Three runs, two ids.
 within-utterance reduction is safe, a voice that speaks twice in one utterance is
 one speaker and not two, and the only thing that does not survive is the commit
 boundary. Which is exactly where D.2 now puts the key.
+
+### Part D.1f/g — the gap hypothesis is refuted, and the real cause is a leading sliver
+
+2026-09-13T05:26–05:31Z. Read-only, no outage.
+
+#### The gap does not matter, and neither does how many speakers were established
+
+The planning session's hypothesis was that the speaker cache survives a short gap
+between commits and not a long one. **Tested as a grid rather than a line**,
+because gx10-1's observation and D.1d's differed in a second way — how many
+speakers existed when the second commit landed — and testing the gap alone would
+have left that untested:
+
+| gap | arm A: commit1 = A+B, commit2 = B alone | arm B: commit1 = A alone, commit2 = B alone |
+|---:|---|---|
+| 0 s | `[1,2]` then `[1]` → **reset** | `[1]` then `[1]` → **reset** |
+| 1 s | `[1,2]` then `[1]` → **reset** | `[1]` then `[1]` → **reset** |
+| 3 s | `[1,2]` then `[1]` → **reset** | `[1]` then `[1]` → **reset** |
+| 10 s | `[1,2]` then `[1]` → **reset** | `[1]` then `[1]` → **reset** |
+| 30 s | `[1,2]` then `[1]` → **reset** | `[1]` then `[1]` → **reset** |
+
+**Ten runs, every one a reset.** Arm A is the discriminating read: "B stays 2"
+cannot be produced by a reset, and it never happened. **The gap is not the
+variable and neither is the established-speaker count.**
+
+#### And the engine emits no final without a commit
+
+If the commit is what resets, perhaps the gateway does not commit between turns.
+Tested: voice A, then 3 s of silence frames, then voice B, then silence, **no
+`commit` at any point, `endpointing_ms: 800`**. Result: **zero finals.** The engine
+finalises only on commit — consistent with the unit running **no `--vad-model`**
+("No VAD", unit line 480+), which plausibly leaves `endpointing_ms` inert. So the
+gateway must be committing per turn, and the cache must be resetting per turn.
+
+#### The resolution: a leading sliver of the previous voice
+
+If every commit renumbers from 1, a lone turn can only be tagged `speaker_2` when
+**its own audio begins with another voice.** Tested by prepending slivers of 5105
+to all of 7021, one commit each:
+
+| leading sliver | result |
+|---|---|
+| 100 ms | one run, `[1]` — the sliver is below the threshold to be heard at all |
+| 300 ms | one run, `[1]` — same |
+| **1000 ms** | **speaker 1 × 3 words ("To the surprise"), speaker 2 × 26 words** |
+
+**gx10-1's rows read: "the other person's turn tagged `speaker_2` with 27 words
+against Ryan's 3 in the same utterance."** The bench reproduces **3 words against
+26** from a one-second leading fragment. That is the same shape to the word count.
+
+**So the 13 lone turns carrying `speaker_2` are turns whose committed audio
+includes roughly a second of the previous speaker, and the one carrying
+`speaker_3` carries two such fragments.** Nothing is wrong with the diarizer, and
+nothing about it survives a commit: **the fault is in what audio the gateway puts
+inside each commit.** That is gx10-1's turn windowing, and it is a third fault
+distinct from both the reduce rule and the per-commit renumbering.
+
+It also explains why the symptom looks like a conversation: a turn that begins
+with someone else's tail is *correctly* reported as containing two speakers, and a
+reduce rule that takes the majority would get the right answer while a rule that
+takes the first tag would get the wrong one — **which is the same `start`-versus-`end`
+class of error as D.1c's word boundary, one level up.**
+
+#### The model, now complete
+
+    within one commit   ids 1, 2, … by order of first speech; stable (A-B-A -> 1,2,1)
+    across commits      ALWAYS restart at 1 -- at every gap 0-30 s, regardless of
+                        how many speakers were established
+    no commit           no final at all; this engine has no VAD loaded
+    a lone turn tagged 2  means its audio began with ~1 s of another voice
