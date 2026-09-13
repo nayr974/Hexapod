@@ -101,10 +101,39 @@ produces (task 35 C.4, placed for this slice).
 
 Results 33 A.3.6, run 8: a live `reachy` turn arrived mid-run (three
 runs, `speaker_bound` at 21:40:24.827Z among them) and the measurement
-read as the effect under study; the quiet gate is checked at a run's
-start and not during it. The instrument marks a run contaminated in
-its own row when a live turn's rows fall inside its window, and the
-summary excludes it by rule rather than by hand.
+read as the effect under study. Corrected 2026-09-13 23:30Z from
+building it: there was no gate in the instrument at all; the 60 s
+quiet gate lived in a wrapper around `speak_trace.py` and did not run
+for the nine runs. Landed (d11a451): a run is contaminated when the
+interval of any turn it did not itself start intersects the run's
+window as closed intervals (rows inside the window would miss a turn
+admitted before the run and finished after it; the longest run in the
+store is 753.6 s); a turn is one run_id; everyone's turns count except
+the run's own; the instrument refuses to start when busy, from the
+same function; no automatic retry; the raw run files are not
+rewritten, the verdict lives in the summary. By rule: 1 contaminated,
+32 clean, 0 unjudged of 33; the kept eight give the A.3.6 figures.
+
+2. Provenance (added 23:30Z): each run carries a provenance key (the
+   brain and perception commits, the engine's model and revision, the
+   gist on or off, the instrument's version), and `cells.py` groups by
+   it and refuses to print one row across two software states without
+   saying so; the fifteen `remote-idle` runs (six from 2026-09-07
+   before the gist existed, nine from 2026-09-13) split into their two
+   cells by that key. Landed (67dda0d): the fifteen runs are two
+   states (six at first chunk 579 ms / RTF 1.268 on the TTS at
+   10.0.0.46, eight at 582 / 1.236 on 192.168.200.2, the ConnectX-7
+   path), and the combined figure appears nowhere; the commit is the
+   one each process was started on (the reflog at
+   ExecMainStartTimestamp), never HEAD at trace time; `tree_verified`
+   is false always and stated; `?` is a value that never merges.
+3. Added 2026-09-14 00:20Z: `speak_trace.py`'s `HEALTH_KEYS` has listed
+   `engines`, `tts`, `stt`, `tier_a` and `tier_b` since task 19 and
+   none has ever existed on `/health`; `trim_health` degrades quietly.
+   Decided 00:30Z: `/health` gains the engine block from Part K and
+   `speak_trace` keeps asking for it, since a measurement should record
+   the engine; the quiet trim becomes loud. The `tick_started` half (K.4)
+   waits for Part B's `tick.py`.
 
 ## Part F: the match threshold, measured
 
@@ -142,6 +171,112 @@ distribution supports.
    the DESIGN-SUMMARY.md entry from results 36; they are not this
    task's.
 
+## Part H: the linger applied to minting and waking (added 2026-09-13 23:05Z)
+
+Task 35 Part D's crops answered the face_id drift on their first
+night: three of the first four mints were Ryan with his hand over the
+side of his face, headphones on, in profile; `anon:968b92`'s five
+prototypes score 0.293 to 0.330 best-single against his canonical
+bank, against `ANON_THETA` 0.48, so the ledger minted a new pid as
+told, four times in an hour. Eight minutes after task 35 Part G
+landed, `unknown:968b92:dwell` fired at 21:21:43Z for a pid with
+`status: identifying, label: None`; G.2's labelled check correctly did
+not apply. With the transport live, the robot greets Ryan and then asks
+him who he is when he rests his chin on his hand for twenty seconds.
+There is no bar that separates a hand-occluded face from a phantom
+(Part F's table: at 0.48 eight of 68 phantom prototypes pass, the
+phantom maximum 0.566 against a re-mint median 0.460). The fix is a
+rule that exists and is not applied where it matters: rules 6, a lost
+identity lingers as uncertain for `IDENTITY_LINGER_S` 600 rather than
+becoming unknown.
+
+1. A track that was known and lost its match is `uncertain`, visible
+   in the row, not `identifying` or `unknown_stable`. The linger
+   measures absence, not unrecognisability: on a track that is
+   continuously detected the uncertain state holds for as long as the
+   track lives, and `IDENTITY_LINGER_S` 600 runs only from the moment
+   the track is lost (added 23:15Z; results 36 Part F: his own bank's
+   internal spread reaches 0.4215, below the 0.48 mint bar, so two
+   genuine views of the same man already score under it and no bar can
+   do this rule's work).
+2. The anonymous ledger does not mint a new pid, and banks nothing,
+   under a track in its linger; the track keeps its pid.
+3. `due_wakes` withholds for a pid whose track is in its linger,
+   beside G.2's labelled check.
+4. Tests, seen to fail both ways: the crops' own case (a known track
+   whose embeddings fall to 0.3 for a minute and recover: one pid
+   throughout, no wake, no new bank) and the control (a genuinely new
+   track still mints and wakes once); and the long occlusion: chin on
+   fist for twenty minutes on one continuous track, one pid
+   throughout, no wake, no bank; then the track lost, and a fresh face
+   eleven minutes later is a stranger, which is the inheritance
+   behaving as designed and the results say which case the 600 s
+   governs. Lands with B, C and D's perception restart. The transport stays live meanwhile on Ryan's
+   word (behaviour gaps wait; one wrong question), and he is told the
+   exact trigger.
+
+## Part I: every stage counter readable live (added 2026-09-13 23:55Z)
+
+Three times in two days a counter that would have shown a defect was
+invisible from the running unit: task 35 G's `wakes_withheld_labelled`
+(read only by `room.describe()` inside a replay), task 36 D's retired
+writes (published as its own row because `tick_summary` carries no
+stage counter of any kind; `StageRing.summary` returns only p50, p95,
+max, mean and n), and H's linger counts to come. One `"stage_counters"`
+sibling of `"stages"` on `tick.summary_row`, fed from each stage's
+`describe()["counters"]`, so every stage's counters ride the
+`tick_summary` row once a minute; the console's camera health line
+shows them. Test: the row carries every stage's counters and a stage
+that withholds a wake is visible on the next row. Lands with B, C, D
+and H's perception restart.
+
+## Part J: a reader's key is a writer's key, enforced (added 2026-09-14 00:20Z)
+
+Five times in one week a reader named a key the writer does not write
+and passed silently for days: `pcm_sec` against `pcm_seconds` (task
+34), `present_duration_s` against `present_s` (task 35 B.4), the
+replay's detector (task 35 W.6), the stage counters (task 36 I), and
+`HEALTH_KEYS` (task 36 E.3). CLAUDE.md's rule is right and nothing
+enforces it. Every row surface a reader depends on (ledger event rows
+by event, `tick_summary`, `room_now`, `/health`, the speech outcome
+rows) has its keys declared once in a keys module that the writer and
+every reader import; a lint in `make test` forbids string literals for
+those keys in reader code; a round-trip test has the writers produce a
+fixture of every row kind and asserts that every key any reader names
+is present in the row that kind produces. Scope (2026-09-14 00:30Z):
+J owns exactly "every key a reader names is one a writer writes", and
+three of the five cases are its regression tests (`pcm_seconds`,
+`present_s`, `HEALTH_KEYS`), each seen to fail against the pre-fix
+shape; the other two (a correctly keyed report of zeros from a missing
+detector; counters published into a `describe()` only the replay read)
+are closed by the overlay rule and Part I and are named here so a later
+instance of them is not read as J's regression. J lands last in the
+slice, after the perception restart and Part A's two stops, on a quiet
+tree with nothing else in flight, with its own announced restart if the
+moved literals need one.
+
+## Part K: the engine is the record, not the manifest (added 2026-09-14 00:20Z)
+
+E.2 found `deploy/models.lock` pins `unsloth--Qwen3.8-27B-NVFP4@57926bac`
+while `GET /v1/models` answers `qwen3.8-flash-next` rooted at
+`models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225…`; task
+01's pin outlived task 28's launch line (results 28 Part F, the
+source). Every results line that cites "the model" from the manifest
+cites the wrong thing.
+
+1. The brain writes a `brain_started` ledger row at unit start carrying
+   `/v1/models`' answer (id, root, snapshot) beside its own commit and
+   the process's start instant; a check at start writes a warning row
+   when the lock and the engine disagree.
+2. `deploy/models.lock` corrected to what is served, with the history of
+   the divergence in its comment.
+3. The results that cited the manifest get one correction line each,
+   counted in results 36.
+4. `tick_started` carries every `PERCEPTION_` switch with its effective
+   value and its source (env file, process environment, default), since
+   `PERCEPTION_GIST` is on by default and set nowhere, and an env file
+   is what someone intended at a past moment, not what is true.
+
 ## Out of scope
 
 The Pi-side list (Phase 5; fourteen items in the handoff), head pose
@@ -152,8 +287,9 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
-the perception unit once for Parts B, C and D together, the brain once
-for Parts A and B together (Part A's stop is itself the test). Archive
+the perception unit once for Parts B, C, D, H and I together, the brain once
+for Parts A, B and K together (Part A's stop is itself the test), and
+once more for J if it needs it. Archive
 before any write to the object or person tables. A count carries its
 query; a check is seen to fail; a tool under an overlay names the
 overlay; a rule that cannot be exercised is listed as untested.

@@ -103,7 +103,12 @@ other worker's box; a brief names the box it is for.
   proposed fix would have published a half-written voice gateway that
   imported cleanly that second and had been broken the minute before.
   Running the unit from a built artefact rather than the tree is its own
-  brief item.
+  brief item. The unit file is part of the publish: a restart step line
+  names `make units-install` (or its no-op) before the stop, and the
+  results record the unit's settings as `systemctl --user show` reads
+  them after the install, never from the file (task 36 A.6, 2026-09-13:
+  the repo's `TimeoutStopSec=10` sat beside an installed unit still at
+  30 s, so a stop would have measured the old one).
 - A rule that cannot be exercised yet is recorded as untested, not as
   implemented. Two tonight-correct-looking pieces of code were found
   wrong on the first night they could run: the arrival wake (written
@@ -132,6 +137,17 @@ other worker's box; a brief names the box it is for.
   the error sat in the logs. The replay now exits 2 with no report when
   the detector ran on none of the fresh frames, and names the overlay
   command. A report is read against its own log before it is believed.
+- A repair is dry-run against the live table and its plan is read
+  before it is believed, because a fixture cannot contain the state
+  that makes a repair wrong. Task 35's one-bank repair, green on its
+  fixture, would have deleted six prototypes under a row the rekey
+  path had renamed without a fresh resolution; task 36's object
+  consolidation, seeded by the route's own order, proposed 48 merges
+  that retired a live row into an older one (a bottle seen fifteen
+  seconds earlier into one from ninety minutes before). Both were
+  caught by the dry run's printed plan, neither by a test. The archive
+  copy precedes the write; an invariant that refuses the plan is part
+  of the repair, not of the review.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

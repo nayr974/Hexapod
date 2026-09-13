@@ -6,6 +6,219 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 00:40Z: task 36 Part C landed (b59b904); the dry run saved a repair for the second time
+
+The object consolidation seeded by the route's own (confidence,
+last_seen) order proposed 48 merges that retired a row into an older
+one, because confidence is frozen at whatever a dead process last
+wrote: obj:bottle:14, seen fifteen seconds before and on the roster,
+into obj:bottle:1019 from ninety minutes earlier, which would have made
+a visible bottle vanish until the next restart. Seed order is now
+(last_seen, confidence) and an invariant refuses any plan that retires
+a row into an older one, seen to fire read-only against the live table
+(exit 1, the 48 printed). CLAUDE.md gained the rule: a repair is
+dry-run against the live table and its plan is read before it is
+believed. The tolerance is two measured quantities: 1.236 degrees is
+six detector steps of atan(3/834.515) = 0.206 degrees (the detector
+sees a 640-wide letterbox of the 1920 frame), six being
+ceil(1.179/0.206) where 1.179 is the largest static-box wobble
+measured on both recordings with pan removed as common mode (n 90,
+median 0.049); the size ratio 1.774 is the widest one box breathed,
+carried above its 3 sigma of 1.419. Route: shelf 28 ambiguous to 4
+unambiguous (3 after consolidation), bottle 18 answering a row 5,467 s
+old to 1, armchair 17 to 2. The seam, stated for the close-out: "one
+shelf is one shelf" is unreachable without head pose (pan between two
+detector frames runs to 18.28 degrees), so several located instances
+of one class at several bearings is honest; re-found not re-minted,
+and history no longer answers. Decisions: the minimal change in
+context/blocks.py stands; task 34's durable-row answer stays, with a
+located field saying which layer answered, and found false on an
+eleven-hour-old bearing is Phase 5's (look_at resolved by the brain).
+Recorded: one test passes at 1e-9 because the IoU clause carries it,
+the boundary test binds the tolerance; the agent stashed one file to
+prove a pre-existing lint and popped it at once, checked harmless, the
+rule stands. The live consolidation runs immediately before the
+perception restart, archive first. C, D, I in; B, H, K out; thirteen
+commits held.
+
+## 2026-09-14 00:30Z: K launched; J last and scoped; /health gains the engine block
+
+K is out with three cautions added by gx10-1: the brain_started row
+says what it cannot claim (a runtime HEAD is not the process's commit;
+a dirty tree publishes files no commit describes); an engine that does
+not answer produces a row saying so, never an absent row or a guess;
+the lock's correction carries when and why it was wrong inside the
+lock file. gx10-1 makes the K.4 results edits itself, not the agent.
+J is different in kind (every row surface, both packages, every
+reader, a lint, a fixture) and lands last on a quiet tree with its own
+announced restart if needed; scoped to "a reader's key is a writer's
+key" (three of the five cases), the other two named as closed by the
+overlay rule and Part I. E.3: /health gains the engine block from K,
+speak_trace keeps asking, the quiet trim becomes loud; its tick_started
+half waits for B's tick.py. Running: B, C, H, K. Twelve commits held.
+
+## 2026-09-14 00:20Z: E.2 landed (67dda0d); three findings become Parts J and K and E.3
+
+E.2: the fifteen remote-idle runs are two states (six on the TTS at
+10.0.0.46, eight on 192.168.200.2 over the ConnectX-7 path; first
+chunk 579 against 582 ms, RTF 1.268 against 1.236) and cells.py now
+refuses to print one row across them; the commit recorded is the one
+each process started on (reflog at ExecMainStartTimestamp), never HEAD
+at trace time (five commits ahead of what the brain served while this
+was written); tree_verified is false always and stated; ? is a value
+that never merges; thirteen mutants applied in the tree after
+scratchpad copies made the box-dependent tests skip silently. Three
+findings: (1) PERCEPTION_GIST is on by default and set nowhere, so the
+env file gives the wrong answer silently; the key reads the process's
+environment. (2) deploy/models.lock pins unsloth Qwen3.8-27B-NVFP4 at
+57926bac while /v1/models serves RadixArk Qwen3.8-Flash-Next-NVFP4
+7b719225; the manifest is not authoritative, the engine is; results
+citing the manifest cite the wrong thing. (3) speak_trace's
+HEALTH_KEYS has named five /health keys since task 19 that never
+existed, trimmed quietly: the fifth reader-writer key mismatch this
+week. Placed: Part J, the reader-writer key check enforced in make
+test (keys declared once per surface, a lint on literals, a round-trip
+fixture of every row kind, the five cases as regression tests); Part
+K, the engine is the record (a brain_started row with /v1/models'
+answer, models.lock corrected with its history, a warning row on
+disagreement, results corrected by one line each, tick_started carrying
+every PERCEPTION_ switch with value and source); E.3, HEALTH_KEYS
+matched to /health. The brain restart now carries A, B, J and K.
+Twelve commits held; C and H out; B running.
+
+## 2026-09-14 00:10Z: task 36 Part I built (7df0a6c); Part B started; ten commits held
+
+tick_summary carries stage_counters beside stages: a bounded walk of
+each stage's describe() collecting every dict called counters, keyed
+by its path (room, persons.tracker, objects), scalars only; a
+hard-coded list of names fails four tests including the one that a
+counter invented tomorrow needs no change here. The contract for a
+stage is one sentence: put your counters in a dict called counters;
+AnonLedger's expirations and wakes_withheld_labelled sit at the top
+level today and the H agent moves them, grepping for readers of the
+old path first. Decision at 00:10Z: a nested dict under counters is
+dropped but never silently, a dropped entry with the path rides the
+row and each path is logged once per process. W.8's SQL corrected in
+results 35 (c89ca67). Part B (the gist yields to speech, one ledger
+row per call) started against gist.py and tick.py with the console
+half deferred to C's agent. C and E.2 out, H running. The set B, C,
+D, H, I goes on one perception restart; then A's two brain stops with
+perception connected, make units-install first, TimeoutStopUSec read
+from systemctl show.
+
+## 2026-09-13 23:55Z: task 36 Part D built (36a138c, 0b42dde, c764869, local); H launched; Part I
+
+D's two holes were not where the brief put them: merge_into already
+moved wake_fired and dwell in memory (why G.4 healed on the 21:13
+restart); the loader never applied the merged map to the state list,
+and consolidate never recorded a retirement, so an anonymous-to-
+anonymous merge was lost on every restart since consolidate existed
+and came back with wake_fired False, the case G.2's labelled gate
+cannot reach (a second unknown dwell wake for a person already
+greeted). A hazard the redirect itself creates: a person.leave on a
+retired key writes ABSENT_CONFIDENCE 0.0, and redirected blindly closes
+the survivor's row while the survivor is in frame; guarded, counted,
+mutation-tested. The defect was accumulating live at about one write
+every two minutes (8, 27, 30 across three readings) to a row retired
+since 20:51Z. The restart's expectation is written honestly:
+persons_without_state 0, wake_fired 1, state_carried_from_merged 0,
+the fix invisible because the defect is currently absent; D.2's live
+proof waits for the next merge. Two corrections: wake_fired_at did not
+follow wake_fired across a consolidate merge; W.8's quoted SQL uses a
+column the ledger does not have (json_extract is the working form).
+persons.py entered D's scope (27 lines) and was said out loud. Part I
+added: tick_summary carries no stage counter at all, so every stage's
+describe counters ride a stage_counters sibling of stages on the row,
+the console shows them; lands with the same perception restart. Eight
+commits held on gx10-1; C and E.2 out; H started when people.py freed.
+
+## 2026-09-13 23:45Z: task 36 Part A built (4831589, 3fd3c53, local): perception's socket held the brain open
+
+The brain could not stop because perception was working: StoreServer.
+stop() awaits wait_closed(), asyncio's Server.close() wakes waiters
+only when the active connection count is zero, and _serve sits in
+readline() for the life of a client, which perception's store client
+is and never closes. The journal ends at "scheduler stopped"
+(21:34:19.298Z) and "brain stopped" never came, which dates the hang
+to the step after the scheduler. Reproduced twice in a sandbox
+(STILL BLOCKED after 5 s to returned in 0.000 s; a throwaway brain on
+port 18999 STILL ALIVE after 61 s of SIGTERM to rc 143 in 0.2 s).
+The brief's four supposed holders cleared with evidence: body and
+voice sockets gone 102 ms into the stop (uvicorn sends close 1012 and
+does not wait); no non-daemon thread outside console/; our own
+scheduler stopped in 99 ms; Store.close() is a synchronous conn.close()
+and the holder is the socket server; the third killed process is
+multiprocessing's resource_tracker, SIG_IGN by design. The fix closes
+every client connection from the brain's side at shutdown. The bound:
+5 s inside the brain (2 s drain, 3 s teardown) against a measured
+clean stop of 0.306 s; TimeoutStopSec 10, a different quantity (what
+the brain does not control), so a stop that uses its budget does not
+race the killer and a stop reaching 10 s ends failed as the alarm;
+KillMode control-group stated, load-bearing because the main process
+is the uv wrapper. A latent bug on the way: app.py awaited
+_realign_task while None, a TypeError swallowed by suppress(); fixed.
+13 of 13 assertions seen to fail; 221 passed. A.6 untested: systemctl
+show reads TimeoutStopUSec 30s, the installed unit is not the repo's,
+so the live check needs make units-install first (a no-op for the
+other five, verified byte-identical) and then two stops with
+perception connected, after C, D and H; if the body line is absent the
+close-frame half reads untested. CLAUDE.md's restart rule gained: the
+unit file is part of the publish, units-install named before the
+stop, settings read from systemctl show. The cross-unit behaviour (a
+client's write retries once, a read raises and the client reopens)
+becomes a store.md contract line.
+
+## 2026-09-13 23:30Z: task 36 Part E landed (d11a451, push held); the instrument had no gate at all
+
+The 60 s quiet gate lived in a wrapper around speak_trace.py, not in
+the instrument, so it ran for none of the nine runs; results 33 A.3.6
+and the brief said "checked at the start and not during", both
+corrected. The rule landed: a run is contaminated when the interval of
+any turn it did not itself start intersects the run's window as
+closed intervals (rows inside the window would miss a turn admitted
+before and finished after; the store's longest run is 753.6 s, an
+aborted reachy turn); a turn is one run_id; everyone's turns but the
+run's own; refuse-at-start from the same function; no automatic
+retry; raw run files untouched (no --in-place). Seen to fail six ways,
+the pair that matters being an empty live-turn list (19 fail) and the
+intersection removed (12 fail). By rule 1 contaminated, 32 clean, 0
+unjudged of 33; the kept eight give remote-idle first chunk p50 582
+ms, RTF 1.236. Two corrections to A.3.6 in place (the series end was
+the harness's; the contaminating interval is 1.118 s). Hazard: runs/
+remote-idle mixes six 09-07 runs and nine 09-13 runs in one cell; Part
+E.2 added, a provenance key per run. The agent bent the pgrep-empty
+rule for two intermediate batches and said so; the recorded run
+honoured it; recorded, not chased. A, C, D still out; H waits on their
+files.
+
+## 2026-09-13 23:05Z: the crops explain the drift; the linger is the fix; the transport stays live
+
+Task 35 Part D's first four mint crops: three are Ryan with his hand
+over the side of his face, in profile, headphones on. The face_id drift
+in results 33, 34 and 35 was never a clustering bug: a hand-occluded
+face embeds at 0.29 to 0.33 against his bank (ANON_THETA 0.48), so the
+ledger mints a new pid each time, four in the hour after the crops
+went live. Eight minutes after G landed, unknown:968b92:dwell fired
+for a pid with status identifying and no label, so G.2's labelled
+check did not apply; silent then because the cursor was parked, live
+now. Decision: the transport stays live (Ryan's word on behaviour gaps;
+the failure is one wrong question; he is told the trigger is his chin
+on his hand for twenty seconds). The fix is task 36 Part H: rules 6's
+identity linger applied to minting and waking, so a track that was
+known and lost its match is uncertain for 600 s, keeps its pid, banks
+nothing and gets no dwell wake; a genuinely new track still mints and
+wakes once. Not a bar: Part F's table (bench/36/gx10-1/
+cosine_distribution.py) shows no threshold separates his re-mints
+(median 0.460) from the deleted phantoms (max 0.566), and three
+thresholds live on two quantities (gallery.MATCH_THRESHOLD 0.4 on the
+top-3 mean; ANON_THETA 0.48 and the absorb bar 0.6 on the best single
+cosine). Correction from gx10-1 on its own work: anon:f1d0c1's bank is
+not Ryan's face (0.07 to 0.17 against his bank); the widened
+"resolved" rule kept it because a person.leave row carried the
+entity's current pid, which says nothing about whose face a bank
+holds; only the vectors do; no harm (nothing absorbed), the words go
+in results 36. Task 36 A, C, D and E are with agents.
+
 ## 2026-09-13 22:50Z: task 35 done; the gist pushes speech below real time; task 36 is the close-out slice
 
 Task 33 A.3 is six of six (777b762): nine runs on bench19-speak
