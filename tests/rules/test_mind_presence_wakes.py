@@ -102,19 +102,65 @@ async def test_person_enter_with_a_dwell_wake_becomes_a_presence_turn(store):
     assert read_state(store, presence.CURSOR_STATE)["last_id"] == row
 
 
-async def test_person_identity_resolved_with_an_arrival_wake_becomes_a_presence_turn(store):
+async def test_an_arrival_wake_row_becomes_a_presence_turn(store):
+    """The greeting comes off the WAKE ROW, which is the only thing that wakes.
+
+    This test read `{"event": "person.identity_resolved", "kind": "arrival:Ryan"}`
+    until task 35 Part F (the planning session, 2026-09-13 ~21:00Z) made the
+    wake row the sole trigger. The row below is the shape perception actually
+    writes -- id 46130 in this box's store, the first `arrival:<name>` ever
+    written: `{"event": "wake", "delivered": false, "kind": "arrival:Ryan",
+    "identity": "Ryan", "key": "id:Ryan", "away_s": null}`.
+    """
     engine = StubEngine()
     loop = make_loop(store, engine=engine)
     await prime(store, loop)
-    perception_row(store, {"event": "person.identity_resolved", "kind": "arrival:Ryan",
-                           "identity": "Ryan", "key": "ryan", "away_s": 900.0})
+    perception_row(store, {"event": "wake", "delivered": False, "kind": "arrival:Ryan",
+                           "identity": "Ryan", "key": "id:Ryan", "away_s": 900.0})
 
     result = await loop.tick_presence()
 
     assert len(engine.turns) == 1
     assert engine.turns[0].text.startswith("[camera-presence] Ryan just arrived.")
     assert "15 minutes" in engine.turns[0].text
-    assert result["woke"]["event"] == "person.identity_resolved"
+    assert "Greet Ryan" in (engine.turns[0].system_context or "")
+    assert result["woke"]["wake"] == "arrival:Ryan"
+
+
+async def test_a_raw_identity_resolution_is_a_record_and_never_a_trigger(store):
+    """TASK 35 PART F, THE SUBJECT CHANGE, AND ITS REASON.
+
+    Perception owns every rule about when presence is worth speaking about --
+    the 600 s linger, the 300 s re-greet, one dwell wake per person, Part G's
+    two fixes. `person.enter` and `person.identity_resolved` are records of what
+    was seen, and Part C's rekey re-asks the enter questions on every key change
+    (three pids resolved to Ryan in four hours on 2026-09-13). Waking on them
+    would be "greet on every re-mint" one `kind` field away, so the consumer
+    cannot: a row that is not a wake row cannot reach the model even carrying a
+    perfectly good kind. **This same row spoke before Part F.**
+
+    No such row exists in this box's store -- `SELECT COUNT(*) FROM ledger WHERE
+    source='perception' AND json_extract(json,'$.event') IN ('person.enter',
+    'person.identity_resolved','person.leave','scene.lighting_change') AND
+    json_extract(json,'$.kind') IS NOT NULL` -> 0 -- and this is what happens if
+    one ever does.
+    """
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    row = perception_row(store, {"event": "person.identity_resolved",
+                                 "kind": "arrival:Ryan", "identity": "Ryan",
+                                 "key": "id:Ryan", "away_s": 900.0})
+
+    result = await loop.tick_presence()
+
+    assert engine.turns == []
+    assert result["consumed"] == 1
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == row
+    record = store.query("ledger", where={"source": "perception"}, order="id desc", limit=1)[0]
+    assert record["json"]["event"] == "wake_delivered"
+    assert record["json"]["spoke"] is False
+    assert presence.WAKES == frozenset({presence.WAKE_EVENT})
 
 
 async def test_person_leave_is_consumed_and_never_spoken(store):
@@ -339,3 +385,206 @@ async def test_the_job_is_registered_and_quiet():
     spec = next(s for s in JOB_SPECS if s.name == PRESENCE_JOB)
     assert spec.every_s == 10 and spec.quiet is True
     assert MindLoop(store=None, gateway=None).handlers()[PRESENCE_JOB].__name__ == "tick_presence"
+
+
+# ======================================================================
+# 4. task 35 Part F: the wedge, the cursor, and the job's own report
+# ======================================================================
+#
+# The live fault, 2026-09-12T19:20:22Z to 2026-09-13, on `gx10-1`:
+#
+#   sqlite3 ~/.local/share/hexapod/hexapod.db "SELECT key, updated_at, json
+#   FROM state WHERE key='mind.presence_wakes'"
+#   -> mind.presence_wakes|2026-09-12T19:20:22.934Z|{"ts": 1789240822.9254217,
+#      "at": "2026-09-12T19:20:22.925Z", "last_id": 34130, "enabled": true,
+#      "consumed": 184}
+#
+#   sqlite3 ... "SELECT id, ts, json_extract(json,'$.event') FROM ledger WHERE
+#   source='perception' AND id > 34130 ORDER BY id LIMIT 50"
+#   -> 1 wake_delivered, 48 tick_summary, 1 object.enter -- fifty rows, none of
+#      them this consumer's, read again every ten seconds for 25 hours.
+
+
+def unowned_rows(store, count: int, *, event: str = "tick_summary") -> int:
+    """`count` perception rows this consumer does not own. Returns the last id.
+
+    `tick_summary` is what the quiet stretch of 2026-09-12 was made of: the
+    perception tick's own minute row, `source = "perception"` like every other
+    row the query returns, and no business of the wake consumer's.
+    """
+    last = 0
+    for n in range(count):
+        last = perception_row(store, {"event": event, "ticks": 480, "n": n})
+    return last
+
+
+async def test_fifty_unowned_rows_do_not_wedge_the_consumer(store):
+    """THE WEDGE, AS IT HAPPENED. Seen to fail first: before Part F.1 this
+    asserted `last_id == 34130`-shaped staleness for ever -- the cursor did not
+    move, and the next tick read the same fifty rows."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    start = read_state(store, presence.CURSOR_STATE)["last_id"]
+    last = unowned_rows(store, presence.BATCH)
+
+    result = await loop.tick_presence()
+
+    # The cursor first, because the cursor IS the fault: at `d4455ed` this read
+    # `assert <start> == <last>` and the consumer read the same fifty rows on
+    # the next spin, and the next, for 25 hours.
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == last > start
+    assert engine.turns == []
+    assert result["scanned"] == presence.BATCH
+    assert result["consumed"] == 0
+    assert result["advanced_to"] == last
+
+
+async def test_a_batch_of_zero_rows_does_not_move_the_cursor(store):
+    """`Batch.high_id` is 0 when nothing was scanned, and 0 is the beginning of
+    the ledger: a cursor saved there would replay every perception row ever
+    written. Nothing scanned, nothing decided, nothing saved."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    row = perception_row(store, {"event": "wake", "kind": "unknown:aaa111:dwell"})
+    await prime(store, loop)
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == row
+    before = dict(read_state(store, presence.CURSOR_STATE))
+
+    result = await loop.tick_presence()
+
+    after = read_state(store, presence.CURSOR_STATE)
+    assert after["last_id"] == before["last_id"] == row
+    assert after["at"] == before["at"]  # the row was not rewritten at all
+    assert result["scanned"] == 0 and result["consumed"] == 0
+
+
+async def test_the_first_owned_row_after_a_quiet_stretch_is_consumed(store):
+    """The whole fault and its fix in one test: fifty unowned rows, then the
+    wake. Tick one gets past the quiet stretch; tick two speaks."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    quiet_end = unowned_rows(store, presence.BATCH)
+    wake_row = perception_row(store, {"event": "wake", "kind": "unknown:15b0c1:dwell",
+                                      "pid": "15b0c1", "dwell_s": 20.1})
+
+    first = await loop.tick_presence()
+    assert engine.turns == []
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == quiet_end
+    assert first["consumed"] == 0
+
+    second = await loop.tick_presence()
+
+    assert len(engine.turns) == 1
+    assert "[LOOK:15b0c1]" in engine.turns[0].text
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == wake_row
+    assert second["consumed"] == 1
+
+
+async def test_the_unowned_tail_of_a_consumed_batch_is_passed_too(store):
+    """A wake followed by a quiet stretch inside one batch. If the cursor stopped
+    at the last OWNED row, the next tick would re-read the tail -- and a tail of
+    `BATCH` unowned rows is the wedge again in miniature."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    perception_row(store, {"event": "person.leave", "key": "anon:15b0c1"})
+    tail = unowned_rows(store, 5)
+
+    result = await loop.tick_presence()
+
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == tail
+    assert result["consumed"] == 1
+
+
+@pytest.mark.parametrize(
+    "kind, payload, expected",
+    [
+        ("arrival:Ryan", {"identity": "Ryan", "away_s": 900.0},
+         "[camera-presence] Ryan just arrived."),
+        ("unknown:15b0c1:dwell", {"pid": "15b0c1", "dwell_s": 20.1}, "[LOOK:15b0c1]"),
+    ],
+)
+async def test_each_vocabulary_kind_produces_its_turn(store, kind, payload, expected):
+    """Section 7's vocabulary, end to end off a wake row: the two kinds
+    perception writes are the two the consumer speaks."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    perception_row(store, {"event": "wake", "delivered": False, "kind": kind, **payload})
+
+    result = await loop.tick_presence()
+
+    assert len(engine.turns) == 1
+    assert expected in engine.turns[0].text
+    assert engine.turns[0].trigger == "presence"
+    assert engine.turns[0].priority == PRIORITY["presence"] == 30
+    assert result["woke"]["wake"] == kind
+    assert result["consumed"] == 1
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["person.enter", "object.enter", "arrival:", "unknown:15b0c1", "departure:Ryan",
+     "unknown:a b c:dwell"],
+)
+async def test_a_kind_outside_the_vocabulary_is_consumed_and_never_spoken(store, kind):
+    """An unknown wake kind is recorded and never spoken (the module docstring).
+    It is still CONSUMED: a row nothing will ever speak must not hold the cursor."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    row = perception_row(store, {"event": "wake", "delivered": False, "kind": kind})
+
+    result = await loop.tick_presence()
+
+    assert engine.turns == []
+    assert result["consumed"] == 1
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == row
+    record = store.query("ledger", where={"source": "perception"}, order="id desc", limit=1)[0]
+    assert record["json"]["event"] == "wake_delivered"
+    assert record["json"]["spoke"] is False
+    assert record["json"]["why"] == "unknown wake kind"
+
+
+async def test_the_job_reports_what_it_scanned_and_what_it_consumed(store):
+    """PART F.5. `mind_presence` is a quiet job and the scheduler throws the
+    handler's return value away, so for 25 hours "success" was the entire
+    report. Scanned and consumed are counted apart, returned by the tick and
+    published on `/health`; scanned climbing while seen stands still is the
+    wedge, visible without a query."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine)
+    await prime(store, loop)
+    unowned_rows(store, 7)
+    perception_row(store, {"event": "wake", "kind": "unknown:15b0c1:dwell",
+                           "pid": "15b0c1", "dwell_s": 20.1})
+
+    result = await loop.tick_presence()
+
+    assert result["scanned"] == 8
+    assert result["consumed"] == 1
+    assert loop.counters.presence_scanned == 8
+    assert loop.counters.presence_seen == 1
+    health = loop.health()["presence_wakes"]
+    assert health["scanned"] == 8 and health["seen"] == 1 and health["woke"] == 1
+    # and the same two numbers survive on the cursor row itself
+    cursor = read_state(store, presence.CURSOR_STATE)
+    assert cursor["scanned"] == 8 and cursor["consumed"] == 1
+
+
+async def test_a_disabled_consumer_reports_and_still_does_not_move(store):
+    """Disabled is read-and-report, wedge or no wedge: the rows are meant to
+    still be there when the orchestrator arms delivery."""
+    engine = StubEngine()
+    loop = make_loop(store, engine=engine, enabled=False)
+    await prime(store, loop)
+    before = read_state(store, presence.CURSOR_STATE)["last_id"]
+    unowned_rows(store, presence.BATCH)
+
+    result = await loop.tick_presence()
+
+    assert result["skipped"] == "disabled"
+    assert result["scanned"] == presence.BATCH and result["consumed"] == 0
+    assert read_state(store, presence.CURSOR_STATE)["last_id"] == before

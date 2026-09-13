@@ -25,25 +25,44 @@ stranger because perception pretended to be the stranger is a worse fault than a
 wake that never fires. A wake is the robot noticing something, so it is a turn
 of its own trigger at its own priority, below every human utterance.
 
-**The four event types** (`docs/rules/perception.md` section 7, "The four event
-types in ROOM.md"): `person.enter`, `person.leave`, `person.identity_resolved`,
-`scene.lighting_change`. Every perception row of one of those types is consumed
-here, and `WAKES` is the table of which of them may reach the model:
+**THE WAKE ROW IS THE TRIGGER, AND IT IS THE ONLY TRIGGER.** Task 35 Part F,
+2026-09-13: `WAKES` used to name two of ROOM.md's four event types --
+`person.enter` and `person.identity_resolved` -- so any room-event row that
+happened to carry a `kind` could speak. It names the wake row now
+(`event == "wake"`, written by `perception/room.py`'s `LedgerWakeSink`),
+carrying one of `docs/rules/perception.md` section 7's two kinds:
 
-  * `person.enter` -- wakes only when the row carries a section 7 wake kind.
-    An entry is not a greeting; the room model decides whether it earned one
-    (`arrival:` after 300 s away, `unknown:<pid>:dwell` after 20 s of dwell).
-  * `person.identity_resolved` -- the same rule one moment later: a face that
-    resolved to a known name is the `arrival:<name>` case.
-  * `person.leave` -- **never** wakes. Rules 7, `ENRICHMENT_ROUTES`: "a
-    stranger's exit fires nobody's trigger". A robot that says goodbye to the
-    door is the fault, not the feature.
-  * `scene.lighting_change` -- **never** wakes. The room model's own hysteresis
-    already throttles it to one per 45 s; it is context for the next turn, not
-    a reason for one.
+  * `arrival:<name>` -- perception's own re-greet rule already decided it:
+    `REGREET_AFTER_SECONDS` 300 measured against the identity's last sighting
+    **before this tick** (`perception/people.py:_maybe_arrival_wake`, Part A).
+  * `unknown:<pid>:dwell` -- `ANON_WAKE_DWELL_S` 20 s of dwell, once per pid
+    (`perception/persons.py`, `due_wakes` then `mark_wake_fired`).
+
+**Why the raw enters and resolutions are records and not triggers.** Every rule
+about when a person's presence is worth speaking about already lives in
+perception: the 600 s identity linger, the 300 s re-greet, one dwell wake per
+person, and Part G's two fixes on top of them. A consumer that also woke on
+`person.enter` / `person.identity_resolved` would be a second, dumber arbiter
+sitting downstream of all of that -- and Part C's rekey re-asks the enter
+questions on every key change (three pids resolved to Ryan in four hours on
+2026-09-13), so "greet on every re-mint" would be one `kind` field away at all
+times. With the wake row as the sole trigger that is impossible **by
+construction** rather than by a second suppression on the brain's side:
+perception decides *when* the robot speaks about presence, the brain decides
+*what it says*.
+
+The four ROOM.md event types (`person.enter`, `person.leave`,
+`person.identity_resolved`, `scene.lighting_change`) are still consumed and
+still recorded here -- they are what the robot saw -- and never spoken.
+`person.leave` never woke anyway (rules 7, `ENRICHMENT_ROUTES`: "a stranger's
+exit fires nobody's trigger"; a robot that says goodbye to the door is the
+fault, not the feature), and neither did `scene.lighting_change` (the room
+model's hysteresis already throttles it to one per 45 s; it is context for the
+next turn, not a reason for one).
 
 A consumed row that does not wake is still marked delivered, so the cursor never
-stalls behind rows nothing will ever speak.
+stalls behind rows nothing will ever speak. **Nor does it stall behind rows this
+consumer does not own at all**: see `Batch` and `read_undelivered`, Part F.1.
 
 **The vocabulary is section 7's, and the words are the brain's.** `arrival:<name>`
 and `unknown:<pid>:dwell`, each rendered here into the text the model reads and
@@ -85,9 +104,13 @@ EVENT_TYPES = (
     "scene.lighting_change",
 )
 
-#: Which event types may carry a wake to the model at all. The other two are
-#: consumed, recorded and never spoken -- see the table in the module docstring.
-WAKES = frozenset({"person.enter", "person.identity_resolved"})
+#: Which `ledger` rows may carry a wake to the model at all: **the wake rows**,
+#: and nothing else. Task 35 Part F, 2026-09-13 -- it held
+#: `{"person.enter", "person.identity_resolved"}` until the planning session
+#: moved the decision wholly into perception. See "THE WAKE ROW IS THE TRIGGER"
+#: in the module docstring for the reasoning; `vocabulary()` is the table of
+#: which kinds such a row may carry.
+WAKES = frozenset({WAKE_EVENT})
 
 #: `brain/turn/states.py`, `PRIORITY["presence"] = 30`. Named here so the turn
 #: this module builds and the priority the admission rules declare cannot drift;
@@ -285,11 +308,20 @@ class Wake:
 def parse(row: Mapping[str, Any], *, row_id: int, ts: float) -> Wake | None:
     """One `ledger` row as a `Wake`, or None if this consumer does not own it.
 
-    Two shapes are accepted, because perception writes one today and may fold
-    them together later: the wake row (`event == "wake"`, the vocabulary in
+    Two shapes are accepted, because both are rows this consumer owns and must
+    move its cursor past: the wake row (`event == "wake"`, the vocabulary in
     `kind`, `perception/room.py:370`) and a room-event row of one of the four
-    types (`perception/room.py:788`), which carries a wake when it carries a
-    `kind`. A wake row already marked `delivered` is not ours.
+    ROOM.md types (`perception/room.py:788`).
+
+    **Only the wake row can speak** (Part F, the module docstring). A room-event
+    row is parsed, recorded and consumed; if one ever arrived carrying a `kind`
+    it would be logged and still not spoken. Today none does: `SELECT COUNT(*)
+    FROM ledger WHERE source='perception' AND json_extract(json,'$.event') IN
+    ('person.enter','person.identity_resolved','person.leave',
+    'scene.lighting_change') AND json_extract(json,'$.kind') IS NOT NULL` -> 0
+    over the whole store on 2026-09-13.
+
+    A wake row already marked `delivered` is not ours.
     """
     event = str(row.get("event") or "")
     if event == WAKE_EVENT:
@@ -305,7 +337,14 @@ def parse(row: Mapping[str, Any], *, row_id: int, ts: float) -> Wake | None:
     else:
         return None
     wake = Wake(row_id=row_id, event=event_type, at=ts, kind=kind, payload=dict(row))
-    if kind and event_type in WAKES:
+    if kind and event not in WAKES:
+        # A room-event row carrying a wake kind. A record, not a trigger.
+        log.info(
+            "presence: ledger row %s is a %s carrying kind %r; recorded, not spoken "
+            "(task 35 Part F: only a wake row wakes)",
+            row_id, event_type, kind,
+        )
+    elif kind:
         spoken = vocabulary(kind, row)
         if spoken is None:
             log.warning(
@@ -328,8 +367,41 @@ def _event_of(kind: str) -> str:
     return "person.enter"
 
 
-def read_undelivered(store: Any, *, after_id: int, limit: int = BATCH) -> list[Wake]:
-    """The perception rows past the cursor, oldest first, as wakes.
+@dataclass
+class Batch:
+    """One tick's read of the ledger: what was **scanned**, and what was ours.
+
+    TASK 35 PART F.1, AND THE WHOLE OF WHY THIS TYPE EXISTS. `read_undelivered`
+    used to return a bare list of the rows `parse` recognised, and the loop
+    saved the cursor only to the last row it consumed. A `ledger` query for
+    `source = "perception"` returns **every** perception row past the cursor --
+    `tick_summary`, `camera_fault`, `object.enter`, this consumer's own
+    `wake_delivered` records -- and this consumer owns few of them. So a run of
+    `BATCH` consecutive rows that `parse` refuses returned an empty list, the
+    loop saved no cursor, and the next tick read the same 50 rows for ever:
+    a **wedge**, not a backlog. It happened at 2026-09-12T19:20:22Z on
+    `gx10-1` -- one `wake_delivered`, 48 `tick_summary` rows across a quiet
+    stretch and one `object.enter` -- and the consumer sat at id 34130 for 25
+    hours while `mind_presence` reported success on every spin
+    (`SELECT key, updated_at, json FROM state WHERE key='mind.presence_wakes'`).
+
+    `scanned` is how many rows the query returned and `high_id` the largest id
+    among them: the high-water mark of what this consumer has **looked at**,
+    which is not the same as what it owns. A batch that scanned rows has made
+    progress even when it parsed nothing, and the cursor may be saved to
+    `high_id` -- the rows behind it have been read and decided (they are not
+    ours). A batch that scanned **nothing** has made no progress and must leave
+    the cursor alone: `high_id` is 0 there, and saving it would rewind the
+    consumer to the beginning of the ledger.
+    """
+
+    wakes: list[Wake] = field(default_factory=list)
+    scanned: int = 0
+    high_id: int = 0
+
+
+def read_undelivered(store: Any, *, after_id: int, limit: int = BATCH) -> Batch:
+    """The perception rows past the cursor, oldest first, as a `Batch`.
 
     `ledger` ids only go up and the store stamps `ts` at the insert, so the
     cursor is the whole of "which rows have been delivered" -- there is no
@@ -344,16 +416,26 @@ def read_undelivered(store: Any, *, after_id: int, limit: int = BATCH) -> list[W
         )
     except Exception:  # noqa: BLE001 - a read must never kill a tick
         log.warning("presence: the ledger could not be read", exc_info=True)
-        return []
-    out: list[Wake] = []
+        # Nothing was scanned, so nothing may move: a failed read is not
+        # evidence that the rows behind it were decided.
+        return Batch()
+    batch = Batch()
     for row in rows:
+        try:
+            row_id = int(row["id"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        # Scanned counts the row whatever it turns out to be -- a row this
+        # consumer will never own is exactly the row the cursor has to get past.
+        batch.scanned += 1
+        batch.high_id = max(batch.high_id, row_id)
         payload = row.get("json")
         if not isinstance(payload, dict):
             continue
-        wake = parse(payload, row_id=int(row["id"]), ts=epoch(row.get("ts")) or 0.0)
+        wake = parse(payload, row_id=row_id, ts=epoch(row.get("ts")) or 0.0)
         if wake is not None:
-            out.append(wake)
-    return out
+            batch.wakes.append(wake)
+    return batch
 
 
 def newest_id(store: Any) -> int:
@@ -645,6 +727,7 @@ def clear_pending(store: Any, *, session_id: str, now: float, why: str) -> None:
 
 __all__ = [
     "BATCH",
+    "Batch",
     "CURSOR_STATE",
     "DWELL_PREFIX",
     "DWELL_RE",

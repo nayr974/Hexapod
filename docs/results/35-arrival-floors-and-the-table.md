@@ -964,3 +964,131 @@ first time:
 Born named rather than migrating, because the gallery was loaded before the
 first sighting — so `_maybe_enter` fired it. `away_s` is null again, which is
 G.1 dropped on Ryan's word and is recorded here rather than presented as passing.
+
+---
+
+## Part F: the brain's consumer, unwedged — and the wake row becomes the trigger
+
+### F.0 The two numbers that are the whole case for F.5
+
+    grep -c "job mind_presence success" ~/.local/state/hexapod/log/brain.log   -> 15403
+    awk '/^2026-09-12 19:20:22/,0' brain.log | grep -c "job mind_presence success" -> 9302
+    grep -c "brain.mind_loop.presence" brain.log                               ->     1
+
+**9,302 successes since the wedge, and one line from the module in the whole
+log**, dated 2026-09-12 19:15:00. A job that reports success while consuming
+nothing is invisible, and that is what cost twenty-five hours.
+
+### F.1 The cursor
+
+`read_undelivered` now returns a `Batch` (`presence.py:371`) carrying `wakes`,
+`scanned` (rows the query returned, **whatever they turn out to be** — a row this
+consumer will never own is exactly the row the cursor must get past) and
+`high_id`. A failed read returns an empty batch: nothing scanned, so nothing may
+move.
+
+`loop.py:738-751` saves the cursor at `batch.high_id` when nothing parsed **and
+rows were read**; a batch that read **no** rows leaves it alone, because
+`high_id` is 0 there and 0 would rewind the consumer to the start of the ledger.
+`loop.py:764,805` adds `stopped_early`, so when the loop decided every row it
+scanned the cursor also passes the **unowned tail** — without it a wake followed
+by 50 quiet rows is the same wedge in miniature on the next tick.
+
+### F.2 The subject change: the wake row is the trigger
+
+`WAKES` named two event types (`person.enter`, `person.identity_resolved`); it
+now names **the wake row** (`presence.py:113`), and `presence.py:340` refuses to
+speak for anything else. Room-event rows are still parsed, recorded and consumed
+— so they cannot hold the cursor — and can never speak.
+
+So perception's own rules (the 600 s linger, the 300 s re-greet, one dwell wake
+per pid, and Part G's gate) are the sole arbiter of when the robot speaks about
+presence, and the brain renders the wake's text. Raw enters and resolutions
+become records. "Greet on every re-mint" becomes impossible **by construction**
+rather than by a second suppression on the brain's side.
+
+`vocabulary()` needed no change — it already accepted exactly `arrival:<name>`
+(bounded by `NAME_RE`) and `unknown:<pid>:dwell` (bounded by `PID_RE`) and
+refused everything else, and `parse` already accepted the wake shape. The change
+was one constant and one gate expression.
+
+**One behavioural regression is deliberate and is named**: a
+`person.identity_resolved` row carrying a kind used to become a turn and must
+not now. The old test is inverted into
+`test_a_raw_identity_resolution_is_a_record_and_never_a_trigger`, with the
+reason in its docstring.
+
+### F.3 The chain from a return to speech, from the code, before the restart
+
+1. `people._maybe_arrival_wake` (`people.py:743`) appends
+   `{"kind": "arrival:<name>", "identity", "key": "id:<name>", "away_s"}`;
+   `room.LedgerWakeSink.deliver` (`room.py:363-371`) writes it as
+   `source='perception'`, `{"event": "wake", "delivered": false, …}`. The real
+   row is id 46130 at 20:52:22.053Z.
+2. `read_undelivered` queries `source='perception' and id > cursor order by id
+   limit 50`; `parse` requires `event == "wake"`, falsy `delivered`, a `kind`,
+   and the event in `WAKES`; `vocabulary` maps it to `_arrival(name, away_s)`.
+3. The text is `"[camera-presence] Ryan just arrived."` — the "it has been about
+   N minutes" clause only when `away_s >= 60`, and **`away_s` is null on the
+   live row**, so no clause. The directive is "Greet Ryan the way you would
+   greet someone you know walking back in: one short line, in your own voice. If
+   you have nothing warm to say, say nothing."
+4. `turn_for` builds `Turn(trigger="presence", client_msg_id="presence:46130")`
+   at priority **30** from `states.PRIORITY` — below voice and the inner voice,
+   above proactive and ritual. Never `chat.send`.
+5. The gate stack runs in `MODE_SHADOW` (`BRAIN_GATE_*` unset), so a verdict is
+   recorded and the turn admitted; `presence.record` writes `wake_delivered`
+   with `wake_id` and `run_id`, and the cursor advances.
+6. **What suppresses a second greeting is perception's rule and only
+   perception's**: `REGREET_AFTER_SECONDS` 300 against `identity_last_seen` as
+   it stood before this tick. Brain-side there are four mechanical guards and
+   none is a greeting rule — the cursor, `MAX_AGE_S` 120, one speaking wake per
+   tick, and the speech hold. There is **no** dedupe on `client_msg_id`.
+
+**Is `arrival:<name>` read by anything today? No.** `SELECT COUNT(*) FROM ledger
+WHERE json_extract(json,'$.event')='wake_delivered' AND
+json_extract(json,'$.wake_id')>=34131` → **0**. The first arrival wake ever
+written has never been read.
+
+**Would the brain greet on every re-mint? No.** The re-greet gate is keyed on
+the identity **name**, not the pid or the entity key, and `identity_last_seen`
+is re-stamped every tick the person is sighted, so a rekey finds an absence of
+about 0.1 s against 300 s. The subject change makes it structural as well:
+`person.identity_resolved` cannot speak at all, whatever it carries.
+
+### F.4 Seen to fail first
+
+Modules restored to HEAD, same test file: **7 failed, 25 passed**.
+
+| test | at HEAD |
+|---|---|
+| fifty unowned rows do not wedge the consumer | `assert 0 == 50` |
+| the first owned row after a quiet stretch is consumed | `assert 0 == 50` |
+| the unowned tail of a consumed batch is passed too | `assert 1 == 6` |
+| a raw identity resolution is a record and never a trigger | a `Turn` was built: "Ryan just arrived. It has been about 15 minutes…" |
+| the job reports what it scanned and what it consumed | `KeyError: 'scanned'` |
+| a disabled consumer reports and still does not move | `KeyError: 'scanned'` |
+| a batch of zero rows does not move the cursor | `KeyError: 'scanned'` only — the rule itself held at HEAD |
+
+The zero-row rule guards the **new** code rather than HEAD's, so it was run
+against a mutation that must fail it (`if not batch.scanned:` → `if False:`):
+`assert 0 == 1` — **the cursor rewound to the start of the ledger**. Mutation
+reverted and both modules' sha256 verified back.
+
+32 passed in the file; 311 passed, 5 skipped with the neighbouring brain files;
+`ruff check` clean on all three.
+
+### F.5 The brief's row count was wrong, and the right number changes the argument
+
+"about 12,000 rows behind" is the count over **every** ledger source
+(`SELECT COUNT(*) FROM ledger WHERE id > 34130` → 12,184).
+`read_undelivered` filters `source='perception'`:
+`... AND source='perception'` → **4,794** at 21:14Z. So a drain is ~4,800 rows at
+50 per ten-second tick ≈ **16 minutes**, not forty, and 1,034 of them are owned
+rows that would each append a `wake_delivered` row — itself a perception row the
+consumer then scans — adding about twenty ticks.
+
+But the row count was never the real argument. Of the backlog's 21 wake rows all
+would be marked stale by `MAX_AGE_S` 120 — **and a wake minted *during* the
+drain would be fresh by the time the cursor reached it, and would be spoken.**
+That is why the cursor is set forward at landing rather than drained.

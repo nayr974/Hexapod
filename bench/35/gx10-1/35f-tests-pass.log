@@ -1,0 +1,10 @@
+# task 35 Part F -- the same file with the fix in the tree.
+# command: uv run --no-sync python -m pytest tests/rules/test_mind_presence_wakes.py tests/rules/test_enrolment_wake_fixes.py tests/rules/test_enrolment_wake_insistence.py tests/rules/test_enrolment_wake_replay.py tests/rules/test_tools_enrolment.py tests/rules/test_mind_loop.py tests/rules/test_speaker_binding_key.py -q -p no:warnings
+# 2026-09-13, gx10-1
+
+........................................................................ [ 22%]
+................................................sssss................... [ 45%]
+........................................................................ [ 68%]
+........................................................................ [ 91%]
+............................                                             [100%]
+311 passed, 5 skipped in 3.94s

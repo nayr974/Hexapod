@@ -208,7 +208,20 @@ class Counters:
     #: perception rows this process consumed, `presence_woke` the ones that
     #: became a `trigger="presence"` turn, `presence_stale` the ones that were
     #: consumed unspoken because they had aged past `presence.MAX_AGE_S`.
+    #:
+    #: TASK 35 PART F.5: `presence_scanned` counts the rows the job READ, which
+    #: is the number `presence_seen` was silently mistaken for. The consumer sat
+    #: wedged at ledger id 34130 from 2026-09-12T19:20:22Z until this part landed
+    #: -- 25 hours, 4,756 perception rows behind (`SELECT COUNT(*) FROM ledger
+    #: WHERE source='perception' AND id > 34130` -> 4756 at 2026-09-13T21:0xZ;
+    #: the brief's "about 12,000" is `... WHERE id > 34130` over every source,
+    #: and this consumer reads only `source='perception'`) -- rescanning the
+    #: same 50 rows every ten seconds, consuming none, and reporting success on
+    #: every spin. Scanned-without-consumed is what that failure looks like from
+    #: outside, so the two numbers are counted apart, logged together
+    #: (`tick_presence`) and both published on `/health`.
     presence_seen: int = 0
+    presence_scanned: int = 0
     presence_woke: int = 0
     presence_stale: int = 0
 
@@ -665,6 +678,29 @@ class MindLoop:
         seconds later; two greetings submitted into the same instant would be a
         `BUSY` drop for the second anyway, and the cursor stopping short is what
         keeps it a wake rather than a lost row.
+
+        **TASK 35 PART F.1: THE CURSOR MOVES ON WHAT WAS SCANNED, NOT ONLY ON
+        WHAT WAS CONSUMED.** The read returns every `source = "perception"` row
+        past the cursor, and this consumer owns a minority of them. Until this
+        part, a batch in which `parse` recognised nothing returned an empty list
+        and this method returned without saving a cursor -- so `BATCH`
+        consecutive unowned rows wedged the consumer permanently, which is what
+        happened at id 34130 (one `wake_delivered`, 48 `tick_summary` rows over
+        a quiet stretch, one `object.enter`). A batch that **read rows and
+        parsed none** now saves the cursor to the high-water mark of what it
+        scanned: those rows have been read and decided, and the decision is that
+        they are not ours. A batch that read **no** rows leaves the cursor
+        exactly where it is -- there is nothing behind it to skip, and
+        `Batch.high_id` is 0 there, which would rewind the consumer to the
+        start of the ledger.
+
+        **TASK 35 PART F.5: THE JOB SAYS WHAT IT DID.** `mind_presence` is a
+        quiet job (no `ledger` history row) and the scheduler discards a
+        handler's return value (`scheduler.py:_run_capped` returns
+        `SUCCESS, ""`), so "success" was the whole of the report for 25 hours of
+        doing nothing. Every tick that scanned a row now logs how many it
+        scanned and how many it consumed, and a tick that scanned rows and
+        consumed none says so at WARNING.
         """
         now = self.now()
         enabled = self.config.presence_wakes
@@ -679,9 +715,11 @@ class MindLoop:
                 )
                 return {"initialised_at_id": newest, "enabled": enabled}
             after = int(row.get("last_id") or 0)
-            wakes = await asyncio.to_thread(
+            batch = await asyncio.to_thread(
                 presence.read_undelivered, self.store, after_id=after
             )
+        wakes = batch.wakes
+        self.counters.presence_scanned += batch.scanned
         pending = [w for w in wakes if w.speaks]
         if not enabled:
             if pending:
@@ -690,19 +728,40 @@ class MindLoop:
                     "(BRAIN_MIND_PRESENCE_WAKES); nothing consumed, oldest %s",
                     len(pending), pending[0].kind,
                 )
-            return {"skipped": "disabled", "undelivered": len(wakes),
-                    "would_wake": len(pending), "after_id": after}
+            # The cursor does not move while delivery is disabled, wedge or no
+            # wedge: "read, report, consume nothing" is what the orchestrator
+            # arms against, and the rows are meant to still be there when it does.
+            return {"skipped": "disabled", "scanned": batch.scanned, "consumed": 0,
+                    "undelivered": len(wakes), "would_wake": len(pending),
+                    "after_id": after}
         if not wakes:
-            return {"undelivered": 0, "enabled": True}
+            if not batch.scanned:
+                return {"scanned": 0, "undelivered": 0, "consumed": 0, "enabled": True}
+            # Part F.1: rows were read and none of them are ours. They have been
+            # decided; the cursor goes past them or it never moves again.
+            async with self._lock:
+                await asyncio.to_thread(
+                    presence.save_cursor, self.store, now=now, last=batch.high_id,
+                    enabled=True, scanned=batch.scanned,
+                )
+            log.info(
+                "presence: scanned %d perception row(s) past id %d, none of them this "
+                "consumer's; cursor advanced to %d (task 35 Part F.1)",
+                batch.scanned, after, batch.high_id,
+            )
+            return {"scanned": batch.scanned, "undelivered": 0, "consumed": 0,
+                    "after_id": after, "advanced_to": batch.high_id}
         if pending and self.held():
             # The ambient rule (task 14 Part D): a wake waits while the robot is
             # speaking. Nothing is consumed, so the next spin sees it again.
             self._hold.note_held(PRESENCE_JOB)
-            return {"skipped": "held", "undelivered": len(wakes)}
+            return {"skipped": "held", "scanned": batch.scanned, "consumed": 0,
+                    "undelivered": len(wakes)}
 
         consumed = 0
         spoke: dict[str, Any] | None = None
         last = after
+        stopped_early = False
         for wake in wakes:
             if not wake.speaks:
                 why = f"{wake.event} does not wake" if not wake.kind else "unknown wake kind"
@@ -721,6 +780,7 @@ class MindLoop:
                 last, consumed = wake.row_id, consumed + 1
                 continue
             if self.engine is None:
+                stopped_early = True
                 break
             turn = presence.turn_for(wake, session_id=self.config.session_id)
             run_id, admission = await self.engine.submit(turn)
@@ -734,16 +794,35 @@ class MindLoop:
             self.counters.presence_woke += 1
             spoke = {"wake": wake.kind, "event": wake.event, "run_id": run_id,
                      "admission": verdict}
+            stopped_early = True
             break  # one speaking wake per tick; the rest are the next spin's
 
+        if not stopped_early and consumed == len(wakes):
+            # Every row this batch scanned has been decided, including the
+            # unowned ones trailing the last wake. Part F.1 again: leaving the
+            # cursor on the last OWNED row makes the next tick re-read the tail,
+            # and a tail of `BATCH` unowned rows is the wedge in miniature.
+            last = max(last, batch.high_id)
         self.counters.presence_seen += consumed
         if consumed:
             async with self._lock:
                 await asyncio.to_thread(
                     presence.save_cursor, self.store, now=now, last=last, enabled=True,
-                    consumed=consumed,
+                    consumed=consumed, scanned=batch.scanned,
                 )
-        return {"consumed": consumed, "woke": spoke, "pending": len(wakes) - consumed}
+        # Part F.5. INFO when it did something, WARNING when it read rows it owns
+        # and consumed none of them -- the shape the wedge would have printed.
+        report = (
+            "presence: scanned %d row(s) past id %d, consumed %d, spoke %s; cursor at %d"
+        )
+        args = (batch.scanned, after, consumed,
+                (spoke or {}).get("wake") or "nothing", last if consumed else after)
+        if consumed:
+            log.info(report, *args)
+        else:
+            log.warning(report + " -- nothing consumed", *args)
+        return {"scanned": batch.scanned, "consumed": consumed, "woke": spoke,
+                "pending": len(wakes) - consumed}
 
     # -------------------------------------------------------------- health
 
@@ -792,6 +871,9 @@ class MindLoop:
                 "enabled": self.config.presence_wakes,
                 "last_id": (read_state(self.store, presence.CURSOR_STATE) or {}).get("last_id"),
                 "at": (read_state(self.store, presence.CURSOR_STATE) or {}).get("at"),
+                # Part F.5: `scanned` beside `seen`. A `scanned` that climbs
+                # while `seen` stands still is the wedge, on `/health`.
+                "scanned": self.counters.presence_scanned,
                 "seen": self.counters.presence_seen,
                 "woke": self.counters.presence_woke,
                 "stale": self.counters.presence_stale,
