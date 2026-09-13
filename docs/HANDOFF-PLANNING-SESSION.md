@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:40Z: E.4 (3f3d16a) and B.3 (cbf6e99) done; the gist yield fired live; J is the last part
+
+At 23:36:54Z the gist wrote gist_skipped, reason run_queued, naming
+the bench run it yielded to (bench19-speak-trace-8f375a70e6f2), and did
+not call Tier B; that run's RTF was 1.2266 against 0.963 for an
+unyielded call six seconds inside a stream on the night of the
+measurement; the minute row reads skipped_speech 1, skipped_run_queued
+1, yield_checks 22. The first three re-measurement runs proved nothing
+about the yield because the 60 s cadence fell in the gaps between
+them, and the results say so in those words; gx10-1 read the last
+slot's started_at and opened run 19 six seconds before the next slot,
+which is the difference between a measurement and a coincidence. Six
+runs, all clean by Part E's rule: first chunk 569 to 588 ms, RTF 1.2266
+to 1.2469, indistinguishable from the no-overlap group with a gist
+slot inside one of them. E.4: the instrument declined Store.open
+because that call migrates (DDL against a live database from a second
+process; a sentence for store.md's contract) and writes one row per
+state on a plain connection with busy_timeout, columns checked against
+PRAGMA table_info first so an unusable row is a loud error; four
+backstops (finally, atexit, a scoped sweep at the next run, the
+probe's 900 s lookback) stop a killed driver wedging the yield. One
+message of the instrument's is false ("announced as PENDING but never
+closed", composed before close() runs); to be fixed as a message. The
+23:15:49Z perception restart turned the nine earlier runs' provenance
+gist field from on to ? because the authoritative process is gone: the
+rule working, two mutants lost their teeth to it and a test now asserts
+both sides from the live unit's start instant; a backfilled key loses
+resolution as the box moves on, the argument for recording state at
+run time. skipped_store_unreadable still 0, unexercised. Ryan out one
+hour and five minutes, nothing in the rows. J on the quiet tree is the
+last part of task 36.
+
 ## 2026-09-13 23:22Z: Part A proved; the brain stops cleanly for the first time; K's first brain_started row
 
 Three stops. Stop 1 at 23:19:13Z took 10.233 s, Result timeout,
