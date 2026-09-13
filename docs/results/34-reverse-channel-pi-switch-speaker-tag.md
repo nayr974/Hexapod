@@ -369,3 +369,35 @@ second commit is accepted at all — `api.md:67-68` says a session "finish[es] w
 `input_audio_buffer.commit`" and the vendor's playground closes the socket on
 `committed`, so a refusal would itself have been the answer. It is accepted: two
 `.completed` events arrive on one socket.
+
+### Part D.1e — "utterance-positional" had two readings; the stronger one holds
+
+2026-09-13T05:23Z. Read-only, unasked, because D.1d left an ambiguity that the
+corrected claim in this file depends on and nothing run so far distinguished.
+
+**The ambiguity.** *Utterance-positional* can mean either:
+
+    (a) the id tracks IDENTITY within the utterance  -> A-B-A yields 1, 2, 1
+    (b) the id counts SWITCHES                       -> A-B-A yields 1, 2, 3
+
+D.1c and D.1d's run 3 each contained **one** switch, so both are consistent with
+either reading. Under (b), even within-utterance reduction would be unsafe and
+D.2's key would still be wrong.
+
+**Tested with an A-B-A clip** — 10 s of 5105, 0.5 s silence, 8 s of 7021, 0.5 s
+silence, 10 s of 5105 again, as one commit:
+
+    speaker 1   26 words    0.64-11.76 s   'To the surprise of all, and especially …'
+    speaker 2   22 words   11.68-18.88 s   'So saying, she led the way on …'
+    speaker 1   26 words   19.68-28.64 s   'to the surprise of all. And especially …'
+
+    3 runs, 2 distinct ids
+
+**Reading (a). The returning voice gets its original id back.** So within one
+commit the id is a **stable identity handle**, not a switch counter — the speaker
+cache works *within* a commit and resets *at* one. Three runs, two ids.
+
+**This strengthens the corrected claim rather than qualifying it:**
+within-utterance reduction is safe, a voice that speaks twice in one utterance is
+one speaker and not two, and the only thing that does not survive is the commit
+boundary. Which is exactly where D.2 now puts the key.
