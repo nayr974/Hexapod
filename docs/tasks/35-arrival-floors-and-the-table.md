@@ -252,6 +252,23 @@ and two; the Pi's own parser run against the served document over ssh
 as task 34 Part A did. The object table's duplicates (23 shelf
 instances, `ambiguous: true` on every found) are the next slice's item.
 
+Amended 2026-09-13 22:15Z from building it: the sentence "the head has
+never once turned to Ryan because it was asked to" was wrong. The Pi's
+`_handle_look` tries the object route first and on `found: false`
+falls through to the wide-attention selector, which arms the tracker
+off the faces feed (142,262 pulls since 06:00Z), so `[LOOK:ryan]` does
+turn the head today, closed-loop. What is true is that the reverse
+channel has never answered for a person. A `found: true` for a person
+would pre-empt that fall-through and turn the look into one open-loop
+yaw with a 2.5 s hold and no lock, which is worse. So the person branch
+lands behind a flag defaulting off (one name, documented in the
+contract with the `kind` field and the reason); the served answer for
+a person stays `found: false` until the Pi treats `kind: person` as
+"arm the selector" rather than "command a yaw", which is Pi-side list
+item 14 and Phase 5's motion slice. Tests: flag off answers `found:
+false` with no `kind` for a person; flag on answers as built; both seen
+to fail.
+
 ## Out of scope
 
 Head pose to the brain and the rule for a face fixed in the room

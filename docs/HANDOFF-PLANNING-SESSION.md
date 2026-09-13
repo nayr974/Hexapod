@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 22:15Z: F and E landed; H held behind a flag; the look-tag sentence corrected
+
+gx10-1: F and E are landed and clean; H is built and tested (156
+contract tests, six mutations seen to fail). Its own correction: the
+sentence "the head has never once turned toward a person because it
+was asked to" was wrong. The Pi's _handle_look tries the object route
+first and on found: false falls through to the wide-attention
+selector, which arms the tracker off the faces feed (142,262 pulls,
+141,343 found since 06:00Z), so [LOOK:ryan] does turn the head today,
+closed-loop; the narrower truth is that the reverse channel has never
+answered for a person. H as specified would have pre-empted the
+fall-through and made the look one open-loop yaw with a 2.5 s hold and
+no lock, a regression on the commonest tag in the store, shown by the
+Pi's own parser against the served document. Decision: H lands with
+the person branch behind a flag defaulting off, the kind field in the
+contract for the Pi-side change (list item 14, Phase 5's motion
+slice) that flips it. E: tests/replay/test_perception_gate.py runs
+both sequences under the overlay read from the unit's ExecStart,
+asserts by shape, seen to fail by an empty overlay. Then the push and
+the brain restart for F and H.
+
 ## 2026-09-13 22:00Z: G's perception window (ba7888f); six dwell wakes a day for a named man
 
 gx10-1 opened G's window at about 21:55Z, announced: perception only,
@@ -840,7 +861,17 @@ contract is an example, not a frame. (10) Direction of arrival for
 two-person speaker binding. (11) The old app's camera pipeline dies
 silently about every two days while the app reports running; the
 perception unit's self-heal restarts it, but Phase 5's app must report a
-dead pipeline as a fault (section 9).
+dead pipeline as a fault (section 9). Added 2026-09-13: (12) the app
+does not return on its own after a power cycle (16:36:44Z boot, idle
+until a manual start at 16:40:17Z); Phase 5's app starts on boot.
+(13) The Pi has no RTC and a volatile journal, so every stamp between
+boot and the NTP jump is hours early and prior boots are
+unrecoverable. (14) `_handle_look` treats any `found: true` from
+`object_bearing` as one open-loop yaw with a hold and no lock, and
+falls through to the wide-attention selector only on `found: false`;
+a `kind: person` answer must arm the selector instead, so that the
+reverse channel can answer for a person (task 35 Part H, flag off
+until then).
 
 ## 2026-09-13 01:00Z: the object look is proved to the Pi's door; the break is inside the Pi
 
