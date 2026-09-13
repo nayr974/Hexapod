@@ -1,0 +1,109 @@
+{
+  "task": "35 A.2",
+  "box": "gx10-1",
+  "sequence": "/home/ryan/bench-archive/31/34-c3-enter-dwell-leave",
+  "manifest_sha256": "99b24e0cfc6db28285bfb5f182b66bf7c4d390d79a868130e9482dbb6c7f6c8c",
+  "manifest_sha256_expected": "99b24e0cfc6db28285bfb5f182b66bf7c4d390d79a868130e9482dbb6c7f6c8c",
+  "frames_rehashed": 682,
+  "rehash": "682 frames re-hashed against the manifest, ALL MATCH",
+  "label": "Ryan",
+  "absence_s": 900.0,
+  "regreet_after_s": 300.0,
+  "store_sink": "log (forced off, as --replay does)",
+  "harvest": {
+    "gallery": {
+      "people": 0,
+      "vectors": 0,
+      "match_threshold": 0.4,
+      "score_topk": 3,
+      "source": "store.entities+face_prototypes",
+      "reason": "no enrolled faces: migration 0011 gave the store `face_prototypes` and the anonymous ledger fills it, but a bank becomes a GALLERY entry only when an `entities` person row carries a label -- naming is task 32 Part B's `enrol_face` tool and Phase 7's console, never perception's own act. Until someone is named, identity stays anonymous and every face is a pid. (The `embeddings` vec0 table is still FLOAT[384] bge-small text vectors written only by the brain's recall module and still cannot hold a 512-d face vector; that is why 0011 exists.)",
+      "queried": false
+    },
+    "pids": {
+      "c9ce67": 6
+    }
+  },
+  "seeded_bank": {
+    "pid": "c9ce67",
+    "prototypes": 6,
+    "dim": 512
+  },
+  "gallery": {
+    "people": 1,
+    "vectors": 6,
+    "match_threshold": 0.4,
+    "score_topk": 3,
+    "source": "store.entities+face_prototypes",
+    "reason": "loaded from store.entities + face_prototypes",
+    "queried": true,
+    "person_rows": 1,
+    "writers": [
+      "bench.35.partA.fixture"
+    ],
+    "named_rows": 1,
+    "merged_rows": 0,
+    "prototype_rows": 6
+  },
+  "seeded_identity_last_seen": 0.0,
+  "pass1": {
+    "ticks": 999,
+    "names": [
+      "Ryan"
+    ],
+    "events": [
+      "person.identity_resolved id:Ryan",
+      "person.enter id:Ryan",
+      "person.enter anon:1c6878",
+      "person.leave anon:1c6878",
+      "person.leave id:Ryan"
+    ],
+    "wakes": [
+      "unknown:c42fe8:dwell"
+    ],
+    "arrivals": []
+  },
+  "absence": {
+    "from_s": 124.876,
+    "to_s": 1024.876,
+    "seconds": 900.0,
+    "left": [
+      {
+        "type": "person.leave",
+        "at": 69.625426,
+        "key": "id:Ryan",
+        "identity": "Ryan",
+        "pid": "c42fe8",
+        "present_s": 69.625
+      }
+    ],
+    "wakes": [],
+    "entities_left": []
+  },
+  "pass2": {
+    "ticks": 999,
+    "events": [
+      "person.identity_resolved id:Ryan",
+      "person.enter id:Ryan",
+      "person.enter anon:ebbd12",
+      "person.leave anon:ebbd12",
+      "person.leave id:Ryan"
+    ],
+    "wakes": [
+      "arrival:Ryan"
+    ],
+    "arrivals": [
+      {
+        "kind": "arrival:Ryan",
+        "at": 1026.875932,
+        "identity": "Ryan",
+        "key": "id:Ryan",
+        "away_s": 999.375,
+        "at_ts": "2026-09-13T07:28:01.531Z",
+        "delivered": false
+      }
+    ]
+  },
+  "failures": [],
+  "result": "PASS"
+}

@@ -237,7 +237,24 @@ class PeopleModel:
         # 1. sightings. Only tracks with a detection THIS tick (`misses == 0`)
         #    count: a track coasting on its TTL is not a sighting, or a frozen
         #    camera would hold everyone at persistence 1.0 forever (caveat 8).
+        #
+        #    `prior_seen` IS THE FIX FOR TASK 35 PART A AND IT IS AN ORDERING,
+        #    NOT A THRESHOLD. `identity_last_seen[label]` is stamped here, and
+        #    `_maybe_arrival_wake` -- called from the enter pass a few lines
+        #    below, in this same `tick()` -- used to read the stamped map: on
+        #    the very tick a person becomes known it measured `now - now == 0`
+        #    against `REGREET_AFTER_SECONDS` 300 and suppressed itself, so no
+        #    absence of any length could satisfy it (results 34: Ryan back
+        #    after twenty-four minutes, `person.identity_resolved` and
+        #    `person.enter` in the same millisecond, no wake).
+        #
+        #    The re-greet clause is about the absence BEFORE this sighting, so
+        #    the pre-tick value is carried forward for the labels this tick
+        #    stamps and handed to the arrival check. The map itself is still
+        #    stamped HERE, in the sighting loop -- see `_maybe_arrival_wake`
+        #    for why that matters to everything else that reads it.
         seen: set[str] = set()
+        prior_seen: dict[str, float | None] = {}
         for track in tracks:
             if track.misses != 0:
                 continue
@@ -246,6 +263,11 @@ class PeopleModel:
             entity.sight(track, now)
             seen.add(entity.key)
             if track.status == STATUS_KNOWN and track.label:
+                # `setdefault`: the FIRST reading wins, so two tracks carrying
+                # one label on one tick cannot overwrite the pre-tick value
+                # with this tick's own stamp.
+                prior_seen.setdefault(track.label,
+                                      self.identity_last_seen.get(track.label))
                 self.identity_last_seen[track.label] = now
 
         # 2. decay everyone who was not seen (rules 1, "Linear decay, people").
@@ -255,7 +277,7 @@ class PeopleModel:
 
         # 3. the enter hold, then the leave hold.
         for entity in list(self.entities.values()):
-            self._maybe_enter(entity, now, emitted)
+            self._maybe_enter(entity, now, emitted, prior_seen)
         for entity in list(self.entities.values()):
             self._maybe_leave(entity, now, emitted)
 
@@ -302,7 +324,8 @@ class PeopleModel:
     # ---- enter / leave ---------------------------------------------------
 
     def _maybe_enter(self, entity: PersonEntity, now: float,
-                     emitted: list[Event]) -> None:
+                     emitted: list[Event],
+                     prior_seen: dict[str, float | None] | None = None) -> None:
         """rules 5: an unknown enter is held `3.0 s`; a same-key re-enter
         within `600 s` is a `person.reappear`.
 
@@ -330,7 +353,7 @@ class PeopleModel:
             emitted.append(Event("person.enter", now, entity.key,
                                  identity=entity.identity, pid=entity.pid))
             if entity.identity:
-                self._maybe_arrival_wake(entity, now)
+                self._maybe_arrival_wake(entity, now, prior_seen)
         self._departed.pop(entity.key, None)
 
     def _maybe_leave(self, entity: PersonEntity, now: float,
@@ -358,15 +381,68 @@ class PeopleModel:
 
     # ---- wakes -----------------------------------------------------------
 
-    def _maybe_arrival_wake(self, entity: PersonEntity, now: float) -> None:
+    def _maybe_arrival_wake(self, entity: PersonEntity, now: float,
+                            prior_seen: dict[str, float | None] | None = None) -> None:
         """rules 7, "`arrival:<name>`": only if last seen `>= 300 s` ago.
 
-        Never fires on this slice -- the gallery is empty (B.1.7:
-        `gallery.NO_ENROLMENT`) so no track reaches `known` and no entity ever
-        carries a name. It is implemented because Phase 7's enrolment tool
-        fills the gallery and the rule must already be the rule when it does.
+        THE 300 s IS MEASURED FROM THE LAST SIGHTING **BEFORE THIS TICK**, and
+        that clause is task 35 Part A. The docstring that stood here said this
+        could "never fire on this slice -- the gallery is empty (B.1.7:
+        `gallery.NO_ENROLMENT`)", and that is exactly why the defect below
+        lived through four slices unseen: it was written knowing it could not
+        be exercised, and 2026-09-13 is the first night this box's gallery has
+        held anybody. On the first live run with a name in it, Ryan walked back
+        in after twenty-four minutes out of view -- four times
+        `IDENTITY_LINGER_S` -- and no wake was minted (results 34, "The
+        arrival wake -- IT CAN NEVER FIRE"):
+
+            people.py, sighting loop:  identity_last_seen[label] = now
+            people.py, same tick:      _maybe_enter -> _maybe_arrival_wake
+                                       last = identity_last_seen[label]
+                                       now - last == 0.0 < 300 -> return
+
+        The sighting that MAKES the person known is the same sighting the
+        re-greet clause was asking about, so the answer was always "seen zero
+        seconds ago" and no absence of any length -- twenty-four minutes,
+        twenty-four hours -- could ever satisfy it.
+
+        WHY THE PRE-TICK VALUE IS PASSED IN RATHER THAN THE STAMP BEING MOVED.
+        Three orderings fix the arithmetic; only one leaves every other reader
+        of `identity_last_seen` seeing exactly what it saw before, and that map
+        has readers outside this function INSIDE THE SAME TICK:
+
+          * `identity_states` (below) -- rules 6's tri-state. `uncertain` is
+            "confirmed within `IDENTITY_LINGER_S` **and** some unresolved track
+            is in frame", read straight off this map. It is called from
+            `snapshot()`, which `room.RoomStage` calls in the tick's **publish**
+            stage, after `update` (rules 10's phase order) -- the same tick,
+            one stage later.
+          * `room.py:791`, the lingering-identity rows: `identity_last_seen`
+            again, for the `id:<name>` row written for somebody the tri-state
+            calls `uncertain`, including its `last_seen` wall stamp.
+          * both of those land in `state.room_now.identity_states` and in
+            `entities`, which is what `brain/turn/gates.py` and the render read.
+
+        So "stamp after the enter pass" would leave the map one tick stale for
+        a window that spans the publish stage if the two loops were ever
+        reordered again, and "copy the map at the top of the tick" pays for a
+        copy of every name on every tick to answer a question about one. The
+        stamp stays where it is, in the sighting loop, so the published
+        tri-state and the lingering rows are byte-for-byte what they were; what
+        moves is one value, for the labels this tick actually sighted, handed
+        to the one function whose rule is about the past. Nothing outside
+        `people.py` changes, and nothing outside this function reads
+        `prior_seen`.
+
+        `prior_seen` is optional: called without it (a direct unit call), the
+        map is read as before. A label absent from it was not sighted this
+        tick, so the map is already the pre-tick value for that name.
         """
-        last = self.identity_last_seen.get(entity.identity or "")
+        name = entity.identity or ""
+        if prior_seen is not None and name in prior_seen:
+            last = prior_seen[name]           # as it stood BEFORE this tick
+        else:
+            last = self.identity_last_seen.get(name)
         if last is not None and (now - last) < REGREET_AFTER_SECONDS:
             return
         self.wakes.append({
