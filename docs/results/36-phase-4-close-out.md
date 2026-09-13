@@ -251,8 +251,15 @@ finish, **1.456 s after the last run ended at 21:44:05.940Z**; and the
 contaminating turn's interval is **1.118 s**, not the 21:40:21–29 ledger span I
 first quoted, which is the surrounding ledger activity plus the Pi's playback.
 
-Left standing and flagged: **`runs/remote-idle/` holds fifteen runs across two
-evenings and two software states** — six from 2026-09-07 before the gist existed
-and nine from 2026-09-13 — so a default `cells.py` prints one row whose median
-is a mix, for exactly the reason run 8 was. It needs a run-level provenance key.
-Not this part's.
+**`runs/remote-idle/` holds fifteen runs across two evenings and two software
+states** — six from 2026-09-07 before the gist existed and nine from 2026-09-13 —
+so a default `cells.py` prints one row whose median is a mix, for exactly the
+reason run 8 was. Flagged by the part that found it and taken up as **Part E.2**:
+a run-level provenance key (the brain and perception commits, the engine's model
+and revision, the gist on or off, the instrument's own version), with `cells.py`
+grouping by it and refusing to print one row across two states without saying so.
+
+*One line, because the rule stands and reporting it is what makes it cost
+nothing:* two intermediate mutant batches were run while another session's pytest
+was live, against the rule; the recorded run above honoured it, with `pgrep -a
+pytest` verified empty.
