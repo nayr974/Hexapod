@@ -31,8 +31,38 @@ since a barge-in turn begins in the Pi's echo residual and a diarizer
 may seat a speaker the ASR gives no words, which would also explain a
 turn lone by id and still speaker_2, which the 1 s sliver (it produced
 words) does not yet show. Sent to gx10-2: one wordless-fragment clip if
-cheap. The design depends on none of it: the per-turn key, the
-scoped bars and one restart proceed.
+cheap. gx10-1's answer (05:36Z): the robot's voice is excluded, 13 of
+the 14 lone non-speaker_1 turns sit minutes to thirty-six minutes after
+the last TTS; the leading fragment covers at most seven (2.7 to 11.1 s
+after the previous transcribed turn), the other seven have no speech of
+any kind in front of them on the brain's side and go in results 34 as
+open; the gateway retains no inbound audio anywhere (`pcm_bytes` on
+turn_marks is the outbound TTS count and is correctly zero on user
+turns; gx10-1 misread it and corrected itself at 05:40Z), so the audio
+check is a bench19-speak capture in a quiet window behind the gate, not
+now. Pointer recorded for the open seven: a sortformer seats slots by
+first arrival within the commit, so a lone voice in slot 2 means a
+wordless seat came first. gx10-2 then closed the mechanism (bb94178):
+attenuated clean speech down to -40 dB still transcribes and seats
+slot 1 with words; white noise seats nothing; but 0.96 s of this box's
+own TTS at -35 dB (RMS 26, echo-residue level) prepended to the clean
+clip gives one run of 27 words all speaker 2 and no speaker 1, the
+exact signature of Ryan's partner's row. So the wordless seat is
+speech-like audio too degraded for the recogniser and good enough for
+the diarizer's embedding. The source in Ryan's room is not the robot's
+own voice: gx10-1's timing puts 13 of the 14 turns minutes to
+thirty-six minutes after the last TTS, so the echo explains at most
+one. What remains speech-like, faint and untranscribed in that room is
+the far end of Ryan's phone call, a person elsewhere in the house, or a
+television, none of which the Pi's echo cancellation touches and none
+of which opened a turn of its own; the Pi's pre-roll before the VAD
+onset is where it would ride in. The fix, when it is taken, is Pi-side
+(what audio precedes the onset) or in the gateway's turn windowing, and
+it is on the Pi-side list; the capture when a quiet window comes
+settles which. The design depends on none of it: a turn whose slot 1
+was taken by a faint voice is still one turn with one `turn_seq` and
+the face says who spoke; the per-turn key, the scoped bars and one
+restart proceed.
 
 ## 2026-09-13 05:35Z: the bars scoped to the split case; the claim is what may be depended on; the 13 rows go to gx10-2
 
