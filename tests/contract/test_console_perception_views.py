@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
 from pathlib import Path
 
@@ -923,3 +924,385 @@ def test_the_yaw_command_sign_is_rrrobots_and_is_applied_once() -> None:
     assert pv.COMMANDED_YAW_SIGN == -1.0
     assert pv._command_yaw_deg(math.radians(30.0)) == pytest.approx(-30.0)
     assert pv._command_yaw_deg(math.radians(-30.0)) == pytest.approx(30.0)
+
+
+# ==========================================================================
+# Task 35 Part H: `[LOOK:<person>]`
+# ==========================================================================
+#
+# The finding this fixes (results 35, "The reverse channel's object look"):
+# `SELECT COUNT(*) FROM turns WHERE role='assistant' AND text LIKE '%[LOOK:%'`
+# is 491 over the store's life, the tags are overwhelmingly `[LOOK:ryan]`, and
+# 829 `pull_counters` rows on 2026-09-13 carry `last_ref "ryan"` -- every one
+# answered "no located object of that class". The head has never once turned
+# toward a person because it was asked to.
+#
+# The roster rows below are the fixture's own, which were transcribed off the
+# live store; the live row on 2026-09-13T21:06:15Z is the same shape
+# (`key id:Ryan`, `pid 450ed9`, `bearing_rad -0.0045`, `persistence 1.0`).
+
+
+def _reroster(store: Store, *rows: dict) -> None:
+    """Replace `state.room_now.roster` and leave the rest of the tick alone."""
+    payload = dict(store.get("state", "room_now")["json"])
+    payload["roster"] = [dict(r) for r in rows]
+    store.set("state", "room_now", {"json": payload}, writer="perception.room")
+
+
+@pytest.fixture
+def persons_on(monkeypatch) -> None:
+    """Part H's person branch, armed for one test.
+
+    `PERCEPTION_OBJECT_BEARING_PERSONS` is read once at import, the way
+    `PERCEPTION_COMMANDED_YAW_SIGN` is, so a test arms the constant rather than
+    an environment the app has already read. **It is off in the shipped code
+    and every test below that does not take this fixture is asserting the off
+    state**, which is the state tonight's brain restart publishes.
+    """
+    monkeypatch.setattr(pv, "OBJECT_BEARING_PERSONS", True)
+
+
+def _roster_row(**over: object) -> dict:
+    """The fixture's roster row, with overrides. `perception/room.py:_person`
+    is where these keys come from, in this order."""
+    row = {
+        "key": ID_KEY, "identity": "Ryan", "pid": PID, "status": "known",
+        "attentive": True, "last_seen": SEED_TS, "last_seen_age_s": 0.4,
+        "present_s": 597.5, "in_view": True, "entered": True,
+        "confidence": 0.7046, "persistence": 1.0, "bearing_rad": -0.1026,
+        "bearing_deg": -5.88, "frame": "head_camera",
+    }
+    row.update(over)
+    return row
+
+
+def test_a_person_ref_on_an_empty_store_is_found_false_not_404(persons_on, client) -> None:
+    """No roster, no objects, and the answer is still an answer. A 404 would
+    reach `_try_object_look`'s `except Exception -> None` as a transport error
+    rather than as "not a located object", which is the same behaviour by
+    accident on this path and not on the counters."""
+    r = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth())
+    assert r.status_code == 200, r.status_code
+    body = r.json()
+    assert body["found"] is False
+    assert body["ref"] == "ryan"
+    assert body["reason"] == "no located object of that class"
+
+
+def test_the_roster_of_one_answers_a_person_in_the_objects_shape(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The whole of Part H in one response: `[LOOK:ryan]` resolves, and it
+    resolves in the shape `core_tools._try_object_look` already parses.
+
+    `class` is the identity, `object_id`/`instance_id` are the roster row's key
+    and pid, `last_bearing_age_s` is the roster's `last_seen_age_s`, and the
+    bearing is the roster's `bearing_rad` put through the one derivation this
+    module has: `yaw_deg = COMMANDED_YAW_SIGN * degrees(azimuth)`, sign -1.
+    """
+    body = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth()).json()
+    assert body["found"] is True
+    assert body["kind"] == "person"
+    assert body["ambiguous"] is False
+    assert body["ref"] == "ryan"
+    assert body["class"] == "Ryan"
+    assert body["azimuth_rad"] == pytest.approx(-0.1026)
+    assert body["azimuth_deg"] == pytest.approx(-5.9, abs=0.05)
+    assert body["yaw_deg"] == pytest.approx(5.9, abs=0.05)
+    # The roster's PERSISTENCE, not its face-match `confidence` of 0.7046.
+    assert body["bearing_conf"] == pytest.approx(1.0, abs=0.001)
+    assert body["n_matches"] == 1
+    assert body["object_id"] == ID_KEY
+    assert body["instance_id"] == PID
+    assert body["last_bearing_age_s"] == pytest.approx(0.4)
+    assert body["admitted"] is True
+    assert body["frame"] == "head_camera"
+    assert body["elevation_rad"] is None
+    assert body["description"] is None
+
+
+def test_the_person_answer_carries_every_field_the_pi_reads(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`_try_object_look` (`core_tools.py:292-315`) reads exactly `found`,
+    `bearing_conf`, `yaw_deg`, `n_matches`, `ambiguous` and `azimuth_deg`, and
+    refuses the turn when `yaw_deg is None or bearing_conf < 0.25`. The claim
+    "the Pi's parser needs no change" is that set being present and turnable,
+    so it is asserted rather than said.
+    """
+    body = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth()).json()
+    for field in ("found", "bearing_conf", "yaw_deg", "n_matches",
+                  "ambiguous", "azimuth_deg"):
+        assert field in body, field
+    assert body["yaw_deg"] is not None
+    assert float(body["bearing_conf"]) >= 0.25
+    # The Pi's own fast-return envelope is 60 deg (`room_model.py:95`); a
+    # bearing off a 98 deg HFOV camera is always inside it.
+    assert abs(float(body["yaw_deg"])) <= pv.REFRESH_YAW_MAX_DEG
+
+
+def test_a_pid_ref_resolves_the_person_the_dwell_wake_asked_for(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`docs/rules/perception.md` section 7: the `unknown:<pid>:dwell` wake's
+    own text asks the model to `[LOOK:<pid>]`, and `mind_loop/presence.py`'s
+    `DWELL_RE` reads that tag back with `\\[LOOK:([A-Za-z0-9_\\-]{1,24})\\]`.
+    A pid is the only token the robot has for somebody with no name, so the
+    ref grammar has to accept one.
+    """
+    assert re.fullmatch(r"[A-Za-z0-9_\-]{1,24}", PID)   # DWELL_RE's capture
+    body = client.get(f"{OBJECT_BEARING}?ref={PID}", headers=auth()).json()
+    assert body["found"] is True
+    assert body["kind"] == "person"
+    assert body["ref"] == PID
+    assert body["object_id"] == ID_KEY
+    assert body["instance_id"] == PID
+
+
+def test_an_unnamed_person_is_reachable_by_pid_and_is_classed_by_it(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The dwell wake's real case: the person has no identity yet, so `class`
+    falls back to the pid rather than being null -- `[LOOK:b8d2a2]` has to come
+    back saying who it resolved."""
+    _reroster(fixture_store,
+              _roster_row(),
+              _roster_row(key="anon:b8d2a2", identity=None, pid="b8d2a2",
+                          status="unknown", bearing_rad=-0.8443,
+                          bearing_deg=-48.37, persistence=0.5))
+    body = client.get(f"{OBJECT_BEARING}?ref=b8d2a2", headers=auth()).json()
+    assert body["found"] is True
+    assert body["class"] == "b8d2a2"
+    assert body["object_id"] == "anon:b8d2a2"
+    assert body["instance_id"] == "b8d2a2"
+    assert body["n_matches"] == 1                       # not the other person
+
+
+def test_a_name_ref_resolves_whatever_its_case(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`[LOOK:RYAN]`, `[LOOK:ryan]` and `[LOOK:Ryan]` are one person. The fold
+    is `_normalise_ref`'s, minus the object alias table; `class` comes back as
+    the person is really called, because the fold is how a ref REACHES the row
+    and not what the row is named."""
+    for raw in ("RYAN", "ryan", "Ryan"):
+        body = client.get(f"{OBJECT_BEARING}?ref={raw}", headers=auth()).json()
+        assert body["found"] is True, raw
+        assert body["ref"] == raw
+        assert body["class"] == "Ryan", raw
+        assert body["object_id"] == ID_KEY
+
+
+def test_two_roster_rows_for_one_person_pick_the_most_salient_and_flag_ambiguous(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The object branch's rule, on people: rank `(bearing_conf, last_seen)`
+    descending and turn to `best` rather than refusing. Two rows for one human
+    is the state the person table was in before task 35's repair, and a roster
+    that still carries it must not make the head refuse to turn."""
+    _reroster(fixture_store,
+              _roster_row(),
+              _roster_row(key="anon:450ed9", bearing_rad=0.9, bearing_deg=51.57,
+                          persistence=0.4, confidence=0.4))
+    body = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth()).json()
+    assert body["found"] is True
+    assert body["n_matches"] == 2
+    assert body["ambiguous"] is True                    # 0.9 vs -0.1026 rad
+    assert body["object_id"] == ID_KEY                  # persistence 1.0 wins
+    assert body["bearing_conf"] == pytest.approx(1.0, abs=0.001)
+
+
+def test_two_people_close_together_are_matches_but_not_ambiguous(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`AMBIGUITY_TOL_RAD` is 0.44 (`room_model.py:1412`), and it is about the
+    ANSWER being uncertain, not about the count. Two rows 0.05 rad apart point
+    at the same place, so the flag stays false while `n_matches` is 2."""
+    _reroster(fixture_store,
+              _roster_row(),
+              _roster_row(key="anon:450ed9", bearing_rad=-0.15, bearing_deg=-8.59,
+                          persistence=0.9))
+    body = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth()).json()
+    assert body["n_matches"] == 2
+    assert body["ambiguous"] is False
+
+
+def test_a_ref_matching_neither_an_object_nor_a_person_is_200_and_found_false(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The contract is explicit on both halves and they are different codes:
+    no match is 200 with `found: false`, and a missing `?ref=` is 400."""
+    r = client.get(f"{OBJECT_BEARING}?ref=gavin", headers=auth())
+    assert r.status_code == 200, r.status_code
+    assert r.json()["found"] is False
+    assert client.get(OBJECT_BEARING, headers=auth()).status_code == 400
+
+
+def test_an_object_wins_a_collision_with_a_persons_name(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The precedence, executed. The roster is consulted only when no object of
+    that class is located, which is what makes Part H additive: `[LOOK:shelf]`
+    answers exactly what it answered before this part even with somebody called
+    Shelf standing in the room."""
+    _reroster(fixture_store, _roster_row(identity="Shelf"))
+    body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
+    assert body["found"] is True
+    assert body["kind"] == "object"
+    assert body["object_id"] == "obj:shelf:156"
+    assert body["azimuth_rad"] == pytest.approx(-0.6596)
+
+
+def test_the_object_alias_table_is_not_applied_to_a_persons_name(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`water_bottle -> bottle` and `laptop -> screen` are the DETECTOR's
+    aliases (`perception/detect_objects.py:105`). A person called Laptop is not
+    a screen, so the person fold is case and punctuation only: `[LOOK:laptop]`
+    reaches her and `[LOOK:screen]` does not."""
+    _reroster(fixture_store, _roster_row(identity="Laptop", pid="c0ffee"))
+    hit = client.get(f"{OBJECT_BEARING}?ref=laptop", headers=auth()).json()
+    assert hit["found"] is True
+    assert hit["kind"] == "person"
+    assert hit["class"] == "Laptop"
+    miss = client.get(f"{OBJECT_BEARING}?ref=screen", headers=auth()).json()
+    assert miss["found"] is False
+
+
+def test_a_person_with_no_bearing_this_tick_is_found_false_on_purpose(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`perception/room.py:_person` leaves `bearing_rad` null when it saw no
+    bbox this tick, and `entities.yaw` is NOT a fallback here: a stale yaw
+    turns the head to where somebody used to be, and any `found: true` stops
+    the Pi falling through to its own closed-loop person look
+    (`core_tools._handle_look`). The refusal is the behaviour the robot has
+    today, kept."""
+    _reroster(fixture_store, _roster_row(bearing_rad=None, bearing_deg=None))
+    body = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth()).json()
+    assert body["found"] is False
+
+
+def test_the_roster_key_resolves_as_well_as_the_name(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """The object branch's "by label or id", on people: `id:Ryan` is the row's
+    own key and is matched verbatim, the way `obj:desk:9` is."""
+    body = client.get(f"{OBJECT_BEARING}?ref={ID_KEY}", headers=auth()).json()
+    assert body["found"] is True
+    assert body["object_id"] == ID_KEY
+
+
+def test_the_person_branch_is_counted_as_a_found_pull_on_health(persons_on, 
+    client, fixture_store: Store,
+) -> None:
+    """`pulls.record(OBJECT_BEARING, found=...)` is what said 829 not-founds.
+    A person answer has to move the `found` column, or the next reader asking
+    "is the reverse channel working" gets the same false negative."""
+    client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth())
+    routes = client.get("/api/health", headers=auth()).json()["pulls"]["routes"]
+    assert routes["object_bearing"]["found"] == 1
+    assert routes["object_bearing"]["not_found"] == 0
+    assert routes["object_bearing"]["last_ref"] == "ryan"
+
+
+# ------------------------------------------- the flag, and what OFF must mean
+
+
+def test_the_person_branch_ships_off(client, fixture_store: Store) -> None:
+    """The shipped default, asserted as a value and as the served document.
+
+    `BRAIN_MIND_PRESENCE_WAKES`' shape: the mechanism is built, tested, proved
+    against the Pi's own parser, and then armed by somebody who means it. Here
+    the reason to wait is specific -- the robot's `[LOOK:<x>]` handler falls
+    through to the wide-attention selector on `found: false` and arms a
+    closed-loop lock off `faces.json`, and any `found: true` from us replaces
+    that with one open-loop `look_yaw_with_hold(yaw, 0.5, 2.5)`. Until the Pi
+    arms the selector on a `kind: "person"` answer instead, OFF is the state
+    that keeps the tracker.
+    """
+    assert pv.OBJECT_BEARING_PERSONS is False
+    r = client.get(f"{OBJECT_BEARING}?ref=ryan", headers=auth())
+    assert r.status_code == 200, r.status_code
+    # The whole document, not a field of it: this is the guarantee that the
+    # restart landing Part H changes nothing about `[LOOK:ryan]`.
+    assert r.json() == {
+        "found": False, "ref": "ryan", "class": "ryan",
+        "reason": "no located object of that class",
+        "frame": "head_camera", "missing": [],
+    }
+
+
+def test_with_the_flag_off_an_object_answer_is_task_34s_document_exactly(
+    client, fixture_store: Store,
+) -> None:
+    """`kind` is Part H's field and is served only in Part H's state. A field
+    that appeared in one state and not the other is the parser surprise the
+    flag exists to avoid, so OFF means task 34's key set to the key."""
+    body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
+    assert body["found"] is True
+    assert "kind" not in body
+    assert set(body) == {
+        "found", "ambiguous", "ref", "class", "azimuth_rad", "elevation_rad",
+        "bearing_conf", "n_matches", "description", "object_id", "instance_id",
+        "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
+        "missing",
+    }
+
+
+def test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else(
+    persons_on, client, fixture_store: Store,
+) -> None:
+    """The other half of the same sentence: arming the branch adds exactly one
+    field to an OBJECT answer, and it is the diagnostic one."""
+    body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
+    assert body["kind"] == "object"
+    assert set(body) - {"kind"} == {
+        "found", "ambiguous", "ref", "class", "azimuth_rad", "elevation_rad",
+        "bearing_conf", "n_matches", "description", "object_id", "instance_id",
+        "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
+        "missing",
+    }
+
+
+def test_the_call_can_override_the_flag_without_an_environment(
+    fixture_store: Store,
+) -> None:
+    """`persons=` is how a harness holds both states in one process. The
+    default is the module constant, which is the shipped false."""
+    assert pv.object_bearing(fixture_store, "ryan", now=_at(1.0))["found"] is False
+    armed = pv.object_bearing(fixture_store, "ryan", now=_at(1.0), persons=True)
+    assert armed["found"] is True
+    assert armed["kind"] == "person"
+
+
+@pytest.mark.parametrize(("raw", "expected"), [
+    ("1", True), ("true", True), ("TRUE", True), ("yes", True), ("on", True),
+    ("0", False), ("", False), ("maybe", False),
+])
+def test_the_flag_is_read_the_way_the_mind_loops_flags_are_read(
+    monkeypatch, raw: str, expected: bool,
+) -> None:
+    """`mind_loop/loop.py`'s `flag()` vocabulary -- `1`, `true`, `yes`, `on`,
+    case-insensitive -- so the one env line that arms this looks like every
+    other one in `brain.env`. Read at import, like `COMMANDED_YAW_SIGN`."""
+    import importlib
+
+    monkeypatch.setenv("PERCEPTION_OBJECT_BEARING_PERSONS", raw)
+    try:
+        assert importlib.reload(pv).OBJECT_BEARING_PERSONS is expected
+    finally:
+        monkeypatch.delenv("PERCEPTION_OBJECT_BEARING_PERSONS", raising=False)
+        importlib.reload(pv)
+    assert pv.OBJECT_BEARING_PERSONS is False
+
+
+def test_the_contract_carries_the_flag_its_default_and_the_reason() -> None:
+    """The row has to say what has to be true before anyone flips it, not just
+    that the setting exists -- the reader of a flag is the person about to
+    change it."""
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert "PERCEPTION_OBJECT_BEARING_PERSONS" in text
+    assert "The person branch ships OFF" in text
+    assert "brain.env" in text
+    assert "What has to be true before anyone flips it" in text

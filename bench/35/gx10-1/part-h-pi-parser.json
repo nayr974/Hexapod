@@ -1,0 +1,288 @@
+{
+  "cells": {
+    "try_object_look_persons_off": {
+      "450ed9": {
+        "document": {
+          "class": "450ed9",
+          "found": false,
+          "frame": "head_camera",
+          "missing": [],
+          "reason": "no located object of that class",
+          "ref": "450ed9"
+        },
+        "falls_through_to_the_person_selector": true,
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null,
+        "would_be_read_as_a_track_id": true
+      },
+      "Ryan": {
+        "document": {
+          "class": "ryan",
+          "found": false,
+          "frame": "head_camera",
+          "missing": [],
+          "reason": "no located object of that class",
+          "ref": "Ryan"
+        },
+        "falls_through_to_the_person_selector": true,
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null,
+        "would_be_read_as_a_track_id": false
+      },
+      "gavin": {
+        "document": {
+          "class": "gavin",
+          "found": false,
+          "frame": "head_camera",
+          "missing": [],
+          "reason": "no located object of that class",
+          "ref": "gavin"
+        },
+        "falls_through_to_the_person_selector": true,
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null,
+        "would_be_read_as_a_track_id": false
+      },
+      "ryan": {
+        "document": {
+          "class": "ryan",
+          "found": false,
+          "frame": "head_camera",
+          "missing": [],
+          "reason": "no located object of that class",
+          "ref": "ryan"
+        },
+        "falls_through_to_the_person_selector": true,
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null,
+        "would_be_read_as_a_track_id": false
+      },
+      "shelf": {
+        "document": {
+          "admitted": true,
+          "ambiguous": false,
+          "azimuth_deg": -37.8,
+          "azimuth_rad": -0.6596,
+          "bearing_conf": 0.99,
+          "class": "shelf",
+          "description": null,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "instance_id": "156",
+          "last_bearing_age_s": 1352.707,
+          "missing": [],
+          "n_matches": 1,
+          "object_id": "obj:shelf:156",
+          "ref": "shelf",
+          "yaw_deg": 37.8
+        },
+        "falls_through_to_the_person_selector": false,
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 37.8
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -37.8,
+          "look_at": "shelf",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 37.8
+        },
+        "would_be_read_as_a_track_id": false
+      }
+    },
+    "try_object_look_persons_on": {
+      "450ed9": {
+        "document": {
+          "admitted": true,
+          "ambiguous": false,
+          "azimuth_deg": -5.9,
+          "azimuth_rad": -0.1026,
+          "bearing_conf": 1.0,
+          "class": "Ryan",
+          "description": null,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "instance_id": "450ed9",
+          "kind": "person",
+          "last_bearing_age_s": 0.4,
+          "missing": [],
+          "n_matches": 1,
+          "object_id": "id:Ryan",
+          "ref": "450ed9",
+          "yaw_deg": 5.9
+        },
+        "falls_through_to_the_person_selector": false,
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 5.9
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -5.9,
+          "look_at": "450ed9",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 5.9
+        },
+        "would_be_read_as_a_track_id": true
+      },
+      "Ryan": {
+        "document": {
+          "admitted": true,
+          "ambiguous": false,
+          "azimuth_deg": -5.9,
+          "azimuth_rad": -0.1026,
+          "bearing_conf": 1.0,
+          "class": "Ryan",
+          "description": null,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "instance_id": "450ed9",
+          "kind": "person",
+          "last_bearing_age_s": 0.4,
+          "missing": [],
+          "n_matches": 1,
+          "object_id": "id:Ryan",
+          "ref": "Ryan",
+          "yaw_deg": 5.9
+        },
+        "falls_through_to_the_person_selector": false,
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 5.9
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -5.9,
+          "look_at": "Ryan",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 5.9
+        },
+        "would_be_read_as_a_track_id": false
+      },
+      "gavin": {
+        "document": {
+          "class": "gavin",
+          "found": false,
+          "frame": "head_camera",
+          "missing": [],
+          "reason": "no located object of that class",
+          "ref": "gavin"
+        },
+        "falls_through_to_the_person_selector": true,
+        "movement_manager.look_yaw_with_hold": [],
+        "returned": null,
+        "would_be_read_as_a_track_id": false
+      },
+      "ryan": {
+        "document": {
+          "admitted": true,
+          "ambiguous": false,
+          "azimuth_deg": -5.9,
+          "azimuth_rad": -0.1026,
+          "bearing_conf": 1.0,
+          "class": "Ryan",
+          "description": null,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "instance_id": "450ed9",
+          "kind": "person",
+          "last_bearing_age_s": 0.4,
+          "missing": [],
+          "n_matches": 1,
+          "object_id": "id:Ryan",
+          "ref": "ryan",
+          "yaw_deg": 5.9
+        },
+        "falls_through_to_the_person_selector": false,
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 5.9
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -5.9,
+          "look_at": "ryan",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 5.9
+        },
+        "would_be_read_as_a_track_id": false
+      },
+      "shelf": {
+        "document": {
+          "admitted": true,
+          "ambiguous": false,
+          "azimuth_deg": -37.8,
+          "azimuth_rad": -0.6596,
+          "bearing_conf": 0.99,
+          "class": "shelf",
+          "description": null,
+          "elevation_rad": null,
+          "found": true,
+          "frame": "head_camera",
+          "instance_id": "156",
+          "kind": "object",
+          "last_bearing_age_s": 1352.751,
+          "missing": [],
+          "n_matches": 1,
+          "object_id": "obj:shelf:156",
+          "ref": "shelf",
+          "yaw_deg": 37.8
+        },
+        "falls_through_to_the_person_selector": false,
+        "movement_manager.look_yaw_with_hold": [
+          {
+            "hold_duration": 2.5,
+            "turn_duration": 0.5,
+            "yaw_deg": 37.8
+          }
+        ],
+        "returned": {
+          "azimuth_deg": -37.8,
+          "look_at": "shelf",
+          "n_matches": 1,
+          "of_several": false,
+          "status": "success",
+          "via": "spatial_memory",
+          "yaw_deg": 37.8
+        },
+        "would_be_read_as_a_track_id": false
+      }
+    }
+  },
+  "faces_url_given_to_the_pi": "http://127.0.0.1:41069/api/perception/faces.json",
+  "flag_default_in_this_tree": false,
+  "object_look_min_conf": 0.25,
+  "pi_source": {
+    "core_tools.py": {
+      "loaded": "whole module, spec_from_file_location",
+      "sha256": "ea4e2c36459928d449f748aba3d084ef852cf16c4fdc1f71d5265df53fce3774"
+    }
+  },
+  "track_id_re": "[0-9a-f]{6,}",
+  "what": "the deployed Pi's own [LOOK:<x>] path, against a PERSON, in both states of PERCEPTION_OBJECT_BEARING_PERSONS"
+}

@@ -1526,3 +1526,47 @@ def test_a_broken_store_never_costs_the_robot_its_answer(client) -> None:
                       headers=auth()).status_code == 200
     assert api.pulls.flush_errors == 1
     assert api.pulls.snapshot()["routes"][OBJECT_BEARING]["pulls"] == 1
+
+
+def test_the_contract_promises_object_bearing_resolves_a_person(
+    client, seeded: Store, monkeypatch
+) -> None:
+    """Task 35 Part H, in task 23's shape: the sentence is asserted against the
+    contract file and against a real response in the same test.
+
+    The OpenAPI document cannot carry this -- every console handler returns a
+    bare `dict[str, Any]`, so the route's schema is an untyped object and
+    `test_the_openapi_document_matches_the_contract_route_list` can only prove
+    the path exists. This is the half a rename would otherwise break in
+    silence.
+    """
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert "Task 35 Part H: `?ref=` also resolves a PERSON" in text
+    assert "**An object wins a collision**" in text
+    # The branch ships OFF (`PERCEPTION_OBJECT_BEARING_PERSONS`), so the
+    # sentence above is about the armed state and the test has to arm it.
+    # `test_the_person_branch_ships_off` is the other half.
+    assert "**The person branch ships OFF**" in text
+    monkeypatch.setattr(
+        "brain.console.perception_views.OBJECT_BEARING_PERSONS", True)
+
+    seeded.set("state", "room_now", {"json": {
+        "ts": "2026-09-13T21:06:15.939Z", "n_present": 1, "names": ["Ryan"],
+        "roster_frame": "head_camera",
+        "roster": [{"key": "id:Ryan", "identity": "Ryan", "pid": "450ed9",
+                    "status": "known", "attentive": True, "in_view": True,
+                    "last_seen": "2026-09-13T21:06:15.939Z",
+                    "last_seen_age_s": 0.0, "confidence": 0.8221,
+                    "persistence": 1.0, "bearing_rad": -0.0045,
+                    "bearing_deg": -0.26, "frame": "head_camera"}],
+        "objects": [],
+    }}, writer="perception.room")
+
+    body = client.get("/api/perception/object_bearing?ref=ryan",
+                      headers=auth()).json()
+    assert body["found"] is True
+    assert body["kind"] == "person"
+    assert body["class"] == "Ryan"
+    assert body["object_id"] == "id:Ryan"
+    assert body["instance_id"] == "450ed9"
+    assert body["yaw_deg"] is not None

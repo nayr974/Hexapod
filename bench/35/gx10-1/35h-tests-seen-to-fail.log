@@ -1,0 +1,153 @@
+# task 35 Part H: every new assertion run once against code that must fail it.
+# Mutations m1-m10 are pytest plugins under bench/35/gx10-1/part-h-mutations/,
+# loaded with -p; each patches the module under test and nothing else.
+# m11 is a source mutation (the reload-based test cannot be patched from
+# outside); the file's sha256 before and after the revert is in the report.
+# Run 2026-09-13T21:27:13Z, pgrep -a pytest empty.
+
+===== m1: Part H removed: the roster is never located (task 34's code)
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m1 
+>       assert body["found"] is True
+E       assert False is True
+>           assert field in body, field
+E           AssertionError: bearing_conf
+E           assert 'bearing_conf' in {'found': False, 'ref': 'ryan', 'class': 'ryan', 'reason': 'no located object of that class', ...}
+>       assert body["found"] is True
+E       assert False is True
+>       assert body["found"] is True
+E       assert False is True
+>           assert body["found"] is True, raw
+E           AssertionError: RYAN
+E           assert False is True
+>       assert body["found"] is True
+E       assert False is True
+>       assert body["n_matches"] == 2
+E       KeyError: 'n_matches'
+>       assert hit["found"] is True
+E       assert False is True
+>       assert body["found"] is True
+E       assert False is True
+>       assert routes["object_bearing"]["found"] == 1
+E       assert 0 == 1
+>       assert armed["found"] is True
+E       assert False is True
+
+===== m2: the object branch never matches, i.e. person-first precedence
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m2 -k collision
+>       assert body["kind"] == "object"
+E       AssertionError: assert 'person' == 'object'
+E         
+E         - object
+E         + person
+FAILED tests/contract/test_console_perception_views.py::test_an_object_wins_a_collision_with_a_persons_name
+
+===== m3: the detector's alias table applied to the person fold
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m3 -k alias_table_is_not_applied
+>       assert miss["found"] is False
+E       assert True is False
+FAILED tests/contract/test_console_perception_views.py::test_the_object_alias_table_is_not_applied_to_a_persons_name
+
+===== m4: a bearing-less roster row answered at azimuth 0.0
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m4 -k no_bearing_this_tick
+>       assert body["found"] is False
+E       assert True is False
+FAILED tests/contract/test_console_perception_views.py::test_a_person_with_no_bearing_this_tick_is_found_false_on_purpose
+
+===== m5: a miss answered 404 instead of 200 found:false
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m5 -k 'empty_store_is_found_false_not_404 or matching_neither'
+>       assert r.status_code == 200, r.status_code
+E       AssertionError: 404
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+>       assert r.status_code == 200, r.status_code
+E       AssertionError: 404
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+>       assert r.status_code == 200, r.status_code
+E       AssertionError: 404
+E       assert 404 == 200
+E        +  where 404 = <Response [404 Not Found]>.status_code
+FAILED tests/contract/test_console_perception_views.py::test_object_bearing_on_an_empty_store_is_found_false_not_404
+FAILED tests/contract/test_console_perception_views.py::test_a_person_ref_on_an_empty_store_is_found_false_not_404
+FAILED tests/contract/test_console_perception_views.py::test_a_ref_matching_neither_an_object_nor_a_person_is_200_and_found_false
+
+===== m6: a missing ?ref= answered 422 instead of 400
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m6 -k matching_neither
+>       assert client.get(OBJECT_BEARING, headers=auth()).status_code == 400
+E       AssertionError: assert 422 == 400
+E        +  where 422 = <Response [422 Unprocessable Entity]>.status_code
+E        +    where <Response [422 Unprocessable Entity]> = get('/api/perception/object_bearing', headers={'Authorization': 'Bearer console-token-for-the-tests'})
+E        +      where get = <starlette.testclient.TestClient object at 0xfc367adb2030>.get
+E        +      and   {'Authorization': 'Bearer console-token-for-the-tests'} = auth()
+FAILED tests/contract/test_console_perception_views.py::test_a_ref_matching_neither_an_object_nor_a_person_is_200_and_found_false
+
+===== m7: the person branch shipped ON by mistake (default flipped)
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m7 -k 'ships_off or task_34s_document_exactly'
+>       assert pv.OBJECT_BEARING_PERSONS is False
+E       assert True is False
+E        +  where True = pv.OBJECT_BEARING_PERSONS
+>       assert "kind" not in body
+E       AssertionError: assert 'kind' not in {'found': True, 'ambiguous': False, 'ref': 'shelf', 'class': 'shelf', ...}
+FAILED tests/contract/test_console_perception_views.py::test_the_person_branch_ships_off
+FAILED tests/contract/test_console_perception_views.py::test_with_the_flag_off_an_object_answer_is_task_34s_document_exactly
+
+===== m7b: the flag reads false but the branch runs anyway
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m7b -k ships_off
+>       assert r.json() == {
+E       AssertionError: assert {'found': Tru...'person', ...} == {'found': Fal...t class', ...}
+E         
+E         Omitting 3 identical items, use -vv to show
+E         Differing items:
+E         {'class': 'Ryan'} != {'class': 'ryan'}
+E         {'found': True} != {'found': False}
+E         Left contains 13 more items:
+E         {'admitted': True,...
+E         
+E         ...Full output truncated (15 lines hidden), use '-vv' to show
+FAILED tests/contract/test_console_perception_views.py::test_the_person_branch_ships_off
+
+===== m8: kind served unconditionally: OFF is not task 34's document
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m8 -k task_34s_document_exactly
+>       assert "kind" not in body
+E       AssertionError: assert 'kind' not in {'found': True, 'ambiguous': False, 'ref': 'shelf', 'class': 'shelf', ...}
+FAILED tests/contract/test_console_perception_views.py::test_with_the_flag_off_an_object_answer_is_task_34s_document_exactly
+
+===== m9: kind never served: ON does not say which branch answered
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m9 -k gains_kind_and_nothing_else
+>       assert body["kind"] == "object"
+E       KeyError: 'kind'
+FAILED tests/contract/test_console_perception_views.py::test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else
+
+===== m10: the persons= override ignored
+$ pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py -q -p mut_m10 -k override_the_flag
+>       assert armed["found"] is True
+E       assert False is True
+FAILED tests/contract/test_console_perception_views.py::test_the_call_can_override_the_flag_without_an_environment
+
+===== m1, the twelve tests it fails (FAILED lines, same run) =====
+FAILED tests/contract/test_console_perception_views.py::test_the_roster_of_one_answers_a_person_in_the_objects_shape
+FAILED tests/contract/test_console_perception_views.py::test_the_person_answer_carries_every_field_the_pi_reads
+FAILED tests/contract/test_console_perception_views.py::test_a_pid_ref_resolves_the_person_the_dwell_wake_asked_for
+FAILED tests/contract/test_console_perception_views.py::test_an_unnamed_person_is_reachable_by_pid_and_is_classed_by_it
+FAILED tests/contract/test_console_perception_views.py::test_a_name_ref_resolves_whatever_its_case
+FAILED tests/contract/test_console_perception_views.py::test_two_roster_rows_for_one_person_pick_the_most_salient_and_flag_ambiguous
+FAILED tests/contract/test_console_perception_views.py::test_two_people_close_together_are_matches_but_not_ambiguous
+FAILED tests/contract/test_console_perception_views.py::test_the_object_alias_table_is_not_applied_to_a_persons_name
+FAILED tests/contract/test_console_perception_views.py::test_the_roster_key_resolves_as_well_as_the_name
+FAILED tests/contract/test_console_perception_views.py::test_the_person_branch_is_counted_as_a_found_pull_on_health
+FAILED tests/contract/test_console_perception_views.py::test_the_call_can_override_the_flag_without_an_environment
+
+===== m11 (source mutation): the flag parser accepts 'maybe' =====
+# the reload-based test cannot be patched from outside, so the constant's
+# accepted tuple was edited in place, the test run, and the file restored.
+# sha256 before and after the revert: fd0fcd82adb38c7b45e0c4920d4220f3cf40c424c7b17252cdc6fa35c89417e6 (identical)
+>           assert importlib.reload(pv).OBJECT_BEARING_PERSONS is expected
+E           AssertionError: assert True is False
+FAILED tests/contract/test_console_perception_views.py::test_the_flag_is_read_the_way_the_mind_loops_flags_are_read[maybe-False]
+
+===== m12: the contract test's four sentences, against the file at HEAD =====
+$ git show HEAD:docs/contracts/console-api.md | grep -c <each sentence>
+'PERCEPTION_OBJECT_BEARING_PERSONS'           HEAD=False working-tree=True
+'The person branch ships OFF'                 HEAD=False working-tree=True
+'brain.env'                                   HEAD=False working-tree=True
+'What has to be true before anyone flips it'  HEAD=False working-tree=True

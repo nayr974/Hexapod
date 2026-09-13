@@ -1,0 +1,14 @@
+# task 35 Part H (round 2: the flag), gx10-1, 2026-09-13T21:28:59Z
+$ pgrep -a pytest   -> empty
+$ uv run --no-sync python -m pytest tests/contract/test_console_perception_views.py tests/contract/test_console_api.py
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+  /home/ryan/Repos/Hexapod/.venv/lib/python3.12/site-packages/starlette/testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+169 passed, 2 warnings in 5.81s
+
+$ uv run --no-sync python -c 'import brain.app'
+import brain.app OK

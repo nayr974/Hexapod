@@ -1173,3 +1173,120 @@ speak, and `id:Ryan` is what `room_now` publishes — but it means "one row per
 person, kept" (Part C.3) is kept on the read side only, and the `entities` table
 will go on accumulating `last_seen` traffic on rows that are supposed to be
 closed. Recorded for the next slice beside the object table's duplicates.
+
+---
+
+## Part H: the reverse channel can answer for a person, and ships switched off
+
+### H.0 Why it ships off, which is the whole point of this part
+
+The finding that prompted H was real — the reverse channel has **never** answered
+for a person, against 491 `[LOOK:]` turns whose tags are overwhelmingly
+`[LOOK:ryan]` — but **my reading of its consequence was backwards**, and building
+H is what showed it. `core_tools._handle_look` on the Pi tries the object route
+first and, on `found: false`, **falls through** to the wide-attention selector
+(`core_tools.py:344-365`). That client is live and busy: `faces.json` reads
+142,262 pulls, 141,343 found since 06:00:36.941Z. So today `[LOOK:ryan]` arms
+the tracker that holds his face — **and an answer from us would stop it**,
+replacing a closed loop with one open-loop `look_yaw_with_hold(yaw, turn 0.5,
+hold 2.5)`: three seconds, no lock, no re-acquire.
+
+The Pi's own parser says so, run in both states against our served document with
+no restart involved (task 34 Part A's ephemeral-port trick; `core_tools.py`
+fetched read-only, sha256 `ea4e2c36…`, byte-identical to the repo copy):
+
+    persons off: ryan / Ryan / 450ed9 -> found false, _try_object_look None,
+                 0 turns, falls_through_to_the_person_selector TRUE
+                 shelf -> found true, 1 turn, no `kind`
+    persons on:  ryan / Ryan / 450ed9 -> found true, kind person,
+                 look_yaw_with_hold(45.6, 0.5, 2.5), falls_through FALSE
+
+So the right fix is **Pi-side** — a `kind: "person"` answer should arm the
+selector rather than command a yaw — and that is Pi-side item 14, for Phase 5's
+motion slice. This part builds the answer and leaves it dark until then.
+
+### H.1 The flag
+
+`PERCEPTION_OBJECT_BEARING_PERSONS`, **default false**, read once at import into
+`perception_views.OBJECT_BEARING_PERSONS` (`:1085`), vocabulary
+`1|true|yes|on` case-insensitive, resolvable per call (`persons: bool | None`)
+so a test holds either state without an environment.
+
+**It goes in `~/.config/hexapod/brain.env`, never `perception.env`** — the brain
+reads it, and the `PERCEPTION_` prefix names the *domain*, not the process. That
+is written into the constant and the contract row because it is the silent
+mistake: `perception.env` carries nineteen other `PERCEPTION_*` vars and the
+brain never reads it. Verified off on this box:
+`grep PERCEPTION_OBJECT_BEARING_PERSONS ~/.config/hexapod/*.env` → no match, and
+`python -c "import brain.console.perception_views as pv; print(pv.OBJECT_BEARING_PERSONS)"`
+→ **False**.
+
+### H.2 Off means task 34's bytes, for every ref
+
+`kind` is added only when the branch is armed — object refs included. A field
+that appeared in one state and not the other is exactly the parser surprise the
+flag exists to prevent. Against the live store, and against the live process on
+18792 with the bearer on stdin:
+
+    tree (flag off, ref=ryan): {"class":"ryan","found":false,"frame":"head_camera",
+                                "missing":[],"reason":"no located object of that class","ref":"ryan"}
+    live process (ref=ryan):   the same document
+    identical: True
+
+Armed, same store, roster `{id:Ryan, pid 450ed9, bearing_rad -0.7951,
+persistence 1.0}`: `found true, kind person, class Ryan, n_matches 1, ambiguous
+false, bearing_conf 1.0, azimuth_deg -45.6, yaw_deg 45.6, object_id id:Ryan,
+instance_id 450ed9, last_bearing_age_s 0.0` — and `ref=450ed9` identical, as the
+brief's pid clause requires.
+
+### H.3 The design decisions, each with its reason
+
+* **Object first, roster second, strictly additive.** Every ref that resolves
+  today keeps its answer, so H can only turn a `found: false` into a
+  `found: true` and can never regress a `[LOOK:<object>]` the head follows. A
+  person named after a COCO class resolves to the furniture; `kind` says which
+  branch answered and the cost is in the contract rather than left to be found.
+* **`state.room_now.roster[]` only; `entities.yaw` is deliberately not a
+  fallback.** A stale yaw turns the head where somebody used to be, and any
+  `found: true` stops the fall-through — so a stale answer is worse than none.
+* **`bearing_conf` is the roster's `persistence`, not the face-match
+  `confidence`.** The object path's `bearing_conf` is persistence too
+  (`perception/objects.py:433`); a face score is a detection floor and belongs
+  to its own instrument.
+* **The detector alias table is not applied to the person fold.** `_normalise_token`
+  is the case-and-punctuation half only: folding "water bottle" to `bottle` is a
+  fact about the detector's vocabulary and has no business renaming people.
+
+### H.4 Seen to fail, twelve mutations
+
+Two new tests for the flag, and the six from the first round re-run under it.
+The pair that matters:
+
+* **m7** default flipped on → `assert pv.OBJECT_BEARING_PERSONS is False` fails,
+  and `…task_34s_document_exactly` fails on `assert 'kind' not in body`.
+* **m7b** constant left false but the branch forced on — **the
+  value-and-behaviour disagreement a value-only assertion would miss** →
+  `{'found': True, 'class': 'Ryan', …} != {'found': False, 'class': 'ryan', …}`.
+
+and the rest: **m8** `kind` served unconditionally; **m9** `kind` never served
+(`KeyError`); **m10** the per-call override dropped; **m11** the flag's accepted
+vocabulary extended with `"maybe"` (the only source mutation, since the test
+reloads the module — file restored, sha256 identical before and after); **m12**
+the four asserted contract sentences run against `git show HEAD:` and absent
+there, present in the tree; **m1** Part H removed, failing twelve on-state
+tests; **m2** person-first (`assert 'person' == 'object'`); **m3** the alias
+table applied to the person fold; **m4** a bearing-less roster row answered at
+0.0; **m5** a miss answered 404 instead of 200; **m6** a missing `?ref=`
+answered 422 instead of 400.
+
+**169 passed** across the two contract files, verified here and not taken from
+the report; `import brain.app` ok.
+
+### H.5 What is still not true
+
+The live process (PID 3559007) predates all of this and answers `found: false`
+for a person because the route has no person branch at all — not because the
+flag is off. After tonight's restart it answers `found: false` because the flag
+is off, which is the same document for the same reason as far as the Pi can
+tell. **Nothing about `[LOOK:ryan]` changes tonight**, and that is the intended
+outcome.

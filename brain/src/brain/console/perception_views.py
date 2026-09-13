@@ -1048,9 +1048,59 @@ _NORMALISE_RE = re.compile(r"[^a-z0-9]+")
 #: words for the frame every bearing in this store is measured in.
 IDENTITY_TF = "head_camera"
 
+#: `PERCEPTION_OBJECT_BEARING_PERSONS`, task 35 Part H. **Off in code, and it
+#: is meant to be** -- `BRAIN_MIND_PRESENCE_WAKES`' shape (`mind_loop/loop.py`):
+#: the mechanism is built, tested and proved against the Pi's own parser, and
+#: then armed deliberately by somebody who means it.
+#:
+#: WHY IT SHIPS OFF, WHICH IS THE PART A READER NEEDS. The robot's
+#: `[LOOK:<x>]` handler tries this route FIRST and falls through to the
+#: wide-attention selector on `found: false` (`core_tools._handle_look:344-365`
+#: -> `selector.request_label` / `request_track_id`). That selector is live --
+#: `/api/health.pulls` counted 142262 `faces.json` fetches, 141343 of them
+#: found, between 06:00:36.941Z and 21:16Z on 2026-09-13 -- so `[LOOK:ryan]`
+#: TODAY arms a tracker that holds his face off the faces feed. An answer from
+#: us stops that fall-through: `_try_object_look` returns a result, and the
+#: whole of the turn is one open-loop `look_yaw_with_hold(yaw_deg, 0.5, 2.5)`
+#: -- 3 s, no lock, no re-acquire (proved, with the Pi's own module, in
+#: `bench/35/gx10-1/part-h-pi-parser.json`). Answering for a person is
+#: therefore a TRADE, not an improvement, until the Pi arms the selector on a
+#: `kind: "person"` answer instead of turning open-loop (Pi-side item 14,
+#: Phase 5's motion slice). That is what has to be true before this is flipped.
+#:
+#: WITH IT OFF the document is byte-identical to what task 34 served: a person
+#: ref is `found: false` and `kind` is absent on every answer, so there is
+#: nothing new for the Pi's parser to meet. WITH IT ON the roster answers, in
+#: the object shape, and every answer carries `kind`.
+#:
+#: WHERE IT GOES. The BRAIN reads it, so it belongs in
+#: `~/.config/hexapod/brain.env` -- the file `deploy/brain.service`'s
+#: `EnvironmentFile=` points at -- and NOT in `perception.env`, which the
+#: prefix invites and which the brain never reads. The prefix is this package's
+#: convention for a perception-domain setting (`PERCEPTION_COMMANDED_YAW_SIGN`
+#: four lines up, `PERCEPTION_MINT_CROPS_DIR` in `console/api.py`), and the
+#: wrong-file mistake is the silent one, so it is written down here.
+#:
+#: The vocabulary is `mind_loop/loop.py`'s `flag()`: `1`, `true`, `yes`, `on`.
+OBJECT_BEARING_PERSONS = str(
+    os.environ.get("PERCEPTION_OBJECT_BEARING_PERSONS", "")
+).strip().lower() in ("1", "true", "yes", "on")
+
+
+def _normalise_token(value: Any) -> str:
+    """Case and punctuation folded, WITHOUT the object alias table.
+
+    The fold half of `_normalise_ref`. Task 35 Part H matches a person on it
+    because the alias table is about detector classes: a person called Laptop
+    is not a screen, and `[LOOK:Water Bottle]` must not reach somebody called
+    Bottle. "Case-normalised the same way the object class is" is this much
+    of the object rule and no more.
+    """
+    return _NORMALISE_RE.sub("_", str(value or "").strip().lower()).strip("_")
+
 
 def _normalise_ref(ref: str) -> str:
-    base = _NORMALISE_RE.sub("_", str(ref).strip().lower()).strip("_")
+    base = _normalise_token(ref)
     return OBJECT_CLASS_ALIASES.get(base, base)
 
 
@@ -1125,6 +1175,7 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
             "key": key,
             "label": label,
             "class": _normalise_ref(label) if isinstance(label, str) else None,
+            "instance": _instance_of(key),
             "azimuth_rad": bearing,
             "confidence": (float(confidence)
                            if isinstance(confidence, (int, float))
@@ -1136,12 +1187,95 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
     return out
 
 
+#: Task 35 Part H. `[LOOK:<x>]` is overwhelmingly a person: over the store's
+#: life `SELECT COUNT(*) FROM turns WHERE role='assistant' AND text LIKE
+#: '%[LOOK:%'` is 491 and the tags are nearly all `[LOOK:ryan]`, while 829
+#: `pull_counters` rows on 2026-09-13 carry `last_ref "ryan"` and every one of
+#: them was answered "no located object of that class" (results 35, "The
+#: reverse channel's object look"). The roster is where a person's bearing is.
+def _located_people(snapshot: Mapping[str, Any] | None, *,
+                    now: float) -> list[dict[str, Any]]:
+    """Every `room_now.roster[]` row that carries a bearing, in
+    `_located_objects`' shape, so one ranking and one answer serve both.
+
+    **The roster only.** `perception/room.py:_person` writes `bearing_rad` from
+    the bbox it saw THIS tick and leaves it null when it saw none, so a row
+    without one is a person the camera cannot place right now. `entities.yaw`
+    is deliberately not a fallback here, where `room()` does fall back to it:
+    a stale yaw would turn the head to where somebody used to be, and -- worse
+    -- answering `found: true` at all is what stops the Pi falling through to
+    its own person-look path (`core_tools._handle_look`), which tracks a person
+    closed-loop off `faces.json` instead of turning open-loop once. No bearing
+    means no answer means the robot keeps the behaviour it has today.
+
+    `confidence` is the roster's `persistence`, not its face-match
+    `confidence`: the object path's `bearing_conf` is persistence too
+    (`perception/objects.py:433`), the Pi's 0.25 floor is read against that
+    meaning, and a face-recognition score is a detection floor that belongs to
+    the instrument that produced it.
+    """
+    out: list[dict[str, Any]] = []
+    for entry in ((snapshot or {}).get("roster") or []):
+        if not isinstance(entry, Mapping):
+            continue
+        bearing = entry.get("bearing_rad")
+        if isinstance(bearing, bool) or not isinstance(bearing, (int, float)):
+            continue
+        key = entry.get("key")
+        identity = entry.get("identity")
+        pid = entry.get("pid") or _pid_of(key)
+        confidence = entry.get("persistence")
+        if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
+            confidence = entry.get("confidence")
+        age = entry.get("last_seen_age_s")
+        if isinstance(age, bool) or not isinstance(age, (int, float)):
+            age = _age_s(entry.get("last_seen"), now)
+        out.append({
+            "key": key,
+            "identity": identity if isinstance(identity, str) and identity.strip()
+                        else None,
+            "pid": pid if isinstance(pid, str) and pid else None,
+            # What `[LOOK:<x>]` may say to reach this row: the identity or the
+            # pid, folded. The dwell wake asks for the pid by name -- rules 7's
+            # `unknown:<pid>:dwell` and `mind_loop/presence.py`'s `DWELL_RE`,
+            # `\[LOOK:([A-Za-z0-9_\-]{1,24})\]` -- so an unknown person is
+            # reachable by the only token the robot has been given for them.
+            "refs": {t for t in (_normalise_token(identity), _normalise_token(pid))
+                     if t},
+            "azimuth_rad": float(bearing),
+            "confidence": (float(confidence)
+                           if isinstance(confidence, (int, float))
+                           and not isinstance(confidence, bool) else 0.0),
+            "last_seen": entry.get("last_seen"),
+            "age_s": age,
+        })
+    return out
+
+
+def _most_salient(matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """RRRobot's `(bearing_conf, last_bearing_ts)` descending, both branches."""
+    return sorted(matches,
+                  key=lambda m: (m["confidence"], _epoch(m["last_seen"]) or 0.0),
+                  reverse=True)
+
+
+def _ambiguous(matches: list[dict[str, Any]], best: dict[str, Any],
+               tol_rad: float) -> bool:
+    """Another match pointing further than `tol_rad` from `best`
+    (`room_model.py:1412`). Informational: the Pi turns to `best` regardless."""
+    return any(
+        abs((m["azimuth_rad"] - best["azimuth_rad"] + math.pi) % (2.0 * math.pi)
+            - math.pi) > tol_rad
+        for m in matches[1:])
+
+
 # ------------------------------------------------- 4.1 [LOOK:<object>]
 
 
 def object_bearing(store: Any, ref: str, *, now: float | None = None,
                    ambiguity_tol_rad: float = AMBIGUITY_TOL_RAD,
-                   object_limit: int = OBJECT_CAP) -> dict[str, Any]:
+                   object_limit: int = OBJECT_CAP,
+                   persons: bool | None = None) -> dict[str, Any]:
     """One egocentric bearing for `[LOOK:<ref>]`, in RRRobot's shape.
 
     `room_model.resolve_object_bearing` (`room_model.py:1411-1452`) plus the two
@@ -1157,31 +1291,95 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     The entity key is accepted as well as the class, which is additive -- the
     robot's `[LOOK:(\w+)]` capture can only ever send a class token, and an
     `obj:shelf:156` key cannot collide with one.
+
+    **Task 35 Part H: a person answers too, in this same shape.** `class` is
+    the identity (the pid when there is no name), `object_id`/`instance_id`
+    are the roster row's key and pid, `last_bearing_age_s` is the roster's
+    `last_seen_age_s`, and the bearing is the roster's `bearing_rad`. The Pi's
+    parser reads `found`, `bearing_conf`, `yaw_deg`, `n_matches`, `ambiguous`
+    and `azimuth_deg` (`core_tools._try_object_look`) and needs no change; its
+    60 deg envelope applies unaltered because `yaw_deg` is derived here the
+    one way it has always been derived.
+
+    **Precedence: an object first, the roster second.** The two namespaces are
+    the detector's class labels and the room's identities plus 6-hex pids, so
+    a collision needs a person named after a COCO class; object-first is the
+    strictly additive rule -- every ref that resolves today keeps exactly the
+    answer it gives today, and Part H can only turn a `found: false` into a
+    `found: true`. It cannot regress a `[LOOK:<object>]` the head already
+    follows, which a person-first rule could the first time somebody is called
+    Bear. The cost is the mirror case, a person whose name IS a class: they
+    resolve to the furniture, `kind` says which branch answered, and that is
+    recorded in `docs/contracts/console-api.md` rather than guessed at.
+
+    `found: false` still says "no located object of that class" -- the old
+    service's words (`debug_http.py`), kept because the Pi falls through on
+    `found` and never reads `reason`, and changing it would say the roster was
+    not searched when it was.
+
+    **The person branch is off unless `OBJECT_BEARING_PERSONS` says otherwise**
+    (`PERCEPTION_OBJECT_BEARING_PERSONS`; see the constant for why, which is
+    that a `found: true` costs the robot the tracker it has today). `persons`
+    overrides it for one call, which is how a test or a harness holds both
+    states without an environment. **Off is byte-identical to task 34**: the
+    roster is not consulted and `kind` is not served at all -- a field that
+    appeared only in one of the two states would be the parser surprise the
+    flag exists to avoid.
     """
     at = _now() if now is None else float(now)
     missing: list[str] = []
     token = str(ref or "").strip()
     normalised = _normalise_ref(token)
+    people_enabled = OBJECT_BEARING_PERSONS if persons is None else bool(persons)
 
     snapshot = _state(store, ROOM_STATE_KEY, missing)
     located = _located_objects(store, snapshot, missing, now=at, limit=object_limit)
     matches = [o for o in located
                if (normalised and o["class"] == normalised) or o["key"] == token]
 
+    if not matches and people_enabled:
+        # Part H: the roster, in the same shape. Reached only when no object
+        # of that class is located, which is the precedence the docstring
+        # argues for and the reason nothing task 34 answers can change here.
+        folded = _normalise_token(token)
+        people = [p for p in _located_people(snapshot, now=at)
+                  if (folded and folded in p["refs"]) or p["key"] == token]
+        if people:
+            people = _most_salient(people)
+            best = people[0]
+            return {
+                "found": True,
+                "ambiguous": _ambiguous(people, best, ambiguity_tol_rad),
+                "ref": token,
+                "kind": "person",
+                # The identity, as the person is called, not folded: the fold
+                # is how the ref REACHES the row, not what the row is named.
+                "class": best["identity"] or best["pid"],
+                "azimuth_rad": best["azimuth_rad"],
+                "elevation_rad": None,
+                "bearing_conf": round(best["confidence"], 3),
+                "n_matches": len(people),
+                "description": None,
+                "object_id": best["key"],
+                "instance_id": best["pid"],
+                "last_bearing_age_s": best["age_s"],
+                "yaw_deg": round(_command_yaw_deg(best["azimuth_rad"]), 1),
+                "azimuth_deg": round(math.degrees(best["azimuth_rad"]), 1),
+                # A roster row IS the live tick's admission, by construction.
+                "admitted": True,
+                "frame": IDENTITY_TF,
+                "missing": missing,
+            }
     if not matches:
         return {"found": False, "ref": token, "class": normalised,
                 "reason": "no located object of that class",
                 "frame": IDENTITY_TF, "missing": missing}
 
-    matches.sort(key=lambda o: (o["confidence"], _epoch(o["last_seen"]) or 0.0),
-                 reverse=True)
+    matches = _most_salient(matches)
     best = matches[0]
-    ambiguous = any(
-        abs((o["azimuth_rad"] - best["azimuth_rad"] + math.pi) % (2.0 * math.pi)
-            - math.pi) > ambiguity_tol_rad
-        for o in matches[1:])
+    ambiguous = _ambiguous(matches, best, ambiguity_tol_rad)
 
-    return {
+    answer = {
         "found": True,
         "ambiguous": ambiguous,
         "ref": token,
@@ -1192,7 +1390,7 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
         "n_matches": len(matches),
         "description": None,
         "object_id": best["key"],
-        "instance_id": _instance_of(best["key"]),
+        "instance_id": best["instance"],
         "last_bearing_age_s": best["age_s"],
         "yaw_deg": round(_command_yaw_deg(best["azimuth_rad"]), 1),
         "azimuth_deg": round(math.degrees(best["azimuth_rad"]), 1),
@@ -1200,6 +1398,11 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
         "frame": IDENTITY_TF,
         "missing": missing,
     }
+    if people_enabled:
+        # Only ever served in the state that can also answer `kind: "person"`;
+        # see the docstring on why "off" has to mean task 34's exact bytes.
+        answer["kind"] = "object"
+    return answer
 
 
 # --------------------------------------------------- 4.2 the idle glance
@@ -1350,6 +1553,7 @@ __all__ = [
     "IN_VIEW_GRACE_S",
     "MAX_HOURS",
     "N_EXPLORE_BUCKETS",
+    "OBJECT_BEARING_PERSONS",
     "PRESENCE_CONFIDENT_TH",
     "PROTOTYPE_FIELDS",
     "REFRESH_YAW_MAX_DEG",

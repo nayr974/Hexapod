@@ -1615,6 +1615,26 @@ def build_router(api: ConsoleAPI) -> APIRouter:
         object of that class" is an answer to the question, and
         `_try_object_look` reads `found` and falls through to the person-look
         path on it (`core_tools.py:300-301`).
+
+        **Task 35 Part H: `?ref=` may name a person, and usually does.** The
+        model's commonest `[LOOK:<x>]` is the person it is speaking to -- 491
+        tags over the store's life, nearly all `[LOOK:ryan]`, every one of them
+        answered "no located object of that class" until this part. A ref that
+        matches no located object is looked up in `state.room_now`'s roster by
+        identity or by pid (the dwell wake asks for `[LOOK:<pid>]`), and the
+        answer comes back in the same shape, so the Pi's parser and its 60 deg
+        envelope are untouched. `kind` says which branch answered. An object
+        wins a collision; `perception_views.object_bearing` argues why.
+
+        **It ships OFF** -- `PERCEPTION_OBJECT_BEARING_PERSONS`, default false,
+        read into `perception_views.OBJECT_BEARING_PERSONS` from the BRAIN's
+        environment (`~/.config/hexapod/brain.env`, not `perception.env`). Off,
+        this route serves task 34's document unchanged, `kind` included, so the
+        robot's `[LOOK:ryan]` still falls through to the wide-attention selector
+        that holds his face today. Flipping it trades that closed-loop tracker
+        for one open-loop 3 s yaw until the Pi arms the selector on a
+        `kind: "person"` answer instead (Pi-side item 14). The constant carries
+        the evidence.
         """
         api.authorize(request)
         ref = request.query_params.get("ref")
