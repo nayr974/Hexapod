@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 03:38Z: Part C landed (migration 0012); the binder had bound at 00:38Z
+
+Correction: `speaker_bindings` was not empty; the brain's face binder
+wrote `speaker_1 -> Ryan, face 450ed9, confidence 0.868` at 00:38:34Z,
+two hours before the "never bound" claim, which had been true at 22:00Z
+and was repeated after it stopped being true (the night's own defect,
+committed live). The ASD trade was better founded than stated; that row
+is keyed on the bare positional tag and is wrong after every rotation,
+which is what the composite key fixes. Part C: perception restarted
+first (PID 3465359; the new `load_gallery` is right before and after
+the migration, the old one only before), then the brain (PID 3465573,
+migration 0012, schema 12). The fold: `anon:450ed9` label NULL,
+`merged_into id:Ryan`; `id:Ryan` label Ryan, `face_person_id 450ed9`;
+the bank never moved and the join did (`load_gallery` resolves the
+named row's twelve prototypes through `face_person_id`, so
+`face_prototypes.person_key` stays perception's key); gallery one
+person twelve vectors, render "Ryan is here" once. Twelve prototypes,
+not nineteen (0011's ceiling per pid; eleven pids sum to 51). Owed for
+Part C: a live `speaker_bindings` row with the composite key from
+Ryan's next voice turn with one face in view. Found, not fixed:
+`mind.intentions.speaker_is_ryan` reads a `seq_floor` column the table
+does not have, so the guard against a binding claiming an earlier turn
+has never done anything; a fix item.
+
 ## 2026-09-13 02:58Z: speaker tags live (28 of 28 turns); the acceptance record's first false alarm
 
 Every voice turn since 23:00:51Z carries `speaker_1` and an epoch that
