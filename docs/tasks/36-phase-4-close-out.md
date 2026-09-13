@@ -262,7 +262,18 @@ becoming unknown.
    changed (the refractory is rules 5's). And no arrival on this box
    has ever fired from a measured absence: both rows carry `away_s`
    null, the first face a process ever saw; the first real one carries
-   `away_s >= 600`, which is the test. The transport stays live meanwhile on Ryan's
+   `away_s >= 600`, which is the test.
+6. Added 2026-09-13 23:00Z: task 35 G.1 reinstated. It was dropped on
+   Ryan's word before the transport was live; with the transport live,
+   the first face after any perception restart produces `arrival:<name>`
+   with `away_s` null and the robot says it, and both arrivals in the
+   store are that shape. Fifteen lines as the Part H agent scoped it:
+   `identity_last_seen` seeded at load from `entities.last_seen` on the
+   `id:<name>` rows (the field `load_gallery` already joins and
+   discards), wall to mono; tests: a restart with a known person
+   present produces no arrival, a return after 600 s still does. Lands
+   with the perception restart, which then runs whenever Ryan is out of
+   frame without destroying a pending judgement. The transport stays live meanwhile on Ryan's
    word (behaviour gaps wait; one wrong question), and he is told the
    exact trigger.
 
@@ -377,7 +388,7 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
-the perception unit once for Parts B, C, D, H, I and L together, the brain once
+the perception unit once for Parts B, C, D, H (with G.1), I and L together, the brain once
 for Parts A, B and K together (Part A's stop is itself the test), and
 once more for J if it needs it. Archive
 before any write to the object or person tables. A count carries its

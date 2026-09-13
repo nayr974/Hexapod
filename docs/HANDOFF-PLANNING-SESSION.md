@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:00Z: the live judgement is in flight; the restart held; G.1 reinstated
+
+H.5's finding 1 confirmed itself in the house: Ryan left at
+22:46:36.451Z (person.leave, present_s 2576.8) and returned at
+22:53:09.940Z, 393 s, between the 300 s regreet and the 600 s
+refractory: person.enter(anon:450ed9), person.reappear(id:Ryan), no
+wake, as the rig predicted. He left again at 22:58:13.807Z (present_s
+304.9); room_now empty. A return after 23:08:14Z produces arrival:Ryan
+with a real away_s and, the transport being live since 21:35Z, the
+robot speaks it: task 32 D.2's gate, pending now. gx10-1 held the
+perception restart because it would reset identity_last_seen and turn
+his return into a null-away_s first sighting, losing the observation a
+third time. Decision: task 35 G.1 reinstated (dropped at 21:05Z on
+Ryan's word, before the transport was live; with it live, the first
+face after any restart is a spoken false greeting, and both arrivals in
+the store are that shape), fifteen lines from entities.last_seen on
+the named rows, landing with the perception restart, which then runs
+whenever he is out of frame. L landed (765ff2a); the tree clean at
+26c3e1e. The consolidation dry run read and sound: 710 object rows, 26
+labels, none skipped, shelf 69 to 31, glasses 51 to 25, microphone
+stand 50 to 25, headphones 45 to 25, toy airplane 41 to 23, mouse 40 to
+20, the older-row invariant armed. Ryan told to stay out past ten
+minutes if he can and to report what the robot says.
+
 ## 2026-09-13 22:56Z: Parts B (3759576), K (f21a2c5) and H.4/H.5 (6bae67a) landed; every agent in; the greeting needs ten minutes, not five
 
 B: the gist yields to a run speaking or queued, the skip recorded, one
