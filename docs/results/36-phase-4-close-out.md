@@ -1029,3 +1029,23 @@ with a known person present produces **no** arrival, and a return past the floor
 still does, the second asserting against `max(REGREET_AFTER_SECONDS 300,
 PERSON_ENTER_REFRACTORY_S 600)` with the live 393 s measurement in its failure
 message.
+
+### H.6 The floor, confirmed live in the house rather than on a rig
+
+Unprompted, while Part L was being written:
+
+    22:46:36.451Z  person.leave     id:Ryan       present_s 2576.753
+    22:53:09.940Z  person.enter     anon:450ed9
+    22:53:11.067Z  person.reappear  id:Ryan       away_s    394.621
+    22:58:13.807Z  person.leave     id:Ryan       present_s  304.866
+
+**394.6 seconds away — past `REGREET_AFTER_SECONDS` 300 and inside
+`PERSON_ENTER_REFRACTORY_S` 600 — and the rows read `person.reappear` with no
+wake of any kind.** That is exactly what H.5's rig predicted an hour earlier,
+measured on the real robot with a real person, and it is the live confirmation
+that the greeting's effective floor is `max(300, 600)` and not the 300 the rule
+is named for.
+
+It also shows the shape the next section is waiting for, from the other side:
+`person.enter` under `anon:450ed9` and the rekey to `id:Ryan` one second later,
+with the pid unchanged across a six-and-a-half-minute absence.
