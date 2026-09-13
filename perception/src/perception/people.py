@@ -57,7 +57,9 @@ from .persons import (
     Wake,
 )
 from .track import (
+    IDENTITY_LINGER_S,
     STATUS_KNOWN,
+    STATUS_UNCERTAIN,
     NoCameraMotion,
     Track,
     TrackManager,
@@ -146,7 +148,15 @@ PERSON_ENTER_REFRACTORY_S = 600.0
 #: rules 6, "`IDENTITY_LINGER_S`" (`presence.py:328`): `600.0` s, because
 #: "absence-of-evidence is not evidence-of-absence (the 'miss Ryan while
 #: looking at him' fix)". CARRY.
-IDENTITY_LINGER_S = 600.0
+#:
+#: TASK 36 PART H.1 MOVED THE DEFINITION TO `track.py` AND RE-EXPORTS IT HERE,
+#: SO THERE IS STILL EXACTLY ONE. `track.Track.in_identity_linger` is now its
+#: first reader and `track.py` cannot import this module (this module imports
+#: that one), so the choice was one constant in the lower file or two `600.0`s
+#: in two files -- and CLAUDE.md's rule is that a reader and a writer share the
+#: key as one constant, never as two strings. `people.IDENTITY_LINGER_S` is the
+#: same object it always was: `room.py` and four test files import it from here
+#: and did not change. It stays in `__all__` for the same reason.
 
 #: rules 7, "`arrival:<name>`" (`presence.py:101`, `2073-2084`): a known name's
 #: absent->present transition wakes the robot **only if last seen `>= 300 s`
@@ -180,7 +190,17 @@ AGE_PRECISION = 3
 #: in frame; absent is omitted. "Consumers ... must treat `uncertain` as
 #: not-absent". CARRY -- into `entities.confidence`, per the port note.
 STATE_PRESENT = "present"
-STATE_UNCERTAIN = "uncertain"
+#: TASK 36 PART H.1: ONE STRING, TWO VOCABULARIES, AND NOW ONE CONSTANT. This
+#: is the published tri-state's word for a person (rules 6, over NAMES, from
+#: `identity_last_seen`); `track.STATUS_UNCERTAIN` is the tracker's word for a
+#: TRACK that was known and lost its match (rules 2's status machine). They are
+#: different facts about different objects and they are deliberately the same
+#: word, so a reader who sees `uncertain` in a roster row's `status` and
+#: `uncertain` in `identity_states` is reading one idea. Written as one name so
+#: the two can never drift apart in spelling -- the `pcm_sec`/`pcm_seconds`
+#: family of fault (task 34), which is the one CLAUDE.md says a reader and a
+#: writer must share a constant to avoid.
+STATE_UNCERTAIN = STATUS_UNCERTAIN
 
 
 @dataclass
@@ -231,6 +251,13 @@ class PersonEntity:
     #: rather than looked up on the track because the track dies and the
     #: entity outlives it by `PERSON_LEAVE_HOLD_S`.
     bbox: tuple[float, float, float, float] | None = None
+    #: TASK 36 PART H.1: who this row was, when its track can no longer be
+    #: matched. Copied off the track in `sight` beside `status`, so a row whose
+    #: `status` is `uncertain` says in the same breath what it is uncertain
+    #: about. `identity` stays None -- an uncertain track is not evidence that
+    #: the person is in the room -- and this is the field that keeps that from
+    #: meaning "we have never seen this face before".
+    was_known_as: str | None = None
 
     def age_s(self, now: float) -> float:
         """Seconds since the last sighting, **as published**.
@@ -269,6 +296,7 @@ class PersonEntity:
         self.identity = track.label
         self.pid = track.pid
         self.status = track.status
+        self.was_known_as = track.was_known_as     # task 36 Part H.1
         self.confidence = track.confidence
         self.attentive = track.attentive
         self.bbox = tuple(track.bbox)        # B.3's bearing, in the frame itself
@@ -281,6 +309,7 @@ class PersonEntity:
             "identity": self.identity,
             "pid": self.pid,
             "status": self.status,
+            "was_known_as": self.was_known_as,      # task 36 Part H.1
             "confidence": round(self.confidence, 4),
             "attentive": self.attentive,
             "persistence": round(self.persistence, 4),
@@ -968,9 +997,34 @@ class PersonsStage:
         for track in self.tracker.detected():
             if track.embedding is None or track.last_embedded != now:
                 continue
+            # task 36 Part H.2: one reading per track per tick, used twice below
+            linger = track.in_identity_linger(now)
             observations.append(Observation(
                 key=track.track_id, embedding=track.embedding,
                 yaw_ratio=track.yaw_ratio, eye_roll_deg=track.eye_roll_deg,
+                # TASK 36 PART H.2: THE IDENTITY THE TRACK CARRIES CROSSES
+                # THE BOUNDARY HERE, on the observation, because this is the
+                # one object that holds both the track and the ledger -- the
+                # same reason `pid_minted` is set in this method and nowhere
+                # else, and the same reason G.2's `labelled_pids` is built
+                # below rather than looked up inside the ledger. The track was
+                # recomputed at step 1 of this tick, so both of these are this
+                # tick's answer and cannot be stale inside it.
+                #
+                # TWO FACTS, NOT ONE, AND THE SECOND IS WHY. A track carries an
+                # identity when it is `known` on this tick OR `uncertain`
+                # inside its linger, and in both cases its pid must survive a
+                # face the ledger cannot match -- that is `identity_pid`. The
+                # linger alone is the narrower fact and decides the one case
+                # the two differ on: a track with NO pid. Uncertain and
+                # pid-less, the ledger says nothing (minting is exactly what it
+                # must not do for a face it cannot read); known and pid-less,
+                # it mints as it always did, which is how a named person gets a
+                # first pid at all.
+                identity_linger=linger,
+                identity_pid=(track.pid if (
+                    linger or (track.status == STATUS_KNOWN and track.label))
+                    else None),
                 # Task 35 Part B.2: rules 3's attention flag, as the track
                 # computed it (median over the window, with hysteresis). The
                 # ledger reads it in `bank_is_open` and nowhere else.
@@ -1044,7 +1098,22 @@ class PersonsStage:
             track.pid for track in self.tracker.live()
             if track.pid and track.label and track.status == STATUS_KNOWN
         }
-        for wake in self.ledger.due_wakes(now, labelled_pids=labelled_pids):
+        # TASK 36 PART H.3, BESIDE G.2 AND BUILT THE SAME WAY, FOR THE SAME
+        # REASON. G.2 asks whether the pid is bound to a labelled person; a
+        # re-mint under a hand over the face is `status: identifying, label:
+        # None`, so G.2 correctly does not apply to the case that fired
+        # `unknown:968b92:dwell` at 21:21:43.200Z eight minutes after G landed.
+        # This asks the other question -- was the track carrying this pid
+        # somebody a moment ago -- and the caller is the only place that can
+        # answer it without going stale inside the tick.
+        #
+        # The graveyard is included (`TrackManager.lingering_pids`), and that
+        # is the one place `IDENTITY_LINGER_S` is doing arithmetic rather than
+        # being quoted: a pid outlives the track that carried it, so a wake due
+        # for a pid whose track died thirty seconds ago is still this rule's.
+        lingering_pids = self.tracker.lingering_pids(now)
+        for wake in self.ledger.due_wakes(now, labelled_pids=labelled_pids,
+                                          lingering_pids=lingering_pids):
             self.pending_wakes.append(self._wake_row(wake))
             self.ledger.mark_wake_fired(wake.pid, now)
         if self.people.wakes:
@@ -1259,7 +1328,10 @@ class PersonsStage:
         from . import track as track_mod
 
         return {
-            "tracker": self.tracker.describe(),
+            # `self._now` is the tick's own clock reading (see `now`): task 36
+            # Part I's linger gauges are read at the instant the tick ran at,
+            # never at a fresh `time.monotonic()` belonging to no tick.
+            "tracker": self.tracker.describe(self._now),
             "ledger": self.ledger.describe(),
             "ticks": self.ticks,
             "stale_ticks": self.stale_ticks,

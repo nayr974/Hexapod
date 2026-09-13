@@ -136,6 +136,20 @@ def _pct(values: list[float], q: float) -> float:
     return s[lo] + (s[hi] - s[lo]) * (idx - lo)
 
 
+def _stage_path(owner: Any) -> str:
+    """`FaceStage` -> `faces`, `PersonsStage` -> `persons`. Task 36 Part I.
+
+    Only used when a stage object carries no `name` of its own. The plural is
+    deliberate: it is the word the tick's own `stages` timings already use, so
+    a reader sees `persons` in both halves of the row rather than `persons` in
+    one and `PersonsStage` in the other.
+    """
+    cls = type(owner).__name__
+    base = cls[:-5] if cls.endswith("Stage") else cls
+    name = base.lower()
+    return name if name.endswith("s") else name + "s"
+
+
 class StageRing:
     """Per-stage milliseconds for the last `size` ticks, and their percentiles.
 
@@ -678,15 +692,42 @@ class PerceptionTick:
                 if isinstance(value, dict):
                     walk(value, f"{path}.{name}" if path else name, depth + 1)
 
+        # A STAGE IS SOMETIMES A BOUND METHOD, AND THE FIRST CUT OF THIS METHOD
+        # COULD NOT SEE THEM -- which is the fault this whole part exists to
+        # close, committed inside the fix for it. `build_stages` puts
+        # `*faces.stages(), *persons.stages()` in the list (`tick.py`'s
+        # `build_stages`), and those return `[self.assign_stage,
+        # self.update_stage]`: bound methods carrying a `.name` for the ring,
+        # and no `describe` at all. So `getattr(stage, "describe")` found
+        # nothing and `persons` -- the stage with G's withheld wakes, H's
+        # linger counts and the ledger's expirations -- reported `{}`.
+        #
+        # Resolve the owner, and key on the OWNER rather than the method: both
+        # `assign` and `update` belong to one `PersonsStage` and would
+        # otherwise report the same counters twice under two names, which is
+        # its own quiet lie. `seen` is by identity, because two stages of the
+        # same class are two stages.
+        seen: list[Any] = []
         for stage in self.stages:
-            describe = getattr(stage, "describe", None)
+            owner = getattr(stage, "__self__", stage)
+            if any(o is owner for o in seen):
+                continue
+            describe = getattr(owner, "describe", None)
             if not callable(describe):
                 continue
+            seen.append(owner)
+            # The path is the owner's name when it has one; otherwise its
+            # class, which is how the rest of this row is already keyed:
+            # `FaceStage` -> `faces`, `PersonsStage` -> `persons`, matching the
+            # `stages` timings beside it. NEVER the bound method's `.name` --
+            # that is the ring's label ("assign", "update"), a timing and not an
+            # owner, and two of them belong to one object.
+            path = getattr(owner, "name", "") or _stage_path(owner)
             try:
-                walk(describe(), getattr(stage, "name", "") or "", 0)
+                walk(describe(), path, 0)
             except Exception:  # noqa: BLE001 -- a report must never kill a tick
                 log.warning("perception: %s.describe() failed for the counter row",
-                            getattr(stage, "name", "?"), exc_info=True)
+                            path or "?", exc_info=True)
 
         # WHAT WAS DROPPED, SAID OUT LOUD. Bounded, because this is a row that
         # goes in the ledger every minute for the life of the unit and a stage
@@ -985,7 +1026,15 @@ def build_stages(
     if _env_on(GIST_ENV):
         client = TierBClient()
         if client.url:
-            gist = GistStage(faces, client=client, persons=persons, clock=clock)
+            # TASK 36 PART B: `store=sink` is BOTH new legs -- the `query` the
+            # yield reads speech from and the `append` its rows go out on -- and
+            # it is the same sink `objects` and `room` already take, so the log
+            # fallback degrades the same way for all three (the gist simply does
+            # not yield, and says so on `describe()["yield"]`). `wall` is the
+            # replay's clock as well as the deployed one, so a replay's skip
+            # rows are dated by the recording and not by today.
+            gist = GistStage(faces, client=client, persons=persons, clock=clock,
+                             store=sink, wall=wall)
             gist_record = {"attached": True, **gist.describe()}
         else:
             gist_record = {"attached": False,

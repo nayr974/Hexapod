@@ -255,6 +255,30 @@ class Observation:
     #: camera and does not travel, so what is carried is the measure and not
     #: the number.
     quality: float | None = None
+    #: TASK 36 PART H.2. The pid the track this observation came from is
+    #: already holding an identity under -- `known` on this tick, or
+    #: `uncertain` inside its linger (`track.Track.in_identity_linger`). None
+    #: when the track carries no identity, which is most faces.
+    #:
+    #: WHAT IT IS FOR: the ledger must not mint a SECOND pid for a face that
+    #: rules 4's association has already put on a track that has one. See
+    #: `AnonLedger._assign_one`, where it is read after the match search and
+    #: before the clustering -- the two places matter and the docstring there
+    #: says why.
+    #:
+    #: THIS DOES NOT BREAK SECTION 5'S BOUNDARY RULE, AND IT IS WORTH SAYING
+    #: WHY. The rule is that "the only thing that crosses this module's
+    #: boundary is a 512-d vector and a little crop metadata" -- no track id,
+    #: because "anything keyed on a track id starves the moment a still
+    #: person's bbox shifts". What crosses here is this module's OWN answer
+    #: handed back to it, and a boolean about the face in front of the camera;
+    #: neither is a handle on a track and nothing here stores, compares or
+    #: persists them.
+    identity_pid: str | None = None
+    #: True when that track is in its identity LINGER specifically -- it was
+    #: `known` and the vote has let go. A lingering track with no pid is a
+    #: different answer from a lingering track with one: see `_assign_one`.
+    identity_linger: bool = False
 
 
 @dataclass
@@ -537,6 +561,26 @@ class AnonLedger:
         #: silently dropped, so the tick report can say the gate is doing
         #: something (`describe()`); nothing reads it as a gate.
         self.wakes_withheld_labelled = 0
+        #: TASK 36 PART H. The three the linger produces, each one an event
+        #: that used to be a mint, a bank or a wake:
+        #:   `identity_pid_kept`    an observation that matched NO person and
+        #:                          came from a track already carrying an
+        #:                          identity, answered with that track's own
+        #:                          pid instead of being clustered. THIS IS THE
+        #:                          ONE THAT COUNTS THE DEFECT: every one of
+        #:                          them is a step towards a re-mint that did
+        #:                          not happen. Zero on a healthy tick, because
+        #:                          a face that matches its own bank never
+        #:                          reaches the clause.
+        #:   `linger_unassigned`    a track in its linger with no live pid: no
+        #:                          answer at all, and again no mint.
+        #:   `wakes_withheld_lingering`  a dwell wake refused because the pid's
+        #:                          track is in its linger (H.3), beside G.2's
+        #:                          labelled refusal and counted apart from it
+        #:                          so the two rules can be told apart in a row.
+        self.identity_pid_kept = 0
+        self.linger_unassigned = 0
+        self.wakes_withheld_lingering = 0
 
     # ---- the per-tick entry point -------------------------------------
 
@@ -570,6 +614,7 @@ class AnonLedger:
     def _assign_one(self, o: Observation, now: float) -> str | None:
         if o.embedding is None:
             return None
+
         bucket = prototype_bucket(o.brightness, o.yaw_ratio, o.eye_roll_deg)
 
         # 1. the best person, each against its OWN bar: rules 5, "Hysteresis" --
@@ -605,6 +650,66 @@ class AnonLedger:
                 else:
                     self.bank_withheld += 1
             return best_pid
+
+        # 1b. TASK 36 PART H.2: A TRACK THAT ALREADY CARRIES AN IDENTITY DOES
+        #     NOT MINT A SECOND PID, AND BANKS NOTHING ON THE WAY PAST.
+        #
+        # THE CASE, FROM THE CROPS (results 36, "the crops answered the
+        # drift"). Ryan puts his hand over the side of his face. The embedder
+        # is now looking at a hand: `anon:968b92`'s five prototypes score 0.267
+        # to 0.330 best-single against his canonical twelve, so the loop above
+        # finds nothing above theta, the clustering below opens a fresh cluster
+        # and eight frames later mints a pid for a man who never left his chair
+        # -- four times in the hour the mint crops were live. **No threshold
+        # fixes it** (results 36 F.2: his own bank's internal spread reaches
+        # 0.4215, BELOW the 0.48 mint bar, and at 0.40 fifteen of 68 phantom
+        # prototypes match him). The fix is to stop asking: a face that rules
+        # 4's association has kept on a track that already has a pid is not a
+        # new arrival, whatever it embeds to.
+        #
+        # IT IS HERE, AFTER THE MATCH SEARCH AND BEFORE THE CLUSTERING, AND
+        # BOTH HALVES OF THAT ARE LOAD-BEARING.
+        #   * AFTER the search, so nothing about recognition changes: a face
+        #     that still matches its own bank takes the ordinary path above and
+        #     absorbs by the ordinary rule. Putting this first would have
+        #     short-circuited every observation of a named person and quietly
+        #     ended all banking -- the "applies too widely" direction, and
+        #     `test_..._and_the_bank_still_learns_when_he_is_recognised_again`
+        #     is the check that fails on it.
+        #   * BEFORE the clustering, because the clustering is the mint.
+        #
+        # AND IT BANKS NOTHING, WHICH IS THE HALF THAT IS EASY TO LOSE. Control
+        # reaches here only when the face matched NO person -- including its own
+        # -- so it is below `ANON_THETA` 0.48 against the bank it would be
+        # learnt into, let alone `ABSORB_MIN_COS` 0.6. Returning without
+        # `remember` or `absorb` is rules 5's "learn conservatively" applied to
+        # the one population that would poison a bank fastest: vectors of
+        # something that is not the face.
+        #
+        # `touch` still runs, and that is deliberate: it keeps the visit (and
+        # therefore the pid's `evidence`, which expires `PROV_TTL_S` after the
+        # last sighting) alive across the occlusion, so the moment his hand
+        # comes down he matches himself at cos ~1.0 instead of re-clustering.
+        if o.identity_pid:
+            person = self.persons.get(o.identity_pid)
+            if person is not None:
+                person.touch(now)
+                self.assignments += 1
+                self.identity_pid_kept += 1
+                return person.pid
+        if o.identity_linger:
+            # A LINGERING TRACK WITH NO LIVE PID GETS NO ANSWER AT ALL. There is
+            # no pid to keep, and clustering the face would mint the very pid
+            # this rule refuses. A KNOWN track in the same position is NOT
+            # caught here -- it falls through and mints, which is how a named
+            # person who has no pid yet gets a first one (task 35 C.1's merge
+            # then folds it onto the canonical bank).
+            #
+            # Presence is untouched: `people.PeopleModel.admitted` counts
+            # DETECTIONS (task 35 Part C), so nobody vanishes from the room for
+            # being unreadable.
+            self.linger_unassigned += 1
+            return None
 
         # 2. provisional clustering at theta_pre (rules 5, "`ANON_THETA_PRE`").
         theta_pre = self.theta - ANON_THETA_PRE_OFFSET
@@ -910,7 +1015,8 @@ class AnonLedger:
         return len(self._live_tokens)
 
     def due_wakes(self, now: float, *,
-                  labelled_pids: Iterable[str] = ()) -> list[Wake]:
+                  labelled_pids: Iterable[str] = (),
+                  lingering_pids: Iterable[str] = ()) -> list[Wake]:
         """rules 5, "One wake per person": `dwell_s >= 20 s` and not
         `wake_fired`, **from live tokens only** -- a person who has left does
         not get greeted on their way out. An un-minted cluster cannot fire:
@@ -969,10 +1075,41 @@ class AnonLedger:
         observation is keyed by a live track. So there is no pid this can be
         asked about that the caller cannot answer for.
 
-        `labelled_pids` defaults empty so a direct unit call behaves as before;
-        the deployed caller always passes it.
+        TASK 36 PART H.3: AND THE PID MUST NOT BE IN A TRACK'S IDENTITY LINGER.
+
+        THE ROW THAT FOUND IT, EIGHT MINUTES AFTER G.2 LANDED (results 36,
+        "the crops answered the drift")::
+
+            21:21:43.200Z  wake  kind "unknown:968b92:dwell"  pid 968b92
+                                 dwell_s 20.006
+
+        G.2 asks whether the pid is bound to a LABELLED person. A re-mint under
+        a hand is not labelled -- the crop's own row says `status: identifying,
+        label: None` -- so G.2 correctly did not apply, and the wake went out
+        for a pid minted off Ryan's own face twenty seconds earlier. G.2 is not
+        wrong; it is asking the only question it could ask, and the answer to
+        THIS case is not "who is this pid" but "what was the track carrying it
+        a second ago".
+
+        The argument for where the set comes from is G.2's, unaltered, and it
+        is the reason both sets are parameters rather than lookups: the caller
+        (`people.PersonsStage.update_stage`) ran `tracker.update` at step 1 and
+        `_merge_resolved_pids` at step 2b of THIS tick, and nothing writes a
+        track's `pid`, `label` or `status` between there and here -- so its
+        reading cannot go stale inside the tick, where the gallery's `pid_for`
+        (60 s old, canonical pids only) and the `entities` row (written a stage
+        later) both can.
+
+        Neither set marks `wake_fired`, and for one reason: a wake that is
+        refused is not a wake that has been used up. If the identity is later
+        withdrawn -- the linger expires with the track, the face turns out to
+        be somebody else -- the dwell rule applies again from the same visit.
+
+        `labelled_pids` and `lingering_pids` default empty so a direct unit
+        call behaves as before; the deployed caller always passes both.
         """
         labelled = {str(pid) for pid in labelled_pids if pid}
+        lingering = {str(pid) for pid in lingering_pids if pid}
         out: list[Wake] = []
         for token in sorted(self._live_tokens):
             person = self.persons.get(token)
@@ -989,6 +1126,11 @@ class AnonLedger:
                 # applies again from the same visit, which is the honest
                 # answer and the conservative one.
                 self.wakes_withheld_labelled += 1
+                continue
+            if token in lingering:
+                # TASK 36 PART H.3. Same refusal, different question, counted
+                # separately so a reader of the row can tell which rule bit.
+                self.wakes_withheld_lingering += 1
                 continue
             out.append(Wake(pid=person.pid, dwell_s=dwell, at=now))
         return out
@@ -1054,12 +1196,41 @@ class AnonLedger:
             "absorbs": self.absorbs,
             "bank_withheld": self.bank_withheld,
             "evidence_expired": self.evidence_expired,
-            # Task 35 Part D: rows the 14-day sweep dropped, which is also the
-            # number of crop directories it asked to have deleted.
-            "expirations": self.expirations,
-            # Task 35 Part G.2: unknown-dwell wakes refused because the pid was
-            # bound to a labelled person on the tick they came due.
-            "wakes_withheld_labelled": self.wakes_withheld_labelled,
+            # TASK 36 PART I: THE ONE THING A STAGE MUST DO TO BE READABLE IS
+            # PUT ITS COUNTERS IN A DICT CALLED `counters`. `tick.stage_counters`
+            # walks every stage's `describe()` and collects exactly that dict,
+            # by the path it was found at, with no list of names anywhere -- so
+            # a counter added here tomorrow appears on `tick_summary` with no
+            # edit to `tick.py`. `expirations` and `wakes_withheld_labelled`
+            # MOVED HERE from the top level of this dict, where they sat beside
+            # the thresholds and were collected by nothing: Part G's own count
+            # reached the replay report only (`SELECT COUNT(*) FROM ledger WHERE
+            # json LIKE '%wakes_withheld_labelled%'` was 0 the night it landed).
+            # The names are unchanged, because both are quoted in results 35.
+            #
+            # Scalars only, by Part I's rule -- a nested dict here is dropped
+            # from the row (loudly, but dropped). `merged` and `bank_gate` are
+            # records, not counters, and stay where they are.
+            "counters": {
+                # Task 35 Part D: rows the 14-day sweep dropped, which is also
+                # the number of crop directories it asked to have deleted.
+                "expirations": self.expirations,
+                # Task 35 Part G.2: unknown-dwell wakes refused because the pid
+                # was bound to a labelled person on the tick they came due.
+                "wakes_withheld_labelled": self.wakes_withheld_labelled,
+                # Task 36 Part H.2: observations that matched no person and
+                # came from a track already carrying an identity -- answered
+                # with that track's own pid rather than clustered towards a
+                # mint. Every one is a step towards a re-mint that did not
+                # happen; 0 on a tick where the face matches its own bank.
+                "identity_pid_kept": self.identity_pid_kept,
+                # Task 36 Part H.2: a track in its linger with no live pid --
+                # no answer, and again no mint.
+                "linger_unassigned": self.linger_unassigned,
+                # Task 36 Part H.3: dwell wakes refused because the pid's track
+                # is in its linger.
+                "wakes_withheld_lingering": self.wakes_withheld_lingering,
+            },
         }
 
 

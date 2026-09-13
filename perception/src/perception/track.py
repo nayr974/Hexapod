@@ -83,6 +83,57 @@ STATUS_IDENTIFYING = "identifying"
 STATUS_UNKNOWN_STABLE = "unknown_stable"
 STATUS_KNOWN = "known"
 
+#: TASK 36 PART H.1. THE FOURTH STATUS, AND THE ONLY ONE ON THIS LIST THAT IS
+#: ABOUT THE PAST: this track WAS `known` and its match is gone.
+#:
+#: WHY IT HAD TO BE A STATUS AND NOT A PUBLISHED LABEL. `people.identity_states`
+#: already computes rules 6's tri-state, but it computes it from
+#: `identity_last_seen` -- a time-since-last-SEEN measure over NAMES -- and it
+#: is only a published string: it touches no track, and nothing downstream
+#: reads it to decide anything. The fact this slice needs is different in both
+#: halves. It is about a TRACK ("this track was Ryan a second ago") and it is
+#: about CONTINUITY ("and it is still being detected, right now"), and that
+#: fact was represented nowhere before this part.
+#:
+#: WHAT IT IS FOR (results 36, "the crops answered the drift"). A hand over the
+#: side of a face embeds nowhere near its own bank -- `anon:968b92`'s five
+#: prototypes score 0.267 to 0.330 best-single against Ryan's canonical twelve,
+#: against `persons.ANON_THETA` 0.48 -- so the vote loses him, the ledger mints
+#: a fresh pid, and twenty seconds later the robot asks the man it greeted by
+#: name who he is. No threshold fixes that (results 36 F.2: his own bank's
+#: internal spread reaches down to 0.4215, BELOW the mint bar, and at 0.40
+#: fifteen of 68 phantom prototypes match him). What fixes it is refusing to
+#: treat a face we were looking at one tick ago as a new arrival.
+#:
+#: IT ONLY EVER REPLACES `identifying` OR `unknown_stable`. `known` is never
+#: demoted to it (rules 2's motion guard reason applies unaltered), and a track
+#: that was never `known` can never reach it. So every reader that compares
+#: against `STATUS_KNOWN` -- Phase 2's resurrection guard, `people.entity_key`,
+#: `people.PeopleModel.admitted`, `brain`'s gates -- behaves exactly as it did
+#: before this part, for exactly the tracks it did before.
+STATUS_UNCERTAIN = "uncertain"
+
+#: rules 6, "`IDENTITY_LINGER_S`" (`presence.py:328`): `600.0` s, because
+#: "absence-of-evidence is not evidence-of-absence (the 'miss Ryan while
+#: looking at him' fix)"; the value's own reason is not recorded. CARRY.
+#:
+#: MOVED HERE FROM `people.py` BY TASK 36 PART H.1, AND IT IS STILL ONE
+#: CONSTANT. `people.py` imports it back and re-exports it, so
+#: `people.IDENTITY_LINGER_S` is the same object `room.py` and four test files
+#: already import; nothing had to change at any call site. It moves because
+#: this module is now its first reader and `track.py` cannot import `people.py`
+#: (`people.py` imports this one). CLAUDE.md's rule is that "a reader and a
+#: writer share the key as one constant, never as two strings", and a second
+#: `600.0` in this file would have been exactly the two strings.
+#:
+#: WHAT IT MEASURES HERE, SAID EXACTLY, BECAUSE IT IS NOT WHAT THE TRI-STATE
+#: MEASURES. It is ABSENCE, not unrecognisability. On a track that is still
+#: being detected the linger does not run at all -- the uncertain state holds
+#: for as long as the track lives, whether that is twenty seconds or twenty
+#: minutes -- and this 600 s starts only at the moment the track is LOST. A man
+#: with his chin on his fist is not absent; he is right there.
+IDENTITY_LINGER_S = 600.0
+
 # ======================================================================
 # section 3 -- attention. CARRY, with the window "carried as seconds".
 # ======================================================================
@@ -472,6 +523,19 @@ class Track:
     pid_minted: bool = False
     dead_at: float | None = None
     became_known_at: float | None = None
+    #: TASK 36 PART H.1: the label this track last held as `known`, and the
+    #: moment it stopped holding it. Together they are the whole of the
+    #: uncertain state: `was_known_as` says there is an identity to be
+    #: uncertain ABOUT (a track that was never known has none and can never go
+    #: uncertain), and `identity_lost_at` is stamped once, when the vote lets
+    #: go, so a reader of the row can see how long this has been true.
+    #:
+    #: `identity_lost_at` is NOT what the linger is measured from -- see
+    #: `in_identity_linger`, which measures the track's death. Being unmatched
+    #: for ten minutes while sitting in front of the camera is the case this
+    #: part exists for; it must not expire.
+    was_known_as: str | None = None
+    identity_lost_at: float | None = None
     votes: deque[Vote] = field(default_factory=deque)
     yaws: deque[tuple[float, float]] = field(default_factory=deque)
     centres: deque[tuple[float, float, float]] = field(default_factory=deque)
@@ -509,6 +573,54 @@ class Track:
 
     def age_s(self, now: float) -> float:
         return now - self.first_seen
+
+    def in_identity_linger(self, now: float) -> bool:
+        """TASK 36 PART H.1: is this track still carrying an identity it has
+        lost the match for?
+
+        THE LINGER MEASURES ABSENCE, NOT UNRECOGNISABILITY, and the two clauses
+        below are that sentence:
+
+          * **alive** -- `dead_at is None` -- and the answer is True for as
+            long as the track lives, with no clock at all. A continuously
+            detected track is not absent from anything. Twenty seconds of hand
+            over the face and twenty minutes of it are the same case, and the
+            twenty-minute one is the one that was breaking (results 36, "the
+            crops answered the drift": four re-mints in one hour).
+          * **dead** -- and `IDENTITY_LINGER_S` runs from `dead_at`, which is
+            the moment rules 4's Phase 4 gave up on it.
+
+        WHAT THE 600 s CAN AND CANNOT REACH, SAID HERE SO NOBODY READS MORE
+        INTO IT. A dead track is purged from the graveyard at
+        `GRAVEYARD_PURGE_S` (300 s), so nothing can ask this question of a
+        track that died more than five minutes ago -- the object is gone. The
+        dead branch therefore governs the window from 0 to 300 s, and the 600 s
+        is the looser of the two bounds in every case this slice can build.
+        It is written as the rule anyway, and not as 300, because it is rules
+        6's constant and because the graveyard's horizon is rules 4's business
+        and free to change.
+
+        AND THE LINGER IS NEVER INHERITED ACROSS A TRACK. It lives on this
+        object and dies with it. rules 4 is explicit that "a DIFFERENT person
+        standing where a known track died must NOT inherit its identity
+        history", so a fresh face at a fresh bbox is a stranger the instant the
+        old track is gone, whatever the clock says.
+        """
+        # NOT "was ever known" -- "was known and is not now". `recompute`
+        # stamps `identity_lost_at` when the vote lets go and clears it the
+        # moment the vote names the track again, so a person who is being
+        # recognised RIGHT NOW has no linger to be in and takes the ordinary
+        # path through the ledger: matched, absorbed, banked. Without this
+        # clause the rule applies to every known track, the ledger short-
+        # circuits on every observation of a named person, and nobody ever
+        # banks a prototype again -- which is the "too widely" direction, and
+        # `test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock`
+        # is the check that caught it.
+        if self.was_known_as is None or self.identity_lost_at is None:
+            return False
+        if self.dead_at is None:
+            return True
+        return (now - self.dead_at) <= IDENTITY_LINGER_S
 
     def detections_in(self, now: float, window_s: float) -> int:
         """How many detections landed on this track in the last `window_s`.
@@ -683,6 +795,30 @@ class Track:
         if status == STATUS_UNKNOWN_STABLE and not self.motion_validated:
             status, label = STATUS_IDENTIFYING, None
 
+        # TASK 36 PART H.1, AND IT IS THE LAST CLAUSE ON PURPOSE. Everything
+        # above decides what THIS window of votes says; this decides what to do
+        # when it says nothing and the track was somebody a moment ago.
+        #
+        # `known` is untouched: the first branch keeps the identity fresh and
+        # clears the loss stamp, so a person who is being recognised right now
+        # has no linger to be in. The moment the vote lets go -- the strict
+        # entry fails and the hysteresis hold fails, which on this box means
+        # the gallery stopped naming the face at all -- the stamp lands once
+        # and the status becomes `uncertain` instead of `identifying` or
+        # `unknown_stable`. The LABEL is dropped either way: an uncertain track
+        # is not evidence that Ryan is in the room, it is evidence that we must
+        # not treat this face as a stranger. `entity_key` and the roster read
+        # `label`, so leaving it set would have published a presence the votes
+        # do not support.
+        if status == STATUS_KNOWN:
+            self.was_known_as = label
+            self.identity_lost_at = None
+        elif self.was_known_as is not None:
+            if self.identity_lost_at is None:
+                self.identity_lost_at = now
+            if self.in_identity_linger(now):
+                status, label = STATUS_UNCERTAIN, None
+
         self.status, self.label = status, label
         self.confidence = best_mean if label else 0.0
         if status == STATUS_KNOWN and was[0] != STATUS_KNOWN:
@@ -704,6 +840,13 @@ class Track:
             "sightings": self.sightings,
             "attentive": self.attentive,
             "motion_validated": self.motion_validated,
+            # TASK 36 PART H.1: what a reader of the row sees. `status` is the
+            # word; these two say whose identity it is uncertain about and for
+            # how long the row has been saying so. Both are None on every track
+            # that has never been `known`, which is most of them.
+            "was_known_as": self.was_known_as,
+            "identity_lost_age_s": (None if self.identity_lost_at is None
+                                    else round(now - self.identity_lost_at, 3)),
             "bbox": [round(float(v), 2) for v in self.bbox],
             "yaw_ratio": (round(self.yaw_ratio, 4)
                           if math.isfinite(self.yaw_ratio) else None),
@@ -745,6 +888,12 @@ class TrackManager:
         self.motion = motion or NoCameraMotion()
         self.births = 0
         self.deaths = 0
+        #: The clock the last `assign` ran at. Task 36 Part I: `describe()`
+        #: reports two linger GAUGES and a gauge needs an instant to be read
+        #: at; this is the tick's own reading, taken where every other ageing
+        #: decision in this file is taken, rather than a fresh `time.monotonic`
+        #: that would belong to no tick.
+        self._last_now: float | None = None
 
     # ---- phases -------------------------------------------------------
 
@@ -757,6 +906,7 @@ class TrackManager:
         arrive that way (caveat 8), and all three age identically.
         """
         result = AssignResult()
+        self._last_now = now
 
         # rules 4, last row: the camera-motion shift, before anything is
         # compared. Zero on this slice; see `NoCameraMotion`.
@@ -1026,16 +1176,52 @@ class TrackManager:
         is built from exactly these ("live tracks (`misses == 0`)")."""
         return [t for t in self.tracks.values() if t.misses == 0]
 
+    def lingering_pids(self, now: float) -> set[str]:
+        """TASK 36 PART H: the pids whose track is in its identity linger.
+
+        Live tracks AND the graveyard, because the two consumers ask different
+        questions of it. The ledger is asked about an observation, which can
+        only come from a live detected track; `due_wakes` is asked about a pid,
+        and a pid outlives the track that carried it -- so a dwell wake owed to
+        a pid whose track died forty seconds ago, inside `IDENTITY_LINGER_S`,
+        is still the wake this part exists to withhold.
+        """
+        out: set[str] = set()
+        for track in list(self.tracks.values()) + list(self.graveyard.values()):
+            if track.pid and track.in_identity_linger(now):
+                out.add(track.pid)
+        return out
+
     def snapshot(self, now: float) -> list[dict[str, Any]]:
         return [t.as_dict(now) for t in self.tracks.values()]
 
-    def describe(self) -> dict[str, Any]:
+    def describe(self, now: float | None = None) -> dict[str, Any]:
+        """`now` is optional so every existing caller is unchanged: it falls
+        back to the clock the last `assign` ran at, which is the tick's own
+        reading, and to 0.0 before the first tick (when there are no tracks to
+        count anyway). Nothing here invents a clock."""
+        at = self._last_now if now is None else now
+        if at is None:
+            at = 0.0
         return {
             "live": len(self.tracks),
             "graveyard": len(self.graveyard),
             "births": self.births,
             "deaths": self.deaths,
             "camera_motion": self.motion.describe(),  # type: ignore[attr-defined]
+            # TASK 36 PART I's contract, in the one word it asks for: a dict
+            # called `counters`, scalars only, so `tick.stage_counters` collects
+            # it without anybody editing `tick.py`. These two are GAUGES, not
+            # totals -- how many tracks are carrying a lost identity at this
+            # instant. On a healthy tick with Ryan recognised both read 0; the
+            # live one goes to 1 the moment his hand covers his face and back to
+            # 0 when the vote finds him again.
+            "counters": {
+                "identity_lingering_live": sum(
+                    1 for t in self.tracks.values() if t.in_identity_linger(at)),
+                "identity_lingering_dead": sum(
+                    1 for t in self.graveyard.values() if t.in_identity_linger(at)),
+            },
         }
 
 
@@ -1129,7 +1315,9 @@ __all__ = [
     "IOU_MATCH_AT_RRROBOT", "KNOWN_MIN_AGE_S", "LABEL_AGREEMENT",
     "LABEL_AGREEMENT_HOLD", "LABEL_MIN_MEAN_CONF", "LABEL_MIN_MEAN_CONF_HOLD",
     "NEW_TRACK_NMS_IOU", "NoCameraMotion", "RESURRECT_IOU", "RESURRECT_MIN_COS",
+    "IDENTITY_LINGER_S",
     "RESURRECT_WINDOW_S", "STATUS_IDENTIFYING", "STATUS_KNOWN",
+    "STATUS_UNCERTAIN",
     "STATUS_UNKNOWN_STABLE", "TRACK_TTL_S", "Track", "TrackManager",
     "UNKNOWN_STABLE_SECONDS", "VELOCITY_MAX_DELTAS", "Vote", "WINDOW_SECONDS",
     "cosine", "derivation_record", "displacement_for_iou", "iou",

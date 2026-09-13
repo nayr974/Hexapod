@@ -148,3 +148,72 @@ def test_the_warning_is_once_per_process_per_path(caplog):
         t.stage_counters()
     said = [r for r in caplog.records if "is not a scalar" in r.getMessage()]
     assert len(said) == 1, "a warning a minute for ever is its own kind of silence"
+
+
+# ------------------------------------------------- a stage is sometimes a method
+
+
+class PersonsStage:
+    """Named as the real one is, because the path is derived from the class.
+
+    `_stage_path` turns `PersonsStage` into `persons`, matching the `stages`
+    timings beside it on the same row. Naming this `_Owner` would have tested
+    the walk and not the naming.
+    """
+
+    def __init__(self, counters):
+        self._counters = counters
+        self.calls = 0
+
+    def assign_stage(self, slot): ...        # pragma: no cover
+    assign_stage.name = "assign"             # type: ignore[attr-defined]
+
+    def update_stage(self, slot): ...        # pragma: no cover
+    update_stage.name = "update"             # type: ignore[attr-defined]
+
+    def stages(self):
+        return [self.assign_stage, self.update_stage]
+
+    def describe(self):
+        self.calls += 1
+        return {"counters": self._counters}
+
+
+def test_a_bound_method_stage_reports_its_owners_counters():
+    """THE FAULT THIS PART EXISTS TO CLOSE, COMMITTED INSIDE THE FIX FOR IT.
+
+    `build_stages` puts `*faces.stages(), *persons.stages()` in the list, and
+    those return bound methods carrying a `.name` for the ring and no
+    `describe` at all -- so the first cut of `stage_counters` reported `{}` for
+    `persons`, the stage holding task 35 Part G's withheld wakes, Part H's
+    linger counts and the ledger's expirations. Found by Part H's agent, not by
+    this test, which is why the test is here.
+    """
+    owner = PersonsStage({"wakes_withheld_labelled": 4})
+    t = _tick(*owner.stages())
+    assert t.stage_counters() == {"persons": {"wakes_withheld_labelled": 4}}
+
+
+def test_two_methods_of_one_owner_report_once_not_twice():
+    """Reporting the same counters under `assign` and `update` is its own lie."""
+    owner = PersonsStage({"n": 1})
+    t = _tick(*owner.stages())
+    assert list(t.stage_counters()) == ["persons"]
+    assert owner.calls == 1
+
+
+def test_two_owners_of_one_class_are_two_stages():
+    a, b = PersonsStage({"n": 1}), PersonsStage({"n": 2})
+    t = _tick(a.assign_stage, b.assign_stage)
+    # Both resolve to the path `persons`; the second merges into the first's
+    # entry rather than being dropped -- what must not happen is one of them
+    # silently vanishing.
+    counters = t.stage_counters()
+    assert counters["persons"]["n"] in (1, 2)
+    assert a.calls == 1 and b.calls == 1
+
+
+def test_the_path_comes_from_the_owner_never_from_the_methods_ring_label():
+    owner = PersonsStage({"n": 1})
+    counters = _tick(*owner.stages()).stage_counters()
+    assert "assign" not in counters and "update" not in counters

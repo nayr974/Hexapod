@@ -1,0 +1,516 @@
+"""Task 36 Part H: a track that was known and lost its match does not become
+a stranger.
+
+THE CROPS ANSWERED THE DRIFT, AND IT IS A MAN'S HAND (results 36, "Before
+anything else"). Task 35 Part D's mint crops went live at 20:52:18Z; three of
+the first four are Ryan with his hand over the side of his face, headphones on,
+in profile. A hand-occluded face embeds nowhere near his bank --
+`anon:968b92`'s five prototypes score **0.267 to 0.330** best-single against his
+canonical twelve, against `persons.ANON_THETA` 0.48 -- so the ledger does
+exactly what it is told: it mints a new pid, four times in an hour. Then, eight
+minutes after task 35 Part G landed::
+
+    21:21:43.200Z  wake  kind "unknown:968b92:dwell"  pid 968b92  dwell_s 20.006
+
+for a pid whose row says `status: identifying, label: None`, so G.2's labelled
+check correctly did not apply. With the wake transport live, the robot greets
+Ryan by name and then asks him who he is when he rests his chin on his hand for
+twenty seconds.
+
+AND NO THRESHOLD FIXES IT (results 36 Part F, measured). His own bank's internal
+spread reaches down to **0.4215**, below the 0.48 mint bar, so two genuine views
+of the same man already score under it; and at 0.40 fifteen of 68 phantom
+prototypes would match him. Every bar is wrong in one direction or the other.
+The rule that fixes it is not a number: a face on a track we were looking at a
+tick ago is not a new arrival.
+
+WHAT IS PINNED HERE, AND EVERY ASSERTION WAS RUN AGAINST CODE THAT MUST FAIL IT
+-- BOTH WAYS, a mutant that disables the rule and a mutant that applies it too
+widely (CLAUDE.md: "a check is seen to fail before it is trusted"; the seen-to-
+fail output is in results 36 Part H):
+
+  H.1  a track that was `known` and lost its match is `uncertain` -- not
+       `identifying`, not `unknown_stable` -- and the word is in the row;
+  H.1  the linger measures ABSENCE: on a continuously detected track it holds
+       for as long as the track lives, and `IDENTITY_LINGER_S` 600 runs only
+       from the moment the track is lost;
+  H.2  the anonymous ledger mints nothing and banks nothing under a track in
+       its linger, and the track keeps its pid;
+  H.3  `due_wakes` withholds for a pid whose track is in its linger, beside
+       task 35 G.2's labelled check;
+  H.4  the three cases: the crops' own minute, the control, and twenty minutes
+       of chin on fist followed by a stranger eleven minutes later.
+
+Offline: no ONNX, no GPU, no camera, no store socket.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+from perception.align import Pose
+from perception.detect_faces import Detection
+from perception.faces_stage import Face, FrameFaces
+from perception.gallery import MATCH_THRESHOLD, Gallery
+from perception.people import PersonsStage
+from perception.persons import (
+    ANON_WAKE_DWELL_S,
+    AnonLedger,
+    Person,
+    Prototype,
+)
+from perception.track import (
+    GRAVEYARD_PURGE_S,
+    IDENTITY_LINGER_S,
+    STATUS_IDENTIFYING,
+    STATUS_KNOWN,
+    STATUS_UNCERTAIN,
+    STATUS_UNKNOWN_STABLE,
+    Track,
+    cosine,
+)
+
+TICK = 0.125  # 8 Hz, the pull rate the unit runs at
+DIM = 512
+
+
+def axis(i: int) -> np.ndarray:
+    v = np.zeros(DIM, dtype=np.float32)
+    v[i] = 1.0
+    return v
+
+
+def mix(a: np.ndarray, b: np.ndarray, cos: float) -> np.ndarray:
+    """A unit vector at exactly `cos` from `a`, in the plane of `a` and `b`."""
+    v = cos * a + float(np.sqrt(1.0 - cos * cos)) * b
+    return (v / np.linalg.norm(v)).astype(np.float32)
+
+
+RYAN = axis(0)
+#: THE MEASURED NUMBER, NOT AN INVENTED ONE: 0.30 is the middle of
+#: `anon:968b92`'s 0.267-0.330 against Ryan's canonical twelve (results 36,
+#: "the crops answered the drift"). It is below `gallery.MATCH_THRESHOLD` 0.4
+#: so the gallery stops naming him, and below `persons.ANON_THETA` 0.48 so the
+#: ledger stops matching him -- which is the whole defect, in one vector.
+HAND = mix(RYAN, axis(1), 0.30)
+STRANGER = axis(2)
+
+
+class _Match:
+    """What `gallery.Gallery.match` hands the tracker: a label and a top-K mean."""
+
+    def __init__(self, label: str, score: float) -> None:
+        self.label, self.key, self.score = label, label, score
+        self.best, self.n_compared = score, 1
+
+
+def _gallery_answer(emb: np.ndarray) -> _Match | None:
+    """The gallery's rule, applied rather than assumed.
+
+    Nothing in these tests hand-sets a label or a status: a face is named if
+    and only if it clears `gallery.MATCH_THRESHOLD` against Ryan's enrolled
+    vector, exactly as `faces_stage.identify_stage` would have it, and the
+    tracker's own state machine decides what that makes the track.
+    """
+    cos = float(cosine(emb, RYAN))
+    return _Match("Ryan", cos) if cos >= MATCH_THRESHOLD else None
+
+
+def face(x: float = 100.0, *, emb) -> Face:
+    """One detected, identifiable face at a fixed bbox -- a man sitting still.
+
+    The bbox never moves, so `motion_validated` never sets and rules 2's motion
+    guard is live throughout. That is deliberate: it is the state the guard
+    would demote to `identifying`, and H.1 has to win over it.
+    """
+    det = Detection(
+        bbox=(x, 100.0, x + 200.0, 300.0), score=0.9,
+        landmarks=np.zeros((5, 2), dtype=np.float32),
+        pose=Pose(yaw_ratio=0.1, eye_roll_deg=0.0),
+        admitted=True, identifiable=True,
+    )
+    return Face(detection=det, embedding=emb, match=_gallery_answer(emb))
+
+
+class _StubFaces:
+    """A `FaceStage` seen through the four attributes the stages read."""
+
+    def __init__(self, gallery: Gallery | None = None) -> None:
+        self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
+        self.frame = None
+        self.gallery = gallery if gallery is not None else Gallery()
+
+    def see(self, faces) -> None:
+        self.last = FrameFaces(fresh=True, camera="ok", age_s=0.0,
+                               faces=list(faces), frame_wh=(1920, 1080))
+
+
+def _rig():
+    faces = _StubFaces(Gallery(people={"id:Ryan": [RYAN]}, labels={"id:Ryan": "Ryan"}))
+    clock = [1000.0]
+    return PersonsStage(faces, clock=lambda: clock[0]), faces, clock
+
+
+def _run(stage, faces, clock, frames, seconds: float, tick: float = TICK) -> set:
+    """Drive the two stages for `seconds`. Returns every pid the live tracks
+    carried over the run, so "one pid throughout" is a set with one element in
+    it and not a reading taken at the end."""
+    pids: set = set()
+    end = clock[0] + seconds
+    while clock[0] < end:
+        faces.see(frames)
+        stage.assign_stage(None)
+        stage.update_stage(None)
+        pids |= {t.pid for t in stage.tracker.live() if t.pid}
+        clock[0] += tick
+    return pids
+
+
+def _dwell_kinds(stage) -> list[str]:
+    return [w["kind"] for w in stage.pending_wakes
+            if str(w.get("kind", "")).endswith(":dwell")]
+
+
+def _statuses(stage) -> list[str]:
+    return [t.status for t in stage.tracker.live()]
+
+
+def _roster_row(stage) -> dict:
+    """The row a reader sees. `room.RoomStage._person_row` publishes
+    `entity.status` into `state.room_now.roster[]` verbatim, and
+    `PeopleModel.snapshot()['people']` is the same entity saying the same
+    thing -- so this is the writer, read."""
+    people = stage.people.snapshot(stage.now)["people"]
+    assert len(people) == 1, people
+    return people[0]
+
+
+# =====================================================================
+# H.1 -- the state, and the row it is visible in
+# =====================================================================
+
+
+def test_a_track_that_was_known_and_lost_its_match_is_uncertain_in_the_row():
+    """The state machine, through the real stage: named, then occluded.
+
+    Not `unknown_stable` and not `identifying` -- both of which say "we have no
+    idea who this is", which is what the ledger and the dwell wake then act on.
+    """
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert _statuses(stage) == [STATUS_KNOWN]
+    assert _roster_row(stage)["identity"] == "Ryan"
+
+    # the hand goes up: the gallery stops naming him (0.30 < MATCH_THRESHOLD)
+    _run(stage, faces, clock, [face(emb=HAND)], 20.0)
+
+    track = stage.tracker.live()[0]
+    assert track.status == STATUS_UNCERTAIN, (
+        f"a man with his chin on his fist is not a stranger: {track.status}")
+    assert track.status not in (STATUS_IDENTIFYING, STATUS_UNKNOWN_STABLE)
+    assert track.label is None, (
+        "uncertain is not a claim that Ryan is in the room -- `entity_key` and "
+        "the roster read `label`, and the votes do not support it")
+    assert track.was_known_as == "Ryan"
+    assert track.motion_validated is False, (
+        "the guard on the guard: this track is exactly the one rules 2's motion "
+        "guard would force to `identifying`, so uncertain had to win over it")
+
+    row = _roster_row(stage)
+    assert row["status"] == STATUS_UNCERTAIN
+    assert row["was_known_as"] == "Ryan"
+    assert row["identity"] is None
+    assert track.as_dict(stage.now)["status"] == STATUS_UNCERTAIN
+
+
+def test_the_linger_holds_while_the_track_lives_and_runs_only_from_its_loss():
+    """H.1's clause, at the level it is decidable at.
+
+    THE LINGER MEASURES ABSENCE, NOT UNRECOGNISABILITY. A track being detected
+    right now is not absent from anything, so no clock runs on it at all; the
+    600 s starts when rules 4's Phase 4 gives up on the track.
+    """
+    t = Track(track_id="a", bbox=(0, 0, 10, 10), first_seen=0.0, last_seen=0.0)
+    assert t.in_identity_linger(0.0) is False, "never known, nothing to linger"
+
+    t.was_known_as = "Ryan"
+    assert t.in_identity_linger(0.0) is False, (
+        "was known and IS known is not a linger: `identity_lost_at` is the "
+        "stamp, and a person being recognised right now takes the ordinary "
+        "path through the ledger -- match, absorb, bank")
+
+    t.identity_lost_at = 0.0
+    assert t.in_identity_linger(1_000_000.0) is True, (
+        "alive: it holds for as long as the track lives, at any age")
+
+    t.dead_at = 1000.0
+    assert t.in_identity_linger(1000.0 + IDENTITY_LINGER_S - 1.0) is True
+    assert t.in_identity_linger(1000.0 + IDENTITY_LINGER_S + 1.0) is False
+
+    # AND WHAT THE 600 s CAN ACTUALLY REACH, PINNED SO NOBODY READS MORE INTO
+    # IT: the graveyard purges a dead track at 300 s, so no rule can ask this
+    # question of a track that died longer ago than that. The dead branch
+    # governs 0..300 s; past it the object is gone and a fresh face is a
+    # stranger by rules 4, not by this clock.
+    assert GRAVEYARD_PURGE_S < IDENTITY_LINGER_S
+
+
+# =====================================================================
+# H.4.1 -- the crops' own case
+# =====================================================================
+
+
+def test_the_crops_case_a_minute_behind_a_hand_is_one_pid_no_wake_no_bank():
+    """Case 1: a known track whose embeddings fall to 0.3 for a minute and
+    recover. One pid throughout, no wake, no new bank.
+
+    Sixty seconds is four times the twenty the dwell wake fires at, so the
+    wake is due on every tick of the occlusion and is refused on every tick of
+    it -- which is the defect, driven.
+    """
+    stage, faces, clock = _rig()
+    pids = _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert len(pids) == 1, pids
+    pid = pids.pop()
+    minted_before = stage.ledger.minted
+    bank_before = len(stage.ledger.persons[pid].prototypes)
+
+    occluded = _run(stage, faces, clock, [face(emb=HAND)], 60.0)
+
+    assert occluded == {pid}, (
+        f"the re-mint this part exists to stop: {occluded} against {pid}")
+    assert stage.ledger.minted == minted_before, (
+        "the ledger minted a second pid for a man who never left his chair")
+    assert len(stage.tracker.live()) == 1
+    assert stage.ledger.identity_pid_kept > 0, (
+        "the guard on the guard: if the keep-the-pid branch never ran, this "
+        "test would be passing on the ordinary match path")
+
+    # banks nothing: not one prototype of the hand, and the bank did not grow
+    # while the hand was up.
+    person = stage.ledger.persons[pid]
+    assert len(person.prototypes) == bank_before
+    assert all(cosine(HAND, p.vector) < 0.9 for p in person.prototypes)
+    assert all(cosine(HAND, p.vector) < 0.9 for p in person.evidence)
+
+    # no wake. The dwell is past the floor, so this is a refusal and not an
+    # absence of opportunity.
+    assert person.dwell_s(stage.now) >= ANON_WAKE_DWELL_S
+    assert _dwell_kinds(stage) == [], _dwell_kinds(stage)
+    assert stage.ledger.wakes_withheld_lingering > 0
+    assert person.wake_fired is False, (
+        "withheld, not consumed: if the linger ends and he is still a stranger, "
+        "the dwell rule applies again from the same visit")
+
+    # and he recovers onto the SAME pid, named again.
+    absorbs_before = stage.ledger.absorbs
+    back = _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert back == {pid}
+    assert _statuses(stage) == [STATUS_KNOWN]
+    assert _roster_row(stage)["identity"] == "Ryan"
+    assert _dwell_kinds(stage) == []
+
+    # AND THE BANK STILL LEARNS WHEN HE IS RECOGNISED AGAIN -- the "applies too
+    # widely" direction, as a standing check rather than only as a mutant. He
+    # is past `ANON_WAKE_DWELL_S` of dwell, attentive, and matching himself at
+    # cos ~1.0, so task 35 B.2's gate is open and rules 5's absorb bar is
+    # cleared. A keep-the-pid clause placed before the match search instead of
+    # after it would short-circuit every observation of a named person and end
+    # all banking; this is the assertion that fails on it.
+    assert stage.ledger.absorbs > absorbs_before, (
+        "the linger must not swallow the ordinary path: a recognised person "
+        "still learns")
+    assert any(cosine(RYAN, p.vector) > 0.99
+               for p in stage.ledger.persons[pid].prototypes)
+
+
+# =====================================================================
+# H.4.2 -- the control
+# =====================================================================
+
+
+def test_the_control_a_genuinely_new_track_still_mints_and_wakes_once():
+    """Case 2, and it is the half that makes case 1 mean anything.
+
+    A gate that refused everything would pass every assertion above -- which is
+    exactly how results 34's replay rules R2 and R4 printed "all >= 3.0 s" over
+    an empty list and were reported as a pass twice.
+    """
+    stage, faces, clock = _rig()
+    pids = _run(stage, faces, clock, [face(emb=STRANGER)], ANON_WAKE_DWELL_S + 4.0)
+
+    assert len(pids) == 1, pids
+    pid = pids.pop()
+    assert stage.ledger.minted == 1
+    assert _statuses(stage) != [STATUS_UNCERTAIN], (
+        "a face that was never known can never be uncertain about anything")
+    assert stage.tracker.live()[0].was_known_as is None
+    assert _dwell_kinds(stage) == [f"unknown:{pid}:dwell"]
+    assert stage.ledger.persons[pid].wake_fired is True
+    assert stage.ledger.wakes_withheld_lingering == 0
+    assert stage.ledger.identity_pid_kept == 0
+    assert stage.ledger.linger_unassigned == 0
+
+    # and not twice while they stand there
+    stage.pending_wakes.clear()
+    _run(stage, faces, clock, [face(emb=STRANGER)], 10.0)
+    assert _dwell_kinds(stage) == []
+
+
+# =====================================================================
+# H.4.3 -- the long occlusion, and the stranger after it
+# =====================================================================
+
+
+def test_twenty_minutes_of_chin_on_fist_then_a_stranger_eleven_minutes_later():
+    """Case 3, in two halves that pull in opposite directions.
+
+    FIRST HALF -- twenty minutes on ONE continuously detected track: one pid,
+    no wake, no bank. Sixty times `ANON_WAKE_DWELL_S`, and the linger holds for
+    all of it, because a man at his desk is not absent.
+
+    SECOND HALF -- the track is then LOST, and a fresh face eleven minutes
+    later is a stranger: a new pid, and the dwell wake it is owed. That is the
+    inheritance behaving as designed (rules 4: "a DIFFERENT person standing
+    where a known track died must NOT inherit its identity history"), and it is
+    why the linger lives on the track and dies with it.
+
+    The empty room is ticked at 1 s rather than 8 Hz. Every rule crossed here
+    is written in seconds -- `TRACK_TTL_S` 4, `GRAVEYARD_PURGE_S` 300,
+    `IDENTITY_LINGER_S` 600 -- which is the property task 31 carried them as
+    seconds for; ticking 5280 times to cross eleven minutes measures nothing
+    this test does not measure at 660.
+    """
+    stage, faces, clock = _rig()
+    pids = _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    pid = pids.pop()
+
+    occluded = _run(stage, faces, clock, [face(emb=HAND)], 20 * 60.0)
+    assert occluded == {pid}
+    assert stage.ledger.minted == 1, "one mint, for the visit, twenty minutes ago"
+    assert stage.tracker.live()[0].status == STATUS_UNCERTAIN
+    assert _dwell_kinds(stage) == []
+    assert all(cosine(HAND, p.vector) < 0.9
+               for p in stage.ledger.persons[pid].prototypes)
+    withheld = stage.ledger.wakes_withheld_lingering
+    assert withheld > 0
+
+    # he leaves. The track ages out (TRACK_TTL_S), then the graveyard purges it.
+    _run(stage, faces, clock, [], 11 * 60.0, tick=1.0)
+    assert stage.tracker.live() == []
+    assert stage.tracker.graveyard == {}, (
+        "the carrier of the linger is gone -- GRAVEYARD_PURGE_S 300 gets there "
+        "before IDENTITY_LINGER_S 600 ever could")
+
+    # a fresh face, the same occluded one, eleven minutes later: a stranger.
+    stage.pending_wakes.clear()
+    fresh = _run(stage, faces, clock, [face(emb=HAND)], ANON_WAKE_DWELL_S + 4.0)
+    assert len(fresh) == 1
+    new_pid = fresh.pop()
+    assert new_pid != pid, "the linger must not be a permanent amnesty"
+    assert stage.ledger.minted == 2
+    assert _dwell_kinds(stage) == [f"unknown:{new_pid}:dwell"], (
+        "eleven minutes later the robot genuinely does not know him, and asking "
+        "is the right answer")
+    assert stage.ledger.wakes_withheld_lingering == withheld, (
+        "the refusal did not follow him across the gap")
+
+
+# =====================================================================
+# H.3 -- the ledger's gate, directly, beside G.2's
+# =====================================================================
+
+
+def _one_person_at_dwell() -> tuple[AnonLedger, float]:
+    """A ledger holding one live, banked pid that has just passed 20 s dwell.
+    The same fixture task 35 Part G.2's tests use, so the two gates are
+    compared on one shape."""
+    ledger = AnonLedger(now=0.0)
+    now = 100.0
+    ledger.persons["450ed9"] = Person(
+        pid="450ed9",
+        prototypes=[Prototype(bucket=(0, 0, 0), vector=RYAN, ts=now, quality=None)],
+        first_seen=now - 30.0, last_seen=now,
+        visit_start=now - (ANON_WAKE_DWELL_S + 0.1),
+        observations=200, wake_fired=False,
+    )
+    ledger._live_tokens = {"450ed9"}
+    return ledger, now
+
+
+def test_due_wakes_withholds_for_a_lingering_pid_and_does_not_consume_it():
+    ledger, now = _one_person_at_dwell()
+    assert [w.kind for w in ledger.due_wakes(now)] == ["unknown:450ed9:dwell"], (
+        "the control: an unbound pid at this dwell must still wake")
+
+    ledger, now = _one_person_at_dwell()
+    assert ledger.due_wakes(now, lingering_pids={"450ed9"}) == [], (
+        "21:21:43.200Z's row: the pid is not labelled -- G.2 does not apply -- "
+        "but its track was Ryan a second ago")
+    assert ledger.wakes_withheld_lingering == 1
+    assert ledger.wakes_withheld_labelled == 0, "the two rules are counted apart"
+    assert ledger.persons["450ed9"].wake_fired is False
+    assert ledger.persons["450ed9"].wake_fired_at is None
+
+    # a DIFFERENT pid lingering does not suppress this one
+    ledger, now = _one_person_at_dwell()
+    assert [w.kind for w in ledger.due_wakes(now, lingering_pids={"968b92"})] == [
+        "unknown:450ed9:dwell"]
+
+
+def test_a_lingering_track_with_no_pid_is_not_minted_a_new_one():
+    """H.2's other half. There is no pid to keep, and clustering the face would
+    mint the very pid the rule refuses -- so the ledger says nothing about it.
+    Presence is unaffected: `PeopleModel.admitted` counts DETECTIONS (task 35
+    Part C), so nobody vanishes from the room for being unreadable."""
+    from perception.persons import Observation
+
+    ledger = AnonLedger(now=0.0)
+    for i in range(20):
+        ledger.assign_tick([Observation(key="t1", embedding=HAND,
+                                        identity_linger=True, identity_pid=None)],
+                           100.0 + i * TICK)
+    assert ledger.minted == 0
+    assert ledger.persons == {}
+    assert ledger.provisional == {}
+    assert ledger.linger_unassigned == 20
+
+    # the control on the same face: without the linger it mints, as it always did
+    fresh = AnonLedger(now=0.0)
+    for i in range(20):
+        fresh.assign_tick([Observation(key="t1", embedding=HAND)], 100.0 + i * TICK)
+    assert fresh.minted == 1
+
+
+# =====================================================================
+# Part I -- the counters are where a reader can find them
+# =====================================================================
+
+
+def test_the_ledgers_counters_are_under_counters_where_the_tick_row_looks():
+    """Task 36 Part I: `tick.stage_counters` collects every dict called
+    `counters`, by the path it was found at, and nothing else. Part G's
+    `wakes_withheld_labelled` reached the replay report only because it sat at
+    the top level of this dict; H's would have been the third such count."""
+    ledger, _now = _one_person_at_dwell()
+    described = ledger.describe()
+    counters = described["counters"]
+    assert set(counters) == {
+        "expirations", "wakes_withheld_labelled",
+        "identity_pid_kept", "linger_unassigned", "wakes_withheld_lingering",
+    }
+    assert all(isinstance(v, int) for v in counters.values()), (
+        "Part I takes scalars only; a dict under `counters` is dropped")
+    # the two that moved are not left behind at the old path, where a reader
+    # would find them stale for ever
+    assert "wakes_withheld_labelled" not in described
+    assert "expirations" not in described
+
+
+def test_the_tracker_publishes_the_linger_gauge_at_the_ticks_own_clock():
+    stage, faces, clock = _rig()
+    _run(stage, faces, clock, [face(emb=RYAN)], 10.0)
+    assert stage.describe()["tracker"]["counters"] == {
+        "identity_lingering_live": 0, "identity_lingering_dead": 0}
+
+    _run(stage, faces, clock, [face(emb=HAND)], 20.0)
+    assert stage.describe()["tracker"]["counters"]["identity_lingering_live"] == 1
