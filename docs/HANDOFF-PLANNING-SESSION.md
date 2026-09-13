@@ -6,6 +6,54 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 07:45Z: Ryan in frame; the key verified, C.3 captured, the arrival wake unreachable
+
+Ryan was in frame from about 06:25Z. Three tests in order, all read
+from the rows. (1) The three-field key: nineteen rows since the 06:00Z
+restart, one per turn, `<epoch>:<turn_seq>:speaker_1 -> Ryan`, key,
+seq_floor and turn_seq one integer, the render naming him; passed. The
+face_id under those rows drifted mid-session from 450ed9 to 7e02e9:
+perception re-minted him as a new anonymous person while he sat
+continuously in frame, banked twelve fresh prototypes under it, and the
+gallery matched them to Ryan by cosine, so the name was right and the
+pid was not; `id:Ryan.face_person_id` still points at the old bank and
+`anon:7e02e9` is an orphan with a full bank. Correction to the record:
+the gallery label is durable, the pid is not, and nothing keeps a merge
+merged. (2) Task 31 C.3's person sequences, blocked since the 12th,
+were captured by the opportunistic path with the live tick stopped
+07:09:13Z to 07:13:14Z (the recorder forces the sink off and two ticks
+cannot share the camera; the robot was blind to presence for four
+minutes, announced): `34-c3-one-person` (370 frames, n_present 1
+throughout) and `34-c3-enter-dwell-leave` (682 frames, n_present 0 on
+51 ticks, 1 on 25, 2 on 8), both under ~/bench-archive/31/ with
+manifests hashed, the note on each saying the head was tracking him
+from the brain's feed during the capture. Ryan's walk-in for the second
+sequence happened at about 07:38Z, after the recording had ended, so
+that recording does not contain it; what its arc is (him leaving at the
+start, a phantom) the replay decides. Ryan: nobody else was in view;
+"the face detection models do pick up phantom faces at times". (3) The
+arrival test: he was out of view 07:13Z to 07:37Z, twenty-four minutes,
+past the 600 s linger, and walked in with the live tick running and
+wakes armed. No wake fired. The rows since the 07:13 restart: zero
+wake events, eleven `person.enter` rows all anonymous (a new pid every
+one to three minutes in an empty room: phantom detections minted as
+people), one `identity_resolved` (`anon:7e02e9 -> id:Ryan` at
+07:36:59Z). The arrival wake fires only when a track enters already
+resolved to a known identity, which cannot happen because every track
+is minted anonymous and resolves afterwards; so task 32 D.2's last
+step (greeting by name on return) is unreachable in this build, and was
+never blocked by the linger. Ryan stood down at 07:45Z. Task 35 is now
+the head of the phase's last gate, not a tidy-up: arrival evaluated at
+identity resolution against the identity's last_seen; a person minted
+only after a track survives N ticks at quality Q, with the floor set
+from the eleven phantoms' scores and box sizes; on a gallery match to a
+labelled person, bank under the labelled row or point the new pid at
+it, the merge a rule the tick enforces; the two recordings replayed
+with the rules asserted. gx10-1 is reading the wake trigger's code, the
+phantoms' characteristics and the two replays for that brief. No fix or
+restart tonight. Once it lands the natural test is Ryan's first entry
+of a morning, read from the rows, not staged.
+
 ## 2026-09-13 06:05Z: the per-turn key is live
 
 gx10-1 landed task 34's redesign at 6453cb6 and restarted the brain at
