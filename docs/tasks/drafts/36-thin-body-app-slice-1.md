@@ -1,0 +1,123 @@
+# DRAFT, not issued: Task 36, the thin body app, slice 1 (Phase 5)
+
+Drafted 2026-09-13 08:40Z while task 35 runs; issued only when Phase 4
+closes (task 35 recorded, the close-out entry written). Anything here
+that task 35's results contradict is corrected before issue. For
+`gx10-1` (the box with the head link and ssh to the Pi), with physical
+steps marked for Ryan.
+
+## Why this slice, and the shape of the phase
+
+REWRITE-PLAN.md section 7: "Phase 5, thin body app. The rewritten Pi
+package against body protocol v2 and the perception gaze feed, Coral
+fallback behind a flag. Gate: motion tests pass, a scripted
+conversation with barge-in matches the recorded one, tracking feels no
+worse than today, and the old app can still be started as a fallback.
+Target 4k lines." Sections 5.1 (the v2 frames), 6.6 (what the Pi keeps,
+re-derives and drops) and the gaze proposal
+(`docs/contracts/proposals/gaze-frame-v2.md`) say what is built. The
+Pi-side list in the handoff (consolidated 2026-09-13 01:05Z, eleven
+items) says what Phase 4 found that only the Pi can close. Results 35
+(to come) adds whatever the mint crops show about the head's view.
+
+The phase in four slices, each its own brief:
+
+1. **The contract and the shell** (this task): body protocol v2 frozen
+   from the proposal and 5.1; a new Pi package that starts under the
+   daemon beside the old app, logs to the journal under its own name,
+   reconnects with backoff, reports its status, and carries the frame
+   timestamp; nothing it does yet changes what the robot does.
+2. **Motion**: `gaze` with the hold, `head_pose` out, `look_at` from
+   the brain (closes the object look, list item 1), the motion
+   integrator and voices kept as code, the Coral tracker behind the
+   flag with the measured threshold from the proposal.
+3. **Audio**: one duplex voice socket, continuous microphone during
+   playback, the `playback` frame, `sfx` banks; the Pi's barge-in and
+   echo gates (rules voice-gateway section 4) move to the gateway as
+   rules with a playback-position echo check; abort reasons and final
+   dispositions reported (items 2, 3); STT reconnect backoff (item 4);
+   direction of arrival if the array exposes it (item 10).
+4. **Camera**: one path from the daemon's tee; the stream to the GX10
+   (H.264 over RTP per 6.6, with section 9's row that a third branch
+   wedged the codec and the MJPEG alternative measured against it);
+   perception's ingest from the stream instead of the JPEG poll; a
+   dead pipeline reported as a fault (item 11); the old debug server
+   retired.
+
+The old app stays startable through the whole phase and is the way
+back from every slice.
+
+## Part A: body protocol v2, frozen
+
+1. `docs/contracts/body-protocol-v2.md` and its schema, from v1 plus
+   5.1 and the proposal. Body to brain: `pose` (the proposal's
+   `head_pose`: yaw, pitch, moving, ts, 10 Hz and on every commanded
+   move's completion), `touch`, `imu_event`, `playback` (samples
+   played, the text heard so far by clause), `sensors` (DoA, battery),
+   `status` (brain reachable or not, camera pipeline alive or not,
+   app version, uptime), and on `chat.abort` a `reason` from a closed
+   vocabulary. Brain to body: `gaze` with `target`, `image`,
+   `track_id`, `label`, `ttl_ms`, `frame_ts` and the `hold` shape;
+   `look_at` in the head frame; `sfx`; `emotion`; `base_state`. The
+   converge push carries a brain identity the body verifies (the task
+   09 rollback incident, 5.1).
+2. v1's twelve ambiguities (body-protocol-v1.md section 6) each get a
+   v2 answer or an explicit "unchanged, because".
+3. The contract test on both sides (task 23's precedent for the console
+   API): every frame in the schema has a producer test and a consumer
+   test, and a frame that neither side emits is not in the contract.
+4. What does not change: the voice protocol's wire shapes (5.2), the
+   token on `/robot`, `session_reset`, `wake`.
+
+## Part B: the shell on the Pi
+
+1. Read first, read-only, over ssh from gx10-1: how the daemon starts
+   the current app (`/opt/reachy_overrides/daemon_launcher.sh`,
+   `daemon_main.py --wireless-version`, `--no-media`, results 34), how
+   `restart-current-app` selects it, what the app's `.env` carries
+   (results 33 Part B's procedure), and what the SDK version is
+   (1.10.0 since 09-06; the camera wedge correlate). Record the exact
+   way back before anything is installed.
+2. The new package (`body/`, its own `pyproject`, `uv`), installed on
+   the Pi beside the old app, selectable by the daemon as the current
+   app (Ryan's step: none, unless the daemon's selection needs a
+   console click, which the results say). What the shell does in this
+   slice: comes up with no brain and stays up (6.6's measured fault:
+   the old app exits two minutes after start when the gateway is
+   unreachable); connects to `/robot` with the token, verify the brain identity,
+   reconnects with exponential backoff (250 ms to 5 s); sends `status`
+   every 5 s and on change; logs to the journal under its own
+   identifier so `journalctl -u` and `_COMM` find it (list item 8);
+   serves `latest.jpg` with a frame timestamp header and a monotonic
+   sequence (item 5; the gaze proposal's `frame_ts` then fills) from
+   the daemon's tee, nothing else of the old debug server; exposes the
+   old app's restart route for the way back.
+3. Nothing else moves yet: the old app's audio, motion and tracking are
+   not replaced in this slice, so running the shell instead of the old
+   app is a measurement window, not a switch. The slice ends with the
+   old app running again unless Ryan says otherwise.
+
+## Part C: measured
+
+1. The shell's boot time, memory and CPU on the CM4 beside the old
+   app's; its reconnect behaviour through one brain restart (status
+   rows, backoff timings from the journal).
+2. The frame timestamp: perception's latency and the link's split for
+   the first time, 200 frames, against the proposal's gx10-1-only
+   numbers (12.5 / 16.0 ms perception, 18.8 / 28.0 / 43.3 ms link).
+3. The v2 contract test green on both sides with the shell as the body.
+
+## Out of scope
+
+Motion, audio and camera replacement (slices 2 to 4); the base; any
+behaviour rule; perception changes beyond reading `frame_ts`.
+
+## Rules
+
+Everything in CLAUDE.md and tasks 31 to 35's rules. The Pi is changed
+only with the way back written first and Ryan's standing word
+(2026-09-12 22:10Z) for the app switch; every Pi step announced; the
+old app restored at the end of the slice unless Ryan says otherwise;
+the brain restarted by its unit only, once per landing, on a clean
+tree; no file over 5 MB under `bench/36/`; results
+`docs/results/36-thin-body-app-slice-1.md`.
