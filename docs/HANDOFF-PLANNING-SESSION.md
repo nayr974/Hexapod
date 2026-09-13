@@ -6,6 +6,44 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 11:15Z: task 35 Part C landed (afd4700); A alone would have looked like a failed fix
+
+The finding: `arrival:<name>` fired only from the enter pass, for a
+row born `id:<name>`; on this box the enter rows are 337 anonymous, 34
+track-keyed and 9 named, because the pipeline mints a pid about a
+second in and names the track at two seconds, so the row is born
+anonymous and migrates, and the enter pass never runs again. Part A's
+ordering fix was necessary and covered nine entries in three hundred
+and eighty; the rekey path now re-asks the identity questions where the
+key changes. Had the unit been restarted after A alone (the option
+argued at 08:18Z and declined), the live check would have produced
+nothing and read as the fix failing. The presence split is built as
+decided: one constant, two counters, the detection floor strictly
+weaker and asserted; Part B's defending sentence quoted in the new
+docstring and marked wrong, with gates.py:476-478 and both residuals
+written in. Corrections to the brief: four pids resolved to Ryan, not
+two (`450ed9`, `7e02e9`, `bc079e`, `d7c99f`), and the last two match
+his bank at best cosines 0.499 and 0.468, below the 0.6 absorb bar, so
+the identity path named him at a similarity the bank refuses to learn
+from; retired contributing nothing, and recorded as the next tuning
+item (ANON_THETA 0.48 never tuned); the table had moved to 17 banks,
+107 prototypes, 398 anonymous rows by 11:07Z; `retired_reason` did not
+exist (migration 0015). The repair is computed against the archive copy
+(11:07:54Z, sha256 d3ac49a7...) and not yet run: banks 17 to 4,
+prototypes 107 to 38, retired rows 1 to 17, person rows unchanged at
+463; three of Ryan's twelve prototypes are displaced by the K 12
+bucket rule when his two banks merge and are written out in full
+(decision: this satisfies the brief, whose own sentence anticipated
+the displacement; the vectors live under bench/35 with their sha256).
+Thirty new tests seen to fail first (21 failed, 3 errored against
+HEAD; six that pass either way named as guards). Parts A and B's
+replay reports are stale under the new floor and the test reading
+them skips with the re-run command. Sequence set for the landing: D,
+tree clean, unit stopped, both replays re-run on the code to be
+published as the pre-publish gate, the repair run against the live
+table, unit started, one step line per boundary; the window announced
+before it opens.
+
 ## 2026-09-13 10:35Z: task 35 Part B landed (e830554); one point open before the restart
 
 Corrections in it. (1) The brief's B.1 claim was wrong: the eleven
