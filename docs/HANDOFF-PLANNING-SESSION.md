@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 05:25Z, correcting the paragraph below: the id is utterance-positional, and the composite key can hand one person another's name
+
+gx10-2's cross-commit probe (results 34): two voices as two commits in
+one session, same epoch, both speaker 1, three runs including reversed;
+with both voices in one commit the numbering is by order of first
+speech within that commit with no memory of the previous one (the
+speaker cache does not survive a commit; the docs are silent). gx10-1's
+rows were the within-utterance case and agree; they held no cross-commit
+instance, so "the numbering did not restart" below is true of that
+sample and false in general. Consequence, live right now: the standing
+binding `dfa06817:speaker_1 -> Ryan` (written 05:15:02Z at confidence
+0.988 with one face in view, which closed Part C's acceptance) is
+inherited by the next person to speak alone under the same epoch, so
+the robot may address a stranger as Ryan; the bare-tag row is its
+stale twin. Redesign before the majority rule lands: the voice id is
+meaningful only inside one utterance, so the binding key is per
+utterance (the epoch minted per commit, or the turn's own id in the
+key), a binding never outlives its utterance, and the durable anchor is
+the face: a turn's speaker is the one face in view at that turn, the
+voice id only splits a multi-voice utterance, two faces bind nobody
+until direction of arrival exists; the standing rows are retired by the
+migration that does it. Results 34's "session-positional" becomes
+"utterance-positional". Part C's other half stands: the merge holds and
+the binder bound live with one face in view, refusing with two.
+
 ## 2026-09-13 05:20Z: Ryan's two-person test; the diarizer was right and our reduce rule discarded it
 
 Ryan had a second person speak; he saw both voices as speaker_1 and no
