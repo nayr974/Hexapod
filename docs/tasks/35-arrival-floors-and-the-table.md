@@ -1,9 +1,11 @@
 # Task 35: the arrival wake, the three floors, and the table (Phase 4, slice 5)
 
-For `gx10-1`, after task 33 A.3's first-day numbers are recorded (they
-are a read of the day that began at the 2026-09-12 22:05Z enable and
-must be taken before this slice restarts the perception unit; take
-them after 2026-09-13 15:00Z, then start here). Source: results 34, the
+For `gx10-1`, starting now (Ryan, 2026-09-13 08:15Z: "can we start
+task 35 now and continue through phase 4?"). Task 33 A.3's first-day
+numbers are still taken after 2026-09-13 15:00Z from the ledger rows,
+which survive this slice's restart; the restart is recorded as an event
+in that day with its time, and tick percentiles are given per unit
+instance as well as for the day. Source: results 34, the
 2026-09-13 in-frame section (Ryan in frame 06:25Z to 07:45Z). The
 per-turn speaker key passed its live check and task 31 C.3's two
 person sequences were captured; the arrival test could not pass, and
@@ -152,7 +154,7 @@ task 34).
 ## Rules
 
 Everything in CLAUDE.md and tasks 31 to 34's rules. Task 33 A.3's
-numbers first. The perception unit restarted by its unit only, once,
+numbers after 15:00Z, from the rows. The perception unit restarted by its unit only, once,
 announced (the robot is blind to presence for the restart); the brain
 restarted only if Part B.3's fix touches the brain side, once, on a
 clean tree, the step line naming the commit. No prototype of Ryan's is
