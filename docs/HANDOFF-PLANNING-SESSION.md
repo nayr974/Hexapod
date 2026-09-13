@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 02:58Z: speaker tags live (28 of 28 turns); the acceptance record's first false alarm
+
+Every voice turn since 23:00:51Z carries `speaker_1` and an epoch that
+rotates as gx10-2 described. The three-state acceptance record's first
+reading, "10 refused against 20 accepted", was a false alarm: all ten
+carried "the completed event carried no words at all", which is silence,
+not a refusal; the design had let word evidence downgrade an accepted
+session without distinguishing "words came back untagged" from "no
+words". Fix in Part C: an empty word list leaves the prior state
+standing and counts as "empty"; the three real refusals stay. The
+instrument built to make a silent loss visible first manufactured one,
+caught by reading the reasons. Part C is building with the composite
+key, its three decisions (the surviving key, `face_prototypes.
+person_key`, a consumer holding the old key) to be stated, stopping
+rather than half-applying if a migration is needed; acceptance the
+first live `speaker_bindings` row.
+
 ## 2026-09-13 02:55Z: the Pi runs two pipeline branches; the binder has never bound
 
 277a775. `ASD_BINDER_ENABLED=false` on the Pi from 02:50:00Z (backup
