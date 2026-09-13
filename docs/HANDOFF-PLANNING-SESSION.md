@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 02:50Z: why the camera fails, from the Pi's kernel log (results 34, 2b250b9)
+
+The camera does not fail; the app wedges the Pi's hardware JPEG and
+ISP mem2mem codec (`bcm2835-codec`). Kernel evidence for the 09-11 and
+09-12 deaths: a GStreamer queue thread (`queue2:src`, the third branch,
+the 960x540 ASD HD crop) parked uninterruptibly in `v4l2_m2m_fop_poll`
+for over 1,208 s after a VideoCore shared-memory timeout; the app still
+owned the camera, wedged, until SIGKILL, with codec buffers never
+returned (`stop_streaming ... leaving buffer in active state`), and the
+daemon's "App did not stop within timeout, forcing termination". The
+real 09-11 death was 04:40Z, not 08:00Z; 09-12's onset is unrecorded
+because the kernel's hung-task warning budget was spent on 09-11 and
+does not refill until reboot. Excluded with evidence: libcamera and ISP
+errors, thermal (throttled 0x0), memory, a swallowed exception (the
+thread ticked at 24.7 Hz throughout), the 09-07 redeploy (two host
+lines changed), and the daemon taking the camera (it runs `--no-media`
+since 07-10, no second holder of /dev/video). Ryan's SDK clue survives
+as the only correlate: reachy_mini 1.8.4 ran from 06-30 with no
+failure and jumped to 1.10.0 on 09-06 01:41Z, reinstalling 38 of 139
+packages in the app's venv; the first black camera was that day; no
+mechanism from a Python-level upgrade to a kernel codec wedge was
+found, and only a pin would settle it. RRRobot's own daemon_main.py
+documents this exact wedge when a third branch is added; the in-process
+pipeline was verified with two branches and runs three. Corrections:
+the Pi app is not logless (its stdout is in the daemon's journal under
+the launcher's PID; the journal is tmpfs, about 35 hours deep, so
+results 30, 31 and 33 read it wrongly), and the pipeline's per-branch
+sink counters going silent is the death signature while `camera-tick`
+keeps ticking at 25 Hz re-driving a stale face. Decision under Ryan's
+delegation: disable the third branch (`ASD_BINDER_ENABLED=false`, the
+Pi's mouth binder lost, replaced by the brain's binder) by the B.1
+procedure, dated, and observe; the SDK pin to 1.8.4 is Ryan's if it
+recurs on two branches. The perception unit's self-heal covers the
+symptom meanwhile.
+
 ## 2026-09-13 01:15Z: why does the camera keep failing? An investigation, read-only on the Pi
 
 Ryan: "why does the camera keep failing? the camera didn't fail
