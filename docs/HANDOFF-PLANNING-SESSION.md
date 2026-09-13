@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 00:10Z: task 36 Part I built (7df0a6c); Part B started; ten commits held
+
+tick_summary carries stage_counters beside stages: a bounded walk of
+each stage's describe() collecting every dict called counters, keyed
+by its path (room, persons.tracker, objects), scalars only; a
+hard-coded list of names fails four tests including the one that a
+counter invented tomorrow needs no change here. The contract for a
+stage is one sentence: put your counters in a dict called counters;
+AnonLedger's expirations and wakes_withheld_labelled sit at the top
+level today and the H agent moves them, grepping for readers of the
+old path first. Decision at 00:10Z: a nested dict under counters is
+dropped but never silently, a dropped entry with the path rides the
+row and each path is logged once per process. W.8's SQL corrected in
+results 35 (c89ca67). Part B (the gist yields to speech, one ledger
+row per call) started against gist.py and tick.py with the console
+half deferred to C's agent. C and E.2 out, H running. The set B, C,
+D, H, I goes on one perception restart; then A's two brain stops with
+perception connected, make units-install first, TimeoutStopUSec read
+from systemctl show.
+
 ## 2026-09-13 23:55Z: task 36 Part D built (36a138c, 0b42dde, c764869, local); H launched; Part I
 
 D's two holes were not where the brief put them: merge_into already
