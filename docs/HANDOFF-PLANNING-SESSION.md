@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 10:35Z: task 35 Part B landed (e830554); one point open before the restart
+
+Corrections in it. (1) The brief's B.1 claim was wrong: the eleven
+phantoms were minted, so each was seen eight times inside five seconds
+(one head glance at 8 Hz is eight frames); aligning admission to
+eight-in-five stops a different phantom (a track the embedder never
+looked at, entering on the 3 s timer with no pid) and the duplicate
+row Ryan's own walk-in recording produced under the old floor (two
+entity rows and two enter/leave pairs for one person, now one); what
+stops the eleven's banks is B.2, and a test was added for what the
+eleven actually were. (2) Replay rules R2 and R4 had been asserting
+nothing: the checker read `present_duration_s` where room.py publishes
+`present_s`, every row None, the list empty, "all >= 3.0 s" printed and
+reported as a pass twice (results 34, Part A's baseline); results 34's
+R2 line is withdrawn and Part E's gate runs on the corrected checker.
+CLAUDE.md gained the rule: a check is seen to fail before it is
+trusted. (3) R3 was one fact published at two precisions: an entity at
+age 4.0000-and-a-bit was gone on the raw float and present on the
+rounded row, and five independent walks of entities re-derived
+membership; now age rounds before the rule, occupancy walks once, the
+payload stamps each row's flag; both replays pass R3 at every tick.
+(4) A design decision with a stated cost: a person carries a bank
+(persisted, matched) and evidence (in memory, dropped 10 s after the
+visit), because a minted pid with an empty bank scored 0.0 and would
+re-mint every second; a glance-phantom ends with neither and is
+unmatchable; a real visitor who leaves for more than 10 s before 20 s
+of dwell re-mints. (5) Flagged before the restart: n_present reads 0
+for about the first second of a new face, and a person the yaw gate
+never lets the embedder see is never counted present; gates.py:481's
+solo stays true meanwhile. Put back to gx10-1 before the restart:
+presence is a detection fact and identity an embedding fact, so
+n_present must come from the tracker's admitted tracks whether or not a
+pid exists, and what solo gates must be stated so the residual is
+weighed. Part C (the archive copy first) follows.
+
 ## 2026-09-13 10:05Z: task 35 Part A landed (beb80fd)
 
 The arrival check takes the pre-tick last-seen as an argument; the

@@ -113,6 +113,14 @@ other worker's box; a brief names the box it is for.
   this slice" is what made the first an hour's find instead of a week's;
   the results file carries the same sentence in a list of untested
   rules, so the next slice knows what it is the first to exercise.
+- A check is seen to fail before it is trusted. A checker that reads a
+  key the writer does not use passes for ever: task 34's `pcm_sec`
+  against `pcm_seconds`, and task 35's replay rules R2 and R4 reading
+  `present_duration_s` where the room publishes `present_s`, which
+  printed "all >= 3.0 s" over an empty list and was reported as a pass
+  twice. A new assertion is run once against input that must fail it,
+  and the failure is in the results beside the pass; a reader and a
+  writer share the key as one constant, never as two strings.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
