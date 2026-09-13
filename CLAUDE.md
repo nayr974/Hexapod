@@ -137,6 +137,17 @@ other worker's box; a brief names the box it is for.
   the error sat in the logs. The replay now exits 2 with no report when
   the detector ran on none of the fresh frames, and names the overlay
   command. A report is read against its own log before it is believed.
+- A repair is dry-run against the live table and its plan is read
+  before it is believed, because a fixture cannot contain the state
+  that makes a repair wrong. Task 35's one-bank repair, green on its
+  fixture, would have deleted six prototypes under a row the rekey
+  path had renamed without a fresh resolution; task 36's object
+  consolidation, seeded by the route's own order, proposed 48 merges
+  that retired a live row into an older one (a bottle seen fifteen
+  seconds earlier into one from ninety minutes before). Both were
+  caught by the dry run's printed plan, neither by a test. The archive
+  copy precedes the write; an invariant that refuses the plan is part
+  of the repair, not of the review.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

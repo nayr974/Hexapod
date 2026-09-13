@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 00:40Z: task 36 Part C landed (b59b904); the dry run saved a repair for the second time
+
+The object consolidation seeded by the route's own (confidence,
+last_seen) order proposed 48 merges that retired a row into an older
+one, because confidence is frozen at whatever a dead process last
+wrote: obj:bottle:14, seen fifteen seconds before and on the roster,
+into obj:bottle:1019 from ninety minutes earlier, which would have made
+a visible bottle vanish until the next restart. Seed order is now
+(last_seen, confidence) and an invariant refuses any plan that retires
+a row into an older one, seen to fire read-only against the live table
+(exit 1, the 48 printed). CLAUDE.md gained the rule: a repair is
+dry-run against the live table and its plan is read before it is
+believed. The tolerance is two measured quantities: 1.236 degrees is
+six detector steps of atan(3/834.515) = 0.206 degrees (the detector
+sees a 640-wide letterbox of the 1920 frame), six being
+ceil(1.179/0.206) where 1.179 is the largest static-box wobble
+measured on both recordings with pan removed as common mode (n 90,
+median 0.049); the size ratio 1.774 is the widest one box breathed,
+carried above its 3 sigma of 1.419. Route: shelf 28 ambiguous to 4
+unambiguous (3 after consolidation), bottle 18 answering a row 5,467 s
+old to 1, armchair 17 to 2. The seam, stated for the close-out: "one
+shelf is one shelf" is unreachable without head pose (pan between two
+detector frames runs to 18.28 degrees), so several located instances
+of one class at several bearings is honest; re-found not re-minted,
+and history no longer answers. Decisions: the minimal change in
+context/blocks.py stands; task 34's durable-row answer stays, with a
+located field saying which layer answered, and found false on an
+eleven-hour-old bearing is Phase 5's (look_at resolved by the brain).
+Recorded: one test passes at 1e-9 because the IoU clause carries it,
+the boundary test binds the tolerance; the agent stashed one file to
+prove a pre-existing lint and popped it at once, checked harmless, the
+rule stands. The live consolidation runs immediately before the
+perception restart, archive first. C, D, I in; B, H, K out; thirteen
+commits held.
+
 ## 2026-09-14 00:30Z: K launched; J last and scoped; /health gains the engine block
 
 K is out with three cautions added by gx10-1: the brain_started row
