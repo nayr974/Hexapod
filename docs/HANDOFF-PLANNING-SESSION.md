@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 21:45Z: the first day's numbers (task 33 A.3) written
+
+Committed locally on gx10-1 at 75f02cd, push held behind the three
+agents. The method is the finding: split by camera health, 942 healthy
+windows (451,627 ticks, 56,470 s) read p50 34.9 ms, p95 51.0 ms, worst
+tick 647 ms, and not one healthy window exceeded the 97 ms gate on
+p95; the 308 faulted windows (p50 3014.6 ms) are the Pi being off,
+fetch blocking for its 3 s timeout; reported undivided the day would
+have failed a gate the pipeline passed. A windowed summary cannot
+yield a true day percentile and the results say so. Five unit
+instances, the manual tick excluded; the 248 s recorder window and the
+19,178.7 s outage come off availability. The gist writes to
+perception.log only and leaves no ledger row: 869 calls 01:15Z to
+21:09Z, every one ok on Tier B, cadence median 60.1 s (p95 60.4), the
+one gap the outage (19,198 s, a third independent source for it);
+call_ms p50 3864 / p95 5466 / max 8185 on gx10-2, 306 prompt tokens
+on every call, 63,505 completion tokens for the day. That a stage this
+active is unreadable from the store is the next slice's item beside
+the object duplicates. Three fault episodes; the self-heal's refusal
+confirmed from the summed counters; 19 wake rows today and 32 over the
+store's life all delivered 0 (Part F's); 416 object.enter rows over
+26 labels with hours 12 to 15 empty. Item six (what the gist costs
+speech) runs after G, F and H land, on bench19-speak behind the quiet
+gate, three runs; announced to Ryan.
+
 ## 2026-09-13 21:35Z: finding 4 withdrawn; Part E unblocked; the overlay rule
 
 The replay regression was the environment, not the code: the replays
