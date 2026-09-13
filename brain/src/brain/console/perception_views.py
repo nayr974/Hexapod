@@ -1024,6 +1024,34 @@ AMBIGUITY_TOL_RAD = 0.44
 #: this recently is still on camera and is not a glance target.
 IN_VIEW_GRACE_S = 4.0
 
+#: **The forget rule, on the READ side (task 36 Part C.2).**
+#: `perception/persistence.py`'s `OBJECT_FORGET_TH` and `OBJECT_TTL_S`,
+#: re-implemented here for the reason `OBJECT_CLASS_ALIASES` is: the brain
+#: imports no perception module. `tests/contract/test_console_perception_views.py`
+#: holds the two copies together.
+#:
+#: WHY THE ROUTE HAS TO APPLY IT AT ALL. RRRobot's `resolve_object_bearing`
+#: filtered on `o.admitted` (`room_model.py:1429`) -- the LIVE model's word for
+#: an entity it still held, and it held one only until the forget threshold.
+#: Our `entities` table cannot delete (the store has four methods and none of
+#: them is one), so `admitted` here is "was admitted once, ever", which is not
+#: the same question. `perception/objects.py` writes `confidence = persistence`
+#: and stops writing once it has recorded the row falling below the threshold,
+#: so the answer is on the row: decay the stored confidence by the row's own
+#: age and ask the same question the model would have asked.
+#:
+#: WHAT IT CHANGES FOR THE ROBOT, SAID PLAINLY. A `[LOOK:shelf]` for a shelf
+#: last seen eleven hours ago used to be answered `found: true` with that
+#: shelf's eleven-hour-old bearing. Every bearing in this store is measured off
+#: the optical axis of a head the Pi pans closed-loop and the brain cannot
+#: observe (rules 12), so an old bearing is not a stale direction, it is not a
+#: direction: `perception/persistence.py`'s own words for the same premise are
+#: "five minutes of confidently wrong directions". It is now `found: false`,
+#: and the Pi falls through to the selector it already falls through to on
+#: every `found: false` today (`core_tools._handle_look`).
+OBJECT_FORGET_TH = 0.10
+OBJECT_TTL_S = 60.0
+
 #: RRRobot `spatial.py:60`, `COMMANDED_YAW_SIGN = _sign_env(
 #: "PRESENCE_COMMANDED_YAW_SIGN", -1.0)`. `command_yaw_deg` (`spatial.py:150`)
 #: is `COMMANDED_YAW_SIGN * degrees(wrap_pi(azimuth))`, and the Pi feeds the
@@ -1147,9 +1175,34 @@ def _instance_of(key: Any) -> str | None:
     return tail if tail and tail != key else None
 
 
+def _persistence_now(row: Mapping[str, Any], live: Mapping[str, Any],
+                     *, now: float) -> float:
+    """What persistence would this object have, now?
+
+    The live tick's number when the snapshot still carries the key, and
+    otherwise the stored `confidence` decayed by the row's own age at
+    `OBJECT_TTL_S` -- the writer's own rule (`perception/persistence.decay`),
+    re-applied by the reader to a row whose writer has stopped updating it.
+    A row with no `last_seen` cannot be decayed and keeps what it says, which
+    is the same benefit of the doubt `_roster_admits` gives an unstamped row.
+    """
+    value = live.get("confidence") if live else None
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        value = row.get("confidence")
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    if live:
+        return max(0.0, min(1.0, float(value)))
+    age = _age_s(row.get("last_seen"), now)
+    if age is None:
+        return max(0.0, min(1.0, float(value)))
+    return max(0.0, min(1.0, float(value)) - (age / OBJECT_TTL_S))
+
+
 def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
                      missing: list[str], *, now: float,
-                     limit: int = OBJECT_CAP) -> list[dict[str, Any]]:
+                     limit: int = OBJECT_CAP,
+                     forget_th: float | None = None) -> list[dict[str, Any]]:
     """Every object row that carries a bearing, with the live half folded in.
 
     RRRobot filtered on `o.admitted and o.azimuth_rad is not None`, where
@@ -1169,7 +1222,26 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
         bearing = _bearing_of(row, entry)
         if bearing is None:
             continue
+        # Task 36 C.3 retires a consolidated duplicate by pointing it at the
+        # row that survived, the way migration 0012 retires a person's. A
+        # retired row is not an instance, here or on the roster
+        # (`context/blocks.py:_roster_admits`), or the consolidation would be
+        # undone by the first reader that counted it.
+        if str(row.get("merged_into") or "").strip():
+            continue
+        # TWO numbers, deliberately. `confidence` is what task 34 published as
+        # `bearing_conf` and what the Pi's 0.25 floor is read against -- the
+        # live tick's persistence when the snapshot has the key, else the
+        # column as last written. `persistence_now` is the same number with
+        # the row's own age decayed out of it, which is what says whether the
+        # room model would still HOLD this object. Publishing the decayed one
+        # as `bearing_conf` would have refused every memory answer at the Pi's
+        # floor instead of answering it, which is a behaviour change task 34
+        # decided against and C.2 is not reopening.
         confidence = entry.get("confidence") if entry else row.get("confidence")
+        persistence_now = _persistence_now(row, entry, now=now)
+        if forget_th is not None and persistence_now < forget_th:
+            continue
         label = row.get("label") or entry.get("label")
         out.append({
             "key": key,
@@ -1180,6 +1252,7 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
             "confidence": (float(confidence)
                            if isinstance(confidence, (int, float))
                            and not isinstance(confidence, bool) else 0.0),
+            "persistence_now": persistence_now,
             "last_seen": row.get("last_seen"),
             "age_s": _age_s(row.get("last_seen"), now),
             "admitted": key in live,
@@ -1284,6 +1357,23 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     descending -- RRRobot's `(bearing_conf, last_bearing_ts)` -- so several
     instances of one class resolve to the most salient rather than to a refusal.
 
+    **TASK 36 PART C.2: `n_matches` COUNTS INSTANCES, NOT SIGHTINGS.**
+    Three changes, and between them the `ambiguous: true` of results 35:
+
+      * `perception/objects.py` now associates a re-sighting to the row it
+        belongs to (C.1), so a row IS an instance rather than a sighting;
+      * a row retired into another by C.3's consolidation is not a second
+        instance -- `merged_into` is honoured here as it is on the roster;
+      * a row the room model would have forgotten does not make a live answer
+        ambiguous. When ANY instance of the class is still located, only the
+        located ones are ranked and counted; when none is, the durable rows
+        answer exactly as they did in task 34, and `located: false` says so.
+
+    On the live table at 2026-09-13 `ref=shelf` answered `found: true,
+    ambiguous: true, n_matches 23` for a room with one shelf
+    (`SELECT COUNT(*) FROM entities WHERE kind='object' AND label='shelf'`:
+    64 rows).
+
     `ambiguous` is informational and never a refusal: the Pi turns to `best`
     regardless and gates only on `bearing_conf` (`core_tools.py:302-306`).
 
@@ -1336,6 +1426,15 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
     located = _located_objects(store, snapshot, missing, now=at, limit=object_limit)
     matches = [o for o in located
                if (normalised and o["class"] == normalised) or o["key"] == token]
+    # Task 36 C.2, and it is TWO layers on purpose. The instances the room
+    # model still holds are the answer when there are any -- that is RRRobot's
+    # `o.admitted` filter, asked of a table that cannot delete -- and the
+    # durable rows are still the answer when there are none, which is task 34's
+    # decision ("what a `[LOOK:desk]` an hour later has to work from") and not
+    # this slice's to reverse. What changes is that a row the model would have
+    # forgotten can no longer make a live answer `ambiguous`.
+    fresh = [o for o in matches if o["persistence_now"] >= OBJECT_FORGET_TH]
+    matches = fresh or matches
 
     if not matches and people_enabled:
         # Part H: the roster, in the same shape. Reached only when no object
@@ -1395,6 +1494,15 @@ def object_bearing(store: Any, ref: str, *, now: float | None = None,
         "yaw_deg": round(_command_yaw_deg(best["azimuth_rad"]), 1),
         "azimuth_deg": round(math.degrees(best["azimuth_rad"]), 1),
         "admitted": best["admitted"],
+        # Task 36 C.2. `admitted` says the LIVE tick has this key in
+        # `room_now.objects`; `located` says the room model would still hold
+        # it -- above `OBJECT_FORGET_TH` once the stored confidence is decayed
+        # by the row's own age. False is an answer from memory: the class is
+        # known and every instance of it has decayed, so the bearing is the
+        # last one recorded and not a fresh one. Served on every object
+        # answer, in both states of `OBJECT_BEARING_PERSONS`, so no parser
+        # ever meets a field that comes and goes.
+        "located": bool(fresh),
         "frame": IDENTITY_TF,
         "missing": missing,
     }

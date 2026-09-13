@@ -243,8 +243,88 @@ OBJECT_BOOST_ONCE_PER_FRAME = True
 #: `940-969`): same class and (same 4x4 grid cell **or** IoU `>= 0.25`), cell
 #: wins. Port note "re-derive in the map frame" -- Part D's and the spatial
 #: slice's, not this one's; the value is here so the row has a home.
+#:
+#: **THE IoU HALF IS CARRIED AND THE GRID HALF IS DROPPED (task 36 C.1,
+#: 2026-09-13).** `OBJECT_MATCH_GRID` stays defined because the rules row it
+#: comes from is still the row, and because dropping a constant silently is how
+#: a re-derivation becomes unreadable -- but `objects.ObjectModel._match` no
+#: longer reads it. See `OBJECT_MATCH_BEARING_RAD` for what replaced it and
+#: why.
 OBJECT_MATCH_IOU = 0.25
 OBJECT_MATCH_GRID = 4
+
+#: **THE ASSOCIATION TOLERANCE, MEASURED (task 36 Part C.1, 2026-09-13).**
+#: `1.236 deg`, `0.021572 rad`. Two detections of one class are one object when
+#: their bearings differ by less than this (and their sizes by less than
+#: `OBJECT_MATCH_SIZE_RATIO`), or when their boxes overlap at
+#: `OBJECT_MATCH_IOU`.
+#:
+#: WHAT IT REPLACES AND WHY. The 4x4 grid cell is a pan tolerance with hard
+#: edges: on the 1920-wide decoded frame a cell is 480 px, so "same cell" is
+#: "within the same 20-to-30 deg bucket" -- it merges a shelf and another shelf
+#: a quarter of the field of view apart, and it forks one shelf into two rows
+#: the moment a 1 deg drift carries its box centre over a boundary. Neither
+#: failure is hypothetical: gx10-1's `entities` held **662 object rows across 26
+#: labels** for a room with one shelf and one armchair
+#: (`SELECT COUNT(*), COUNT(DISTINCT label) FROM entities WHERE kind='object'`,
+#: 2026-09-13T21:56Z), and `object_bearing` answered `ambiguous: true` with
+#: `n_matches` 23 for `shelf` (results 35, "The route answers today").
+#:
+#: THE DERIVATION, FROM TWO REAL QUANTITIES AND NO ROUND NUMBER.
+#:
+#: 1. **The bearing formula's own resolution.** The detector sees a 640-wide
+#:    letterbox of the 1920-wide decoded frame (`detect_objects.letterbox`), so
+#:    the smallest box step it can express is `1920/640 = 3.0` decoded px, which
+#:    on the optical axis is `atan(3 / 834.515) = 0.206 deg` (`pixel_scale`).
+#:    Nothing finer than that can be a real change; a tolerance below it would
+#:    split one object on quantisation alone.
+#: 2. **What a static object's box actually does between two detector frames
+#:    with the head still**, measured on both recorded sequences
+#:    (`~/bench-archive/31/34-c3-one-person` and `34-c3-enter-dwell-leave`,
+#:    370 + 682 fresh frames) by `bench/36/gx10-1/object_jitter.py` and
+#:    `derive_tolerance.py`. The head MOVES in both recordings, so a raw
+#:    frame-to-frame delta is pan plus jitter; pan is common mode, so the
+#:    per-pair median delta over every class seen once in both frames is the
+#:    pan and each object's residual is what the detector did that the camera
+#:    did not. "Still" is quantity 1: a pair whose common-mode pan is under
+#:    0.206 deg is a pair the detector cannot tell from a still head. Over the
+#:    90 same-object pairs that survive (1-D IoU >= `OBJECT_MATCH_IOU` on the
+#:    two boxes, which is what makes them the same box independently of the
+#:    threshold being derived), the residual is **median 0.049 deg, p95 0.892,
+#:    max 1.179**; mean + 3 sd is 0.887.
+#:
+#: THE VALUE: `6 x 0.206 = 1.236 deg` -- the smallest whole number of the
+#: detector's own resolution steps that covers every static-object jitter
+#: measured (1.179 deg) and the 3-sigma bound (0.887 deg). Six steps, not the
+#: observed max, because the max of a 90-pair sample is not a bound; and in
+#: units of the grid step, because that is the only quantum this measurement
+#: has.
+#:
+#: WHAT IT COSTS, SAID OUT LOUD. Two objects of one class closer together than
+#: 1.236 deg AND within `OBJECT_MATCH_SIZE_RATIO` in apparent size become one
+#: row: 4.3 cm apart at 2 m. And because there is still no head-pose frame
+#: (`Viewpoints`, rules 12), a head pan larger than this between two detector
+#: frames that also breaks the IoU clause mints a NEW row for the same physical
+#: object -- the brief's own rule ("a new row needs a new bearing beyond the
+#: tolerance or a new class"). The pan between two detector frames was measured
+#: at p50 0.13 deg, p90 1.41 deg, max 18.28 deg, so that happens; what bounds
+#: it is that the row is re-found when the head comes back, because
+#: `ObjectsStage` now rehydrates the remembered objects from `entities` instead
+#: of minting the room afresh on every restart (`objects.py`).
+OBJECT_MATCH_BEARING_DEG = 1.236
+OBJECT_MATCH_BEARING_RAD = 0.021572
+
+#: The size half of the same rule, from the same 90 pairs: the widest a single
+#: object's box was measured to change between two detector frames with the
+#: head still. `1.774` is the toy aeroplane's box breathing between 2.8 and
+#: 5.0 deg wide at 1-D IoU 0.54 -- the same object, so a size clause tighter
+#: than this would fork it -- and it is above the 3-sigma bound (1.419), which
+#: is why the measured worst case is carried rather than the sigma.
+#:
+#: Its job is NOT to catch jitter (the bearing clause does that). It is to keep
+#: two instances of one class at nearly one bearing and very different apparent
+#: size apart: a bottle on the desk in front of a bottle across the room.
+OBJECT_MATCH_SIZE_RATIO = 1.774
 
 
 # =========================================================================
@@ -446,10 +526,37 @@ def derivation_record() -> dict[str, object]:
     }
 
 
+def object_is_located(persistence: float) -> bool:
+    """Is this object one the room model still believes is THERE?
+
+    rules 1's forget threshold, read from the other side. The forget ROW
+    (`object_should_leave`) needs two viewpoints and so cannot fire on this
+    slice -- an admitted object is never *declared* gone -- but the number in
+    it, `0.10`, still says what "still there" means, and a reader that has to
+    decide whether a remembered bearing is a direction or a memory needs that
+    line drawn somewhere.
+
+    It is RRRobot's own candidate rule for the reverse channel, ported:
+    `resolve_object_bearing` filtered on `o.admitted and o.azimuth_rad is not
+    None` (`room_model.py:1429`) where `admitted` was the LIVE model's word for
+    an entity it still held -- and it held one only until the forget threshold.
+    Our `entities` table cannot delete, so the same question is asked of the
+    row: what persistence would the model have now?
+
+    `brain/src/brain/console/perception_views.py` re-implements this for the
+    `object_bearing` route, for the reason its alias table is re-implemented:
+    the brain imports no perception module. `tests/rules/test_perception_part_d.py`
+    holds the two numbers together.
+    """
+    return persistence >= OBJECT_FORGET_TH
+
+
 __all__ = [
     "IN_VIEW_GRACE_S",
     "OBJECT_ADMIT_TH", "OBJECT_BOOST_ONCE_PER_FRAME", "OBJECT_FORGET_TH",
-    "OBJECT_LEAVE_HEAD_POSITIONS", "OBJECT_MATCH_GRID", "OBJECT_MATCH_IOU",
+    "OBJECT_LEAVE_HEAD_POSITIONS", "OBJECT_MATCH_BEARING_DEG",
+    "OBJECT_MATCH_BEARING_RAD", "OBJECT_MATCH_SIZE_RATIO",
+    "OBJECT_MATCH_GRID", "OBJECT_MATCH_IOU", "object_is_located",
     "OBJECT_SIGHTING_BOOST", "OBJECT_TTL_S", "OBJECT_TTL_S_AT_RRROBOT",
     "PERSON_FORGET_TH", "PERSON_SIGHTING_PERSISTENCE", "PERSON_TTL_S",
     "PERSON_TTL_S_AT_RRROBOT", "VIEWPOINT_SHIFT_PX", "VIEWPOINT_SHIFT_PX_AT_2304",

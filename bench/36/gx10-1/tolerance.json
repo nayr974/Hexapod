@@ -1,0 +1,260 @@
+{
+  "quiet_definition_deg": 0.206,
+  "quiet_definition_why": "one detector grid pixel on the optical axis: atan((1920/640)/834.515). A pair whose common-mode pan is below this is a pair the detector cannot tell from a still head.",
+  "recordings": [
+    "/home/ryan/bench-archive/31/34-c3-one-person",
+    "/home/ryan/bench-archive/31/34-c3-enter-dwell-leave"
+  ],
+  "object_pairs_all": 123,
+  "object_pairs_static": 90,
+  "excluded_worn": {
+    "labels": [
+      "glasses"
+    ],
+    "object_pairs": 32,
+    "why": "on Ryan's face in both recordings, so not a static object; shown in per_label"
+  },
+  "static_bearing_residual_deg": {
+    "n": 90,
+    "median": 0.0489,
+    "p90": 0.3778,
+    "p95": 0.8916,
+    "p99": 1.1257,
+    "max": 1.1789,
+    "mean": 0.1467,
+    "stdev": 0.2467
+  },
+  "static_width_ratio": {
+    "n": 90,
+    "median": 1.0088,
+    "p90": 1.0482,
+    "p95": 1.2369,
+    "p99": 1.6343,
+    "max": 1.7739,
+    "mean": 1.0428,
+    "stdev": 0.1254
+  },
+  "per_label": {
+    "book": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 1,
+        "median": 0.0,
+        "p90": 0.0,
+        "p95": 0.0,
+        "p99": 0.0,
+        "max": 0.0,
+        "mean": 0.0,
+        "stdev": 0.0
+      },
+      "width_ratio": {
+        "n": 1,
+        "median": 1.0054,
+        "p90": 1.0054,
+        "p95": 1.0054,
+        "p99": 1.0054,
+        "max": 1.0054,
+        "mean": 1.0054,
+        "stdev": 0.0
+      }
+    },
+    "bottle": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 18,
+        "median": 0.0219,
+        "p90": 0.1521,
+        "p95": 0.182,
+        "p99": 1.026,
+        "max": 1.026,
+        "mean": 0.0939,
+        "stdev": 0.2318
+      },
+      "width_ratio": {
+        "n": 18,
+        "median": 1.0125,
+        "p90": 1.0274,
+        "p95": 1.0422,
+        "p99": 1.2369,
+        "max": 1.2369,
+        "mean": 1.0266,
+        "stdev": 0.052
+      }
+    },
+    "desk": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 6,
+        "median": 0.1081,
+        "p90": 0.19,
+        "p95": 0.2436,
+        "p99": 0.2436,
+        "max": 0.2436,
+        "mean": 0.1175,
+        "stdev": 0.082
+      },
+      "width_ratio": {
+        "n": 6,
+        "median": 1.0074,
+        "p90": 1.0097,
+        "p95": 1.0114,
+        "p99": 1.0114,
+        "max": 1.0114,
+        "mean": 1.0066,
+        "stdev": 0.0037
+      }
+    },
+    "glasses": {
+      "worn": true,
+      "bearing_deg": {
+        "n": 32,
+        "median": 0.1285,
+        "p90": 1.2971,
+        "p95": 1.6984,
+        "p99": 3.9966,
+        "max": 3.9966,
+        "mean": 0.4877,
+        "stdev": 0.8401
+      },
+      "width_ratio": {
+        "n": 32,
+        "median": 1.0178,
+        "p90": 1.0586,
+        "p95": 1.0793,
+        "p99": 1.2854,
+        "max": 1.2854,
+        "mean": 1.0369,
+        "stdev": 0.0573
+      }
+    },
+    "keyboard": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 1,
+        "median": 0.3937,
+        "p90": 0.3937,
+        "p95": 0.3937,
+        "p99": 0.3937,
+        "max": 0.3937,
+        "mean": 0.3937,
+        "stdev": 0.0
+      },
+      "width_ratio": {
+        "n": 1,
+        "median": 1.1575,
+        "p90": 1.1575,
+        "p95": 1.1575,
+        "p99": 1.1575,
+        "max": 1.1575,
+        "mean": 1.1575,
+        "stdev": 0.0
+      }
+    },
+    "microphone_stand": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 3,
+        "median": 0.0427,
+        "p90": 0.4665,
+        "p95": 0.4665,
+        "p99": 0.4665,
+        "max": 0.4665,
+        "mean": 0.1697,
+        "stdev": 0.2106
+      },
+      "width_ratio": {
+        "n": 3,
+        "median": 1.0193,
+        "p90": 1.0482,
+        "p95": 1.0482,
+        "p99": 1.0482,
+        "max": 1.0482,
+        "mean": 1.0239,
+        "stdev": 0.0183
+      }
+    },
+    "poster": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 22,
+        "median": 0.0243,
+        "p90": 0.0971,
+        "p95": 0.1866,
+        "p99": 0.2027,
+        "max": 0.2027,
+        "mean": 0.0411,
+        "stdev": 0.0555
+      },
+      "width_ratio": {
+        "n": 22,
+        "median": 1.004,
+        "p90": 1.0071,
+        "p95": 1.0072,
+        "p99": 1.0114,
+        "max": 1.0114,
+        "mean": 1.0045,
+        "stdev": 0.0023
+      }
+    },
+    "shelf": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 32,
+        "median": 0.0673,
+        "p90": 0.329,
+        "p95": 0.3778,
+        "p99": 0.8916,
+        "max": 0.8916,
+        "mean": 0.1447,
+        "stdev": 0.1806
+      },
+      "width_ratio": {
+        "n": 32,
+        "median": 1.0107,
+        "p90": 1.0342,
+        "p95": 1.048,
+        "p99": 1.0945,
+        "max": 1.0945,
+        "mean": 1.0173,
+        "stdev": 0.0191
+      }
+    },
+    "toy_airplane": {
+      "worn": false,
+      "bearing_deg": {
+        "n": 8,
+        "median": 0.7398,
+        "p90": 1.1789,
+        "p95": 14.7197,
+        "p99": 14.7197,
+        "max": 14.7197,
+        "mean": 2.3865,
+        "stdev": 4.6781
+      },
+      "width_ratio": {
+        "n": 8,
+        "median": 1.4613,
+        "p90": 1.7739,
+        "p95": 4.5378,
+        "p99": 4.5378,
+        "max": 4.5378,
+        "mean": 1.7476,
+        "stdev": 1.0905
+      }
+    }
+  },
+  "BEARING_TOL_DEG": 1.236,
+  "BEARING_TOL_RAD": 0.021572,
+  "SIZE_RATIO_TOL": 1.774,
+  "same_box_iou": 0.25,
+  "grid_step_deg": 0.206,
+  "derivation": {
+    "bearing": "max(mean 0.1467 + 3*sd 0.2467 = 0.8868, observed max 1.1789) = 1.1789 deg -> ceil(1.1789/0.206) = 6 detector grid steps = 1.236 deg",
+    "size": "max(mean 1.0428 + 3*sd 0.1254 = 1.419, observed max 1.7739) = 1.774"
+  },
+  "worst_static_observed": [
+    1.178895082190845,
+    "toy_airplane",
+    "000152-j124620.jpg"
+  ]
+}

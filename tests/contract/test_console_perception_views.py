@@ -60,6 +60,15 @@ ALL_PERCEPTION_ROUTES = (*ROUTES, "/api/perception/frame",
 #: off `/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/` on 2026-09-12.
 #: **Only the second is under `/attention`.**
 OBJECT_BEARING = "/api/perception/object_bearing"
+
+#: The object answer's field set as task 34 froze it. Task 36 C.2 adds exactly
+#: one name to it, `located`, in both states of the persons flag.
+TASK_34_OBJECT_FIELDS = frozenset({
+    "found", "ambiguous", "ref", "class", "azimuth_rad", "elevation_rad",
+    "bearing_conf", "n_matches", "description", "object_id", "instance_id",
+    "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
+    "missing",
+})
 REFRESH_TARGET = "/api/perception/attention/refresh_target"
 
 #: Task 32's enrolment, as it really is on gx10-1: the LABEL is on the
@@ -648,6 +657,13 @@ def _at(seconds: float) -> float:
     return pv._epoch(SEED_TS) + seconds
 
 
+def _iso(epoch: float) -> str:
+    """An epoch back to the store's spelling, for a row stamped mid-test."""
+    import datetime as _dt
+    return (_dt.datetime.fromtimestamp(epoch, _dt.UTC)
+            .isoformat(timespec="milliseconds").replace("+00:00", "Z"))
+
+
 # --------------------------------------------------- the paths themselves
 
 
@@ -806,16 +822,98 @@ def test_two_instances_of_one_class_pick_the_most_salient_and_flag_ambiguous(
 ) -> None:
     """`ambiguous` is INFORMATIONAL: RRRobot's own comment says the caller
     still turns to `best`, and `_try_object_look` does -- it gates on
-    `bearing_conf` alone. `best` is `(confidence, last_seen)` descending."""
+    `bearing_conf` alone. `best` is `(confidence, last_seen)` descending.
+
+    **Task 36 C.2 narrowed what counts as a second instance**, and the second
+    shelf here is stamped `SEED_TS` and read ten minutes later, so it is one
+    the room model would have forgotten. It is given a fresh stamp, because
+    the thing this test is for is the case of two shelves the robot can see.
+    `test_a_forgotten_second_instance_does_not_make_the_answer_ambiguous` is
+    the other half."""
     fixture_store.set("entities", "obj:shelf:900", {
         "kind": "object", "label": "shelf", "yaw": 0.9, "frame": "head_camera",
-        "last_seen": SEED_TS, "confidence": 0.4, "source": "head",
+        "last_seen": _iso(_at(599.0)), "confidence": 0.4, "source": "head",
     }, writer="perception.objects")
     body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
     assert body["n_matches"] == 2
     assert body["ambiguous"] is True
+    assert body["located"] is True
     assert body["object_id"] == "obj:shelf:156"          # the higher confidence
     assert body["bearing_conf"] == pytest.approx(0.99, abs=0.001)
+
+
+def test_the_forget_rule_is_perceptions_own_numbers_and_not_a_second_pair() -> None:
+    """The route re-implements `perception/persistence.py`'s forget rule
+    because the brain imports no perception module (the same reason its alias
+    table is re-implemented). Two copies of a number are two numbers unless
+    something holds them together; this is that something."""
+    import sys
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]
+                           / "perception" / "src"))
+    from perception import persistence as pp
+
+    assert pv.OBJECT_FORGET_TH == pp.OBJECT_FORGET_TH
+    assert pv.OBJECT_TTL_S == pp.OBJECT_TTL_S
+    # and the rule itself agrees at the boundary, from both sides
+    assert pp.object_is_located(pv.OBJECT_FORGET_TH)
+    assert not pp.object_is_located(pv.OBJECT_FORGET_TH - 1e-9)
+
+
+def test_a_forgotten_second_instance_does_not_make_the_answer_ambiguous(
+    fixture_store: Store,
+) -> None:
+    """TASK 36 PART C.2, and the fault it comes from: on gx10-1
+    `object_bearing` answered `ambiguous: true` with `n_matches` 23 for
+    `shelf`, in a room with one shelf, because `entities` holds every sighting
+    ever admitted and nothing deletes. A row whose persistence has decayed
+    below `OBJECT_FORGET_TH` is not a second shelf; it is a memory of this
+    one."""
+    fixture_store.set("entities", "obj:shelf:901", {
+        "kind": "object", "label": "shelf", "yaw": 0.9, "frame": "head_camera",
+        "last_seen": SEED_TS, "confidence": 1.0, "source": "head",
+    }, writer="perception.objects")
+    body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert body["n_matches"] == 1
+    assert body["ambiguous"] is False
+    assert body["located"] is True
+    assert body["object_id"] == "obj:shelf:156"
+
+
+def test_a_row_retired_into_another_is_not_a_second_instance(
+    fixture_store: Store,
+) -> None:
+    """Task 36 C.3 writes `merged_into` on the duplicates it consolidates, the
+    way migration 0012 does for a person. A reader that counted them would
+    undo the consolidation on the first `[LOOK:shelf]` after it."""
+    fixture_store.set("entities", "obj:shelf:902", {
+        "kind": "object", "label": "shelf", "yaw": 0.9, "frame": "head_camera",
+        "last_seen": _iso(_at(599.0)), "confidence": 0.9, "source": "head",
+    }, writer="perception.objects")
+    loud = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert loud["n_matches"] == 2 and loud["ambiguous"] is True
+    fixture_store.set("entities", "obj:shelf:902",
+                      {"kind": "object", "merged_into": "obj:shelf:156"},
+                      writer="enrolment")
+    body = pv.object_bearing(fixture_store, "shelf", now=_at(600.0))
+    assert body["n_matches"] == 1
+    assert body["ambiguous"] is False
+
+
+def test_when_every_instance_has_decayed_the_durable_row_still_answers(
+    fixture_store: Store,
+) -> None:
+    """The layer under C.2: task 34's decision is kept. A class whose every
+    instance the model would have forgotten still answers from the table --
+    "what a `[LOOK:desk]` an hour later has to work from" -- with `located`
+    false saying, in the document, that this is memory and not sight."""
+    body = pv.object_bearing(fixture_store, "desk", now=_at(600.0))
+    assert body["found"] is True
+    assert body["located"] is False
+    assert body["admitted"] is False
+    # and `bearing_conf` is still the stored number, so the Pi's 0.25 floor
+    # sees what task 34 published rather than a decayed zero
+    assert body["bearing_conf"] == pytest.approx(0.775, abs=0.001)
 
 
 def test_refresh_target_on_the_fixture_picks_the_most_overdue_person(
@@ -1242,12 +1340,11 @@ def test_with_the_flag_off_an_object_answer_is_task_34s_document_exactly(
     body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
     assert body["found"] is True
     assert "kind" not in body
-    assert set(body) == {
-        "found", "ambiguous", "ref", "class", "azimuth_rad", "elevation_rad",
-        "bearing_conf", "n_matches", "description", "object_id", "instance_id",
-        "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
-        "missing",
-    }
+    # `located` is task 36 C.2's and is served in BOTH states, which is what
+    # the rule under this test actually says: no field may come and go with
+    # the flag. The frozen set is task 34's plus that one, and
+    # `docs/contracts/console-api.md` carries it.
+    assert set(body) == TASK_34_OBJECT_FIELDS | {"located"}
 
 
 def test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else(
@@ -1257,12 +1354,7 @@ def test_with_the_flag_on_the_object_answer_gains_kind_and_nothing_else(
     field to an OBJECT answer, and it is the diagnostic one."""
     body = client.get(f"{OBJECT_BEARING}?ref=shelf", headers=auth()).json()
     assert body["kind"] == "object"
-    assert set(body) - {"kind"} == {
-        "found", "ambiguous", "ref", "class", "azimuth_rad", "elevation_rad",
-        "bearing_conf", "n_matches", "description", "object_id", "instance_id",
-        "last_bearing_age_s", "yaw_deg", "azimuth_deg", "admitted", "frame",
-        "missing",
-    }
+    assert set(body) - {"kind"} == TASK_34_OBJECT_FIELDS | {"located"}
 
 
 def test_the_call_can_override_the_flag_without_an_environment(
@@ -1306,3 +1398,12 @@ def test_the_contract_carries_the_flag_its_default_and_the_reason() -> None:
     assert "The person branch ships OFF" in text
     assert "brain.env" in text
     assert "What has to be true before anyone flips it" in text
+
+
+def test_the_contract_carries_the_field_task_36_adds_and_the_rule_behind_it() -> None:
+    """`located` is a field the Pi's document now carries in both states, and
+    a field nobody wrote down is a field the next reader meets by surprise."""
+    text = CONTRACT.read_text(encoding="utf-8")
+    assert "`located`" in text
+    assert "OBJECT_FORGET_TH" in text and "0.10" in text
+    assert "counts INSTANCES" in text

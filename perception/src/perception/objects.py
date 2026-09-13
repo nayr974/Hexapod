@@ -26,6 +26,31 @@ is "the robot is stationary", which the hexapod is not),
 `OBJECT_BOOST_ONCE_PER_FRAME`, `OBJECT_MATCH_IOU` 0.25 and `OBJECT_MATCH_GRID`
 4. Not one of them is chosen again in this file.
 
+TASK 36 PART C.1 CHANGED TWO OF THOSE SENTENCES AND NOTHING ELSE.
+
+  * **`OBJECT_MATCH_GRID` is no longer read.** The 4x4 grid cell was a pan
+    tolerance with hard edges -- 480 px, a fifth of the field of view, merging
+    two real objects a quarter of the frame apart and forking one object whose
+    centre drifted over a boundary. It is replaced by a MEASURED bearing and
+    size tolerance, `OBJECT_MATCH_BEARING_RAD` 1.236 deg and
+    `OBJECT_MATCH_SIZE_RATIO` 1.774, derived in `persistence.py` from the
+    detector's own box jitter on both recorded sequences
+    (`bench/36/gx10-1/object_jitter.py`, `derive_tolerance.py`,
+    `tolerance.json`). rules 1's IoU clause is kept verbatim beside it.
+  * **The model is rehydrated from `entities` at startup** (`_rehydrate_once`).
+    Association across ticks is worth nothing if the model starts empty at
+    every restart, which is how one shelf became 64 rows: `_mint` counts from
+    1 in each process, so a restart re-minted the room and `obj:shelf:1` meant
+    a different shelf every day.
+
+WHAT STILL CANNOT BE DONE HERE, AND IT IS THE SAME HARDWARE FACT. There is no
+head-pose frame, so a head pan is indistinguishable from an object moving:
+beyond the tolerance, "the same shelf, from a head that turned" and "another
+shelf" are one input. The rows that produces are bounded by the rehydration
+(the shelf is re-found when the head comes back) and are not served as
+directions (`ObjectModel.located`, and the route's own forget rule), but they
+are not prevented. `Viewpoints`' seam is still where that closes.
+
 `object.leave` CANNOT FIRE ON THIS SLICE, AND THAT IS INHERITED, NOT NEW.
 `persistence.object_should_leave` needs `head_positions_since_seen >= 2` and
 `Viewpoints` is frozen at one viewpoint (no head-pose frame in body protocol
@@ -77,10 +102,13 @@ from .persistence import (
     OBJECT_ADMIT_TH,
     OBJECT_BOOST_ONCE_PER_FRAME,
     OBJECT_FORGET_TH,
+    OBJECT_MATCH_BEARING_RAD,
     OBJECT_MATCH_GRID,
     OBJECT_MATCH_IOU,
+    OBJECT_MATCH_SIZE_RATIO,
     OBJECT_TTL_S,
     decay,
+    object_is_located,
     object_should_leave,
     sight_object,
 )
@@ -142,6 +170,22 @@ ENTITY_HEARTBEAT_S = HEARTBEAT_S
 BEARING_EPS_RAD = 0.0175
 
 
+def _epoch(value: Any) -> float | None:
+    """An ISO stamp from `entities.last_seen` back to epoch seconds.
+
+    Local rather than imported from `persons_store` (which has one, `parse_iso`)
+    so this stage keeps the dependency it had: the objects half of the room
+    model does not need the anonymous ledger's module to read a timestamp.
+    """
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        import datetime as _dt
+        return _dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
 def grid_cell(bbox: tuple[float, float, float, float], frame_wh: tuple[int, int],
               n: int = OBJECT_MATCH_GRID) -> tuple[int, int]:
     """Which cell of the `n x n` grid the box's centre falls in. rules 1."""
@@ -164,28 +208,79 @@ def iou(a: tuple[float, float, float, float], b: tuple[float, float, float, floa
     return inter / max(1e-9, area_a + area_b - inter)
 
 
+def bearing_and_width(bbox: tuple[float, float, float, float],
+                      frame_w: float) -> tuple[float, float]:
+    """The two quantities the association rule is written in: the bearing of
+    the box centre and the ANGULAR width of the box, both in radians.
+
+    Angular and not pixel width because the bearing formula is an `atan`: the
+    same 100 px box subtends 6.85 deg on the optical axis and 3.9 deg at the
+    edge of the 98 deg field, and a size clause in pixels would call one object
+    two as it crossed the frame.
+    """
+    x1, _, x2, _ = bbox
+    left, right = bearing_rad(x1, frame_w), bearing_rad(x2, frame_w)
+    return bearing_rad((x1 + x2) / 2.0, frame_w), max(0.0, right - left)
+
+
 @dataclass
 class ObjectEntity:
     """One remembered object. rules 13, "Object entity (in memory)", minus the
     fields whose producers do not exist on this slice (the instance gallery,
-    the DINOv2 encoder, depth/foregroundness, the characterization)."""
+    the DINOv2 encoder, depth/foregroundness, the characterization).
+
+    **`bbox` and `width` may be None, and that is the rehydration seam.** An
+    entity rebuilt from its `entities` row (task 36 C.1) knows its bearing --
+    the ACL admits `yaw` -- and cannot know its box, because the ACL admits no
+    box column and never will (the module docstring's last paragraph). Such an
+    entity matches on bearing alone until it is seen again, which is the one
+    honest thing to do with a size nobody recorded.
+    """
 
     key: str
     label: str
     first_seen: float                    # monotonic
     last_seen: float                     # monotonic
     persistence: float
-    bbox: tuple[float, float, float, float]
-    score: float
-    cell: tuple[int, int]
+    #: radians, IDENTITY_TF. `None` means "read it off the bbox", which is
+    #: what every caller that has a box does and what keeps this constructor
+    #: the one task 31 wrote.
+    bearing: float | None = None
+    bbox: tuple[float, float, float, float] | None = None
+    width: float | None = None           # radians, the box's angular width
+    score: float = 0.0
+    cell: tuple[int, int] | None = None
     sightings: int = 1
     admitted: bool = False
     head_positions_since_seen: int = 0
     frame_w: float = float(DECODED_W)
+    #: True when this row came back from `entities` rather than from a
+    #: detection this process saw. Reported, never used as a rule.
+    rehydrated: bool = False
+
+    def __post_init__(self) -> None:
+        if self.bearing is None:
+            if self.bbox is None:
+                raise ValueError("an ObjectEntity needs a bearing or a bbox")
+            self.bearing, width = bearing_and_width(self.bbox, self.frame_w)
+            if self.width is None:
+                self.width = width
 
     @property
     def bearing_rad(self) -> float:
-        return bearing_rad((self.bbox[0] + self.bbox[2]) / 2.0, self.frame_w)
+        return float(self.bearing)
+
+    def see(self, det: ObjectDetection, now: float, frame_wh: tuple[int, int]) -> None:
+        """One sighting, bookkeeping only. The ramp is the caller's."""
+        self.last_seen = now
+        self.sightings += 1
+        self.bbox = det.bbox
+        self.frame_w = float(frame_wh[0])
+        self.bearing, self.width = bearing_and_width(det.bbox, self.frame_w)
+        self.cell = grid_cell(det.bbox, frame_wh)
+        self.score = max(self.score, det.score)
+        self.head_positions_since_seen = 0
+        self.rehydrated = False
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -194,11 +289,24 @@ class ObjectEntity:
             "persistence": round(self.persistence, 4),
             "sightings": self.sightings,
             "admitted": self.admitted,
-            "cell": list(self.cell),
+            "located": object_is_located(self.persistence),
+            "cell": list(self.cell) if self.cell is not None else None,
             "score": round(self.score, 4),
             "bearing_rad": round(self.bearing_rad, 4),
             "bearing_deg": round(self.bearing_rad * 180.0 / 3.141592653589793, 2),
+            "width_deg": (None if self.width is None
+                          else round(self.width * 180.0 / 3.141592653589793, 2)),
+            "rehydrated": self.rehydrated,
         }
+
+
+#: How many remembered object rows are read back at startup. Task 36 C.1.
+#: The whole table, in practice -- gx10-1 held 662 object rows before the
+#: consolidation and expects some hundreds after it -- and a ceiling anyway,
+#: because a rehydration that reads an unbounded table into a 125 ms tick is a
+#: hang waiting for a slow week. Rows come back `last_seen desc`, so the cap
+#: drops the oldest first, which is the right thing to lose.
+OBJECT_REHYDRATE_LIMIT = 1000
 
 
 @dataclass
@@ -213,6 +321,8 @@ class ObjectCounters:
     entity_writes: int = 0
     write_failures: int = 0
     errors: int = 0
+    rehydrated: int = 0          # rows read back from `entities` at startup
+    rehydrate_skipped: int = 0   # rows there but unusable (no yaw, retired)
 
 
 class ObjectModel:
@@ -228,51 +338,109 @@ class ObjectModel:
     def _mint(self, label: str) -> str:
         key = f"{KEY_PREFIX}:{label}:{self._next_id}"
         self._next_id += 1
+        while key in self.entities:
+            # Only reachable after `adopt`: the counter is continued past the
+            # highest id rehydrated, and a key it nevertheless collides with
+            # would be one row meaning two things -- which is the whole fault
+            # this slice is repairing, in miniature.
+            key = f"{KEY_PREFIX}:{label}:{self._next_id}"
+            self._next_id += 1
         return key
 
-    def _match(self, det: ObjectDetection, cell: tuple[int, int]) -> ObjectEntity | None:
-        """rules 1, "Object match across frames": same class AND (same cell OR
-        IoU >= 0.25); **cell wins**."""
-        same_class = [e for e in self.entities.values() if e.label == det.label]
-        for entity in same_class:
-            if entity.cell == cell:
-                return entity
-        best, best_iou = None, OBJECT_MATCH_IOU
-        for entity in same_class:
-            score = iou(entity.bbox, det.bbox)
-            if score >= best_iou:
-                best, best_iou = entity, score
-        return best
+    def adopt(self, key: str, label: str, bearing: float, persistence: float,
+              *, now: float, age_s: float = 0.0) -> ObjectEntity:
+        """Put a remembered object back in the model. Task 36 C.1.
+
+        No sighting, no ramp, no `object.enter`: this row was admitted once
+        already and is being re-read, not re-seen. `age_s` is how long ago the
+        row says it was last seen, so the model's own decay carries on from
+        where the previous process left it rather than restarting at 1.0.
+        """
+        entity = ObjectEntity(
+            key=key, label=label, first_seen=now - age_s, last_seen=now - age_s,
+            persistence=max(0.0, min(1.0, persistence)), bearing=bearing,
+            admitted=True, sightings=0, rehydrated=True,
+        )
+        self.entities[key] = entity
+        tail = key.rsplit(":", 1)[-1]
+        if tail.isdigit():
+            self._next_id = max(self._next_id, int(tail) + 1)
+        return entity
+
+    def _match(self, det: ObjectDetection, frame_wh: tuple[int, int],
+               claimed: set[str]) -> ObjectEntity | None:
+        """Task 36 C.1. Same class AND (the same bearing and size, OR the same
+        box). The 4x4 grid cell is gone; `persistence.OBJECT_MATCH_BEARING_RAD`
+        carries the whole derivation and the cost.
+
+        The two clauses are not alternatives for the sake of it. The bearing
+        clause is what re-finds a static object frame after frame and across a
+        restart, measured at 1.236 deg. The IoU clause is rules 1's own, kept
+        verbatim at 0.25, and it is the SCALE-AWARE half: a shelf 39 deg wide
+        stays matched through a head pan that carries it several degrees, a
+        bottle 2 deg wide does not, which is exactly the difference between
+        "the same thing, seen from slightly elsewhere" and "something else of
+        the same class".
+
+        `claimed` is rules 4's Phase 1 in one word: greedy, one detection per
+        entity per frame. Without it two bottles in one frame both land on the
+        nearest row and the room forgets it can see two things.
+        """
+        bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
+        candidates: list[tuple[float, ObjectEntity]] = []
+        for entity in self.entities.values():
+            if entity.label != det.label or entity.key in claimed:
+                continue
+            delta = abs(entity.bearing - bearing)
+            same_place = delta <= OBJECT_MATCH_BEARING_RAD and self._same_size(entity, width)
+            same_box = (entity.bbox is not None
+                        and iou(entity.bbox, det.bbox) >= OBJECT_MATCH_IOU)
+            if same_place or same_box:
+                candidates.append((delta, entity))
+        if not candidates:
+            return None
+        # Nearest in bearing wins, which is rules 4's "the greedy sort takes
+        # the highest-scoring matches first so close-but-similar pairs never
+        # displace correct matches", with bearing as the score.
+        candidates.sort(key=lambda pair: pair[0])
+        return candidates[0][1]
+
+    @staticmethod
+    def _same_size(entity: ObjectEntity, width: float) -> bool:
+        """The size half. A width nobody recorded cannot refuse a match --
+        that is the rehydrated row, which has a bearing and no box."""
+        if entity.width is None or entity.width <= 0.0 or width <= 0.0:
+            return True
+        ratio = max(entity.width / width, width / entity.width)
+        return ratio <= OBJECT_MATCH_SIZE_RATIO
 
     def sight(self, detections: list[ObjectDetection], now: float,
               frame_wh: tuple[int, int]) -> None:
         """One detector frame. rules 1, "Per-frame boost once"."""
         boosted: set[str] = set()
+        claimed: set[str] = set()
         for det in detections:
-            cell = grid_cell(det.bbox, frame_wh)
-            entity = self._match(det, cell)
+            entity = self._match(det, frame_wh, claimed)
             boost = not (OBJECT_BOOST_ONCE_PER_FRAME and det.label in boosted)
             boosted.add(det.label)
             if entity is None:
                 # rules 1: "a new entity starts at 0.25" -- `sight_object(0.0)`.
+                bearing, width = bearing_and_width(det.bbox, float(frame_wh[0]))
                 entity = ObjectEntity(
                     key=self._mint(det.label), label=det.label,
                     first_seen=now, last_seen=now,
                     persistence=sight_object(0.0) if boost else 0.0,
-                    bbox=det.bbox, score=det.score, cell=cell,
+                    bearing=bearing, width=width,
+                    bbox=det.bbox, score=det.score,
+                    cell=grid_cell(det.bbox, frame_wh),
                     frame_w=float(frame_wh[0]),
                 )
                 self.entities[entity.key] = entity
             else:
-                entity.last_seen = now
-                entity.sightings += 1
-                entity.bbox = det.bbox
-                entity.cell = cell
-                entity.score = max(entity.score, det.score)
-                entity.frame_w = float(frame_wh[0])
-                entity.head_positions_since_seen = 0
+                entity.see(det, now, frame_wh)
                 if boost:
                     entity.persistence = sight_object(entity.persistence)
+            claimed.add(entity.key)
             if not entity.admitted and entity.persistence >= OBJECT_ADMIT_TH:
                 entity.admitted = True
                 self.enters.append({"event": "object.enter", "key": entity.key,
@@ -310,6 +478,17 @@ class ObjectModel:
     def admitted(self) -> list[ObjectEntity]:
         return [e for e in self.entities.values() if e.admitted]
 
+    def located(self) -> list[ObjectEntity]:
+        """The admitted objects the model still believes are THERE.
+
+        `persistence.object_is_located`: admitted, and above rules 1's forget
+        threshold. The difference between this and `admitted` is the whole of
+        what one viewpoint costs -- an admitted object is never declared gone
+        (`object_should_leave`), so `admitted` is "everything I have ever seen
+        and where" and this is "what I would turn my head to now".
+        """
+        return [e for e in self.admitted() if object_is_located(e.persistence)]
+
 
 class ObjectsStage:
     """One `Stage`, named `objects`. Detect at 1 fps, remember, write rows."""
@@ -322,7 +501,9 @@ class ObjectsStage:
                  fps: float = OBJECT_FPS, person_gate_s: float | None = None,
                  persons: Any = None, writer: str = OBJECT_WRITER,
                  heartbeat_s: float = ENTITY_HEARTBEAT_S,
-                 entities: bool = True, build: bool = True) -> None:
+                 entities: bool = True, build: bool = True,
+                 rehydrate: bool = True,
+                 rehydrate_limit: int = OBJECT_REHYDRATE_LIMIT) -> None:
         self.faces = faces
         self.persons = persons
         self.store = store
@@ -343,7 +524,13 @@ class ObjectsStage:
         self.runtime_attempts: list[str] = ["supplied"] if detector is not None else []
         self._written: dict[str, tuple] = {}
         self._written_at: dict[str, float] = {}
+        self._written_located: dict[str, bool] = {}
         self._last_etag: str | None = None
+        self.rehydrate = rehydrate
+        self.rehydrate_limit = int(rehydrate_limit)
+        self.rehydrated_at: str | None = None
+        self.rehydrate_error: str | None = None
+        self._rehydrated = not rehydrate
         if self.detector is None and build:
             try:
                 self.detector = ObjectDetector()
@@ -355,7 +542,103 @@ class ObjectsStage:
 
     # ---- the stage ---------------------------------------------------
 
+    def _rehydrate_once(self) -> None:
+        """Read the remembered objects back out of `entities`. Task 36 C.1.
+
+        THE FAULT THIS CLOSES, WITH ITS QUERY. `_mint` counts from 1 in each
+        process and the model started every process empty, so every restart
+        minted the room again: `obj:shelf:1` on Sunday and `obj:shelf:1` on
+        Monday are two different shelves under one key, and the union of the
+        counters over a weekend is the 662 rows
+        (`SELECT COUNT(*), COUNT(DISTINCT label) FROM entities WHERE
+        kind='object'`, gx10-1, 2026-09-13T21:56Z) that C.1 exists to stop
+        growing. Association can only ever be as durable as the model it runs
+        against, so the model is made durable first.
+
+        WHAT COMES BACK, AND WHAT DOES NOT. Rows with a `yaw` and no
+        `merged_into` and no `retired_reason`: a retired row must not be
+        re-adopted, or the consolidation would be undone by the restart that
+        lands it -- task 35 Part C's lesson, one table over. The persistence
+        comes back DECAYED by the row's own age, so a shelf last seen
+        yesterday returns at 0.0: remembered, matchable, and not `located`.
+
+        Never fatal. A store with no `query` (the log fallback, `tick.py`), a
+        socket that is down, a malformed row: the stage runs exactly as it did
+        before this method existed and says so in `describe()`.
+        """
+        self._rehydrated = True
+        query = getattr(self.store, "query", None)
+        if self.store is None or not callable(query):
+            self.rehydrate_error = ("the store has no query: the room's objects "
+                                    "are not read back on this run (the log "
+                                    "fallback is in use, or there is no store)")
+            self._record_rehydration()
+            return
+        try:
+            rows = query("entities", {"kind": ENTITY_KIND}, "last_seen desc",
+                         self.rehydrate_limit)
+        except Exception as exc:  # noqa: BLE001 -- a read that fails costs nothing
+            self.rehydrate_error = f"{type(exc).__name__}: {exc}"
+            log.warning("perception.objects: could not rehydrate from entities: %s",
+                        exc, exc_info=True)
+            self._record_rehydration()
+            return
+        now, wall = self._clock(), self._wall()
+        for row in rows or []:
+            key, label = row.get("key"), row.get("label")
+            yaw = row.get("yaw")
+            if (not key or not label or yaw is None
+                    or str(row.get("merged_into") or "").strip()
+                    or str(row.get("retired_reason") or "").strip()):
+                self.counters.rehydrate_skipped += 1
+                continue
+            seen = _epoch(row.get("last_seen"))
+            age = max(0.0, wall - seen) if seen is not None else OBJECT_TTL_S
+            confidence = row.get("confidence")
+            persistence = decay(
+                float(confidence) if isinstance(confidence, (int, float)) else 0.0,
+                age, OBJECT_TTL_S)
+            entity = self.model.adopt(str(key), str(label), float(yaw), persistence,
+                                      now=now, age_s=age)
+            self.counters.rehydrated += 1
+            # Seeded, so the heartbeat does not rewrite the whole table on the
+            # first tick of every restart: nothing here is news to the store.
+            self._written[entity.key] = self._mark_of(entity.label, entity.bearing_rad)
+            self._written_at[entity.key] = now
+            self._written_located[entity.key] = object_is_located(persistence)
+        self.rehydrated_at = _iso(wall)
+        self._record_rehydration()
+
+    def _record_rehydration(self) -> None:
+        """One line in the log and one row in the ledger, every time.
+
+        `tick_started` carries `describe()` as it was BEFORE the first tick, so
+        the rehydration -- which happens on that first tick -- cannot appear in
+        it. A restart is a publish (CLAUDE.md), and "how much of the room came
+        back" is exactly the question the publish has to be able to answer
+        afterwards, so it is written where a publish can be read: the ledger.
+        """
+        row = {"event": "objects.rehydrated",
+               "rows": self.counters.rehydrated,
+               "skipped": self.counters.rehydrate_skipped,
+               "limit": self.rehydrate_limit,
+               "error": self.rehydrate_error}
+        log.info("perception.objects: rehydrated %d remembered objects from "
+                 "entities (%d skipped)%s", self.counters.rehydrated,
+                 self.counters.rehydrate_skipped,
+                 "" if self.rehydrate_error is None
+                 else f"; {self.rehydrate_error}")
+        if self.store is None:
+            return
+        try:
+            self.store.append({**row, "at": _iso(self._wall())}, writer=self.writer)
+        except Exception:  # noqa: BLE001
+            log.warning("perception.objects: rehydration ledger append failed",
+                        exc_info=True)
+
     def __call__(self, slot: FrameSlot) -> None:
+        if not self._rehydrated:
+            self._rehydrate_once()
         now = self._clock()
         # The model ages on EVERY tick, detector or not -- caveat 8's rule, the
         # same one `FaceStage` and the tracker keep: a frozen camera must decay
@@ -436,8 +719,28 @@ class ObjectsStage:
             }
         return rows
 
+    @staticmethod
+    def _mark_of(label: str, yaw: float) -> tuple:
+        """What a CONSUMER decides on: the class and the bearing bucket."""
+        return (label, round(float(yaw) / BEARING_EPS_RAD))
+
     def _write_entities(self) -> None:
-        """On change, and at least every `heartbeat_s`. See `ENTITY_HEARTBEAT_S`."""
+        """On change, and -- while the row is still located -- every
+        `heartbeat_s`. See `ENTITY_HEARTBEAT_S`.
+
+        **The heartbeat stops at the forget threshold (task 36 C.1), and it has
+        to.** The heartbeat exists to carry a decaying confidence into the
+        table; once the confidence has decayed below `OBJECT_FORGET_TH` there
+        is nothing left to carry, and the row is no longer one any reader will
+        act on. Before this, every admitted object was rewritten every 5 s for
+        the life of the process whatever its confidence -- 13 writes a second
+        on a model holding 65 of them, and with C.1's rehydration reading
+        hundreds of remembered rows back in it would have been ten times that,
+        for rows saying 0.0 over and over.
+        `_written_located` buys the one write that matters: the row IS written
+        the first time it falls below the threshold, so the table always ends
+        up holding the number the route's own forget rule reads.
+        """
         if self.store is None:
             return
         now = self._clock()
@@ -445,12 +748,18 @@ class ObjectsStage:
             # NOT `confidence`: it decays every tick and is never a reason to
             # write. It rides whatever write happens, as the bearing does on a
             # person's row (`RoomStage._signature_of`).
-            mark = (row["label"], round(float(row["yaw"]) / BEARING_EPS_RAD))
-            due = (now - self._written_at.get(key, float("-inf"))) >= self.heartbeat_s
-            if self._written.get(key) == mark and not due:
+            mark = self._mark_of(row["label"], row["yaw"])
+            located = object_is_located(float(row["confidence"]))
+            due = (located and (now - self._written_at.get(key, float("-inf")))
+                   >= self.heartbeat_s)
+            # The one write on the way down: it was located when last written
+            # and is not now.
+            forgotten = self._written_located.get(key, False) and not located
+            if self._written.get(key) == mark and not due and not forgotten:
                 continue
             self._written[key] = mark
             self._written_at[key] = now
+            self._written_located[key] = located
             try:
                 self.store.set("entities", key, row, writer=self.writer)
                 self.counters.entity_writes += 1
@@ -493,7 +802,28 @@ class ObjectsStage:
             },
             "entities": {"kind": ENTITY_KIND, "key_prefix": KEY_PREFIX,
                          "writer": self.writer},
+            "association": {
+                "rule": ("same class AND (|d bearing| <= "
+                         f"{OBJECT_MATCH_BEARING_RAD} rad AND size ratio <= "
+                         f"{OBJECT_MATCH_SIZE_RATIO}) OR box IoU >= "
+                         f"{OBJECT_MATCH_IOU}; one detection per entity per "
+                         "frame"),
+                "bearing_tol_rad": OBJECT_MATCH_BEARING_RAD,
+                "size_ratio_tol": OBJECT_MATCH_SIZE_RATIO,
+                "iou": OBJECT_MATCH_IOU,
+                "grid_cell": "dropped (task 36 C.1); see persistence.py",
+                "derivation": "bench/36/gx10-1/tolerance.json",
+            },
+            "rehydrate": {
+                "enabled": self.rehydrate,
+                "at": self.rehydrated_at,
+                "limit": self.rehydrate_limit,
+                "error": self.rehydrate_error,
+                "rows": self.counters.rehydrated,
+                "skipped": self.counters.rehydrate_skipped,
+            },
             "counters": vars(self.counters),
+            "located": len(self.model.located()),
         }
         if self.detector is not None:
             out["detector"] = self.detector.describe()
@@ -508,6 +838,7 @@ class ObjectsStage:
 
 
 __all__ = [
-    "ENTITY_KIND", "KEY_PREFIX", "OBJECT_FPS", "PERSON_GATE_S", "ObjectCounters",
-    "ObjectEntity", "ObjectModel", "ObjectsStage", "grid_cell", "iou",
+    "ENTITY_KIND", "KEY_PREFIX", "OBJECT_FPS", "OBJECT_REHYDRATE_LIMIT",
+    "PERSON_GATE_S", "ObjectCounters", "ObjectEntity", "ObjectModel",
+    "ObjectsStage", "bearing_and_width", "grid_cell", "iou",
 ]

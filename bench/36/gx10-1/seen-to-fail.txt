@@ -1,0 +1,61 @@
+Task 36 Part C: every new assertion, run once against input that must fail it.
+Method: the tree is copied to a scratch directory, ONE rule is broken in the copy,
+and the same test files are run with PYTHONPATH pointing at the copy. The working
+tree is never mutated. Each round's command and its FAILED lines follow.
+
+== round 1: OBJECT_MATCH_BEARING_RAD 0.021572 -> 1.0 (57 deg), perception_views
+   OBJECT_FORGET_TH 0.10 -> -1.0, blocks._collapse_objects back to per-class
+   PYTHONPATH=<copy> pytest tests/rules/test_perception_part_d.py tests/contract/test_console_perception_views.py tests/rules/test_context.py
+FAILED tests/rules/test_perception_part_d.py::test_the_association_tolerance_is_the_one_that_was_measured
+FAILED tests/rules/test_perception_part_d.py::test_a_new_bearing_beyond_the_tolerance_is_a_new_row_and_inside_it_is_not
+FAILED tests/rules/test_perception_part_d.py::test_the_grid_cell_no_longer_decides_anything
+FAILED tests/contract/test_console_perception_views.py::test_the_forget_rule_is_perceptions_own_numbers_and_not_a_second_pair
+FAILED tests/contract/test_console_perception_views.py::test_a_forgotten_second_instance_does_not_make_the_answer_ambiguous
+FAILED tests/contract/test_console_perception_views.py::test_when_every_instance_has_decayed_the_durable_row_still_answers
+FAILED tests/rules/test_context.py::test_the_roster_is_one_line_per_instance_not_one_per_class
+FAILED tests/rules/test_context.py::test_each_instance_carries_its_own_confidence
+
+== round 2: tolerance -> 1e-9; size clause always true; the per-frame claim removed;
+   rehydration disabled; the heartbeat back to 'every 5 s whatever the confidence';
+   blocks._roster_admits back to people-only; the route counting merged_into rows
+FAILED tests/rules/test_perception_part_d.py::test_the_association_tolerance_is_the_one_that_was_measured
+FAILED tests/rules/test_perception_part_d.py::test_two_instances_at_one_bearing_and_different_sizes_stay_apart
+FAILED tests/rules/test_perception_part_d.py::test_one_detection_per_entity_per_frame
+FAILED tests/rules/test_perception_part_d.py::test_the_remembered_objects_come_back_from_entities_at_startup
+FAILED tests/rules/test_perception_part_d.py::test_a_rehydrated_object_seen_again_updates_its_row_and_never_mints
+FAILED tests/rules/test_perception_part_d.py::test_the_heartbeat_stops_at_the_forget_threshold_and_writes_once_on_the_way_down
+FAILED tests/contract/test_console_perception_views.py::test_a_row_retired_into_another_is_not_a_second_instance
+FAILED tests/rules/test_context.py::test_an_object_row_that_stopped_being_kept_up_is_not_on_the_roster
+
+NOT failed in round 2, and it is worth writing down:
+test_a_static_object_across_minutes_is_one_row_updated still PASSES at a 1e-9
+tolerance, because rules 1's IoU clause carries it -- the boxes overlap frame to
+frame. That test does not bind the tolerance; the boundary test in round 1 does.
+
+== round 3: blocks._collapse_objects without the first-of-each-class interleave
+FAILED tests/rules/test_context.py::test_the_roster_is_one_line_per_instance_not_one_per_class
+FAILED tests/rules/test_context.py::test_a_second_instance_of_a_class_is_listed_after_every_first
+
+== the consolidation's own invariant, seen to fire against the LIVE table (read-only):
+   uv run --no-sync python bench/36/gx10-1/consolidate_objects.py \
+       --db ~/.local/share/hexapod/hexapod.db --dry-run --seed-order salient   -> exit 1
+refusing to propose a merge that retires a row into an older one: [
+  {
+    "absorbed": "obj:armchair:1639",
+    "absorbed_last_seen": "2026-09-13T20:16:33.101Z",
+    "survivor": "obj:armchair:272",
+    "survivor_last_seen": "2026-09-13T03:35:37.998Z"
+  },
+  {
+    "absorbed": "obj:bottle:3",
+    "absorbed_last_seen": "2026-09-13T21:13:49.672Z",
+    "survivor": "obj:bottle:1019",
+    "survivor_last_seen": "2026-09-13T20:49:26.600Z"
+  },
+  {
+    "absorbed": "obj:bottle:2",
+    "absorbed_last_seen": "2026-09-13T22:03:01.814Z",
+    "survivor": "obj:bottle:1019",
+    "survivor_last_seen": "2026-09-13T20:49:26.600Z"
+  },
+  {

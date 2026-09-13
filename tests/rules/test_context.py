@@ -736,7 +736,11 @@ def test_room_block_renders_the_roster_from_state_and_entities():
     block = render_room(room_row(people=2), [entity_row("person:ryan", "Ryan"),
                                              entity_row("object:couch", "the couch",
                                                         kind="object", x=0.0, y=2.0,
-                                                        age_s=90.0)],
+                                                        # task 36 C.2: an object
+                                                        # is on the roster while
+                                                        # its row is kept up, the
+                                                        # same window as a person
+                                                        age_s=9.0)],
                         now=ROOM_NOW)
     head, summary, *roster = block.splitlines()
     assert head == "## Room model (live)"
@@ -808,57 +812,95 @@ def object_row(label: str, n: int, *, age_s: float, confidence: float = 0.9):
     return row
 
 
-def test_the_roster_collapses_object_instances_to_one_line_per_class():
-    """00:52Z, rebuilt: three shelves and an armchair spent all four slots."""
+def test_the_roster_is_one_line_per_instance_not_one_per_class():
+    """TASK 36 PART C.2, and it is task 34's test turned the right way up.
+
+    Task 34 collapsed by CLASS because `perception/objects.py` minted a new
+    key on every re-acquisition, so the three `shelf` rows below were three
+    sightings of one shelf and printing the word three times was a lie about
+    the room. C.1 made a row an instance again -- a re-sighting associates to
+    the row it belongs to, and the model is rehydrated from `entities` instead
+    of re-minted every restart -- so collapsing by class is now the lie: it
+    hides the second armchair behind the first.
+    """
     roster = [entity_row("id:Ryan", "Ryan", age_s=3.0),
-              object_row("shelf", 607, age_s=1.0, confidence=0.00),
-              object_row("shelf", 629, age_s=1.0, confidence=0.48),
+              object_row("shelf", 607, age_s=1.0, confidence=0.90),
               object_row("armchair", 23, age_s=2.0, confidence=0.25),
-              object_row("shelf", 468, age_s=2.0, confidence=0.00),
+              object_row("armchair", 24, age_s=2.0, confidence=0.88),
               object_row("poster", 600, age_s=3.0, confidence=0.88),
-              object_row("desk", 7, age_s=4.0, confidence=1.00),
-              object_row("bottle", 1, age_s=5.0, confidence=1.00)]
+              object_row("desk", 7, age_s=4.0, confidence=1.00)]
     block = render_room(room_row(people=1), roster, now=ROOM_NOW)
     lines = block.splitlines()
     names = [line.split(" (object)")[0][2:] for line in lines if "(object)" in line]
 
-    # Four object slots, four DIFFERENT words -- where it used to be two.
+    # Two armchairs are two instances and may both be listed -- but the FIRST
+    # of every class comes first, because `[LOOK:(\w+)]` can only aim with a
+    # class token and four slots spent on one word is the 00:52Z roster again.
     assert names == ["shelf", "armchair", "poster", "desk"]
-    assert len(set(names)) == len(names)
-    # The poster, the thing he asked for, is now on the list.
-    assert any(line.startswith("- poster (object)") for line in lines)
-
-    # The count is of SIGHTINGS, never of objects: `entities` holds 23 `shelf`
-    # rows for one shelf, because a re-acquired track is minted a new key.
-    assert "- shelf (object), 3 sightings," in block
-    assert "x3" not in block
-    # One instance carries no count at all.
-    assert "- armchair (object), seen" in block
-
+    # The second armchair is the row that did not fit, not the poster.
+    assert names.count("armchair") == 1
+    assert "(1 more not listed.)" in block
+    # No line claims a count any more, because no line is a class.
+    assert "sightings" not in block
+    assert "x2" not in block
     # The `- <name> (object)` prefix both prompt files name is untouched.
     for name in names:
         assert f"- {name} (object)" in block
 
 
-def test_a_collapsed_line_carries_the_confidence_the_look_is_gated_on():
-    """`unsure (...)` must agree with `object_bearing`'s `bearing_conf`.
+def test_a_second_instance_of_a_class_is_listed_after_every_first():
+    """The interleave, with room for it. Five slots, four classes: the fifth
+    line is the second armchair, not a fifth class and not a shelf."""
+    roster = [object_row("shelf", 607, age_s=1.0),
+              object_row("armchair", 23, age_s=2.0),
+              object_row("armchair", 24, age_s=3.0),
+              object_row("poster", 600, age_s=4.0),
+              object_row("desk", 7, age_s=5.0)]
+    lines = render_room(room_row(people=0), roster, now=ROOM_NOW).splitlines()
+    names = [line.split(" (object)")[0][2:] for line in lines if "(object)" in line]
+    assert names == ["shelf", "armchair", "poster", "desk", "armchair"]
 
-    The Pi refuses the turn below `_OBJECT_LOOK_MIN_CONF` = 0.25 and
-    `console/perception_views.object_bearing` answers with the best instance of
-    the class, not the newest. On the live table the newest `keyboard` row
-    carries 0.00 and the best carries 1.00: a line that printed the newest
-    would talk the model out of a turn the robot would make without hesitating.
+
+def test_each_instance_carries_its_own_confidence():
+    """`unsure (...)` is the instance's own number now.
+
+    Task 34 printed the CLASS's best because `object_bearing` ranked over
+    every row of the class and answered with the best of them -- so a line
+    showing the newest row's 0.00 would have talked the model out of a turn
+    the robot would have made. The route still ranks
+    `(confidence, last_seen)`, but over instances the room model still holds
+    (C.2), and a row on this roster is one of those by `_roster_admits`. Two
+    keyboards that are really two keyboards are two lines with two numbers,
+    and the model can aim at the one it was told about.
     """
     roster = [object_row("keyboard", 4, age_s=1.0, confidence=0.00),
               object_row("keyboard", 177, age_s=9.0, confidence=1.00)]
     block = render_room(room_row(people=0), roster, now=ROOM_NOW)
-    assert "- keyboard (object), 2 sightings, seen 1 s ago" in block
-    assert "unsure" not in block            # the class's best, 1.00, not 0.00
+    assert "- keyboard (object), seen 1 s ago, unsure (0.00)" in block
+    assert "- keyboard (object), seen 9 s ago" in block
 
-    # A class that really is unsure everywhere still says so.
-    faint = [object_row("mouse", 11, age_s=1.0, confidence=0.00),
-             object_row("mouse", 20, age_s=9.0, confidence=0.10)]
+    # A row that really is unsure still says so, as before.
+    faint = [object_row("mouse", 20, age_s=9.0, confidence=0.10)]
     assert "unsure (0.10)" in render_room(room_row(people=0), faint, now=ROOM_NOW)
+
+
+def test_an_object_row_that_stopped_being_kept_up_is_not_on_the_roster():
+    """The other half of C.2's line-per-instance, and the reason the age gate
+    is now asked of an object too.
+
+    One line per class could afford to name a class the robot had ever seen:
+    `- shelf (object)` meant "there is a shelf in this room". One line per
+    INSTANCE means "this shelf, here", and every bearing in this store is
+    measured off the optical axis of a head the Pi pans and the brain cannot
+    observe -- so an instance last seen eleven hours ago is not a thing the
+    model can be invited to look at. The window is the people window, for the
+    same reason: perception rewrites both kinds of row on one 5 s heartbeat.
+    """
+    fresh = object_row("shelf", 607, age_s=ROOM_PRESENT_S - 1)
+    stale = object_row("shelf", 608, age_s=ROOM_PRESENT_S + 1)
+    block = render_room(room_row(people=0), [fresh, stale], now=ROOM_NOW)
+    assert block.count("- shelf (object)") == 1
+    assert "seen 14 s ago" in block and "seen 16 s ago" not in block
 
 
 def test_a_person_row_is_on_the_roster_only_while_it_is_being_kept_up():

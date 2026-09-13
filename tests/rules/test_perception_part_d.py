@@ -29,7 +29,10 @@ THE SEVEN THINGS THESE PIN:
 
 from __future__ import annotations
 
+import datetime as _dt
+import json
 import math
+import pathlib
 import threading
 import time
 
@@ -40,6 +43,9 @@ from perception.ingest_head import FrameSlot
 from perception.persistence import (
     OBJECT_ADMIT_TH,
     OBJECT_FORGET_TH,
+    OBJECT_MATCH_BEARING_DEG,
+    OBJECT_MATCH_BEARING_RAD,
+    OBJECT_MATCH_SIZE_RATIO,
     OBJECT_SIGHTING_BOOST,
     OBJECT_TTL_S,
 )
@@ -172,16 +178,151 @@ def test_n_detections_of_one_class_boost_that_class_once_per_frame():
     assert boosted.count(0.0) == 2
 
 
-def test_matching_is_same_class_and_cell_wins_over_iou():
+# ======================================================================
+# 3b. TASK 36 PART C.1: one row per object
+#
+# The 4x4 grid cell is gone and a MEASURED bearing-and-size tolerance is in its
+# place. Every number asserted here is read out of the derivation artefact
+# `bench/36/gx10-1/tolerance.json`, which `object_jitter.py` and
+# `derive_tolerance.py` produced from both recorded sequences -- so a constant
+# edited in the code without re-deriving it fails here, and a re-derivation
+# that lands a new number lands it in one place.
+# ======================================================================
+
+TOLERANCE_JSON = (pathlib.Path(__file__).resolve().parents[2]
+                  / "bench" / "36" / "gx10-1" / "tolerance.json")
+
+
+def _at_bearing(label: str, bearing_deg: float, width_deg: float = 4.0,
+                score: float = 0.9, frame_w: int = 1920,
+                y: tuple[float, float] = (400.0, 600.0)):
+    """A detection whose box centre sits at `bearing_deg` and whose box is
+    `width_deg` wide, both in the bearing formula's own terms. `y` is only
+    ever moved to take the boxes out of each other's way, so that the IoU
+    clause is not answering a question meant for the bearing clause."""
+    f = focal_px(frame_w)
+    cx = frame_w / 2.0 + f * math.tan(math.radians(bearing_deg))
+    half = f * math.tan(math.radians(width_deg / 2.0))
+    return do.ObjectDetection(bbox=(cx - half, y[0], cx + half, y[1]),
+                              score=score, label=label, raw_label=label)
+
+
+def test_the_association_tolerance_is_the_one_that_was_measured():
+    """The code and the derivation artefact carry ONE number, not two."""
+    derived = json.loads(TOLERANCE_JSON.read_text(encoding="utf-8"))
+    assert derived["BEARING_TOL_DEG"] == OBJECT_MATCH_BEARING_DEG == 1.236
+    assert derived["BEARING_TOL_RAD"] == OBJECT_MATCH_BEARING_RAD
+    assert derived["SIZE_RATIO_TOL"] == OBJECT_MATCH_SIZE_RATIO == 1.774
+    # and the tolerance is a whole number of the detector's own resolution
+    # steps, which is the derivation's shape and not only its value
+    steps = OBJECT_MATCH_BEARING_DEG / derived["grid_step_deg"]
+    assert steps == pytest.approx(round(steps), abs=1e-3)
+
+
+def test_a_static_object_across_minutes_is_one_row_updated():
+    """The brief's sentence, at the detector's own 1 fps for four minutes."""
     model = obj.ObjectModel()
-    model.sight([_det("lamp", 300, 200)], 0.0, (1920, 1080))
-    first = next(iter(model.entities))
-    # Same 4x4 cell, no box overlap at all -> still the same entity.
-    model.sight([_det("lamp", 100, 100, size=20)], 0.1, (1920, 1080))
-    assert list(model.entities) == [first]
-    # A different class in the same cell is never the same entity.
-    model.sight([_det("desk", 100, 100, size=20)], 0.2, (1920, 1080))
+    now = 0.0
+    for i in range(240):
+        now = float(i)
+        # a box that jitters by the measured median, well inside the tolerance
+        model.sight([_at_bearing("shelf", 19.9 + 0.05 * ((i % 3) - 1), 38.0)],
+                    now, (1920, 1080))
+        model.tick(now)
+    assert len(model.entities) == 1
+    entity = next(iter(model.entities.values()))
+    assert entity.sightings == 240
+    # clipped at 1.0 by the ramp, then one second of decay from the last tick
+    assert entity.admitted
+    assert entity.persistence == pytest.approx(1.0 - 1.0 / OBJECT_TTL_S, abs=1e-9)
+
+
+def test_a_new_bearing_beyond_the_tolerance_is_a_new_row_and_inside_it_is_not():
+    """The boundary, from both sides. The failing side is the point: without
+    it a tolerance of 180 deg would pass the test above just as well."""
+    inside = obj.ObjectModel()
+    inside.sight([_at_bearing("shelf", 0.0, 38.0)], 0.0, (1920, 1080))
+    inside.sight([_at_bearing("shelf", OBJECT_MATCH_BEARING_DEG * 0.9, 38.0)],
+                 1.0, (1920, 1080))
+    assert len(inside.entities) == 1, "inside the tolerance must not fork"
+
+    outside = obj.ObjectModel()
+    outside.sight([_at_bearing("shelf", 0.0, 2.0)], 0.0, (1920, 1080))
+    # beyond the tolerance AND with no box overlap, which is what the IoU
+    # clause is there to allow -- a 2 deg box moved 2 deg shares no pixels
+    outside.sight([_at_bearing("shelf", OBJECT_MATCH_BEARING_DEG + 1.0, 2.0)],
+                  1.0, (1920, 1080))
+    assert len(outside.entities) == 2, "beyond the tolerance must fork"
+
+
+def test_the_grid_cell_no_longer_decides_anything():
+    """The rule this replaces, run against its own example.
+
+    Two lamps in ONE 4x4 cell and 20 deg apart were one entity under the cell
+    rule (`obj:lamp:1` twice); they are two now. `OBJECT_MATCH_GRID` is still
+    defined -- it is a rules row -- and `grid_cell` still computes, so this
+    asserts the cell agrees and the answer does not."""
+    model = obj.ObjectModel()
+    a = _at_bearing("lamp", 5.0, 2.0)
+    b = _at_bearing("lamp", 25.0, 2.0)
+    assert obj.grid_cell(a.bbox, (1920, 1080)) == obj.grid_cell(b.bbox, (1920, 1080))
+    model.sight([a], 0.0, (1920, 1080))
+    model.sight([b], 1.0, (1920, 1080))
     assert len(model.entities) == 2
+    # A different class at one bearing is never the same entity, as before.
+    model.sight([_at_bearing("desk", 5.0, 2.0)], 2.0, (1920, 1080))
+    assert len(model.entities) == 3
+
+
+def test_the_box_overlap_clause_still_carries_a_slow_pan():
+    """rules 1's IoU clause, kept: a wide object stays one row through a pan
+    that is far beyond the bearing tolerance, because the boxes still overlap.
+    That is the scale-aware half of the rule."""
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("shelf", 0.0, 38.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("shelf", 6.0, 38.0)], 1.0, (1920, 1080))
+    assert len(model.entities) == 1
+    entity = next(iter(model.entities.values()))
+    assert math.degrees(entity.bearing_rad) == pytest.approx(6.0, abs=0.1)
+
+
+def test_two_instances_at_one_bearing_and_different_sizes_stay_apart():
+    """A bottle on the shelf and a bottle on the floor: one bearing, two
+    sizes, no box overlap (the IoU clause is rules 1's and takes precedence
+    where it applies, so the size clause is asked only where it does not)."""
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("bottle", 10.0, 1.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("bottle", 10.0, 1.0 * OBJECT_MATCH_SIZE_RATIO * 1.2,
+                             y=(700.0, 900.0))], 1.0, (1920, 1080))
+    assert len(model.entities) == 2
+    # and inside the ratio it is one object whose box breathed
+    same = obj.ObjectModel()
+    same.sight([_at_bearing("bottle", 10.0, 1.0)], 0.0, (1920, 1080))
+    same.sight([_at_bearing("bottle", 10.0, 1.0 * OBJECT_MATCH_SIZE_RATIO * 0.9,
+                            y=(700.0, 900.0))], 1.0, (1920, 1080))
+    assert len(same.entities) == 1
+
+
+def test_one_detection_per_entity_per_frame():
+    """rules 4 Phase 1's greedy one-to-one. Two bottles a hand apart in ONE
+    frame are two rows; without the claim both land on the nearer row and the
+    room model forgets it can see two things."""
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("bottle", 10.0, 2.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("bottle", 10.0, 2.0),
+                 _at_bearing("bottle", 10.4, 2.0)], 1.0, (1920, 1080))
+    assert len(model.entities) == 2
+
+
+def test_located_is_the_forget_threshold_read_from_the_other_side():
+    model = obj.ObjectModel()
+    model.sight([_at_bearing("lamp", 0.0)], 0.0, (1920, 1080))
+    model.sight([_at_bearing("lamp", 0.0)], 0.1, (1920, 1080))     # admitted
+    model.tick(0.1)
+    assert len(model.located()) == 1
+    model.tick(0.1 + OBJECT_TTL_S * (0.5 - OBJECT_FORGET_TH + 0.01))
+    assert len(model.admitted()) == 1                 # never declared gone
+    assert model.located() == []                      # and not a direction
 
 
 def test_decay_is_linear_over_the_re_derived_object_ttl():
@@ -326,6 +467,151 @@ def test_a_decaying_confidence_is_never_by_itself_a_reason_to_write():
     assert len(store.sets) == first + 1
     confidences = [s[2]["confidence"] for s in store.sets]
     assert confidences[1] < confidences[0]            # the decay rode the heartbeat
+
+
+# ---------------------------------------------------------------- task 36 C.1
+# The model is durable, or association is worth nothing.
+
+
+class _StoreWithRows(_Store):
+    """A `_Store` that can also be read, the way `StoreSocketLedger` can."""
+
+    def __init__(self, rows):
+        super().__init__()
+        self.rows = list(rows)
+        self.queries: list[tuple] = []
+
+    def query(self, table, where=None, order=None, limit=None):
+        self.queries.append((table, where, order, limit))
+        return [dict(r) for r in self.rows]
+
+
+def _row(key, label, yaw_deg, confidence, last_seen="2026-09-13T21:00:00.000Z", **kw):
+    row = {"key": key, "kind": "object", "label": label,
+           "yaw": math.radians(yaw_deg), "confidence": confidence,
+           "last_seen": last_seen, "frame": IDENTITY_TF, "source": "head"}
+    row.update(kw)
+    return row
+
+
+def test_the_remembered_objects_come_back_from_entities_at_startup():
+    """THE FAULT THIS CLOSES. `_mint` counts from 1 in every process, so a
+    restart minted the room again and `obj:shelf:1` meant a different shelf
+    every day -- 662 object rows for a room with one shelf."""
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 10.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    store = _StoreWithRows([
+        _row("obj:shelf:25", "shelf", 19.9, 1.0, seen),
+        _row("obj:bottle:9", "bottle", -30.0, 0.5, seen),
+        _row("obj:shelf:4", "shelf", 40.0, 1.0, seen, merged_into="obj:shelf:25"),
+        _row("obj:lamp:2", "lamp", 0.0, 1.0, seen, retired_reason="x"),
+        dict(_row("obj:desk:1", "desk", 0.0, 1.0, seen), yaw=None),
+    ])
+    now = [0.0]
+    stage = obj.ObjectsStage(_Faces(np.zeros((1080, 1920, 3), dtype=np.uint8)),
+                             detector=None, store=store, clock=lambda: now[0],
+                             wall=lambda: wall, build=False)
+    stage(_slot())
+
+    assert store.queries == [("entities", {"kind": "object"}, "last_seen desc",
+                              obj.OBJECT_REHYDRATE_LIMIT)]
+    assert stage.counters.rehydrated == 2          # the merged, the retired and
+    assert stage.counters.rehydrate_skipped == 3   # the yaw-less are refused
+    assert set(stage.model.entities) == {"obj:shelf:25", "obj:bottle:9"}
+    # and the restart can be read afterwards: `tick_started` carries
+    # `describe()` from BEFORE the first tick, so the ledger carries this
+    assert [a for a in store.appends if a["event"] == "objects.rehydrated"] == [
+        {"event": "objects.rehydrated", "rows": 2, "skipped": 3,
+         "limit": obj.OBJECT_REHYDRATE_LIMIT, "error": None,
+         "at": store.appends[0]["at"]}]
+    shelf = stage.model.entities["obj:shelf:25"]
+    assert shelf.admitted and shelf.rehydrated
+    # decayed by the row's own age, not restarted at what the column said
+    assert shelf.persistence == pytest.approx(1.0 - 10.0 / OBJECT_TTL_S)
+    # and NOTHING was written: none of this is news to the store
+    assert store.sets == []
+
+
+def test_a_rehydrated_object_seen_again_updates_its_row_and_never_mints():
+    wall = 1_800_000_000.0
+    seen = _dt.datetime.fromtimestamp(wall - 1.0, _dt.UTC).isoformat(
+        timespec="milliseconds").replace("+00:00", "Z")
+    store = _StoreWithRows([_row("obj:shelf:25", "shelf", 19.9, 1.0, seen)])
+    now = [0.0]
+    detector = _Detector([_at_bearing("shelf", 19.9 + 0.3, 38.0)])
+    frame = np.zeros((1080, 1920, 3), dtype=np.uint8)
+    faces = _Faces(frame)
+    stage = obj.ObjectsStage(faces, detector=detector, store=store,
+                             clock=lambda: now[0], wall=lambda: wall, build=False)
+    stage(_slot())
+    assert list(stage.model.entities) == ["obj:shelf:25"]
+    assert stage.model.entities["obj:shelf:25"].sightings == 1
+    # 0.3 deg is inside `BEARING_EPS_RAD`, so nothing a consumer decides on
+    # changed and nothing is written -- the row is updated in the model, which
+    # is the whole point: it is not a SECOND row.
+    assert store.sets == []
+    now[0] = obj.ENTITY_HEARTBEAT_S + 0.001
+    faces.last.etag = "hb"
+    stage(_slot())
+    assert [s[1] for s in store.sets] == ["obj:shelf:25"]
+
+    # the counter continues past what came back, so a genuinely new shelf gets
+    # a key that has never been used
+    detector.answer = [_at_bearing("shelf", -40.0, 4.0)]
+    now[0] += 1.0
+    faces.last.etag = "y"
+    stage(_slot())
+    assert set(stage.model.entities) == {"obj:shelf:25", "obj:shelf:26"}
+
+
+def test_a_store_that_cannot_be_read_costs_the_stage_nothing_and_says_so():
+    """The replay and any box with no store socket run on `tick.LogLedger`,
+    which has `append` and `set` and no `query`. Rehydration must be a no-op
+    there, not an exception in the first tick of every replay."""
+    store = _Store()                       # no `query` at all
+    now = [0.0]
+    stage, _ = _stage(store, lambda: now[0], _Detector([_det("lamp", 960, 300)]))
+    stage(_slot())
+    assert stage.counters.rehydrated == 0
+    assert "no query" in (stage.rehydrate_error or "")
+    row = next(a for a in store.appends if a["event"] == "objects.rehydrated")
+    assert row["rows"] == 0 and "no query" in row["error"]
+
+
+def test_the_heartbeat_stops_at_the_forget_threshold_and_writes_once_on_the_way_down():
+    """Before task 36 C.1 every admitted object was rewritten every 5 s for
+    the life of the process, whatever its confidence. With rehydration reading
+    hundreds of remembered rows back in, that is a write storm about nothing --
+    and the one write that matters is the one that records the row falling
+    below the threshold the route's forget rule reads."""
+    store = _Store()
+    now = [0.0]
+    stage, faces = _stage(store, lambda: now[0], _Detector([_det("lamp", 960, 300)]))
+    stage(_slot())
+    now[0] = 1.0
+    faces.last.etag = "y"
+    stage(_slot())                                     # admitted at 0.5
+    stage.detector.answer = []                         # never seen again
+    writes_while_located = len(store.sets)
+    t = 1.0
+    while t < 1.0 + OBJECT_TTL_S:
+        t += 1.0
+        now[0] = t
+        faces.last.etag = f"e{t}"
+        stage(_slot())
+    confidences = [s[2]["confidence"] for s in store.sets]
+    assert confidences[-1] < OBJECT_FORGET_TH, confidences
+    # 0.5 decaying at 1/60 per second crosses 0.10 at 24 s; the heartbeat is
+    # 5 s, so five heartbeat writes and one forget write, and then nothing --
+    # not the 60 a 5 s heartbeat would have made over this minute.
+    assert len(store.sets) - writes_while_located <= 7
+    tail = len(store.sets)
+    for i in range(40):
+        now[0] = t + i
+        faces.last.etag = f"z{i}"
+        stage(_slot())
+    assert len(store.sets) == tail
 
 
 def test_the_two_writers_of_rules_1_are_two_names_on_the_row():

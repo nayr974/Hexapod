@@ -1,0 +1,2294 @@
+{
+  "recording": "/home/ryan/bench-archive/31/34-c3-one-person",
+  "frames_run": 47,
+  "every_nth_fresh_frame": 8,
+  "detections": 263,
+  "pairs_used": 42,
+  "detector": {
+    "model": "/home/ryan/models/hexapod/31/yolo_world_v2s_640.onnx",
+    "classes_sidecar": "/home/ryan/models/hexapod/31/yolo_world_v2s_640.classes.json",
+    "classes": 40,
+    "imgsz": 640,
+    "runtime": {
+      "name": "tensorrt",
+      "device": "gpu",
+      "version": "11.3.0.99",
+      "detail": "plan yolo_world_v2s_640.plan, 61536588 B (prebuilt)"
+    },
+    "runtime_attempts": [
+      "tensorrt: ok (11.3.0.99)"
+    ],
+    "score_threshold": 0.35,
+    "nms_iou": 0.45,
+    "ignored": [
+      "person"
+    ],
+    "aliases": {
+      "laptop": "screen",
+      "monitor": "screen",
+      "water_bottle": "bottle"
+    },
+    "rules_row": "docs/rules/perception.md section 11, \"Object detector\": YOLO-World-v2, vocabulary baked at build, imgsz from sidecar (default 640), score 0.35, class-aware NMS 0.45, person ignored on ingest",
+    "frames": 47,
+    "detections": 263
+  },
+  "bearing_resolution": {
+    "decoded_w": 1920,
+    "focal_px": 834.515,
+    "one_px_on_axis_deg": 0.0687,
+    "detector_grid_px_on_axis_deg": 0.206,
+    "note": "the detector sees a 640-wide letterbox of a 1920-wide frame, so its smallest expressible box step is 3.000 decoded px"
+  },
+  "pan_deg_between_frames": {
+    "n": 42,
+    "min": 0.001,
+    "max": 18.2778,
+    "median": 0.133,
+    "p50": 0.1224,
+    "p90": 1.4078,
+    "p95": 2.8026,
+    "p99": 18.2778,
+    "stdev": 3.3658
+  },
+  "residual_bearing_deg_abs": {
+    "n": 157,
+    "min": 0.0,
+    "max": 14.7197,
+    "median": 0.1215,
+    "p50": 0.1215,
+    "p90": 1.026,
+    "p95": 3.8623,
+    "p99": 12.4594,
+    "stdev": 2.2374
+  },
+  "residual_width_ratio": {
+    "n": 157,
+    "min": 1.0009,
+    "max": 4.5378,
+    "median": 1.016,
+    "p50": 1.016,
+    "p90": 1.127,
+    "p95": 1.4432,
+    "p99": 2.662,
+    "stdev": 0.3788
+  },
+  "per_frame": [
+    {
+      "t": 0.0,
+      "file": "000000-j124475.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.6682,
+          "bearing_deg": 25.49376090506954,
+          "width_deg": 35.630259983009026,
+          "width_px": 644.8389892578125
+        },
+        {
+          "label": "glasses",
+          "score": 0.6404,
+          "bearing_deg": -0.8973861484318553,
+          "width_deg": 14.527417109366215,
+          "width_px": 212.78466796875
+        },
+        {
+          "label": "bottle",
+          "score": 0.5193,
+          "bearing_deg": -42.20100611088947,
+          "width_deg": 3.208821124638405,
+          "width_px": 85.13291931152344
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.389,
+          "bearing_deg": 7.240327872265643,
+          "width_deg": 13.192997855939495,
+          "width_px": 196.08355712890625
+        }
+      ]
+    },
+    {
+      "t": 1.251143,
+      "file": "000009-j124488.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7185,
+          "bearing_deg": -1.8639119809036342,
+          "width_deg": 13.741440298490781,
+          "width_px": 201.3194580078125
+        },
+        {
+          "label": "shelf",
+          "score": 0.6564,
+          "bearing_deg": 24.362739954451076,
+          "width_deg": 37.69528248512213,
+          "width_px": 672.4383544921875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5826,
+          "bearing_deg": 7.053856596829255,
+          "width_deg": 13.580291198555106,
+          "width_px": 201.72833251953125
+        },
+        {
+          "label": "bottle",
+          "score": 0.5388,
+          "bearing_deg": -42.62682463904526,
+          "width_deg": 3.18822100114096,
+          "width_px": 85.74160766601562
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3971,
+          "bearing_deg": 22.700012366108798,
+          "width_deg": 4.801502302408333,
+          "width_px": 82.1942138671875
+        },
+        {
+          "label": "poster",
+          "score": 0.3559,
+          "bearing_deg": 39.025060470581955,
+          "width_deg": 8.755568093379015,
+          "width_px": 210.907470703125
+        }
+      ]
+    },
+    {
+      "t": 2.750166,
+      "file": "000021-j124501.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.6804,
+          "bearing_deg": -1.9462380286746916,
+          "width_deg": 13.669164871106366,
+          "width_px": 200.26934814453125
+        },
+        {
+          "label": "shelf",
+          "score": 0.6443,
+          "bearing_deg": 24.4757494345805,
+          "width_deg": 37.47068820542008,
+          "width_px": 669.342529296875
+        },
+        {
+          "label": "bottle",
+          "score": 0.5837,
+          "bearing_deg": -42.58734324955202,
+          "width_deg": 3.1575373439267813,
+          "width_px": 84.80964660644531
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5413,
+          "bearing_deg": 6.996322743500043,
+          "width_deg": 13.36217491761893,
+          "width_px": 198.41143798828125
+        },
+        {
+          "label": "poster",
+          "score": 0.3509,
+          "bearing_deg": 39.08008618787428,
+          "width_deg": 8.736286677961164,
+          "width_px": 210.769775390625
+        }
+      ]
+    },
+    {
+      "t": 3.750542,
+      "file": "000029-j124513.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.724,
+          "bearing_deg": -2.127642509806972,
+          "width_deg": 13.773828943776033,
+          "width_px": 201.86236572265625
+        },
+        {
+          "label": "shelf",
+          "score": 0.6479,
+          "bearing_deg": 24.55630637347809,
+          "width_deg": 37.13790303484078,
+          "width_px": 663.939697265625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5002,
+          "bearing_deg": -42.56262906193976,
+          "width_deg": 3.2024000506202994,
+          "width_px": 85.94563293457031
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4496,
+          "bearing_deg": -45.864695505377064,
+          "width_deg": 6.667769277237203,
+          "width_px": 199.78795623779297
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4263,
+          "bearing_deg": 21.742474936347588,
+          "width_deg": 2.94460827722033,
+          "width_px": 49.71533203125
+        },
+        {
+          "label": "poster",
+          "score": 0.3939,
+          "bearing_deg": 39.106572751237344,
+          "width_deg": 8.774113284647246,
+          "width_px": 211.8365478515625
+        }
+      ]
+    },
+    {
+      "t": 5.375226,
+      "file": "000042-j124523.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7286,
+          "bearing_deg": -2.0503296318778386,
+          "width_deg": 13.967727234494177,
+          "width_px": 204.71221923828125
+        },
+        {
+          "label": "shelf",
+          "score": 0.6481,
+          "bearing_deg": 24.36160629922677,
+          "width_deg": 37.7180160615695,
+          "width_px": 672.8482666015625
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5935,
+          "bearing_deg": 22.363373320690197,
+          "width_deg": 3.804429972640436,
+          "width_px": 64.8028564453125
+        },
+        {
+          "label": "bottle",
+          "score": 0.5334,
+          "bearing_deg": -42.55669714047966,
+          "width_deg": 3.224669807941298,
+          "width_px": 86.52639770507812
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4717,
+          "bearing_deg": -46.252468126349875,
+          "width_deg": 5.760561835422065,
+          "width_px": 175.1414566040039
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3732,
+          "bearing_deg": 24.24965365162135,
+          "width_deg": 2.3950081705561415,
+          "width_px": 41.964111328125
+        },
+        {
+          "label": "poster",
+          "score": 0.3714,
+          "bearing_deg": 39.16086686213079,
+          "width_deg": 8.721109445294614,
+          "width_px": 210.8834228515625
+        }
+      ]
+    },
+    {
+      "t": 6.625524,
+      "file": "000052-j124535.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7397,
+          "bearing_deg": -2.163707919131743,
+          "width_deg": 13.80561745893844,
+          "width_px": 202.3421630859375
+        },
+        {
+          "label": "shelf",
+          "score": 0.6645,
+          "bearing_deg": 24.62042261235541,
+          "width_deg": 37.303199271648985,
+          "width_px": 667.6025390625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5769,
+          "bearing_deg": -42.566834975588876,
+          "width_deg": 3.1600914877012274,
+          "width_px": 84.82246398925781
+        },
+        {
+          "label": "bottle",
+          "score": 0.4595,
+          "bearing_deg": 29.05690187803266,
+          "width_deg": 3.6319374358719094,
+          "width_px": 69.2310791015625
+        },
+        {
+          "label": "poster",
+          "score": 0.4241,
+          "bearing_deg": 39.15847841198949,
+          "width_deg": 8.782933743788114,
+          "width_px": 212.3585205078125
+        }
+      ]
+    },
+    {
+      "t": 8.500102,
+      "file": "000067-j124547.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.701,
+          "bearing_deg": 24.781879932986282,
+          "width_deg": 36.16786189526855,
+          "width_px": 648.1004638671875
+        },
+        {
+          "label": "glasses",
+          "score": 0.6777,
+          "bearing_deg": -1.391186081767974,
+          "width_deg": 13.447354764099464,
+          "width_px": 196.8797607421875
+        },
+        {
+          "label": "bottle",
+          "score": 0.6053,
+          "bearing_deg": -42.54746550649327,
+          "width_deg": 3.1414585210170474,
+          "width_px": 84.27044677734375
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4989,
+          "bearing_deg": 22.29880122620223,
+          "width_deg": 3.812558758787203,
+          "width_px": 64.88134765625
+        },
+        {
+          "label": "book",
+          "score": 0.4086,
+          "bearing_deg": -41.081667479201634,
+          "width_deg": 18.2302265704621,
+          "width_px": 462.64471435546875
+        },
+        {
+          "label": "poster",
+          "score": 0.393,
+          "bearing_deg": 39.11724454464846,
+          "width_deg": 8.720181776195645,
+          "width_px": 210.6024169921875
+        }
+      ]
+    },
+    {
+      "t": 10.125082,
+      "file": "000080-j124556.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7034,
+          "bearing_deg": 24.787005832047733,
+          "width_deg": 36.2888796160621,
+          "width_px": 650.3865966796875
+        },
+        {
+          "label": "glasses",
+          "score": 0.6529,
+          "bearing_deg": -1.853134822551649,
+          "width_deg": 13.080460594071626,
+          "width_px": 191.54693603515625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5726,
+          "bearing_deg": -42.54661344105316,
+          "width_deg": 3.1052827133589314,
+          "width_px": 83.29847717285156
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4208,
+          "bearing_deg": 22.869742936110384,
+          "width_deg": 5.054865631375556,
+          "width_px": 86.7491455078125
+        },
+        {
+          "label": "poster",
+          "score": 0.4099,
+          "bearing_deg": 39.11827370984905,
+          "width_deg": 8.6863262370418,
+          "width_px": 209.7938232421875
+        }
+      ]
+    },
+    {
+      "t": 11.375921,
+      "file": "000090-j124566.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7083,
+          "bearing_deg": 24.65839392446478,
+          "width_deg": 36.455503141258156,
+          "width_px": 652.2717895507812
+        },
+        {
+          "label": "bottle",
+          "score": 0.642,
+          "bearing_deg": -42.55882756698422,
+          "width_deg": 3.135521962680515,
+          "width_px": 84.14190673828125
+        },
+        {
+          "label": "glasses",
+          "score": 0.6349,
+          "bearing_deg": -1.7313601172605781,
+          "width_deg": 13.594461779837463,
+          "width_px": 199.11724853515625
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.464,
+          "bearing_deg": 22.821580987280342,
+          "width_deg": 5.128399107680946,
+          "width_px": 87.94970703125
+        },
+        {
+          "label": "poster",
+          "score": 0.4096,
+          "bearing_deg": 39.129554718619694,
+          "width_deg": 8.720058228489908,
+          "width_px": 210.67236328125
+        }
+      ]
+    },
+    {
+      "t": 13.62578,
+      "file": "000108-j124579.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.729,
+          "bearing_deg": 25.07224488224526,
+          "width_deg": 36.03939931401815,
+          "width_px": 648.4381103515625
+        },
+        {
+          "label": "glasses",
+          "score": 0.6455,
+          "bearing_deg": -1.9689513757045405,
+          "width_deg": 13.451423205323602,
+          "width_px": 197.0548095703125
+        },
+        {
+          "label": "bottle",
+          "score": 0.6307,
+          "bearing_deg": -42.536788984721035,
+          "width_deg": 3.1285246033865333,
+          "width_px": 83.89509582519531
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5931,
+          "bearing_deg": 21.726919411362815,
+          "width_deg": 2.8210890203213483,
+          "width_px": 47.619140625
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4535,
+          "bearing_deg": -43.4709226391865,
+          "width_deg": 12.280632584711034,
+          "width_px": 337.4879684448242
+        },
+        {
+          "label": "poster",
+          "score": 0.3858,
+          "bearing_deg": 39.16999841692139,
+          "width_deg": 8.758518621564091,
+          "width_px": 211.839111328125
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.376,
+          "bearing_deg": 24.331974531804526,
+          "width_deg": 2.264868586172044,
+          "width_px": 39.735107421875
+        }
+      ]
+    },
+    {
+      "t": 15.125504,
+      "file": "000120-j124591.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7317,
+          "bearing_deg": 24.72651986707551,
+          "width_deg": 36.76124473019872,
+          "width_px": 658.5635375976562
+        },
+        {
+          "label": "glasses",
+          "score": 0.6485,
+          "bearing_deg": -1.9128125314471014,
+          "width_deg": 13.506130444342501,
+          "width_px": 197.8507080078125
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.6014,
+          "bearing_deg": 22.887012848008922,
+          "width_deg": 5.01147487216102,
+          "width_px": 86.02587890625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5967,
+          "bearing_deg": -42.52833520332201,
+          "width_deg": 3.0927276633403764,
+          "width_px": 82.9134521484375
+        },
+        {
+          "label": "poster",
+          "score": 0.4448,
+          "bearing_deg": 39.128049279837434,
+          "width_deg": 8.702572114369227,
+          "width_px": 210.2425537109375
+        }
+      ]
+    },
+    {
+      "t": 16.1251,
+      "file": "000128-j124601.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7472,
+          "bearing_deg": 24.750287937750787,
+          "width_deg": 36.48086281906201,
+          "width_px": 653.5962524414062
+        },
+        {
+          "label": "glasses",
+          "score": 0.6635,
+          "bearing_deg": -2.0106156623455624,
+          "width_deg": 13.279347950969596,
+          "width_px": 194.52093505859375
+        },
+        {
+          "label": "bottle",
+          "score": 0.6194,
+          "bearing_deg": -42.55661670664001,
+          "width_deg": 3.1753923007352207,
+          "width_px": 85.20497131347656
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5039,
+          "bearing_deg": 21.92998165834758,
+          "width_deg": 3.1383492213202113,
+          "width_px": 53.126220703125
+        },
+        {
+          "label": "poster",
+          "score": 0.441,
+          "bearing_deg": 39.13121390489925,
+          "width_deg": 8.734163383500732,
+          "width_px": 211.021728515625
+        },
+        {
+          "label": "bottle",
+          "score": 0.3617,
+          "bearing_deg": -45.65543728488684,
+          "width_deg": 1.6744253308578572,
+          "width_px": 49.9105224609375
+        }
+      ]
+    },
+    {
+      "t": 17.750708,
+      "file": "000141-j124612.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7718,
+          "bearing_deg": -2.931719560642082,
+          "width_deg": 12.624734744504241,
+          "width_px": 185.105712890625
+        },
+        {
+          "label": "shelf",
+          "score": 0.7243,
+          "bearing_deg": 24.897996263848633,
+          "width_deg": 36.40707830098662,
+          "width_px": 653.614013671875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.6242,
+          "bearing_deg": 22.654175207498028,
+          "width_deg": 4.591188988105105,
+          "width_px": 78.5396728515625
+        },
+        {
+          "label": "bottle",
+          "score": 0.6229,
+          "bearing_deg": -42.52324123643744,
+          "width_deg": 3.1097803778843978,
+          "width_px": 83.35670471191406
+        },
+        {
+          "label": "poster",
+          "score": 0.4373,
+          "bearing_deg": 39.12923699317951,
+          "width_deg": 8.71767175986307,
+          "width_px": 210.613037109375
+        },
+        {
+          "label": "bottle",
+          "score": 0.3746,
+          "bearing_deg": -45.680265488036895,
+          "width_deg": 1.648782619686029,
+          "width_px": 49.19000244140625
+        },
+        {
+          "label": "book",
+          "score": 0.3561,
+          "bearing_deg": -41.11590495911511,
+          "width_deg": 18.10844714218469,
+          "width_px": 460.0712585449219
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3504,
+          "bearing_deg": 24.21927599122829,
+          "width_deg": 2.4358346385830387,
+          "width_px": 42.6591796875
+        }
+      ]
+    },
+    {
+      "t": 19.12577,
+      "file": "000152-j124620.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7559,
+          "bearing_deg": 24.94281832030068,
+          "width_deg": 36.443631117329396,
+          "width_px": 654.7137451171875
+        },
+        {
+          "label": "glasses",
+          "score": 0.7544,
+          "bearing_deg": -2.9783239129603536,
+          "width_deg": 12.42992267650817,
+          "width_px": 182.241943359375
+        },
+        {
+          "label": "bottle",
+          "score": 0.5841,
+          "bearing_deg": -42.55392986988042,
+          "width_deg": 3.1786143461484895,
+          "width_px": 85.28402709960938
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4005,
+          "bearing_deg": 21.714084111319824,
+          "width_deg": 2.815322369108801,
+          "width_px": 47.5133056640625
+        },
+        {
+          "label": "desk",
+          "score": 0.3765,
+          "bearing_deg": -34.03377271654872,
+          "width_deg": 37.66998516475529,
+          "width_px": 792.792724609375
+        },
+        {
+          "label": "poster",
+          "score": 0.3631,
+          "bearing_deg": 39.14466858065876,
+          "width_deg": 8.709721939177712,
+          "width_px": 210.5130615234375
+        }
+      ]
+    },
+    {
+      "t": 20.750736,
+      "file": "000165-j124633.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7579,
+          "bearing_deg": 24.868014008808935,
+          "width_deg": 35.921327782321505,
+          "width_px": 644.3408203125
+        },
+        {
+          "label": "glasses",
+          "score": 0.7375,
+          "bearing_deg": -2.8708158596937197,
+          "width_deg": 12.752153183124335,
+          "width_px": 186.9693603515625
+        },
+        {
+          "label": "bottle",
+          "score": 0.601,
+          "bearing_deg": -42.52000519005818,
+          "width_deg": 3.3198453464624156,
+          "width_px": 88.97360229492188
+        },
+        {
+          "label": "poster",
+          "score": 0.4749,
+          "bearing_deg": 39.12478349208063,
+          "width_deg": 8.743083324603257,
+          "width_px": 211.1982421875
+        },
+        {
+          "label": "desk",
+          "score": 0.4666,
+          "bearing_deg": -34.06701204121179,
+          "width_deg": 37.57691434908171,
+          "width_px": 791.3822631835938
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4484,
+          "bearing_deg": 22.87309410493254,
+          "width_deg": 4.994138345629766,
+          "width_px": 85.7105712890625
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4333,
+          "bearing_deg": -43.44380784848661,
+          "width_deg": 12.340924921784246,
+          "width_px": 338.82701110839844
+        },
+        {
+          "label": "bottle",
+          "score": 0.3885,
+          "bearing_deg": -45.64825190220254,
+          "width_deg": 1.720773271449367,
+          "width_px": 51.27845001220703
+        },
+        {
+          "label": "microphone_stand",
+          "score": 0.3735,
+          "bearing_deg": -43.82794436916492,
+          "width_deg": 11.36352408242465,
+          "width_px": 316.22894287109375
+        },
+        {
+          "label": "headphones",
+          "score": 0.368,
+          "bearing_deg": 5.761912846941005,
+          "width_deg": 4.642258042272782,
+          "width_px": 68.33935546875
+        }
+      ]
+    },
+    {
+      "t": 22.500185,
+      "file": "000179-j124644.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7758,
+          "bearing_deg": -2.722418995719054,
+          "width_deg": 12.79044974184771,
+          "width_px": 187.4886474609375
+        },
+        {
+          "label": "shelf",
+          "score": 0.7149,
+          "bearing_deg": 24.89007793502125,
+          "width_deg": 36.28864279367902,
+          "width_px": 651.3455200195312
+        },
+        {
+          "label": "bottle",
+          "score": 0.6687,
+          "bearing_deg": -42.51208338640624,
+          "width_deg": 3.0540164586131135,
+          "width_px": 81.8338623046875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.6037,
+          "bearing_deg": 22.67802519993759,
+          "width_deg": 4.7783862736836324,
+          "width_px": 81.7720947265625
+        },
+        {
+          "label": "poster",
+          "score": 0.396,
+          "bearing_deg": 39.125809915151,
+          "width_deg": 8.703893189459757,
+          "width_px": 210.2611083984375
+        }
+      ]
+    },
+    {
+      "t": 24.000075,
+      "file": "000191-j124656.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7666,
+          "bearing_deg": -2.7684696313699733,
+          "width_deg": 12.72477894188781,
+          "width_px": 186.53228759765625
+        },
+        {
+          "label": "shelf",
+          "score": 0.696,
+          "bearing_deg": 24.923464910417135,
+          "width_deg": 36.51571338606015,
+          "width_px": 655.8676147460938
+        },
+        {
+          "label": "bottle",
+          "score": 0.6023,
+          "bearing_deg": -42.49365705788018,
+          "width_deg": 3.1262190500611684,
+          "width_px": 83.71783447265625
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5458,
+          "bearing_deg": 23.028463808119483,
+          "width_deg": 5.0285232155921635,
+          "width_px": 86.4990234375
+        },
+        {
+          "label": "bottle",
+          "score": 0.425,
+          "bearing_deg": -45.65277051204794,
+          "width_deg": 1.6346894310318028,
+          "width_px": 48.7218017578125
+        },
+        {
+          "label": "poster",
+          "score": 0.3766,
+          "bearing_deg": 39.10221228017358,
+          "width_deg": 8.692029428226874,
+          "width_px": 209.8363037109375
+        },
+        {
+          "label": "keyboard",
+          "score": 0.3694,
+          "bearing_deg": -43.452951824932946,
+          "width_deg": 12.317383927205949,
+          "width_px": 338.28868103027344
+        }
+      ]
+    },
+    {
+      "t": 25.250783,
+      "file": "000201-j124666.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.7599,
+          "bearing_deg": -2.834500846755378,
+          "width_deg": 12.393327546042697,
+          "width_px": 181.65545654296875
+        },
+        {
+          "label": "shelf",
+          "score": 0.7106,
+          "bearing_deg": 24.906182468523912,
+          "width_deg": 36.20344252410379,
+          "width_px": 649.9183959960938
+        },
+        {
+          "label": "bottle",
+          "score": 0.6072,
+          "bearing_deg": -42.5242623723832,
+          "width_deg": 3.179422773576479,
+          "width_px": 85.22479248046875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4446,
+          "bearing_deg": 21.861149143874922,
+          "width_deg": 3.076799556973368,
+          "width_px": 52.0338134765625
+        },
+        {
+          "label": "book",
+          "score": 0.4439,
+          "bearing_deg": -41.060958294968415,
+          "width_deg": 18.293503852449412,
+          "width_px": 463.9402313232422
+        },
+        {
+          "label": "poster",
+          "score": 0.3874,
+          "bearing_deg": 39.12434214618326,
+          "width_deg": 8.720403119615339,
+          "width_px": 210.6497802734375
+        },
+        {
+          "label": "desk",
+          "score": 0.3775,
+          "bearing_deg": -34.024202717193916,
+          "width_deg": 37.69677909530801,
+          "width_px": 793.1986083984375
+        },
+        {
+          "label": "bottle",
+          "score": 0.3525,
+          "bearing_deg": -45.62970154519861,
+          "width_deg": 1.662602907246589,
+          "width_px": 49.51274108886719
+        }
+      ]
+    },
+    {
+      "t": 26.750602,
+      "file": "000213-j124681.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7584,
+          "bearing_deg": 24.980029791192145,
+          "width_deg": 36.0263988623597,
+          "width_px": 647.3306884765625
+        },
+        {
+          "label": "glasses",
+          "score": 0.7255,
+          "bearing_deg": -2.7686055056850236,
+          "width_deg": 12.8795568742837,
+          "width_px": 188.8201904296875
+        },
+        {
+          "label": "bottle",
+          "score": 0.5973,
+          "bearing_deg": -42.53425971763901,
+          "width_deg": 3.0203961481750303,
+          "width_px": 80.99102783203125
+        },
+        {
+          "label": "poster",
+          "score": 0.4598,
+          "bearing_deg": 39.13944059916111,
+          "width_deg": 8.74047491972456,
+          "width_px": 211.2225341796875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4365,
+          "bearing_deg": 21.657757508824545,
+          "width_deg": 2.6380293760372284,
+          "width_px": 44.48583984375
+        },
+        {
+          "label": "headphones",
+          "score": 0.4013,
+          "bearing_deg": 5.753624446955822,
+          "width_deg": 4.5942313365111875,
+          "width_px": 67.629638671875
+        },
+        {
+          "label": "desk",
+          "score": 0.387,
+          "bearing_deg": -33.91264040393628,
+          "width_deg": 38.009050525042774,
+          "width_px": 797.9234619140625
+        },
+        {
+          "label": "bottle",
+          "score": 0.3743,
+          "bearing_deg": -45.72227854406686,
+          "width_deg": 1.7691012821669025,
+          "width_px": 52.857765197753906
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3672,
+          "bearing_deg": 24.406411931284726,
+          "width_deg": 2.1095480171947143,
+          "width_px": 37.053466796875
+        }
+      ]
+    },
+    {
+      "t": 28.375776,
+      "file": "000226-j124691.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.735,
+          "bearing_deg": 25.10815476827325,
+          "width_deg": 35.89551549273891,
+          "width_px": 646.1077880859375
+        },
+        {
+          "label": "glasses",
+          "score": 0.6858,
+          "bearing_deg": -1.7650896569548498,
+          "width_deg": 13.469767392817298,
+          "width_px": 197.2808837890625
+        },
+        {
+          "label": "bottle",
+          "score": 0.6165,
+          "bearing_deg": -42.500163600833865,
+          "width_deg": 3.1781185275157506,
+          "width_px": 85.12428283691406
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5215,
+          "bearing_deg": 22.855333161075826,
+          "width_deg": 4.977607616000053,
+          "width_px": 85.4044189453125
+        },
+        {
+          "label": "poster",
+          "score": 0.4109,
+          "bearing_deg": 39.129819487629995,
+          "width_deg": 8.708293645617523,
+          "width_px": 210.3907470703125
+        },
+        {
+          "label": "desk",
+          "score": 0.3793,
+          "bearing_deg": -34.04337364533529,
+          "width_deg": 37.6431036097365,
+          "width_px": 792.3854370117188
+        },
+        {
+          "label": "book",
+          "score": 0.3619,
+          "bearing_deg": -41.05865408646517,
+          "width_deg": 18.24069471799847,
+          "width_px": 462.5950012207031
+        }
+      ]
+    },
+    {
+      "t": 29.875777,
+      "file": "000238-j124704.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8106,
+          "bearing_deg": 23.47924481957365,
+          "width_deg": 39.70532817887984,
+          "width_px": 701.349365234375
+        },
+        {
+          "label": "glasses",
+          "score": 0.7061,
+          "bearing_deg": -6.383810571543428,
+          "width_deg": 12.650373835272708,
+          "width_px": 187.292724609375
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.6128,
+          "bearing_deg": 22.098920788440306,
+          "width_deg": 3.4554594443661597,
+          "width_px": 58.6353759765625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5108,
+          "bearing_deg": -42.525275224323956,
+          "width_deg": 3.236713356335283,
+          "width_px": 86.76205444335938
+        },
+        {
+          "label": "poster",
+          "score": 0.378,
+          "bearing_deg": 39.12640255367004,
+          "width_deg": 8.769403079731221,
+          "width_px": 211.84130859375
+        }
+      ]
+    },
+    {
+      "t": 30.875294,
+      "file": "000246-j124713.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8186,
+          "bearing_deg": 24.096487303286562,
+          "width_deg": 39.12599462529597,
+          "width_px": 696.4194946289062
+        },
+        {
+          "label": "glasses",
+          "score": 0.7215,
+          "bearing_deg": -4.124227214705267,
+          "width_deg": 11.724526662952078,
+          "width_px": 172.24822998046875
+        },
+        {
+          "label": "bottle",
+          "score": 0.5058,
+          "bearing_deg": -42.30964209829029,
+          "width_deg": 3.161978175911089,
+          "width_px": 84.18017578125
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3864,
+          "bearing_deg": 24.56236945659873,
+          "width_deg": 2.4106528687660447,
+          "width_px": 42.4478759765625
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.372,
+          "bearing_deg": 32.92077432838608,
+          "width_deg": 1.9164602952071252,
+          "width_px": 39.6131591796875
+        },
+        {
+          "label": "desk",
+          "score": 0.3648,
+          "bearing_deg": -40.938802650180705,
+          "width_deg": 18.695502538239932,
+          "width_px": 472.2607727050781
+        }
+      ]
+    },
+    {
+      "t": 32.375774,
+      "file": "000258-j124727.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.6729,
+          "bearing_deg": -2.2920454037086175,
+          "width_deg": 12.474031921549665,
+          "width_px": 182.694580078125
+        },
+        {
+          "label": "shelf",
+          "score": 0.6522,
+          "bearing_deg": 25.00735059259572,
+          "width_deg": 37.12352711771738,
+          "width_px": 667.9522094726562
+        },
+        {
+          "label": "bottle",
+          "score": 0.6141,
+          "bearing_deg": -42.319013354152666,
+          "width_deg": 3.098845295420337,
+          "width_px": 82.52517700195312
+        },
+        {
+          "label": "desk",
+          "score": 0.5987,
+          "bearing_deg": -27.107927649392515,
+          "width_deg": 56.20295242830699,
+          "width_px": 1065.4067993164062
+        }
+      ]
+    },
+    {
+      "t": 34.000179,
+      "file": "000271-j124738.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7324,
+          "bearing_deg": 25.189097964557558,
+          "width_deg": 36.345285014958584,
+          "width_px": 655.22607421875
+        },
+        {
+          "label": "glasses",
+          "score": 0.6364,
+          "bearing_deg": -1.8922764774685115,
+          "width_deg": 13.205269954246363,
+          "width_px": 193.3992919921875
+        },
+        {
+          "label": "bottle",
+          "score": 0.632,
+          "bearing_deg": -42.374849560647036,
+          "width_deg": 3.1123503637872667,
+          "width_px": 83.03173828125
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4498,
+          "bearing_deg": -43.24853368356637,
+          "width_deg": 12.820260705389469,
+          "width_px": 349.6121292114258
+        },
+        {
+          "label": "microphone_stand",
+          "score": 0.4488,
+          "bearing_deg": -43.72424068224939,
+          "width_deg": 11.636980887909274,
+          "width_px": 322.65306091308594
+        },
+        {
+          "label": "bottle",
+          "score": 0.3551,
+          "bearing_deg": -45.49891291022849,
+          "width_deg": 1.7428787387614997,
+          "width_px": 51.66161346435547
+        }
+      ]
+    },
+    {
+      "t": 36.125767,
+      "file": "000288-j124751.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7743,
+          "bearing_deg": 25.25078469615809,
+          "width_deg": 35.95188941173684,
+          "width_px": 648.503173828125
+        },
+        {
+          "label": "glasses",
+          "score": 0.6104,
+          "bearing_deg": -2.0973589833099657,
+          "width_deg": 13.36613377819008,
+          "width_px": 195.82470703125
+        },
+        {
+          "label": "bottle",
+          "score": 0.5506,
+          "bearing_deg": -42.35857653350837,
+          "width_deg": 3.1139811408968048,
+          "width_px": 83.03224182128906
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3511,
+          "bearing_deg": 33.21716121388484,
+          "width_deg": 2.9019480826396813,
+          "width_px": 60.3863525390625
+        }
+      ]
+    },
+    {
+      "t": 37.25051,
+      "file": "000297-j124763.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7046,
+          "bearing_deg": 24.99637932428352,
+          "width_deg": 36.94769994747731,
+          "width_px": 664.578857421875
+        },
+        {
+          "label": "glasses",
+          "score": 0.6312,
+          "bearing_deg": -2.0817930487286813,
+          "width_deg": 13.535720002678774,
+          "width_px": 198.32843017578125
+        },
+        {
+          "label": "bottle",
+          "score": 0.5049,
+          "bearing_deg": -42.36619352788585,
+          "width_deg": 3.1554895812526533,
+          "width_px": 84.15858459472656
+        },
+        {
+          "label": "desk",
+          "score": 0.4691,
+          "bearing_deg": -33.85373521265932,
+          "width_deg": 38.17386850451346,
+          "width_px": 800.4132080078125
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4226,
+          "bearing_deg": 21.87920521215945,
+          "width_deg": 2.297330328866198,
+          "width_px": 38.859375
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3742,
+          "bearing_deg": 24.73545124250452,
+          "width_deg": 2.032714534593764,
+          "width_px": 35.8917236328125
+        },
+        {
+          "label": "book",
+          "score": 0.3685,
+          "bearing_deg": -40.94803266782611,
+          "width_deg": 18.45827205996882,
+          "width_px": 466.5063018798828
+        }
+      ]
+    },
+    {
+      "t": 39.000512,
+      "file": "000311-j124774.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7378,
+          "bearing_deg": 25.164259519868686,
+          "width_deg": 36.49250194131978,
+          "width_px": 657.7252197265625
+        },
+        {
+          "label": "glasses",
+          "score": 0.6537,
+          "bearing_deg": -1.9719524296792676,
+          "width_deg": 13.605891993569246,
+          "width_px": 199.339599609375
+        },
+        {
+          "label": "bottle",
+          "score": 0.5983,
+          "bearing_deg": -42.39641164469693,
+          "width_deg": 3.1601102276133965,
+          "width_px": 84.36277770996094
+        },
+        {
+          "label": "book",
+          "score": 0.3952,
+          "bearing_deg": -40.959700763975285,
+          "width_deg": 18.358777837497133,
+          "width_px": 464.1958923339844
+        },
+        {
+          "label": "poster",
+          "score": 0.375,
+          "bearing_deg": 39.3935189067774,
+          "width_deg": 8.740865252833826,
+          "width_px": 212.7542724609375
+        },
+        {
+          "label": "desk",
+          "score": 0.3529,
+          "bearing_deg": -34.008077064105926,
+          "width_deg": 37.74192509573409,
+          "width_px": 793.88232421875
+        }
+      ]
+    },
+    {
+      "t": 40.375802,
+      "file": "000322-j124783.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7195,
+          "bearing_deg": 24.770300198175182,
+          "width_deg": 37.3077326711936,
+          "width_px": 669.1065673828125
+        },
+        {
+          "label": "glasses",
+          "score": 0.6711,
+          "bearing_deg": -2.1914133257402586,
+          "width_deg": 13.030097697938094,
+          "width_px": 190.881591796875
+        },
+        {
+          "label": "bottle",
+          "score": 0.5965,
+          "bearing_deg": -42.336847918442984,
+          "width_deg": 3.1115498827911914,
+          "width_px": 82.91020202636719
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4291,
+          "bearing_deg": 22.010422496083415,
+          "width_deg": 2.773706060266553,
+          "width_px": 47.00537109375
+        },
+        {
+          "label": "poster",
+          "score": 0.3684,
+          "bearing_deg": 39.36817988983658,
+          "width_deg": 8.704298916496185,
+          "width_px": 211.71533203125
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3588,
+          "bearing_deg": 33.10173858031435,
+          "width_deg": 2.7375329242483266,
+          "width_px": 56.8157958984375
+        }
+      ]
+    },
+    {
+      "t": 42.875423,
+      "file": "000342-j124795.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7425,
+          "bearing_deg": 25.194642930689046,
+          "width_deg": 36.19052073874912,
+          "width_px": 652.40283203125
+        },
+        {
+          "label": "bottle",
+          "score": 0.6246,
+          "bearing_deg": -42.3798816859542,
+          "width_deg": 3.242940263594072,
+          "width_px": 86.52676391601562
+        },
+        {
+          "label": "glasses",
+          "score": 0.6211,
+          "bearing_deg": -2.1448541890030737,
+          "width_deg": 13.793449674231852,
+          "width_px": 202.15716552734375
+        },
+        {
+          "label": "book",
+          "score": 0.4171,
+          "bearing_deg": -40.95161303954271,
+          "width_deg": 18.42574956150688,
+          "width_px": 465.74815368652344
+        }
+      ]
+    },
+    {
+      "t": 45.000502,
+      "file": "000359-j124805.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7144,
+          "bearing_deg": 24.895948250047297,
+          "width_deg": 36.97590012843532,
+          "width_px": 664.14404296875
+        },
+        {
+          "label": "glasses",
+          "score": 0.6371,
+          "bearing_deg": -2.4363724112810208,
+          "width_deg": 13.09538405027591,
+          "width_px": 191.9117431640625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5968,
+          "bearing_deg": -42.359015574665534,
+          "width_deg": 3.176403738141642,
+          "width_px": 84.69662475585938
+        },
+        {
+          "label": "microphone_stand",
+          "score": 0.3841,
+          "bearing_deg": -43.735223490501085,
+          "width_deg": 11.601371683679094,
+          "width_px": 321.79261779785156
+        },
+        {
+          "label": "bottle",
+          "score": 0.3609,
+          "bearing_deg": -45.53835106751471,
+          "width_deg": 1.6548443724667874,
+          "width_px": 49.1217041015625
+        },
+        {
+          "label": "book",
+          "score": 0.3545,
+          "bearing_deg": -41.03402170323821,
+          "width_deg": 18.339753869380004,
+          "width_px": 464.7264709472656
+        }
+      ]
+    },
+    {
+      "t": 46.250776,
+      "file": "000369-j124814.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7888,
+          "bearing_deg": 23.88011797734886,
+          "width_deg": 39.31110856933826,
+          "width_px": 697.8034057617188
+        },
+        {
+          "label": "glasses",
+          "score": 0.6325,
+          "bearing_deg": -5.217480046576528,
+          "width_deg": 12.721753991856522,
+          "width_px": 187.590087890625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5352,
+          "bearing_deg": -42.3205391627698,
+          "width_deg": 3.1528647463185964,
+          "width_px": 83.96676635742188
+        },
+        {
+          "label": "poster",
+          "score": 0.3526,
+          "bearing_deg": 39.38593740700476,
+          "width_deg": 8.822476112835538,
+          "width_px": 214.686767578125
+        }
+      ]
+    },
+    {
+      "t": 47.500771,
+      "file": "000379-j124828.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7533,
+          "bearing_deg": 24.023653173598447,
+          "width_deg": 43.02525116234376,
+          "width_px": 768.495849609375
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.6868,
+          "bearing_deg": 24.484985663095102,
+          "width_deg": 4.891466800662072,
+          "width_px": 86.0401611328125
+        },
+        {
+          "label": "glasses",
+          "score": 0.6747,
+          "bearing_deg": -9.0705215898734,
+          "width_deg": 13.730835659308752,
+          "width_px": 205.99951171875
+        },
+        {
+          "label": "bottle",
+          "score": 0.6203,
+          "bearing_deg": -41.150967749849855,
+          "width_deg": 3.0688147187436985,
+          "width_px": 78.81040954589844
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.3927,
+          "bearing_deg": 8.70684275909933,
+          "width_deg": 13.139738073223006,
+          "width_px": 196.671875
+        }
+      ]
+    },
+    {
+      "t": 48.625881,
+      "file": "000388-j124838.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7989,
+          "bearing_deg": 24.90981583697256,
+          "width_deg": 43.389473704142624,
+          "width_px": 784.6478881835938
+        },
+        {
+          "label": "glasses",
+          "score": 0.77,
+          "bearing_deg": -9.433738084264695,
+          "width_deg": 13.51113198379994,
+          "width_px": 203.0877685546875
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.7147,
+          "bearing_deg": 25.38109246955309,
+          "width_deg": 4.863758020918473,
+          "width_px": 86.802978515625
+        },
+        {
+          "label": "bottle",
+          "score": 0.5474,
+          "bearing_deg": -40.226657022998204,
+          "width_deg": 3.311408024819254,
+          "width_px": 82.71284484863281
+        },
+        {
+          "label": "poster",
+          "score": 0.4702,
+          "bearing_deg": 41.29497886228961,
+          "width_deg": 8.51106623916963,
+          "width_px": 219.08349609375
+        }
+      ]
+    },
+    {
+      "t": 49.875517,
+      "file": "000398-j124848.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.6865,
+          "bearing_deg": 24.54823521938714,
+          "width_deg": 38.35099031929569,
+          "width_px": 686.351806640625
+        },
+        {
+          "label": "bottle",
+          "score": 0.6232,
+          "bearing_deg": -42.06601826646397,
+          "width_deg": 3.232840316054465,
+          "width_px": 85.40538024902344
+        },
+        {
+          "label": "glasses",
+          "score": 0.5665,
+          "bearing_deg": -0.2577029604822124,
+          "width_deg": 13.150874962117483,
+          "width_px": 192.3922119140625
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5024,
+          "bearing_deg": 23.3533938905668,
+          "width_deg": 4.916024299373828,
+          "width_px": 84.9737548828125
+        },
+        {
+          "label": "book",
+          "score": 0.3767,
+          "bearing_deg": -40.74322523142449,
+          "width_deg": 18.466408165654563,
+          "width_px": 463.9543762207031
+        }
+      ]
+    },
+    {
+      "t": 51.500535,
+      "file": "000411-j124863.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8595,
+          "bearing_deg": 19.780333511810813,
+          "width_deg": 43.667582704523866,
+          "width_px": 742.1172485351562
+        },
+        {
+          "label": "bottle",
+          "score": 0.6869,
+          "bearing_deg": -44.381963315202604,
+          "width_deg": 2.786424412205077,
+          "width_px": 79.42549133300781
+        },
+        {
+          "label": "glasses",
+          "score": 0.6705,
+          "bearing_deg": -21.159002602766684,
+          "width_deg": 13.121569994336653,
+          "width_px": 220.2825927734375
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.5755,
+          "bearing_deg": 5.075614609015419,
+          "width_deg": 13.086358645152409,
+          "width_px": 192.92669677734375
+        },
+        {
+          "label": "keyboard",
+          "score": 0.4911,
+          "bearing_deg": -45.318081965098415,
+          "width_deg": 7.8726529593187475,
+          "width_px": 231.16284942626953
+        },
+        {
+          "label": "poster",
+          "score": 0.3947,
+          "bearing_deg": 37.25965233251862,
+          "width_deg": 9.068049576903306,
+          "width_px": 208.1873779296875
+        },
+        {
+          "label": "desk",
+          "score": 0.3797,
+          "bearing_deg": -35.10669827351999,
+          "width_deg": 34.640320514548925,
+          "width_px": 746.2342987060547
+        },
+        {
+          "label": "bottle",
+          "score": 0.3632,
+          "bearing_deg": -2.051246181558813,
+          "width_deg": 3.1416107499145003,
+          "width_px": 45.82781982421875
+        }
+      ]
+    },
+    {
+      "t": 52.875849,
+      "file": "000422-j124875.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.7725,
+          "bearing_deg": 32.925799661875445,
+          "width_deg": 40.66585609753163,
+          "width_px": 837.1893310546875
+        },
+        {
+          "label": "microphone_stand",
+          "score": 0.6912,
+          "bearing_deg": -38.50923870416106,
+          "width_deg": 20.823150424663467,
+          "width_px": 490.8840637207031
+        },
+        {
+          "label": "bottle",
+          "score": 0.6805,
+          "bearing_deg": -31.061337002598165,
+          "width_deg": 3.3607090235930674,
+          "width_px": 66.70523071289062
+        },
+        {
+          "label": "glasses",
+          "score": 0.6742,
+          "bearing_deg": -3.6405162600768786,
+          "width_deg": 14.788293977561603,
+          "width_px": 217.45806884765625
+        },
+        {
+          "label": "keyboard",
+          "score": 0.5243,
+          "bearing_deg": -32.34745359739278,
+          "width_deg": 19.86504973356561,
+          "width_px": 404.72593688964844
+        },
+        {
+          "label": "bottle",
+          "score": 0.4992,
+          "bearing_deg": 11.06853117936072,
+          "width_deg": 2.9185145993747237,
+          "width_px": 44.1434326171875
+        },
+        {
+          "label": "bottle",
+          "score": 0.4249,
+          "bearing_deg": -44.1392646142148,
+          "width_deg": 4.007198252219806,
+          "width_px": 113.24162292480469
+        },
+        {
+          "label": "bottle",
+          "score": 0.3929,
+          "bearing_deg": 40.51452678484545,
+          "width_deg": 2.7726911797919955,
+          "width_px": 69.85693359375
+        }
+      ]
+    },
+    {
+      "t": 53.875536,
+      "file": "000430-j124887.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "glasses",
+          "score": 0.5723,
+          "bearing_deg": 2.5445200962686734,
+          "width_deg": 12.866536756587523,
+          "width_px": 188.56011962890625
+        },
+        {
+          "label": "shelf",
+          "score": 0.566,
+          "bearing_deg": 18.69309678741596,
+          "width_deg": 40.88800131519501,
+          "width_px": 683.9527587890625
+        },
+        {
+          "label": "bottle",
+          "score": 0.4074,
+          "bearing_deg": -45.479993881813655,
+          "width_deg": 2.6813762084716966,
+          "width_px": 79.40921783447266
+        }
+      ]
+    },
+    {
+      "t": 55.625495,
+      "file": "000444-j124897.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8264,
+          "bearing_deg": 17.056853018261787,
+          "width_deg": 36.56707864441985,
+          "width_px": 597.8646240234375
+        },
+        {
+          "label": "glasses",
+          "score": 0.6856,
+          "bearing_deg": -10.612919302278522,
+          "width_deg": 13.428257468641249,
+          "width_px": 203.284423828125
+        },
+        {
+          "label": "bottle",
+          "score": 0.6708,
+          "bearing_deg": -48.087788155695115,
+          "width_deg": 1.8579701043455579,
+          "width_px": 60.632484436035156
+        },
+        {
+          "label": "toy_airplane",
+          "score": 0.4252,
+          "bearing_deg": 0.8319471605788893,
+          "width_deg": 13.142952654552248,
+          "width_px": 192.31146240234375
+        },
+        {
+          "label": "poster",
+          "score": 0.3792,
+          "bearing_deg": 32.53386838578192,
+          "width_deg": 9.016404023958687,
+          "width_px": 184.681640625
+        }
+      ]
+    },
+    {
+      "t": 57.250978,
+      "file": "000457-j124907.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8403,
+          "bearing_deg": 17.626724577273528,
+          "width_deg": 35.15836472055628,
+          "width_px": 576.8938598632812
+        },
+        {
+          "label": "glasses",
+          "score": 0.7217,
+          "bearing_deg": -9.443247588112735,
+          "width_deg": 13.3730145259686,
+          "width_px": 201.005126953125
+        },
+        {
+          "label": "bottle",
+          "score": 0.5969,
+          "bearing_deg": -48.05258634391946,
+          "width_deg": 1.9310174581667023,
+          "width_px": 62.928993225097656
+        },
+        {
+          "label": "desk",
+          "score": 0.3655,
+          "bearing_deg": -36.951821250047395,
+          "width_deg": 29.50046515021993,
+          "width_px": 664.4888763427734
+        },
+        {
+          "label": "armchair",
+          "score": 0.3522,
+          "bearing_deg": 40.24372245237804,
+          "width_deg": 20.442868702456508,
+          "width_px": 505.375244140625
+        }
+      ]
+    },
+    {
+      "t": 58.375181,
+      "file": "000466-j124919.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.777,
+          "bearing_deg": 17.80695695444636,
+          "width_deg": 36.15927340516822,
+          "width_px": 595.2179565429688
+        },
+        {
+          "label": "glasses",
+          "score": 0.6915,
+          "bearing_deg": -9.496661489893395,
+          "width_deg": 12.822973395877687,
+          "width_px": 192.731689453125
+        },
+        {
+          "label": "bottle",
+          "score": 0.6528,
+          "bearing_deg": -47.831568389351006,
+          "width_deg": 2.3885423350527555,
+          "width_px": 77.16644096374512
+        },
+        {
+          "label": "poster",
+          "score": 0.4357,
+          "bearing_deg": 33.2854250479674,
+          "width_deg": 9.177002688062153,
+          "width_px": 191.15771484375
+        }
+      ]
+    },
+    {
+      "t": 60.000736,
+      "file": "000479-j124930.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8334,
+          "bearing_deg": 18.961414790856733,
+          "width_deg": 35.85298860866889,
+          "width_px": 597.0595092773438
+        },
+        {
+          "label": "glasses",
+          "score": 0.7159,
+          "bearing_deg": -8.365238424312547,
+          "width_deg": 13.131112092294499,
+          "width_px": 196.1949462890625
+        },
+        {
+          "label": "bottle",
+          "score": 0.6889,
+          "bearing_deg": -47.15468427280623,
+          "width_deg": 2.2811987677727985,
+          "width_px": 71.8268928527832
+        }
+      ]
+    },
+    {
+      "t": 62.000801,
+      "file": "000495-j124941.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8076,
+          "bearing_deg": 19.299388579066633,
+          "width_deg": 36.244725603544374,
+          "width_px": 606.1136474609375
+        },
+        {
+          "label": "bottle",
+          "score": 0.6997,
+          "bearing_deg": -46.82745614834813,
+          "width_deg": 2.3597488728954925,
+          "width_px": 73.39501190185547
+        },
+        {
+          "label": "glasses",
+          "score": 0.6949,
+          "bearing_deg": -8.326076362945887,
+          "width_deg": 13.671887228603739,
+          "width_px": 204.30523681640625
+        }
+      ]
+    },
+    {
+      "t": 64.125423,
+      "file": "000512-j124952.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8136,
+          "bearing_deg": 19.57829383044165,
+          "width_deg": 37.97801154774216,
+          "width_px": 638.5323486328125
+        },
+        {
+          "label": "bottle",
+          "score": 0.7284,
+          "bearing_deg": -46.05806250978364,
+          "width_deg": 2.593606592780313,
+          "width_px": 78.41885375976562
+        },
+        {
+          "label": "glasses",
+          "score": 0.642,
+          "bearing_deg": -9.165868079391926,
+          "width_deg": 12.344846321860334,
+          "width_px": 185.1456298828125
+        },
+        {
+          "label": "desk",
+          "score": 0.4996,
+          "bearing_deg": -32.32644729381184,
+          "width_deg": 42.397931453532955,
+          "width_px": 863.2591552734375
+        },
+        {
+          "label": "poster",
+          "score": 0.3714,
+          "bearing_deg": 35.564834040185715,
+          "width_deg": 9.035385532882612,
+          "width_px": 198.6636962890625
+        }
+      ]
+    },
+    {
+      "t": 65.250592,
+      "file": "000521-j124963.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8114,
+          "bearing_deg": 19.770015503121964,
+          "width_deg": 38.161907189965376,
+          "width_px": 643.1458740234375
+        },
+        {
+          "label": "bottle",
+          "score": 0.6931,
+          "bearing_deg": -45.9318971125869,
+          "width_deg": 2.549726013306644,
+          "width_px": 76.74272537231445
+        },
+        {
+          "label": "glasses",
+          "score": 0.6153,
+          "bearing_deg": -8.657260037899047,
+          "width_deg": 12.621919244889204,
+          "width_px": 188.8121337890625
+        },
+        {
+          "label": "desk",
+          "score": 0.5257,
+          "bearing_deg": -32.41789057336849,
+          "width_deg": 42.124296643904984,
+          "width_px": 859.097900390625
+        },
+        {
+          "label": "poster",
+          "score": 0.3858,
+          "bearing_deg": 35.716963843461905,
+          "width_deg": 9.097105750472618,
+          "width_px": 200.773681640625
+        }
+      ]
+    },
+    {
+      "t": 67.12516,
+      "file": "000536-j124974.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8168,
+          "bearing_deg": 23.204142202802434,
+          "width_deg": 37.34428627301263,
+          "width_px": 655.53857421875
+        },
+        {
+          "label": "bottle",
+          "score": 0.691,
+          "bearing_deg": -43.803655217451876,
+          "width_deg": 2.939343652226857,
+          "width_px": 82.16029357910156
+        },
+        {
+          "label": "glasses",
+          "score": 0.677,
+          "bearing_deg": -5.138084595583219,
+          "width_deg": 13.159076162847589,
+          "width_px": 194.0452880859375
+        },
+        {
+          "label": "poster",
+          "score": 0.3836,
+          "bearing_deg": 37.88807874892744,
+          "width_deg": 9.075140677783056,
+          "width_px": 211.8607177734375
+        }
+      ]
+    },
+    {
+      "t": 68.375814,
+      "file": "000546-j124987.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8174,
+          "bearing_deg": 22.30816141116969,
+          "width_deg": 37.94041015858833,
+          "width_px": 658.7664184570312
+        },
+        {
+          "label": "glasses",
+          "score": 0.7457,
+          "bearing_deg": -6.309818268139374,
+          "width_deg": 12.234618223574973,
+          "width_px": 181.03985595703125
+        },
+        {
+          "label": "bottle",
+          "score": 0.6615,
+          "bearing_deg": -44.23935010396015,
+          "width_deg": 2.8689535985635857,
+          "width_px": 81.38016510009766
+        },
+        {
+          "label": "desk",
+          "score": 0.3611,
+          "bearing_deg": -39.92019487647224,
+          "width_deg": 21.38327235958895,
+          "width_px": 523.3986663818359
+        },
+        {
+          "label": "poster",
+          "score": 0.3521,
+          "bearing_deg": 37.32517508691867,
+          "width_deg": 9.018703372806291,
+          "width_px": 207.415283203125
+        }
+      ]
+    },
+    {
+      "t": 69.62594,
+      "file": "000556-j124999.jpg",
+      "w": 1920,
+      "h": 1080,
+      "dets": [
+        {
+          "label": "shelf",
+          "score": 0.8077,
+          "bearing_deg": 24.282965977528242,
+          "width_deg": 35.774727385620736,
+          "width_px": 636.3072509765625
+        },
+        {
+          "label": "bottle",
+          "score": 0.667,
+          "bearing_deg": -43.39860647437399,
+          "width_deg": 3.1605018806214433,
+          "width_px": 87.15701293945312
+        },
+        {
+          "label": "glasses",
+          "score": 0.6283,
+          "bearing_deg": -5.602848243575493,
+          "width_deg": 10.968903745620523,
+          "width_px": 161.7802734375
+        },
+        {
+          "label": "desk",
+          "score": 0.5065,
+          "bearing_deg": -34.03299136746215,
+          "width_deg": 37.64253180018069,
+          "width_px": 792.2055053710938
+        },
+        {
+          "label": "headphones",
+          "score": 0.4236,
+          "bearing_deg": 2.5976033888365735,
+          "width_deg": 6.737234474971249,
+          "width_px": 98.44281005859375
+        }
+      ]
+    }
+  ]
+}

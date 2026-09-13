@@ -463,11 +463,20 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
 #: `last_seen`, so the age gate above does not catch it. Without this line the
 #: roster of 01:00Z comes back for the same reason it did then: `Ryan (0 s)`
 #: and `Ryan (39 s)`, one person, two rows, in front of the model.
+#: Task 36 Part C.2: **the age gate is asked of an object too.** It was asked
+#: of people alone because an object line was one per CLASS, and a class the
+#: robot had ever seen was worth naming as look vocabulary however old the
+#: newest row was. One line per INSTANCE makes that a different sentence: the
+#: roster would list five particular shelves, some of them where the head was
+#: pointing eleven hours ago, and `- shelf (object)` would no longer mean "the
+#: shelf is here". The window is the same `ROOM_PRESENT_S` and for the same
+#: reason -- `perception/objects.py` rewrites an object's row on the same 5 s
+#: heartbeat `perception/room.py` uses for a person, so three heartbeats is
+#: "the row is being kept up" for both kinds. A row with no `last_seen` is
+#: admitted, as before and for the same reason.
 def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> bool:
     if str(e.get("merged_into") or "").strip():
         return False
-    if (e.get("kind") or "person") != "person":
-        return True
     seen = as_epoch(e.get("last_seen"))
     return seen is None or (now - seen) <= present_s
 
@@ -520,49 +529,59 @@ def _roster_admits(e: Mapping[str, Any], *, now: float, present_s: float) -> boo
 #: after. The instances of one class are in any case within 9.2 deg of each
 #: other across the whole live table, and the Pi turns to `object_bearing`'s
 #: pick regardless of which instance this block named.
+#: **TASK 36 PART C.2 TURNED THIS FROM ONE LINE PER CLASS INTO ONE LINE PER
+#: INSTANCE, and the sentence above is why it was ever one per class.** The
+#: duplicates were sightings because `perception/objects.py` minted a new
+#: `obj:<class>:<n>` key every time it re-acquired a track, and the only
+#: honest thing to do with twenty-three keys for one shelf was to print the
+#: word once. C.1 fixed the minting -- a re-sighting now associates to the row
+#: it belongs to (a measured bearing-and-size tolerance, and the model is
+#: rehydrated from `entities` rather than re-minted at every restart) -- so a
+#: row is an instance again and collapsing by CLASS would now hide the second
+#: armchair behind the first.
+#:
+#: Two rows of one class still collapse when they are the same instance:
+#: `merged_into` says so, because C.3's consolidation retires a duplicate by
+#: pointing it at the row that survived, and `_roster_admits` drops those
+#: before they reach here.
 def _collapse_objects(ordered: Sequence[Mapping[str, Any]]
                       ) -> list[tuple[Mapping[str, Any], int]]:
-    """`(row, sightings)` pairs: people untouched, objects one per class.
+    """`(row, sightings)` pairs: one entry per row, people and objects alike,
+    with the FIRST instance of each class ahead of any class's second.
 
-    ``ordered`` must already be in `_entity_sort_key` order, so the first row
-    of a class is its most recent instance and the output keeps the roster's
-    people-then-recency order.
+    ``ordered`` must already be in `_entity_sort_key` order (people first, then
+    recency); the output keeps that order within each repeat rank.
+
+    WHY THE INTERLEAVE, WHICH IS THE ONE THING THAT IS NOT SIMPLY "DROP THE
+    COLLAPSE". `ROOM_MAX_ENTITIES` is 5 and the block is what the prompt files
+    call the look vocabulary -- and the model can only ever aim with a CLASS
+    token: `[LOOK:(\w+)]` on the Pi cannot carry `obj:shelf:25`, so two lines
+    of one class name one aimable thing between them. Listed in plain recency
+    a room whose head has panned across a shelving unit spends all five slots
+    on `shelf`, which is the 00:52Z roster this file's comment above describes,
+    arrived at from the other direction. Ranking by "how many of this class are
+    already listed" spends the slots on distinct words first and shows a second
+    instance only when there is room for it.
+
+    The `sightings` half of the pair is always 1 now: a row is an instance, so
+    there is nothing to count. It is not deleted, because `_entity_line`
+    renders it and both prompt files describe the line -- and the day a class
+    can legitimately carry a count again (a spatial slice that fuses instances
+    across viewpoints), this is where it comes from.
     """
-    out: list[tuple[Mapping[str, Any], int]] = []
-    seen: dict[str, int] = {}
+    ranked: list[tuple[int, Mapping[str, Any]]] = []
+    per_class: dict[str, int] = {}
     for row in ordered:
         if (row.get("kind") or "person") != "object":
-            out.append((row, 1))
+            ranked.append((0, row))         # people are never re-ranked
             continue
-        # The class is the label. A row with no label cannot be collapsed
-        # against anything -- its key (`obj:shelf:468`) is unique per sighting
-        # -- and falls through as its own entry, which is what an unnameable
-        # object should do on a list of names.
-        name = _text(row.get("label"))
-        if not name:
-            out.append((row, 1))
-            continue
-        index = seen.get(name.casefold())
-        if index is None:
-            seen[name.casefold()] = len(out)
-            out.append((dict(row), 1))
-            continue
-        best, count = out[index]
-        out[index] = (_with_best_confidence(best, row), count + 1)
-    return out
-
-
-def _with_best_confidence(best: Mapping[str, Any],
-                          other: Mapping[str, Any]) -> Mapping[str, Any]:
-    """`best` carrying whichever of the two confidences is higher. See above:
-    this is the number `object_bearing` will answer with."""
-    values = [v for v in (best.get("confidence"), other.get("confidence"))
-              if isinstance(v, (int, float)) and not isinstance(v, bool)]
-    if not values:
-        return best
-    row = dict(best)
-    row["confidence"] = max(values)
-    return row
+        name = _text(row.get("label")).casefold() or str(row.get("key") or "")
+        seen = per_class.get(name, 0)
+        per_class[name] = seen + 1
+        ranked.append((seen, row))
+    # A STABLE sort on the repeat rank alone: everything already in front stays
+    # in front, and only the second and later instances of a class move back.
+    return [(row, 1) for _, row in sorted(ranked, key=lambda pair: pair[0])]
 
 
 def _entity_sort_key(now: float):
