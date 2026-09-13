@@ -33,6 +33,7 @@ it, and the failures are recorded in the task 36 results beside the passes
 from __future__ import annotations
 
 import json
+import os
 import pathlib
 import sqlite3
 import subprocess
@@ -47,12 +48,24 @@ if str(HERE) not in sys.path:
 from speak_trace import (  # noqa: E402
     CONTAMINATED_FLAG,
     CONTAMINATION_KEY,
+    MEASUREMENT_VERSION,
+    PROVENANCE_FIELDS,
+    PROVENANCE_KEY,
+    UNKNOWN,
+    commit_at,
     contamination,
+    gist_state,
+    infer_measurement_version,
     iso,
     judge_record,
     live_turns,
     parse_ts,
+    parse_unit_stamp,
+    provenance,
+    provenance_key,
+    provenance_resolved,
     quiet_at_start,
+    tier_a_engine,
 )
 
 #: The real store, read-only. The fixture tests need it; nothing writes to it.
@@ -425,7 +438,8 @@ def test_the_store_is_opened_read_only():
 # ---------------------------------------------------------------- cells.py
 
 
-def write_run_json(root: pathlib.Path, cell: str, n: int, rtf: float, flag, why="") -> None:
+def write_run_json(root: pathlib.Path, cell: str, n: int, rtf: float, flag, why="",
+                   prov: dict | None = None) -> None:
     record = {
         "schema": "bench19-speak-trace/1",
         "cell": cell,
@@ -448,9 +462,25 @@ def write_run_json(root: pathlib.Path, cell: str, n: int, rtf: float, flag, why=
         record[CONTAMINATION_KEY] = {
             "contaminated": flag, "why": why, "query": "select ... -- the query",
         }
+    if prov is not None:
+        record[PROVENANCE_KEY] = prov
     out = root / cell / str(n)
     out.mkdir(parents=True)
     (out / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+
+def cell_table_rows(text: str) -> list[str]:
+    """The body of the FIRST table only -- the per-cell/per-state medians. The
+    per-run table repeats the same two leading columns, so a naive startswith
+    matches both."""
+    lines = text.splitlines()
+    start = next(i for i, line in enumerate(lines) if line.startswith("| cell | state | runs used"))
+    rows = []
+    for line in lines[start + 2:]:
+        if not line.startswith("|"):
+            break
+        rows.append(line)
+    return rows
 
 
 def run_cells(runs_dir: pathlib.Path) -> str:
@@ -496,3 +526,338 @@ def test_cells_says_nothing_was_excluded_when_nothing_was(tmp_path):
     text = run_cells(root)
     assert "Nothing was excluded" in text
     assert "Runs excluded by rule: 0 of 1" in text
+
+
+# ================================================================ Part E.2:
+# the provenance key, and the refusal to print one row across two states.
+
+
+def block(*, version=3, brain="a" * 40, perception="b" * 40,
+          tier_a="qwen3.8-flash-next", revision="7b71922524", tts="http://192.168.200.2:8013",
+          gist="on") -> dict:
+    """A provenance block with every field set, for the key tests."""
+    return {
+        "instrument": {"schema": "bench19-speak-trace/1", "measurement_version": version},
+        "brain": {"commit": brain},
+        "perception": {"commit": perception},
+        "engine": {
+            "tier_a": {"model": tier_a, "revision": revision},
+            "tts": {"url": tts, "model": None, "revision": None},
+        },
+        "gist": {"state": gist},
+    }
+
+
+def test_the_key_has_the_five_fields_the_brief_names():
+    key = provenance_key(block())
+    assert len(key) == len(PROVENANCE_FIELDS) == 5
+    assert PROVENANCE_FIELDS == ("instrument", "brain", "perception", "engine", "gist")
+    assert key[0] == "v3"
+    assert key[1] == "a" * 7
+    assert key[2] == "b" * 7
+    assert key[3] == "tierA qwen3.8-flash-next@7b71922524 / tts http://192.168.200.2:8013"
+    assert key[4] == "on"
+
+
+def test_two_runs_in_the_same_state_share_one_key():
+    assert provenance_key(block()) == provenance_key(block())
+    assert provenance_resolved(block()) is True
+
+
+@pytest.mark.parametrize(
+    "field,changed",
+    [
+        ("instrument", {"version": 2}),
+        ("brain", {"brain": "c" * 40}),
+        ("perception", {"perception": "d" * 40}),
+        ("engine model", {"tier_a": "some-other-model"}),
+        ("engine revision", {"revision": "0000000000"}),
+        ("tts url", {"tts": "http://127.0.0.1:8013"}),
+        ("gist", {"gist": "off"}),
+    ],
+)
+def test_any_field_changing_is_a_different_state(field, changed):
+    assert provenance_key(block()) != provenance_key(block(**changed)), field
+
+
+@pytest.mark.parametrize(
+    "field,missing",
+    [
+        ("instrument", {"version": None}),
+        ("brain", {"brain": None}),
+        ("perception", {"perception": None}),
+        ("engine", {"tier_a": None}),
+        ("gist", {"gist": None}),
+    ],
+)
+def test_unknown_never_equals_known(field, missing):
+    """`?` is a value, not a blank. An unknown field can never group with a
+    known one -- the coordinator's rule, and the whole point of the marker."""
+    unknown = block(**missing)
+    assert provenance_key(unknown) != provenance_key(block()), field
+    assert UNKNOWN in " ".join(provenance_key(unknown)), field
+    assert provenance_resolved(unknown) is False, field
+
+
+def test_the_unknown_marker_is_a_value_not_a_blank():
+    """`?` has to be something a reader can see and a key can carry. A blank
+    would read as "nothing to say" and would quietly compare equal to itself in
+    a way that hides the field."""
+    assert UNKNOWN == "?"
+    assert UNKNOWN and UNKNOWN.strip()
+
+
+def test_a_run_with_no_provenance_block_is_unknown_in_every_field():
+    assert provenance_key(None) == (UNKNOWN,) * 5
+    assert provenance_key({}) == (UNKNOWN,) * 5, "no block and an empty block are equally unknown"
+    assert provenance_resolved(None) is False
+
+
+def test_two_equally_unknown_runs_group_together_and_nowhere_else():
+    """They agree on being unknown, which is why the group is printed as
+    unresolved rather than as a matched state."""
+    assert provenance_key(None) == provenance_key({})
+    assert provenance_key(None) != provenance_key(block())
+
+
+# ------------------------------------------------- the instrument's version
+
+
+def test_the_measurement_version_is_inferred_and_never_assumed_current():
+    """A run written by version 1 must not be labelled with today's version:
+    that would be this file claiming credit for a measurement it did not take."""
+    assert infer_measurement_version({}) == (
+        1, "no provenance block and no contamination judged at run time")
+    assert infer_measurement_version(
+        {CONTAMINATION_KEY: {"judged": "at run"}})[0] == 2
+    assert infer_measurement_version(
+        {CONTAMINATION_KEY: {"judged": "backfill"}})[0] == 1, "backfill is not a run-time judge"
+    assert infer_measurement_version({PROVENANCE_KEY: block(version=7)})[0] == 7
+    assert MEASUREMENT_VERSION == 3
+
+
+# ------------------------------------------------------------- the gist
+
+
+def test_the_gist_is_on_when_the_variable_is_unset():
+    """The trap. `PERCEPTION_GIST` is in neither `perception.env` nor the
+    running process's environment, and `_env_on(name, default=True)`
+    (perception/src/perception/tick.py:724) makes that ON. Reading the env file
+    and finding nothing gives exactly the wrong answer."""
+    state = gist_state(os.getpid())
+    assert state["raw"] is None, "this test process has no PERCEPTION_GIST"
+    assert state["state"] == "on"
+    assert "unset is the default" in state["why"]
+
+
+@pytest.mark.parametrize(
+    "value,want", [("0", "off"), ("off", "off"), ("no", "off"), ("1", "on"), ("on", "on"),
+                   ("true", "on"), ("", "on")],
+)
+def test_the_gist_is_read_from_the_running_process_environment(value, want):
+    env = dict(os.environ, PERCEPTION_GIST=value)
+    proc = subprocess.Popen(
+        [sys.executable, "-c", "import sys; print('ready', flush=True); sys.stdin.read()"],
+        env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True,
+    )
+    try:
+        # wait for the exec: before it, /proc/<pid>/environ is still the
+        # parent's, which is a race that reads as "unset" and therefore "on"
+        assert proc.stdout.readline().strip() == "ready"
+        state = gist_state(proc.pid)
+    finally:
+        proc.stdin.close()
+        proc.wait(timeout=10)
+    assert state["state"] == want, state
+    assert state["raw"] == value
+
+
+def test_no_perception_process_is_unknown_not_off():
+    state = gist_state(None)
+    assert state["state"] == UNKNOWN
+    assert "no running perception process" in state["why"]
+
+
+# ------------------------------------------------------------ the engine
+
+
+def test_tier_a_revision_comes_from_the_snapshot_path(monkeypatch):
+    """Tier A answers for itself; the revision is the HF snapshot directory,
+    carried whole (the `-fp8hybrid` suffix is part of what is serving)."""
+    import speak_trace
+
+    monkeypatch.setattr(speak_trace, "get_json", lambda url, timeout=5.0: {
+        "data": [{
+            "id": "qwen3.8-flash-next",
+            "root": "/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/"
+                    "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid",
+        }]
+    })
+    got = speak_trace.tier_a_engine("http://127.0.0.1:18300")
+    assert got["model"] == "qwen3.8-flash-next"
+    assert got["revision"] == "7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid"
+    assert got["source"] == "GET http://127.0.0.1:18300/v1/models"
+
+
+def test_an_engine_that_does_not_answer_is_unknown_not_a_guess(monkeypatch):
+    import speak_trace
+
+    monkeypatch.setattr(speak_trace, "get_json", lambda url, timeout=5.0: None)
+    got = speak_trace.tier_a_engine("http://127.0.0.1:18300")
+    assert got["model"] is None
+    assert "did not answer" in got["why"]
+    assert UNKNOWN in provenance_key({"engine": {"tier_a": got, "tts": {}}})[3]
+
+
+def test_the_tts_engine_is_honestly_unknown_from_this_box():
+    """It runs on gx10-2 and this script never touches gx10-2."""
+    import speak_trace
+
+    got = speak_trace.tts_engine({"BRAIN_VOICE_TTS_URL": "http://192.168.200.2:8013",
+                                  "tts_host": "192.168.200.2"})
+    assert got["model"] is None and got["revision"] is None
+    assert "never touches gx10-2" in got["why"]
+    assert got["request_model"] == "tts-1", "the adapter's placeholder identifies nothing"
+
+
+def test_systemd_start_timestamps_parse():
+    assert parse_unit_stamp("Sun 2026-09-13 21:35:12 UTC") == parse_ts("2026-09-13T21:35:12Z")
+    assert parse_unit_stamp("") is None
+    assert parse_unit_stamp("nonsense") is None
+
+
+# --------------------------------------------------- cells.py: two states
+
+
+def test_cells_refuses_to_print_one_row_across_two_states(tmp_path):
+    """The Part E.2 fault, in miniature: two states in one cell come out as two
+    rows, the split is announced, and no combined median is printed anywhere."""
+    root = tmp_path / "runs"
+    old = block(brain="c" * 40, gist="off")
+    new = block(brain="d" * 40, gist="on")
+    write_run_json(root, "remote-idle", 1, 1.268, False, prov=old)
+    write_run_json(root, "remote-idle", 2, 1.270, False, prov=old)
+    write_run_json(root, "remote-idle", 3, 1.236, False, prov=new)
+    write_run_json(root, "remote-idle", 4, 1.238, False, prov=new)
+    text = run_cells(root)
+    assert "`remote-idle` is 2 provenance states, not one" in text
+    cell_rows = cell_table_rows(text)
+    assert len(cell_rows) == 2, cell_rows
+    assert "1.269" in cell_rows[0], cell_rows[0]   # median(1.268, 1.270)
+    assert "1.237" in cell_rows[1], cell_rows[1]   # median(1.236, 1.238)
+    # the combined median over all four would be 1.253, and it appears nowhere
+    assert "1.253" not in text
+    assert "ccccccc" in text and "ddddddd" in text, "the keys are shown, not just the ids"
+
+
+def test_cells_keeps_one_state_as_one_row(tmp_path):
+    """The other direction: runs that genuinely share a key must NOT be split."""
+    root = tmp_path / "runs"
+    same = block()
+    for n, rtf in ((1, 1.24), (2, 1.25), (3, 1.26)):
+        write_run_json(root, "remote-idle", n, rtf, False, prov=same)
+    text = run_cells(root)
+    assert "provenance states, not one" not in text
+    cell_rows = cell_table_rows(text)
+    assert len(cell_rows) == 1, cell_rows
+    assert "| 3 | 0 | 0 |" in cell_rows[0], cell_rows[0]
+
+
+def test_cells_never_groups_an_unknown_state_with_a_known_one(tmp_path):
+    root = tmp_path / "runs"
+    write_run_json(root, "remote-idle", 1, 1.24, False, prov=block())
+    write_run_json(root, "remote-idle", 2, 1.25, False)          # no provenance at all
+    text = run_cells(root)
+    assert "`remote-idle` is 2 provenance states, not one" in text
+    assert "carry no `provenance` block at all" in text
+    assert "state(s) are unresolved" in text
+
+
+def test_cells_marks_a_state_with_any_unknown_field_unresolved(tmp_path):
+    root = tmp_path / "runs"
+    write_run_json(root, "remote-idle", 1, 1.24, False, prov=block(gist=None))
+    text = run_cells(root)
+    assert "1 state(s) are unresolved: s1" in text
+    assert "| s1 | `remote-idle` | 1 | **no** |" in text
+
+
+def test_the_same_state_in_two_cells_gets_the_same_id(tmp_path):
+    root = tmp_path / "runs"
+    same = block()
+    write_run_json(root, "remote-idle", 1, 1.24, False, prov=same)
+    write_run_json(root, "remote-busy", 1, 1.25, False, prov=same)
+    text = run_cells(root)
+    assert "| s1 | `remote-idle`, `remote-busy` | 2 |" in text
+    assert "s2" not in text
+
+
+# ------------------------------------------- the fifteen, as a labelled fixture
+
+ALL_RUNS = HERE / "runs" / "remote-idle"
+#: The six of 2026-09-07 and the nine of 2026-09-13, from results 19 and 33.
+OLD_RUNS = (1, 2, 3, 4, 5, 6)
+NEW_RUNS = tuple(sorted((CONTAMINATED_RUN, *CLEAN_RUNS)))
+#: HEAD at each evening's brain start, from this clone's reflog.
+OLD_BRAIN = "c0956acf19563e9a01724f05faa100eac16c1b8c"
+NEW_BRAIN = "42b592422f3181fee0f3b3193fbd8c492eb3c13d"
+
+needs_box = pytest.mark.skipif(
+    not STORE.is_file() or not ALL_RUNS.is_dir()
+    or subprocess.run(["git", "-C", str(HERE.parents[2]), "rev-parse", "HEAD"],
+                      capture_output=True).returncode != 0,
+    reason="needs the store, the runs and this clone's git",
+)
+
+
+@needs_box
+def test_the_commit_comes_from_the_reflog_at_an_instant_not_from_head_now():
+    """A restart is a publish, so the live tree is the tree at the process's
+    start. Two instants, two different commits, from the same HEAD today."""
+    old = commit_at("2026-09-07T10:17:01Z")
+    new = commit_at("2026-09-13T21:35:12Z")
+    assert old["commit"] == OLD_BRAIN
+    assert new["commit"] == NEW_BRAIN
+    assert old["commit"] != new["commit"]
+    assert "rev-parse 'HEAD@{2026-09-13 21:35:12 +0000}'" in new["source"]
+    assert new["tree_verified"] is False, "a dirty tree at that instant is not recoverable"
+
+
+@needs_box
+def test_a_commit_cannot_be_resolved_without_a_start_instant():
+    assert commit_at(None)["commit"] is None
+    assert commit_at("not a timestamp")["commit"] is None
+
+
+@needs_box
+def test_the_fifteen_remote_idle_runs_are_two_states_six_and_nine():
+    """The Part E.2 hazard on the real fixture: the six of 2026-09-07 and the
+    nine of 2026-09-13 must not share a key."""
+    keys: dict[tuple[str, ...], list[int]] = {}
+    for path in sorted(ALL_RUNS.glob("*/run.json")):
+        record = json.loads(path.read_text(encoding="utf-8"))
+        at = parse_ts((record.get("window") or {}).get("since"))
+        prov_block = provenance(arm=record.get("arm") or {}, judged="backfill",
+                                at=at, record=record)
+        keys.setdefault(provenance_key(prov_block), []).append(int(path.parent.name))
+    assert len(keys) == 2, {k: sorted(v) for k, v in keys.items()}
+    by_runs = {tuple(sorted(v)): k for k, v in keys.items()}
+    assert set(by_runs) == {OLD_RUNS, NEW_RUNS}
+    old_key = by_runs[OLD_RUNS]
+    new_key = by_runs[NEW_RUNS]
+    assert old_key[1] == OLD_BRAIN[:7]
+    assert new_key[1] == NEW_BRAIN[:7]
+    # perception did not exist on 2026-09-07, and its process is long gone
+    assert old_key[2] == UNKNOWN and old_key[4] == UNKNOWN
+    # the perception process that served the nine is still running, so its
+    # environment is authoritative for them
+    assert new_key[2] != UNKNOWN and new_key[4] == "on"
+    # and the arms differ too: the ConnectX-7 link landed between the evenings
+    assert "10.0.0.46" in old_key[3] and "192.168.200.2" in new_key[3]
+
+
+@needs_box
+def test_the_nine_runs_are_measurement_version_1_not_todays():
+    for n in (CONTAMINATED_RUN, *CLEAN_RUNS):
+        record = load_run(n)
+        version, why = infer_measurement_version(record)
+        assert version == 1, f"run {n}: {why}"

@@ -262,7 +262,79 @@ grouping by it and refusing to print one row across two states without saying so
 *One line, because the rule stands and reporting it is what makes it cost
 nothing:* two intermediate mutant batches were run while another session's pytest
 was live, against the rule; the recorded run above honoured it, with `pgrep -a
-pytest` verified empty.
+pytest` verified empty. Every run in E.2 — thirteen mutants and the final — was
+gated.
+
+### E.2 The provenance key
+
+The fifteen `remote-idle` runs are **two states, not one**, and `cells.py` now
+says so instead of printing a median across them:
+
+    | cell          | state | runs used | excluded | first chunk p50 | RTF   |
+    | remote-idle   | s1    | 6         | 0        | 579 (567–654)   | 1.268 |
+    | remote-idle   | s2    | 8         | 1        | 582 (569–594)   | 1.236 |
+
+    state  instrument  brain      perception  engine                              gist
+    s1     v1          c0956ac    ?           tierA ? / tts http://10.0.0.46:8013      ?
+    s2     v1          42b5924    ba7888f     tierA ? / tts http://192.168.200.2:8013  on
+
+The combined `1.242` over fourteen runs now appears nowhere.
+
+**An independent confirmation the split is right, which the key found without
+being told to look for it:** the two states differ in the **network path to the
+TTS** — `10.0.0.46:8013` against `192.168.200.2:8013`, the ConnectX-7 direct
+link task 19's pair step brought up. The six and the nine were never comparable
+for a stronger reason than the gist.
+
+**How each field is obtained, and what it cannot say.** The commit is the one
+each **process** was started on — the start instant from
+`systemctl --user show … ExecMainStartTimestamp`, the commit from this clone's
+**reflog at that instant** — never `git rev-parse HEAD` at trace time. That
+distinction is load-bearing: HEAD was five commits on from what the brain was
+serving while this was written. What it **cannot** say is whether the tree was
+clean at that instant, because the unit runs `uv run brain` from the working
+tree and nothing records that after the fact — so `tree_verified` is `false`
+**always**, stated rather than implied, with `pid` and `started_ts` beside it,
+since two runs served by one process ran the same code.
+
+**`?` is a value, not a blank.** It never equals a commit, a model or `on`, so an
+unknown state can never merge with a known one, and two runs sharing a `?` agree
+only on being *equally unknown* — which is why any group containing one is
+printed as **unresolved**, in the table and not in a footnote.
+
+**Thirteen mutants, both directions**: G merges two states into one row (3
+failed); H splits runs that genuinely share a key (6); I makes `?` a blank (2);
+J takes the commit from `HEAD` now instead of the reflog (2 — the two evenings
+collapse into one commit); K reads the gist as off when unset (3); L stops
+recovering the gist from a still-running perception (1); M adds a per-run field
+to the key (3). Every mutation was applied **in the tree** and restored with a
+verified sha256 — the first attempt mutated scratchpad copies, where `git -C`
+fails and the box-dependent tests **silently skipped**, so a mutant showed zero
+failures and was caught only because the skip count was not zero. 76 tests.
+
+### E.3 Three things it found on the way, none of them its own subject
+
+1. **`PERCEPTION_GIST` is on by default and set nowhere.**
+   `_env_on(name, default=True)` (`tick.py:724`), applied at `:865`. The bare
+   switch appears in neither `~/.config/hexapod/perception.env` (the one match
+   there is inside a comment about `PERCEPTION_GIST_URL`) nor the running
+   process's environment — verified both ways here — **and the gist is on**.
+   Anyone determining its state by reading the env file gets the wrong answer,
+   silently. The key therefore reads the running process's own
+   `/proc/<pid>/environ` and records the raw value beside the derived state.
+2. **`deploy/models.lock` does not describe what Tier A is serving.** It pins
+   `unsloth--Qwen3.8-27B-NVFP4@57926bac`; `GET /v1/models` answers
+   `qwen3.8-flash-next`, rooted at
+   `models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225…-fp8hybrid`.
+   Confirmed here. **The manifest is not authoritative for the engine; the
+   engine is**, which is why the key asks it directly.
+3. **`/health` carries no engine block, and never has.** `speak_trace.py`'s
+   `HEALTH_KEYS` has listed `engines`, `tts`, `stt`, `tier_a` and `tier_b`
+   since task 19 and **none of them has ever existed on this brain** — the
+   `pcm_sec`/`pcm_seconds` shape for the fifth time, kept silent by a
+   `trim_health` that degrades quietly. Not fixed here, because changing what
+   `run.json` records is a measurement change and not a provenance one. It is a
+   brief item.
 
 ---
 

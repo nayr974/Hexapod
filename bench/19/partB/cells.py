@@ -35,6 +35,23 @@ so the count of excluded runs is a column in the first table and never only a
 footnote. A run taken before that check existed is `contaminated: null`, which
 is neither clean nor excluded: it is counted as UNJUDGED, used, and said.
 
+ONE ROW NEVER SPANS TWO PROVENANCE STATES. `runs/remote-idle/` holds fifteen
+runs: six from 2026-09-07, taken before the gist existed, and nine from
+2026-09-13, taken with it running. Printed as one row, its median was a mix of
+two states and did not say so -- the fault of the contamination check one level
+up. So each run carries a `provenance` key (`speak_trace.py`: the instrument's
+own measurement version, the commits the brain and perception processes were
+started on, the engine's model and revision, and whether the gist was on), this
+groups by it, and a cell whose runs fall into more than one state is printed as
+one row PER STATE with a line saying it was split and why. There is no combined
+row for such a cell, because a combined row is the thing that was wrong.
+
+A run that predates the key gets `?` in the fields nothing can recover, exactly
+as an unjudged run gets no contamination verdict. `?` never equals a commit or a
+model, so an unknown state can never merge with a known one; a group holding any
+`?` is printed as **unresolved**, and its median is a number from runs whose
+state is not fully known -- which is said in the table, not in a footnote.
+
 THE HEAD LINK'S SHARE, and when it is empty. `brain - Pi` is the gateway's own
 production wall for the reply minus the wall the Pi took to play it. It exists
 only for a run the **Pi** spoke, i.e. one taken with `speak_trace.py --via
@@ -56,7 +73,16 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 # The writer and the reader share the key as one constant, never as two
 # strings (CLAUDE.md, after task 34's `pcm_sec` against `pcm_seconds`).
-from speak_trace import CONTAMINATED_FLAG, CONTAMINATION_KEY  # noqa: E402
+from speak_trace import (  # noqa: E402
+    CONTAMINATED_FLAG,
+    CONTAMINATION_KEY,
+    PROVENANCE_FIELDS,
+    PROVENANCE_KEY,
+    UNKNOWN,
+    provenance_key,
+    provenance_label,
+    provenance_resolved,
+)
 
 CELLS = ("local-idle", "local-busy", "remote-idle", "remote-busy")
 GX10_2_STANDALONE_FIRST_CHUNK_MS = 556.2
@@ -115,6 +141,31 @@ def why(record: dict) -> str:
     return str(block.get("why") or "no reason recorded")
 
 
+def prov(record: dict) -> dict | None:
+    block = record.get(PROVENANCE_KEY)
+    return block if isinstance(block, dict) else None
+
+
+def groups(records: list[dict]) -> dict[tuple[str, ...], list[dict]]:
+    """`{provenance key: [run, ...]}`, in first-seen order."""
+    out: dict[tuple[str, ...], list[dict]] = {}
+    for record in records:
+        out.setdefault(provenance_key(prov(record)), []).append(record)
+    return out
+
+
+def state_ids(by_cell: dict[str, list[dict]]) -> dict[tuple[str, ...], str]:
+    """One short id per distinct key across the whole render, so the same state
+    in two cells is visibly the same state."""
+    keys: list[tuple[str, ...]] = []
+    for records in by_cell.values():
+        for key in groups(records):
+            if key not in keys:
+                keys.append(key)
+    # First-seen order, so the first row printed is `s1`.
+    return {key: f"s{n}" for n, key in enumerate(keys, start=1)}
+
+
 def values(records: list[dict], key: str) -> list[float]:
     out = []
     for record in records:
@@ -151,7 +202,7 @@ def table(headers: list[str], rows: list[list[str]]) -> str:
     return "\n".join([line, rule, *body])
 
 
-def cell_row(cell: str, records: list[dict]) -> list[str]:
+def cell_row(cell: str, records: list[dict], state: str = "—") -> list[str]:
     used, excluded, unjudged = split(records)
     records = used
     first = values(records, "first_chunk_engine_ms")
@@ -163,6 +214,7 @@ def cell_row(cell: str, records: list[dict]) -> list[str]:
     delta = values(records, "brain_minus_pi_s")
     return [
         f"`{cell}`",
+        state,
         str(len(records)),
         (f"**{len(excluded)}**" if excluded else "0"),
         (str(len(unjudged)) if unjudged else "0"),
@@ -176,7 +228,7 @@ def cell_row(cell: str, records: list[dict]) -> list[str]:
     ]
 
 
-def hop_row(cell: str, records: list[dict]) -> list[str] | None:
+def hop_row(cell: str, records: list[dict], state: str = "—") -> list[str] | None:
     records = split(records)[0]
     hops = values(records, "lan_hop_ms")
     if not hops:
@@ -184,6 +236,7 @@ def hop_row(cell: str, records: list[dict]) -> list[str] | None:
     first = values(records, "first_chunk_engine_ms")
     return [
         f"`{cell}`",
+        state,
         str(len(hops)),
         f"{num(med(first), 0)} ({spread(first)})",
         f"{GX10_2_STANDALONE_FIRST_CHUNK_MS:.1f}",
@@ -191,7 +244,7 @@ def hop_row(cell: str, records: list[dict]) -> list[str] | None:
     ]
 
 
-def run_row(cell: str, record: dict) -> list[str]:
+def run_row(cell: str, record: dict, state: str = "—") -> list[str]:
     s = record.get("summary") or {}
     arm = record.get("arm") or {}
     flags = []
@@ -211,6 +264,7 @@ def run_row(cell: str, record: dict) -> list[str]:
         flags.append(str(record["driver"]["error"]))
     return [
         f"`{cell}`",
+        state,
         str(record.get("run")),
         record.get("started_ts", "—"),
         num(s.get("first_chunk_engine_ms"), 0),
@@ -246,10 +300,27 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
         "are used, and they are not evidence of being clean."
     )
     out.append("")
+    ids = state_ids(by_cell)
+    order = [c for c in CELLS if c in by_cell] + [c for c in sorted(by_cell) if c not in CELLS]
+    split_cells = [(c, len(groups(by_cell[c]))) for c in order if len(groups(by_cell[c])) > 1]
+    if split_cells:
+        for cell, n in split_cells:
+            out.append(
+                f"**`{cell}` is {n} provenance states, not one, so it is printed as {n} rows.** "
+                "Its runs were not all taken against the same brain, perception, engine, gist "
+                "or instrument, and one median over them would be a number about no state at "
+                "all. The states are spelled out under *The states behind those rows*."
+            )
+        out.append("")
+    rows = []
+    for cell in order:
+        for key, records in groups(by_cell[cell]).items():
+            rows.append(cell_row(cell, records, ids[key]))
     out.append(
         table(
             [
                 "cell",
+                "state",
                 "runs used",
                 "**excluded**",
                 "unjudged",
@@ -261,13 +332,48 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
                 "Pi max_gap ms",
                 "**brain − Pi** s",
             ],
-            [cell_row(cell, by_cell[cell]) for cell in CELLS if cell in by_cell]
-            + [cell_row(cell, by_cell[cell]) for cell in sorted(by_cell) if cell not in CELLS],
+            rows,
         )
     )
     out.append("")
 
-    hops = [row for row in (hop_row(c, by_cell[c]) for c in sorted(by_cell)) if row]
+    out.append("## The states behind those rows")
+    out.append("")
+    seen: dict[tuple[str, ...], tuple[str, list[dict]]] = {}
+    for cell in order:
+        for key, records in groups(by_cell[cell]).items():
+            where, kept = seen.get(key, ("", []))
+            seen[key] = ((where + ", " if where else "") + f"`{cell}`", kept + records)
+    state_rows = []
+    for key in sorted(seen, key=lambda k: int(ids[k][1:])):
+        where, records = seen[key]
+        block = prov(records[0])
+        resolved = provenance_resolved(block)
+        state_rows.append(
+            [ids[key], where, str(len(records)),
+             "yes" if resolved else "**no**", *[f"`{part}`" for part in key]]
+        )
+    out.append(table(["state", "cells", "runs", "resolved", *PROVENANCE_FIELDS], state_rows))
+    out.append("")
+    unresolved = [ids[k] for k in sorted(seen, key=lambda k: int(ids[k][1:])) if UNKNOWN in " ".join(k)]
+    if unresolved:
+        out.append(
+            f"**{len(unresolved)} state(s) are unresolved: {', '.join(unresolved)}.** A `{UNKNOWN}` "
+            "is a field nothing on this box can recover for those runs -- the engine a run six "
+            "days old was served by, or a perception process that has since been restarted. "
+            f"A `{UNKNOWN}` never equals a commit or a model, so an unresolved state can never "
+            "merge with a known one; two runs sharing one only agree on being equally unknown. "
+            "Read their medians as numbers whose state is partly unknown, not as a controlled "
+            "comparison."
+        )
+        out.append("")
+
+    hops = [
+        row
+        for c in sorted(by_cell)
+        for key, records in groups(by_cell[c]).items()
+        if (row := hop_row(c, records, ids[key]))
+    ]
     out.append("## The LAN hop's share (Part B.3)")
     out.append("")
     if hops:
@@ -275,6 +381,7 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
             table(
                 [
                     "cell",
+                    "state",
                     "runs",
                     "brain-seen first chunk ms",
                     "`gx10-2` standalone ms (task 17 C.2)",
@@ -320,11 +427,17 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
 
     out.append("## Every run behind those medians")
     out.append("")
-    rows = [run_row(cell, record) for cell in sorted(by_cell) for record in by_cell[cell]]
+    rows = [
+        run_row(cell, record, ids[key])
+        for cell in sorted(by_cell)
+        for key, records in groups(by_cell[cell]).items()
+        for record in records
+    ]
     out.append(
         table(
             [
                 "cell",
+                "state",
                 "run",
                 "started",
                 "first chunk ms",
@@ -353,6 +466,15 @@ def render(by_cell: dict[str, list[dict]], runs_dir: pathlib.Path) -> str:
             out.append(
                 f"- `{cell}`: runs {no_trace} have no `tts_trace` row "
                 "(the brain was not running with `BRAIN_TTS_TRACE=1`)"
+            )
+        no_prov = [r["run"] for r in records if prov(r) is None]
+        if no_prov:
+            out.append(
+                f"- `{cell}`: runs {no_prov} carry no `provenance` block at all, so their "
+                f"whole key reads `{provenance_label(None)}`. They group only with each "
+                "other, never with a run whose state is known. `speak_trace.py --judge` "
+                "recovers the fields that are recoverable (the unit starts from journald, "
+                "the commits from the reflog) and leaves the rest unknown."
             )
         unjudged = [r["run"] for r in split(records)[2]]
         if unjudged:

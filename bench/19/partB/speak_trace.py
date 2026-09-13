@@ -62,6 +62,17 @@ one `/robot` text turn on the session `busy-probe` asking for a long answer,
 started and left decoding while the trace runs, then aborted. `busy-probe` is
 not the robot's session, so the Pi neither hears it nor speaks it.
 
+THE PROVENANCE KEY (task 36 Part E.2). Every run records the state it was
+taken in -- this file's own measurement version, the commits the brain and
+perception PROCESSES were started on, Tier A's model and revision as Tier A
+reports them, and whether perception's gist was on -- under `provenance` in
+`run.json`. `cells.py` groups by that key and refuses to print one row across
+two states. It exists because `runs/remote-idle/` holds fifteen runs from two
+evenings either side of the gist, and one median over both said nothing. Every
+field is observed at run time, `?` is a value that never matches anything, and
+the block comment above `PROVENANCE_KEY` says how each field is obtained and
+what it cannot say.
+
 THE QUIET GATE, BEFORE AND THROUGH THE RUN (task 36 Part E). Tier A and the
 TTS are shared with the robot's live conversation, so a turn on any other
 session inside a run's window is contention and the run's numbers are not the
@@ -105,6 +116,7 @@ import os
 import pathlib
 import platform
 import sqlite3
+import subprocess
 import sys
 import time
 import urllib.parse
@@ -600,6 +612,460 @@ def judge_record(record: dict, store: pathlib.Path, *, lookback_s: float, judged
     )
 
 
+# ------------------------------------------------------- the provenance key
+#
+# THE HAZARD THIS FIXES (task 36 Part E.2). `runs/remote-idle/` holds FIFTEEN
+# runs: six from 2026-09-07, taken before the gist existed, and nine from
+# 2026-09-13, taken with it running. A default `cells.py` printed ONE row whose
+# median was a mix of the two -- which is the fault of Part E again, one level
+# up: a number that averages two states and does not say so. So every run
+# carries the state it was taken in, and `cells.py` refuses to put two states
+# in one row.
+#
+# WHAT THE KEY CARRIES, and how each field is obtained HONESTLY. Every field is
+# observed at run time; `?` is a real value that never equals anything, so an
+# unknown provenance can never group with a known one.
+#
+#   instrument  `SCHEMA` and `MEASUREMENT_VERSION` -- this file's own version,
+#               bumped whenever the MEASUREMENT changes, so a run taken before
+#               Part E's contamination check is distinguishable from one taken
+#               after. See `MEASUREMENT_VERSIONS`. For a run that carries no
+#               provenance block at all the version is INFERRED (`infer_
+#               measurement_version`), never assumed to be the current one.
+#
+#   brain       the commit the brain PROCESS was started on -- not
+#               `git rev-parse HEAD` at trace time. A restart is a publish, so
+#               the tree that is live is the tree at the process's start, and
+#               three commits landed on this box between the brain's
+#               2026-09-13T21:35:12Z start and the writing of this comment.
+#               The start instant comes from the unit
+#               (`systemctl --user show brain.service -p
+#               ExecMainStartTimestamp` -> `Sun 2026-09-13 21:35:12 UTC`,
+#               ExecMainPID 90913) and the commit from THIS CLONE'S REFLOG at
+#               that instant (`git rev-parse 'HEAD@{2026-09-13 21:35:12
+#               +0000}'` -> 42b5924). The reflog reaches the clone,
+#               2026-09-04T05:37:59Z, so both evenings resolve.
+#
+#               WHAT IT CANNOT SAY: whether the working tree was CLEAN at that
+#               instant. The unit runs `uv run brain` from the tree, so a dirty
+#               tree publishes files no commit describes, and nothing on this
+#               box records that after the fact. The field is therefore the
+#               best available LABEL for the process, and `tree_verified` is
+#               false always, stated rather than implied. The process identity
+#               (`pid`, `started_ts`) is recorded beside it as the fact that IS
+#               certain: two runs served by one process ran the same code.
+#
+#   perception  the same, for `perception.service`. Absent before task 31, so
+#               the 2026-09-07 runs resolve to `?` -- the journal has no start
+#               for the unit at or before them, and "the unit did not exist"
+#               and "the journal does not reach" are not distinguishable from
+#               here, so it is recorded as unknown rather than as absence.
+#
+#   engine      Tier A is on THIS box and answers for itself:
+#               `GET {BRAIN_TIER_A_URL}/v1/models` ->
+#               `id: qwen3.8-flash-next`, `root:
+#               /hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/
+#               7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid`, i.e. the
+#               model AND its revision, from the engine rather than from a
+#               manifest. It is worth reading rather than assuming:
+#               `deploy/models.lock` still pins tier-a as
+#               `unsloth--Qwen3.8-27B-NVFP4@57926bac`, which is NOT what is
+#               serving.
+#
+#               The TTS is on `gx10-2` and this script never touches `gx10-2`,
+#               so its model and revision are NOT OBSERVABLE from here and are
+#               recorded as unknown with that reason. `/health` carries no
+#               engine block at all (its live keys are `ambient console
+#               decode_pacing gates history ... voice` -- no `engines`, `tts`,
+#               `tier_a` or `tier_b`), and the model string the brain's adapter
+#               sends is the OpenAI-compatible placeholder `"tts-1"`
+#               (`brain/src/brain/gateway_voice/tts.py:1248`), which identifies
+#               nothing. What IS observed and does distinguish the arms is the
+#               TTS URL, so that is what the field carries for the TTS half.
+#
+#   gist        A PERCEPTION-SIDE setting read by a BRAIN-SIDE measurement, so
+#               the instrument reads the running perception process's OWN
+#               environment (`/proc/<ExecMainPID>/environ`) -- not the env
+#               file, which can have changed since the process started. The
+#               switch is `PERCEPTION_GIST`
+#               (`perception/src/perception/tick.py:711`) and it is ON WHEN
+#               UNSET: `_env_on(name, default=True)`
+#               (`perception/src/perception/tick.py:724`, applied at :865).
+#               That default is why reading the env file and finding nothing
+#               would have given exactly the wrong answer -- `PERCEPTION_GIST`
+#               appears in neither `~/.config/hexapod/perception.env` nor the
+#               running process's environment, and the gist is ON.
+#               The RAW observed value is recorded beside the derived state, so
+#               if perception's default ever flips a reader can re-derive
+#               rather than trust this file's copy of someone else's rule.
+
+#: The block's key in `run.json`.
+PROVENANCE_KEY = "provenance"
+#: What an unobserved field reads as. It is a value, not a blank: `?` never
+#: equals a commit, so a run of unknown provenance can never group with a
+#: known one. Two `?`s group together only as "equally unknown", and
+#: `cells.py` marks any group containing one as unresolved.
+UNKNOWN = "?"
+
+#: This file's measurement version. BUMP IT when the measurement changes --
+#: not when a comment, a message or the output format changes.
+MEASUREMENT_VERSION = 3
+MEASUREMENT_VERSIONS = {
+    1: "the three-point trace as task 19 Part B shipped it, 2026-09-07: no "
+       "contamination check, no provenance key",
+    2: "task 36 Part E: the quiet gate at the start of a run and the "
+       "through-the-run contamination check",
+    3: "task 36 Part E.2: the provenance key, recorded per run",
+}
+
+BRAIN_UNIT = "brain.service"
+PERCEPTION_UNIT = "perception.service"
+
+#: `perception/src/perception/tick.py:711`. Read from the RUNNING process, and
+#: ON when unset -- `_env_on(name, default=True)` at :724, applied at :865.
+GIST_ENV = "PERCEPTION_GIST"
+GIST_DEFAULT_ON = True
+GIST_TRUE = ("1", "true", "yes", "on")
+GIST_SOURCE = "perception/src/perception/tick.py:711,724,865"
+
+#: The fields of the key, in the order they are compared and printed.
+PROVENANCE_FIELDS = ("instrument", "brain", "perception", "engine", "gist")
+
+
+def run_text(cmd: list[str], timeout: float = 10.0) -> str | None:
+    """One read-only command's stdout, or None. Nothing here writes anything."""
+    try:
+        proc = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return proc.stdout if proc.returncode == 0 else None
+
+
+def unit_process(unit: str) -> dict:
+    """`{active, pid, started_ts}` for a user unit. Read-only: `systemctl show`
+    only prints properties; nothing here starts, stops or restarts anything."""
+    out = {"unit": unit, "active": None, "pid": None, "started_ts": None}
+    text = run_text([
+        "systemctl", "--user", "show", unit,
+        "-p", "ActiveState", "-p", "ExecMainPID", "-p", "ExecMainStartTimestamp",
+    ])
+    if text is None:
+        out["why"] = "systemctl --user show did not answer"
+        return out
+    for line in text.splitlines():
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if key == "ActiveState":
+            out["active"] = value
+        elif key == "ExecMainPID" and value.isdigit() and value != "0":
+            out["pid"] = int(value)
+        elif key == "ExecMainStartTimestamp" and value:
+            stamp = parse_unit_stamp(value)
+            out["started_ts"] = iso(stamp) if stamp is not None else None
+            out["started_raw"] = value
+    return out
+
+
+def parse_unit_stamp(value: str) -> float | None:
+    """`Sun 2026-09-13 21:35:12 UTC` -> epoch. systemd's own format."""
+    parts = value.split()
+    if len(parts) < 4:
+        return None
+    try:
+        naive = datetime.strptime(" ".join(parts[1:3]), "%Y-%m-%d %H:%M:%S")
+    except ValueError:
+        return None
+    return naive.replace(tzinfo=UTC).timestamp()
+
+
+def unit_started_before(unit: str, at: float) -> dict:
+    """The unit's last start at or before `at`, from journald. This is how a
+    run taken days ago gets the process that served it: the journal on this box
+    reaches 2026-09-06T04:53:18Z for `brain.service`."""
+    out: dict = {"unit": unit, "started_ts": None}
+    text = run_text([
+        "journalctl", "--user", "-u", unit, "-o", "short-iso", "--no-pager",
+        "--until", iso(at).replace("T", " ").replace("Z", ""),
+    ], timeout=30.0)
+    if text is None:
+        out["why"] = "journalctl did not answer"
+        return out
+    starts = [line for line in text.splitlines() if f"Started {unit.split('.')[0]}" in line]
+    if not starts:
+        out["why"] = (f"no `Started {unit}` line at or before {iso(at)} in the journal; "
+                      "the unit may not have existed, or the journal may not reach -- "
+                      "those are not distinguishable from here")
+        return out
+    stamp = parse_ts(starts[-1].split()[0].replace("+00:00", "Z"))
+    out["started_ts"] = iso(stamp) if stamp is not None else None
+    out["journal_line"] = starts[-1].split(" gx10")[0]
+    return out
+
+
+def commit_at(at_ts: str | None) -> dict:
+    """The commit this clone's HEAD pointed at, at `at_ts`. The reflog, not
+    `git log --before`: the reflog says where HEAD WAS, which is the tree the
+    unit was launched from."""
+    out: dict = {"commit": None, "source": None}
+    if not at_ts:
+        out["why"] = "no start instant to resolve a commit at"
+        return out
+    stamp = parse_ts(at_ts)
+    if stamp is None:
+        out["why"] = f"unparseable start instant {at_ts!r}"
+        return out
+    spec = datetime.fromtimestamp(stamp, UTC).strftime("HEAD@{%Y-%m-%d %H:%M:%S +0000}")
+    text = run_text(["git", "-C", str(REPO), "rev-parse", spec])
+    if not text or not text.strip():
+        out["why"] = f"the reflog does not resolve {spec}"
+        return out
+    out["commit"] = text.strip()
+    out["source"] = f"git -C {REPO} rev-parse '{spec}'"
+    # A restart publishes the TREE, not the commit. Nothing on this box records
+    # whether the tree was clean at that instant, so this is never claimed.
+    out["tree_verified"] = False
+    return out
+
+
+def unit_provenance(unit: str, *, at: float | None = None) -> dict:
+    """The process that served a run, and the commit it was started on.
+
+    `at=None` asks about the process running NOW (a live run). `at` asks the
+    journal which process was running then (a run being judged after the fact).
+    """
+    proc = unit_process(unit) if at is None else unit_started_before(unit, at)
+    block = dict(proc)
+    block.update(commit_at(proc.get("started_ts")))
+    return block
+
+
+def tier_a_engine(url: str) -> dict:
+    """Tier A's model and revision, from Tier A. It is on this box, on
+    loopback, and it answers for itself -- `deploy/models.lock` does not."""
+    out: dict = {"url": url or None, "model": None, "revision": None, "source": None}
+    if not url:
+        out["why"] = "BRAIN_TIER_A_URL is unset"
+        return out
+    body = get_json(url.rstrip("/") + "/v1/models", timeout=5.0)
+    entries = (body or {}).get("data") if isinstance(body, dict) else None
+    if not entries:
+        out["why"] = f"{url}/v1/models did not answer with a model list"
+        return out
+    first = entries[0] if isinstance(entries[0], dict) else {}
+    out["model"] = first.get("id")
+    root = first.get("root") or ""
+    out["root"] = root or None
+    # HF cache layout: .../snapshots/<revision>[-suffix]/...  The revision is
+    # the snapshot directory's name, carried whole (the `-fp8hybrid` suffix is
+    # part of what is serving and is not trimmed off).
+    parts = [p for p in str(root).split("/") if p]
+    if "snapshots" in parts:
+        index = parts.index("snapshots")
+        if index + 1 < len(parts):
+            out["revision"] = parts[index + 1]
+    out["source"] = f"GET {url.rstrip('/')}/v1/models"
+    return out
+
+
+def tts_engine(arm: dict) -> dict:
+    """What can honestly be said about the TTS engine from `gx10-1`.
+
+    Not much, and the field says so rather than borrowing the manifest's pin:
+    the engine is on `gx10-2`, this script never touches `gx10-2`, `/health`
+    carries no engine block, and the adapter's `model` is the placeholder
+    `"tts-1"` (`brain/src/brain/gateway_voice/tts.py:1248`).
+    """
+    url = arm.get("BRAIN_VOICE_TTS_URL") or ""
+    return {
+        "url": url or None,
+        "host": arm.get("tts_host") or None,
+        "request_model": "tts-1",
+        "request_model_source": "brain/src/brain/gateway_voice/tts.py:1248 (the adapter's default)",
+        "model": None,
+        "revision": None,
+        "why": ("the TTS engine runs on gx10-2 and this script never touches gx10-2; "
+                "/health carries no engine block and the adapter's model string is an "
+                "OpenAI-compatible placeholder, so the engine's model and revision are "
+                "not observable from gx10-1"),
+    }
+
+
+def gist_state(pid: int | None, *, authoritative_for: str = "") -> dict:
+    """`PERCEPTION_GIST`, from the running perception process's own environment.
+
+    Not the env file: the file can have been edited since the process started,
+    and it is the process that ran the tick. ON WHEN UNSET -- the raw value is
+    recorded beside the derived state so the derivation stays auditable.
+    """
+    out: dict = {"state": UNKNOWN, "raw": None, "env": GIST_ENV,
+                 "default_on": GIST_DEFAULT_ON, "source": GIST_SOURCE}
+    if not pid:
+        out["why"] = "no running perception process to read an environment from"
+        return out
+    try:
+        raw_env = pathlib.Path(f"/proc/{pid}/environ").read_bytes()
+    except OSError as exc:
+        out["why"] = f"/proc/{pid}/environ: {exc}"
+        return out
+    found: str | None = None
+    for item in raw_env.split(b"\0"):
+        name, _, value = item.decode("utf-8", "replace").partition("=")
+        if name == GIST_ENV:
+            found = value
+    out["raw"] = found
+    out["pid"] = pid
+    if found is None or not found.strip():
+        out["state"] = "on" if GIST_DEFAULT_ON else "off"
+        out["why"] = f"{GIST_ENV} is unset in the process environment, and unset is the default"
+    else:
+        out["state"] = "on" if found.strip().lower() in GIST_TRUE else "off"
+        out["why"] = f"{GIST_ENV}={found.strip()!r} in the process environment"
+    if authoritative_for:
+        out["authoritative_for"] = authoritative_for
+    return out
+
+
+def infer_measurement_version(record: dict) -> tuple[int, str]:
+    """The version of the instrument that TOOK an already-written run.
+
+    Never the current one by default: a run written by version 1 has no
+    provenance block and no contamination block, and saying otherwise would be
+    this file claiming credit for a measurement it did not take.
+    """
+    block = record.get(PROVENANCE_KEY)
+    if isinstance(block, dict):
+        recorded = (block.get("instrument") or {}).get("measurement_version")
+        if isinstance(recorded, int):
+            return recorded, "recorded by the run itself"
+    contam = record.get(CONTAMINATION_KEY)
+    if isinstance(contam, dict) and contam.get("judged") == "at run":
+        return 2, "no provenance block, but the run judged its own contamination"
+    return 1, "no provenance block and no contamination judged at run time"
+
+
+def provenance(
+    *,
+    arm: dict,
+    judged: str = "at run",
+    at: float | None = None,
+    record: dict | None = None,
+) -> dict:
+    """The block that lands in `run.json` under `PROVENANCE_KEY`.
+
+    `at is None` is a live run: every field is observed now. `at` is a run
+    being judged after the fact, and then only the fields that are RECOVERABLE
+    after the fact are filled -- the unit starts from journald and the commits
+    from the reflog. The engine is not one of them: today's Tier A is not
+    evidence about a run taken six days ago, so it stays `?` rather than being
+    filled with a number that looks like a measurement.
+    """
+    version, version_why = (
+        (MEASUREMENT_VERSION, "this run was taken by this version")
+        if record is None
+        else infer_measurement_version(record)
+    )
+    block: dict = {
+        "judged": judged,
+        "judged_ts": iso(),
+        "instrument": {
+            "schema": SCHEMA,
+            "measurement_version": version,
+            "what_it_means": MEASUREMENT_VERSIONS.get(version, "unknown version"),
+            "why": version_why,
+        },
+        "brain": unit_provenance(BRAIN_UNIT, at=at),
+        "perception": unit_provenance(PERCEPTION_UNIT, at=at),
+    }
+    if at is None:
+        block["engine"] = {
+            "tier_a": tier_a_engine(arm.get("BRAIN_TIER_A_URL") or ""),
+            "tts": tts_engine(arm),
+        }
+        block["gist"] = gist_state(block["perception"].get("pid"))
+    else:
+        block["engine"] = {
+            "tier_a": {"model": None, "revision": None,
+                       "why": "not observable after the fact: the engine answers for "
+                              "what it is serving NOW, which is not evidence about a "
+                              "run taken earlier"},
+            "tts": tts_engine(arm),
+        }
+        # The one exception, and only when it is genuinely authoritative: if
+        # the perception process running NOW was already running when the run
+        # was taken, its environment IS the environment that run saw.
+        live = unit_process(PERCEPTION_UNIT)
+        started = parse_ts(live.get("started_ts"))
+        if live.get("pid") and started is not None and started <= at:
+            block["gist"] = gist_state(
+                live["pid"],
+                authoritative_for=(
+                    f"the perception process that was running at {iso(at)} is still "
+                    f"running (pid {live['pid']}, started {live['started_ts']}), so its "
+                    "environment is the one this run saw"
+                ),
+            )
+        else:
+            block["gist"] = {
+                "state": UNKNOWN, "env": GIST_ENV, "source": GIST_SOURCE,
+                "why": "the perception process that served this run is gone; its "
+                       "environment is not recoverable",
+            }
+    block["key"] = list(provenance_key(block))
+    block["label"] = provenance_label(block)
+    return block
+
+
+def provenance_key(block: dict | None) -> tuple[str, ...]:
+    """The tuple two runs must match on to share a row.
+
+    Every element is a string, and `UNKNOWN` is one of the strings: it never
+    equals a commit, a model or `on`, so an unknown field can never group with
+    a known one. Two runs both unknown in the same field group together as
+    EQUALLY UNKNOWN, which `cells.py` marks as unresolved rather than passing
+    off as a matched state.
+    """
+    # A record with NO provenance block and a record with an EMPTY one are the
+    # same amount of unknown, so they go through the same code and come out
+    # with the same key.
+    block = block if isinstance(block, dict) else {}
+    instrument = block.get("instrument") or {}
+    version = instrument.get("measurement_version")
+    brain = (block.get("brain") or {}).get("commit")
+    perception = (block.get("perception") or {}).get("commit")
+    engine = block.get("engine") or {}
+    tier_a = engine.get("tier_a") or {}
+    tts = engine.get("tts") or {}
+    tier_a_part = (
+        f"{tier_a['model']}@{str(tier_a.get('revision') or UNKNOWN)[:12]}"
+        if tier_a.get("model") else UNKNOWN
+    )
+    tts_part = tts.get("url") or UNKNOWN
+    engine_part = (
+        UNKNOWN
+        if tier_a_part == UNKNOWN and tts_part == UNKNOWN
+        else f"tierA {tier_a_part} / tts {tts_part}"
+    )
+    gist = (block.get("gist") or {}).get("state") or UNKNOWN
+    return (
+        f"v{version}" if isinstance(version, int) else UNKNOWN,
+        brain[:7] if brain else UNKNOWN,
+        perception[:7] if perception else UNKNOWN,
+        engine_part,
+        gist,
+    )
+
+
+def provenance_label(block: dict | None) -> str:
+    """The key as one line, for a table cell and for a person."""
+    key = provenance_key(block)
+    return " · ".join(f"{name} {value}" for name, value in zip(PROVENANCE_FIELDS, key, strict=True))
+
+
+def provenance_resolved(block: dict | None) -> bool:
+    """True when no field of the key is `?`."""
+    return all(UNKNOWN not in part for part in provenance_key(block))
+
+
 #: `/health` carries the whole brain; only these say which arm answered and
 #: whether it was up. The rest is left out so a run.json stays readable.
 HEALTH_KEYS = ("status", "version", "engines", "voice", "tts", "stt", "tier_a", "tier_b", "mind")
@@ -1081,7 +1547,11 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             "clauses": clauses,
         },
         "health": trim_health(get_json(args.health_url)),
+        # The state this run was taken in, observed now. `cells.py` will not
+        # put two of these in one row.
+        PROVENANCE_KEY: provenance(arm=arm),
     }
+    print(f"  provenance:{record[PROVENANCE_KEY]['label']}")
     if not record["arm_matches_cell"]:
         print(
             f"  ! WARNING: --cell {args.cell} but BRAIN_VOICE_TTS_URL points at "
@@ -1466,6 +1936,12 @@ def judge_tree(args) -> int:
             record, store, lookback_s=args.contamination_lookback, judged="backfill"
         )
         record[CONTAMINATION_KEY] = block
+        if not args.no_provenance:
+            window = record.get("window") or {}
+            at = parse_ts(window.get("since")) or parse_ts(record.get("started_ts"))
+            record[PROVENANCE_KEY] = provenance(
+                arm=record.get("arm") or {}, judged="backfill", at=at, record=record
+            )
         record["summary"] = summarise(record)
         flag = block.get(CONTAMINATED_FLAG)
         word = "CONTAMINATED" if flag else ("clean" if flag is False else "not judged")
@@ -1481,6 +1957,10 @@ def judge_tree(args) -> int:
               f"{fmt((record.get('summary') or {}).get('produce_audio_s_per_wall_s'))}"
               f"  -- {block.get('why')}")
         print(f"                query: {block.get('query')}")
+        prov = record.get(PROVENANCE_KEY)
+        if prov:
+            print(f"                key:   {prov['label']}"
+                  f"{'' if provenance_resolved(prov) else '   [UNRESOLVED]'}")
     print()
     print(f"# {counts['contaminated']} contaminated, {counts['clean']} clean, "
           f"{counts['not judged']} not judged, of {len(paths)}")
@@ -1548,6 +2028,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--in-place", action="store_true",
                         help="--judge: rewrite the run.json files where they are. A run "
                              "directory is a record; this edits one, so it is opt-in.")
+    parser.add_argument("--no-provenance", action="store_true",
+                        help="--judge: leave the provenance key alone")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--self-check", action="store_true",
                         help="check the summariser and the CSV join against known numbers")
