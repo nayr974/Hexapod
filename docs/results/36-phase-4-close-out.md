@@ -1262,3 +1262,78 @@ not exist.
 23:20:53 bracketed both brain-down windows without falling inside one, and no
 slot has fallen inside a store outage since. The unreadable-store direction of
 B.1 remains **untested live**.
+
+---
+
+## The phase's last gate, met at 2026-09-13T23:44:43.027Z
+
+Task 32 Part D.2 — *the greeting by name on his return* — asked for since
+2026-09-12, unreachable until tonight for four separate reasons, and met
+unprompted while Part J was starting. He had been out of frame since
+22:58:13.807Z. Nobody staged it.
+
+    23:44:33.202Z  person.enter              id:Ryan, pid 450ed9
+    23:44:33.837Z  person.identity_resolved  id:Ryan, pid 450ed9
+    23:44:33.841Z  wake  kind arrival:Ryan   away_s 2822.134   delivered 0
+    23:44:40.922Z  wake_delivered  person.enter              spoke 0
+                                   "person.enter does not wake"
+    23:44:40.923Z  wake_delivered  person.identity_resolved  spoke 0
+                                   "person.identity_resolved does not wake"
+    23:44:40.925Z  wake_delivered  arrival:Ryan  SPOKE 1  run r2221696e50df
+                                   "submitted"
+    23:44:40.924Z  turn  user       [camera-presence] Ryan just arrived. It has
+                                    been about 47 minutes since you last saw them.
+    23:44:43.027Z  turn  assistant  Hey, Ryan. [EMOTION:happy] [LOOK:ryan]
+    23:44:45.575Z  person.enter    id:Ryan
+    23:44:50.918Z  wake_delivered  person.enter  spoke 0  "person.enter does not wake"
+
+**`away_s` 2822.134 is the first measured absence any arrival wake in this
+store's life has carried.** Every previous one was `null` — the
+first-face-after-a-restart case, which is what made a null `away_s` the tell.
+Judged by **c2b6f79**, the `tick_started` at 23:15:51.288Z. Run
+`r2221696e50df`, gate `gates:not-voice`, **ttft 1382 ms, total 2103 ms**, and
+**seven seconds from the wake row to the spoken line** — the consumer's ten-second
+tick doing its work.
+
+**He heard "hey"; the row says "Hey, Ryan."** The name was in what the model was
+given and in what it said.
+
+**Four of the night's parts are visible in those ten rows at once.**
+
+* **G.1** seeded `identity_last_seen` from `entities.last_seen`, so the row was
+  **born `id:Ryan`** rather than born anonymous and migrating — and the absence
+  was a number rather than an unbounded default.
+* **F.2**'s subject change refused `person.enter` and `person.identity_resolved`
+  **by name**, and spoke only for the wake row.
+* **F.1**'s cursor — parked at ledger id 34130 for twenty-five and a half hours
+  this morning — walked to it.
+* And when a second `person.enter` arrived twelve seconds later it was
+  **refused, not spoken**. Under the old `WAKES` set that would have been a
+  second greeting, seconds after the first.
+
+### What the minute after says
+
+No dwell wake of any kind, no name question, no second greeting. He was present
+154 s on pid **450ed9** — the canonical bank, no drift — with the roster reading
+`known`.
+
+**`wakes_withheld_labelled` 0 and `wakes_withheld_lingering` 0, and that is
+correct rather than disappointing**: he was labelled and recognised throughout,
+so neither gate had anything to withhold. **Part G.2's and Part H.3's live
+seen-to-work remain owed**, and they need an unlabelled re-mint to reach twenty
+seconds.
+
+**But one counter moved, and it is H.2's live seen-to-work**: `identity_pid_kept`
+**6** in two minutes. Six embedded observations where the face matched nothing
+and the track's carried identity supplied the pid **instead of minting a new
+one** — the hand-over-the-face case, caught six times in two minutes. Each of
+those, on last night's code, was a fresh pid and a step toward another phantom
+bank.
+
+### What is not claimed
+
+The warmth of "Hey, Ryan." and the `[LOOK:ryan]` that Part H leaves deliberately
+unanswered until Phase 5 are **Ryan's to judge**, and behaviour is deferred by
+his word. What this section claims is narrower and is what the gate asked: the
+machinery greeted a named person by name, on a measured absence, on the first
+occasion it was able to, with nobody staging it.
