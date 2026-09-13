@@ -38,11 +38,15 @@ the displacement; the vectors live under bench/35 with their sha256).
 Thirty new tests seen to fail first (21 failed, 3 errored against
 HEAD; six that pass either way named as guards). Parts A and B's
 replay reports are stale under the new floor and the test reading
-them skips with the re-run command. Sequence set for the landing: D,
-tree clean, unit stopped, both replays re-run on the code to be
-published as the pre-publish gate, the repair run against the live
-table, unit started, one step line per boundary; the window announced
-before it opens.
+them skips with the re-run command. Sequence set for the landing
+(gx10-1's third option, 11:15Z, taken over mine because it gates the
+shape being published): D landed, tree clean, unit stopped, the archive
+re-taken immediately before the write, the repair run, both replays
+re-run against the repaired table (load_gallery reads the live store
+even with the sink off), unit started, one minute of rows read; the
+way back is the fresh archive copied over the store before the unit
+starts; one step line per boundary; the window announced before it
+opens.
 
 ## 2026-09-13 10:35Z: task 35 Part B landed (e830554); one point open before the restart
 
