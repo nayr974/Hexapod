@@ -658,27 +658,70 @@ Zero anonymous mints in the first four minutes, so `ls
 ~/bench-archive/perception/mints/ | wc -l` → **0**: the first crop is still
 owed, and Ryan being in the room is not a clean test of the floors.
 
-### W.6 Finding 4: both golden sequences now produce no person at all
+### W.6 The replays I ran asserted nothing, and it was my fault, not the code's
 
-At `beb80fd` this morning, `34-c3-enter-dwell-leave` produced a pid, a 20.375 s
-dwell wake (`unknown:4f0a43:dwell`) and R3's failure at tick 157. At `81cf96d`
-the **same 682 frames, re-hashed and matching**, produce
+**Reported first as a regression and withdrawn.** The 20:51Z replays produced
+`entity_writes 0`, `wakes 0`, `n_present` 0 at every state write and `identify`
+p50 0.0 ms, and I read that as Parts B/C having broken presence. It was neither
+Part B nor Part C. **I ran them under the bare workspace `.venv`**, which
+carries no `cv2`, no `nvimgcodec` and no `tensorrt` on purpose
+(`perception/pyproject.toml:27-66`: installing them here would put
+`onnxruntime-gpu` over the CPU `onnxruntime` the live brain loads from the same
+directory). `detect_faces.preprocess` therefore raised `ModuleNotFoundError: No
+module named 'cv2'` on **every fresh frame**, `FaceStage.detect_stage` swallowed
+it per tick by design, and the run produced a complete, green-looking report.
 
-    room.counters   ticks 999, entity_writes 0, wakes 0, events 2
-    n_present       0 at every state write
-    verdicts        "no person entity appeared in this sequence" (R1, R5)
-                    "longest continuous presence 0.0 s" (R4)
-    identify        p50 0.0 ms, max 0.013 ms over n=479 — the embedder ran on nothing
+    grep -c "No module named 'cv2'" bench/35/gx10-1/35b-replay-*.log
+    -> 1111 (one-person) and 2047 (enter-dwell-leave)
 
-The same is true of `34-c3-one-person`. **R3 therefore passes vacuously on both
-sequences** — `pass 1  fail 0  not-exercised 4  cannot-assert 6` — and the
-replays are not offered as a gate in that state. The live pipeline on the same
-commit identifies normally (`identify` p50 6.476 ms), so this is the replay path
-or its pacing, not the models. **Part E is blocked until the replays mint a
-person again**; a bisect across `beb80fd → e830554 → afd4700` is running with
-instructions to demonstrate the flip rather than assert it. This is the third
-member of the family the last two nights have named: a check that passes
-because it is measuring nothing.
+The evidence was inside the artefacts the whole time. The tick — live or
+replayed — only ever runs under the overlay the unit carries
+(`deploy/perception.service:187`), which the live process is running now:
+`uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with
+opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with
+cuda-python==13.4.1 perception-tick`. The four-way check settles it: **`beb80fd`,
+the "good" commit, produces exactly the same zero under the bare venv today**,
+and both commits produce a person under the overlay. The variable was never the
+code.
+
+**Re-run under the overlay at 21:05Z, and this is the record:**
+
+| | ticks | entity_writes | dwell wake | verdicts |
+|---|---|---|---|---|
+| `34-c3-one-person` | 559 | 44 | `unknown:aa812c:dwell` at 20.001 s | **pass 4, fail 0**, n/e 1, cannot-assert 6 |
+| `34-c3-enter-dwell-leave` | 999 | 41 | `unknown:976cc3:dwell` at 20.375 s | **pass 5, fail 0**, n/e 0, cannot-assert 6 |
+
+R1, R2, R3, R4 and R5 all pass on the second sequence. **R3's failure at tick
+157 — published `n_present` 1 against a roster of 2 — is fixed**, which is what
+Part B.3 said and what the bare-venv run could not have shown either way. R2 and
+R4 pass on real data for the first time since Part B corrected the dead key they
+were reading. **Part E is not blocked.**
+
+### W.7 The guard, because the failure was silent and green
+
+A replay whose detector threw on 100 % of frames exited **0** with **zero
+`fail` verdicts**: R1/R4/R5 read "not-exercised" and **R3 passed vacuously on an
+all-zero roster** ("all 559 ticks … equal the roster's"). `FaceStage.counters()`
+reported only successes, so a totally-failed run and an empty room were the same
+five numbers. That is CLAUDE.md's own fault — a check never seen to fail — and
+it cost this task most of an evening.
+
+`FaceStage` now counts `detect_errors` and keeps the last error's words, and
+`_replay` refuses: if any frame was fresh and the detector ran on none of them,
+the run logs the cause **and the exact overlay command** and returns **2**,
+writing no report. Seen to fail, at 21:06:35Z:
+
+    exit=2
+    ERROR perception.tick: perception replay: the detector ran on 0 of 370 fresh
+    frames (last error: ModuleNotFoundError: No module named 'cv2'). A replay
+    whose detector never ran asserts nothing. Run it under the overlay the unit
+    runs with (deploy/perception.service:187): uv run --with ...
+    report written? no
+
+and passing, under the overlay, in the table above. The four `35b-*` artefacts
+in `bench/35/gx10-1/` are the re-run ones; the versions that recorded the
+detector-less run are superseded and were never cited for anything but this
+paragraph.
 
 ---
 

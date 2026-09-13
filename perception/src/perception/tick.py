@@ -1214,6 +1214,35 @@ def _replay(args: Any, config: Config, sink: LedgerSink, where: str) -> int:
         close_stages()
     elapsed = time.perf_counter() - wall0
 
+    # A REPLAY WHOSE DETECTOR NEVER RAN ASSERTS NOTHING. The workspace venv
+    # deliberately carries no cv2, no nvimgcodec and no tensorrt
+    # (`perception/pyproject.toml:27-66`: installing them here would put
+    # `onnxruntime-gpu` over the CPU `onnxruntime` the LIVE brain's VAD loads
+    # from the same directory), so the tick -- live OR replayed -- only ever
+    # runs under the unit's `uv run --with` overlay. Without it
+    # `detect_faces.preprocess` raises `ModuleNotFoundError: No module named
+    # 'cv2'` on EVERY frame; `FaceStage.detect_stage` swallows it per-tick by
+    # design ("a bad frame costs its own tick") and the run still produces a
+    # full report in which no person ever appears -- R1/R4/R5 read
+    # "not-exercised", R3 PASSES vacuously on an all-zero roster, nothing
+    # reads `fail`, and the exit code is 0. That is precisely CLAUDE.md's
+    # fault: a check that has never been seen to fail. So the run fails here.
+    faces = getattr(room.persons, "faces", None)
+    detected = (faces.counters().get("frames_detected", 0) if faces is not None else 0)
+    fresh = sum(1 for r in observer.rows if r.get("fresh"))
+    if fresh and not detected:
+        why = getattr(faces, "last_error", None)
+        log.error("perception replay: the detector ran on 0 of %s fresh frames "
+                  "(last error: %s). A replay whose detector never ran asserts "
+                  "nothing. Run it under the overlay the unit runs with "
+                  "(deploy/perception.service:187): uv run --with "
+                  "nvidia-nvimgcodec-cu13==0.9.0.20 --with "
+                  "opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 "
+                  "--with cuda-python==13.4.1 perception-tick --replay %s "
+                  "--assert-rules",
+                  fresh, why or "none recorded", seq.dir)
+        return 2
+
     expect = seq.expectation()
     if args.expect:
         expect = json.loads(pathlib.Path(args.expect).expanduser().read_text("utf-8"))

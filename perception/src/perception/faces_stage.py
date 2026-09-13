@@ -255,6 +255,13 @@ class FaceStage:
         self.last = FrameFaces(fresh=False, camera="ok", age_s=float("inf"))
         self.frames_detected = 0
         self.faces_seen = 0
+        # Task 35: a detector that threw on every frame left NO mark -- the
+        # per-tick swallow below is deliberate, but `counters()` reported only
+        # successes, so a 100 %-failed run and a run that saw an empty room
+        # were the same five numbers. Count the failures and keep the last
+        # one's words.
+        self.detect_errors = 0
+        self.last_error: str | None = None
         self.faces_embedded = 0
         self.stale_ticks = 0
         self._tile_warned = False
@@ -285,6 +292,8 @@ class FaceStage:
         except Exception as exc:  # noqa: BLE001 -- a bad frame costs its own tick
             result.error = f"{type(exc).__name__}: {exc}"
             log.exception("perception.faces: detect failed")
+            self.detect_errors += 1
+            self.last_error = result.error
         result.detect_ms = (time.perf_counter() - t0) * 1000.0
         self.last = result
 
@@ -418,6 +427,7 @@ class FaceStage:
     def counters(self) -> dict[str, int]:
         return {
             "frames_detected": self.frames_detected,
+            "detect_errors": self.detect_errors,
             "faces_seen": self.faces_seen,
             "faces_embedded": self.faces_embedded,
             "stale_ticks": self.stale_ticks,
