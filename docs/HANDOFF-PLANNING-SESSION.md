@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 00:40Z: the brain restarted on fccd96e; the Pi is on the brain's feed; tracking passes, look-at does not fire
+
+Brain PID 3243537 at 23:00:51Z on fccd96e, all three routes 200 on the
+running process by PID; the diarization acceptance record wrote its
+first row (asked and accepted, epoch minted). B.1 done at 00:34Z by the
+seven steps: the Pi's `.env` backed up on the Pi, the URL to the brain's
+faces feed, the 43-character console token on stdin, the app restarted
+through the daemon's route with `current-app-status: running` as the
+only evidence, two established connections from the Pi, and the feed
+carrying `status known, label Ryan` on his face, a field that had always
+been null. Ryan's judgement of B.2, in the two-part form: "the
+headtracking is working well" (not the wrong way, not worse; the
+fallback is not taken), "but it doesn't able to or know how to turn
+its head to look at an object": the reverse channel did not produce a
+look; gx10-1 is reading which link broke (no `[LOOK:]` directive from
+the model, no pull by the Pi, the route's answer, or the Pi's attention
+loop not acting on it). `object_bearing` for "shelf" answers 20
+matches, ambiguous, 26.7 degrees.
+
 ## 23:56Z: the insistence rule closed on both paths (fccd96e); the restart go
 
 Closing the extraction-path gap found a second hole: insistence was
