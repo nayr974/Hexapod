@@ -101,7 +101,7 @@ produces (task 35 C.4, placed for this slice).
 
 Results 33 A.3.6, run 8: a live `reachy` turn arrived mid-run (three
 runs, `speaker_bound` at 21:40:24.827Z among them) and the measurement
-read as the effect under study. Corrected 2026-09-13 23:30Z from
+read as the effect under study. Corrected 2026-09-13 22:11Z from
 building it: there was no gate in the instrument at all; the 60 s
 quiet gate lived in a wrapper around `speak_trace.py` and did not run
 for the nine runs. Landed (d11a451): a run is contaminated when the
@@ -127,7 +127,7 @@ rewritten, the verdict lives in the summary. By rule: 1 contaminated,
    one each process was started on (the reflog at
    ExecMainStartTimestamp), never HEAD at trace time; `tree_verified`
    is false always and stated; `?` is a value that never merges.
-3. Added 2026-09-14 00:20Z: `speak_trace.py`'s `HEALTH_KEYS` has listed
+3. Added 2026-09-13 22:31Z: `speak_trace.py`'s `HEALTH_KEYS` has listed
    `engines`, `tts`, `stt`, `tier_a` and `tier_b` since task 19 and
    none has ever existed on `/health`; `trim_health` degrades quietly.
    Decided 00:30Z: `/health` gains the engine block from Part K and
@@ -171,7 +171,7 @@ distribution supports.
    the DESIGN-SUMMARY.md entry from results 36; they are not this
    task's.
 
-## Part H: the linger applied to minting and waking (added 2026-09-13 23:05Z)
+## Part H: the linger applied to minting and waking (added 2026-09-13 22:00Z)
 
 Task 35 Part D's crops answered the face_id drift on their first
 night: three of the first four mints were Ryan with his hand over the
@@ -215,7 +215,7 @@ becoming unknown.
    word (behaviour gaps wait; one wrong question), and he is told the
    exact trigger.
 
-## Part I: every stage counter readable live (added 2026-09-13 23:55Z)
+## Part I: every stage counter readable live (added 2026-09-13 22:19Z)
 
 Three times in two days a counter that would have shown a defect was
 invisible from the running unit: task 35 G's `wakes_withheld_labelled`
@@ -230,7 +230,7 @@ shows them. Test: the row carries every stage's counters and a stage
 that withholds a wake is visible on the next row. Lands with B, C, D
 and H's perception restart.
 
-## Part J: a reader's key is a writer's key, enforced (added 2026-09-14 00:20Z)
+## Part J: a reader's key is a writer's key, enforced (added 2026-09-13 22:31Z)
 
 Five times in one week a reader named a key the writer does not write
 and passed silently for days: `pcm_sec` against `pcm_seconds` (task
@@ -243,7 +243,7 @@ rows) has its keys declared once in a keys module that the writer and
 every reader import; a lint in `make test` forbids string literals for
 those keys in reader code; a round-trip test has the writers produce a
 fixture of every row kind and asserts that every key any reader names
-is present in the row that kind produces. Scope (2026-09-14 00:30Z):
+is present in the row that kind produces. Scope (2026-09-13 22:33Z):
 J owns exactly "every key a reader names is one a writer writes", and
 three of the five cases are its regression tests (`pcm_seconds`,
 `present_s`, `HEALTH_KEYS`), each seen to fail against the pre-fix
@@ -255,7 +255,7 @@ slice, after the perception restart and Part A's two stops, on a quiet
 tree with nothing else in flight, with its own announced restart if the
 moved literals need one.
 
-## Part K: the engine is the record, not the manifest (added 2026-09-14 00:20Z)
+## Part K: the engine is the record, not the manifest (added 2026-09-13 22:31Z)
 
 E.2 found `deploy/models.lock` pins `unsloth--Qwen3.8-27B-NVFP4@57926bac`
 while `GET /v1/models` answers `qwen3.8-flash-next` rooted at

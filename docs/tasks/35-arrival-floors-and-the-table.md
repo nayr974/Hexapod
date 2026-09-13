@@ -233,7 +233,7 @@ re-mint. Perception-side, small, landed with F as one landing:
 3. One perception restart, announced, on a clean tree, before F's
    brain restart; the live check is Ryan's first return after both.
 
-## Part H: the reverse channel answers for a person (added 2026-09-13 21:20Z)
+## Part H: the reverse channel answers for a person (added 2026-09-13 21:05Z)
 
 Results 35 (the object_bearing read): the route works for objects
 (shelf, bottle, armchair answer with bearings), and every ask this

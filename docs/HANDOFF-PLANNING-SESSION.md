@@ -6,7 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## 2026-09-14 00:40Z: task 36 Part C landed (b59b904); the dry run saved a repair for the second time
+## 2026-09-13 22:40Z: a correction to this file's own clock
+
+The fifteen headings below from "21:05Z: Ryan relaxes the restart
+gate" through "task 36 Part C landed" were written with typed times
+that ran up to two hours ahead of the real clock (the last read
+"2026-09-14 00:40Z" at 22:35Z). Each heading now carries the author
+time of the commit that introduced it; times quoted inside those
+entries' bodies for my own decisions ("decided at", "added at") may
+still run ahead by the same drift and should be read against the
+heading; workers' times quoted from their messages are theirs and
+stand. The cause was the fault the workers were told not to commit:
+deriving a time by adding minutes to the last one instead of reading
+the clock. From here every heading's time is pasted from `date -u`
+run in the same turn.
+
+## 2026-09-13 22:35Z: task 36 Part C landed (b59b904); the dry run saved a repair for the second time
 
 The object consolidation seeded by the route's own (confidence,
 last_seen) order proposed 48 merges that retired a row into an older
@@ -41,7 +56,7 @@ rule stands. The live consolidation runs immediately before the
 perception restart, archive first. C, D, I in; B, H, K out; thirteen
 commits held.
 
-## 2026-09-14 00:30Z: K launched; J last and scoped; /health gains the engine block
+## 2026-09-13 22:33Z: K launched; J last and scoped; /health gains the engine block
 
 K is out with three cautions added by gx10-1: the brain_started row
 says what it cannot claim (a runtime HEAD is not the process's commit;
@@ -57,7 +72,7 @@ overlay rule and Part I. E.3: /health gains the engine block from K,
 speak_trace keeps asking, the quiet trim becomes loud; its tick_started
 half waits for B's tick.py. Running: B, C, H, K. Twelve commits held.
 
-## 2026-09-14 00:20Z: E.2 landed (67dda0d); three findings become Parts J and K and E.3
+## 2026-09-13 22:31Z: E.2 landed (67dda0d); three findings become Parts J and K and E.3
 
 E.2: the fifteen remote-idle runs are two states (six on the TTS at
 10.0.0.46, eight on 192.168.200.2 over the ConnectX-7 path; first
@@ -86,7 +101,7 @@ every PERCEPTION_ switch with value and source); E.3, HEALTH_KEYS
 matched to /health. The brain restart now carries A, B, J and K.
 Twelve commits held; C and H out; B running.
 
-## 2026-09-14 00:10Z: task 36 Part I built (7df0a6c); Part B started; ten commits held
+## 2026-09-13 22:22Z: task 36 Part I built (7df0a6c); Part B started; ten commits held
 
 tick_summary carries stage_counters beside stages: a bounded walk of
 each stage's describe() collecting every dict called counters, keyed
@@ -106,7 +121,7 @@ D, H, I goes on one perception restart; then A's two brain stops with
 perception connected, make units-install first, TimeoutStopUSec read
 from systemctl show.
 
-## 2026-09-13 23:55Z: task 36 Part D built (36a138c, 0b42dde, c764869, local); H launched; Part I
+## 2026-09-13 22:19Z: task 36 Part D built (36a138c, 0b42dde, c764869, local); H launched; Part I
 
 D's two holes were not where the brief put them: merge_into already
 moved wake_fired and dwell in memory (why G.4 healed on the 21:13
@@ -132,7 +147,7 @@ describe counters ride a stage_counters sibling of stages on the row,
 the console shows them; lands with the same perception restart. Eight
 commits held on gx10-1; C and E.2 out; H started when people.py freed.
 
-## 2026-09-13 23:45Z: task 36 Part A built (4831589, 3fd3c53, local): perception's socket held the brain open
+## 2026-09-13 22:16Z: task 36 Part A built (4831589, 3fd3c53, local): perception's socket held the brain open
 
 The brain could not stop because perception was working: StoreServer.
 stop() awaits wait_closed(), asyncio's Server.close() wakes waiters
@@ -168,7 +183,7 @@ stop, settings read from systemctl show. The cross-unit behaviour (a
 client's write retries once, a read raises and the client reopens)
 becomes a store.md contract line.
 
-## 2026-09-13 23:30Z: task 36 Part E landed (d11a451, push held); the instrument had no gate at all
+## 2026-09-13 22:11Z: task 36 Part E landed (d11a451, push held); the instrument had no gate at all
 
 The 60 s quiet gate lived in a wrapper around speak_trace.py, not in
 the instrument, so it ran for none of the nine runs; results 33 A.3.6
@@ -191,7 +206,7 @@ rule for two intermediate batches and said so; the recorded run
 honoured it; recorded, not chased. A, C, D still out; H waits on their
 files.
 
-## 2026-09-13 23:05Z: the crops explain the drift; the linger is the fix; the transport stays live
+## 2026-09-13 22:00Z: the crops explain the drift; the linger is the fix; the transport stays live
 
 Task 35 Part D's first four mint crops: three are Ryan with his hand
 over the side of his face, in profile, headphones on. The face_id drift
@@ -219,7 +234,7 @@ entity's current pid, which says nothing about whose face a bank
 holds; only the vectors do; no harm (nothing absorbed), the words go
 in results 36. Task 36 A, C, D and E are with agents.
 
-## 2026-09-13 22:50Z: task 35 done; the gist pushes speech below real time; task 36 is the close-out slice
+## 2026-09-13 21:50Z: task 35 done; the gist pushes speech below real time; task 36 is the close-out slice
 
 Task 33 A.3 is six of six (777b762): nine runs on bench19-speak
 21:39Z to 21:44Z; the first chunk is untouched (p50 586.4 ms against
@@ -249,7 +264,7 @@ planning's to write from results 36. The Phase 5 draft is renumbered
 task 37 (docs/tasks/drafts/37-thin-body-app-slice-1.md), still not
 issued.
 
-## 2026-09-13 22:30Z: the brain restarted (9cdb3c9); the wake transport is live; the brain has no shutdown path
+## 2026-09-13 21:39Z: the brain restarted (9cdb3c9); the wake transport is live; the brain has no shutdown path
 
 Everything pushed at 42b5924 then 9cdb3c9 (nine commits: E, F, G, H,
 the window, the repair, results 33 A.3, two corrections); full suite
@@ -288,7 +303,7 @@ ambiguous on every found); the gist's missing ledger rows; W.8 (the
 write path touches retired rows); C.4 (the state entry moves with the
 bank); ANON_THETA never tuned (two ghost-resolutions at 0.47 to 0.50).
 
-## 2026-09-13 22:15Z: F and E landed; H held behind a flag; the look-tag sentence corrected
+## 2026-09-13 21:20Z: F and E landed; H held behind a flag; the look-tag sentence corrected
 
 gx10-1: F and E are landed and clean; H is built and tested (156
 contract tests, six mutations seen to fail). Its own correction: the
@@ -309,7 +324,7 @@ both sequences under the overlay read from the unit's ExecStart,
 asserts by shape, seen to fail by an empty overlay. Then the push and
 the brain restart for F and H.
 
-## 2026-09-13 22:00Z: G's perception window (ba7888f); six dwell wakes a day for a named man
+## 2026-09-13 21:14Z: G's perception window (ba7888f); six dwell wakes a day for a named man
 
 gx10-1 opened G's window at about 21:55Z, announced: perception only,
 ba7888f, `git status --porcelain perception/` empty (F's and H's dirty
@@ -340,7 +355,7 @@ at all would be measuring nothing), and wakes_withheld_labelled at
 least 1 once Ryan has sat past twenty seconds on a re-minted pid. Six
 local commits on gx10-1 wait for F and H to release the tree.
 
-## 2026-09-13 21:45Z: the first day's numbers (task 33 A.3) written
+## 2026-09-13 21:12Z: the first day's numbers (task 33 A.3) written
 
 Committed locally on gx10-1 at 75f02cd, push held behind the three
 agents. The method is the finding: split by camera health, 942 healthy
@@ -365,7 +380,7 @@ store's life all delivered 0 (Part F's); 416 object.enter rows over
 speech) runs after G, F and H land, on bench19-speak behind the quiet
 gate, three runs; announced to Ryan.
 
-## 2026-09-13 21:35Z: finding 4 withdrawn; Part E unblocked; the overlay rule
+## 2026-09-13 21:08Z: finding 4 withdrawn; Part E unblocked; the overlay rule
 
 The replay regression was the environment, not the code: the replays
 were run from the bare workspace venv, which carries no cv2,
@@ -387,7 +402,7 @@ guard, committed locally at ccb9888, push held until the three agents
 release their files. Part E's gate is exactly those two commands with
 the overlay in them. CLAUDE.md gained the rule.
 
-## 2026-09-13 21:25Z: Ryan relaxes the restart gate; Part H
+## 2026-09-13 21:05Z: Ryan relaxes the restart gate; Part H
 
 Ryan on the arrival wake firing after a restart with him present: "I
 don't really care if a restart breaks it, that's an exceptional
