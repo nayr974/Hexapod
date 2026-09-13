@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 10:05Z: task 35 Part A landed (beb80fd)
+
+The arrival check takes the pre-tick last-seen as an argument; the
+stamp stays in the sighting loop and tick() records what the map held
+before it. The brief's premise for choosing among the three orderings
+was wrong and the agent said so: identity_states (:388) and room.py:791
+both read the map in the publish stage after tick() returns, so the
+three are observationally equivalent today; the third was taken because
+it states "before this tick" in a signature rather than by loop order.
+85 insertions, one file. Five of six tests fail against the unfixed
+file. The seeded-gallery replay harvests the anonymous ledger's own bank
+from a pass with the empty gallery and serves it as a labelled row
+through the two queries load_gallery reads, nothing from the live
+store; its one interpretation is declared: the recording holds a single
+124.9 s entry, so it is replayed twice against one model with a 900 s
+gap and last-seen seeded to t0 (the live state at 07:17Z); pass 1 gives
+the dwell wake and no arrival, pass 2 arrival:Ryan at 1026.9 s with
+away_s 999.4. Two findings for Part E: pids are minted with
+secrets.token_hex(3) (persons.py:485), so behaviour is deterministic and
+pid strings are not, and the gate never asserts a pid literal; and the
+recording is 682 fresh frames across 999 manifest rows. Part B is
+building with the instruction that if eight-in-five stops Ryan's own
+sequence from minting it stops and reports rather than lowering the
+floor.
+
 ## 2026-09-13 08:20Z: task 35 started on Ryan's word; the Phase 4 line count
 
 Ryan at 08:15Z: "can we start task 35 now and continue through phase
@@ -85,8 +110,9 @@ were captured by the opportunistic path with the live tick stopped
 07:09:13Z to 07:13:14Z (the recorder forces the sink off and two ticks
 cannot share the camera; the robot was blind to presence for four
 minutes, announced): `34-c3-one-person` (370 frames, n_present 1
-throughout) and `34-c3-enter-dwell-leave` (682 frames, n_present 0 on
-51 ticks, 1 on 25, 2 on 8), both under ~/bench-archive/31/ with
+throughout) and `34-c3-enter-dwell-leave` (999 manifest rows, 682 of
+them fresh frames and 317 unchanged; n_present 0 on 51 ticks, 1 on
+25, 2 on 8), both under ~/bench-archive/31/ with
 manifests hashed, the note on each saying the head was tracking him
 from the brain's feed during the capture. Ryan's walk-in for the second
 sequence happened at about 07:38Z, after the recording had ended, so
