@@ -263,3 +263,126 @@ grouping by it and refusing to print one row across two states without saying so
 nothing:* two intermediate mutant batches were run while another session's pytest
 was live, against the rule; the recorded run above honoured it, with `pgrep -a
 pytest` verified empty.
+
+---
+
+## Part A: the brain's shutdown path
+
+### A.1 Perception's store socket was holding it, and the live log said so
+
+`StoreServer.stop()` → `await self._server.wait_closed()`
+(`brain/src/brain/store/server.py:166-170`). asyncio's `Server.close()` wakes
+waiters **only if `_active_count == 0`**, and `StoreServer._serve` sits in
+`await reader.readline()` for the life of a client — and **perception holds
+exactly such a connection**, which it never closes because it is not the thing
+being stopped:
+
+    ss -x -p | grep hexapod
+    ESTAB … /run/user/1000/hexapod/store.sock … users:(("brain",pid=90920,fd=20))
+
+The 21:34:19Z log settles it without any reading at all. `Brain.stop()` ends
+with `log.info("brain stopped")`, and that line never came:
+
+    INFO:     Shutting down                                        21:34:19.097Z
+    21:34:19,198 brain.body.server: robot … disconnected from session reachy
+    21:34:19,199 brain.gateway_voice.server: voice: socket closed on session reachy
+    INFO:     Waiting for application shutdown.
+    21:34:19,298 brain.scheduler: scheduler stopped
+            — nothing. SIGKILL thirty seconds later.
+
+Python 3.12.14, whose own `Server.wait_closed()` docstring records that "an
+attempted fix in 3.12.0 was still broken… hopefully in 3.12.1 we have it right".
+
+**Reproduced twice in a sandbox**, touching neither the live unit nor the live
+store (`bench/36/partA/`), and both re-run on this tree rather than taken from
+the report:
+
+| harness | before | after |
+|---|---|---|
+| `repro_storeserver.py` — one idle client, no brain | `STILL BLOCKED after 5.005 s` | `returned in 0.000 s` |
+| `repro_sigterm.sh … noclient` — throwaway brain, port 18999 | `rc=143 after 0.306 s` | `0.308 s` |
+| `repro_sigterm.sh … client` | **`STILL ALIVE after 61.1 s of SIGTERM`** | **`rc=143 after 0.206 s`** |
+
+The pre-fix `client` run's log ends on the same two lines as the live brain.
+
+### A.2 Four things the brief supposed, and none of them was it
+
+* **The sockets are innocent.** Body and voice were both gone **102 ms** into the
+  stop. uvicorn's `WebSocketsSansIOProtocol.shutdown()` sends `close(1012)` and
+  closes the transport without waiting for the peer's handshake.
+* **No non-daemon thread**: `grep -rn "threading.Thread\|Thread(\|daemon="
+  --include=*.py brain/src/ | grep -v console/` → **0 hits**. The 66 threads on
+  the live PID are library pools.
+* **Not APScheduler** — it is the repo's own scheduler, and it stopped in 99 ms.
+* **"The store's writer" is one line off**: `Store.close()` is a synchronous
+  `conn.close()` under an `RLock`. It is the store's **socket server**.
+
+And the third process in the kill list, `python3`, is
+**`multiprocessing.resource_tracker`**, spawned by `mind.nightly`'s spawn-context
+pool. It **ignores SIGTERM by design** — its own `main()` opens with
+`signal.signal(signal.SIGTERM, signal.SIG_IGN)`, "to protect the process from ^C
+and killall python" — and exits when the parent's pipe closes. It was in the kill
+list and was never the holder.
+
+### A.3 The bound, as a decision
+
+**The brain's own deadline is 5 s**: 2 s for uvicorn's drain plus 3 s for the
+lifespan teardown. A clean stop measures **0.306 s** end to end and the teardown
+itself logs **0.007 s**, so 5 s is sixteen times the real cost. A TTS chunk in
+flight does not consume it — `RunEngine.aclose` aborts each run and **cancels**
+the drive task rather than waiting for the clause, and a whole chunk is under two
+seconds anyway. The store's writer holds its `RLock` for one SQLite write. Under
+5 s a run mid-stream starts losing its abort; over 5 s the robot is deaf and mute
+for longer than the fault being fixed.
+
+**`TimeoutStopSec=10`, deliberately not 5.** It is a different quantity: the
+deadline after which systemd *kills*, measuring what the brain does not control —
+the interpreter's exit after the loop returns, `uv` waiting on its child, the
+resource_tracker's pipe. Equal numbers mean a stop that used its whole budget
+races the killer and the unit ends `failed` for a shutdown that worked. If
+systemd does reach 10 s the unit **should** end `failed`: that is the alarm, now
+at ten seconds of deafness instead of thirty.
+
+**`KillMode=control-group`**, stated rather than inherited. It is the default and
+it is load-bearing: the unit's main process is the `uv` wrapper and the brain is
+its child, so control-group's SIGTERM-to-every-process is what reaches the brain
+at all. `mixed` would signal only `uv`.
+
+### A.4 A latent bug found while reading, and a correction made before shipping
+
+`app.py:2987` cancelled `_history_task` and then awaited **`_realign_task`**.
+With the latter `None` that is `await None` — a `TypeError` swallowed by the
+`suppress(Exception)` beside it, so the history reseal was cancelled, never
+awaited, and **the mistake could not be seen**. Fixed; not the hang.
+
+And one the agent corrected in itself before shipping: it first wrote that
+perception's `StoreClient` reconnects. Perception does not use `StoreClient` — it
+has its own client whose `_write_call` retries once on `OSError` while reads
+raise on purpose. A write across a brain stop costs one retry, unchanged by this
+fix and only thirty seconds earlier.
+
+### A.5 Seen to fail, thirteen times, against the production code
+
+`bench/36/partA/seen_to_fail.py` imports the **real** test functions and breaks
+the production code under each: **13/13 seen to fail**, re-run here. The two that
+matter print their own evidence — the store test fails with `TimeoutError` when
+`stop()` is restored to `wait_closed()` alone, and the close-frame test prints
+the pre-fix log line, with no code in it, beside the failing assertion.
+
+221 passed across six test files; `ruff check` clean; `systemd-analyze --user
+verify deploy/brain.service` silent.
+
+### A.6 The live check is not run yet, and the unit on disk is not the one running
+
+    systemctl --user show brain -p TimeoutStopUSec   →   30s
+
+**The installed unit is not the repo's**, so a stop run now would measure the old
+one and prove nothing. The sequence — install, stop, verify `inactive`/`dead`/
+`success`, `PRAGMA integrity_check`, read the close frames from the gateway's own
+log, start, then a **second** stop with perception still connected — is in
+`bench/36/partA/live-check.md` with a pass criterion at every step. It is a
+publish and waits for Parts C, D and H, which hold brain- and perception-side
+files. **Recorded as untested until it has run.**
+
+One thing that check is careful about: if the body line is absent entirely, the
+Pi was not connected, and A.3's close-frame half is **untested, not passed**.
