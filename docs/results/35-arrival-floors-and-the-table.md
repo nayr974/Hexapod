@@ -1290,3 +1290,91 @@ flag is off. After tonight's restart it answers `found: false` because the flag
 is off, which is the same document for the same reason as far as the Pi can
 tell. **Nothing about `[LOOK:ryan]` changes tonight**, and that is the intended
 outcome.
+
+---
+
+## The brain window, 2026-09-13 21:34–21:35Z
+
+Announced first. Tree at `42b5924`, `git status --porcelain` **0 entries**; full
+suite on that tree **3,880 passed, 11 skipped, 1 xfailed in 127.39 s**; the
+secrets value-gate over all nine commits matched only URLs and paths already in
+the repo. Session quiet since 21:00:53.314Z.
+
+    21:34:19.097Z  stop brain (was PID 3559007)
+    21:34:49.191Z  stopped -- SIGKILL after a 30 s SIGTERM timeout, see below
+    21:35:06.712Z  cursor set forward, unit stopped, no second writer
+    21:35:12.446Z  start brain, commit 42b5924
+    21:35:24.521Z  active, PID 90913
+    21:36:13.452Z  cursor advancing on its own; a minute of rows read
+
+**Deaf and mute for 65 s.**
+
+### The brain does not stop cleanly, and this is the first time we have stopped it by its unit
+
+    brain.service: State 'stop-sigterm' timed out. Killing.
+    Killing process 3559007 (uv) with signal SIGKILL
+    Killing process 3559014 (brain) with signal SIGKILL
+    Killing process 3688230 (python3) with signal SIGKILL
+    Main process exited, code=killed, status=9/KILL
+    Failed with result 'timeout'
+
+Thirty seconds of SIGTERM ignored, then SIGKILL on all three processes, and the
+unit's final state is `failed` rather than `inactive`. Nothing was lost — SQLite
+is crash-safe and the store opened clean — but **a service that can only be
+stopped by being killed has no shutdown path**, and every future restart is an
+unclean one. Recorded here; not fixed tonight, and it belongs in a slice of its
+own rather than in the middle of a landing.
+
+### F: the cursor was set forward, and then it moved by itself
+
+    before: {"at": "2026-09-12T19:20:22.925Z", "last_id": 34130, "enabled": true, "consumed": 184}
+    newest perception id: 46524
+    after:  {"at": "2026-09-13T21:35:06.712Z", "last_id": 46524, ...,
+             "set_forward_from": 34130, "set_forward_at": "2026-09-13T21:35:06.712Z"}
+
+and then, unattended:
+
+    21:36:03,456 INFO brain.mind_loop: presence: scanned 1 perception row(s) past id 46524,
+                 none of them this consumer's; cursor advanced to 46533 (task 35 Part F.1)
+    21:36:13,452 INFO brain.mind_loop: presence: scanned 1 perception row(s) past id 46533,
+                 none of them this consumer's; cursor advanced to 46534 (task 35 Part F.1)
+
+with `"scanned": 2` now carried on the cursor row itself. **The wedge is
+broken**: twenty-five hours parked at 34130, and the consumer is walking again
+past rows it does not own — which is the exact case that held it. The `scanned`
+field on the state row is the better half of F.5: a log line ages out, and the
+cursor row is read by anyone asking what the consumer is doing.
+
+### H is dark on the live process, as intended
+
+    LIVE ref=ryan   -> {"found":false,"ref":"ryan","class":"ryan",
+                        "reason":"no located object of that class","frame":"head_camera","missing":[]}
+    LIVE ref=450ed9 -> the same shape
+    LIVE ref=shelf  -> {"found":true,"ambiguous":true,"n_matches":23,"obj:shelf:46",...}
+
+**No `kind` field on any of them**, person or object — task 34's document
+exactly. `[LOOK:ryan]` still falls through to the wide-attention selector and
+still arms the tracker. Nothing about it changed tonight, which was the point.
+
+### Nothing spoke, and that is correct
+
+`SELECT ts, run_id, state FROM runs WHERE ts>='2026-09-13T21:35:12Z'` → **no
+rows**. `SELECT COUNT(*), MAX(ts) FROM ledger WHERE event='wake_delivered'` →
+184, last 2026-09-12T19:20:22.930Z, still the wedge's own last write.
+`SELECT ... WHERE event='wake' AND ts>='2026-09-13T21:35:12Z'` → **no rows**:
+Ryan has not left and returned past the thresholds since the restart, so there
+has been nothing to deliver.
+
+### What is now live, and what is still owed
+
+**Live for the first time**: perception's wake rows are a transport to speech.
+The next `arrival:<name>` after a real absence past `REGREET_AFTER_SECONDS` 300
+becomes a `presence` turn at priority 30 and the robot speaks — **task 32 D.2's
+gate, and Ryan's to judge**.
+
+**Still owed, and neither can be staged**: that first greeting by name on his
+return, and **Part G's live seen-to-work**, which bites only on a re-mint — since
+G landed he has come back on `450ed9` with `wake_fired` restored true, which
+would have suppressed the dwell wake anyway. If a dwell wake follows a pid that
+was already resolved to a name, G has failed, and it will be said here with the
+row.
