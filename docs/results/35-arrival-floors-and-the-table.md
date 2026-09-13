@@ -1378,3 +1378,25 @@ G landed he has come back on `450ed9` with `wake_fired` restored true, which
 would have suppressed the dwell wake anyway. If a dwell wake follows a pid that
 was already resolved to a name, G has failed, and it will be said here with the
 row.
+
+### The subject change, proven live twelve minutes later
+
+By 21:47Z the consumer had not only advanced but **consumed**: `consumed` 184 →
+**188**, `scanned` 23, cursor at 46618 — and the four rows it decided are the
+whole argument for Part F.2 in four lines:
+
+    21:43:53.513Z  wake_delivered  wake_id 46589  wake_event person.enter
+                   kind ""  spoke false  why "person.enter does not wake"  run_id null
+    21:44:23.518Z  ... 46595 ... the same
+    21:46:03.575Z  ... 46613 ... the same
+    21:47:03.584Z  ... 46617 ... the same
+
+These are the first `wake_delivered` rows since 2026-09-12T19:20:22.930Z, and
+they are **W.8's own churn**: the repeated `person.enter` on the retired
+`anon:450ed9` row. Under the old `WAKES` set every one of them was a candidate
+trigger for a greeting. Now each is **recorded and refused by name**, `run_id`
+null, and `SELECT COUNT(*) FROM runs WHERE ts>='2026-09-13T21:41:00Z'` → **0**.
+
+The consumer is walking, deciding, writing down what it decided, and speaking
+for nothing but a wake row. That is Part F whole: F.1 advancing, F.2 refusing,
+F.5 leaving a record — and none of it needed a person to do anything.
