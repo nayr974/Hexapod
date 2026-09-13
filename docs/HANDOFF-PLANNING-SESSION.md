@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 01:15Z: the roster collapse, the route counters and the gist stage are live
+
+Brain PID 3334123 on 05d7dd1 (clean tree) at 01:14:54Z; perception
+PID 3334209 at 01:15:23Z, its `tick_started` row naming eight stages
+(detect, identify, assign, update, objects, gist, room, faces_feed),
+`restart_armed` 1; three routes 200 on the running process. The roster
+now collapses by class ("bottle 6 sightings, glasses 8, shelf 9,
+toy_airplane 7, (11 more not listed)"). The route counters answered the
+open question at once: `object_bearing pulls=1, last_ref=shelf`, so the
+Pi did pull the bearing and the object-look break is inside its
+attention loop, confirmed. First data point recorded before the restart:
+189 minutes, zero restarts, one 35 s self-inflicted camera fault, the
+self-heal correctly silent. Two of gx10-1's messages (01:15Z, 01:22Z)
+did not reach the planning session; the results file carried the
+findings, which is what the protocol is for.
+
 ## 2026-09-13 02:50Z: why the camera fails, from the Pi's kernel log (results 34, 2b250b9)
 
 The camera does not fail; the app wedges the Pi's hardware JPEG and
