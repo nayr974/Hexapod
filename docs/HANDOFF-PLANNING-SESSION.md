@@ -38,13 +38,24 @@ wakes armed. No wake fired. The rows since the 07:13 restart: zero
 wake events, eleven `person.enter` rows all anonymous (a new pid every
 one to three minutes in an empty room: phantom detections minted as
 people), one `identity_resolved` (`anon:7e02e9 -> id:Ryan` at
-07:36:59Z). The arrival wake fires only when a track enters already
-resolved to a known identity, which cannot happen because every track
-is minted anonymous and resolves afterwards; so task 32 D.2's last
-step (greeting by name on return) is unreachable in this build, and was
-never blocked by the linger. Ryan stood down at 07:45Z. Task 35 is now
-the head of the phase's last gate, not a tidy-up: arrival evaluated at
-identity resolution against the identity's last_seen; a person minted
+07:36:59Z) followed in the same millisecond by a `person.enter` for
+`id:Ryan` carrying his name, so the arrival check was called on the
+right event. It returned without a wake because of an ordering inside
+one tick (gx10-1, 07:48Z, `people.py`): the sighting loop stamps
+`identity_last_seen[label] = now` for every known track before the
+enter pass runs, and the arrival check then reads that stamp in the
+same tick, finds an absence of zero seconds against
+`REGREET_AFTER_SECONDS` 300, and suppresses. No absence of any length
+can satisfy it. The function's own docstring says it could never fire
+on slice 1 because the gallery was empty; tonight is the first night
+the gallery has held anyone. So task 32 D.2's last step (greeting by
+name on return) is unreachable in this build, never blocked by the
+linger, and would be blocked on a perfectly stable tracker; the
+identity churn is a separate defect. Ryan stood down at 07:45Z. Task
+35 is now the head of the phase's last gate, not a tidy-up: the arrival
+check reads the pre-tick last-seen (which of the three orderings is
+right depends on what else reads that map inside a tick, `:388`), with
+a replay of the enter-dwell-leave recording asserting the wake; a person minted
 only after a track survives N ticks at quality Q, with the floor set
 from the eleven phantoms' scores and box sizes; on a gallery match to a
 labelled person, bank under the labelled row or point the new pid at
