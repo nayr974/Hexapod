@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 00:30Z: K launched; J last and scoped; /health gains the engine block
+
+K is out with three cautions added by gx10-1: the brain_started row
+says what it cannot claim (a runtime HEAD is not the process's commit;
+a dirty tree publishes files no commit describes); an engine that does
+not answer produces a row saying so, never an absent row or a guess;
+the lock's correction carries when and why it was wrong inside the
+lock file. gx10-1 makes the K.4 results edits itself, not the agent.
+J is different in kind (every row surface, both packages, every
+reader, a lint, a fixture) and lands last on a quiet tree with its own
+announced restart if needed; scoped to "a reader's key is a writer's
+key" (three of the five cases), the other two named as closed by the
+overlay rule and Part I. E.3: /health gains the engine block from K,
+speak_trace keeps asking, the quiet trim becomes loud; its tick_started
+half waits for B's tick.py. Running: B, C, H, K. Twelve commits held.
+
 ## 2026-09-14 00:20Z: E.2 landed (67dda0d); three findings become Parts J and K and E.3
 
 E.2: the fifteen remote-idle runs are two states (six on the TTS at

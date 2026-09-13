@@ -130,9 +130,10 @@ rewritten, the verdict lives in the summary. By rule: 1 contaminated,
 3. Added 2026-09-14 00:20Z: `speak_trace.py`'s `HEALTH_KEYS` has listed
    `engines`, `tts`, `stt`, `tier_a` and `tier_b` since task 19 and
    none has ever existed on `/health`; `trim_health` degrades quietly.
-   Either `/health` gains the engine block (Part K) or the instrument
-   reads what is written, your call with the reason; the quiet trim
-   becomes loud either way.
+   Decided 00:30Z: `/health` gains the engine block from Part K and
+   `speak_trace` keeps asking for it, since a measurement should record
+   the engine; the quiet trim becomes loud. The `tick_started` half (K.4)
+   waits for Part B's `tick.py`.
 
 ## Part F: the match threshold, measured
 
@@ -242,8 +243,17 @@ rows) has its keys declared once in a keys module that the writer and
 every reader import; a lint in `make test` forbids string literals for
 those keys in reader code; a round-trip test has the writers produce a
 fixture of every row kind and asserts that every key any reader names
-is present in the row that kind produces. The five cases are its first
-regression tests, each seen to fail against the pre-fix shape.
+is present in the row that kind produces. Scope (2026-09-14 00:30Z):
+J owns exactly "every key a reader names is one a writer writes", and
+three of the five cases are its regression tests (`pcm_seconds`,
+`present_s`, `HEALTH_KEYS`), each seen to fail against the pre-fix
+shape; the other two (a correctly keyed report of zeros from a missing
+detector; counters published into a `describe()` only the replay read)
+are closed by the overlay rule and Part I and are named here so a later
+instance of them is not read as J's regression. J lands last in the
+slice, after the perception restart and Part A's two stops, on a quiet
+tree with nothing else in flight, with its own announced restart if the
+moved literals need one.
 
 ## Part K: the engine is the record, not the manifest (added 2026-09-14 00:20Z)
 
@@ -278,7 +288,8 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
 the perception unit once for Parts B, C, D, H and I together, the brain once
-for Parts A, B, J and K together (Part A's stop is itself the test). Archive
+for Parts A, B and K together (Part A's stop is itself the test), and
+once more for J if it needs it. Archive
 before any write to the object or person tables. A count carries its
 query; a check is seen to fail; a tool under an overlay names the
 overlay; a rule that cannot be exercised is listed as untested.
