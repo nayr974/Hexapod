@@ -202,6 +202,21 @@ becoming unknown.
    word (behaviour gaps wait; one wrong question), and he is told the
    exact trigger.
 
+## Part I: every stage counter readable live (added 2026-09-13 23:55Z)
+
+Three times in two days a counter that would have shown a defect was
+invisible from the running unit: task 35 G's `wakes_withheld_labelled`
+(read only by `room.describe()` inside a replay), task 36 D's retired
+writes (published as its own row because `tick_summary` carries no
+stage counter of any kind; `StageRing.summary` returns only p50, p95,
+max, mean and n), and H's linger counts to come. One `"stage_counters"`
+sibling of `"stages"` on `tick.summary_row`, fed from each stage's
+`describe()["counters"]`, so every stage's counters ride the
+`tick_summary` row once a minute; the console's camera health line
+shows them. Test: the row carries every stage's counters and a stage
+that withholds a wake is visible on the next row. Lands with B, C, D
+and H's perception restart.
+
 ## Out of scope
 
 The Pi-side list (Phase 5; fourteen items in the handoff), head pose
@@ -212,7 +227,7 @@ and the fixed-picture rule, the pushed gaze frame, behaviour rules
 
 Everything in CLAUDE.md and tasks 31 to 35's rules. Every restart is a
 publish, announced, on a clean tree, the step line naming the commit:
-the perception unit once for Parts B, C, D and H together, the brain once
+the perception unit once for Parts B, C, D, H and I together, the brain once
 for Parts A and B together (Part A's stop is itself the test). Archive
 before any write to the object or person tables. A count carries its
 query; a check is seen to fail; a tool under an overlay names the

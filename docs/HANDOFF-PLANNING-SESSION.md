@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:55Z: task 36 Part D built (36a138c, 0b42dde, c764869, local); H launched; Part I
+
+D's two holes were not where the brief put them: merge_into already
+moved wake_fired and dwell in memory (why G.4 healed on the 21:13
+restart); the loader never applied the merged map to the state list,
+and consolidate never recorded a retirement, so an anonymous-to-
+anonymous merge was lost on every restart since consolidate existed
+and came back with wake_fired False, the case G.2's labelled gate
+cannot reach (a second unknown dwell wake for a person already
+greeted). A hazard the redirect itself creates: a person.leave on a
+retired key writes ABSENT_CONFIDENCE 0.0, and redirected blindly closes
+the survivor's row while the survivor is in frame; guarded, counted,
+mutation-tested. The defect was accumulating live at about one write
+every two minutes (8, 27, 30 across three readings) to a row retired
+since 20:51Z. The restart's expectation is written honestly:
+persons_without_state 0, wake_fired 1, state_carried_from_merged 0,
+the fix invisible because the defect is currently absent; D.2's live
+proof waits for the next merge. Two corrections: wake_fired_at did not
+follow wake_fired across a consolidate merge; W.8's quoted SQL uses a
+column the ledger does not have (json_extract is the working form).
+persons.py entered D's scope (27 lines) and was said out loud. Part I
+added: tick_summary carries no stage counter at all, so every stage's
+describe counters ride a stage_counters sibling of stages on the row,
+the console shows them; lands with the same perception restart. Eight
+commits held on gx10-1; C and E.2 out; H started when people.py freed.
+
 ## 2026-09-13 23:45Z: task 36 Part A built (4831589, 3fd3c53, local): perception's socket held the brain open
 
 The brain could not stop because perception was working: StoreServer.
