@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 03:56Z: the binding floor stored (migration 0013); a latent fix, not a live bug
+
+bff969a. `speaker_bindings` gains `seq_floor` as a column (`turn_seq`,
+the quantity the rule is written in and the wire has carried since task
+08; not `updated_at`, which `Store.set` rewrites on every confidence
+touch and would walk the floor forward; not `ts`, two clocks);
+`speaker_is_ryan` fails closed on a missing floor; the existing bare-tag
+row backfilled to 3514 on a dry-run copy first, and the gate answers
+True for the one tagged epochless turn after it (3548) and False before
+it. Seen to fail first on current code. The second reason the guard was
+inert is bigger: its only caller, `nightly_mint`, is unreachable because
+`state.mind.lived` is never written by anything in the tree (39
+`mind.*` rows, none of them `lived` or `intentions`), so the faculty has
+never minted on this robot; the fix is correct for when the lived
+engine lands, whose brief must make the lived row carry `speaker`,
+`speaker_epoch` and `turn_seq`. Left alone: the console derives the
+floor as the newest existing `turn_seq` while the engine derives the
+next (an off-by-one, each storing what it broadcasts), and `bind_speaker`
+consumes a sequence on every `chat.bind` vote. 0013 applies at the next
+natural restart; the composite-key row still comes from Ryan's next
+voice turn.
+
 ## 2026-09-13 03:38Z: Part C landed (migration 0012); the binder had bound at 00:38Z
 
 Correction: `speaker_bindings` was not empty; the brain's face binder
