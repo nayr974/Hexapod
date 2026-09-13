@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 01:00Z: the object look is proved to the Pi's door; the break is inside the Pi
+
+Ryan's retry after d447fd0: "look at the shelf" produced `[LOOK:shelf]`
+(the first object look ever emitted) and "look at the poster" produced a
+correct description with no aiming claim, because poster was not in the
+roster the model was given: four object lines, three of them shelf,
+sorted by recency with no collapsing, so the aimable vocabulary was two
+words of the room's twenty-two classes; the render now collapses to one
+line per class (building). Ryan: "it seemed to just use its camera tool
+without moving its head." Traced: the raw tag reaches the Pi on
+`assistant_delta` (the contract says the Pi parses inline body tags and
+reassembles across frames), the reply was spoken (turn 4739, 14.4 s),
+the Pi's installed bytes parse `[LOOK:shelf]` and route a non-direction
+target to `_try_object_look` first, and all three routes answer 200 from
+the Pi's own shell with its own derived base and token (yaw 37.8° for
+shelf). The remaining link is inside the Pi's app between `look`
+receiving "shelf" and the body turning; the app writes no log, so it
+cannot be narrowed from gx10-1; `wide_attention.py` describes a LOOK as
+a person while `core_tools` runs the object path first. Pi-side list
+(Phase 5). A counter on the reverse-channel routes is being added so
+whether the Pi pulled is one query next time. Fifth capability claim
+recorded: "the STT stack's been down a day and a half" (it was up and
+measured two hours earlier). B.2 stands: tracking good, the look-at
+blocked on the Pi.
+
 ## 2026-09-13 00:51Z: the object-look prompt fixed (d447fd0); three more dead prompt references counted
 
 Brain PID 3327624 on d447fd0. The object-look clause had pointed at a
