@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:16Z: the restart goes ahead with Ryan still out; the judgement moves to the shipping code
+
+Ryan out since 22:58:13.807Z with no row of any kind for sixteen
+minutes. gx10-1's argument, checked: with G.1 in the code about to
+start, entities.last_seen on id:Ryan is frozen at his departure, so a
+fresh process seeds identity_last_seen to an absence already past both
+300 and 600, and its _departed map is empty so the refractory branch
+cannot swallow the return; the arrival check is reached with a real
+away_s. So the restart no longer destroys the observation, and the
+greeting judged becomes the shipping code's rather than the code being
+replaced, which is the better judgement to have. Option 3
+(consolidate now, restart later) rejected on Part C's own note: the
+running pre-C perception would write to object rows just retired,
+W.8's shape in the object table; they land together. Decision at 23:16Z:
+consolidate (archive first, the plan as read), restart perception
+with B, C, D, G.1, H, I and L, a minute of rows, then units-install and
+A's two brain stops. To watch on his return beside the arrival row:
+the new tick_started's identity_seed counters (one seeded, zero
+skipped), since a seed that silently did nothing would produce the
+null-away_s first sighting and look like a pass. The results name the
+commit that judged the return, from the tick_started row.
+
 ## 2026-09-13 23:00Z: the live judgement is in flight; the restart held; G.1 reinstated
 
 H.5's finding 1 confirmed itself in the house: Ryan left at
