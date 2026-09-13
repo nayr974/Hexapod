@@ -6,6 +6,84 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 23:22Z: Part A proved; the brain stops cleanly for the first time; K's first brain_started row
+
+Three stops. Stop 1 at 23:19:13Z took 10.233 s, Result timeout,
+SIGKILL, unit failed: the old process (started 21:35:12Z, before Part A
+was committed at 22:16Z), the fix on disk and not in the process, the
+log ending on the same two lines as the night before; task 34's mirror
+hazard demonstrated inside the check built for another fault, and the
+unit change priced on its own: ten seconds of deafness instead of
+thirty. Stops 2 and 3 at 23:20:15Z and 23:20:49Z, with perception's
+store socket connected (ss reads 1 before each, the exact condition
+that hung it): 0.200 s and 0.254 s, exit 143, Result success, unit
+inactive. The close-frame half is tested, not untested: the body
+socket's close 1012 "service restart" line and the voice socket's are
+in the log, then "scheduler stopped", "brain stopped", "shutdown
+finished in 0.006 s (budget 3.0 s)". PRAGMA integrity_check ok after
+every stop including the killed one; /health 200; NRestarts 0; the
+brain up on c2b6f79 as PID 180994. units-install was not run: the
+installed brain.service is byte-identical to the repo's and the loaded
+TimeoutStopUSec reads 10s, file mtime 22:15:53Z, written by a step
+gx10-1 cannot name; recorded as already installed and as an unknown,
+not chased. K's first brain_started row (23:19:51Z): commit c2b6f79,
+tree_dirty true, tree_verified false, engine reachable,
+qwen3.8-flash-next from RadixArk/Qwen3.8-Flash-Next-NVFP4 snapshot
+7b719225-fp8hybrid, probe 5.2 ms, agrees true: the lock and the engine
+name the same thing for the first time, and the row says so. Ryan out
+twenty-two minutes; the brain was down 62 s and 34 s during the stops
+and he did not return inside either. Next on gx10-1: E.4, B.3's
+re-measurement, J on a quiet tree; none needs him.
+
+## 2026-09-13 23:19Z: consolidated and restarted on c2b6f79; the seed took; every counter on the minute row
+
+Window 23:15:33Z to 23:15:51Z: archive hexapod-pre-36c-live.db
+(sha256 36096410...), consolidation applied in 78 ms (713 object rows,
+none deleted, live 713 to 390, retired 0 to 323; shelf 69 to 32,
+bottle 57 to 23, armchair 62 to 33; the older-row invariant checked
+against the table afterwards reads 0), perception restarted PID
+179947, tick_started 23:15:51.288Z. identity_seed on that row: seeded
+1 (Ryan), skipped none, so a null-away_s first sighting would now be a
+finding, not the default. Part C's rehydration confirms the
+consolidation from the other side in a different process: rehydrated
+390, rehydrate_skipped 323. Part I live: stage_counters on the first
+tick_summary for persons.tracker, persons.ledger, objects and gist,
+the first time any of them is readable outside a replay. Part B's first
+ledger row in the system's life: gist_call ok, started_at and at both
+carried, call_ms 3582.5, 306 prompt and 68 completion tokens, no text.
+Part D: retired_write_summary 0 and writes to anon:450ed9 since the
+restart 0 against 43 in the hour before (the right zero; not proof
+until he is in frame). Part L in the process; nothing has asked the
+idle gate yet. Health: 480 ticks, in_hz 7.998, faults zero, tick p50
+22.362 ms against 32.967 before, the object stage rehydrating instead
+of re-minting being most of the difference. Ryan out nineteen minutes;
+his return is judged by c2b6f79. Decision: units-install and A's two
+brain stops run now (the arrival row is perception's, the cursor is in
+the store, MAX_AGE_S 120 covers a stop; a mid-stop return is spoken
+when the brain is back and recorded with both times).
+
+## 2026-09-13 23:16Z: the restart goes ahead with Ryan still out; the judgement moves to the shipping code
+
+Ryan out since 22:58:13.807Z with no row of any kind for sixteen
+minutes. gx10-1's argument, checked: with G.1 in the code about to
+start, entities.last_seen on id:Ryan is frozen at his departure, so a
+fresh process seeds identity_last_seen to an absence already past both
+300 and 600, and its _departed map is empty so the refractory branch
+cannot swallow the return; the arrival check is reached with a real
+away_s. So the restart no longer destroys the observation, and the
+greeting judged becomes the shipping code's rather than the code being
+replaced, which is the better judgement to have. Option 3
+(consolidate now, restart later) rejected on Part C's own note: the
+running pre-C perception would write to object rows just retired,
+W.8's shape in the object table; they land together. Decision at 23:16Z:
+consolidate (archive first, the plan as read), restart perception
+with B, C, D, G.1, H, I and L, a minute of rows, then units-install and
+A's two brain stops. To watch on his return beside the arrival row:
+the new tick_started's identity_seed counters (one seeded, zero
+skipped), since a seed that silently did nothing would produce the
+null-away_s first sighting and look like a pass. The results name the
+commit that judged the return, from the tick_started row.
+
 ## 2026-09-13 23:00Z: the live judgement is in flight; the restart held; G.1 reinstated
 
 H.5's finding 1 confirmed itself in the house: Ryan left at
