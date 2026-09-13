@@ -280,6 +280,19 @@ says so instead of printing a median across them:
 
 The combined `1.242` over fourteen runs now appears nowhere.
 
+**A correction to that table, made at 23:45Z when I ran `cells.py` over the
+repository rather than over the judged copies.** The six-and-nine split above is
+produced **after judging** — `judge_tree` backfills the key into a *copy*, and
+the fifteen `run.json` files in the repository carry **no provenance block at
+all**, because only runs taken from measurement version 4 onward record one at
+run time. Run plainly over the repo, `cells.py` prints those fifteen as **one**
+state, marked unresolved, and the six of Part B.3 as a second. That is the rule
+working — equally unknown runs group only with each other, and the group says it
+is unresolved — but the table above is the judged view and not what the command
+prints, and saying which is which is the difference between a result and a
+screenshot. **This is the argument for v4 in one line: a key recorded at run time
+survives; a key backfilled is only as good as what the box still remembers.**
+
 **An independent confirmation the split is right, which the key found without
 being told to look for it:** the two states differ in the **network path to the
 TTS** — `10.0.0.46:8013` against `192.168.200.2:8013`, the ConnectX-7 direct

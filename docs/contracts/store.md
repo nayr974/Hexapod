@@ -64,6 +64,17 @@ The socket form is the same four calls as JSON lines, one request per line,
 one reply per line, over `/run/hexapod/store.sock`. Perception is the only
 planned client.
 
+**A second process never opens the store with `Store.open`** (task 36 Part E.4,
+2026-09-13). That call **migrates**: `migrate()` and then `_load_views()`, which
+DROPs and CREATEs the views. Opening it from a second process therefore runs DDL
+against a live database while the brain holds it — so a reader or an occasional
+writer that is not the brain uses a plain `sqlite3.connect` (WAL, a
+`busy_timeout`, one statement per write in autocommit) and checks the columns it
+intends to write against `PRAGMA table_info` first, so a row the reader cannot
+use is a loud error rather than a silent skip. The socket is the supported route
+and its ACL is the reason it is narrow; this is the rule for the cases the socket
+does not cover.
+
 **Shutdown, and what a client may assume** (task 36 Part A, 2026-09-13). **The
 brain closes every client connection at shutdown**; a client's **write** retries
 once on `OSError`; a client's **read** raises, and the client reopens. The rule

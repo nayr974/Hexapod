@@ -1946,7 +1946,13 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
         if args.via == "tts":
             announce.open()
             if announce.enabled:
-                print(f"  announced: {announce.record()['why']}")
+                # The `why` line is composed AFTER `close()`, in the `finally`
+                # below, not here. Printed at this point it read "announced as
+                # PENDING but never closed" on every run that then closed
+                # perfectly -- a stale read of the announcement's own state,
+                # and a reader who trusted it would have gone hunting a
+                # dangling-row bug that does not exist. Task 36 B.3 caught it
+                # on six runs whose `FINAL` rows were all in the store.
                 if announce.error and args.require_announce:
                     print("  ! REFUSED: --require-announce and the run could not "
                           "announce itself, so the gist would not have yielded to it.")
@@ -1967,6 +1973,8 @@ async def one_run(args, index: int, text: str, clauses: list[str], out_dir: path
             ttft_ms=driver.get("t_first_binary_ms"),
             total_ms=(t_end - t_start) * 1000.0,
         )
+        if args.via == "tts" and announce.enabled:
+            print(f"  announced: {announce.record()['why']}")
         if busy is not None:
             record["busy"] = busy.record()
             record["busy"]["aborted"] = await busy.abort()

@@ -852,9 +852,21 @@ def test_the_fifteen_remote_idle_runs_are_two_states_six_and_nine():
         prov_block = provenance(arm=record.get("arm") or {}, judged="backfill",
                                 at=at, record=record)
         keys.setdefault(provenance_key(prov_block), []).append(int(path.parent.name))
-    assert len(keys) == 2, {k: sorted(v) for k, v in keys.items()}
+    # THE ASSERTION IS THE RULE, NOT THE COUNT. This read `len(keys) == 2`
+    # until task 36 B.3 added runs 16-21 on 2026-09-13 at 23:34-23:37, which
+    # are a THIRD state and correctly so: measurement version 4 (the
+    # announcement), a different brain commit, and a perception commit and
+    # `gist: on` that both resolve because the process serving them is still
+    # running. A test that pinned "two" would have failed for the key doing
+    # exactly what it exists to do. What must hold is that the six and the
+    # nine do not share a key and that any later group is its own.
     by_runs = {tuple(sorted(v)): k for k, v in keys.items()}
-    assert set(by_runs) == {OLD_RUNS, NEW_RUNS}
+    assert OLD_RUNS in by_runs, sorted(by_runs)
+    assert NEW_RUNS in by_runs, sorted(by_runs)
+    assert by_runs[OLD_RUNS] != by_runs[NEW_RUNS]
+    for runs, key in by_runs.items():
+        assert len(set(by_runs.values())) == len(by_runs), (
+            "two groups of runs share a key", {k: sorted(v) for k, v in keys.items()})
     old_key = by_runs[OLD_RUNS]
     new_key = by_runs[NEW_RUNS]
     assert old_key[1] == OLD_BRAIN[:7]
