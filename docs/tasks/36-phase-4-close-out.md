@@ -161,8 +161,15 @@ rule that exists and is not applied where it matters: rules 6, a lost
 identity lingers as uncertain for `IDENTITY_LINGER_S` 600 rather than
 becoming unknown.
 
-1. A track that was known and lost its match is `uncertain` for the
-   linger, visible in the row, not `identifying` or `unknown_stable`.
+1. A track that was known and lost its match is `uncertain`, visible
+   in the row, not `identifying` or `unknown_stable`. The linger
+   measures absence, not unrecognisability: on a track that is
+   continuously detected the uncertain state holds for as long as the
+   track lives, and `IDENTITY_LINGER_S` 600 runs only from the moment
+   the track is lost (added 23:15Z; results 36 Part F: his own bank's
+   internal spread reaches 0.4215, below the 0.48 mint bar, so two
+   genuine views of the same man already score under it and no bar can
+   do this rule's work).
 2. The anonymous ledger does not mint a new pid, and banks nothing,
    under a track in its linger; the track keeps its pid.
 3. `due_wakes` withholds for a pid whose track is in its linger,
@@ -170,8 +177,12 @@ becoming unknown.
 4. Tests, seen to fail both ways: the crops' own case (a known track
    whose embeddings fall to 0.3 for a minute and recover: one pid
    throughout, no wake, no new bank) and the control (a genuinely new
-   track still mints and wakes once). Lands with B, C and D's
-   perception restart. The transport stays live meanwhile on Ryan's
+   track still mints and wakes once); and the long occlusion: chin on
+   fist for twenty minutes on one continuous track, one pid
+   throughout, no wake, no bank; then the track lost, and a fresh face
+   eleven minutes later is a stranger, which is the inheritance
+   behaving as designed and the results say which case the 600 s
+   governs. Lands with B, C and D's perception restart. The transport stays live meanwhile on Ryan's
    word (behaviour gaps wait; one wrong question), and he is told the
    exact trigger.
 
