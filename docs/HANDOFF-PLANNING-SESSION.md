@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 05:35Z: the bars scoped to the split case; the claim is what may be depended on; the 13 rows go to gx10-2
+
+gx10-1 (05:30Z) found that applying the 0.75 and 5-word bars to every
+turn would un-bind 53% of clean single-speaker turns (the median final
+is 4 words, results 28), so the bars apply to the contested case only:
+a turn whose words all carry one id binds as it does today whatever its
+length; a turn whose words split across ids binds the majority id at
+0.75 or more of the words and at least 5 words, below either bar
+nobody, the split recorded either way. The `4/0` test is dropped and
+`4/1` kept. Decided and sent 05:35Z. The same read found 13 of 318 lone
+turns tonight carrying speaker_2 and one speaker_3, one of them 3.2 s
+after the two-voice commit that introduced speaker_2, so the numbering
+sometimes survives a commit; gx10-2's probe (three runs, both voices
+speaker 1 across commits) and gx10-1's rows each hold part of it.
+Results 34 states what may be depended on, not a mechanism: "the id
+cannot be relied on across an utterance boundary". The short-gap
+hypothesis (the speaker cache survives a short gap between commits and
+not a long one) went to gx10-2 as a probe at gaps of about 1, 3, 10 and
+30 s; the per-turn key depends on neither answer. gx10-1's stopped
+redesign agent reverted its own work when two undefined constants
+imported clean and would have raised on every multi-voice turn; that
+override is the kind we want and is recorded as such.
+
 ## 2026-09-13 05:25Z, correcting the paragraph below: the id is utterance-positional, and the composite key can hand one person another's name
 
 gx10-2's cross-commit probe (results 34): two voices as two commits in
