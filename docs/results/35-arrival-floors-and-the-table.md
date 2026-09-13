@@ -623,6 +623,13 @@ map and is indistinguishable from a return from infinity. Task 33's gate (c) —
 "a perception restart with Ryan present produces no second greeting" — does not
 hold today. It is silent only because nothing consumes the row.
 
+**Gate (c) is relaxed on Ryan's word**, relayed 2026-09-13 about 21:10Z: *"I
+don't really care if a restart breaks it, that's an exceptional circumstance."*
+So the seeding of `identity_last_seen` from the persisted ledger at load is
+dropped from Part G as a requirement; if it lands it is a convenience, not a
+gate. **Defect 2 is not covered by that**, because it fires on every re-mint and
+not only on a restart, and it is the whole of Part G as a result.
+
 **Defect 2: the dwell wake fires for the enrolled man.** `450ed9` is Ryan's
 canonical bank on the row keyed `id:Ryan`, named and resolved 18 s earlier.
 `persons.due_wakes` (`persons.py:880-894`) gates on `dwell_s >= 20` and `not
@@ -672,3 +679,74 @@ person again**; a bisect across `beb80fd → e830554 → afd4700` is running wit
 instructions to demonstrate the flip rather than assert it. This is the third
 member of the family the last two nights have named: a check that passes
 because it is measuring nothing.
+
+---
+
+## The reverse channel's object look, read after the window
+
+Asked for by the planning session after the Pi read showed `object_bearing`
+with **21 pulls, 0 found, 21 not_found**, last at 07:40:23Z with `last_ref
+"ryan"`: is the Pi asking the object route for a person, or is the label lookup
+wrong on our side? It is the first, and the route is not at fault.
+
+### The route answers today
+
+Called on localhost, bearer on stdin, at the contract's path
+(`/api/perception/object_bearing`, **no** `/attention` prefix):
+
+    ref=shelf     found true,  azimuth_deg 19.9, n_matches 23, obj:shelf:1,   age 1.67 s
+    ref=bottle    found true,  azimuth_deg 46.4, n_matches 14, obj:bottle:31, age 0.573 s
+    ref=armchair  found true,  azimuth_deg 40.3, n_matches 12, bearing_conf 0.981
+    ref=ryan      found false, "no located object of that class"
+    ref=Ryan      found false, class normalised to "ryan", same answer
+
+`SELECT label, COUNT(*), MAX(updated_at) FROM entities WHERE kind='object'
+GROUP BY 1` → shelf 58 rows, last updated 2026-09-13T21:02:28.687Z; 623 object
+rows across 26 labels. The 33 `shelf` asks that read `not_found` were
+01:15:45Z–01:47:48Z under the **previous** brain process — `pull_counters` is
+process-lifetime and this process's `since` is 06:00:36.941Z — before the
+object table had rows for it.
+
+### Every ask this process has seen was for a person
+
+    SELECT DISTINCT json_extract(json,'$.routes.object_bearing.last_ref'),
+           COUNT(*) FROM ledger WHERE source='console'
+     AND json_extract(json,'$.event')='pull_counters'
+     AND ts>='2026-09-13T00:00:00Z' GROUP BY 1
+    -> ryan 829 rows, shelf 33, null 5
+
+and the model is why:
+
+    SELECT substr(text, instr(text,'[LOOK:'), 24), COUNT(*) FROM turns
+     WHERE role='assistant' AND text LIKE '%[LOOK:%'
+     AND ts>='2026-09-13T00:00:00Z' GROUP BY 1 ORDER BY 2 DESC
+    -> the top twelve are all [LOOK:ryan]; one [LOOK:shelf]
+
+    SELECT COUNT(*) FROM turns WHERE role='assistant' AND text LIKE '%[LOOK:%'
+    -> 491 over the store's life
+
+**The robot's commonest use of the tag, by a wide margin, is to look at the
+person it is speaking to, and the reverse channel has answered "no located
+object of that class" every time.** The head has never once turned toward Ryan
+because it was asked to; it has only ever tracked him through the faces feed.
+
+### It is ours
+
+`prompts/AGENTS.md`'s object-look was repointed at the live roster, and the
+live roster is mostly one person, so the prompt invites exactly what the route
+refuses. `state.room_now`'s roster already carries `bearing_rad`,
+`bearing_deg`, `identity`, `key`, `pid` and `last_seen_age_s`, and `room_now`
+is already one of this route's two inputs by the contract — so the route can
+answer for a person in the same shape, with `class` the identity,
+`object_id`/`instance_id` the key and pid, and `last_bearing_age_s` from
+`last_seen_age_s`. The Pi's parser then needs no change and its 60° envelope
+applies unaltered. Proposed as **Part H**, console-side, to land on Part F's
+brain restart.
+
+### One thing recorded rather than fixed
+
+All three object answers came back with **`ambiguous: true`** and `n_matches`
+23, 14 and 12. Twenty-three `shelf` instances is the object table doing what
+the person table was doing before tonight's repair — many rows for one thing —
+and a `[LOOK:shelf]` that now resolves resolves to the most salient of
+twenty-three. Not Part H's; a later slice's.
