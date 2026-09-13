@@ -18,8 +18,13 @@ still run ahead by the same drift and should be read against the
 heading; workers' times quoted from their messages are theirs and
 stand. The cause was the fault the workers were told not to commit:
 deriving a time by adding minutes to the last one instead of reading
-the clock. From here every heading's time is pasted from `date -u`
-run in the same turn.
+the clock: in gx10-1's words, a record derived rather than read, the
+reconstruction-as-record rule of 2026-09-11 arriving in a new place.
+Found off gx10-1's room_now read at 22:32Z. gx10-1 checked its own
+results files (33, 35, 36) and found no derived time in them. From
+here every heading's time is pasted from `date -u` run in the same
+turn, and results 36's close-out carries one line saying which
+timestamps in this phase can be trusted.
 
 ## 2026-09-13 22:35Z: task 36 Part C landed (b59b904); the dry run saved a repair for the second time
 
