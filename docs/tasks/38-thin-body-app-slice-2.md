@@ -424,7 +424,7 @@ off by three lines in D's docstrings and caught by re-reading).
 
 ## Part F: window 3, sighted and moving
 
-Held at 2026-09-15 00:46Z by the pre-flight, which is now a rule
+Held at 2026-09-14 23:45Z by the pre-flight, which is now a rule
 (CLAUDE.md): the shell's `main()` built the body with no robot sink,
 `_build_motion(None)` logs an ERROR and starts nothing, and the
 docstring's "on the robot main passes reachy_mini.ReachyMini" named a

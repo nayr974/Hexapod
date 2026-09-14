@@ -162,7 +162,7 @@ other worker's box; a brief names the box it is for.
 - Before any window on the robot, the production entry point is run
   once against the target's shape, because every test injects its own
   fake and the production path is the only one never exercised. Task
-  38's pre-flight (2026-09-15 00:46Z) found the shell's `main()`
+  38's pre-flight (2026-09-14 23:45Z) found the shell's `main()`
   constructing the body with no robot sink, so the motion system would
   have logged one ERROR and started nothing: the robot would have been
   switched over, spent the window deaf, mute and moving nothing, and the
@@ -170,6 +170,17 @@ other worker's box; a brief names the box it is for.
   names an injection or a caller ("on the robot main passes ...") is
   checked for a caller that exists; it is the reader-with-no-writer
   fault asserted in prose, and the one a test cannot catch.
+- A timestamp is read from this box's own clock in the same call as
+  the sentence that quotes it, and a timestamp from another host
+  carries that host and its offset or is converted before it is
+  written; a bare Z is only ever this box's own `date -u`. The Pi runs
+  BST and the GX10s run UTC, so every Pi journal line is exactly one
+  hour ahead of anything quoted beside it: on 2026-09-14 a pre-flight
+  was stamped "2026-09-15T00:46Z" because the hour was read off the
+  Pi's local-time warnings and given a Z, and the planning session
+  quoted it into three files before the hour was checked. A Pi line
+  quoted beside a GX10 row is converted, not merely labelled, so a
+  reader comparing two stamps never does the arithmetic.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

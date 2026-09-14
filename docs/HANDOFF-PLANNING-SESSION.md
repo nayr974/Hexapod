@@ -8,7 +8,7 @@ in short form.
 
 ## 2026-09-14 23:47Z: window 3 held by the pre-flight: the head would not have moved
 
-At 2026-09-15 00:46Z gx10-1's pre-flight found body/main.py building
+At 2026-09-14 23:45Z (the last read line of the SDK check) gx10-1's pre-flight found body/main.py building
 the shell with no robot sink: _build_motion(None) logs an ERROR and
 starts nothing, and the docstring's "on the robot main passes
 reachy_mini.ReachyMini" names a caller that does not exist. With
