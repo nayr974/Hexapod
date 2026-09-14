@@ -146,3 +146,27 @@ happens.
 answers 200 with a JPEG; and the `camera_pipeline` sink lines are in the journal
 — whose **absence** is the fault signature results 34 recorded, and which nothing
 else in the app's log will tell you.
+
+### B.1.8 Step 0 done: gx10-1 now holds the bytes the robot is running
+
+`make robot-pull-env`, 2026-09-14T03:02:50Z — read-only on the Pi by its own
+contract (*"Nothing is written to the Pi by this tool"*), dry-run first.
+
+    body/env/robot.env                            12,934 bytes
+    body/env/history/20260914T030250Z-pull.env    12,934 bytes
+    sha256  63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31
+
+**That digest is the one the Pi read recorded from the live file**, so the gap
+in B.1.3 is closed: the way back no longer depends on the Pi's SD card. The
+previous newest entry was `20260912T230141Z-pull.env` at 12,919 bytes — the
+15-byte difference was the ASD edit of 2026-09-13 02:49Z, and it had never been
+pulled. Both files are gitignored (they carry tokens) and are on the box, not in
+the repo.
+
+**Nothing reached the robot.** Verified after the pull: the Pi's `.env` is
+unchanged at 12,934 bytes, mtime **2026-09-13T03:49:40Z**, same digest; the app
+still answers `{"name":"rrrobot","state":"running"}`. The tool's closing line —
+*"`make robot-deploy` will now run"* — is a **next-step hint in its own output,
+not an action**; `robot-pull-env` and `robot-deploy` are separate targets and
+only the first was invoked. Recorded because the sentence reads like a statement
+of fact and is not one.
