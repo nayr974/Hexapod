@@ -275,9 +275,36 @@
         "camera": { "$ref": "#/$defs/fault_state", "description": "Camera pipeline alive. 'unknown' until the body has looked (slice 4, list item 11)." },
         "audio": { "$ref": "#/$defs/fault_state" },
         "motion": { "$ref": "#/$defs/fault_state" },
-        "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." }
+        "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." },
+        "camera_detail": { "$ref": "#/$defs/camera_detail" }
       },
       "x-emitter-required": ["type", "ts", "app_version", "uptime_s", "brain_reachable", "camera", "audio", "motion", "reconnects"]
+    },
+
+    "camera_detail": {
+      "description": "Body to brain, OPTIONAL on status. Added 2026-09-14 (see the contract's CHANGE-LOG); task 38 Part C.4, Pi-side item 11. What the three-valued `camera` flag cannot say: how many times the camera went wrong, and in what words. ABSENT from the frame entirely when the body has no camera -- a body whose camera is off, or which runs where GStreamer is not importable, omits the key, because `faults: 0` would read as 'looked, found nothing wrong', the same mistake as reporting `ok` for a checker that could not run. `camera` remains the health flag and is spelled once; a reader never derives health from this object.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["faults", "last_fault"],
+      "properties": {
+        "faults": { "type": "integer", "minimum": 0, "description": "Camera faults since the BODY PROCESS started, never reset by a recovery. A bus ERROR, a stalled appsink, a pull that raised, or a pipeline that would not start." },
+        "last_fault": { "type": ["string", "null"], "description": "'<where>: <words>' for the most recent fault, or null when `faults` is 0 -- a camera that is running and has never faulted. `where` is the appsink name, `bus`, or `start`." },
+        "branches": {
+          "description": "Per-appsink counters, advisory: a reader may ignore this. The body runs exactly two branches, the lores tee and the JPEG route, and never a third (docs/rules/body-camera.md section 4: the codec wedged with three, twice, in two processes, three months apart).",
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "frames": { "type": "integer", "minimum": 0 },
+              "hz": { "type": ["number", "null"], "description": "The rate the last closed throughput window measured, or null before the first window closes. 0.0 is a real value and is the point: the body accounts for the window BEFORE the blocking pull, so a branch that has gone quiet can print 0.0 Hz -- which the old app's counter, sitting after the pull, never could (results 34 :482-484)." },
+              "stalled": { "type": "boolean" },
+              "empty_pulls": { "type": "integer", "minimum": 0 }
+            }
+          }
+        },
+        "unavailable": { "type": "string", "description": "Present only when the camera could not be opened because GStreamer is not importable here. That is why `camera` is `unknown` rather than `fault`: this body has not looked." },
+        "dead": { "type": "string", "description": "Present only when the pipeline cannot come back on its own: it would not start, or the GStreamer bus posted an ERROR, which propagates across the tee and tears down every branch (daemon_main.py:30-37). `camera` stays `fault` for the life of the process when this is present. A STALL is not this: a branch that starts delivering again returns `camera` to `ok`, and the history stays in `faults`." }
+      }
     },
 
     "outbound": {

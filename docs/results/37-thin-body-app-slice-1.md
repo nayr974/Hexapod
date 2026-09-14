@@ -454,6 +454,11 @@ naming something that is not there:
    `tests/body/test_shell_imports_stdlib_only.py`, which does not exist.**
    The check itself is real and good —
    `test_shell_packaging.py::test_every_import_is_the_standard_library`
+   *(renamed 2026-09-14 by task 38 Part C, when the camera made the rule
+   two rules: `test_every_module_scope_import_is_the_standard_library` and
+   `test_the_only_non_stdlib_name_is_gi_inside_a_function_in_the_camera_module`,
+   with `test_the_two_checks_are_seen_to_fail` as the seen-to-fail. The
+   sentence below was true on the day it was written.)*
    walks the AST of every file in the package, and
    `::test_the_checker_can_see_a_violation` runs that walker against a file
    that must fail it. Only the pointer was wrong, which is the kind of

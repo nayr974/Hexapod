@@ -163,6 +163,114 @@ def test_if_none_match_answers_304_so_perceptions_conditional_get_still_works(
         shell.stop()
 
 
+#: results 31 C.5.2, re-verified in results 37 B.1.5 against the LIVE old
+#: endpoint: the full response header set, and nothing else. Typed out here
+#: rather than derived from the response, because a check that reads the
+#: value it is checking asserts nothing.
+V1_HEADERS = frozenset(
+    {"Server", "Date", "Content-Type", "Content-Length", "Cache-Control", "ETag"}
+)
+
+
+def test_a_v1_reader_sees_exactly_the_six_headers_it_parsed_before(tmp_path) -> None:
+    """Everything slice 2 adds is an `X-` header BESIDE the six, never a change
+    to one of them.
+
+    A v1 reader is today's perception, unchanged. It parses `ETag` (shape and
+    value), `Content-Type`, `Content-Length`, and probes the connection mode;
+    it ignores headers it does not know. So the test is in two halves: the six
+    are present with exactly their old shapes, and everything else on the
+    response begins with `X-`.
+    """
+    jpeg = tmp_path / "latest.jpg"
+    jpeg.write_bytes(b"\xff\xd8" + b"x" * 100)
+    shell, _ = make_shell(tmp_path, frame_source=f"file:{jpeg}", manual=True)
+    try:
+        shell.frames_store.poll()
+        status, headers, body = get(shell, "/camera/latest.jpg")
+        assert status == 200
+        assert V1_HEADERS <= set(headers)
+        extra = set(headers) - V1_HEADERS
+        assert all(name.startswith("X-") for name in extra), extra
+        # The six, each with the shape 4.10.4 froze.
+        assert headers["Content-Type"] == "image/jpeg"
+        assert headers["Content-Length"] == str(len(body))
+        assert headers["Cache-Control"] == "no-cache"  # NOT no-store: 304 needs it
+        assert headers["ETag"].startswith('"') and "-j" in headers["ETag"]
+        assert headers["Server"].startswith("hexapod-body/")
+        assert headers["Date"]
+        # And no `Last-Modified`, which the old endpoint did not send either:
+        # adding one would give a v1 reader a wall-clock stamp from a Pi whose
+        # clock may be hours wrong (results 37 B.1.5's +5 h 21 m step).
+        assert "Last-Modified" not in headers
+
+        # The 304 half: same rule, and no body.
+        status, headers, body = get(
+            shell, "/camera/latest.jpg", headers={"If-None-Match": shell.frames_store.etag()}
+        )
+        assert status == 304 and body == b""
+        extra = set(headers) - V1_HEADERS
+        assert all(name.startswith("X-") for name in extra), extra
+    finally:
+        shell.stop()
+
+
+def test_seen_to_fail_the_header_check_would_notice_a_seventh_plain_header(
+    tmp_path,
+) -> None:
+    """The check above run once against a response that must fail it.
+
+    Without this it would pass for ever on a server that sent nothing at all,
+    or one whose extra headers happened to be absent -- the task 34/35 shape.
+    """
+    fabricated = {
+        "Server": "hexapod-body/0.1.0",
+        "Date": "Sun, 14 Sep 2026 03:12:00 GMT",
+        "Content-Type": "image/jpeg",
+        "Content-Length": "102",
+        "Cache-Control": "no-cache",
+        "ETag": '"abc-j1"',
+        "Last-Modified": "Sun, 14 Sep 2026 03:11:59 GMT",
+    }
+    extra = set(fabricated) - V1_HEADERS
+    assert extra == {"Last-Modified"}
+    assert not all(name.startswith("X-") for name in extra)
+
+
+def test_the_interval_header_is_the_pis_own_clock_differenced_with_itself(
+    tmp_path,
+) -> None:
+    """C.2, and the one number that needs no cross-host assumption at all.
+
+    A consumer cannot compute this for itself: a poller that answers 304 or
+    drops a poll never sees the frames in between, so its own arrival deltas
+    measure its polling and not the camera. The Pi differences two readings of
+    ITS OWN monotonic clock, and what crosses the wire is a duration.
+    """
+    jpeg = tmp_path / "latest.jpg"
+    jpeg.write_bytes(b"\xff\xd8one")
+    shell, fakes = make_shell(tmp_path, frame_source=f"file:{jpeg}", manual=True)
+    try:
+        shell.frames_store.poll()
+        _, headers, _ = get(shell, "/camera/latest.jpg")
+        # No interval on the FIRST frame: there is nothing to difference
+        # against, and a zero would be a measurement.
+        assert "X-Frame-Interval-Ms" not in headers
+
+        fakes.advance(0.128)  # 8 fps: ~128 ms, the JPEG branch's rate
+        jpeg.write_bytes(b"\xff\xd8two")
+        os.utime(jpeg, (2000, 2000))
+        shell.frames_store.poll()
+        fakes.advance(0.007)
+        _, headers, _ = get(shell, "/camera/latest.jpg")
+        assert float(headers["X-Frame-Interval-Ms"]) == pytest.approx(128.0, abs=0.01)
+        # ...and the age is a DIFFERENT duration on the same clock: capture to
+        # this reply, which is the Pi's half of the C.2 split.
+        assert float(headers["X-Frame-Age-Ms"]) == pytest.approx(7.0, abs=0.01)
+    finally:
+        shell.stop()
+
+
 def test_the_etag_is_the_shape_perceptions_parser_expects(tmp_path) -> None:
     from perception.ingest_head import parse_etag
 

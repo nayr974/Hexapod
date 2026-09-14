@@ -61,6 +61,36 @@ ENV_BRAIN_TOKEN = "REACHYD_TOKEN"
 #: reported but not enforced -- see `Config.brain_id`.
 ENV_BRAIN_ID = "REACHYD_BRAIN_ID"
 
+#: The OLD app's four camera keys, spelled once each, read only so the shell
+#: can SAY what the robot is set to. `docs/rules/body-camera.md` section 11
+#: read them from `body/env/robot.env` (results 37 B.1.8, pulled from the Pi
+#: 2026-09-14T03:02:50Z, 12,934 bytes, sha256
+#: 63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31) and the
+#: useful result was which are ABSENT: `RRROBOT_OWN_CAMERA=1` is set,
+#: `REACHY_CAMERA_MODE` is commented out on the line above it (so the old app
+#: discovers the mode from the daemon's `/api/camera/specs`), and
+#: `RRROBOT_LORES_FPS` / `RRROBOT_JPEG_FPS` are not in the file at all, so the
+#: robot runs the code defaults 15 and 8.
+#:
+#: NONE of them is the shell's switch. Section 11's port note: "carry the
+#: reading method, not the values ... the one that must not be inherited by
+#: accident is `RRROBOT_OWN_CAMERA` -- a shell that owns the camera while the
+#: daemon still does is the two-sided switch half-reverted", which section 1
+#: names as "a camera nobody owns". The shell's own switch is `BODY_CAMERA`
+#: and its own rates are `BODY_CAMERA_LORES_FPS` / `BODY_CAMERA_JPEG_FPS`,
+#: whose DEFAULTS are the numbers above -- carried as a starting point with
+#: their provenance written down, not read out of the robot at runtime.
+ENV_OWN_CAMERA = "RRROBOT_OWN_CAMERA"
+ENV_CAMERA_MODE = "REACHY_CAMERA_MODE"
+ENV_LORES_FPS = "RRROBOT_LORES_FPS"
+ENV_JPEG_FPS = "RRROBOT_JPEG_FPS"
+OLD_APP_CAMERA_KEYS: tuple[str, ...] = (
+    ENV_OWN_CAMERA,
+    ENV_CAMERA_MODE,
+    ENV_LORES_FPS,
+    ENV_JPEG_FPS,
+)
+
 
 def _as_bool(value: str | None, default: bool) -> bool:
     if value is None or value == "":
@@ -157,6 +187,30 @@ class Config:
     #: A frame older than this makes `status.camera` a fault rather than ok.
     camera_stale_s: float = 3.0
 
+    # --- the camera (brief C.1) --------------------------------------------
+    #: `BODY_CAMERA`. OFF by default, and that is a decision, not caution:
+    #: gx10-1 has no camera and no `gi`, every test in this repo runs there,
+    #: and the shell owning the camera is a step on Ryan's robot that gets
+    #: announced with a way back. Window 1 turns it on.
+    camera_enabled: bool = False
+    #: The shell's own rates. Defaults from `docs/rules/body-camera.md`
+    #: section 11 -- see `OLD_APP_CAMERA_KEYS` for the provenance and the
+    #: digest. The RULE is "each branch >= its consumer, with margin"; these
+    #: are what that rule produced on the old app.
+    camera_lores_fps: float = 15.0
+    camera_jpeg_fps: float = 8.0
+    camera_jpeg_quality: int = 65
+    #: A branch silent for this long is a fault. See `camera.STALL_S`.
+    camera_stall_s: float = 3.0
+    #: How long after start a branch may deliver nothing before that is a
+    #: fault. The device reopen takes ~29 s after a switch (results 37 C.9).
+    camera_first_frame_grace_s: float = 45.0
+    #: What the OLD app's `.env` says, read for the log line only. A shell
+    #: that owns the camera while `RRROBOT_OWN_CAMERA` is also on is only
+    #: safe because the daemon runs one app at a time; saying so out loud is
+    #: cheaper than the day it stops being true.
+    old_app_camera: dict[str, str] = field(default_factory=dict)
+
     # --- cadence -----------------------------------------------------------
     status_period_s: float = 5.0
     #: How long the link loop sleeps between polls of its inbound queue.
@@ -186,6 +240,10 @@ class Config:
             "http": f"{self.http_host}:{self.http_port}",
             "http_keepalive": self.http_keepalive,
             "frame_source": self.frame_source,
+            "camera_enabled": self.camera_enabled,
+            "camera_lores_fps": self.camera_lores_fps,
+            "camera_jpeg_fps": self.camera_jpeg_fps,
+            "old_app_camera": dict(self.old_app_camera),
             "status_period_s": self.status_period_s,
             "daemon_base": self.daemon_base,
             "previous_app": self.previous_app,
@@ -231,6 +289,27 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.http_keepalive = _as_bool(environ.get("BODY_HTTP_KEEPALIVE"), cfg.http_keepalive)
     cfg.frame_source = environ.get("BODY_FRAME_SOURCE") or cfg.frame_source
     cfg.camera_stale_s = _as_float(environ.get("BODY_CAMERA_STALE_S"), cfg.camera_stale_s)
+    cfg.camera_enabled = _as_bool(environ.get("BODY_CAMERA"), cfg.camera_enabled)
+    cfg.camera_lores_fps = _as_float(
+        environ.get("BODY_CAMERA_LORES_FPS"), cfg.camera_lores_fps
+    )
+    cfg.camera_jpeg_fps = _as_float(
+        environ.get("BODY_CAMERA_JPEG_FPS"), cfg.camera_jpeg_fps
+    )
+    cfg.camera_jpeg_quality = _as_int(
+        environ.get("BODY_CAMERA_JPEG_QUALITY"), cfg.camera_jpeg_quality
+    )
+    cfg.camera_stall_s = _as_float(environ.get("BODY_CAMERA_STALL_S"), cfg.camera_stall_s)
+    cfg.camera_first_frame_grace_s = _as_float(
+        environ.get("BODY_CAMERA_FIRST_FRAME_GRACE_S"), cfg.camera_first_frame_grace_s
+    )
+    # Read, never obeyed: the four keys are the OLD app's, and the shell's
+    # switch is `BODY_CAMERA`. A key absent from the file is absent here too,
+    # so "the robot does not set it" and "the robot sets it to empty" do not
+    # collapse into the same thing.
+    cfg.old_app_camera = {
+        key: file_values[key] for key in OLD_APP_CAMERA_KEYS if key in file_values
+    }
     cfg.status_period_s = _as_float(environ.get("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
     cfg.tick_s = _as_float(environ.get("BODY_TICK_S"), cfg.tick_s)
     cfg.daemon_base = environ.get("BODY_DAEMON_BASE") or cfg.daemon_base

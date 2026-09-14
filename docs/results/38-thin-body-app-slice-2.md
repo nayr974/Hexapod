@@ -72,7 +72,8 @@ The plan's number is the planning session's to correct; this worker did not edit
 ### A.4 The motion tests can come as-is, with no test-only dependency
 
 They live **outside `body/src/body/`**, so the stdlib-only AST checker
-(`tests/body/test_shell_packaging.py::test_every_import_is_the_standard_library`)
+(`tests/body/test_shell_packaging.py::test_every_import_is_the_standard_library`,
+renamed later the same day by Part C — see C.0)
 never sees them; `numpy` and `pytest` are already in the shared `.venv`.
 
 The only `scipy` reference in all 3,039 test lines is a **dead import** —
@@ -381,3 +382,210 @@ and the deployed app is not ours to patch.
 
 It is the ping-pong docstring's fault family (A.2) occurring in a **dependency**
 rather than in our own code.
+
+---
+
+## Part C: the camera in the shell (items 1, 2 and 4 — the window is C.3, below)
+
+Landed at HEAD. **Nothing on the robot: no unit restarted, no window opened.**
+Items 1, 2 and 4 are code; item 3 is window 1 and is recorded separately.
+
+### C.0 The stdlib-only rule met the camera, and was narrowed rather than dropped
+
+GStreamer arrives through `gi`, which is not the standard library. Both halves
+verified rather than assumed: **`gi` IS in the robot's `/venvs/apps_venv`**
+(GStreamer 1.26.2) and **is NOT in gx10-1's `.venv`**, which is where every test
+runs. `test_shell_packaging.py` uses `ast.walk`, so a lazy import does not dodge it.
+
+**`dependencies = []` stays literally true**, and that is the distinction the
+decision rests on: we never install `gi`; it is already in `apps_venv` and the
+install is `--force-reinstall --no-deps`. The wheel's promise — declares nothing,
+installs nothing, 139 distributions on a 91 %-full card untouched — is intact, and
+`test_the_wheel_declares_no_dependencies` still passes. What does not survive is
+the separate claim that every import is stdlib.
+
+So the one test became two, **stronger and more specific**:
+
+| | rule |
+|---|---|
+| `test_every_module_scope_import_is_the_standard_library` | every import at **module scope** (a class body counts) is stdlib — unchanged strength, now explicit about scope |
+| `test_the_only_non_stdlib_name_is_gi_inside_a_function_in_the_camera_module` | the only non-stdlib name anywhere in the package is `gi`, only in `camera.py`, only inside a function, behind `try/except ImportError` |
+
+Both **seen to fail**, against real files placed in the package and removed:
+
+    module-scope `import numpy`  ->  "imports non-stdlib [('numpy', 1)] at MODULE SCOPE.
+                                      apps_venv installs this wheel --no-deps, so it
+                                      would be an ImportError at app start."
+    `gi` in a function in the WRONG module  ->  rule 1 PASSES, rule 2 fails
+
+That second case is the useful one: it shows **the two rules are independent**, not
+one rule written twice.
+
+The shell must start, serve `/status` and `/healthz` and run its link **with no
+`gi` at all** — not a hypothetical, it is how it runs on this box.
+`load_gst()` on gx10-1 raises `GstUnavailable: gi is not importable`, and
+`"gi" not in sys.modules` after importing the module.
+
+The rejected alternative, recorded because it will be proposed again: a spawned
+camera sidecar, keeping `body/` literally stdlib-only. The old app's Coral sidecar
+is the precedent for that shape and results 37 C.1 measured it at **45.45 % of a
+core and 58.1 MB in its own venv** — most of what makes the old app expensive. Not
+worth buying back a rule the wheel's actual promise does not depend on.
+
+### C.1 Two branches, and the sentence that will argue for a third
+
+`camera.py` builds one `libcamerasrc` → `tee` → **exactly two** branches: lores
+320×180 BGR for the Coral fallback, and JPEG 1920×1080 q65 via
+`v4l2video31jpegenc`. `branches` is a parameter **only so the refusal can be
+proven**; any value but the two raises, and the message carries both wedge dates.
+
+    ValueError: the camera runs exactly two branches, ('lores_sink', 'jpeg_sink')
+    -- refusing (..., 'hd_sink')...
+
+The module docstring carries the empirical argument from Part A.7 and **names
+`camera_pipeline.py:18-22` as the comment that would mislead an implementer**: its
+"verified standalone" run was of two branches; the deployed three died. A rule is
+easier to keep when you know which sentence will argue against it.
+
+The four camera values are read from the live `.env` gx10-1 holds
+(`body/env/robot.env`, sha256 `63cd6722…`, **grepped by key, never `cat`** — it
+carries tokens): `RRROBOT_OWN_CAMERA=1` set, `REACHY_CAMERA_MODE` commented out,
+`RRROBOT_LORES_FPS` and `RRROBOT_JPEG_FPS` **absent** → code defaults 15 and 8.
+`RRROBOT_OWN_CAMERA` is **never the shell's switch** — the shell has `BODY_CAMERA`,
+off by default — because the old app's key means "bypass the daemon's IPC", a
+thing the shell does not have.
+
+### C.2 The frame timestamp, and the clock domain it lives in
+
+**What a v1 reader — today's perception, unchanged — sees is unchanged.** The six
+headers keep their exact shapes (`Server, Date, Content-Type, Content-Length,
+Cache-Control, ETag`), the ETag keeps `"<salt>-j<seq>"`, there is still **no
+`Last-Modified`**, 304 still answers on `If-None-Match`, 503 is still the no-frame
+answer, and HTTP/1.0 is unchanged so perception's `_note_connection` probe settles
+the same way. Everything added is `X-`-prefixed and ignored by a v1 reader.
+Asserted both ways by
+`test_a_v1_reader_sees_exactly_the_six_headers_it_parsed_before`, which checks the
+six by shape **and** that every other header begins with `X-`, with its own
+seen-to-fail (a seventh non-`X-` header is caught).
+
+**The clock-domain problem, which would have produced a confident meaningless
+number.** `frame_ts` is `CLOCK_MONOTONIC` **on the Pi**, counting from the Pi's
+boot. The reader is on gx10-1. Two hosts' monotonic clocks share no epoch, so
+`arrival_on_gx10_1 − frame_ts_from_the_Pi` is not a duration — it is two unrelated
+numbers subtracted, and it looks like milliseconds.
+
+The design therefore ships **durations, not instants**, because a duration means
+the same on both machines:
+
+| header | what it is |
+|---|---|
+| `X-Frame-Age-Ms` | capture → headers built, **both ends on the Pi's one clock** |
+| `X-Frame-Interval-Ms` | capture → capture, the Pi's true inter-frame interval |
+| `X-Frame-Ts-Mono` | the Pi's monotonic stamp — **for differencing against itself only** |
+| `X-Frame-Ts` | the Pi's wall ISO, emitted **only** when `X-Clock-Synced` is 1 |
+| `X-Clock-Synced`, `X-Frame-Seq`, `X-Body-Uptime-S` | as named |
+
+**The assumption-free split** is a difference of two *durations*:
+
+    pi_side   = X-Frame-Age-Ms                  (Pi's clock)
+    fetch     = arrival − request_sent          (gx10-1's clock)
+    transport = fetch − pi_side
+
+whose only residual assumption is two quartz oscillators agreeing over ~40 ms, i.e.
+parts per million. Two caveats are in the docstring rather than discovered later:
+the age is taken when **headers are built**, so the ~200 KB body write falls into
+`transport` (the split is capture→first-byte vs first-byte→done), and on a **304**
+the age belongs to no round trip.
+
+**`X-Frame-Ts` must not be used for the split**, and the docstring says so:
+differencing a Pi wall stamp against gx10-1's assumes NTP agreement, which for a
+WiFi Pi with no RTC is tens of milliseconds — the same order as the quantity being
+measured. It is a cross-check only. Perception's contract-4.10.4 `frame_ts` should
+be `arrival_wall_on_gx10_1 − X-Frame-Age-Ms`: gx10-1's own clock minus a duration,
+with no Pi clock in it at all.
+
+**The headline that needs no assumption at all** is `X-Frame-Interval-Ms` — the
+Pi's true capture-to-capture interval, which a consumer **cannot** compute, because
+304s and dropped polls hide frames. Expected ~128 ms at 8 fps.
+
+### C.3 (contract) The one authorised schema addition
+
+`status.camera` **already existed** as a `fault_state` enum and already means
+camera health, so the ruling's conditional did not fire literally. The additive
+field is therefore a distinct name, **`camera_detail`** (`faults`, `last_fault`,
+per-branch counters, optionally `unavailable`/`dead`), rather than redefining
+`camera` as an object — which would have been a **breaking** change to a field the
+brain already reads and 119 tests depend on, against 3.10's own text that "a field
+spelled once cannot disagree with itself".
+
+Contract prose, schema `$def`, brain-side parse and **7 conformance tests** landed
+in one change, with a CHANGE-LOG line saying what was added, on which day and why.
+The freeze forbids silent change, not an additive field arriving with its test.
+
+**Absent and present are both exercised, in both directions** — four named tests:
+producer-absent (`"camera_detail" not in frame`, with `{"faults": 0}` asserted to
+be a *different* statement), producer-present, consumer-absent
+(`parse(...).data["camera_detail"] is None`), consumer-present; plus a malformed
+case over nine bad values, where malformed parses to `None` and **never to zero**.
+The absent case is the normal one on this box and is asserted end-to-end through a
+running shell.
+
+### C.4 The camera health surface the Pi has never had
+
+Part A.8 found the Pi has **none**: no bus watch, no fault counter, no health flag,
+no watchdog — and the 10 s throughput counter sits **after** the blocking
+`pull-sample`, so the one line that would print `0.0 Hz` **can never print**. Both
+wedges were found from the kernel log.
+
+The shell inverts each of those:
+
+* `BusWatch` — `timed_pop_filtered`, deliberately **not** `add_signal_watch`, which
+  needs a GLib main loop this process does not have;
+* `CameraHealth` — fault counter, the last fault's words, per-branch counters;
+* `BranchReader` — **the throughput window closes BEFORE the blocking pull**, and
+  the pull has a timeout. The seen-to-fail is the good one: the old
+  pull-then-account shape is demonstrated **unable** to print `0.0 Hz` against a
+  parked pull, while the shipped shape does;
+* `StallWatch` — an independent thread reading two floats that **touches the codec
+  never**, so it is the one instrument that survives the wedge;
+* a dead pipeline reported as a fault the daemon and console can see, and not
+  cleared by a later frame.
+
+**The ten-second requirement is met and seen to fail**: the shipped threshold
+reports a stalled appsink at **3.5 s**; with the threshold raised to 60 s the same
+test fails with "the stall was never reported".
+
+### C.5 Tests, and one honest loose end
+
+    uv run pytest tests/body/ tests/contract/ tests/golden/test_body_frames.py \
+      tests/rules/test_body_v2_server.py tests/rules/test_body_look_at.py \
+      tests/rules/test_row_keys.py -p no:warnings
+
+    890 passed, 1 skipped in 67.87s
+
+The skip is `test_model_gateway.py:1195` (tiers not answering `/health`), unrelated.
+Row-keys lint: 15 files clean. Ruff clean.
+
+**The loose end, recorded because it was seen once and not explained.** During the
+build one run of that selection reported `1 failed` alongside a
+`websockets.server: connection handler failed` line, with no `FAILED` name
+captured. It did not reproduce in the agent's five subsequent runs, nor in three
+full runs here. It was not in a file this part added. It resembles the flake fixed
+in slice 1 (`test_shell_wsclient.py` waiting on the server's session list while
+asserting on the client's counter — one failure in five), which suggests a second
+instance of the same shape rather than a new fault. **It is recorded as observed
+and unreproduced, not as fixed**, and the next whole-tree run should be read with
+it in mind.
+
+### C.6 Recorded as UNTESTED — everything about the real camera
+
+In docstrings, not only here: `camera.load_gst()` below the import, and **every
+line of `GstBackend`** — `Gst.parse_launch`, caps negotiation, `libcamerasrc`
+finding a device, dmabuf import, `v4l2video31jpegenc` accepting
+`compression_quality=65`, `try_pull_sample`, `buffer.map`, the bus poll,
+`set_state(NULL)`. Also untested: **whether two branches still avoid the wedge**,
+and the ~29 s reopen, which is only the *reason* for `FIRST_FRAME_GRACE_S = 45` and
+not a thing measured here.
+
+That is a large untested surface and it is stated as one. GStreamer cannot run on
+this box; window 1 is the first time any of it executes.

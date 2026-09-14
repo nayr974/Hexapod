@@ -16,22 +16,91 @@ WHAT IS NEW, AND WHY IT IS THE POINT OF THE SLICE
 THE HEADERS THIS ROUTE ADDS
 
     X-Frame-Seq: 41207            the monotonic capture counter, = ETag's -j
-    X-Frame-Ts-Mono: 91234.512345 CLOCK_MONOTONIC seconds at capture
-    X-Frame-Age-Ms: 7.412         now - capture, at the instant of the reply
+    X-Frame-Ts-Mono: 91234.512345 the PI's CLOCK_MONOTONIC at capture
+    X-Frame-Age-Ms: 7.412         capture -> this reply, measured ON THE PI
+    X-Frame-Interval-Ms: 128.004  capture -> capture, this frame and the last
     X-Clock-Synced: 0 | 1         has this Pi's wall clock ever synced
     X-Frame-Ts: 2026-09-14T...Z   wall-clock capture time, ONLY when synced
     X-Body-Uptime-S: 412.601      process uptime, monotonic
 
-  `X-Frame-Age-Ms` is the one a consumer should prefer, and it is why the
-  monotonic clock is not a limitation here. The reader knows its OWN wall
-  clock; capture-in-the-reader's-frame is `arrival - age`, and that needs no
-  agreement between the two machines at all. `X-Frame-Ts` is the convenience,
-  and it is absent -- not wrong, absent -- exactly when the Pi does not know
-  what time it is, which is the first hours after every power cut
-  (results 37 B.1.5: no RTC, a +5 h 21 m step five minutes into this boot).
+WHOSE CLOCK EACH STAMP IS ON, AND WHAT MAY BE SUBTRACTED FROM WHAT
+
+  This is the part that decides whether task 37 C.2's split means anything,
+  so it is written out rather than left to the reader.
+
+    * `X-Frame-Ts-Mono` is the PI's `CLOCK_MONOTONIC`. It counts from the
+      PI's boot. perception runs on gx10-1, whose monotonic clock counts
+      from ITS boot. **The two share no epoch.**
+      `arrival_on_gx10_1 - X-Frame-Ts-Mono` is NOT a duration: it is two
+      unrelated numbers subtracted, and it produces a confident figure that
+      looks like milliseconds and is not one. Nothing may difference this
+      header against any clock reading taken on another machine. It is here
+      so that two readings of it -- successive frames -- can be differenced,
+      and for nothing else.
+    * `X-Frame-Age-Ms` and `X-Frame-Interval-Ms` are DURATIONS, both ends
+      measured on the Pi's one clock. They cross the wire as numbers of
+      milliseconds, which is a quantity that means the same thing on both
+      machines. They carry no cross-host assumption at all.
+    * `X-Frame-Ts` is the Pi's WALL clock, and it is absent unless
+      `X-Clock-Synced` is 1. What the flag licenses is narrow: it says this
+      Pi has synchronised at least once, so the stamp is not the hours-wrong
+      pre-sync value (results 37 B.1.5 measured a +5 h 21 m step five minutes
+      into a boot). It does NOT license using this stamp for the C.2 split.
+      Differencing it against gx10-1's wall clock assumes the two hosts'
+      clocks agree, and they agree only to whatever NTP gives a WiFi Pi with
+      no RTC -- tens of milliseconds, which is the same order as the whole
+      quantity being measured. A number built that way would read as measured
+      and would be a measurement of the two clocks' disagreement.
+
+  THE SPLIT, DONE WITHOUT ANY CROSS-HOST ASSUMPTION. Today `fetch` conflates
+  the Pi's own capture-to-serve latency with the network transfer:
+  results 31 C.5 gives fetch p50 18.837 / p95 28.023 / max 43.340 ms over
+  n=600, perception frame->document 12.51 ms p50 empty and 16.01 ms with a
+  person, total p50 31.350 / p95 40.771 / max 56.004. Splitting fetch is the
+  point of window 1, and it needs only durations:
+
+      pi_side_ms      = X-Frame-Age-Ms                  (measured on the Pi)
+      fetch_ms        = arrival - request_sent          (measured on gx10-1)
+      transport_ms    = fetch_ms - pi_side_ms           (a difference of two
+                                                         durations, not of
+                                                         two clock readings)
+
+  Every term is a subtraction within one host. The only residual assumption
+  is that two quartz oscillators do not differ by a material fraction over a
+  40 ms window, which is parts per million.
+
+  Two caveats, stated because a caveat nobody wrote down is a number nobody
+  can check. (1) `X-Frame-Age-Ms` is taken when the headers are BUILT, so the
+  ~200 KB body write to the socket falls into `transport_ms`, not into
+  `pi_side_ms`; the split is therefore capture->first-byte versus
+  first-byte->done, which is the honest description of it. (2) On a 304 there
+  is no new frame, so the age is of the frame the reader already has and
+  belongs to no round trip.
+
+  perception's OWN derivation should use the same rule. Contract 4.10.4 wants
+  an ISO `frame_ts` on the gaze frame, on the brain's clock; the way to get
+  one with no Pi clock in it at all is
+  `frame_ts = arrival_wall_on_gx10_1 - X-Frame-Age-Ms`, which is gx10-1's own
+  wall clock minus a duration. `X-Frame-Ts` is a cross-check, never the source.
+
+  WHAT IS MEASURABLE WITH NO ASSUMPTION WHATSOEVER, and it may be the honest
+  headline: `X-Frame-Interval-Ms` is the Pi's true capture-to-capture
+  interval. A consumer cannot compute it -- a poller that answers 304, drops
+  a poll or runs slower than the branch never sees the frames in between, so
+  its own arrival deltas measure its polling, not the camera. At
+  `RRROBOT_JPEG_FPS`'s 8 (measured 7.8 Hz, results 34) the expected value is
+  ~128 ms, and its spread is the rate cap being probabilistic rather than
+  paced (`identity drop-probability`, not a clock).
 
 WHAT IS DELIBERATELY UNCHANGED
 
+  * The SIX headers perception already parses are untouched, in name, in
+    value and in shape: `Server, Date, Content-Type, Content-Length,
+    Cache-Control, ETag`. Everything this slice adds is an `X-` header
+    beside them. A v1 reader -- today's perception, unchanged -- sees
+    precisely what it saw before, ignores the additions, and measures what
+    it measured before; that is the test
+    `test_a_v1_reader_sees_exactly_the_six_headers_it_parsed_before`.
   * `ETag` keeps the `"<salt>-j<seq>"` shape and `If-None-Match` still
     answers 304, because perception's `HeadFetcher` is built on both
     (`perception/ingest_head.py` `parse_etag`, `fetch`), and slice 1 must not
@@ -147,6 +216,8 @@ def make_handler(app):
             if frame is not None:
                 headers["X-Frame-Ts-Mono"] = f"{frame.mono_s:.6f}"
                 headers["X-Frame-Age-Ms"] = f"{(now - frame.mono_s) * 1000.0:.3f}"
+                if frame.interval_ms is not None:
+                    headers["X-Frame-Interval-Ms"] = f"{frame.interval_ms:.3f}"
                 iso = clock.iso_at(frame.mono_s)
                 if iso is not None:
                     headers["X-Frame-Ts"] = iso
@@ -181,18 +252,27 @@ def make_handler(app):
             if frame is None:
                 headers = self._frame_headers(None, app.frames_store.seq)
                 headers["Content-Type"] = "application/json"
-                payload = json.dumps(
-                    {
-                        "error": "no frame",
-                        "camera": app.frames_store.camera_state(app.cfg.camera_stale_s),
-                        "source": app.frames_store.source.describe(),
-                        "why": (
-                            "the daemon runs --no-media and owns no camera tee; "
-                            "set BODY_FRAME_SOURCE to point at one"
-                        ),
-                    },
-                    indent=1,
-                ).encode("utf-8")
+                # The SAME health value the status frame carries, read from the
+                # same place. Two spellings of "is the camera well" on two
+                # surfaces is a disagreement waiting to be found by whoever is
+                # debugging at the time.
+                health = app.health()
+                body = {
+                    "error": "no frame",
+                    "camera": health["camera"],
+                    "source": app.frames_store.source.describe(),
+                    "why": (
+                        "the camera is starting: the device reopen takes about "
+                        "29 s after an app switch (results 37 C.9), and 503 is "
+                        "what perception reads as DARK until then"
+                        if app.camera is not None
+                        else "the daemon runs --no-media and owns no camera tee; "
+                        "set BODY_CAMERA=1, or BODY_FRAME_SOURCE to point at one"
+                    ),
+                }
+                if "camera_detail" in health:
+                    body["camera_detail"] = health["camera_detail"]
+                payload = json.dumps(body, indent=1).encode("utf-8")
                 return self._send(503, headers, payload)
 
             headers = self._frame_headers(frame, frame.seq)

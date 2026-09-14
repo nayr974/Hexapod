@@ -41,8 +41,31 @@ THE SEQUENCE, AND WHY IT IS NOT A TIMESTAMP
   this process first OBSERVED the frame. Not the file's mtime: an mtime is a
   wall-clock stamp, and a wall-clock stamp taken before the Pi's clock steps
   is hours wrong (clock.py). The cost is honest and bounded: the observation
-  lags the capture by at most one poll interval, and a real tee (slice 4)
-  hands over the capture instant itself.
+  lags the capture by at most one poll interval, and the camera (camera.py)
+  hands over the instant the appsink gave up the bytes.
+
+WHOSE MONOTONIC CLOCK. THE ANSWER MATTERS MORE THAN IT LOOKS
+
+  `Frame.mono_s` is the PI's `CLOCK_MONOTONIC`, which counts from the PI's
+  boot. perception runs on gx10-1, whose monotonic clock counts from ITS
+  boot. The two share no epoch, so `arrival_on_gx10_1 - frame.mono_s` is not
+  a duration -- it is two unrelated numbers subtracted, and it yields a
+  confident figure in what look like milliseconds and are not.
+
+  Everything this module publishes is therefore designed to be read as
+  DURATIONS measured within one host: the age of a frame at the instant it
+  was served, and the interval between one capture and the last. Both
+  subtract two readings of the SAME clock, so both are real on their own.
+  `httpapi.py`'s docstring carries the full recipe and what perception must
+  do with it.
+
+TWO SOURCE SHAPES: POLLED, AND PUSHED
+
+  `FileSource` and `DirectorySource` are polled by `FramePoller`.
+  `PushSource` is the camera's: the frames arrive on the pipeline's own
+  drain thread and are handed to `offer()`, so there is nothing to poll and
+  the poller does not run. `poll_driven` is what tells them apart, and it is
+  read in exactly one place.
 """
 
 from __future__ import annotations
@@ -60,16 +83,26 @@ class Frame:
 
     seq: int
     data: bytes
-    #: `CLOCK_MONOTONIC` seconds at first observation. Never a wall clock.
+    #: The PI's `CLOCK_MONOTONIC` seconds at first observation. Never a wall
+    #: clock, and never comparable with another host's monotonic clock.
     mono_s: float
     #: What produced it, for the log line and the local surface.
     origin: str
+    #: Capture-to-capture against the PREVIOUS frame, in milliseconds, or
+    #: `None` for the first. Both ends are on the same clock, so this is a
+    #: real duration with no cross-host assumption in it at all -- and a
+    #: consumer cannot compute it for itself, because a consumer that answers
+    #: 304 or drops a poll never sees the frame in between.
+    interval_ms: float | None = None
 
 
 class FrameSource:
     """Poll for a new frame. `None` means nothing new, not an error."""
 
     kind = "none"
+    #: False for a source whose frames arrive by push (the camera). Read in
+    #: exactly one place, `FramePoller.run`.
+    poll_driven = True
     #: False for `none`: a source that was never configured has not LOOKED,
     #: and contract 3.10 says a checker that could not run reports `unknown`,
     #: never `ok` and never `fault`.
@@ -84,6 +117,26 @@ class FrameSource:
 
 class NullSource(FrameSource):
     """No frames, and it says so. The default, and today the truthful one."""
+
+
+class PushSource(FrameSource):
+    """The camera's. Frames arrive through `FrameStore.offer`, not by polling.
+
+    `configured` is True because this source HAS looked -- which is what
+    separates `unknown` from `fault` in `camera_state`. `read()` returning
+    None for ever is correct and is never called: `FramePoller` does not run
+    for a source that is not `poll_driven`.
+    """
+
+    kind = "push"
+    configured = True
+    poll_driven = False
+
+    def __init__(self, what: str) -> None:
+        self.what = what
+
+    def describe(self) -> str:
+        return f"push:{self.what}"
 
 
 class FileSource(FrameSource):
@@ -212,26 +265,44 @@ class FrameStore:
         """`"<salt>-j<seq>"`, the shape `parse_etag` already splits."""
         return f'"{self.salt}-j{self.seq if seq is None else seq}"'
 
-    def poll(self) -> Frame | None:
-        """One look at the source. Returns the new frame, or None.
+    def offer(self, data: bytes, origin: str, mono_s: float) -> Frame:
+        """Publish one frame. The sequence is incremented HERE and nowhere else.
 
-        The sequence is incremented here and nowhere else, under the lock,
-        and only ever by one. There is no path in this class that assigns a
-        sequence from a clock, a file name, an mtime or a size -- which is
-        the whole reason a clock step cannot move it.
+        Under the lock, and only ever by one. There is no path in this class
+        that assigns a sequence from a clock, a file name, an mtime or a size
+        -- which is the whole reason a clock step cannot move it.
+
+        `mono_s` is the CAPTURE instant, passed in rather than read here, so
+        that the camera's pipeline thread can hand over the instant the
+        appsink gave up the bytes instead of the instant this method ran.
+        Both are the Pi's `CLOCK_MONOTONIC`; see the module docstring for
+        whose clock that is and what may be subtracted from what.
         """
+        with self._lock:
+            previous = self._latest
+            self._seq += 1
+            interval_ms = (
+                None if previous is None else (mono_s - previous.mono_s) * 1000.0
+            )
+            frame = Frame(
+                seq=self._seq,
+                data=data,
+                mono_s=mono_s,
+                origin=origin,
+                interval_ms=interval_ms,
+            )
+            self._latest = frame
+            self.frames_seen += 1
+        return frame
+
+    def poll(self) -> Frame | None:
+        """One look at a POLLED source. Returns the new frame, or None."""
         self.polls += 1
         got = self.source.read()
         if got is None:
             return None
         data, origin = got
-        mono = self.clock.mono()
-        with self._lock:
-            self._seq += 1
-            frame = Frame(seq=self._seq, data=data, mono_s=mono, origin=origin)
-            self._latest = frame
-            self.frames_seen += 1
-        return frame
+        return self.offer(data, origin, self.clock.mono())
 
     def camera_state(self, stale_s: float) -> str:
         """Contract 3.10's three values, and `unknown` when nothing looked."""
@@ -256,6 +327,11 @@ class FrameStore:
                 else round((self.clock.mono() - frame.mono_s) * 1000.0, 3)
             ),
             "bytes": None if frame is None else len(frame.data),
+            "interval_ms": (
+                None
+                if frame is None or frame.interval_ms is None
+                else round(frame.interval_ms, 3)
+            ),
             "camera": self.camera_state(stale_s),
         }
 
@@ -276,7 +352,7 @@ class FramePoller(threading.Thread):
         self._stopping = threading.Event()
 
     def run(self) -> None:
-        if not self.store.source.configured:
+        if not (self.store.source.configured and self.store.source.poll_driven):
             return
         while not self._stopping.is_set():
             try:

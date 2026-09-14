@@ -12,10 +12,37 @@
 #
 #   Hence `dependencies = []`, and every module under `src/body/` imports the
 #   standard library and nothing else. That is checked, not asserted:
-#   `tests/body/test_shell_packaging.py::test_every_import_is_the_standard_library`
-#   walks the AST of every file in the package and fails on a third-party
-#   import, and `::test_the_checker_can_see_a_violation` runs that walker
-#   against a file that must fail it, so the check is seen to fail.
+#   `tests/body/test_shell_packaging.py` walks the AST of every file in the
+#   package, and each of its rules is run once against a file that must fail
+#   it, so the checks are seen to fail rather than trusted.
+#
+# THE ONE EXCEPTION, AND WHY IT IS NOT A DEPENDENCY (task 38 Part C, 2026-09-14)
+#
+#   Slice 2's camera needs GStreamer, which reaches Python through `gi`
+#   (PyGObject). `dependencies` STAYS EMPTY, and `gi` is imported inside one
+#   function in one module (`src/body/shell/camera.py`, `load_gst()`), behind
+#   `try/except ImportError`. Three facts decide it:
+#
+#     * `gi` is ALREADY installed in the robot's
+#       `/venvs/apps_venv/lib/python3.12/site-packages` -- GStreamer 1.26.2,
+#       which the old app imports there. Nothing needs installing.
+#     * This wheel goes into that venv with `--no-deps` (see above), and it
+#       goes in that way because the SD card is 91 % full with 1.3 G free and
+#       apps_venv already holds 139 distributions (results 37 B.1.5). A
+#       declared dependency would therefore not be installed at all: it would
+#       be a promise the install path cannot keep, and the wheel's promise --
+#       declares nothing, installs nothing -- would be the thing broken.
+#     * `gi` is NOT in gx10-1's `.venv` and must not be. Every test in this
+#       repo runs on a box with no camera, so the shell must start, serve
+#       `/status` and `/healthz` and run its brain link with no `gi` present.
+#       An import inside a function is what makes that true; an import at
+#       module scope would not be.
+#
+#   The two rules that police it, both seen to fail:
+#   `::test_every_module_scope_import_is_the_standard_library` (what `-m
+#   body.main` executes before anything else) and
+#   `::test_the_only_non_stdlib_name_is_gi_inside_a_function_in_the_camera_module`
+#   (the name, the module and the scope, all three).
 #
 # THE ENTRY POINT IS THE APP NAME
 #

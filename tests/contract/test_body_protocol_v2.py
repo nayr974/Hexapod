@@ -222,11 +222,69 @@ def test_producer_sensors() -> None:
     check(bf.sensors(doa_deg=-31.0, doa_confidence=0.4, ts=TS), direction="in")
 
 
+#: 3.10, added 2026-09-14. The shape a body with a camera sends, typed out
+#: here rather than taken from the body's own builder so that a change to the
+#: builder cannot quietly change what the contract test believes.
+CAMERA_DETAIL = {
+    "faults": 2,
+    "last_fault": "jpeg_sink: stalled: no frame for 3.2s since the last frame",
+    "branches": {
+        "lores_sink": {"frames": 41207, "hz": 14.9, "stalled": False, "empty_pulls": 0},
+        "jpeg_sink": {"frames": 21873, "hz": 0.0, "stalled": True, "empty_pulls": 11},
+    },
+}
+
+
 def test_producer_status() -> None:
     # 3.10: `unknown` is the default, and it is a legal frame.
     check(bf.status(app_version="0.1.0", uptime_s=412.6, ts=TS), direction="in")
     check(bf.status(app_version="0.1.0", uptime_s=412.6, camera="ok",
                     audio="ok", motion="fault", reconnects=2, ts=TS), direction="in")
+
+
+def test_producer_status_camera_detail_is_absent_not_empty_with_no_camera() -> None:
+    """3.10, CHANGE-LOG 2026-09-14: the ABSENT case, which is the normal one.
+
+    gx10-1 has no camera and no GStreamer, so every shell that runs on a
+    development box emits this frame. An optional field whose absent case is
+    untested is a check that passes because it never runs -- task 35's R2/R4,
+    which printed "all >= 3.0 s" over an empty list. So the absence is
+    asserted as a fact about the frame, not left implied by not mentioning it.
+    """
+    frame = check(bf.status(app_version="0.1.0", uptime_s=412.6, ts=TS), direction="in")
+    assert "camera_detail" not in frame
+    # And absent is not the same statement as zero: a body with no camera has
+    # not looked, so it has no fault count to report.
+    with_camera = bf.status(app_version="0.1.0", uptime_s=412.6, camera="ok",
+                            camera_detail={"faults": 0, "last_fault": None}, ts=TS)
+    assert with_camera["camera_detail"] == {"faults": 0, "last_fault": None}
+    check(with_camera, direction="in")
+
+
+def test_producer_status_camera_detail_present_carries_the_count_and_the_words() -> None:
+    """3.10, CHANGE-LOG 2026-09-14: the PRESENT case, at the schema."""
+    frame = check(
+        bf.status(app_version="0.1.0", uptime_s=412.6, camera="fault",
+                  camera_detail=CAMERA_DETAIL, ts=TS),
+        direction="in",
+    )
+    assert frame["camera"] == "fault"
+    assert frame["camera_detail"]["faults"] == 2
+    assert frame["camera_detail"]["last_fault"].startswith("jpeg_sink: ")
+    # 0.0 Hz is a real, legal value -- the whole reason the body accounts for
+    # the throughput window BEFORE the blocking pull (results 34 :482-484).
+    assert frame["camera_detail"]["branches"]["jpeg_sink"]["hz"] == 0.0
+
+
+def test_the_camera_detail_required_keys_are_one_list_in_three_places() -> None:
+    """A reader and a writer share the key as one constant, never two strings.
+
+    Three copies exist because neither side imports the other and the schema
+    is a document; this is what makes them a contract rather than a copy, and
+    it is the same assertion `iso_ms` gets.
+    """
+    assert bf.CAMERA_DETAIL_REQUIRED == v2.CAMERA_DETAIL_REQUIRED
+    assert set(bf.CAMERA_DETAIL_REQUIRED) == set(DEFS["camera_detail"]["required"])
 
 
 # ==========================================================================
@@ -398,6 +456,48 @@ def test_consumer_status_reads_an_unlooked_field_as_unknown_not_ok() -> None:
     bad = dict(bf.status(app_version="0.1.0", uptime_s=1.0))
     bad["camera"] = "fine"
     assert v2.parse(bad).data["camera"] == "unknown"
+
+
+def test_consumer_status_camera_detail_absent_reads_as_none_not_as_zero() -> None:
+    """3.10, CHANGE-LOG 2026-09-14, the consumer's half of the absent case.
+
+    The effect asserted is that the brain can tell "I have no camera" from
+    "my camera is fine": `None` and `{"faults": 0}` are different values and
+    must stay different, because a brain that collapsed them would read a
+    body that has never looked as a body that looked and found nothing wrong.
+    """
+    absent = v2.parse(bf.status(app_version="0.1.0", uptime_s=1.0))
+    assert absent is not None and absent.data["camera_detail"] is None
+
+    clean = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, camera="ok",
+                  camera_detail={"faults": 0, "last_fault": None})
+    )
+    assert clean.data["camera_detail"] == {"faults": 0, "last_fault": None}
+
+
+def test_consumer_status_camera_detail_present_reaches_the_brain_intact() -> None:
+    """3.10: the count and the words, and health STILL comes from `camera`."""
+    parsed = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, camera="fault",
+                  camera_detail=CAMERA_DETAIL)
+    )
+    assert parsed is not None
+    assert parsed.data["camera"] == "fault"
+    assert parsed.data["camera_detail"]["faults"] == 2
+    assert parsed.data["camera_detail"]["last_fault"].startswith("jpeg_sink: ")
+    assert parsed.data["camera_detail"]["branches"]["jpeg_sink"]["stalled"] is True
+
+
+def test_consumer_a_malformed_camera_detail_reads_as_none_never_as_healthy() -> None:
+    """The same rule `_fault` follows: the brain must not be able to conclude
+    "the camera is fine" from a frame that did not say so."""
+    for bad in ({}, {"faults": 2}, {"last_fault": "x"}, {"faults": -1, "last_fault": None},
+                {"faults": True, "last_fault": None}, {"faults": "2", "last_fault": None},
+                {"faults": 1, "last_fault": 7}, "not an object", 3):
+        frame = dict(bf.status(app_version="0.1.0", uptime_s=1.0, camera="fault"))
+        frame["camera_detail"] = bad
+        assert v2.parse(frame).data["camera_detail"] is None, bad
 
 
 def test_consumer_the_brain_ignores_an_unknown_inbound_type() -> None:
@@ -770,6 +870,25 @@ def test_seen_to_fail_a_status_that_claims_health_it_has_not_checked() -> None:
     assert fails({"type": "status", "ts": TS, "app_version": "0.1.0",
                   "uptime_s": 1.0, "brain_reachable": True, "camera": "probably",
                   "audio": "ok", "motion": "ok", "reconnects": 0})
+
+
+def test_seen_to_fail_a_camera_detail_with_no_fault_count() -> None:
+    """3.10, CHANGE-LOG 2026-09-14, seen to fail on BOTH sides.
+
+    An object that says it is camera health and carries no fault count is
+    exactly the shape of thing that passes for ever because nobody reads it,
+    so the builder refuses it and the schema refuses it.
+    """
+    with pytest.raises(ValueError, match="camera_detail"):
+        bf.status(app_version="0.1.0", uptime_s=1.0, camera="fault",
+                  camera_detail={"last_fault": "jpeg_sink: stalled"})
+    thin = dict(bf.status(app_version="0.1.0", uptime_s=1.0, camera="fault", ts=TS))
+    thin["camera_detail"] = {"last_fault": "jpeg_sink: stalled"}
+    assert fails(thin)
+    # And the negative control: the same frame WITH the count validates, so
+    # the failure above is about the missing key and not about the frame.
+    thin["camera_detail"] = {"faults": 1, "last_fault": "jpeg_sink: stalled"}
+    assert not fails(thin)
 
 
 def test_seen_to_fail_a_run_state_with_a_non_terminal_state() -> None:

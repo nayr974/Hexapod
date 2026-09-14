@@ -30,6 +30,28 @@ body app is written (task 37 Part B, slices 2 to 4), and two frames are
 deliberately under-specified so a later slice can decide: `look_at`'s `kind`
 (section 4.11) and `sfx`'s bank names (section 4.12).
 
+## CHANGE-LOG
+
+The freeze forbids a SILENT change, not an additive field that arrives with
+its test and its reason. Every entry here is optional on the wire, absent
+from frames that predate it, and lands in one change with its prose, its
+schema, its conformance test in both directions, and this line.
+
+* **2026-09-14 — `status.camera_detail` added (optional, section 3.10).**
+  Task 38 Part C.4, Pi-side item 11. The body gained a camera health surface
+  — a GStreamer bus watch, a fault counter and a stall watchdog — and
+  `status.camera`, a three-valued enum, can say *that* the camera is in
+  fault but not how many times or why. The Pi has never had any of this: no
+  bus watch, no fault counter, no health flag, no watchdog
+  (`docs/rules/body-camera.md` section 6 and "Not found"), and the old app's
+  one instrument, a 10 s throughput log line, sits after the blocking
+  `pull-sample`, "so the one counter that would say `0.0 Hz` can never
+  print" — which is why both codec wedges were found from the kernel log
+  rather than from the app. `camera` keeps its meaning exactly and stays the
+  health flag; `camera_detail` carries the count and the words, and is
+  **absent entirely** on a body with no camera, because a zero fault count
+  would read as "looked, found nothing wrong".
+
 ---
 
 ## 1. Purpose and endpoint
@@ -392,6 +414,48 @@ what Part C reads the backoff out of without having to parse the journal.
 `brain_reachable` is always `true` on a frame the brain receives. It is on the
 wire anyway, because it is the field the body's own log and local surface
 read, and a field spelled once cannot disagree with itself.
+
+**`camera_detail`, optional, added 2026-09-14 (see CHANGE-LOG).**
+
+```json
+{"type": "status", "…": "…", "camera": "fault",
+ "camera_detail": {"faults": 2,
+                   "last_fault": "jpeg_sink: stalled: no frame for 3.2s since the last frame (threshold 3.0s)",
+                   "branches": {"lores_sink": {"frames": 41207, "hz": 14.9, "stalled": false, "empty_pulls": 0},
+                                "jpeg_sink":  {"frames": 21873, "hz": 0.0,  "stalled": true,  "empty_pulls": 11}}}}
+```
+
+`camera` stays the health flag and keeps its meaning unchanged: it is the
+one field a reader consults to know whether the camera is well, and it is
+spelled once. `camera_detail` is what a three-valued enum cannot say — how
+many times something went wrong, and in what words.
+
+Three rules, each of which is a test:
+
+1. **It is absent, not empty, when the body has no camera.** A body whose
+   camera is off, or which is running where GStreamer is not importable,
+   omits the key. `"faults": 0` would read as "looked, found nothing wrong",
+   which is the same mistake as reporting `ok` for a checker that could not
+   run. The absent case is the normal one on a development box and is
+   exercised as such.
+2. **When present it carries `faults` and `last_fault`.** `faults` is a
+   count of faults since the body process started, never reset by recovery;
+   `last_fault` is `"<where>: <words>"`, or `null` when the count is zero
+   (a camera that is running and has never faulted). Anything else in the
+   object is advisory and a reader may ignore it.
+3. **A reader never derives health from it.** `camera` says the state. A
+   brain that decided health by comparing fault counts between frames would
+   be a second opinion that can disagree with the first.
+
+The body emits it on the same schedule as the rest of the frame — every 5 s
+and on change — with one throttle: "has the camera ever faulted" enters the
+change key as a **boolean**, not as the count, so the first fault is
+reported at once and every fault after it rides the period. A wedged encoder
+posting bus errors at 2 Hz must not produce status frames at 2 Hz; the count
+itself is never throttled, since the next frame carries every fault since
+the last one. That is `presence.py`'s camera-fault log throttle — "a camera
+that's down for hours must not write one log line per retry (**that grew
+stderr.log to 624 MB**)" — applied to the wire.
 
 ---
 

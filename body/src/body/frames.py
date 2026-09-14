@@ -80,6 +80,12 @@ PLAYBACK_STATES: tuple[str, ...] = ("start", "position", "end", "cancelled")
 #: looked must report.
 FAULT_STATES: tuple[str, ...] = ("unknown", "ok", "fault")
 
+#: Contract 3.10, CHANGE-LOG 2026-09-14: the two keys `status.camera_detail`
+#: must carry when it is present at all. Spelled once, here, and read by the
+#: builder below, by the schema's `required`, and by the brain's parser --
+#: never as three separate strings that have to agree.
+CAMERA_DETAIL_REQUIRED: tuple[str, ...] = ("faults", "last_fault")
+
 #: Contract 3.10. Every 5 s and on change.
 STATUS_PERIOD_S = 5.0
 
@@ -334,6 +340,7 @@ def status(
     audio: str = "unknown",
     motion: str = "unknown",
     reconnects: int = 0,
+    camera_detail: dict[str, Any] | None = None,
     ts: str | None = None,
 ) -> Frame:
     """Contract 3.10. Every 5 s and on change.
@@ -342,11 +349,18 @@ def status(
     has not run must not report health. That is CLAUDE.md's rule about a run
     that could not do its work, on the wire, and it is why the enum is
     three-valued instead of a boolean.
+
+    `camera_detail` is the optional object added to 3.10 on 2026-09-14, and
+    the shape of its optionality is the point: it is ABSENT from the frame
+    when this body has no camera, not present-and-empty. A body with no
+    camera has no fault count, and a zero would read as "looked, found
+    nothing wrong". `camera` -- the three-valued flag -- stays the health
+    field and is spelled once; this object is what that one enum cannot say.
     """
     for name, value in (("camera", camera), ("audio", audio), ("motion", motion)):
         if value not in FAULT_STATES:
             raise ValueError(f"status {name} must be one of {FAULT_STATES}: {value!r}")
-    return {
+    frame: Frame = {
         "type": "status",
         "ts": ts or iso_ms(),
         "app_version": app_version,
@@ -357,6 +371,18 @@ def status(
         "motion": motion,
         "reconnects": int(reconnects),
     }
+    if camera_detail is not None:
+        missing = [k for k in CAMERA_DETAIL_REQUIRED if k not in camera_detail]
+        if missing:
+            # Refused here rather than on the wire: an object that says it is
+            # camera health and carries no fault count is the shape of thing
+            # that passes for ever because nobody reads it.
+            raise ValueError(
+                f"status camera_detail must carry {CAMERA_DETAIL_REQUIRED}: "
+                f"missing {missing}"
+            )
+        frame["camera_detail"] = dict(camera_detail)
+    return frame
 
 
 # ----------------------------------------------- brain to body: the consumer
@@ -677,6 +703,7 @@ def is_refusal(close_code: int | None, seconds_since_handshake: float) -> bool:
 
 __all__ = [
     "ABORT_REASONS",
+    "CAMERA_DETAIL_REQUIRED",
     "AUTH_FAIL_WINDOW_S",
     "BACKOFF_MAX_S",
     "BACKOFF_MIN_S",

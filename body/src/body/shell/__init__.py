@@ -2,10 +2,10 @@
 
 `body.frames` (Part A) is the protocol. This package is everything around it
 that has to run on the CM4: the config, the journald writer, the clock, the
-frame source, the local HTTP surface, the WebSocket client and the link
-supervisor. `body.main` wires them together.
+frame source, the camera, the local HTTP surface, the WebSocket client and
+the link supervisor. `body.main` wires them together.
 
-EVERY IMPORT IN THIS PACKAGE IS THE STANDARD LIBRARY.
+EVERY IMPORT AT MODULE SCOPE IN THIS PACKAGE IS THE STANDARD LIBRARY.
 
   Not a style preference. The wheel goes into `/venvs/apps_venv` with
   `pip install --force-reinstall --no-deps` (results 37 B.1.5: 1.3 G free,
@@ -17,12 +17,25 @@ EVERY IMPORT IN THIS PACKAGE IS THE STANDARD LIBRARY.
   even a stdlib-only app depends on is the interpreter: Python 3.12.12 in
   both venvs (results 37 B.1.4).
 
+  Slice 2 adds ONE non-stdlib name, `gi`, in ONE module, `shell/camera.py`,
+  inside ONE function, `load_gst()`. It is not a dependency and
+  `body/pyproject.toml` still declares none: `gi` is already in apps_venv
+  (GStreamer 1.26.2) and `--no-deps` would not install a declared one
+  anyway. Because the import is inside a function, a box without it -- which
+  is gx10-1 and every box that is not the robot -- starts the shell, serves
+  `/status` and `/healthz`, runs its brain link, and reports `camera:
+  unknown`. `tests/body/test_shell_packaging.py` states the rule in two
+  halves, each seen to fail: module-scope imports are stdlib, and `gi` is
+  the only exception anywhere, in that module, inside a function.
+
 WHAT IT DOES NOT DO
 
-  Slice 1 is a measurement window, not a switch (task 37 Part B.3). Nothing
-  here opens the SDK client, the motors, ALSA or a camera. The daemon takes
-  the robot lock before it spawns the app (`manager.py` `start_app`), so the
-  lock is held whether or not this app touches hardware; it does not.
+  Slice 1 was a measurement window, not a switch (task 37 Part B.3), and
+  slice 2 widens it by exactly one thing: the camera, behind `BODY_CAMERA`,
+  off by default. Nothing here opens the SDK client, the motors or ALSA. The
+  daemon takes the robot lock before it spawns the app (`manager.py`
+  `start_app`), so the lock is held whether or not this app touches
+  hardware; with the camera off, it still does not.
 """
 
 __all__ = []

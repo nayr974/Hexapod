@@ -161,6 +161,15 @@ RESET_REASONS: tuple[str, ...] = ("console", "daily")
 #: `unknown`, never `ok`.
 FAULT_STATES: tuple[str, ...] = ("ok", "fault", "unknown")
 
+#: Contract 3.10, CHANGE-LOG 2026-09-14: the two keys `status.camera_detail`
+#: must carry when it is present at all. Written out here rather than imported
+#: from `body.frames` for the reason `iso_ms` is written out twice -- the
+#: brain does not import the body, and the body does not import the brain --
+#: and the conformance test asserts this tuple, `body.frames`'s, and the
+#: schema's `required` are the same three things. That is what makes the
+#: duplication a contract and not a copy.
+CAMERA_DETAIL_REQUIRED: tuple[str, ...] = ("faults", "last_fault")
+
 #: Contract 4.11. What the brain resolved. The contract deliberately does not
 #: say what the body does with it (Pi-side item 14, a slice-2 decision).
 LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
@@ -674,18 +683,21 @@ def parse(frame: Any) -> Inbound | None:
         # Contract 3.10: `unknown` is the default, never `ok`. A body that has
         # not looked must not be read as healthy -- CLAUDE.md's rule about a
         # run that could not do its work, on the wire.
-        return Inbound(
-            kind,
-            {
-                "app_version": frame.get("app_version") or "",
-                "uptime_s": _float_or(frame.get("uptime_s"), 0.0),
-                "brain_reachable": bool(frame.get("brain_reachable")),
-                "camera": _fault(frame.get("camera")),
-                "audio": _fault(frame.get("audio")),
-                "motion": _fault(frame.get("motion")),
-                "reconnects": int(frame.get("reconnects") or 0),
-            },
-        )
+        data = {
+            "app_version": frame.get("app_version") or "",
+            "uptime_s": _float_or(frame.get("uptime_s"), 0.0),
+            "brain_reachable": bool(frame.get("brain_reachable")),
+            "camera": _fault(frame.get("camera")),
+            "audio": _fault(frame.get("audio")),
+            "motion": _fault(frame.get("motion")),
+            "reconnects": int(frame.get("reconnects") or 0),
+            # 3.10, added 2026-09-14. `None` means the body sent no object at
+            # all, which is what a body with no camera does. It is kept
+            # distinct from an object reporting zero faults, because those are
+            # different statements: "I have no camera" and "my camera is fine".
+            "camera_detail": _camera_detail(frame.get("camera_detail")),
+        }
+        return Inbound(kind, data)
     return None  # 2.2: unknown type, no effect, no reply.
 
 
@@ -700,10 +712,36 @@ def _fault(value: Any) -> str:
     return value if value in FAULT_STATES else "unknown"
 
 
+def _camera_detail(value: Any) -> dict[str, Any] | None:
+    """Contract 3.10's optional camera object, or None.
+
+    A malformed object is read as None rather than as zero faults, for the
+    same reason `_fault` falls to `unknown`: the brain must not be able to
+    conclude "the camera is fine" from a frame that did not say so. Health
+    itself is never derived here -- `camera` is the flag.
+    """
+    if not isinstance(value, dict):
+        return None
+    if not all(key in value for key in CAMERA_DETAIL_REQUIRED):
+        return None
+    faults = value.get("faults")
+    if not isinstance(faults, int) or isinstance(faults, bool) or faults < 0:
+        return None
+    last = value.get("last_fault")
+    if last is not None and not isinstance(last, str):
+        return None
+    out: dict[str, Any] = {"faults": faults, "last_fault": last}
+    for key in ("branches", "unavailable"):
+        if key in value:
+            out[key] = value[key]
+    return out
+
+
 __all__ = [
     "ABORT_REASONS",
     "BODY_FRAMES",
     "CONVERGE_ORDER",
+    "CAMERA_DETAIL_REQUIRED",
     "FAULT_STATES",
     "Frame",
     "Inbound",

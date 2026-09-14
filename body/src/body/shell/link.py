@@ -352,6 +352,16 @@ class StatusReporter(threading.Thread):
     "On change" is the three fault fields and `brain_reachable` -- never
     `uptime_s`, which changes on every read and would make the period
     meaningless.
+
+    From slice 2 it is also "has the camera ever faulted", as a BOOLEAN and
+    deliberately not as the count. The count would make a wedged encoder
+    posting bus errors at 2 Hz emit status frames at 2 Hz; the boolean makes
+    the FIRST fault arrive immediately and every one after it ride the 5 s
+    period. That is `presence.py`'s camera-fault throttle rule -- "a camera
+    that's down for hours must not write one log line per retry (that grew
+    stderr.log to 624 MB)", `docs/rules/body-camera.md` s5 -- applied to the
+    wire. The count itself is never throttled: it rides on `camera_detail`,
+    so the next frame carries every fault since the last one.
     """
 
     def __init__(self, cfg, health, send, *, sleep_event=None) -> None:
@@ -373,11 +383,13 @@ class StatusReporter(threading.Thread):
 
     @staticmethod
     def _key(health: dict) -> tuple:
+        detail = health.get("camera_detail") or {}
         return (
             bool(health.get("brain_reachable")),
             health.get("camera"),
             health.get("audio"),
             health.get("motion"),
+            bool(detail.get("faults")),
         )
 
     def emit(self) -> dict:
@@ -397,6 +409,7 @@ class StatusReporter(threading.Thread):
             audio=health["audio"],
             motion=health["motion"],
             reconnects=int(health["reconnects"]),
+            camera_detail=health.get("camera_detail"),
         )
         self.emitted += 1
         self.last_frame = frame
@@ -405,9 +418,12 @@ class StatusReporter(threading.Thread):
         if self._send(frame):
             self.delivered += 1
         else:
+            detail = frame.get("camera_detail")
             log.info(
-                "status (not sent, no brain): camera=%s audio=%s motion=%s uptime=%.1fs",
+                "status (not sent, no brain): camera=%s%s audio=%s motion=%s "
+                "uptime=%.1fs",
                 frame["camera"],
+                "" if detail is None else f" (faults={detail['faults']})",
                 frame["audio"],
                 frame["motion"],
                 frame["uptime_s"],

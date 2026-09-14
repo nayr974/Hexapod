@@ -604,10 +604,11 @@ exactly what slice 2 Part D.2 has to prove for `gaze.hold`.
 **Against the body package's hard rule.** `body/pyproject.toml` declares `dependencies = []`
 and the comment at its head says "every module under `src/body/` imports the standard library
 and nothing else. That is checked, not asserted". The checker is
-`tests/body/test_shell_packaging.py::test_every_import_is_the_standard_library`, which walks
+`tests/body/test_shell_packaging.py::test_every_module_scope_import_is_the_standard_library`,
+which walks
 the AST of `SOURCES = sorted(PKG.rglob("*.py"))` where `PKG = REPO / "body" / "src" / "body"`
 (`tests/body/test_shell_packaging.py:20-24`, `47-52`), allowing
-`sys.stdlib_module_names | {"body"}`; `::test_the_checker_can_see_a_violation` runs the same
+`sys.stdlib_module_names | {"body"}`; `::test_the_two_checks_are_seen_to_fail` runs the same
 walk against a file that must fail it.
 
 Three consequences, and they are not the same answer:
