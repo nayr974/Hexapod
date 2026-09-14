@@ -18,6 +18,9 @@ THE HEADERS THIS ROUTE ADDS
     X-Frame-Seq: 41207            the monotonic capture counter, = ETag's -j
     X-Frame-Ts-Mono: 91234.512345 the PI's CLOCK_MONOTONIC at capture
     X-Frame-Age-Ms: 7.412         capture -> this reply, measured ON THE PI
+    X-Frame-Intake-Ms: 0.048      capture -> the frame entered the CACHE, ON
+                                  THE PI. The boundary the age alone lacked;
+                                  `age - intake` is the cache dwell.
     X-Frame-Interval-Ms: 128.004  capture -> capture, this frame and the last
     X-Clock-Synced: 0 | 1         has this Pi's wall clock ever synced
     X-Frame-Ts: 2026-09-14T...Z   wall-clock capture time, ONLY when synced
@@ -37,10 +40,15 @@ WHOSE CLOCK EACH STAMP IS ON, AND WHAT MAY BE SUBTRACTED FROM WHAT
       header against any clock reading taken on another machine. It is here
       so that two readings of it -- successive frames -- can be differenced,
       and for nothing else.
-    * `X-Frame-Age-Ms` and `X-Frame-Interval-Ms` are DURATIONS, both ends
-      measured on the Pi's one clock. They cross the wire as numbers of
-      milliseconds, which is a quantity that means the same thing on both
-      machines. They carry no cross-host assumption at all.
+    * `X-Frame-Age-Ms`, `X-Frame-Intake-Ms` and `X-Frame-Interval-Ms` are
+      DURATIONS, both ends measured on the Pi's one clock. They cross the
+      wire as numbers of milliseconds, which is a quantity that means the
+      same thing on both machines. They carry no cross-host assumption at
+      all. **A duration is the only thing on this response that may be
+      combined with anything measured on gx10-1.** `X-Frame-Ts-Mono` and
+      `X-Frame-Ts` are INSTANTS on the Pi and must never be differenced
+      against gx10-1's clock, monotonic or wall -- see the bullets either
+      side of this one, which is where window 2's surviving lesson lives.
     * `X-Frame-Ts` is the Pi's WALL clock, and it is absent unless
       `X-Clock-Synced` is 1. What the flag licenses is narrow: it says this
       Pi has synchronised at least once, so the stamp is not the hours-wrong
@@ -52,36 +60,102 @@ WHOSE CLOCK EACH STAMP IS ON, AND WHAT MAY BE SUBTRACTED FROM WHAT
       quantity being measured. A number built that way would read as measured
       and would be a measurement of the two clocks' disagreement.
 
-  THE SPLIT, DONE WITHOUT ANY CROSS-HOST ASSUMPTION. Today `fetch` conflates
-  the Pi's own capture-to-serve latency with the network transfer:
-  results 31 C.5 gives fetch p50 18.837 / p95 28.023 / max 43.340 ms over
-  n=600, perception frame->document 12.51 ms p50 empty and 16.01 ms with a
-  person, total p50 31.350 / p95 40.771 / max 56.004. Splitting fetch is the
-  point of window 1, and it needs only durations:
+  THE SPLIT. THE FIRST FORMULA WAS MEASURED AND WAS NOT A QUANTITY, SO THE
+  ARITHMETIC IS WRITTEN OUT HERE RATHER THAN LEFT TO LOOK OBVIOUS.
 
-      pi_side_ms      = X-Frame-Age-Ms                  (measured on the Pi)
-      fetch_ms        = arrival - request_sent          (measured on gx10-1)
-      transport_ms    = fetch_ms - pi_side_ms           (a difference of two
-                                                         durations, not of
-                                                         two clock readings)
+  What slice 2 shipped, and what this docstring used to say, was
 
-  Every term is a subtraction within one host. The only residual assumption
-  is that two quartz oscillators do not differ by a material fraction over a
-  40 ms window, which is parts per million.
+      transport_ms = fetch_ms - X-Frame-Age-Ms          <- WRONG. Do not.
 
-  Two caveats, stated because a caveat nobody wrote down is a number nobody
-  can check. (1) `X-Frame-Age-Ms` is taken when the headers are BUILT, so the
-  ~200 KB body write to the socket falls into `transport_ms`, not into
-  `pi_side_ms`; the split is therefore capture->first-byte versus
-  first-byte->done, which is the honest description of it. (2) On a 304 there
-  is no new frame, so the age is of the frame the reader already has and
-  belongs to no round trip.
+  Measured on the robot 08:11:34-08:14:11Z on 2026-09-14 (results 38 C.3,
+  second window, n=200): **p50 -65.618 ms**, p95 +6.550, max +11.630. A
+  distribution straddling zero is the instrument saying the model is wrong,
+  not the robot misbehaving, and it was cheap only because the dwell happened
+  to be large.
 
-  perception's OWN derivation should use the same rule. Contract 4.10.4 wants
-  an ISO `frame_ts` on the gaze frame, on the brain's clock; the way to get
-  one with no Pi clock in it at all is
+  The model assumed the intervals nest, capture -> headers -> arrival. They
+  do not. `X-Frame-Age-Ms` is the age of a CACHED frame: the store keeps the
+  newest frame and serves whatever is in hand, so the age carries however
+  long that frame sat waiting to be asked for, and that wait is no part of
+  the asking request's latency. The age and the fetch OVERLAP; neither
+  contains the other; subtracting them means nothing.
+
+  `X-Frame-Intake-Ms` is the boundary that was missing. It ends exactly where
+  the cache begins, so the age splits in two and the pieces nest:
+
+      capture --[intake]--> available --[dwell]--> headers built
+                                                  |
+                     request sent --------[fetch]-+------------> done
+                     (gx10-1's clock alone)
+
+      intake_ms = X-Frame-Intake-Ms                      (the Pi's clock)
+      dwell_ms  = X-Frame-Age-Ms - X-Frame-Intake-Ms     (the Pi's clock)
+      fetch_ms  = arrival - request_sent                 (gx10-1's clock)
+
+      X-Frame-Age-Ms == intake_ms + dwell_ms, exactly and by construction.
+
+  Each of the three is a subtraction WITHIN one host; the only residual
+  assumption is that two quartz oscillators agree to parts per million over a
+  100 ms window. `intake` and `dwell` partition the age; `fetch` is beside
+  them, not inside them.
+
+  THE DWELL IS DERIVED AND IS NOT SENT, deliberately. It is built from the
+  same two instants the age and the intake already carry, and a quantity
+  spelled twice on one response is a quantity that can disagree with itself
+  (contract 3.10's own rule). The subtraction is written above so that the
+  next reader does not re-derive it the other way round -- which is exactly
+  how the negative number above came to exist.
+
+  WHAT MAY AND MAY NOT BE ADDED TO `fetch_ms`. The Pi's three durations and
+  gx10-1's one meet at "headers built", and that instant falls INSIDE the
+  fetch, so the end-to-end staleness is bounded rather than known:
+
+      staleness at the first byte  = X-Frame-Age-Ms                 (exact)
+      staleness when the body is in hand:
+          X-Frame-Age-Ms  <  it  <  X-Frame-Age-Ms + fetch_ms
+
+  and `transport` is STILL not separable from `serve` by subtraction on this
+  response: nothing here marks when the reply left the Pi. What the intake
+  buys is not the transport. It is that the 80.226 ms p50 staleness measured
+  in window 2 can now be told apart from the camera that produced it.
+
+  WHAT `X-Frame-Intake-Ms` DOES NOT INCLUDE, said here because otherwise it
+  will be reported as the camera's latency. Its START is `X-Frame-Ts-Mono`,
+  which is the instant THIS PROCESS took the bytes off the appsink
+  (`camera.Sample.mono_s`) -- not the sensor's exposure. Sensor -> ISP ->
+  encoder -> appsink is real, is the larger part, and is NOT in this number;
+  recovering it needs `base_time + buffer PTS`, arithmetic that has never
+  been run on this hardware (see `camera.Sample`). So the intake is a LOWER
+  BOUND on capture->available, exact for the handoff the shell owns and blind
+  to the pipeline GStreamer owns. Expect a small value -- it is a memory
+  copy, two locks and a dataclass. A small value means "the shell's handoff
+  is cheap", never "the camera is instant".
+
+  perception's OWN derivation is unchanged and still uses the age, not the
+  intake. Contract 4.10.4 wants an ISO `frame_ts` on the gaze frame, on the
+  brain's clock; the way to get one with no Pi clock in it at all is
   `frame_ts = arrival_wall_on_gx10_1 - X-Frame-Age-Ms`, which is gx10-1's own
-  wall clock minus a duration. `X-Frame-Ts` is a cross-check, never the source.
+  wall clock minus a duration. `X-Frame-Ts` is a cross-check, never the
+  source. The age is the right term there BECAUSE it is the full staleness:
+  perception wants when the photons were, not how the Pi spent the interval.
+
+  ON A 304, AND ON A 503. A 304 carries the age and the intake of the frame
+  the reader ALREADY HAS: both are properties of that frame, both are
+  well-defined, and the dwell derived from them is that frame's dwell -- but
+  it belongs to no round trip, because no frame was transferred. It must not
+  be combined with this request's `fetch_ms`. They are emitted anyway, and
+  emitted together, because suppressing one of a pair whose whole value is
+  their difference would leave a reader deriving a dwell from a missing term.
+  A 503 has no frame at all, so it carries neither, along with no
+  `X-Frame-Ts-Mono` and no `X-Frame-Interval-Ms`.
+
+  UNTESTED UNTIL THE NEXT WINDOW. Everything above is exercised on gx10-1
+  with a fake clock and a file source. The intake on the CAMERA's path -- the
+  capture instant stamped on a GStreamer thread, `offer` running on that same
+  thread a moment later -- has never run on real GStreamer, because gx10-1
+  has no `gi` and no camera (C.0). What the next window confirms is the sign
+  and the identity, on live responses: `intake >= 0`, `dwell >= 0`, and
+  `intake + dwell == age` on every one.
 
   WHAT IS MEASURABLE WITH NO ASSUMPTION WHATSOEVER, and it may be the honest
   headline: `X-Frame-Interval-Ms` is the Pi's true capture-to-capture
@@ -203,6 +277,20 @@ def make_handler(app):
         # -- the frame headers ----------------------------------------------
 
         def _frame_headers(self, frame, seq: int) -> dict[str, str]:
+            """The `X-` set, and the boundary that makes the split nest.
+
+            `X-Frame-Age-Ms` is read HERE, one call before the body is
+            written, so it is capture -> first byte and the ~200 KB write
+            falls outside it. `X-Frame-Intake-Ms` was read on the frame's own
+            thread when the frame entered the store, so it does not move
+            between requests: the age varies per request, the intake does not,
+            and their difference is the cache dwell. The module docstring
+            carries the arithmetic; do not re-derive it here.
+
+            The intake is omitted, not defaulted to zero, when the frame does
+            not carry one -- a `Frame` that `FrameStore.offer` did not build.
+            A zero would be a measurement.
+            """
             clock = app.clock
             now = clock.mono()
             synced = clock.wall_clock_synced()
@@ -216,6 +304,8 @@ def make_handler(app):
             if frame is not None:
                 headers["X-Frame-Ts-Mono"] = f"{frame.mono_s:.6f}"
                 headers["X-Frame-Age-Ms"] = f"{(now - frame.mono_s) * 1000.0:.3f}"
+                if frame.intake_ms is not None:
+                    headers["X-Frame-Intake-Ms"] = f"{frame.intake_ms:.3f}"
                 if frame.interval_ms is not None:
                     headers["X-Frame-Interval-Ms"] = f"{frame.interval_ms:.3f}"
                 iso = clock.iso_at(frame.mono_s)

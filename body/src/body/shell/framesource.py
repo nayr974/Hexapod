@@ -59,6 +59,36 @@ WHOSE MONOTONIC CLOCK. THE ANSWER MATTERS MORE THAN IT LOOKS
   `httpapi.py`'s docstring carries the full recipe and what perception must
   do with it.
 
+WHERE THE CACHE BEGINS, AND WHY THE AGE ALONE WAS NOT ENOUGH
+
+  MEASURED, AND WRONG: results 38 C.3 (second window), 2026-09-14. The split
+  shipped in slice 2 was `transport = fetch - X-Frame-Age-Ms`, and on the
+  robot it came back **p50 -65.618 ms**, p95 and max positive -- a
+  distribution straddling zero, which is an instrument saying the model is
+  wrong rather than a robot misbehaving.
+
+  The model assumed the two intervals nest. They do not. This store holds
+  ONE frame and serves whatever is in hand, so `X-Frame-Age-Ms` is the age of
+  a CACHED frame: it carries however long that frame sat here waiting to be
+  asked for, and that wait is no part of the asking request's latency. The
+  age and the fetch OVERLAP; neither contains the other; subtracting them
+  means nothing.
+
+  `Frame.intake_ms` is the boundary that was missing. It ends exactly where
+  the cache begins -- the assignment in `offer()` that makes the frame the
+  one `latest.jpg` would serve -- so the age splits in two, and the two
+  halves nest instead of overlapping:
+
+      capture --[intake]--> available --[dwell]--> the request is answered
+
+      intake  = Frame.intake_ms                    (the Pi's clock)
+      dwell   = age - intake                       (the Pi's clock)
+      age     = intake + dwell, exactly, by construction
+
+  Only `intake` crosses the wire, because the dwell is built from the same
+  two instants and a quantity spelled twice can disagree with itself.
+  `httpapi.py`'s docstring carries the header names and the full recipe.
+
 TWO SOURCE SHAPES: POLLED, AND PUSHED
 
   `FileSource` and `DirectorySource` are polled by `FramePoller`.
@@ -79,7 +109,12 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Frame:
-    """One JPEG, with the two things a consumer cannot recompute."""
+    """One JPEG, with the three things a consumer cannot recompute.
+
+    The interval (its poll never sees the frames it missed), the age (its
+    clock shares no epoch with the Pi's) and the intake (the cache boundary
+    is invisible from outside the cache).
+    """
 
     seq: int
     data: bytes
@@ -94,6 +129,17 @@ class Frame:
     #: consumer cannot compute it for itself, because a consumer that answers
     #: 304 or drops a poll never sees the frame in between.
     interval_ms: float | None = None
+    #: `mono_s` -> the instant this frame became the one `latest.jpg` serves,
+    #: in milliseconds. THIS IS WHERE THE CACHE BEGINS, and that is the whole
+    #: reason it exists: everything after this instant is the frame WAITING
+    #: for a request, not the frame being made. `None` only on a `Frame` that
+    #: `offer()` did not build, which on the robot is never.
+    #:
+    #: Both ends are the Pi's `CLOCK_MONOTONIC`, read in that order on one
+    #: thread, so it is a duration and cannot be negative; a negative value
+    #: would mean the clock is not monotonic, and it is deliberately NOT
+    #: clamped so that it would be seen rather than hidden.
+    intake_ms: float | None = None
 
 
 class FrameSource:
@@ -277,6 +323,13 @@ class FrameStore:
         appsink gave up the bytes instead of the instant this method ran.
         Both are the Pi's `CLOCK_MONOTONIC`; see the module docstring for
         whose clock that is and what may be subtracted from what.
+
+        That gap between the two is `intake_ms`, and the clock is read HERE,
+        one statement before `self._latest = frame`, because THIS assignment
+        is the instant the frame becomes servable -- the boundary the age
+        alone could not record. What the reading excludes is the dataclass
+        construction and the assignment themselves, which are the two
+        statements below it: sub-microsecond, named rather than discovered.
         """
         with self._lock:
             previous = self._latest
@@ -284,12 +337,14 @@ class FrameStore:
             interval_ms = (
                 None if previous is None else (mono_s - previous.mono_s) * 1000.0
             )
+            available_s = self.clock.mono()
             frame = Frame(
                 seq=self._seq,
                 data=data,
                 mono_s=mono_s,
                 origin=origin,
                 interval_ms=interval_ms,
+                intake_ms=(available_s - mono_s) * 1000.0,
             )
             self._latest = frame
             self.frames_seen += 1

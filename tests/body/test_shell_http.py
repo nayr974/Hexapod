@@ -12,6 +12,7 @@ from __future__ import annotations
 import http.client
 import json
 import os
+import time
 
 import pytest
 from body.shell import clock as clockmod
@@ -267,6 +268,154 @@ def test_the_interval_header_is_the_pis_own_clock_differenced_with_itself(
         # ...and the age is a DIFFERENT duration on the same clock: capture to
         # this reply, which is the Pi's half of the C.2 split.
         assert float(headers["X-Frame-Age-Ms"]) == pytest.approx(7.0, abs=0.01)
+    finally:
+        shell.stop()
+
+
+# ==========================================================================
+# The cache boundary: the header that makes the split nest (Part C.5)
+# ==========================================================================
+
+
+def test_the_intake_header_marks_where_the_cache_begins(tmp_path) -> None:
+    """results 38 C.3 (second window) measured `fetch - age` at p50 -65.618 ms.
+
+    The age is the age of a CACHED frame: the store keeps the newest frame and
+    serves whatever is in hand, so it carries however long that frame sat
+    waiting to be asked for. `X-Frame-Intake-Ms` ends exactly where the cache
+    begins, so the age PARTITIONS:
+
+        dwell = X-Frame-Age-Ms - X-Frame-Intake-Ms
+    """
+    shell, fakes = make_shell(tmp_path, manual=True)
+    try:
+        # The camera's shape: the capture instant is stamped on the pulling
+        # thread and handed to `offer` a moment later. 4 ms of handoff.
+        captured_at = fakes.mono_s - 0.004
+        frame = shell.frames_store.offer(b"\xff\xd8jpeg", "test", captured_at)
+        assert frame.intake_ms == pytest.approx(4.0, abs=0.001)
+
+        fakes.advance(0.076)  # the frame sits in the cache, unasked for
+        status, headers, _ = get(shell, "/camera/latest.jpg")
+        assert status == 200
+
+        age = float(headers["X-Frame-Age-Ms"])
+        intake = float(headers["X-Frame-Intake-Ms"])
+        dwell = age - intake
+        # The signs first, because these are the two the next window can check
+        # on a live response without knowing what the answer should be.
+        assert intake >= 0.0, intake
+        assert dwell >= 0.0, dwell
+        # Then each of the three, known independently of the response.
+        assert age == pytest.approx(80.0, abs=0.01)
+        assert intake == pytest.approx(4.0, abs=0.01)
+        assert dwell == pytest.approx(76.0, abs=0.01)
+
+        # The intake belongs to the FRAME and the age to the REQUEST, which is
+        # what makes their difference a dwell and not a second age: 40 ms
+        # later the age has moved by 40 ms and the intake has not moved at all.
+        fakes.advance(0.040)
+        _, later, _ = get(shell, "/camera/latest.jpg")
+        assert float(later["X-Frame-Intake-Ms"]) == intake
+        assert float(later["X-Frame-Age-Ms"]) == pytest.approx(120.0, abs=0.01)
+        assert float(later["X-Frame-Age-Ms"]) - intake == pytest.approx(116.0, abs=0.01)
+    finally:
+        shell.stop()
+
+
+def test_seen_to_fail_window_2s_formula_is_negative_on_the_very_same_reply(
+    tmp_path,
+) -> None:
+    """The disproved arithmetic, run once against a response that must fail it.
+
+    `transport = fetch - age` on this reply is NEGATIVE -- the same sign
+    window 2 measured on the robot -- while `dwell = age - intake` on the
+    identical reply is positive. One response, two formulas, and the failing
+    one is the one that was shipped.
+    """
+    shell, fakes = make_shell(tmp_path, manual=True)
+    try:
+        shell.frames_store.offer(b"\xff\xd8jpeg", "test", fakes.mono_s - 0.004)
+        fakes.advance(0.076)  # 80 ms of age, 76 ms of it cache dwell
+
+        started = time.perf_counter()
+        status, headers, _ = get(shell, "/camera/latest.jpg")
+        fetch_ms = (time.perf_counter() - started) * 1000.0
+        assert status == 200
+
+        age = float(headers["X-Frame-Age-Ms"])
+        intake = float(headers["X-Frame-Intake-Ms"])
+
+        # THE OLD MODEL, and it fails: a loopback fetch cannot take 80 ms.
+        assert fetch_ms - age < 0.0, (fetch_ms, age)
+        # THE NEW ONE, on the same two numbers, and it does not.
+        assert age - intake > 0.0
+        assert age - intake == pytest.approx(76.0, abs=0.01)
+    finally:
+        shell.stop()
+
+
+def test_the_intake_rides_a_304_and_is_absent_from_a_503(tmp_path) -> None:
+    """Both ends of the pair, and the reason they travel together.
+
+    On a 304 the age and the intake describe the frame the reader ALREADY
+    has: both are well defined, and the dwell derived from them is that
+    frame's dwell -- which belongs to no round trip, because nothing was
+    transferred. They are emitted together because suppressing one of a pair
+    whose whole value is their difference leaves a reader deriving a dwell
+    from a missing term. A 503 has no frame, so it carries neither.
+    """
+    shell, fakes = make_shell(tmp_path, manual=True)
+    try:
+        # 503 first: no frame at all.
+        status, headers, _ = get(shell, "/camera/latest.jpg")
+        assert status == 503
+        assert "X-Frame-Intake-Ms" not in headers
+        assert "X-Frame-Age-Ms" not in headers
+
+        shell.frames_store.offer(b"\xff\xd8jpeg", "test", fakes.mono_s - 0.004)
+        fakes.advance(0.076)
+        status, headers, body = get(
+            shell,
+            "/camera/latest.jpg",
+            headers={"If-None-Match": shell.frames_store.etag()},
+        )
+        assert status == 304 and body == b""
+        assert float(headers["X-Frame-Intake-Ms"]) == pytest.approx(4.0, abs=0.01)
+        assert float(headers["X-Frame-Age-Ms"]) == pytest.approx(80.0, abs=0.01)
+    finally:
+        shell.stop()
+
+
+def test_seen_to_fail_a_frame_the_store_did_not_build_carries_no_intake(
+    tmp_path,
+) -> None:
+    """The presence assertion above, run once against input that must fail it.
+
+    `Frame.intake_ms` defaults to `None`, and the header is OMITTED rather
+    than defaulted to zero, because a zero would read as a measurement of an
+    instantaneous handoff. This plants exactly such a frame -- the shape a
+    hand-built `Frame` or a future second writer would have -- and shows the
+    check noticing, rather than passing on a fabricated 0.000.
+    """
+    from body.shell import framesource
+
+    shell, fakes = make_shell(tmp_path, manual=True)
+    try:
+        planted = framesource.Frame(
+            seq=1, data=b"\xff\xd8jpeg", mono_s=fakes.mono_s - 0.004, origin="by-hand"
+        )
+        assert planted.intake_ms is None
+        with shell.frames_store._lock:  # noqa: SLF001 -- planting a state offer() cannot make
+            shell.frames_store._latest = planted
+
+        status, headers, _ = get(shell, "/camera/latest.jpg")
+        assert status == 200
+        # The age is still there; the intake is not, and is not a zero.
+        assert float(headers["X-Frame-Age-Ms"]) == pytest.approx(4.0, abs=0.01)
+        assert "X-Frame-Intake-Ms" not in headers
+        with pytest.raises(KeyError):
+            headers["X-Frame-Intake-Ms"]
     finally:
         shell.stop()
 

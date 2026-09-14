@@ -527,6 +527,77 @@ def test_the_jpeg_branch_feeds_the_frame_store_with_the_capture_instant() -> Non
     assert store.etag() == f'"{store.salt}-j2"'
 
 
+def test_the_intake_is_the_gap_between_the_stamp_and_the_store() -> None:
+    """Part C.5: where the cache begins, on the camera's own push path.
+
+    The capture instant is stamped inside `pull`, on the branch's thread; the
+    frame reaches `FrameStore.offer` on that same thread a moment later, and
+    everything after that assignment is the frame WAITING for a request. That
+    gap is `Frame.intake_ms` and it is what lets a reader split
+    `X-Frame-Age-Ms` into pipeline and cache dwell instead of subtracting it
+    from a fetch it overlaps (results 38 C.3, second window, p50 -65.618 ms).
+
+    UNTESTED against real GStreamer, like everything else in this file: this
+    drives `camera.Backend`, the seam. What has never run is the same handoff
+    with a real `try-pull-sample` on the other side of it.
+    """
+    from body.shell import framesource
+
+    clock = FakeClock()
+    store = framesource.FrameStore(framesource.PushSource(cam.JPEG_SINK), clock)
+
+    class SlowHandoff(FakeBackend):
+        """Stamps the sample, then costs 3 ms before the store can see it."""
+
+        def pull(self, sink, timeout_s):
+            sample = super().pull(sink, timeout_s)
+            if sample is not None:
+                self.clock.advance(0.003)
+            return sample
+
+    svc, backend = started_service(clock, store=store, backend=SlowHandoff(clock))
+
+    backend.offer(cam.JPEG_SINK, b"\xff\xd8one")
+    stamped_at = clock.mono()
+    svc.readers[cam.JPEG_SINK].step()
+
+    frame = store.latest()
+    assert frame is not None
+    # The stamp is the capture instant, unmoved by the handoff...
+    assert frame.mono_s == stamped_at
+    # ...and the handoff is the intake, measured and not assumed to be zero.
+    assert frame.intake_ms == pytest.approx(3.0, abs=0.001)
+
+    # A frame that is never asked for keeps accruing age and NOT intake: the
+    # intake is a property of the frame, the age of the request.
+    clock.advance(0.077)
+    assert (clock.mono() - frame.mono_s) * 1000.0 == pytest.approx(80.0, abs=0.01)
+    assert frame.intake_ms == pytest.approx(3.0, abs=0.001)
+
+
+def test_seen_to_fail_a_free_handoff_would_not_be_reported_as_three_ms() -> None:
+    """The assertion above, run once against input that must fail it.
+
+    `FakeBackend` stamps and delivers with no clock movement between, which is
+    what a zero-cost handoff looks like. If `intake_ms` were fabricated -- a
+    constant, a default, the interval reused -- this would read 3.0 as well.
+    It reads 0.0, so the number above came from the clock.
+    """
+    from body.shell import framesource
+
+    clock = FakeClock()
+    store = framesource.FrameStore(framesource.PushSource(cam.JPEG_SINK), clock)
+    svc, backend = started_service(clock, store=store)
+
+    backend.offer(cam.JPEG_SINK, b"\xff\xd8one")
+    svc.readers[cam.JPEG_SINK].step()
+
+    frame = store.latest()
+    assert frame is not None
+    assert frame.intake_ms == 0.0
+    assert frame.intake_ms != pytest.approx(3.0, abs=0.001)
+
+
 def test_the_lores_branch_does_not_reach_the_wire() -> None:
     """Two branches, two consumers. A raw BGR frame on `latest.jpg` would be
     served as `image/jpeg` and would be neither."""
