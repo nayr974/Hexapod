@@ -1,0 +1,32 @@
+# Task 37 Part A: the full run of the test files touched, 2026-09-14
+# gate: pgrep -a pytest empty before each run (rc=1, no output)
+
+$ pgrep -a pytest
+rc=1  (1 = none running)
+
+$ uv run --no-sync python tools/row_keys_lint.py
+row-keys-lint: 14 registered files clean; 2 line(s) carry `# row-keys-lint: ignore`
+rc=0
+
+$ uv run --no-sync ruff check brain/src/brain/body/v2.py body/src/body/frames.py tests/contract/test_body_protocol_v2.py
+All checks passed!
+
+$ uv run --no-sync pytest tests/contract/test_body_protocol_v2.py
+........................................................................ [ 60%]
+...............................................                          [100%]
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+
+119 passed, 2 warnings in 0.09s
+
+# the neighbours: v1 (same package), the golden body frames, the row-keys round trip, the import smoke
+$ uv run --no-sync pytest tests/contract/test_body_protocol_v1.py tests/golden/test_body_frames.py tests/rules/test_row_keys.py tests/test_import_smoke.py
+........................................................................ [ 39%]
+........................................................................ [ 78%]
+.......................................                                  [100%]
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+
+183 passed, 2 warnings in 1.27s

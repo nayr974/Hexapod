@@ -1,0 +1,63 @@
+# Task 37 Part A.3, the deletion rule: 'a frame that neither side emits is not in the contract'
+# Run 2026-09-14. Producers in /home/ryan/Repos/Hexapod, consumers in /home/ryan/Repos/RRRobot (read-only).
+
+== PRODUCERS: does the Hexapod brain build this frame? ==
+$ for f in <the twelve v1 outbound frames>; do echo "$f -> $(grep -rn "frames\.$f(" brain/src/ | wc -l)"; done
+user_message_ack   -> 2
+user_message       -> 1
+assistant_delta    -> 1
+tool_call          -> 1
+run_state          -> 2
+mood               -> 1
+mute               -> 2
+beeps              -> 1
+rest               -> 2
+speaker_relabel    -> 2
+session_reset      -> 1
+wake               -> 0
+
+$ grep -rn "frames\.wake\|\"type\": *\"wake\"" brain/src/ tests/   # the only zero, checked by hand
+brain/src/brain/body/frames.py:143:    return {"type": "wake", "kind": kind, "source": source}
+tests/contract/test_body_protocol_v1.py:246:        harness.hub.broadcast("lab", frames.wake("proactive", "test"))
+tests/contract/test_body_protocol_v1.py:248:            "type": "wake",
+tests/contract/test_body_protocol_v1.py:697:        frames.wake("proactive", "proactive_cadence"),
+tests/golden/test_body_frames.py:206:        frames.wake("proactive", "cadence"),
+
+$ grep -rn "v1/wake" brain/src/ --include=*.py    # and the route that would drive it
+(no output = no such route; results 31 B.3.9: "No HTTP wake route ... No wake, no turn injection.")
+
+$ grep -rn "frames\.user_message(\|frames\.tool_call(\|frames\.speaker_relabel(" brain/src/
+brain/src/brain/console/api.py:1290:        frame = frames.speaker_relabel(tag, label, seq_floor)
+brain/src/brain/turn/engine.py:1086:        frame = frames.speaker_relabel(_binder.speaker_of_key(speaker), label, seq_floor)
+brain/src/brain/turn/engine.py:1801:                    frames.user_message(
+brain/src/brain/turn/engine.py:2644:            self._emit(session, run, frames.tool_call(run.run_id, delta.name, preview))
+
+== CONSUMERS: does the body act on this frame? The body's whole dispatch is one function. ==
+$ sed -n "247,335p" ~/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py | grep -n "if t =="
+3:        if t == "user_message_ack":
+8:        if t == "assistant_delta":
+15:        if t == "run_state":
+20:        if t == "tool_call":
+30:        if t == "mood":
+46:        if t == "mute":
+57:        if t == "beeps":
+71:        if t == "rest":
+
+$ grep -rn "\"user_message\"|\"speaker_relabel\"|\"session_reset\"|\"wake\"" ~/Repos/RRRobot/robot/src/
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:92:        # depth 0..1, resting bool, event "stir"/"wake"/None, reason) — main fans
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/main.py:674:                self.audio.set_on_self_wake(lambda: _on_rest(0.0, False, "wake", "speech"))
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/eyes.py:220:        self._q.put(("wake", None))
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/eyes.py:236:        if event == "wake":
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/eyes.py:402:            if kind == "wake":
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/motion/voices.py:673:        elif event == "wake":
+  ^ six hits, NONE a frame handler: brain_bridge.py:92 is a docstring listing rest events;
+    eyes.py:220/236/402, main.py:674 and motion/voices.py:673 are the REST event named "wake".
+
+$ grep -rn "on_tool_call" ~/Repos/RRRobot/robot/src/rrrobot/   # tool_call's only body consumer
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:78:        self.on_tool_call: Optional[Callable[[str], None]] = None
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:269:            cb = self.on_tool_call
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:274:                    logger.exception("on_tool_call hook raised")
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:362:    def set_on_tool_call(self, callback) -> None:
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/brain_bridge.py:365:        self._transport.on_tool_call = callback
+/home/ryan/Repos/RRRobot/robot/src/rrrobot/main.py:642:            self.brain_bridge.set_on_tool_call(
+  ^ a sound cue (the floppy-seek), which plan 5.1/6.6 replace with the `sfx` frame.

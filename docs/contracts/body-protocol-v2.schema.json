@@ -1,0 +1,644 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hexapod.local/contracts/body-protocol-v2.schema.json",
+  "title": "Body protocol v2: the /robot WebSocket between the brain and the thin body app",
+  "description": "Frozen for Phase 5 task 37 Part A from body-protocol-v1.schema.json plus REWRITE-PLAN.md 5.1 and docs/contracts/proposals/gaze-frame-v2.md. One JSON object per WebSocket text message, discriminated on `type`. `additionalProperties` is true everywhere, because v1 invariant 12 (unknown types and unknown fields are ignored on both sides) is carried unchanged and is what lets v2 add fields without a break. `x-emitter-required` is the strong statement for a producer: the fields that side always sets. `x-robot-socket: false` marks a frame that exists in this protocol family but is never delivered to a robot client -- see body-protocol-v2.md section 4.0 and the four v1 frames section 8 drops. See body-protocol-v2.md for sources and reasons.",
+  "oneOf": [
+    { "$ref": "#/$defs/inbound" },
+    { "$ref": "#/$defs/outbound" }
+  ],
+  "$defs": {
+    "run_id": {
+      "type": "string",
+      "description": "'r' followed by 12 lowercase hex characters. Unchanged from v1 (engine.py:330-331).",
+      "pattern": "^r[0-9a-f]{12}$"
+    },
+    "ts": {
+      "type": "string",
+      "description": "ISO-8601 UTC with millisecond resolution and a literal Z, e.g. '2026-09-11T23:20:14.512Z'. v2 section 5 invariant 14: every v2 frame carries one, and it is the SENDER's clock. Deliberately NOT the epoch-seconds number perception's faces.json uses; that document has a different, deployed parser (perception/faces_feed.py: 'ts must be a NUMBER').",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+    },
+    "run_state_value": {
+      "type": "string",
+      "description": "RunState enum. Unchanged from v1: only the four TERMINAL members reach the wire.",
+      "enum": ["pending", "streaming", "final", "silent", "aborted", "error"]
+    },
+    "terminal_run_state_value": {
+      "type": "string",
+      "description": "The subset of run_state_value that appears on the wire. Unchanged from v1 (ambiguity 11's answer keeps `aborted` for the stall watchdog).",
+      "enum": ["final", "silent", "aborted", "error"]
+    },
+    "mood_tag": {
+      "type": "string",
+      "description": "EPISODE_TAGS (prosody.py:24-27). Unchanged from v1, and shared with the v2 `emotion` frame's `tag`.",
+      "enum": ["excited", "happy", "surprised", "curious", "affectionate", "sad", "sleepy", "thinking", "focused", "confused", "angry"]
+    },
+    "rest_event": {
+      "description": "Pending rest events, or null for a pure state push. Unchanged from v1.",
+      "oneOf": [
+        { "type": "string", "enum": ["wake", "stir", "surface", "settle"] },
+        { "type": "null" }
+      ]
+    },
+    "abort_reason": {
+      "type": "string",
+      "description": "v2 section 3.2: the CLOSED vocabulary the body may give for its own `chat.abort`. Each member names a real call site in the deployed app, cited in the contract; `why.py`'s _REASON_WHY maps each to a WHY_* cause so no v2 abort ever has to land on WHY_BODY_ABORT ('the body asked and did not say why').",
+      "enum": ["barge_in", "superseded", "superseded_merge", "stale_ack", "shutdown"]
+    },
+    "legacy_abort_reason": {
+      "type": "string",
+      "description": "What a v1 body puts in the same field. Accepted by a v2 brain for as long as the old app is the way back (task 37 rules). 'user' is the brain's own default for an absent reason (app.py:425).",
+      "enum": ["user", "superseded-merge"]
+    },
+    "head_angles": {
+      "type": "object",
+      "description": "A pose or target in the HEAD frame: yaw positive left, pitch positive up, degrees (gaze-frame-v2.md, 'target is in the head frame').",
+      "additionalProperties": true,
+      "required": ["yaw_deg", "pitch_deg"],
+      "properties": {
+        "yaw_deg": { "type": "number" },
+        "pitch_deg": { "type": "number" }
+      }
+    },
+    "image_bbox": {
+      "type": "object",
+      "description": "The same target as a normalised bbox of the frame perception decoded, for the body's own tracker to lock onto (the ROI hint it uses today).",
+      "additionalProperties": true,
+      "required": ["x", "y", "w", "h"],
+      "properties": {
+        "x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "y": { "type": "number", "minimum": 0, "maximum": 1 },
+        "w": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+        "h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }
+      }
+    },
+    "touch_sensor": {
+      "type": "string",
+      "description": "v2 3.6. The Reachy Mini's touch surfaces as the body polls them; the set is the body's hardware, so it is closed here and grows by a contract change.",
+      "enum": ["head", "antenna_left", "antenna_right", "body"]
+    },
+    "imu_event_kind": {
+      "type": "string",
+      "description": "v2 3.7. REWRITE-PLAN 5.1: 'imu_event (bump, tilt)'.",
+      "enum": ["bump", "tilt", "upright"]
+    },
+    "fault_state": {
+      "type": "string",
+      "description": "v2 3.10. Three-valued on purpose: a body that has not yet looked says 'unknown' rather than asserting health (task 36's camera-fault rule -- a checker that cannot run must not report zero).",
+      "enum": ["ok", "fault", "unknown"]
+    },
+
+    "inbound": {
+      "description": "Frames the body sends to the brain.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["chat.send", "chat.abort", "chat.overheard", "chat.bind", "pose", "touch", "imu_event", "playback", "sensors", "status"]
+        }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/chat.send" },
+        { "$ref": "#/$defs/chat.abort" },
+        { "$ref": "#/$defs/chat.overheard" },
+        { "$ref": "#/$defs/chat.bind" },
+        { "$ref": "#/$defs/pose" },
+        { "$ref": "#/$defs/touch" },
+        { "$ref": "#/$defs/imu_event" },
+        { "$ref": "#/$defs/playback" },
+        { "$ref": "#/$defs/sensors" },
+        { "$ref": "#/$defs/status" }
+      ]
+    },
+
+    "chat.send": {
+      "description": "Body to brain. A committed utterance to turn into a reply. UNCHANGED from v1 except that v2 adds the section 5 `ts`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.send" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "text": { "type": "string", "description": "Default '' on the brain (app.py:390)." },
+        "speaker": { "type": ["string", "null"] },
+        "speaker_epoch": { "type": ["string", "null"] },
+        "client_msg_id": { "type": ["string", "null"] },
+        "system_context": { "type": ["string", "null"] },
+        "supersedes_run_id": { "type": ["string", "null"] }
+      },
+      "x-emitter-required": ["type", "ts", "text", "speaker", "speaker_epoch", "client_msg_id"]
+    },
+
+    "chat.abort": {
+      "description": "Body to brain. Cancel an in-flight run. v2 change: `reason` is REQUIRED and comes from the closed `abort_reason` vocabulary. A v1 body's `legacy_abort_reason` (or no reason at all) is still accepted -- the old app is the way back through all of Phase 5.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.abort" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "run_id": { "type": ["string", "null"], "description": "Missing or null falls back to the session's active run. Unchanged from v1; see ambiguity 3." },
+        "reason": {
+          "description": "v2 emits an `abort_reason`. `legacy_abort_reason` is the v1 body's spelling and stays valid on the wire.",
+          "oneOf": [
+            { "$ref": "#/$defs/abort_reason" },
+            { "$ref": "#/$defs/legacy_abort_reason" },
+            { "type": "null" }
+          ]
+        }
+      },
+      "x-emitter-required": ["type", "ts", "run_id", "reason"]
+    },
+
+    "chat.overheard": {
+      "description": "Body to brain. Ambient cross-talk from a different speaker while a reply is in flight. No ack, no run. UNCHANGED from v1 except the section 5 `ts`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "chat.overheard" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "text": { "type": "string" },
+        "speaker": { "type": ["string", "null"] },
+        "speaker_epoch": { "type": ["string", "null"] }
+      },
+      "x-emitter-required": ["type", "ts", "text", "speaker", "speaker_epoch"]
+    },
+
+    "chat.bind": {
+      "description": "Body to brain. Vote that a diarizer speaker tag is a named person. Ignored unless both speaker and label are non-empty. v2 change: `speaker_epoch` is REQUIRED, because the store's key is the pair and a bare tag names a different person within the hour (task 34 Part C).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "speaker", "label", "speaker_epoch"],
+      "properties": {
+        "type": { "const": "chat.bind" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "speaker": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "speaker_epoch": { "type": "string", "minLength": 1, "description": "v2: required. The diarizer instance the tag belongs to; speaker_bindings is keyed '<speaker_epoch>:<speaker_N>'." },
+        "confidence": { "type": ["number", "string", "null"], "description": "Coerced with float(); default 1.0, and any unparseable value also becomes 1.0." },
+        "session_id": { "type": ["string", "null"] }
+      },
+      "x-emitter-required": ["type", "ts", "speaker", "label", "speaker_epoch", "confidence"]
+    },
+
+    "pose": {
+      "description": "Body to brain. The measured head pose, at 10 Hz and on every commanded move's completion. gaze-frame-v2.md calls this frame `head_pose`; REWRITE-PLAN 5.1 and the task 37 brief call it `pose`, and the brief is authoritative (v2 section 8, note 2). Perception uses it for the bearing of every entity and for 'absent across two viewpoints'; until it exists perception takes the head as fixed (perception/track.py:409-412, 'There is no pose to compensate with').",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "pose" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "yaw_deg": { "type": "number", "description": "Head frame, positive left." },
+        "pitch_deg": { "type": "number", "description": "Head frame, positive up." },
+        "moving": { "type": "boolean", "description": "True while a commanded move is in flight. Rules 4's camera-motion compensation reads it; a detection taken while it is true is taken through a moving camera." }
+      },
+      "x-emitter-required": ["type", "ts", "yaw_deg", "pitch_deg", "moving"]
+    },
+
+    "touch": {
+      "description": "Body to brain. A touch sensor changed state. Edge-triggered: one frame per transition, not a poll. The touch shadow thresholds stay a rule implemented on the GX10 (6.6, 'Keep as rules, but implement on the GX10'), so the body reports the raw edge and judges nothing.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "touch" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "sensor": { "$ref": "#/$defs/touch_sensor" },
+        "touched": { "type": "boolean" },
+        "held_ms": { "type": ["integer", "null"], "minimum": 0, "description": "On a release (touched:false), how long the contact lasted; null on a press." }
+      },
+      "x-emitter-required": ["type", "ts", "sensor", "touched", "held_ms"]
+    },
+
+    "imu_event": {
+      "description": "Body to brain. A discrete IMU event (REWRITE-PLAN 5.1: 'imu_event (bump, tilt)'). Edge-triggered; the body does not stream IMU samples over this socket.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "imu_event" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "event": { "$ref": "#/$defs/imu_event_kind" },
+        "magnitude": { "type": ["number", "null"], "description": "g for a bump, degrees off vertical for a tilt; null when the body cannot scale it." }
+      },
+      "x-emitter-required": ["type", "ts", "event", "magnitude"]
+    },
+
+    "playback": {
+      "description": "Body to brain. What has been heard so far, for echo and barge-in accounting (REWRITE-PLAN 5.1, 5.2). 5.2: 'Barge-in and echo accounting in the gateway become real only with body protocol v2 in Phase 5, which mandates one duplex socket, continuous microphone audio during playback, and the playback frame.' The v1 gap this closes is voice-protocol-v1's: as deployed the Pi 'reports no playback position'.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "playback" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "run_id": { "oneOf": [ { "$ref": "#/$defs/run_id" }, { "type": "null" } ], "description": "The run whose reply is playing; null for an sfx bank or a foreign stream." },
+        "state": { "type": "string", "enum": ["start", "position", "end", "cancelled"] },
+        "samples_played": { "type": "integer", "minimum": 0, "description": "Samples of THIS stream emitted by the device so far, at `sample_rate`. Monotonic within a stream; the position the echo check compares against." },
+        "sample_rate": { "type": "integer", "exclusiveMinimum": 0, "description": "24000 for gateway TTS (voice-protocol-v1 2.2)." },
+        "clauses_played": { "type": "integer", "minimum": 0, "description": "How many whole clauses of the reply have been emitted. 'the text heard so far by clause' (5.1); the clause is the unit the serial-speech path already works in (task 27)." },
+        "text_played": { "type": "string", "description": "The prefix of the reply the listener has actually heard, to the last completed clause. '' before the first clause completes." }
+      },
+      "x-emitter-required": ["type", "ts", "run_id", "state", "samples_played", "sample_rate", "clauses_played", "text_played"]
+    },
+
+    "sensors": {
+      "description": "Body to brain. The slow analogue channel: direction of arrival if the array exposes it, and battery. Sent on change and at most at 1 Hz.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "sensors" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "doa_deg": { "type": ["number", "null"], "description": "Direction of arrival in the HEAD frame, positive left, or null when the array exposes none (slice 3, list item 10). null is the shipped value until it is measured." },
+        "doa_confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "battery_pct": { "type": ["number", "null"], "minimum": 0, "maximum": 100 },
+        "battery_charging": { "type": ["boolean", "null"] }
+      },
+      "x-emitter-required": ["type", "ts", "doa_deg", "doa_confidence", "battery_pct", "battery_charging"]
+    },
+
+    "status": {
+      "description": "Body to brain. The body's own health, every 5 s and on change (task 37 Part B.2). This is the frame 6.6's measured fault is answered by: 'It comes up, serves its local functions ... and reports \"brain unreachable\" over the body protocol's status, reconnecting with backoff, so a brain restart or a LAN flap never takes the body down.'",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "status" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "app_version": { "type": "string", "description": "The body package's version, as the journal line carries it." },
+        "uptime_s": { "type": "number", "minimum": 0, "description": "Seconds since the body process started, not since the socket opened." },
+        "brain_reachable": { "type": "boolean", "description": "Always true on a frame the brain receives; it is the field the body's own log and its local surface read, and it is on the wire so the two cannot disagree." },
+        "camera": { "$ref": "#/$defs/fault_state", "description": "Camera pipeline alive. 'unknown' until the body has looked (slice 4, list item 11)." },
+        "audio": { "$ref": "#/$defs/fault_state" },
+        "motion": { "$ref": "#/$defs/fault_state" },
+        "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." }
+      },
+      "x-emitter-required": ["type", "ts", "app_version", "uptime_s", "brain_reachable", "camera", "audio", "motion", "reconnects"]
+    },
+
+    "outbound": {
+      "description": "Frames the brain sends to the body over /robot. Every type here is delivered to a robot client. The four v1 frames v2 drops (user_message, tool_call, speaker_relabel, wake) and the two v1 web-only frames (inner_voice, iv_proposal) are defined below with `x-robot-socket: false` and are NOT members of this enum: that is what 'a frame that neither side emits is not in the contract' means on the wire.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state"]
+        }
+      },
+      "oneOf": [
+        { "$ref": "#/$defs/hello" },
+        { "$ref": "#/$defs/user_message_ack" },
+        { "$ref": "#/$defs/assistant_delta" },
+        { "$ref": "#/$defs/run_state" },
+        { "$ref": "#/$defs/mood" },
+        { "$ref": "#/$defs/mute" },
+        { "$ref": "#/$defs/beeps" },
+        { "$ref": "#/$defs/rest" },
+        { "$ref": "#/$defs/session_reset" },
+        { "$ref": "#/$defs/gaze" },
+        { "$ref": "#/$defs/look_at" },
+        { "$ref": "#/$defs/sfx" },
+        { "$ref": "#/$defs/emotion" },
+        { "$ref": "#/$defs/base_state" }
+      ]
+    },
+
+    "hello": {
+      "description": "Brain to body. THE FIRST FRAME ON EVERY CONNECTION, before the converge push. It carries the brain identity the body verifies (REWRITE-PLAN 5.1: 'v2 adds a brain identity in the converge push that the body verifies'). The reason is task 09's rollback: docs/results/09-voice-gateway-and-robot-deploy.md finding 15, 'A stale .env silently re-homes the robot to another brain, and one was listening' -- for ~90 s on 2026-09-06 the robot's body belonged to a different brain on this LAN, accepted with no credential asked for on either end. The token (task 10, v2 section 1) fixes 'anyone may connect'; this frame fixes 'the body cannot tell WHICH brain answered'.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type", "protocol", "brain_id", "instance_id"],
+      "properties": {
+        "type": { "const": "hello" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "protocol": { "type": "string", "const": "body/2", "description": "The wire version. A body that wanted v2 and was answered 'body/1' closes the socket rather than degrading silently." },
+        "brain_id": { "type": "string", "minLength": 1, "description": "The STABLE identity of this brain deployment, not its hostname or its address: the two things task 09's stale .env changed were the address and nothing else. Survives restarts, reinstalls and a change of IP." },
+        "instance_id": { "type": "string", "minLength": 1, "description": "This PROCESS. Changes on every brain restart, which is how the body learns that per-run state (cumulative delta buffers, a held gaze, a pending ack) belongs to a brain that is gone." },
+        "session_id": { "type": "string", "description": "The session this socket joined, echoed so the body can log what it got rather than what it asked for (ambiguity 6)." }
+      },
+      "x-emitter-required": ["type", "ts", "protocol", "brain_id", "instance_id", "session_id"]
+    },
+
+    "user_message_ack": {
+      "description": "Brain to body. After the user turn is persisted and before any delta, or immediately with run_id null when a gate dropped the turn. UNCHANGED from v1 except the section 5 `ts`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "user_message_ack" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "client_msg_id": { "type": ["string", "null"] },
+        "run_id": { "oneOf": [ { "$ref": "#/$defs/run_id" }, { "type": "null" } ] }
+      },
+      "x-emitter-required": ["type", "ts", "client_msg_id", "run_id"]
+    },
+
+    "assistant_delta": {
+      "description": "Brain to body. One incremental text fragment; seq starts at 0 per run and increments by one. v2 change: the text is PLAIN. Inline body tags such as [EMOTION:happy] move to the `emotion` frame, because 6.6 moves tag parsing off the Pi.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "assistant_delta" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "seq": { "type": "integer", "minimum": 0 },
+        "text": { "type": "string", "description": "The increment only, never cumulative. v2: no inline tags, no SAY: marker, no reasoning (ambiguity 12's answer)." }
+      },
+      "x-emitter-required": ["type", "ts", "run_id", "seq", "text"]
+    },
+
+    "run_state": {
+      "description": "Brain to body. The single terminal frame of a run, or the terminal of a queued turn dropped by the 30 s age cap. Delivery to the robot is guaranteed even on queue overflow. UNCHANGED from v1 except the section 5 `ts`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "run_state" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "state": { "$ref": "#/$defs/terminal_run_state_value" },
+        "reason": { "type": "string", "description": "'' when none. Still NOT a closed set on this side: it carries the engine's own causes and, on `error`, the provider error text. The closed set is the BODY's (chat.abort), and only that direction." }
+      },
+      "x-emitter-required": ["type", "ts", "run_id", "state", "reason"]
+    },
+
+    "mood": {
+      "description": "Brain to body. Ambient mood for idle posture. UNCHANGED from v1 except the section 5 `ts`. Distinct from `emotion`: mood is the slow ambient floor, emotion is this clause's expression.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "mood" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "dominant": { "oneOf": [ { "$ref": "#/$defs/mood_tag" }, { "type": "null" } ] },
+        "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "valence": { "type": "number" },
+        "arousal": { "type": "number" }
+      },
+      "x-emitter-required": ["type", "ts", "dominant", "intensity", "valence", "arousal"]
+    },
+
+    "mute": {
+      "description": "Brain to body. Desired mic-mute state; absolute state, re-pushed on every connect. UNCHANGED from v1 except the section 5 `ts`.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "mute" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "muted": { "type": "boolean" }
+      },
+      "x-emitter-required": ["type", "ts", "muted"]
+    },
+
+    "beeps": {
+      "description": "Brain to body. Whether non-speech sound effects are allowed; absolute state, re-pushed on every connect. v2: it is the gate on the `sfx` frame, so a body with beeps off drops an sfx rather than the brain having to remember.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "beeps" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "enabled": { "type": "boolean" }
+      },
+      "x-emitter-required": ["type", "ts", "enabled"]
+    },
+
+    "rest": {
+      "description": "Brain to body. Rest and wakefulness. UNCHANGED from v1 except the section 5 `ts`. It does NOT park a pose and does not suppress the body's local tracker -- that is what `gaze.hold` is for (task 31 C.3).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "rest" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "depth": { "type": "number", "minimum": 0, "maximum": 1 },
+        "resting": { "type": "boolean" },
+        "event": { "$ref": "#/$defs/rest_event" },
+        "reason": { "type": "string", "description": "Free text naming the cause; '' when event is null. Still not a closed set; see ambiguity 8." }
+      },
+      "x-emitter-required": ["type", "ts", "depth", "resting", "event", "reason"]
+    },
+
+    "session_reset": {
+      "description": "Brain to body. The day's turns were cleared. v2 change (ambiguity 1's answer): it is sent by BOTH reset paths, the console's and the 04:00 daily boundary, and it has a real body consumer -- the body drops every per-run buffer, releases a held gaze and stops any sfx bank. Shape unchanged from v1 except the section 5 `ts` and the `reason`, which says which boundary it was.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "session_reset" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "reason": { "type": "string", "enum": ["console", "daily"], "description": "Which boundary. 'daily' is the 04:00 one v1 never announced." }
+      },
+      "x-emitter-required": ["type", "ts", "reason"]
+    },
+
+    "gaze": {
+      "description": "Brain to body, emitted by perception at 10 to 15 Hz while a target exists. THREE SHAPES, exactly one per frame (see `oneOf`): a TARGET frame (target + image + track_id + label + confidence + ttl_ms + frame_ts), a RELEASE frame (target: null), or a HOLD frame (hold: {yaw_deg, pitch_deg} + ttl_ms, or hold: null to release the hold). `target` and `hold` never appear on the same frame. Nothing in the body ever waits on this frame: no frame, no change.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "gaze" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "frame_ts": { "$ref": "#/$defs/ts" },
+        "target": {
+          "oneOf": [ { "$ref": "#/$defs/head_angles" }, { "type": "null" } ],
+          "description": "Where to look, in the head frame, computed by perception from the image position through the camera intrinsics and the head pose it last received. null releases at once."
+        },
+        "image": { "$ref": "#/$defs/image_bbox" },
+        "track_id": { "type": ["integer", "null"], "description": "Stable while the person is tracked; a change drops the body's local lock, as today." },
+        "label": { "type": ["string", "null"], "description": "The identity, or null." },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "ttl_ms": { "type": "integer", "minimum": 0, "description": "On a TARGET frame: the body holds the target this long past `ts` and then releases to its own behaviour (idle glances). On a HOLD frame: how long the hold stands. REQUIRED on a hold." },
+        "hold": {
+          "oneOf": [ { "$ref": "#/$defs/head_angles" }, { "type": "null" } ],
+          "description": "Command the body to hold this head pose and IGNORE ITS LOCAL TRACKER until the ttl lapses, a gaze with a `target` arrives, or a gaze with `hold: null` arrives. It exists because rest suppresses sound-seeking turns and idle glances but not face-following, and parks no pose (task 31 C.3): without it no recorded sequence involving a person is reproducible. It overrides the local tracker EVEN IN COARSE FALLBACK MODE, which is the whole of its purpose."
+        }
+      },
+      "oneOf": [
+        {
+          "title": "target",
+          "description": "A live target. `frame_ts` is required: it is what splits perception's latency (ts - frame_ts) from the link's (arrival - ts).",
+          "required": ["target", "ttl_ms", "frame_ts"],
+          "properties": { "target": { "$ref": "#/$defs/head_angles" }, "hold": false }
+        },
+        {
+          "title": "release",
+          "description": "The target stopped existing. Releases at once.",
+          "required": ["target"],
+          "properties": { "target": { "type": "null" }, "hold": false }
+        },
+        {
+          "title": "hold",
+          "description": "Hold a pose, ignore the local tracker, until the ttl lapses.",
+          "required": ["hold", "ttl_ms"],
+          "properties": { "hold": { "$ref": "#/$defs/head_angles" }, "target": false }
+        },
+        {
+          "title": "hold-release",
+          "description": "Release a standing hold without commanding a target.",
+          "required": ["hold"],
+          "properties": { "hold": { "type": "null" }, "target": false }
+        }
+      ],
+      "x-emitter-required": ["type", "ts"]
+    },
+
+    "look_at": {
+      "description": "Brain to body. A one-shot head-frame look the brain has ALREADY RESOLVED (REWRITE-PLAN 5.1: 'look_at (head-frame, already resolved by the brain from the map)'). Deliberately minimal: task 36's close-out records that [LOOK:ryan] today resolves through the Pi's OWN fall-through to its wide-attention selector, and whether a resolved answer should arm that selector or turn open-loop is Pi-side item 14, a slice-2 decision. So this frame carries the bearing and a `kind` the body may act on, and this contract does NOT say what the body does with `kind` -- that is slice 2's to write, and the room is left on purpose.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "look_at" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "yaw_deg": { "type": "number" },
+        "pitch_deg": { "type": "number" },
+        "kind": { "type": "string", "enum": ["person", "object", "place", "raw"], "description": "What the brain resolved. `raw` is a bearing with no entity behind it. What the body does differently per kind is slice 2's; a body that treats them all as `raw` is conformant here." },
+        "label": { "type": ["string", "null"], "description": "What was asked for, for the body's log. Never the thing the body resolves against." },
+        "hold_ms": { "type": "integer", "minimum": 0, "description": "How long to dwell before returning to gaze or idle." }
+      },
+      "x-emitter-required": ["type", "ts", "yaw_deg", "pitch_deg", "kind", "label", "hold_ms"]
+    },
+
+    "sfx": {
+      "description": "Brain to body. Which pre-rendered filler bank to play and when (REWRITE-PLAN 5.1, 6.6: 'the choice of when to play a filler sound' moves to the GX10). Gated on the body's last `beeps` frame: with beeps disabled the body drops it and does not report an error.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "sfx" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "bank": { "type": "string", "minLength": 1, "description": "The pre-rendered bank's name as the body ships it. The set is the body's asset list, not the wire's, so it is open here and the body drops a bank it does not have." },
+        "cue": { "type": ["string", "null"], "description": "A named cue within the bank, or null for the bank's own choice." },
+        "run_id": { "oneOf": [ { "$ref": "#/$defs/run_id" }, { "type": "null" } ], "description": "The run this fills for, so a terminal cancels a filler that has not started." },
+        "stop": { "type": "boolean", "description": "True stops the named bank instead of starting it." }
+      },
+      "x-emitter-required": ["type", "ts", "bank", "cue", "run_id", "stop"]
+    },
+
+    "emotion": {
+      "description": "Brain to body. The expression for the clause now being spoken, replacing the [EMOTION:tag] parsing the Pi does today (6.6: 'tag parsing' moves to the GX10; v1 4.3's 'The text may carry inline body tags such as [EMOTION:happy]; the Pi parses those'). The tag set is `mood_tag`, the same closed set the mood frame uses, because it is the set the body's emotion specs are written against.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "emotion" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "tag": { "oneOf": [ { "$ref": "#/$defs/mood_tag" }, { "type": "null" } ], "description": "null returns the body to the ambient mood pose." },
+        "intensity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "run_id": { "oneOf": [ { "$ref": "#/$defs/run_id" }, { "type": "null" } ] }
+      },
+      "x-emitter-required": ["type", "ts", "tag", "intensity", "run_id"]
+    },
+
+    "base_state": {
+      "description": "Brain to body. Moving or still, and the heading, for the gates in the motion voices (REWRITE-PLAN 5.1, 6.6: 'motion_react and touch gate on base_state.moving, so walking vibration and parallax are not read as touch or scene motion'). The ONLY thing the head knows about the base.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "base_state" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "moving": { "type": "boolean" },
+        "heading_deg": { "type": ["number", "null"], "description": "The base's heading in the map frame, or null when there is no base (which is every day until Phase 6)." }
+      },
+      "x-emitter-required": ["type", "ts", "moving", "heading_deg"]
+    },
+
+    "user_message": {
+      "description": "NOT ON THE ROBOT SOCKET IN v2. Dropped by section 8 rule 'a frame that neither side emits is not in the contract': the brain produces it (brain/turn/engine.py:1801) and no body has ever consumed it (RRRobot brain_bridge.py _on_frame has no branch for it, and brain_bridge.py:335 falls through). The console reads it and keeps it, which is why the shape is still declared here. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "user_message" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "text": { "type": "string", "minLength": 1 },
+        "speaker": { "type": ["string", "null"] },
+        "label": { "type": ["string", "null"] },
+        "seq": { "type": ["integer", "null"] },
+        "via": { "type": ["string", "null"] },
+        "trigger": { "type": "string" },
+        "client_msg_id": { "type": ["string", "null"] }
+      }
+    },
+
+    "tool_call": {
+      "description": "NOT ON THE ROBOT SOCKET IN v2. Its only body consumer is a sound cue (RRRobot brain_bridge.py:266-275 -> on_tool_call -> the floppy-seek sound), and REWRITE-PLAN 5.1 and 6.6 move 'the choice of when to play a filler sound' to the brain, where it becomes the `sfx` frame. gaze-frame-v2.md's 'tool_call with camera_look stays an example in the contract, not a frame' is honoured: it is an example, and it is not a robot frame. The console reads it (brain/console/events.py) and keeps it. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "tool_call" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "name": { "type": "string" },
+        "args": { "type": "string" }
+      }
+    },
+
+    "speaker_relabel": {
+      "description": "NOT ON THE ROBOT SOCKET IN v2. The brain produces it (brain/turn/engine.py:1086, brain/console/api.py:1290) and no body has ever consumed it. The console reads it. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "speaker_relabel" },
+        "speaker": { "type": "string" },
+        "label": { "type": "string" },
+        "seq_floor": { "type": "integer" }
+      }
+    },
+
+    "wake": {
+      "description": "NOT ON THE ROBOT SOCKET IN v2, and the only frame that fails the rule in BOTH directions: nothing in the Hexapod brain emits it (grep 'frames.wake(' over brain/src finds the builder and no call site) and no body has ever consumed it. It is a console chip -- RRRobot's app.py:486-487 sent it 'so a chip lands above any bubble it produces'. Its WIRE SHAPE is unchanged, which is what task 37 A.4 protects; what changed is its delivery. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "wake" },
+        "kind": { "type": "string", "enum": ["presence", "inner_voice", "proactive", "ritual"] },
+        "source": { "type": "string" }
+      }
+    },
+
+    "inner_voice": {
+      "description": "WEB-ONLY, as in v1 4.13. Listed so a conformance test can assert its absence on the robot socket. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "inner_voice" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "text": { "type": "string" }
+      }
+    },
+
+    "iv_proposal": {
+      "description": "WEB-ONLY, as in v1 4.13. x-robot-socket: false.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "x-robot-socket": false,
+      "properties": {
+        "type": { "const": "iv_proposal" },
+        "run_id": { "$ref": "#/$defs/run_id" },
+        "proposal": { "type": "string" },
+        "self_effects": { "type": "integer" },
+        "proposal_id": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

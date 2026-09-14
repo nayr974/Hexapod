@@ -1,0 +1,682 @@
+"""Body protocol v2, the brain's half: `docs/contracts/body-protocol-v2.md`.
+
+Task 37 Part A.3. Every frame in `body-protocol-v2.schema.json` needs a
+producer test and a consumer test, and the producer of an outbound frame is
+this module. It is the v2 twin of `frames.py`, written beside it rather than
+into it for one reason: **`frames.py` is live**. The brain's unit runs
+`uv run brain` from this working tree, so a restart publishes whatever is on
+disk (CLAUDE.md, "A restart is a publish"). This module is imported by
+nothing -- `brain/body/__init__.py` does not list it -- so adding it changes
+no running process and Part A needs no restart.
+
+WHAT IS HERE
+
+  `build_*`      one builder per outbound frame, emitting exactly the fields
+                 that frame's `x-emitter-required` list names.
+  `parse`        the inbound dispatcher's pure half: one frame in, one
+                 `Inbound` out, or `None` for a frame that is ignored. It is
+                 pure so a consumer test can assert an effect without a
+                 socket, an engine or a store.
+  `reaches_robot_socket`
+                 the deletion rule of contract section 8, as a function. Six
+                 frames in the family are never delivered to a robot client.
+
+WHAT IS DELIBERATELY NOT HERE
+
+  No builder for `user_message`, `tool_call`, `speaker_relabel` or `wake`.
+  Contract section 8 drops them from the robot socket on the evidence that
+  nothing on the body has ever consumed them (and, for `wake`, that nothing
+  in this brain produces one either). They still exist in `frames.py`,
+  because the console reads them off the same broadcast; what `v2` refuses
+  is putting them on a robot client's queue. That is what
+  `reaches_robot_socket` is for, and it is the same refusal `frames.py`
+  already makes for `inner_voice` and `iv_proposal` by having no builder.
+
+WHY THE TIMESTAMP HAS ITS OWN FUNCTION
+
+  Contract invariant 14: every v2 frame carries `ts`, ISO-8601 UTC with
+  millisecond resolution and a literal `Z`. `datetime.isoformat()` gives six
+  digits of fraction, or none at all on a whole second, so neither shape
+  matches the schema's pattern. `iso_ms` is the one spelling, used by both
+  sides, because a reader and a writer share the format as one function and
+  not as two strftime strings.
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from typing import Any, NamedTuple
+
+Frame = dict[str, Any]
+
+#: Contract 1 and 2.0. The value of `hello.protocol`.
+PROTOCOL = "body/2"
+
+#: Contract 4.0: the fourteen frames a robot client is ever sent, in the
+#: schema's `outbound` order. Transcribed, not read from the schema -- the
+#: conformance test proves the two are equal, which a test that read the
+#: schema could not do.
+ROBOT_FRAMES: tuple[str, ...] = (
+    "hello",
+    "user_message_ack",
+    "assistant_delta",
+    "run_state",
+    "mood",
+    "mute",
+    "beeps",
+    "rest",
+    "session_reset",
+    "gaze",
+    "look_at",
+    "sfx",
+    "emotion",
+    "base_state",
+)
+
+#: Contract 4.0 and section 8: in the family, never on a robot client's
+#: queue. The first four are v1 robot frames v2 drops; the last two were
+#: never on the socket (v1 4.13).
+NON_ROBOT_FRAMES: tuple[str, ...] = (
+    "user_message",
+    "tool_call",
+    "speaker_relabel",
+    "wake",
+    "inner_voice",
+    "iv_proposal",
+)
+
+#: Contract 3: the ten frames a body sends.
+BODY_FRAMES: tuple[str, ...] = (
+    "chat.send",
+    "chat.abort",
+    "chat.overheard",
+    "chat.bind",
+    "pose",
+    "touch",
+    "imu_event",
+    "playback",
+    "sensors",
+    "status",
+)
+
+#: Contract 2.1, unchanged from v1: the converge push, in this order, after
+#: `hello`.
+CONVERGE_ORDER = ("mood", "mute", "beeps", "rest")
+
+#: Contract 3.2. The body's own abort causes, closed. Each maps to a
+#: `brain.turn.why` cause, which is the whole point: `why.WHY_BODY_ABORT`
+#: exists because the deployed Pi sends none of these.
+ABORT_REASONS: tuple[str, ...] = (
+    "barge_in",
+    "superseded",
+    "superseded_merge",
+    "stale_ack",
+    "shutdown",
+)
+
+#: What a v1 body puts in the same field. Accepted for as long as the old app
+#: is the way back (task 37's rules).
+LEGACY_ABORT_REASONS: tuple[str, ...] = ("user", "superseded-merge")
+
+#: Contract 3.2's compatibility row: the v1 spelling to the v2 member.
+LEGACY_ABORT_ALIASES: dict[str, str] = {"superseded-merge": "superseded_merge"}
+
+#: Contract 4.9. Which boundary a `session_reset` announces -- the v2 answer
+#: to ambiguity 1, where v1 announced only the first.
+RESET_REASONS: tuple[str, ...] = ("console", "daily")
+
+#: Contract 3.10. Three-valued on purpose: a body that has not looked says
+#: `unknown`, never `ok`.
+FAULT_STATES: tuple[str, ...] = ("ok", "fault", "unknown")
+
+#: Contract 4.11. What the brain resolved. The contract deliberately does not
+#: say what the body does with it (Pi-side item 14, a slice-2 decision).
+LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
+
+
+def reaches_robot_socket(frame_type: str) -> bool:
+    """Contract section 8's deletion rule, as a predicate.
+
+    True for the fourteen frames a robot client is sent, false for the six
+    that exist in the family and never reach one, and false for anything
+    else. It is deliberately a whitelist: a frame invented tomorrow does not
+    reach the body until somebody adds it here and to the schema, which is
+    the same argument `tests/rules/test_row_keys.py` makes about a reader
+    naming a key no writer writes.
+    """
+    return frame_type in ROBOT_FRAMES
+
+
+def iso_ms(when: _dt.datetime | None = None) -> str:
+    """Contract invariant 14: ISO-8601 UTC, exactly 3 fractional digits, `Z`.
+
+    `datetime.isoformat()` emits six digits, or none on a whole second, and
+    `+00:00` rather than `Z`; none of those match the schema's pattern. One
+    spelling, shared by both sides.
+    """
+    moment = when or _dt.datetime.now(_dt.UTC)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=_dt.UTC)
+    moment = moment.astimezone(_dt.UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+# ------------------------------------------------------- brain to body
+
+
+def build_hello(
+    brain_id: str, instance_id: str, session_id: str, *, ts: str | None = None
+) -> Frame:
+    """Contract 2.0. The first frame on every connection.
+
+    It exists because of the task 09 rollback: a stale `.env` re-homed the
+    robot to another brain on this LAN for ~90 s and neither end asked for a
+    credential (`docs/results/09-voice-gateway-and-robot-deploy.md`, finding
+    15). The token task 10 added answers "may this body connect"; `brain_id`
+    answers "which brain answered", which is the half the incident turned on
+    -- the only thing that changed was the address.
+    """
+    return {
+        "type": "hello",
+        "ts": ts or iso_ms(),
+        "protocol": PROTOCOL,
+        "brain_id": brain_id,
+        "instance_id": instance_id,
+        "session_id": session_id,
+    }
+
+
+def build_user_message_ack(
+    client_msg_id: str | None, run_id: str | None, *, ts: str | None = None
+) -> Frame:
+    """Contract 4.2. `run_id` is null exactly when a gate dropped the turn."""
+    return {
+        "type": "user_message_ack",
+        "ts": ts or iso_ms(),
+        "client_msg_id": client_msg_id,
+        "run_id": run_id,
+    }
+
+
+def build_assistant_delta(
+    run_id: str, seq: int, text: str, *, ts: str | None = None
+) -> Frame:
+    """Contract 4.3. The increment only, and in v2 the text is PLAIN.
+
+    No `[EMOTION:x]`, no `SAY:`, no reasoning: 6.6 moves tag parsing to the
+    GX10 and 5.1 gives it the `emotion` frame. It is also what ends the split
+    tag: on run `rc6c907da4b13` an `[EMOTION:` split across two deltas
+    matched neither strip and was spoken as prose, three times in one reply
+    (`brain/gateway_voice/session.py:2002-2015`). A tag that never goes on
+    the wire cannot be split by a delta boundary.
+    """
+    return {
+        "type": "assistant_delta",
+        "ts": ts or iso_ms(),
+        "run_id": run_id,
+        "seq": int(seq),
+        "text": text,
+    }
+
+
+def build_run_state(
+    run_id: str, state: str, reason: str = "", *, ts: str | None = None
+) -> Frame:
+    """Contract 4.4. The one terminal of a run.
+
+    `reason` is NOT a closed set on this side and must not be: it carries the
+    engine's own causes and, on `error`, the provider's error text. The closed
+    set is the body's (`chat.abort`), and only that direction -- a reason
+    string is a closed set on one side and free text on the other, and only
+    the closed side can be trusted (`brain/turn/why.py`, `is_body_barge`).
+    """
+    return {
+        "type": "run_state",
+        "ts": ts or iso_ms(),
+        "run_id": run_id,
+        "state": state,
+        "reason": reason,
+    }
+
+
+def build_mood(
+    dominant: str | None,
+    intensity: float,
+    valence: float,
+    arousal: float,
+    *,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.5. The slow ambient floor, not this clause's expression."""
+    return {
+        "type": "mood",
+        "ts": ts or iso_ms(),
+        "dominant": dominant,
+        "intensity": round(float(intensity), 3),
+        "valence": round(float(valence), 3),
+        "arousal": round(float(arousal), 3),
+    }
+
+
+def build_mute(muted: bool, *, ts: str | None = None) -> Frame:
+    """Contract 4.6. Absolute state, re-pushed on every connect."""
+    return {"type": "mute", "ts": ts or iso_ms(), "muted": bool(muted)}
+
+
+def build_beeps(enabled: bool, *, ts: str | None = None) -> Frame:
+    """Contract 4.7. Absolute state, and in v2 the gate on `sfx`."""
+    return {"type": "beeps", "ts": ts or iso_ms(), "enabled": bool(enabled)}
+
+
+def build_rest(
+    depth: float,
+    resting: bool,
+    event: str | None = None,
+    reason: str = "",
+    *,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.8. `reason` stays free text (ambiguity 8).
+
+    `rest` does NOT park a pose and does not suppress the body's local
+    tracker; that is `gaze.hold` (`build_gaze_hold`), and task 31 C.3 is
+    where the difference cost a session.
+    """
+    return {
+        "type": "rest",
+        "ts": ts or iso_ms(),
+        "depth": round(float(depth), 2),
+        "resting": bool(resting),
+        "event": event,
+        "reason": reason,
+    }
+
+
+def build_session_reset(reason: str, *, ts: str | None = None) -> Frame:
+    """Contract 4.9, the v2 answer to ambiguity 1.
+
+    Both boundary paths broadcast it now -- the console's
+    `POST /api/session/reset` and the scheduler's 04:00 job, which in this
+    brain are literally the same `Store.day_boundary` call with one caller
+    announcing it -- and `reason` says which.
+    """
+    if reason not in RESET_REASONS:
+        raise ValueError(f"session_reset reason must be one of {RESET_REASONS}: {reason!r}")
+    return {"type": "session_reset", "ts": ts or iso_ms(), "reason": reason}
+
+
+def build_gaze_target(
+    *,
+    yaw_deg: float,
+    pitch_deg: float,
+    frame_ts: str,
+    ttl_ms: int,
+    image: dict[str, float] | None = None,
+    track_id: int | None = None,
+    label: str | None = None,
+    confidence: float | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.10.1. A live target, in the HEAD frame.
+
+    `frame_ts` is required on this shape and is the whole of 4.10.4: it is
+    the camera's clock, relayed, so `ts - frame_ts` is perception's latency
+    and `arrival - ts` is the link's. Neither was measurable on the body
+    before, because the Pi serves no frame timestamp and its ETag is a
+    counter (results 31 C.5.2).
+
+    `image` rides along so a body WITH a local tracker and a body WITHOUT one
+    both work from one frame.
+    """
+    frame: Frame = {
+        "type": "gaze",
+        "ts": ts or iso_ms(),
+        "frame_ts": frame_ts,
+        "target": {"yaw_deg": float(yaw_deg), "pitch_deg": float(pitch_deg)},
+        "ttl_ms": int(ttl_ms),
+        "track_id": track_id,
+        "label": label,
+        "confidence": confidence,
+    }
+    if image is not None:
+        frame["image"] = image
+    return frame
+
+
+def build_gaze_release(*, ts: str | None = None) -> Frame:
+    """Contract 4.10.2. The target stopped existing; release at once."""
+    return {"type": "gaze", "ts": ts or iso_ms(), "target": None}
+
+
+def build_gaze_hold(
+    *, yaw_deg: float, pitch_deg: float, ttl_ms: int, ts: str | None = None
+) -> Frame:
+    """Contract 4.10.3. Hold a pose and IGNORE THE LOCAL TRACKER.
+
+    The part that is easy to under-build. `rest` suppresses sound-seeking
+    turns and idle glances but not face-following, and parks no pose -- so
+    before this frame nothing in the brain could make the head hold still,
+    and task 31 C.3 could not record a person sequence because the Pi's own
+    face tracker panned the head across the room during the take. It
+    overrides the local tracker EVEN IN COARSE FALLBACK MODE (6.3's flag),
+    because a hold the fallback could override would not solve the problem it
+    exists for. And its TTL is a deadline on a command, not a staleness
+    horizon: a hold always ends (invariant 17), including one whose socket
+    died.
+    """
+    return {
+        "type": "gaze",
+        "ts": ts or iso_ms(),
+        "hold": {"yaw_deg": float(yaw_deg), "pitch_deg": float(pitch_deg)},
+        "ttl_ms": int(ttl_ms),
+    }
+
+
+def build_gaze_hold_release(*, ts: str | None = None) -> Frame:
+    """Contract 4.10.3. Release a standing hold without commanding a target."""
+    return {"type": "gaze", "ts": ts or iso_ms(), "hold": None}
+
+
+def build_look_at(
+    *,
+    yaw_deg: float,
+    pitch_deg: float,
+    kind: str,
+    label: str | None = None,
+    hold_ms: int = 0,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.11. A bearing the brain has ALREADY resolved.
+
+    Deliberately under-specified. `[LOOK:ryan]` today resolves through the
+    Pi's OWN fall-through to its wide-attention selector -- live and busy,
+    142,262 `faces.json` pulls on 2026-09-13 -- so an answer from the brain
+    *stops* a closed loop and replaces it with an open one (results 35, "Every
+    ask this process has seen was for a person"; results 36 G.5 item 2).
+    Whether a `person` answer should arm the body's selector instead is
+    Pi-side item 14, a slice-2 decision. A body that treats every kind as
+    `raw` is conformant.
+    """
+    if kind not in LOOK_KINDS:
+        raise ValueError(f"look_at kind must be one of {LOOK_KINDS}: {kind!r}")
+    return {
+        "type": "look_at",
+        "ts": ts or iso_ms(),
+        "yaw_deg": float(yaw_deg),
+        "pitch_deg": float(pitch_deg),
+        "kind": kind,
+        "label": label,
+        "hold_ms": int(hold_ms),
+    }
+
+
+def build_sfx(
+    bank: str,
+    *,
+    cue: str | None = None,
+    run_id: str | None = None,
+    stop: bool = False,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.12. Which filler bank, and when -- the brain's call now.
+
+    `bank` is an OPEN set: it is the body's asset list, not the wire's, and a
+    body drops a bank it does not have.
+    """
+    return {
+        "type": "sfx",
+        "ts": ts or iso_ms(),
+        "bank": bank,
+        "cue": cue,
+        "run_id": run_id,
+        "stop": bool(stop),
+    }
+
+
+def build_emotion(
+    tag: str | None,
+    intensity: float,
+    *,
+    run_id: str | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 4.12. What `[EMOTION:x]` in the delta text used to be."""
+    return {
+        "type": "emotion",
+        "ts": ts or iso_ms(),
+        "tag": tag,
+        "intensity": round(float(intensity), 3),
+        "run_id": run_id,
+    }
+
+
+def build_base_state(
+    moving: bool, heading_deg: float | None = None, *, ts: str | None = None
+) -> Frame:
+    """Contract 4.13. The only thing the head knows about the base."""
+    return {
+        "type": "base_state",
+        "ts": ts or iso_ms(),
+        "moving": bool(moving),
+        "heading_deg": heading_deg,
+    }
+
+
+# ------------------------------------------------------- body to brain
+
+
+class Inbound(NamedTuple):
+    """One parsed body-to-brain frame: what it is, and what it says.
+
+    `kind` is the frame's `type`; `data` is the fields the brain acts on,
+    with the per-frame defaults already applied. It is a NamedTuple and the
+    parse is pure so a consumer test can assert an effect without a socket,
+    an engine or a store -- the thing that made the v1 contract test block
+    forever on a `receive_json` (results 34).
+    """
+
+    kind: str
+    data: dict[str, Any]
+
+
+def normalise_abort_reason(reason: Any) -> str | None:
+    """Contract 3.2. The v2 member, or None when there is no usable cause.
+
+    A v2 body sends one of `ABORT_REASONS`. A v1 body sends
+    `superseded-merge` or nothing at all, and the brain keeps accepting both
+    for as long as the old app is the way back. `user` and an absent reason
+    both return None, which is `why.WHY_BODY_ABORT` -- "the body asked and did
+    not say why" -- and counting those rows is how a v1 body is counted.
+    """
+    if reason is None:
+        return None
+    key = str(reason).strip()
+    if not key:
+        return None
+    key = LEGACY_ABORT_ALIASES.get(key, key)
+    if key in ABORT_REASONS:
+        return key
+    return None
+
+
+def parse(frame: Any) -> Inbound | None:
+    """One inbound frame to an `Inbound`, or None when it is ignored.
+
+    Contract 2.2, unchanged from v1: `type` is required for dispatch, every
+    other field is read with `.get` and takes the per-frame default, unknown
+    types fall through with no effect and no reply, and unknown fields are
+    ignored. Contract 6.4 adds the v2 half: a message that is not a JSON
+    object is ignored too, and the connection stays up -- a body that can send
+    a malformed frame can send an unknown one, and dropping the socket for one
+    while ignoring the other loops the body through reconnect and re-send.
+    """
+    if not isinstance(frame, dict):
+        return None  # 6.4: ignored, connection stays up.
+    kind = frame.get("type")
+    if kind == "chat.send":
+        return Inbound(
+            kind,
+            {
+                "text": frame.get("text") or "",
+                "speaker": frame.get("speaker"),
+                "speaker_epoch": frame.get("speaker_epoch"),
+                "client_msg_id": frame.get("client_msg_id"),
+                "system_context": frame.get("system_context"),
+                "supersedes_run_id": frame.get("supersedes_run_id"),
+            },
+        )
+    if kind == "chat.abort":
+        return Inbound(
+            kind,
+            {
+                "run_id": frame.get("run_id"),
+                "reason": normalise_abort_reason(frame.get("reason")),
+                "raw_reason": frame.get("reason"),
+            },
+        )
+    if kind == "chat.overheard":
+        return Inbound(
+            kind,
+            {
+                "text": frame.get("text") or "",
+                "speaker": frame.get("speaker"),
+                "speaker_epoch": frame.get("speaker_epoch"),
+            },
+        )
+    if kind == "chat.bind":
+        speaker = str(frame.get("speaker") or "")
+        label = str(frame.get("label") or "")
+        epoch = str(frame.get("speaker_epoch") or "")
+        # Contract 3.4: v2 REQUIRES the epoch. The binding is keyed on the
+        # pair, the diarizer's ids are positional, and the brain rotates its
+        # STT socket every 30 minutes -- so a bare tag names a different
+        # person within the hour (task 34 Part C). v1's optional-then-resolve
+        # path stays in `brain/body/server.py` for the old app.
+        if not speaker or not label or not epoch:
+            return None
+        try:
+            confidence = float(frame.get("confidence", 1.0))
+        except (TypeError, ValueError):
+            confidence = 1.0
+        return Inbound(
+            kind,
+            {
+                "speaker": speaker,
+                "label": label,
+                "speaker_epoch": epoch,
+                "confidence": confidence,
+                "session_id": frame.get("session_id"),
+            },
+        )
+    if kind == "pose":
+        return Inbound(
+            kind,
+            {
+                "yaw_deg": _float_or(frame.get("yaw_deg"), 0.0),
+                "pitch_deg": _float_or(frame.get("pitch_deg"), 0.0),
+                "moving": bool(frame.get("moving")),
+                "ts": frame.get("ts"),
+            },
+        )
+    if kind == "touch":
+        return Inbound(
+            kind,
+            {
+                "sensor": frame.get("sensor"),
+                "touched": bool(frame.get("touched")),
+                "held_ms": frame.get("held_ms"),
+            },
+        )
+    if kind == "imu_event":
+        return Inbound(
+            kind,
+            {"event": frame.get("event"), "magnitude": frame.get("magnitude")},
+        )
+    if kind == "playback":
+        return Inbound(
+            kind,
+            {
+                "run_id": frame.get("run_id"),
+                "state": frame.get("state"),
+                "samples_played": int(frame.get("samples_played") or 0),
+                "sample_rate": int(frame.get("sample_rate") or 0),
+                "clauses_played": int(frame.get("clauses_played") or 0),
+                "text_played": frame.get("text_played") or "",
+            },
+        )
+    if kind == "sensors":
+        return Inbound(
+            kind,
+            {
+                "doa_deg": frame.get("doa_deg"),
+                "doa_confidence": frame.get("doa_confidence"),
+                "battery_pct": frame.get("battery_pct"),
+                "battery_charging": frame.get("battery_charging"),
+            },
+        )
+    if kind == "status":
+        # Contract 3.10: `unknown` is the default, never `ok`. A body that has
+        # not looked must not be read as healthy -- CLAUDE.md's rule about a
+        # run that could not do its work, on the wire.
+        return Inbound(
+            kind,
+            {
+                "app_version": frame.get("app_version") or "",
+                "uptime_s": _float_or(frame.get("uptime_s"), 0.0),
+                "brain_reachable": bool(frame.get("brain_reachable")),
+                "camera": _fault(frame.get("camera")),
+                "audio": _fault(frame.get("audio")),
+                "motion": _fault(frame.get("motion")),
+                "reconnects": int(frame.get("reconnects") or 0),
+            },
+        )
+    return None  # 2.2: unknown type, no effect, no reply.
+
+
+def _float_or(value: Any, default: float) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _fault(value: Any) -> str:
+    return value if value in FAULT_STATES else "unknown"
+
+
+__all__ = [
+    "ABORT_REASONS",
+    "BODY_FRAMES",
+    "CONVERGE_ORDER",
+    "FAULT_STATES",
+    "Frame",
+    "Inbound",
+    "LEGACY_ABORT_ALIASES",
+    "LEGACY_ABORT_REASONS",
+    "LOOK_KINDS",
+    "NON_ROBOT_FRAMES",
+    "PROTOCOL",
+    "RESET_REASONS",
+    "ROBOT_FRAMES",
+    "build_assistant_delta",
+    "build_base_state",
+    "build_beeps",
+    "build_emotion",
+    "build_gaze_hold",
+    "build_gaze_hold_release",
+    "build_gaze_release",
+    "build_gaze_target",
+    "build_hello",
+    "build_look_at",
+    "build_mood",
+    "build_mute",
+    "build_rest",
+    "build_run_state",
+    "build_session_reset",
+    "build_sfx",
+    "build_user_message_ack",
+    "iso_ms",
+    "normalise_abort_reason",
+    "parse",
+    "reaches_robot_socket",
+]

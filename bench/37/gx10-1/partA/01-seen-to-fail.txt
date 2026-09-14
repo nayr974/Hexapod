@@ -1,0 +1,58 @@
+=== 0. GREEN, unmutated ===
+119 passed, 2 warnings in 0.08s
+
+=== 1. CONSUMER: rest suppresses the local tracker (contract 4.8 / 4.10.3) ===
+E       AssertionError: rest must NOT suppress the tracker
+E       assert True is False
+E        +  where True = BodyState(brain_id=None, instance_id=None, session_id=None, muted=False, beeps_enabled=True, mood=None, rest=(1.0, Tru...t(), emotion=None, base_moving=False, base_heading_deg=None, resets=0, refused=[], _expected_brain_id='hexapod-gx10-1').local_tracker_suppressed
+FAILED tests/contract/test_body_protocol_v2.py::test_consumer_gaze_hold_suppresses_the_local_tracker
+1 failed, 118 passed, 2 warnings in 0.10s
+
+=== 2. SCHEMA: a dropped frame let back onto the robot socket (section 8) ===
+E       AssertionError: assert {'assistant_d... 'hello', ...} == {'assistant_d... 'hello', ...}
+E         
+E         Extra items in the right set:
+E         'wake'
+E         Use -v to get more diff
+E       assert True is False
+FAILED tests/contract/test_body_protocol_v2.py::test_the_table_and_the_schema_agree_in_both_directions
+FAILED tests/contract/test_body_protocol_v2.py::test_a_dropped_frame_is_declared_but_is_not_a_member_of_the_wire[wake]
+2 failed, 117 passed, 2 warnings in 0.11s
+
+=== 3. CONSUMER: a hold that can outlive its TTL (invariant 17) ===
+E       AssertionError: assert False
+E        +  where False = <function hold_expired at 0xf60823c051c0>(Hold(yaw_deg=0.0, pitch_deg=0.0, ttl_ms=1000, since='2026-09-11T23:20:14.512Z'), '2026-09-11T23:20:15.512Z')
+E        +    where <function hold_expired at 0xf60823c051c0> = bf.hold_expired
+E        +    and   Hold(yaw_deg=0.0, pitch_deg=0.0, ttl_ms=1000, since='2026-09-11T23:20:14.512Z') = BodyState(brain_id=None, instance_id=None, session_id=None, muted=False, beeps_enabled=True, mood=None, rest=None, tar...t(), emotion=None, base_moving=False, base_heading_deg=None, resets=0, refused=[], _expected_brain_id='hexapod-gx10-1').hold
+FAILED tests/contract/test_body_protocol_v2.py::test_consumer_a_hold_is_released_by_all_three_of_its_release_paths
+1 failed, 118 passed, 2 warnings in 0.10s
+
+=== 4. CONSUMER: the brain promotes any abort reason to a cause (3.2) ===
+E       AssertionError: assert 'user' is None
+E        +  where 'user' = <function normalise_abort_reason at 0xe211d89a39c0>('user')
+E        +    where <function normalise_abort_reason at 0xe211d89a39c0> = v2.normalise_abort_reason
+E       AssertionError: assert 'because' is None
+E        +  where 'because' = <function normalise_abort_reason at 0xe211d89a39c0>('because')
+E        +    where <function normalise_abort_reason at 0xe211d89a39c0> = v2.normalise_abort_reason
+FAILED tests/contract/test_body_protocol_v2.py::test_consumer_chat_abort_maps_every_closed_reason_to_a_cause
+FAILED tests/contract/test_body_protocol_v2.py::test_seen_to_fail_an_abort_reason_outside_the_closed_set
+2 failed, 117 passed, 2 warnings in 0.11s
+
+=== 5. SCHEMA: gaze accepts target and hold together (invariant 16) ===
+E       AssertionError: assert False
+E        +  where False = fails({'type': 'gaze', 'ts': '2026-09-11T23:20:14.512Z', 'frame_ts': '2026-09-11T23:20:14.480Z', 'ttl_ms': 400, ...})
+E       AssertionError: assert False
+E        +  where False = fails({'type': 'gaze', 'ts': '2026-09-11T23:20:14.512Z', 'ttl_ms': 400, 'target': {'yaw_deg': 1.0, 'pitch_deg': 0.0}})
+E       AssertionError: assert False
+E        +  where False = fails({'type': 'gaze', 'ts': '2026-09-11T23:20:14.512Z', 'hold': {'yaw_deg': 0.0, 'pitch_deg': 0.0}})
+FAILED tests/contract/test_body_protocol_v2.py::test_seen_to_fail_a_gaze_carrying_both_target_and_hold
+FAILED tests/contract/test_body_protocol_v2.py::test_seen_to_fail_a_gaze_target_without_a_frame_ts
+FAILED tests/contract/test_body_protocol_v2.py::test_seen_to_fail_a_hold_without_a_ttl
+3 failed, 116 passed, 2 warnings in 0.11s
+
+=== RESTORED, verified by sha256 ===
+7022d12a97d2f52fac8760ec7b6fa2138cac8f9bb78696fdab5d2f5fdf09862e  brain/src/brain/body/v2.py
+8d00b5e15a915c1a63aee3cbc86bf6a30aab978407e60dce8ac67a888f440098  body/src/body/frames.py
+7ae55fbf14e9af7101359c523473594aef2fbaa77a816a88e7e821c1c5d141e5  docs/contracts/body-protocol-v2.schema.json
+IDENTICAL to pre-mutation
+119 passed, 2 warnings in 0.08s

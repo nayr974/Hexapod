@@ -1,0 +1,715 @@
+"""Body protocol v2, the body's half: `docs/contracts/body-protocol-v2.md`.
+
+Task 37 Part A.3: "the contract test on both sides ... every frame in the
+schema has a producer test and a consumer test." This module is the body's
+half of both. It is the producer of the ten body-to-brain frames and the
+consumer of the fourteen brain-to-body ones, and it is pure: no socket, no
+audio, no motion, no hardware. Part B puts a shell around it.
+
+WHY PURE, AND WHY THAT IS THE POINT
+
+  A consumer test has to assert an EFFECT, not that a parser did not raise.
+  `BodyState` is that effect, made inspectable: the hold the body is under,
+  the mute it converged to, the beeps gate, the run buffers it drops on a
+  session boundary. Nothing here waits on anything, so no test of it can
+  block -- which is the shape results 34 recorded a contract test blocking
+  forever on.
+
+  It also means this module can be read against the contract line by line
+  without a Pi in the room, which is the only way Part A can be finished
+  before Part B touches one.
+
+WHAT IT REFUSES
+
+  `apply()` returns False for the six frames contract section 8 keeps off the
+  robot socket (`user_message`, `tool_call`, `speaker_relabel`, `wake`,
+  `inner_voice`, `iv_proposal`). A body that received one is looking at a
+  brain that broke the contract, and the honest answer is to ignore it and
+  say so -- invariant 12 is "ignore unknown types", not "crash", and a body
+  that crashed on a frame the console needs would be a worse bug than the one
+  it caught.
+
+DEPENDENCIES
+
+  None. `body/pyproject.toml` declares no dependency and this module adds
+  none: the workspace `.venv` is the LIVE brain's, so a dependency added here
+  is installed into a running process's environment at its next start
+  (the argument `perception/row_keys.py` already makes).
+"""
+
+from __future__ import annotations
+
+import datetime as _dt
+from dataclasses import dataclass, field
+from typing import Any
+
+Frame = dict[str, Any]
+
+#: Contract 1 and 2.0. What `hello.protocol` must say.
+PROTOCOL = "body/2"
+
+#: Contract 2.4. v2's backoff, where v1's Pi used 1 s doubling to a 30 s cap.
+BACKOFF_MIN_S = 0.25
+BACKOFF_MAX_S = 5.0
+
+#: Contract 2.4. A close this soon after the handshake is a refusal, not a
+#: link failure, and must NOT reset the backoff. `/robot` accepts the socket
+#: and then closes it 4401, so a body with the wrong token sees a successful
+#: handshake and, without this rule, reconnects once a second for ever
+#: (`bench/10/partB/00-token-carriers.md` section 4b).
+AUTH_FAIL_WINDOW_S = 2.0
+UNAUTHORIZED_CLOSE_CODE = 4401
+
+#: Contract 3.2: the body's own abort causes, closed, one per real call site.
+ABORT_REASONS: tuple[str, ...] = (
+    "barge_in",
+    "superseded",
+    "superseded_merge",
+    "stale_ack",
+    "shutdown",
+)
+
+#: Contract 3.6 and 3.7.
+TOUCH_SENSORS: tuple[str, ...] = ("head", "antenna_left", "antenna_right", "body")
+IMU_EVENTS: tuple[str, ...] = ("bump", "tilt", "upright")
+
+#: Contract 3.8.
+PLAYBACK_STATES: tuple[str, ...] = ("start", "position", "end", "cancelled")
+
+#: Contract 3.10. `unknown` first, because it is the value a body that has not
+#: looked must report.
+FAULT_STATES: tuple[str, ...] = ("unknown", "ok", "fault")
+
+#: Contract 3.10. Every 5 s and on change.
+STATUS_PERIOD_S = 5.0
+
+#: Contract 4.0: what this body acts on.
+ROBOT_FRAMES: tuple[str, ...] = (
+    "hello",
+    "user_message_ack",
+    "assistant_delta",
+    "run_state",
+    "mood",
+    "mute",
+    "beeps",
+    "rest",
+    "session_reset",
+    "gaze",
+    "look_at",
+    "sfx",
+    "emotion",
+    "base_state",
+)
+
+#: Contract 4.0 and section 8: in the family, never on this socket.
+NON_ROBOT_FRAMES: tuple[str, ...] = (
+    "user_message",
+    "tool_call",
+    "speaker_relabel",
+    "wake",
+    "inner_voice",
+    "iv_proposal",
+)
+
+
+def iso_ms(when: _dt.datetime | None = None) -> str:
+    """Contract invariant 14: ISO-8601 UTC, exactly 3 fractional digits, `Z`.
+
+    The same spelling as `brain.body.v2.iso_ms`, and written out twice rather
+    than imported for the reason `perception/row_keys.py` gives: the body must
+    not import the brain. The conformance test asserts the two agree, which is
+    what makes the duplication a contract and not a copy.
+    """
+    moment = when or _dt.datetime.now(_dt.UTC)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=_dt.UTC)
+    moment = moment.astimezone(_dt.UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+# ------------------------------------------------- body to brain: the producer
+
+
+def chat_send(
+    text: str,
+    *,
+    client_msg_id: str,
+    speaker: str | None = None,
+    speaker_epoch: str | None = None,
+    system_context: str | None = None,
+    supersedes_run_id: str | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.1. `client_msg_id` is required of a v2 body (6.7).
+
+    A null-id ack then means "a turn you did not send" and is ignored rather
+    than matched loosely -- which matters because the brain's own autonomous
+    turns now carry real, namespaced ids (`presence:46130`,
+    `brain/mind_loop/presence.py:469`, results 35 F.3).
+    """
+    frame: Frame = {
+        "type": "chat.send",
+        "ts": ts or iso_ms(),
+        "text": text,
+        "speaker": speaker,
+        "speaker_epoch": speaker_epoch,
+        "client_msg_id": client_msg_id,
+    }
+    if system_context is not None:
+        frame["system_context"] = system_context
+    if supersedes_run_id is not None:
+        frame["supersedes_run_id"] = supersedes_run_id
+    return frame
+
+
+def chat_abort(run_id: str | None, reason: str, *, ts: str | None = None) -> Frame:
+    """Contract 3.2. `reason` is required and closed.
+
+    `brain/turn/why.py`'s `WHY_BODY_ABORT` is, verbatim, "The body sent
+    `chat.abort` and did not say which of its reasons it was", and its
+    docstring names the fix: "the fix is the Pi sending a reason." This is
+    that. Raising on a reason outside the set is deliberate: the producer test
+    is the last place a wrong one can be caught cheaply.
+    """
+    if reason not in ABORT_REASONS:
+        raise ValueError(f"chat.abort reason must be one of {ABORT_REASONS}: {reason!r}")
+    return {"type": "chat.abort", "ts": ts or iso_ms(), "run_id": run_id, "reason": reason}
+
+
+def chat_overheard(
+    text: str,
+    *,
+    speaker: str | None = None,
+    speaker_epoch: str | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.3. No ack, no run, no reply."""
+    return {
+        "type": "chat.overheard",
+        "ts": ts or iso_ms(),
+        "text": text,
+        "speaker": speaker,
+        "speaker_epoch": speaker_epoch,
+    }
+
+
+def chat_bind(
+    speaker: str,
+    label: str,
+    speaker_epoch: str,
+    *,
+    confidence: float = 1.0,
+    session_id: str | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.4. `speaker_epoch` is required of a v2 body.
+
+    The binding is keyed on the pair `<speaker_epoch>:<speaker_N>`; the ids
+    are positional and session-local and the brain rotates its STT socket
+    every 30 minutes, so the tag alone names a different person within the
+    hour (task 34 Part C). A v2 body has the epoch in hand, so requiring it
+    turns v1's silent-ignore into a schema failure the producer test catches.
+    """
+    if not speaker or not label or not speaker_epoch:
+        raise ValueError("chat.bind needs a non-empty speaker, label and speaker_epoch")
+    frame: Frame = {
+        "type": "chat.bind",
+        "ts": ts or iso_ms(),
+        "speaker": speaker,
+        "label": label,
+        "speaker_epoch": speaker_epoch,
+        "confidence": float(confidence),
+    }
+    if session_id is not None:
+        frame["session_id"] = session_id
+    return frame
+
+
+def pose(yaw_deg: float, pitch_deg: float, moving: bool, *, ts: str | None = None) -> Frame:
+    """Contract 3.5. 10 Hz AND on every commanded move's completion.
+
+    The second half matters more than the rate: a 10 Hz sample can miss the
+    end of a 120 ms move entirely, and the end of a move is the moment
+    perception's camera-motion compensation needs. Until this frame exists,
+    perception takes the head as fixed -- "There is no pose to compensate
+    with" (`perception/track.py:409-412`).
+    """
+    return {
+        "type": "pose",
+        "ts": ts or iso_ms(),
+        "yaw_deg": float(yaw_deg),
+        "pitch_deg": float(pitch_deg),
+        "moving": bool(moving),
+    }
+
+
+def touch(
+    sensor: str, touched: bool, held_ms: int | None = None, *, ts: str | None = None
+) -> Frame:
+    """Contract 3.6. Edge-triggered, and the body judges NOTHING.
+
+    6.6 keeps the touch shadow thresholds as rules implemented on the GX10,
+    so the raw edge is all that goes on the wire; the gate on
+    `base_state.moving` that stops walking vibration reading as a touch is
+    the brain's.
+    """
+    if sensor not in TOUCH_SENSORS:
+        raise ValueError(f"touch sensor must be one of {TOUCH_SENSORS}: {sensor!r}")
+    return {
+        "type": "touch",
+        "ts": ts or iso_ms(),
+        "sensor": sensor,
+        "touched": bool(touched),
+        "held_ms": held_ms,
+    }
+
+
+def imu_event(event: str, magnitude: float | None = None, *, ts: str | None = None) -> Frame:
+    """Contract 3.7. Edge-triggered; the body does not stream IMU samples."""
+    if event not in IMU_EVENTS:
+        raise ValueError(f"imu_event must be one of {IMU_EVENTS}: {event!r}")
+    return {"type": "imu_event", "ts": ts or iso_ms(), "event": event, "magnitude": magnitude}
+
+
+def playback(
+    state: str,
+    *,
+    run_id: str | None,
+    samples_played: int,
+    sample_rate: int,
+    clauses_played: int = 0,
+    text_played: str = "",
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.8. The position the gateway's echo check compares against.
+
+    Both counts are on the frame on purpose: the echo check needs samples,
+    the model needs what was HEARD in words, and deriving either from the
+    other needs synthesis timing the body does not have. Voice protocol v1
+    records that the deployed Pi "reports no playback position", which is why
+    the barge-in decision stayed on the Pi through Phase 2 (plan 5.2).
+    """
+    if state not in PLAYBACK_STATES:
+        raise ValueError(f"playback state must be one of {PLAYBACK_STATES}: {state!r}")
+    return {
+        "type": "playback",
+        "ts": ts or iso_ms(),
+        "run_id": run_id,
+        "state": state,
+        "samples_played": int(samples_played),
+        "sample_rate": int(sample_rate),
+        "clauses_played": int(clauses_played),
+        "text_played": text_played,
+    }
+
+
+def sensors(
+    *,
+    doa_deg: float | None = None,
+    doa_confidence: float | None = None,
+    battery_pct: float | None = None,
+    battery_charging: bool | None = None,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.9. `doa_deg` is null until the array is measured to expose
+    one (slice 3, Pi-side item 10). A null is the honest value; a zero would
+    be a bearing.
+    """
+    return {
+        "type": "sensors",
+        "ts": ts or iso_ms(),
+        "doa_deg": doa_deg,
+        "doa_confidence": doa_confidence,
+        "battery_pct": battery_pct,
+        "battery_charging": battery_charging,
+    }
+
+
+def status(
+    *,
+    app_version: str,
+    uptime_s: float,
+    brain_reachable: bool = True,
+    camera: str = "unknown",
+    audio: str = "unknown",
+    motion: str = "unknown",
+    reconnects: int = 0,
+    ts: str | None = None,
+) -> Frame:
+    """Contract 3.10. Every 5 s and on change.
+
+    The three fault fields default to `unknown`, never `ok`: a checker that
+    has not run must not report health. That is CLAUDE.md's rule about a run
+    that could not do its work, on the wire, and it is why the enum is
+    three-valued instead of a boolean.
+    """
+    for name, value in (("camera", camera), ("audio", audio), ("motion", motion)):
+        if value not in FAULT_STATES:
+            raise ValueError(f"status {name} must be one of {FAULT_STATES}: {value!r}")
+    return {
+        "type": "status",
+        "ts": ts or iso_ms(),
+        "app_version": app_version,
+        "uptime_s": float(uptime_s),
+        "brain_reachable": bool(brain_reachable),
+        "camera": camera,
+        "audio": audio,
+        "motion": motion,
+        "reconnects": int(reconnects),
+    }
+
+
+# ----------------------------------------------- brain to body: the consumer
+
+
+class IdentityRefused(Exception):
+    """`hello` did not match. Contract 2.0: close, send nothing, back off."""
+
+
+@dataclass
+class Hold:
+    """A standing `gaze.hold`. Contract 4.10.3."""
+
+    yaw_deg: float
+    pitch_deg: float
+    ttl_ms: int
+    #: `ts` of the frame that commanded it; the TTL runs from here.
+    since: str
+
+
+@dataclass
+class Target:
+    """A live `gaze.target`. Contract 4.10.1."""
+
+    yaw_deg: float
+    pitch_deg: float
+    ttl_ms: int
+    ts: str
+    frame_ts: str
+    track_id: int | None = None
+    label: str | None = None
+    image: dict[str, float] | None = None
+
+
+@dataclass
+class BodyState:
+    """Everything a brain-to-body frame can change, in one inspectable object.
+
+    This is what a consumer test asserts on. Each field names the contract
+    section that puts it here.
+    """
+
+    #: 2.0
+    brain_id: str | None = None
+    instance_id: str | None = None
+    session_id: str | None = None
+    #: 2.1, absolute state
+    muted: bool = False
+    beeps_enabled: bool = True
+    mood: tuple[str | None, float] | None = None
+    rest: tuple[float, bool, str | None, str] | None = None
+    #: 4.10
+    target: Target | None = None
+    hold: Hold | None = None
+    #: True while a hold is in force. The local tracker is suppressed then,
+    #: and ONLY then -- `rest` does not do this (4.8).
+    local_tracker_suppressed: bool = False
+    #: 4.3 / 4.4: per-run cumulative reply text, dropped at the terminal and
+    #: at a session boundary.
+    run_text: dict[str, str] = field(default_factory=dict)
+    #: 4.2: sends waiting on an ack, keyed by `client_msg_id`.
+    pending: dict[str, str | None] = field(default_factory=dict)
+    #: 4.11, 4.12, 4.13
+    last_look_at: dict[str, Any] | None = None
+    sfx_playing: set[str] = field(default_factory=set)
+    emotion: tuple[str | None, float] | None = None
+    base_moving: bool = False
+    base_heading_deg: float | None = None
+    #: 4.9: how many boundaries this process has been told about.
+    resets: int = 0
+    #: frames that reached this body but must not have (section 8).
+    refused: list[str] = field(default_factory=list)
+
+    def expect(self, brain_id: str) -> None:
+        """Pin the identity this body will accept. Contract 2.0."""
+        self._expected_brain_id = brain_id
+
+    _expected_brain_id: str | None = None
+
+
+def apply(state: BodyState, frame: Any) -> bool:
+    """Act on one brain-to-body frame. True when it was acted on.
+
+    False means ignored, and there are three ways to get there, all of them
+    the contract's:
+
+    * invariant 12, an unknown `type`;
+    * contract 6.4, a message that is not a JSON object;
+    * contract section 8, one of the six frames that must never reach a robot
+      client -- recorded in `state.refused` so a test can see the refusal
+      rather than infer it from silence.
+
+    Raises `IdentityRefused` only on a `hello` that does not match, because
+    that one is not an ignore: the body closes the socket and backs off (2.0).
+    """
+    if not isinstance(frame, dict):
+        return False
+    kind = frame.get("type")
+    if kind in NON_ROBOT_FRAMES:
+        state.refused.append(str(kind))
+        return False
+    if kind == "hello":
+        expected = state._expected_brain_id
+        if frame.get("protocol") != PROTOCOL:
+            raise IdentityRefused(
+                f"protocol {frame.get('protocol')!r}, expected {PROTOCOL!r}"
+            )
+        if expected is not None and frame.get("brain_id") != expected:
+            # The task 09 rollback, in one branch: the address changed and
+            # nothing asked who answered.
+            raise IdentityRefused(
+                f"brain_id {frame.get('brain_id')!r}, expected {expected!r}"
+            )
+        if state.instance_id is not None and frame.get("instance_id") != state.instance_id:
+            # A new process: everything keyed on a run id belongs to a brain
+            # that is gone.
+            _drop_run_state(state)
+        state.brain_id = frame.get("brain_id")
+        state.instance_id = frame.get("instance_id")
+        state.session_id = frame.get("session_id")
+        return True
+    if kind == "user_message_ack":
+        msg_id = frame.get("client_msg_id")
+        # 6.7: an ack with a null id, or one this body has no pending send
+        # for, is IGNORED. It is not an error and it clears nothing -- the
+        # brain's own turns carry real ids like `presence:46130`.
+        if msg_id is None or msg_id not in state.pending:
+            return True
+        state.pending[msg_id] = frame.get("run_id")
+        return True
+    if kind == "assistant_delta":
+        run_id = str(frame.get("run_id") or "")
+        state.run_text[run_id] = state.run_text.get(run_id, "") + (frame.get("text") or "")
+        return True
+    if kind == "run_state":
+        # Invariant 13 and ambiguity 10: a terminal may name a run this body
+        # has never seen (a queued turn dropped by the age cap). Handled
+        # without error, deliberately.
+        state.run_text.pop(str(frame.get("run_id") or ""), None)
+        return True
+    if kind == "mood":
+        state.mood = (frame.get("dominant"), float(frame.get("intensity") or 0.0))
+        return True
+    if kind == "mute":
+        state.muted = bool(frame.get("muted"))
+        return True
+    if kind == "beeps":
+        # v1's fail-open default is kept: a malformed frame with `enabled`
+        # absent leaves beeps ON, because only an explicit false silences.
+        state.beeps_enabled = bool(frame.get("enabled", True))
+        return True
+    if kind == "rest":
+        depth = frame.get("depth")
+        try:
+            depth = min(1.0, max(0.0, float(depth)))
+        except (TypeError, ValueError):
+            depth = 0.0  # fail-awake: the body lifts rather than pinning asleep
+        event = frame.get("event")
+        state.rest = (
+            depth,
+            bool(frame.get("resting")),
+            event or None,
+            str(frame.get("reason") or ""),
+        )
+        return True
+    if kind == "session_reset":
+        # 4.9: the one moment at which every run_id this body holds is dead.
+        _drop_run_state(state)
+        state.resets += 1
+        return True
+    if kind == "gaze":
+        return _apply_gaze(state, frame)
+    if kind == "look_at":
+        # 4.11: recorded, and what the body DOES with `kind` is slice 2's.
+        # A body that treats every kind as `raw` is conformant here.
+        state.last_look_at = {
+            "yaw_deg": frame.get("yaw_deg"),
+            "pitch_deg": frame.get("pitch_deg"),
+            "kind": frame.get("kind"),
+            "label": frame.get("label"),
+            "hold_ms": frame.get("hold_ms"),
+        }
+        return True
+    if kind == "sfx":
+        # 4.7: gated on the body's own last `beeps`. A body that reconnected
+        # to a brain that forgot still cannot make a noise it was told not to.
+        if not state.beeps_enabled:
+            return True
+        bank = str(frame.get("bank") or "")
+        if frame.get("stop"):
+            state.sfx_playing.discard(bank)
+        elif bank:
+            state.sfx_playing.add(bank)
+        return True
+    if kind == "emotion":
+        state.emotion = (frame.get("tag"), float(frame.get("intensity") or 0.0))
+        return True
+    if kind == "base_state":
+        state.base_moving = bool(frame.get("moving"))
+        state.base_heading_deg = frame.get("heading_deg")
+        return True
+    return False  # invariant 12
+
+
+def _apply_gaze(state: BodyState, frame: Frame) -> bool:
+    """Contract 4.10's three shapes, and the one rule that makes a hold a hold.
+
+    `target` and `hold` are mutually exclusive (invariant 16). A hold
+    suppresses the body's LOCAL tracker, which nothing else in the protocol
+    does, and it yields to a real target.
+    """
+    has_target = "target" in frame
+    has_hold = "hold" in frame
+    if has_target and has_hold:
+        # Invariant 16. A frame carrying both is a brain bug; ignoring it is
+        # safer than guessing which half was meant.
+        return False
+    if has_hold:
+        hold = frame.get("hold")
+        if hold is None:
+            state.hold = None
+            state.local_tracker_suppressed = False
+            return True
+        state.hold = Hold(
+            yaw_deg=float(hold.get("yaw_deg", 0.0)),
+            pitch_deg=float(hold.get("pitch_deg", 0.0)),
+            ttl_ms=int(frame.get("ttl_ms") or 0),
+            since=str(frame.get("ts") or ""),
+        )
+        state.local_tracker_suppressed = True
+        state.target = None
+        return True
+    if has_target:
+        target = frame.get("target")
+        if target is None:
+            state.target = None
+            return True
+        # A real target releases a standing hold (4.10.3, release rule 2).
+        state.hold = None
+        state.local_tracker_suppressed = False
+        state.target = Target(
+            yaw_deg=float(target.get("yaw_deg", 0.0)),
+            pitch_deg=float(target.get("pitch_deg", 0.0)),
+            ttl_ms=int(frame.get("ttl_ms") or 0),
+            ts=str(frame.get("ts") or ""),
+            frame_ts=str(frame.get("frame_ts") or ""),
+            track_id=frame.get("track_id"),
+            label=frame.get("label"),
+            image=frame.get("image"),
+        )
+        return True
+    return False
+
+
+def _drop_run_state(state: BodyState) -> None:
+    state.run_text.clear()
+    state.pending.clear()
+    state.hold = None
+    state.target = None
+    state.local_tracker_suppressed = False
+    state.sfx_playing.clear()
+
+
+def hold_expired(hold: Hold, now: str) -> bool:
+    """Contract invariant 17: a hold ALWAYS ends.
+
+    Pure, and it reads the two ISO timestamps rather than a monotonic clock,
+    because the only thing that can extend a hold is a new hold frame -- not
+    a socket that stayed up. A hold whose connection died still ends here.
+    """
+    return _ms_between(hold.since, now) >= hold.ttl_ms
+
+
+def target_expired(target: Target, now: str) -> bool:
+    """Contract 4.10.1: the body holds the target `ttl_ms` past `ts`."""
+    return _ms_between(target.ts, now) >= target.ttl_ms
+
+
+def perception_latency_ms(target: Target) -> float:
+    """Contract 4.10.4: `ts - frame_ts`, perception's half of the round trip."""
+    return _ms_between(target.frame_ts, target.ts)
+
+
+def link_latency_ms(target: Target, arrival: str) -> float:
+    """Contract 4.10.4: `arrival - ts`, the link's half."""
+    return _ms_between(target.ts, arrival)
+
+
+def _ms_between(start: str, end: str) -> float:
+    return (_parse(end) - _parse(start)).total_seconds() * 1000.0
+
+
+def _parse(value: str) -> _dt.datetime:
+    return _dt.datetime.strptime(value, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=_dt.UTC)
+
+
+def next_backoff_s(previous_s: float | None, *, refused: bool = False) -> float:
+    """Contract 2.4: 250 ms doubling to a 5 s cap.
+
+    `refused` is the hazard `bench/10/partB/00-token-carriers.md` section 4b
+    measured: `/robot` accepts the socket and THEN closes it 4401, so a body
+    with the wrong token sees a successful handshake, resets its backoff and
+    reconnects once a second for ever. A refusal therefore does not reset --
+    it keeps doubling, so a mis-tokened body settles at 5 s instead of
+    hammering the brain.
+    """
+    if previous_s is None:
+        return BACKOFF_MIN_S
+    return min(previous_s * 2.0, BACKOFF_MAX_S)
+
+
+def is_refusal(close_code: int | None, seconds_since_handshake: float) -> bool:
+    """Contract 2.4: was that close a refusal rather than a link failure?"""
+    if close_code == UNAUTHORIZED_CLOSE_CODE:
+        return True
+    return seconds_since_handshake <= AUTH_FAIL_WINDOW_S
+
+
+__all__ = [
+    "ABORT_REASONS",
+    "AUTH_FAIL_WINDOW_S",
+    "BACKOFF_MAX_S",
+    "BACKOFF_MIN_S",
+    "BodyState",
+    "FAULT_STATES",
+    "Frame",
+    "Hold",
+    "IMU_EVENTS",
+    "IdentityRefused",
+    "NON_ROBOT_FRAMES",
+    "PLAYBACK_STATES",
+    "PROTOCOL",
+    "ROBOT_FRAMES",
+    "STATUS_PERIOD_S",
+    "TOUCH_SENSORS",
+    "Target",
+    "UNAUTHORIZED_CLOSE_CODE",
+    "apply",
+    "chat_abort",
+    "chat_bind",
+    "chat_overheard",
+    "chat_send",
+    "hold_expired",
+    "imu_event",
+    "is_refusal",
+    "iso_ms",
+    "link_latency_ms",
+    "next_backoff_s",
+    "perception_latency_ms",
+    "playback",
+    "pose",
+    "sensors",
+    "status",
+    "target_expired",
+    "touch",
+]

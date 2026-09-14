@@ -1,0 +1,1241 @@
+# Contract: body protocol v2 (brain to Reachy CM4, the `/robot` WebSocket)
+
+Frozen 2026-09-14 for Phase 5, task 37 Part A. Schema:
+`body-protocol-v2.schema.json`. Conformance test:
+`tests/contract/test_body_protocol_v2.py`.
+
+v2 is built from three sources and nothing else:
+
+* `docs/contracts/body-protocol-v1.md`, the extraction from RRRobot
+  `fae7481`, which is still the wire the deployed app speaks and the way
+  back from every Phase 5 slice;
+* `REWRITE-PLAN.md` section 5.1's "Version 2, for the thin body app, moves
+  decisions to the brain", and section 6.6's keep/re-derive/drop list;
+* `docs/contracts/proposals/gaze-frame-v2.md`, now frozen into sections 4.10
+  and 3.5.
+
+Where v1 cited a line in RRRobot, v2 keeps that citation, because the old app
+is what the new one is measured against. Where v2 differs from v1 it says so
+in the frame's own row, and section 8 lists every difference in one place.
+
+**What v2 is for, in one sentence.** The Pi becomes a thin endpoint: it keeps
+what has to touch hardware and reports what only it can measure, and every
+decision it makes today — VAD, endpointing, hallucination filtering,
+wake-name matching, barge-in arbitration, face detection for gaze, tag
+parsing, and when to play a filler sound — moves to the GX10 (6.6). The frames
+below are exactly that move, made explicit.
+
+**Scope note.** This document freezes the *wire*. It does not say when the
+body app is written (task 37 Part B, slices 2 to 4), and two frames are
+deliberately under-specified so a later slice can decide: `look_at`'s `kind`
+(section 4.11) and `sfx`'s bank names (section 4.12).
+
+---
+
+## 1. Purpose and endpoint
+
+The socket carries one conversation session plus the body's continuous
+telemetry between the brain (server) and the body (client). Direction of
+travel versus v1: the body sends **more** (pose, touch, IMU, playback,
+sensors, status), the brain sends **more decisions** (gaze, look_at, sfx,
+emotion, base_state) and **fewer frames the body never read** (section 8).
+
+| item | value | source |
+|---|---|---|
+| Path | `/robot` | v1 section 1, unchanged; `brain/body/server.py` `build_app` |
+| Wire format | one JSON object per WebSocket text message, both directions; frame type in the `type` field | v1 section 1, unchanged |
+| Session selector | query `?session=<id>`, default `"reachy"` | v1 section 1, unchanged; `brain/body/server.py` `DEFAULT_SESSION_ID` |
+| Auth | **unchanged from v1 and from task 10 Part B**: `Authorization: Bearer <t>` (the carrier the Pi uses) or `?token=<t>`, compared with `hmac.compare_digest`; with no token configured every connection is accepted | `brain/body/server.py` `_authorized` |
+| Unauthorized | accept the socket, then close `4401`, send no frame | v1 section 1, unchanged |
+| Brain identity | **new in v2**: the first frame on every connection is `hello`, and the body verifies `brain_id` before it sends anything (section 2.0) | this document; REWRITE-PLAN 5.1 |
+| How the body finds the brain | one documented env file, one prefix (6.6, "Config collapses to one prefix and one documented env file") | 6.6 |
+
+The token is **not** changed by v2 and is not re-negotiated. Section 7 says so
+again, because it is the kind of thing a reader assumes moved.
+
+Other surfaces still share the hub and therefore still cause frames here: the
+console's writes (`POST /api/robot/{action}`, `PUT /api/knobs/{name}`,
+`POST /api/session/reset`) and any autonomous turn. **The body still receives
+frames for runs it did not start** (invariant 11, unchanged).
+
+---
+
+## 2. Connection lifecycle
+
+### 2.0 `hello`, and the identity the body verifies
+
+**New in v2.** Before the converge push, before anything, the brain sends
+exactly one `hello`:
+
+```json
+{"type": "hello", "ts": "2026-09-14T03:12:00.004Z", "protocol": "body/2",
+ "brain_id": "hexapod-gx10-1", "instance_id": "b41f0c2e9a77",
+ "session_id": "reachy"}
+```
+
+The body checks `protocol == "body/2"` and `brain_id` against the one value
+its env file names. On a mismatch it closes the socket, sends no frame, logs
+the identity it was offered beside the one it expected, and backs off as if
+the connection had failed. **It does not degrade and it does not carry on.**
+
+**Why this frame exists, and it is not a hypothetical.** On 2026-09-06 at
+07:26Z a rollback restored one line of the robot's `.env`,
+`REACHYD_URL=ws://10.0.0.6:18792/robot`, and 10.0.0.6 was up and serving
+`/robot`. `docs/results/09-voice-gateway-and-robot-deploy.md`, "Findings",
+item 15, in its own words:
+
+> **A stale `.env` silently re-homes the robot to another brain, and one was
+> listening.** […] the Pi opened the body socket to it 7 s after launch and
+> logged `BrainTransport connected` / `Brain (reachyd) connected`, so for ~90 s
+> the robot's body belonged to a *different* brain on this LAN — accepted
+> **with no credential asked for on either end**, because `/robot` has no
+> token (finding 4). The `.env` is the only thing deciding which brain owns
+> this robot and there is no identity check on either side.
+> `bench/09/partD/05-rollback.txt` §5f.
+
+Task 10 Part B answered the first half of that sentence — `/robot` now
+requires a token. It does not answer the second half. A token proves the
+*body* may connect; it proves nothing about *which brain answered*, and the
+90-second incident is exactly the case where the address changed and the
+credential did not have to. `brain_id` is that missing half, and it is
+deliberately **not** a hostname or an address, because the address is the one
+thing the incident changed.
+
+`instance_id` changes on every brain restart. It is how the body learns that
+its per-run state — cumulative delta buffers, a pending ack, a held gaze —
+belongs to a process that is gone, without inferring it from a socket close
+(the mirror hazard: a reconnect is not proof the peer restarted, and a
+restart is not always visible as one).
+
+### 2.1 Converge push
+
+After `hello`, and before the pump starts, in this order:
+
+1. `mood` (only if enabled and the stored mood is younger than 35 minutes)
+2. `mute` (always)
+3. `beeps` (always)
+4. `rest` (if there is rest state)
+
+Unchanged from v1 2.1. `mute`, `beeps` and `rest` remain **absolute state**,
+re-pushed on every connect precisely so a body that rebooted and a brain that
+restarted converge in both directions (invariant 10).
+
+**What is NOT converge state in v2, and why it matters:** `gaze` — including
+a standing `hold` — is a *command with a deadline*, not state. The brain does
+not replay a hold on reconnect and the body does not restore one. A hold that
+outlived its socket expires on its own TTL (invariant 17). The rule exists
+because the failure mode of the other choice is a head pinned on a pose for
+ever after a LAN flap, which is the one thing a hold must never do.
+
+### 2.2 Receive loop
+
+Dispatch on `type`. Unknown `type` values fall through with no effect and no
+reply. Every field is read with `.get`, so extra fields are ignored and
+missing fields take the per-frame default. Unchanged from v1 2.2, and it is
+what lets v2 add fields to v1 frames without a break.
+
+### 2.3 Disconnect
+
+Unregister the client, cancel the pump, join it. Frames broadcast while no
+robot client is registered are not queued anywhere; there is no replay. A
+reconnecting body gets `hello` and the section 2.1 converge push and nothing
+else. A run that was streaming when the socket dropped continues on the brain,
+so a reconnected body may never see that run's end — unchanged from v1 2.3,
+and invariant 13 still carries the exception.
+
+The close code is readable from the brain's own log (`brain/body/server.py`,
+task 36 A.3): on a `systemctl stop`, uvicorn writes a real CLOSE frame with
+code 1012 and queues the matching ASGI message beside it.
+
+### 2.4 Reconnect (body)
+
+**v2 changes the numbers.** The body reconnects with exponential backoff from
+**250 ms to a 5 s cap** (task 37 Part B.2), where v1's Pi used 1 s doubling to
+30 s (`brain_bridge.py:52-53,209-245`). Nothing is resent after reconnect.
+
+The body **comes up with no brain and stays up**. This is the one measured
+fault 6.6 names by name: the current Pi app exits two minutes after start if
+the voice gateway is unreachable, "because its audio subprocess must complete
+the realtime handshake before the app's own debug API and camera path even
+bind; the whole robot goes dark when the brain host is down." The thin body
+app does not inherit that ordering; it serves its local functions and reports
+`brain_reachable: false` on its own surface, reconnecting.
+
+One hazard is recorded rather than fixed here: `/robot` accepts the socket and
+*then* closes it 4401, so a body with the wrong token sees a successful
+handshake and its backoff resets — it reconnects once a second for ever
+(`bench/10/partB/00-token-carriers.md` section 4b). v2 keeps the refusal shape
+(section 7) and answers the hazard on the body's side instead: **a close within
+`AUTH_FAIL_WINDOW_MS` of the handshake, or a close with code 4401, does not
+reset the backoff.** That is a body-side rule, it is testable on the body side
+alone, and it is listed in section 9's consumer tests.
+
+### 2.5 Keepalive
+
+Still a library default and still not a contract. See ambiguity 5 (section
+6.5) for what that means in v2 and what would have to change to make it one.
+
+### 2.6 Backpressure
+
+Unchanged from v1 2.6 for the conversation frames: one bounded queue per
+client (256), fire-and-forget broadcast, a full robot queue drops the frame,
+latches once per run and aborts the active run with reason `"robot-overflow"`;
+a `run_state` is the exception and evicts older frames so the terminal always
+lands.
+
+**v2 adds one rule, and it is the reason the gaze frame is safe at 15 Hz.**
+`gaze`, `pose`, `playback` and `sensors` are **lossy by declaration**: they are
+never `guaranteed`, they never latch the overflow flag, and they never abort a
+run. A dropped `gaze` is a frame that did not arrive, which the protocol
+already says is not an event ("Nothing in the body ever waits on this frame:
+no frame, no change"). Without this rule a 15 Hz feed behind a 256-frame queue
+would turn a 17-second stall into an aborted conversation, which is the
+opposite of what gaze is for.
+
+---
+
+## 3. Frames, body to brain
+
+Ten frames. `type` is required for dispatch; every other field is optional
+with the default shown; unknown fields are ignored.
+
+### 3.1 `chat.send`
+
+Unchanged from v1 3.1, plus the section 5 `ts`. Fields: `text`, `speaker`,
+`speaker_epoch`, `client_msg_id`, `system_context`, `supersedes_run_id`.
+`system_context` is still **carried** and the brain still merges it into the
+leading system message (`brain/context/assembly.py`); the field on the wire is
+unchanged, so the old app needs no edit.
+
+The three voice gates, the four admissions (`run_now`, `preempt`, `queued`,
+`coalesced`) and the reply frame sequence are unchanged.
+
+### 3.2 `chat.abort`
+
+| field | type | required | meaning |
+|---|---|---|---|
+| `type` | `"chat.abort"` | yes | |
+| `ts` | ISO-8601 ms UTC | yes (v2) | |
+| `run_id` | string or null | no | missing or null falls back to the session's active run |
+| `reason` | `abort_reason` | **yes (v2 change)** | why, from the closed set below |
+
+**v2's one change to this frame is that `reason` is required and closed.**
+The vocabulary, and the call site in the deployed app that each one names:
+
+| `reason` | what happened | the call site it comes from |
+|---|---|---|
+| `barge_in` | the user spoke over audible playback | `audio_coordinator.py:1570`, `Route.SUPERSEDE` with `reply_was_audible` true |
+| `superseded` | a new final replaced a reply that had not become audible | `audio_coordinator.py:1570`, `Route.SUPERSEDE` with `reply_was_audible` false |
+| `superseded_merge` | same speaker continuing one utterance; the half-reply stub is not persisted | `audio_coordinator.py:1539`, `Route.MERGE`; spelled `superseded-merge` on the v1 wire |
+| `stale_ack` | a late ack arrived for a turn the body had already superseded | `audio_coordinator.py:1722-1731` |
+| `shutdown` | the body is going down and will not hear the reply | new in v2; the body has no such call site today |
+
+**Why this is closed, and why it is the body's field and not the brain's.**
+`brain/turn/why.py` exists because `RunEngine.abort`'s reason "reaches
+nothing at all on 136" of the rows that wanted a cause. Its `WHY_BODY_ABORT`
+is, verbatim, "The body sent `chat.abort` and did not say which of its reasons
+it was", and its docstring names the fix: "the fix is the Pi sending a
+reason." That is this row. Each member above maps to a `WHY_*` through
+`why._REASON_WHY`, so a v2 body never lands on `WHY_BODY_ABORT` and the
+count of those rows becomes a count of v1 bodies.
+
+`run_state.reason`, the other direction, is **not** closed and must not be:
+it carries the engine's own causes and, on `error`, the provider error text.
+A reason string is a closed set on one side and free text on the other, and
+only the closed side can be trusted to mean what it says (`why.is_body_barge`).
+
+**Compatibility.** A v1 body sends `superseded-merge` or nothing at all. The
+brain accepts both for as long as the old app is the way back (task 37's
+rules), maps `superseded-merge` to `superseded_merge`, and keeps
+`WHY_BODY_ABORT` for the bare case. Ambiguity 3 is unchanged: an abort naming
+a *queued* run is still a silent no-op (section 6.3).
+
+### 3.3 `chat.overheard`
+
+Unchanged from v1 3.3, plus `ts`.
+
+### 3.4 `chat.bind`
+
+Unchanged from v1 3.4 in shape, with **one v2 change: `speaker_epoch` is
+required.**
+
+v1 made it optional because the deployed Pi does not send it, and the brain
+resolves it from the newest `turns` row carrying the tag — "a vote with no
+epoch and no such turn is ignored and nothing is written". v2 requires it
+because the binding is keyed on the pair `<speaker_epoch>:<speaker_N>`, the
+diarizer's ids are positional and session-local, the brain rotates its STT
+socket every 30 minutes, and so **the tag alone names a different person
+within the hour** (task 34 Part C; `docs/contracts/store.md`,
+`speaker_bindings`). A v2 body is new code and has the epoch in hand; making
+it required moves a silent-ignore into a schema failure the producer test
+catches.
+
+The brain's *resolution* path stays, because the v1 body is the way back.
+`speaker_relabel` is no longer a robot frame (section 8), so the epoch is the
+store's key and the wire carries it in one direction only.
+
+### 3.5 `pose`
+
+The proposal's `head_pose`, renamed: REWRITE-PLAN 5.1 and the task 37 brief
+both call this frame `pose` and the brief is authoritative (section 8 note 2).
+
+```json
+{"type": "pose", "ts": "2026-09-11T23:20:14.500Z",
+ "yaw_deg": -8.0, "pitch_deg": 2.5, "moving": true}
+```
+
+| field | type | meaning |
+|---|---|---|
+| `yaw_deg` | number | head frame, positive left |
+| `pitch_deg` | number | head frame, positive up |
+| `moving` | boolean | true while a commanded move is in flight |
+
+**When:** at 10 Hz, and on every commanded move's completion. The second half
+matters more than the rate: a pose sampled at 10 Hz can miss the end of a
+120 ms move entirely, and the end of a move is the moment perception's
+compensation needs.
+
+**Who reads it, and what is wrong without it.** Perception, for the bearing of
+every entity and for "absent across two viewpoints". Until this frame exists
+perception takes the head as fixed — `perception/track.py:409-412` says so in
+as many words: "There is no gaze frame in `body-protocol-v1.md` […] There is
+no pose to compensate with." Phase 5 owes perception this (the Pi-side list's
+item 7).
+
+### 3.6 `touch`
+
+```json
+{"type": "touch", "ts": "…", "sensor": "head", "touched": true, "held_ms": null}
+```
+
+Edge-triggered: one frame per transition, not a poll. `sensor` is one of
+`head`, `antenna_left`, `antenna_right`, `body`. `held_ms` is the contact's
+duration on a release and null on a press.
+
+The body reports the raw edge and **judges nothing**: 6.6 keeps the touch
+shadow thresholds as rules implemented on the GX10. The touch gate on
+`base_state.moving` (so walking vibration is not read as touch) is therefore
+also the brain's, and it is the reason `base_state` exists (4.13).
+
+### 3.7 `imu_event`
+
+```json
+{"type": "imu_event", "ts": "…", "event": "bump", "magnitude": 1.8}
+```
+
+`event` is one of `bump`, `tilt`, `upright`. `magnitude` is g for a bump,
+degrees off vertical for a tilt, null when the body cannot scale it. Edge
+triggered; the body does not stream IMU samples over this socket, because
+nothing on the brain side reads a stream and a 100 Hz stream through a
+256-frame queue is section 2.6's problem for no benefit.
+
+### 3.8 `playback`
+
+```json
+{"type": "playback", "ts": "…", "run_id": "r3f9a1c2d4e5b", "state": "position",
+ "samples_played": 91200, "sample_rate": 24000,
+ "clauses_played": 2, "text_played": "Hi there. Good to see you."}
+```
+
+| field | meaning |
+|---|---|
+| `state` | `start`, `position`, `end`, `cancelled` |
+| `samples_played` | samples of **this stream** emitted by the device, at `sample_rate`; monotonic within a stream |
+| `sample_rate` | 24000 for gateway TTS (voice protocol v1 2.2) |
+| `clauses_played` | how many whole clauses have been emitted |
+| `text_played` | the prefix the listener has actually heard, to the last completed clause |
+
+**Why both a sample count and a clause count.** The echo check needs a
+position in *samples* to compare a microphone frame against; the model needs
+what was *heard* in words, and the clause is the unit the serial-speech path
+already works in. One field cannot be both, and deriving either from the other
+needs the synthesis timing, which is the gateway's and not the body's.
+
+**Why this frame is what makes the gateway's barge-in real.** Voice protocol
+v1's extraction records that the deployed Pi "reports no playback position",
+which is why the barge-in decision stayed on the Pi through Phase 2. Plan 5.2:
+"Barge-in and echo accounting in the gateway become real only with body
+protocol v2 in Phase 5, which mandates one duplex socket, continuous
+microphone audio during playback, and the `playback` frame." Slice 3 moves the
+Pi's six gates to the gateway as rules with a playback-position echo check;
+this is the position.
+
+### 3.9 `sensors`
+
+```json
+{"type": "sensors", "ts": "…", "doa_deg": null, "doa_confidence": null,
+ "battery_pct": 78.0, "battery_charging": false}
+```
+
+On change, at most 1 Hz. `doa_deg` is in the head frame, positive left, and is
+**null until the array is measured to expose one** (slice 3, Pi-side item 10).
+A null here is the honest value; a zero would be a bearing.
+
+### 3.10 `status`
+
+```json
+{"type": "status", "ts": "…", "app_version": "0.1.0", "uptime_s": 412.6,
+ "brain_reachable": true, "camera": "ok", "audio": "ok", "motion": "unknown",
+ "reconnects": 2}
+```
+
+Every 5 s and on change (task 37 Part B.2). `camera`, `audio` and `motion` are
+three-valued — `ok`, `fault`, `unknown` — and `unknown` is the shipped value
+until the body has actually looked. A checker that could not run reports
+`unknown`, never `ok`: that is CLAUDE.md's rule about a run that could not do
+its work, on the wire.
+
+`uptime_s` is since the **process** started, not since the socket opened;
+`reconnects` counts this process's reconnections, and the two together are
+what Part C reads the backoff out of without having to parse the journal.
+
+`brain_reachable` is always `true` on a frame the brain receives. It is on the
+wire anyway, because it is the field the body's own log and local surface
+read, and a field spelled once cannot disagree with itself.
+
+---
+
+## 4. Frames, brain to body
+
+### 4.0 What is on this socket, and what is not
+
+Fourteen frames reach a robot client:
+
+`hello`, `user_message_ack`, `assistant_delta`, `run_state`, `mood`, `mute`,
+`beeps`, `rest`, `session_reset`, `gaze`, `look_at`, `sfx`, `emotion`,
+`base_state`.
+
+Six frames exist in this protocol family and are **never delivered to a robot
+client**: `user_message`, `tool_call`, `speaker_relabel`, `wake`,
+`inner_voice`, `iv_proposal`. The first four are v1 robot frames that v2
+drops; section 8 gives the evidence for each. The schema marks all six
+`x-robot-socket: false`, and it is a conformance test that they never appear
+(section 9).
+
+They are still *broadcast*, and deliberately: the console's event bus taps the
+engine's broadcast (`brain/console/events.py`, `frame_tap`) and reads
+`user_message` and `tool_call` for its transcript and tool views. So the drop
+is enforced at **delivery to a robot client**, not at the broadcast call. A
+v2 brain that instead routed them through `broadcast_web` would take the
+console's transcript out with them.
+
+### 4.1 `hello`
+
+Section 2.0.
+
+### 4.2 `user_message_ack`
+
+Unchanged from v1 4.1, plus `ts`. `run_id` is null exactly when a gate dropped
+the turn, and a null-`run_id` ack is then the only frame.
+
+### 4.3 `assistant_delta`
+
+Unchanged from v1 4.3 in shape, plus `ts`. **One v2 change, and it is a
+change to the text itself: the text is plain.**
+
+| v1 | v2 |
+|---|---|
+| "The text may carry inline body tags such as `[EMOTION:happy]`; the Pi parses those." | No inline tags, no `SAY:` marker, no reasoning. The brain strips them before the frame is built and sends `emotion` (4.12) instead. |
+
+This is 6.6's "tag parsing" moving to the GX10 and 5.1's `emotion` "(replacing
+tag parsing on the Pi)". It also closes, permanently, a defect class the wire
+created: the brain already strips `SAY:` at the head of a reply and carries a
+partial `[EMOTION:` across a delta boundary before matching
+(`brain/gateway_voice/session.py:325-331, 2002-2015`), because on run
+`rc6c907da4b13` a tag split across two deltas matched neither, stayed in the
+text as prose, "and the robot said 'EMOTION focused' out loud — three times in
+one reply". A tag that never goes on the wire cannot be split by a delta
+boundary. `bench/30/gx10-1/tag_split_prevalence.py` is the reconstruction of
+how often that happened, and its own header is the reason it is a
+reconstruction and not a record.
+
+### 4.4 `run_state`
+
+Unchanged from v1 4.5, plus `ts`. Terminals on the wire are `final`,
+`silent`, `aborted`, `error`. `reason` is **not** a closed set (section 3.2).
+
+### 4.5 `mood`
+
+Unchanged from v1 4.6, plus `ts`. The slow ambient floor, distinct from
+`emotion` (4.12), which is this clause's expression.
+
+### 4.6 `mute`
+
+Unchanged from v1 4.7, plus `ts`. Absolute state.
+
+### 4.7 `beeps`
+
+Unchanged from v1 4.8, plus `ts`. Absolute state, and in v2 it is **the gate
+on `sfx`**: a body whose last `beeps` said false drops an `sfx` and reports
+nothing. Putting the gate on the body rather than the brain means a body that
+reconnected to a brain that forgot still cannot make a noise it was told not
+to.
+
+### 4.8 `rest`
+
+Unchanged from v1 4.9, plus `ts`. `reason` is still free text (ambiguity 8).
+
+**What `rest` does not do, stated because task 31 spent a session finding it
+out:** it suppresses sound-seeking turns and idle glances, it does **not**
+suppress face-following, and it parks no pose. That is `gaze.hold`'s job
+(4.10).
+
+### 4.9 `session_reset`
+
+```json
+{"type": "session_reset", "ts": "…", "reason": "daily"}
+```
+
+**Two v2 changes**, both answers to ambiguity 1 (section 6.1):
+
+1. It is sent by **both** boundary paths — the console's
+   `POST /api/session/reset` and the scheduler's 04:00 job — where v1 sent it
+   only from the console's.
+2. It carries `reason`: `console` or `daily`.
+
+And it has a **body consumer** in v2, which is what keeps it in the contract
+at all under section 8's rule: on `session_reset` the body drops every per-run
+buffer, releases a held gaze, and stops any sfx bank. A session boundary is
+the one moment at which every `run_id` the body is holding is guaranteed dead.
+
+### 4.10 `gaze`
+
+Frozen from `docs/contracts/proposals/gaze-frame-v2.md`. Sent by perception at
+10 to 15 Hz while a target exists. The body's spring voices smooth and lead
+the target (6.3), so the rate and the link's jitter are tolerated.
+
+**Three shapes, and exactly one per frame. `target` and `hold` never appear
+on the same frame.**
+
+#### 4.10.1 The target shape
+
+```json
+{"type": "gaze",
+ "ts": "2026-09-11T23:20:14.512Z",
+ "frame_ts": "2026-09-11T23:20:14.480Z",
+ "target": {"yaw_deg": -12.4, "pitch_deg": 3.1},
+ "image": {"x": 0.62, "y": 0.41, "w": 0.08, "h": 0.11},
+ "track_id": 17, "label": "ryan", "confidence": 0.87, "ttl_ms": 400}
+```
+
+* `target` is in the **head frame** (yaw positive left, pitch positive up,
+  degrees), computed by perception from the image position through the camera
+  intrinsics and the head pose it last received (3.5). It is what the body
+  drives toward.
+* `image` is the same target as a normalised bbox of the frame perception
+  decoded, for the body's own tracker to lock onto — the ROI hint it uses
+  today — **so a body with a local tracker and a body without one both work
+  from one frame.**
+* `track_id` is stable while the person is tracked; a change drops the body's
+  local lock, as today. `label` is the identity or null.
+* `ttl_ms`: the body holds the target this long past `ts` and then releases to
+  its own behaviour (idle glances).
+* `frame_ts` is the Pi's frame time as perception received it. See 4.10.4.
+
+#### 4.10.2 The release shape
+
+```json
+{"type": "gaze", "ts": "…", "target": null}
+```
+
+Sent once when the target stops existing. Releases at once, without waiting
+for a TTL.
+
+#### 4.10.3 The hold shape
+
+```json
+{"type": "gaze", "ts": "…",
+ "hold": {"yaw_deg": 0.0, "pitch_deg": 0.0}, "ttl_ms": 120000}
+```
+
+and its release:
+
+```json
+{"type": "gaze", "ts": "…", "hold": null}
+```
+
+**A hold is not a target and it is not rest.** It commands the body to hold a
+head pose *and to ignore its own local tracker* until one of three things
+happens:
+
+1. `ttl_ms` lapses past `ts`;
+2. a `gaze` with a `target` arrives (the hold yields to a real target);
+3. a `gaze` with `hold: null` arrives.
+
+Four properties are load-bearing and each one is the reason a naive reading
+under-builds this:
+
+* **It suppresses the body's local tracker.** Nothing else in the protocol
+  does. `rest` "suppresses sound-seeking turns and idle glances but not
+  face-following, and parks no pose" — the proposal's words, from task 31 C.3,
+  where a person sequence could not be recorded because the Pi's own face
+  tracker panned the head across the room during the take and nothing in the
+  brain could stop it. Without this frame "no recorded sequence involving a
+  person is reproducible, which makes this a Phase 5 requirement rather than a
+  refinement."
+* **It suppresses the local tracker even in fallback mode.** 6.3 keeps the
+  Coral tracker behind a flag, and a body running on that fallback ignores
+  `gaze` targets (4.10.4). It does **not** ignore a hold. A hold that the
+  fallback could override would not solve the problem it exists for.
+* **Its TTL is a deadline on a command, not a staleness horizon.** A target's
+  `ttl_ms` is short (400 ms in the example) and answers "how long is this
+  measurement good for". A hold's is long (120 s in the example) and answers
+  "how long am I under orders". They are the same field because the release
+  rule is the same; they are not the same quantity.
+* **A hold expires on its own, with or without a link.** It is not converge
+  state, it is not replayed, and a hold whose socket dies still ends at its
+  TTL (invariant 17). A hold that could outlive its TTL is a head pinned on a
+  pose after a LAN flap.
+
+#### 4.10.4 `frame_ts`, the measurement it unlocks, and the fallback flag
+
+`ts - frame_ts` is perception's latency. `arrival - ts` is the link's. **Both
+are measurable on the body for the first time**, and the proposal's own
+"Freezing it" section is why they were not:
+
+> `frame_ts` cannot be filled from today's endpoint (task 31 C.5, 2026-09-12):
+> the Pi serves no frame timestamp, its ETag is a counter and its `Date`
+> header has one-second resolution, so the staleness split above needs a
+> Pi-side change (a frame timestamp header on `latest.jpg`, or the timestamp
+> in the H.264 branch) before it can be measured.
+
+`docs/results/31-head-perception-slice-1.md` C.5.2 is the measurement, and it
+says the same: "The Pi puts no frame timestamp on the wire. The full response
+header set is `Server, Date, Content-Type, Content-Length, Cache-Control,
+ETag` — **no `Last-Modified`** — and `ETag` is `"<boot salt>-j<encoder
+sequence>"`, a counter, not a clock." Task 37 Part B serves the header; this
+field is what carries it onward.
+
+Until then the numbers are gx10-1's alone, from results 31 C.5:
+
+| quantity | value | source |
+|---|---|---|
+| perception per frame, empty room | 12.51 ms p50 | results 31 C.5.1 |
+| perception per frame, one person | 16.01 ms p50 | results 31 C.5.1 |
+| the link | 18.837 / 28.023 / 43.340 ms p50/p95/max, n=600 | results 31 C.5.2 |
+| the two together | 31.3 ms p50, 40.8 ms p95 | results 31 C.5.3 |
+| the Pi's locked local loop | ~17 ms | results 31 C.5.3, from rules 12; not measured there |
+| the Pi's cold acquisition | ~53 ms, throttled to 5 Hz | results 31 C.5.3, from rules 12; not measured there |
+
+**The fallback rule.** 6.3 keeps the Pi's tracker behind a flag: if the
+measured round trip is worse than the body's local loop, the body ignores
+`gaze` targets and keeps its own ROI hint. Results 31 C.5.3 gives the
+threshold: a pushed gaze frame is "**slower than the Pi's locked tracker** and
+**faster than its cold acquisition** […] A Phase 5 threshold set anywhere
+between about 20 ms and 50 ms reproduces today's division of labour." The
+contract does not pin a number inside that band — slice 2 measures it against
+the frame timestamp and pins it — but the band and its source are frozen here
+so the choice is not re-derived.
+
+Two caveats travel with those numbers and are not lost: results 31 C.5.1's
+three runs used the CPU decoder, and the deployed nvJPEG overlay measured
+2.148 ms p50, so the deployed perception figure is about 4.5 ms lower than the
+table; and C.5.3's Pi numbers are quoted from `docs/rules/perception.md`
+section 12, not measured on this box.
+
+#### 4.10.5 What a body does when a frame does not arrive
+
+Nothing. "Nothing in the body ever waits on this frame: no frame, no change."
+A gaze feed that stops is a target that keeps its TTL and then releases; it is
+never an error, never a fault, and never a reconnect.
+
+### 4.11 `look_at`
+
+```json
+{"type": "look_at", "ts": "…", "yaw_deg": 24.0, "pitch_deg": -3.0,
+ "kind": "person", "label": "ryan", "hold_ms": 2500}
+```
+
+A one-shot head-frame look the brain has **already resolved** — 5.1: "`look_at`
+(head-frame, already resolved by the brain from the map)". The body does not
+resolve anything and is never given a label to resolve.
+
+**This frame is deliberately under-specified, and the reason is a live
+finding.** `[LOOK:ryan]` today does not reach the brain's reverse channel at
+all: the Pi's `_handle_look` tries the object route first and, on
+`found: false`, **falls through** to its own wide-attention selector, which is
+live and busy — `faces.json` counted 142,262 pulls, 141,343 found, between
+06:00:36.941Z and 21:16Z on 2026-09-13. So `[LOOK:ryan]` already turns the
+head, closed-loop off the faces feed, by that fall-through
+(`docs/results/35-arrival-floors-and-the-table.md`, "Every ask this process
+has seen was for a person"; restated in
+`docs/results/36-phase-4-close-out.md` G.5 item 2: "The Pi falls through to
+its own tracker on `found: false`, and that client is live. The true fault was
+narrower, and answering would have *replaced* a closed loop with an open
+one"). Task 35 Part H therefore ships **off**: an answer *stops* the
+fall-through, and the whole of the turn then becomes one open-loop
+`look_yaw_with_hold(yaw_deg, 0.5, 2.5)` — 3 s, no lock, no re-acquire.
+
+So: `kind` is on the frame (`person`, `object`, `place`, `raw`) and **this
+contract does not say what the body does with it.** Whether a `person` answer
+arms the body's selector rather than turning open-loop is Pi-side item 14, a
+slice-2 decision that has to be made against the real motion code. A body that
+treats every `kind` as `raw` is conformant here. The room is left on purpose,
+and it is left *named*, so slice 2 does not have to rediscover why.
+
+### 4.12 `sfx` and `emotion`
+
+```json
+{"type": "sfx", "ts": "…", "bank": "thinking", "cue": null,
+ "run_id": "r3f9a1c2d4e5b", "stop": false}
+```
+
+```json
+{"type": "emotion", "ts": "…", "tag": "curious", "intensity": 0.6,
+ "run_id": "r3f9a1c2d4e5b"}
+```
+
+`sfx` is 5.1's "which filler bank to play and when" and 6.6's "the choice of
+when to play a filler sound" moving to the GX10. `bank` is an **open** set —
+it is the body's asset list, not the wire's, and a body drops a bank it does
+not have. `stop: true` stops a bank instead of starting it; `run_id` lets a
+terminal cancel a filler that has not started. Gated on `beeps` (4.7).
+
+`emotion` is 5.1's "(replacing tag parsing on the Pi)". `tag` is the same
+closed `mood_tag` set `mood` uses, because that is the set the body's emotion
+specs are written against (6.6 keeps "voices and emotion specs" as code). A
+null `tag` returns the body to the ambient mood pose.
+
+### 4.13 `base_state`
+
+```json
+{"type": "base_state", "ts": "…", "moving": false, "heading_deg": null}
+```
+
+The **only** thing the head knows about the base. 6.6: "`motion_react` and
+touch gate on `base_state.moving`, so walking vibration and parallax are not
+read as touch or scene motion." `heading_deg` is null when there is no base,
+which is every day until Phase 6.
+
+---
+
+## 5. Invariants
+
+Invariants 1 to 13 are v1 section 5, carried unchanged except where a numbered
+note says otherwise. 14 to 18 are new in v2.
+
+1. **Exactly one terminal `run_state` per run.** Unchanged. The stall watchdog
+   still forces an abort after 120 s (`brain/turn/engine.py` `STALL_TIMEOUT_S`,
+   `_on_stall`). A gate-dropped `chat.send` has no run and no `run_state`.
+2. **Terminal states on the wire are `final`, `silent`, `aborted`, `error`.**
+   Unchanged.
+3. **Deltas are incremental, `seq` starts at 0 and increments by one per
+   run.** Unchanged.
+4. **A `silent` run has zero deltas.** Unchanged.
+5. **Abort is authoritative.** Unchanged.
+6. **Ordering within a connection is FIFO**, and in v2 `hello` precedes the
+   converge push, which precedes everything else.
+7. **Single-flight per session with a depth-1 queue.** Unchanged.
+8. **Priority preemption.** Unchanged.
+9. **Robot overflow aborts the run** — for the conversation frames only. See
+   invariant 18.
+10. **`mute`, `beeps` and `rest` are absolute state and are re-pushed on every
+    connect.** Unchanged. `gaze` is not (2.1).
+11. **The body will see runs it did not start.** Unchanged.
+12. **Unknown frame types are ignored on both sides, unknown fields on every
+    frame are ignored.** Unchanged, and it is what makes v2's additions to v1
+    frames additions rather than breaks.
+13. **What the body may assume.** Unchanged, plus: `hello` arrives before any
+    other frame, on every connection.
+14. **Every v2 frame carries `ts`**, ISO-8601 UTC with millisecond resolution
+    and a literal `Z`, and it is the **sender's** clock. `gaze.frame_ts` is
+    the one timestamp that is neither sender's nor receiver's: it is the
+    camera's, relayed. (The epoch-seconds `ts` in perception's `faces.json` is
+    a different document with a different, deployed parser, which does
+    `float(payload.get("ts") or 0.0)` — `perception/faces_feed.py`. The two
+    types are deliberate and must not be unified.)
+15. **The brain identifies itself before the body speaks.** `hello` is first;
+    a body that does not recognise `brain_id` closes without sending a frame
+    (2.0).
+16. **`target` and `hold` are mutually exclusive on one `gaze` frame.**
+17. **A `hold` always ends.** TTL lapse, a `target`, or `hold: null` — and a
+    hold whose connection dies still ends at its TTL. Nothing can extend a
+    hold except a new hold frame.
+18. **`gaze`, `pose`, `playback` and `sensors` are lossy by declaration.**
+    They are never guaranteed delivery, never latch the overflow flag, and
+    never abort a run (2.6).
+
+---
+
+## 6. v1's twelve ambiguities, answered
+
+Each of v1 section 6's twelve gets a v2 answer or an explicit **unchanged,
+because**. The heading says which.
+
+**All twelve were checked against `docs/results/29-*.md` through
+`docs/results/36-*.md` before being called open, and none of the twelve is
+settled by any of those results:** 31 to 36 are Phase 4 perception results and
+touch the `/robot` socket only in passing. Where a result or a piece of
+Hexapod-brain code bears on one, it is cited in that answer. Where the answer
+is "unchanged", the reason is given, because an unchanged that does not say
+why is not an answer.
+
+### 6.1 `session_reset` is not sent on the 04:00 daily reset — **ANSWERED: it is now sent by both, with a `reason`**
+
+v1: `/web/reset` broadcast it; `reset_session` (04:00) did not, and "whether
+the body is meant to learn about the daily boundary is not settled by the
+code."
+
+The asymmetry did not just survive the rewrite, it got sharper. In the Hexapod
+brain the two paths are now **literally the same operation**:
+`brain/scheduler/handlers.py` `boundary_handler` calls
+`store.day_boundary(...)` and broadcasts nothing;
+`brain/console/api.py` `POST /api/session/reset` — whose own summary string is
+`"the 04:00 boundary, on demand"` — calls `store.day_boundary(...)` and then
+`api.broadcast(frames.session_reset())`. One operation, two callers, one of
+which announces it.
+
+v2 answer: **both broadcast**, and the frame carries `reason`: `console` or
+`daily`. The body needs the boundary for a concrete reason (4.9): it is the
+one moment at which every `run_id` it holds is guaranteed dead.
+
+One v1 sentence is retired with this: the boundary is no longer a delete.
+`brain/scheduler/handlers.py`: "`Store.day_boundary`: a boundary, not a delete
+(contract rule 1)." v1's "the day's turns are hard-deleted" described RRRobot.
+
+### 6.2 A queued or coalesced `chat.send` can go un-acked — **UNCHANGED, because the alternative is a worse lie**
+
+The mechanism is intact in the Hexapod brain (`brain/turn/engine.py`:
+`QUEUE_AGE_CAP_S = 30.0`, `_coalesce`, the ack emitted from the drive path at
+`engine.py:1796`, and the module docstring says it outright: "age cap drops
+gets a terminal `run_state` and **no** ack; a coalesced turn […]").
+
+Not settled by 29–36: `queue-age-cap` appears once in all of them, in results
+30's vocabulary list, as a name and not a behaviour.
+
+v2 answer: **unchanged**, and the reason is stated rather than left as an
+omission. Acking a queued turn would require minting a `run_id` at queue time
+and promising a terminal for it — which is ambiguity 10's problem made
+universal, because a coalesce then has to un-promise one of two acked ids.
+The honest shape is the one that exists: **"one ack per `chat.send`" is not a
+rule of this protocol and never was**, and invariant 13 says exactly which
+weaker promise the body may rely on. A v2 body times a send out after 30 s and
+returns to idle, as the v1 Pi does.
+
+### 6.3 `chat.abort` cannot cancel a queued run — **UNCHANGED, because the queued turn is one turn old and about to run**
+
+Carried forward deliberately in the Hexapod brain and documented at the call
+site: `RunEngine.abort`'s docstring, "A run id that is not this session's
+active, non-terminal run does nothing and sends nothing (contract 3.2,
+ambiguity 3: an abort naming a *queued* run is a silent no-op and that turn
+still runs)."
+
+Not settled by 29–36: the two `chat.abort` mentions there are about barge
+*classification* (results 30), not about a queued run.
+
+v2 answer: **unchanged**. The depth-1 queue holds at most one turn, at most
+30 s old, and the body's own supersede path already replaces a queued turn by
+sending a new one that coalesces with it — which is a cancel that works. A
+cancel-the-queue path would add a second way to reach the same state and a new
+terminal-without-an-ack case. If it is ever wanted, the shape is
+`chat.abort` returning a boolean ack, and that is a v3 change because it adds
+a reply where v1 promised none.
+
+### 6.4 Malformed inbound JSON closes the connection — **ANSWERED: it is ignored, like every other unparseable frame**
+
+v1: only `WebSocketDisconnect` is caught, so `receive_json` raising on a
+non-JSON text message propagates out of the handler, and the close code is
+Starlette's. Still true in `brain/body/server.py`'s receive loop.
+
+Not settled by 29–36. (Results 34 has a `receive_json` finding — a contract
+test that "blocked forever rather than failing" — but that is a test's
+blocking read, not server-side parse failure. It is why section 9's tests
+never do a bare blocking receive.)
+
+v2 answer: **a text message that is not a JSON object is ignored, with a
+warning log, and the connection stays up.** Invariant 12 already says unknown
+types and unknown fields are ignored; a body that can send a malformed frame
+can send an unknown one, and dropping the socket for one while ignoring the
+other is an inconsistency with a much worse failure mode — the body reconnects,
+re-sends, and loops. The one thing v2 does **not** do is reply: there is no
+error frame on this socket in either direction, and adding one is a v3 change.
+
+### 6.5 Keepalive is a library default, not a contract — **UNCHANGED, because the body's own timer is the honest answer**
+
+Still true on both sides. `brain/app.py`'s `uvicorn.Config` sets `ws="auto"`
+and `timeout_graceful_shutdown` and **no** `ws_ping_interval` or
+`ws_ping_timeout`, so the interval remains whatever uvicorn's default is for
+the implementation `auto` selected — and `auto` can change which one that is
+(the comment at that call says so: "uvicorn 0.52 deprecates the named
+implementation and will repoint it at websockets-sansio").
+
+Not settled by 29–36: every keepalive and ping finding in results 30 is about
+the **STT** socket on gx10-2, a different link, and must not be cited here.
+
+v2 answer: **unchanged, and the gap is closed on the body's side instead.**
+Pinning a ping interval in this contract would pin a library setting on two
+implementations we do not both own. What v2 *can* promise is that the body
+does not depend on one: the body sends `status` **every 5 s** (3.10), so a
+dead link is detectable in at most ~10 s from the brain's `last_recv_at`
+without any ping at all, and the body's own reconnect is driven by its socket
+error, not by a missed pong. The result is that the keepalive question stops
+mattering to either side, which is better than answering it.
+
+### 6.6 Session ids other than `"reachy"` are only partly supported — **UNCHANGED, because the hard-wiring is gone but the producers are not back yet**
+
+v1: the socket honoured `?session=` but `rest`, mood, the `mute` and `beeps`
+console pushes and the wake chip's default were hard-wired to `"reachy"`.
+
+The Hexapod brain fixed half of this and says so at the seam
+(`brain/body/server.py`'s module docstring): "Here the turn frames follow the
+socket's session properly; the ambient pushes have no producer yet in this
+slice, so the note stands unchanged." The console's writes take a session
+(`api.broadcast(frame, session)`), and one does not: `POST /api/session/reset`
+broadcasts on the configured session by design, with the reason on the line —
+the store's new day id is not the socket's session.
+
+Not settled by 29–36: no result discusses session scope; results 31 B.6 only
+notes that a live check ran "on `reachy`, his own session".
+
+v2 answer: **unchanged**, with the note made precise rather than dropped.
+`hello.session_id` (2.0) is the v2 addition that makes it *visible*: the body
+logs the session it was joined to rather than the one it asked for, so a
+mis-scoped deployment is a log line instead of a silence. A v2 body still ships
+with one session and the plan has no second one; when Phase 6 wants two, the
+work is to give the ambient pushes a session, and `hello` will already show
+whether it was done.
+
+### 6.7 `user_message_ack.client_msg_id` may be null for the robot's own turn — **PARTLY ANSWERED by the brain's own turn sources; the null case remains and is specified**
+
+v1: the Pi always sends one, so that path is unexercised; turns injected from
+the web without a `client_msg_id` produce a null-id ack the Pi cannot
+correlate and ignores.
+
+What has changed is where autonomous turns come from. The Hexapod brain's
+presence path mints a **namespaced, non-null** id:
+`brain/mind_loop/presence.py:469`, `client_msg_id=f"presence:{wake.row_id}"`
+— recorded in `docs/results/35-arrival-floors-and-the-table.md` F.3: "`turn_for`
+builds `Turn(trigger="presence", client_msg_id="presence:46130")` at priority
+30 […] There is **no** dedupe on `client_msg_id`."
+
+v2 answer: `client_msg_id` is **required on `chat.send` from a v2 body** (the
+schema's `x-emitter-required`), so the body's own turn always correlates.
+A null-id ack is still possible and still means "a turn you did not send", and
+the v2 rule for it is explicit where v1 left it implied: **an ack whose
+`client_msg_id` is null, or is one the body has no pending send for, is
+ignored — it is not an error and it does not clear any pending send.** The
+namespaced form above is why a v2 body must ignore rather than match
+loosely: `presence:46130` is a real id belonging to nobody on this socket.
+
+### 6.8 `rest.reason` has no closed vocabulary — **UNCHANGED, because it is a label for a human and closing it would cost a real cause**
+
+Still whatever string the caller passed. Not settled by 29–36 — nothing in
+those results touches the rest tracker.
+
+v2 answer: **unchanged, deliberately, and now contrasted with the one field
+v2 does close.** Section 3.2 closes `chat.abort.reason` because it is the
+*body's* field, it has five call sites, and an unlabelled abort was costing
+`why.py` a real cause on real rows. `rest.reason` is the opposite case: its
+callers are the engine's own triggers and gates, its set grows every time a
+gate is added, and nothing reads it as a decision — the body passes it through
+as a string. Closing it would mean either a lossy mapping or a contract change
+per gate. The observed set in 4.8 stays what it is: a list from reading call
+sites, not a definition.
+
+### 6.9 `wake.kind` is not validated — **ANSWERED by deletion: there is no `wake` frame on this socket, and no producer either**
+
+v1: `WakeReq.kind` is a free string with a comment listing four values.
+
+Two facts, either of which settles it. First, the route does not exist:
+`docs/results/31-head-perception-slice-1.md` B.3.9, "The wakes: decided by
+B.2, recorded here, **delivered nowhere**" — "Rules 7's port note re-derives
+RRRobot's `POST {REACHYD_URL}/v1/wake` to 'the store or socket'. There is no
+such path in this brain today […] **No HTTP wake route.** […] No wake, no turn
+injection." Second, nothing builds the frame: `grep -rn 'frames\.wake(' brain/src`
+finds the builder's own `return` and no call site.
+
+v2 answer: **`wake` is not a robot frame** (section 8). The question of
+validating a field on a frame that nothing emits and nothing reads does not
+arise. Its wire shape is frozen unchanged for the console (section 7), and its
+`kind` enum is carried into the schema as the four commented values, still
+unvalidated by any producer, because there is no producer.
+
+Do not confuse this with perception's wake `kind`, which **is** closed and
+does have a vocabulary — `arrival:<name>` and `unknown:<pid>:dwell`, bounded
+by `NAME_RE` and `PID_RE` (`docs/results/35-arrival-floors-and-the-table.md`
+F.2). Different field, different surface, not this protocol.
+
+### 6.10 The queued-turn `run_id` is minted before any frame mentions it — **UNCHANGED, because invariant 13 already names the exception**
+
+Still true: a `run_state` with reason `queue-age-cap` can be the first and only
+frame for an id the body has never seen. Not settled by 29–36.
+
+v2 answer: **unchanged**, because it is 6.2's mechanism seen from the other
+end and has the same answer. A v2 body must not require an ack before a
+terminal. This is not an unstated assumption: invariant 13 carries the
+exception in its own sentence, and section 9's consumer test for `run_state`
+includes a terminal for an unknown `run_id` as a case that must be handled
+without error.
+
+### 6.11 The stall watchdog produces `aborted`, not `error` — **UNCHANGED, because `aborted` is the true statement**
+
+Still true in the Hexapod brain: `STALL_TIMEOUT_S = 120.0`, and `_on_stall`
+calls `self.abort(session.session_id, run.run_id, reason="stall-timeout")`
+(`brain/turn/engine.py`), so the wire state is `aborted`. Not settled by
+29–36: `stall-timeout` appears once in all of them, in results 30's vocabulary
+list.
+
+v2 answer: **unchanged**, and the v1 note's framing is corrected rather than
+carried. v1 called this an ambiguity because a constant's comment said
+"force-ERROR" and the code aborts. The code is right and the comment is wrong:
+`error` on this wire means "the provider failed and `reason` carries its
+error text", and a provider that has simply said nothing for 120 s has not
+failed in that sense. `why.py` already maps `stall-timeout` to
+`WHY_WATCHDOG`, which is where the distinction is actually needed. The body's
+behaviour is identical either way — both terminals mean nothing more will be
+spoken for that run — except that on `error` with nothing yet spoken the v1 Pi
+voices a canned fallback line, which is precisely the thing that should **not**
+happen after a 120 s silence.
+
+### 6.12 Whether `assistant_delta.text` may contain the `SAY:` marker or reasoning — **ANSWERED: no. In v2 the text is plain, and this is what makes it so**
+
+v1 could not settle it from the emitter alone: the structured path strips
+reasoning, direct voice turns stream verbatim after the head-hold classify,
+and the head-hold flush at finalize means a run can emit its first delta only
+at finalize.
+
+Not settled by 29–36 — and results 33 says why it was always going to be
+Phase 5's: "The pushed `gaze` frame at 10–15 Hz and the head hold are
+**Phase 5's**" (33, Part B.3), and "C.3's person sequences still wait on
+Ryan's head-hold choice" (33:583).
+
+v2 answer, in three parts:
+
+1. **`assistant_delta.text` is plain.** No `[EMOTION:x]`, no other inline body
+   tag, no `SAY:` marker, no reasoning. 6.6 moves tag parsing to the GX10 and
+   5.1 gives it a frame (`emotion`, 4.12).
+2. **The stripping already exists and is not new work.** The brain's voice
+   path strips `SAY:` at the head of a reply and carries a partial `[EMOTION:`
+   across a delta boundary before matching
+   (`brain/gateway_voice/session.py:325-331, 2002-2015`). v2 moves that strip
+   to before the frame is built rather than after it is received, which is
+   the only change.
+3. **It closes a defect class, not just a question.** A tag split across two
+   deltas matched neither and was spoken as prose — run `rc6c907da4b13`, "the
+   robot said 'EMOTION focused' out loud — three times in one reply". A tag
+   that never goes on the wire cannot be split by a delta boundary.
+   `bench/30/gx10-1/tag_split_prevalence.py` estimates how often it happened
+   and is careful to call itself a reconstruction and not a record.
+
+The second half of v1's ambiguity 12 is **unchanged, because it is a fact
+about latency and not about content**: a run can still emit its first delta
+only at finalize, so **the body must not assume the first delta arrives
+promptly**, and must not use delta arrival as a liveness signal. That sentence
+is invariant 13's territory and stays in force.
+
+---
+
+## 7. What does not change
+
+Stated here so a reader does not have to infer it from an absence.
+
+1. **The voice protocol's wire shapes.** `docs/contracts/voice-protocol-v1.md`
+   is untouched by v2: binary PCM16 16 kHz up, JSON control both ways, 24 kHz
+   PCM down, `partial` / `final` / `turn_end`, `tts` / `tts_cancel` /
+   `commit`, `audio.start` / `audio.end` / `audio.cancelled`, `barge_in`, and
+   the `error` codes. What Phase 5 changes about voice is **topology and who
+   decides**, not the wire: one duplex socket instead of one STT socket plus
+   one per TTS run, continuous microphone during playback, and the barge-in
+   and echo gates moving to the gateway (5.2, slice 3). The `playback` frame
+   (3.8) is on *this* socket, not that one.
+2. **The token on `/robot`.** Unchanged from task 10 Part B: the same carriers
+   (`Authorization: Bearer`, `?token=`), the same `hmac.compare_digest`, the
+   same "no token configured accepts everything", and the same refusal shape —
+   accept, then close `4401`, no frame. `hello` is **in addition to** the
+   token and does not replace it: the token says the body may connect, `hello`
+   says which brain answered (2.0).
+3. **`session_reset`'s wire shape.** Still a frame with a `type` and now a
+   `reason`; the addition is a field, not a redesign, and invariant 12 makes
+   it compatible in both directions. Its *coverage* changes (6.1).
+4. **`wake`'s wire shape.** `{type, kind, source}` with the same four `kind`
+   values, unchanged. What changes is its delivery: it is not a robot frame
+   (6.9, section 8). See the note in section 8 about the tension this resolves.
+5. **The hub, the queues and the overflow rule** for the conversation frames,
+   and the guaranteed delivery of `run_state`.
+6. **`?session=` and the `"reachy"` default.**
+7. **Everything in v1 sections 3.1 and 3.3** (`chat.send`, `chat.overheard`)
+   except the added `ts`.
+
+---
+
+## 8. What v2 drops from v1, and the evidence
+
+The rule (task 37 Part A.3): **a frame that neither side emits is not in the
+contract.** A v1 frame does not survive into v2 merely because it was there;
+it survives if something produces it *and* something on the body consumes it.
+Four v1 robot frames fail that test. Each is checked in both directions, with
+the command.
+
+The producer greps were run in `/home/ryan/Repos/Hexapod`; the consumer greps
+in `/home/ryan/Repos/RRRobot`, read-only, which is the only body that has ever
+existed. The body's whole frame dispatch is one function,
+`BrainTransport._on_frame` (`robot/src/rrrobot/brain_bridge.py:247-335`); it
+has a branch for eight types and a fall-through comment for the rest, and
+`brain_bridge.py:335` is that fall-through.
+
+| frame | producer | body consumer | verdict |
+|---|---|---|---|
+| `user_message` | `brain/turn/engine.py:1801` | none | dropped from the robot socket |
+| `tool_call` | `brain/turn/engine.py:2644` | a sound cue only (`brain_bridge.py:266-275` → `on_tool_call`) | dropped from the robot socket |
+| `speaker_relabel` | `brain/turn/engine.py:1086`, `brain/console/api.py:1290` | none | dropped from the robot socket |
+| `wake` | **none** | none | dropped from the robot socket; fails in both directions |
+
+The commands:
+
+```
+# producers, in /home/ryan/Repos/Hexapod
+for f in user_message_ack user_message assistant_delta tool_call run_state \
+         mood mute beeps rest speaker_relabel session_reset wake; do
+  echo "$f -> $(grep -rn "frames\.$f(" brain/src/ | wc -l)"
+done
+# -> wake is the only 0; grep -rn 'frames\.wake' brain/src tests finds the
+#    builder's own return and three test call sites, no production call site.
+
+# consumers, in /home/ryan/Repos/RRRobot
+grep -rn '"user_message"\|"speaker_relabel"\|"session_reset"\|"wake"' robot/src/
+# -> six hits, none of them a frame handler: brain_bridge.py:92 is a docstring
+#    listing rest events, and eyes.py:220/236/402, main.py:674 and
+#    motion/voices.py:673 are the rest event named "wake", a different thing.
+sed -n '247,335p' robot/src/rrrobot/brain_bridge.py
+# -> branches for exactly: user_message_ack, assistant_delta, run_state,
+#    tool_call, mood, mute, beeps, rest. Nothing else.
+```
+
+Each verdict in prose:
+
+* **`user_message`** — the brain builds it; no body has ever read it. It is
+  the console's transcript row. Dropped from the robot socket, kept in the
+  family (`x-robot-socket: false`) so the console keeps working.
+* **`tool_call`** — its only body consumer is `on_tool_call`, which plays the
+  floppy-seek sound. 5.1 and 6.6 move "the choice of when to play a filler
+  sound" to the brain, where it becomes `sfx` (4.12). So the v2 body has no
+  `tool_call` consumer by design, not by accident. The proposal's own
+  sentence is honoured exactly: "`tool_call` with `camera_look` stays an
+  example in the contract, not a frame."
+* **`speaker_relabel`** — two producers, no body consumer, ever. It is the
+  console's. And v2 has less use for it on the body than v1 did, because
+  `chat.bind` now carries the epoch (3.4).
+* **`wake`** — the only frame that fails in **both** directions. Nothing in
+  the Hexapod brain emits it, and results 31 B.3.9 says why: there is no
+  `/v1/wake` route in this brain at all, "No wake, no turn injection." No body
+  has ever read it. It is a console chip.
+
+**Two notes on the brief this contract was written from, because both are
+places where a reader would otherwise think this document disagreed with it.**
+
+1. **A.4 and A.3 conflict on `wake` and `session_reset`, and the conflict is
+   resolved by separating shape from delivery.** Task 37 A.4 lists
+   `session_reset` and `wake` under "what does not change"; A.3's deletion
+   rule would drop both, since neither has ever had a body consumer. This
+   document keeps both **shapes** frozen (section 7 items 3 and 4), which is
+   what A.4 protects, and applies A.3 to **delivery**: `wake` leaves the robot
+   socket because nothing produces it either, and `session_reset` stays
+   because v2 gives it a real body consumer and a real producer on both
+   boundary paths (4.9, 6.1). The planning session should say whether it
+   agrees; it is a contract decision and it is named here rather than made
+   silently.
+2. **The proposal names the body-to-brain frame `head_pose`; 5.1 and the task
+   37 brief name it `pose`.** This document uses `pose` (3.5), the brief being
+   authoritative, and records the alias so a reader of the proposal is not
+   left looking for a frame that is not there.
+
+The two v1 web-only frames, `inner_voice` and `iv_proposal`, are unchanged:
+they were never on the robot socket and still are not. v2 keeps them in the
+schema for the same reason v1 did — so a conformance test can assert their
+absence.
+
+---
+
+## 9. Conformance tests
+
+`tests/contract/test_body_protocol_v2.py`, on task 23's precedent for the
+console API (`tests/contract/test_console_api.py`): the frame table is
+**transcribed** into the test rather than read out of the schema, for the
+reason `tests/contract/test_store.py` gives about `LEDGER_SOURCES` — a test
+that reads the value it is checking asserts nothing — and a meta-test then
+proves the transcription and the schema agree in both directions.
+
+**Every frame in the schema has a producer test and a consumer test.** The
+producer is the side that builds the frame; the consumer is the side that acts
+on it. Both reference implementations live in the tree and are what the test
+drives:
+
+| side | module | role |
+|---|---|---|
+| brain | `brain/body/v2.py` | builders for the fourteen outbound frames, the parser for the ten inbound ones, and `reaches_robot_socket()` |
+| body | `body/src/body/frames.py` | builders for the ten inbound frames and `BodyState`, the parser for the fourteen outbound ones |
+
+Neither module is imported by anything that runs today: `brain/body/__init__.py`
+does not list `v2`, and the `body` package has no entry point. Adding them
+changes no running process (section 10).
+
+The tests, by kind:
+
+1. **Producer, per frame.** Build it with the real builder; validate against
+   the schema's root `oneOf`, its per-type `$defs` entry, and its
+   `x-emitter-required` list.
+2. **Consumer, per frame.** Feed it to the real parser on the other side and
+   assert the observable effect — not that it "did not raise". A `gaze` hold
+   sets the hold and suppresses the local tracker; a `beeps(false)` makes the
+   next `sfx` a no-op; a `session_reset` clears the run buffers; a `hello`
+   with the wrong `brain_id` refuses.
+3. **The deletion rule.** `reaches_robot_socket()` is false for all six
+   `x-robot-socket: false` frames and true for the fourteen; and the schema's
+   `outbound` enum and the transcribed table are equal as sets.
+4. **Seen to fail, both ways.** Every assertion above is run once against an
+   input that must fail it, and the failure is asserted — a `gaze` carrying
+   both `target` and `hold`, a `chat.abort` with a reason outside the closed
+   set, a `chat.bind` with no `speaker_epoch`, a frame missing an
+   `x-emitter-required` field, a `ts` without milliseconds, and a
+   `user_message` offered to the robot socket.
+
+No test does a bare blocking `ws.receive_json()`: results 34 records a contract
+test that "blocked forever rather than failing" on exactly that shape.
+
+---
+
+## 10. What v2 needs restarted
+
+**Nothing, for Part A.** The contract, its schema and the two reference
+modules are new files. `brain/body/__init__.py` does not import
+`brain/body/v2.py`, so the running brain does not load it; the `body` package
+has no entry point and nothing runs it. No dependency is added to any
+`pyproject.toml`, so the shared workspace `.venv` the live brain serves from
+is untouched.
+
+v2 becomes live when the v2 server path is wired and the brain is restarted on
+a clean tree, by its unit, once, with the commit named — which is a later
+step and a publish, and is the orchestrator's.
+
+---
+
+## 11. Source index
+
+| frame | direction | brain side | body side | v1 section |
+|---|---|---|---|---|
+| `chat.send` | body to brain | `brain/body/server.py` `dispatch` | `brain_bridge.py:144-168` | 3.1 |
+| `chat.abort` | body to brain | `dispatch`; `brain/turn/why.py` | `brain_bridge.py:169-177`; `audio_coordinator.py:1539,1570,1722-1731` | 3.2 |
+| `chat.overheard` | body to brain | `dispatch` | `brain_bridge.py:178-187` | 3.3 |
+| `chat.bind` | body to brain | `dispatch`; `bind_speaker` | `brain_bridge.py:188-196` | 3.4 |
+| `pose` | body to brain | new; read by perception | new | — (proposal, `head_pose`) |
+| `touch` | body to brain | new | new | — (5.1) |
+| `imu_event` | body to brain | new | new | — (5.1) |
+| `playback` | body to brain | new; read by the voice gateway | new | — (5.1, 5.2) |
+| `sensors` | body to brain | new | new | — (5.1) |
+| `status` | body to brain | new | new | — (6.6, task 37 B.2) |
+| `hello` | brain to body | new | new | — (5.1) |
+| `user_message_ack` | brain to body | `brain/turn/engine.py:1796`, `:586` | `brain_bridge.py:249-253` | 4.1 |
+| `assistant_delta` | brain to body | `brain/turn/engine.py` | `brain_bridge.py:254-260` | 4.3 |
+| `run_state` | brain to body | `brain/turn/engine.py`; `STALL_TIMEOUT_S`, `_on_stall` | `brain_bridge.py:261-265` | 4.5 |
+| `mood` | brain to body | `brain/body/server.py` `ConvergeState` | `brain_bridge.py:276-291` | 4.6 |
+| `mute` | brain to body | `ConvergeState`; `brain/console/api.py` | `brain_bridge.py:292-302` | 4.7 |
+| `beeps` | brain to body | `ConvergeState`; `brain/console/api.py` | `brain_bridge.py:303-316` | 4.8 |
+| `rest` | brain to body | `ConvergeState` | `brain_bridge.py:317-334` | 4.9 |
+| `session_reset` | brain to body | `brain/console/api.py:1331`; **new**: `brain/scheduler/handlers.py` | new consumer | 4.11 |
+| `gaze` | brain to body | new; emitted by perception | new | — (proposal) |
+| `look_at` | brain to body | new | new | — (5.1) |
+| `sfx` | brain to body | new | new | — (5.1) |
+| `emotion` | brain to body | new | new | — (5.1) |
+| `base_state` | brain to body | new | new | — (5.1) |
+| `user_message`, `tool_call`, `speaker_relabel`, `wake` | not on this socket | see section 8 | none | 4.2, 4.4, 4.10, 4.12 |
+| `inner_voice`, `iv_proposal` | web-only | `hub.broadcast_web` | never received | 4.13 |
