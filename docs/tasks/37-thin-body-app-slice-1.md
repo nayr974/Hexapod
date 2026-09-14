@@ -1,10 +1,12 @@
-# DRAFT, not issued: Task 37, the thin body app, slice 1 (Phase 5)
+# Task 37: the thin body app, slice 1 (Phase 5)
 
-Drafted 2026-09-13 08:40Z while task 35 runs; issued only when Phase 4
-closes (task 35 recorded, the close-out entry written). Anything here
-that task 35's results contradict is corrected before issue. For
-`gx10-1` (the box with the head link and ssh to the Pi), with physical
-steps marked for Ryan.
+Drafted 2026-09-13 08:40Z while task 35 ran; issued 2026-09-14 02:47Z, after Phase 4
+closed with task 36 (results 36; the close in REWRITE-PLAN section 7)
+under Ryan's standing word to proceed without waiting. For `gx10-1`
+(the box with the head link and ssh to the Pi), with physical steps
+marked for Ryan. gx10-1 keeps one standing read from Phase 4: the
+wake-side seen-to-work of task 35 G.2 and task 36 H.3 when an
+unlabelled re-mint comes, reported with the rows into results 36.
 
 ## Why this slice, and the shape of the phase
 
@@ -16,9 +18,13 @@ worse than today, and the old app can still be started as a fallback.
 Target 4k lines." Sections 5.1 (the v2 frames), 6.6 (what the Pi keeps,
 re-derives and drops) and the gaze proposal
 (`docs/contracts/proposals/gaze-frame-v2.md`) say what is built. The
-Pi-side list in the handoff (consolidated 2026-09-13 01:05Z, eleven
-items) says what Phase 4 found that only the Pi can close. Results 35
-(to come) adds whatever the mint crops show about the head's view.
+Pi-side list in the handoff (consolidated 2026-09-13 01:05Z, grown to
+fourteen items by 2026-09-13 22:15Z) says what Phase 4 found that only
+the Pi can close. The mint crops (task 35 Part D) showed the head's
+phantom minting was Ryan's own hand over his face, not the wall art,
+so no picture-on-the-wall rule is asked of the Pi; what Phase 5 owes
+perception from the Pi is head pose (item 7), the frame timestamp
+(item 5), and the body starting on boot with a clock (items 12, 13).
 
 The phase in four slices, each its own brief:
 

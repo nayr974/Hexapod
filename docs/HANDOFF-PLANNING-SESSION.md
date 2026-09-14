@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 02:47Z: task 37 issued; Phase 5 opens
+
+The draft became docs/tasks/37-thin-body-app-slice-1.md under Ryan's
+standing word to proceed, both workers idle and Phase 4 closed. Slice 1
+is the contract and the shell: body protocol v2 frozen from the
+proposal and plan 5.1 with v1's twelve ambiguities each answered; a new
+Pi package that starts under the daemon beside the old app, stays up
+without a brain, reconnects with backoff, reports status, logs to the
+journal under its own name, serves latest.jpg with a frame timestamp,
+and changes nothing the robot does; the old app restored at the end of
+the slice. The git-corruption investigation on the Windows box
+concluded host instability (the report in the session scratchpad;
+the BIOS route is closed on Ryan's read; memory tests are his, later);
+nothing measured lives on that box.
+
 ## 2026-09-14 00:28Z: Phase 4 closed
 
 Results 36 closed task 36 at 5ff43b2 (Part G: the untested-rules list
