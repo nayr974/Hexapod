@@ -459,9 +459,14 @@ naming something that is not there:
    that must fail it. Only the pointer was wrong, which is the kind of
    error that costs an hour six weeks from now.
 
-## Part C: the window was NOT run — the install was refused
+## Part C: the first attempt — the install was refused
 
-**Status: blocked, nothing measured on the robot, nothing changed on it.**
+**Status of this attempt: blocked. Superseded the same night — Ryan ran the
+install himself at about 05:20Z and the window then ran in full; see
+"Part C, second attempt" below, which is the record of the measurement.**
+This section is kept because the refusal, the disarm and the baseline it took
+are all part of what happened, and because C.1's old-app figures were measured
+here, before anything was switched.
 
 The sequence was announced, the self-heal was disarmed, and the switch was
 stopped one step short: `pip install --force-reinstall --no-deps` on the Pi
@@ -597,3 +602,179 @@ The shell's behaviour on a missing `hello` — wait, log once, carry on
 unverified — is **right against today's brain, and that is the reason it is
 built that way**. A shell that insisted on `hello` would have stranded the
 robot against a brain that is working perfectly well by v1's rules.
+
+## Part C, second attempt: the window ran
+
+**Ryan ran the refused `pip install` himself from his own prompt at about
+05:20Z**, so the window went ahead on his hand and his earlier "onward". The
+slice-2 fold was reversed for the window and stays for the brain's `hello`.
+
+**The robot was deaf, mute and blind from 05:22:55.9Z to 05:26:36.9Z —
+3 minutes 41 seconds**, against a bound of fifteen. `rrrobot` is back, the
+camera answers 200, perception is tracking, the self-heal is re-armed.
+
+### C.5 The hazard was real, and the window outlived the moment it would have fired
+
+This is the finding the hold was for, and it is not theoretical.
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.event'), json_extract(json,'\$.state')
+      FROM ledger WHERE source='perception' AND ts > '2026-09-14T05:23'
+        AND json_extract(json,'\$.event') LIKE '%camera%'
+      ORDER BY id DESC LIMIT 6;"
+
+    2026-09-14T05:25:37.068Z|camera_fault|dark
+    2026-09-14T05:25:26.944Z|camera_fault|dark
+    2026-09-14T05:25:16.819Z|camera_fault|dark
+    2026-09-14T05:25:06.816Z|camera_fault|dark
+    2026-09-14T05:24:56.694Z|camera_fault|dark
+    2026-09-14T05:24:46.569Z|camera_fault|dark
+
+Continuous dark from the switch at 05:23:10Z. `PERCEPTION_RESTART_AFTER_DARK_S`
+is 120, so **the window passed the restart threshold at about 05:25:10Z** and
+ran on until 05:26:06Z. An armed tick would have POSTed `restart-current-app`
+roughly ninety seconds before the measurement was finished, and the results
+would have recorded a mysterious mid-window app change.
+
+The 503 is not an accident on either side: `httpapi.py` answers 503 for "no
+frame" *precisely because* perception reads 503 as DARK rather than as an
+error, so the two halves agreed exactly as designed — and that agreement is
+what made the hazard certain rather than likely.
+
+**Task 36 Part L is what made this reachable**: it fixed `StoreIdleProbe.idle()`,
+whose gate had not opened once in 2,503 runs. The first window in which the
+self-heal could genuinely fire is the first window we pointed it at.
+
+### C.6 The self-heal, disarmed and re-armed around the real window
+
+| ts (UTC) | `restart_armed` | `restart_block_reason` |
+|---|---|---|
+| 2026-09-14T04:45:11.986Z | 1 | (none) |
+| **2026-09-14T05:22:30.932Z** | **0** | `…is set to '0', which is not a yes` |
+| **2026-09-14T05:26:56.228Z** | **1** | (none) |
+
+Two restarts, 0.257 s and 0.316 s, tree clean at `02464e5` both times.
+
+**C.4's fix went live here and proved itself in passing.** The 04:40Z disarm's
+row read "is not set" of a key that was set to `0`; this one reads
+**"is set to `'0'`, which is not a yes"**. The commit predicted it would go live
+on the next perception restart, and this was that restart.
+
+### C.1 (second half) The shell's own figures, and what it replaces
+
+Same method and the same 20 s interval as the old app's baseline —
+`/proc/<pid>/stat` deltas, `bench/37/gx10-1/partC/cpusample.py` — taken
+2026-09-14T05:24:00.470Z, the shell up 50 s.
+
+| | CPU (% of one core) | RSS | processes |
+|---|---|---|---|
+| `rrrobot` + Coral sidecar | 84.65 | 220,892 kB | 2, in 2 venvs |
+| **`body` 0.1.0** | **3.50** | **25,516 kB** | **1** |
+| ratio | **24.2× less** | **8.7× less** | — |
+
+`ps` on the Pi during the window showed `body.main` and **no coral process**:
+the sidecar is not replaced by something cheaper, it is simply absent. The
+comparison is honest in the direction that matters — the shell does far less,
+and this is what "far less" costs.
+
+**Boot: `healthz` answered 200 at 0.668 s after the `start-app/body` POST
+returned.** The daemon reported `state: starting` at 05:23:10.151Z and the
+local surface was serving by 05:23:10.819Z.
+
+### C.1 (third half) The reconnect through one brain restart
+
+The brain was restarted once at 05:24:41.8Z (`systemctl --user restart brain`,
+0.315 s, tree clean at `02464e5`). Both sides agree on what happened.
+
+The shell's journal, on the Pi, under **its own identifier** — which is the
+point of `journal.py`, since B.1.2 found a child app cannot get its own
+journal identity through stdout:
+
+    06:24:41 hexapod-body[591103]: body.link: brain socket closed: closed 1012
+    06:24:41 hexapod-body[591103]: body.link: brain unreachable: ConnectionRefusedError [Errno 111]; retrying
+    06:24:42 hexapod-body[591103]: body.link: brain unreachable: ConnectionRefusedError [Errno 111]; retrying
+    06:24:43 hexapod-body[591103]: body.link: brain socket up (ws://192.168.88.1:18792/robot)
+
+The brain's own log, the same seconds:
+
+    05:24:41,564 brain.body.server: robot robot-8cb30096 disconnected from session reachy (close 1012 service restart)
+    05:24:42,743 brain.app: brain: serving /robot and /v1/realtime on ...
+    05:24:43,327 brain.body.server: robot robot-663bf0f2 connected to session reachy
+
+**Back in about 2 seconds**, `attempts=4 connects=2 reconnects=1`,
+`refusals=0`. The close code is **1012**, the graceful "service restart" the
+brain learned to send in task 36 Part A — and the shell classed it as a real
+session ending rather than a token refusal, so the backoff reset instead of
+doubling. Two of the four attempts were `ConnectionRefusedError` against a
+brain that had not finished starting; that is the backoff working, not a fault.
+
+### C.3 The contract test, green on both sides, with the shell as the body
+
+Met, and met on the robot. The status frame pulled live off the robot at
+05:25:28.510Z validates against the frozen schema:
+
+    {"type": "status", "ts": "2026-09-14T05:25:28.510Z", "app_version": "0.1.0",
+     "brain_reachable": true, "camera": "unknown", "audio": "unknown",
+     "motion": "unknown", "reconnects": 1, "uptime_s": 137.908}
+
+    jsonschema.validate(frame, body-protocol-v2.schema.json)  ->  VALIDATES
+
+And the brain accepted the connection from the robot's own address
+(`192.168.88.2` → `WebSocket /robot [accepted]`, `robot-8cb30096 connected`).
+Off-robot that was 119 contract tests and 20 body tests; this is the half that
+proves the deployment.
+
+### C.7 The missing `hello`, which is the behaviour working
+
+`hello_missing: 1`, `hello_seen: 0`, `identity_verified: false`,
+`may_speak: true`, and exactly one line in the journal per session:
+
+    body.link: no hello within 5.0s: the brain is speaking v1 (contract 2.0;
+    v2 is not wired into brain/body/server.py yet). Carrying on, identity unverified.
+
+**This is the designed behaviour and it is right against today's brain.** A
+shell that insisted on `hello` would have refused to speak to a brain that is
+working perfectly well by v1's rules, and would have stranded the robot on its
+first run. It logged the lapse once, named the contract clause and the file
+that has not been written yet, and carried on. The brain's v2 `hello` is
+slice 2's first brain-side item; when it lands, this line stops appearing and
+`identity_verified` becomes true, which is a better test of slice 2 than any
+assertion written today.
+
+### C.8 What the shell reported about itself
+
+`env_keys_read: 40`, `env_keys_used: ["REACHYD_URL", "REACHYD_TOKEN"]`,
+`token_len: 43` — **the token's length, never its value**, which is
+`masked_summary()` doing its job on the one surface that goes to the journal.
+`env_file: /venvs/apps_venv/lib/python3.12/.env`, the literal path, named and
+not derived from `__file__` (B.1.3's finding). `frame_source: "none"` and
+`camera: "unknown"` — the shell does not pretend to a camera it has not got,
+which is why `/camera/latest.jpg` answers 503 and not a stale frame.
+
+`clock`: `wall_clock_synced: true`, `clock_steps: 0`. `previous_app: rrrobot`,
+carried in the config, so the way back is a value the running app knows rather
+than something the operator has to remember at 5 a.m.
+
+### C.2 Still not measurable, unchanged
+
+Confirmed again from the live process during the window: the daemon is
+`python -u /opt/reachy_overrides/daemon_main.py --wireless-version
+--no-wake-up-on-start --no-media` (pid 925). One app at a time and no tee, so
+the perception/link split stays in slice 4 behind the camera slice or a sudo
+revert of the unit — Ryan's.
+
+### C.9 The restore, confirmed from the rows and not from a 200
+
+`stop-current-app` at 05:26:06.8Z, `start-app/rrrobot` at 05:26:08.0Z,
+`state: running` immediately, and the camera back to **HTTP 200 at
+05:26:36.974Z** — about 29 s for the old app to reopen the device.
+
+A 200 only says the app is serving. The rows say the robot is working:
+
+* **zero** `camera_fault` rows since 05:26:40Z;
+* the tick's eight stages loaded (`detect, identify, assign, update, objects,
+  gist, room, faces_feed`);
+* `gist_call ok: true` on a 52,812-byte frame at 05:26:56Z;
+* and at 05:27:02.789Z, `person.enter` and `person.identity_resolved` wake
+  rows — **perception is seeing a person again**, which is the only evidence
+  that actually means the robot has its eyes back.

@@ -1,0 +1,14 @@
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.app: body 0.1.0 starting: pid=591103 python=3.12.12
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.app: config: {'brain_url': 'ws://192.168.88.1:18792/robot', 'token_len': 43, 'brain_id_expected': None, 'http': '0.0.0.0:8765', 'http_keepalive': False, 'frame_source': 'none', 'status_period_s': 5.0, 'daemon_base': 'http://127.0.0.1:8000', 'previous_app': 'rrrobot', 'syslog_identifier': 'hexapod-body', 'env_file': '/venvs/apps_venv/lib/python3.12/.env', 'env_keys_read': 40, 'env_keys_used': ['REACHYD_URL', 'REACHYD_TOKEN']}
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.app: local surface on 0.0.0.0:8765 (GET  /camera/latest.jpg, GET  /status, GET  /healthz, POST /app/restart-previous)
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=0.0s
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.link: brain socket up (ws://192.168.88.1:18792/robot)
+2026-09-14T06:23:10+01:00 reachy-mini hexapod-body[591103]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=0.1s
+2026-09-14T06:23:15+01:00 reachy-mini hexapod-body[591103]: body.link: no hello within 5.0s: the brain is speaking v1 (contract 2.0; v2 is not wired into brain/body/server.py yet). Carrying on, identity unverified.
+2026-09-14T06:24:41+01:00 reachy-mini hexapod-body[591103]: body.link: brain socket closed: closed 1012
+2026-09-14T06:24:41+01:00 reachy-mini hexapod-body[591103]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=91.0s
+2026-09-14T06:24:41+01:00 reachy-mini hexapod-body[591103]: body.link: brain unreachable (ws://192.168.88.1:18792/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+2026-09-14T06:24:42+01:00 reachy-mini hexapod-body[591103]: body.link: brain unreachable (ws://192.168.88.1:18792/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+2026-09-14T06:24:43+01:00 reachy-mini hexapod-body[591103]: body.link: brain socket up (ws://192.168.88.1:18792/robot)
+2026-09-14T06:24:43+01:00 reachy-mini hexapod-body[591103]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=92.8s
+2026-09-14T06:24:48+01:00 reachy-mini hexapod-body[591103]: body.link: no hello within 5.0s: the brain is speaking v1 (contract 2.0; v2 is not wired into brain/body/server.py yet). Carrying on, identity unverified.

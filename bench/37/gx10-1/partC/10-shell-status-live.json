@@ -1,0 +1,101 @@
+{
+ "app": "body",
+ "camera": {
+  "age_ms": null,
+  "bytes": null,
+  "camera": "unknown",
+  "frames_seen": 0,
+  "polls": 0,
+  "salt": "7070b5c9",
+  "seq": 0,
+  "source": "none"
+ },
+ "clock": {
+  "clock_steps": 0,
+  "last_step_s": null,
+  "mono_s": 46126.208534,
+  "uptime_s": 139.887,
+  "wall_clock_synced": true,
+  "wall_s": 1789363530.489
+ },
+ "config": {
+  "brain_id_expected": null,
+  "brain_url": "ws://192.168.88.1:18792/robot",
+  "daemon_base": "http://127.0.0.1:8000",
+  "env_file": "/venvs/apps_venv/lib/python3.12/.env",
+  "env_keys_read": 40,
+  "env_keys_used": [
+   "REACHYD_URL",
+   "REACHYD_TOKEN"
+  ],
+  "frame_source": "none",
+  "http": "0.0.0.0:8765",
+  "http_keepalive": false,
+  "previous_app": "rrrobot",
+  "status_period_s": 5.0,
+  "syslog_identifier": "hexapod-body",
+  "token_len": 43
+ },
+ "health": {
+  "app_version": "0.1.0",
+  "audio": "unknown",
+  "brain_reachable": true,
+  "camera": "unknown",
+  "motion": "unknown",
+  "reconnects": 1,
+  "uptime_s": 139.88695651499438
+ },
+ "http": {
+  "bound": true,
+  "error": null,
+  "keepalive": false,
+  "port": 8765,
+  "routes": [
+   "GET  /camera/latest.jpg",
+   "GET  /status",
+   "GET  /healthz",
+   "POST /app/restart-previous"
+  ]
+ },
+ "journal": {
+  "degraded": false,
+  "degraded_reason": null,
+  "fell_back": 0,
+  "identifier": "hexapod-body",
+  "sent": 14,
+  "socket": "/run/systemd/journal/socket"
+ },
+ "link": {
+  "attempts": 4,
+  "backoff_s": 1.0,
+  "brain_id_expected": null,
+  "brain_identity": null,
+  "brain_url": "ws://192.168.88.1:18792/robot",
+  "connected": true,
+  "connects": 2,
+  "frames_in": 6,
+  "frames_out": 27,
+  "hello_missing": 2,
+  "hello_seen": 0,
+  "identity_refusals": 0,
+  "identity_verified": false,
+  "last_close_code": 1012,
+  "last_error": "connect: ConnectionRefusedError: [Errno 111] Connection refused",
+  "may_speak": true,
+  "reconnects": 1,
+  "refusals": 0
+ },
+ "pid": 591103,
+ "status_frame": {
+  "app_version": "0.1.0",
+  "audio": "unknown",
+  "brain_reachable": true,
+  "camera": "unknown",
+  "motion": "unknown",
+  "reconnects": 1,
+  "ts": "2026-09-14T05:25:28.510Z",
+  "type": "status",
+  "uptime_s": 137.90831161900132
+ },
+ "version": "0.1.0"
+}

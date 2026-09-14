@@ -1,0 +1,17 @@
+{
+  "taken_at_utc": "2026-09-14T05:24:00.470Z",
+  "host": "pollen@10.0.0.43 (Reachy Mini CM4, 4 cores)",
+  "method": "identical to 04-old-app-cpu-proc-delta.json: /proc/<pid>/stat utime+stime delta over a real 20 s interval",
+  "app": "body 0.1.0, started 2026-09-14T05:23:10Z",
+  "interval_s": 20.001,
+  "pids": {"591103": {"cmd": "/venvs/apps_venv/bin/python -u -m body.main", "cpu_pct_of_one_core": 3.5, "rss_kb": 25516}},
+  "total_cpu_pct_of_one_core": 3.5,
+  "total_rss_kb": 25516,
+  "no_sidecar": "ps on the Pi during the window showed body.main and no coral process; the old app's sidecar is not replaced, it is simply absent",
+  "against_the_baseline": {
+    "old_app_total_cpu_pct_of_one_core": 84.65,
+    "old_app_total_rss_kb": 220892,
+    "cpu_ratio": 24.2,
+    "rss_ratio": 8.66
+  }
+}
