@@ -955,6 +955,16 @@ does have a vocabulary — `arrival:<name>` and `unknown:<pid>:dwell`, bounded
 by `NAME_RE` and `PID_RE` (`docs/results/35-arrival-floors-and-the-table.md`
 F.2). Different field, different surface, not this protocol.
 
+**And the positive form, which is what actually closes this.** It is not only
+that no route exists from the body; it is that **a route exists and it is not
+this one.** Since task 35 Part F the wake vocabulary reaches the model through
+**the brain's own ledger consumer** — perception appends a `wake` row, the mind
+loop's presence consumer reads it, and `presence.turn_for` renders it into a
+turn at priority 30 (results 35 F.2, F.3). A wake therefore never crosses this
+socket in either direction, and a v2 body that wanted to raise one would be
+asking the wrong component. The frame's absence here is not a gap waiting to be
+filled.
+
 ### 6.10 The queued-turn `run_id` is minted before any frame mentions it — **UNCHANGED, because invariant 13 already names the exception**
 
 Still true: a `run_state` with reason `queue-age-cap` can be the first and only
