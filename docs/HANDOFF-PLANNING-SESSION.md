@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 09:13Z: task 38 D.1 landed (63f1758): the motion code lifted; traps made impossible; the old app's motion suite has been red
+
+944 passed. The three traps are not documented, they are made
+impossible: create_head_pose keyword-only with no defaults (the wrong
+shape is a TypeError, not a silent 57.3x); the WAITING weight with a
+test that runs the docstring's 0.8 step-down and fails plus a
+grep-as-test on the literal; the quiet-tick check with the hoisted
+form written out as a test subclass that fails and then demonstrates
+the latch. Three of the 163 lifted tests were red against the unlifted
+source (nine always-on voices against an assertion of six; a
+phase-integrated breathing voice sampled as a pure sine; exact 0.0
+against a 3.17e-05 sway), reproduced to the digit before any change: so
+body-motion.md 18.3's "only ever run green" is the rules file's error,
+and the old app's motion suite has been red and unrun for some time;
+nothing here depends on it, that repo untouched, and no brief claims it
+covers anything. 160 of 163 passed unchanged (Part A estimated 139).
+numpy 2.5.2 and scipy 1.18.1 are in apps_venv, measured; the packaging
+rule was not widened because all twelve lifted modules came out
+stdlib-only. The motion health surface is status.motion_detail with
+four required keys (sends attempted against acknowledged is the
+diagnosis), windows closed by the watch's own thread so a dead tick
+prints 0.0 Hz, fourteen conformance tests. Config prefix BODY_MOTION_
+through pick(), never os.environ at import. D.1's results entry owed
+and gx10-1's; D.2 to D.8 not started; the robot untouched.
+
 ## 2026-09-14 08:37Z: the plumbing section (4952c0e) and C.5 (2ae82e7) landed; Part D released
 
 docs/rules/body-motion.md section 19: 53 items in five columns (what,

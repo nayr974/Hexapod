@@ -310,6 +310,36 @@ digest.
    Two honest negatives: the force bus touches no device, binding,
    socket or thread, and `wide_attention.py` is pure selection over an
    injected snapshot, liftable verbatim.
+   Landed as D.1 (63f1758, 2026-09-14 09:13Z), and the pattern replaces the wording
+   above for the rest of the lift: a trap is made impossible, not
+   named. `create_head_pose` is keyword-only with no defaults on
+   `degrees` and `mm`, so the wrong shape is a TypeError rather than a
+   silent 57.3x; the WAITING weight carries a test that runs the
+   docstring's 0.8 step-down and fails, plus a grep-as-test that the
+   literal appears nowhere near "waiting" except in the explanation of
+   why it is wrong; the quiet-tick check has the hoisted form written
+   out as a subclass in the tests, which fails and then demonstrates the
+   latch (500 ticks, nothing moves, health still ok). Three of the 163
+   lifted tests were red against the unlifted source (the always-on set
+   holds nine voices and the test asserts six; a breathing voice sampled
+   as a pure sine; an exact-zero antenna assertion against a 3e-5 sway),
+   each reproduced to the last digit before anything changed, so
+   `body-motion.md` 18.3's "only ever run green" is the rules file's
+   error, and this brief makes no claim that the old app's motion suite
+   covers anything: it has been red and unrun for some time. 160 of 163
+   passed unchanged, a measurement replacing Part A's estimate of 139.
+   numpy 2.5.2 and scipy 1.18.1 are in `apps_venv` (measured), and the
+   packaging rule was not widened because no lifted module needed them:
+   "already present in apps_venv" is never a reason to declare. The
+   motion health surface rides on `status.motion_detail`, optional,
+   absent without motion, four required keys because sends attempted
+   against sends acknowledged is the diagnosis and either alone is the
+   old app's lie, throughput windows closed by the watch's own thread so
+   a dead tick prints 0.0 Hz; schema, prose, change-log line, brain
+   parse and fourteen conformance tests in one change. The config
+   prefix is `BODY_MOTION_`, read through `pick()` and never
+   `os.environ` at import, since the robot's `.env` carries the old
+   app's unprefixed keys beside it.
 
 ## Part E: perception sends gaze and reads pose
 
