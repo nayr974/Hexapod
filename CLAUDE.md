@@ -151,7 +151,9 @@ other worker's box; a brief names the box it is for.
 - While an agent runs, the orchestrator commits nothing inside that
   agent's declared scope, and a results file is in scope whenever the
   agent is writing one. `git status --porcelain` before `git add` is
-  not enough when the path is shared: twice on the night of 2026-09-13
+  not enough when the path is shared, and neither is staging by explicit
+  path: the file is not dirty from the orchestrator's side, so nothing
+  warns. Twice on the night of 2026-09-13
   the orchestrating session staged a file a running agent held
   (`tick.py` with an uncommitted line of another part's; the results
   file while its section was being written), each time correct in
