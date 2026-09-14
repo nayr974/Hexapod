@@ -1,0 +1,12 @@
+--- the app process ---
+    PID    PPID ELAPSED   RSS    VSZ %CPU %MEM COMMAND
+   1051     925   39538 163044 2755980 40.8  4.1 /venvs/apps_venv/bin/python -u -m rrrobot.main
+--- its whole tree, rss in kB ---
+    925       1 245440 36.9 python
+   1051     925 163044 40.8 python
+ 508877     925 15432  0.0 journalctl
+--- system ---
+ 04:39:15 up 11:02,  1 user,  load average: 3.06, 3.00, 2.94
+               total        used        free      shared  buff/cache   available
+Mem:            3796         919        2237          82         790        2877
+4

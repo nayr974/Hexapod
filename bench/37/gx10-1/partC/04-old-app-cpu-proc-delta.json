@@ -1,0 +1,15 @@
+{
+  "taken_at_utc": "2026-09-14T04:42:39.271Z",
+  "host": "pollen@10.0.0.43 (Reachy Mini CM4, 4 cores)",
+  "method": "/proc/<pid>/stat utime+stime delta over a real 20 s interval (bench/37/gx10-1/partC/cpusample.py), NOT ps pcpu, which is a lifetime average",
+  "app": "rrrobot, started 2026-09-13T16:41Z (up 43309 s at sample time)",
+  "interval_s": 20.001,
+  "clk_tck": 100,
+  "pids": {
+    "1051": {"cmd": "/venvs/apps_venv/bin/python -u -m rrrobot.main", "cpu_pct_of_one_core": 39.2, "rss_kb": 162836},
+    "1097": {"cmd": "/home/pollen/coral-venv/bin/python .../rrrobot/coral/sidecar.py", "cpu_pct_of_one_core": 45.45, "rss_kb": 58056}
+  },
+  "total_cpu_pct_of_one_core": 84.65,
+  "total_cpu_pct_of_the_box": 21.16,
+  "total_rss_kb": 220892
+}

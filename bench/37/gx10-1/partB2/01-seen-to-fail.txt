@@ -1,0 +1,29 @@
+=== 0. GREEN, unmutated ===
+    88 passed in 24.57s
+=== 1. LINK: a 4401 resets the backoff ===
+    FAILED tests/body/test_shell_link.py::test_a_4401_after_a_successful_handshake_does_not_reset_the_backoff
+    FAILED tests/body/test_shell_link.py::test_hello_is_verified_and_a_wrong_brain_id_closes_without_sending
+    2 failed, 14 passed in 0.91s
+=== 2. LINK: send() no longer waits for hello ===
+    FAILED tests/body/test_shell_link.py::test_a_brain_that_sends_no_hello_is_logged_and_not_refused
+    FAILED tests/body/test_shell_link.py::test_the_body_does_not_speak_before_the_brain_has_identified_itself
+    2 failed, 14 passed in 0.91s
+=== 3. JOURNAL: the multi-line form is dropped ===
+    FAILED tests/body/test_shell_journal.py::test_a_multiline_value_uses_the_binary_form
+    FAILED tests/body/test_shell_journal.py::test_the_binary_form_is_what_is_actually_on_the_wire
+    FAILED tests/body/test_shell_journal.py::test_a_long_message_is_truncated_not_dropped
+    3 failed, 7 passed in 0.19s
+=== 4. HTTP: no frame timestamp on latest.jpg ===
+    FAILED tests/body/test_shell_http.py::test_a_frame_carries_the_timestamp_header_the_split_needs
+    1 failed, 13 passed in 7.77s
+=== 5. FRAMES: the sequence comes from the wall clock ===
+    FAILED tests/body/test_shell_clock.py::test_the_sequence_never_goes_backwards_across_a_clock_step
+    FAILED tests/body/test_shell_clock.py::test_the_etag_keeps_the_shape_perception_parses
+    2 failed, 9 passed in 0.20s
+=== 6. CLOCK: synced becomes a range check ===
+    FAILED tests/body/test_shell_clock.py::test_an_unsynced_clock_refuses_to_produce_a_wall_timestamp
+    FAILED tests/body/test_shell_clock.py::test_a_plausible_looking_wall_clock_is_still_not_evidence
+    2 failed, 9 passed in 0.19s
+=== RESTORED ===
+sha256 IDENTICAL to pre-mutation
+    88 passed in 24.97s

@@ -1,0 +1,4 @@
+window: 10 s, 4 cores
+app  1051: 45.1% of one core
+daemon 925: 40.9% of one core
+app RSS kB: 163048   daemon RSS kB: 245440

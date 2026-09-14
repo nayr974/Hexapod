@@ -1,0 +1,105 @@
+task 37 Part B.2 -- installing the shell and switching to it, and the way back
+gx10-1, 2026-09-14. Written by the session that BUILT the wheel; every step
+below is the ORCHESTRATOR's to run and to announce. Nothing here was run
+against the robot by the building session, which did not touch the Pi at all.
+
+THE ARTEFACT
+    body/env/wheels/body-0.1.0-py3-none-any.whl
+    sha256 3d98fe88e11f7d0fcfc359cb56b8f1ae7af7ca835eeab97a2849701fdf9433f3
+    49,227 bytes, 13 modules, no Requires-Dist, stdlib only
+
+BEFORE ANYTHING -- the four-part "it worked" for the app that is running now
+(B.1.7), recorded so the way back can be checked against it:
+    curl -s http://10.0.0.43:8000/api/apps/current-app-status
+    ssh pollen@10.0.0.43 'pgrep -af rrrobot.main'
+    curl -sI http://192.168.88.2:8765/camera/latest.jpg
+    ssh pollen@10.0.0.43 'journalctl -u reachy-mini-daemon -n 50 | grep camera_pipeline'
+
+ 1. Copy the wheel to the Pi (nothing is installed yet):
+        scp -i ~/.ssh/id_ed25519 body/env/wheels/body-0.1.0-py3-none-any.whl \
+            pollen@10.0.0.43:/tmp/
+        ssh pollen@10.0.0.43 'sha256sum /tmp/body-0.1.0-py3-none-any.whl'
+    -> must read 3d98fe88e11f7d0fcfc359cb56b8f1ae7af7ca835eeab97a2849701fdf9433f3
+
+ 2. Check the disk still has room (91 % full, 1.3 G free at B.1.5; the wheel
+    is 48 K and unpacks to ~130 K):
+        ssh pollen@10.0.0.43 'df -h /'
+
+ 3. Install into apps_venv, --no-deps, WITHOUT stopping the old app. The old
+    app keeps running: installing is not switching.
+        ssh pollen@10.0.0.43 "/venvs/apps_venv/bin/pip install \
+            --force-reinstall --no-deps '/tmp/body-0.1.0-py3-none-any.whl'"
+    (the same two flags and the same interpreter the deploy path uses --
+    `deploy_to_robot_mac.sh:194,198` and `body/deploy/robot_rollback.py:152`;
+    dropping --no-deps on a 91 %-full disk is how a half-installed venv
+    happens, B.1.7)
+
+ 4. Prove the daemon can see it, with the daemon's own two commands:
+        ssh pollen@10.0.0.43 "/venvs/apps_venv/bin/python -c \
+          \"from importlib.metadata import entry_points; \
+            print([e.name for e in entry_points(group='reachy_mini_apps')])\""
+        -> ['rrrobot', 'body']
+        curl -s http://10.0.0.43:8000/api/apps/list-available    # the daemon's own list
+    Still nothing has changed about what is running.
+
+ 5. THE SWITCH (announce it). The daemon runs one app at a time, so this is
+    stop, then start by name -- `restart-current-app` cannot select another
+    app and answers 400 on a fresh daemon (B.1.1):
+        curl -s -X POST http://10.0.0.43:8000/api/apps/stop-current-app
+        curl -s http://10.0.0.43:8000/api/apps/current-app-status
+        curl -s -X POST http://10.0.0.43:8000/api/apps/start-app/body
+        curl -s http://10.0.0.43:8000/api/apps/current-app-status
+    NOTE: stopping an app makes the daemon return the head to zero and enable
+    the motors (`stop_current_app`, 09-manager-restart.txt) -- the head will
+    move. That is the daemon's behaviour on every app switch, not this app's.
+
+ 6. The four-part "it worked" for the new app:
+        curl -s http://10.0.0.43:8000/api/apps/current-app-status   # running
+        ssh pollen@10.0.0.43 'pgrep -af "body.main"'
+        curl -s http://192.168.88.2:8765/healthz
+        ssh pollen@10.0.0.43 'journalctl -t hexapod-body -n 30 --no-pager'
+    The last one is the point of the slice: the app's OWN identifier and its
+    OWN pid, which no amount of stdout could give it (B.1.2).
+
+ 7. What to read while the window is open:
+        curl -s http://192.168.88.2:8765/status | python3 -m json.tool
+          link.attempts / reconnects / backoff_s   -- Part C.1's reconnect numbers
+          clock.wall_clock_synced / clock_steps    -- the +5 h 21 m step, if it happens
+          journal.degraded                         -- false, or the journal is not ours
+        curl -sI http://192.168.88.2:8765/camera/latest.jpg
+          503 with X-Frame-Seq: 0 until a frame source exists (see the caveat)
+
+    CAVEAT, and it is Part C.2's whole problem: the daemon is launched with
+    `--no-media` ("no tee/IPC, no camera grab at boot" -- its own comment),
+    and the only process that has owned the camera since is the OLD app,
+    which cannot run at the same time as this one. So with the shell as the
+    current app there are no frames to serve and `latest.jpg` answers 503,
+    which perception reads as DARK. Point `BODY_FRAME_SOURCE` at a directory
+    or file if anything is made to produce frames; otherwise C.2 waits for
+    slice 4 or for a (sudo, Ryan's) revert of `--no-media`.
+
+ 8. THE WAY BACK (also announce it). Two calls, in this order:
+        curl -s -X POST http://10.0.0.43:8000/api/apps/stop-current-app
+        curl -s -X POST http://10.0.0.43:8000/api/apps/start-app/rrrobot
+        curl -s http://10.0.0.43:8000/api/apps/current-app-status
+    or, from the robot itself, the route the shell exposes for exactly this:
+        curl -s -X POST http://192.168.88.2:8765/app/restart-previous
+    (POST only, deliberately: nothing that merely reads this server can stop
+    the app.) Then repeat the four-part check from the top of this file.
+
+    TRAP (B.1.7): an app that exits CLEANLY is DONE, and a DONE app makes
+    `restart-current-app` answer 400 for ever. Only `start-app/<name>`
+    recovers. This shell exits 0 on SIGINT, so it will be DONE, on purpose.
+
+ 9. To remove it entirely afterwards (optional; leaving it installed is
+    harmless -- installed is not running):
+        ssh pollen@10.0.0.43 '/venvs/apps_venv/bin/pip uninstall -y body'
+
+WHAT IS DELIBERATELY NOT DONE
+    `startup_app` stays null (B.1.6): setting it would make a reboot during
+    the window come back on the NEW app. Left null, a power cut fails safe to
+    no app at all.
+    No `.env` on the Pi is edited. The shell reads REACHYD_URL and
+    REACHYD_TOKEN from the file that is already there. REACHYD_BRAIN_ID is
+    not set, so the identity offered by a v2 brain is logged and reported but
+    not enforced; setting it is a one-key edit with its own way back.

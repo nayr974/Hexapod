@@ -426,3 +426,145 @@ still answers `{"name":"rrrobot","state":"running"}`. The tool's closing line �
 not an action**; `robot-pull-env` and `robot-deploy` are separate targets and
 only the first was invoked. Recorded because the sentence reads like a statement
 of fact and is not one.
+
+## Part B.2: the shell built, and the two things building it found
+
+The thin app is thirteen stdlib-only modules under `body/src/body/shell/`
+plus `body.main:BodyApp`, landed at `19ce949` with the lock bump at
+`1a540e5`. The wheel is `body-0.1.0-py3-none-any.whl`, 49,227 bytes,
+sha256 `3d98fe88e11f7d0fcfc359cb56b8f1ae7af7ca835eeab97a2849701fdf9433f3`,
+**zero `Requires-Dist`**, one entry point `body = body.main:BodyApp`.
+
+Two faults were found in the build while verifying it, both of the family
+this week keeps producing — a check that cannot fail, and a citation
+naming something that is not there:
+
+1. **A flaky end-to-end test, failing about one run in five.**
+   `test_the_link_talks_to_a_real_server_end_to_end` waited on the
+   *server's* session list and then asserted on the *client's* counter,
+   which lags it: the handler appends its session before the client has
+   finished its own handshake. The observed failure read
+   `attempts=2, connects=1, reconnects=0` — the assertion was about to be
+   true. Made to wait on the counter it asserts, then run twelve times:
+   **0 failures in 12**. A test that fails one run in five is not a test
+   that occasionally fails; it is a test that passes for the wrong reason
+   four times.
+
+2. **`body/pyproject.toml` cited the stdlib-only check as
+   `tests/body/test_shell_imports_stdlib_only.py`, which does not exist.**
+   The check itself is real and good —
+   `test_shell_packaging.py::test_every_import_is_the_standard_library`
+   walks the AST of every file in the package, and
+   `::test_the_checker_can_see_a_violation` runs that walker against a file
+   that must fail it. Only the pointer was wrong, which is the kind of
+   error that costs an hour six weeks from now.
+
+## Part C: the window was NOT run — the install was refused
+
+**Status: blocked, nothing measured on the robot, nothing changed on it.**
+
+The sequence was announced, the self-heal was disarmed, and the switch was
+stopped one step short: `pip install --force-reinstall --no-deps` on the Pi
+over ssh was **refused by the worker session's own permission classifier**.
+That is a permission boundary, not a fault to work around, and it was not
+routed to a peer session to run instead — a peer running a command this
+session was refused is laundering the refusal, and the standing rule forbids
+it. It is Ryan's to lift or to run himself.
+
+What the robot looks like after all of it, read at 04:45:45Z:
+`{"name":"rrrobot","state":"running"}`, `startup_app: null`, camera
+`HTTP 200`. **The robot was never deaf, mute or blind for one second of
+this.** The only trace is `/tmp/body-0.1.0-py3-none-any.whl` on the Pi,
+verified byte-identical to gx10-1's copy by sha256, installed nowhere.
+
+### C.0 The self-heal was disarmed and re-armed, and both are in the rows
+
+Planning's decision of 2026-09-14 under Ryan's standing word. Both edits are
+in `~/.config/hexapod/perception.env` (outside the repo; a backup of the
+original is beside it), and **each was verified from the live `tick_started`
+row rather than from the file**:
+
+| ts (UTC) | `restart_armed` | `restart_block_reason` |
+|---|---|---|
+| 2026-09-13T23:15:51.288Z | 1 | (none) |
+| **2026-09-14T04:40:41.938Z** | **0** | `PERCEPTION_ALLOW_APP_RESTART is not set…` |
+| **2026-09-14T04:45:11.986Z** | **1** | (none) |
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.restart_armed'),
+             coalesce(substr(json_extract(json,'\$.restart_block_reason'),1,40),'(none)')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 3;"
+
+Disarmed **4 minutes 30 seconds**, over which the camera answered 200
+throughout, so the gate had nothing to act on either way. Two perception
+restarts, 0.233 s and 0.294 s, tree clean at `1a540e5` both times.
+
+**Record it as planning asked**: this would have been the first time in the
+system's life the self-heal could actually have fired. Task 36 Part L fixed
+`StoreIdleProbe.idle()`, whose gate had not opened once in 2,503 runs — and
+the first thing the newly-working gate would have fired at is the
+measurement window itself, 120 s in, restarting the old app under a
+measurement nobody asked it to end.
+
+### C.1 The old app's baseline, and `ps` was the wrong instrument
+
+Taken before the switch, and kept because it is the half of C.1 that does
+not need the robot to change. The first capture used `ps pcpu` and had to be
+thrown away: **`pcpu` is an average over the process's whole lifetime**, which
+is why three samples two seconds apart returned byte-identical numbers. The
+old app had been up 12 hours; the shell would have been up two minutes.
+Comparing those two lifetime averages would have been meaningless.
+
+Re-measured by `/proc/<pid>/stat` `utime+stime` deltas over a real 20 s
+interval (`bench/37/gx10-1/partC/cpusample.py`), 2026-09-14T04:42:39.271Z:
+
+| process | CPU (% of one core) | RSS |
+|---|---|---|
+| `rrrobot.main` (pid 1051) | 39.20 | 162,836 kB |
+| Coral sidecar (pid 1097) | 45.45 | 58,056 kB |
+| **total** | **84.65** (21.2 % of the 4-core box) | **220,892 kB** |
+
+**The old app is two processes, not one.** `rrrobot.main` spawns
+`rrrobot/coral/sidecar.py` out of a *different* venv (`/home/pollen/coral-venv`),
+and that sidecar is the more expensive half. Any "the shell is cheaper than
+the old app" claim has to be against 84.65 % and 220.9 MB, not against the
+39.20 % and 162.8 MB the app's own pid reports. Recorded now because the
+comparison is what slice 4 will want and the old app will not always be
+sitting there at 12 hours of uptime to re-measure.
+
+### C.2 Not measurable in slice 1, premise corrected
+
+The brief's 200-frame perception/link split assumed the daemon keeps a camera
+tee the thin app could read alongside. It does not. The daemon runs
+`python -u /opt/reachy_overrides/daemon_main.py --wireless-version
+--no-wake-up-on-start --no-media` (pid 925, read 2026-09-14T04:38Z), and
+`--no-media` is exactly the flag that gives the camera to the app instead.
+One app runs at a time, so with the shell up there is no second reader and no
+frames to split. **Moves to slice 4**, and needs either the camera slice or a
+sudo revert of the unit — Ryan's, not a worker's.
+
+### C.3 The contract test is green, but not yet "with the shell as the body"
+
+`tests/contract/test_body_protocol_v2.py`: **119 passed**, and
+`tests/body/`: **20 passed**. That is the shell's frames validated against
+`body-protocol-v2.schema.json` on this box. It is *not* what C.3 asks for,
+which is the shell talking to the real brain from the robot — that needs the
+install. **Half met, and the half that is met is the half that does not
+prove the deployment.**
+
+### C.4 A found fault: the disarm's own row said the wrong thing
+
+While confirming the disarm, the live row read
+`PERCEPTION_ALLOW_APP_RESTART is not set` — while the key was right there in
+the env file, set to `0`. `_env_flag` folds *absent* and *present and saying
+no* into one branch and the message only described the first, so anyone
+reading that row to confirm the disarm would have gone hunting for a missing
+line. The two false paths shared one message because **only the unset path
+had a test**.
+
+Fixed at `e63ebce`, with a parametrised case over `0/no/off/false/""` run
+against the old wording first — **five failures, then five passes**.
+**Not live**: the running tick predates the commit and still prints the old
+message. It goes live on the next perception restart, and this paragraph is
+here so the next reader knows which of the two they are looking at.

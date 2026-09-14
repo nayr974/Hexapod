@@ -1,0 +1,29 @@
+=== the JPEG route as it is TODAY, before the shell: headers and latency ===
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 14 Sep 2026 03:39:52 GMT
+Content-Type: image/jpeg
+Content-Length: 248377
+Cache-Control: no-cache
+ETag: "6aa6d20f-j316380"
+   total 0.052887s  size 248377
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 14 Sep 2026 03:39:53 GMT
+Content-Type: image/jpeg
+Content-Length: 247335
+Cache-Control: no-cache
+ETag: "6aa6d20f-j316381"
+   total 0.050974s  size 247335
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 14 Sep 2026 03:39:53 GMT
+Content-Type: image/jpeg
+Content-Length: 243830
+Cache-Control: no-cache
+ETag: "6aa6d20f-j316382"
+   total 0.050074s  size 243830
+=== and what perception is getting from it right now ===
+   in_hz 7.999 fresh_hz 5.116 camera ok
+   fetch p50 17.961 ms   decode p50 4.103 ms
+   last_etag "6aa6d20f-j316042" last_seq 316042

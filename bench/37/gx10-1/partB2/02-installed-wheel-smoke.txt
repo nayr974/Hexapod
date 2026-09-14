@@ -1,0 +1,86 @@
+=== task 37 B.2: the wheel, installed --no-deps into an EMPTY venv, run as the daemon runs it
+=== gx10-1, 2026-09-14T04:19:49Z. The robot was NOT touched: this is a simulated apps_venv.
+
+--- 0. the wheel ---
+3d98fe88e11f7d0fcfc359cb56b8f1ae7af7ca835eeab97a2849701fdf9433f3  body/env/wheels/body-0.1.0-py3-none-any.whl
+-rw-r--r-- 1 ryan ryan 49227 Sep 14 04:19 body/env/wheels/body-0.1.0-py3-none-any.whl
+
+--- 1. install into a venv holding nothing but pip ---
+[notice] A new release of pip is available: 25.0.1 -> 26.2.1
+[notice] To update, run: /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/apps_venv_sim/bin/python -m pip install --upgrade pip
+Package Version
+------- -------
+body    0.1.0
+pip     25.0.1
+
+--- 2. the daemon's own discovery commands (local_common_venv.py) ---
+entry_points(group='reachy_mini_apps') -> body
+get_app_module('body') -> body.main
+_find_app_main_file fast path -> /tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/apps_venv_sim/lib/python3.12/site-packages/body/main.py
+
+--- 3. run it the way manager.py start_app does: python -u -m body.main ---
+pid=423639
+/healthz 200 {"Server": "hexapod-body/0.1.0 Python/3.12.14", "Date": "Mon, 14 Sep 2026 04:19:52 GMT", "Content-Type": "application/json", "Content-Length": "52"}
+/status 200 {"Server": "hexapod-body/0.1.0 Python/3.12.14", "Date": "Mon, 14 Sep 2026 04:19:52 GMT", "Content-Type": "application/json", "Content-Length": "2086"}
+   link: {"attempts": 4, "backoff_s": 2.0, "brain_id_expected": null, "brain_identity": null, "brain_url": "ws://127.0.0.1:65530/robot", "connected": false, "connects": 0, "frames_in": 0, "frames_out": 0, "hello_missing": 0, "hello_seen": 0, "identity_refusals": 0, "identity_verified": false, "last_close_code": null, "last_error": "connect: ConnectionRefusedError: [Errno 111] Connection refused", "may_speak": false, "reconnects": 0, "refusals": 0}
+   clock: {"clock_steps": 0, "last_step_s": null, "mono_s": 348457.145897, "uptime_s": 2.027, "wall_clock_synced": true, "wall_s": 1789359592.305}
+   journal: {"degraded": false, "degraded_reason": null, "fell_back": 0, "identifier": "hexapod-body", "sent": 10, "socket": "/run/systemd/journal/socket"}
+   status_frame: {"app_version": "0.1.0", "audio": "unknown", "brain_reachable": false, "camera": "unknown", "motion": "unknown", "reconnects": 0, "ts": "2026-09-14T04:19:52.290Z", "type": "status", "uptime_s": 2.0116337289800867}
+/camera/latest.jpg 503 {"Server": "hexapod-body/0.1.0 Python/3.12.14", "Date": "Mon, 14 Sep 2026 04:19:52 GMT", "Cache-Control": "no-cache", "ETag": "\"d477ff8a-j0\"", "X-Frame-Seq": "0", "X-Clock-Synced": "1", "X-Body-Uptime-S": "2.027", "Content-Type": "application/json", "Content-Length": "165"}
+   body: {  "error": "no frame",  "camera": "unknown",  "source": "none",  "why": "the daemon runs --no-media and owns no camera tee; set BODY_FRAME_SOURCE to point at one" }
+[1]+  Done                    BODY_ENV_FILE=/nonexistent BODY_BRAIN_URL=ws://127.0.0.1:65530/robot BODY_BRAIN_TOKEN=a-fake-token-not-the-robots BODY_HTTP_PORT=18765 BODY_HTTP_HOST=127.0.0.1 BODY_STATUS_PERIOD_S=1 $P -u -m body.main > $SP/smoke.out 2>&1
+exit code=0
+
+--- 4. the app's stdout (EMPTY means journald took every line) ---
+[end of stdout]
+
+--- 5. journalctl -t hexapod-body: its OWN identifier and its OWN pid ---
+Sep 14 04:18:38 gx10-1 hexapod-body[423184]: body.main: signal SIGINT received; stopping
+Sep 14 04:18:38 gx10-1 hexapod-body[423184]: body.app: body stopping (uptime 2.5s)
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.app: body 0.1.0 starting: pid=423639 python=3.12.14
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.app: config: {'brain_url': 'ws://127.0.0.1:65530/robot', 'token_len': 27, 'brain_id_expected': None, 'http': '127.0.0.1:18765', 'http_keepalive': False, 'frame_source': 'none', 'status_period_s': 1.0, 'daemon_base': 'http://127.0.0.1:8000', 'previous_app': 'rrrobot', 'syslog_identifier': 'hexapod-body', 'env_file': None, 'env_keys_read': 0, 'env_keys_used': []}
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.app: local surface on 127.0.0.1:18765 (GET  /camera/latest.jpg, GET  /status, GET  /healthz, POST /app/restart-previous)
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=0.0s
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.link: brain unreachable (ws://127.0.0.1:65530/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+Sep 14 04:19:50 gx10-1 hexapod-body[423639]: body.link: brain unreachable (ws://127.0.0.1:65530/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+Sep 14 04:19:51 gx10-1 hexapod-body[423639]: body.link: brain unreachable (ws://127.0.0.1:65530/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+Sep 14 04:19:51 gx10-1 hexapod-body[423639]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=1.0s
+Sep 14 04:19:52 gx10-1 hexapod-body[423639]: body.link: brain unreachable (ws://127.0.0.1:65530/robot): connect: ConnectionRefusedError: [Errno 111] Connection refused; retrying
+Sep 14 04:19:52 gx10-1 hexapod-body[423639]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=2.0s
+Sep 14 04:19:52 gx10-1 hexapod-body[423639]: body.main: signal SIGINT received; stopping
+Sep 14 04:19:52 gx10-1 hexapod-body[423639]: body.app: body stopping (uptime 2.5s)
+
+--- 6. one entry in full: the fields journald attached from the socket credentials ---
+Mon 2026-09-14 04:18:35.583792 UTC [s=3db33b9344e34a76bc1d0daf7aa1382f;i=3faee;b=d52f47c0b72f4c84a47ce2808691f0c7;m=511d1768a6;t=65b69ba4d45a2;x=6dd1d01d179f986e]
+    PRIORITY=6
+    _TRANSPORT=journal
+    _UID=1000
+    _GID=1000
+    _SELINUX_CONTEXT=unconfined
+    _AUDIT_SESSION=1
+    _AUDIT_LOGINUID=1000
+    _SYSTEMD_OWNER_UID=1000
+    _SYSTEMD_UNIT=user@1000.service
+    _SYSTEMD_SLICE=user-1000.slice
+    _BOOT_ID=d52f47c0b72f4c84a47ce2808691f0c7
+    _MACHINE_ID=d103edc98a4b40419003c632707f59b6
+    _HOSTNAME=gx10-1
+    _RUNTIME_SCOPE=system
+    _CAP_EFFECTIVE=0
+    _SYSTEMD_CGROUP=/user.slice/user-1000.slice/user@1000.service/app.slice/app-org.gnome.Terminal.slice/vte-spawn-019f71b6-3acb-433f-b89b-0fa17094855b.scope
+    _SYSTEMD_USER_UNIT=vte-spawn-019f71b6-3acb-433f-b89b-0fa17094855b.scope
+    _SYSTEMD_USER_SLICE=app-org.gnome.Terminal.slice
+    _SYSTEMD_INVOCATION_ID=9baf58061fb14ec38d97a087ee3c54bf
+    MESSAGE=body.app: body 0.1.0 starting: pid=423184 python=3.12.14
+    SYSLOG_IDENTIFIER=hexapod-body
+    CODE_FILE=/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/apps_venv_sim/lib/python3.12/site-packages/body/shell/app.py
+    CODE_LINE=166
+    CODE_FUNC=start
+    LOGGER=body.app
+
+--- 7. the trusted fields journald took from the socket peer (the APP's, not the daemon's) ---
+    SYSLOG_IDENTIFIER=hexapod-body
+    _PID=423184
+    _COMM=python
+    _EXE=/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/bin/python3.12
+    _CMDLINE=/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/apps_venv_sim/bin/python -u -m body.main

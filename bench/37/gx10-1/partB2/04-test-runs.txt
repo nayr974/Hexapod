@@ -1,0 +1,37 @@
+=== gate ===
+$ pgrep -a pytest
+(empty: rc=1)
+
+$ .venv/bin/python -m pytest tests/body
+........................................................................ [ 81%]
+................                                                         [100%]
+88 passed in 25.09s
+$ pytest tests/body/test_shell_packaging.py
+19 passed in 0.18s
+$ pytest tests/body/test_shell_journal.py
+10 passed in 0.17s
+$ pytest tests/body/test_shell_clock.py
+11 passed in 0.18s
+$ pytest tests/body/test_shell_http.py
+14 passed in 7.23s
+$ pytest tests/body/test_shell_link.py
+16 passed in 0.89s
+$ pytest tests/body/test_shell_wsclient.py
+6 passed in 10.94s
+$ pytest tests/body/test_shell_no_exit.py
+2 passed in 4.84s
+$ pytest tests/body/test_shell_wayback_and_config.py
+10 passed in 1.19s
+
+=== neighbours: the v2 contract test and everything that reads the same code ===
+$ pytest tests/contract/test_body_protocol_v2.py tests/contract/test_body_protocol_v1.py tests/golden/test_body_frames.py tests/rules/test_row_keys.py tests/test_import_smoke.py
+302 passed, 2 warnings in 1.08s
+
+=== the row-keys lint (run with the workspace interpreter, NOT `uv run`: see the report) ===
+$ .venv/bin/python tools/row_keys_lint.py
+row-keys-lint: 14 registered files clean; 2 line(s) carry `# row-keys-lint: ignore`
+rc=0
+
+=== ruff ===
+$ .venv/bin/python -m ruff check body/src/body tests/body
+All checks passed!
