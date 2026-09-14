@@ -1456,3 +1456,79 @@ And one more that is not an error but belongs beside them: **Part I was blind to
 the stage that mattered** — bound methods have no `describe` — which is the fault
 Part I exists to close, committed inside the fix for it, and found by another
 agent rather than by me.
+
+---
+
+## The standing read, met: Part G.2's gate withheld a wake for a named man
+
+Read at **2026-09-14T02:53:36Z**, from the rows, with the window each number
+covers stated — the counters are cumulative from the process start at
+23:15:51.288Z.
+
+He returned at **02:19:13.582Z** and left at **02:51:22.955Z**
+(`present_s` 1930.38). Across that visit:
+
+    tick_summary 02:18:06.573Z   wakes_withheld_labelled 0
+    tick_summary 02:19:06.694Z   wakes_withheld_labelled 0
+    tick_summary 02:20:06.818Z   wakes_withheld_labelled 195   <- first non-zero
+    tick_summary 02:53:09.553Z   wakes_withheld_labelled 10320
+
+and
+
+    SELECT COUNT(*) FROM ledger WHERE source='perception'
+      AND json_extract(json,'$.event')='wake'
+      AND json_extract(json,'$.kind') LIKE 'unknown:%'
+      AND ts >= '2026-09-13T23:15:51Z'
+    -> 0
+
+**Task 35 Part G.2's live seen-to-work.** His pid passed twenty seconds of
+dwell, the unknown-dwell wake came due, and the gate **withheld it on every tick
+it was due** — the counter ticks per tick, so 10,320 is about twenty-one minutes
+of a wake that would otherwise have fired — and **not one
+`unknown:<pid>:dwell` row was written.** On last night's code that was a wake for
+a labelled person; with the transport live since 21:35Z it would have been the
+robot greeting him and then asking him who he is.
+
+**Task 36 Part H.3 is still owed**: `wakes_withheld_lingering` and
+`identity_lingering_live` both **0** across the same window. His occlusions stay
+inside rules 2's ten-second hysteresis, so the track never leaves `known` and the
+linger is never entered — which is why **H.2's widening beyond the brief is doing
+all of this part's work**: `identity_pid_kept` **95** at 02:53:09.553Z, ninety-five
+embedded observations where the face matched nothing and the track's carried
+identity supplied the pid instead of minting.
+
+*(The 46 I first reported was read at 00:22:57 and quoted later as though it were
+current — see the error list below. 95 is the reading at 02:53:09.553Z, and the
+window is the process's life.)*
+
+### And Part I's own keys are unreachable by the obvious query
+
+`stage_counters` is keyed by **path**, so the keys contain dots:
+`persons.ledger`, `persons.tracker`. SQLite's `json_extract` reads a dot as a
+**path separator**, so the natural query returns **NULL, silently**:
+
+    json_extract(json,'$.stage_counters.persons.ledger.identity_pid_kept')   -> NULL
+    json_extract(json,'$.stage_counters."persons.ledger".identity_pid_kept') -> 95
+
+I hit this myself an hour after landing Part I and nearly reported the counters
+missing. **It is this week's family, introduced tonight, inside the part built to
+end it** — a reader asking the obvious way gets nothing, and gets *nothing*
+rather than an error. The value is published and correct; only the path is a
+trap. Recorded rather than fixed in the same breath: the fix is either a
+separator that is not a dot or a documented quoting rule, and it is a row-shape
+change that belongs in a brief. **Every query in this results file that reads
+`stage_counters` uses the quoted form.**
+
+### One more thing the rows show, for the next slice
+
+    SELECT event, COUNT(*) FROM ledger WHERE key='id:Ryan'
+      AND ts >= '2026-09-13T23:15:51Z'
+    -> person.enter 62, person.leave 3, person.identity_resolved 2,
+       person.reappear 1, wake 2
+
+**Sixty-two `person.enter` rows against three `person.leave`** for one continuous
+presence. Harmless for speech — the consumer refused all 63 by name, and
+`scene.lighting_change` another 84 — but it is a row written sixty-two times for
+one arrival, and "the enter pass does not re-emit" is what task 35 Part C.2
+believed it had established. Not this slice's; it is on the next list beside the
+object duplicates.
