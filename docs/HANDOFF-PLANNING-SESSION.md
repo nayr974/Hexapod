@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 04:50Z: the Pi install refused by gx10-1's classifier; the window folds into slice 2; slice 1 closes on results 37
+
+Disarm done and verified from the live tick_started row (restart_armed
+0 at 04:40:41.938Z, 1 again at 04:45:11.986Z, camera 200 throughout);
+the wheel scp'd and byte-identical on the Pi by sha256; then the pip
+install over ssh came back "Blocked by classifier", twice (compound,
+then plain). gx10-1 stopped there and routed it nowhere: a peer running
+what a session was refused is laundering, and the rule holds. The
+robot never changed state; the fifteen-minute bound was never spent;
+the only trace is the wheel in /tmp. Decision: the on-robot window
+folds into slice 2 beside the brain's v2 hello (the shell's first run
+on the robot then meets a brain that identifies itself, and the
+reconnect-through-a-restart measurement means something); Ryan is not
+asked to lift the permission tonight, and is told the one line he can
+run himself if he wants the window now. Slice 1 closes with results 37
+as it stands (38bebfd and its successors): the contract frozen, the
+shell built and proven off the robot, the Pi read, the corrected
+baselines, the disarm and re-arm from the rows, the refusal recorded,
+C.3 half met (the schema half). Three findings in gx10-1's own work
+recorded there: a flaky end-to-end test waiting on the server's list
+and asserting on the client's counter (fixed to wait on what it
+asserts, 0 failures in 12 runs); pyproject citing a stdlib-only test
+file that does not exist (the check is real, the pointer wrong); the
+disarm's own row saying "not set" while the key was set to 0 (_env_flag
+folded absent and present-saying-no into one message; fixed at dffd94b
+with a parametrised case, live on the next perception restart). And a
+slip: a bare cat of perception.env put the live Tier B key into
+session output; nothing staged or committed; filtered greps from here.
+Slice 2's brief follows from results 37 and opens with the row-keys
+rule for anything perception derives from pose or frame_ts, the brain's
+v2 hello, and the on-robot window.
+
 ## 2026-09-14 04:28Z: task 37 B.2 held then released: the self-heal disarmed for the window; no daemon tee; C.2 to slice 4
 
 Before the switch gx10-1 found that with the shell as the current app
@@ -32,10 +64,13 @@ PID (item 8 closed and demonstrated); it carries on unverified when
 the brain sends no hello, since v2 is not wired into the deployed
 brain, and a shell that insisted would have stranded the robot against
 a working brain; the brain's v2 hello is slice 2's first brain-side
-item. Baselines taken before the switch at 03:39Z: the old app 45.1
-percent of one core and 163 MB RSS over a 10 s window from /proc (the
-ps lifetime average named as unusable), the daemon 40.9 percent and
-245 MB; the JPEG route 50 to 53 ms per pull with no timestamp in the
+item. Baselines taken before the switch at 03:39Z, the first figure later
+withdrawn (ps pcpu is a lifetime average; three samples came back
+byte-identical); by /proc deltas over a real 20 s interval the old app
+is two processes, 84.65 percent of one core and 220.9 MB in total
+(rrrobot.main 39.20 percent and 162.8 MB, the coral sidecar out of its
+own venv 45.45 percent and 58.1 MB, the dearer half), the daemon 40.9
+percent and 245 MB; the JPEG route 50 to 53 ms per pull with no timestamp in the
 response, perception fetch p50 17.961 ms. Corrections to B.1: rrrobot
 declares thirteen dependencies, the conditional GET is a behaviour the
 shell had to preserve.

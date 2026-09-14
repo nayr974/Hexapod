@@ -162,6 +162,30 @@ bytes, zero `Requires-Dist`, thirteen modules importing stdlib only
 real journald with its own identifier and PID; rrrobot declares
 thirteen dependencies, not the one B.1's truncated grep showed.
 
+Outcome (2026-09-14 04:50Z): the pip install on the Pi was refused by gx10-1's own
+permission classifier one step short of the switch, twice (compound
+and plain); gx10-1 routed it nowhere, which is the rule. The robot
+never changed state (rrrobot running, startup_app null, camera 200,
+the self-heal disarmed 04:40:41Z and re-armed 04:45:11Z from the rows,
+the fifteen-minute bound never spent; the wheel sits in /tmp on the Pi,
+installed nowhere). Decision: the on-robot window folds into slice 2
+beside the brain's v2 hello, so the shell's first run on the robot
+meets a brain that identifies itself and the reconnect-through-a-
+restart measurement means something; C.1's shell-side half and C.3's
+on-robot half are carried in those words. Slice 1 closes with results
+37 as it stands. The baseline in C.1 is corrected: `ps pcpu` is a
+lifetime average and three samples came back byte-identical, so the
+first figure is withdrawn; by /proc utime+stime deltas over a real 20
+s interval the old app is two processes, 84.65 percent of one core and
+220.9 MB in total (rrrobot.main 39.20 percent, 162.8 MB; the coral
+sidecar out of /home/pollen/coral-venv 45.45 percent, 58.1 MB, the
+dearer half), and any "the shell is cheaper" claim in slice 4 is
+against those totals. The daemon's cmdline confirms the premise
+correction (`--wireless-version --no-wake-up-on-start --no-media`,
+from /opt/reachy_overrides, which the sudo revert must know). C.3 is
+half met: the schema half, not the shell talking to the real brain
+from the robot.
+
 ## Part C: measured
 
 1. The shell's boot time, memory and CPU on the CM4, measured in its
