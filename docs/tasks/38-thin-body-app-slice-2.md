@@ -55,6 +55,21 @@ the codec, the JPEG route's rate, `RRROBOT_OWN_CAMERA`). Also
 alone. The 2,400 lines of motion tests: where they are, what they
 assert, and what it takes to run them in the body package.
 
+Added 2026-09-14 08:11Z from window 1 (results 38 C.3): the rules format answers
+"what does this code decide, and why", and Part A's camera half
+extracted 94 rules without the four characters that mattered: the old
+app retrieves a frame with `appsink.emit("pull-sample")`
+(`camera_pipeline.py:212`), because this Pi's introspection exposes no
+pull method on the appsink at all, and the shell's first window pulled
+no frame (130 faults in 62 s, both branches, `'GstAppSink' object has
+no attribute 'try_pull_sample'`). So the rules format gains a plumbing
+section beside the rules: "what this code does that a reimplementation
+must copy", one line per call that touches a device, a binding or the
+SDK, with the line cited. Part D lifts far more code than Part C did
+and does not start until `body-motion.md` has that section for the
+motion integrator, the force bus, the voices' timing loop, the head
+command path and the sidecar interface.
+
 ## Part B: the brain's side of v2
 
 1. `hello` on the converge push (contract 2.0): `brain_id` that is not a
@@ -109,6 +124,18 @@ assert, and what it takes to run them in the body package.
    / 28.0 / 43.3 ms link, 31.3 ms p50 together); the self-heal disarmed
    around the switch and re-armed after, from the rows; the old app
    restored; a person seen again as the proof (results 37 C.9).
+   Window 1 ran 2026-09-14 08:11Z for 1 min 57 s: the pipeline reached PLAYING with
+   every hardware line executing for the first time (parse_launch, caps,
+   the device, the two-branch tee, dmabuf import, the encoder at q65,
+   boot to healthz 0.609 s with the camera attached) and no frame came
+   out, for the reason in Part A's addendum; fixed by the old app's own
+   mechanism (`emit("try-pull-sample", timeout)`, keeping the timeout so
+   0.0 Hz can print) with the tests' fake appsink reshaped to the
+   robot's shape (action signals, no pull methods); found before the
+   window and fixed: `BODY_CAMERA` read from the process environment
+   only, which the daemon does not pass, now read through `pick()`; the
+   robot's `.env` restored byte for byte. A second window with "a frame
+   is pulled at all" as its first check, then everything C.3 was for.
 4. The camera health surface (added 2026-09-14 05:51Z; Pi-side item 11): the Pi has
    none today, no bus watch, no fault counter, no health flag, no
    watchdog, and the app's 10 s throughput counter sits after the
@@ -117,8 +144,14 @@ assert, and what it takes to run them in the body package.
    shell has a bus watch, a fault counter and a health flag on the
    `status` frame, the throughput counter before the blocking pull, and
    a dead pipeline reported as a fault the daemon and the console can
-   see; test: a stalled appsink is reported within ten seconds. The
-   absence of any frame timestamp on the Pi's camera path is confirmed
+   see; test: a stalled appsink is reported within ten seconds. Its
+   justification, from window 1 (2026-09-14 08:11Z): the health surface named the
+   sink, the exception, the call and the count, marked both branches
+   stalled and put the last fault's words on `/status`, so a pipeline
+   that played and served nothing was diagnosed in two minutes from
+   gx10-1 without ssh; on the old app the same failure has no surface
+   and presents as a dark camera, which is the condition the self-heal
+   restarts apps for. The absence of any frame timestamp on the Pi's camera path is confirmed
    by absence (the only frame identity is an integer counter), which is
    why task 37 C.2 was never measurable. Decided 2026-09-14 06:46Z: the status frame
    is governed by the frozen v2 schema, and if it has no field that

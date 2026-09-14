@@ -6,6 +6,44 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 08:11Z: window 1 ran (1 min 57 s): the pipeline played and no frame came out; cause measured on the Pi; a second window
+
+What worked: every hardware line C.6 listed as untested executed and
+passed (parse_launch, caps, libcamerasrc finding the device, the
+two-branch tee, dmabuf import, the JPEG encoder at q65, PLAYING; 2304x
+1296 at 30 to a 320x180 lores at 15 and 1920x1080 JPEG at 8), boot to
+healthz 200 in 0.609 s with the camera attached. What failed, from the
+first second on both branches: 'GstAppSink' object has no attribute
+'try_pull_sample', 130 faults in 62 s. The health surface (C.4) named
+the sink, the call and the count and put the last fault's words on
+/status, so the diagnosis took two minutes from gx10-1 without ssh
+where the old app would have shown a dark camera and no surface; that
+is C.4's justification from now. The cause measured on the Pi rather
+than guessed: dir(appsink) has nothing matching pull, GstApp.AppSink
+has no pull methods, the typelib is present; the first hypothesis (the
+PyGObject trap, import GstApp) tested on the Pi before changing
+anything and found wrong; the action signals are registered, so
+emit("try-pull-sample", timeout) reaches the same C entry point, which
+is the old app's own line (camera_pipeline.py:212, with pull-sample);
+the timeout kept so 0.0 Hz can print. Tests reshaped to the robot's
+appsink (action signals, no pull methods, getattr raising); a fake
+offering try_pull_sample had passed while the robot failed. The lesson,
+now in the rules format for Part D: Part A extracted 94 camera rules
+without the four characters that mattered, because "what does this
+code decide, and why" is not "what does this code do that a
+reimplementation must copy"; a plumbing section per call that touches
+a device, binding or SDK. Also found before the window: BODY_CAMERA was
+read from the process environment only, which the daemon does not
+pass, so the camera could not have been switched on; read through
+pick() now; the robot's .env restored byte for byte (12,934 bytes,
+sha256 63cd6722). Self-heal disarmed 07:58:54Z and re-armed
+08:01:25Z; it earned itself again, since latest.jpg answered 503
+throughout and an armed tick would have restarted the app under the
+diagnosis. Robot restored and seeing a person at 08:01:26.730Z. body
+0.2.1 built and pushed (sha256 6468aa43), not installed; window 2
+released at 2026-09-14 08:11Z with "a frame is pulled at all" first; if the
+classifier refuses the install, Ryan runs the line.
+
 ## 2026-09-14 07:55Z: task 38 Part C built (4b0bc1b); the split measured in durations, not instants; window 1 released
 
 Items 1, 2 and 4 done, 890 tests, tree clean; nothing on the robot yet.
