@@ -103,11 +103,44 @@ back from every slice.
    app is a measurement window, not a switch. The slice ends with the
    old app running again unless Ryan says otherwise.
 
+Corrections from Part B.1's read (results 37, a7250b0), 2026-09-14 03:05Z:
+"current app" lives in the daemon's memory and nowhere else;
+`restart-current-app` restarts the running name and answers 400 on a
+fresh daemon; selection is `POST /api/apps/start-app/{name}` on an
+unauthenticated API reachable from gx10-1 on both addresses, so there
+is no console click and no Ryan step for selection. The daemon runs one
+app at a time, so "installed beside the old app" is true for
+installation and false for running. The unit runs
+`--no-wake-up-on-start`, so a startup app fires only from the wake-up
+hook or the antenna-touch watcher, both physical; B.2 leaves
+`startup_app` null deliberately (a power cut fails safe to no app
+rather than to the wrong one) and Pi-side item 12 is Ryan's hand on an
+antenna after a boot or a sudo unit edit, his choice. Step 0 of B.2 is
+`make robot-pull-env`, committed (done at b180b92): gx10-1 held no
+copy of the live `.env` (12,934 bytes live against 12,919 newest in
+`body/env/history/`). Item 8: `manager.py` pipes the app's stdout
+through the daemon's own logger (95,537 journal entries this boot under
+the daemon's identity), and neither `systemd` nor `cysystemd` imports
+in `apps_venv`, so the shell logs by a hand-rolled journald datagram
+writer. Disk is 91 percent full with 1.3 G free and `apps_venv` holds
+139 distributions: the shell installs `--no-deps` and small by design,
+and stops and reports if it cannot fit with room to spare. The Pi
+steps its clock by +5 h 21 m after boot (`RTC time: n/a`), so
+`frame_ts` and uptime are `CLOCK_MONOTONIC` with a separate
+wall-clock-synced flag, and the brain trusts the wall stamp only when
+the flag is set (items 5 and 13 in one design). There is no SDK pin in
+`/venvs` and the daemon re-syncs `apps_venv`'s SDK to its own on every
+boot, so a pin to 1.8.4 is not possible in `apps_venv` alone; moot
+unless the camera wedges again. The unauthenticated app API is Pi-side
+item 15.
+
 ## Part C: measured
 
-1. The shell's boot time, memory and CPU on the CM4 beside the old
-   app's; its reconnect behaviour through one brain restart (status
-   rows, backoff timings from the journal).
+1. The shell's boot time, memory and CPU on the CM4, measured in its
+   own window with the old app stopped, against the old app's figures
+   read before the switch (the daemon runs one app, so never
+   concurrently; corrected 2026-09-14 03:05Z); its reconnect behaviour through one
+   brain restart (status rows, backoff timings from the journal).
 2. The frame timestamp: perception's latency and the link's split for
    the first time, 200 frames, against the proposal's gx10-1-only
    numbers (12.5 / 16.0 ms perception, 18.8 / 28.0 / 43.3 ms link).
