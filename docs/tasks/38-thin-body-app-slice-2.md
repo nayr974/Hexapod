@@ -120,7 +120,23 @@ assert, and what it takes to run them in the body package.
    see; test: a stalled appsink is reported within ten seconds. The
    absence of any frame timestamp on the Pi's camera path is confirmed
    by absence (the only frame identity is an integer counter), which is
-   why task 37 C.2 was never measurable.
+   why task 37 C.2 was never measurable. Decided 2026-09-14 06:46Z: the status frame
+   is governed by the frozen v2 schema, and if it has no field that
+   means camera health the contract gains one as an additive optional
+   field (a `camera` object on `status` with health, fault count and
+   the last fault's words, absent when the shell has no camera), the
+   schema and the two-sided conformance test updated together, and one
+   change-log line in the contract; the freeze forbids silent change,
+   not additive fields with their test, and health goes where it means
+   health. Also decided: the shell cannot own the camera and stay
+   stdlib-only (GStreamer comes through `gi`, present in `apps_venv`
+   and absent from gx10-1's venv where the tests run), so `gi` is
+   imported lazily inside the camera module behind ImportError,
+   `dependencies` stays literally empty (nothing is installed), and the
+   packaging test is narrowed into a stronger pair (every module-scope
+   import stdlib; the one non-stdlib name allowed only in that module,
+   in a function, guarded); no camera sidecar, because the Coral
+   sidecar is the precedent for the expensive shape.
 
 The four camera values (`RRROBOT_OWN_CAMERA`, `RRROBOT_LORES_FPS`,
 `RRROBOT_JPEG_FPS`, `REACHY_CAMERA_MODE`) are read from the robot's live

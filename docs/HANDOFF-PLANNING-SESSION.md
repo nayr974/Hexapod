@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 06:46Z: results 38 A and B written (59483c4); Part C building; two decisions
+
+The shell cannot own the camera and stay stdlib-only: GStreamer comes
+through gi, present in the robot's apps_venv (GStreamer 1.26.2) and
+absent from gx10-1's venv where every test runs. Decision as gx10-1
+built it: gi imported lazily inside the camera module behind
+ImportError, dependencies literally empty (nothing installed, the wheel's
+promise intact on a 91-percent-full card), the packaging test narrowed
+into a stronger pair (module-scope imports stdlib everywhere; the one
+non-stdlib name only in that module, in a function, guarded), the
+shell starting and serving with no gi present, as it does on gx10-1; no
+camera sidecar (the Coral sidecar, 45.45 percent of a core, is the
+precedent for the expensive shape). Second decision, for C.4's health
+surface against the frozen schema: if status has no field that means
+camera health the contract gains an additive optional camera object,
+schema and two-sided test together with a change-log line; the freeze
+forbids silent change, not additive fields with their test. Part A's
+wedge history and the misleading comment are named in the agent's
+brief; the camera values are grepped by key from a file that carries
+tokens. Window 1 not started; the robot untouched since the Part B
+restart.
+
 ## 2026-09-14 06:39Z: task 38 Part B published (e9a0095, restart on 620e2cb); a live bug in the call Part D lifts
 
 The brain says who it is: brain_id hexapod-a0f61bf09f7d and an instance
