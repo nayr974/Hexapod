@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 06:39Z: task 38 Part B published (e9a0095, restart on 620e2cb); a live bug in the call Part D lifts
+
+The brain says who it is: brain_id hexapod-a0f61bf09f7d and an instance
+id, minted at first start into state.brain_id, BRAIN_ID overriding,
+readable at GET /health; not a hostname or address, so gx10-2's brain
+gets its own for free. The operator line to make the robot refuse every
+other brain (REACHYD_BRAIN_ID in the robot's .env) is not yet set; it
+becomes a Part F step under Ryan's standing word. Restart: units-install
+named, tree clean, 0.248 s, TimeoutStopUSec 10s read from systemd; the
+robot dropped on close 1012 and reconnected 3 s later. The old app was
+verified before publishing: rrrobot's brain_bridge _on_frame falls off
+the end of an if-chain with no else, raise or log, so the unknown hello
+is silently ignored, confirmed from the Pi's journal after the restart;
+hello is opt-in on build_app and forcing it fails eight v1 tests, the
+deployed app's way back. The two halves verified against each other
+without a robot by feeding the brain's real socket bytes to the real
+shell (identity_verified true, the C.7 line absent) with the paired
+seen-to-fail against a brain with no identity; nothing retyped; now the
+brief's rule for every two-sided check. pose writes state.body_pose and
+one ledger row per change of moving with held_s (22 frames to 3 rows;
+per frame would be 36,000 an hour for a still head); the pose reader
+(E.2) does not exist yet and is recorded as unexercised. look_at
+matches on accumulated delta text so a split tag cannot parse as
+either half; the person branch is off twice (the route's flag and
+LOOK_AT_PERSONS); the Pi's bearing_conf 0.25 floor applied. 426 tests,
+lint clean, CPU providers only. The finding: reachy_mini 1.10.0's
+look_at_image asserts an exclusive interval its message calls
+inclusive, with a TODO above it; a face on the top edge raises, the
+tick error is caught, the head skips that tick; 22 occurrences in six
+hours before the restart. Part D gains the clamp in the caller; results
+38 Part B is being written now, not batched with C.
+
 ## 2026-09-14 06:07Z: task 38 Part A complete (922f488): 288 rules; the porting trap named
 
 docs/rules/body-motion.md, 194 rules in 18 sections, with the camera

@@ -188,6 +188,19 @@ digest.
    says so in a status counter rather than silently).
 7. The idle glances and explore buckets as today until Phase 6's
    spatial model; `rest` as today.
+8. Added 2026-09-14 06:39Z from Part B's restart check: reachy_mini 1.10.0's
+   `look_at_image` asserts `0 < v < 1296` (exclusive) while its message
+   says the interval is inclusive, with a TODO above it saying the
+   bounds are wrong for the raspicam; a face on the top edge of the
+   2304x1296 frame (someone close and tall, exactly where the edge gain
+   should move the head fastest) raises, `camera_worker._tick_loop`
+   catches it as a tick error, and the head does not follow for that
+   tick; 22 occurrences in six hours in the Pi's journal (04:01:02Z to
+   06:33:19Z), invisible in a chart and noticeable in a room
+   (`docs/rules/body-motion.md` section 9a). The shell clamps the aim
+   point into the open interval in the caller before the SDK call
+   (min(max(u, 1.0), W - 1.0), the same for v), never by widening the
+   dependency's assertion; tests at v = 0.0 and v = 1296.0.
 
 ## Part E: perception sends gaze and reads pose
 
@@ -221,7 +234,15 @@ completion; the shell's cost by the /proc-delta method over 20 s
 against 84.65 percent and 220.9 MB, with what it now does listed
 beside the number; Ryan's judgement of tracking against the old app's
 (the plan's gate: "tracking feels no worse than today"), which needs
-him in frame and is asked for, not staged. The old app restored at the
+him in frame and is asked for, not staged. Added 2026-09-14 06:39Z: `REACHYD_BRAIN_ID`
+enforced this slice under Ryan's standing word for the Pi change,
+announced: the seen-to-fail off the robot first (the shell against a
+wrong id refuses and says which), then the key set in the robot's
+`.env` through the deploy path with the way back, the old app
+indifferent to it; the results record the id the robot now insists on
+(the brain's `brain_id` at `GET /health`, minted at first start into
+`state.brain_id`) and that gx10-2's brain would be refused by
+construction. The old app restored at the
 end unless Ryan says the shell stays; since it is deaf and mute it does
 not stay in this slice.
 
@@ -237,7 +258,13 @@ measurement against the wedge row); the base.
 
 ## Rules
 
-Everything in CLAUDE.md and tasks 31 to 37's rules. Every Pi step
+Everything in CLAUDE.md and tasks 31 to 37's rules. Every two-sided
+check in this phase follows Part B's pattern (added 2026-09-14 06:39Z): the brain's
+actual socket bytes fed to the actual shell, the paired seen-to-fail
+against the other side as it was before the change, nothing retyped in
+either direction; a check that types one side's frames by hand (the
+hello in `tests/body/test_shell_link.py`) is the weaker form and is
+named as such. Every Pi step
 announced with the way back written first; the self-heal disarmed
 around every switch and re-armed after, both from the rows; each window
 bounded and ended with the old app running and a person seen again;
