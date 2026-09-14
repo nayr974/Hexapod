@@ -1337,3 +1337,122 @@ unanswered until Phase 5 are **Ryan's to judge**, and behaviour is deferred by
 his word. What this section claims is narrower and is what the gate asked: the
 machinery greeted a named person by name, on a measured absence, on the first
 occasion it was able to, with nobody staging it.
+
+---
+
+## Part G: the close-out
+
+### G.1 The untested-rules list
+
+A rule that cannot be exercised yet is recorded as untested, not as implemented
+(CLAUDE.md). Each line says where it would be exercised.
+
+| rule | where it lands | why it is untested |
+|---|---|---|
+| **Task 34 D.3's STT reconnect backoff** | the gateway's own STT attempts during a Pi reconnect storm | The five-hour outage of 2026-09-13 did **not** exercise it: the Pi was **absent**, not flapping. One `stt_diarization` row in 5 h 19 m, and the socket came back once. It needs a restart storm on gx10-2, not a power cut. |
+| **Task 35 G.2 — no unknown dwell wake for a labelled pid** | an unlabelled re-mint reaching 20 s of dwell | `wakes_withheld_labelled` **0** through the night. Correct rather than disappointing: he was labelled and recognised whenever he was in frame. |
+| **Task 36 H.3 — no dwell wake under a linger** | the same shape, for a track in its linger | `wakes_withheld_lingering` **0**, same reason. |
+| **Task 36 B.1's unreadable-store direction** | a gist slot falling inside a brain outage | `skipped_store_unreadable` **0**. The slots at 23:19:56 and 23:20:53 bracketed both brain stops without falling inside one. |
+| **Task 36 L's effect on the self-heal** | a dark camera with the robot idle | `AppRestarter`'s idle gate **can** now open; nothing has asked it. The camera has not been dark since. |
+| **Task 36 D.2's state carry** | the next repair or consolidate merge | `state_carried_from_merged` **0** at the restart, honestly, because G.4 healed itself on the 21:13 restart and there was nothing left to carry. |
+| **Task 36 K.3's disagreement row** | a lock and an engine that disagree | `agrees: true` on the first `brain_started` row. The row that says they differ has nothing to say yet. |
+| **`ANON_THETA` 0.48 as the right bar** | a labelled set to tune on | Part F measured the distribution and found **no bar separates the populations**. Not a tuning waiting to happen: a number the evidence does not support changing. |
+
+### G.2 The phase's gates
+
+| gate (REWRITE-PLAN §7) | where recorded | state |
+|---|---|---|
+| tick p50 under today's 97 ms | results 33 A.3.1 | **met** — 34.9 ms p50 / 51.0 ms p95 over 942 camera-healthy windows, **zero** healthy windows over the gate. Split by camera health, because the 3 s fetch timeout during the outage dominates an undivided day. |
+| presence and wake on recorded sequences | results 35 Part E, re-run 21:05Z | **met** — `34-c3-enter-dwell-leave` pass 5 / fail 0, `34-c3-one-person` pass 4 / fail 0, under the unit's overlay. |
+| gaze round trip against the Pi's local loop | results 34 B.2 | **met with a stated caveat** — judged good by Ryan; the proposal's numbers stand, and the pushed gaze frame is Phase 5's. |
+| the console's perception views | results 33 Part C | **met**. |
+| task 33 gate (c): a restart with him present produces no second greeting | results 35 W.4 | **relaxed by Ryan's word, 21:20Z** — *"I don't really care if a restart breaks it, that's an exceptional circumstance."* Then **closed anyway** by task 36 G.1, for a reason that did not exist when he said it: the transport went live at 21:35Z. |
+| **task 32 D.2: the greeting by name on return** | **results 36, above** | **met, 23:44:43.027Z** — "Hey, Ryan." on `away_s` 2822.134, judged by c2b6f79. The phase's last gate. |
+
+One gate is **not** claimed: *one shelf is one shelf*. Part C.5 states why — with
+no head-pose frame the same shelf at a new bearing is indistinguishable from
+another, and pan between detector frames runs to 18.28°. What is met is
+**re-found rather than re-minted**, and history no longer answering: 28 ambiguous
+shelf matches became 3 unambiguous.
+
+### G.3 The size against the target
+
+`git diff --shortstat a49f6e1..HEAD` — the commit Phase 4 opened on
+(2026-09-11 22:40Z) to 7712cb5:
+
+| path | files | insertions |
+|---|---|---|
+| `perception/` | 24 | **16,562** |
+| `brain/` | 48 | 11,557 (−162) |
+| `tests/` | 56 | 23,263 (−90) |
+| source only (`*/src`) | 71 | 28,056 |
+| **all three** | **128** | **51,382** |
+
+**The target was 6k lines, and `perception/` alone is 2.8× it.** What the target
+did not count, one sentence per package:
+
+* **`perception/`** — the TensorRT/ONNX stage stack and its three runtime
+  fallbacks, the recorder and replayer with their eleven asserted rules, the
+  anonymous ledger and its prototype bank, the mint crops, the object detector
+  and its rehydration, the gist, and the two keys modules; the plan's 6k
+  described *ingest, faces, tracker, persons, room model, objects, gaze, render,
+  wakes* and not the instruments that prove them.
+* **`brain/`** — the enrolment route and its name filter, the console's
+  perception views and the reverse channel, the presence consumer and its
+  transport, the shutdown path, and `brain_started`; none of which is perception
+  and all of which Phase 4 required to exist before perception could be judged.
+* **`tests/`** — 23,263 lines against 28,056 of source, which is the ratio this
+  phase chose deliberately: every rule in `docs/rules/` has a table-driven test,
+  and a week in which six checks were found measuring nothing is the argument
+  for it rather than against.
+
+**The honest reading is that the 6k was a number for the pipeline and this is
+the pipeline plus its instruments.** Whether that is over-build or the cost of
+being able to say anything true about the pipeline is the planning session's to
+judge; the measurement is here either way.
+
+### G.4 The tree is ahead of both units, and by what
+
+As of **7712cb5**, both units run **c2b6f79**:
+
+    brain       PID 180994  started 23:20:49Z  on c2b6f79
+    perception  PID 179947  started 23:15:49Z  on c2b6f79
+    tree HEAD   7712cb5
+
+The difference is **16 files, 1,248 insertions, 146 deletions** under
+`perception/src` and `brain/src` — **Part J's constant substitutions and the two
+keys modules, and nothing else**. They are value-identical: no row shape, no
+threshold and no behaviour changes. So **no restart is called for**, and the
+constants ride the next natural one. The next restart's step line can name this
+paragraph.
+
+*(One exception, and it is not a unit: `bench/19/partB/speak_trace.py`'s
+`trim_health` now records `_absent` instead of dropping unanswered `/health` keys
+in silence, which changes what a future `run.json` records.)*
+
+### G.5 The errors in this slice's own work, listed
+
+Six checks were found measuring nothing this week. Five of the mistakes were
+mine, and they belong in the same list:
+
+1. **The replays run without the unit's overlay**, reported as a Parts B/C
+   regression. The detector threw on every frame, the run exited 0, and R3 passed
+   vacuously on an all-zero roster. Corrected in results 33 and 35; the guard
+   that now fails such a run loudly is W.7.
+2. **"The head has never turned toward Ryan because it was asked to."** The Pi
+   falls through to its own tracker on `found: false`, and that client is live.
+   The true fault was narrower, and answering would have *replaced* a closed loop
+   with an open one — which is why Part H ships dark.
+3. **Staging `tick.py` while an agent held it**, sweeping a line of Part B's into
+   a Part H commit with no step line. Reported by the agent, not noticed by me.
+4. **Running pytest while another session's run was live** — the gate I had been
+   enforcing on every agent all evening.
+5. **Part G.1 reaching through the `Stage` seam** for an attribute it does not
+   promise, found by the **whole-tree run three hours later**, in another part's
+   test. I had run the neighbourhood and not the tree. That is the argument for
+   the whole-tree run before any restart.
+
+And one more that is not an error but belongs beside them: **Part I was blind to
+the stage that mattered** — bound methods have no `describe` — which is the fault
+Part I exists to close, committed inside the fix for it, and found by another
+agent rather than by me.
