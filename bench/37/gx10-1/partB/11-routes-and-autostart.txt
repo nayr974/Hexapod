@@ -1,0 +1,120 @@
+=== routers/apps.py lines 100-200 ===
+
+    # Clear the startup app if it's the one being removed, so the watcher stops
+    # trying to launch (and reinstall) it.
+    if startup_app_config.get_startup_app() == app_name:
+        startup_app_config.set_startup_app(None)
+        state = request.app.state
+        state.startup_app_antenna_watcher_task = await rearm_startup_app_watcher(
+            app_manager, state.daemon, None, state.startup_app_antenna_watcher_task
+        )
+
+    job_id = bg_job_register.run_command("remove", app_manager.remove_app, app_name)
+    return {"job_id": job_id}
+
+
+@router.get("/job-status/{job_id}")
+async def job_status(job_id: str) -> bg_job_register.JobInfo:
+    """Get status/logs for a job."""
+    try:
+        return bg_job_register.get_info(job_id)
+    except Exception as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+# WebSocket route for live job status/logs
+@router.websocket("/ws/apps-manager/{job_id}")
+async def ws_apps_manager(websocket: WebSocket, job_id: str) -> None:
+    """WebSocket route to stream live job status/logs for a job, sending updates as soon as new logs are available."""
+    await websocket.accept()
+    await bg_job_register.ws_poll_info(websocket, job_id)
+    await websocket.close()
+
+
+@router.post("/start-app/{app_name}")
+async def start_app(
+    app_name: str,
+    app_manager: "AppManager" = Depends(get_app_manager),
+) -> AppStatus:
+    """Start an app by its name."""
+    try:
+        return await app_manager.start_app(app_name)
+    except RuntimeError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/start-app/{app_name}/no-evict")
+async def start_app_no_evict(
+    app_name: str,
+    app_manager: "AppManager" = Depends(get_app_manager),
+) -> AppStatus:
+    """Start an app only when the managed robot slot can be acquired atomically."""
+    try:
+        return await app_manager.start_app(app_name, evict_remote=False)
+    except RuntimeError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/restart-current-app")
+async def restart_app(
+    app_manager: "AppManager" = Depends(get_app_manager),
+) -> AppStatus:
+    """Restart the currently running app."""
+    try:
+        return await app_manager.restart_current_app()
+    except RuntimeError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/stop-current-app")
+async def stop_app(
+    app_manager: "AppManager" = Depends(get_app_manager),
+) -> None:
+    """Stop the currently running app."""
+    try:
+        return await app_manager.stop_current_app()
+    except RuntimeError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.get("/current-app-status")
+async def current_app_status(
+    app_manager: "AppManager" = Depends(get_app_manager),
+) -> AppStatus | None:
+    """Get the status of the currently running app, if any."""
+    return await app_manager.current_app_status()
+
+
+class StartupApp(BaseModel):
+    """The app configured to auto-start on the robot's first wake-up."""
+
+    startup_app: Optional[str] = None
+
+
+@router.get("/startup-app")
+async def get_startup_app() -> StartupApp:
+    """Get the app configured to auto-start on wake-up (null if unset)."""
+    return StartupApp(startup_app=startup_app_config.get_startup_app())
+
+
+@router.put("/startup-app")
+async def set_startup_app(
+    body: StartupApp,
+=== autostart search ===
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:95:    autostart: bool = True
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:190:            if args.autostart and startup_app:
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:199:            if args.autostart:
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:215:                args.autostart
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:734:        "--autostart",
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:736:        default=default_args.autostart,
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:740:        "--no-autostart",
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/main.py:742:        dest="autostart",
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/routers/apps.py:133:async def start_app(
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/routers/apps.py:139:        return await app_manager.start_app(app_name)
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/routers/apps.py:151:        return await app_manager.start_app(app_name, evict_remote=False)
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/routers/apps.py:157:async def restart_app(
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/startup_app.py:56:        await app_manager.start_app(name, evict_remote=False)
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/startup_app.py:174:        await app_manager.start_app(name, evict_remote=False)
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/jsonrpc_relay.py:119:                status = await self._apps.start_app(name, keep_remote=True)
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/apps/manager.py:123:    async def start_app(
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/apps/manager.py:395:        await self.start_app(app_info.name)

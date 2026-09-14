@@ -1,0 +1,41 @@
+=== how .env is found (rrrobot config) ===
+4:See `.env.sample` at the project root for the full catalog of variables.
+12:from dotenv import load_dotenv
+14:# Load environment variables from .env file
+16:load_dotenv(_project_root / ".env")
+147:    # starving the 40 Hz pose-writer. 2 is the validated default (set in .env).
+148:    YUNET_NUM_THREADS: Optional[int] = field(default_factory=lambda: int(os.environ["YUNET_NUM_THREADS"]) if os.environ.get("YUNET_NUM_THREADS") else None)
+514:    # robot-side kill switch (frames ignored). Pose tunables are live-tunable via robot/.env.
+580:    # Robot env flags MUST live in robot/.env (deploy re-syncs it over apps_venv .env).
+656:    # backoff) until earshot answers. ⚠️ Set in the REPO robot/.env — deploy scp's
+657:    # Mac->robot and CLOBBERS the on-device .env.
+670:    # Heartbeat store OUTSIDE the repo .env (deploy never clobbers it).
+700:    os.environ["REACHY_MINI_CUSTOM_PROFILE"] = profile or ""
+--- surrounding lines ---
+8-from pathlib import Path
+9-from dataclasses import dataclass, field
+10-from typing import Optional
+11-
+12:from dotenv import load_dotenv
+13-
+14-# Load environment variables from .env file
+15-_project_root = Path(__file__).parent.parent.parent
+16:load_dotenv(_project_root / ".env")
+17-
+18-
+19-@dataclass
+20-class Config:
+21-    """Application configuration loaded from environment variables."""
+22-    
+23-    # --- cortex voice gateway (self-hosted) — the sole STT + TTS path -----------
+24-    # The robot streams mic PCM to cortex /v1/realtime; cortex OWNS turn-detection, so the robot
+25-    # streams continuously and ends the turn on cortex {final} (the local semantic endpointer /
+26-    # VAD-commit is bypassed). cortex also serves the TTS down-path over the same socket. The
+27-    # USE_CORTEX_* flags default on (cortex is mandatory); they remain as kill-flags for bring-up.
+28-    CORTEX_WS_URL: str = field(default_factory=lambda: os.getenv("CORTEX_WS_URL", "ws://10.0.0.26:18800/v1/realtime"))
+=== other .env references in rrrobot ===
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/audio_bridge.py
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/main.py
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/__pycache__/config.cpython-312.pyc
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/__pycache__/main.cpython-312.pyc
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/config.py

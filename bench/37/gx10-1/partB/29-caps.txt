@@ -1,0 +1,11 @@
+=== file capabilities on the apps_venv interpreter ===
+bash: line 3: getcap: command not found
+lrwxrwxrwx 1 pollen pollen 10 Jun 15 01:04 /venvs/apps_venv/bin/python -> python3.12
+lrwxrwxrwx 1 pollen pollen 10 Jun 15 01:04 /venvs/apps_venv/bin/python3 -> python3.12
+lrwxrwxrwx 1 pollen pollen 84 Jun 15 01:04 /venvs/apps_venv/bin/python3.12 -> /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12
+=== dumpable ===
+CapPrm:	0000000000800000
+CapEff:	0000000000800000
+CapBnd:	000001ffffffffff
+=== final liveness (read-only) ===
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}

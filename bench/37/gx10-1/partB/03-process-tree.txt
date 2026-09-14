@@ -1,0 +1,71 @@
+=== ps -eo pid,ppid,pgid,lstart,etime,comm,args (daemon subtree) ===
+    714       1     714   36831 avahi-daemon    avahi-daemon: running [reachy-mini.local]
+    925       1     925   36823 python          python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+    926       1     926   36823 python          python /venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/gpio_shutdown/shutdown_monitor.py
+   1051     925     925   36628 python          /venvs/apps_venv/bin/python -u -m rrrobot.main
+   1088    1051     925   36616 python          /venvs/apps_venv/bin/python -c from multiprocessing.resource_tracker import main;main(94)
+   1089    1051     925   36616 python          /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=95, pipe_handle=101) --multiprocessing-fork
+   1097    1089     925   36611 python          /home/pollen/coral-venv/bin/python /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/sidecar.py --socket /tmp/rrrobot_coral.sock --model /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite --score 0.4 --iou 0.5 --parent-pid 1089
+   1102    1051     925   36611 python          /venvs/apps_venv/bin/python -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=95, pipe_handle=107) --multiprocessing-fork
+ 448702     925     925    1835 journalctl      journalctl -u reachy-mini-daemon -b -f -n 100 --output short-iso
+=== pstree -p 925 ===
+python,925 -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+  |-journalctl,448702 -u reachy-mini-daemon -b -f -n 100 --output short-iso
+  |-python,1051 -u -m rrrobot.main
+  |   |-python,1088 -c from multiprocessing.resource_tracker import main;main(94)
+  |   |-python,1089 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=95, pipe_handle=101) --multiprocessing-fork
+  |   |   |-python,1097 /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/sidecar.py --socket /tmp/rrrobot_coral.sock --model /venvs/apps_venv/lib/python3.12/site-packages/rrrobot/coral/models/yolov8n-face_320_edgetpu.tflite --score 0.4 --iou 0.5 --parent-pid 1089
+  |   |   |   |-{python},1103
+  |   |   |   |-{python},1104
+  |   |   |   |-{python},1105
+  |   |   |   |-{python},1109
+  |   |   |   |-{python},1114
+  |   |   |   |-{python},1131
+  |   |   |   |-{python},1132
+  |   |   |   `-{python},1133
+  |   |   |-{python},1090
+  |   |   |-{python},1091
+  |   |   |-{python},1092
+  |   |   |-{python},1093
+  |   |   |-{python},1094
+  |   |   |-{python},1095
+  |   |   |-{python},1098
+  |   |   `-{python},1099
+  |   |-python,1102 -c from multiprocessing.spawn import spawn_main; spawn_main(tracker_fd=95, pipe_handle=107) --multiprocessing-fork
+  |   |   |-{python},1106
+  |   |   |-{python},1107
+  |   |   |-{python},1108
+  |   |   |-{python},1117
+  |   |   |-{python},1118
+  |   |   |-{python},1119
+  |   |   |-{python},1134
+  |   |   |-{python},1135
+  |   |   |-{python},1136
+  |   |   |-{python},1137
+  |   |   |-{python},1138
+  |   |   |-{python},1139
+  |   |   `-{python},1141
+  |   |-{python},1061
+  |   |-{python},1062
+  |   |-{python},1063
+  |   |-{python},1064
+  |   |-{python},1068
+  |   |-{python},1069
+  |   |-{python},1070
+  |   |-{python},1071
+  |   |-{python},1072
+  |   |-{python},1073
+  |   |-{python},1074
+  |   |-{python},1075
+  |   |-{python},1076
+  |   |-{python},1077
+  |   |-{python},1078
+  |   |-{python},1079
+  |   |-{python},1080
+  |   |-{python},1082
+  |   |-{python},1084
+  |   |-{python},1085
+  |   |-{python},1087
+  |   |-{python},1100
+  |   |-{python},1101
+  |   |-{python},1140

@@ -1,0 +1,9 @@
+=== app cgroup (is it in the unit?) ===
+0::/system.slice/reachy-mini-daemon.service
+=== journald socket ===
+srw-rw-rw- 1 root root 0 Sep 13 12:16 /run/systemd/journal/socket
+=== systemd python bindings in apps_venv? ===
+ModuleNotFoundError: No module named 'systemd'
+ModuleNotFoundError: No module named 'cysystemd'
+=== app env as the daemon gave it (names only, secrets masked) ===
+bash: line 8: /proc/1051/environ: Permission denied

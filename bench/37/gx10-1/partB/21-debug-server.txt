@@ -1,0 +1,55 @@
+=== debug server module / port ===
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/debug_api.py:7:`http://<robot-ip>:8765/camera/latest.jpg` as a tool result, sidestepping
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/debug_api.py:128:        port: int = 8765,
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/main.py:1020:        port = int(os.getenv("RRROBOT_DEBUG_API_PORT", "8765"))
+=== headers for /camera/latest.jpg (one GET, discarded) ===
+HTTP/1.0 200 OK
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 14 Sep 2026 02:54:33 GMT
+Content-Type: image/jpeg
+Content-Length: 242611
+Cache-Control: no-cache
+ETag: "6aa6d20f-j294635"
+
+=== debug server routes ===
+ambient_ring.py
+audio
+audio_ambient.py
+audio_bridge.py
+audio_coordinator.py
+audio_ipc.py
+audio_segments.py
+audio_subprocess.py
+binder
+brain_bridge.py
+_camera_override.py
+camera_pipeline.py
+camera_worker.py
+clock.py
+config.py
+coral
+debug_api.py
+eyes.py
+gradio_app.py
+__init__.py
+ipc.py
+jpeg_camera.py
+lores_camera.py
+main.py
+motion
+motion_react.py
+prompts
+prompts.py
+__pycache__
+run_tracker.py
+speech_router.py
+tools
+touch.py
+vision
+vision_bridge.py
+vision_ipc.py
+vision_shm.py
+vision_subprocess.py
+voice
+wide_attention.py
+wide_face_client.py

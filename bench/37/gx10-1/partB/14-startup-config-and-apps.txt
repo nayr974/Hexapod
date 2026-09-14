@@ -1,0 +1,14 @@
+=== daemon_config.json ===
+ls: cannot access '/home/pollen/.config/reachy_mini/': No such file or directory
+cat: /home/pollen/.config/reachy_mini/daemon_config.json: No such file or directory
+
+=== .app_metadata dir ===
+total 8
+drwxr-xr-x 2 pollen pollen 4096 May 14 16:22 .
+drwxr-xr-x 5 pollen pollen 4096 Jun 15 01:04 ..
+=== installed reachy_mini_apps entry points (apps_venv) ===
+rrrobot -> rrrobot.main:RRRobotApp
+=== live current-app-status ===
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+=== live startup-app ===
+{"startup_app":null}

@@ -1,0 +1,5 @@
+    PID USER     COMMAND
+    925 pollen   python
+   1051 pollen   python
+dr-xr-xr-x 9 pollen pollen 0 Sep 13 17:40 /proc/1051
+Uid:	1000	1000	1000	1000

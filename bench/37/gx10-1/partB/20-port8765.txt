@@ -1,0 +1,21 @@
+=== who owns 8765 ===
+LISTEN 0      5            0.0.0.0:8765      0.0.0.0:*          
+=== rrrobot debug api port default ===
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_pipeline.py:17:    ``v4l2video31jpegenc`` branch into it (for hardware /camera/latest.jpg)
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_pipeline.py:36:          └ queue → v4l2convert → I420 1920x1080 → v4l2video31jpegenc → appsink  (/camera/latest.jpg)
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_pipeline.py:95:# JPEG snapshot for /camera/latest.jpg. 1920x1080 is the largest 16:9 the
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:61:# ~4 Hz /camera/latest.jpg endpoint (FACE_WIDE_POLL_HZ), so pulling
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:376:                /camera/latest.jpg endpoint serves these compressed bytes
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:388:        # BOTH inference lores (get_lores_frame) and the /camera/latest.jpg
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:412:        # /camera/latest.jpg HTTP endpoint, and the periodic vision
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:791:        /camera/latest.jpg (no full-res pull, no cv2.imencode); when this
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:868:        # /camera/latest.jpg endpoint reads `jpeg_source`, and the only
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot/camera_worker.py:904:        # /camera/latest.jpg with no fallback. Gating on a real first frame
+=== live probe of the debug server (GET, read-only) ===
+latest.jpg http=404 bytes=38
+HTTP/1.0 404 Not Found
+Server: BaseHTTP/0.6 Python/3.12.12
+Date: Mon, 14 Sep 2026 02:54:22 GMT
+Content-Type: application/json
+Content-Length: 38
+

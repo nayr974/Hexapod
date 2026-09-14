@@ -1,0 +1,43 @@
+=== apps_venv python + SDK version ===
+Python 3.12.12
+[0;93m2026-09-14 03:53:43.790517594 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card1": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"[m
+[0;93m2026-09-14 03:53:43.790676591 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card0": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"[m
+reachy_mini 1.10.0
+reachy-mini 1.10.0
+rrrobot 0.2.566
+=== daemon venv SDK ===
+reachy-mini 1.10.0
+=== pyvenv.cfg both ===
+home = /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin
+include-system-site-packages = false
+version = 3.12.12
+executable = /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12
+command = /venvs/mini_daemon/bin/python -m venv /venvs/apps_venv
+---
+home = /home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin
+implementation = CPython
+uv = 0.9.25
+version_info = 3.12.12
+include-system-site-packages = false
+=== any lockfile / requirements pinning in apps_venv ===
+total 20
+drwxr-xr-x  5 pollen pollen 4096 Jun 15 01:04 .
+drwxr-xr-x 21 root   root   4096 Jan 15  2026 ..
+drwxr-xr-x  2 pollen pollen 4096 May 14 16:22 .app_metadata
+drwxrwxr-x  6 pollen pollen 4096 Jun 30 01:13 apps_venv
+drwxr-xr-x  5 pollen pollen 4096 Jan 15  2026 mini_daemon
+/venvs/mini_daemon/.lock
+/venvs/apps_venv/.lock
+=== rrrobot dist-info: requires ===
+/venvs/apps_venv/lib/python3.12/site-packages/rrrobot-0.2.566.dist-info
+Requires-Dist: reachy_mini>=1.7.0
+=== entry_points.txt ===
+[console_scripts]
+rrrobot = rrrobot.main:main
+
+[reachy_mini_apps]
+rrrobot = rrrobot.main:RRRobotApp
+=== reachy_mini dist-info INSTALLER/direct_url ===
+/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini-1.10.0.dist-info
+uvcat: '/venvs/apps_venv/lib/python3.12/site-packages/reachy_mini-*.dist-info/direct_url.json': No such file or directory
+

@@ -1,0 +1,8 @@
+--- http://192.168.88.2:8000 ---
+  /api/daemon/status http=200 t=0.014331s
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+{"startup_app":null}
+--- http://10.0.0.43:8000 ---
+  /api/daemon/status http=200 t=0.036309s
+{"info":{"name":"rrrobot","source_kind":"installed","description":"","url":null,"extra":{}},"state":"running","error":null}
+{"startup_app":null}

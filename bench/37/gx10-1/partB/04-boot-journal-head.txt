@@ -1,0 +1,87 @@
+=== boot list ===
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+  0 9fc17ec9a13542f59715828542c35803 Sun 2026-09-13 12:16:14 BST Mon 2026-09-14 03:51:06 BST
+=== uptime -s / boot_time ===
+2026-09-13 17:36:44
+36862.45
+=== first 80 lines of this boot for the daemon unit ===
+2026-09-13T12:16:26+01:00 reachy-mini systemd[1]: Started reachy-mini-daemon.service - Reachy Mini AP Launcher Service.
+2026-09-13T12:16:26+01:00 reachy-mini sudo[934]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/sbin/rfkill unblock wifi
+2026-09-13T12:16:26+01:00 reachy-mini sudo[934]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+2026-09-13T12:16:26+01:00 reachy-mini rfkill[938]: unblock set for type wifi
+2026-09-13T12:16:26+01:00 reachy-mini sudo[934]: pam_unix(sudo:session): session closed for user root
+2026-09-13T12:16:30+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:30.465528655 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card1": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"
+2026-09-13T12:16:30+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:30.466823377 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card0": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,391 INFO [reachy-overrides] Disabled WebRTC video encoder branch — v4l2h264enc replaced with fakesink (works around the 1920x1920 encoder size limit at high-res sensor modes; dashboard video preview will be blank).
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,392 INFO [reachy-overrides] Wrapped _build_ipc_branch (hardware lores stream + main-IPC throttle).
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,394 INFO [reachy-overrides] Patched scale_intrinsics for IMX708 wide full-FOV modes (HFOV=98.0 deg). Other modes fall through to SDK default.
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,395 INFO [reachy-overrides] Wrapped _build_libcamera_source to configure autofocus.
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,395 INFO [reachy-overrides] Appended R2304x1296at30fps to ReachyMiniWirelessCamSpecs.available_resolutions
+2026-09-13T12:16:31+01:00 reachy-mini daemon_launcher.sh[925]: 2026-09-13 12:16:31,396 INFO [reachy-overrides] ReachyMiniWirelessCamSpecs.default_resolution: R1280x720at30fps -> R2304x1296at30fps
+2026-09-13T12:16:35+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - All files under /venvs are owned by pollen
+2026-09-13T12:16:35+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Bluetooth service and commands are up to date
+2026-09-13T12:16:35+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Wireless daemon service is up to date
+2026-09-13T12:16:35+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - gpio-shutdown service is up to date
+2026-09-13T12:16:36+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Daemon: 1.10.0 (source=pypi, ref=None)
+2026-09-13T12:16:36+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Apps:   1.10.0 (source=pypi, ref=None)
+2026-09-13T12:16:36+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Apps venv SDK is up to date
+2026-09-13T12:16:37+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.utils.wireless_version.startup_check - INFO - Restore venv install is correct
+2026-09-13T12:16:37+01:00 reachy-mini daemon_launcher.sh[925]: root - INFO - ~/.asoundrc correctly configured for Reachy Mini Audio.
+2026-09-13T12:16:37+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Daemon version: 1.10.0
+2026-09-13T12:16:37+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Media disabled (--no-media). No camera, audio, or media server.
+2026-09-13T12:16:38+01:00 reachy-mini sudo[965]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli device wifi rescan
+2026-09-13T12:16:38+01:00 reachy-mini sudo[965]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+2026-09-13T12:16:38+01:00 reachy-mini sudo[965]: pam_unix(sudo:session): session closed for user root
+2026-09-13T12:16:38+01:00 reachy-mini sudo[972]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli -t -f IN-USE,SSID,BSSID,MODE,CHAN,FREQ,RATE,SIGNAL,SECURITY device wifi list
+2026-09-13T12:16:38+01:00 reachy-mini sudo[972]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+2026-09-13T12:16:38+01:00 reachy-mini sudo[972]: pam_unix(sudo:session): session closed for user root
+2026-09-13T12:16:38+01:00 reachy-mini sudo[979]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli connection
+2026-09-13T12:16:38+01:00 reachy-mini sudo[979]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+2026-09-13T12:16:38+01:00 reachy-mini sudo[979]: pam_unix(sudo:session): session closed for user root
+2026-09-13T12:16:38+01:00 reachy-mini sudo[986]:   pollen : PWD=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/daemon/app/services/wireless ; USER=root ; COMMAND=/usr/bin/nmcli connection
+2026-09-13T12:16:38+01:00 reachy-mini sudo[986]: pam_unix(sudo:session): session opened for user root(uid=0) by (uid=1000)
+2026-09-13T12:16:38+01:00 reachy-mini sudo[986]: pam_unix(sudo:session): session closed for user root
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.error - INFO - Started server process [925]
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.error - INFO - Waiting for application startup.
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: __main__ - INFO - Dataset updater started (interval: 24.0h)
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Daemon start parameters: sim=False, mockup_sim=False, serialport=auto, scene=empty, wake_up_on_start=False, check_collision=False, kinematics_engine=AnalyticalKinematics, headless=False, hardware_config_filepath=/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/assets/config/hardware_config.yaml
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Starting Reachy Mini daemon...
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Found Reachy Mini serial port: /dev/ttyAMA3
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.daemon - INFO - Creating RobotBackend with parameters: serialport=/dev/ttyAMA3, check_collision=False, kinematics_engine=AnalyticalKinematics
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Checking configuration...
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Found motor with ID 10 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Return delay time is correct: 0 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Operating mode is correct: 3 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Angle limits are correct: [0, 4095] [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Homing offset is correct: 0 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Shutdown error is correct: 52 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Configuration is correct [OK]!
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: [SKIP] Motor 'body_rotation' is already correctly configured.
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Checking configuration...
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Found motor with ID 11 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Return delay time is correct: 0 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Operating mode is correct: 3 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Angle limits are correct: [1502, 2958] [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Homing offset is correct: 1024 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Shutdown error is correct: 52 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Configuration is correct [OK]!
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: [SKIP] Motor 'stewart_1' is already correctly configured.
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Checking configuration...
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Found motor with ID 12 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Return delay time is correct: 0 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Operating mode is correct: 3 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Angle limits are correct: [1138, 2844] [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Homing offset is correct: -1024 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Shutdown error is correct: 52 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Configuration is correct [OK]!
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: [SKIP] Motor 'stewart_2' is already correctly configured.
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Checking configuration...
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Found motor with ID 13 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Return delay time is correct: 0 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Operating mode is correct: 3 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Angle limits are correct: [1502, 2958] [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Homing offset is correct: 1024 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Shutdown error is correct: 52 [OK].
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Configuration is correct [OK]!
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: [SKIP] Motor 'stewart_3' is already correctly configured.
+2026-09-13T12:16:38+01:00 reachy-mini daemon_launcher.sh[925]: Checking configuration...

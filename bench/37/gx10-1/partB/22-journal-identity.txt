@@ -1,0 +1,16 @@
+=== _COMM / SYSLOG_IDENTIFIER of an app log line ===
+{'SYSLOG_IDENTIFIER': 'daemon_launcher.sh', '_COMM': 'python', '_PID': '925', '_EXE': '/home/pollen/.local/share/uv/python/cpython-3.12.12-linux-aarch64-gnu/bin/python3.12', '_CMDLINE': 'python -u /opt/reachy_overrides/daemon_main.py --wireless-version --no-wake-up-on-start --no-media', 'MESSAGE': 'reachy_mini.apps.manager.runner - WARNING - 03:54:53.107 [INFO] rrrobot.audio_subprocess [audio]: mic-health: emitted_total=1149748 (last5=156), dropped_total=0 (last5=0), asyncio_q=0, callback_gaps[<40,<80,<160,<320,>=320]ms=[78, 78, 0, 0, 0] max=64ms, input_overflow_total=1672 (last5=0), adc_latency_max=67ms'}
+=== distinct SYSLOG_IDENTIFIERs this boot for the unit ===
+('daemon_launcher.sh', 'python', '925') 95537
+('sudo', 'sudo', '934') 3
+('sudo', 'sudo', '965') 3
+('sudo', 'sudo', '972') 3
+('sudo', 'sudo', '979') 3
+('sudo', 'sudo', '986') 3
+('systemd', 'systemd', '1') 1
+('rfkill', 'rfkill', '938') 1
+=== has the app ever exited on its own this boot? ===
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.robot_app_lock - INFO - RobotAppLock: acquired by local app 'rrrobot'
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - INFO - Starting app rrrobot
+=== count of restart-current-app POSTs this boot ===
+0

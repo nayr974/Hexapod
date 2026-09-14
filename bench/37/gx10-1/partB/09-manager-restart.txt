@@ -1,0 +1,121 @@
+
+    async def stop_current_app(self, timeout: float | None = 20.0) -> None:
+        """Stop the current app subprocess."""
+        if self.current_app is None or self.current_app.status.state in (
+            AppState.DONE,
+            AppState.STOPPING,
+        ):
+            raise RuntimeError("No app is currently running")
+
+        assert self.current_app is not None
+
+        self.current_app.status.state = AppState.STOPPING
+        self.logger.getChild("runner").info(
+            f"Stopping app {self.current_app.status.info.name}"
+        )
+
+        # Terminate subprocess
+        process = self.current_app.process
+        if process.returncode is None:
+            # Send SIGINT to trigger KeyboardInterrupt (cross-platform, handled by template)
+            try:
+                if os.name == "posix":
+                    # Unix/Linux/Mac: send SIGINT signal
+                    os.kill(process.pid, signal.SIGINT)
+                else:
+                    # Windows: use CTRL_C_EVENT or fallback to terminate
+                    process.terminate()
+
+                # Wait for graceful shutdown
+                await asyncio.wait_for(process.wait(), timeout=timeout)
+                self.logger.getChild("runner").info("App stopped successfully")
+            except asyncio.TimeoutError:
+                # Force kill if timeout expires - also kill child processes
+                self.logger.getChild("runner").warning(
+                    "App did not stop within timeout, forcing termination"
+                )
+                self._kill_process_tree(process.pid)
+                process.kill()
+                await process.wait()
+
+        # Cancel and wait for monitor task
+        if not self.current_app.monitor_task.done():
+            self.current_app.monitor_task.cancel()
+            try:
+                await self.current_app.monitor_task
+            except asyncio.CancelledError:
+                pass
+
+        # Return to zero after an app stops, unless the app left it asleep.
+        if self.daemon is not None and self.daemon.backend is not None:
+            backend = self.daemon.backend
+            _, _, dist_to_sleep = distance_between_poses(
+                backend.get_current_head_pose(), backend.SLEEP_HEAD_POSE
+            )
+            if dist_to_sleep <= SLEEP_POSE_MAGIC_DISTANCE:
+                # pose check only; ensure limp (idempotent)
+                backend.set_motor_control_mode(MotorControlMode.Disabled)
+                self.logger.getChild("runner").info(
+                    "Robot is asleep; leaving it limp in the sleep pose."
+                )
+            else:
+                if isinstance(backend, RobotBackend):
+                    backend.enable_motors()
+
+                try:
+                    from reachy_mini.reachy_mini import (
+                        INIT_ANTENNAS_JOINT_POSITIONS,
+                        INIT_HEAD_POSE,
+                    )
+
+                    self.logger.getChild("runner").info(
+                        "Returning robot to zero position"
+                    )
+                    await backend.goto_target(
+                        head=INIT_HEAD_POSE,
+                        antennas=np.array(INIT_ANTENNAS_JOINT_POSITIONS),
+                        duration=1.0,
+                    )
+                except Exception as e:
+                    self.logger.getChild("runner").warning(
+                        f"Could not return to zero position: {e}"
+                    )
+
+        self.current_app = None
+
+    async def restart_current_app(self) -> AppStatus:
+        """Restart the current app."""
+        if not self.is_app_running():
+            raise RuntimeError("No app is currently running")
+
+        assert self.current_app is not None
+
+        app_info = self.current_app.status.info
+
+        await self.stop_current_app()
+        await self.start_app(app_info.name)
+
+        return self.current_app.status
+
+    async def current_app_status(self) -> Optional[AppStatus]:
+        """Get the current status of the app."""
+        if self.current_app is not None:
+            return self.current_app.status
+        return None
+
+    # Apps management interface
+    async def list_all_available_apps(self) -> list[AppInfo]:
+        """List available apps while preserving curated-only entries."""
+        (
+            hf_space_apps,
+            dashboard_selection_apps,
+            local_apps,
+            installed_apps,
+        ) = await asyncio.gather(
+            self.list_available_apps(SourceKind.HF_SPACE),
+            self.list_available_apps(SourceKind.DASHBOARD_SELECTION),
+            self.list_available_apps(SourceKind.LOCAL),
+            self.list_available_apps(SourceKind.INSTALLED),
+        )
+
+        catalog_apps: list[AppInfo] = []

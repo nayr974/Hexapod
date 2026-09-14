@@ -1,0 +1,17 @@
+=== listening TCP ports ===
+State  Recv-Q Send-Q Local Address:Port Peer Address:PortProcess
+LISTEN 0      128          0.0.0.0:22        0.0.0.0:*          
+LISTEN 0      5            0.0.0.0:8765      0.0.0.0:*          
+LISTEN 0      2048         0.0.0.0:8000      0.0.0.0:*          
+LISTEN 0      128             [::]:22           [::]:*          
+=== disk ===
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/mmcblk0p2   14G   12G  1.3G  91% /
+/dev/mmcblk0p2   14G   12G  1.3G  91% /
+=== memory ===
+               total        used        free      shared  buff/cache   available
+Mem:            3796         903        2278          73         756        2892
+Swap:           2047           0        2047
+=== tmux/screen sessions (LISTED ONLY, not touched) ===
+bash: line 5: tmux: command not found
+bash: line 5: screen: command not found

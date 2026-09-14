@@ -1,0 +1,75 @@
+=== app start/stop lines this boot (runner) ===
+2026-09-13T17:40:08+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62748 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:08+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62748 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:11+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:11+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:15+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:15+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:16+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "POST /api/apps/stop-current-app HTTP/1.1" 400
+2026-09-13T17:40:16+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:16+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - INFO - Starting app rrrobot
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - INFO - App rrrobot is running
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] module import-time patch starting
+2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Target mode from REACHY_CAMERA_MODE env: R2304x1296at30fps
+2026-09-13T17:40:18+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:18+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:18+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:20+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:20+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:20+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 2026-09-13 17:40:20.693044247 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card1": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card1/device/vendor"
+2026-09-13T17:40:20+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 2026-09-13 17:40:20.693167558 [W:onnxruntime:Default, device_discovery.cc:283 GetGpuDevices] Failed to detect devices under "/sys/class/drm/card0": device_discovery.cc:93 ReadFileContents Failed to open file: "/sys/class/drm/card0/device/vendor"
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Added R2304x1296at30fps to ReachyMiniWirelessCamSpecs.available_resolutions
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] ReachyMiniWirelessCamSpecs.default_resolution: R1280x720at30fps -> R2304x1296at30fps
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Patched scale_intrinsics for IMX708 wide full-FOV modes (HFOV=98.0 deg).
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:21.752 [INFO] __main__: Connecting to Reachy Mini...
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:21.774 [INFO] reachy_mini.reachy_mini: Connection mode selected: localhost_only
+2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:22+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:22+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:22.146 [INFO] reachy_mini.reachy_mini: Daemon reports no_media=True — skipping media initialisation.
+2026-09-13T17:40:22+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:22.146 [INFO] reachy_mini.media.media_manager: No media backend selected.
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.143 [INFO] __main__: Connected to robot: type='daemon_status' robot_name='reachy_mini' state=<DaemonState.RUNNING: 'running'> wireless_version=True desktop_app_daemon=False simulation_enabled=False mockup_sim_enabled=False no_media=True media_released=False camera_specs_name='' backend_status=RobotBackendStatus(ready=True, motor_control_mode=<MotorControlMode.Enabled: 'enabled'>, last_alive=1789317623.1267288, control_loop_stats={'mean_control_loop_frequency': 49.68692575404676, 'max_control_loop_interval': 0.020567893981933594, 'nb_error': 0, 'motor_controller': 'ControlLoopStats(period=~19.99ms, read_dt=~1.86 ms, write_dt=~0.06 ms)'}, error=None) error=None wlan_ip='10.0.0.43' version='1.10.0' hardware_id='aa499ecc8712f9f2' face_target=FaceTarget(detected=False, x=None, y=None, roll=None, ts=None)
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.144 [INFO] __main__: Initializing movement system...
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.150 [INFO] __main__: Initializing brain bridge (reachyd @ ws://192.168.88.1:18792/robot)...
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.158 [INFO] __main__: Initializing vision bridge + camera worker...
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.245 [INFO] __main__: Wide-face service enabled: http://192.168.88.1:18792/api/perception/faces.json
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Override scale_intrinsics for 2304x1296 full-FOV: fx=fy=1001.4 cx=1152.0 cy=648.0 (IMX708 wide, HFOV=98.0 deg)
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - 17:40:23.246 [INFO] __main__: Injected camera calibration for look_at_image (2304x1296, no hardware) — daemon --no-media.
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:51976 - "GET /api/apps/current-app-status HTTP/1.1" 200
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [0:03:39.674069572] [1051]  INFO Camera camera_manager.cpp:340 libcamera v0.6.0+rpt20251202
+2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [0:03:39.700258266] [1071]  WARN CameraSensorProperties camera_sensor_properties.cpp:548 No static properties available for 'imx708_wide'
+=== first rrrobot-tagged lines this boot ===
+187:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.daemon.robot_app_lock - INFO - RobotAppLock: acquired by local app 'rrrobot'
+188:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - INFO - Starting app rrrobot
+189:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: uvicorn.access - INFO - 10.0.0.32:62750 - "POST /api/apps/start-app/rrrobot HTTP/1.1" 200
+190:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - INFO - App rrrobot is running
+192:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] module import-time patch starting
+193:2026-09-13T17:40:17+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Target mode from REACHY_CAMERA_MODE env: R2304x1296at30fps
+202:2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Added R2304x1296at30fps to ReachyMiniWirelessCamSpecs.available_resolutions
+203:2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] ReachyMiniWirelessCamSpecs.default_resolution: R1280x720at30fps -> R2304x1296at30fps
+204:2026-09-13T17:40:21+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Patched scale_intrinsics for IMX708 wide full-FOV modes (HFOV=98.0 deg).
+219:2026-09-13T17:40:23+01:00 reachy-mini daemon_launcher.sh[925]: reachy_mini.apps.manager.runner - WARNING - [rrrobot.camera_override] Override scale_intrinsics for 2304x1296 full-FOV: fx=fy=1001.4 cx=1152.0 cy=648.0 (IMX708 wide, HFOV=98.0 deg)
+=== time sync / clock jump ===
+2026-09-13T12:16:14+01:00 reachy-mini kernel: Mountpoint-cache hash table entries: 8192 (order: 4, 65536 bytes, vmalloc)
+2026-09-13T12:16:14+01:00 reachy-mini systemd[1]: Starting systemd-timesyncd.service - Network Time Synchronization...
+2026-09-13T12:16:14+01:00 reachy-mini systemd[1]: Started systemd-timesyncd.service - Network Time Synchronization.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:15+01:00 reachy-mini systemd-timesyncd[350]: Network configuration changed, trying to establish connection.
+2026-09-13T12:16:16+01:00 reachy-mini systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk was skipped because of an unmet condition check (ConditionPathIsMountPoint=/etc/machine-id).
+2026-09-13T12:16:16+01:00 reachy-mini systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk was skipped because of an unmet condition check (ConditionPathIsMountPoint=/etc/machine-id).
+2026-09-13T12:16:16+01:00 reachy-mini systemd[1]: systemd-machine-id-commit.service - Save Transient machine-id to Disk was skipped because of an unmet condition check (ConditionPathIsMountPoint=/etc/machine-id).
+2026-09-13T17:37:22+01:00 reachy-mini systemd-timesyncd[350]: Contacted time server [2001:470:b:4b7::123]:123 (2.debian.pool.ntp.org).
+2026-09-13T17:37:22+01:00 reachy-mini systemd-timesyncd[350]: Initial clock synchronization to Sun 2026-09-13 17:37:22.589358 BST.
+=== timedatectl ===
+               Local time: Mon 2026-09-14 03:51:24 BST
+           Universal time: Mon 2026-09-14 02:51:24 UTC
+                 RTC time: n/a
+                Time zone: Europe/London (BST, +0100)
+System clock synchronized: yes
+              NTP service: active
+          RTC in local TZ: no

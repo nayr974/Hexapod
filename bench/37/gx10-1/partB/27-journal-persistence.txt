@@ -1,0 +1,13 @@
+=== full --list-boots ===
+IDX BOOT ID                          FIRST ENTRY                 LAST ENTRY
+  0 9fc17ec9a13542f59715828542c35803 Sun 2026-09-13 12:16:14 BST Mon 2026-09-14 03:57:00 BST
+=== ls /var/log/journal ===
+total 8
+drwxr-sr-x+ 2 root systemd-journal 4096 Jan 14  2026 .
+drwxr-xr-x  6 root root            4096 Sep 10 20:27 ..
+=== du /var/log/journal /run/log/journal ===
+4.0K	/var/log/journal
+72M	/run/log/journal
+=== journalctl oldest entry ===
+2026-09-14T03:57:00+01:00 reachy-mini systemd[477419]: Started dbus.service - D-Bus User Message Bus.
+2026-09-13T12:16:14+01:00 reachy-mini kernel: Booting Linux on physical CPU 0x0000000000 [0x410fd083]

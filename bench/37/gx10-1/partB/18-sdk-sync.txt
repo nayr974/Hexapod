@@ -1,0 +1,85 @@
+=== SDK sync check in startup_check ===
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/utils/wireless_version/startup_check.py:388:def check_and_sync_apps_venv_sdk() -> None:
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/utils/wireless_version/startup_check.py:539:    check_and_sync_apps_venv_sdk()
+/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/utils/wireless_version/update.py:53:            # check_and_sync_apps_venv_sdk re-syncs apps_venv on the next boot.
+--- body ---
+def check_and_sync_apps_venv_sdk() -> None:
+    """Check if apps_venv SDK matches daemon install source and sync if needed.
+
+    Compares both version AND install source (PyPI vs git ref). If daemon was
+    installed from a git ref, apps_venv will be synced to the same ref.
+
+    """
+    import json
+    import os
+
+    from .update_available import get_install_source
+    from .utils import build_install_command
+
+    # Get daemon install info
+    try:
+        daemon_info = get_install_source("reachy_mini")
+    except Exception as e:
+        logger.error(f"Could not get daemon SDK info: {e}")
+        return
+
+    # Check apps_venv exists
+    apps_venv_python = Path("/venvs/apps_venv/bin/python")
+    if not apps_venv_python.exists():
+        logger.info("apps_venv not found, skipping SDK sync")
+        return
+
+    # Get apps_venv install info by reading metadata directly (avoid importing from apps_venv)
+    try:
+        result = subprocess.run(
+            [
+                str(apps_venv_python),
+                "-c",
+                "import json; from importlib.metadata import distribution, version; "
+                "d = distribution('reachy_mini'); v = version('reachy_mini'); "
+                "r = {'version': v, 'source': 'pypi'}; "
+                "t = d.read_text('direct_url.json'); "
+                "u = json.loads(t) if t else None; "
+                "r.update({'source': 'editable'} if u and u.get('dir_info', {}).get('editable') else {}); "
+                "r.update({'source': 'git', 'git_ref': u.get('vcs_info', {}).get('requested_revision', 'unknown')} "
+                "if u and 'vcs_info' in u else {}); "
+                "print(json.dumps(r))",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if result.returncode != 0:
+            logger.error(f"Could not get apps_venv SDK info: {result.stderr}")
+            return
+        apps_info = json.loads(result.stdout.strip())
+    except subprocess.TimeoutExpired:
+        logger.error("Timeout getting apps_venv SDK info")
+        return
+    except Exception as e:
+        logger.error(f"Error getting apps_venv SDK info: {e}")
+        return
+
+    logger.info(
+        f"Daemon: {daemon_info['version']} (source={daemon_info['source']}, ref={daemon_info.get('git_ref')})"
+    )
+    logger.info(
+        f"Apps:   {apps_info['version']} (source={apps_info['source']}, ref={apps_info.get('git_ref')})"
+    )
+
+    # Check if sync needed
+    if daemon_info["source"] == "git":
+        # Git install: sync if different ref
+        needs_sync = apps_info.get("git_ref") != daemon_info.get("git_ref")
+    else:
+        # PyPI install: sync if different version
+        needs_sync = apps_info["version"] != daemon_info["version"]
+
+    if not needs_sync:
+        logger.info("Apps venv SDK is up to date")
+        return
+
+    # Build install command
+    cmd, extra_env = build_install_command(
+        extras="",
+        git_ref=daemon_info.get("git_ref") if daemon_info["source"] == "git" else None,

@@ -1,0 +1,31 @@
+=== journald storage ===
+[Journal]
+--- dirs ---
+/var/log/journal
+/run/log/journal/361fa66b3d874f0ea646e58aad6fef0a
+Archived and active journals take up 71.6M in the file system.
+=== uv ===
+total 46824
+drwxr-xr-x 2 pollen pollen     4096 Jan 15  2026 .
+drwxr-xr-x 5 root   root       4096 May 19 19:07 ..
+-rw-r--r-- 1 root   root        310 Jan 15  2026 env
+-rw-r--r-- 1 root   root        147 Jan 15  2026 env.fish
+uv 0.9.25
+=== sha256 of the .env chain (way-back record) ===
+63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31  /venvs/apps_venv/lib/python3.12/.env
+9e91daee51a1b97ef2c4e8c5804933a5957e1abc70eaa00075ba7fb3a9e7c02f  /venvs/apps_venv/lib/python3.12/.env.bak-t34asd-20260913T024940Z
+1e030221e9f31bf234a64ef7f412edc127aefa7fd0aeca48c985ec42747f123c  /venvs/apps_venv/lib/python3.12/.env.bak-t33B-20260913T003425Z
+=== rrrobot wheel RECORD.sha / dist-info ===
+drwxrwxr-x  14 pollen pollen    4096 Sep  6 04:11 reachy_mini
+drwxr-xr-x   3 pollen pollen    4096 Sep  6 02:41 reachy_mini-1.10.0.dist-info
+drwxrwxr-x   3 pollen pollen    4096 Jun 15 01:09 reachy_mini_motor_controller
+drwxrwxr-x   2 pollen pollen    4096 Jun 15 01:09 reachy_mini_motor_controller-1.5.6.dist-info
+drwxrwxr-x   3 pollen pollen    4096 Jun 15 01:09 reachy_mini_rust_kinematics
+drwxrwxr-x   2 pollen pollen    4096 Jun 15 01:09 reachy_mini_rust_kinematics-1.0.3.dist-info
+drwxrwxr-x  11 pollen pollen    4096 Sep  7 22:19 rrrobot
+drwxrwxr-x   3 pollen pollen    4096 Sep  7 22:19 rrrobot-0.2.566.dist-info
+=== package count in apps_venv ===
+139
+=== du of apps_venv ===
+1.9G	/venvs/apps_venv
+289M	/venvs/mini_daemon
