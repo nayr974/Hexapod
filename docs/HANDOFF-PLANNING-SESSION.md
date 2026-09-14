@@ -6,6 +6,16 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 03:38Z: Ryan's word for B.2
+
+Ryan, at about this time: "onward". Sent to gx10-1 as the word for
+task 37 B.2: the install on the Pi opens when ready, announced before
+the first Pi step, the way back on disk with its digest checked,
+startup_app null, the old app restored at the slice's end unless he
+says otherwise; then Part C as amended and results 37. He is out of
+frame; during the window the old app is not running and the robot does
+not track, which the results note.
+
 ## 2026-09-14 03:19Z: task 37 Part A landed (1907f4a): body protocol v2 frozen; wake off the socket; two corrections
 
 The contract: v1's twelve ambiguities each answered or kept with a
