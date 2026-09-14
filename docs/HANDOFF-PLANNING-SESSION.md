@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 05:20Z: Ryan installed the wheel himself; the window is back in slice 1
+
+Ryan ran the refused line from his own prompt: the Pi's pip answered
+"Successfully installed body-0.1.0" in apps_venv. So the on-robot window
+runs tonight in slice 1 on his hand and his earlier "onward"; the fold
+into slice 2 is reversed for the window and stays for the brain's v2
+hello. Sent to gx10-1: disarm the self-heal again first (it was
+re-armed at 04:45:11Z), verify the entry point, stop-current-app,
+start-app/<shell>, the window bounded at fifteen minutes with the robot
+deaf, mute and blind stated, C.1's shell-side figures by the /proc-delta
+method over 20 s, the reconnect through one brain restart, C.3's
+on-robot half with the missing hello logged once, the journal under the
+shell's own identifier read from the Pi, then rrrobot restored and the
+camera and tracking confirmed from the rows, then re-arm; every step
+line with the clock read in the same call; the way back as written.
+
 ## 2026-09-14 04:50Z: the Pi install refused by gx10-1's classifier; the window folds into slice 2; slice 1 closes on results 37
 
 Disarm done and verified from the live tick_started row (restart_armed
