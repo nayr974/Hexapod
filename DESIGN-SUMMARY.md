@@ -646,6 +646,44 @@ so the headline gain is the prefix aligner, not the model or the box
 count (results 26 addendum, results 28 Part F). This is the walking layout of 8.1 measured: one box for the
 language model, one for everything timely.
 
+Phase 4, head perception, closed 2026-09-14 (tasks 31 to 36, results 31
+to 36). Perception runs as its own unit on gx10-1 beside the brain,
+pulling the head camera's JPEG at 8 Hz over the private link and running
+SCRFD and AdaFace on TensorRT: tick p50 34.9 ms and p95 51.0 ms on
+camera-healthy windows against the 97 ms gate, no detectable cost to
+speech beside Tier A, so perception stays on the box that terminates the
+head link and the gx10-2 arm is optional (results 31 C.2, 33 A.3). The
+room model, the anonymous ledger with one bank per person (twelve
+prototypes by bucket, banking only after twenty seconds of attentive
+dwell), enrolment by conversation with a confirmation and a name
+filter, the speaker tag from the STT's diarizer bound per turn to the
+one face in view, the reverse channel the Pi pulls for its tracker, the
+console's perception views, the mint crops, and the wakes that reach
+speech through the brain's ledger consumer are all live. The greeting
+by name on return fired for the first time at 2026-09-13 23:44:43Z on a
+measured absence of 2822 s, after three independent blockers were found
+in one day (results 35 and 36). Measured on the way: the diarizer's id
+restarts at every commit and a faint untranscribed voice takes its first
+slot, so the id is evidence inside one utterance only and the face is
+the durable anchor (results 34 D.1, gx10-2's bench); a hand over the
+face embeds at 0.27 to 0.33 against the owner's bank while two genuine
+views of the same face already score under the 0.48 mint bar, so no
+threshold separates an occluded owner from a phantom and the identity
+linger, applied to minting and waking, is the rule instead (results 36
+F and H); the 60 s gist on gx10-2 pushes the TTS below real time when
+its call sits inside a reply, so the gist yields to speech (results 33
+A.3.6); the brain's store socket held the brain open against SIGTERM
+for as long as perception ran, so every restart had been a kill
+(results 36 A); a consumer cursor that only advanced on rows it owned
+sat parked for twenty-five hours while reporting success (results 35
+F). Not claimed: one shelf is one shelf, which needs head pose. Size:
+`perception/` 16,562 insertions against a 6k target, with the
+instruments (recorder, replayer, crops, counters, provenance,
+contamination, the keys lint) the difference; six checks were found
+measuring nothing in the closing week. Phase 5, the thin body app
+against body protocol v2, starts from the fourteen-item Pi-side list in
+the handoff and the draft brief for its first slice.
+
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the
 second process, appraiser and gist on Tier A, stable prefix padded to the

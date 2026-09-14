@@ -1289,6 +1289,36 @@ perception views. Gate: presence and wake behave to the rules in `docs/rules/` o
 recorded frame sequences from the new stack; gaze round-trip measured against the Pi's local
 loop; p50 tick latency under today's 97 ms on CoreML. Target 6k lines.
 
+Closed 2026-09-14 00:30Z (tasks 31 to 36, 2026-09-11 22:50Z to
+2026-09-14 00:20Z; results 31 to 36). Gates: tick p50 34.9 ms and p95
+51.0 ms over 942 camera-healthy windows with none over 97 ms (results
+33 A.3.1; an undivided day fails the gate because the 3 s fetch
+timeout during a five-hour power cut dominates it); presence and wake
+rules pass on both recorded person sequences under the unit's overlay
+(results 35 Part E, re-run); gaze against the Pi's local loop judged
+good by Ryan with the proposal's numbers standing and the pushed frame
+Phase 5's (results 34 B.2); the console's perception views (results 33
+Part C); the greeting by name on return, the phase's last gate, met at
+2026-09-13 23:44:43Z with "Hey, Ryan." on a measured absence of 2822 s
+(results 36), after three independent blockers were found and fixed in
+one day (the arrival check suppressed by its own same-tick stamp, the
+check never re-run when an anonymous row is named, and the brain's
+ledger consumer wedged for twenty-five hours on fifty unowned rows).
+One gate is not claimed: "one shelf is one shelf" needs head pose,
+which is Phase 5's; what is met is re-found rather than re-minted, and
+history no longer answering. Size against the target: `perception/`
+16,562 insertions, 2.8 times the 6k; `brain/` 11,557, `tests/` 23,263
+against 28,056 of source (results 36 G.3). The reading is that the 6k
+described the pipeline and this is the pipeline plus the instruments
+that let anything true be said about it (the recorder and replayer
+with eleven asserted rules, the mint crops, the stage counters, the
+provenance key, the contamination rule, the keys modules and their
+lint); six checks were found measuring nothing in the closing week,
+which is the case for the instruments and for the tests-to-source
+ratio. Whether it is over-build is Ryan's to judge from that sentence.
+The untested-rules list (eight rows, each saying whether its zero is
+correct or untested) is results 36 G.1.
+
 **Phase 5, thin body app.** The rewritten Pi package against body protocol
 v2 and the perception gaze feed, Coral fallback behind a flag. Gate: motion
 tests pass, a scripted conversation with barge-in matches the recorded one,
@@ -1359,6 +1389,13 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | The body app silences the robot on its own camera | Happened 2026-09-07 (recorded in the handoff's 2026-09-07 entry, not in results 21 as this row once said; recurred 2026-09-11 with the camera dark about fourteen hours while the app reported running, restored by the daemon's restart-current-app route): the Pi app's camera pipeline died in the morning while the app kept reporting running, and its transcript gate, which requires a face, then dropped every utterance for ten hours; the brain transcribed everything and never received a turn, and the robot's own nightly digest had already said "my camera has been black". A deploy-path restart of the app restored it. Phase 5's body app must not gate speech on its own perception (the brain owns presence from Phase 4), must report a dead pipeline as a fault the daemon and the console can see, and the brain should raise a wake when the voice socket carries transcripts that never become turns. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
 | The rewrite drifts in behaviour | The rules tests are the gate: every extracted rule in `docs/rules/` has a table-driven test, and a behaviour Ryan dislikes is fixed by changing the rule doc and the test together. Drift from the old robot is not a defect; the old robot was not the target. |
+| A reader names a key the writer does not write, and the check passes for ever | Six times in one week of Phase 4 (tasks 34 to 36): `pcm_sec` against `pcm_seconds`; a replay rule reading `present_duration_s` where the row says `present_s` (a real key borrowed from the wrong surface one hop away), printing "all >= 3.0 s" over an empty list and reported as a pass twice; a detector that raised on every frame behind a stage that swallows errors by design, the run exiting 0 with a complete report of zeros; stage counters published into a `describe()` only a replay ever called; an instrument's `HEALTH_KEYS` naming five `/health` keys that never existed since task 19, trimmed quietly; a store idle probe reading the newest row of any state from an append-only table, never idle since its first run. Rules: a check is seen to fail before it is trusted; a reader and a writer share the key as one constant, enforced by a keys module per surface, a lint on literals and a round-trip fixture in `make test` (task 36 J); a tool under an environment overlay runs with the overlay in the command and fails loudly when it could not work; a report is read against its own log before it is believed; a counter that reads zero says whether the zero is correct or untested. |
+| A rule written for a state that cannot yet occur is wrong the first night it can | The arrival wake was written when the gallery was empty, with a docstring saying it could never fire on that slice; the first night the gallery held a person it suppressed itself by reading a last-seen stamp written three lines earlier in the same tick, and a second reason (the enter pass never re-running when an anonymous row is named) covered nine entries in three hundred and eighty (task 35 A and C). The consumer that would have carried it had been parked for twenty-five hours on fifty rows it did not own, reporting success on every spin (task 35 F). Rules: a rule that cannot be exercised yet is recorded as untested, not implemented, and the results list it; a consumer's cursor advances past rows it does not own; a job that succeeds while consuming nothing reports what it scanned and consumed. |
+| A repair green on its fixture does harm against the live table | Twice in two days (tasks 35 and 36): the one-bank repair would have deleted six of Ryan's prototypes because "resolved" meant one event name and a re-mint under an already-named row emits no fresh resolution; the object consolidation seeded by the route's own order proposed 48 merges that retired a live row into an older one, because `confidence` is frozen at whatever a dead process last wrote. Both were caught by the dry run's printed plan against the live table, neither by a test. Rules: a repair is dry-run against the live table and its plan is read before it is believed; the archive copy precedes every write; an invariant that refuses the plan is part of the repair; a repair's effect is read back by a different mechanism in a different process (rehydrated 390, skipped 323). |
+| Two services share one GPU and the background one starves the timely one | The 60 s scene gist calls Tier B on gx10-2, where the TTS also runs; the first byte of speech is untouched, but a gist call sitting inside a reply takes synthesis from 1.24 to 0.96 audio seconds per wall second, below real time (results 33 A.3.6, nine runs, a threshold not a slope; three runs would have said the opposite). Rule: the background service yields to the timely one (task 36 B: no gist call starts while a run is speaking or queued, the skip recorded and the fold going stale is the accepted cost), and the bench instrument marks a run contaminated when any turn it did not start overlaps its window as a closed interval. |
+| The manifest describes a unit that is not serving | `deploy/models.lock` pinned task 01's model while Tier A was served by a Docker container launched from another checkout, and the four engine units in `deploy/` were all inactive, so nothing in the repository had to change when the model changed and nothing did; the divergence never touched a turn because the brain's env named the right model, but every results line that cited "the model" from the manifest cited the wrong thing, and one standing threshold (`DISK_MIN_GB`) argued from a stale largest-file figure (task 36 K). Rule: the engine is the record, not the manifest; the brain writes a `brain_started` row carrying `/v1/models`' answer beside its own commit, a warning row when the lock and the engine disagree, and the manifest's generator reproduces the correction rather than undoing it. |
+| A service that can only be stopped by being killed | The brain had never been stopped by its unit until 2026-09-13; SIGTERM was ignored for the 30 s default and SIGKILL took three processes, because the store's socket server awaited `wait_closed()` while perception held a client connection open for as long as it ran: the brain could not stop because perception was working (task 36 A). Four suspected holders were cleared with evidence first. Fixed by closing client connections from the brain's side: a clean stop measures 0.2 s with perception connected, the teardown 0.006 s against a 3 s budget, `TimeoutStopSec=10` as the alarm and `KillMode=control-group` stated because the unit's main process is a wrapper. Rules: a shutdown path is tested by stopping the unit twice; the unit file is part of the publish (`make units-install` before the stop, the loaded settings read from `systemctl show`, never the file). |
+| A record derived rather than read | The planning session's handoff headings ran up to two hours ahead of the clock on 2026-09-13, derived by adding minutes to the previous entry; fifteen headings were corrected from each commit's author time after a worker's row read exposed it. The same shape as the reconstruction-as-record rule of 2026-09-11, in a new place. Rule: every time in a heading or step line is pasted from the clock read in the same turn; a worker's time is quoted as the worker's. |
 
 ## 10. Decisions taken in this plan
 
