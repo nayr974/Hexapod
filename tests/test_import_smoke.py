@@ -12,14 +12,22 @@ import importlib
 
 import pytest
 
-# The four uv workspace members. console/ and base/ are not Python packages;
-# see their READMEs.
-PACKAGES = ["brain", "mind", "perception", "body"]
+# The four uv workspace members, with the version each one is AT. console/
+# and base/ are not Python packages; see their READMEs.
+#
+# `body` left 0.0.0 in task 37 Part B.2: it is the first of the four to ship
+# anywhere, as a wheel installed into the robot's `/venvs/apps_venv`, and its
+# version is what `status.app_version` puts on the wire (contract 3.10) and
+# what the wheel file is named for. The other three are still placeholders,
+# and this test still says so -- which is the whole of what task 07 wrote it
+# to say.
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.1.0"}
+PACKAGES = list(VERSIONS)
 
 
 @pytest.mark.parametrize("name", PACKAGES)
 def test_package_imports(name: str) -> None:
     module = importlib.import_module(name)
     assert module.__name__ == name
-    assert module.__version__ == "0.0.0"
+    assert module.__version__ == VERSIONS[name]
     assert module.__doc__ and name in module.__doc__

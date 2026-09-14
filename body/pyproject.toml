@@ -1,9 +1,42 @@
+# The thin Reachy CM4 app (task 37 Part B.2).
+#
+# THIS PACKAGE IS INSTALLED TWO WAYS AND THEY MUST NOT DRIFT
+#
+#   1. On gx10-1 it is a `uv` workspace member, installed editable into the
+#      shared `.venv`, so `tests/contract/test_body_protocol_v2.py` and
+#      `tests/body/` import `body.frames` and `body.shell.*` from the tree.
+#   2. On the robot it is a WHEEL, installed into `/venvs/apps_venv` with
+#      `pip install --force-reinstall --no-deps` (results 37 B.1.5: the SD
+#      card is 91 % full with 1.3 G free and apps_venv already holds 139
+#      distributions, so a second package goes in --no-deps or not at all).
+#
+#   Hence `dependencies = []`, and every module under `src/body/` imports the
+#   standard library and nothing else. That is checked, not asserted:
+#   `tests/body/test_shell_packaging.py::test_every_import_is_the_standard_library`
+#   walks the AST of every file in the package and fails on a third-party
+#   import, and `::test_the_checker_can_see_a_violation` runs that walker
+#   against a file that must fail it, so the check is seen to fail.
+#
+# THE ENTRY POINT IS THE APP NAME
+#
+#   The daemon starts an app by looking up `entry_points(group=
+#   "reachy_mini_apps").select(name=<app>)` and running
+#   `<apps_venv>/bin/python -u -m <that entry point's module>`
+#   (`local_common_venv.get_app_module`, results 37 B.1). The name on the
+#   left is what `POST /api/apps/start-app/{name}` takes and what the console
+#   lists. Keeping it equal to the distribution name AND the package
+#   directory also keeps two of the daemon's own paths on their happy branch:
+#   `_find_app_main_file` finds `site-packages/<app>/main.py` without a
+#   subprocess, and `uninstall_package` pip-uninstalls by the app name.
 [project]
 name = "body"
-version = "0.0.0"
-description = "The thin Reachy CM4 app."
+version = "0.1.0"
+description = "The thin Reachy CM4 app: body protocol v2, the journal, the frame timestamp."
 requires-python = ">=3.12,<3.13"
 dependencies = []
+
+[project.entry-points.reachy_mini_apps]
+body = "body.main:BodyApp"
 
 [build-system]
 requires = ["hatchling"]
