@@ -1005,3 +1005,197 @@ The tree carries **24 pre-existing ruff errors** in files this change does not
 touch (`perception/gist.py`, `perception/people.py`, `tests/rules/*`,
 `tests/contract/test_console_api.py`). Confirmed pre-existing: the count is
 identical with this change stashed. Not mine, not fixed, recorded.
+
+---
+
+## Part D.2–D.8: the neck in the shell
+
+D.5 at `2a4b05b`, the rest at `7758323`. **Nothing on the robot; no unit
+restarted.** 1,156 passed / 1 skipped across `tests/body`, `tests/contract` and
+the v2 rules suites; the packaging rule unchanged; `ruff check body/` clean.
+
+Six new modules — `aim.py` (the clamp), `headframe.py` (the frame conversion),
+`gaze.py` (the consumer), `pose_out.py`, `idle.py`, `consumer.py` — plus
+`coral.py` from D.5.
+
+### D.4 The person-look decision, and the half that was a real choice
+
+**The answer is forced, not chosen.** With the Coral fallback off there is no
+selector to arm: `HEAD_TRACKER_TYPE` returns to its code default, no sidecar
+process exists, and the body has **no local face tracker at all**. Every target
+it holds arrives over the socket. So a `kind: person` look drives the target and
+perception's next `gaze` frame takes over, because there is nothing else.
+
+**The mechanism is the decision, and the obvious implementation is wrong.** The
+old app's way is `manager.look_yaw_with_hold(yaw, 0.5, 2.5)`, which registers a
+`DirectedTurnVoice` — and `DirectedTurnVoice.GAZE_SUPPRESSION` is **`0.0`**,
+commented *"gaze fully silenced during turn+hold"* (`voices.py:1502`, read by
+hand before this was accepted).
+
+A person look built that way **suppresses the very mechanism the answer depends
+on**: `AttentionVoice` is silenced for the whole 3 s turn-and-hold, so
+perception's next gaze frame *cannot* take over. That is exactly results 36 G.5's
+finding — an answer replacing a closed loop with an open-loop yaw — and it would
+have reintroduced the fault task 35 Part H shipped **off** to avoid. It would
+also have looked conformant and correct in review.
+
+So the person branch **does not** go through `look_yaw_with_hold`. It occupies
+the gaze slot itself, at the same weight through the same voice, so a real
+`gaze.target` supersedes it in one tick with no suppression to wait out;
+`hold_ms` bounds the provisional aim if perception never speaks. Every other
+`kind` is treated as `raw` and takes the open-loop turn — conformant per 4.11 and
+the right shape for a shelf.
+`test_the_open_loop_form_would_silence_the_mechanism_it_depends_on` drives the
+real voice's real suppression pass and shows a fresh gaze target moving nothing
+under it.
+
+**Task 35 Part H's flag is NOT flipped in slice 2.** The body side is now safe by
+construction, but "safe" here means *the loop closes through perception*, and:
+
+1. the round trip is unmeasured until E.3 — nobody knows whether perception's
+   next frame arrives in 15 ms or 150;
+2. with the fallback off, a person look is **strictly** open-loop for `hold_ms`,
+   while today's flag-off behaviour (the Pi's own fall-through) is closed-loop.
+   That is the comparison the flag has to beat;
+3. the precondition should be an **observation, not an argument**: one
+   `[LOOK:<person>]` followed by a `gaze.target` taking the slot within one gaze
+   period (67–100 ms), read from the pose frames in window 3. If that holds, the
+   flag flips and the body needs no change.
+
+Because the flag is off, the person branch **cannot be exercised live**, and that
+is recorded in `GazeConsumer.look_at`'s docstring as untested-until-the-flag.
+
+### D.2 The four `gaze.hold` properties, each a test
+
+| property | how it is held |
+|---|---|
+| suppresses the body's local tracker | a `rest` frame at depth 1.0 is applied first and suppression asserted still **false**, so the contrast with 4.8 is exercised rather than asserted |
+| **even in fallback mode** | made impossible: the tracker is a private ctor arg with no accessor, `get_attention_target` is its only reader, and the hold branch returns **before** the fallback branch. `FallbackFirstConsumer` — the wrong reading, written out — fails, and the failure is shown to be the head panning to the tracker's 80°, task 31 C.3's ruined take |
+| a **deadline**, not a staleness horizon | a 400 ms target and a 120 s hold driven through one consumer over 119 s of silence: target long gone, hold still standing |
+| never converge state | asserted against the **brain's own constant**: `"gaze" not in brain.body.v2.CONVERGE_ORDER`. And a hold ends at its deadline with no link and no hook at all, because the deadline is over the frame's own `ts`. `RefreshesTheDeadline` — which re-stamps `hold.since` each tick — is still held ten minutes after a dead brain |
+
+### D.3 Both halves verified to agree, without a robot
+
+The B.2 real-bytes harness, second use. A **real** `MovementManager` (fake sink)
+driven at 47 Hz by hand, a **real** `LookVoice` move, the frames built by
+`frames.pose` — **none typed by hand** — validated against
+`body-protocol-v2.schema.json`, then fed through the brain's **real** `v2.parse`
++ `dispatch` + `BodyTelemetry` against a **real** `Store.open(tmp_path)`, with
+every brain-side field read through `brain/row_keys.py` constants.
+
+**The ledger's `moving` sequence is the body's own edge sequence.** Three
+findings an assertion would not have produced:
+
+* **Both edges go on the wire**, not only the completion 3.5 requires. Replaying
+  the same feed with the `moving: true` frames withheld makes the brain write
+  **one** row, at the first frame, and the ledger says the head never moved. The
+  start edge is what makes `held_s` the move's length.
+* **`moving` is over head yaw/pitch only.** Measured on gx10-1: 30 s of the nine
+  always-on voices gives peak `|yaw.v|` and `|pitch.v|` of **exactly 0.000000
+  rad/s**, while peak `|any channel|` is **0.262214** (breathing's tz and
+  antennas). Including those would make `moving` true for the process's life and
+  the completion edge would never fire — behind a healthy-looking 10 Hz stream.
+  That measurement now runs as an assertion.
+* **A `LookVoice` produces TWO completions, not one** — out (1.04–1.92 s), a
+  ~360 ms hold at the apex, back (2.28–5.87 s). **The head is genuinely still in
+  the middle, which is exactly when perception can trust a bearing**, so
+  coalescing would hide the most useful instant. The test's expectation was
+  wrong, not the code.
+
+`pose.pitch_deg` reports the pose the head is **sent** to (`channel +
+HEAD_PITCH_OFFSET_RAD`); the bare channel would put a fixed 5° bias on every
+bearing perception ever computes. Seen to fail against the bare-channel form.
+
+### D.8 The clamp, and the SDK's own assertion as the test
+
+The SDK's guard is copied **verbatim with its message** into the test, where it
+raises at `v = 0.0` and `v = 1296.0` while the message says `[0, 1296]`. And
+`pixels_from_normalised(0, −1)` produces exactly `0.0` — so **the top row of the
+image is the fault, not a rounding accident**. 22 top-edge ticks then all follow
+the face through the clamp.
+
+`aim.py` is the only path to `look_at_image` and it always clamps. That nothing
+widens the dependency's assertion is asserted by **parsing `aim.py`'s AST** for
+any `Assert` node or SDK reference — the guard may be quoted in the docstring
+that explains it, and only there.
+
+### D.6/D.7 Two decisions that could have gone silently wrong
+
+**Emotion intensity.** The wire's `intensity` is an alpha in [0,1];
+`EmotionState` stores raw against `MAX_INTENSITY = 1.5`. Passing the wire number
+straight through gives α = 0.667 — **every emotion at two thirds, silently**,
+with a symptom that reads as "the specs are too subtle". `raw_intensity(alpha=…)`
+is keyword-only and is the only path from a frame to `queue_emotion`; the
+unconverted form is run in the test and shown to produce 0.667.
+
+**Pitch sign.** The contract's `pitch_deg` is positive **up**; the channels are
+`+pitch = head DOWN` (`voices.py:612`). One inverted axis, silent at every
+magnitude, symptom reads as a mis-tuned spring. `headframe.py` is the **one
+place** either direction is spelled; both functions are keyword-only with no
+defaults and return named tuples, so a swap is an attribute error. Seen to fail
+against an identity implementation.
+
+**`sfx` is counted, not silently dropped.** It plays nothing this slice (audio is
+slice 3's) and says so on the local `/status` with `accepted`,
+`dropped_no_audio` and `gated_by_beeps` kept **separate** — "the brain told me
+not to" and "I cannot" are different facts — plus per-bank counts and the reason
+in words; the first drop per bank logs at WARNING. It is deliberately **not** on
+the wire: a frozen frame costs schema + prose + two-sided conformance + a
+CHANGE-LOG line, which is the right price for a health surface that outlives the
+slice and the wrong price for a counter whose purpose is to disappear in slice 3.
+
+**`rest`, which sense.** Rules section 11 left it to slice 2. Decided: the
+contract's "does not suppress face-following" is the **boolean** sense, and both
+halves are carried — the boolean gates idle glances outright, the depth fades the
+eight attending voices by `max(0, 1−depth)`, which *is* the doze. Reading it the
+other way would delete the doze.
+
+### D.9 A real gap the tests found
+
+An explicit `target: null` **fell straight through to neutral and the head
+snapped home in one tick**: `frames.apply` clears `state.target` on the receive
+thread, so the consumer had no evidence a release frame had arrived. `tick` now
+enters WAITING on "the target I was holding has gone".
+
+### D.10 A cross-slice hazard for Part E
+
+**`TARGET_GAIN = 0.95`** — the old `tracking_scale`, the ±5–10 % lens-tolerance
+margin — is applied **once, on the body side**. Over v2 the pixel→angle
+conversion happens in **perception**, so **Part E must not apply a second one**:
+the two compound and the head undershoots by **9.75 %**, which will read as a
+tracking fault and be "fixed" by raising a gain somewhere else. Named constant,
+asserted applied once.
+
+### D.11 Recorded, not changed; and what is untested
+
+**`ConfusedShakeVoice` is absent from `ParkVoice`'s suppression list with nothing
+anywhere saying it was meant to be** — the later addition rules section 11
+predicted. `ParkVoice`'s own absence from its list is correct. Nothing on this
+box can judge whether a head-shake should survive a shutdown park, and changing
+the tuple is a behaviour change to D.1-lifted code with 163 tests against it.
+
+**Body-follow is NOT carried** (the 5 s consensus loop; rules section 7 says
+re-derive on a hexapod). Body **spill** is, because a joint pinned at its soft
+limit is visible. Consequence to expect in window 3: standing far off-axis, the
+head reaches its ±92° limit and the body does **not** slowly rotate to let it
+re-centre.
+
+**A `gaze.hold` at rest depth 1.0 does not hold** — it is delivered through
+`AttentionVoice`, one of the eight the doze fades. Measured and asserted, and
+left as the code does it: resolving it means editing D.1-lifted `RestingVoice`
+with 163 tests against it, to serve a case nothing on this box can judge.
+
+**Nothing here has moved a motor.** Every weight is carried arithmetic, not a
+measurement. `HOLD_WEIGHT = 1.0` is taste with no source in the old app, which
+has no hold at all.
+
+### D.12 Two citations were wrong and were caught by spot-checking
+
+`voices.py:1499` → **`:1502`** and `voices.py:1354` → **`:1357`**, both re-read
+in the source and corrected before the commit. Three others checked (`:1314`,
+`:591-595`, `:1297-1368`) were right.
+
+**The rule this earns: a citation is spot-checked before it ships.** The whole
+value of the rules files and the plumbing section is that they can be trusted at
+speed by someone reimplementing; a citation off by three lines costs that reader
+more than a missing one, because they will read what is there and believe it.
