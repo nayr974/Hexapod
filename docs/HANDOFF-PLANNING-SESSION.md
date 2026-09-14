@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
+
+gx10-1 read task 37's header stamp (issued 02:47Z) as two and a half
+hours in the future against "00:25Z on this box". Checked on both
+sides against external sources: the Windows clock agreed with GitHub's
+and Cloudflare's Date headers to the second at 02:50Z, and gx10-1's
+agreed at 02:51Z (timedatectl synchronized, systemd-timesyncd active
+since the 2026-09-10 boot, 187 tick_summary rows one a minute and
+unbroken from 23:44Z to 02:51Z, no gap over 120 s). Nothing in the
+record is wrong. The fault was gx10-1's and is named by it: a clock
+read taken at 00:22Z carried into a message written two and a half
+hours later as the current time, and the roster's present_s (time in
+frame) read as time since the greeting; a stale read presented as an
+observation, the sibling of a derived one. It goes in results 36's
+error list; the rule for both sessions: a clock is read in the same
+tool call as the sentence that quotes it, and a duration names the row
+and column it came from. Task 37: Part A (the v2 contract) and Part
+B.1 (the Pi read, read-only) running with two agents, with gx10-1's
+added emphases (an "unchanged, because" needs the because and a
+citation to what settled it; "a frame neither side emits is not in the
+contract" is a deletion rule with the grep in the report; the brain
+identity cites the task 09 incident; the hold shape is the most likely
+under-build; the way back is a numbered procedure for 3 a.m.). Part
+B.2 (the install on the Pi) held: Ryan out of frame since 02:52Z, his
+evening likely done; it waits for his word or a decent hour after
+15:00Z, announced. identity_pid_kept 46 to be re-read against its
+actual window before it enters results 36.
+
 ## 2026-09-14 02:47Z: task 37 issued; Phase 5 opens
 
 The draft became docs/tasks/37-thin-body-app-slice-1.md under Ryan's
