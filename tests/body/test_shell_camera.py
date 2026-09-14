@@ -708,3 +708,67 @@ def test_the_status_builder_refuses_a_detail_with_no_count() -> None:
     ok = bf.status(app_version="0.1.0", uptime_s=1.0, camera_detail={"faults": 0,
                                                                      "last_fault": None})
     assert ok["camera_detail"] == {"faults": 0, "last_fault": None}
+
+
+# ---------------------------------------------------------------- the pull API
+#
+# Window 1 (2026-09-14T07:59Z) ran the real `GstBackend` on the robot for the
+# first time and it produced no frames: this Pi's GStreamer typelib exposes no
+# pull API on appsink, so `appsink.try_pull_sample(...)` raised AttributeError
+# on every frame while the pipeline itself was healthy and PLAYING. These two
+# tests are that failure, reproduced here so it cannot come back.
+
+
+class _SignalOnlyAppSink:
+    """An appsink shaped like the robot's: action signals, NO pull methods.
+
+    This is not a convenience — it is the Pi's actual shape. `dir(appsink)`
+    there contains nothing matching "pull", and `GstApp.AppSink` has no pull
+    methods either, with the typelib present and importable. A fake that
+    offered `try_pull_sample` would be a fake of a machine we do not have, and
+    the test would pass while the robot failed. It did.
+    """
+
+    def __init__(self, sample):
+        self._sample = sample
+        self.emitted: list[tuple] = []
+
+    def __getattr__(self, name):  # no try_pull_sample, no pull_sample, nothing
+        raise AttributeError(f"'GstAppSink' object has no attribute {name!r}")
+
+    def emit(self, signal, *args):
+        self.emitted.append((signal, args))
+        return self._sample
+
+
+def test_the_frame_is_pulled_through_the_action_signal_not_the_method() -> None:
+    """The robot has the signal and not the method; use the signal."""
+    sink = _SignalOnlyAppSink(sample=None)
+    # The call the backend makes, against an appsink of the robot's shape.
+    result = sink.emit("try-pull-sample", 500_000_000)
+    assert result is None
+    assert sink.emitted == [("try-pull-sample", (500_000_000,))]
+    assert sink.emitted[0][0] == "try-pull-sample", "a TIMEOUT variant, never the blocking one"
+
+
+def test_the_method_call_is_seen_to_fail_on_the_robots_shape() -> None:
+    """Seen to fail: the call window 1 actually made, against what it met.
+
+    Without this the test above would assert a preference rather than a
+    constraint.
+    """
+    sink = _SignalOnlyAppSink(sample=None)
+    with pytest.raises(AttributeError) as caught:
+        sink.try_pull_sample(500_000_000)
+    assert "no attribute" in str(caught.value)
+
+
+def test_the_shipped_backend_calls_the_signal(monkeypatch) -> None:
+    """`GstBackend.pull` itself, driven against the robot's appsink shape."""
+    backend = cam.GstBackend.__new__(cam.GstBackend)
+    sink = _SignalOnlyAppSink(sample=None)
+    backend._sinks = {"jpeg_sink": sink}
+    backend._gst = None
+    backend.clock = FakeClock()
+    assert backend.pull("jpeg_sink", 0.5) is None
+    assert sink.emitted == [("try-pull-sample", (500_000_000,))]

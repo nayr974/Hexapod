@@ -101,7 +101,7 @@ WHAT IS UNTESTED HERE, AND MUST BE RECORDED AS UNTESTED (CLAUDE.md)
     * `GstBackend` in its entirety -- `Gst.parse_launch` of the string, the
       caps negotiating at all, `libcamerasrc` finding a device, the dmabuf
       import, `v4l2video31jpegenc` accepting `compression_quality=65`,
-      `try_pull_sample` returning a sample, `buffer.map` giving JPEG bytes;
+      `emit("try-pull-sample")` returning a sample, `buffer.map` giving JPEG bytes;
     * whether two branches still do not wedge after this change;
     * the ~29 s device reopen after an app switch (results 37 C.9), which is
       only the REASON for `FIRST_FRAME_GRACE_S` here, not a thing measured.
@@ -476,9 +476,43 @@ class GstBackend(Backend):  # pragma: no cover -- no GStreamer on this box
                         self.cfg.jpeg_quality, exc)
 
     def pull(self, sink: str, timeout_s: float) -> Sample | None:
+        """Pull the newest sample, through the ACTION SIGNAL, not the method.
+
+        MEASURED ON THE ROBOT, window 1, 2026-09-14T07:59Z, and it is the whole
+        reason that window produced no frames. This Pi's GStreamer typelib
+        exposes NO pull API on appsink at all:
+
+            Gst.ElementFactory.make("appsink", ...)
+            [a for a in dir(sink) if "pull" in a]   ->   []
+            GstApp.AppSink, pull methods              ->   []
+
+        with `GstApp-1.0.typelib` present and importable. So
+        `appsink.try_pull_sample(...)` raises `AttributeError` on every frame --
+        130 faults in 62 seconds, the pipeline itself healthy and PLAYING.
+
+        The action signals ARE registered, all of them:
+
+            pull-sample, try-pull-sample, pull-preroll, try-pull-object, ...
+
+        and `emit("try-pull-sample", timeout_ns)` is the same C entry point the
+        missing method would have reached. It is what the old app does
+        (`camera_pipeline.py:212`, `appsink.emit("pull-sample")`) -- which is why
+        the old app has always worked on this hardware and is the reason to read
+        a working implementation before writing a new one.
+
+        `try-pull-sample` rather than `pull-sample` deliberately: the timeout is
+        what lets `BranchReader` close its throughput window and report `0.0 Hz`.
+        A blocking `pull-sample` is exactly the shape section C.4 exists to
+        avoid -- the old app's own 10 s counter can never print 0.0 Hz because
+        it sits behind one.
+
+        `emit-signals=false` in the pipeline string does not affect this: that
+        property governs the EMITTED `new-sample` callback, not action signals,
+        which are always available.
+        """
         gst = self._gst
         appsink = self._sinks[sink]
-        sample = appsink.try_pull_sample(int(timeout_s * 1_000_000_000))
+        sample = appsink.emit("try-pull-sample", int(timeout_s * 1_000_000_000))
         if sample is None:
             return None
         buffer = sample.get_buffer()
