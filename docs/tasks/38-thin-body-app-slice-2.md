@@ -454,7 +454,19 @@ down. Added 2026-09-14 09:59Z: the person-look observation that is task 35 H's
 precondition (D.4), and D.3's second completion: a `LookVoice` produces
 two completions, out and back, with a 360 ms still apex between them
 that is the instant perception can trust a bearing, so the pose frames
-are read for both and never coalesced. The old app restored at the
+are read for both and never coalesced. Added 2026-09-14 23:43Z from Ryan's question
+on gaze rate against resolution: the rate lever is the JPEG branch's
+frame-rate cap, not resolution (`RRROBOT_JPEG_FPS` default 8, the
+repeat-poll probability 0.733 at 8 and 0.5 at 15, the scale nearly
+free under DMABUF per `body-camera.md`); measure 8 against 15 with
+perception's pull rate raised to match (the pull rate is pinned by
+results 15 E.2; say what it is set to and why): `fresh_hz`, the
+hardware encoder's cost per frame at 1080p and whether it sustains 15,
+the link's bytes per second, perception's tick. No resolution change
+and nothing about identity in this window; if the encoder cannot
+sustain 15 at 1080p, that number is what slice 4's fast-and-slow split
+(gaze needs rate, identity needs resolution, two branches only) is
+decided from. The old app restored at the
 end unless Ryan says the shell stays; since it is deaf and mute it does
 not stay in this slice.
 

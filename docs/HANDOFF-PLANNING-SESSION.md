@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 23:43Z: Ryan's "onward" (23:40Z) for E.4, the two restarts and window 3; the JPEG rate lever added to the window
+
+Thirteen hours passed between the E.1/E.2 entry and Ryan's next two
+messages; gx10-1 pushed the relay (2f01da8, 11:13Z) and sent nothing
+after, status asked. Ryan asked whether lowering the sensor resolution
+would raise the gaze rate, noting the original trade of resolution for
+face identity. From the record: the rate limiter today is the JPEG
+branch's 8 fps cap beating against perception's 8 Hz pull (fresh 5.5
+Hz; repeat-poll probability 0.733 at 8 fps, 0.5 at 15; the scale nearly
+free under DMABUF; the old code invites raising it), so the first lever
+is the cap, not resolution, with the encoder's 1080p ceiling and the
+link unmeasured; the sensor mode was chosen for field of view, not
+identity; the trade bites only above about 15 Hz or if the encoder
+cannot sustain 1080p faster, where slice 4's fast-and-slow split (gaze
+needs rate, identity needs resolution, two branches only, the lores
+tee's slot) is the design. Ryan at 23:40Z: "onward". Sent: E.4's
+relay, its brain restart, perception's restart with the gaze path set,
+window 3 as briefed plus the rate lever measured (8 against 15,
+fresh_hz, the encoder's cost, the link's bytes, the tick). My first
+message to gx10-1 stamped the word "10:5xZ", a derived time,
+corrected in the next message.
+
 ## 2026-09-14 10:41Z: task 38 E.1 and E.2 landed (b181f10, not live); the relay is E.4 and precedes window 3
 
 gaze is a brain-to-body frame and perception cannot reach the /robot
