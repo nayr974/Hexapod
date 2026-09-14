@@ -1,0 +1,62 @@
+{
+  "n_requested": 200,
+  "n_responses": 200,
+  "n_200_with_age": 200,
+  "n_errors": 0,
+  "errors_sample": [],
+  "distinct_seq": 140,
+  "statuses": {
+    "200": 200
+  },
+  "headers_seen": [
+    "cache-control",
+    "content-length",
+    "content-type",
+    "date",
+    "etag",
+    "server",
+    "x-body-uptime-s",
+    "x-clock-synced",
+    "x-frame-age-ms",
+    "x-frame-interval-ms",
+    "x-frame-seq",
+    "x-frame-ts",
+    "x-frame-ts-mono"
+  ],
+  "clock_synced": [
+    "1"
+  ],
+  "bytes": {
+    "p50": 234689,
+    "min": 190315,
+    "max": 239177
+  },
+  "fetch_ms": {
+    "p50": 12.870909995399415,
+    "p95": 14.236862014513463,
+    "max": 29.784190002828836
+  },
+  "pi_side_ms": {
+    "p50": 80.226,
+    "p95": 345.374,
+    "max": 594.914
+  },
+  "transport_ms": {
+    "p50": -65.61840997686237,
+    "p95": 6.550484990965575,
+    "max": 11.629637972790748
+  },
+  "interval_ms": {
+    "p50": 97.841,
+    "p95": 299.383,
+    "mean": 125.212575,
+    "n": 200
+  },
+  "baseline_results_31_C5": {
+    "fetch_p50": 18.837,
+    "fetch_p95": 28.023,
+    "fetch_max": 43.34,
+    "perception_p50_empty": 12.51,
+    "perception_p50_person": 16.01
+  }
+}

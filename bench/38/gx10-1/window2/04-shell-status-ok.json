@@ -1,0 +1,171 @@
+{
+ "app": "body",
+ "camera": {
+  "age_ms": 6.626,
+  "bytes": 224241,
+  "camera": "ok",
+  "frames_seen": 679,
+  "interval_ms": 189.143,
+  "polls": 0,
+  "salt": "3a7eeb21",
+  "seq": 679,
+  "source": "push:jpeg_sink"
+ },
+ "camera_pipeline": {
+  "branches": {
+   "jpeg_sink": {
+    "empty_pulls": 0,
+    "frames": 679,
+    "hz": 8.71,
+    "stalled": false
+   },
+   "lores_sink": {
+    "empty_pulls": 0,
+    "frames": 1236,
+    "hz": 13.06,
+    "stalled": false
+   }
+  },
+  "faults": 0,
+  "last_fault": null,
+  "pipeline": "libcamerasrc af-mode=continuous ! video/x-raw,format=YUY2,width=2304,height=1296,framerate=30/1 ! tee name=t t. ! queue leaky=downstream max-size-buffers=2 ! identity drop-probability=0.500 silent=true ! v4l2convert output-io-mode=dmabuf-import capture-io-mode=dmabuf ! video/x-raw,format=BGR,width=320,height=180 ! appsink name=lores_sink emit-signals=false drop=true max-buffers=1 sync=false t. ! queue leaky=downstream max-size-buffers=2 ! identity drop-probability=0.733 silent=true ! v4l2convert output-io-mode=dmabuf-import capture-io-mode=dmabuf ! video/x-raw,format=I420,width=1920,height=1080 ! v4l2video31jpegenc output-io-mode=dmabuf-import ! image/jpeg ! appsink name=jpeg_sink emit-signals=false drop=true max-buffers=1 sync=false",
+  "started": true,
+  "state": "ok"
+ },
+ "clock": {
+  "clock_steps": 0,
+  "last_step_s": null,
+  "mono_s": 56181.876827,
+  "uptime_s": 83.974,
+  "wall_clock_synced": true,
+  "wall_s": 1789373586.158
+ },
+ "config": {
+  "brain_id_expected": null,
+  "brain_url": "ws://192.168.88.1:18792/robot",
+  "camera_enabled": true,
+  "camera_jpeg_fps": 8.0,
+  "camera_lores_fps": 15.0,
+  "daemon_base": "http://127.0.0.1:8000",
+  "env_file": "/venvs/apps_venv/lib/python3.12/.env",
+  "env_keys_read": 41,
+  "env_keys_used": [
+   "REACHYD_URL",
+   "REACHYD_TOKEN",
+   "BODY_CAMERA"
+  ],
+  "frame_source": "none",
+  "http": "0.0.0.0:8765",
+  "http_keepalive": false,
+  "old_app_camera": {
+   "RRROBOT_OWN_CAMERA": "1"
+  },
+  "previous_app": "rrrobot",
+  "status_period_s": 5.0,
+  "syslog_identifier": "hexapod-body",
+  "token_len": 43
+ },
+ "health": {
+  "app_version": "0.2.1",
+  "audio": "unknown",
+  "brain_reachable": true,
+  "camera": "ok",
+  "camera_detail": {
+   "branches": {
+    "jpeg_sink": {
+     "empty_pulls": 0,
+     "frames": 679,
+     "hz": 8.71,
+     "stalled": false
+    },
+    "lores_sink": {
+     "empty_pulls": 0,
+     "frames": 1236,
+     "hz": 13.06,
+     "stalled": false
+    }
+   },
+   "faults": 0,
+   "last_fault": null
+  },
+  "motion": "unknown",
+  "reconnects": 0,
+  "uptime_s": 83.97393173100136
+ },
+ "http": {
+  "bound": true,
+  "error": null,
+  "keepalive": false,
+  "port": 8765,
+  "routes": [
+   "GET  /camera/latest.jpg",
+   "GET  /status",
+   "GET  /healthz",
+   "POST /app/restart-previous"
+  ]
+ },
+ "journal": {
+  "degraded": false,
+  "degraded_reason": null,
+  "fell_back": 0,
+  "identifier": "hexapod-body",
+  "sent": 23,
+  "socket": "/run/systemd/journal/socket"
+ },
+ "link": {
+  "attempts": 1,
+  "backoff_s": null,
+  "brain_id_expected": null,
+  "brain_identity": {
+   "brain_id": "hexapod-a0f61bf09f7d",
+   "instance_id": "73167c632c98",
+   "protocol": "body/2",
+   "session_id": "reachy"
+  },
+  "brain_url": "ws://192.168.88.1:18792/robot",
+  "connected": true,
+  "connects": 1,
+  "frames_in": 4,
+  "frames_out": 18,
+  "hello_missing": 0,
+  "hello_seen": 1,
+  "identity_refusals": 0,
+  "identity_verified": true,
+  "last_close_code": null,
+  "last_error": null,
+  "may_speak": true,
+  "reconnects": 0,
+  "refusals": 0
+ },
+ "pid": 718524,
+ "status_frame": {
+  "app_version": "0.2.1",
+  "audio": "unknown",
+  "brain_reachable": true,
+  "camera": "ok",
+  "camera_detail": {
+   "branches": {
+    "jpeg_sink": {
+     "empty_pulls": 0,
+     "frames": 658,
+     "hz": 8.86,
+     "stalled": false
+    },
+    "lores_sink": {
+     "empty_pulls": 0,
+     "frames": 1187,
+     "hz": 13.06,
+     "stalled": false
+    }
+   },
+   "faults": 0,
+   "last_fault": null
+  },
+  "motion": "unknown",
+  "reconnects": 0,
+  "ts": "2026-09-14T08:13:03.144Z",
+  "type": "status",
+  "uptime_s": 80.96095194399823
+ },
+ "version": "0.2.1"
+}

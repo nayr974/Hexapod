@@ -710,3 +710,126 @@ Everything C.3 was for: the frames themselves, `X-Frame-Age-Ms` and
 check from `Content-Length`, `camera_detail` reaching the brain on a real `status`
 frame, the throughput counter printing a real rate and then `0.0 Hz`, and the
 three-signal wedge differential. Plus, now: **that a frame is pulled at all.**
+
+### C.3 (second window) The camera works, and the split's formula does not
+
+**Bounded at fifteen minutes, spent 2 minutes 37 seconds: 08:11:34.203Z →
+08:14:11.564Z.** `body` **0.2.1**, sha256 `6468aa43…`. `rrrobot` restored, the
+`.env` back to 12,934 bytes and sha256 `63cd6722…` with `BODY_CAMERA` absent,
+self-heal re-armed at 08:14:27.313Z, and perception resolved a person's identity
+at 08:14:29.613Z.
+
+#### A frame is pulled
+
+`latest.jpg` answered **200 within 7 seconds** of the switch. `emit("try-pull-sample")`
+is what this Pi has.
+
+    camera  {"camera": "ok", "frames_seen": 104, "age_ms": 2.178, "seq": 104}
+    state   ok      faults 0      last_fault None
+    jpeg_sink   8.17 Hz   104 frames   stalled false   empty_pulls 0
+    lores_sink 15.17 Hz   199 frames   stalled false   empty_pulls 0
+
+**Zero faults**, both branches at their configured rates (8 and 15). The
+throughput counter printed a real rate every 10 s from the first window onward —
+`jpeg_sink 82 frames / 10.0s = 8.2 Hz` — which on the old app is a line that
+cannot print at all (A.8).
+
+#### The headers, and the six that had to stay the same
+
+    HTTP/1.0 200 OK
+    Server: hexapod-body/0.2.1 Python/3.12.12
+    Date: Mon, 14 Sep 2026 08:11:55 GMT
+    Cache-Control: no-cache
+    ETag: "3a7eeb21-j103"
+    Content-Type: image/jpeg
+    Content-Length: 163243
+    X-Frame-Seq: 103          X-Clock-Synced: 1        X-Body-Uptime-S: 13.285
+    X-Frame-Ts-Mono: 56111.163637                      X-Frame-Age-Ms: 23.962
+    X-Frame-Interval-Ms: 102.221                       X-Frame-Ts: 2026-09-14T08:11:55.444Z
+
+The six v1 headers with their old shapes, no `Last-Modified`, HTTP/1.0 preserved,
+ETag still `"<salt>-j<seq>"`. Everything added is `X-`. **JPEG quality took**:
+`Content-Length` p50 **234,689 bytes** (min 190,315, max 239,177) — the q65 range,
+not the q80 fallback.
+
+#### Perception could not tell the difference
+
+    tick_summary 08:13:18.839Z   in_hz 7.997   fresh_hz 5.531
+    tick_summary 08:11:16.432Z   in_hz 8.009   fresh_hz 5.200   (the OLD app, before the switch)
+
+Against the old app's slice-1 baseline of `in_hz 7.999 / fresh_hz 5.116`. **Zero
+`camera_fault` rows** for the whole window. The gist called on the shell's frames;
+a wake was delivered at 08:12:10.
+
+#### Part B's owed live check, taken here
+
+    identity_verified: True
+    brain_identity: {"brain_id": "hexapod-a0f61bf09f7d", "instance_id": "73167c632c98",
+                     "protocol": "body/2", "session_id": "reachy"}
+    hello_seen: 1        hello_missing: 0
+
+Results 37 C.7's once-per-session lapse line **does not appear**. That is B.1's
+proof on the robot, which B.2 recorded as still owed.
+
+#### The split: the clock reasoning was right, the interval reasoning was wrong
+
+    fetch      p50  12.871 ms   p95  14.237   max  29.784      (gx10-1's clock alone)
+    age        p50  80.226 ms   p95 345.374   max 594.914      (the Pi's clock alone)
+    transport  p50 -65.618 ms   p95   6.550   max  11.630      <- NEGATIVE
+
+**`transport = fetch − age` is not a quantity.** The distribution straddles zero —
+p50 negative, p95 and max positive — which is the instrument saying the model is
+wrong, not the robot misbehaving.
+
+The formula assumed the intervals nest:
+
+    capture --[age]--> headers built --[transport]--> arrival
+
+They do not. **`X-Frame-Age-Ms` is the age of a CACHED frame**: the shell keeps the
+newest frame and serves whatever is in hand, so the age includes however long that
+frame sat waiting for a request. Cache dwell is not part of this request's
+latency. `age` and `fetch` overlap; neither contains the other; subtracting them
+means nothing.
+
+**This is my error, not the agent's, and it is worth separating from the one that
+was avoided.** The *clock-domain* reasoning in C.2 was right and is still right —
+durations, never instants, because two hosts' monotonic clocks share no epoch.
+That correction is what made the numbers above meaningful at all. The *interval*
+reasoning was a second, independent assumption — that the age was a component of
+the fetch — and nobody checked it, because it was buried in a formula that looked
+like arithmetic. A negative millisecond count is a cheap way to find out; it would
+have been much more expensive had the cache dwell happened to be small.
+
+#### What the window DID measure, each of which is new
+
+| quantity | value | assumption |
+|---|---|---|
+| **link round trip** | **12.871 ms p50**, 14.237 p95, 29.784 max | none — gx10-1's clock alone |
+| **frame staleness at serve** | **80.226 ms p50**, 345.374 p95 | none — the Pi's clock alone |
+| **true capture interval** | **125.21 ms mean** (p50 97.841, p95 299.383) | none — the Pi's clock alone |
+
+The **interval mean of 125.21 ms against a target of 125.0 ms at 8 fps** is the
+assumption-free headline C.2 promised, and it is a quantity a consumer **cannot**
+compute: 304s and repeat polls hide frames. This run saw **140 distinct frames
+across 200 requests**, so 60 polls got a frame they already had — exactly the
+blindness that makes the header necessary. The spread (p50 97.8, p95 299.4 around
+a mean of 125.2) is consistent with the `identity drop-probability=0.5` cap being
+**probabilistic rather than paced**.
+
+And the link round trip is **faster than the old app's**: 12.871 ms p50 against
+results 31 C.5's 18.837 ms, a third quicker. Recorded as observed and **not
+explained** — the causes are not separated here and it is not what the window was
+for.
+
+#### What a real split still needs
+
+One more header: the time from capture to the frame becoming *available* — the
+pipeline's own latency, ending where the cache begins. Then
+
+    pipeline = capture -> available        (the Pi)
+    dwell    = available -> request        (the Pi)
+    serve+transport = the fetch            (gx10-1)
+
+nest properly and the split is honest. That is a slice-3 item; the current header
+cannot be decomposed after the fact, because the cache boundary is exactly the
+thing it does not record.

@@ -1,0 +1,23 @@
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.app: body 0.2.1 starting: pid=718524 python=3.12.12
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.app: config: {'brain_url': 'ws://192.168.88.1:18792/robot', 'token_len': 43, 'brain_id_expected': None, 'http': '0.0.0.0:8765', 'http_keepalive': False, 'frame_source': 'none', 'camera_enabled': True, 'camera_lores_fps': 15.0, 'camera_jpeg_fps': 8.0, 'old_app_camera': {'RRROBOT_OWN_CAMERA': '1'}, 'status_period_s': 5.0, 'daemon_base': 'http://127.0.0.1:8000', 'previous_app': 'rrrobot', 'syslog_identifier': 'hexapod-body', 'env_file': '/venvs/apps_venv/lib/python3.12/.env', 'env_keys_read': 41, 'env_keys_used': ['REACHYD_URL', 'REACHYD_TOKEN', 'BODY_CAMERA']}
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.app: local surface on 0.0.0.0:8765 (GET  /camera/latest.jpg, GET  /status, GET  /healthz, POST /app/restart-previous)
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.app: the old app's RRROBOT_OWN_CAMERA is '1' in /venvs/apps_venv/lib/python3.12/.env; the shell owns the camera while it is the current app, and the daemon runs one app at a time.
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.camera: camera started: 2304x1296@30fps -> lores 320x180 @15.0fps, JPEG 1920x1080 (q65) @8.0fps; two branches, never a third (docs/rules/body-camera.md s4)
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.link: status (not sent, no brain): camera=unknown (faults=0) audio=unknown motion=unknown uptime=0.4s
+2026-09-14T09:11:42+01:00 reachy-mini hexapod-body[718524]: body.link: brain socket up (ws://192.168.88.1:18792/robot)
+2026-09-14T09:11:52+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 152 frames / 10.0s = 15.2 Hz
+2026-09-14T09:11:52+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 82 frames / 10.0s = 8.2 Hz
+2026-09-14T09:12:02+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 151 frames / 10.1s = 15.0 Hz
+2026-09-14T09:12:02+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 80 frames / 10.2s = 7.8 Hz
+2026-09-14T09:12:12+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 159 frames / 10.1s = 15.8 Hz
+2026-09-14T09:12:12+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 84 frames / 10.2s = 8.3 Hz
+2026-09-14T09:12:22+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 164 frames / 10.0s = 16.4 Hz
+2026-09-14T09:12:23+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 74 frames / 10.2s = 7.3 Hz
+2026-09-14T09:12:32+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 144 frames / 10.0s = 14.4 Hz
+2026-09-14T09:12:33+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 79 frames / 10.3s = 7.6 Hz
+2026-09-14T09:12:42+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 154 frames / 10.1s = 15.3 Hz
+2026-09-14T09:12:43+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 87 frames / 10.1s = 8.7 Hz
+2026-09-14T09:12:52+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 129 frames / 10.0s = 12.9 Hz
+2026-09-14T09:12:53+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 90 frames / 10.2s = 8.9 Hz
+2026-09-14T09:13:02+01:00 reachy-mini hexapod-body[718524]: body.camera: lores_sink 131 frames / 10.0s = 13.1 Hz
+2026-09-14T09:13:03+01:00 reachy-mini hexapod-body[718524]: body.camera: jpeg_sink 88 frames / 10.1s = 8.7 Hz
