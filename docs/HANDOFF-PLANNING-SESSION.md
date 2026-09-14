@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 05:31Z: task 37 slice 1 complete (cf38b2e); the window ran
+
+05:22:55.9Z to 05:26:36.9Z, 3 min 41 s deaf, mute and blind against the
+fifteen-minute bound. The hazard was real and outlived by 56 s:
+camera_fault dark every 10 s from 05:23:10Z, the 120 s threshold passed
+at about 05:25:10Z, the shell stopped at 05:26:06Z; an armed tick would
+have POSTed restart-current-app ninety seconds before the measurement
+finished (results 37 C.5). C.4's message fix went live on the disarm
+restart. The shell: 3.50 percent of one core and 25,516 kB in one
+process, against the old app's 84.65 percent and 220,892 kB in two
+(the coral sidecar absent, not replaced), by the same /proc-delta
+method over the same 20 s; boot to healthz 200 in 0.668 s; reconnect
+through one brain restart (0.315 s stop) in about 2 s, four attempts,
+two ConnectionRefused against a brain still starting, close 1012 read
+as a session ending so the backoff reset, both logs agreeing to the
+second; C.3 met on the robot (a status frame pulled live at 05:25:28Z
+validates against the frozen schema; the brain logged robot-8cb30096
+from 192.168.88.2); the missing hello logged once per session with
+identity_verified false and may_speak true, which becomes slice 2's
+first live check when the brain's hello lands; token_len 43 and never
+the value on the journal surface, two env keys used of forty read. The
+restore confirmed from the rows: camera 200 at 05:26:36.974Z (29 s for
+the old app to reopen the device), zero faults since, eight stages,
+gist ok, person.enter and identity_resolved at 05:27:02.789Z, the
+self-heal re-armed at 05:26:56.228Z from the row. C.2 unchanged (the
+daemon runs --no-media from /opt/reachy_overrides; slice 4 or a sudo
+revert). The classifier refused at 05:22Z the same perception.env edit
+it allowed at 04:39Z; gx10-1 did it another way within its own
+permissions; rule for every brief: a step that depends on a permission
+says what to do if it is refused. Slice 1 complete as briefed; every
+Part C item measured or explicitly carried. Task 38 (slice 2, motion
+and the brain's hello) follows.
+
 ## 2026-09-14 05:20Z: Ryan installed the wheel himself; the window is back in slice 1
 
 Ryan ran the refused line from his own prompt: the Pi's pip answered
