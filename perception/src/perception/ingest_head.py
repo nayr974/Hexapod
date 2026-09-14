@@ -912,8 +912,10 @@ def restart_block_reason() -> str | None:
             "and no environment variable lifts this"
         )
     if not _env_flag(ARM_ENV):
+        raw = os.environ.get(ARM_ENV)
+        how = "is not set" if raw is None else f"is set to {raw.strip()!r}, which is not a yes"
         return (
-            f"{ARM_ENV} is not set; the restart POST is armed only by the deployed "
+            f"{ARM_ENV} {how}; the restart POST is armed only by the deployed "
             "unit's env file (deploy/perception.service)"
         )
     return None

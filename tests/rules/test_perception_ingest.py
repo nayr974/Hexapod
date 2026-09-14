@@ -668,6 +668,25 @@ def test_the_restart_is_disarmed_without_the_env_var(monkeypatch):
     assert restart_block_reason() is None, "armed only when the env file says so"
 
 
+@pytest.mark.parametrize("value", ["0", "no", "off", "false", ""])
+def test_an_explicit_no_says_so_and_does_not_read_as_missing(monkeypatch, value):
+    """The reason distinguishes "absent" from "present and saying no".
+
+    Task 37's window disarmed the self-heal by setting the key to 0 rather
+    than deleting the line, and the live `tick_started` row then said the key
+    "is not set" -- sending anyone who read that row looking for a line that
+    was right there. The flag's two false paths had one message between them
+    because only the unset path had a test.
+    """
+    monkeypatch.setenv(ARM_ENV, value)
+    monkeypatch.delenv("PYTEST_CURRENT_TEST", raising=False)
+    monkeypatch.setattr("perception.ingest_head.under_test", lambda: False)
+    reason = restart_block_reason()
+    assert reason is not None
+    assert "is not set" not in reason, "the key IS set; it just does not say yes"
+    assert repr(value) in reason, "the reason quotes the value that was found"
+
+
 def _dark_health(config: Config, clock: FakeClock, seconds: float = 300.0) -> CameraHealth:
     health = CameraHealth(config, clock=clock)
     health.observe(FetchResult(kind=FRESH, etag='"s-j1"', seq=1))
