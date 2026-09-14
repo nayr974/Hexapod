@@ -159,6 +159,17 @@ other worker's box; a brief names the box it is for.
   file while its section was being written), each time correct in
   content and wrong in record, with no step line and under another
   commit's message (task 36 B, task 37 A).
+- Before any window on the robot, the production entry point is run
+  once against the target's shape, because every test injects its own
+  fake and the production path is the only one never exercised. Task
+  38's pre-flight (2026-09-15 00:46Z) found the shell's `main()`
+  constructing the body with no robot sink, so the motion system would
+  have logged one ERROR and started nothing: the robot would have been
+  switched over, spent the window deaf, mute and moving nothing, and the
+  fault found afterwards, which is what window 1 cost. A docstring that
+  names an injection or a caller ("on the robot main passes ...") is
+  checked for a caller that exists; it is the reader-with-no-writer
+  fault asserted in prose, and the one a test cannot catch.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

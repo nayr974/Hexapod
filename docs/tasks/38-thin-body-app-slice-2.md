@@ -424,6 +424,31 @@ off by three lines in D's docstrings and caught by re-reading).
 
 ## Part F: window 3, sighted and moving
 
+Held at 2026-09-15 00:46Z by the pre-flight, which is now a rule
+(CLAUDE.md): the shell's `main()` built the body with no robot sink,
+`_build_motion(None)` logs an ERROR and starts nothing, and the
+docstring's "on the robot main passes reachy_mini.ReachyMini" named a
+caller that did not exist; with `BODY_MOTION=1` the window would have
+been spent deaf, mute and moving nothing. Measured on the robot before
+the fix: `ReachyMini.set_target(head, antennas, body_yaw)` matches
+`body.motion.head.RobotSink`'s protocol exactly, and `create_head_pose`
+lives in `reachy_mini.utils`, not on the package root. Decisions
+(2026-09-14 23:47Z): on the robot the SDK's `create_head_pose` is passed, the only
+one that has driven a motor; D.1's stdlib composition stays for
+off-robot and tests, marked untested, and the window's first check
+compares the two on the Pi for the same inputs so D.1's becomes
+verified or is dropped; which ran is on `/status`. The SDK robot and
+pose factory are constructed lazily behind ImportError as the camera
+does for `gi`, loud on failure and starting no half-system. The
+packaging rule is a deliberate list, one entry per allowed non-stdlib
+name with its module and reason (`gi` in camera; `reachy_mini` in the
+motion wiring), still failing on a new third-party import anywhere and
+on a guarded import in a module not on the list. The motion path is
+grepped for the same shape (a comment or docstring naming an injection
+or caller that does not exist) and what it finds lands with the fix.
+Window 3 opens after the rebuild, the install (Ryan runs the line if
+refused) and a re-run pre-flight, announced.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip

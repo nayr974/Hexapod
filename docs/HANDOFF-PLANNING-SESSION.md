@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 23:47Z: window 3 held by the pre-flight: the head would not have moved
+
+At 2026-09-15 00:46Z gx10-1's pre-flight found body/main.py building
+the shell with no robot sink: _build_motion(None) logs an ERROR and
+starts nothing, and the docstring's "on the robot main passes
+reachy_mini.ReachyMini" names a caller that does not exist. With
+BODY_MOTION=1 the robot would have been switched over and the window
+spent deaf, mute and moving nothing, window 1's shape; the pre-flight
+exists because of window 1 and caught it. The week's family in its
+purest form: a reader with no writer asserted in prose, the one a test
+cannot catch because every test injects its own fake sink. Measured on
+the robot read-only before writing the fix: set_target's signature
+matches RobotSink's protocol exactly; create_head_pose is in
+reachy_mini.utils, not the package root, so a wiring from the obvious
+guess would have failed on the import line. Decisions: the SDK's pose
+factory on the robot (the only one that has driven a motor), D.1's
+composition kept off-robot and compared on the Pi in the window so it
+becomes verified or is dropped, which ran on /status; the SDK
+constructed lazily behind ImportError, loud on failure, no half-system;
+the packaging rule as a deliberate list with a reason per entry, its
+two failure tests kept; the motion path grepped for the same shape.
+CLAUDE.md gains the pre-flight rule and the docstring-caller rule.
+Nothing has touched the robot; both restarts holding; window 3 opens
+after the rebuild, install and a re-run pre-flight, announced.
+
 ## 2026-09-14 23:45Z: E.4's brain restart and perception's restart done; the chain live and correctly silent; window 3 released
 
 Brain restart 23:41:22.760Z, 0.289 s, units-install a no-op, tree
