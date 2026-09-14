@@ -245,14 +245,44 @@ Each row names which one runs.
    measurement in the own-camera era; **it is not in that document**, and no commit body gives it.
    Treat it as an estimate, not a measurement.
 
+## 11. The four camera values as the LIVE file sets them (read 2026-09-14)
+
+Source: `body/env/robot.env` on gx10-1 — the copy results 37 B.1.8 pulled from the Pi at
+2026-09-14T03:02:50Z, 12,934 bytes, sha256 `63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31`.
+Gitignored (it carries tokens); only the keys below were read, and no value here is a secret.
+
+**The useful result is which keys are ABSENT.** Three of the four are not in the live file at all,
+so the deployed robot runs the code defaults — which is what this file already recorded, but it
+recorded it as a gap rather than as a fact. It is now a fact, with a digest behind it.
+
+| key | live value | line | what it means |
+|---|---|---|---|
+| `RRROBOT_OWN_CAMERA` | **`1`** — set, on | `robot.env:102` | The deployed robot **does** own the camera in-process. Section 1's "carry the switch, drop the default" is confirmed against the live file and no longer rests only on `daemon_launcher.sh`'s comment |
+| `REACHY_CAMERA_MODE` | **commented out** (`#REACHY_CAMERA_MODE=`) | `robot.env:101` | Deliberately disabled, on the line directly above `RRROBOT_OWN_CAMERA`. So mode discovery takes section 9's second path every boot: `GET /api/camera/specs` with a 2.0 s timeout, converging on whatever the daemon decided. The fallback `(2304, 1296)` is reached only if that query fails |
+| `RRROBOT_LORES_FPS` | **absent** → code default **15** | — | `main.py:405-407` |
+| `RRROBOT_JPEG_FPS` | **absent** → code default **8** | — | `main.py:405-407` |
+
+Two neighbours read in the same pass, because they are the wedge-2 fix and this file's section 4
+asserts it:
+
+| key | live value | line | what it means |
+|---|---|---|---|
+| `ASD_BINDER_ENABLED` | **`false`** | `robot.env:194` | **Wedge 2's fix is live on the robot**, not merely committed. Section 4's account of the third branch being switched off is confirmed from the deployed configuration |
+| `ENABLE_CAMERA` | `true` | `robot.env:83` | The camera is enabled at the app level; nothing here is gated off |
+
+Port note for all six: **carry the reading method, not the values.** These are the OLD app's
+settings. The shell sets its own, and the one that must not be inherited by accident is
+`RRROBOT_OWN_CAMERA` — a shell that owns the camera while the daemon still does is the two-sided
+switch half-reverted, which section 1 already names as "a camera nobody owns".
+
 ## Not found
 
-- **The live `.env` on the Pi.** Not read (no robot access this task). The values that matter here
-  — `RRROBOT_OWN_CAMERA`, `RRROBOT_LORES_FPS`, `RRROBOT_JPEG_FPS`, `REACHY_CAMERA_MODE`,
-  `FACE_WIDE_POLL_HZ` — are code defaults plus the launcher's own comment plus results 34/37.
-  Results 37 B.1.3 read the file (12,934 bytes, 40 active keys) and recorded only
-  `FACE_WIDE_SERVICE_URL` and `ASD_BINDER_ENABLED=false` from it; **gx10-1 holds no copy** of the
-  current file (results 37 B.1.3), so the camera env values are not readable anywhere but the Pi.
+- ~~**The live `.env` on the Pi.**~~ **CORRECTED 2026-09-14, and the correction matters more than
+  the original gap.** The claim that "gx10-1 holds no copy" was wrong: results 37 **B.1.8** pulled
+  the live file to `body/env/robot.env` on 2026-09-14T03:02:50Z — 12,934 bytes, sha256
+  `63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31`, gitignored because it carries
+  tokens. B.1.3 is the read that found the gap; B.1.8 is the step that closed it, and this file
+  cited the first without the second. The four values, read from that copy (see section 11).
 - **The deployed `/opt/reachy_overrides/` bytes.** `robot/tools/camera_override/` is not in the
   wheel and is deployed by `deploy_to_robot.bat` (`daemon_launcher.sh:11-12`); whether the Pi's
   copy matches `487a4db` is unverified from here.
