@@ -279,6 +279,37 @@ digest.
    point into the open interval in the caller before the SDK call
    (min(max(u, 1.0), W - 1.0), the same for v), never by widening the
    dependency's assertion; tests at v = 0.0 and v = 1296.0.
+9. Added 2026-09-14 08:37Z from the plumbing section (`docs/rules/body-motion.md`
+   section 19, 4952c0e, 53 items in five columns, 157 citations
+   verified against the wheel): the one addition beyond the lift is the
+   motion equivalent of C.4. `set_target`'s exception is swallowed at
+   DEBUG and never retried (`manager.py:896-897`) while the send counter
+   increments before the send (`:880`) and the dedup state updates as
+   though the pose landed, so every surface reports a healthy send rate
+   over a robot that does not move: window 1's shape with the health
+   surface removed. The shell counts the swallowed exception, puts its
+   last words on the status frame beside sends attempted against
+   acknowledged, and reports a stall of the tick or the send path within
+   ten seconds; the additive-field rule of C.4 applies if `status` has
+   no place for it. Three traps named at the top of the port, from the
+   same section: (a) the swallow above; (b) `create_head_pose` has two
+   shapes in the old code (`manager.py:808-817` all-keyword with
+   `degrees=False, mm=False`, against `:276` six positional zeros with
+   `degrees=True`, harmless only because every value is zero); copying
+   the second into the tick is 57.3x on every rotation and 1000x on
+   every translation, silent, and reads as a tuning problem that would
+   be "fixed" by detuning the gains; gx10-1 has no SDK installed, so a
+   porter cannot resolve it by reading the SDK; (c) the quiet-tick short
+   circuit (`manager.py:963` against `:989-991`) latches if hoisted
+   above `step`, the obvious optimisation the method name invites:
+   phases stop advancing, nothing moves, the check stays true, the
+   diagnostic line keeps printing at 47 Hz. Four items in the section
+   are marked INFERRED (scipy's extrinsic/intrinsic convention among
+   them, scipy not installed here) and stay so until something on the
+   robot verifies them; a guess copied as plumbing is the fault class.
+   Two honest negatives: the force bus touches no device, binding,
+   socket or thread, and `wide_attention.py` is pure selection over an
+   injected snapshot, liftable verbatim.
 
 ## Part E: perception sends gaze and reads pose
 
@@ -299,7 +330,7 @@ digest.
    the measured one; the flag's default set from it and the reason
    written.
 
-## Part F: window 2, sighted and moving
+## Part F: window 3, sighted and moving
 
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
@@ -320,7 +351,14 @@ wrong id refuses and says which), then the key set in the robot's
 indifferent to it; the results record the id the robot now insists on
 (the brain's `brain_id` at `GET /health`, minted at first start into
 `state.brain_id`) and that gx10-2's brain would be refused by
-construction. The old app restored at the
+construction. Window 3's check-list (added 2026-09-14 08:37Z, from C.5): the split
+from the headers with sign violations counted on every row (intake
+and dwell both non-negative, the count exactly zero, since one negative
+dwell means the model is still wrong, which is the whole finding), and
+dwell split by first delivery against repeat poll, because a repeat
+poll of the same ETag legitimately spans several capture intervals and
+pooling them reads polling as serving, window 2's error one level
+down. The old app restored at the
 end unless Ryan says the shell stays; since it is deaf and mute it does
 not stay in this slice.
 

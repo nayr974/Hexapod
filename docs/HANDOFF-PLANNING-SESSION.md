@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 08:37Z: the plumbing section (4952c0e) and C.5 (2ae82e7) landed; Part D released
+
+docs/rules/body-motion.md section 19: 53 items in five columns (what,
+the exact call, file:line, why this form, what breaks with the obvious
+one), 157 citations verified in range, all fifteen cited files
+re-diffed byte-identical against rrrobot 0.2.566. The three most
+dangerous, two verified by hand: set_target's exception swallowed at
+DEBUG with the send counter incrementing before the send and the dedup
+state updating as though the pose landed (every surface healthy,
+nothing moves; window 1's shape with the health surface removed);
+create_head_pose's two shapes (all-keyword degrees=False mm=False in
+the tick against six positional zeros with degrees=True elsewhere,
+57.3x and 1000x if the wrong one is copied, reading as a tuning fault);
+the quiet-tick short circuit that latches if hoisted above step. Four
+items marked INFERRED rather than verified; the force bus touches
+nothing external; wide_attention is pure selection. A second live
+instance of window 1's bug class: _camera_override reads
+REACHY_CAMERA_MODE from os.environ before the .env loads (Pi-side item
+16). C.5: X-Frame-Intake-Ms, so intake plus dwell equals age by
+construction and the split nests; named intake and not pipeline because
+the interval starts where the process takes bytes off the appsink, not
+at the sensor, and a header called pipeline reading 0.048 would be
+written up as the camera pipeline's cost; dwell derived, never emitted
+twice; the disproved formula deleted from the docstring with its
+measured minus 65.618 ms in its place, and a shipping test that runs it
+against a live reply and asserts it negative. Decisions: Part D's one
+addition beyond the lift is the motion health surface (the swallowed
+exception counted and named on status, sends attempted against
+acknowledged, a stall within ten seconds); the three traps at the top
+of D's text; INFERRED stays marked; window 3's check-list in the brief
+(zero sign violations, dwell split by first delivery against repeat
+poll). Robot untouched since 08:14Z.
+
 ## 2026-09-14 08:17Z: window 2 ran (2 min 37 s) and the camera works; the split's formula withdrawn; three assumption-free numbers
 
 latest.jpg 200 within 7 s of the switch; camera ok, zero faults,
@@ -1993,7 +2026,11 @@ making the robot start any app after a reboot is Ryan's hand on an
 antenna or a sudo unit edit. (15) The daemon's app API (`start-app`,
 `startup-app`, `restart-current-app`) answers unauthenticated on both
 of the Pi's addresses; Phase 5's body protocol must not leave the
-robot's app selection open to the LAN.
+robot's app selection open to the LAN. (16, added 2026-09-14) The old
+app's `_camera_override` reads `REACHY_CAMERA_MODE` from `os.environ`
+nineteen lines before `main.py` loads the `.env`, process-environment
+only, the same class as the `BODY_CAMERA` fault found before task 38's
+window 1, defended today only by a comment.
 
 ## 2026-09-13 01:00Z: the object look is proved to the Pi's door; the break is inside the Pi
 
