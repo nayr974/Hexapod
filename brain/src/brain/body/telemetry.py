@@ -1,0 +1,277 @@
+"""What the brain does with `pose`, `touch` and `imu_event` (contract 3.5-3.7).
+
+Task 38 Part B.2. `status` was already accepted before this part -- an unknown
+`type` falls through with no effect and no reply (contract 2.2), which is what
+"the brain accepts it" meant in results 37 C.3 -- and it stays exactly as it
+was. These three do something.
+
+WHERE EACH FRAME GOES, AND WHO READS IT
+
+  `pose`        -> `state.body_pose`, replaced on every frame, AND one
+                   `ledger` row per **change of `moving`**.
+
+                   The state row is how perception gets it. The store socket
+                   is a request/reply store API with perception as the only
+                   client (`docs/contracts/store.md`, Scope;
+                   `brain/store/server.py`), so the brain cannot push down it
+                   -- the only direction that exists is perception asking.
+                   The brain therefore writes the pose where perception can
+                   `get` it, under the key both sides spell from one constant
+                   (`brain/row_keys.py:BODY_POSE_STATE_KEY`, mirrored in
+                   `perception/row_keys.py`).
+
+                   ITS READER DOES NOT EXIST YET, AND THAT IS RECORDED HERE
+                   RATHER THAN ONLY IN A REPORT (CLAUDE.md: "A rule that
+                   cannot be exercised yet is recorded as untested, not as
+                   implemented"). The reader is task 38 Part E.2, perception's
+                   camera-motion compensation. Until it lands, `state.body_pose`
+                   is written, is proved readable over a real store socket by
+                   `tests/rules/test_body_telemetry.py`, and is read by
+                   nothing in the running system.
+
+  the `moving`  -> ONE ROW PER TRANSITION, never one per frame. At 10 Hz a
+  ledger row       row per frame is 36,000 ledger rows an hour for a head
+                   that did not move, which would bury every other row in the
+                   table and make `ledger_fts` useless. What is worth keeping
+                   is the edge: when a commanded move started, when it ended,
+                   and how long the previous state lasted (`held_s`). Contract
+                   3.5 says the completion "matters more than the rate", and
+                   the completion is exactly a `moving` false edge.
+
+  `touch`       -> one `ledger` row per frame, because the frame IS an edge
+                   (contract 3.6: "Edge-triggered: one frame per transition,
+                   not a poll").
+
+  `imu_event`   -> one `ledger` row per frame, same reason (3.7).
+
+WHO READS THE LEDGER ROWS. `GET /api/ledger` (`brain/console/api.py`, which
+filters on `source` and serves any row in the table) and the results file for
+task 38 Part F, which reads the pose edges out of the rows to show `pose` at
+10 Hz and on completion. They are evidence rows, not a feed: nothing in the
+brain decides anything on them in this slice, and the touch gate on
+`base_state.moving` that contract 3.6 hands the brain is slice 3's.
+
+WHY `source: gateway` AND NOT A NEW `body` SOURCE. `ledger.source` is
+CHECK-constrained (`brain/store/schema.sql`) and adding a value is a rebuild
+of the table and its FTS index (migration 0005's header says what that costs).
+`gateway` is already the source that means "this process talking about
+itself" -- `brain_started`, `stripped_cues`, `decode_pacing`, `recall` -- and
+`brain/context/recall.py:LEDGER_SOURCES` deliberately excludes it, so none of
+this is ever put in front of the model as a memory. Body telemetry is that
+kind of row. The `body.` event prefix is what a later migration would relabel
+on. The deferral is a decision; it is written down here so the next reader
+does not have to infer it.
+
+ONE SPELLING THAT DIFFERS BETWEEN THE WIRE AND THE ROW, SAID OUT LOUD.
+`imu_event`'s wire field for which event it was is called `event`
+(contract 3.7), and `event` is already the ledger row's own discriminator
+(`brain/row_keys.py:EVENT`). One name cannot be both, so the row calls it
+`kind` (`IMU_KIND`). This is exactly the shape of the fault CLAUDE.md names
+twice (`pcm_sec` against `pcm_seconds`), which is why it is a constant with a
+comment and not a string typed twice.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Callable
+from typing import Any
+
+from ..row_keys import (
+    BODY_IMU_EVENT,
+    BODY_POSE_EVENT,
+    BODY_POSE_STATE_KEY,
+    BODY_TOUCH_EVENT,
+    EVENT,
+    POSE_MOVING,
+    POSE_PITCH_DEG,
+    POSE_RECEIVED_AT,
+    POSE_SEQ,
+    POSE_TS,
+    POSE_YAW_DEG,
+)
+
+log = logging.getLogger(__name__)
+
+#: `ledger.source` these rows wear. See the module docstring for why it is not
+#: a new value.
+LEDGER_SOURCE = "gateway"
+
+#: `ledger.writer`, so `select writer from ledger` separates these rows from
+#: the rest of `gateway` without parsing the json.
+WRITER = "brain.body"
+
+#: The `imu_event` frame's `event` field, under the one name it can have on a
+#: ledger row whose own discriminator is already `event`.
+IMU_KIND = "kind"
+
+
+def body_pose_row(
+    *,
+    yaw_deg: float,
+    pitch_deg: float,
+    moving: bool,
+    ts: str | None,
+    received_at: float,
+    seq: int,
+) -> dict[str, Any]:
+    """The `state.body_pose` payload. THE writer of that surface.
+
+    Named in `brain/row_keys.py:SURFACES["body_pose"]` and built by
+    `tests/rules/test_row_keys.py` so `set(row) == BODY_POSE_WRITES` is
+    asserted against the real thing on every run, in both directions.
+    """
+    return {
+        POSE_TS: ts,
+        POSE_YAW_DEG: float(yaw_deg),
+        POSE_PITCH_DEG: float(pitch_deg),
+        POSE_MOVING: bool(moving),
+        POSE_RECEIVED_AT: float(received_at),
+        POSE_SEQ: int(seq),
+    }
+
+
+class BodyTelemetry:
+    """One per brain process, shared by every connection of every session.
+
+    Shared on purpose: `_moving` is the edge detector for the `moving` ledger
+    row, and a per-connection detector would emit a spurious edge on every
+    reconnect -- the body reconnects with a 250 ms to 5 s backoff (contract
+    2.4), so a flapping link would write edges nothing moved for.
+
+    Every store call is wrapped: **the instrument never takes the robot
+    down**, the same rule `brain/app.py:_record_start` states ("a store that
+    refuses the insert is logged and stepped over"). A failed write is counted
+    on `self.errors` so a run that wrote nothing cannot be read as a run in
+    which nothing happened.
+    """
+
+    def __init__(
+        self,
+        store: Any,
+        *,
+        writer: str = WRITER,
+        source: str = LEDGER_SOURCE,
+        clock: Callable[[], float] = time.time,
+    ) -> None:
+        self.store = store
+        self.writer = writer
+        self.source = source
+        self.clock = clock
+        #: None until the first pose of this process. The first pose is a
+        #: transition from "unknown" and IS recorded, so the ledger always has
+        #: a starting state to read an edge against; after that only real
+        #: changes are.
+        self._moving: bool | None = None
+        self._moving_since: float | None = None
+        self.poses = 0
+        self.pose_edges = 0
+        self.touches = 0
+        self.imu_events = 0
+        self.errors = 0
+
+    # -- the three frames ---------------------------------------------------
+
+    def pose(self, data: dict[str, Any], *, session_id: str = "") -> None:
+        """Contract 3.5. The state row every time, a ledger row on the edge."""
+        now = self.clock()
+        self.poses += 1
+        row = body_pose_row(
+            yaw_deg=data.get("yaw_deg") or 0.0,
+            pitch_deg=data.get("pitch_deg") or 0.0,
+            moving=bool(data.get("moving")),
+            ts=data.get("ts"),
+            received_at=now,
+            seq=self.poses,
+        )
+        self._set("state", BODY_POSE_STATE_KEY, row)
+
+        moving = bool(row[POSE_MOVING])
+        if moving == self._moving:
+            return
+        was = self._moving
+        held_s = None if self._moving_since is None else round(now - self._moving_since, 3)
+        self._moving = moving
+        self._moving_since = now
+        self.pose_edges += 1
+        self._append({
+            EVENT: BODY_POSE_EVENT,
+            "session_id": session_id,
+            POSE_TS: row[POSE_TS],
+            POSE_MOVING: moving,
+            "was_moving": was,
+            "held_s": held_s,
+            POSE_YAW_DEG: row[POSE_YAW_DEG],
+            POSE_PITCH_DEG: row[POSE_PITCH_DEG],
+            POSE_SEQ: row[POSE_SEQ],
+        })
+
+    def touch(self, data: dict[str, Any], *, session_id: str = "") -> None:
+        """Contract 3.6. The raw edge, recorded; the brain judges nothing here.
+
+        The touch shadow thresholds and the gate on `base_state.moving` are
+        the brain's by 6.6 and by contract 3.6 -- and they are **slice 3's**,
+        not this one's. Nothing reads these rows to make a decision yet, which
+        is recorded rather than implied.
+        """
+        self.touches += 1
+        self._append({
+            EVENT: BODY_TOUCH_EVENT,
+            "session_id": session_id,
+            POSE_TS: data.get("ts"),
+            "sensor": data.get("sensor"),
+            "touched": bool(data.get("touched")),
+            "held_ms": data.get("held_ms"),
+        })
+
+    def imu_event(self, data: dict[str, Any], *, session_id: str = "") -> None:
+        """Contract 3.7. `event` on the wire becomes `kind` on the row."""
+        self.imu_events += 1
+        self._append({
+            EVENT: BODY_IMU_EVENT,
+            "session_id": session_id,
+            POSE_TS: data.get("ts"),
+            IMU_KIND: data.get("event"),
+            "magnitude": data.get("magnitude"),
+        })
+
+    def snapshot(self) -> dict[str, Any]:
+        """The counters, for `/health`, a log line and a test."""
+        return {
+            "poses": self.poses,
+            "pose_edges": self.pose_edges,
+            "moving": self._moving,
+            "touches": self.touches,
+            "imu_events": self.imu_events,
+            "errors": self.errors,
+        }
+
+    # -- the store, wrapped -------------------------------------------------
+
+    def _set(self, table: str, key: str, payload: dict[str, Any]) -> None:
+        try:
+            self.store.set(table, key, {"json": payload}, writer=self.writer)
+        except Exception:  # noqa: BLE001 - the instrument never stops the robot
+            self.errors += 1
+            log.warning("body telemetry: %s.%s could not be written", table, key,
+                        exc_info=True)
+
+    def _append(self, payload: dict[str, Any]) -> None:
+        try:
+            self.store.append(
+                "ledger", {"source": self.source, "json": payload}, writer=self.writer
+            )
+        except Exception:  # noqa: BLE001
+            self.errors += 1
+            log.warning("body telemetry: the %s ledger row could not be written",
+                        payload.get(EVENT), exc_info=True)
+
+
+__all__ = [
+    "IMU_KIND",
+    "LEDGER_SOURCE",
+    "WRITER",
+    "BodyTelemetry",
+    "body_pose_row",
+]

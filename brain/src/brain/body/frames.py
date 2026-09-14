@@ -147,18 +147,28 @@ def wake(kind: str = "proactive", source: str = "") -> Frame:
 
 
 @functools.lru_cache(maxsize=1)
-def _schema() -> dict[str, Any] | None:
+def _schema(schema_path: pathlib.Path = SCHEMA_PATH) -> dict[str, Any] | None:
     try:
-        return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+        return json.loads(schema_path.read_text(encoding="utf-8"))
     except OSError:
-        log.warning("body protocol schema not found at %s; frame checking is off", SCHEMA_PATH)
+        log.warning("body protocol schema not found at %s; frame checking is off", schema_path)
         return None
 
 
-@functools.lru_cache(maxsize=1)
-def _validators() -> tuple[Any, Any] | None:
-    """(root validator, per-type $defs) or None when checking is impossible."""
-    schema = _schema()
+@functools.lru_cache(maxsize=4)
+def _validators(schema_path: pathlib.Path = SCHEMA_PATH) -> tuple[Any, Any] | None:
+    """(root validator, per-type $defs) or None when checking is impossible.
+
+    TASK 38 PART B: the path is a parameter and the cache is per path. The
+    socket carries two contracts at once during Phase 5 -- the v1 frames the
+    deployed app still reads and the v2 frames `brain/body/v2.py` builds
+    (`hello`, `look_at`) -- and a `hello` checked against the v1 schema fails
+    its root `oneOf`, which in debug mode would raise inside `send_out` and
+    stop the client's pump. One checker, two frozen documents, chosen by the
+    caller: `brain/body/v2.py` passes the v2 path, everything else takes the
+    default and behaves exactly as it did before.
+    """
+    schema = _schema(schema_path)
     if schema is None:
         return None
     try:
@@ -172,17 +182,24 @@ def _validators() -> tuple[Any, Any] | None:
     return jsonschema.Draft202012Validator(schema), schema.get("$defs", {})
 
 
-def schema_available() -> bool:
+def schema_available(schema_path: pathlib.Path = SCHEMA_PATH) -> bool:
     """True when `validate_out` can actually check anything."""
-    return _validators() is not None
+    return _validators(schema_path) is not None
 
 
 class FrameSchemaError(ValueError):
     """A frame that does not match `body-protocol-v1.schema.json`."""
 
 
-def _validate(frame: Frame, *, direction: str) -> None:
-    pair = _validators()
+def validate(
+    frame: Frame, *, direction: str, schema_path: pathlib.Path = SCHEMA_PATH
+) -> None:
+    """Check one frame against `schema_path`. Raises `FrameSchemaError`.
+
+    The public entry point `brain/body/v2.py` uses for the v2 document; the
+    two thin wrappers below keep v1's call sites unchanged.
+    """
+    pair = _validators(schema_path)
     if pair is None:
         return
     import jsonschema
@@ -213,10 +230,10 @@ def _validate(frame: Frame, *, direction: str) -> None:
 
 
 def validate_out(frame: Frame) -> None:
-    """Check a brain-to-body frame. Raises `FrameSchemaError`."""
-    _validate(frame, direction="out")
+    """Check a brain-to-body frame against v1. Raises `FrameSchemaError`."""
+    validate(frame, direction="out")
 
 
 def validate_in(frame: Frame) -> None:
-    """Check a body-to-brain frame. Raises `FrameSchemaError`."""
-    _validate(frame, direction="in")
+    """Check a body-to-brain frame against v1. Raises `FrameSchemaError`."""
+    validate(frame, direction="in")

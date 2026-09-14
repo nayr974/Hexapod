@@ -30,6 +30,30 @@ module. What it does, in the contract's own order:
 Frames are validated against `body-protocol-v1.schema.json` at this boundary
 when the app is built with `debug_frames=True` -- both directions, and an out
 frame that fails is a bug in the brain, so it raises rather than shipping.
+
+TASK 38 PART B: THE TWO V2 THINGS THIS FILE NOW DOES
+
+  **`hello` first, when an identity is given** (contract 2.0). `build_app`
+  takes an `identity`; with one, `hello` is queued ahead of the converge push
+  on every connection, so the body can verify which brain answered before it
+  sends anything. With `identity=None` the push is v1's four frames exactly,
+  which is what `tests/contract/test_body_protocol_v1.py` asserts and what
+  keeps the deployed app's way back a tested path rather than an assumption.
+  The live brain always passes one (`brain/app.py`).
+
+  **`pose`, `touch` and `imu_event` reach the store**, when a `telemetry`
+  sink is given (contract 3.5-3.7, `brain/body/telemetry.py`). Without one
+  they fall through exactly as they did before -- an unknown `type`, no
+  effect, no reply -- which is again the v1 path staying a tested path.
+
+  Both are opt-in for the same reason: this module serves one socket that
+  carries two contracts through Phase 5, and the v1 behaviour is the way back
+  from every slice.
+
+  A v2 frame is checked against the **v2** schema and a v1 frame against v1
+  (`_validate_out`): a `hello` put through the v1 validator fails its root
+  `oneOf`, and in debug mode that raise happens inside `send_out`, where the
+  pump catches `Exception` and stops -- a silent dead socket.
 """
 
 from __future__ import annotations
@@ -47,7 +71,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from .. import SERVICE_RESTART_CLOSE_CODE
 from ..turn import why
 from ..turn.turns import Turn
-from . import frames
+from . import frames, v2
 from .hub import Hub, pump
 
 log = logging.getLogger(__name__)
@@ -56,6 +80,33 @@ log = logging.getLogger(__name__)
 DEFAULT_SESSION_ID = "reachy"
 #: `app.py:342-345`: accept, then close with this code, sending no frame.
 UNAUTHORIZED_CLOSE_CODE = 4401
+
+#: Contract 3.5-3.7: the three body-to-brain frames slice 2 produces, and the
+#: `BodyTelemetry` method each one reaches. A dict rather than three `elif`
+#: branches so the dispatcher and the sink cannot drift: every name here is
+#: asserted to exist on the real class by `tests/rules/test_body_telemetry.py`,
+#: which is the same argument the row-keys modules make about a reader naming
+#: a key no writer writes.
+BODY_TELEMETRY_FRAMES: dict[str, str] = {
+    "pose": "pose",
+    "touch": "touch",
+    "imu_event": "imu_event",
+}
+
+
+def _validate_out(frame: dict[str, Any]) -> None:
+    """Check one outbound frame against the contract it was BUILT to.
+
+    The socket carries both documents through Phase 5. `hello`, `gaze`,
+    `look_at`, `sfx`, `emotion` and `base_state` exist only in v2's schema
+    (`v2.V2_ONLY_ROBOT_FRAMES`, asserted against the two frozen documents by
+    `tests/rules/test_body_v2_server.py`); everything else is v1's and stays
+    v1's while the deployed app is the way back.
+    """
+    if frame.get("type") in v2.V2_ONLY_ROBOT_FRAMES:
+        v2.validate_out(frame)
+    else:
+        frames.validate_out(frame)
 
 
 class ConvergeState:
@@ -142,8 +193,20 @@ def build_app(
     default_session_id: str = DEFAULT_SESSION_ID,
     health: Callable[[], dict[str, Any]] | None = None,
     lifespan: Any = None,
+    identity: Any = None,
+    telemetry: Any = None,
 ) -> FastAPI:
-    """The FastAPI app carrying `/robot` and `/health`."""
+    """The FastAPI app carrying `/robot` and `/health`.
+
+    `identity` is a `brain.body.identity.BrainIdentity` or None. With one,
+    contract 2.0's `hello` is the first frame on every connection; with None
+    the connection is v1's and the converge push is the only thing queued.
+
+    `telemetry` is a `brain.body.telemetry.BodyTelemetry` or None. With one,
+    `pose`, `touch` and `imu_event` reach the store (contract 3.5-3.7); with
+    None they fall through with no effect and no reply, as every unknown type
+    does.
+    """
     app = FastAPI(title="Hexapod brain", version="1", lifespan=lifespan)
     app.state.engine = engine
     app.state.hub = hub
@@ -151,7 +214,7 @@ def build_app(
     def send_out(websocket: WebSocket) -> Callable[[dict[str, Any]], Awaitable[None]]:
         async def send(frame: dict[str, Any]) -> None:
             if debug_frames:
-                frames.validate_out(frame)
+                _validate_out(frame)
             await websocket.send_json(frame)
 
         return send
@@ -172,9 +235,21 @@ def build_app(
         log.info("robot %s connected to session %s", client.id, session_id)
         # 2.1 step 3: queue the converge frames BEFORE the pump starts, so
         # they precede anything a concurrent run might broadcast.
-        for frame in converge.frames():
+        #
+        # Contract 2.0, and `hello` goes in FIRST -- "Before the converge
+        # push, before anything". `guaranteed=True` like the rest of the
+        # push: the queue is empty here, so it can only matter if it ever
+        # stops being, and a `hello` dropped for overflow would leave a body
+        # that never learns who answered.
+        queued: list[dict[str, Any]] = []
+        if identity is not None:
+            queued.append(
+                v2.build_hello(identity.brain_id, identity.instance_id, session_id)
+            )
+        queued.extend(converge.frames())
+        for frame in queued:
             if debug_frames:
-                frames.validate_out(frame)
+                _validate_out(frame)
             client.put(frame, guaranteed=True)
         task = asyncio.get_running_loop().create_task(
             pump(client, send_out(websocket)), name=f"pump:{client.id}"
@@ -194,7 +269,7 @@ def build_app(
                         frames.validate_in(frame)
                     except frames.FrameSchemaError as exc:
                         log.warning("inbound frame failed the protocol schema: %s", exc)
-                await dispatch(engine, session_id, frame)
+                await dispatch(engine, session_id, frame, telemetry=telemetry)
         except WebSocketDisconnect as disconnect:
             # Task 36 Part A.3: the close code, so the shutdown's close frame
             # is READABLE FROM THIS PROCESS'S OWN LOG and does not have to be
@@ -270,12 +345,29 @@ def _equal(a: str, b: str) -> bool:
     return hmac.compare_digest(a, b)
 
 
-async def dispatch(engine: Any, session_id: str, frame: Any) -> None:
+async def dispatch(
+    engine: Any, session_id: str, frame: Any, *, telemetry: Any = None
+) -> None:
     """One inbound frame (`app.py:388-433`).
 
     `type` is required for dispatch; every other field is read with `.get`
     and takes the per-frame default; an unknown `type` falls through with no
     effect and no reply (the parser has no `else`).
+
+    TASK 38 PART B.2. `pose`, `touch` and `imu_event` are handled at the END,
+    after every v1 branch and only when a `telemetry` sink was given. Two
+    things about that placement are deliberate:
+
+    * the v1 branches are untouched, so the deployed app's four frames take
+      exactly the path they took yesterday;
+    * with no sink the three v2 frames fall out of the bottom with no effect
+      and no reply, which is what an unknown type does anyway -- so a brain
+      built without telemetry is a v1 brain on this point rather than a brain
+      that half-handles a frame.
+
+    The fields are read through `v2.parse`, the pure half of the dispatcher
+    frozen in task 37 Part A, so the defaults on the wire are applied in one
+    place and a consumer test can assert them without a socket.
     """
     if not isinstance(frame, dict):
         return
@@ -343,4 +435,24 @@ async def dispatch(engine: Any, session_id: str, frame: Any) -> None:
             label,
             confidence=confidence,
             speaker_epoch=frame.get("speaker_epoch"),
+        )
+    elif telemetry is not None and kind in BODY_TELEMETRY_FRAMES:
+        # Contract 3.5, 3.6, 3.7. `status` is NOT here: it is accepted by
+        # falling through, which is what it has always done, and slice 2 does
+        # not change it.
+        parsed = v2.parse(frame)
+        if parsed is None:
+            return
+        # `ts` is re-attached here, and the reason is worth the line.
+        # `v2.parse` carries `ts` on `pose` and NOT on `touch` or `imu_event`
+        # -- `tests/contract/test_body_protocol_v2.py` asserts those two data
+        # dicts by exact equality, so the field is frozen out of them. But
+        # `ts` on these frames is the BODY's edge time, and the `ledger` row's
+        # own `ts` column is the brain's receive time; the two differ by the
+        # link (18.8 ms p50, 43.3 ms max on this box, results 31 C.5.2), and
+        # slice 3's touch gate needs the edge. Taking it from the frame here
+        # costs nothing and changes no frozen test. For `pose` this is the
+        # same value `parse` already read.
+        getattr(telemetry, BODY_TELEMETRY_FRAMES[parsed.kind])(
+            {**parsed.data, "ts": frame.get("ts")}, session_id=session_id
         )

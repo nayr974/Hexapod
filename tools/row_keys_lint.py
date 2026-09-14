@@ -84,6 +84,7 @@ PREFIX = {
     "health": "HEALTH_",
     "turn_marks": "MARKS_",
     "speech_outcome": "SPEECH_",
+    "body_pose": "POSE_",
 }
 
 
@@ -135,6 +136,12 @@ REGISTRY: dict[str, Reg] = {
         BRAIN_KEYS, ("speech_outcome",),
         "the console's turn table reads migration 0009's three columns",
         events=False),
+
+    "brain/src/brain/body/telemetry.py": Reg(
+        BRAIN_KEYS, ("body_pose",),
+        "task 38 Part B.2: the WRITER of `state.body_pose`, which perception "
+        "reads over the store socket in Part E; the three `body.*` ledger "
+        "event names are written here and nowhere else"),
 
     "brain/src/brain/console/health.py": Reg(
         BRAIN_KEYS, ("health",),

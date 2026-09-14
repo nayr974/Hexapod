@@ -47,6 +47,20 @@ from typing import NamedTuple
 
 __all__ = [
     "APP_RESTART_REQUESTED",
+    "BODY_EVENTS",
+    "BODY_IMU_EVENT",
+    "BODY_POSE_EVENT",
+    "BODY_POSE_READS",
+    "BODY_POSE_STATE_KEY",
+    "BODY_POSE_WRITES",
+    "BODY_TOUCH_EVENT",
+    "POSE_MOVING",
+    "POSE_PITCH_DEG",
+    "POSE_RECEIVED_AT",
+    "POSE_SEQ",
+    "POSE_TS",
+    "POSE_YAW_DEG",
+
     "APP_RESTART_SUPPRESSED",
     "CAMERA_FAULT",
     "CAMERA_RECOVERED",
@@ -351,6 +365,57 @@ TICK_FAULT_WRITES: frozenset[str] = frozenset({
 
 
 # =====================================================================
+# `state.body_pose` -- the head pose the brain relays from the body
+# =====================================================================
+
+#: TASK 38 PART B.2, AND THE DIRECTION IS THE NEW THING. Every surface above
+#: this one is written by perception and read by the brain. This one runs the
+#: other way: the BRAIN writes it, from the `pose` frame of body protocol v2
+#: (`docs/contracts/body-protocol-v2.md` 3.5), and PERCEPTION reads it over
+#: the store socket -- which is the only direction that socket has, since it
+#: is a request/reply store API with perception as the client and the brain
+#: cannot push down it (`brain/store/server.py`, `docs/contracts/store.md`).
+#:
+#: WHY IT IS DECLARED HERE BEFORE ITS READER EXISTS. The reader is task 38
+#: Part E.2 -- "perception consumes `pose`: the bearing of every entity
+#: through the head pose (rules 4's camera-motion compensation)". Part B is
+#: the writer's half and lands first. CLAUDE.md's rule is that a reader and a
+#: writer share the key as ONE constant, never as two strings; the only way
+#: to keep that promise across a slice boundary is to write the constant down
+#: with the writer and let the reader import it. Until Part E lands, the read
+#: side of this surface is **declared and unexercised**, and that is recorded
+#: here, in `brain/body/telemetry.py` and in the results, not only in a
+#: report.
+BODY_POSE_STATE_KEY = "body_pose"
+
+POSE_TS = "ts"
+POSE_YAW_DEG = "yaw_deg"
+POSE_PITCH_DEG = "pitch_deg"
+POSE_MOVING = "moving"
+#: When the brain received the frame, `time.time()` seconds. The reader needs
+#: a staleness answer and cannot get one from `ts` alone: `ts` is the BODY's
+#: clock and the two boxes are not proved to agree (results 37 C.8 records the
+#: shell's `wall_clock_synced` flag precisely because that is a question).
+POSE_RECEIVED_AT = "received_at"
+#: Monotonic within a brain process, so a reader can tell a new pose from a
+#: repeated one without comparing floats. Spelled `pose_seq` and not `seq`
+#: because `seq` is already `assistant_delta`'s field.
+POSE_SEQ = "pose_seq"
+
+BODY_POSE_WRITES: frozenset[str] = frozenset({
+    POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING, POSE_RECEIVED_AT,
+    POSE_SEQ,
+})
+
+#: What rules 4's camera-motion compensation needs, and nothing else: where
+#: the head was, when, and whether it was moving at the time. `pose_seq` and
+#: `received_at` are the writer's bookkeeping and are deliberately not in the
+#: read set until a reader names them.
+BODY_POSE_READS: frozenset[str] = frozenset({
+    POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING,
+})
+
+# =====================================================================
 # `GET /health` -- `brain/app.py:Brain.health`
 # =====================================================================
 
@@ -380,6 +445,14 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
     "status", "store", "store_socket", "tools", "version", "views_dir", "voice",
+    # Task 38 Part B: the body socket's v2 half -- `brain_id`, `instance_id`,
+    # how the identity was arrived at, and the telemetry and look_at counters.
+    # NOT in `HEALTH_READS`: no instrument in the tree asks for it yet, and
+    # declaring a read nobody makes is the same mistake as the reads this
+    # module exists to stop, pointed the other way. Its reader today is a
+    # person running `curl .../health` to get the value that goes into the
+    # robot's `.env` as `REACHYD_BRAIN_ID`.
+    "body",
 })
 
 #: THE THIRD REGRESSION TEST, AND THE ONE THAT RAN LONGEST. Since task 19
@@ -483,6 +556,35 @@ SPEECH_OUTCOME_READS: frozenset[str] = frozenset({
 
 
 # =====================================================================
+# the body-telemetry ledger rows -- `brain/body/telemetry.py`
+# =====================================================================
+
+#: TASK 38 PART B.2. Three `json.event` discriminators the brain writes when
+#: a v2 body reports something the store should keep. They live here, beside
+#: `TURN_MARKS_EVENT`, for the same reason that one does: `why.py` spelled
+#: `"turn_marks"` as a literal while `marks.py` had the constant, which is
+#: the shape of the fault Part J closes.
+#:
+#: WHICH `ledger.source` THESE ROWS WEAR, AND WHY IT IS NOT A NEW ONE.
+#: `ledger.source` is CHECK-constrained (schema.sql; migration 0005's header
+#: is the argument for widening it) and a new value is a rebuild of the table
+#: and its FTS index. `gateway` is already "this side of the process talking
+#: about itself" -- `brain_started` (`app.py:START_LEDGER_SOURCE`),
+#: `stripped_cues`, `decode_pacing` and `recall` all wear it, and
+#: `context/recall.py:LEDGER_SOURCES` deliberately EXCLUDES it so none of it
+#: is ever put in front of the model as a memory. Body telemetry is exactly
+#: that kind of row, so it wears `gateway` too and carries a `body.` event
+#: prefix, which is the key a later migration would relabel on if a `body`
+#: source is ever wanted. That deferral is a decision, not an oversight.
+BODY_POSE_EVENT = "body.pose"
+BODY_TOUCH_EVENT = "body.touch"
+BODY_IMU_EVENT = "body.imu_event"
+
+BODY_EVENTS: frozenset[str] = frozenset({
+    BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT,
+})
+
+# =====================================================================
 # what the lint fires on, and what it does not
 # =====================================================================
 
@@ -503,6 +605,17 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     "run_id", "session_id", "socket_id", "client_msg_id", "reason", "drive",
     "driven", "speaker", "chain", "version", "store", "mind", "voice",
     "decode_pacing",
+    # TASK 38 PART B.2. `yaw_deg`, `pitch_deg` and `moving` are declared on
+    # `state.body_pose` and are bare common words everywhere else: `yaw_deg`
+    # is a field of `object_bearing`'s answer, of `refresh_target`'s, of the
+    # v2 `gaze` and `look_at` frames and of this row, and
+    # `console/perception_views.py:1687` assigns `answer["yaw_deg"]` -- a
+    # subscript the lint's shape rule flags whether it is a read or a write.
+    # `moving` is on `base_state` as well as on `pose`. Linting them would be
+    # the "fires on everything" failure the module's header warns about; they
+    # stay in `*_WRITES`/`*_READS`, so the round-trip test still catches a
+    # writer that drops one.
+    "yaw_deg", "pitch_deg", "moving",
     # `schema_version` is on `/health` AND on `console/health.py`'s own
     # store-health dict, three lines apart in the same function
     # (`_versions` reads it off `store`, not off `brain_health`). One
@@ -528,6 +641,9 @@ SURFACES: dict[str, Surface] = {
     "speech_outcome": Surface("turns.speech_outcome",
                               "brain/store/store.py:set_speech_outcome",
                               SPEECH_OUTCOME_WRITES, SPEECH_OUTCOME_READS),
+    "body_pose": Surface("state.body_pose",
+                         "brain/body/telemetry.py:body_pose_row",
+                         BODY_POSE_WRITES, BODY_POSE_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
@@ -539,7 +655,7 @@ SURFACES: dict[str, Surface] = {
 #: and stays out of the lint.
 LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
     TURN_MARKS_EVENT, DIARIZATION_EVENT,
-}
+} | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,
 #: minus `GENERIC_KEYS`, plus the event names. Held to exactly this by

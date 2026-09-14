@@ -700,6 +700,11 @@ class Config:
     tier_b_key: str = ""
     session_id: str = "reachy"
     token: str | None = None
+    #: Task 38 Part B.1, contract 2.0. `BRAIN_ID` pins the identity this brain
+    #: puts on `hello`; unset, it is minted once into `state.brain_id` and read
+    #: back on every start after that (`brain/body/identity.py`, which argues
+    #: why it is neither a hostname nor an address).
+    brain_id: str | None = None
     align: bool = True
     #: The attention block the stable prefix is padded to. `None` -- the
     #: default -- asks the engine (`context.align.resolve_block_size`):
@@ -913,6 +918,7 @@ class Config:
             tier_b_key=get("BRAIN_TIER_B_KEY", ""),
             session_id=get("BRAIN_SESSION_ID", "reachy"),
             token=get("BRAIN_TOKEN") or None,
+            brain_id=get("BRAIN_ID") or None,
             align=_flag(get("BRAIN_ALIGN_PREFIX"), True),
             prefix_block=_int_or_none(get("BRAIN_PREFIX_BLOCK")),
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
@@ -1059,6 +1065,13 @@ class Brain:
         self.config = config
         self.store: Any = None
         self.store_server: Any = None
+        #: Task 38 Part B. None until `start()`; `health()` answers before
+        #: `start()` on this box (both `ExecStartPre` barriers curl it), so
+        #: every reader of these three must tolerate None rather than assume
+        #: a started brain.
+        self.identity: Any = None
+        self.body_telemetry: Any = None
+        self.look_at: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -1179,7 +1192,8 @@ class Brain:
     _shutdown_step: str = "none"
 
     async def start(self) -> Any:
-        from .body import ConvergeState, Hub, build_app
+        from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
+        from .body import look as body_look
         from .console import EventBus as ConsoleEventBus
         from .console import frame_tap as console_frame_tap
         from .context import (
@@ -1365,11 +1379,20 @@ class Brain:
         # `deque` append per frame, and a console mounted later (or a test)
         # then has the last 1,000 events to replay.
         self.events = ConsoleEventBus()
+        # Task 38 Part B.3: `[LOOK:<ref>]` -> one `look_at` frame. Wrapped
+        # OUTSIDE the console tap, so the frame it emits is seen by the
+        # console's event bus as well as by the robot, and applied here for
+        # the same reason the console tap is: the engine binds the callable it
+        # is given at construction. It strips nothing -- the tag stays in the
+        # delta text for the deployed app's own parser (`brain/body/look.py`).
+        self.look_at = body_look.look_at_tap(
+            self.store, console_frame_tap(self.events, self.hub.broadcast)
+        )
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
-            broadcast=console_frame_tap(self.events, self.hub.broadcast),
+            broadcast=self.look_at,
             max_tokens=cfg.max_tokens,
             clock=clock,
             gate=self.gates,
@@ -1409,6 +1432,17 @@ class Brain:
         log.info("boot reconcile: %d non-terminal run(s) closed as error", len(closed))
         self._record_start()
 
+        # Task 38 Part B.1 and B.2. Both are built HERE, after the store is
+        # open and before the app: the identity's first resolution reads (and
+        # on a first run writes) `state.brain_id`, and the telemetry sink
+        # holds the `moving` edge detector for the life of the process, across
+        # every reconnect the body makes.
+        self.identity = BrainIdentity(self.store, configured=cfg.brain_id)
+        self.body_telemetry = BodyTelemetry(self.store)
+        log.info(
+            "body identity on hello: brain_id=%s instance_id=%s (%s)",
+            self.identity.brain_id, self.identity.instance_id, self.identity.source,
+        )
         self.app = build_app(
             engine=self.engine,
             hub=self.hub,
@@ -1418,6 +1452,8 @@ class Brain:
             default_session_id=cfg.session_id,
             health=self.health,
             lifespan=self._lifespan,
+            identity=self.identity,
+            telemetry=self.body_telemetry,
         )
         self._mount_voice()
         self._mount_console()
@@ -3246,6 +3282,20 @@ class Brain:
             # the engine could not be asked and the boundary is a guess.
             "prefix_block": self.block_size.as_dict() if self.block_size else None,
             "store_socket": str(self.store_server.path) if self.store_server else None,
+            # Task 38 Part B: the body socket's v2 half, and the one place an
+            # operator can READ `brain_id` off the running process. It has to
+            # be readable somewhere other than a log line, because the value
+            # is what goes into the robot's `.env` as `REACHYD_BRAIN_ID`
+            # (contract 2.0) and a log rotates. `telemetry` and `look_at` are
+            # counters, so "the brain received no pose" and "the brain was
+            # never asked" are different readings rather than the same silence.
+            "body": {
+                **(self.identity.as_dict() if self.identity else
+                   {"brain_id": None, "instance_id": None, "source": None}),
+                "telemetry": (self.body_telemetry.snapshot()
+                              if self.body_telemetry else None),
+                "look_at": self.look_at.snapshot() if self.look_at else None,
+            },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
             "prelude": {

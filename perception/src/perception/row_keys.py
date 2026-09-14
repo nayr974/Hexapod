@@ -45,6 +45,16 @@ from typing import NamedTuple
 
 __all__ = [
     "APP_RESTART_REQUESTED",
+    "BODY_POSE_READS",
+    "BODY_POSE_STATE_KEY",
+    "BODY_POSE_WRITES",
+    "POSE_MOVING",
+    "POSE_PITCH_DEG",
+    "POSE_RECEIVED_AT",
+    "POSE_SEQ",
+    "POSE_TS",
+    "POSE_YAW_DEG",
+
     "APP_RESTART_SUPPRESSED",
     "CAMERA_FAULT",
     "CAMERA_RECOVERED",
@@ -375,6 +385,57 @@ TICK_FAULT_WRITES: frozenset[str] = frozenset({
 
 
 # =====================================================================
+# `state.body_pose` -- the head pose the brain relays from the body
+# =====================================================================
+
+#: TASK 38 PART B.2, AND THE DIRECTION IS THE NEW THING. Every surface above
+#: this one is written by perception and read by the brain. This one runs the
+#: other way: the BRAIN writes it, from the `pose` frame of body protocol v2
+#: (`docs/contracts/body-protocol-v2.md` 3.5), and PERCEPTION reads it over
+#: the store socket -- which is the only direction that socket has, since it
+#: is a request/reply store API with perception as the client and the brain
+#: cannot push down it (`brain/store/server.py`, `docs/contracts/store.md`).
+#:
+#: WHY IT IS DECLARED HERE BEFORE ITS READER EXISTS. The reader is task 38
+#: Part E.2 -- "perception consumes `pose`: the bearing of every entity
+#: through the head pose (rules 4's camera-motion compensation)". Part B is
+#: the writer's half and lands first. CLAUDE.md's rule is that a reader and a
+#: writer share the key as ONE constant, never as two strings; the only way
+#: to keep that promise across a slice boundary is to write the constant down
+#: with the writer and let the reader import it. Until Part E lands, the read
+#: side of this surface is **declared and unexercised**, and that is recorded
+#: here, in `brain/body/telemetry.py` and in the results, not only in a
+#: report.
+BODY_POSE_STATE_KEY = "body_pose"
+
+POSE_TS = "ts"
+POSE_YAW_DEG = "yaw_deg"
+POSE_PITCH_DEG = "pitch_deg"
+POSE_MOVING = "moving"
+#: When the brain received the frame, `time.time()` seconds. The reader needs
+#: a staleness answer and cannot get one from `ts` alone: `ts` is the BODY's
+#: clock and the two boxes are not proved to agree (results 37 C.8 records the
+#: shell's `wall_clock_synced` flag precisely because that is a question).
+POSE_RECEIVED_AT = "received_at"
+#: Monotonic within a brain process, so a reader can tell a new pose from a
+#: repeated one without comparing floats. Spelled `pose_seq` and not `seq`
+#: because `seq` is already `assistant_delta`'s field.
+POSE_SEQ = "pose_seq"
+
+BODY_POSE_WRITES: frozenset[str] = frozenset({
+    POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING, POSE_RECEIVED_AT,
+    POSE_SEQ,
+})
+
+#: What rules 4's camera-motion compensation needs, and nothing else: where
+#: the head was, when, and whether it was moving at the time. `pose_seq` and
+#: `received_at` are the writer's bookkeeping and are deliberately not in the
+#: read set until a reader names them.
+BODY_POSE_READS: frozenset[str] = frozenset({
+    POSE_TS, POSE_YAW_DEG, POSE_PITCH_DEG, POSE_MOVING,
+})
+
+# =====================================================================
 # what the lint fires on, and what it does not
 # =====================================================================
 
@@ -392,6 +453,17 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     "ts", "at", "key", "event", "identity", "pid", "status", "frame",
     "confidence", "last_seen", "people", "names", "gaze", "objects", "events",
     "lighting", "gist", "writer", "from", "to", "camera", "label",
+    # TASK 38 PART B.2. `yaw_deg`, `pitch_deg` and `moving` are declared on
+    # `state.body_pose` and are bare common words everywhere else: `yaw_deg`
+    # is a field of `object_bearing`'s answer, of `refresh_target`'s, of the
+    # v2 `gaze` and `look_at` frames and of this row, and
+    # `console/perception_views.py:1687` assigns `answer["yaw_deg"]` -- a
+    # subscript the lint's shape rule flags whether it is a read or a write.
+    # `moving` is on `base_state` as well as on `pose`. Linting them would be
+    # the "fires on everything" failure the module's header warns about; they
+    # stay in `*_WRITES`/`*_READS`, so the round-trip test still catches a
+    # writer that drops one.
+    "yaw_deg", "pitch_deg", "moving",
 })
 
 #: The surfaces, for the lint and the round-trip test.
@@ -405,6 +477,9 @@ SURFACES: dict[str, Surface] = {
     "tick_summary": Surface("tick_summary",
                             "perception/tick.py:PerceptionTick.summary_row",
                             TICK_SUMMARY_WRITES, TICK_SUMMARY_READS),
+    "body_pose": Surface("state.body_pose",
+                         "brain/body/telemetry.py:body_pose_row",
+                         BODY_POSE_WRITES, BODY_POSE_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event

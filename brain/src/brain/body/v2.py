@@ -5,9 +5,14 @@ producer test and a consumer test, and the producer of an outbound frame is
 this module. It is the v2 twin of `frames.py`, written beside it rather than
 into it for one reason: **`frames.py` is live**. The brain's unit runs
 `uv run brain` from this working tree, so a restart publishes whatever is on
-disk (CLAUDE.md, "A restart is a publish"). This module is imported by
-nothing -- `brain/body/__init__.py` does not list it -- so adding it changes
-no running process and Part A needs no restart.
+disk (CLAUDE.md, "A restart is a publish").
+
+TASK 38 PART B WIRED IT IN, AND THAT CHANGES THE PARAGRAPH ABOVE. Part A's
+header said "this module is imported by nothing", which was the argument for
+Part A needing no restart. `brain/body/server.py` now imports it for `hello`
+(contract 2.0) and `brain/body/look.py` for `look_at` (4.11), so Part B is a
+publish and the brain must be restarted on a clean tree for any of it to
+reach the robot.
 
 WHAT IS HERE
 
@@ -45,9 +50,36 @@ WHY THE TIMESTAMP HAS ITS OWN FUNCTION
 from __future__ import annotations
 
 import datetime as _dt
+import pathlib
 from typing import Any, NamedTuple
 
+from . import frames as _frames
+
 Frame = dict[str, Any]
+
+#: The frozen v2 document. `frames.SCHEMA_PATH` is v1's and stays v1's: the
+#: socket carries both contracts through Phase 5 and a frame is checked
+#: against the one it was built to.
+SCHEMA_PATH = (
+    pathlib.Path(__file__).resolve().parents[4]
+    / "docs"
+    / "contracts"
+    / "body-protocol-v2.schema.json"
+)
+
+#: The outbound frames that exist in v2 and NOT in v1's schema, so a caller
+#: holding one frame knows which document to check it against. Transcribed
+#: here and asserted equal to `set(v2 $defs) - set(v1 $defs)` restricted to
+#: `ROBOT_FRAMES` by `tests/rules/test_body_v2_server.py`, which is the only
+#: way the list can be wrong and stay quiet.
+V2_ONLY_ROBOT_FRAMES: tuple[str, ...] = (
+    "hello",
+    "gaze",
+    "look_at",
+    "sfx",
+    "emotion",
+    "base_state",
+)
 
 #: Contract 1 and 2.0. The value of `hello.protocol`.
 PROTOCOL = "body/2"
@@ -159,6 +191,30 @@ def iso_ms(when: _dt.datetime | None = None) -> str:
         moment = moment.replace(tzinfo=_dt.UTC)
     moment = moment.astimezone(_dt.UTC)
     return moment.strftime("%Y-%m-%dT%H:%M:%S.") + f"{moment.microsecond // 1000:03d}Z"
+
+
+def validate_out(frame: Frame) -> None:
+    """Check a brain-to-body frame against the FROZEN V2 schema.
+
+    `frames.validate_out` checks v1 and must keep checking v1: the deployed
+    app is the way back from every Phase 5 slice. A `hello` put through the v1
+    validator fails its root `oneOf` -- v1 has no such `$defs` entry -- and in
+    `BRAIN_DEBUG_FRAMES` mode that raise happens inside `send_out`, where the
+    pump catches `Exception` and stops. The frame is checked against the
+    contract it was built to, which is this one.
+    """
+    _frames.validate(frame, direction="out", schema_path=SCHEMA_PATH)
+
+
+def validate_in(frame: Frame) -> None:
+    """Check a body-to-brain frame against the frozen v2 schema."""
+    _frames.validate(frame, direction="in", schema_path=SCHEMA_PATH)
+
+
+def schema_available() -> bool:
+    """True when `validate_out` can actually check anything (jsonschema is a
+    dev dependency, so the live brain checks nothing and says so)."""
+    return _frames.schema_available(SCHEMA_PATH)
 
 
 # ------------------------------------------------------- brain to body
@@ -658,6 +714,8 @@ __all__ = [
     "PROTOCOL",
     "RESET_REASONS",
     "ROBOT_FRAMES",
+    "SCHEMA_PATH",
+    "V2_ONLY_ROBOT_FRAMES",
     "build_assistant_delta",
     "build_base_state",
     "build_beeps",
@@ -679,4 +737,7 @@ __all__ = [
     "normalise_abort_reason",
     "parse",
     "reaches_robot_socket",
+    "schema_available",
+    "validate_in",
+    "validate_out",
 ]

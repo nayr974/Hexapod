@@ -49,6 +49,7 @@ import brain.row_keys as bk
 import perception.row_keys as pk
 import pytest
 from brain.app import Brain, Config
+from brain.body.telemetry import body_pose_row
 from brain.gateway_voice.marks import MARK_NAMES, build_turn_marks_row
 from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
 from perception.ingest_head import FrameSlot
@@ -151,8 +152,22 @@ def speech_outcome_row() -> dict:
     return store.row
 
 
+def body_pose_state_row() -> dict:
+    """`state.body_pose`, from its real writer (task 38 Part B.2).
+
+    The one surface here whose WRITER is the brain and whose READER is
+    perception; every other one runs the other way. The reader is task 38
+    Part E.2 and does not exist yet, so `BODY_POSE_READS` is a promise the
+    round trip holds the writer to before there is anybody to break.
+    """
+    return body_pose_row(yaw_deg=-8.0, pitch_deg=2.5, moving=True,
+                         ts="2026-09-14T06:00:00.100Z", received_at=1_789_298_174.0,
+                         seq=1)
+
+
 #: surface name -> (the module that declares it, the row it produces)
 FIXTURES = {
+    "body_pose": body_pose_state_row,
     "room_now": room_now_row,
     "room_roster": lambda: room_now_row()[pk.ROOM_ROSTER][0],
     "room_objects": lambda: room_now_row()[pk.ROOM_OBJECTS][0],

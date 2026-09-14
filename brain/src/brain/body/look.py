@@ -1,0 +1,309 @@
+"""`[LOOK:<ref>]` resolved by the brain into one `look_at` frame (contract 4.11).
+
+Task 38 Part B.3. This is what closes Pi-side item 1 -- the object look --
+**when the shell is the body**, and it is deliberately additive for the app
+that is on the robot today.
+
+WHAT IT DOES
+
+  It wraps the engine's `broadcast`, the way `brain/console/events.py:
+  frame_tap` already does, and watches the frames going out. It accumulates
+  each run's `assistant_delta` text and, the first time a COMPLETE
+  `[LOOK:<ref>]` appears in it, resolves the ref through the
+  `object_bearing` route and puts one `look_at` on the same broadcast.
+
+WHY IT WATCHES THE DELTAS RATHER THAN THE TERMINAL
+
+  Two reasons, and the second is a live finding.
+
+  1. The head should turn while the robot is speaking, which is what the
+     deployed app does today by parsing the tag out of the delta stream.
+     Waiting for the terminal would turn it after the reply was written.
+
+  2. **A tag split across a delta boundary matched neither half.** On run
+     `rc6c907da4b13` an `[EMOTION:` split across two deltas matched neither
+     strip, stayed in the text as prose, "and the robot said 'EMOTION
+     focused' out loud -- three times in one reply"
+     (`brain/gateway_voice/session.py:2002-2015`, contract 4.3). Matching on
+     the ACCUMULATED text rather than on each delta is the shape that cannot
+     have that fault: `[LO` + `OK:shelf]` is one complete tag by the time the
+     second delta lands, and `tests/rules/test_body_look_at.py` drives
+     exactly that.
+
+  The grammar is not re-spelled here. `brain/context/emotion_tags.py:
+  parse_tags` is the one parser for `[LABEL:param]` and this reads its
+  `ActionTag` list, because a second regex for the same grammar is how two
+  spellings of one rule drift apart.
+
+WHAT IT DOES NOT CHANGE, AND THIS IS THE CONSTRAINT
+
+  **The Pi-side parser stays as it is for the old app.** The tag is NOT
+  stripped from `assistant_delta` here -- contract 4.3's plain text is a v2
+  change this part does not make, because the deployed app reads the tag out
+  of the delta itself and is the way back from every Phase 5 slice. So the
+  old app sees exactly the bytes it saw yesterday and additionally receives a
+  `look_at` frame, which v1 section 2.2 says it ignores with no effect and no
+  reply ("a reimplementation of the body must still ignore unknown types",
+  v1 section 4). The shell acts on it; the old app does not notice it.
+
+THE PERSON BRANCH STAYS OFF, AND IT IS OFF TWICE
+
+  `object_bearing`'s person branch (task 35 Part H) is off by its own flag
+  `PERCEPTION_OBJECT_BEARING_PERSONS`, and this route passes `persons=False`
+  explicitly as well. The reason is a measurement, not a preference: results
+  36 Part G.5 item 2 found that `core_tools._handle_look` **falls through**
+  to the Pi's own wide-attention selector on `found: false`, and that client
+  is live -- 142,262 `faces.json` pulls, 141,343 found, in one day on
+  2026-09-13. An answer from the brain STOPS that fall-through and replaces a
+  closed loop with an open one (`look_yaw_with_hold(yaw_deg, 0.5, 2.5)`: 3 s,
+  no lock, no re-acquire). Whether a `kind: person` answer should instead arm
+  the body's selector is Pi-side item 14 and task 38 Part D.4's decision,
+  "made against the real motion code"; the flag flips only if that answer
+  makes it safe. `LOOK_AT_PERSONS` here is the second half of the same switch
+  so that flipping one does not silently flip the route.
+
+THE CONFIDENCE FLOOR IS THE PI'S OWN
+
+  `core_tools._try_object_look` refuses the turn when `yaw_deg is None or
+  bearing_conf < 0.25` (`_OBJECT_LOOK_MIN_CONF`; transcribed in
+  `brain/console/perception_views.py`'s header). The brain applies the same
+  floor, so it never commands a look the app it replaces would have refused
+  -- and a `[LOOK:x]` below the floor produces no frame at all, which leaves
+  the body's own behaviour exactly where it was.
+"""
+
+from __future__ import annotations
+
+import logging
+from collections import OrderedDict
+from collections.abc import Callable
+from typing import Any
+
+from . import v2
+
+log = logging.getLogger(__name__)
+
+Frame = dict[str, Any]
+
+#: `emotion_tags.ACTION_TAG_RE`'s label for this tag. One spelling.
+LOOK_LABEL = "LOOK"
+
+#: `core_tools._try_object_look`'s `_OBJECT_LOOK_MIN_CONF`. Below this the Pi
+#: refuses the turn, so the brain does not command one either.
+LOOK_MIN_BEARING_CONF = 0.25
+
+#: Contract 4.11's `hold_ms`. 2.5 s is the hold in the Pi's own
+#: `look_yaw_with_hold(yaw_deg, 0.5, 2.5)`, which is what a resolved look
+#: does on the app being replaced (results 36 G.5 item 2). Carried, not
+#: re-derived: the number is Part D's to change against the real motion code.
+LOOK_HOLD_MS = 2500
+
+#: Task 35 Part H's person branch, off here as well as behind its own flag.
+#: See the module docstring; flipping this is task 38 Part D.4's decision.
+LOOK_AT_PERSONS = False
+
+#: How many live runs' reply text the tap holds at once, and how much of each.
+#: A bound, not a tuning: a run whose terminal never arrives must not grow a
+#: buffer for ever, and a reply long enough to matter has emitted its tag
+#: thousands of characters earlier.
+MAX_LIVE_RUNS = 8
+MAX_RUN_CHARS = 16_384
+
+
+def look_at_for(
+    store: Any,
+    ref: str,
+    *,
+    persons: bool = LOOK_AT_PERSONS,
+    min_conf: float = LOOK_MIN_BEARING_CONF,
+    hold_ms: int = LOOK_HOLD_MS,
+    ts: str | None = None,
+) -> Frame | None:
+    """One resolved `look_at`, or None when the brain has no answer.
+
+    None on every one of: an empty ref, a route that raised, `found: false`,
+    a null `yaw_deg`, and a `bearing_conf` under the Pi's floor. None means
+    "say nothing", never "say zero": a `look_at` at yaw 0 is a command to
+    face straight ahead, which is not what "I do not know where that is"
+    means, and it is the exact shape of the fault this project keeps finding
+    (a check that measures nothing, a bearing that is really an absence).
+
+    `pitch_deg` is 0.0 because the route's `elevation_rad` is `None` on every
+    answer it can give -- `perception/objects.py` stores no elevation -- and
+    the contract's frame requires a number. That is a floor, recorded here,
+    not a measurement.
+    """
+    token = str(ref or "").strip()
+    if not token:
+        return None
+    # Imported here, not at module import: `console/perception_views.py` is
+    # the console's module and `brain/body/` is on the socket path. A lazy
+    # import keeps the socket importable if the console tree ever grows a
+    # dependency the body does not have, and costs one dict lookup per call.
+    from ..console import perception_views
+
+    try:
+        answer = perception_views.object_bearing(store, token, persons=persons)
+    except Exception:  # noqa: BLE001 - a bearing is never worth a turn
+        log.warning("look_at: the object_bearing route raised for %r", token,
+                    exc_info=True)
+        return None
+    if not answer.get("found"):
+        return None
+    yaw = answer.get("yaw_deg")
+    if yaw is None:
+        return None
+    try:
+        conf = float(answer.get("bearing_conf") or 0.0)
+    except (TypeError, ValueError):
+        conf = 0.0
+    if conf < min_conf:
+        log.info(
+            "look_at: %r resolved at %.1f deg but bearing_conf %.3f is under "
+            "the Pi's own %.2f floor; no frame sent",
+            token, float(yaw), conf, min_conf,
+        )
+        return None
+    # `kind` is served by the route only in the state that can also answer
+    # `person` (task 35 H). With the branch off the route answers objects
+    # alone, so `object` is the truthful kind; the `.get` is what makes this
+    # right on the day the flag flips rather than a second thing to remember.
+    kind = answer.get("kind") or "object"
+    if kind not in v2.LOOK_KINDS:
+        kind = "raw"
+    return v2.build_look_at(
+        yaw_deg=float(yaw),
+        pitch_deg=0.0,
+        kind=kind,
+        label=token,
+        hold_ms=int(hold_ms),
+        ts=ts,
+    )
+
+
+class LookAtTap:
+    """The engine's `broadcast`, wrapped: deltas in, at most one `look_at` out.
+
+    One per brain process. `__call__` has the `broadcast` signature so it can
+    be handed straight to `RunEngine(broadcast=...)`, which binds the callable
+    it is given at construction -- the same reason `frame_tap` is returned
+    rather than installed.
+    """
+
+    def __init__(
+        self,
+        store: Any,
+        downstream: Callable[[str, Frame], None],
+        *,
+        persons: bool = LOOK_AT_PERSONS,
+        max_runs: int = MAX_LIVE_RUNS,
+        max_chars: int = MAX_RUN_CHARS,
+    ) -> None:
+        self.store = store
+        self.downstream = downstream
+        self.persons = persons
+        self.max_runs = max_runs
+        self.max_chars = max_chars
+        #: run_id -> accumulated reply text, oldest first.
+        self._text: OrderedDict[str, str] = OrderedDict()
+        #: run_ids that have already spent their one look.
+        self._looked: set[str] = set()
+        self.asks = 0
+        self.sent = 0
+        self.unresolved = 0
+
+    def __call__(self, session_id: str, frame: Frame) -> None:
+        # The robot is served first and this second, exactly as the console
+        # tap is ordered: nothing here may delay a delta.
+        try:
+            self.downstream(session_id, frame)
+        finally:
+            try:
+                self._observe(session_id, frame)
+            except Exception:  # noqa: BLE001 - never break the broadcast
+                log.exception("look_at: the tap raised on a %s frame",
+                              (frame or {}).get("type"))
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"asks": self.asks, "sent": self.sent,
+                "unresolved": self.unresolved, "live_runs": len(self._text)}
+
+    # -- the watch ----------------------------------------------------------
+
+    def _observe(self, session_id: str, frame: Frame) -> None:
+        if not isinstance(frame, dict):
+            return
+        kind = frame.get("type")
+        run_id = str(frame.get("run_id") or "")
+        if kind == "run_state":
+            # Contract 4.4: the terminal. Whatever this run was going to ask
+            # for, it has asked.
+            self._text.pop(run_id, None)
+            self._looked.discard(run_id)
+            return
+        if kind != "assistant_delta" or not run_id or run_id in self._looked:
+            return
+        text = (self._text.get(run_id) or "") + (frame.get("text") or "")
+        if len(text) > self.max_chars:
+            text = text[-self.max_chars :]
+        self._text[run_id] = text
+        self._text.move_to_end(run_id)
+        while len(self._text) > self.max_runs:
+            dropped, _ = self._text.popitem(last=False)
+            self._looked.discard(dropped)
+        ref = self._first_look(text)
+        if ref is None:
+            return
+        # One look per run, decided here and not after the resolve: a ref the
+        # route cannot answer must not make the brain re-resolve it on every
+        # remaining delta of the reply.
+        self._looked.add(run_id)
+        self.asks += 1
+        frame_out = look_at_for(self.store, ref, persons=self.persons)
+        if frame_out is None:
+            self.unresolved += 1
+            log.info("look_at: [LOOK:%s] on run %s resolved to nothing; the "
+                     "body keeps its own behaviour", ref, run_id)
+            return
+        self.sent += 1
+        log.info("look_at: [LOOK:%s] -> %s deg (%s) on run %s",
+                 ref, frame_out["yaw_deg"], frame_out["kind"], run_id)
+        self.downstream(session_id, frame_out)
+
+    @staticmethod
+    def _first_look(text: str) -> str | None:
+        """The first COMPLETE `[LOOK:<ref>]` in the accumulated reply.
+
+        Through `emotion_tags.parse_tags`, which is the one parser for this
+        grammar. A half-arrived tag matches nothing there, which is what makes
+        accumulating the right shape rather than a workaround.
+        """
+        from ..context.emotion_tags import parse_tags
+
+        _, tags = parse_tags(text)
+        for tag in tags:
+            if tag.label == LOOK_LABEL and tag.param:
+                return tag.param
+        return None
+
+
+def look_at_tap(
+    store: Any,
+    downstream: Callable[[str, Frame], None],
+    **kwargs: Any,
+) -> LookAtTap:
+    """`frame_tap`-shaped constructor, for `brain/app.py`'s wiring line."""
+    return LookAtTap(store, downstream, **kwargs)
+
+
+__all__ = [
+    "LOOK_AT_PERSONS",
+    "LOOK_HOLD_MS",
+    "LOOK_LABEL",
+    "LOOK_MIN_BEARING_CONF",
+    "MAX_LIVE_RUNS",
+    "MAX_RUN_CHARS",
+    "LookAtTap",
+    "look_at_for",
+    "look_at_tap",
+]
