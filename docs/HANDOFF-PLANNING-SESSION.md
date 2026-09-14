@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 10:41Z: task 38 E.1 and E.2 landed (b181f10, not live); the relay is E.4 and precedes window 3
+
+gaze is a brain-to-body frame and perception cannot reach the /robot
+socket, so E.3's round trip had no path to close as the brief stood;
+gx10-1 stopped rather than add a 15 Hz task to the live brain in
+passing. Decision: Part E.4, a brain-side relay reading perception's
+tmpfs gaze document (the store socket ruled out on results 31 B.3's
+measured 25.4 ms set) with a seq cursor, schema-validated, in order,
+gaps and refusals counted, stale refused, silent and counted when
+absent, its counters on health; the relay lands first with one
+announced brain restart, then perception restarts with
+PERCEPTION_GAZE_PATH set (shipped unset, writing nothing, refusing to
+be a writer with no reader), then window 3. Not faked: the contract's
+10 to 15 Hz is unreachable (fresh frames at about 5.5 Hz), so one frame
+per new measurement plus edges and a change-log line stating the
+reachable rate; frame_ts as arrival minus age on gx10-1, a bound, never
+from X-Frame-Ts; E.3's completion the first after the commanding frame
+inside ts plus 400 ms. Not moved: entities.yaw into the body frame
+(next-slice item 11, the hardcoded IDENTITY_TF on a live route). The
+import-smoke version pin went red between parts, the pin working.
+3502 passed; the robot untouched.
+
 ## 2026-09-14 09:59Z: task 38 Part D complete (2a4b05b, 7758323); 1156 tests; the person look's mechanism; two silent-axis traps; a cross-slice gain hazard
 
 D.4: with the fallback off there is no selector, so "the person look
@@ -563,6 +585,11 @@ the gist's unreadable-store yield, the self-heal's idle gate (task 36
 L), D.2's state carry, K.3's disagreement row. (9) ANON_THETA 0.48:
 Part F found no bar separates the populations; not a tuning waiting to
 happen. (10) The bench/28 copy of HEALTH_KEYS, left as a dated record.
+(11, added 2026-09-14 from task 38 E) `perception_views.py:1115`
+hardcodes IDENTITY_TF "head_camera" onto every object_bearing answer
+without reading the row's frame column, so entities.yaw cannot move
+into the body frame until the route reads the column; two-sided, its
+own brain restart.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 

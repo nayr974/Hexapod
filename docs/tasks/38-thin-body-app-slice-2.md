@@ -387,6 +387,40 @@ off by three lines in D's docstrings and caught by re-reading).
    threshold between about 20 and 50 ms from results 31 C.5 replaced by
    the measured one; the flag's default set from it and the reason
    written.
+4. The relay (added 2026-09-14 10:41Z; E.1 and E.2 landed at b181f10, not live).
+   `gaze` is a brain-to-body frame and perception cannot reach the
+   `/robot` socket, so a frame perception emits reaches nothing until a
+   brain-side relay exists; the store socket is not a transport at 5 to
+   15 Hz (results 31 B.3 measured `set` at up to 25.4 ms on the live
+   brain, which is why `room_now` was cut to 5 s), so perception writes
+   a tmpfs document in `faces.json`'s shape and the brain reads it. The
+   relay is a brain task that reads the document at or above the emit
+   rate with a cursor on `seq`, validates each frame against the v2
+   schema before pushing, pushes in order, counts gaps and refusals,
+   refuses a document older than one gaze TTL, and is silent and
+   counted when the document is absent; its counters on the brain's
+   health so a relay pushing nothing is visible. Sequence: the relay
+   lands first with one announced brain restart on a clean tree (a
+   reader with no writer is harmless), then perception's announced
+   restart with `PERCEPTION_GAZE_PATH` set (it ships unset and writes
+   nothing, refusing to be a writer with no reader), then window 3.
+   Three things not faked: the contract's 10 to 15 Hz is not reachable
+   (fresh frames arrive at about 5.5 Hz, results 38 C.3, the pull rate
+   pinned by results 15 E.2), so the stage emits one frame per new
+   measurement plus edges and never from a timer, and the contract
+   gains a change-log line stating the reachable rate beside the
+   figure; `frame_ts` is built as arrival minus `X-Frame-Age-Ms` on
+   gx10-1, a bound understating perception's latency by at most one
+   fetch, never from `X-Frame-Ts` even when synced (that would be
+   window 2's cross-host subtraction again), old-app frames counted
+   separately; E.3's completion is the first after the commanding frame
+   with its start edge inside `gaze.ts` + 400 ms (the last-completion
+   choice reads 2400 ms against 1040 on the same feed, because a
+   `LookVoice` emits two). Not moved: `entities.yaw` into the body
+   frame, because `perception_views.py:1115` hardcodes the identity TF
+   onto every `object_bearing` answer and that route is live; the
+   roster carries the compensated bearing; the two-sided change is the
+   next slice's.
 
 ## Part F: window 3, sighted and moving
 
