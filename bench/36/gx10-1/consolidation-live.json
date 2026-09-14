@@ -1,0 +1,4473 @@
+{
+  "at": "2026-09-13T23:15:40.435Z",
+  "db": "/home/ryan/.local/share/hexapod/hexapod.db",
+  "mode": "apply",
+  "archive": {
+    "path": "/home/ryan/bench-archive/36/hexapod-pre-36c-live.db",
+    "sha256": "360964103902a62884bce05cb7960777340e99e07ea370e115b8ad927acba357",
+    "bytes": "59002880"
+  },
+  "retired_reason": "object_consolidated_2026-09-13",
+  "writer": "task36.consolidate_objects",
+  "counts_before": {
+    "object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object'",
+      "value": 713
+    },
+    "object_labels": {
+      "query": "SELECT COUNT(DISTINCT label) FROM entities WHERE kind = 'object'",
+      "value": 26
+    },
+    "live_object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 713
+    },
+    "retired_object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND merged_into IS NOT NULL AND merged_into <> ''",
+      "value": 0
+    },
+    "object_rows_with_a_bearing": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND yaw IS NOT NULL",
+      "value": 713
+    },
+    "shelf_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'shelf' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 69
+    },
+    "bottle_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'bottle' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 57
+    },
+    "armchair_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'armchair' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 62
+    }
+  },
+  "counts_after": {
+    "object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object'",
+      "value": 713
+    },
+    "object_labels": {
+      "query": "SELECT COUNT(DISTINCT label) FROM entities WHERE kind = 'object'",
+      "value": 26
+    },
+    "live_object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 390
+    },
+    "retired_object_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND merged_into IS NOT NULL AND merged_into <> ''",
+      "value": 323
+    },
+    "object_rows_with_a_bearing": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND yaw IS NOT NULL",
+      "value": 713
+    },
+    "shelf_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'shelf' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 32
+    },
+    "bottle_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'bottle' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 23
+    },
+    "armchair_rows": {
+      "query": "SELECT COUNT(*) FROM entities WHERE kind = 'object' AND label = 'armchair' AND (merged_into IS NULL OR merged_into = '')",
+      "value": 33
+    }
+  },
+  "plan": {
+    "tolerance_deg": 1.236,
+    "tolerance_rad": 0.021572,
+    "rows_read": 713,
+    "rows_considered": 713,
+    "skipped": {
+      "already_retired": {
+        "n": 0,
+        "keys": []
+      },
+      "no_bearing": {
+        "n": 0,
+        "keys": []
+      },
+      "no_label": {
+        "n": 0,
+        "keys": []
+      }
+    },
+    "clusters": 390,
+    "clusters_per_label": {
+      "action_figure": 7,
+      "armchair": 33,
+      "book": 16,
+      "bottle": 23,
+      "bottle_cap": 4,
+      "closet": 2,
+      "desk": 18,
+      "figurine": 5,
+      "glasses": 25,
+      "globe": 1,
+      "headphones": 25,
+      "keyboard": 19,
+      "lamp": 13,
+      "lamp_arm": 3,
+      "lamp_base": 14,
+      "lamp_head": 1,
+      "lamp_shade": 19,
+      "microphone": 8,
+      "microphone_stand": 25,
+      "mouse": 20,
+      "pen": 7,
+      "poster": 20,
+      "screen": 20,
+      "shelf": 32,
+      "toy_airplane": 23,
+      "vinyl_record": 7
+    },
+    "rows_per_label_before": {
+      "action_figure": 9,
+      "armchair": 62,
+      "book": 38,
+      "bottle": 57,
+      "bottle_cap": 4,
+      "closet": 2,
+      "desk": 26,
+      "figurine": 6,
+      "glasses": 51,
+      "globe": 1,
+      "headphones": 45,
+      "keyboard": 30,
+      "lamp": 19,
+      "lamp_arm": 4,
+      "lamp_base": 20,
+      "lamp_head": 2,
+      "lamp_shade": 29,
+      "microphone": 16,
+      "microphone_stand": 50,
+      "mouse": 41,
+      "pen": 7,
+      "poster": 37,
+      "screen": 36,
+      "shelf": 69,
+      "toy_airplane": 41,
+      "vinyl_record": 11
+    },
+    "merges": [
+      {
+        "survivor": "obj:action_figure:51",
+        "survivor_bearing_deg": 6.176,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:02:22.046Z",
+        "label": "action_figure",
+        "span_deg": 0.4813,
+        "absorbed": [
+          {
+            "key": "obj:action_figure:583",
+            "bearing_deg": 6.658,
+            "d_deg": 0.481,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T18:50:39.476Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:action_figure:2076",
+        "survivor_bearing_deg": -14.295,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:06:26.720Z",
+        "label": "action_figure",
+        "span_deg": 0.1719,
+        "absorbed": [
+          {
+            "key": "obj:action_figure:337",
+            "bearing_deg": -14.467,
+            "d_deg": -0.172,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:38:57.418Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:45",
+        "survivor_bearing_deg": 41.9,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:45.062Z",
+        "label": "armchair",
+        "span_deg": 1.2032,
+        "absorbed": [
+          {
+            "key": "obj:armchair:13",
+            "bearing_deg": 41.562,
+            "d_deg": -0.338,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:10:07.175Z"
+          },
+          {
+            "key": "obj:armchair:12",
+            "bearing_deg": 41.648,
+            "d_deg": -0.252,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:03:40.230Z"
+          },
+          {
+            "key": "obj:armchair:8",
+            "bearing_deg": 41.075,
+            "d_deg": -0.825,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:00:31.904Z"
+          },
+          {
+            "key": "obj:armchair:31",
+            "bearing_deg": 43.104,
+            "d_deg": 1.203,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:49:20.476Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:210",
+        "survivor_bearing_deg": -11.837,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:18.430Z",
+        "label": "armchair",
+        "span_deg": 0.9969,
+        "absorbed": [
+          {
+            "key": "obj:armchair:188",
+            "bearing_deg": -12.187,
+            "d_deg": -0.35,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:58:58.070Z"
+          },
+          {
+            "key": "obj:armchair:581",
+            "bearing_deg": -12.834,
+            "d_deg": -0.997,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:48:05.178Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:283",
+        "survivor_bearing_deg": -37.053,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:04.685Z",
+        "label": "armchair",
+        "span_deg": 0.9568,
+        "absorbed": [
+          {
+            "key": "obj:armchair:254",
+            "bearing_deg": -38.01,
+            "d_deg": -0.957,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:02:52.169Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:290",
+        "survivor_bearing_deg": -21.366,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:51:51.441Z",
+        "label": "armchair",
+        "span_deg": 0.4011,
+        "absorbed": [
+          {
+            "key": "obj:armchair:311",
+            "bearing_deg": -21.767,
+            "d_deg": -0.401,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T04:09:56.298Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:214",
+        "survivor_bearing_deg": -6.434,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:51:23.430Z",
+        "label": "armchair",
+        "span_deg": 0.6933,
+        "absorbed": [
+          {
+            "key": "obj:armchair:1639",
+            "bearing_deg": -6.812,
+            "d_deg": -0.378,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:16:33.101Z"
+          },
+          {
+            "key": "obj:armchair:272",
+            "bearing_deg": -5.741,
+            "d_deg": 0.693,
+            "confidence": 0.6624,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:37.998Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:270",
+        "survivor_bearing_deg": 44.101,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:48:23.724Z",
+        "label": "armchair",
+        "span_deg": 0.8709,
+        "absorbed": [
+          {
+            "key": "obj:armchair:23",
+            "bearing_deg": 43.23,
+            "d_deg": -0.871,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:28.628Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:107",
+        "survivor_bearing_deg": 23.847,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:45:02.486Z",
+        "label": "armchair",
+        "span_deg": 0.8537,
+        "absorbed": [
+          {
+            "key": "obj:armchair:171",
+            "bearing_deg": 22.993,
+            "d_deg": -0.854,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:18:54.122Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:29",
+        "survivor_bearing_deg": -29.794,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:19:42.598Z",
+        "label": "armchair",
+        "span_deg": 1.2147,
+        "absorbed": [
+          {
+            "key": "obj:armchair:192",
+            "bearing_deg": -30.808,
+            "d_deg": -1.014,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:16:01.846Z"
+          },
+          {
+            "key": "obj:armchair:181",
+            "bearing_deg": -31.008,
+            "d_deg": -1.215,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T05:35:57.176Z"
+          },
+          {
+            "key": "obj:armchair:375",
+            "bearing_deg": -30.831,
+            "d_deg": -1.037,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:33:05.383Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:1574",
+        "survivor_bearing_deg": -42.044,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:18:44.729Z",
+        "label": "armchair",
+        "span_deg": 0.2693,
+        "absorbed": [
+          {
+            "key": "obj:armchair:268",
+            "bearing_deg": -41.78,
+            "d_deg": 0.264,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:29:55.366Z"
+          },
+          {
+            "key": "obj:armchair:150",
+            "bearing_deg": -41.774,
+            "d_deg": 0.269,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:29:52.115Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:1580",
+        "survivor_bearing_deg": -23.766,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:18:09.975Z",
+        "label": "armchair",
+        "span_deg": 0.5157,
+        "absorbed": [
+          {
+            "key": "obj:armchair:342",
+            "bearing_deg": -23.251,
+            "d_deg": 0.516,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:08:51.874Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:1592",
+        "survivor_bearing_deg": -40.583,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:16:30.348Z",
+        "label": "armchair",
+        "span_deg": 1.0943,
+        "absorbed": [
+          {
+            "key": "obj:armchair:179",
+            "bearing_deg": -39.706,
+            "d_deg": 0.877,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:03:31.112Z"
+          },
+          {
+            "key": "obj:armchair:98",
+            "bearing_deg": -39.488,
+            "d_deg": 1.094,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:22:26.773Z"
+          },
+          {
+            "key": "obj:armchair:149",
+            "bearing_deg": -39.597,
+            "d_deg": 0.985,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:20:57.657Z"
+          },
+          {
+            "key": "obj:armchair:167",
+            "bearing_deg": -40.56,
+            "d_deg": 0.023,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T19:18:41.275Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:1605",
+        "survivor_bearing_deg": 3.174,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:14:55.850Z",
+        "label": "armchair",
+        "span_deg": 1.1402,
+        "absorbed": [
+          {
+            "key": "obj:armchair:319",
+            "bearing_deg": 4.314,
+            "d_deg": 1.14,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:05:51.862Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:198",
+        "survivor_bearing_deg": 37.557,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:04:33.555Z",
+        "label": "armchair",
+        "span_deg": 0.361,
+        "absorbed": [
+          {
+            "key": "obj:armchair:372",
+            "bearing_deg": 37.918,
+            "d_deg": 0.361,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:53:13.630Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:256",
+        "survivor_bearing_deg": 0.504,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T04:04:57.424Z",
+        "label": "armchair",
+        "span_deg": 1.0199,
+        "absorbed": [
+          {
+            "key": "obj:armchair:115",
+            "bearing_deg": 0.057,
+            "d_deg": -0.447,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:37:06.370Z"
+          },
+          {
+            "key": "obj:armchair:257",
+            "bearing_deg": 1.524,
+            "d_deg": 1.02,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:52:53.904Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:125",
+        "survivor_bearing_deg": -27.559,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:44:50.112Z",
+        "label": "armchair",
+        "span_deg": 0.9683,
+        "absorbed": [
+          {
+            "key": "obj:armchair:540",
+            "bearing_deg": -27.233,
+            "d_deg": 0.327,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:07:50.252Z"
+          },
+          {
+            "key": "obj:armchair:165",
+            "bearing_deg": -26.591,
+            "d_deg": 0.968,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:22:16.653Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:armchair:657",
+        "survivor_bearing_deg": 13.459,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:24:42.996Z",
+        "label": "armchair",
+        "span_deg": 0.4985,
+        "absorbed": [
+          {
+            "key": "obj:armchair:131",
+            "bearing_deg": 12.96,
+            "d_deg": -0.498,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:20:36.154Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:353",
+        "survivor_bearing_deg": -38.417,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:04:15.932Z",
+        "label": "book",
+        "span_deg": 0.9339,
+        "absorbed": [
+          {
+            "key": "obj:book:18",
+            "bearing_deg": -38.669,
+            "d_deg": -0.252,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:13:48.419Z"
+          },
+          {
+            "key": "obj:book:2115",
+            "bearing_deg": -39.351,
+            "d_deg": -0.934,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:14:55.850Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:71",
+        "survivor_bearing_deg": 43.493,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:29.439Z",
+        "label": "book",
+        "span_deg": 0.338,
+        "absorbed": [
+          {
+            "key": "obj:book:485",
+            "bearing_deg": 43.155,
+            "d_deg": -0.338,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:40:47.054Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:105",
+        "survivor_bearing_deg": 45.585,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:23:53.584Z",
+        "label": "book",
+        "span_deg": 0.8365,
+        "absorbed": [
+          {
+            "key": "obj:book:472",
+            "bearing_deg": 44.748,
+            "d_deg": -0.837,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:59.122Z"
+          },
+          {
+            "key": "obj:book:54",
+            "bearing_deg": 45.224,
+            "d_deg": -0.361,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:05.242Z"
+          },
+          {
+            "key": "obj:book:92",
+            "bearing_deg": 46.203,
+            "d_deg": 0.619,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:59:13.036Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:326",
+        "survivor_bearing_deg": -39.654,
+        "survivor_confidence": 0.25,
+        "survivor_last_seen": "2026-09-13T20:49:29.731Z",
+        "label": "book",
+        "span_deg": 0.55,
+        "absorbed": [
+          {
+            "key": "obj:book:1787",
+            "bearing_deg": -40.119,
+            "d_deg": -0.464,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:29:49.979Z"
+          },
+          {
+            "key": "obj:book:24",
+            "bearing_deg": -40.136,
+            "d_deg": -0.481,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:08:27.302Z"
+          },
+          {
+            "key": "obj:book:36",
+            "bearing_deg": -40.182,
+            "d_deg": -0.527,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:21.742Z"
+          },
+          {
+            "key": "obj:book:27",
+            "bearing_deg": -39.884,
+            "d_deg": -0.229,
+            "confidence": 0.9856,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:05:02.236Z"
+          },
+          {
+            "key": "obj:book:33",
+            "bearing_deg": -40.204,
+            "d_deg": -0.55,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:48.907Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:2163",
+        "survivor_bearing_deg": -28.694,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:44:38.978Z",
+        "label": "book",
+        "span_deg": 1.0485,
+        "absorbed": [
+          {
+            "key": "obj:book:1724",
+            "bearing_deg": -29.461,
+            "d_deg": -0.768,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:05:52.473Z"
+          },
+          {
+            "key": "obj:book:136",
+            "bearing_deg": -29.404,
+            "d_deg": -0.71,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:58:48.050Z"
+          },
+          {
+            "key": "obj:book:867",
+            "bearing_deg": -27.995,
+            "d_deg": 0.699,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:00:56.248Z"
+          },
+          {
+            "key": "obj:book:719",
+            "bearing_deg": -29.742,
+            "d_deg": -1.049,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:07:18.494Z"
+          },
+          {
+            "key": "obj:book:179",
+            "bearing_deg": -28.797,
+            "d_deg": -0.103,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:24:02.526Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:301",
+        "survivor_bearing_deg": 42.072,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T09:44:45.478Z",
+        "label": "book",
+        "span_deg": 0.6131,
+        "absorbed": [
+          {
+            "key": "obj:book:55",
+            "bearing_deg": 41.459,
+            "d_deg": -0.613,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:08:52.426Z"
+          },
+          {
+            "key": "obj:book:512",
+            "bearing_deg": 42.135,
+            "d_deg": 0.063,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:06:22.500Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:400",
+        "survivor_bearing_deg": 37.437,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T04:43:45.068Z",
+        "label": "book",
+        "span_deg": 0.1432,
+        "absorbed": [
+          {
+            "key": "obj:book:41",
+            "bearing_deg": 37.58,
+            "d_deg": 0.143,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:42:51.359Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:book:8",
+        "survivor_bearing_deg": -42.267,
+        "survivor_confidence": 0.8874,
+        "survivor_last_seen": "2026-09-13T03:35:34.869Z",
+        "label": "book",
+        "span_deg": 0.5157,
+        "absorbed": [
+          {
+            "key": "obj:book:330",
+            "bearing_deg": -41.843,
+            "d_deg": 0.424,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:58:42.116Z"
+          },
+          {
+            "key": "obj:book:164",
+            "bearing_deg": -42.015,
+            "d_deg": 0.252,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:53:09.529Z"
+          },
+          {
+            "key": "obj:book:78",
+            "bearing_deg": -42.783,
+            "d_deg": -0.516,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:51:30.835Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:2",
+        "survivor_bearing_deg": -46.839,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:11:26.559Z",
+        "label": "bottle",
+        "span_deg": 1.0943,
+        "absorbed": [
+          {
+            "key": "obj:bottle:14",
+            "bearing_deg": -47.005,
+            "d_deg": -0.166,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T23:10:04.182Z"
+          },
+          {
+            "key": "obj:bottle:301",
+            "bearing_deg": -47.922,
+            "d_deg": -1.083,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:00:21.314Z"
+          },
+          {
+            "key": "obj:bottle:1644",
+            "bearing_deg": -47.934,
+            "d_deg": -1.094,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:11:34.721Z"
+          },
+          {
+            "key": "obj:bottle:261",
+            "bearing_deg": -47.051,
+            "d_deg": -0.212,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T04:47:14.920Z"
+          },
+          {
+            "key": "obj:bottle:151",
+            "bearing_deg": -46.049,
+            "d_deg": 0.791,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:27.747Z"
+          },
+          {
+            "key": "obj:bottle:12",
+            "bearing_deg": -47.922,
+            "d_deg": -1.083,
+            "confidence": 0.7834,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:04.158Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:322",
+        "survivor_bearing_deg": -48.255,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:09:20.682Z",
+        "label": "bottle",
+        "span_deg": 0.2693,
+        "absorbed": [
+          {
+            "key": "obj:bottle:3",
+            "bearing_deg": -48.209,
+            "d_deg": 0.046,
+            "confidence": 0.0605,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:13:49.672Z"
+          },
+          {
+            "key": "obj:bottle:1019",
+            "bearing_deg": -48.524,
+            "d_deg": -0.269,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:26.600Z"
+          },
+          {
+            "key": "obj:bottle:250",
+            "bearing_deg": -48.524,
+            "d_deg": -0.269,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:08:39.365Z"
+          },
+          {
+            "key": "obj:bottle:18",
+            "bearing_deg": -48.489,
+            "d_deg": -0.235,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:05:06.602Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:230",
+        "survivor_bearing_deg": -22.105,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:05:29.309Z",
+        "label": "bottle",
+        "span_deg": 0.8079,
+        "absorbed": [
+          {
+            "key": "obj:bottle:226",
+            "bearing_deg": -22.913,
+            "d_deg": -0.808,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:02:47.247Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:298",
+        "survivor_bearing_deg": 4.349,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:54:48.444Z",
+        "label": "bottle",
+        "span_deg": 0.55,
+        "absorbed": [
+          {
+            "key": "obj:bottle:390",
+            "bearing_deg": 4.395,
+            "d_deg": 0.046,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:33:57.251Z"
+          },
+          {
+            "key": "obj:bottle:705",
+            "bearing_deg": 4.629,
+            "d_deg": 0.281,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:04:52.871Z"
+          },
+          {
+            "key": "obj:bottle:535",
+            "bearing_deg": 4.899,
+            "d_deg": 0.55,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:36:57.368Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:89",
+        "survivor_bearing_deg": -29.679,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:32:41.819Z",
+        "label": "bottle",
+        "span_deg": 0.9511,
+        "absorbed": [
+          {
+            "key": "obj:bottle:366",
+            "bearing_deg": -28.728,
+            "d_deg": 0.951,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:55:00.975Z"
+          },
+          {
+            "key": "obj:bottle:176",
+            "bearing_deg": -29.599,
+            "d_deg": 0.08,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:58.114Z"
+          },
+          {
+            "key": "obj:bottle:128",
+            "bearing_deg": -29.748,
+            "d_deg": -0.069,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:05:24.753Z"
+          },
+          {
+            "key": "obj:bottle:130",
+            "bearing_deg": -29.857,
+            "d_deg": -0.178,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:57:21.910Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:31",
+        "survivor_bearing_deg": -38.308,
+        "survivor_confidence": 0.9709,
+        "survivor_last_seen": "2026-09-13T21:13:49.672Z",
+        "label": "bottle",
+        "span_deg": 0.6818,
+        "absorbed": [
+          {
+            "key": "obj:bottle:22",
+            "bearing_deg": -37.626,
+            "d_deg": 0.682,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:21.742Z"
+          },
+          {
+            "key": "obj:bottle:6",
+            "bearing_deg": -37.827,
+            "d_deg": 0.481,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:07.417Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:248",
+        "survivor_bearing_deg": -40.141,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:45:30.857Z",
+        "label": "bottle",
+        "span_deg": 0.8537,
+        "absorbed": [
+          {
+            "key": "obj:bottle:27",
+            "bearing_deg": -40.835,
+            "d_deg": -0.693,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:09:05.922Z"
+          },
+          {
+            "key": "obj:bottle:1",
+            "bearing_deg": -40.995,
+            "d_deg": -0.854,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:57.875Z"
+          },
+          {
+            "key": "obj:bottle:45",
+            "bearing_deg": -39.74,
+            "d_deg": 0.401,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:42:43.115Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:2094",
+        "survivor_bearing_deg": 7.895,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:44:39.979Z",
+        "label": "bottle",
+        "span_deg": 0.8251,
+        "absorbed": [
+          {
+            "key": "obj:bottle:727",
+            "bearing_deg": 8.72,
+            "d_deg": 0.825,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:26:57.124Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:1620",
+        "survivor_bearing_deg": -24.213,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:39:57.103Z",
+        "label": "bottle",
+        "span_deg": 0.2063,
+        "absorbed": [
+          {
+            "key": "obj:bottle:281",
+            "bearing_deg": -24.007,
+            "d_deg": 0.206,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:00:43.970Z"
+          },
+          {
+            "key": "obj:bottle:324",
+            "bearing_deg": -24.058,
+            "d_deg": 0.155,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:42:24.552Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:202",
+        "survivor_bearing_deg": 33.501,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:04:41.314Z",
+        "label": "bottle",
+        "span_deg": 0.7792,
+        "absorbed": [
+          {
+            "key": "obj:bottle:467",
+            "bearing_deg": 32.722,
+            "d_deg": -0.779,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:11:40.737Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:653",
+        "survivor_bearing_deg": -2.086,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:03:50.305Z",
+        "label": "bottle",
+        "span_deg": 1.0084,
+        "absorbed": [
+          {
+            "key": "obj:bottle:168",
+            "bearing_deg": -1.96,
+            "d_deg": 0.126,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:20:53.618Z"
+          },
+          {
+            "key": "obj:bottle:258",
+            "bearing_deg": -3.094,
+            "d_deg": -1.008,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:36:48.792Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:224",
+        "survivor_bearing_deg": -41.476,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:38:51.313Z",
+        "label": "bottle",
+        "span_deg": 1.2089,
+        "absorbed": [
+          {
+            "key": "obj:bottle:93",
+            "bearing_deg": -41.585,
+            "d_deg": -0.109,
+            "confidence": 0.2396,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:00.129Z"
+          },
+          {
+            "key": "obj:bottle:119",
+            "bearing_deg": -41.574,
+            "d_deg": -0.097,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:27:21.619Z"
+          },
+          {
+            "key": "obj:bottle:161",
+            "bearing_deg": -42.685,
+            "d_deg": -1.209,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:00:05.156Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:562",
+        "survivor_bearing_deg": 31.117,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:36:06.793Z",
+        "label": "bottle",
+        "span_deg": 1.1058,
+        "absorbed": [
+          {
+            "key": "obj:bottle:91",
+            "bearing_deg": 30.012,
+            "d_deg": -1.106,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:32:53.127Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:bottle:280",
+        "survivor_bearing_deg": -27.508,
+        "survivor_confidence": 0.25,
+        "survivor_last_seen": "2026-09-13T03:35:42.125Z",
+        "label": "bottle",
+        "span_deg": 0.6245,
+        "absorbed": [
+          {
+            "key": "obj:bottle:755",
+            "bearing_deg": -28.132,
+            "d_deg": -0.625,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:37:04.122Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:desk:131",
+        "survivor_bearing_deg": -0.493,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:13:47.560Z",
+        "label": "desk",
+        "span_deg": 1.0313,
+        "absorbed": [
+          {
+            "key": "obj:desk:6",
+            "bearing_deg": 0.539,
+            "d_deg": 1.031,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T23:11:21.061Z"
+          },
+          {
+            "key": "obj:desk:429",
+            "bearing_deg": -1.301,
+            "d_deg": -0.808,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:13:33.868Z"
+          },
+          {
+            "key": "obj:desk:8",
+            "bearing_deg": -0.132,
+            "d_deg": 0.361,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:36:28.717Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:desk:574",
+        "survivor_bearing_deg": -33.403,
+        "survivor_confidence": 1.0,
+        "survivor_last_seen": "2026-09-13T07:09:05.922Z",
+        "label": "desk",
+        "span_deg": 0.3094,
+        "absorbed": [
+          {
+            "key": "obj:desk:277",
+            "bearing_deg": -33.713,
+            "d_deg": -0.309,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:42.125Z"
+          },
+          {
+            "key": "obj:desk:3",
+            "bearing_deg": -33.249,
+            "d_deg": 0.155,
+            "confidence": 0.9856,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:05:02.236Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:desk:323",
+        "survivor_bearing_deg": -17.321,
+        "survivor_confidence": 0.7374,
+        "survivor_last_seen": "2026-09-13T07:08:53.548Z",
+        "label": "desk",
+        "span_deg": 0.1089,
+        "absorbed": [
+          {
+            "key": "obj:desk:19",
+            "bearing_deg": -17.212,
+            "d_deg": 0.109,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:54:21.086Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:desk:99",
+        "survivor_bearing_deg": 32.384,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:07:49.921Z",
+        "label": "desk",
+        "span_deg": 1.0027,
+        "absorbed": [
+          {
+            "key": "obj:desk:5",
+            "bearing_deg": 33.386,
+            "d_deg": 1.003,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:31:02.364Z"
+          },
+          {
+            "key": "obj:desk:38",
+            "bearing_deg": 32.624,
+            "d_deg": 0.241,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:12:38.112Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:figurine:375",
+        "survivor_bearing_deg": 38.789,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:55:33.807Z",
+        "label": "figurine",
+        "span_deg": 0.5959,
+        "absorbed": [
+          {
+            "key": "obj:figurine:841",
+            "bearing_deg": 39.385,
+            "d_deg": 0.596,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:48:40.998Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:84",
+        "survivor_bearing_deg": -4.727,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:31.448Z",
+        "label": "glasses",
+        "span_deg": 1.1516,
+        "absorbed": [
+          {
+            "key": "obj:glasses:3",
+            "bearing_deg": -3.696,
+            "d_deg": 1.031,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:55:30.064Z"
+          },
+          {
+            "key": "obj:glasses:26",
+            "bearing_deg": -4.016,
+            "d_deg": 0.71,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:10:09.551Z"
+          },
+          {
+            "key": "obj:glasses:470",
+            "bearing_deg": -3.845,
+            "d_deg": 0.882,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:45.249Z"
+          },
+          {
+            "key": "obj:glasses:1",
+            "bearing_deg": -3.81,
+            "d_deg": 0.917,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:31:27.519Z"
+          },
+          {
+            "key": "obj:glasses:198",
+            "bearing_deg": -3.575,
+            "d_deg": 1.152,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:08.531Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:44",
+        "survivor_bearing_deg": 0.246,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:17.941Z",
+        "label": "glasses",
+        "span_deg": 0.7907,
+        "absorbed": [
+          {
+            "key": "obj:glasses:72",
+            "bearing_deg": 0.138,
+            "d_deg": -0.109,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:12:59.921Z"
+          },
+          {
+            "key": "obj:glasses:25",
+            "bearing_deg": 0.309,
+            "d_deg": 0.063,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:08:36.549Z"
+          },
+          {
+            "key": "obj:glasses:252",
+            "bearing_deg": 0.046,
+            "d_deg": -0.201,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:48:12.479Z"
+          },
+          {
+            "key": "obj:glasses:1723",
+            "bearing_deg": -0.544,
+            "d_deg": -0.791,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T17:39:03.603Z"
+          },
+          {
+            "key": "obj:glasses:28",
+            "bearing_deg": 0.407,
+            "d_deg": 0.16,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:53:07.678Z"
+          },
+          {
+            "key": "obj:glasses:35",
+            "bearing_deg": 0.006,
+            "d_deg": -0.241,
+            "confidence": 0.25,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:43.247Z"
+          },
+          {
+            "key": "obj:glasses:33",
+            "bearing_deg": 0.865,
+            "d_deg": 0.619,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:21.742Z"
+          },
+          {
+            "key": "obj:glasses:852",
+            "bearing_deg": 0.155,
+            "d_deg": -0.092,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:51:22.526Z"
+          },
+          {
+            "key": "obj:glasses:202",
+            "bearing_deg": 0.372,
+            "d_deg": 0.126,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:35:16.784Z"
+          },
+          {
+            "key": "obj:glasses:37",
+            "bearing_deg": 0.498,
+            "d_deg": 0.252,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:56:21.538Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:63",
+        "survivor_bearing_deg": -42.777,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:53:15.335Z",
+        "label": "glasses",
+        "span_deg": 1.2261,
+        "absorbed": [
+          {
+            "key": "obj:glasses:258",
+            "bearing_deg": -43.654,
+            "d_deg": -0.877,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:19:53.975Z"
+          },
+          {
+            "key": "obj:glasses:100",
+            "bearing_deg": -41.551,
+            "d_deg": 1.226,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:07:51.179Z"
+          },
+          {
+            "key": "obj:glasses:75",
+            "bearing_deg": -43.264,
+            "d_deg": -0.487,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:41:49.365Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:399",
+        "survivor_bearing_deg": -20.804,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:45:00.320Z",
+        "label": "glasses",
+        "span_deg": 0.1432,
+        "absorbed": [
+          {
+            "key": "obj:glasses:556",
+            "bearing_deg": -20.947,
+            "d_deg": -0.143,
+            "confidence": 0.1646,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:38.999Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:2",
+        "survivor_bearing_deg": -25.296,
+        "survivor_confidence": 1.0,
+        "survivor_last_seen": "2026-09-13T21:13:50.796Z",
+        "label": "glasses",
+        "span_deg": 0.8594,
+        "absorbed": [
+          {
+            "key": "obj:glasses:339",
+            "bearing_deg": -26.156,
+            "d_deg": -0.859,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:04:39.302Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:77",
+        "survivor_bearing_deg": -37.798,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:13:23.672Z",
+        "label": "glasses",
+        "span_deg": 0.6704,
+        "absorbed": [
+          {
+            "key": "obj:glasses:374",
+            "bearing_deg": -37.443,
+            "d_deg": 0.355,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T09:46:28.727Z"
+          },
+          {
+            "key": "obj:glasses:301",
+            "bearing_deg": -38.468,
+            "d_deg": -0.67,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:36:13.684Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:247",
+        "survivor_bearing_deg": -3.283,
+        "survivor_confidence": 1.0,
+        "survivor_last_seen": "2026-09-13T20:49:27.604Z",
+        "label": "glasses",
+        "span_deg": 0.1261,
+        "absorbed": [
+          {
+            "key": "obj:glasses:382",
+            "bearing_deg": -3.352,
+            "d_deg": -0.069,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:44:12.859Z"
+          },
+          {
+            "key": "obj:glasses:79",
+            "bearing_deg": -3.157,
+            "d_deg": 0.126,
+            "confidence": 0.2796,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:55.298Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:147",
+        "survivor_bearing_deg": -30.287,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:04:37.053Z",
+        "label": "glasses",
+        "span_deg": 0.063,
+        "absorbed": [
+          {
+            "key": "obj:glasses:468",
+            "bearing_deg": -30.224,
+            "d_deg": 0.063,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:28:16.620Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:glasses:39",
+        "survivor_bearing_deg": -33.123,
+        "survivor_confidence": 0.1646,
+        "survivor_last_seen": "2026-09-13T01:14:53.370Z",
+        "label": "glasses",
+        "span_deg": 0.4641,
+        "absorbed": [
+          {
+            "key": "obj:glasses:21",
+            "bearing_deg": -32.659,
+            "d_deg": 0.464,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:00:59.784Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:49",
+        "survivor_bearing_deg": 2.727,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:45:43.564Z",
+        "label": "headphones",
+        "span_deg": 0.636,
+        "absorbed": [
+          {
+            "key": "obj:headphones:543",
+            "bearing_deg": 3.363,
+            "d_deg": 0.636,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:07:37.552Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:7",
+        "survivor_bearing_deg": 4.068,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:45:26.316Z",
+        "label": "headphones",
+        "span_deg": 0.6933,
+        "absorbed": [
+          {
+            "key": "obj:headphones:5",
+            "bearing_deg": 4.263,
+            "d_deg": 0.195,
+            "confidence": 0.9917,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:13:48.419Z"
+          },
+          {
+            "key": "obj:headphones:299",
+            "bearing_deg": 4.761,
+            "d_deg": 0.693,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:30.851Z"
+          },
+          {
+            "key": "obj:headphones:296",
+            "bearing_deg": 4.108,
+            "d_deg": 0.04,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:17:24.906Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:18",
+        "survivor_bearing_deg": -21.262,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:39:05.691Z",
+        "label": "headphones",
+        "span_deg": 0.1203,
+        "absorbed": [
+          {
+            "key": "obj:headphones:81",
+            "bearing_deg": -21.383,
+            "d_deg": -0.12,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:04:59.238Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:400",
+        "survivor_bearing_deg": -38.543,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:18:56.690Z",
+        "label": "headphones",
+        "span_deg": 1.1459,
+        "absorbed": [
+          {
+            "key": "obj:headphones:2140",
+            "bearing_deg": -39.689,
+            "d_deg": -1.146,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:16:19.224Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:16",
+        "survivor_bearing_deg": 6.681,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:09:14.924Z",
+        "label": "headphones",
+        "span_deg": 1.1574,
+        "absorbed": [
+          {
+            "key": "obj:headphones:503",
+            "bearing_deg": 6.01,
+            "d_deg": -0.67,
+            "confidence": 0.3459,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:08:25.050Z"
+          },
+          {
+            "key": "obj:headphones:309",
+            "bearing_deg": 5.563,
+            "d_deg": -1.117,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:18:35.906Z"
+          },
+          {
+            "key": "obj:headphones:278",
+            "bearing_deg": 7.838,
+            "d_deg": 1.157,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:17:54.805Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:292",
+        "survivor_bearing_deg": -0.584,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:44:36.857Z",
+        "label": "headphones",
+        "span_deg": 1.186,
+        "absorbed": [
+          {
+            "key": "obj:headphones:284",
+            "bearing_deg": -1.77,
+            "d_deg": -1.186,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:53:48.595Z"
+          },
+          {
+            "key": "obj:headphones:496",
+            "bearing_deg": -0.309,
+            "d_deg": 0.275,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:06:52.182Z"
+          },
+          {
+            "key": "obj:headphones:307",
+            "bearing_deg": -1.369,
+            "d_deg": -0.785,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:18:16.540Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:286",
+        "survivor_bearing_deg": 44.96,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:18:44.729Z",
+        "label": "headphones",
+        "span_deg": 1.0657,
+        "absorbed": [
+          {
+            "key": "obj:headphones:1623",
+            "bearing_deg": 45.224,
+            "d_deg": 0.264,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T17:05:44.349Z"
+          },
+          {
+            "key": "obj:headphones:208",
+            "bearing_deg": 43.894,
+            "d_deg": -1.066,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:56:49.047Z"
+          },
+          {
+            "key": "obj:headphones:363",
+            "bearing_deg": 44.089,
+            "d_deg": -0.871,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:50:48.365Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:1600",
+        "survivor_bearing_deg": 30.476,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:15:06.106Z",
+        "label": "headphones",
+        "span_deg": 0.9454,
+        "absorbed": [
+          {
+            "key": "obj:headphones:200",
+            "bearing_deg": 29.53,
+            "d_deg": -0.945,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T04:48:24.550Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:304",
+        "survivor_bearing_deg": 42.788,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:03:16.541Z",
+        "label": "headphones",
+        "span_deg": 0.487,
+        "absorbed": [
+          {
+            "key": "obj:headphones:186",
+            "bearing_deg": 43.276,
+            "d_deg": 0.487,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:07:21.992Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:548",
+        "survivor_bearing_deg": -44.886,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:48:54.669Z",
+        "label": "headphones",
+        "span_deg": 0.8422,
+        "absorbed": [
+          {
+            "key": "obj:headphones:156",
+            "bearing_deg": -44.043,
+            "d_deg": 0.842,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:19:37.870Z"
+          },
+          {
+            "key": "obj:headphones:415",
+            "bearing_deg": -45.481,
+            "d_deg": -0.596,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:12:57.867Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:headphones:325",
+        "survivor_bearing_deg": -42.393,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-12T21:22:14.408Z",
+        "label": "headphones",
+        "span_deg": 0.0745,
+        "absorbed": [
+          {
+            "key": "obj:headphones:317",
+            "bearing_deg": -42.319,
+            "d_deg": 0.074,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:19:46.401Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:173",
+        "survivor_bearing_deg": -36.463,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:11:31.428Z",
+        "label": "keyboard",
+        "span_deg": 1.1345,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:13",
+            "bearing_deg": -37.597,
+            "d_deg": -1.134,
+            "confidence": 0.6608,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:04:42.354Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:56",
+        "survivor_bearing_deg": -33.936,
+        "survivor_confidence": 0.0232,
+        "survivor_last_seen": "2026-09-13T21:13:26.041Z",
+        "label": "keyboard",
+        "span_deg": 0.6589,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:122",
+            "bearing_deg": -34.595,
+            "d_deg": -0.659,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:07:09.866Z"
+          },
+          {
+            "key": "obj:keyboard:1",
+            "bearing_deg": -34.274,
+            "d_deg": -0.338,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:51:00.088Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:288",
+        "survivor_bearing_deg": -38.463,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:46:16.471Z",
+        "label": "keyboard",
+        "span_deg": 0.6875,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:104",
+            "bearing_deg": -39.15,
+            "d_deg": -0.688,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:09:04.806Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:251",
+        "survivor_bearing_deg": -40.468,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:29:49.979Z",
+        "label": "keyboard",
+        "span_deg": 1.1516,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:177",
+            "bearing_deg": -41.62,
+            "d_deg": -1.152,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:07.417Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:1604",
+        "survivor_bearing_deg": -21.801,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T19:15:29.970Z",
+        "label": "keyboard",
+        "span_deg": 0.911,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:240",
+            "bearing_deg": -20.89,
+            "d_deg": 0.911,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:05:51.862Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:271",
+        "survivor_bearing_deg": -46.209,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:01:31.178Z",
+        "label": "keyboard",
+        "span_deg": 1.0943,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:99",
+            "bearing_deg": -47.303,
+            "d_deg": -1.094,
+            "confidence": 0.1646,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:38.999Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:44",
+        "survivor_bearing_deg": -24.058,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:34:39.245Z",
+        "label": "keyboard",
+        "span_deg": 1.2204,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:262",
+            "bearing_deg": -23.635,
+            "d_deg": 0.424,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:11:13.993Z"
+          },
+          {
+            "key": "obj:keyboard:192",
+            "bearing_deg": -25.279,
+            "d_deg": -1.22,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:07:08.258Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:414",
+        "survivor_bearing_deg": -47.859,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:31:01.243Z",
+        "label": "keyboard",
+        "span_deg": 0.0802,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:132",
+            "bearing_deg": -47.939,
+            "d_deg": -0.08,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:52:46.528Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:keyboard:316",
+        "survivor_bearing_deg": -43.384,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:08:20.239Z",
+        "label": "keyboard",
+        "span_deg": 0.0401,
+        "absorbed": [
+          {
+            "key": "obj:keyboard:46",
+            "bearing_deg": -43.424,
+            "d_deg": -0.04,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:52:51.586Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:126",
+        "survivor_bearing_deg": -34.24,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:49:12.684Z",
+        "label": "lamp",
+        "span_deg": 0.6646,
+        "absorbed": [
+          {
+            "key": "obj:lamp:1726",
+            "bearing_deg": -34.905,
+            "d_deg": -0.665,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:57:29.223Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:433",
+        "survivor_bearing_deg": 43.791,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T19:20:45.595Z",
+        "label": "lamp",
+        "span_deg": 0.1948,
+        "absorbed": [
+          {
+            "key": "obj:lamp:671",
+            "bearing_deg": 43.596,
+            "d_deg": -0.195,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:39:27.615Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:1624",
+        "survivor_bearing_deg": -11.694,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T11:20:30.221Z",
+        "label": "lamp",
+        "span_deg": 0.1604,
+        "absorbed": [
+          {
+            "key": "obj:lamp:687",
+            "bearing_deg": -11.854,
+            "d_deg": -0.16,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:03:44.628Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:227",
+        "survivor_bearing_deg": -42.37,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:34:23.347Z",
+        "label": "lamp",
+        "span_deg": 0.7678,
+        "absorbed": [
+          {
+            "key": "obj:lamp:536",
+            "bearing_deg": -41.602,
+            "d_deg": 0.768,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:09:01.363Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:439",
+        "survivor_bearing_deg": -7.007,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:03:16.991Z",
+        "label": "lamp",
+        "span_deg": 1.06,
+        "absorbed": [
+          {
+            "key": "obj:lamp:571",
+            "bearing_deg": -8.067,
+            "d_deg": -1.06,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:05:00.487Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp:452",
+        "survivor_bearing_deg": -48.197,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:29:09.750Z",
+        "label": "lamp",
+        "span_deg": 0.7047,
+        "absorbed": [
+          {
+            "key": "obj:lamp:266",
+            "bearing_deg": -47.492,
+            "d_deg": 0.705,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:59:01.031Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_arm:484",
+        "survivor_bearing_deg": -16.868,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:50:44.188Z",
+        "label": "lamp_arm",
+        "span_deg": 1.1115,
+        "absorbed": [
+          {
+            "key": "obj:lamp_arm:465",
+            "bearing_deg": -15.756,
+            "d_deg": 1.112,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:47:37.434Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_base:363",
+        "survivor_bearing_deg": 12.76,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:50:27.435Z",
+        "label": "lamp_base",
+        "span_deg": 0.0745,
+        "absorbed": [
+          {
+            "key": "obj:lamp_base:423",
+            "bearing_deg": 12.685,
+            "d_deg": -0.074,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:27:53.992Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_base:20",
+        "survivor_bearing_deg": -4.664,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:57:43.794Z",
+        "label": "lamp_base",
+        "span_deg": 1.2261,
+        "absorbed": [
+          {
+            "key": "obj:lamp_base:2082",
+            "bearing_deg": -5.397,
+            "d_deg": -0.733,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:09:26.727Z"
+          },
+          {
+            "key": "obj:lamp_base:180",
+            "bearing_deg": -3.438,
+            "d_deg": 1.226,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:05:35.121Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_base:2088",
+        "survivor_bearing_deg": 0.573,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:19:07.096Z",
+        "label": "lamp_base",
+        "span_deg": 0.9511,
+        "absorbed": [
+          {
+            "key": "obj:lamp_base:255",
+            "bearing_deg": 1.054,
+            "d_deg": 0.481,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:28:57.866Z"
+          },
+          {
+            "key": "obj:lamp_base:443",
+            "bearing_deg": -0.378,
+            "d_deg": -0.951,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:10:39.494Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_base:348",
+        "survivor_bearing_deg": 2.899,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:12:23.977Z",
+        "label": "lamp_base",
+        "span_deg": 0.6646,
+        "absorbed": [
+          {
+            "key": "obj:lamp_base:18",
+            "bearing_deg": 3.564,
+            "d_deg": 0.665,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:47:13.355Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_head:607",
+        "survivor_bearing_deg": 47.659,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:33:16.555Z",
+        "label": "lamp_head",
+        "span_deg": 0.5672,
+        "absorbed": [
+          {
+            "key": "obj:lamp_head:628",
+            "bearing_deg": 47.091,
+            "d_deg": -0.567,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:30:10.925Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:477",
+        "survivor_bearing_deg": -47.378,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:49:31.319Z",
+        "label": "lamp_shade",
+        "span_deg": 0.2922,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:150",
+            "bearing_deg": -47.452,
+            "d_deg": -0.074,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:13:33.848Z"
+          },
+          {
+            "key": "obj:lamp_shade:125",
+            "bearing_deg": -47.67,
+            "d_deg": -0.292,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:36:04.099Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:52",
+        "survivor_bearing_deg": -38.451,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:15:01.845Z",
+        "label": "lamp_shade",
+        "span_deg": 0.6704,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:252",
+            "bearing_deg": -38.938,
+            "d_deg": -0.487,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T04:47:05.422Z"
+          },
+          {
+            "key": "obj:lamp_shade:182",
+            "bearing_deg": -39.122,
+            "d_deg": -0.67,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:29:50.865Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:1122",
+        "survivor_bearing_deg": 42.605,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:08:26.093Z",
+        "label": "lamp_shade",
+        "span_deg": 0.5271,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:373",
+            "bearing_deg": 42.078,
+            "d_deg": -0.527,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:18:52.863Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:90",
+        "survivor_bearing_deg": -0.733,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:35:34.971Z",
+        "label": "lamp_shade",
+        "span_deg": 0.3953,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:200",
+            "bearing_deg": -0.338,
+            "d_deg": 0.395,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:10:39.494Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:7",
+        "survivor_bearing_deg": 7.506,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:35:31.468Z",
+        "label": "lamp_shade",
+        "span_deg": 0.1203,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:279",
+            "bearing_deg": 7.385,
+            "d_deg": -0.12,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:25:03.243Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:8",
+        "survivor_bearing_deg": -3.249,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:34:28.219Z",
+        "label": "lamp_shade",
+        "span_deg": 0.974,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:572",
+            "bearing_deg": -4.223,
+            "d_deg": -0.974,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:45:43.110Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:lamp_shade:70",
+        "survivor_bearing_deg": 48.26,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:22:16.976Z",
+        "label": "lamp_shade",
+        "span_deg": 0.7964,
+        "absorbed": [
+          {
+            "key": "obj:lamp_shade:23",
+            "bearing_deg": 47.55,
+            "d_deg": -0.71,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T05:24:40.046Z"
+          },
+          {
+            "key": "obj:lamp_shade:445",
+            "bearing_deg": 47.464,
+            "d_deg": -0.796,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:07:35.747Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone:36",
+        "survivor_bearing_deg": -36.784,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:43:28.436Z",
+        "label": "microphone",
+        "span_deg": 1.2204,
+        "absorbed": [
+          {
+            "key": "obj:microphone:61",
+            "bearing_deg": -37.689,
+            "d_deg": -0.905,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:12:41.918Z"
+          },
+          {
+            "key": "obj:microphone:1799",
+            "bearing_deg": -38.004,
+            "d_deg": -1.22,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:12.479Z"
+          },
+          {
+            "key": "obj:microphone:1810",
+            "bearing_deg": -36.148,
+            "d_deg": 0.636,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T18:11:43.233Z"
+          },
+          {
+            "key": "obj:microphone:19",
+            "bearing_deg": -37.597,
+            "d_deg": -0.814,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:03:47.231Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone:125",
+        "survivor_bearing_deg": -21.635,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:41:30.067Z",
+        "label": "microphone",
+        "span_deg": 0.7678,
+        "absorbed": [
+          {
+            "key": "obj:microphone:711",
+            "bearing_deg": -20.867,
+            "d_deg": 0.768,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:00:26.050Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone:50",
+        "survivor_bearing_deg": -43.751,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:48:19.555Z",
+        "label": "microphone",
+        "span_deg": 1.0772,
+        "absorbed": [
+          {
+            "key": "obj:microphone:60",
+            "bearing_deg": -42.76,
+            "d_deg": 0.991,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:11:36.376Z"
+          },
+          {
+            "key": "obj:microphone:828",
+            "bearing_deg": -44.828,
+            "d_deg": -1.077,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:39:09.868Z"
+          },
+          {
+            "key": "obj:microphone:43",
+            "bearing_deg": -43.035,
+            "d_deg": 0.716,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:44:54.225Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:4",
+        "survivor_bearing_deg": -41.631,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:28.319Z",
+        "label": "microphone_stand",
+        "span_deg": 1.0256,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:296",
+            "bearing_deg": -42.422,
+            "d_deg": -0.791,
+            "confidence": 0.9875,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:26.600Z"
+          },
+          {
+            "key": "obj:microphone_stand:18",
+            "bearing_deg": -42.107,
+            "d_deg": -0.476,
+            "confidence": 0.9876,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:09:03.555Z"
+          },
+          {
+            "key": "obj:microphone_stand:557",
+            "bearing_deg": -42.657,
+            "d_deg": -1.026,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:55:04.181Z"
+          },
+          {
+            "key": "obj:microphone_stand:477",
+            "bearing_deg": -42.107,
+            "d_deg": -0.476,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:32:17.874Z"
+          },
+          {
+            "key": "obj:microphone_stand:152",
+            "bearing_deg": -41.883,
+            "d_deg": -0.252,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:29:07.865Z"
+          },
+          {
+            "key": "obj:microphone_stand:15",
+            "bearing_deg": -42.244,
+            "d_deg": -0.613,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:56.742Z"
+          },
+          {
+            "key": "obj:microphone_stand:10",
+            "bearing_deg": -41.809,
+            "d_deg": -0.178,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:34:14.750Z"
+          },
+          {
+            "key": "obj:microphone_stand:8",
+            "bearing_deg": -42.009,
+            "d_deg": -0.378,
+            "confidence": 0.9916,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:05:03.351Z"
+          },
+          {
+            "key": "obj:microphone_stand:185",
+            "bearing_deg": -40.978,
+            "d_deg": 0.653,
+            "confidence": 0.9854,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:04.158Z"
+          },
+          {
+            "key": "obj:microphone_stand:17",
+            "bearing_deg": -41.385,
+            "d_deg": 0.246,
+            "confidence": 0.0523,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:55.298Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:458",
+        "survivor_bearing_deg": -27.548,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:32.436Z",
+        "label": "microphone_stand",
+        "span_deg": 1.2032,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:1784",
+            "bearing_deg": -27.319,
+            "d_deg": 0.229,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:51:07.724Z"
+          },
+          {
+            "key": "obj:microphone_stand:297",
+            "bearing_deg": -28.751,
+            "d_deg": -1.203,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:29:15.621Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:232",
+        "survivor_bearing_deg": 0.94,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:44:27.317Z",
+        "label": "microphone_stand",
+        "span_deg": 0.0745,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:5",
+            "bearing_deg": 0.865,
+            "d_deg": -0.074,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:07:41.998Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:362",
+        "survivor_bearing_deg": -29.673,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:02:57.308Z",
+        "label": "microphone_stand",
+        "span_deg": 0.0172,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:392",
+            "bearing_deg": -29.656,
+            "d_deg": 0.017,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:22:18.298Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:1031",
+        "survivor_bearing_deg": 9.058,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:23.351Z",
+        "label": "microphone_stand",
+        "span_deg": 0.1547,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:463",
+            "bearing_deg": 9.213,
+            "d_deg": 0.155,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:29:21.246Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:1656",
+        "survivor_bearing_deg": -0.963,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:27:03.729Z",
+        "label": "microphone_stand",
+        "span_deg": 0.6188,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:373",
+            "bearing_deg": -0.762,
+            "d_deg": 0.201,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T18:04:47.230Z"
+          },
+          {
+            "key": "obj:microphone_stand:291",
+            "bearing_deg": -0.344,
+            "d_deg": 0.619,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:57:54.427Z"
+          },
+          {
+            "key": "obj:microphone_stand:169",
+            "bearing_deg": -0.527,
+            "d_deg": 0.435,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:58.114Z"
+          },
+          {
+            "key": "obj:microphone_stand:157",
+            "bearing_deg": -0.567,
+            "d_deg": 0.395,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:58.785Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:1610",
+        "survivor_bearing_deg": -47.286,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:17:17.844Z",
+        "label": "microphone_stand",
+        "span_deg": 0.2807,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:1075",
+            "bearing_deg": -47.492,
+            "d_deg": -0.206,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T19:22:33.099Z"
+          },
+          {
+            "key": "obj:microphone_stand:251",
+            "bearing_deg": -47.567,
+            "d_deg": -0.281,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:03:15.990Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:522",
+        "survivor_bearing_deg": -5.426,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:11:28.749Z",
+        "label": "microphone_stand",
+        "span_deg": 0.2693,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:87",
+            "bearing_deg": -5.695,
+            "d_deg": -0.269,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:50:19.093Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:827",
+        "survivor_bearing_deg": -44.318,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:53:26.995Z",
+        "label": "microphone_stand",
+        "span_deg": 0.974,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:246",
+            "bearing_deg": -44.507,
+            "d_deg": -0.189,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:10:00.116Z"
+          },
+          {
+            "key": "obj:microphone_stand:35",
+            "bearing_deg": -43.344,
+            "d_deg": 0.974,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:42:35.721Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:microphone_stand:611",
+        "survivor_bearing_deg": 39.253,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:06:40.000Z",
+        "label": "microphone_stand",
+        "span_deg": 0.8365,
+        "absorbed": [
+          {
+            "key": "obj:microphone_stand:367",
+            "bearing_deg": 38.417,
+            "d_deg": -0.837,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:59:38.863Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:312",
+        "survivor_bearing_deg": -14.863,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:11:34.681Z",
+        "label": "mouse",
+        "span_deg": 1.1688,
+        "absorbed": [
+          {
+            "key": "obj:mouse:358",
+            "bearing_deg": -13.694,
+            "d_deg": 1.169,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:50:47.562Z"
+          },
+          {
+            "key": "obj:mouse:266",
+            "bearing_deg": -14.788,
+            "d_deg": 0.074,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:36:56.368Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:234",
+        "survivor_bearing_deg": -13.338,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:11:32.431Z",
+        "label": "mouse",
+        "span_deg": 0.2979,
+        "absorbed": [
+          {
+            "key": "obj:mouse:168",
+            "bearing_deg": -13.184,
+            "d_deg": 0.155,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:58:19.197Z"
+          },
+          {
+            "key": "obj:mouse:93",
+            "bearing_deg": -13.041,
+            "d_deg": 0.298,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:51:43.341Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:152",
+        "survivor_bearing_deg": -47.63,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:11:27.683Z",
+        "label": "mouse",
+        "span_deg": 0.6875,
+        "absorbed": [
+          {
+            "key": "obj:mouse:2148",
+            "bearing_deg": -48.318,
+            "d_deg": -0.688,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:03:08.473Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:517",
+        "survivor_bearing_deg": -35.283,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:07:26.061Z",
+        "label": "mouse",
+        "span_deg": 0.5615,
+        "absorbed": [
+          {
+            "key": "obj:mouse:333",
+            "bearing_deg": -34.973,
+            "d_deg": 0.309,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:32:23.670Z"
+          },
+          {
+            "key": "obj:mouse:623",
+            "bearing_deg": -35.042,
+            "d_deg": 0.241,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:01:02.490Z"
+          },
+          {
+            "key": "obj:mouse:166",
+            "bearing_deg": -35.844,
+            "d_deg": -0.561,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:52:48.279Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:53",
+        "survivor_bearing_deg": -39.597,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:06:51.423Z",
+        "label": "mouse",
+        "span_deg": 0.699,
+        "absorbed": [
+          {
+            "key": "obj:mouse:1677",
+            "bearing_deg": -39.5,
+            "d_deg": 0.097,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:47:41.105Z"
+          },
+          {
+            "key": "obj:mouse:30",
+            "bearing_deg": -38.978,
+            "d_deg": 0.619,
+            "confidence": 0.4064,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:31.542Z"
+          },
+          {
+            "key": "obj:mouse:136",
+            "bearing_deg": -39.259,
+            "d_deg": 0.338,
+            "confidence": 0.1187,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:28.293Z"
+          },
+          {
+            "key": "obj:mouse:13",
+            "bearing_deg": -38.898,
+            "d_deg": 0.699,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:36:28.717Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:1587",
+        "survivor_bearing_deg": -24.058,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:39:57.103Z",
+        "label": "mouse",
+        "span_deg": 0.4641,
+        "absorbed": [
+          {
+            "key": "obj:mouse:240",
+            "bearing_deg": -24.523,
+            "d_deg": -0.464,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T23:46:27.858Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:786",
+        "survivor_bearing_deg": -25.772,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:39:49.603Z",
+        "label": "mouse",
+        "span_deg": 0.4526,
+        "absorbed": [
+          {
+            "key": "obj:mouse:440",
+            "bearing_deg": -26.224,
+            "d_deg": -0.453,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:27:33.991Z"
+          },
+          {
+            "key": "obj:mouse:160",
+            "bearing_deg": -26.018,
+            "d_deg": -0.246,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:27:31.743Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:1611",
+        "survivor_bearing_deg": -28.831,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T17:06:06.345Z",
+        "label": "mouse",
+        "span_deg": 1.1803,
+        "absorbed": [
+          {
+            "key": "obj:mouse:176",
+            "bearing_deg": -27.651,
+            "d_deg": 1.18,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:59:43.547Z"
+          },
+          {
+            "key": "obj:mouse:138",
+            "bearing_deg": -28.109,
+            "d_deg": 0.722,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:08:20.115Z"
+          },
+          {
+            "key": "obj:mouse:134",
+            "bearing_deg": -27.817,
+            "d_deg": 1.014,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T20:53:54.779Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:364",
+        "survivor_bearing_deg": 13.327,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T02:30:09.363Z",
+        "label": "mouse",
+        "span_deg": 0.7448,
+        "absorbed": [
+          {
+            "key": "obj:mouse:239",
+            "bearing_deg": 12.955,
+            "d_deg": -0.372,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:30:08.238Z"
+          },
+          {
+            "key": "obj:mouse:169",
+            "bearing_deg": 12.582,
+            "d_deg": -0.745,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T19:24:03.152Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:mouse:11",
+        "survivor_bearing_deg": -42.668,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T01:11:26.258Z",
+        "label": "mouse",
+        "span_deg": 0.0401,
+        "absorbed": [
+          {
+            "key": "obj:mouse:181",
+            "bearing_deg": -42.708,
+            "d_deg": -0.04,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:39:10.870Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:24",
+        "survivor_bearing_deg": 39.872,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:18.957Z",
+        "label": "poster",
+        "span_deg": 1.0772,
+        "absorbed": [
+          {
+            "key": "obj:poster:227",
+            "bearing_deg": 39.213,
+            "d_deg": -0.659,
+            "confidence": 0.6811,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:35.870Z"
+          },
+          {
+            "key": "obj:poster:600",
+            "bearing_deg": 39.517,
+            "d_deg": -0.355,
+            "confidence": 0.8334,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:48.996Z"
+          },
+          {
+            "key": "obj:poster:43",
+            "bearing_deg": 40.267,
+            "d_deg": 0.395,
+            "confidence": 0.6604,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:46.784Z"
+          },
+          {
+            "key": "obj:poster:11",
+            "bearing_deg": 38.795,
+            "d_deg": -1.077,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T19:19:34.285Z"
+          },
+          {
+            "key": "obj:poster:23",
+            "bearing_deg": 38.984,
+            "d_deg": -0.888,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:49:19.349Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:270",
+        "survivor_bearing_deg": 17.802,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:41.436Z",
+        "label": "poster",
+        "span_deg": 0.7277,
+        "absorbed": [
+          {
+            "key": "obj:poster:174",
+            "bearing_deg": 18.529,
+            "d_deg": 0.728,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:17:54.597Z"
+          },
+          {
+            "key": "obj:poster:152",
+            "bearing_deg": 17.435,
+            "d_deg": -0.367,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:52:29.871Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:279",
+        "survivor_bearing_deg": -21.744,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:07.935Z",
+        "label": "poster",
+        "span_deg": 0.2693,
+        "absorbed": [
+          {
+            "key": "obj:poster:1689",
+            "bearing_deg": -21.973,
+            "d_deg": -0.229,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:01.100Z"
+          },
+          {
+            "key": "obj:poster:213",
+            "bearing_deg": -22.013,
+            "d_deg": -0.269,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:27:40.624Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:9",
+        "survivor_bearing_deg": 41.562,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T21:12:22.170Z",
+        "label": "poster",
+        "span_deg": 0.3037,
+        "absorbed": [
+          {
+            "key": "obj:poster:158",
+            "bearing_deg": 41.866,
+            "d_deg": 0.304,
+            "confidence": 0.9604,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:28.726Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:2138",
+        "survivor_bearing_deg": -31.788,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:15:59.721Z",
+        "label": "poster",
+        "span_deg": 1.1058,
+        "absorbed": [
+          {
+            "key": "obj:poster:347",
+            "bearing_deg": -30.682,
+            "d_deg": 1.106,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:15:47.725Z"
+          },
+          {
+            "key": "obj:poster:602",
+            "bearing_deg": -31.18,
+            "d_deg": 0.607,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:18:18.245Z"
+          },
+          {
+            "key": "obj:poster:299",
+            "bearing_deg": -31.891,
+            "d_deg": -0.103,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:08:57.866Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:2096",
+        "survivor_bearing_deg": 20.46,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:05:30.100Z",
+        "label": "poster",
+        "span_deg": 0.4756,
+        "absorbed": [
+          {
+            "key": "obj:poster:255",
+            "bearing_deg": 20.936,
+            "d_deg": 0.476,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:53:04.999Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:10",
+        "survivor_bearing_deg": 37.46,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:38:11.983Z",
+        "label": "poster",
+        "span_deg": 0.3323,
+        "absorbed": [
+          {
+            "key": "obj:poster:17",
+            "bearing_deg": 37.128,
+            "d_deg": -0.332,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:22.747Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:317",
+        "survivor_bearing_deg": -19.097,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:43:24.799Z",
+        "label": "poster",
+        "span_deg": 0.8193,
+        "absorbed": [
+          {
+            "key": "obj:poster:335",
+            "bearing_deg": -18.277,
+            "d_deg": 0.819,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:22:00.296Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:poster:121",
+        "survivor_bearing_deg": -15.854,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:10:04.490Z",
+        "label": "poster",
+        "span_deg": 0.8652,
+        "absorbed": [
+          {
+            "key": "obj:poster:321",
+            "bearing_deg": -16.719,
+            "d_deg": -0.865,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:19:08.529Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:459",
+        "survivor_bearing_deg": -43.763,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:32.436Z",
+        "label": "screen",
+        "span_deg": 1.1918,
+        "absorbed": [
+          {
+            "key": "obj:screen:1649",
+            "bearing_deg": -44.954,
+            "d_deg": -1.192,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:39:57.103Z"
+          },
+          {
+            "key": "obj:screen:78",
+            "bearing_deg": -43.774,
+            "d_deg": -0.011,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:09.471Z"
+          },
+          {
+            "key": "obj:screen:211",
+            "bearing_deg": -44.473,
+            "d_deg": -0.71,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:27:45.243Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:90",
+        "survivor_bearing_deg": -41.236,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:16.058Z",
+        "label": "screen",
+        "span_deg": 0.4756,
+        "absorbed": [
+          {
+            "key": "obj:screen:333",
+            "bearing_deg": -40.76,
+            "d_deg": 0.476,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:20:48.027Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:295",
+        "survivor_bearing_deg": -15.768,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:52:09.184Z",
+        "label": "screen",
+        "span_deg": 0.7334,
+        "absorbed": [
+          {
+            "key": "obj:screen:1719",
+            "bearing_deg": -16.501,
+            "d_deg": -0.733,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T17:05:07.727Z"
+          },
+          {
+            "key": "obj:screen:466",
+            "bearing_deg": -15.097,
+            "d_deg": 0.67,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:26.494Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:408",
+        "survivor_bearing_deg": 47.584,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:19:47.701Z",
+        "label": "screen",
+        "span_deg": 0.7506,
+        "absorbed": [
+          {
+            "key": "obj:screen:2125",
+            "bearing_deg": 47.395,
+            "d_deg": -0.189,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:04.720Z"
+          },
+          {
+            "key": "obj:screen:61",
+            "bearing_deg": 46.834,
+            "d_deg": -0.751,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:29:16.975Z"
+          },
+          {
+            "key": "obj:screen:418",
+            "bearing_deg": 47.492,
+            "d_deg": -0.092,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:58:04.122Z"
+          },
+          {
+            "key": "obj:screen:713",
+            "bearing_deg": 47.664,
+            "d_deg": 0.08,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:54:24.119Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:1704",
+        "survivor_bearing_deg": 8.245,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:41:05.974Z",
+        "label": "screen",
+        "span_deg": 0.3323,
+        "absorbed": [
+          {
+            "key": "obj:screen:694",
+            "bearing_deg": 8.577,
+            "d_deg": 0.332,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:58:51.180Z"
+          },
+          {
+            "key": "obj:screen:193",
+            "bearing_deg": 8.199,
+            "d_deg": -0.046,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:44:47.905Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:2077",
+        "survivor_bearing_deg": -18.157,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:17.099Z",
+        "label": "screen",
+        "span_deg": 0.6188,
+        "absorbed": [
+          {
+            "key": "obj:screen:276",
+            "bearing_deg": -17.538,
+            "d_deg": 0.619,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:00:36.497Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:242",
+        "survivor_bearing_deg": -29.118,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T06:42:02.928Z",
+        "label": "screen",
+        "span_deg": 0.5329,
+        "absorbed": [
+          {
+            "key": "obj:screen:411",
+            "bearing_deg": -28.585,
+            "d_deg": 0.533,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:01:51.482Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:170",
+        "survivor_bearing_deg": -46.014,
+        "survivor_confidence": 0.25,
+        "survivor_last_seen": "2026-09-13T03:35:42.125Z",
+        "label": "screen",
+        "span_deg": 1.2089,
+        "absorbed": [
+          {
+            "key": "obj:screen:262",
+            "bearing_deg": -47.223,
+            "d_deg": -1.209,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:57:21.910Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:screen:265",
+        "survivor_bearing_deg": 45.974,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:04:05.361Z",
+        "label": "screen",
+        "span_deg": 0.1776,
+        "absorbed": [
+          {
+            "key": "obj:screen:32",
+            "bearing_deg": 46.152,
+            "d_deg": 0.178,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T19:16:50.165Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:68",
+        "survivor_bearing_deg": 45.59,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:10:48.558Z",
+        "label": "shelf",
+        "span_deg": 0.4068,
+        "absorbed": [
+          {
+            "key": "obj:shelf:422",
+            "bearing_deg": 45.705,
+            "d_deg": 0.115,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:27:35.328Z"
+          },
+          {
+            "key": "obj:shelf:59",
+            "bearing_deg": 45.997,
+            "d_deg": 0.407,
+            "confidence": 0.9813,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T21:13:50.796Z"
+          },
+          {
+            "key": "obj:shelf:334",
+            "bearing_deg": 45.659,
+            "d_deg": 0.069,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:08:41.798Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:25",
+        "survivor_bearing_deg": -12.026,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T23:08:26.806Z",
+        "label": "shelf",
+        "span_deg": 1.0714,
+        "absorbed": [
+          {
+            "key": "obj:shelf:296",
+            "bearing_deg": -13.098,
+            "d_deg": -1.071,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T23:05:47.937Z"
+          },
+          {
+            "key": "obj:shelf:104",
+            "bearing_deg": -12.536,
+            "d_deg": -0.51,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:36:54.246Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:263",
+        "survivor_bearing_deg": -16.897,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:53:15.335Z",
+        "label": "shelf",
+        "span_deg": 1.0199,
+        "absorbed": [
+          {
+            "key": "obj:shelf:480",
+            "bearing_deg": -16.444,
+            "d_deg": 0.453,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:07:51.179Z"
+          },
+          {
+            "key": "obj:shelf:101",
+            "bearing_deg": -17.916,
+            "d_deg": -1.02,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:36:04.790Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:255",
+        "survivor_bearing_deg": 18.678,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:53:07.685Z",
+        "label": "shelf",
+        "span_deg": 1.0485,
+        "absorbed": [
+          {
+            "key": "obj:shelf:73",
+            "bearing_deg": 17.63,
+            "d_deg": -1.049,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:04.720Z"
+          },
+          {
+            "key": "obj:shelf:558",
+            "bearing_deg": 19.395,
+            "d_deg": 0.716,
+            "confidence": 0.1665,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:52.364Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:304",
+        "survivor_bearing_deg": -36.159,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:53:07.685Z",
+        "label": "shelf",
+        "span_deg": 1.1173,
+        "absorbed": [
+          {
+            "key": "obj:shelf:139",
+            "bearing_deg": -37.277,
+            "d_deg": -1.117,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T22:52:48.437Z"
+          },
+          {
+            "key": "obj:shelf:118",
+            "bearing_deg": -35.73,
+            "d_deg": 0.43,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:18:54.600Z"
+          },
+          {
+            "key": "obj:shelf:170",
+            "bearing_deg": -35.644,
+            "d_deg": 0.516,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:52.364Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:87",
+        "survivor_bearing_deg": 36.881,
+        "survivor_confidence": 0.0542,
+        "survivor_last_seen": "2026-09-13T21:13:25.037Z",
+        "label": "shelf",
+        "span_deg": 0.3323,
+        "absorbed": [
+          {
+            "key": "obj:shelf:124",
+            "bearing_deg": 36.698,
+            "d_deg": -0.183,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:13:32.722Z"
+          },
+          {
+            "key": "obj:shelf:11",
+            "bearing_deg": 37.214,
+            "d_deg": 0.332,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:26:18.617Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:2089",
+        "survivor_bearing_deg": 28.997,
+        "survivor_confidence": 0.9875,
+        "survivor_last_seen": "2026-09-13T20:49:29.731Z",
+        "label": "shelf",
+        "span_deg": 1.2261,
+        "absorbed": [
+          {
+            "key": "obj:shelf:2",
+            "bearing_deg": 30.0,
+            "d_deg": 1.003,
+            "confidence": 0.1583,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:49:12.479Z"
+          },
+          {
+            "key": "obj:shelf:94",
+            "bearing_deg": 28.287,
+            "d_deg": -0.71,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:06.288Z"
+          },
+          {
+            "key": "obj:shelf:38",
+            "bearing_deg": 30.224,
+            "d_deg": 1.226,
+            "confidence": 0.0795,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:56.407Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:931",
+        "survivor_bearing_deg": 35.449,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:24.352Z",
+        "label": "shelf",
+        "span_deg": 0.6245,
+        "absorbed": [
+          {
+            "key": "obj:shelf:71",
+            "bearing_deg": 35.323,
+            "d_deg": -0.126,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:20.349Z"
+          },
+          {
+            "key": "obj:shelf:317",
+            "bearing_deg": 34.824,
+            "d_deg": -0.625,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:37:06.370Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:878",
+        "survivor_bearing_deg": -26.711,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:20.349Z",
+        "label": "shelf",
+        "span_deg": 0.0802,
+        "absorbed": [
+          {
+            "key": "obj:shelf:203",
+            "bearing_deg": -26.631,
+            "d_deg": 0.08,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:36:58.374Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:16",
+        "survivor_bearing_deg": -7.334,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:18.105Z",
+        "label": "shelf",
+        "span_deg": 0.149,
+        "absorbed": [
+          {
+            "key": "obj:shelf:228",
+            "bearing_deg": -7.483,
+            "d_deg": -0.149,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:30:10.473Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:84",
+        "survivor_bearing_deg": -38.589,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:15.971Z",
+        "label": "shelf",
+        "span_deg": 0.7964,
+        "absorbed": [
+          {
+            "key": "obj:shelf:156",
+            "bearing_deg": -37.792,
+            "d_deg": 0.796,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:22:40.277Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:28",
+        "survivor_bearing_deg": -33.083,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:30:09.471Z",
+        "label": "shelf",
+        "span_deg": 0.9511,
+        "absorbed": [
+          {
+            "key": "obj:shelf:107",
+            "bearing_deg": -33.856,
+            "d_deg": -0.773,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:08:17.415Z"
+          },
+          {
+            "key": "obj:shelf:36",
+            "bearing_deg": -34.034,
+            "d_deg": -0.951,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:57:00.917Z"
+          },
+          {
+            "key": "obj:shelf:5",
+            "bearing_deg": -32.137,
+            "d_deg": 0.945,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:53:10.650Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:9",
+        "survivor_bearing_deg": 25.468,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:29:29.472Z",
+        "label": "shelf",
+        "span_deg": 1.2204,
+        "absorbed": [
+          {
+            "key": "obj:shelf:468",
+            "bearing_deg": 25.462,
+            "d_deg": -0.006,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:57.875Z"
+          },
+          {
+            "key": "obj:shelf:29",
+            "bearing_deg": 26.688,
+            "d_deg": 1.22,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:05:05.602Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:197",
+        "survivor_bearing_deg": -30.441,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:29:26.093Z",
+        "label": "shelf",
+        "span_deg": 0.7735,
+        "absorbed": [
+          {
+            "key": "obj:shelf:269",
+            "bearing_deg": -31.215,
+            "d_deg": -0.773,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:31:29.749Z"
+          },
+          {
+            "key": "obj:shelf:333",
+            "bearing_deg": -30.768,
+            "d_deg": -0.327,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T02:30:12.742Z"
+          },
+          {
+            "key": "obj:shelf:26",
+            "bearing_deg": -29.971,
+            "d_deg": 0.47,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:52:37.613Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:258",
+        "survivor_bearing_deg": 26.946,
+        "survivor_confidence": 1.0,
+        "survivor_last_seen": "2026-09-13T07:09:05.922Z",
+        "label": "shelf",
+        "span_deg": 0.3037,
+        "absorbed": [
+          {
+            "key": "obj:shelf:275",
+            "bearing_deg": 27.25,
+            "d_deg": 0.304,
+            "confidence": 1.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:45.249Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:216",
+        "survivor_bearing_deg": 43.745,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T07:08:38.441Z",
+        "label": "shelf",
+        "span_deg": 1.0829,
+        "absorbed": [
+          {
+            "key": "obj:shelf:399",
+            "bearing_deg": 42.662,
+            "d_deg": -1.083,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T06:36:26.052Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:253",
+        "survivor_bearing_deg": 32.217,
+        "survivor_confidence": 0.4813,
+        "survivor_last_seen": "2026-09-13T03:35:43.247Z",
+        "label": "shelf",
+        "span_deg": 0.6417,
+        "absorbed": [
+          {
+            "key": "obj:shelf:629",
+            "bearing_deg": 31.576,
+            "d_deg": -0.642,
+            "confidence": 0.3464,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:20.622Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:24",
+        "survivor_bearing_deg": 10.113,
+        "survivor_confidence": 0.1646,
+        "survivor_last_seen": "2026-09-13T03:35:38.999Z",
+        "label": "shelf",
+        "span_deg": 0.063,
+        "absorbed": [
+          {
+            "key": "obj:shelf:90",
+            "bearing_deg": 10.176,
+            "d_deg": 0.063,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:50:35.849Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:464",
+        "survivor_bearing_deg": -0.097,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:34:26.494Z",
+        "label": "shelf",
+        "span_deg": 0.9339,
+        "absorbed": [
+          {
+            "key": "obj:shelf:607",
+            "bearing_deg": -1.031,
+            "d_deg": -0.934,
+            "confidence": 0.1645,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:51.244Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:214",
+        "survivor_bearing_deg": -42.68,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:03:36.387Z",
+        "label": "shelf",
+        "span_deg": 0.1547,
+        "absorbed": [
+          {
+            "key": "obj:shelf:114",
+            "bearing_deg": -42.834,
+            "d_deg": -0.155,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:36:54.246Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:shelf:412",
+        "survivor_bearing_deg": 23.09,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T00:36:54.246Z",
+        "label": "shelf",
+        "span_deg": 0.0286,
+        "absorbed": [
+          {
+            "key": "obj:shelf:17",
+            "bearing_deg": 23.119,
+            "d_deg": 0.029,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:45:20.471Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:10",
+        "survivor_bearing_deg": 8.159,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:18.957Z",
+        "label": "toy_airplane",
+        "span_deg": 0.8079,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:4",
+            "bearing_deg": 8.497,
+            "d_deg": 0.338,
+            "confidence": 0.8693,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:09:05.922Z"
+          },
+          {
+            "key": "obj:toy_airplane:16",
+            "bearing_deg": 7.729,
+            "d_deg": -0.43,
+            "confidence": 0.3292,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:54.620Z"
+          },
+          {
+            "key": "obj:toy_airplane:20",
+            "bearing_deg": 8.165,
+            "d_deg": 0.006,
+            "confidence": 0.6505,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:45.768Z"
+          },
+          {
+            "key": "obj:toy_airplane:22",
+            "bearing_deg": 7.351,
+            "d_deg": -0.808,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:49:24.097Z"
+          },
+          {
+            "key": "obj:toy_airplane:42",
+            "bearing_deg": 7.603,
+            "d_deg": -0.556,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:49:15.983Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:35",
+        "survivor_bearing_deg": 23.549,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:57:18.957Z",
+        "label": "toy_airplane",
+        "span_deg": 0.762,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:17",
+            "bearing_deg": 23.147,
+            "d_deg": -0.401,
+            "confidence": 0.9647,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T07:09:07.051Z"
+          },
+          {
+            "key": "obj:toy_airplane:18",
+            "bearing_deg": 24.311,
+            "d_deg": 0.762,
+            "confidence": 0.2396,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:00.129Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:122",
+        "survivor_bearing_deg": 31.891,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T22:44:12.444Z",
+        "label": "toy_airplane",
+        "span_deg": 1.1516,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:255",
+            "bearing_deg": 31.839,
+            "d_deg": -0.052,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T20:45:19.347Z"
+          },
+          {
+            "key": "obj:toy_airplane:808",
+            "bearing_deg": 30.739,
+            "d_deg": -1.152,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:03.742Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:294",
+        "survivor_bearing_deg": 11.007,
+        "survivor_confidence": 0.9771,
+        "survivor_last_seen": "2026-09-13T20:49:29.731Z",
+        "label": "toy_airplane",
+        "span_deg": 1.1173,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:24",
+            "bearing_deg": 12.124,
+            "d_deg": 1.117,
+            "confidence": 0.7731,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:02:01.914Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:885",
+        "survivor_bearing_deg": 41.115,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:45:11.481Z",
+        "label": "toy_airplane",
+        "span_deg": 0.9282,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:77",
+            "bearing_deg": 42.044,
+            "d_deg": 0.928,
+            "confidence": 0.25,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:35:45.249Z"
+          },
+          {
+            "key": "obj:toy_airplane:76",
+            "bearing_deg": 41.545,
+            "d_deg": 0.43,
+            "confidence": 0.0628,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T01:14:45.768Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:1595",
+        "survivor_bearing_deg": -5.403,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:29:44.351Z",
+        "label": "toy_airplane",
+        "span_deg": 0.6073,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:261",
+            "bearing_deg": -5.489,
+            "d_deg": -0.086,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:34:36.880Z"
+          },
+          {
+            "key": "obj:toy_airplane:46",
+            "bearing_deg": -5.443,
+            "d_deg": -0.04,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:44:54.409Z"
+          },
+          {
+            "key": "obj:toy_airplane:49",
+            "bearing_deg": -4.796,
+            "d_deg": 0.607,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:42:43.115Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:1575",
+        "survivor_bearing_deg": -38.296,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T20:29:18.345Z",
+        "label": "toy_airplane",
+        "span_deg": 0.5386,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:653",
+            "bearing_deg": -37.758,
+            "d_deg": 0.539,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T00:18:19.364Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:5",
+        "survivor_bearing_deg": 36.154,
+        "survivor_confidence": 0.25,
+        "survivor_last_seen": "2026-09-13T07:09:04.806Z",
+        "label": "toy_airplane",
+        "span_deg": 0.9626,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:39",
+            "bearing_deg": 37.116,
+            "d_deg": 0.963,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:59:59.409Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:toy_airplane:488",
+        "survivor_bearing_deg": 30.39,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T03:28:13.120Z",
+        "label": "toy_airplane",
+        "span_deg": 0.4641,
+        "absorbed": [
+          {
+            "key": "obj:toy_airplane:81",
+            "bearing_deg": 29.926,
+            "d_deg": -0.464,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T21:59:47.157Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:vinyl_record:1729",
+        "survivor_bearing_deg": 36.326,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T18:11:47.608Z",
+        "label": "vinyl_record",
+        "span_deg": 0.9339,
+        "absorbed": [
+          {
+            "key": "obj:vinyl_record:23",
+            "bearing_deg": 36.091,
+            "d_deg": -0.235,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:01:29.410Z"
+          },
+          {
+            "key": "obj:vinyl_record:66",
+            "bearing_deg": 35.392,
+            "d_deg": -0.934,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T18:42:25.852Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:vinyl_record:584",
+        "survivor_bearing_deg": 37.781,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T05:55:11.177Z",
+        "label": "vinyl_record",
+        "span_deg": 0.4068,
+        "absorbed": [
+          {
+            "key": "obj:vinyl_record:475",
+            "bearing_deg": 38.188,
+            "d_deg": 0.407,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-13T03:25:22.495Z"
+          }
+        ]
+      },
+      {
+        "survivor": "obj:vinyl_record:32",
+        "survivor_bearing_deg": 34.143,
+        "survivor_confidence": 0.0,
+        "survivor_last_seen": "2026-09-13T01:09:25.001Z",
+        "label": "vinyl_record",
+        "span_deg": 0.0286,
+        "absorbed": [
+          {
+            "key": "obj:vinyl_record:28",
+            "bearing_deg": 34.171,
+            "d_deg": 0.029,
+            "confidence": 0.0,
+            "persistence_now": 0.0,
+            "last_seen": "2026-09-12T22:04:06.357Z"
+          }
+        ]
+      }
+    ],
+    "rows_to_retire": 323,
+    "retired_newer_than_survivor": 0,
+    "located_rows_before": 0,
+    "located_instances_after": 0,
+    "n_matches_before": {
+      "action_figure": 0,
+      "armchair": 0,
+      "book": 0,
+      "bottle": 0,
+      "bottle_cap": 0,
+      "closet": 0,
+      "desk": 0,
+      "figurine": 0,
+      "glasses": 0,
+      "globe": 0,
+      "headphones": 0,
+      "keyboard": 0,
+      "lamp": 0,
+      "lamp_arm": 0,
+      "lamp_base": 0,
+      "lamp_head": 0,
+      "lamp_shade": 0,
+      "microphone": 0,
+      "microphone_stand": 0,
+      "mouse": 0,
+      "pen": 0,
+      "poster": 0,
+      "screen": 0,
+      "shelf": 0,
+      "toy_airplane": 0,
+      "vinyl_record": 0
+    },
+    "n_matches_after": {
+      "action_figure": 0,
+      "armchair": 0,
+      "book": 0,
+      "bottle": 0,
+      "bottle_cap": 0,
+      "closet": 0,
+      "desk": 0,
+      "figurine": 0,
+      "glasses": 0,
+      "globe": 0,
+      "headphones": 0,
+      "keyboard": 0,
+      "lamp": 0,
+      "lamp_arm": 0,
+      "lamp_base": 0,
+      "lamp_head": 0,
+      "lamp_shade": 0,
+      "microphone": 0,
+      "microphone_stand": 0,
+      "mouse": 0,
+      "pen": 0,
+      "poster": 0,
+      "screen": 0,
+      "shelf": 0,
+      "toy_airplane": 0,
+      "vinyl_record": 0
+    }
+  }
+}

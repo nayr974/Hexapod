@@ -129,6 +129,12 @@ from .people import (
     PersonsStage,
 )
 from .pixel_scale import DECODED_W, HFOV_DEG, focal_px
+from .row_keys import (
+    PERSON_LEAVE,
+    RETIRED_WRITE_SUMMARY,
+    ROOM_STATE_KEY,
+    SCENE_LIGHTING_CHANGE,
+)
 
 log = logging.getLogger(__name__)
 
@@ -141,8 +147,12 @@ log = logging.getLogger(__name__)
 #: `perception.tick` for its own rows and says so.
 WRITER = "perception.room"
 
-#: The row the gates read (`brain/src/brain/turn/gates.py:221`).
-ROOM_STATE_KEY = "room_now"
+#: The row the gates read (`brain/src/brain/turn/gates.py`). TASK 36 PART J:
+#: `ROOM_STATE_KEY` is declared in `row_keys.py` and imported above, so this
+#: module, `turn/gates.py` and `console/perception_views.py` -- which each
+#: spelled it for themselves -- are one string. Still re-exported from here by
+#: `__all__`, because `bench/31` and `tests/rules/test_perception_room.py`
+#: import it from this module.
 
 #: `docs/tasks/31-head-perception-slice-1.md` B.3: "written every tick that
 #: changes it and at least every 5 s regardless". RRRobot's own cadence was
@@ -233,7 +243,7 @@ UNCERTAIN_CONFIDENCE = 0.5
 #: `brain/mind_loop/presence.py:101,320`. A counter row is not a room event and
 #: must not look like one; it sits beside `tick_summary` and `camera_fault`,
 #: which are named the same way and for the same reason.
-RETIRED_WRITE_EVENT = "retired_write_summary"
+RETIRED_WRITE_EVENT = RETIRED_WRITE_SUMMARY
 RETIRED_REPORT_EVERY_S = 60.0
 
 #: How many distinct `retired key -> survivor` pairs one row names. The map is
@@ -557,7 +567,7 @@ class RoomStage:
         # carries, so it goes into the same bounded queue the other three use
         # and inherits its cap and window (`people.PeopleModel.room_events`:
         # at most 5, within 60 s).
-        event = Event("scene.lighting_change", mono, key="scene",
+        event = Event(SCENE_LIGHTING_CHANGE, mono, key="scene",
                       detail={"was": was, "now": now_class,
                               "mean": self.lighting.as_dict()["mean"]})
         self.persons.people.events.append(event)
@@ -954,7 +964,7 @@ class RoomStage:
         """`person.leave` -> one last row at `ABSENT_CONFIDENCE`."""
         out: dict[str, dict[str, Any]] = {}
         for event in self.persons.last_events:
-            if event.type != "person.leave":
+            if event.type != PERSON_LEAVE:
                 continue
             fallback = {"kind": ENTITY_KIND, "source": ENTITY_SOURCE,
                         "frame": IDENTITY_TF}

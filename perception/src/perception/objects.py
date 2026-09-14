@@ -114,6 +114,7 @@ from .persistence import (
 )
 from .pixel_scale import DECODED_W
 from .room import ENTITY_SOURCE, HEARTBEAT_S, IDENTITY_TF, _iso, bearing_rad
+from .row_keys import OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED
 
 log = logging.getLogger(__name__)
 
@@ -443,7 +444,7 @@ class ObjectModel:
             claimed.add(entity.key)
             if not entity.admitted and entity.persistence >= OBJECT_ADMIT_TH:
                 entity.admitted = True
-                self.enters.append({"event": "object.enter", "key": entity.key,
+                self.enters.append({"event": OBJECT_ENTER, "key": entity.key,
                                     "label": entity.label,
                                     "sightings": entity.sightings,
                                     "persistence": round(entity.persistence, 4),
@@ -471,7 +472,7 @@ class ObjectModel:
                 # Unreachable on this slice; `Viewpoints` is frozen at one.
                 del self.entities[key]
                 dropped.append(key)
-                self.leaves.append({"event": "object.leave", "key": key,
+                self.leaves.append({"event": OBJECT_LEAVE, "key": key,
                                     "label": entity.label})
         return dropped
 
@@ -618,7 +619,7 @@ class ObjectsStage:
         back" is exactly the question the publish has to be able to answer
         afterwards, so it is written where a publish can be read: the ledger.
         """
-        row = {"event": "objects.rehydrated",
+        row = {"event": OBJECTS_REHYDRATED,
                "rows": self.counters.rehydrated,
                "skipped": self.counters.rehydrate_skipped,
                "limit": self.rehydrate_limit,
@@ -774,7 +775,7 @@ class ObjectsStage:
             self.model.leaves.clear()
             return
         for event in (*self.model.enters, *self.model.leaves):
-            if event["event"] == "object.enter":
+            if event["event"] == OBJECT_ENTER:
                 self.counters.admitted += 1
             try:
                 self.store.append({**event, "at": _iso(self._wall())},

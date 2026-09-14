@@ -51,6 +51,8 @@ from mind.common import (
 
 from mind import taste as taste_engine
 
+from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
+
 log = logging.getLogger("brain.mind_loop.brief")
 
 # --------------------------------------------------------------------- 2.1
@@ -208,9 +210,9 @@ def present_roster(room: dict[str, Any] | None, now: float) -> tuple[list[str], 
     ts = epoch(room.get("ts"))
     if ts is not None and now - ts > ROOM_FRESH_S:
         return [], 0
-    if room.get("camera_ok") is False:
+    if room.get(ROOM_CAMERA_OK) is False:
         return [], 0
-    unknowns = as_int(room.get("unknowns"))
+    unknowns = as_int(room.get(ROOM_UNKNOWNS))
     people = as_int(room.get("people"))
     if people <= 0 and unknowns <= 0:
         return [], 0

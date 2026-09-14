@@ -58,6 +58,7 @@ from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Any
 
+from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
 from .blocks import (
     INTEGRATION_PREFIX,
     ROOM_FRESH_S,
@@ -170,11 +171,11 @@ def render_room_view(room: Mapping[str, Any] | None,
     else:
         seen = as_epoch(room.get("ts"))
         age = None if seen is None else max(0.0, now - seen)
-        fresh = age is not None and age <= ROOM_FRESH_S and bool(room.get("camera_ok"))
+        fresh = age is not None and age <= ROOM_FRESH_S and bool(room.get(ROOM_CAMERA_OK))
         out += [
             f"- observed: {room.get('ts')} ({ago(age)})",
-            f"- camera_ok: {bool(room.get('camera_ok'))}",
-            f"- people: {room.get('people')}, unknowns: {room.get('unknowns')}",
+            f"- camera_ok: {bool(room.get(ROOM_CAMERA_OK))}",
+            f"- people: {room.get('people')}, unknowns: {room.get(ROOM_UNKNOWNS)}",
             f"- fresh for the prompt: {'yes' if fresh else 'no'} "
             f"(window {int(ROOM_FRESH_S)} s)",
             "",

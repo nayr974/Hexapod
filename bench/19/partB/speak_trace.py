@@ -1383,16 +1383,50 @@ def provenance_resolved(block: dict | None) -> bool:
     return all(UNKNOWN not in part for part in provenance_key(block))
 
 
-#: `/health` carries the whole brain; only these say which arm answered and
-#: whether it was up. The rest is left out so a run.json stays readable.
-HEALTH_KEYS = ("status", "version", "engines", "voice", "tts", "stt", "tier_a", "tier_b", "mind")
+def health_keys() -> tuple[str, ...]:
+    """`/health` carries the whole brain; only these say which arm answered.
+
+    TASK 36 PART J, AND THIS TUPLE IS WHY THE PART EXISTS. From task 19 until
+    2026-09-13 it read
+
+        ("status", "version", "engines", "voice", "tts", "stt",
+         "tier_a", "tier_b", "mind")
+
+    and **five of those nine have never existed on this brain** (results 36
+    E.3): `/health` carries no engine block and never has. `trim_health` kept
+    `key for key in HEALTH_KEYS if key in health`, so the five simply vanished
+    and every `run.json` since task 19 is missing the one thing the tuple was
+    written to record. That is the `pcm_sec`/`pcm_seconds` shape for the fifth
+    time, and CLAUDE.md's rule against it -- "a reader and a writer share the
+    key as one constant, never as two strings" -- is now enforced:
+    `brain.row_keys.HEALTH_READS` is the constant, `Brain.health()` is the
+    writer, and `tests/rules/test_row_keys.py` asserts every key in it is one
+    the writer writes.
+
+    `voice.stt_url` is the only key on `/health` that names the speech arm at
+    all, which is what the five phantoms were reaching for.
+    """
+    try:
+        from brain.row_keys import HEALTH_READS  # noqa: PLC0415
+    except ImportError:  # a checkout without the workspace installed
+        sys.path.insert(0, str(REPO / "brain" / "src"))
+        from brain.row_keys import HEALTH_READS  # noqa: PLC0415
+    return tuple(sorted(HEALTH_READS))
 
 
 def trim_health(health) -> dict | None:
-    """`/health` down to the keys that say which arm this run was taken on."""
+    """`/health` down to the keys that say which arm this run was taken on.
+
+    A key the brain does not answer is now REPORTED, not dropped: quiet
+    degradation is what kept the five phantom keys invisible for three weeks.
+    """
     if not isinstance(health, dict):
         return health
-    kept = {key: health[key] for key in HEALTH_KEYS if key in health}
+    keys = health_keys()
+    kept = {key: health[key] for key in keys if key in health}
+    absent = [key for key in keys if key not in health]
+    if absent:
+        kept["_absent"] = absent
     text = json.dumps(kept)
     if len(text) > 20000:
         return {"note": f"/health kept keys are {len(text)} bytes; only status kept",

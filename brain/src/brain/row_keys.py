@@ -1,0 +1,549 @@
+"""Every key a reader of the brain's rows may name, and the mirror of
+perception's, declared once.
+
+Task 36 Part J, and the same argument `brain/__init__.py` already makes for
+`SERVICE_RESTART_CLOSE_CODE`: "the two servers and the test that asserts on
+them must share ONE constant; `docs/results/34` and `docs/results/35` are both
+about a reader and a writer that each spelled a key for themselves." Five
+times in one week a reader named a key the writer does not write and passed
+silently for days. CLAUDE.md's rule -- "a reader and a writer share the key as
+one constant, never as two strings" -- is right, and until this part nothing
+enforced it.
+
+WHAT IS OWNED HERE AND WHAT IS MIRRORED.
+
+  Owned (the brain writes the row):
+    `/health`            `brain/app.py:Brain.health`
+    `turn_marks`         `brain/gateway_voice/marks.py:build_turn_marks_row`
+    the speech outcome   `brain/store/store.py:set_speech_outcome`, the three
+                         columns migration 0009 put on `turns`
+
+  Mirrored (perception writes the row, the brain reads it):
+    `state.room_now`, its `roster[]`, `tick_summary`, and perception's ledger
+    event names.
+
+THE MIRROR IS DUPLICATION BY CONTRACT, ON PURPOSE. `brain` must not import
+`perception` (`console/api.py:247`, `console/perception_views.py:1068`) and
+`perception` may take no dependency at all (`perception/pyproject.toml`: the
+workspace .venv is the live brain's, so a dependency added there is installed
+into a running process's environment at its next start). There is no package
+both may import. So the declaration is written twice and
+`tests/rules/test_row_keys.py` asserts the two halves are equal, key for key,
+in both directions; the moment they disagree the test fails rather than a
+console panel going blank.
+
+`mind` is a third reader -- of `state.room_now` (`vitals.py`, `mood.py`,
+`predict.py`, `rhythm.py`) and of the speech-outcome column (`becoming.py`,
+`residents.py`) -- and by its own contract imports nothing (`mind/
+pyproject.toml`, `dependencies = []`; `mind/__init__.py`, "this package
+depends on nothing"). Its keys are declared in the `READS` sets here so the
+round-trip test covers them; its files are outside the lint. That is the cost
+of the layering and it is written down rather than worked around.
+"""
+
+from __future__ import annotations
+
+from typing import NamedTuple
+
+__all__ = [
+    "APP_RESTART_REQUESTED",
+    "APP_RESTART_SUPPRESSED",
+    "CAMERA_FAULT",
+    "CAMERA_RECOVERED",
+    "EVENT",
+    "GENERIC_KEYS",
+    "HEALTH_DECODE_PACING",
+    "HEALTH_GATES",
+    "HEALTH_INTEGRATIONS",
+    "HEALTH_MIND",
+    "HEALTH_TOOLS",
+    "HEALTH_REWARM",
+    "HEALTH_RECALL",
+    "HEALTH_REALIGN",
+    "HEALTH_PRELUDE",
+    "HEALTH_PREFIX_WARM",
+    "HEALTH_PREFIX_TOOLS",
+    "HEALTH_PREFIX_TOKENS",
+    "HEALTH_PREFIX_BLOCK",
+    "HEALTH_READS",
+    "HEALTH_SESSION_ID",
+    "HEALTH_STATUS",
+    "HEALTH_VERSION",
+    "HEALTH_VOICE",
+    "HEALTH_WRITES",
+    "LINTED",
+    "DIARIZATION_EVENT",
+    "LINTED_EVENTS",
+    "MARKS_ANCHOR",
+    "MARKS_ANCHOR_TS",
+    "MARKS_CHAIN",
+    "MARKS_MS",
+    "MARKS_PCM_BYTES",
+    "MARKS_PCM_SECONDS",
+    "MARKS_SAMPLE_RATE",
+    "MARKS_TRANSCRIPT_CHARS",
+    "MARKS_TRANSCRIPT_WORDS",
+    "OBJECTS_REHYDRATED",
+    "OBJECT_BEARING_DEG",
+    "OBJECT_BEARING_RAD",
+    "OBJECT_CONFIDENCE",
+    "OBJECT_KEY",
+    "OBJECT_LABEL",
+    "ROOM_OBJECTS_READS",
+    "ROOM_OBJECTS_WRITES",
+    "OBJECT_ENTER",
+    "OBJECT_LEAVE",
+    "PERCEPTION_EVENTS",
+    "PERSON_ENTER",
+    "PERSON_IDENTITY_RESOLVED",
+    "PERSON_LEAVE",
+    "PERSON_REAPPEAR",
+    "RETIRED_WRITE_SUMMARY",
+    "ROOM_CAMERA_DARK_S",
+    "ROOM_CAMERA_FROZEN_S",
+    "ROOM_CAMERA_OK",
+    "ROOM_FRAME_AGE_S",
+    "ROOM_IDENTITY_STATES",
+    "ROOM_LAST_FRAME_TS",
+    "ROOM_LAST_PRESENT_TS",
+    "ROOM_NOW_READS",
+    "ROOM_NOW_WRITES",
+    "ROOM_N_PRESENT",
+    "ROOM_ROSTER",
+    "ROOM_ROSTER_FRAME",
+    "ROOM_STATE_KEY",
+    "ROOM_UNKNOWNS",
+    "ROSTER_ATTENTIVE",
+    "ROSTER_BEARING_DEG",
+    "ROSTER_BEARING_RAD",
+    "ROSTER_ENTERED",
+    "ROSTER_IN_VIEW",
+    "ROSTER_LAST_SEEN_AGE_S",
+    "ROSTER_PERSISTENCE",
+    "ROSTER_PRESENT_S",
+    "ROSTER_READS",
+    "ROSTER_WRITES",
+    "SCENE_LIGHTING_CHANGE",
+    "SPEECH_CHUNKS",
+    "SPEECH_OUTCOMES",
+    "SPEECH_OUTCOME",
+    "SPEECH_OUTCOME_READS",
+    "SPEECH_OUTCOME_WRITES",
+    "SPEECH_SPOKEN_MS",
+    "SURFACES",
+    "TICK_CONNECTION",
+    "TICK_DECODER",
+    "TICK_DECODER_DEVICE",
+    "TICK_FAULTS",
+    "TICK_FAULT_WRITES",
+    "TICK_FRAMES_FRESH",
+    "TICK_FRAMES_IN",
+    "TICK_FRAMES_UNCHANGED",
+    "TICK_FRESH_HZ",
+    "TICK_IN_HZ",
+    "TICK_LAST_ETAG",
+    "TICK_LAST_FRESH_TS",
+    "TICK_LAST_SEQ",
+    "TICK_PULL_HZ",
+    "TICK_STAGES",
+    "TICK_STAGE_COUNTERS",
+    "TICK_STARTED",
+    "TICK_STOPPED",
+    "TICK_SUMMARY",
+    "TICK_SUMMARY_READS",
+    "TICK_SUMMARY_WRITES",
+    "TICK_TICKS",
+    "TICK_WINDOW_S",
+    "TURN_MARKS_EVENT",
+    "TURN_MARKS_READS",
+    "TURN_MARKS_WRITES",
+    "WAKE",
+    "Surface",
+]
+
+
+class Surface(NamedTuple):
+    """One row kind: what its writer produces and what its readers name."""
+
+    name: str
+    #: Where the row is produced, as `file:symbol`, for the failure message.
+    writer: str
+    writes: frozenset[str]
+    reads: frozenset[str]
+
+
+# =====================================================================
+# MIRRORED FROM `perception/row_keys.py`. Held equal by
+# `tests/rules/test_row_keys.py`; change one and change the other.
+# =====================================================================
+
+EVENT = "event"
+
+TICK_STARTED = "tick_started"
+TICK_SUMMARY = "tick_summary"
+TICK_STOPPED = "tick_stopped"
+CAMERA_FAULT = "camera_fault"
+CAMERA_RECOVERED = "camera_recovered"
+APP_RESTART_REQUESTED = "app_restart_requested"
+APP_RESTART_SUPPRESSED = "app_restart_suppressed"
+WAKE = "wake"
+RETIRED_WRITE_SUMMARY = "retired_write_summary"
+PERSON_ENTER = "person.enter"
+PERSON_LEAVE = "person.leave"
+PERSON_REAPPEAR = "person.reappear"
+PERSON_IDENTITY_RESOLVED = "person.identity_resolved"
+OBJECT_ENTER = "object.enter"
+OBJECT_LEAVE = "object.leave"
+OBJECTS_REHYDRATED = "objects.rehydrated"
+SCENE_LIGHTING_CHANGE = "scene.lighting_change"
+
+PERCEPTION_EVENTS: frozenset[str] = frozenset({
+    TICK_STARTED, TICK_SUMMARY, TICK_STOPPED,
+    CAMERA_FAULT, CAMERA_RECOVERED,
+    APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED,
+    WAKE, RETIRED_WRITE_SUMMARY,
+    PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
+    OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, SCENE_LIGHTING_CHANGE,
+})
+
+ROOM_STATE_KEY = "room_now"
+
+ROOM_TS = "ts"
+ROOM_CAMERA_OK = "camera_ok"
+ROOM_PEOPLE = "people"
+ROOM_UNKNOWNS = "unknowns"
+ROOM_LAST_PRESENT_TS = "last_present_ts"
+ROOM_GAZE = "gaze"
+ROOM_NAMES = "names"
+ROOM_CAMERA_DARK_S = "camera_dark_s"
+ROOM_CAMERA = "camera"
+ROOM_CAMERA_FROZEN_S = "camera_frozen_s"
+ROOM_FRAME_AGE_S = "frame_age_s"
+ROOM_LAST_FRAME_TS = "last_frame_ts"
+ROOM_N_PRESENT = "n_present"
+ROOM_IDENTITY_STATES = "identity_states"
+ROOM_ROSTER = "roster"
+ROOM_ROSTER_FRAME = "roster_frame"
+ROOM_EVENTS = "events"
+ROOM_LIGHTING = "lighting"
+ROOM_GIST = "gist"
+ROOM_OBJECTS = "objects"
+ROOM_WRITER = "writer"
+
+ROOM_NOW_WRITES: frozenset[str] = frozenset({
+    ROOM_TS, ROOM_CAMERA_OK, ROOM_PEOPLE, ROOM_UNKNOWNS, ROOM_LAST_PRESENT_TS,
+    ROOM_GAZE, ROOM_NAMES, ROOM_CAMERA_DARK_S, ROOM_CAMERA, ROOM_CAMERA_FROZEN_S,
+    ROOM_FRAME_AGE_S, ROOM_LAST_FRAME_TS, ROOM_N_PRESENT, ROOM_IDENTITY_STATES,
+    ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS, ROOM_LIGHTING, ROOM_GIST,
+    ROOM_OBJECTS, ROOM_WRITER,
+})
+
+ROOM_NOW_READS: frozenset[str] = frozenset({
+    ROOM_TS, ROOM_CAMERA_OK, ROOM_PEOPLE, ROOM_UNKNOWNS, ROOM_NAMES, ROOM_GAZE,
+    ROOM_CAMERA, ROOM_CAMERA_DARK_S, ROOM_CAMERA_FROZEN_S, ROOM_FRAME_AGE_S,
+    ROOM_LAST_FRAME_TS, ROOM_LAST_PRESENT_TS, ROOM_N_PRESENT,
+    ROOM_IDENTITY_STATES, ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS,
+    ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS,
+})
+
+ROSTER_KEY = "key"
+ROSTER_IDENTITY = "identity"
+ROSTER_PID = "pid"
+ROSTER_STATUS = "status"
+ROSTER_ATTENTIVE = "attentive"
+ROSTER_LAST_SEEN = "last_seen"
+ROSTER_LAST_SEEN_AGE_S = "last_seen_age_s"
+#: Task 35 B.4, and one of Part J's three regression tests: the replay read
+#: `present_duration_s` here for two tasks and printed a pass over an empty
+#: list. See `perception/row_keys.py` for the whole of it.
+ROSTER_PRESENT_S = "present_s"
+ROSTER_IN_VIEW = "in_view"
+ROSTER_ENTERED = "entered"
+ROSTER_CONFIDENCE = "confidence"
+ROSTER_PERSISTENCE = "persistence"
+ROSTER_BEARING_RAD = "bearing_rad"
+ROSTER_BEARING_DEG = "bearing_deg"
+ROSTER_FRAME = "frame"
+
+ROSTER_WRITES: frozenset[str] = frozenset({
+    ROSTER_KEY, ROSTER_IDENTITY, ROSTER_PID, ROSTER_STATUS, ROSTER_ATTENTIVE,
+    ROSTER_LAST_SEEN, ROSTER_LAST_SEEN_AGE_S, ROSTER_PRESENT_S, ROSTER_IN_VIEW,
+    ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
+    ROSTER_BEARING_DEG, ROSTER_FRAME,
+})
+
+ROSTER_READS: frozenset[str] = frozenset({
+    ROSTER_KEY, ROSTER_IDENTITY, ROSTER_PID, ROSTER_STATUS, ROSTER_ATTENTIVE,
+    ROSTER_LAST_SEEN, ROSTER_LAST_SEEN_AGE_S, ROSTER_PRESENT_S, ROSTER_IN_VIEW,
+    ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
+    ROSTER_FRAME,
+})
+
+
+# ---- `room_now.objects[]` -- `room.RoomStage._objects` ---------------
+
+#: `bearing_rad` and `bearing_deg` are spelled the same here as on
+#: `roster[]`, and that is intentional rather than an accident to be tidied:
+#: both are a bearing in `IDENTITY_TF` and `console/perception_views.py:
+#: _bearing_of` serves a person entry and an object entry with one function.
+#: Two constants for one spelling, so a reader says which row it is reading.
+OBJECT_KEY = "key"
+OBJECT_LABEL = "label"
+OBJECT_CONFIDENCE = "confidence"
+OBJECT_BEARING_RAD = "bearing_rad"
+OBJECT_BEARING_DEG = "bearing_deg"
+
+ROOM_OBJECTS_WRITES: frozenset[str] = frozenset({
+    OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
+    OBJECT_BEARING_DEG,
+})
+
+#: `console/perception_views.py:room` marks each durable `entities` object row
+#: with what the live snapshot still admits; `mind/mood.py` reads the classes.
+ROOM_OBJECTS_READS: frozenset[str] = frozenset({
+    OBJECT_KEY, OBJECT_LABEL, OBJECT_CONFIDENCE, OBJECT_BEARING_RAD,
+})
+
+TICK_WINDOW_S = "window_s"
+TICK_FROM = "from"
+TICK_TO = "to"
+TICK_TICKS = "ticks"
+TICK_FRAMES_IN = "frames_in"
+TICK_FRAMES_FRESH = "frames_fresh"
+TICK_FRAMES_UNCHANGED = "frames_unchanged"
+TICK_IN_HZ = "in_hz"
+TICK_FRESH_HZ = "fresh_hz"
+TICK_PULL_HZ = "pull_hz"
+TICK_STAGES = "stages"
+TICK_STAGE_COUNTERS = "stage_counters"
+TICK_FAULTS = "faults"
+TICK_CAMERA = "camera"
+TICK_CAMERA_OK = "camera_ok"
+TICK_CAMERA_DARK_S = "camera_dark_s"
+TICK_CAMERA_FROZEN_S = "camera_frozen_s"
+TICK_LAST_FRESH_TS = "last_fresh_ts"
+TICK_LAST_ETAG = "last_etag"
+TICK_LAST_SEQ = "last_seq"
+TICK_DECODER = "decoder"
+TICK_DECODER_DEVICE = "decoder_device"
+TICK_CONNECTION = "connection"
+
+TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
+    EVENT, TICK_WINDOW_S, TICK_FROM, TICK_TO, TICK_TICKS, TICK_FRAMES_IN,
+    TICK_FRAMES_FRESH, TICK_FRAMES_UNCHANGED, TICK_IN_HZ, TICK_FRESH_HZ,
+    TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
+    TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
+    TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
+    TICK_DECODER_DEVICE, TICK_CONNECTION,
+})
+
+TICK_SUMMARY_READS: frozenset[str] = frozenset({
+    EVENT, TICK_WINDOW_S, TICK_TICKS, TICK_FRAMES_IN, TICK_FRAMES_FRESH,
+    TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
+    TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
+    TICK_DECODER_DEVICE, TICK_CONNECTION,
+})
+
+TICK_FAULT_WRITES: frozenset[str] = frozenset({
+    "dark", "errors", "reports", "restart_requests", "restart_suppressions",
+    "overruns",
+})
+
+
+# =====================================================================
+# `GET /health` -- `brain/app.py:Brain.health`
+# =====================================================================
+
+HEALTH_STATUS = "status"
+HEALTH_VERSION = "version"
+HEALTH_SESSION_ID = "session_id"
+HEALTH_VOICE = "voice"
+HEALTH_MIND = "mind"
+HEALTH_DECODE_PACING = "decode_pacing"
+HEALTH_INTEGRATIONS = "integrations"
+HEALTH_TOOLS = "tools"
+HEALTH_GATES = "gates"
+HEALTH_RECALL = "recall"
+HEALTH_REALIGN = "realign"
+HEALTH_PRELUDE = "prelude"
+HEALTH_REWARM = "rewarm"
+HEALTH_PREFIX_TOKENS = "prefix_tokens"
+HEALTH_PREFIX_BLOCK = "prefix_block"
+HEALTH_PREFIX_TOOLS = "prefix_tools"
+HEALTH_PREFIX_WARM = "prefix_warm"
+
+#: Every key `Brain.health()` returns, asserted equal to the real thing by
+#: `tests/rules/test_row_keys.py`.
+HEALTH_WRITES: frozenset[str] = frozenset({
+    "ambient", "console", "decode_pacing", "gates", "history", "history_reseed",
+    "history_summary", "integrations", "mind", "nightly", "prefix_block",
+    "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
+    "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
+    "status", "store", "store_socket", "tools", "version", "views_dir", "voice",
+})
+
+#: THE THIRD REGRESSION TEST, AND THE ONE THAT RAN LONGEST. Since task 19
+#: `bench/19/partB/speak_trace.py` has trimmed `/health` to
+#: `("status", "version", "engines", "voice", "tts", "stt", "tier_a",
+#: "tier_b", "mind")` and **five of those nine have never existed on this
+#: brain** (results 36 E.3): `/health` carries no engine block and never has.
+#: `trim_health` keeps `key for key in HEALTH_KEYS if key in health`, so the
+#: five simply vanished and every `run.json` since task 19 is missing the
+#: thing the tuple was written to record -- which arm answered.
+#:
+#: These seventeen exist, and every one of them is named by a reader in the
+#: tree: `brain/console/health.py:health()` lifts twelve of them into
+#: `GET /api/health` and `bench/19/partB/speak_trace.py` keeps six in its
+#: `run.json`. `voice.stt_url` is the only key on `/health` that names the
+#: speech arm at all, which is what the five phantoms were reaching for. The
+#: round-trip test asserts this set against the real `Brain.health()` and
+#: fails on any key the brain does not write.
+HEALTH_READS: frozenset[str] = frozenset({
+    HEALTH_STATUS, HEALTH_VERSION, HEALTH_SESSION_ID, HEALTH_VOICE,
+    HEALTH_MIND, HEALTH_DECODE_PACING, HEALTH_INTEGRATIONS, HEALTH_TOOLS,
+    HEALTH_GATES, HEALTH_RECALL, HEALTH_REALIGN, HEALTH_PRELUDE,
+    HEALTH_REWARM, HEALTH_PREFIX_TOKENS, HEALTH_PREFIX_BLOCK,
+    HEALTH_PREFIX_TOOLS, HEALTH_PREFIX_WARM,
+})
+
+
+# =====================================================================
+# the `turn_marks` ledger row -- `gateway_voice/marks.py`
+# =====================================================================
+
+#: The two `json.event` discriminators the voice gateway writes, declared here
+#: and imported by `gateway_voice/marks.py` so there is ONE definition:
+#: `brain/turn/why.py:find_turn_marks_id` spelled `"turn_marks"` as a literal
+#: while `marks.py` had the constant, which is the shape of the fault this
+#: part closes, inside the module that writes the row.
+TURN_MARKS_EVENT = "turn_marks"
+DIARIZATION_EVENT = "stt_diarization"
+
+MARKS_RUN_ID = "run_id"
+MARKS_SESSION_ID = "session_id"
+MARKS_SOCKET_ID = "socket_id"
+MARKS_CLIENT_MSG_ID = "client_msg_id"
+MARKS_REASON = "reason"
+MARKS_DRIVE = "drive"
+MARKS_DRIVEN = "driven"
+MARKS_ANCHOR = "anchor"
+MARKS_ANCHOR_TS = "anchor_ts"
+MARKS_TRANSCRIPT_CHARS = "transcript_chars"
+MARKS_TRANSCRIPT_WORDS = "transcript_words"
+MARKS_PCM_BYTES = "pcm_bytes"
+#: TASK 34, THE FIRST OF THE FIVE AND THE ONE CLAUDE.md NAMES TWICE. A checker
+#: asked the row for `pcm_sec`; the writer writes `pcm_seconds`
+#: (`marks.py:186`). Asking for a key that does not exist returns nothing,
+#: which is not the same as a field being empty, and "`pcm_bytes` is never
+#: filled" was reported on that nothing.
+MARKS_PCM_SECONDS = "pcm_seconds"
+MARKS_SAMPLE_RATE = "sample_rate"
+MARKS_MS = "marks_ms"
+MARKS_CHAIN = "chain"
+MARKS_SPEAKER = "speaker"
+
+TURN_MARKS_WRITES: frozenset[str] = frozenset({
+    EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
+    MARKS_REASON, MARKS_DRIVE, MARKS_DRIVEN, MARKS_ANCHOR, MARKS_ANCHOR_TS,
+    MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
+    MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
+})
+
+#: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
+#: `session_id`, `run_id`, `transcript_chars` and `transcript_words`;
+#: `bench/10/turn_chain.py`, `bench/19/partC/abab/extras.py` and
+#: `bench/21/partB/89-rows.py` read the PCM keys.
+TURN_MARKS_READS: frozenset[str] = frozenset({
+    EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_ANCHOR, MARKS_ANCHOR_TS,
+    MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
+    MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
+})
+
+
+# =====================================================================
+# the speech outcome -- migration 0009's three columns on `turns`
+# =====================================================================
+
+SPEECH_OUTCOME = "speech_outcome"
+SPEECH_SPOKEN_MS = "spoken_ms"
+SPEECH_CHUNKS = "chunks"
+
+#: The four of migration 0009, and the vocabulary `mind/becoming.py`,
+#: `mind/residents.py` and `brain/console/mind_views.py` each compare against
+#: by hand. `classify()` in `mind_loop/speech_outcome.py` is the writer.
+SPEECH_OUTCOMES: tuple[str, ...] = ("spoken", "cut", "cancelled", "silent")
+
+SPEECH_OUTCOME_WRITES: frozenset[str] = frozenset({
+    SPEECH_OUTCOME, SPEECH_SPOKEN_MS, SPEECH_CHUNKS,
+})
+
+SPEECH_OUTCOME_READS: frozenset[str] = frozenset({
+    SPEECH_OUTCOME, SPEECH_SPOKEN_MS, SPEECH_CHUNKS,
+})
+
+
+# =====================================================================
+# what the lint fires on, and what it does not
+# =====================================================================
+
+#: DECLARED FOR THE ROUND-TRIP TEST, NOT LINTED. Mirrored from
+#: `perception/row_keys.py`, plus the brain's own generics. Each is a bare
+#: common word that means a dozen unrelated things in the same files:
+#: `session_id` and `run_id` are columns on `turns`, `runs` and `ledger`;
+#: `status` and `version` are on half the dicts in `console/health.py`;
+#: `reason`, `speaker`, `chain`, `store`, `mind`, `voice`, `tools` likewise.
+#: A lint that banned them would fire on hundreds of sites that have nothing
+#: to do with these rows, and a lint that fires on everything is a lint
+#: switched off within a week. They stay in `*_WRITES`/`*_READS`, so the
+#: round-trip test still catches a writer that drops one.
+GENERIC_KEYS: frozenset[str] = frozenset({
+    "ts", "at", "key", "event", "identity", "pid", "status", "frame",
+    "confidence", "last_seen", "people", "names", "gaze", "objects", "events",
+    "lighting", "gist", "writer", "from", "to", "camera", "label",
+    "run_id", "session_id", "socket_id", "client_msg_id", "reason", "drive",
+    "driven", "speaker", "chain", "version", "store", "mind", "voice",
+    "decode_pacing",
+    # `schema_version` is on `/health` AND on `console/health.py`'s own
+    # store-health dict, three lines apart in the same function
+    # (`_versions` reads it off `store`, not off `brain_health`). One
+    # spelling, two rows: the lint would name the wrong one.
+    "schema_version",
+})
+
+SURFACES: dict[str, Surface] = {
+    "room_now": Surface("room_now", "perception/room.py:RoomStage.payload",
+                        ROOM_NOW_WRITES, ROOM_NOW_READS),
+    "room_roster": Surface("room_now.roster[]", "perception/room.py:RoomStage._person",
+                           ROSTER_WRITES, ROSTER_READS),
+    "room_objects": Surface("room_now.objects[]", "perception/room.py:RoomStage._objects",
+                            ROOM_OBJECTS_WRITES, ROOM_OBJECTS_READS),
+    "tick_summary": Surface("tick_summary",
+                            "perception/tick.py:PerceptionTick.summary_row",
+                            TICK_SUMMARY_WRITES, TICK_SUMMARY_READS),
+    "health": Surface("/health", "brain/app.py:Brain.health",
+                      HEALTH_WRITES, HEALTH_READS),
+    "turn_marks": Surface("turn_marks",
+                          "brain/gateway_voice/marks.py:build_turn_marks_row",
+                          TURN_MARKS_WRITES, TURN_MARKS_READS),
+    "speech_outcome": Surface("turns.speech_outcome",
+                              "brain/store/store.py:set_speech_outcome",
+                              SPEECH_OUTCOME_WRITES, SPEECH_OUTCOME_READS),
+}
+
+#: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
+#: name above except `wake`: `wake` is an ordinary English word and
+#: `brain/turn/gates.py` uses it three times for the rest gate's own action
+#: (`("wake", reason)`, `return "wake", "name-heard"`, `action == "wake"`),
+#: none of which is a ledger row. Flagging those would be the "fires on
+#: everything" failure in miniature, on the very first run. It stays declared
+#: and stays out of the lint.
+LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
+    TURN_MARKS_EVENT, DIARIZATION_EVENT,
+}
+
+#: What the lint actually fires on: every declared key of every surface above,
+#: minus `GENERIC_KEYS`, plus the event names. Held to exactly this by
+#: `tests/rules/test_row_keys.py`.
+LINTED: frozenset[str] = frozenset(
+    {k for s in SURFACES.values() for k in (s.writes | s.reads)} - GENERIC_KEYS
+) | LINTED_EVENTS

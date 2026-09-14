@@ -29,6 +29,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from ..row_keys import SPEECH_CHUNKS, SPEECH_OUTCOME, SPEECH_SPOKEN_MS
 from ..turn import why as _why
 
 log = logging.getLogger("brain.console.mind")
@@ -371,7 +372,7 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             continue
         session = str(row.get("session_id") or "?")
         bucket = bucket_for(session)
-        outcome = row.get("speech_outcome")
+        outcome = row.get(SPEECH_OUTCOME)
         entry = {
             "id": row.get("id"),
             "at": row.get("ts"),
@@ -379,8 +380,8 @@ def speech(store: Any, *, date: str | None = None) -> dict[str, Any]:
             "speaker": row.get("speaker"),
             "text": row.get("text"),
             "speech_outcome": outcome,
-            "spoken_ms": row.get("spoken_ms"),
-            "chunks": row.get("chunks"),
+            "spoken_ms": row.get(SPEECH_SPOKEN_MS),
+            "chunks": row.get(SPEECH_CHUNKS),
             "mark": _mark(row),
             # A turn with a `turns` row is a turn that ran; the two fields are
             # present and null, so the page never has to ask whether a row is
@@ -482,7 +483,7 @@ def _mark(row: Mapping[str, Any]) -> str:
 
         return speech_mark(row)
     except Exception:  # noqa: BLE001 - the console must not need the mind package
-        outcome = row.get("speech_outcome")
+        outcome = row.get(SPEECH_OUTCOME)
         if outcome in (None, "", "spoken"):
             return ""
         return f" [{outcome}]"

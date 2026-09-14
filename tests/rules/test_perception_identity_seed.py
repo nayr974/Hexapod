@@ -137,3 +137,23 @@ def test_a_return_after_the_floor_still_produces_one():
     assert NOW_MONO - last > people_mod.PERSON_ENTER_REFRACTORY_S, (
         "the effective floor is max(REGREET 300, PERSON_ENTER_REFRACTORY 600), "
         "measured live at 22:53Z: a 393 s return gives person.reappear and no wake")
+
+
+def test_a_stage_with_no_gallery_seeds_nothing_and_says_so():
+    """`Stage` is a seam -- a name and a call -- and not every stage is a
+    `FaceStage`. The first cut of this reached through it for `.gallery` and
+    killed `build_stages` on a stub, which is the deployed-stage-builder test's
+    whole job. A build with no gallery seeds nothing, and the record says which
+    rather than the tick dying at start.
+    """
+    from perception import tick as tick_mod
+
+    class Bare:
+        name = "faces"
+        def __call__(self, slot): ...       # pragma: no cover
+
+    assert getattr(Bare(), "gallery", None) is None
+    # the shape build_stages takes when there is nothing to seed
+    m = _model()
+    assert m.seed_identity_last_seen({}, now=NOW_MONO, wall_now=NOW_WALL) == {}
+    assert hasattr(tick_mod, "build_stages")

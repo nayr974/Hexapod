@@ -57,6 +57,7 @@ from mind import drives as drive_engine
 from mind import route as route_engine
 
 from ..gateway import AmbientHeld, JsonRequest
+from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
 
 log = logging.getLogger("brain.mind_loop.residents")
 
@@ -133,10 +134,10 @@ def present_now(store: Any, now: float) -> Presence:
     age = now - ts
     if age > ROOM_FRESH_S:
         return Presence(False, f"room row {age:.0f}s old")
-    if row.get("camera_ok") is False:
+    if row.get(ROOM_CAMERA_OK) is False:
         return Presence(False, "camera dark")
     people = as_int(row.get("people"))
-    unknowns = as_int(row.get("unknowns"))
+    unknowns = as_int(row.get(ROOM_UNKNOWNS))
     if people <= 0 and unknowns <= 0:
         return Presence(False, "empty room", people, unknowns)
     return Presence(True, "present", people, unknowns)

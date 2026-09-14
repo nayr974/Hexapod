@@ -45,6 +45,8 @@ from types import MappingProxyType
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
+
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
 
@@ -260,7 +262,7 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
         return ROOM_HEADER + "\nBlind: no room model has been written yet."
     seen = as_epoch(room.get("ts"))
     age = None if seen is None else max(0.0, now - seen)
-    if not bool(room.get("camera_ok", False)):
+    if not bool(room.get(ROOM_CAMERA_OK, False)):
         return (ROOM_HEADER + "\nBlind: the camera is not ok. The roster is "
                 f"withheld (last observation {ago(age)}).")
     if age is None or age > fresh_s:
@@ -353,7 +355,7 @@ def _room_sentence(room: Mapping[str, Any], ordered: Sequence[Mapping[str, Any]]
     """
     known = [n for n in (_text(v) for v in (room.get("names") or ())) if n]
     people = _count(room.get("people"))
-    unknown = _count(room.get("unknowns"))
+    unknown = _count(room.get(ROOM_UNKNOWNS))
     occupancy = people + unknown
     if occupancy <= 0:
         return "The room is empty."

@@ -94,6 +94,15 @@ from .ingest_head import (
     describe,
     utcnow,
 )
+from .row_keys import (
+    APP_RESTART_REQUESTED,
+    APP_RESTART_SUPPRESSED,
+    CAMERA_FAULT,
+    CAMERA_RECOVERED,
+    TICK_STARTED,
+    TICK_STOPPED,
+    TICK_SUMMARY,
+)
 
 log = logging.getLogger(__name__)
 
@@ -572,7 +581,7 @@ class PerceptionTick:
             self.counters.fault_reports += 1
             self._fault_started_ts = self._fault_started_ts or fault.since_ts
             self.ledger.append({
-                "event": "camera_fault",
+                "event": CAMERA_FAULT,
                 "state": fault.state,
                 "since": fault.since_ts,
                 "seconds": round(fault.seconds, 3),
@@ -584,7 +593,7 @@ class PerceptionTick:
         # 2. the recovery, once, on the transition back
         if health.state == CAMERA_OK and self._camera_was != CAMERA_OK:
             self.ledger.append({
-                "event": "camera_recovered",
+                "event": CAMERA_RECOVERED,
                 "was": self._camera_was,
                 "since": self._fault_started_ts,
                 "at": utcnow(),
@@ -601,7 +610,7 @@ class PerceptionTick:
                 self.counters.restart_requests += 1
                 self._last_suppression = None
                 self.ledger.append({
-                    "event": "app_restart_requested",
+                    "event": APP_RESTART_REQUESTED,
                     "url": self.restarter.url,
                     "dark_s": round(health.dark_s, 3),
                     **outcome.as_dict(),
@@ -613,7 +622,7 @@ class PerceptionTick:
                 self._last_suppression = outcome.why
                 self.counters.restart_suppressions += 1
                 self.ledger.append({
-                    "event": "app_restart_suppressed",
+                    "event": APP_RESTART_SUPPRESSED,
                     "url": self.restarter.url,
                     "dark_s": round(health.dark_s, 3),
                     **outcome.as_dict(),
@@ -754,7 +763,7 @@ class PerceptionTick:
         window = max(1e-9, self._clock() - c.started_mono)
         health = self.ingest.health
         return {
-            "event": "tick_summary",
+            "event": TICK_SUMMARY,
             "window_s": round(window, 3),
             "from": c.started_ts,
             "to": utcnow(),
@@ -818,7 +827,7 @@ class PerceptionTick:
         next whole slot and counts the overrun.
         """
         period = self.config.period_s
-        started = {"event": "tick_started", "at": utcnow(), **describe(self.ingest)}
+        started = {"event": TICK_STARTED, "at": utcnow(), **describe(self.ingest)}
         if self.stages_info:
             started["stages"] = self.stages_info
         self.ledger.append(started)
@@ -845,7 +854,7 @@ class PerceptionTick:
                     self._on_stop(self._clock())
                 except Exception:  # noqa: BLE001 -- a failed save is not a failed shutdown
                     log.exception("perception: on_stop hook failed")
-            self.ledger.append({"event": "tick_stopped", "at": utcnow(), "ticks": self.ticks})
+            self.ledger.append({"event": TICK_STOPPED, "at": utcnow(), "ticks": self.ticks})
             self.ingest.close()
             closer = getattr(self.ledger, "close", None)
             if callable(closer):
@@ -1002,12 +1011,26 @@ def build_stages(
     # seed is `entities.last_seen` on the named row, carried out of the join
     # `load_gallery` already runs; both clocks are read HERE, in one breath, so
     # the wall-to-monotonic conversion is consistent.
-    seeded = persons.people.seed_identity_last_seen(
-        faces.gallery.last_seen, now=clock(), wall_now=time.time())
-    seed_record = {"seeded": len(seeded), "names": sorted(seeded),
-                   "skipped": dict(getattr(persons.people, "seed_skipped", {})),
-                   "why": ("entities.last_seen on the id:<name> rows, so the "
-                           "first sighting after a restart is not a return")}
+    # `getattr` and not `faces.gallery`: `Stage` is a seam (a name and a call),
+    # and a stage that is not a `FaceStage` has no gallery -- a stub in a test,
+    # or an ingest-only build. Reaching through the seam for an attribute it
+    # does not promise is how this line failed the deployed-stage-builder test
+    # on the run it was written; a build with no gallery seeds nothing and the
+    # record says which, rather than the tick dying at start.
+    gallery = getattr(faces, "gallery", None)
+    wall_seen = getattr(gallery, "last_seen", None) if gallery is not None else None
+    if wall_seen is None:
+        seed_record = {"seeded": 0, "names": [], "skipped": {},
+                       "why": ("no gallery on this face stage, so nothing to seed: "
+                               "the first sighting of a known person would be read "
+                               "as a return")}
+    else:
+        seeded = persons.people.seed_identity_last_seen(
+            wall_seen, now=clock(), wall_now=time.time())
+        seed_record = {"seeded": len(seeded), "names": sorted(seeded),
+                       "skipped": dict(getattr(persons.people, "seed_skipped", {})),
+                       "why": ("entities.last_seen on the id:<name> rows, so the "
+                               "first sighting after a restart is not a return")}
     # `store=sink` on purpose, the log fallback included: `LogLedger.set` keeps
     # the whole room model running and visible on a box with no store socket,
     # which is how the stage is measured without writing into a live brain.

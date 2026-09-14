@@ -80,6 +80,19 @@ from .ingest_head import (
 from .people import PERSON_LEAVE_HOLD_S
 from .persistence import IN_VIEW_GRACE_S, PERSON_FORGET_TH, PERSON_TTL_S
 from .persons import ANON_WAKE_DWELL_S, MINT_FRAMES, MINT_WINDOW_S
+from .row_keys import (
+    PERSON_ENTER,
+    PERSON_LEAVE,
+    PERSON_REAPPEAR,
+    ROOM_N_PRESENT,
+    ROOM_ROSTER,
+    ROOM_UNKNOWNS,
+    ROSTER_ENTERED,
+    ROSTER_IN_VIEW,
+    ROSTER_LAST_SEEN_AGE_S,
+    ROSTER_PERSISTENCE,
+    ROSTER_PRESENT_S,
+)
 
 log = logging.getLogger(__name__)
 
@@ -471,7 +484,7 @@ class RunObserver:
         for event in self.persons.last_events:
             self.events.append({"t": round(event.at, 3), "ts": _iso(self.clock.wall()),
                                 **event.as_dict()})
-        roster = payload.get("roster") or []
+        roster = payload.get(ROOM_ROSTER) or []
         # Task 32 Part A.2: the sharpness of every tile embedded on this tick.
         # `quality` is written to `face_prototypes.quality` and gates nothing,
         # and this is where its distribution on real frames comes from -- a
@@ -488,9 +501,9 @@ class RunObserver:
             "fresh": bool(slot.fresh),
             "camera": slot.camera,
             "camera_ok": bool(slot.camera_ok),
-            "n_present": payload.get("n_present"),
+            "n_present": payload.get(ROOM_N_PRESENT),
             "people": payload.get("people"),
-            "unknowns": payload.get("unknowns"),
+            "unknowns": payload.get(ROOM_UNKNOWNS),
             "names": list(payload.get("names") or []),
             "faces": len(getattr(last, "faces", None) or []),
             "quality": quality,
@@ -502,10 +515,10 @@ class RunObserver:
                              if p.prototypes),
             "roster": [{"key": r.get("key"), "identity": r.get("identity"),
                         "pid": r.get("pid"), "status": r.get("status"),
-                        "persistence": r.get("persistence"),
-                        "entered": r.get("entered"),
-                        "in_view": r.get("in_view"),
-                        "last_seen_age_s": r.get("last_seen_age_s"),
+                        "persistence": r.get(ROSTER_PERSISTENCE),
+                        "entered": r.get(ROSTER_ENTERED),
+                        "in_view": r.get(ROSTER_IN_VIEW),
+                        "last_seen_age_s": r.get(ROSTER_LAST_SEEN_AGE_S),
                         # TASK 35 PART B: `present_duration_s` WAS READ HERE
                         # AND `room.RoomStage._person` HAS NEVER PUBLISHED IT
                         # -- the key is `present_s`. Every row carried None,
@@ -519,9 +532,15 @@ class RunObserver:
                         # asking for a key that does not exist returns
                         # nothing, which is not the same as a field being
                         # empty.
-                        "present_s": r.get("present_s")}
+                        "present_s": r.get(ROSTER_PRESENT_S)}
                        for r in roster],
         })
+        # TASK 36 PART J: THIS ROW MIRRORS `room_now`'s SPELLING ON PURPOSE and
+        # is read back below by `assert_rules`, so both sides use
+        # `row_keys`' constants and the projection cannot drift from the
+        # source it is a projection of. The output keys stay literal: this dict
+        # is a writer here, and what pins a writer is the round-trip test
+        # (`tests/rules/test_row_keys.py`), not the lint.
 
 
 class RecordingWakeSink:
@@ -619,14 +638,14 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     checks: list[Check] = []
     rows = observer.rows
     events = observer.events
-    enters = [e for e in events if e["type"] in ("person.enter", "person.reappear")]
-    leaves = [e for e in events if e["type"] == "person.leave"]
+    enters = [e for e in events if e["type"] in (PERSON_ENTER, PERSON_REAPPEAR)]
+    leaves = [e for e in events if e["type"] == PERSON_LEAVE]
 
     # ---- R1: people do NOT ramp ----------------------------------------
     first_seen_persistence: dict[str, float] = {}
     for row in rows:
-        for r in row["roster"]:
-            first_seen_persistence.setdefault(r["key"], r["persistence"])
+        for r in row[ROOM_ROSTER]:
+            first_seen_persistence.setdefault(r["key"], r[ROSTER_PERSISTENCE])
     bad = {k: v for k, v in first_seen_persistence.items() if v is not None and v < 1.0}
     if not first_seen_persistence:
         checks.append(Check(
@@ -689,16 +708,16 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     previous: set[str] = set()
     for row in rows:
         minted = set(row.get("minted") or ())
-        here = {r["key"] for r in row["roster"]}
-        for r in row["roster"]:
-            if r.get("present_s") is not None:
-                first_seen_t.setdefault(r["key"], row["t"] - float(r["present_s"]))
+        here = {r["key"] for r in row[ROOM_ROSTER]}
+        for r in row[ROOM_ROSTER]:
+            if r.get(ROSTER_PRESENT_S) is not None:
+                first_seen_t.setdefault(r["key"], row["t"] - float(r[ROSTER_PRESENT_S]))
             if r["identity"]:
                 continue                      # a named row is section 2's entry
             if not r["pid"] or str(r["key"]).startswith("tr:"):
                 keyless.append({"i": row["i"], "t": row["t"], "key": r["key"]})
         gone = previous - here
-        appeared = [r for r in row["roster"]
+        appeared = [r for r in row[ROOM_ROSTER]
                     if r["key"] not in previous and not r["identity"]
                     and (r["pid"] or "?") not in minted]
         if len(appeared) > len(gone):
@@ -750,26 +769,26 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     inconsistent = []
     flag_disagrees = []
     for row in rows:
-        if row["n_present"] is None:
+        if row[ROOM_N_PRESENT] is None:
             continue
-        in_view = [r for r in row["roster"]
-                   if r["last_seen_age_s"] is not None
-                   and r["last_seen_age_s"] <= IN_VIEW_GRACE_S]
+        in_view = [r for r in row[ROOM_ROSTER]
+                   if r[ROSTER_LAST_SEEN_AGE_S] is not None
+                   and r[ROSTER_LAST_SEEN_AGE_S] <= IN_VIEW_GRACE_S]
         unknowns = sum(1 for r in in_view if not r["identity"])
         named = len({r["identity"] for r in in_view if r["identity"]})
-        if (row["n_present"] != row["people"] + row["unknowns"]
-                or row["unknowns"] != unknowns or row["people"] != named):
+        if (row[ROOM_N_PRESENT] != row["people"] + row[ROOM_UNKNOWNS]
+                or row[ROOM_UNKNOWNS] != unknowns or row["people"] != named):
             inconsistent.append({"i": row["i"], "t": row["t"],
-                                 "published": [row["people"], row["unknowns"],
-                                               row["n_present"]],
+                                 "published": [row["people"], row[ROOM_UNKNOWNS],
+                                               row[ROOM_N_PRESENT]],
                                  "roster_says": [named, unknowns, named + unknowns]})
-        for r in row["roster"]:
-            if r.get("in_view") is None or r["last_seen_age_s"] is None:
+        for r in row[ROOM_ROSTER]:
+            if r.get(ROSTER_IN_VIEW) is None or r[ROSTER_LAST_SEEN_AGE_S] is None:
                 continue
-            if bool(r["in_view"]) != (r["last_seen_age_s"] <= IN_VIEW_GRACE_S):
+            if bool(r[ROSTER_IN_VIEW]) != (r[ROSTER_LAST_SEEN_AGE_S] <= IN_VIEW_GRACE_S):
                 flag_disagrees.append({"i": row["i"], "t": row["t"],
-                                       "key": r["key"], "in_view": r["in_view"],
-                                       "age_s": r["last_seen_age_s"]})
+                                       "key": r["key"], "in_view": r[ROSTER_IN_VIEW],
+                                       "age_s": r[ROSTER_LAST_SEEN_AGE_S]})
     bad3 = inconsistent or flag_disagrees
     checks.append(Check(
         "R3 n_present == named + unknowns in view, at every step",
@@ -786,7 +805,7 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
          f"grace applied to its own published `last_seen_age_s` -- the count, "
          f"the flag and the age are one occupancy pass at one instant. "
          f"Distinct values seen: "
-         f"{sorted({r['n_present'] for r in rows if r['n_present'] is not None})}"),
+         f"{sorted({r[ROOM_N_PRESENT] for r in rows if r[ROOM_N_PRESENT] is not None})}"),
         {"bad": inconsistent[:20], "flag_disagrees": flag_disagrees[:20]}))
 
     # ---- R3b: against the labelled expectation, when there is one ------
@@ -814,9 +833,9 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
         # (the old `present_duration_s` read None on every row and this max
         # was always 0.0, which made the "nobody dwelled long enough" branch
         # say so on no evidence).
-        longest = max((r["present_s"] or 0.0)
-                      for row in rows for r in row["roster"]) if any(
-                          row["roster"] for row in rows) else 0.0
+        longest = max((r[ROSTER_PRESENT_S] or 0.0)
+                      for row in rows for r in row[ROOM_ROSTER]) if any(
+                          row[ROOM_ROSTER] for row in rows) else 0.0
         checks.append(Check(
             "R4 one dwell wake per person, at 20 s",
             "rules 5, `One wake per person` (`persons.py:72,359-369`); rules 7, "
@@ -847,9 +866,9 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
     # ---- R5: forget after absence --------------------------------------
     last_seen_t: dict[str, float] = {}
     for row in rows:
-        for r in row["roster"]:
-            if r["last_seen_age_s"] is not None:
-                last_seen_t[r["key"]] = row["t"] - float(r["last_seen_age_s"])
+        for r in row[ROOM_ROSTER]:
+            if r[ROSTER_LAST_SEEN_AGE_S] is not None:
+                last_seen_t[r["key"]] = row["t"] - float(r[ROSTER_LAST_SEEN_AGE_S])
     floor = PERSON_TTL_S + PERSON_LEAVE_HOLD_S
     delays = [(e["key"], round(e["t"] - last_seen_t.get(e["key"], e["t"]), 3))
               for e in leaves]
@@ -911,7 +930,7 @@ def assert_rules(observer: RunObserver, wakes: list[dict[str, Any]],
 
 
 def _spans(expect: dict[str, Any]) -> str:
-    return ", ".join(f"{s.get('from_s')}-{s.get('to_s')}s: {s.get('n_present')}"
+    return ", ".join(f"{s.get('from_s')}-{s.get('to_s')}s: {s.get(ROOM_N_PRESENT)}"
                      for s in expect["spans"])
 
 
@@ -939,13 +958,13 @@ def _expectation_check(rows: list[dict[str, Any]], expect: dict[str, Any] | None
     checked = 0
     for span in expect["spans"]:
         lo, hi = float(span["from_s"]), float(span["to_s"])
-        want = span.get("n_present")
+        want = span.get(ROOM_N_PRESENT)
         for row in rows:
-            if not (lo <= row["t"] <= hi) or row["n_present"] is None:
+            if not (lo <= row["t"] <= hi) or row[ROOM_N_PRESENT] is None:
                 continue
             checked += 1
-            if want is not None and row["n_present"] != want:
-                bad.append({"t": row["t"], "want": want, "got": row["n_present"],
+            if want is not None and row[ROOM_N_PRESENT] != want:
+                bad.append({"t": row["t"], "want": want, "got": row[ROOM_N_PRESENT],
                             "note": span.get("note", "")})
     return Check(
         "R3b n_present against the labelled room", rule,

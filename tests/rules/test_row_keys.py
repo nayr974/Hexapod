@@ -1,0 +1,402 @@
+"""Task 36 Part J.3: every key a reader names is one a writer writes.
+
+THE FIVE CASES, AND THE THREE THAT ARE THIS PART'S.
+
+Five times in one week a reader named a key the writer does not write and
+passed silently for days. Three of them are this file's regression tests:
+
+  `pcm_sec`             (task 34) a checker asked the `turn_marks` row for
+                        `pcm_sec`; the writer writes `pcm_seconds`, and
+                        "`pcm_bytes` is never filled" was reported on the
+                        nothing that came back.
+  `present_duration_s`  (task 35 B.4) the replay's rules R2 and R4 read
+                        `present_duration_s` off `room_now.roster[]`, which
+                        publishes `present_s`. Every row read None, R2's delay
+                        list was empty, and it printed "all >= 3.0 s" over an
+                        empty list and was reported as a pass twice.
+  `HEALTH_KEYS`         (task 36 E.3) `bench/19/partB/speak_trace.py` has
+                        asked `/health` for `engines`, `tts`, `stt`, `tier_a`
+                        and `tier_b` since task 19 and **none has ever
+                        existed**; `trim_health` dropped them in silence.
+
+THE OTHER TWO ARE NOT THIS PART'S AND ARE NAMED SO THAT A LATER INSTANCE OF
+THEM IS NOT READ AS A REGRESSION IN J:
+
+  * the golden-sequence replay whose detector raised on every fresh frame and
+    produced a correctly keyed report of zeros (task 35 W.6) is closed by
+    CLAUDE.md's overlay rule and by `tick.py`'s guard -- the run exits 2 with
+    no report when the detector ran on none of the fresh frames. Nothing about
+    it is a key.
+  * the stage counters published into a `describe()` only the replay read
+    (task 35 G, task 36 D) are closed by **Part I**: `stage_counters` is now
+    the sibling of `stages` on `tick_summary`. That is a plumbing fault, not a
+    spelling one.
+
+WHAT THE ROUND TRIP ASSERTS, AND WHY IT IS EQUALITY AND NOT CONTAINMENT. For
+every surface, the real writer builds a real row and the test asserts
+`set(row) == WRITES` -- so a key added, renamed or dropped in the writer fails
+here on the next run, in both directions -- and `READS <= WRITES`, which is
+the whole of the three cases above.
+"""
+
+from __future__ import annotations
+
+import pathlib
+import subprocess
+import sys
+
+import brain.row_keys as bk
+import perception.row_keys as pk
+import pytest
+from brain.app import Brain, Config
+from brain.gateway_voice.marks import MARK_NAMES, build_turn_marks_row
+from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
+from perception.ingest_head import FrameSlot
+from perception.objects import ObjectEntity, ObjectModel
+from perception.people import PeopleModel, PersonEntity, PersonsStage
+from perception.room import RoomStage
+from perception.tick import LogLedger, PerceptionTick
+
+REPO = pathlib.Path(__file__).resolve().parents[2]
+
+
+# =====================================================================
+# the fixtures: every row kind, from its own writer
+# =====================================================================
+
+
+class _Objects:
+    """What `RoomStage` asks of an objects stage: `.model.admitted()`."""
+
+    def __init__(self, model) -> None:
+        self.model = model
+
+
+def room_now_row() -> dict:
+    """`state.room_now`, from `RoomStage.payload`, with one person in view and
+    one admitted object -- so `roster[]` and `objects[]` are both non-empty and
+    both come from their own writer."""
+    people = PeopleModel()
+    entity = PersonEntity(key="anon:abc", track_id="t1", first_seen=100.0,
+                          last_seen=160.0, pid="abc", status="present",
+                          confidence=0.9, bbox=(100.0, 100.0, 300.0, 400.0))
+    people.entities[entity.key] = entity
+    objects = ObjectModel()
+    shelf = ObjectEntity(key="obj:shelf:1", label="shelf", first_seen=100.0,
+                         last_seen=160.0, persistence=0.9, bearing=0.2,
+                         admitted=True)
+    objects.entities[shelf.key] = shelf
+    stage = RoomStage(PersonsStage(faces=None, people=people), store=None,
+                      entities=False, objects=_Objects(objects))
+    slot = FrameSlot(frame=None, fresh=True, age_s=0.1, camera="ok",
+                     camera_ok=True, dark_s=0.0, frozen_s=0.0)
+    return stage.payload(slot, people.snapshot(200.0), mono=200.0, wall=1_789_000_000.0)
+
+
+def tick_summary_row() -> dict:
+    return PerceptionTick(stages=[], ledger=LogLedger("test")).summary_row()
+
+
+def health_row() -> dict:
+    """`Brain(Config()).health()`. Pure: `__init__` builds nothing and
+    `health()` reports the config the process was built with."""
+    return Brain(Config()).health()
+
+
+def turn_marks_row() -> dict:
+    return build_turn_marks_row(
+        marks={name: 10.0 + i for i, name in enumerate(MARK_NAMES)},
+        run_id="r1", session_id="s1", socket_id="k1", client_msg_id="c1",
+        reason="final", drive=True, driven=True, transcript="hello there",
+        pcm_bytes=48_000, sample_rate=24_000,
+        now_monotonic=100.0, now_wall=1_789_000_000.0,
+        speaker={"tag": "speaker_0"},
+    )
+
+
+class _TurnStore:
+    """The three columns migration 0009 put on `turns`, as a store."""
+
+    def __init__(self) -> None:
+        self.row: dict = {"id": 7, "run_id": "r1", "role": "assistant"}
+
+    def query(self, table, where=None, order=None, limit=None):
+        return [self.row] if table == "turns" else []
+
+    def set_speech_outcome(self, turn_id, *, outcome, spoken_ms=None,
+                           chunks=None, writer):
+        assert int(turn_id) == 7
+        self.row[bk.SPEECH_OUTCOME] = outcome
+        self.row[bk.SPEECH_SPOKEN_MS] = spoken_ms
+        self.row[bk.SPEECH_CHUNKS] = chunks
+        return True
+
+
+class _Observer:
+    run_id = "r1"
+
+    class progress:
+        spoken_chars = 12
+        emitted_chars = 12
+
+
+def speech_outcome_row() -> dict:
+    """The `turns` row after a reply's audio ended, through the real recorder."""
+    store = _TurnStore()
+    rec = SpeechOutcomeRecorder(store)
+    obs = _Observer()
+    rec.note_audio(obs, True, run_id="r1")
+    rec.note_chunk(obs, 3, run_id="r1")
+    rec.note_audio(obs, False, "audio_end", run_id="r1", spoken_ms=1000)
+    return store.row
+
+
+#: surface name -> (the module that declares it, the row it produces)
+FIXTURES = {
+    "room_now": room_now_row,
+    "room_roster": lambda: room_now_row()[pk.ROOM_ROSTER][0],
+    "room_objects": lambda: room_now_row()[pk.ROOM_OBJECTS][0],
+    "tick_summary": tick_summary_row,
+    "health": health_row,
+    "turn_marks": turn_marks_row,
+    "speech_outcome": lambda: {k: v for k, v in speech_outcome_row().items()
+                               if k in bk.SPEECH_OUTCOME_WRITES},
+}
+
+
+# =====================================================================
+# 1. the round trip, both directions
+# =====================================================================
+
+
+@pytest.mark.parametrize("name", sorted(FIXTURES))
+def test_the_writer_writes_exactly_what_is_declared(name):
+    """`set(row) == WRITES`. A key added, renamed or dropped fails here.
+
+    Equality and not containment on purpose: containment catches the writer
+    that stops writing a key and misses the writer that starts writing one,
+    and an undeclared key is a key the next reader will name from the row
+    instead of from the module.
+    """
+    surface = bk.SURFACES[name]
+    row = set(FIXTURES[name]())
+    assert row == set(surface.writes), (
+        f"{surface.name} ({surface.writer}): "
+        f"the writer writes {sorted(row - surface.writes)} that is not declared, "
+        f"and declares {sorted(surface.writes - row)} that it does not write")
+
+
+@pytest.mark.parametrize("name", sorted(bk.SURFACES))
+def test_every_key_a_reader_names_is_one_the_writer_writes(name):
+    """THE RULE, IN ONE LINE. `READS <= WRITES` for every surface."""
+    surface = bk.SURFACES[name]
+    assert surface.reads <= surface.writes, (
+        f"{surface.name}: readers name {sorted(surface.reads - surface.writes)}, "
+        f"which {surface.writer} does not write")
+
+
+@pytest.mark.parametrize("name", sorted(FIXTURES))
+def test_every_key_a_reader_names_is_on_the_row_that_kind_produces(name):
+    """The same rule against the real row rather than the declaration."""
+    surface = bk.SURFACES[name]
+    row = FIXTURES[name]()
+    assert not (surface.reads - set(row)), (
+        f"{surface.name}: {sorted(surface.reads - set(row))} is named by a "
+        f"reader and is not on the row {surface.writer} produced")
+
+
+# =====================================================================
+# 2. the three cases, each seen to fail against the pre-fix spelling
+# =====================================================================
+
+
+def _missing(reads: set[str], row: dict) -> set[str]:
+    """What the round trip reports. The three tests below drive it both ways."""
+    return set(reads) - set(row)
+
+
+def test_pcm_sec_against_pcm_seconds_task_34():
+    row = turn_marks_row()
+    assert _missing(set(bk.TURN_MARKS_READS), row) == set()
+    # THE PRE-FIX SPELLING, SEEN TO FAIL. `pcm_sec` is what the checker asked
+    # for; asking for a key that does not exist returns nothing, which is not
+    # the same as a field being empty (CLAUDE.md).
+    assert _missing(set(bk.TURN_MARKS_READS) | {"pcm_sec"}, row) == {"pcm_sec"}
+    assert row[bk.MARKS_PCM_SECONDS] == pytest.approx(1.0)
+
+
+def test_present_duration_s_against_present_s_task_35_b4():
+    roster = room_now_row()[pk.ROOM_ROSTER][0]
+    assert _missing(set(pk.ROSTER_READS), roster) == set()
+    # THE PRE-FIX SPELLING, SEEN TO FAIL. This is the one that printed
+    # "delay from first sighting [] s, all >= 3.0 s" and passed twice.
+    old = {pk.SNAPSHOT_PRESENT_DURATION_S}
+    assert _missing(set(pk.ROSTER_READS) | old, roster) == old
+    assert roster[pk.ROSTER_PRESENT_S] == pytest.approx(100.0)
+
+
+def test_health_keys_against_the_brains_own_health_task_36_e3():
+    row = health_row()
+    assert _missing(set(bk.HEALTH_READS), row) == set()
+    # THE PRE-FIX SPELLING, SEEN TO FAIL: five of `speak_trace.py`'s nine
+    # keys, none of which has ever existed on this brain.
+    phantom = {"engines", "tts", "stt", "tier_a", "tier_b"}
+    assert _missing(set(bk.HEALTH_READS) | phantom, row) == phantom
+
+
+def test_the_instrument_no_longer_asks_for_the_five():
+    """`bench/19/partB/speak_trace.py` reads the constant, not a tuple.
+
+    Task 28's frozen copy (`bench/28/gx10-1/partE2/speak_trace28.py`) still
+    carries the nine; it is a dated record of a measurement that ran and is
+    left as it ran.
+    """
+    sys.path.insert(0, str(REPO / "bench" / "19" / "partB"))
+    sys.path.insert(0, str(REPO / "bench" / "10"))
+    try:
+        import speak_trace
+    finally:
+        sys.path.pop(0)
+        sys.path.pop(0)
+    keys = set(speak_trace.health_keys())
+    assert keys == set(bk.HEALTH_READS)
+    assert keys <= set(bk.HEALTH_WRITES)
+    # and the degradation is no longer quiet
+    assert speak_trace.trim_health({"status": "ok"})["_absent"] == sorted(
+        set(bk.HEALTH_READS) - {"status"})
+
+
+# =====================================================================
+# 3. the two modules, held equal
+# =====================================================================
+
+#: Every name `brain/row_keys.py` mirrors from `perception/row_keys.py`.
+#: `SNAPSHOT_PRESENT_DURATION_S` is perception-internal and deliberately not
+#: mirrored; `LINTED`, `LINTED_EVENTS`, `GENERIC_KEYS` and `SURFACES` are each
+#: module's own and are compared separately below.
+MIRRORED = sorted(
+    n for n in vars(pk)
+    if n.isupper() and n not in {
+        "SNAPSHOT_PRESENT_DURATION_S", "LINTED", "LINTED_EVENTS",
+        "GENERIC_KEYS", "SURFACES",
+    }
+)
+
+
+@pytest.mark.parametrize("name", MIRRORED)
+def test_the_two_keys_modules_agree(name):
+    """THE PRICE OF TWO MODULES, PAID HERE.
+
+    `brain` must not import `perception` and `perception` may take no
+    dependency, so the declaration is written twice. This is what keeps the
+    two halves one declaration: every mirrored name, key for key.
+    """
+    assert hasattr(bk, name), f"brain.row_keys is missing {name}"
+    assert getattr(bk, name) == getattr(pk, name), name
+
+
+def test_the_mirror_is_complete_in_the_other_direction_too():
+    """Every perception surface is in the brain's registry with the same sets."""
+    for key, spec in pk.SURFACES.items():
+        assert key in bk.SURFACES, key
+        assert bk.SURFACES[key].writes == spec.writes, key
+        assert bk.SURFACES[key].reads == spec.reads, key
+
+
+def test_the_snapshot_spelling_and_the_row_spelling_are_both_declared():
+    """One quantity, two names, one hop apart -- and this is the hop the
+    `present_duration_s` reader fell down.
+
+    `people.PersonEntity.as_dict` publishes seconds-since-first-seen as
+    `present_duration_s` on the perception-internal snapshot; the row that
+    leaves the process calls it `present_s`. Neither is renamed (renaming
+    either changes a live row shape for a spelling); both are declared, so the
+    next reader chooses instead of guessing.
+    """
+    people = PeopleModel()
+    entity = PersonEntity(key="anon:x", track_id="t", first_seen=1.0, last_seen=2.0)
+    people.entities[entity.key] = entity
+    snapshot_person = people.snapshot(3.0)["people"][0]
+    assert pk.SNAPSHOT_PRESENT_DURATION_S in snapshot_person
+    assert pk.ROSTER_PRESENT_S not in snapshot_person
+    row_person = room_now_row()[pk.ROOM_ROSTER][0]
+    assert pk.ROSTER_PRESENT_S in row_person
+    assert pk.SNAPSHOT_PRESENT_DURATION_S not in row_person
+
+
+# =====================================================================
+# 4. the lint: clean on the tree, and seen to fire
+# =====================================================================
+
+
+def test_the_linted_set_is_exactly_what_it_claims():
+    for mod in (pk, bk):
+        declared = {k for s in mod.SURFACES.values() for k in (s.writes | s.reads)}
+        assert mod.LINTED == (declared - mod.GENERIC_KEYS) | mod.LINTED_EVENTS
+        # the generic list is a filter over declared keys, never a way to
+        # declare a key that no surface has
+        assert mod.GENERIC_KEYS & declared, "GENERIC_KEYS filters nothing"
+
+
+def test_wake_is_declared_and_is_not_linted():
+    """`wake` is an ordinary English word: `brain/turn/gates.py` uses it three
+    times for the rest gate's own action and none of those is a ledger row.
+    Flagging them would be the "fires on everything" failure on the first run.
+    """
+    assert bk.WAKE in bk.PERCEPTION_EVENTS
+    assert bk.WAKE not in bk.LINTED_EVENTS
+
+
+def test_the_lint_is_clean_on_the_tree():
+    out = subprocess.run(
+        [sys.executable, str(REPO / "tools" / "row_keys_lint.py")],
+        capture_output=True, text=True, cwd=str(REPO))
+    assert out.returncode == 0, out.stdout + out.stderr
+
+
+def test_the_lint_is_seen_to_fire(tmp_path, monkeypatch):
+    """SEEN TO FAIL, WHICH FOR A LINT MEANS SEEN TO FIRE.
+
+    A lint nobody has watched catch something is a lint that catches nothing.
+    Three plants: a read of a linted key, an event name as a bare string, and
+    a generic key that must NOT fire.
+    """
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        import row_keys_lint as lint
+    finally:
+        sys.path.pop(0)
+
+    planted = tmp_path / "planted.py"
+    planted.write_text(
+        '"""A docstring naming tick_summary, which must not fire."""\n'
+        'def f(row):\n'
+        '    a = row.get("present_s")\n'          # fires: roster key
+        '    b = row["n_present"]\n'              # fires: room_now key
+        '    c = row.get("ts")\n'                 # generic: must not fire
+        '    d = {"present_s": 1}\n'              # a dict literal: must not fire
+        '    e = row.get("event") == "tick_summary"\n'   # fires: event name
+        '    g = row.get("in_view")  # row-keys-lint: ignore\n'  # silenced
+        '    return a, b, c, d, e, g\n'
+    )
+    rel = str(planted.relative_to(tmp_path))
+    monkeypatch.setattr(lint, "REPO", tmp_path)
+    reg = lint.Reg(lint.PERCEPTION_KEYS, ("room_now", "room_roster", "tick_summary"),
+                   "planted", events=True)
+    found, silenced = lint.scan_file(rel, reg)
+
+    assert sorted(f.literal for f in found) == ["n_present", "present_s", "tick_summary"]
+    assert silenced == 1, "the escape hatch must be counted, not invisible"
+    assert "ROSTER_PRESENT_S" in str(next(f for f in found if f.literal == "present_s"))
+
+
+def test_every_registered_file_exists():
+    """A registry entry that points at a moved file must fail loudly, not
+    silently stop checking it."""
+    sys.path.insert(0, str(REPO / "tools"))
+    try:
+        import row_keys_lint as lint
+    finally:
+        sys.path.pop(0)
+    for rel in lint.REGISTRY:
+        assert (REPO / rel).exists(), rel

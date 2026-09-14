@@ -75,6 +75,39 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from ..row_keys import (
+    APP_RESTART_REQUESTED,
+    APP_RESTART_SUPPRESSED,
+    CAMERA_FAULT,
+    CAMERA_RECOVERED,
+    OBJECT_BEARING_RAD,
+    OBJECT_ENTER,
+    OBJECT_KEY,
+    PERSON_ENTER,
+    PERSON_IDENTITY_RESOLVED,
+    PERSON_LEAVE,
+    PERSON_REAPPEAR,
+    ROOM_CAMERA_DARK_S,
+    ROOM_CAMERA_FROZEN_S,
+    ROOM_CAMERA_OK,
+    ROOM_FRAME_AGE_S,
+    ROOM_IDENTITY_STATES,
+    ROOM_LAST_FRAME_TS,
+    ROOM_LAST_PRESENT_TS,
+    ROOM_N_PRESENT,
+    ROOM_OBJECTS,
+    ROOM_ROSTER,
+    ROOM_ROSTER_FRAME,
+    ROOM_STATE_KEY,
+    ROOM_UNKNOWNS,
+    ROSTER_ATTENTIVE,
+    ROSTER_BEARING_RAD,
+    ROSTER_IN_VIEW,
+    ROSTER_LAST_SEEN_AGE_S,
+    ROSTER_PERSISTENCE,
+    ROSTER_PRESENT_S,
+    SCENE_LIGHTING_CHANGE,
+)
 from ..tools.enrolment import (
     ANON_KEY_PREFIX,
     PROVISIONAL_STATE_KEY,
@@ -84,8 +117,9 @@ from ..tools.enrolment import (
 
 log = logging.getLogger("brain.console.perception")
 
-#: `state.room_now`, written by `perception.room` (`docs/contracts/store.md`).
-ROOM_STATE_KEY = "room_now"
+# `ROOM_STATE_KEY` -- `state.room_now`, written by `perception.room`
+# (`docs/contracts/store.md`) -- is imported from `brain/row_keys.py` above
+# (task 36 Part J). It was one of three copies of the string.
 
 #: `ledger.source` for everything the tick writes. `enrolment_wake` is NOT one
 #: of these -- see `WAKE_SOURCES`.
@@ -110,13 +144,13 @@ FAULT_STATES = {"dark": "dark", "frozen": "frozen", "transport": "error"}
 #: (`perception/tick.py:_publish` step 3, `PERCEPTION_ALLOW_APP_RESTART`).
 #: `camera_recovered` is the camera coming back, which may or may not be the
 #: restart's doing; both are reported and neither is called the other.
-SELF_HEAL_EVENTS = ("app_restart_requested", "app_restart_suppressed")
-RECOVERY_EVENT = "camera_recovered"
-FAULT_EVENT = "camera_fault"
+SELF_HEAL_EVENTS = (APP_RESTART_REQUESTED, APP_RESTART_SUPPRESSED)
+RECOVERY_EVENT = CAMERA_RECOVERED
+FAULT_EVENT = CAMERA_FAULT
 
 #: The room events `room.py` puts on the ledger and the room page shows.
-ROOM_EVENTS = ("person.enter", "person.leave", "person.reappear",
-               "person.identity_resolved", "object.enter", "scene.lighting_change")
+ROOM_EVENTS = (PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR,
+               PERSON_IDENTITY_RESOLVED, OBJECT_ENTER, SCENE_LIGHTING_CHANGE)
 
 #: What a person with no label is called on the page. The brief's words.
 UNINTRODUCED = "not yet introduced"
@@ -362,13 +396,13 @@ def _camera(room: Mapping[str, Any] | None, rows: list[dict[str, Any]], *,
         episodes[name] = len(seen[name])
 
     return {
-        "camera_ok": room.get("camera_ok"),
+        "camera_ok": room.get(ROOM_CAMERA_OK),
         "camera": room.get("camera"),
-        "camera_dark_s": room.get("camera_dark_s"),
-        "camera_frozen_s": room.get("camera_frozen_s"),
-        "frame_age_s": room.get("frame_age_s"),
-        "last_frame_ts": room.get("last_frame_ts"),
-        "last_frame_age_s": _age_s(room.get("last_frame_ts"), now),
+        "camera_dark_s": room.get(ROOM_CAMERA_DARK_S),
+        "camera_frozen_s": room.get(ROOM_CAMERA_FROZEN_S),
+        "frame_age_s": room.get(ROOM_FRAME_AGE_S),
+        "last_frame_ts": room.get(ROOM_LAST_FRAME_TS),
+        "last_frame_age_s": _age_s(room.get(ROOM_LAST_FRAME_TS), now),
         "lighting": room.get("lighting"),
         "window_hours": hours,
         "fault_counts": counts,
@@ -413,7 +447,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
         if isinstance(person_key, str):
             banked[person_key] = banked.get(person_key, 0) + 1
 
-    roster = list((snapshot or {}).get("roster") or [])
+    roster = list((snapshot or {}).get(ROOM_ROSTER) or [])
     live = {r.get("key"): r for r in roster if isinstance(r, Mapping)}
     # The live roster is perception's, keyed the way perception keys a track
     # RIGHT NOW -- which is `anon:<pid>` for the seconds before a face locks,
@@ -433,7 +467,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             pending.get(str(pid)) if pid else None,
         )
         last_seen = row.get("last_seen") or entry.get("last_seen")
-        bearing = entry.get("bearing_rad")
+        bearing = entry.get(ROSTER_BEARING_RAD)
         if bearing is None:
             bearing = row.get("yaw")
         people.append({
@@ -444,15 +478,15 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "introduced": introduced,
             "provisional": guess,
             "enrolled_by": row.get("enrolled_by"),
-            "in_view": bool(entry.get("in_view")) if entry else False,
+            "in_view": bool(entry.get(ROSTER_IN_VIEW)) if entry else False,
             "on_roster": key in live,
             "status": entry.get("status"),
-            "attentive": bool(entry.get("attentive")) if entry else None,
+            "attentive": bool(entry.get(ROSTER_ATTENTIVE)) if entry else None,
             "last_seen": last_seen,
-            "last_seen_age_s": (entry.get("last_seen_age_s")
-                                if entry.get("last_seen_age_s") is not None
+            "last_seen_age_s": (entry.get(ROSTER_LAST_SEEN_AGE_S)
+                                if entry.get(ROSTER_LAST_SEEN_AGE_S) is not None
                                 else _age_s(last_seen, at)),
-            "present_s": entry.get("present_s"),
+            "present_s": entry.get(ROSTER_PRESENT_S),
             "bearing_rad": bearing,
             "bearing_deg": _deg(bearing),
             "confidence": (entry.get("confidence") if entry
@@ -464,13 +498,17 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
             "first_seen": row.get("ts"),
             "frame": row.get("frame") or entry.get("frame"),
         })
-    people.sort(key=lambda p: (not p["on_roster"], p["last_seen_age_s"] is None,
-                               p["last_seen_age_s"] or 0.0))
+    # `p` here is THIS FUNCTION'S OWN output row, not a `roster[]` entry -- it
+    # mirrors the roster's spelling on purpose and is not that row, so the
+    # constant would be the wrong claim (task 36 Part J).
+    people.sort(key=lambda p: (not p["on_roster"],
+                               p["last_seen_age_s"] is None,  # row-keys-lint: ignore
+                               p["last_seen_age_s"] or 0.0))  # row-keys-lint: ignore
 
     # Objects: the durable rows, marked with what the live snapshot still
     # admits. `room_now.objects` carries the persistence the model decided on
     # this tick; `entities` carries every object ever admitted, with its yaw.
-    admitted = {o.get("key"): o for o in ((snapshot or {}).get("objects") or [])
+    admitted = {o.get(OBJECT_KEY): o for o in ((snapshot or {}).get(ROOM_OBJECTS) or [])
                 if isinstance(o, Mapping)}
     object_rows = _rows(store, "entities", missing, where={"kind": "object"},
                         order="last_seen desc", limit=object_limit)
@@ -478,7 +516,7 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
     for row in object_rows:
         key = row.get("key")
         live_obj = admitted.get(key) or {}
-        bearing = live_obj.get("bearing_rad")
+        bearing = live_obj.get(OBJECT_BEARING_RAD)
         if bearing is None:
             bearing = row.get("yaw")
         objects.append({
@@ -497,8 +535,8 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
         if key not in {o["key"] for o in objects}:
             objects.append({
                 "key": key, "label": live_obj.get("label"),
-                "bearing_rad": live_obj.get("bearing_rad"),
-                "bearing_deg": _deg(live_obj.get("bearing_rad")),
+                "bearing_rad": live_obj.get(OBJECT_BEARING_RAD),
+                "bearing_deg": _deg(live_obj.get(OBJECT_BEARING_RAD)),
                 "confidence": live_obj.get("confidence"), "last_seen": None,
                 "last_seen_age_s": None, "admitted": True, "frame": None,
             })
@@ -514,13 +552,13 @@ def room(store: Any, *, now: float | None = None, hours: int = DEFAULT_HOURS,
         "room_now": {
             "ts": (snapshot or {}).get("ts"),
             "age_s": _age_s((snapshot or {}).get("ts"), at),
-            "n_present": (snapshot or {}).get("n_present"),
+            "n_present": (snapshot or {}).get(ROOM_N_PRESENT),
             "people": (snapshot or {}).get("people"),
-            "unknowns": (snapshot or {}).get("unknowns"),
+            "unknowns": (snapshot or {}).get(ROOM_UNKNOWNS),
             "names": list((snapshot or {}).get("names") or []),
-            "last_present_ts": (snapshot or {}).get("last_present_ts"),
-            "identity_states": (snapshot or {}).get("identity_states") or {},
-            "roster_frame": (snapshot or {}).get("roster_frame"),
+            "last_present_ts": (snapshot or {}).get(ROOM_LAST_PRESENT_TS),
+            "identity_states": (snapshot or {}).get(ROOM_IDENTITY_STATES) or {},
+            "roster_frame": (snapshot or {}).get(ROOM_ROSTER_FRAME),
             "gist": (snapshot or {}).get("gist"),
         },
         "camera": _camera(snapshot, ledger_rows, now=at, hours=hours),
@@ -658,7 +696,7 @@ def person(store: Any, key: str, *, now: float | None = None,
                   or (pid is not None and r.get("pid") == pid))][:100]
 
     snapshot = _state(store, ROOM_STATE_KEY, missing) or {}
-    live = next((e for e in (snapshot.get("roster") or [])
+    live = next((e for e in (snapshot.get(ROOM_ROSTER) or [])
                  if isinstance(e, Mapping) and e.get("key") == key), None)
 
     # THE OTHER ROW FOR THE SAME PERSON. Enrolment *rekeys*: rules 5 keys a
@@ -743,9 +781,9 @@ def person(store: Any, key: str, *, now: float | None = None,
         "first_seen": first_seen,
         "last_seen": last_seen,
         "last_seen_age_s": _age_s(last_seen, at),
-        "in_view": bool(live.get("in_view")) if live else False,
+        "in_view": bool(live.get(ROSTER_IN_VIEW)) if live else False,
         "on_roster": live is not None,
-        "attentive": bool(live.get("attentive")) if live else None,
+        "attentive": bool(live.get(ROSTER_ATTENTIVE)) if live else None,
         "also_keyed": also,
         "bank": {
             "slots": BANK_SLOTS,
@@ -1159,8 +1197,13 @@ def _bearing_of(row: Mapping[str, Any], live: Mapping[str, Any]) -> float | None
 
     `room()`'s rule, unchanged: `room_now` holds what the model decided this
     tick and `entities.yaw` holds what was last durable.
+
+    `live` is a `roster[]` entry at one call site and an `objects[]` entry at
+    the other; both spell the bearing the same and `row_keys` declares both,
+    so the constant named here is the person one and the round-trip test
+    pins the object one to the same string.
     """
-    for value in (live.get("bearing_rad"), row.get("yaw")):
+    for value in (live.get(ROSTER_BEARING_RAD), row.get("yaw")):
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             continue
         return float(value)
@@ -1212,7 +1255,7 @@ def _located_objects(store: Any, snapshot: Mapping[str, Any] | None,
     a per-row flag saying whether the current tick still holds it, exactly as
     `room()` reports it.
     """
-    live = {o.get("key"): o for o in ((snapshot or {}).get("objects") or [])
+    live = {o.get(OBJECT_KEY): o for o in ((snapshot or {}).get(ROOM_OBJECTS) or [])
             if isinstance(o, Mapping)}
     out: list[dict[str, Any]] = []
     for row in _rows(store, "entities", missing, where={"kind": "object"},
@@ -1288,19 +1331,19 @@ def _located_people(snapshot: Mapping[str, Any] | None, *,
     the instrument that produced it.
     """
     out: list[dict[str, Any]] = []
-    for entry in ((snapshot or {}).get("roster") or []):
+    for entry in ((snapshot or {}).get(ROOM_ROSTER) or []):
         if not isinstance(entry, Mapping):
             continue
-        bearing = entry.get("bearing_rad")
+        bearing = entry.get(ROSTER_BEARING_RAD)
         if isinstance(bearing, bool) or not isinstance(bearing, (int, float)):
             continue
         key = entry.get("key")
         identity = entry.get("identity")
         pid = entry.get("pid") or _pid_of(key)
-        confidence = entry.get("persistence")
+        confidence = entry.get(ROSTER_PERSISTENCE)
         if isinstance(confidence, bool) or not isinstance(confidence, (int, float)):
             confidence = entry.get("confidence")
-        age = entry.get("last_seen_age_s")
+        age = entry.get(ROSTER_LAST_SEEN_AGE_S)
         if isinstance(age, bool) or not isinstance(age, (int, float)):
             age = _age_s(entry.get("last_seen"), now)
         out.append({
@@ -1552,7 +1595,7 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
     cap_deg = EXPLORE_RANGE_DEG if long_ else REFRESH_YAW_MAX_DEG
 
     snapshot = _state(store, ROOM_STATE_KEY, missing)
-    roster = {r.get("key"): r for r in ((snapshot or {}).get("roster") or [])
+    roster = {r.get("key"): r for r in ((snapshot or {}).get(ROOM_ROSTER) or [])
               if isinstance(r, Mapping)}
 
     # (staleness, kind_rank, candidate) -- RRRobot's tuple, object 0, person 1.
@@ -1587,9 +1630,9 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
     # table: a person with no `entities` row yet still counts, and a row for
     # somebody who left does not.
     confident = any(
-        isinstance(r.get("persistence"), (int, float))
-        and not isinstance(r.get("persistence"), bool)
-        and float(r["persistence"]) >= PRESENCE_CONFIDENT_TH
+        isinstance(r.get(ROSTER_PERSISTENCE), (int, float))
+        and not isinstance(r.get(ROSTER_PERSISTENCE), bool)
+        and float(r[ROSTER_PERSISTENCE]) >= PRESENCE_CONFIDENT_TH
         for r in roster.values())
 
     person_rows = [r for r in _rows(store, "entities", missing,
@@ -1607,7 +1650,7 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
         if azimuth is None:
             continue
         last_seen = entry.get("last_seen") or row.get("last_seen")
-        age = (entry.get("last_seen_age_s") if isinstance(entry.get("last_seen_age_s"),
+        age = (entry.get(ROSTER_LAST_SEEN_AGE_S) if isinstance(entry.get(ROSTER_LAST_SEEN_AGE_S),
                                                           (int, float))
                else _age_s(last_seen, at))
         _sweep(azimuth, _epoch(last_seen))
@@ -1622,7 +1665,8 @@ def refresh_target(store: Any, *, long_: bool = False, now: float | None = None,
             "horizon_s": REVERIFY_HORIZON_PERSON_S,
             "identity": row.get("label") or entry.get("identity"),
             "key": key, "pid": _pid_of(key, row) or entry.get("pid"),
-            "attentive": bool(entry["attentive"]) if "attentive" in entry else None}))
+            "attentive": (bool(entry[ROSTER_ATTENTIVE])
+                          if ROSTER_ATTENTIVE in entry else None)}))
 
     overdue = max(cands, key=lambda c: (c[0], c[1])) if cands else None
     if overdue is not None and overdue[0] >= 1.0:

@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test lint models-check models-check-full units-install \
+.PHONY: help test lint row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -32,8 +32,22 @@ help:  ## this list
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) \
 	    | sed 's/:.*## /\t/' | awk -F'\t' '{printf "  %-18s %s\n", $$1, $$2}'
 
-test:  ## uv run pytest (the tests/ tree)
+# THE ROW-KEYS LINT RUNS FIRST (task 36 Part J.2). It is an AST pass over
+# fourteen registered files -- 0.12 s measured on gx10-1, 2026-09-14 -- and it
+# needs no fixture, so it fails before pytest has finished collecting. That is
+# the point: the fault it closes is a reader naming a key no writer writes, and
+# such a reader passes every test it has. `make row-keys` runs it alone;
+# `make row-keys-list` prints the registry, the surfaces each file is checked
+# against, and the keys that are declared but deliberately NOT linted.
+test:  ## the row-keys lint, then uv run pytest (the tests/ tree)
+	$(UV) run python tools/row_keys_lint.py
 	$(UV) run pytest
+
+row-keys:  ## the row-keys lint alone (task 36 Part J.2)
+	$(UV) run python tools/row_keys_lint.py
+
+row-keys-list:  ## what the row-keys lint checks, and where its line is drawn
+	$(UV) run python tools/row_keys_lint.py --list
 
 lint:  ## uv run ruff check .
 	$(UV) run ruff check .

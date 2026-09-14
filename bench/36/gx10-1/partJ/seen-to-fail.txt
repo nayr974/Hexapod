@@ -1,0 +1,104 @@
+# task 36 Part J.3 -- the three cases, seen to fail against the pre-fix spelling
+# gx10-1, 2026-09-14T00:06:55Z, tree at 288c2cc
+
+== CASE 1: task 34, the checker asked turn_marks for `pcm_sec`; the writer writes `pcm_seconds` ==
+$ sed -i 's/    MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,$/    "pcm_sec", MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,/' brain/src/brain/row_keys.py   # in TURN_MARKS_READS only
+$ uv run --no-sync pytest tests/rules/test_row_keys.py -q -k turn_marks
+E         Extra items in the left set:
+E         'pcm_sec'
+
+tests/rules/test_row_keys.py:193: AssertionError
+__ test_every_key_a_reader_names_is_on_the_row_that_kind_produces[turn_marks] __
+
+name = 'turn_marks'
+
+    @pytest.mark.parametrize("name", sorted(FIXTURES))
+    def test_every_key_a_reader_names_is_on_the_row_that_kind_produces(name):
+        """The same rule against the real row rather than the declaration."""
+        surface = bk.SURFACES[name]
+        row = FIXTURES[name]()
+>       assert not (surface.reads - set(row)), (
+            f"{surface.name}: {sorted(surface.reads - set(row))} is named by a "
+            f"reader and is not on the row {surface.writer} produced")
+E       AssertionError: turn_marks: ['pcm_sec'] is named by a reader and is not on the row brain/gateway_voice/marks.py:build_turn_marks_row produced
+E       assert not (frozenset({'anchor', 'anchor_ts', 'chain', 'event', 'marks_ms', 'pcm_bytes', ...}) - {'anchor', 'anchor_ts', 'chain', 'client_msg_id', 'drive', 'driven', ...})
+E        +  where frozenset({'anchor', 'anchor_ts', 'chain', 'event', 'marks_ms', 'pcm_bytes', ...}) = Surface(name='turn_marks', writer='brain/gateway_voice/marks.py:build_turn_marks_row', writes=frozenset({'marks_ms', '..., 'event', 'session_id', 'transcript_chars', 'speaker', 'run_id', 'anchor', 'transcript_words', 'pcm_bytes', 'chain'})).reads
+E        +  and   {'anchor', 'anchor_ts', 'chain', 'client_msg_id', 'drive', 'driven', ...} = set({'event': 'turn_marks', 'run_id': 'r1', 'session_id': 's1', 'socket_id': 'k1', ...})
+
+tests/rules/test_row_keys.py:203: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_row_keys.py::test_every_key_a_reader_names_is_one_the_writer_writes[turn_marks]
+FAILED tests/rules/test_row_keys.py::test_every_key_a_reader_names_is_on_the_row_that_kind_produces[turn_marks]
+
+== CASE 2: task 35 B.4, replay R2/R4 read `present_duration_s`; room_now.roster[] carries `present_s` ==
+$ sed -i 's/^ROSTER_PRESENT_S = "present_s"/ROSTER_PRESENT_S = "present_duration_s"/' perception/src/perception/row_keys.py
+$ uv run --no-sync pytest tests/rules/test_row_keys.py -q -k 'room_roster or present'
+E         
+E         Extra items in the left set:
+E         'present_duration_s'
+E         Use -v to get more diff
+
+tests/rules/test_row_keys.py:230: AssertionError
+______________ test_the_two_keys_modules_agree[ROSTER_PRESENT_S] _______________
+
+name = 'ROSTER_PRESENT_S'
+
+    @pytest.mark.parametrize("name", MIRRORED)
+    def test_the_two_keys_modules_agree(name):
+        """THE PRICE OF TWO MODULES, PAID HERE.
+    
+        `brain` must not import `perception` and `perception` may take no
+        dependency, so the declaration is written twice. This is what keeps the
+        two halves one declaration: every mirrored name, key for key.
+        """
+        assert hasattr(bk, name), f"brain.row_keys is missing {name}"
+>       assert getattr(bk, name) == getattr(pk, name), name
+E       AssertionError: ROSTER_PRESENT_S
+E       assert 'present_s' == 'present_duration_s'
+E         
+E         - present_duration_s
+E         + present_s
+
+tests/rules/test_row_keys.py:295: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_row_keys.py::test_present_duration_s_against_present_s_task_35_b4
+FAILED tests/rules/test_row_keys.py::test_the_two_keys_modules_agree[ROSTER_PRESENT_S]
+
+== CASE 3: task 36 E.3, speak_trace.py's HEALTH_KEYS -- five of nine have never existed on this brain ==
+$ HEALTH_READS restored to task 19's tuple: status version engines voice tts stt tier_a tier_b mind
+$ uv run --no-sync pytest tests/rules/test_row_keys.py -q -k health
+        row = FIXTURES[name]()
+>       assert not (surface.reads - set(row)), (
+            f"{surface.name}: {sorted(surface.reads - set(row))} is named by a "
+            f"reader and is not on the row {surface.writer} produced")
+E       AssertionError: /health: ['engines', 'stt', 'tier_a', 'tier_b', 'tts'] is named by a reader and is not on the row brain/app.py:Brain.health produced
+E       assert not (frozenset({'engines', 'mind', 'status', 'stt', 'tier_a', 'tier_b', ...}) - {'ambient', 'console', 'decode_pacing', 'gates', 'history', 'history_reseed', ...})
+E        +  where frozenset({'engines', 'mind', 'status', 'stt', 'tier_a', 'tier_b', ...}) = Surface(name='/health', writer='brain/app.py:Brain.health', writes=frozenset({'history_reseed', 'views_dir', 'prefix_w...'integrations'}), reads=frozenset({'stt', 'tts', 'tier_b', 'version', 'tier_a', 'voice', 'status', 'mind', 'engines'})).reads
+E        +  and   {'ambient', 'console', 'decode_pacing', 'gates', 'history', 'history_reseed', ...} = set({'status': 'warming', 'prefix_warm': None, 'prefix_warm_deferrals': {'deferred': 0, 'dropped': 0, 'resumed': 0, 'pending': [], ...}, 'version': '0.0.0', ...})
+
+tests/rules/test_row_keys.py:203: AssertionError
+__________ test_health_keys_against_the_brains_own_health_task_36_e3 ___________
+
+    def test_health_keys_against_the_brains_own_health_task_36_e3():
+        row = health_row()
+>       assert _missing(set(bk.HEALTH_READS), row) == set()
+E       AssertionError: assert {'engines', '...ier_b', 'tts'} == set()
+E         
+E         Extra items in the left set:
+E         'tier_b'
+E         'stt'
+E         'tts'
+E         'tier_a'
+E         'engines'
+E         Use -v to get more diff
+
+tests/rules/test_row_keys.py:240: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_row_keys.py::test_every_key_a_reader_names_is_one_the_writer_writes[health]
+FAILED tests/rules/test_row_keys.py::test_every_key_a_reader_names_is_on_the_row_that_kind_produces[health]
+FAILED tests/rules/test_row_keys.py::test_health_keys_against_the_brains_own_health_task_36_e3
+
+== the tree restored, all three passing again ==
+$ uv run --no-sync pytest tests/rules/test_row_keys.py -q
+........................................................................ [ 57%]
+.....................................................                    [100%]

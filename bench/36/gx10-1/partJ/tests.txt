@@ -1,0 +1,82 @@
+# task 36 Part J -- the test files run, gx10-1, 2026-09-14T00:09:29Z
+# No whole-tree pytest and no `make test` (brief). Every run gated on `pgrep -a pytest` empty.
+
+$ pgrep -a pytest   ->  (nothing)
+
+$ make row-keys
+/home/ryan/.local/bin/uv run python tools/row_keys_lint.py
+row-keys-lint: 14 registered files clean; 2 line(s) carry `# row-keys-lint: ignore`
+
+$ make row-keys-list
+/home/ryan/.local/bin/uv run python tools/row_keys_lint.py --list
+row-keys-lint: registered files
+  bench/19/partB/speak_trace.py
+      surfaces: health
+      why: results 36 E.3: `HEALTH_KEYS` has asked `/health` for `engines`, `tts`, `stt`, `tier_a` and `tier_b` since task 19 and none has ever existed
+  brain/src/brain/console/health.py
+      surfaces: health
+      why: `GET /api/health` lifts twelve of `Brain.health()`'s keys to its own top level; the brain's own `/health` is its only source
+  brain/src/brain/console/mind_views.py
+      surfaces: speech_outcome
+      why: the console's turn table reads migration 0009's three columns
+  brain/src/brain/console/perception_views.py
+      surfaces: room_now, room_roster, room_objects  + event names
+      why: the console's room and camera panels; the widest reader of `room_now`
+  brain/src/brain/context/blocks.py
+      surfaces: room_now, room_roster  + event names
+      why: the room block in the prompt
+  brain/src/brain/context/views.py
+      surfaces: room_now  + event names
+      why: the markdown room view
+  brain/src/brain/mind_loop/brief.py
+      surfaces: room_now  + event names
+      why: the mind loop's presence brief
+  brain/src/brain/mind_loop/residents.py
+      surfaces: room_now  + event names
+      why: the presence read behind the residents drain
+  brain/src/brain/turn/gates.py
+      surfaces: room_now  + event names
+      why: the presence and floor gates: a missed key here decides whether the robot answers
+  brain/src/brain/turn/why.py
+      surfaces: turn_marks  + event names
+      why: `find_turn_marks_id` joins a dropped turn to its `turn_marks` row on four of that row's keys
+  perception/src/perception/objects.py
+      surfaces: -  + event names
+      why: writes the three object event names
+  perception/src/perception/replay.py
+      surfaces: room_now, room_roster, tick_summary  + event names
+      why: task 35 B.4 lived here: R2/R4 read `present_duration_s` off the roster for two tasks and printed a pass over an empty list
+  perception/src/perception/room.py
+      surfaces: -  + event names
+      why: writes the wake and room-event names
+  perception/src/perception/tick.py
+      surfaces: -  + event names
+      why: writes six of the ledger event names
+  perception.row_keys: 52 linted spellings, 22 declared but not linted (at, camera, confidence, event, events, frame, from, gaze, gist, identity, key, label, last_seen, lighting, names, objects, people, pid, status, to, ts, writer)
+  brain.row_keys: 85 linted spellings, 37 declared but not linted (at, camera, chain, client_msg_id, confidence, decode_pacing, drive, driven, event, events, frame, from, gaze, gist, identity, key, label, last_seen, lighting, mind, names, objects, people, pid, reason, run_id, schema_version, session_id, socket_id, speaker, status, store, to, ts, version, voice, writer)
+
+$ uv run --no-sync pytest tests/rules/test_row_keys.py    # the file Part J adds
+........................................................................ [ 57%]
+.....................................................                    [100%]
+125 passed in 0.36s
+
+$ uv run --no-sync pytest <every test file covering a module Part J edited>
+........................................................................ [ 96%]
+...................................................                      [100%]
+1269 passed, 5 skipped, 1 xfailed in 27.48s
+
+$ uv run --no-sync ruff check .   # every error pre-existing; none in a file Part J touched
+     13 tests/rules/test_enrolment_wake_replay.py
+      2 tests/rules/test_enrolment_wake_fixes.py
+      2 perception/src/perception/people.py
+      2 perception/src/perception/gist.py
+      1 tests/rules/test_speaker_binding_seq_floor.py
+      1 tests/rules/test_perception_mint_crops.py
+      1 tests/rules/test_context.py
+      1 tests/replay/test_perception_gate.py
+      1 tests/contract/test_console_api.py
+Found 24 errors.
+[*] 7 fixable with the `--fix` option (3 hidden fixes can be enabled with the `--unsafe-fixes` option).
+
+$ uv run --no-sync python -c 'import brain.app, perception.tick'
+OK

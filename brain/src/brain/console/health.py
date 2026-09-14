@@ -36,6 +36,19 @@ import time
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from ..row_keys import (
+    HEALTH_GATES,
+    HEALTH_INTEGRATIONS,
+    HEALTH_PREFIX_BLOCK,
+    HEALTH_PREFIX_TOKENS,
+    HEALTH_PREFIX_TOOLS,
+    HEALTH_PREFIX_WARM,
+    HEALTH_PRELUDE,
+    HEALTH_REALIGN,
+    HEALTH_RECALL,
+    HEALTH_REWARM,
+    HEALTH_TOOLS,
+)
 from .events import _utcnow
 
 log = logging.getLogger("brain.console.health")
@@ -276,18 +289,18 @@ class HealthMonitor:
             "store": store,
             # The contract's own field name, and the shape of task 12 Part D:
             # `{credentials, integrations}` with no value of any key rendered.
-            "integrations": brain_health.get("integrations"),
-            "tools": brain_health.get("tools"),
+            "integrations": brain_health.get(HEALTH_INTEGRATIONS),
+            "tools": brain_health.get(HEALTH_TOOLS),
             "prefix": {
-                "tokens": brain_health.get("prefix_tokens"),
-                "block": brain_health.get("prefix_block"),
-                "tools": brain_health.get("prefix_tools"),
-                "warm": brain_health.get("prefix_warm"),
-                "realign": brain_health.get("realign"),
-                "prelude": brain_health.get("prelude"),
-                "rewarm": brain_health.get("rewarm"),
+                "tokens": brain_health.get(HEALTH_PREFIX_TOKENS),
+                "block": brain_health.get(HEALTH_PREFIX_BLOCK),
+                "tools": brain_health.get(HEALTH_PREFIX_TOOLS),
+                "warm": brain_health.get(HEALTH_PREFIX_WARM),
+                "realign": brain_health.get(HEALTH_REALIGN),
+                "prelude": brain_health.get(HEALTH_PRELUDE),
+                "rewarm": brain_health.get(HEALTH_REWARM),
             },
-            "gates": brain_health.get("gates"),
+            "gates": brain_health.get(HEALTH_GATES),
             # Task 14 Part D: the mind, lifted to the top level beside the
             # other brain sub-blocks the console reads, so `mind.hold` -- the
             # 6.1 yield valve's {active, since, reason, held_count} -- is one
@@ -295,7 +308,7 @@ class HealthMonitor:
             # `brain.mind`; nothing is copied or reshaped.
             "mind": brain_health.get("mind"),
             "decode_pacing": brain_health.get("decode_pacing"),
-            "recall": brain_health.get("recall"),
+            "recall": brain_health.get(HEALTH_RECALL),
             "voice": brain_health.get("voice"),
             "perception": self._perception_health(),
             # Task 34: what the Pi pulled. `brain/console/pulls.py` has the

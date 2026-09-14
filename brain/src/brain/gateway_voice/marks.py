@@ -47,6 +47,8 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ..row_keys import DIARIZATION_EVENT, TURN_MARKS_EVENT
+
 log = logging.getLogger(__name__)
 
 __all__ = [
@@ -62,11 +64,15 @@ __all__ = [
 
 #: The `ledger` table's `source` for these rows (`docs/contracts/store.md`).
 LEDGER_SOURCE = "gateway"
-#: The `json.event` discriminator inside that source.
-TURN_MARKS_EVENT = "turn_marks"
-#: Task 34 D.2's second event on the same source: one row per STT session
-#: saying whether that session got speaker diarization, and why.
-DIARIZATION_EVENT = "stt_diarization"
+#: The `json.event` discriminator inside that source, and task 34 D.2's second
+#: event on the same source (one row per STT session saying whether it got
+#: speaker diarization, and why).
+#:
+#: TASK 36 PART J: BOTH NOW COME FROM `brain/row_keys.py` AND ARE RE-EXPORTED
+#: HERE, because `brain/turn/why.py:find_turn_marks_id` spelled `"turn_marks"`
+#: as a literal while this module had the constant -- a reader and a writer
+#: with two strings for one key, in the module that writes the row.
+
 #: The store's `writer` column: the module, as the contract's API asks.
 WRITER = "brain.gateway_voice"
 

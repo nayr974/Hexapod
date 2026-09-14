@@ -47,6 +47,7 @@ import logging
 from collections.abc import Mapping
 from typing import Any
 
+from ..row_keys import MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, TURN_MARKS_EVENT
 from .heard import NOTHING, Listening
 
 log = logging.getLogger(__name__)
@@ -472,15 +473,15 @@ def find_turn_marks_id(
         payload = row.get("json")
         if not isinstance(payload, Mapping):
             continue
-        if payload.get("event") != "turn_marks":
+        if payload.get("event") != TURN_MARKS_EVENT:
             continue
         if payload.get("session_id") != session_id:
             continue
         if payload.get("run_id") is not None:
             continue  # that turn got a run; it is not this one
-        if payload.get("transcript_chars") != want_chars:
+        if payload.get(MARKS_TRANSCRIPT_CHARS) != want_chars:
             continue
-        if payload.get("transcript_words") != want_words:
+        if payload.get(MARKS_TRANSCRIPT_WORDS) != want_words:
             continue
         ident = row.get("id")
         return int(ident) if isinstance(ident, int) else None

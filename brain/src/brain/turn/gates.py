@@ -98,6 +98,7 @@ from typing import Any
 
 from ..body import frames
 from ..gateway import GatewayError, JsonRequest
+from ..row_keys import ROOM_CAMERA_OK, ROOM_STATE_KEY, ROOM_UNKNOWNS
 from .clock import Clock, LoopClock
 from .gate import GateDecision
 from .states import RunState
@@ -218,7 +219,8 @@ SILENT_SENTINEL = "STAY_SILENT"
 SENTINELS: tuple[str, ...] = (SILENT_SENTINEL,)
 
 #: `docs/contracts/store.md`: the `state` rows the gates read and write.
-ROOM_STATE_KEY = "room_now"
+#: `ROOM_STATE_KEY` is imported from `brain/row_keys.py` (task 36 Part J); it
+#: was one of three copies of the string.
 REST_STATE_KEY = "rest"
 #: The `writer` on every row this module writes, and the `ledger` source the
 #: contract allows for the brain's own side of the process.
@@ -435,8 +437,11 @@ def _count(value: Any) -> int:
 
 def _unknowns(room: Mapping[str, Any]) -> int:
     """`unknowns` (the store contract) or `unknown_count` (RRRobot's name)."""
-    if "unknowns" in room:
-        return _count(room.get("unknowns"))
+    if ROOM_UNKNOWNS in room:
+        return _count(room.get(ROOM_UNKNOWNS))
+    # `unknown_count` is RRRobot's own name and is NOT declared in `row_keys`:
+    # no writer in this repository has ever written it, so it is a legacy
+    # fallback and not a key of this surface (task 36 Part J).
     return _count(room.get("unknown_count"))
 
 
@@ -471,7 +476,7 @@ def presence_decision(
         return True, "no-perception"
     if (now - ts) > fresh_s:
         return True, "daemon-stale"  # heartbeat frozen => blind => respond
-    if not room.get("camera_ok", True):
+    if not room.get(ROOM_CAMERA_OK, True):
         return True, "camera-dark"  # feed unreachable => blind => respond
     if _count(room.get("people")) > 0 or _unknowns(room) > 0:
         return True, "present"
