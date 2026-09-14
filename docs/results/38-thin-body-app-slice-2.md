@@ -589,3 +589,124 @@ not a thing measured here.
 
 That is a large untested surface and it is stated as one. GStreamer cannot run on
 this box; window 1 is the first time any of it executes.
+
+### C.3 Window 1: the pipeline played, and not one frame came out
+
+**Bounded at fifteen minutes, spent 1 minute 57 seconds: 07:59:11.189Z →
+08:01:08.180Z.** The robot was deaf and mute, and sighted only in the sense that
+the camera device was open — no frame ever reached the wire. `rrrobot` is back,
+the camera answers 200, and perception saw a person again at 08:01:26.730Z
+(`person.enter`, then `person.identity_resolved` at :27.717Z).
+
+**The headline measurement — task 37 C.2's perception/link split — was NOT taken.
+There were no frames to take it from.**
+
+#### What worked, and it is most of the thing
+
+    body.camera: camera started: 2304x1296@30fps -> lores 320x180 @15.0fps,
+                 JPEG 1920x1080 (q65) @8.0fps; two branches, never a third
+
+Everything C.6 listed as untested executed and passed: `Gst.parse_launch` of the
+string, caps negotiation, **`libcamerasrc` finding the device**, the two-branch
+tee, the dmabuf import, `v4l2video31jpegenc` built, and the pipeline reaching
+**PLAYING**. The 0.609 s boot to `healthz` 200 held with the camera attached.
+
+#### What failed, on every single frame
+
+    AttributeError: 'GstAppSink' object has no attribute 'try_pull_sample'
+
+**130 faults in 62 seconds**, both branches, from the first second.
+
+#### The fault surface worked, which is the part worth keeping
+
+C.4's health surface is the only reason this took two minutes to diagnose instead
+of a second window. It named the sink, the exception and the call, counted the
+faults, marked both branches `stalled: true`, set `camera: "fault"` and
+`state: "fault"`, and put the last fault's words on `/status` where they could be
+read from gx10-1 without ssh. **On the old app this failure mode has no surface at
+all** — Part A.8 — and would have presented as a camera that was simply dark.
+
+#### The cause, measured on the Pi rather than guessed
+
+    [a for a in dir(appsink) if "pull" in a]      ->  []
+    [m for m in dir(GstApp.AppSink) if "pull"]    ->  []
+
+with `GstApp-1.0.typelib` **present and importable**. This Pi's GStreamer
+introspection exposes **no pull API on appsink at all**.
+
+**My first hypothesis was wrong, and it was tested before anything was changed.**
+I expected `import GstApp` to supply the methods — the usual PyGObject trap. It
+does not: the probe above was run on the Pi and both lists came back empty. Had I
+"fixed" it on that hypothesis the second window would have failed identically.
+
+The action signals are all registered:
+
+    pull-sample, try-pull-sample, pull-preroll, try-pull-object, try-pull-preroll
+
+So `emit("try-pull-sample", timeout_ns)` reaches the same C entry point the
+missing method would have. **This is exactly what the old app does** —
+`camera_pipeline.py:212`, `appsink.emit("pull-sample")` — which is why the old app
+has always worked on this hardware.
+
+#### The lesson, stated plainly
+
+**A working implementation on the target hardware was sitting in the checkout, and
+Part A extracted 94 rules from it without extracting the four characters that
+matter: `emit`.** The rules file recorded the pipeline's topology, its rates, its
+wedge history and its intrinsics, and did not record how a frame is actually
+retrieved — because that is a line of plumbing, not a rule with a reason.
+
+The extraction answered "what does this code decide, and why". It did not answer
+"what does this code do that a reimplementation must copy". Those are different
+questions and slice 2 only asked the first.
+
+#### The fix, and how it is tested
+
+`emit("try-pull-sample", ...)`, landed at `9c5167a` as **body 0.2.1**, sha256
+`6468aa432140ba0f9940eff68faf456e6cce305e509285590c695550e5cccbd1`.
+
+`try-pull-sample` and **not** `pull-sample`, deliberately: the timeout is what lets
+`BranchReader` close its throughput window and report `0.0 Hz`. A blocking pull is
+precisely the shape C.4 exists to avoid — the old app's own 10 s counter can never
+print `0.0 Hz` because it sits behind one. So the old app is copied on the
+mechanism and **not** on the blocking.
+
+The tests fake an appsink of **the robot's** shape — action signals, no pull
+methods, `__getattr__` raising `AttributeError`. A fake offering `try_pull_sample`
+would be a fake of a machine we do not have, and the test would pass while the
+robot failed. **It did.** Seen to fail: the shipped-backend test raises window 1's
+exact `AttributeError` against window 1's exact code, and passes after.
+
+#### The robot config change, made and reversed
+
+`BODY_CAMERA` was read from the process environment only, and **the daemon starts
+the app with its own environment**, so the camera could not have been switched on
+at all. Found before the window, not in it; fixed at `0e67229` to read through
+`pick()` like `REACHYD_URL` does, seen to fail both ways.
+
+The `.env` then needed one appended line. The way back was written first — path,
+12,934 bytes, sha256 `63cd6722…`, mtime, and a byte-identical copy already on
+gx10-1 — a backup was taken on the Pi, and the file was restored from that backup
+at 08:00:35Z: **12,934 bytes, sha256 `63cd6722…`, `BODY_CAMERA` absent.** Byte for
+byte what it was.
+
+#### The self-heal
+
+| ts (UTC) | `restart_armed` |
+|---|---|
+| 2026-09-14T07:58:54.381Z | **0** |
+| 2026-09-14T08:01:25.553Z | **1** |
+
+Disarmed even though the shell was *supposed* to have a camera — and the reason it
+was disarmed anyway is exactly what happened: with the pipeline playing but
+serving nothing, `latest.jpg` answered 503 throughout. Had the window run past
+120 s with the self-heal armed, perception would have restarted the app underneath
+the very failure being diagnosed.
+
+#### What window 2 must still take
+
+Everything C.3 was for: the frames themselves, `X-Frame-Age-Ms` and
+`X-Frame-Interval-Ms`, the C.2 split against results 31 C.5, the JPEG quality
+check from `Content-Length`, `camera_detail` reaching the brain on a real `status`
+frame, the throughput counter printing a real rate and then `0.0 Hz`, and the
+three-signal wedge differential. Plus, now: **that a frame is pulled at all.**
