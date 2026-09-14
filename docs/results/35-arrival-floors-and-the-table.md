@@ -152,7 +152,16 @@ out through the grace.
 
 ### B.4 And R2 had been asserting nothing
 
-`RunObserver` read `present_duration_s`; `room.py` publishes `present_s`. Every
+`RunObserver` read `present_duration_s`; `room.py` publishes `present_s`.
+
+**Corrected by task 36 Part J: `present_duration_s` was not invented.**
+`people.PersonEntity.as_dict` (`perception/people.py:321`) really does write it —
+on `PeopleModel.snapshot()["people"][]`, which is **perception-internal** and
+feeds `RoomStage.payload`. The row that *leaves* the process calls it
+`present_s`. So R2 and R4 borrowed a **real key from the wrong surface, one hop
+away**, which is a more interesting failure than a typo and a harder one to see.
+Neither is renamed — a rename changes a live row shape for a spelling — and both
+are now declared in the keys modules and pinned by a test. Every
 row was `None`, so `delays` was empty, so `early` was empty, so R2 printed
 "delay from first sighting [] s, all >= 3.0 s" and **passed** on both
 sequences -- in results 34, and again in Part A's baseline, where it was
