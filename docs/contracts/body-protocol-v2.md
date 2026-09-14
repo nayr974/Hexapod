@@ -52,6 +52,22 @@ schema, its conformance test in both directions, and this line.
   **absent entirely** on a body with no camera, because a zero fault count
   would read as "looked, found nothing wrong".
 
+* **2026-09-14 — `status.motion_detail` added (optional, section 3.10).**
+  Task 38 Part D.1. The body gained the motion system — the integrator, the
+  force bus, the channels, the voices and the emotion specs, lifted from the
+  Pi's app — and with it the failure `docs/rules/body-motion.md` 19.6 names
+  as the motion side of window 1: every `set_target` can be failing while
+  every surface says the robot is fine, because the app's one counter is
+  incremented **before** the send, the dedup state is updated as though the
+  pose landed, and the exception is swallowed at debug level and never
+  retried. `motion` keeps its meaning exactly and stays the health flag;
+  `motion_detail` carries what a three-valued enum cannot say, and its
+  load-bearing half is a **pair**: sends attempted against sends
+  acknowledged, so a healthy send rate over a robot that does not move is
+  visible without ssh. **Absent entirely** on a body with no motion system,
+  for `camera_detail`'s reason: a zero fault count would read as "looked,
+  found nothing wrong".
+
 ---
 
 ## 1. Purpose and endpoint
@@ -456,6 +472,43 @@ itself is never throttled, since the next frame carries every fault since
 the last one. That is `presence.py`'s camera-fault log throttle — "a camera
 that's down for hours must not write one log line per retry (**that grew
 stderr.log to 624 MB**)" — applied to the wire.
+
+**`motion_detail`, optional, added 2026-09-14 (see CHANGE-LOG).**
+
+```json
+{"type": "status", "…": "…", "motion": "fault",
+ "motion_detail": {"faults": 3,
+                   "last_fault": "set_target: ConnectionResetError: [Errno 104] Connection reset by peer",
+                   "sends_attempted": 1841, "sends_acknowledged": 12,
+                   "poses_committed": 1841, "ticks": 9402, "tick_hz": 46.98,
+                   "send_hz": 0.0, "slow_sends": 0, "max_send_ms": 0.0,
+                   "stalled": {"tick": false, "send": true},
+                   "rt": "unavailable: PermissionError: [Errno 1] Operation not permitted (run as root or grant CAP_SYS_NICE)"}}
+```
+
+`motion` stays the health flag and keeps its meaning unchanged, exactly as
+`camera` does. `motion_detail` is what that one enum cannot say, and the
+frame above is the failure it exists for, written out: a tick loop at a
+clean 46.98 Hz, poses committed on every move, and **twelve acknowledged
+sends out of 1,841 attempted** — a robot that is not moving, named in one
+line, from a status frame, with the exception's own words.
+
+Four rules, each of which is a test:
+
+1. **It is absent, not empty, when the body has no motion system.** The
+   shipped default: a body that has not started a `MovementManager` omits
+   the key, for `camera_detail`'s reason.
+2. **When present it carries `faults`, `last_fault`, `sends_attempted` and
+   `sends_acknowledged`.** Four required keys where `camera_detail` has two,
+   and the extra two are the point: an object that says it is motion health
+   while carrying no send counts cannot be read, so it would pass for ever.
+   `faults` counts since the body **process** started and is never reset by
+   a recovery; `last_fault` is `"<where>: <words>"` or `null` at zero.
+3. **`attempted` is counted before the call and `acknowledged` after it.**
+   That is what makes a send that never returns visible as well as one that
+   raises. `acknowledged` means the SDK call returned — it is not a claim
+   that a servo moved, and it is spelled `acknowledged` for that reason.
+4. **A reader never derives health from it.** `motion` says the state.
 
 ---
 

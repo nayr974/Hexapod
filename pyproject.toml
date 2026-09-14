@@ -89,11 +89,39 @@ line-length = 100
 #   identity, so it is excluded rather than fixed. Added in the task 07 review;
 #   the file arrived after Part C ran `make lint`, which is why Part C's
 #   recorded "All checks passed" predates it.
+# body/src/body/motion/{bus,channels,integrator,emotion,emotion_specs,voices}.py
+#   and tests/body/motion/test_*.py EXCEPT test_motion_lift.py are the motion
+#   system LIFTED VERBATIM from RRRobot@487a4db (task 38 Part D.1,
+#   2026-09-14), which `docs/rules/body-motion.md` section 19.9 verified byte
+#   identical to the wheel the robot runs. Two whole rules files -- 194 rules
+#   plus a plumbing section -- cite line numbers in those files, and every
+#   line quoted in them is a line a reader can still find because the copy is
+#   verbatim. Reformatting 2,900 lines of annotations would break that,
+#   invite editing, and produce a diff in which the FIVE substantive changes
+#   (listed in `body/src/body/motion/manager.py`'s header) are invisible.
+#   Excluded rather than fixed, like the two files above, and NARROWLY: the
+#   four modules written for the lift (head, health, attention, config),
+#   `manager.py` and `__init__.py` -- which the lift rewrote -- and
+#   `test_motion_lift.py` are all linted and all clean.
 extend-exclude = [
     "bench",
     ".venv",
     "deploy/tts-qwen3-vc/run_server.py",
     "deploy/drop-pagecache.py",
+    "body/src/body/motion/bus.py",
+    "body/src/body/motion/channels.py",
+    "body/src/body/motion/integrator.py",
+    "body/src/body/motion/emotion.py",
+    "body/src/body/motion/emotion_specs.py",
+    "body/src/body/motion/voices.py",
+    "tests/body/motion/test_directed_turn.py",
+    "tests/body/motion/test_emotion.py",
+    "tests/body/motion/test_integrator.py",
+    "tests/body/motion/test_manager.py",
+    "tests/body/motion/test_mood_voice.py",
+    "tests/body/motion/test_motion_reaction.py",
+    "tests/body/motion/test_voices_phase_c.py",
+    "tests/body/motion/test_voices_phase_d.py",
 ]
 
 [tool.ruff.lint]

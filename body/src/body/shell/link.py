@@ -383,13 +383,22 @@ class StatusReporter(threading.Thread):
 
     @staticmethod
     def _key(health: dict) -> tuple:
-        detail = health.get("camera_detail") or {}
+        camera = health.get("camera_detail") or {}
+        motion = health.get("motion_detail") or {}
         return (
             bool(health.get("brain_reachable")),
             health.get("camera"),
             health.get("audio"),
             health.get("motion"),
-            bool(detail.get("faults")),
+            bool(camera.get("faults")),
+            # A BOOLEAN, for the camera's reason and more sharply: a dead
+            # robot daemon fails `set_target` on every commit, which is up to
+            # 47 faults a second. The count on the key would make that 47
+            # status frames a second. The first fault still arrives at once
+            # and the count itself is never throttled -- it rides on
+            # `motion_detail`, so the next frame carries every fault since
+            # the last one.
+            bool(motion.get("faults")),
         )
 
     def emit(self) -> dict:
@@ -410,6 +419,7 @@ class StatusReporter(threading.Thread):
             motion=health["motion"],
             reconnects=int(health["reconnects"]),
             camera_detail=health.get("camera_detail"),
+            motion_detail=health.get("motion_detail"),
         )
         self.emitted += 1
         self.last_frame = frame
@@ -419,13 +429,20 @@ class StatusReporter(threading.Thread):
             self.delivered += 1
         else:
             detail = frame.get("camera_detail")
+            motion = frame.get("motion_detail")
             log.info(
-                "status (not sent, no brain): camera=%s%s audio=%s motion=%s "
+                "status (not sent, no brain): camera=%s%s audio=%s motion=%s%s "
                 "uptime=%.1fs",
                 frame["camera"],
                 "" if detail is None else f" (faults={detail['faults']})",
                 frame["audio"],
                 frame["motion"],
+                ""
+                if motion is None
+                else (
+                    f" (faults={motion['faults']} "
+                    f"sends={motion['sends_acknowledged']}/{motion['sends_attempted']})"
+                ),
                 frame["uptime_s"],
             )
         return frame

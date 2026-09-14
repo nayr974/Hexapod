@@ -37,6 +37,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+from typing import Any
 
 from .. import frames as protocol
 from . import camera as cameramod
@@ -114,6 +115,15 @@ class BodyShell:
                 store=self.frames_store,
                 backend_factory=camera_backend,
             )
+        #: The motion system, when there is one. `None` on this box and on
+        #: any body that has not started a `MovementManager`, which is why
+        #: `status.motion` is `unknown` and `motion_detail` is ABSENT rather
+        #: than zero. Task 38 D.1 lifted the motion package and its health
+        #: surface; D.2 and D.3 are what set this, when the gaze consumer and
+        #: `pose` out give the tick something to do. Typed loosely on purpose:
+        #: anything with `.health.state()` and `.health.detail()` satisfies
+        #: the only thing this module asks of it.
+        self.motion: Any = None
         link_kwargs = {"state": self.state}
         if connect is not None:
             link_kwargs["connect"] = connect
@@ -131,11 +141,18 @@ class BodyShell:
     def health(self) -> dict:
         """The seven fields of contract 3.10, and where each one comes from.
 
-        `audio` and `motion` are `unknown` and will stay `unknown` until the
-        slices that open them. That is not a placeholder: this app opens
-        neither, so it has not looked, and "a checker that could not run
-        reports unknown, never ok" is the rule the enum exists for. Slice 3
-        gives `audio` a real checker; Part D gives `motion` one.
+        `audio` is `unknown` and will stay `unknown` until slice 3 opens it.
+        That is not a placeholder: this app opens no audio, so it has not
+        looked, and "a checker that could not run reports unknown, never ok"
+        is the rule the enum exists for.
+
+        `motion` now has a real checker -- a fault counter, sends attempted
+        against sends acknowledged, and a stall watch on both the tick and
+        the send path (task 38 D.1, `body/motion/health.py`) -- but only once
+        a `MovementManager` has been started and `self.motion` set. Until
+        then it reports `unknown` and `motion_detail` is absent, for exactly
+        the reason the camera's is: a body with no motion system has no fault
+        count, and a zero would read as "looked, found nothing wrong".
 
         `camera` now has one that watches a pipeline rather than a file
         (brief C.4), and it reports `unknown` in the two cases where nothing
@@ -153,11 +170,15 @@ class BodyShell:
                 else self.frames_store.camera_state(self.cfg.camera_stale_s)
             ),
             "audio": "unknown",
-            "motion": "unknown",
+            "motion": (
+                "unknown" if self.motion is None else self.motion.health.state()
+            ),
             "reconnects": self.link.stats.reconnects,
         }
         if self.camera is not None:
             health["camera_detail"] = self.camera.health.detail()
+        if self.motion is not None:
+            health["motion_detail"] = self.motion.health.detail()
         return health
 
     def snapshot(self) -> dict:

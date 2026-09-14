@@ -276,7 +276,8 @@
         "audio": { "$ref": "#/$defs/fault_state" },
         "motion": { "$ref": "#/$defs/fault_state" },
         "reconnects": { "type": "integer", "minimum": 0, "description": "How many times this process has reconnected to the brain. The counter Part C reads the backoff out of." },
-        "camera_detail": { "$ref": "#/$defs/camera_detail" }
+        "camera_detail": { "$ref": "#/$defs/camera_detail" },
+        "motion_detail": { "$ref": "#/$defs/motion_detail" }
       },
       "x-emitter-required": ["type", "ts", "app_version", "uptime_s", "brain_reachable", "camera", "audio", "motion", "reconnects"]
     },
@@ -304,6 +305,35 @@
         },
         "unavailable": { "type": "string", "description": "Present only when the camera could not be opened because GStreamer is not importable here. That is why `camera` is `unknown` rather than `fault`: this body has not looked." },
         "dead": { "type": "string", "description": "Present only when the pipeline cannot come back on its own: it would not start, or the GStreamer bus posted an ERROR, which propagates across the tee and tears down every branch (daemon_main.py:30-37). `camera` stays `fault` for the life of the process when this is present. A STALL is not this: a branch that starts delivering again returns `camera` to `ok`, and the history stays in `faults`." }
+      }
+    },
+
+    "motion_detail": {
+      "description": "Body to brain, OPTIONAL on status. Added 2026-09-14 (see the contract's CHANGE-LOG); task 38 Part D.1. What the three-valued `motion` flag cannot say: how many times the motion system went wrong, in what words, and -- the pair this object exists for -- how many poses were SENT against how many were ACKNOWLEDGED. The app this motion code was lifted from has one counter, incremented before the send, with the dedup state updated as though the pose landed and the exception swallowed at debug level, so a robot whose every `set_target` fails reports a healthy send rate (docs/rules/body-motion.md 19.6 item 2). ABSENT from the frame entirely when the body has no motion system -- `faults: 0` would read as 'looked, found nothing wrong'. `motion` remains the health flag and is spelled once; a reader never derives health from this object.",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["faults", "last_fault", "sends_attempted", "sends_acknowledged"],
+      "properties": {
+        "faults": { "type": "integer", "minimum": 0, "description": "Motion faults since the BODY PROCESS started, never reset by a recovery. A `set_target` that raised, a tick that stopped, or a send path that has not been acknowledged." },
+        "last_fault": { "type": ["string", "null"], "description": "'<where>: <words>' for the most recent fault, or null when `faults` is 0. `where` is `set_target`, `tick` or `send`." },
+        "sends_attempted": { "type": "integer", "minimum": 0, "description": "Calls made INTO the robot sink. Counted before the blocking call, deliberately, so a send that never returns is visible and not only one that raises." },
+        "sends_acknowledged": { "type": "integer", "minimum": 0, "description": "Calls that RETURNED without raising. Never greater than `sends_attempted`, and the gap between the two is the diagnosis: a healthy rate over a robot that does not move. It is not a claim that a servo moved -- nothing on the body can tell -- which is why it is spelled `acknowledged`." },
+        "poses_committed": { "type": "integer", "minimum": 0, "description": "Poses the tick handed to the sender thread. Latest-wins, so this exceeds `sends_attempted` whenever a slow sink coalesced intermediate poses." },
+        "ticks": { "type": "integer", "minimum": 0, "description": "Integrator ticks completed. Counted at the END of the tick, so a tick that raised half way through is not counted as one." },
+        "tick_hz": { "type": ["number", "null"], "description": "The rate the last closed window measured, or null before the first closes. Closed by the stall watch's thread, never by the tick's, so a dead tick can print 0.0 -- the defect results 34 recommendation 3 records in the old app's throughput line, which sits after the blocking call and therefore never can." },
+        "send_hz": { "type": ["number", "null"], "description": "Acknowledged sends per second over the last closed window. Same placement, same reason." },
+        "slow_sends": { "type": "integer", "minimum": 0 },
+        "max_send_ms": { "type": "number", "minimum": 0 },
+        "stalled": {
+          "type": "object",
+          "description": "Which of the two watched paths is stalled right now. Advisory; `motion` is the health flag. Not sticky: a tick or a send path that resumes clears its flag, and the history stays in `faults`.",
+          "properties": {
+            "tick": { "type": "boolean" },
+            "send": { "type": "boolean" }
+          }
+        },
+        "rt": { "type": "string", "description": "What the real-time priority request actually did, in words: 'SCHED_RR 40', or why not. Present once start() has tried. On the wire rather than at debug level because 'a body running without RT scheduling looks identical to one that got it' (docs/rules/body-motion.md section 14), and the fallback is silent by design." },
+        "dead": { "type": "string", "description": "Present only when the motion system cannot come back on its own. `motion` stays `fault` for the life of the process when this is present. A STALL is not this." }
       }
     },
 

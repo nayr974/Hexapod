@@ -287,6 +287,91 @@ def test_the_camera_detail_required_keys_are_one_list_in_three_places() -> None:
     assert set(bf.CAMERA_DETAIL_REQUIRED) == set(DEFS["camera_detail"]["required"])
 
 
+#: Task 38 D.1: a robot that is not moving while every surface says it is.
+#: A tick at a clean 46.98 Hz, a pose committed on every move, and twelve
+#: acknowledged sends out of 1,841 attempted.
+MOTION_DETAIL = {
+    "faults": 3,
+    "last_fault": "set_target: ConnectionResetError: [Errno 104] Connection reset by peer",
+    "sends_attempted": 1841,
+    "sends_acknowledged": 12,
+    "poses_committed": 1841,
+    "ticks": 9402,
+    "tick_hz": 46.98,
+    "send_hz": 0.0,
+    "slow_sends": 0,
+    "max_send_ms": 0.0,
+    "stalled": {"tick": False, "send": True},
+    "rt": "SCHED_RR 40",
+}
+
+
+def test_producer_status_motion_detail_is_absent_not_empty_with_no_motion() -> None:
+    """3.10, CHANGE-LOG 2026-09-14: the ABSENT case, which is the shipped one.
+
+    A body that has not started a `MovementManager` omits the key. Asserted
+    as a fact about the frame rather than left implied, for the reason the
+    camera's twin gives: an optional field whose absent case is untested is a
+    check that never runs.
+    """
+    frame = check(bf.status(app_version="0.1.0", uptime_s=412.6, ts=TS), direction="in")
+    assert "motion_detail" not in frame
+    # Absent is not zero: a body with no motion system has not looked.
+    fresh = bf.status(app_version="0.1.0", uptime_s=412.6, motion="ok", ts=TS,
+                      motion_detail={"faults": 0, "last_fault": None,
+                                     "sends_attempted": 0, "sends_acknowledged": 0})
+    assert fresh["motion_detail"]["faults"] == 0
+    check(fresh, direction="in")
+
+
+def test_producer_status_motion_detail_shows_a_healthy_rate_over_a_frozen_robot() -> None:
+    """3.10: the pair, which is the whole reason the field exists.
+
+    `docs/rules/body-motion.md` 19.6 item 2: with one counter, incremented
+    before the send, "every send can be failing and every surface says the
+    robot is fine". Two counters say it in one line.
+    """
+    frame = check(
+        bf.status(app_version="0.1.0", uptime_s=412.6, motion="fault",
+                  motion_detail=MOTION_DETAIL, ts=TS),
+        direction="in",
+    )
+    assert frame["motion"] == "fault"
+    assert frame["motion_detail"]["sends_attempted"] == 1841
+    assert frame["motion_detail"]["sends_acknowledged"] == 12
+    assert frame["motion_detail"]["last_fault"].startswith("set_target: ")
+    # 0.0 Hz is a legal, printable value here for the camera's reason: the
+    # window is closed by the watchdog's thread, not by the thread that
+    # stopped.
+    assert frame["motion_detail"]["send_hz"] == 0.0
+    # The tick is fine. That is the point -- it is what makes this failure
+    # invisible without the pair.
+    assert frame["motion_detail"]["tick_hz"] > 46.0
+
+
+def test_producer_status_motion_detail_refuses_an_object_with_no_send_counts() -> None:
+    """A motion-health object that cannot be read must not be emittable.
+
+    Seen to fail by construction: the two cases below are the object a
+    careless producer builds (the camera's two required keys, copied) and
+    they are refused at the producer, not on the wire.
+    """
+    for bad in ({"faults": 0, "last_fault": None},
+                {"faults": 0, "last_fault": None, "sends_attempted": 5}):
+        with pytest.raises(ValueError, match="motion_detail must carry"):
+            bf.status(app_version="0.1.0", uptime_s=1.0, motion_detail=bad)
+
+
+def test_the_motion_detail_required_keys_are_one_list_in_three_places() -> None:
+    """A reader and a writer share the key as one constant, never two strings."""
+    assert bf.MOTION_DETAIL_REQUIRED == v2.MOTION_DETAIL_REQUIRED
+    assert set(bf.MOTION_DETAIL_REQUIRED) == set(DEFS["motion_detail"]["required"])
+    # And the pair is genuinely required, not merely documented: the schema
+    # would accept the camera's two-key object if this had been copied.
+    assert "sends_attempted" in DEFS["motion_detail"]["required"]
+    assert "sends_acknowledged" in DEFS["motion_detail"]["required"]
+
+
 # ==========================================================================
 # PRODUCER tests: brain to body (the brain builds, the schema validates)
 # ==========================================================================
@@ -487,6 +572,58 @@ def test_consumer_status_camera_detail_present_reaches_the_brain_intact() -> Non
     assert parsed.data["camera_detail"]["faults"] == 2
     assert parsed.data["camera_detail"]["last_fault"].startswith("jpeg_sink: ")
     assert parsed.data["camera_detail"]["branches"]["jpeg_sink"]["stalled"] is True
+
+
+def test_consumer_status_motion_detail_absent_reads_as_none_not_as_zero() -> None:
+    """3.10, CHANGE-LOG 2026-09-14, the consumer's half of the absent case."""
+    absent = v2.parse(bf.status(app_version="0.1.0", uptime_s=1.0))
+    assert absent is not None and absent.data["motion_detail"] is None
+
+    fresh = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, motion="ok",
+                  motion_detail={"faults": 0, "last_fault": None,
+                                 "sends_attempted": 0, "sends_acknowledged": 0})
+    )
+    assert fresh.data["motion_detail"]["sends_attempted"] == 0
+
+
+def test_consumer_status_motion_detail_present_reaches_the_brain_intact() -> None:
+    """3.10: the pair and the words, and health STILL comes from `motion`."""
+    parsed = v2.parse(
+        bf.status(app_version="0.1.0", uptime_s=1.0, motion="fault",
+                  motion_detail=MOTION_DETAIL)
+    )
+    assert parsed is not None
+    assert parsed.data["motion"] == "fault"
+    assert parsed.data["motion_detail"]["sends_attempted"] == 1841
+    assert parsed.data["motion_detail"]["sends_acknowledged"] == 12
+    assert parsed.data["motion_detail"]["last_fault"].startswith("set_target: ")
+    assert parsed.data["motion_detail"]["stalled"]["send"] is True
+    assert parsed.data["motion_detail"]["rt"] == "SCHED_RR 40"
+
+
+def test_consumer_a_malformed_motion_detail_reads_as_none_never_as_healthy() -> None:
+    """The same rule `_fault` follows, plus one the camera does not need.
+
+    The last case is the one worth having: `acknowledged` greater than
+    `attempted` is not a healthy robot with an odd number in it, it is a
+    producer that has miscounted, and the one thing every reader will do with
+    this object is compare those two.
+    """
+    for bad in ({}, {"faults": 1, "last_fault": None},
+                {"faults": 1, "last_fault": None, "sends_attempted": 3},
+                {"faults": 1, "last_fault": None, "sends_attempted": 3,
+                 "sends_acknowledged": -1},
+                {"faults": 1, "last_fault": None, "sends_attempted": 3,
+                 "sends_acknowledged": True},
+                {"faults": 1, "last_fault": None, "sends_attempted": "3",
+                 "sends_acknowledged": 3},
+                {"faults": 1, "last_fault": None, "sends_attempted": 3,
+                 "sends_acknowledged": 4},
+                "not an object", 7):
+        frame = dict(bf.status(app_version="0.1.0", uptime_s=1.0, motion="fault"))
+        frame["motion_detail"] = bad
+        assert v2.parse(frame).data["motion_detail"] is None, bad
 
 
 def test_consumer_a_malformed_camera_detail_reads_as_none_never_as_healthy() -> None:

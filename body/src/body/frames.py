@@ -86,6 +86,23 @@ FAULT_STATES: tuple[str, ...] = ("unknown", "ok", "fault")
 #: never as three separate strings that have to agree.
 CAMERA_DETAIL_REQUIRED: tuple[str, ...] = ("faults", "last_fault")
 
+#: Contract 3.10, CHANGE-LOG 2026-09-14: the four keys `status.motion_detail`
+#: must carry when it is present at all. FOUR where `camera_detail` needs two,
+#: and the extra pair is the reason the field exists: the app this motion code
+#: was lifted from reports a healthy send rate while nothing moves, because it
+#: counts one number before the send and swallows the exception at debug
+#: (`docs/rules/body-motion.md` 19.6 item 2). An object that says it is motion
+#: health and carries no send counts is unreadable, so it would pass for ever.
+#: Spelled once, here, and read by the builder below, by the schema's
+#: `required`, and by the conformance test -- never as three strings that have
+#: to agree.
+MOTION_DETAIL_REQUIRED: tuple[str, ...] = (
+    "faults",
+    "last_fault",
+    "sends_attempted",
+    "sends_acknowledged",
+)
+
 #: Contract 3.10. Every 5 s and on change.
 STATUS_PERIOD_S = 5.0
 
@@ -341,6 +358,7 @@ def status(
     motion: str = "unknown",
     reconnects: int = 0,
     camera_detail: dict[str, Any] | None = None,
+    motion_detail: dict[str, Any] | None = None,
     ts: str | None = None,
 ) -> Frame:
     """Contract 3.10. Every 5 s and on change.
@@ -356,6 +374,12 @@ def status(
     camera has no fault count, and a zero would read as "looked, found
     nothing wrong". `camera` -- the three-valued flag -- stays the health
     field and is spelled once; this object is what that one enum cannot say.
+
+    `motion_detail` is the same shape of thing for the motion system, added
+    the same day (task 38 D.1), absent for the same reason, and required to
+    carry two keys more: `sends_attempted` and `sends_acknowledged`. Those
+    two are the field's whole purpose -- a healthy send rate over a robot
+    that does not move is what the code this body lifted cannot report.
     """
     for name, value in (("camera", camera), ("audio", audio), ("motion", motion)):
         if value not in FAULT_STATES:
@@ -382,6 +406,18 @@ def status(
                 f"missing {missing}"
             )
         frame["camera_detail"] = dict(camera_detail)
+    if motion_detail is not None:
+        missing = [k for k in MOTION_DETAIL_REQUIRED if k not in motion_detail]
+        if missing:
+            # Refused here rather than on the wire, for `camera_detail`'s
+            # reason and one more: the pair this object exists for is the
+            # pair a careless producer would drop first, since both are zero
+            # on a body that has never sent anything.
+            raise ValueError(
+                f"status motion_detail must carry {MOTION_DETAIL_REQUIRED}: "
+                f"missing {missing}"
+            )
+        frame["motion_detail"] = dict(motion_detail)
     return frame
 
 
@@ -704,6 +740,7 @@ def is_refusal(close_code: int | None, seconds_since_handshake: float) -> bool:
 __all__ = [
     "ABORT_REASONS",
     "CAMERA_DETAIL_REQUIRED",
+    "MOTION_DETAIL_REQUIRED",
     "AUTH_FAIL_WINDOW_S",
     "BACKOFF_MAX_S",
     "BACKOFF_MIN_S",

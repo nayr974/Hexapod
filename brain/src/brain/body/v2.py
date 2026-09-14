@@ -170,6 +170,20 @@ FAULT_STATES: tuple[str, ...] = ("ok", "fault", "unknown")
 #: duplication a contract and not a copy.
 CAMERA_DETAIL_REQUIRED: tuple[str, ...] = ("faults", "last_fault")
 
+#: Contract 3.10, CHANGE-LOG 2026-09-14: the four keys `status.motion_detail`
+#: must carry when it is present at all. Written out here for the same reason
+#: as the two above, and asserted equal to `body.frames`'s and the schema's by
+#: the same conformance test. FOUR rather than two because the pair
+#: `sends_attempted` / `sends_acknowledged` is what the object exists to say:
+#: without it a brain can read that motion is unwell but not that the robot is
+#: receiving commands it never acknowledges.
+MOTION_DETAIL_REQUIRED: tuple[str, ...] = (
+    "faults",
+    "last_fault",
+    "sends_attempted",
+    "sends_acknowledged",
+)
+
 #: Contract 4.11. What the brain resolved. The contract deliberately does not
 #: say what the body does with it (Pi-side item 14, a slice-2 decision).
 LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
@@ -696,6 +710,10 @@ def parse(frame: Any) -> Inbound | None:
             # distinct from an object reporting zero faults, because those are
             # different statements: "I have no camera" and "my camera is fine".
             "camera_detail": _camera_detail(frame.get("camera_detail")),
+            # 3.10, added 2026-09-14 (task 38 D.1). Same shape and same
+            # `None`-not-zero rule as `camera_detail`: "I have no motion
+            # system" and "my motion system is fine" are different statements.
+            "motion_detail": _motion_detail(frame.get("motion_detail")),
         }
         return Inbound(kind, data)
     return None  # 2.2: unknown type, no effect, no reply.
@@ -737,6 +755,48 @@ def _camera_detail(value: Any) -> dict[str, Any] | None:
     return out
 
 
+def _motion_detail(value: Any) -> dict[str, Any] | None:
+    """Contract 3.10's optional motion object, or None.
+
+    Malformed reads as None, never as zero, for `_camera_detail`'s reason:
+    the brain must not be able to conclude "the robot is moving" from a frame
+    that did not say so. `motion` is the health flag; nothing is derived here.
+
+    The two send counts are validated as well as required, because the ONE
+    thing a reader will do with this object is compare them. An
+    `acknowledged` greater than `attempted` is not a healthy robot with an
+    odd number in it -- it is a producer that has miscounted, and reading it
+    would produce a confident wrong answer about the one question the field
+    exists to answer.
+    """
+    if not isinstance(value, dict):
+        return None
+    if not all(key in value for key in MOTION_DETAIL_REQUIRED):
+        return None
+    faults = value.get("faults")
+    if not isinstance(faults, int) or isinstance(faults, bool) or faults < 0:
+        return None
+    last = value.get("last_fault")
+    if last is not None and not isinstance(last, str):
+        return None
+    counts: dict[str, int] = {}
+    for key in ("sends_attempted", "sends_acknowledged"):
+        count = value.get(key)
+        if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+            return None
+        counts[key] = count
+    if counts["sends_acknowledged"] > counts["sends_attempted"]:
+        return None
+    out: dict[str, Any] = {"faults": faults, "last_fault": last, **counts}
+    for key in (
+        "poses_committed", "ticks", "tick_hz", "send_hz",
+        "slow_sends", "max_send_ms", "stalled", "rt", "dead",
+    ):
+        if key in value:
+            out[key] = value[key]
+    return out
+
+
 __all__ = [
     "ABORT_REASONS",
     "BODY_FRAMES",
@@ -748,6 +808,7 @@ __all__ = [
     "LEGACY_ABORT_ALIASES",
     "LEGACY_ABORT_REASONS",
     "LOOK_KINDS",
+    "MOTION_DETAIL_REQUIRED",
     "NON_ROBOT_FRAMES",
     "PROTOCOL",
     "RESET_REASONS",
