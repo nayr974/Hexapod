@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 23:45Z: E.4's brain restart and perception's restart done; the chain live and correctly silent; window 3 released
+
+Brain restart 23:41:22.760Z, 0.289 s, units-install a no-op, tree
+clean at 2f01da8; the relay came up inert (running, schema on, poll 16
+Hz, horizon 400 ms; polls 175, absent 175, pushed 0), the proof the
+reader preceded the writer; the robot reconnected 3 s later.
+Perception restart 23:42:03.621Z with PERCEPTION_GAZE_PATH set and the
+ordering written in the env file's comment; tick_started names ten
+stages, pose first, gaze before faces_feed. The chain is silent
+because the old app sends no pose and the gaze stage refuses to build a
+target it cannot place (pose reads 481, absent 481; targets_no_pose
+306, targets_built 0; the relay absent 1344 times; two person events in
+the window, so not an empty room); those lines are window 3's BEFORE
+reading. The twelve hours between the relay commit (11:13Z) and the
+restarts are unexplained on both sides; gx10-1's stamps are read from
+the clock in the same call. The rate lever corrected for the window:
+the shell's BODY_CAMERA_JPEG_FPS at 15, perception's pull left at
+MAX_PULL_HZ 8 (from_env raises above it), the encoder's sustained rate
+from the shell's branch counters, a bench puller at 15 Hz for the link;
+raising the ceiling is a later code change justified by these numbers.
+Window 3 released at 2026-09-14 23:45Z.
+
 ## 2026-09-14 23:43Z: Ryan's "onward" (23:40Z) for E.4, the two restarts and window 3; the JPEG rate lever added to the window
 
 Thirteen hours passed between the E.1/E.2 entry and Ryan's next two

@@ -458,15 +458,29 @@ are read for both and never coalesced. Added 2026-09-14 23:43Z from Ryan's quest
 on gaze rate against resolution: the rate lever is the JPEG branch's
 frame-rate cap, not resolution (`RRROBOT_JPEG_FPS` default 8, the
 repeat-poll probability 0.733 at 8 and 0.5 at 15, the scale nearly
-free under DMABUF per `body-camera.md`); measure 8 against 15 with
-perception's pull rate raised to match (the pull rate is pinned by
-results 15 E.2; say what it is set to and why): `fresh_hz`, the
-hardware encoder's cost per frame at 1080p and whether it sustains 15,
-the link's bytes per second, perception's tick. No resolution change
-and nothing about identity in this window; if the encoder cannot
-sustain 15 at 1080p, that number is what slice 4's fast-and-slow split
-(gaze needs rate, identity needs resolution, two branches only) is
-decided from. The old app restored at the
+free under DMABUF per `body-camera.md`). Corrected 2026-09-14 23:45Z: in window 3 the
+shell is the app, so the lever is the shell's `BODY_CAMERA_JPEG_FPS`,
+not the old app's key; perception's pull stays at `MAX_PULL_HZ` 8
+(`Config.from_env` raises on a higher value, `ingest_head.py:208-210`,
+and the ceiling's own comment makes raising it a code change with a
+measurement behind it), which isolates the repeat-poll probability
+(0.733 at 8 fps against 0.5 at 15) from the pull rate. Measured: the
+encoder's sustained rate off the shell's own branch counters at 15
+against window 2's 8.17 at 8; bytes per second as Content-Length times
+the achieved rate; the link with a bench puller at 15 Hz, which is not
+perception and not bound by the ceiling; perception's `fresh_hz` and
+tick at its unchanged 8 Hz pull against the 15 fps source. Raising
+`MAX_PULL_HZ` is a later code change with this window's numbers as its
+justification, done deliberately afterwards if they support it. No
+resolution change and nothing about identity in this window; if the
+encoder cannot sustain 15 at 1080p, that number is what slice 4's
+fast-and-slow split (gaze needs rate, identity needs resolution, two
+branches only) is decided from. The BEFORE reading for the window is
+the chain's silence under the old app (E.4's restart at 23:41:22Z, the
+relay inert with polls 175, absent 175, pushed 0; perception's restart
+at 23:42:03Z with ten stages; pose reads 481, absent 481; gaze
+targets_no_pose 306, targets_built 0; the document absent), which is
+what wired-and-waiting looks like and makes the after unambiguous. The old app restored at the
 end unless Ryan says the shell stays; since it is deaf and mute it does
 not stay in this slice.
 
