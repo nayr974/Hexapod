@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 03:05Z: task 37 Part B.1 done (a7250b0, step 0 at b180b92); what B.2 can be
+
+The Pi read, read-only, the robot never interrupted. "Current app" is
+in the daemon's memory only; restart-current-app restarts the running
+name (400 on a fresh daemon); selection is POST start-app/{name} on an
+unauthenticated API reachable from gx10-1 on both addresses, so no
+console click and no Ryan step for selection (the boot journal shows a
+human driving exactly that from 10.0.0.32). The daemon runs one app at
+a time, so C.1 is sequential, never concurrent. The unit runs
+--no-wake-up-on-start, so a startup app fires only from a physical
+hook; startup_app stays null so a power cut fails safe to no app
+rather than to the wrong one; item 12 is Ryan's. gx10-1 held no copy
+of the live .env (12,934 live against 12,919 newest in history), so
+make robot-pull-env was step 0 of B.2, committed at b180b92. Results
+35's journal finding confirmed in outcome and corrected in mechanism:
+manager.py pipes the app's stdout through the daemon's own logger,
+95,537 entries this boot under the daemon's identity; item 8 needs a
+hand-rolled journald datagram writer. Constraints: disk 91 percent
+full, 1.3 G free, apps_venv 1.9 G across 139 distributions (--no-deps,
+small, or stop); the Pi steps its clock +5 h 21 m after boot (RTC
+n/a), so frame_ts and uptime are CLOCK_MONOTONIC with a wall-synced
+flag. No SDK pin in /venvs and the daemon re-syncs apps_venv's SDK to
+its own on boot, so pinning 1.8.4 is not possible in apps_venv alone;
+moot unless the camera wedges again. Pi-side list gains item 15 (the
+unauthenticated app API) and item 12 is refined. The brief carries
+the corrections dated. B.2 ready with every command proven, waiting on
+Ryan's word or 15:00Z; Part A running.
+
 ## 2026-09-14 02:56Z: task 35 G.2's live seen-to-work met; the next-slice list consolidated
 
 Results 36 at 3be5c95: Ryan's visit 02:19:13Z to 02:51:22Z
@@ -1565,7 +1593,15 @@ unrecoverable. (14) `_handle_look` treats any `found: true` from
 falls through to the wide-attention selector only on `found: false`;
 a `kind: person` answer must arm the selector instead, so that the
 reverse channel can answer for a person (task 35 Part H, flag off
-until then).
+until then). Added 2026-09-14 from task 37 B.1: (12, refined) the unit
+runs `--no-wake-up-on-start`, so a startup app fires only from the
+wake-up hook or the antenna-touch watcher, both physical; the shell
+leaves `startup_app` null so a power cut fails safe to no app, and
+making the robot start any app after a reboot is Ryan's hand on an
+antenna or a sudo unit edit. (15) The daemon's app API (`start-app`,
+`startup-app`, `restart-current-app`) answers unauthenticated on both
+of the Pi's addresses; Phase 5's body protocol must not leave the
+robot's app selection open to the LAN.
 
 ## 2026-09-13 01:00Z: the object look is proved to the Pi's door; the break is inside the Pi
 
