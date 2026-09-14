@@ -1327,6 +1327,17 @@ tests pass, a scripted conversation with barge-in matches the recorded one,
 tracking feels no worse than today, and the old app can still be started as
 a fallback. Target 4k lines.
 
+Opened 2026-09-14 with task 37 (results 37): body protocol v2 frozen
+(`docs/contracts/body-protocol-v2.md`), and a shell installed beside the
+old app that ran on the robot for 3 min 41 s, 3.50 percent of one core
+and 25.5 MB in one process against the old app's 84.65 percent and 220.9
+MB in two. Slice order corrected on task 37 B.1's read: there is no
+daemon tee, the old app owns camera, microphone and speaker and the
+daemon runs one app at a time, so the camera joins the neck in slice 2
+(task 38, the eyes and the neck, since a motion slice without the camera
+has no gaze to drive) and audio is slice 3; the H.264 stream to the GX10
+is a later measurement against section 9's wedge row.
+
 **Phase 6, body perception and the base.** The depth camera on the GX10
 with its ROS 2 driver, body-side ingest, obstacles into the costmap,
 floor-level objects and people in the map, the fusion join. Firmware and the

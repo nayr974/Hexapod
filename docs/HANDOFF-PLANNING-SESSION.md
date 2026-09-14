@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 05:34Z: task 38 issued: the eyes and the neck (Phase 5 slice 2); the slice order corrected
+
+docs/tasks/38-thin-body-app-slice-2.md. The draft phase map put motion
+in slice 2 and the camera in slice 4; task 37 B.1's finding that the
+old app owns the camera and the daemon runs one app at a time means a
+motion slice without the camera has no gaze to drive, so slice 2 takes
+the camera and the neck together (two windows: sighted and still, then
+sighted and moving; both deaf and mute) and audio becomes slice 3. Parts:
+A the body's motion and camera rules extracted read-only into
+docs/rules/body-motion.md (no rules file exists for the Pi's motion
+code; the 2,400 lines of motion tests located); B the brain's hello
+(identity_verified true on the shell as the first live check), pose,
+touch and imu_event accepted with the keys rule, look_at resolved from
+[LOOK:<ref>] through object_bearing; C the camera in the shell with
+exactly two branches, frame_ts monotonic with the synced flag, window 1
+measuring task 37 C.2 for the first time; D the motion integrator,
+force bus, channels, voices and emotion specs lifted as code with their
+tests, the gaze consumer's three shapes with the hold's four
+properties, pose at 10 Hz and on completion, look_at with the person
+kind decided against the real code (item 14), the Coral tracker behind
+a flag off by default; E perception sending gaze and reading pose, the
+round trip measured as gaze ts to the completion pose, the fallback
+threshold measured not guessed; F window 2 with the hold recording, the
+first object look on the shell, the shell's cost against 84.65 percent
+and 220.9 MB, and Ryan's judgement of tracking asked for, not staged.
+Plan section 7 carries the Phase 5 opening and the order correction.
+
 ## 2026-09-14 05:31Z: task 37 slice 1 complete (cf38b2e); the window ran
 
 05:22:55.9Z to 05:26:36.9Z, 3 min 41 s deaf, mute and blind against the
