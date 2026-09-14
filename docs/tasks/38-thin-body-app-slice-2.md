@@ -136,6 +136,35 @@ command path and the sidecar interface.
    only, which the daemon does not pass, now read through `pick()`; the
    robot's `.env` restored byte for byte. A second window with "a frame
    is pulled at all" as its first check, then everything C.3 was for.
+   Window 2 ran 2026-09-14 08:17Z for 2 min 37 s and succeeded: a frame within 7 s of
+   the switch, both branches at their configured rates (8.17 and 15.17
+   Hz), zero faults, q65 taking (Content-Length p50 234,689 bytes), the
+   six v1 headers unchanged; perception could not tell the difference
+   (in_hz 7.997 and fresh_hz 5.531 against the old app's 7.999 and
+   5.116), the gist calling, a wake delivered; Part B's owed check paid
+   (`identity_verified` true, `hello_seen` 1, the lapse line absent).
+   The split as first formulated is withdrawn: `fetch - age` came out
+   negative at p50 because `X-Frame-Age-Ms` is the age of a cached
+   frame and includes cache dwell, which is not part of the request,
+   so age and fetch overlap and neither contains the other; the
+   clock-domain reasoning (durations, never instants across hosts) was
+   right and is why the rest means anything, and the nesting assumption
+   was a separate claim hidden in arithmetic, found only because the
+   number went negative. Three assumption-free numbers stand: link
+   round trip 12.871 ms p50, 14.237 p95, 29.784 max on gx10-1's clock
+   alone (faster than the old app's 18.837 ms, observed and not
+   explained, not to be claimed until isolated); staleness at serve
+   80.226 ms p50 on the Pi's clock alone; the true capture interval
+   125.21 ms mean against a 125.0 target, a quantity no consumer can
+   compute (140 distinct frames across 200 requests), its spread
+   consistent with the identity drop being probabilistic. Two
+   window-only items stay unexercised: 0.0 Hz printing (needs a real
+   stall, not forced) and the wedge differential (nothing wedged; two
+   branches holding is evidence for the empirical rule, not proof).
+5. Added 2026-09-14 08:17Z: one more header, capture to available, ending exactly
+   where the cache begins, so pipeline, dwell and serve-plus-transport
+   nest and the split C.2 promised can be taken from the headers alone;
+   measured in window 3 (Part F), which this slice runs anyway.
 4. The camera health surface (added 2026-09-14 05:51Z; Pi-side item 11): the Pi has
    none today, no bus watch, no fault counter, no health flag, no
    watchdog, and the app's 10 s throughput counter sits after the

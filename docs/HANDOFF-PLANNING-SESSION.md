@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 08:17Z: window 2 ran (2 min 37 s) and the camera works; the split's formula withdrawn; three assumption-free numbers
+
+latest.jpg 200 within 7 s of the switch; camera ok, zero faults,
+jpeg_sink 8.17 Hz and lores_sink 15.17 Hz, no empty pulls, neither
+branch stalled; q65 took (Content-Length p50 234,689 bytes); the six v1
+headers exact, everything added X-. Perception could not tell the
+difference: in_hz 7.997 and fresh_hz 5.531 on the shell's frames
+against the old app's 7.999 and 5.116, zero camera_fault rows, the
+gist calling, a wake delivered; the throughput counter printed a real
+rate every ten seconds, a line the old app cannot print. Part B's owed
+live check paid: identity_verified true, brain_id hexapod-a0f61bf09f7d,
+protocol body/2, hello_seen 1, hello_missing 0, the C.7 lapse line
+absent from the journal. Correction, kept in its two halves: the
+clock-domain reasoning (durations never instants) was right; the
+nesting assumption (age a component of fetch) was a separate,
+unchecked claim hidden in a formula, and transport = fetch - age came
+out at p50 minus 65.6 ms because X-Frame-Age-Ms is the age of a cached
+frame including its dwell, so age and fetch overlap; found only because
+the number went negative, and a small dwell would have produced a
+plausible positive that went in as measured. Measured, each needing no
+assumption: link round trip 12.871 ms p50, 14.237 p95, 29.784 max on
+gx10-1's clock (a third faster than the old app's 18.837 ms, observed
+and not explained, not claimed); frame staleness at serve 80.226 ms
+p50, 345.374 p95 on the Pi's clock; the true capture interval 125.21 ms
+mean against 125.0, which no consumer can compute (140 distinct frames
+across 200 requests), its spread (p50 97.8, p95 299.4) consistent with
+identity drop-probability 0.5 being probabilistic. Part C.5 added: one
+more header, capture to available, ending where the cache begins, so
+the split nests; measured in window 3. Unexercised, correctly: 0.0 Hz
+printing (needs a real stall) and the wedge differential (nothing
+wedged). Robot restored, .env byte-identical, self-heal re-armed, a
+person resolved at 08:14:29.613Z. Part D next, after the plumbing
+section.
+
 ## 2026-09-14 08:11Z: window 1 ran (1 min 57 s): the pipeline played and no frame came out; cause measured on the Pi; a second window
 
 What worked: every hardware line C.6 listed as untested executed and
