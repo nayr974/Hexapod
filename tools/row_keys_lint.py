@@ -107,6 +107,12 @@ REGISTRY: dict[str, Reg] = {
         PERCEPTION_KEYS, (), "writes the wake and room-event names", events=True),
     "perception/src/perception/objects.py": Reg(
         PERCEPTION_KEYS, (), "writes the three object event names", events=True),
+    "perception/src/perception/body_pose.py": Reg(
+        PERCEPTION_KEYS, ("body_pose",),
+        "task 38 Part E.2: the READER of `state.body_pose`, the other end of "
+        "`brain/body/telemetry.py`. Registered the day the reader was written, "
+        "because the whole argument for declaring that surface before its "
+        "reader existed was that the reader would import the constant"),
     "perception/src/perception/replay.py": Reg(
         PERCEPTION_KEYS, ("room_now", "room_roster", "tick_summary"),
         "task 35 B.4 lived here: R2/R4 read `present_duration_s` off the roster "

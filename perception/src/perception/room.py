@@ -181,6 +181,39 @@ ENTITY_SOURCE = "head"
 #: position. `yaw` carries the bearing and `frame` says which frame it is in.
 IDENTITY_TF = "head_camera"
 
+#: TASK 38 PART E.2, AND IT IS THE OTHER HALF OF THE PARAGRAPH ABOVE. With a
+#: head pose (contract 3.5, read back by `perception/body_pose.py`) a bearing
+#: can be named in a frame that OUTLIVES the head's current position: camera
+#: bearing plus head yaw is the angle the head must be driven to, measured from
+#: the body, and that is the same space contract 4.10.1 calls the head frame.
+#: It is still not `map` -- nothing here knows where the BODY is -- so `x`, `y`
+#: and `z` stay unwritten exactly as above.
+BODY_FRAME = "body"
+
+#: WHY `entities.yaw` AND `entities.frame` ARE **NOT** MOVED INTO THAT FRAME BY
+#: THIS PART, WHICH IS A DECISION AND NOT AN OVERSIGHT.
+#:
+#: `brain/console/perception_views.py:1115` spells `IDENTITY_TF = "head_camera"`
+#: as its own literal and stamps it onto every `object_bearing` answer
+#: (`:1512`, `:1518`, `:1549`, `:1691`) WITHOUT reading the row's `frame`
+#: column. That route is the brain's half of `[LOOK:<ref>]` and it is live. So
+#: moving the durable column into the body frame is a two-sided change: the
+#: numbers would improve (a stored body-frame bearing is still true after the
+#: head turns, which is the whole point of replacing the identity TF) and the
+#: LABEL on the brain's answer would be wrong until the brain is restarted with
+#: a reader that takes `frame` off the row. A restart is a publish (CLAUDE.md),
+#: and the mirror hazard it names -- "a route committed but not restarted is
+#: not live" -- is exactly the window this would open.
+#:
+#: So: the ROSTER carries the compensated bearing under its own keys, where a
+#: consumer can find it and where nothing yet depends on the old one; the
+#: durable `entities` row is untouched; and the remaining half is named here so
+#: the next slice does not have to rediscover why it stopped at this line.
+BODY_FRAME_BLOCKED_ON = (
+    "brain/console/perception_views.py:1115 stamps head_camera onto every "
+    "object_bearing answer without reading the row's frame column"
+)
+
 #: rules 1, "Lighting hysteresis" (`room_model.py:102`, `421`, `1207-1236`;
 #: `presence.py:3050-3061`): "classes dim `< 0.30`, normal `< 0.65`, bright";
 #: "class changes after 2 consecutive ticks"; "`scene.lighting_change` emitted
@@ -481,10 +514,19 @@ class RoomStage:
         entities: bool = True,
         gist: Any = None,
         objects: Any = None,
+        pose: Any = None,
     ) -> None:
         self.persons = persons
         self.faces = faces
         self.store = store
+        #: TASK 38 PART E.2. `body_pose.PoseReader`, or None. With one, every
+        #: roster row carries the bearing THROUGH the head pose as well as the
+        #: camera-frame one; without one, the compensated keys are all None and
+        #: `frame` is `head_camera`, which is byte for byte what this stage
+        #: published before this part. Optional, because a perception run
+        #: against a body with no motion is the ordinary case and must not
+        #: change shape.
+        self.pose = pose
         #: Task 31 Part D. Rules 9's first row: the render is a pure function
         #: and `load_scene_gist` is the PUBLISHER's disk I/O -- so the fold
         #: happens here, at publish, and never inside the gist worker. Both are
@@ -747,6 +789,20 @@ class RoomStage:
         if getattr(entity, "bbox", None) is not None:
             x1, _, x2, _ = entity.bbox
             bearing = bearing_rad((x1 + x2) / 2.0, self._frame_w)
+        head, head_age = self._head_pose(wall)
+        # TASK 38 PART E.2: the bearing THROUGH the head pose. `bearing_rad` is
+        # positive RIGHT and contract 3.5's `yaw_deg` is positive LEFT, so the
+        # body-frame angle is `head_yaw - bearing` -- the same subtraction, for
+        # the same reason, as `gaze.head_frame_target`, and the two are
+        # asserted equal on one input by
+        # `tests/rules/test_perception_gaze.py::
+        # test_the_roster_bearing_and_the_gaze_target_are_one_angle`. Two
+        # spellings of one geometry is how an axis ends up mirrored in one
+        # place and not the other.
+        body_bearing = (
+            None if (bearing is None or head is None)
+            else head.yaw_deg - math.degrees(bearing)
+        )
         return {
             "key": entity.key,                  # `id:<name>` | `anon:<pid>` | `tr:<id>`
             "identity": entity.identity,
@@ -769,8 +825,39 @@ class RoomStage:
             "persistence": round(entity.persistence, 4),
             "bearing_rad": None if bearing is None else round(bearing, 4),
             "bearing_deg": None if bearing is None else round(math.degrees(bearing), 2),
+            # `frame` is the frame `bearing_rad`/`bearing_deg` are in, and they
+            # are the CAMERA's whether or not a pose was read. It stays
+            # `head_camera` for ever; the compensated angle has its own keys
+            # below and its own frame name, so no consumer's reading of an
+            # existing key changes on the day a pose first arrives.
             "frame": IDENTITY_TF,
+            # -- the pose half. All four are None with no pose, which is every
+            #    run against a body that is not reporting.
+            "yaw_deg": None if body_bearing is None else round(body_bearing, 2),
+            "yaw_frame": IDENTITY_TF if body_bearing is None else BODY_FRAME,
+            "head_yaw_deg": None if head is None else round(head.yaw_deg, 2),
+            "pose_age_s": head_age,
         }
+
+    def _head_pose(self, wall: float) -> tuple[Any, float | None]:
+        """The pose to compensate with, and how old it is. TASK 38 E.2.
+
+        Returns `(None, None)` with no reader and with a pose past
+        `body_pose.POSE_STALE_S` -- `PoseReader.latest` is the one place that
+        judgement is made, for every consumer, so the roster and the gaze
+        target cannot disagree about whether there was a pose this tick.
+
+        `wall` is this tick's `time.time()` on gx10-1 and is the ONLY clock
+        that may be differenced against the row's `received_at`; see
+        `body_pose.py`'s module docstring for why, and window 2's p50 of
+        -65.6 ms for what happens when a subtraction crosses hosts.
+        """
+        if self.pose is None:
+            return None, None
+        head = self.pose.latest(now=wall)
+        if head is None:
+            return None, None
+        return head, round(head.age_s(now=wall), 4)
 
     # ---- writing -----------------------------------------------------
 

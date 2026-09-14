@@ -1,0 +1,9 @@
+get state.body_pose: n=500 p50=0.050 p95=0.058 max=0.112 mean=0.052 ms
+set state.perception.probe: n=200 p50=0.043 p95=0.048 max=0.069 mean=0.044 ms
+
+# run 2026-09-14 on gx10-1, uv run python bench/38/gx10-1/partE/store_get_probe.py
+# a temp Store + a real StoreServer on a temp socket + perception's real
+# StoreSocketLedger. An IDLE asyncio loop, so this bounds the CALL and not the
+# contention; the live figure is window 3's. The 25.4 ms `set` Part B.3
+# measured was on the LIVE brain with the markdown view hook firing.
+# An earlier run of the same script gave get p50 0.034 / p95 0.052 / max 0.221.

@@ -335,6 +335,10 @@ class ObjectModel:
         self.last_tick: float | None = None
         self.enters: list[dict[str, Any]] = []
         self.leaves: list[dict[str, Any]] = []
+        #: TASK 38 E.2. How many distinct head positions this model has seen.
+        #: 0 for the life of a run with no head pose, which is every run before
+        #: this part -- see `bump_viewpoint` and `persistence.Viewpoints`.
+        self.viewpoint = 0
 
     def _mint(self, label: str) -> str:
         key = f"{KEY_PREFIX}:{label}:{self._next_id}"
@@ -449,6 +453,36 @@ class ObjectModel:
                                     "sightings": entity.sightings,
                                     "persistence": round(entity.persistence, 4),
                                     "bearing_rad": round(entity.bearing_rad, 4)})
+
+    def bump_viewpoint(self) -> int:
+        """A new viewpoint: every unseen object's counter goes up. TASK 38 E.2.
+
+        rules 1, "What counts as a new viewpoint" (`presence.py:2695-2702`;
+        `room_model.py:1282-1304`): `bump_head_position()` increments
+        `head_position_index` and "every object's `head_positions_since_seen`
+        **unless it was just seen**". The estimator is now the head-pose delta
+        rather than the LK median vector (`body_pose.HeadPoseMotion`), which is
+        the port note's "the plan uses TF pose, not optical flow"; the
+        threshold and this bookkeeping are carried unchanged.
+
+        **"Just seen" is `ObjectEntity.see`, which already sets the counter to
+        0** (`:283`), so this walks everything and the just-seen entities were
+        zeroed on this same tick before it ran. The order matters and it is the
+        tick's: detect, see, then bump. Bumping first would count the
+        viewpoint against an object the head is looking straight at.
+
+        THIS IS THE CALL `persistence.object_should_leave` HAS BEEN WAITING
+        FOR. Until now `head_positions_since_seen` was 0 for every entity for
+        ever (`persistence.Viewpoints`: "nothing calls it"), so the second
+        clause of rules 1's object-forget rule -- `< 0.10` **and** at least two
+        distinct head positions -- was unsatisfiable and an admitted object was
+        never declared gone. `objects.py`'s own docstring records that as "what
+        one viewpoint costs". It stops being free the moment the head moves.
+        """
+        self.viewpoint += 1
+        for entity in self.entities.values():
+            entity.head_positions_since_seen += 1
+        return self.viewpoint
 
     def tick(self, now: float) -> list[str]:
         """Linear decay, then the two forget clauses. Returns dropped keys."""

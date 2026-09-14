@@ -1,0 +1,632 @@
+"""`pose` consumed: the head pose perception reads back, and what it unlocks.
+
+TASK 38 PART E.2. Contract 3.5 (`docs/contracts/body-protocol-v2.md`) is the
+frame; `brain/body/telemetry.py` is its writer; this is the reader that did not
+exist. `brain/row_keys.py` and `perception/row_keys.py` have carried
+`state.body_pose` as **declared and unexercised** since Part B.2 landed, in as
+many words. This module is what exercises it.
+
+WHY IT IS A PULL AND NOT A PUSH, WHICH IS NOT A PREFERENCE
+
+  The store socket is a request/reply store API with perception as the only
+  client (`docs/contracts/store.md`, Scope; `brain/store/server.py`). The brain
+  cannot push down it -- the only direction that exists is perception asking.
+  So the brain writes the pose to `state.body_pose` on every `pose` frame and
+  perception `get`s it. Both halves spell the key and every field from ONE
+  constant, mirrored between the two `row_keys` modules and held equal by
+  `tests/rules/test_row_keys.py`.
+
+THE CLOCK, WHICH IS THE LOAD-BEARING PART
+
+  Three clocks touch this row and only two of them may ever be subtracted:
+
+    `ts`            the BODY's wall clock (the Pi's), stamped by the shell.
+    `received_at`   `time.time()` in the BRAIN's process, on gx10-1.
+    now             `time.time()` in PERCEPTION's process, on gx10-1.
+
+  `received_at` and `now` are the same clock on the same box, so
+  `now - received_at` is a duration and is the only staleness this module will
+  state. `ts` is the Pi's and is carried through untouched, for a reader who
+  wants to line a pose up against the shell's own journal; **nothing here ever
+  differences `ts` against anything measured on gx10-1.** Window 2 of this
+  slice measured what that costs: `transport = fetch - age` came out **p50
+  -65.6 ms** because two intervals that overlap were subtracted as though they
+  nested (results 38 C.3, second window), and `body/shell/httpapi.py`'s header
+  docstring is the long form of the same rule.
+
+  MADE IMPOSSIBLE, NOT NAMED (the D.1 pattern). `HeadPose.ts` is a `str` and
+  stays a `str`: it is never parsed to a float here, so there is no number to
+  subtract. The one function that turns this row into an age,
+  `HeadPose.age_s`, takes `now` keyword-only with no default and reads
+  `received_at` and nothing else. `test_the_bodys_own_ts_is_never_differenced`
+  runs the obvious-and-wrong form -- parse `ts`, subtract gx10-1's clock -- and
+  shows it producing a confident number off two hosts that share no epoch.
+
+  THE PREMISE THIS INHERITS, STATED SO IT CAN FAIL LOUDLY: the brain and
+  perception run on the SAME BOX. That is true of gx10-1 today (both units are
+  `systemd --user` services beside each other, `deploy/brain.service` and
+  `deploy/perception.service`) and it is the whole reason `received_at` is
+  usable. If perception ever moves to gx10-2, every age in this module becomes
+  a cross-host subtraction and `POSE_STALE_S` starts measuring NTP skew. There
+  is nothing in a row that can detect that, so it is written here.
+
+WHAT A STALE POSE DOES, AND WHAT IT MUST NOT DO
+
+  `POSE_STALE_S` is not a tuning knob, it is the honesty boundary. Past it the
+  reader reports **no pose at all** rather than an old one, because every
+  consumer below turns a pose into an angle a head will be driven to, and an
+  old angle is not a small error -- it is a confident wrong one. The
+  compensation then falls back to exactly what this slice did before (the
+  identity TF, zero shift, one viewpoint), which is a known state with a
+  measured cost, and the fall-back is COUNTED so a run that spent its life
+  uncompensated cannot read as a run that was compensated.
+
+WHAT READS IT
+
+  * `perception/gaze.py` -- the head-frame target of contract 4.10.1 is the
+    camera bearing PLUS the head pose. Without a pose there is no head-frame
+    target, only a camera-frame one, which is a different quantity.
+  * `HeadPoseMotion` below -- rules 4's camera-motion compensation, whose port
+    note has been "re-derive: the plan's head pose comes from the body" since
+    the rules file was written, and whose re-derivation came back negative in
+    `track.NoCameraMotion` for exactly one reason: there was no pose.
+  * `Viewpoints.bump()` (`perception/persistence.py`) -- rules 1's "what counts
+    as a new viewpoint", which on this stack becomes a pose delta rather than
+    an optical-flow estimate. That is the point of the row.
+
+UNTESTED UNTIL THE ROBOT (window 3), recorded here and not only in a report
+
+  * That the pose perception reads is the pose the head was at when the FRAME
+    was taken. It is not, and it cannot be made so from this row: the pose is
+    sampled at 10 Hz plus completions on the Pi, relayed, stored, and read
+    here one tick later. The reader measures the staleness it can measure
+    (`received_at`, gx10-1's clock) and reports it on every derived value;
+    the residual -- the Pi-side link and the pose sampler's own phase -- is
+    E.3's to measure and is not claimed here.
+  * That a pose arrives at all. No `pose` frame has ever reached this brain
+    from a real body: the shell has not run with motion yet (Part F is the
+    first window that does). Every number in this module is arithmetic over a
+    row shape, not a measurement of a robot.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+import time
+from collections import deque
+from collections.abc import Callable
+from typing import Any
+
+from .pixel_scale import DECODED_H, DECODED_W, focal_px
+from .row_keys import (
+    BODY_POSE_STATE_KEY,
+    POSE_MOVING,
+    POSE_PITCH_DEG,
+    POSE_RECEIVED_AT,
+    POSE_SEQ,
+    POSE_TS,
+    POSE_YAW_DEG,
+)
+
+log = logging.getLogger(__name__)
+
+#: The `state` table's row this reader asks for. One constant, both packages.
+POSE_TABLE = "state"
+
+#: How old a pose may be, in SECONDS ON GX10-1's CLOCK, before this module
+#: reports no pose rather than an old one.
+#:
+#: DERIVED, NOT CHOSEN. Contract 3.5 sends `pose` "at 10 Hz, and on every
+#: commanded move's completion", so a healthy stream puts a row down every
+#: 100 ms. Three of those is 300 ms: two may be lost to the socket's
+#: fire-and-forget (invariant 18: "`pose` is lossy by declaration") and the
+#: third is the one that says the stream itself has stopped. Below it a pose
+#: is late; at it the body has missed three sends in a row, which is not a
+#: late pose, it is a body that is not reporting.
+#:
+#: WHAT IT COSTS AT THE HEAD'S OWN SPEED, so the number is legible rather than
+#: round: the shell's aim clamp and voices move the head at tens of degrees a
+#: second, so 300 ms of staleness is tens of degrees of error at full slew and
+#: near zero when the head is still. That is why `moving` rides on the row and
+#: why `HeadPose.moving` is on every derived record: a stale pose from a STILL
+#: head is nearly as good as a fresh one, and a stale pose from a MOVING head
+#: is the worst input this module can be given. Nothing here refuses a moving
+#: stale pose -- window 3 is the first run that can see whether it should --
+#: but every consumer is handed the flag and the age, and `stale_moving` is
+#: counted separately from `stale_still` for exactly that question.
+POSE_STALE_S = 0.3
+
+#: How many poses to keep. The ring exists so a consumer can ask for the pose
+#: nearest an INSTANT (a frame's arrival) rather than only for the newest one.
+#: 32 at 10 Hz is 3.2 s, comfortably longer than any frame is old by the time
+#: a stage sees it, and small enough that the walk is free.
+POSE_RING = 32
+
+
+class HeadPose:
+    """One `state.body_pose` row, read through the mirrored constants.
+
+    Immutable on purpose: it is handed to several consumers in a tick and a
+    consumer that could edit it would be a second writer of one fact.
+
+    `ts` is the BODY's clock and is a string here and for ever. See the module
+    docstring: it exists to be shown, never to be subtracted.
+    """
+
+    __slots__ = ("yaw_deg", "pitch_deg", "moving", "ts", "received_at", "seq")
+
+    def __init__(
+        self,
+        *,
+        yaw_deg: float,
+        pitch_deg: float,
+        moving: bool,
+        ts: str | None,
+        received_at: float,
+        seq: int,
+    ) -> None:
+        self.yaw_deg = float(yaw_deg)
+        self.pitch_deg = float(pitch_deg)
+        self.moving = bool(moving)
+        self.ts = None if ts is None else str(ts)
+        self.received_at = float(received_at)
+        self.seq = int(seq)
+
+    @classmethod
+    def from_row(cls, row: dict[str, Any] | None) -> HeadPose | None:
+        """The row as the brain wrote it, or `None` if it is not one.
+
+        Every name comes from `perception/row_keys.py`, which
+        `tests/rules/test_row_keys.py` asserts equal to the brain's own module
+        key for key, in both directions. A field this reader names that the
+        writer does not write is the fault family CLAUDE.md names five times;
+        here it cannot happen silently, because `BODY_POSE_READS` is asserted
+        to be a subset of `BODY_POSE_WRITES` and `body_pose_row` is asserted to
+        produce exactly `BODY_POSE_WRITES`.
+        """
+        if not isinstance(row, dict):
+            return None
+        payload = row.get("json") if isinstance(row.get("json"), dict) else row
+        if POSE_YAW_DEG not in payload or POSE_RECEIVED_AT not in payload:
+            return None
+        try:
+            return cls(
+                yaw_deg=float(payload.get(POSE_YAW_DEG) or 0.0),
+                pitch_deg=float(payload.get(POSE_PITCH_DEG) or 0.0),
+                moving=bool(payload.get(POSE_MOVING)),
+                ts=payload.get(POSE_TS),
+                received_at=float(payload.get(POSE_RECEIVED_AT) or 0.0),
+                seq=int(payload.get(POSE_SEQ) or 0),
+            )
+        except (TypeError, ValueError):
+            return None
+
+    def age_s(self, *, now: float) -> float:
+        """Seconds since the BRAIN received this frame, on gx10-1's clock.
+
+        `now` is keyword-only with no default so a caller cannot pass the wrong
+        clock by position, and so "whose clock is this" is answered at every
+        call site rather than in this docstring alone.
+        """
+        return max(0.0, float(now) - self.received_at)
+
+    def fresh(self, *, now: float, stale_s: float = POSE_STALE_S) -> bool:
+        return self.age_s(now=now) < stale_s
+
+    def as_dict(self, *, now: float) -> dict[str, Any]:
+        """What a derived record carries: the pose, its age, and `moving`.
+
+        `moving` is not decoration. A pose read while the head was in flight is
+        a different quality of measurement from one read while it was still,
+        and every consumer of a bearing computed through this pose is entitled
+        to know which it got.
+        """
+        return {
+            "yaw_deg": round(self.yaw_deg, 3),
+            "pitch_deg": round(self.pitch_deg, 3),
+            "moving": self.moving,
+            "age_s": round(self.age_s(now=now), 4),
+            "body_ts": self.ts,
+            "pose_seq": self.seq,
+        }
+
+
+class PoseReader:
+    """`get("state", "body_pose")` once a tick, with a ring and the counters.
+
+    `get` is a callable `(table, key) -> dict | None` so the store socket
+    (`tick.StoreSocketLedger.get`), an in-process `Store` and a test stub all
+    fit the same seam -- the shape `StoreIdleProbe` already uses for `query`,
+    and for the same reason.
+
+    A `get` that raises costs a tick's pose and never a tick: the socket client
+    raises on a read by design ("a read must raise so `StoreIdleProbe` never
+    guesses") and the loop must not die of a brain that restarted. The failure
+    is counted, not swallowed into silence.
+
+    THE COST, MEASURED BEFORE IT WAS BUILT. One `get` over the store socket
+    against a real `StoreServer` and a real `Store` on this box, 2026-09-14:
+    **p50 0.050 ms, p95 0.058 ms, max 0.112 ms over n=500** (temp store, an
+    otherwise idle asyncio loop; `bench/38/gx10-1/partE/store_get_probe.py`
+    and its `.log`, which carries an earlier run at p50 0.034 ms). It is not the
+    25.4 ms Part B.3 measured for a `set` on the LIVE brain -- a `set` fires
+    the markdown view hook and contends with a busy loop, and that measurement
+    is why `state.room_now` was cut to a 5 s heartbeat. A read fires no hook
+    and writes nothing. The live figure is still window 3's to take, and until
+    it is taken this reader polls at the tick rate and no faster.
+    """
+
+    def __init__(
+        self,
+        get: Callable[[str, str], Any],
+        *,
+        clock: Callable[[], float] = time.time,
+        stale_s: float = POSE_STALE_S,
+        ring: int = POSE_RING,
+    ) -> None:
+        self._get = get
+        self._clock = clock
+        self.stale_s = float(stale_s)
+        self._ring: deque[HeadPose] = deque(maxlen=int(ring))
+        self._last_seq: int | None = None
+        #: Counters. Every one of these answers a question a reader of the
+        #: tick summary will actually ask, and `poses_seen == 0` with
+        #: `reads > 0` is the shape of "the body never reported a pose",
+        #: which must not look like "the pose was fine".
+        self.reads = 0
+        self.errors = 0
+        self.absent = 0
+        self.poses_seen = 0
+        self.repeats = 0
+        self.stale_still = 0
+        self.stale_moving = 0
+        self.last_error: str | None = None
+
+    #: `tick.Stage`'s name. It is FIRST in the stage list, before `detect`,
+    #: because everything downstream that uses a pose must use the same one:
+    #: the tracker's camera-motion shift, the room's compensated bearing and
+    #: the gaze target are three readings of one tick's head position, and a
+    #: reader that polled for itself would give three answers to one question.
+    #: rules 10's phase list calls the slot between decode and detect `motion`,
+    #: which is the phase this fills; it is named `pose` on the ring because
+    #: the motion estimate is what `HeadPoseMotion` derives FROM it.
+    name = "pose"
+
+    def __call__(self, slot: Any) -> None:  # noqa: ARG002
+        """One tick. Called on EVERY tick, stale ones included -- caveat 8.
+
+        The slot is unread on purpose: the head moves whether or not a camera
+        frame arrived, and a tick that skipped the poll on a 304 would leave
+        the tracker comparing a pose from before a pan. A frozen camera and a
+        moving head is precisely the case the compensation is for.
+        """
+        self.poll()
+
+    # -- the poll -----------------------------------------------------------
+
+    def poll(self) -> HeadPose | None:
+        """One read. Returns the newest pose, fresh or not; `None` if there is
+        none at all.
+
+        Deduplication is on `pose_seq` and not on the angles: two genuinely
+        identical poses 100 ms apart are two measurements of a still head, and
+        treating them as one would make a still head look like a dead stream.
+        `pose_seq` is monotonic within a brain process and is exactly the field
+        `brain/row_keys.py` says exists so "a reader can tell a new pose from a
+        repeated one without comparing floats".
+        """
+        self.reads += 1
+        try:
+            row = self._get(POSE_TABLE, BODY_POSE_STATE_KEY)
+        except Exception as exc:  # noqa: BLE001 -- a lost read costs a pose, never a tick
+            self.errors += 1
+            self.last_error = f"{type(exc).__name__}: {exc}"
+            return self.latest_raw()
+        pose = HeadPose.from_row(row)
+        if pose is None:
+            self.absent += 1
+            return self.latest_raw()
+        if self._last_seq is not None and pose.seq == self._last_seq:
+            self.repeats += 1
+            return self.latest_raw()
+        self._last_seq = pose.seq
+        self.poses_seen += 1
+        self._ring.append(pose)
+        return pose
+
+    # -- what consumers ask for ---------------------------------------------
+
+    def latest_raw(self) -> HeadPose | None:
+        """The newest pose held, WITHOUT the staleness rule. Internal, and the
+        only caller outside this class is a test that has to see the pose the
+        staleness rule is hiding."""
+        return self._ring[-1] if self._ring else None
+
+    def latest(self, *, now: float | None = None) -> HeadPose | None:
+        """The newest pose, or `None` when it is too old to be one.
+
+        THIS IS THE FUNCTION THE WHOLE MODULE IS FOR, and it returns `None`
+        rather than an old pose on purpose -- see the module docstring. The
+        two stale counters are split by `moving` because those are different
+        failures: a stale pose from a still head costs almost nothing and a
+        stale pose from a moving head is the worst input a bearing can have.
+        """
+        pose = self.latest_raw()
+        if pose is None:
+            return None
+        when = self._clock() if now is None else now
+        if pose.fresh(now=when, stale_s=self.stale_s):
+            return pose
+        if pose.moving:
+            self.stale_moving += 1
+        else:
+            self.stale_still += 1
+        return None
+
+    def at(self, when: float) -> HeadPose | None:
+        """The held pose nearest an instant ON GX10-1's CLOCK.
+
+        `when` is a `time.time()` reading taken in THIS process -- typically
+        the moment a frame arrived. The comparison is against `received_at`,
+        which is the brain's `time.time()` on the same box; see the module
+        docstring for why that is the one cross-process comparison this file
+        makes and why `ts` is not it.
+
+        The nearest sample is returned whether it is before or after `when`,
+        and that is deliberate: a pose 40 ms AFTER the frame arrived is a
+        better estimate of where the head was than one 200 ms before it, and
+        insisting on "the last pose before" would systematically pick the
+        older of the two.
+        """
+        if not self._ring:
+            return None
+        return min(self._ring, key=lambda p: abs(p.received_at - float(when)))
+
+    def describe(self) -> dict[str, Any]:
+        """For `tick_summary`'s `stage_counters` walk and for a log line.
+
+        The counters live under `counters` because that is the entire contract
+        `tick.PerceptionTick.stage_counters` states: "a stage must put its
+        counters in a dict called `counters`". Task 35 Part G's
+        `wakes_withheld_labelled` reached a replay report and no live row for
+        want of that one word.
+        """
+        now = self._clock()
+        pose = self.latest_raw()
+        return {
+            "stale_s": self.stale_s,
+            "held": len(self._ring),
+            "last": None if pose is None else pose.as_dict(now=now),
+            "last_error": self.last_error,
+            "counters": {
+                "reads": self.reads,
+                "errors": self.errors,
+                "absent": self.absent,
+                "poses_seen": self.poses_seen,
+                "repeats": self.repeats,
+                "stale_still": self.stale_still,
+                "stale_moving": self.stale_moving,
+            },
+        }
+
+
+# =========================================================================
+# rules 4's camera-motion compensation, re-derived from the pose
+# =========================================================================
+
+
+def pose_shift_px(
+    *,
+    d_yaw_deg: float,
+    d_pitch_deg: float,
+    frame_w: int = DECODED_W,
+    frame_h: int = DECODED_H,
+) -> tuple[float, float]:
+    """How far the IMAGE CONTENT moved, in decoded pixels, for a pose delta.
+
+    Keyword-only with no defaults on the two deltas, so a call that passes
+    pitch where yaw belongs is a `TypeError` and not a silently transposed
+    axis. (The D.1 pattern: `create_head_pose` is keyword-only for the same
+    reason, where the wrong shape was 57.3x on every rotation.)
+
+    THE GEOMETRY, WRITTEN OUT BECAUSE THE SIGNS ARE THE WHOLE THING.
+
+      Contract 3.5's `yaw_deg` is positive LEFT and `pitch_deg` positive UP.
+      `room.bearing_rad` is positive RIGHT with 0 on the optical axis, and
+      image `y` grows DOWNWARD. A fixed world point at camera bearing `theta`
+      sits at column `W/2 + f*tan(theta)` (`pixel_scale.focal_px`, the same
+      pinhole the robot's own `look_at_image` builds its K from -- rules 12,
+      "Head command": "K from 98 deg HFOV").
+
+      Turn the head LEFT by `d`: the point is now further to the RIGHT of the
+      new optical axis, `theta -> theta + d`, so the content moves in `+x`.
+      Pitch the head UP by `d`: the point is now LOWER in the frame, so the
+      content moves in `+y`.
+
+          dx = +f_x * tan(d_yaw)
+          dy = +f_y * tan(d_pitch)
+
+    THE APPROXIMATION, AND IT IS THE SAME ONE THE LK PASS MADE. The exact
+    shift is `f*(tan(theta+d) - tan(theta))`, which depends on WHERE in the
+    frame the content is -- a rotation is not a translation of an image. This
+    evaluates it at the optical axis (`theta = 0`). rules 4's estimator was a
+    **median vector** over 50 points, which is also one translation for the
+    whole frame and is wrong in the same way at the same places; so this is no
+    worse in KIND than what it replaces. It is worse at the edges for large
+    deltas: at the 0.8333 px threshold the error is nothing, and at a 20 deg
+    tick-to-tick delta a point at the frame edge moves about 10 % further than
+    the axis says. What consumes the number decides whether that matters --
+    `TrackManager.assign` uses it to keep an IoU match alive through a pan,
+    and IoU at 0.2 tolerates a tenth of a bbox.
+
+    `f_y = f_x`: square pixels, which the two paths' exact 16:9-to-16:9 scale
+    already assumes (`pixel_scale.assert_same_field_of_view`, which runs at
+    import). If the Pi ever serves a non-square-pixel mode that assert is the
+    thing that fails, not this.
+    """
+    f = focal_px(int(frame_w))
+    dx = f * math.tan(math.radians(float(d_yaw_deg)))
+    dy = f * math.tan(math.radians(float(d_pitch_deg)))
+    # `frame_h` is taken and not used in the arithmetic, because f_y == f_x on
+    # square pixels; it is on the signature so a caller with a different frame
+    # is not silently given the default one, and so the day a non-square mode
+    # appears the change is here rather than at every call site.
+    del frame_h
+    return dx, dy
+
+
+class HeadPoseMotion:
+    """`track.CameraMotion`, filled from the pose. Task 38 E.2.
+
+    `track.NoCameraMotion`'s docstring names this exactly: "THE SEAM. Swap
+    this object for one whose `shift()` reads a head-pose delta (when a gaze
+    frame is frozen)". The frame is frozen (contract 3.5) and this is that
+    object. Nothing in `track.py` changes: `TrackManager.assign` applies
+    whatever `shift()` returns under the same `>= VIEWPOINT_SHIFT_PX` gate, to
+    live and dead bboxes, centres and landmarks.
+
+    THE CONTRACT OF `shift`, WHICH IS EASY TO GET WRONG ONCE: it is called
+    exactly once per `assign`, and it must return the delta SINCE THE LAST
+    CALL, not since some absolute reference. So this consumes its state. A
+    second caller in the same tick would get `(0, 0)` and the first would have
+    eaten the shift -- which is why `TrackManager` owns exactly one of these
+    and nothing else may call `shift`. The viewpoint bump is taken from the
+    same consumed delta, inside this method, for the same reason: two readers
+    of one delta is two chances to disagree about whether the head moved.
+
+    WITH NO POSE THIS IS `NoCameraMotion` EXACTLY. `shift` returns `(0.0, 0.0)`
+    and `skipped_no_pose` counts it. That is the state this slice was in
+    before the pose existed, it has a measured cost written down in
+    `track.NoCameraMotion` ("tracks fork and re-merge through a head pan ...
+    and re-joins the same pid and fires no second wake"), and it is what a run
+    against a body with no motion will do all day.
+    """
+
+    name = "head_pose"
+
+    def __init__(
+        self,
+        reader: PoseReader,
+        *,
+        viewpoints: Any = None,
+        objects: Any = None,
+        frame_w: int = DECODED_W,
+        frame_h: int = DECODED_H,
+    ) -> None:
+        self.reader = reader
+        #: `persistence.Viewpoints`, whose `bump()` this is the first caller
+        #: of. Optional so a tracker can be built with the compensation and
+        #: without the room-model bookkeeping (a bench, a unit test).
+        self.viewpoints = viewpoints
+        #: `objects.ObjectModel`, whose entities carry
+        #: `head_positions_since_seen`. rules 1: every object's counter
+        #: increments with the viewpoint index "unless it was just seen".
+        self.objects = objects
+        self.frame_w = int(frame_w)
+        self.frame_h = int(frame_h)
+        self._last: HeadPose | None = None
+        self.shifts = 0
+        self.applied = 0
+        self.skipped_no_pose = 0
+        self.bumps = 0
+        self.last_shift: tuple[float, float] = (0.0, 0.0)
+        self.last_delta_deg: tuple[float, float] = (0.0, 0.0)
+
+    def shift(self, now: float) -> tuple[float, float]:  # noqa: ARG002 -- the tick's clock, unused
+        """The pose delta since the last call, in decoded pixels.
+
+        `now` is the tracker's monotonic tick clock and is deliberately NOT
+        used: the pose's own ordering is `pose_seq` and its own clock is
+        `received_at`, and mixing a third clock in here would put a
+        cross-domain subtraction inside the one function that must not have
+        one. It stays on the signature because `track.CameraMotion` is a
+        Protocol and this must satisfy it.
+        """
+        self.shifts += 1
+        pose = self.reader.latest()
+        if pose is None:
+            # No pose, or one too old to be one. `NoCameraMotion`'s behaviour,
+            # exactly, and counted so a run cannot claim compensation it did
+            # not have. The previous pose is DROPPED as well: resuming from a
+            # pose that is 5 s old would deliver 5 s of accumulated rotation as
+            # one tick's shift and throw every track across the frame.
+            self._last = None
+            self.skipped_no_pose += 1
+            self.last_shift = (0.0, 0.0)
+            self.last_delta_deg = (0.0, 0.0)
+            return (0.0, 0.0)
+        previous, self._last = self._last, pose
+        if previous is None or previous.seq == pose.seq:
+            self.last_shift = (0.0, 0.0)
+            self.last_delta_deg = (0.0, 0.0)
+            return (0.0, 0.0)
+        d_yaw = pose.yaw_deg - previous.yaw_deg
+        d_pitch = pose.pitch_deg - previous.pitch_deg
+        dx, dy = pose_shift_px(
+            d_yaw_deg=d_yaw, d_pitch_deg=d_pitch,
+            frame_w=self.frame_w, frame_h=self.frame_h,
+        )
+        self.last_delta_deg = (round(d_yaw, 4), round(d_pitch, 4))
+        self.last_shift = (dx, dy)
+        self._maybe_bump(dx, dy)
+        return dx, dy
+
+    def _maybe_bump(self, dx: float, dy: float) -> None:
+        """rules 1, "What counts as a new viewpoint", re-derived.
+
+        The source rule is `bump_head_position()` when the LK estimate is
+        `>= 1.0 px` at 2304 wide (`presence.py:2695-2702`, `215`), and
+        `persistence.VIEWPOINT_SHIFT_PX` already carries that to 0.8333 px on
+        the decoded frame. The port note is "re-derive: the plan uses TF pose,
+        not optical flow" -- so the THRESHOLD is unchanged and only the
+        ESTIMATOR changes, which is the narrowest reading of the note and the
+        one that keeps the 2-viewpoint forget rule meaning what it meant.
+
+        The SAME threshold `TrackManager.assign` applies to the same numbers,
+        imported from the same constant, because a viewpoint that counted at a
+        shift the tracker ignored would be two answers to one question.
+        """
+        from .persistence import VIEWPOINT_SHIFT_PX
+
+        if abs(dx) + abs(dy) < VIEWPOINT_SHIFT_PX:
+            return
+        self.bumps += 1
+        if self.viewpoints is not None:
+            self.viewpoints.bump()
+        if self.objects is not None:
+            bump = getattr(self.objects, "bump_viewpoint", None)
+            if callable(bump):
+                bump()
+
+    def describe(self) -> dict[str, Any]:
+        from .persistence import VIEWPOINT_SHIFT_PX
+
+        return {
+            "estimator": self.name,
+            "applied_at_px": round(VIEWPOINT_SHIFT_PX, 4),
+            "last_delta_deg": list(self.last_delta_deg),
+            "last_shift_px": [round(self.last_shift[0], 3),
+                              round(self.last_shift[1], 3)],
+            "why": ("the head pose from contract 3.5, relayed by the brain into "
+                    "state.body_pose and read back over the store socket "
+                    "(task 38 E.2). With no pose, or one older than "
+                    f"{POSE_STALE_S} s, this is track.NoCameraMotion exactly "
+                    "and skipped_no_pose counts it"),
+            "counters": {
+                "shifts": self.shifts,
+                "skipped_no_pose": self.skipped_no_pose,
+                "bumps": self.bumps,
+            },
+        }
+
+
+__all__ = [
+    "POSE_RING",
+    "POSE_STALE_S",
+    "POSE_TABLE",
+    "HeadPose",
+    "HeadPoseMotion",
+    "PoseReader",
+    "pose_shift_px",
+]

@@ -21,7 +21,13 @@ import pytest
 # what the wheel file is named for. The other three are still placeholders,
 # and this test still says so -- which is the whole of what task 07 wrote it
 # to say.
-VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.1.0"}
+# `body` is the only package with a real version, because it is the only one
+# INSTALLED as a wheel rather than run from the tree: the robot reports it on
+# GET /status, and that is how a window knows which bytes it is measuring.
+# 0.1.0 slice 1 -> 0.2.0 the camera -> 0.2.1 the action-signal pull fix.
+# It went red between Part C and Part E because the bump was made here and
+# not there; that is the whole point of pinning it.
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.2.1"}
 PACKAGES = list(VERSIONS)
 
 

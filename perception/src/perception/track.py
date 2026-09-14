@@ -452,6 +452,16 @@ class NoCameraMotion:
     bboxes, centres and landmarks -- and that gate's threshold is already
     re-derived for the decoded frame in `persistence.VIEWPOINT_SHIFT_PX`
     (0.833 px, from 1.0 px at 2304 wide).
+
+    **THE SEAM IS FILLED, AND THIS CLASS IS STILL THE FALLBACK.** Task 38 Part
+    E.2: `body_pose.HeadPoseMotion` is the head-pose-delta estimator the
+    paragraph above describes, and nothing in this file changed to accept it.
+    This class remains what a tracker gets with no `PoseReader`, and
+    `HeadPoseMotion` degrades INTO it -- returning `(0.0, 0.0)` and counting
+    `skipped_no_pose` -- whenever the pose is missing or older than
+    `body_pose.POSE_STALE_S`, which is every tick of every run against a body
+    that is not reporting. So this docstring's account of what one viewpoint
+    costs is still the live description of those runs and is not history.
     """
 
     name: str = "none"

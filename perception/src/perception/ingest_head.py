@@ -453,6 +453,73 @@ class FetchResult:
     error: str | None = None
     http_version: str | None = None
     connection_reused: bool = False
+    #: TASK 38 PART E.1. The shell's frame-timestamp headers
+    #: (`body/shell/httpapi.py`), which the OLD app does not serve -- both are
+    #: None against it and `gaze.py` counts the degradation rather than
+    #: guessing. `frame_age_ms` is `X-Frame-Age-Ms`, a DURATION with both ends
+    #: on the PI's clock; `frame_intake_ms` is `X-Frame-Intake-Ms`, the
+    #: boundary that makes the age split into two intervals that nest.
+    #: `frame_ts_mono` and `frame_ts_wall` are INSTANTS on the Pi and are
+    #: carried for the shell's own journal and for nothing else: differencing
+    #: either against a gx10-1 clock is the subtraction that produced window
+    #: 2's p50 of -65.6 ms (results 38 C.3, second window).
+    frame_age_ms: float | None = None
+    frame_intake_ms: float | None = None
+    frame_ts_mono: float | None = None
+    frame_ts_wall: str | None = None
+    clock_synced: bool | None = None
+    #: When THIS process had the reply in hand, `time.time()` on gx10-1. The
+    #: only instant on this object that may be combined with the durations
+    #: above, and the one `gaze.frame_ts` builds the wire field from.
+    arrived_at: float = 0.0
+
+
+#: TASK 38 PART E.1. The shell's frame-timestamp headers, spelled ONCE, here,
+#: against `body/shell/httpapi.py`'s docstring which is the producer's own
+#: list. Two ends of a header name is the `pcm_sec`/`pcm_seconds` fault with an
+#: HTTP hop in the middle, and it fails silently: an unknown header is simply
+#: absent, and absent means "the old app" to every reader below.
+#:
+#: WHAT IS TAKEN AND WHAT IS DELIBERATELY NOT. `X-Frame-Age-Ms` and
+#: `X-Frame-Intake-Ms` are DURATIONS measured entirely on the Pi and are the
+#: only stamps that may be combined with anything gx10-1 measures.
+#: `X-Frame-Ts-Mono` and `X-Frame-Ts` are INSTANTS on the Pi; they are read so
+#: a run can quote them beside the shell's journal, and `perception/gaze.py`
+#: builds `frame_ts` from the AGE and never from either of them. The shell's
+#: own words: differencing them against gx10-1's clock "would read as measured
+#: and would be a measurement of the two clocks' disagreement".
+FRAME_AGE_HEADER = "X-Frame-Age-Ms"
+FRAME_INTAKE_HEADER = "X-Frame-Intake-Ms"
+FRAME_TS_MONO_HEADER = "X-Frame-Ts-Mono"
+FRAME_TS_WALL_HEADER = "X-Frame-Ts"
+CLOCK_SYNCED_HEADER = "X-Clock-Synced"
+
+
+def read_frame_headers(headers: Any, result: FetchResult) -> FetchResult:
+    """Copy the shell's frame stamps onto the result. Absent is the old app.
+
+    A header that is present and unparseable is treated exactly as an absent
+    one -- `None`, and the frame is counted as arrival-stamped downstream --
+    rather than raising: a malformed stamp must cost the split, never the
+    frame.
+    """
+    def number(name: str) -> float | None:
+        raw = headers.get(name) if headers is not None else None
+        if raw is None:
+            return None
+        try:
+            return float(str(raw).strip())
+        except (TypeError, ValueError):
+            return None
+
+    result.frame_age_ms = number(FRAME_AGE_HEADER)
+    result.frame_intake_ms = number(FRAME_INTAKE_HEADER)
+    result.frame_ts_mono = number(FRAME_TS_MONO_HEADER)
+    synced = headers.get(CLOCK_SYNCED_HEADER) if headers is not None else None
+    result.clock_synced = None if synced is None else str(synced).strip() == "1"
+    result.frame_ts_wall = (headers.get(FRAME_TS_WALL_HEADER)
+                            if headers is not None else None)
+    return result
 
 
 def parse_etag(etag: str | None) -> tuple[str | None, int | None]:
@@ -535,6 +602,7 @@ class HeadFetcher:
                 recv_ts=utcnow(),
                 recv_monotonic=recv_mono,
                 connection_reused=reused,
+                arrived_at=time.time(),
             )
 
         self._note_connection(resp, local_port)
@@ -551,7 +619,9 @@ class HeadFetcher:
             http_version=version,
             connection_reused=reused and self._persistent is True,
             kind=ERROR,
+            arrived_at=time.time(),
         )
+        read_frame_headers(resp.headers, result)
 
         if resp.status == 304:
             result.kind = UNCHANGED
@@ -653,12 +723,22 @@ class Frame:
     bytes_len: int
     image: Any = None
     decoder: str = "none"
+    #: TASK 38 PART E.1. `X-Frame-Age-Ms` from the shell (`body/shell/httpapi.py`),
+    #: a DURATION with both ends on the Pi's clock, and the gx10-1 `time.time()`
+    #: instant this reply was in hand. Together they give contract 4.10.1's
+    #: `frame_ts` WITHOUT crossing a clock domain: `arrived_at - age/1000` is a
+    #: subtraction inside one host. `None` against the old app, which serves no
+    #: such header (results 31 C.5.2: six headers, none a clock).
+    frame_age_ms: float | None = None
+    arrived_at: float = 0.0
 
     def as_dict(self) -> dict[str, Any]:
         return {
             "etag": self.etag, "seq": self.seq, "recv_ts": self.recv_ts,
             "fetch_ms": round(self.fetch_ms, 3), "decode_ms": round(self.decode_ms, 3),
             "bytes": self.bytes_len, "decoder": self.decoder,
+            "frame_age_ms": (None if self.frame_age_ms is None
+                             else round(self.frame_age_ms, 3)),
         }
 
 
@@ -684,6 +764,15 @@ class FrameSlot:
     camera_ok: bool
     dark_s: float
     frozen_s: float
+    #: TASK 38 PART E.1, and they are the LAST FRESH FRAME's, not this tick's.
+    #: `perception/gaze.py` builds contract 4.10.1's `frame_ts` from them and
+    #: only ever on a fresh tick, so a stale tick carrying the previous frame's
+    #: stamps cannot mint a timestamp for a frame that did not arrive. `None`
+    #: for `frame_age_ms` means the server served no `X-Frame-Age-Ms` -- the
+    #: old app, every time -- and `gaze.py` counts those frames separately
+    #: rather than pretending the arrival was the capture.
+    frame_age_ms: float | None = None
+    frame_arrived_at: float | None = None
 
 
 # --------------------------------------------------------------- the fault line
@@ -1266,6 +1355,8 @@ class HeadIngest:
                     fetch_ms=result.fetch_ms, decode_ms=decode_ms,
                     bytes_len=len(result.payload), image=image,
                     decoder=self._decoder.info.name,
+                    frame_age_ms=result.frame_age_ms,
+                    arrived_at=result.arrived_at,
                 )
         self.health.observe(result)
         return (
@@ -1277,6 +1368,10 @@ class HeadIngest:
                 camera_ok=self.health.camera_ok,
                 dark_s=self.health.dark_s,
                 frozen_s=self.health.frozen_s,
+                frame_age_ms=(None if self._last_frame is None
+                              else self._last_frame.frame_age_ms),
+                frame_arrived_at=(None if self._last_frame is None
+                                  else self._last_frame.arrived_at),
             ),
             result,
         )

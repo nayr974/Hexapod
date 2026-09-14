@@ -418,6 +418,18 @@ class StoreSocketLedger:
             raise
 
 
+def _no_pose_get(table: str, key: str) -> None:  # noqa: ARG001
+    """The `get` a `LogLedger` does not have. Always `None`, never a raise.
+
+    `PoseReader` counts a `None` as `absent` and an exception as `errors`, and
+    those are different facts: `absent` is "there is no pose row", `errors` is
+    "the read failed". A box with no store socket has the first and not the
+    second, and a stub that raised would report a broken socket on every tick
+    of a run that never had one.
+    """
+    return None
+
+
 def open_ledger(path: str | None = None) -> tuple[LedgerSink, str]:
     """The store socket if it is there, the log if it is not. Says which."""
     p = path or os.environ.get("PERCEPTION_STORE_SOCKET", DEFAULT_SOCKET_PATH)
@@ -970,13 +982,16 @@ def build_stages(
     if mode != "full":
         raise ValueError(f"{STAGES_ENV}={mode!r}: expected 'full' or 'ingest'")
 
+    from .body_pose import HeadPoseMotion, PoseReader
     from .faces_feed import FacesFeed
     from .faces_stage import FaceStage
+    from .gaze import GazeStage, open_sink
     from .gist import GistStage, TierBClient
     from .objects import ObjectsStage
     from .people import PersonsStage
     from .persons_store import LedgerStore
     from .room import RoomStage
+    from .track import TrackManager
 
     # THE STORE'S READ LEG, THREADED IN. `FaceStage` used to call
     # `load_gallery()` with no argument, so the gallery was empty by
@@ -1001,7 +1016,24 @@ def build_stages(
 
         mint_crops = MintCrops(enabled=enabled_from_env())
         crops_record = {"attached": True, **mint_crops.describe()}
-    persons = PersonsStage(faces, clock=clock, crops=mint_crops)
+    # TASK 38 PART E: THE POSE COMES FIRST, BECAUSE THREE THINGS BELOW NEED IT.
+    # `state.body_pose` is the brain's relay of contract 3.5 and the store
+    # socket's read leg is the only direction that exists (`body_pose.py`).
+    # With a log sink -- a box with no store socket -- there is nothing to ask,
+    # and the reader counts `absent` on every tick rather than being absent
+    # itself: a run that never saw a pose must look different from a run that
+    # never asked, and both must look different from a healthy one.
+    get = getattr(sink, "get", None)
+    pose = PoseReader(
+        get if callable(get) else _no_pose_get,
+        clock=wall,
+    )
+    # rules 4's camera-motion compensation, re-derived off the pose delta
+    # (E.2). `objects` is attached after it is built, below; the tracker cannot
+    # wait for it because `PersonsStage` builds on the tracker.
+    motion = HeadPoseMotion(pose)
+    persons = PersonsStage(faces, tracker=TrackManager(motion=motion),
+                           clock=clock, crops=mint_crops)
     # TASK 36 PART G.1: WHAT THIS PROCESS ALREADY KNEW BEFORE IT STARTED.
     # `identity_last_seen` is in memory, so a fresh process cannot tell "never
     # met" from "seen a second ago" and fires `arrival:<name>` on its FIRST
@@ -1078,8 +1110,25 @@ def build_stages(
             gist_record = {"attached": False,
                            "why": "no tier b url (PERCEPTION_GIST_URL / "
                                   "BRAIN_TIER_B_URL is unset)"}
+    if objects is not None:
+        # rules 1: a viewpoint bump increments every object's
+        # `head_positions_since_seen`. The model is the thing that holds them,
+        # and this is the line that makes the two-viewpoint forget clause
+        # satisfiable for the first time (E.2, `objects.bump_viewpoint`).
+        motion.objects = getattr(objects, "model", None) or getattr(
+            objects, "objects", None)
     room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes,
-                     gist=gist, objects=objects)
+                     gist=gist, objects=objects, pose=pose)
+    # TASK 38 PART E.1. AFTER `room` and BEFORE `faces_feed`, and the position
+    # is the rule `build_stages` already states: `faces_feed` is last because
+    # `tracker.detected()` is only this tick's `misses == 0` set after
+    # `assign_stage` has run, and this stage picks its target out of the room
+    # model that `room` has just published. The sink is `open_sink`'s, which is
+    # the NULL sink unless `PERCEPTION_GAZE_PATH` is set -- see `gaze.py`: the
+    # reader of that document is the brain-side relay onto the /robot socket
+    # and it does not exist yet.
+    gaze = GazeStage(persons, pose=pose, sink=open_sink(clock=wall),
+                     clock=clock, wall=wall)
     # `faces_path=None` is the deployed behaviour (the env, then
     # $XDG_RUNTIME_DIR). A replay passes its own path instead, because writing a
     # recorded frame's faces into the live `faces.json` would hand the robot a
@@ -1096,8 +1145,9 @@ def build_stages(
         snapshot = FrameSnapshot(faces, path=frame_path, clock=clock)
         snapshot_record = {"attached": True, **snapshot.describe()}
     part_d: list[Stage] = [s for s in (objects, gist) if s is not None]
-    stages: list[Stage] = [s for s in (*faces.stages(), *persons.stages(), *part_d,
-                                       room, feed, snapshot) if s is not None]
+    stages: list[Stage] = [s for s in (pose, *faces.stages(), *persons.stages(),
+                                       *part_d, room, gaze, feed, snapshot)
+                           if s is not None]
 
     # THE ANONYMOUS LEDGER, LOADED BEFORE THE FIRST TICK AND SAVED ON THE 60 s
     # PASS (task 32 Part A.2, and task 31 Part E's first gate). The load is
@@ -1128,6 +1178,14 @@ def build_stages(
         "gist": gist_record,
         "snapshot": snapshot_record,
         "mint_crops": crops_record,
+        # TASK 38 PART E, ON THE `tick_started` ROW. Both halves say what they
+        # are attached to and why, so "did this run have a pose" and "did this
+        # run publish gaze anywhere" are answered by the run's own record
+        # rather than by inference -- the same argument the runtime block
+        # already makes for which execution provider built.
+        "pose": pose.describe(),
+        "gaze": gaze.describe(),
+        "motion": motion.describe(),
     }
 
     def close_all() -> None:

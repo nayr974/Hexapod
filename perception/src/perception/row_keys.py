@@ -99,7 +99,11 @@ __all__ = [
     "ROSTER_IN_VIEW",
     "ROSTER_LAST_SEEN_AGE_S",
     "ROSTER_PERSISTENCE",
+    "ROSTER_HEAD_YAW_DEG",
+    "ROSTER_POSE_AGE_S",
     "ROSTER_PRESENT_S",
+    "ROSTER_YAW_DEG",
+    "ROSTER_YAW_FRAME",
     "ROSTER_READS",
     "ROSTER_WRITES",
     "SCENE_LIGHTING_CHANGE",
@@ -277,11 +281,41 @@ ROSTER_BEARING_RAD = "bearing_rad"
 ROSTER_BEARING_DEG = "bearing_deg"
 ROSTER_FRAME = "frame"
 
+#: TASK 38 PART E.2 -- the bearing THROUGH the head pose (contract 3.5),
+#: rules 4's camera-motion compensation with the fixed identity TF replaced.
+#: Four keys and each one is load-bearing:
+#:
+#:   `yaw_deg`       the angle the head must be driven to, measured from the
+#:                   BODY -- the same space contract 4.10.1 calls the head
+#:                   frame, so this number and `gaze.target.yaw_deg` are one
+#:                   quantity. None whenever there was no fresh pose.
+#:   `yaw_frame`     which frame `yaw_deg` is in. It is NOT decoration: with no
+#:                   pose the compensated angle does not exist, and a consumer
+#:                   must be able to tell "the head was at zero" from "nobody
+#:                   told me where the head was". `frame` beside it stays
+#:                   `head_camera` for ever and describes `bearing_rad`.
+#:   `head_yaw_deg`  the pose the compensation used, so the arithmetic is
+#:                   checkable from the row rather than only from a log.
+#:   `pose_age_s`    how old that pose was, on gx10-1's clock. Every derived
+#:                   value on this row is only as good as this number, and a
+#:                   row that carried the bearing without it would be a
+#:                   confident angle with no way to judge it.
+#:
+#: `yaw_deg` is in `GENERIC_KEYS` (it is a field of `object_bearing`'s answer,
+#: of the v2 `gaze` and `look_at` frames and of `state.body_pose`), so the lint
+#: does not fire on it and the round-trip test still catches a writer that
+#: drops it.
+ROSTER_YAW_DEG = "yaw_deg"
+ROSTER_YAW_FRAME = "yaw_frame"
+ROSTER_HEAD_YAW_DEG = "head_yaw_deg"
+ROSTER_POSE_AGE_S = "pose_age_s"
+
 ROSTER_WRITES: frozenset[str] = frozenset({
     ROSTER_KEY, ROSTER_IDENTITY, ROSTER_PID, ROSTER_STATUS, ROSTER_ATTENTIVE,
     ROSTER_LAST_SEEN, ROSTER_LAST_SEEN_AGE_S, ROSTER_PRESENT_S, ROSTER_IN_VIEW,
     ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
     ROSTER_BEARING_DEG, ROSTER_FRAME,
+    ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
 })
 
 ROSTER_READS: frozenset[str] = frozenset({
@@ -289,6 +323,12 @@ ROSTER_READS: frozenset[str] = frozenset({
     ROSTER_LAST_SEEN, ROSTER_LAST_SEEN_AGE_S, ROSTER_PRESENT_S, ROSTER_IN_VIEW,
     ROSTER_ENTERED, ROSTER_CONFIDENCE, ROSTER_PERSISTENCE, ROSTER_BEARING_RAD,
     ROSTER_FRAME,
+    # TASK 38 E.2. `perception/gaze.py` reads the compensated angle and its
+    # age; `body_pose.HeadPoseMotion` reads the pose itself. Declared as read
+    # because they ARE read -- the rule the two modules exist to keep is that a
+    # reader and a writer share one constant, so a read set that lagged the
+    # readers would be the same fault one level up.
+    ROSTER_YAW_DEG, ROSTER_YAW_FRAME, ROSTER_HEAD_YAW_DEG, ROSTER_POSE_AGE_S,
 })
 
 #: THE SAME QUANTITY, ONE HOP EARLIER, UNDER A DIFFERENT NAME -- and this is

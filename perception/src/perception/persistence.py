@@ -79,6 +79,33 @@ THE SEAM. `Viewpoints` is one object with one method that nothing calls today.
 When a head-pose frame is frozen into the body contract, `Viewpoints.bump()`
 gets called from the pose delta and every object's counter starts moving, with
 no other change here.
+
+=========================================================================
+THE SEAM IS FILLED. TASK 38 PART E.2, 2026-09-14.
+=========================================================================
+
+Contract 3.5 froze `pose`; `brain/body/telemetry.py` relays it into
+`state.body_pose`; `perception/body_pose.py` reads it back and
+`HeadPoseMotion._maybe_bump` is the caller the paragraph above promised. The
+prediction held exactly: nothing else in this file changed. `VIEWPOINT_SHIFT_PX`
+is the same 0.8333 px, applied to the same `|dx| + |dy|`, from a pose delta
+instead of an optical-flow estimate -- which is rules 1's port note, "the plan
+uses TF pose, not optical flow", with the THRESHOLD carried and only the
+ESTIMATOR re-derived.
+
+**The two-viewpoint clause on `object.leave` becomes satisfiable for the first
+time**, and what that changes is worth saying plainly: before this, an admitted
+object was never declared gone on this stack, whatever its persistence did.
+Now it is -- once the head has moved twice without seeing it. `person.leave`
+is unaffected, because section 1 gives it no viewpoint condition at all and
+caveat 4 is the whole reason this module resolves that in the rules file's
+favour.
+
+STILL FROZEN WHENEVER THERE IS NO POSE, WHICH IS MOST RUNS TODAY. A body with
+no motion sends no `pose`, `PoseReader.latest()` returns None, `shift()` is
+`(0.0, 0.0)` and `bump()` is never called -- byte for byte the behaviour above.
+`HeadPoseMotion.skipped_no_pose` counts those ticks so a run cannot report
+compensation it did not have.
 """
 
 from __future__ import annotations
@@ -353,13 +380,28 @@ class Viewpoints:
     because the camera's been pointed elsewhere' from 'object genuinely left
     the room'" (`presence.py:2698-2701`).
 
-    `bump()` is the seam and **nothing calls it**: the two things that could
-    (a head-pose frame in the body contract, or a sparse-LK estimate over a
-    retained previous frame) do not exist on this slice -- see the module
-    docstring and `track.CameraMotion`. `index` therefore stays 0 and
-    `since_seen` returns 0 for every entity, so the two-viewpoint clause on
-    `object.leave` is unsatisfiable and `person.leave` -- which has no
-    viewpoint clause at all (section 1) -- is unaffected.
+    `bump()` WAS the seam and nothing called it. **Task 38 Part E.2 is its
+    first caller**: `body_pose.HeadPoseMotion._maybe_bump`, off a head-pose
+    delta, under this module's own `VIEWPOINT_SHIFT_PX`. The other candidate --
+    a sparse-LK estimate over a retained previous frame -- still does not
+    exist and is still not needed.
+
+    With no pose (a body with no motion, a pose older than
+    `body_pose.POSE_STALE_S`, a brain that has never had a `pose` frame) this
+    is exactly what it always was: `index` stays 0, `since_seen` returns 0 for
+    every entity, the two-viewpoint clause on `object.leave` is unsatisfiable,
+    and `person.leave` -- which has no viewpoint clause at all (section 1) --
+    is unaffected either way.
+
+    UNTESTED UNTIL THE ROBOT (window 3): that the pose deltas a real head
+    produces cross this threshold at a sane rate. 0.8333 px is about 0.057 deg
+    of head rotation at the decoded frame's focal length, which is well inside
+    the servos' own jitter, so a moving head may bump a viewpoint on nearly
+    every tick and a still one on none. What that does to the object-forget
+    rule cannot be judged off this box: `object_should_leave` needs two
+    viewpoints AND persistence under 0.10, and the persistence term is minutes
+    long, so a high bump rate cannot make an object leave early. That is the
+    argument for leaving the threshold alone until it has been watched.
     """
 
     index: int = 0
