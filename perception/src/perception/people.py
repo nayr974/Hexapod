@@ -34,10 +34,10 @@ the store contract and `brain.turn.gates` measure freshness from.
 from __future__ import annotations
 
 import contextlib
+import datetime as _dt
 import logging
 import math
 import time
-import datetime as _dt
 from collections import deque
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
@@ -240,7 +240,8 @@ class PersonEntity:
     entered: bool = False
     #: Task 35 Part B.1 removed the only reader of this field: the 3.0 s
     #: unknown-enter hold it timed is now the mint floor counted over
-    #: detections (`PeopleModel.admitted`), served before the row exists. Kept as a field because `room.py` and the
+    #: detections (`PeopleModel.admitted`), served before the row exists.
+    #: Kept as a field because `room.py` and the
     #: console read `PersonEntity` by attribute and a removed name is a
     #: crash there, not a rule change; it stays None for ever.
     enter_pending_since: float | None = None

@@ -111,9 +111,17 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from .ingest_head import (FrameSlot, RUN_LIVE, RUN_LOOKBACK_S, RUN_QUEUED,
-                          RUN_ROWS_LIMIT, RUN_STREAMING_STATE, RUN_TERMINAL,
-                          _iso, _split_url, utcnow)
+from .ingest_head import (
+    RUN_LIVE,
+    RUN_LOOKBACK_S,
+    RUN_QUEUED,
+    RUN_ROWS_LIMIT,
+    RUN_TERMINAL,
+    FrameSlot,
+    _iso,
+    _split_url,
+    utcnow,
+)
 
 log = logging.getLogger(__name__)
 

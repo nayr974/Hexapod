@@ -235,8 +235,22 @@ def validate_in(frame: Frame) -> None:
 
 
 def schema_available() -> bool:
-    """True when `validate_out` can actually check anything (jsonschema is a
-    dev dependency, so the live brain checks nothing and says so)."""
+    """True when `validate_out` can actually check anything.
+
+    `jsonschema` is in the **dev** dependency group, not `project.dependencies`
+    (`pyproject.toml`). Measured 2026-09-14: the deployed `.venv` DOES have it,
+    because `uv sync` installs the dev group into the workspace venv, so the
+    gate is live on this brain today and `schema_available()` returns True.
+
+    It is live BY ACCIDENT OF HOW THE VENV IS BUILT, not by declaration. A
+    `uv sync --no-dev`, or running the unit from a built artefact rather than
+    the tree (CLAUDE.md names that as its own brief item), would leave
+    `validate_out` returning having looked at nothing -- a gate that passes
+    everything, silently, at the robot. That is why the relay's own structural
+    check runs FIRST and this one second, and why `schema` is reported on
+    health: so a reader can see which gates actually ran rather than assuming
+    both did.
+    """
     return _frames.schema_available(SCHEMA_PATH)
 
 

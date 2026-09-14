@@ -51,13 +51,14 @@ from typing import Any
 
 import numpy as np
 import pytest
-from perception import mint_crops as mc
 from perception.align import Pose
 from perception.detect_faces import Detection
 from perception.faces_stage import Face, FrameFaces
 from perception.gallery import Gallery
 from perception.people import PersonsStage
 from perception.persons import TTL_S, Person, Prototype
+
+from perception import mint_crops as mc
 
 TICK = 0.125
 DIM = 512

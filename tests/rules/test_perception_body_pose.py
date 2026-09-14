@@ -36,7 +36,6 @@ import math
 import pathlib
 
 import pytest
-from body import frames as bf
 from brain.body import BodyTelemetry
 from brain.store import Store, StoreServer
 from perception.body_pose import (
@@ -49,8 +48,10 @@ from perception.body_pose import (
 from perception.objects import ObjectEntity, ObjectModel
 from perception.persistence import VIEWPOINT_SHIFT_PX, Viewpoints
 from perception.pixel_scale import DECODED_W, focal_px
-from perception.row_keys import BODY_POSE_STATE_KEY, POSE_RECEIVED_AT, POSE_TS
+from perception.row_keys import BODY_POSE_STATE_KEY, POSE_RECEIVED_AT
 from perception.tick import StoreSocketLedger
+
+from body import frames as bf
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 

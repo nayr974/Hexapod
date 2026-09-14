@@ -50,7 +50,8 @@ from brain.mind_loop import presence
 from brain.store import Store
 from brain.tools import ToolRegistry, ToolsConfig
 from brain.tools import enrolment as enrolment_tool
-from brain.turn import RunEngine, Turn, binder as binder_mod, enrolment_wake
+from brain.turn import RunEngine, Turn, enrolment_wake
+from brain.turn import binder as binder_mod
 from brain.turn.turns import Run, RunState
 
 #: Strict asyncio mode (`pyproject.toml`), and this file has sync tests in it,

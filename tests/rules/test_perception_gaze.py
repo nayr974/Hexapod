@@ -42,11 +42,9 @@ import pathlib
 import jsonschema
 import numpy as np
 import pytest
-from body import frames as bframes
 from body.motion.gaze import TARGET_GAIN, GazeConsumer
 from body.motion.headframe import from_channels
 from brain.body import v2
-from perception import gaze as pgaze
 from perception.body_pose import PoseReader
 from perception.detect_faces import Detection, Pose
 from perception.faces_stage import Face, FrameFaces
@@ -56,6 +54,9 @@ from perception.people import PersonsStage
 from perception.pixel_scale import DECODED_H, DECODED_W
 from perception.room import RoomStage
 from perception.tick import LogLedger
+
+from body import frames as bframes
+from perception import gaze as pgaze
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 SCHEMA = json.loads(
@@ -116,7 +117,6 @@ class Rig:
     """Perception's half and the body's half, driven by hand, both real."""
 
     def __init__(self, *, yaw_deg: float = 0.0, pitch_deg: float = 0.0) -> None:
-        from brain.body.telemetry import body_pose_row
 
         self.mono = [1000.0]
         self.wall = [1_800_000_000.0]

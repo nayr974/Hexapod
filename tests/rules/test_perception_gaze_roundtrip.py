@@ -18,8 +18,9 @@ import datetime as dt
 import json
 
 import pytest
-from perception import gaze_roundtrip as rt
 from perception.gaze_roundtrip import GazeFrame, PoseEdge, pair
+
+from perception import gaze_roundtrip as rt
 
 T0 = 1_800_000_000.0
 
@@ -247,9 +248,10 @@ def test_the_pose_edges_are_read_read_only_from_a_real_store(tmp_path):
     Written by `BodyTelemetry` off frames the BODY's own builder made, so the
     rows this instrument parses are the rows window 3 will actually have.
     """
-    from body import frames as bf
     from brain.body import BodyTelemetry
     from brain.store import Store
+
+    from body import frames as bf
 
     db = tmp_path / "brain.db"
     store = Store.open(db)

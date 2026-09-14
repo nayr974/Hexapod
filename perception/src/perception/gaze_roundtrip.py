@@ -228,9 +228,9 @@ from typing import Any
 #: re-exported rather than re-chosen -- "two thresholds that must agree is one
 #: too many". This is the third reader of that one number and it says so.
 try:  # pragma: no cover - exercised by whichever half is installed
+    from body.motion.integrator import TARGET_HZ as _BODY_TICK_HZ
     from body.motion.pose_out import MOVE_ATOL_RAD as _BODY_ATOL
     from body.motion.pose_out import STILL_POLLS as _BODY_STILL_POLLS
-    from body.motion.integrator import TARGET_HZ as _BODY_TICK_HZ
     ATOL_SOURCE = "body.motion.pose_out (imported)"
 except Exception:  # noqa: BLE001
     _BODY_ATOL = 1e-3

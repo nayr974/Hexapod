@@ -116,8 +116,8 @@ from brain.store import Store
 from brain.store.acl import PERCEPTION, WriteRefused
 from brain.tools import ToolContext, ToolRegistry
 from brain.tools import enrolment as enrolment_tool
-from brain.tools.families import build_core_families
 from brain.tools.config import ToolsConfig
+from brain.tools.families import build_core_families
 from brain.turn import ManualClock, RunEngine, Turn, enrolment_wake
 from brain.turn import binder as binder_mod
 

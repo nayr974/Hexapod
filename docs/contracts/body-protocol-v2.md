@@ -52,6 +52,23 @@ schema, its conformance test in both directions, and this line.
   **absent entirely** on a body with no camera, because a zero fault count
   would read as "looked, found nothing wrong".
 
+* **2026-09-14 — the reachable `gaze` rate recorded beside 4.10's "10 to 15
+  Hz" (PROSE ONLY; no schema change, no new field, nothing on the wire).**
+  Task 38 Parts E.1 and E.4. The producer exists now and the rate it can
+  actually reach is **about 5.5 Hz fresh** (`fresh_hz 5.531`, results 38 C.3
+  second window), because `PERCEPTION_PULL_HZ` is capped at `MAX_PULL_HZ = 8.0`
+  by results 15 E.2 and the fresh-frame rate saturates near 6.8 fps whatever is
+  asked for. The frozen range is left exactly as it is: it is a tolerance, not
+  a requirement, and 4.10's own next sentence says why. What is recorded beside
+  it is that the deviation is **deliberate and must not be "fixed" with a
+  timer**: emitting on a 12 Hz timer would repeat the last measurement under a
+  fresh `ts`, which reaches the number and corrupts the quantity — `ts -
+  frame_ts` is perception's latency (4.10.4), it would grow with the repeat
+  rate and read as perception getting slower, and task 38 E.3's round trip is
+  measured from that same `ts`. The rule this pins: **one frame per new
+  measurement, plus the edges**; the number to change if the camera path ever
+  gets faster is `PERCEPTION_PULL_HZ`, and it changes with a measurement.
+
 * **2026-09-14 — `status.motion_detail` added (optional, section 3.10).**
   Task 38 Part D.1. The body gained the motion system — the integrator, the
   force bus, the channels, the voices and the emotion specs, lifted from the
@@ -620,6 +637,22 @@ the one moment at which every `run_id` the body is holding is guaranteed dead.
 Frozen from `docs/contracts/proposals/gaze-frame-v2.md`. Sent by perception at
 10 to 15 Hz while a target exists. The body's spring voices smooth and lead
 the target (6.3), so the rate and the link's jitter are tolerated.
+
+**The reachable rate on gx10-1 is about 5.5 Hz fresh, and a timer is never
+used (2026-09-14; prose only, no wire change — see CHANGE-LOG).** Perception
+emits **one frame per new measurement**, plus the release and the hold, which
+are edges and go at once. Measured: `fresh_hz 5.531` against `in_hz 7.997`
+(results 38 C.3, second window), with the pull rate held at
+`MAX_PULL_HZ = 8.0` by results 15 E.2 — 15 fps moved the Pi's own face
+inference from 57.8 to 62.8 ms/frame and the fresh-frame rate saturates near
+6.8 fps whatever is asked for. A 12 Hz timer would reach the range above by
+repeating the last measurement under a fresh `ts`, which is a lie about the
+quantity and corrupts the one thing `ts` is for: `ts - frame_ts` is
+perception's latency (4.10.4) and would grow with the repeat rate, and task 38
+E.3's round trip is measured from this `ts`. The sentence above already says
+why the range is tolerable rather than required — the body's spring voices
+smooth and lead — and `ttl_ms` is what makes the gap safe: at 5.531 Hz the mean
+gap between targets is 181 ms and a 400 ms TTL covers 2.2 of them.
 
 **Three shapes, and exactly one per frame. `target` and `hold` never appear
 on the same frame.**

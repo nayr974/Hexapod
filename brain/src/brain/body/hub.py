@@ -19,6 +19,10 @@ section 1. The rules this implements, each with the line that fixed it:
 * `broadcast_web` skips every client whose kind is not `"web"`, which is what
   keeps `inner_voice` and `iv_proposal` off `/robot` (`hub.py:85-96`,
   contract 4.13).
+* `broadcast_robot` is its mirror for the robot clients and is the ONLY way to
+  put a frame on a robot queue without arming the overflow abort above. Task 38
+  Part E.4 added it for `gaze`, which is lossy by declaration (4.10.5) and must
+  never be able to abort a run by backing up.
 """
 
 from __future__ import annotations
@@ -151,6 +155,33 @@ class Hub:
             )
             if self.on_robot_overflow is not None:
                 self.on_robot_overflow(session_id, self.active_run_id.get(session_id))
+
+    def broadcast_robot(self, session_id: str, frame: Frame) -> tuple[int, int]:
+        """Robot clients only, LOSSY, and no run is ever aborted for a drop.
+
+        Task 38 Part E.4, for the `gaze` relay. `broadcast_web`'s shape with
+        the other `kind`, and the difference from `broadcast` is the whole
+        reason it exists: `broadcast` sets the client's overflow latch on a
+        full robot queue and calls `on_robot_overflow`, which **aborts the
+        active run** (`engine.py:1385-1389`). That is right for a turn's
+        frames, where a dropped `assistant_delta` is a reply the person never
+        hears. It is wrong for `gaze`, which contract 4.10.5 declares lossy --
+        "no frame, no change", invariant 18 -- and where a backlogged socket
+        would otherwise abort Ryan's reply because the head missed a target.
+
+        Returns `(queued, dropped)` so the caller can count both. A caller
+        that ignores the pair still cannot abort anything, which is the
+        property this method is for.
+        """
+        queued = dropped = 0
+        for client in self.clients(session_id):
+            if client.kind != "robot":
+                continue
+            if client.put(frame):
+                queued += 1
+            else:
+                dropped += 1
+        return queued, dropped
 
     def broadcast_web(self, session_id: str, frame: Frame) -> None:
         """Web clients only. `inner_voice` and `iv_proposal` ride this and

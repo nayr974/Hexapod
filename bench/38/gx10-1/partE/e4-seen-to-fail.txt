@@ -1,0 +1,106 @@
+
+=== 1. check_gaze_frame: every rule, against a frame that must fail it
+------------------------------------------------------------------------
+  both target and hold         gate: exactly one of target and hold must be present; this f   schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  neither target nor hold      gate: exactly one of target and hold must be present; this f   schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  ts with no milliseconds      gate: ts is not ISO-8601 UTC with exactly three decimals and   schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00Z)
+  ts as epoch seconds          gate: ts is not ISO-8601 UTC with exactly three decimals and   schema: refused ({'type': 'gaze', 'ts': 1800000000.0, 'target)
+  target without frame_ts      gate: a target frame needs frame_ts, ISO-8601 UTC with a Z     schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  target without ttl_ms        gate: a target frame needs a non-negative integer ttl_ms       schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  yaw that is not a number     gate: target.yaw_deg is not a number                           schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  hold without ttl_ms          gate: a hold frame needs a non-negative integer ttl_ms         schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  image off the frame          gate: image.x is not a fraction of the frame                   schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  confidence over one          gate: confidence is not a number in [0, 1]                     schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  track_id that is a string    gate: track_id is neither an integer nor null                  schema: refused ({'type': 'gaze', 'ts': '2026-09-14T11:00:00.)
+  a frame that is not gaze     gate: type is 'session_reset', not 'gaze'                      schema: ACCEPTED (!)
+  not an object at all         gate: frame is not an object                                   schema: refused (['gaze'] is not valid under any of the given)
+
+=== 1b. and the producer's REAL frames pass both gates
+------------------------------------------------------------------------
+  target         gate: None   schema: accepted
+  release        gate: None   schema: accepted
+  hold           gate: None   schema: accepted
+  hold release   gate: None   schema: accepted
+
+=== 2. the staleness horizon, on both sides of the line
+------------------------------------------------------------------------
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/stale.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+   399 ms old -> pushed 1, stale 0 (relayed; horizon 400 ms)
+      LOG WARNING gaze relay: stale (401 ms old against a 400 ms horizon)
+   401 ms old -> pushed 0, stale 1 (refused; horizon 400 ms)
+
+=== 2b. the trap: a HOLD's ttl_ms read as a staleness horizon
+------------------------------------------------------------------------
+      LOG WARNING gaze relay: stale (1000 ms old against a 400 ms horizon)
+  a 1.0 s old hold document -> pushed 0, stale 1, horizon 400 ms
+  had the horizon been read off the hold instead: 120000 ms, so a document 120 s stale would have been relayed
+  target_ttl_ms([hold]) = None (None: a hold carries no staleness horizon)
+
+=== 3. a document that is not the producer's, refused whole
+------------------------------------------------------------------------
+      LOG WARNING gaze relay: malformed (not JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1))
+  not JSON                           refused: malformed    malformed: not JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+      LOG WARNING gaze relay: malformed (frames is not a list)
+  no frames key                      refused: malformed    malformed: frames is not a list
+      LOG WARNING gaze relay: malformed (the envelope ts is not a number)
+  an ISO envelope ts                 refused: malformed    malformed: the envelope ts is not a number
+      LOG WARNING gaze relay: malformed (frames are not in ascending seq order)
+  frames out of seq order            refused: malformed    malformed: frames are not in ascending seq order
+      LOG WARNING gaze relay: malformed (the document seq 5 is not its newest frame's 1)
+  seq that is not its newest frame's refused: malformed    malformed: the document seq 5 is not its newest frame's 1
+
+=== 3b. and an absent document is refused SILENTLY and counted
+------------------------------------------------------------------------
+  five polls -> absent 5, pushed 0, documents 0, last_error None
+
+=== 4. the gap, the bound, and the backlog
+------------------------------------------------------------------------
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/cursor.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+      LOG INFO gaze relay: joining the stream at seq 2 after a brain start; the 1 frame(s) of backlog behind it are not replayed
+      LOG WARNING gaze relay: 5 frame(s) were written and never seen (seq 3..7); a missed hold or release is a behaviour change. Further gaps are counted in gaps/gap_frames and not logged.
+  seq 2 -> seq 8: gaps 1, gap_frames 5 (seq 3..7 were written and never seen)
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/cursor.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+      LOG WARNING gaze relay: a poll found 39 new frames, past the 16 bound; the oldest 23 are dropped
+  a 40-frame document -> pushed 16 (bound 16), over_bound 23
+
+=== 5. a producer restart, with the rewind branch DISABLED (the 'before')
+------------------------------------------------------------------------
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/rewind.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+  without the branch: cursor 400 -> 400, ten polls pushed 0 frames. THE FEED IS DEAD AND NOTHING SAYS SO.
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/rewind.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+      LOG WARNING gaze relay: the document seq went backwards (1 after 400): perception restarted. Rejoining at the newest frame.
+  with it:            pushed 1, rewinds 1, cursor 1
+
+=== 6. THE DANGEROUS ONE: the same backlog through the two broadcasts
+------------------------------------------------------------------------
+      LOG WARNING robot client robot-b26557dd overflowed at 256 frames; aborting the run
+  hub.broadcast (the WRONG call)       overflow latched: True  run aborted: True
+  hub.broadcast_robot (this relay's)   overflow latched: False run aborted: False
+  `aborts` non-empty is `engine.on_robot_overflow`: the active run is
+  aborted with reason robot-overflow. On the live brain that is Ryan's reply.
+
+=== 7. jsonschema is a DEV dependency: what the second gate is worth alone
+------------------------------------------------------------------------
+  with jsonschema installed: refused (out frame 'gaze' fails the protocol schema: {'type': 'gaze',)
+      LOG INFO gaze relay: relaying /tmp/e4-seen-to-fail-slimhi57/noschema.json onto /robot session 'reachy' (poll 16.0 Hz, horizon 400 ms)
+      LOG WARNING gaze relay: refusing a frame: exactly one of target and hold must be present; this frame has both
+  with it absent:            v2.validate_out returns None, looking at nothing
+  ...and the relay still pushed 0 frames (refused_shape 1) -- the structural gate is why
+
+=== 8. the AST guards, seen to fail on code that must fail them
+------------------------------------------------------------------------
+  as shipped:                       ['broadcast_robot']
+  with the aborting call put back:  ['broadcast'] <- the test goes red here
+  with `import threading` added:    threading in imports: True <- the no-thread test goes red here
+
+DONE. Every check above was run against input that must fail it.

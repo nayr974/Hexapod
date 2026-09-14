@@ -728,6 +728,21 @@ class Config:
     memory_dir: str | None = None
     prelude: bool = True
     debug_frames: bool = False
+    #: Task 38 Part E.4: the gaze relay, perception's tmpfs document onto the
+    #: `/robot` socket. `BRAIN_GAZE_RELAY=0` builds no relay at all, and
+    #: `/health.body.gaze_relay` then reads `null` rather than a live-looking
+    #: object whose counters never move. It is an OFF switch and not the
+    #: arming one: the feed is armed by the writer (`PERCEPTION_GAZE_PATH` in
+    #: perception's env, which ships UNSET), and with no document the relay
+    #: costs one failed `open` per poll and counts it.
+    gaze_relay: bool = True
+    #: The document both sides name. Read here with perception's own env name,
+    #: exactly as `PERCEPTION_FACES_PATH` is read by the console route, so
+    #: there is one path and not two. `None` takes
+    #: `brain.body.gaze_relay.default_gaze_path()`, which is the same
+    #: `$XDG_RUNTIME_DIR/hexapod/` file `deploy/perception.env.example`
+    #: carries commented out.
+    gaze_path: str | None = None
     max_tokens: int = 512
     log_level: str = "INFO"
     #: Task 36 Part A.2: the whole of SIGTERM-to-exit, in seconds. See
@@ -929,6 +944,8 @@ class Config:
             memory_dir=get("BRAIN_MEMORY_DIR") or None,
             prelude=_flag(get("BRAIN_PRELUDE"), True),
             debug_frames=_flag(get("BRAIN_DEBUG_FRAMES"), False),
+            gaze_relay=_flag(get("BRAIN_GAZE_RELAY"), True),
+            gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
             shutdown_timeout_s=float(
@@ -1072,6 +1089,9 @@ class Brain:
         self.identity: Any = None
         self.body_telemetry: Any = None
         self.look_at: Any = None
+        #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
+        #: off or before `start()`; `health()` must answer either way.
+        self.gaze_relay: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -1194,6 +1214,7 @@ class Brain:
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import look as body_look
+        from .body.gaze_relay import GazeRelay
         from .console import EventBus as ConsoleEventBus
         from .console import frame_tap as console_frame_tap
         from .context import (
@@ -1439,6 +1460,20 @@ class Brain:
         # every reconnect the body makes.
         self.identity = BrainIdentity(self.store, configured=cfg.brain_id)
         self.body_telemetry = BodyTelemetry(self.store)
+        # Task 38 Part E.4: perception's `gaze` document onto this hub. BUILT
+        # here and STARTED on the lifespan -- it is a poll task and belongs on
+        # the running loop, beside the scheduler, not on the startup path.
+        # It pushes through `hub.broadcast_robot`, which is drop-and-count and
+        # cannot abort a run; see `brain/body/gaze_relay.py` for the whole
+        # argument, including why a document that is absent (today's state,
+        # since perception ships with `PERCEPTION_GAZE_PATH` unset) is a
+        # counter on `/health` rather than a silence.
+        if cfg.gaze_relay:
+            self.gaze_relay = GazeRelay(
+                self.hub, session_id=cfg.session_id, path=cfg.gaze_path)
+        else:
+            log.info("gaze relay: off (BRAIN_GAZE_RELAY); no gaze frame will "
+                     "reach /robot from perception's document")
         log.info(
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
@@ -1636,6 +1671,12 @@ class Brain:
             # one on an unsealed region plus the reseal's re-warm behind it.
             self._warm_task = asyncio.create_task(
                 self.warm_prefix(seal_first=True), name="prefix-warm")
+        # Task 38 Part E.4. On the running loop, like the scheduler, and for
+        # the same reason: nothing it does belongs on the startup path. Its
+        # only await is an `asyncio.sleep`, so the teardown's cancel is a loop
+        # turn -- see `_teardown`'s `gaze_relay` step and task 36 Part A.
+        if self.gaze_relay is not None:
+            self.gaze_relay.start()
         self.scheduler = build_brain_scheduler(self)
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
@@ -3295,6 +3336,16 @@ class Brain:
                 "telemetry": (self.body_telemetry.snapshot()
                               if self.body_telemetry else None),
                 "look_at": self.look_at.snapshot() if self.look_at else None,
+                # Task 38 Part E.4. THE POINT OF THE COUNTERS IS THAT A RELAY
+                # PUSHING NOTHING IS VISIBLE: window 1's whole lesson was that
+                # a failure with no surface costs a window. `absent` climbing
+                # with `polls` is today's correct reading -- perception ships
+                # with `PERCEPTION_GAZE_PATH` unset -- and it reads differently
+                # from `stale` (perception writing, its clock stopped) and from
+                # `pushed` climbing (flowing). `null` means this brain builds
+                # no relay at all (`BRAIN_GAZE_RELAY=0`).
+                "gaze_relay": (self.gaze_relay.snapshot()
+                               if self.gaze_relay else None),
             },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
@@ -3469,6 +3520,14 @@ class Brain:
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError, Exception):
                     await task
+        self._shutdown_step = "gaze_relay"
+        if self.gaze_relay is not None:
+            # Task 38 Part E.4, and it is here for task 36 Part A.2's reason:
+            # every step in this teardown must RETURN. This one cancels a task
+            # whose only await is a sleep and joins it, which is a loop turn;
+            # it is before `stop()` so the relay cannot push into a hub whose
+            # clients are being closed underneath it.
+            await self.gaze_relay.stop()
         self._shutdown_step = "stop"
         await self.stop()
 

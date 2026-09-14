@@ -25,7 +25,7 @@ task 38 Part B:
 
 from __future__ import annotations
 
-from . import frames, identity, look, telemetry, v2
+from . import frames, gaze_relay, identity, look, telemetry, v2
 from .frames import (
     CONVERGE_ORDER,
     MOOD_FRESH_S,
@@ -36,6 +36,7 @@ from .frames import (
     validate_in,
     validate_out,
 )
+from .gaze_relay import GazeRelay, check_gaze_frame
 from .hub import ROBOT_QUEUE_MAX, WEB_QUEUE_MAX, Hub, HubClient, pump
 from .identity import BrainIdentity
 from .look import LookAtTap, look_at_for, look_at_tap
@@ -53,6 +54,9 @@ __all__ = [
     "BODY_TELEMETRY_FRAMES",
     "BodyTelemetry",
     "BrainIdentity",
+    "GazeRelay",
+    "check_gaze_frame",
+    "gaze_relay",
     "LookAtTap",
     "body_pose_row",
     "identity",
