@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 04:28Z: task 37 B.2 held then released: the self-heal disarmed for the window; no daemon tee; C.2 to slice 4
+
+Before the switch gx10-1 found that with the shell as the current app
+there is no camera at all: the daemon runs --no-media and the old app
+owns camera, mic and WebRTC, so the brief's "from the daemon's tee" was
+a wrong premise and Part C.2 (the perception/link split, the first of
+its kind) cannot be taken in slice 1; it moves to slice 4 or a sudo
+revert of the unit, Ryan's. The shell answers 503 on latest.jpg with
+the conditional-GET and ETag shape preserved, which perception reads
+as DARK, and with PERCEPTION_ALLOW_APP_RESTART=1 live and task 36 L's
+idle gate now able to open, perception would have POSTed
+restart-current-app at the Pi 120 s into the window with nobody
+asking: the first time L's gate could ever have fired, at our own
+measurement. Decisions: disarm the self-heal for the window (one
+announced perception restart naming the commit, re-armed after with a
+second); the window still worth it, bounded at fifteen minutes of the
+robot deaf, mute and blind (the old app owns mic and speaker), for
+C.1, C.3 and the shell proven under the real daemon. The shell as
+built: 49,227 bytes, zero Requires-Dist, thirteen stdlib-only modules
+including a hand-rolled RFC 6455 client (B.1 recorded the package
+count and not the list; pip list --format=freeze was the command), the
+journal writer proven against journald with its own identifier and
+PID (item 8 closed and demonstrated); it carries on unverified when
+the brain sends no hello, since v2 is not wired into the deployed
+brain, and a shell that insisted would have stranded the robot against
+a working brain; the brain's v2 hello is slice 2's first brain-side
+item. Baselines taken before the switch at 03:39Z: the old app 45.1
+percent of one core and 163 MB RSS over a 10 s window from /proc (the
+ps lifetime average named as unusable), the daemon 40.9 percent and
+245 MB; the JPEG route 50 to 53 ms per pull with no timestamp in the
+response, perception fetch p50 17.961 ms. Corrections to B.1: rrrobot
+declares thirteen dependencies, the conditional GET is a behaviour the
+shell had to preserve.
+
 ## 2026-09-14 03:38Z: Ryan's word for B.2
 
 Ryan, at about this time: "onward". Sent to gx10-1 as the word for

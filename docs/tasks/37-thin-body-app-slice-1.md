@@ -134,6 +134,34 @@ boot, so a pin to 1.8.4 is not possible in `apps_venv` alone; moot
 unless the camera wedges again. The unauthenticated app API is Pi-side
 item 15.
 
+Corrections before B.2's window (2026-09-14 04:28Z): there is no daemon tee. The
+daemon runs `--no-media` and its launcher says the daemon does not own
+the camera, mic or WebRTC; the old app owns them, and the daemon runs
+one app at a time, so with the shell as the current app there is no
+camera, `latest.jpg` answers 503 (which perception reads as DARK, the
+conditional-GET and ETag shape preserved exactly so perception's
+behaviour does not change mid-window), and Part C.2's perception/link
+split cannot be taken in this slice; it moves to slice 4 (the camera)
+or to a sudo revert of the unit, which is Ryan's. The window is deaf,
+mute and blind (the old app owns the mic and speaker too), bounded at
+fifteen minutes, stated in those words. The dark camera would have
+made perception's self-heal POST `restart-current-app` at the Pi 120 s
+into the window with the robot idle, the first time task 36 L's idle
+gate could have fired, so the self-heal is disarmed for the window
+(`PERCEPTION_ALLOW_APP_RESTART=0`, one announced perception restart
+naming the commit) and re-armed after with a second, both step lines
+in the results. "Verify the brain identity": v2 is not wired into the
+deployed brain, which sends no hello, so the shell waits 5 s, logs the
+lapse once and carries on unverified rather than refusing; a shell that
+insisted would have stranded the robot against a working brain; the
+brain's v2 hello is slice 2's first brain-side item. The shell: 49,227
+bytes, zero `Requires-Dist`, thirteen modules importing stdlib only
+(including a hand-rolled RFC 6455 client, because B.1 recorded
+`apps_venv`'s package count and not its list; `pip list
+--format=freeze` was the command), the journal writer proven against
+real journald with its own identifier and PID; rrrobot declares
+thirteen dependencies, not the one B.1's truncated grep showed.
+
 ## Part C: measured
 
 1. The shell's boot time, memory and CPU on the CM4, measured in its
@@ -144,6 +172,9 @@ item 15.
 2. The frame timestamp: perception's latency and the link's split for
    the first time, 200 frames, against the proposal's gx10-1-only
    numbers (12.5 / 16.0 ms perception, 18.8 / 28.0 / 43.3 ms link).
+   Moved to slice 4 (2026-09-14 04:28Z): the shell has no camera in this slice. The
+   route and its header are built and tested; the measurement waits
+   for the camera path.
 3. The v2 contract test green on both sides with the shell as the body.
 
 ## Out of scope
