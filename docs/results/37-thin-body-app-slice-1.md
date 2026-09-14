@@ -568,3 +568,32 @@ against the old wording first — **five failures, then five passes**.
 **Not live**: the running tick predates the commit and still prints the old
 message. It goes live on the next perception restart, and this paragraph is
 here so the next reader knows which of the two they are looking at.
+
+## Slice 1 closed, and what slice 2 inherits
+
+Slice 1 is closed as it stands, by the planning session's decision of
+2026-09-14: the contract frozen (Part A), the shell built and **proven off
+the robot** with its stdlib-only and journald facts (Part B.2), the Pi read
+before anything was installed (Part B.1), the baselines taken, the disarm and
+re-arm read from the rows, and the install refused one step short.
+
+Two halves are carried forward, in these words:
+
+* **C.1's shell-side half** — the shell's own boot time, memory, CPU and its
+  reconnect behaviour through one brain restart. The old app's side of that
+  comparison is already measured and in C.1 above; what is missing is the
+  thing to compare it against.
+* **C.3's on-robot half** — the v2 contract test with the shell as the body,
+  talking to the real brain from the robot rather than to a fixture on gx10-1.
+
+**The window itself moves to slice 2, deliberately and not only because it was
+blocked.** Slice 2 builds the brain's v2 `hello`. Run on tonight's brain, the
+shell's first contact would have met a brain that never identifies itself, and
+the reconnect-through-a-brain-restart measurement would have been taken against
+a handshake that is about to change. Running it once, in slice 2, against a
+brain that answers, measures the thing the number is supposed to mean.
+
+The shell's behaviour on a missing `hello` — wait, log once, carry on
+unverified — is **right against today's brain, and that is the reason it is
+built that way**. A shell that insisted on `hello` would have stranded the
+robot against a brain that is working perfectly well by v1's rules.
