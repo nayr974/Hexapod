@@ -223,6 +223,42 @@ pure Python over a `WideSnapshot` — no numpy, no SDK.
 | The nominal-HFOV trade-off | ±5–10 % per-unit lens tolerance is accepted; the escape is a per-unit calibration | `_camera_override.py:153-156` | "Trade-off: this uses the *nominal* lens HFOV. Per-unit lens-tolerance is ±5-10%. For a tighter fit, run the SDK's `tools/camera_calibration/acquire.py` and bake the per-unit K into `camera_specs.K` — then remove this patch." (`_camera_override.py:153-156`) | **carry the trade-off as stated**; it is the reason `tracking_scale` is 0.95 and not 1.0 (section 7) |
 | Head-IK memo | recompute `look_at_image` only when `(aim_x, aim_y, native_w, native_h)` changes | `camera_worker.py:1639-1673` | "A moving face yields fresh coords every tick (fresh solves, as wanted); a still face's lead collapses to the raw coords, so the ~25×/s re-drive still hits the cache and skips the SDK solve." (`camera_worker.py:1639-1643`); the original problem: "(`look_at_image`) ran ~25×/s on identical eye coords" (`camera_worker.py:472-476`) | **carry if the hexapod's look-at solve is expensive**; measure first |
 
+### 9a. `look_at_image` rejects the frame edge, and says the opposite (found live, 2026-09-14)
+
+**Not extracted from the code — found in Ryan's robot's journal at 06:33Z on 2026-09-14
+while verifying that the Part B brain restart had not disturbed the old app. It had not; this
+is older, and it is still happening.**
+
+    reachy_mini/reachy_mini.py:795-800   (reachy_mini 1.10.0, read on the Pi)
+
+      # TODO this is false for the raspicam for now
+      assert 0 < u < self.media_manager.camera.resolution[0], (
+          f"u must be in [0, {...resolution[0]}], got {u}."
+      )
+      assert 0 < v < self.media_manager.camera.resolution[1], (
+          f"v must be in [0, {...resolution[1]}], got {v}."
+      )
+
+| rule or constant | value | source | reason (quoted, dated) | port note |
+|---|---|---|---|---|
+| The SDK's own guard **excludes** both endpoints | `0 < u < 2304` and `0 < v < 1296` — strict on both sides | `reachy_mini/reachy_mini.py:795`, `:798` (SDK 1.10.0, on the Pi) | the assertion carries **no** reason; the line above it says only `# TODO this is false for the raspicam for now` — i.e. **the SDK already knows these bounds are wrong for this camera** | **drop the assertion, carry the clamp.** See below |
+| The message contradicts the check | says `must be in [0, 1296]` — inclusive — of a check that is exclusive, then reports `got 0.0`, a value the message says is legal | `reachy_mini.py:799-800` | reason not recorded | **carry as a warning**: this is the ping-pong docstring's fault family (section 17) in a *dependency*. A reader trusting the message looks for a value out of range and finds one in range |
+| What it costs, measured on the live robot | **22 occurrences in 6 hours** (first 2026-09-14T04:01:02Z, last 06:33:19Z), each one an `AssertionError` out of `_on_face_tick` → `look_at_image` | `journalctl` on the Pi, 2026-09-14T06:36Z; `camera_worker.py:1472` → `:1650` → `reachy_mini.py:799` | — | — |
+| What actually happens | `camera_worker._tick_loop` catches it as `Camera worker tick error`, so **the head simply does not follow the face for that tick**. The app does not crash and nothing else reports it | `camera_worker.py:1472` (the `except` around `_on_face_tick`) | — | **carry the lesson, not the behaviour**: a swallowed per-tick exception in the aim path is invisible from every surface except the journal |
+
+**Why this matters to slice 2 rather than being trivia.** `v == 0.0` is a face whose aim point is
+on the **top edge** of the 2304x1296 sensor frame — someone close and tall, or a face the tracker
+has pushed to the edge, which is exactly where section 9's edge gain is making the head move
+fastest. Part D lifts this call, and Part F is Ryan judging whether the head follows him. A
+dropped tick a few times an hour is precisely the kind of fault that is invisible in a chart and
+noticeable in a room.
+
+The fix is one line in the caller and it belongs in **Part D**, not here: **clamp the aim point
+into the open interval before calling** (`min(max(u, 1.0), W - 1.0)`, same for `v`), because the
+robot genuinely can look at its own frame edge and the SDK's refusal to is the bug. Do not
+"fix" it by widening the assertion — it is a dependency, and results 37's rule about the old app
+applies: the deployed app is not ours to patch.
+
 ## 10. The idle glances and the explore buckets
 
 Two halves. The **glance** is the Pi's (`audio_coordinator.py` drives `camera_worker`'s
