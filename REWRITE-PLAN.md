@@ -1295,10 +1295,12 @@ Closed 2026-09-14 00:30Z (tasks 31 to 36, 2026-09-11 22:50Z to
 33 A.3.1; an undivided day fails the gate because the 3 s fetch
 timeout during a five-hour power cut dominates it); presence and wake
 rules pass on both recorded person sequences under the unit's overlay
-(results 35 Part E, re-run); gaze against the Pi's local loop judged
-good by Ryan with the proposal's numbers standing and the pushed frame
-Phase 5's (results 34 B.2); the console's perception views (results 33
-Part C); the greeting by name on return, the phase's last gate, met at
+(results 35 Part E, re-run); gaze against the Pi's local loop met by
+judgement, not measurement: Ryan watched the head follow him from the
+brain's feed and judged it good, no numbers were taken and none should
+be inferred, because the Pi carries no frame timestamp and no tracker
+telemetry (task 33 B.2, carried in results 34's table; the pushed frame
+is Phase 5's); the console's perception views (results 33 Part C); the greeting by name on return, the phase's last gate, met at
 2026-09-13 23:44:43Z with "Hey, Ryan." on a measured absence of 2822 s
 (results 36), after three independent blockers were found and fixed in
 one day (the arrival check suppressed by its own same-tick stamp, the

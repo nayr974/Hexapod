@@ -148,6 +148,15 @@ other worker's box; a brief names the box it is for.
   caught by the dry run's printed plan, neither by a test. The archive
   copy precedes the write; an invariant that refuses the plan is part
   of the repair, not of the review.
+- While an agent runs, the orchestrator commits nothing inside that
+  agent's declared scope, and a results file is in scope whenever the
+  agent is writing one. `git status --porcelain` before `git add` is
+  not enough when the path is shared: twice on the night of 2026-09-13
+  the orchestrating session staged a file a running agent held
+  (`tick.py` with an uncommitted line of another part's; the results
+  file while its section was being written), each time correct in
+  content and wrong in record, with no step line and under another
+  commit's message (task 36 B, task 37 A).
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

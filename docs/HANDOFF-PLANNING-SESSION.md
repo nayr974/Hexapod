@@ -6,6 +6,43 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 03:19Z: task 37 Part A landed (1907f4a): body protocol v2 frozen; wake off the socket; two corrections
+
+The contract: v1's twelve ambiguities each answered or kept with a
+citation to what settled it; the deletion rule applied with its grep
+(`frames.wake(` has zero producers in brain/src, only the builder and
+three tests), and the conflict between A.3 and A.4 resolved by
+separating shape from delivery: both shapes frozen, wake off the socket
+because nothing produces it (since task 35 F the wake vocabulary
+reaches the model through the brain's own ledger consumer), session_
+reset kept with its v2 producer and consumer; decision taken by
+planning at 2026-09-14 03:19Z. gaze.hold with four stated properties: it suppresses
+the body's local tracker, which nothing else does (rest suppresses
+sound-seeking and idle glances but not face-following); it must do so
+in 6.3's fallback mode too; its ttl_ms (120 s) is a deadline on a
+command, not the target's 400 ms staleness horizon; it always ends,
+including when the socket died, so it is not converge state. The brain
+identity on the converge push argued from results 09 finding 15 (the
+body belonged to a different brain for ninety seconds with no
+credential asked on either end); task 10's token answers "may this
+body connect", not "which brain answered"; brain_id is not a hostname
+or an address. Wire frames go in neither row_keys module: a frame has
+a JSON Schema and a two-sided conformance test, the stronger
+mechanism; the rule bites in slice 2 when perception derives from pose
+or frame_ts into a store row. Two corrections: the frame-timestamp
+finding is results 31 C.5.2 and says the split cannot be measured
+today, so Part B serving the header is what makes C.2 possible; and
+results 36's gates table cited "results 34 B.2", which does not exist,
+for the gaze gate, now "met by judgement, not by measurement; no
+numbers were taken and none should be inferred" (task 33 B.2, results
+34's table, "there is no telemetry to substitute for a person
+watching"), propagated to the plan's section 7 close. gx10-1 committed
+the results file twice while the agent held it, the second such slip
+tonight; the rule that would have worked is in CLAUDE.md: while an
+agent runs, the orchestrator commits nothing inside its declared scope.
+119 tests, 302 with neighbours, seen to fail both ways; lint clean; no
+restart. B.2 is the only part left and waits on Ryan's word or 15:00Z.
+
 ## 2026-09-14 03:05Z: task 37 Part B.1 done (a7250b0, step 0 at b180b92); what B.2 can be
 
 The Pi read, read-only, the robot never interrupted. "Current app" is
