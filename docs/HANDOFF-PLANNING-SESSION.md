@@ -6,6 +6,51 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 02:56Z: task 35 G.2's live seen-to-work met; the next-slice list consolidated
+
+Results 36 at 3be5c95: Ryan's visit 02:19:13Z to 02:51:22Z
+(present_s 1930); wakes_withheld_labelled went 0 to 195 to 10,320 over
+it and unknown dwell rows since the restart read zero, so the gate
+withheld the wake on every tick it was due: the second owed live
+judgement, met. H.3 still unreached: wakes_withheld_lingering and
+identity_lingering_live both 0 because his occlusions sit inside rules
+2's ten-second hysteresis and the track never leaves known;
+identity_pid_kept 95; the whole observed effect of Part H is the
+still-known clause the agent added beyond the brief. gx10-1 withdrew
+its earlier clock correction (its own stale read); the error is in
+results 36's list.
+
+## The Phase 4 next-slice list (consolidated 2026-09-14 02:56Z), items outside Phase 5 that a perception or brain slice takes when one is next opened
+
+(1) stage_counters is keyed by path with dots, and SQLite's json_extract
+reads a dot as a separator, so `$.stage_counters.persons.ledger.x` is
+NULL silently while the quoted form answers; fix by nesting by path
+(real nesting, no dotted flat keys), a row-shape change; results 36
+uses the quoted form meanwhile. (2) 62 person.enter rows against 3
+person.leave for one continuous presence since the 23:15Z restart,
+plus 84 scene.lighting_change; harmless for speech because the
+consumer refuses enters by name; a read first (the rekey on an
+identity flip inside the hysteresis, the consolidate, or the
+leave-hold) against task 35 C.2's belief that the enter pass does not
+re-emit, then the fix. (3) The linger state has never been entered on
+this box (occlusions shorter than the ten-second hysteresis); slice 2
+must not lean on it as produced. (4) recall's LEDGER_SOURCES includes
+perception and ledger_fts indexes whole rows, so any prose on a
+perception row becomes retrievable memory, unpruned; recall indexes
+only sources meant as memory, decided not inherited. (5)
+deploy/models.md still names the unit's model, so gen-models-lock.py
+regenerates the wrong pin (task 36 K.5, placed with the brain restart
+and not confirmed landed; check). (6) The object table's residual:
+several located instances of one class at several bearings is honest
+without head pose; closes with the gaze frame (Phase 5). (7) The bench
+instrument's provenance key loses resolution when the authoritative
+process is gone; record state at run time (v4). (8) Unexercised rules
+carried from results 36 G.1: the STT reconnect backoff (task 34 D.3),
+the gist's unreadable-store yield, the self-heal's idle gate (task 36
+L), D.2's state carry, K.3's disagreement row. (9) ANON_THETA 0.48:
+Part F found no bar separates the populations; not a tuning waiting to
+happen. (10) The bench/28 copy of HEALTH_KEYS, left as a dated record.
+
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
 gx10-1 read task 37's header stamp (issued 02:47Z) as two and a half
