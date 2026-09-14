@@ -30,6 +30,7 @@ dead import; the SDK is behind `head.py`'s seam. The packaging rule was NOT
 widened for this lift.
 """
 
+from .aim import AimClamps, AimSolver, clamp_aim, pixels_from_normalised
 from .attention import AttentionTarget, waiting_weight
 from .bus import ForceBus
 from .channels import (
@@ -48,15 +49,23 @@ from .channels import (
     build_default_channels,
 )
 from .config import MotionConfig
+from .consumer import MotionFrames, SfxCounts, raw_intensity
 from .emotion import EmotionState
+from .gaze import GazeConsumer, edge_gain, edge_gain_from_image
 from .head import HeadPose, RobotSink, create_head_pose
+from .headframe import from_channels, to_channels
 from .health import MotionHealth, StallWatch
+from .idle import REST_EXEMPT, REST_SUPPRESSED, ExploreBuckets, GlanceDriver
 from .integrator import DT_MAX, TARGET_HZ, step
 from .manager import AUDIO_RT_PRIORITY, MovementManager
+from .pose_out import PoseReporter
 
 __all__ = [
     "AUDIO_RT_PRIORITY",
+    "AimClamps",
+    "AimSolver",
     "AttentionTarget",
+    "CHANNEL_NAMES",
     "CH_ANT_LEFT",
     "CH_ANT_RIGHT",
     "CH_BODY_YAW",
@@ -66,21 +75,35 @@ __all__ = [
     "CH_HEAD_TY",
     "CH_HEAD_TZ",
     "CH_HEAD_YAW",
-    "CHANNEL_NAMES",
     "Channel",
     "DT_MAX",
     "EmotionState",
+    "ExploreBuckets",
     "ForceBus",
+    "GazeConsumer",
+    "GlanceDriver",
     "HeadPose",
     "MotionConfig",
+    "MotionFrames",
     "MotionHealth",
     "MovementManager",
     "N_CHANNELS",
+    "PoseReporter",
+    "REST_EXEMPT",
+    "REST_SUPPRESSED",
     "RobotSink",
+    "SfxCounts",
     "StallWatch",
     "TARGET_HZ",
     "build_default_channels",
+    "clamp_aim",
     "create_head_pose",
+    "edge_gain",
+    "edge_gain_from_image",
+    "from_channels",
+    "pixels_from_normalised",
+    "raw_intensity",
     "step",
+    "to_channels",
     "waiting_weight",
 ]

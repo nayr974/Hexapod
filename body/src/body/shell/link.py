@@ -98,6 +98,7 @@ class BrainLink(threading.Thread):
         sleep=time.sleep,
         on_connect=None,
         on_disconnect=None,
+        on_frame=None,
     ) -> None:
         super().__init__(name="body-brain-link", daemon=True)
         self.cfg = cfg
@@ -109,6 +110,13 @@ class BrainLink(threading.Thread):
         self._sleep = sleep
         self._on_connect = on_connect
         self._on_disconnect = on_disconnect
+        #: Called with every inbound frame AFTER `frames.apply` has seen it,
+        #: and only when `apply` acted on it. Task 38 D.6: the motion system
+        #: needs the frames too, and it must not be a SECOND consumer of the
+        #: protocol -- `frames.apply` stays the only writer of `BodyState` and
+        #: this hook gets a frame that has already been applied. Wrapped at
+        #: the call site: a consumer that raises must not drop the socket.
+        self._on_frame = on_frame
         self._stopping = threading.Event()
         self._ws: wsclient.WebSocket | None = None
         self._ws_lock = threading.Lock()
@@ -298,6 +306,21 @@ class BrainLink(threading.Thread):
                     if applied and isinstance(frame, dict) and frame.get("type") == "hello":
                         # Accepted, so the body may speak -- and only now.
                         self._hello_ok = True
+                    if applied and self._on_frame is not None:
+                        try:
+                            self._on_frame(frame)
+                        except Exception:  # noqa: BLE001
+                            # A consumer that raises costs one frame, never the
+                            # socket. `gaze` is lossy by declaration
+                            # (invariant 18) and the rest are re-pushed on
+                            # connect; a reconnect loop would be the worse
+                            # failure by a wide margin.
+                            log.warning(
+                                "a frame consumer raised on a %r frame; the "
+                                "frame is dropped and the socket stays up",
+                                frame.get("type"),
+                                exc_info=True,
+                            )
                 except frames.IdentityRefused as exc:
                     identity_refused = True
                     self.stats.identity_refusals += 1

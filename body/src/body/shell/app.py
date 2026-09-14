@@ -7,16 +7,24 @@
     camera      two branches, and the instruments the Pi never had (camera.py)
     link        the /robot socket, verified and backed off (link.py)
     http        latest.jpg with the new headers, and the way back (httpapi.py)
+    motion      the neck: the gaze consumer, the tick, `pose` out (motion/)
 
 WHAT IT DOES NOT TOUCH, ON PURPOSE
 
-  No `reachy_mini` import, no SDK client, no motors, no ALSA, no tracker.
+  No `reachy_mini` import and no ALSA, still and always: `body/pyproject.toml`
+  declares no dependency and `tests/body/test_shell_packaging.py` checks it.
+  The SDK reaches the motion system as an INJECTED sink (`robot_sink`,
+  `motion/head.py`'s seam), so this package can command a robot it cannot
+  import -- and with no sink given, `BODY_MOTION=1` starts nothing and says
+  so, because a tick over no sink is the healthy-rate-over-a-frozen-robot
+  fault `motion_detail` exists to make visible.
+
   Task 37 B.3: "running the shell instead of the old app is a measurement
   window, not a switch." The daemon takes the robot lock before it spawns any
   app, so the lock is held either way; this app uses almost nothing the lock
   protects.
 
-  ALMOST. Slice 2 adds the camera, and only the camera -- `BODY_CAMERA=1`,
+  ALMOST, AND LESS SO EACH SLICE. Slice 2 adds the camera -- `BODY_CAMERA=1`,
   off by default, and off on every box that is not Ryan's robot inside an
   announced window. `import body.shell.camera` costs nothing and imports no
   GStreamer: the `gi` import is inside a function in that module, so a box
@@ -25,11 +33,15 @@ WHAT IT DOES NOT TOUCH, ON PURPOSE
   unknown` -- the value contract 3.10 reserves for a checker that could not
   run.
 
+  -- and the neck, `BODY_MOTION=1`, off by default for the same reasons and
+  one more: with it on this app commands the servos.
+
   The consequence to say out loud, because it is the whole cost of the
-  window: while this app is the current app, the robot does not listen, does
-  not speak and does not move. From slice 2 it does see. Everything else the
-  old app does is off, which is what makes the measurement clean, and it is
-  why the slice ends with the old app running again.
+  window: while this app is the current app, the robot does not listen and
+  does not speak. From slice 2 it sees (window 2) and moves (window 3).
+  Everything else the old app does is off, which is what makes the
+  measurement clean, and it is why the slice ends with the old app running
+  again.
 """
 
 from __future__ import annotations
@@ -40,6 +52,11 @@ import threading
 from typing import Any
 
 from .. import frames as protocol
+from ..motion import consumer as motionframes
+from ..motion import gaze as gazemod
+from ..motion import idle as idlemod
+from ..motion.manager import MovementManager
+from ..motion.pose_out import PoseReporter
 from . import camera as cameramod
 from . import clock as clockmod
 from . import config as configmod
@@ -66,6 +83,7 @@ class BodyShell:
         connect=None,
         spawn=None,
         camera_backend=None,
+        robot_sink=None,
         install_logging: bool = True,
     ) -> None:
         self.cfg = cfg or configmod.load()
@@ -124,10 +142,31 @@ class BodyShell:
         #: anything with `.health.state()` and `.health.detail()` satisfies
         #: the only thing this module asks of it.
         self.motion: Any = None
+        self.gaze: gazemod.GazeConsumer | None = None
+        self.glances: idlemod.GlanceDriver | None = None
+        self.motion_frames: motionframes.MotionFrames | None = None
+        self.pose_out: PoseReporter | None = None
+        if self.cfg.motion_enabled:
+            self._build_motion(robot_sink)
         link_kwargs = {"state": self.state}
         if connect is not None:
             link_kwargs["connect"] = connect
-        self.link = BrainLink(self.cfg, self.clock, **link_kwargs)
+        self.link = BrainLink(
+            self.cfg,
+            self.clock,
+            on_frame=self._on_brain_frame,
+            on_disconnect=self._on_link_down,
+            **link_kwargs,
+        )
+        if self.motion is not None:
+            self.pose_out = PoseReporter(
+                self.motion,
+                self.link.send,
+                protocol.pose,
+                self.clock,
+                on_poll=self._tick_gaze,
+                period_s=self.cfg.pose_period_s,
+            )
         self.status = StatusReporter(self.cfg, self.health, self.link.send)
         self.http_server = None
         self._http_error: str | None = None
@@ -135,6 +174,65 @@ class BodyShell:
         self._clock_watch = threading.Thread(
             target=self._watch_clock, name="body-clock", daemon=True
         )
+
+    # -- the neck (task 38 Part D) ------------------------------------------
+
+    def _build_motion(self, robot_sink) -> None:
+        """The motion stack, when `BODY_MOTION` is on. Off, none of it exists.
+
+        The order is the wiring: a `GazeConsumer` over the SAME `BodyState`
+        the link applies frames into, a `MovementManager` whose
+        `camera_worker` slot IS that consumer (which is the seam
+        `AttentionVoice` reads every tick, `voices.py:1297-1311`), and a
+        `MotionFrames` router over both.
+
+        `robot_sink` is injected and has no default. On the robot main passes
+        `reachy_mini.ReachyMini`; there is no `reachy_mini` here and there
+        never will be (`body/pyproject.toml` declares nothing), so a body with
+        `BODY_MOTION=1` and no sink is a configuration error and says so
+        rather than starting a tick over nothing.
+        """
+        if robot_sink is None:
+            log.error(
+                "%s is set but no robot sink was given: the motion system is "
+                "NOT started and status.motion stays `unknown`. A tick over no "
+                "sink would report a healthy send rate over a robot that does "
+                "not exist, which is the exact fault motion_detail exists for.",
+                "BODY_MOTION",
+            )
+            return
+        self.gaze = gazemod.GazeConsumer(self.state)
+        self.glances = idlemod.GlanceDriver(None)
+        manager = MovementManager(robot_sink, camera_worker=self.gaze)
+        self.motion = manager
+        self.motion_frames = motionframes.MotionFrames(
+            manager=manager, gaze=self.gaze, glances=self.glances, clock=self.clock
+        )
+
+    def _tick_gaze(self) -> None:
+        """Contract 4.10's deadlines, evaluated once per pose poll (~47 Hz).
+
+        The timestamp is wire-shaped and is this body's own wall clock,
+        because every deadline in 4.10 runs from a `ts` the BRAIN wrote
+        (invariant 14) and the two have to be in one domain to be compared.
+        A body whose wall clock has not synced measures these against a clock
+        that may step; `clock.wall_clock_synced()` is what says so, and the
+        step itself is already logged with its size by `_watch_clock`.
+        """
+        if self.gaze is not None:
+            self.gaze.tick(protocol.iso_ms())
+
+    def _on_brain_frame(self, frame: dict) -> None:
+        """Every applied inbound frame, after `frames.apply` has seen it."""
+        if self.motion_frames is not None:
+            self.motion_frames.handle(
+                frame, beeps_enabled=self.state.beeps_enabled
+            )
+
+    def _on_link_down(self) -> None:
+        """The socket died: end any `gaze.hold` at once (contract 4.10.3)."""
+        if self.gaze is not None:
+            self.gaze.on_link_down()
 
     # -- what the status frame and the local surface read -------------------
 
@@ -207,6 +305,10 @@ class BodyShell:
                 "error": self._http_error,
                 "routes": list(httpapi.ROUTES),
             },
+            "motion": (
+                None if self.motion_frames is None else self.motion_frames.snapshot()
+            ),
+            "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
             "status_frame": self.status.last_frame,
             "config": self.cfg.masked_summary(),
         }
@@ -289,6 +391,10 @@ class BodyShell:
                     self.cfg.env_file,
                 )
             self.camera.start()
+        if self.motion is not None:
+            self.motion.start()
+        if self.pose_out is not None:
+            self.pose_out.start()
         self.poller.start()
         self._clock_watch.start()
         self.link.start()
@@ -316,6 +422,10 @@ class BodyShell:
         self._stopped.set()
         self.status.stop()
         self.link.stop()
+        if self.pose_out is not None:
+            self.pose_out.stop()
+        if self.motion is not None:
+            self.motion.stop()
         self.poller.stop()
         if self.camera is not None:
             self.camera.stop()

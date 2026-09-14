@@ -211,6 +211,18 @@ class Config:
     #: cheaper than the day it stops being true.
     old_app_camera: dict[str, str] = field(default_factory=dict)
 
+    # --- the neck (brief D) ------------------------------------------------
+    #: `BODY_MOTION`. OFF by default, for the camera's reasons and one more:
+    #: with it on this app COMMANDS THE SERVOS. gx10-1 has no robot, every
+    #: test in this repo runs there, and turning it on is a step on Ryan's
+    #: robot inside an announced window with a way back. Window 3 turns it on.
+    #: Read through `pick`, so it can be set in the robot's `.env` -- the
+    #: mistake window 1 lost an hour to (results 38 C.3).
+    motion_enabled: bool = False
+    #: The `pose` frame's rate. Contract 3.5: 10 Hz AND every completion; the
+    #: completion is not a rate and is not configurable.
+    pose_period_s: float = 0.1
+
     # --- cadence -----------------------------------------------------------
     status_period_s: float = 5.0
     #: How long the link loop sleeps between polls of its inbound queue.
@@ -241,6 +253,7 @@ class Config:
             "http_keepalive": self.http_keepalive,
             "frame_source": self.frame_source,
             "camera_enabled": self.camera_enabled,
+            "motion_enabled": self.motion_enabled,
             "camera_lores_fps": self.camera_lores_fps,
             "camera_jpeg_fps": self.camera_jpeg_fps,
             "old_app_camera": dict(self.old_app_camera),
@@ -316,6 +329,13 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.old_app_camera = {
         key: file_values[key] for key in OLD_APP_CAMERA_KEYS if key in file_values
     }
+    # `pick`, for `BODY_CAMERA`'s reason: the daemon does not pass the
+    # process environment, so a motion switch readable only from `os.environ`
+    # could not be set on the robot at all.
+    cfg.motion_enabled = _as_bool(pick("BODY_MOTION"), cfg.motion_enabled)
+    cfg.pose_period_s = _as_float(
+        environ.get("BODY_POSE_PERIOD_S"), cfg.pose_period_s
+    )
     cfg.status_period_s = _as_float(environ.get("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
     cfg.tick_s = _as_float(environ.get("BODY_TICK_S"), cfg.tick_s)
     cfg.daemon_base = environ.get("BODY_DAEMON_BASE") or cfg.daemon_base
