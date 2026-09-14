@@ -251,7 +251,21 @@ digest.
    the target and perception's next gaze frame takes over; with it on,
    it arms the selector. Say which and why in the results, and the
    route's person branch (task 35 H's flag) flips only if the answer
-   makes it safe.
+   makes it safe. Decided 2026-09-14 09:59Z (7758323): with the fallback off there is
+   no selector, so the answer is forced, and the mechanism is the real
+   choice: the old app's `look_yaw_with_hold` registers a
+   `DirectedTurnVoice` with `GAZE_SUPPRESSION` 0.0 (`voices.py:1502`),
+   which silences gaze for the whole 3 s turn-and-hold, so a person
+   look built that way cannot be taken over by perception's next frame
+   (results 36 G.5's open loop replacing a closed one, and it would
+   pass review); instead the person branch occupies the gaze slot
+   through the same voice at the same weight with no suppression, and a
+   real `gaze.target` supersedes it in one tick; every other kind takes
+   the open-loop turn. Task 35 H's flag does not flip in slice 2; its
+   precondition is a window-3 observation, not an argument: one
+   `[LOOK:<person>]` followed by a `gaze.target` taking the slot within
+   one gaze period (67 to 100 ms), read from the pose frames; if that
+   holds, the flag flips and the body needs no change.
 5. The Coral tracker behind a flag, off by default, its interface from
    Part A; a test that the flag arms the selector and that off means the
    sidecar process does not exist (results 37 C.1: it is the dearer
@@ -343,6 +357,20 @@ digest.
 
 ## Part E: perception sends gaze and reads pose
 
+Hazards from Part D, by name (2026-09-14 09:59Z): `TARGET_GAIN` 0.95, the old
+`tracking_scale` lens-tolerance margin, is applied once and on the body
+side; over v2 the pixel-to-angle conversion happens in perception, and
+if it applies its own margin the two compound and the head undershoots
+by 9.75 percent, which reads as a tracking fault and gets "fixed" by
+raising a gain somewhere else. The contract's `pitch_deg` is positive
+up and the body's channels are positive down; `headframe.py` on the
+body side is the one place either direction is spelled (keyword-only,
+named tuples), and perception's side spells it once too, with a
+two-sided test on a real frame. The wire's emotion intensity is an
+alpha in [0, 1]; the body maps it against its own maximum, never
+passes it raw. A citation is spot-checked before it ships (two were
+off by three lines in D's docstrings and caught by re-reading).
+
 1. Perception emits `gaze` at 10 to 15 Hz while a target exists (the
    attentive person, else the roster's rule from rules 12), the release
    when it stops, and the hold when the recorder asks for it (task 31
@@ -388,7 +416,11 @@ dwell means the model is still wrong, which is the whole finding), and
 dwell split by first delivery against repeat poll, because a repeat
 poll of the same ETag legitimately spans several capture intervals and
 pooling them reads polling as serving, window 2's error one level
-down. The old app restored at the
+down. Added 2026-09-14 09:59Z: the person-look observation that is task 35 H's
+precondition (D.4), and D.3's second completion: a `LookVoice` produces
+two completions, out and back, with a 360 ms still apex between them
+that is the instant perception can trust a bearing, so the pose frames
+are read for both and never coalesced. The old app restored at the
 end unless Ryan says the shell stays; since it is deaf and mute it does
 not stay in this slice.
 
@@ -419,4 +451,6 @@ package; the brain restarted once for Part B on a clean tree with
 `make units-install` named; a step that depends on a permission says
 what to do if it is refused; no file over 5 MB under `bench/38/`;
 results `docs/results/38-thin-body-app-slice-2.md`. No enrolment of
-anyone but Ryan; no behaviour rule.
+anyone but Ryan; no behaviour rule. A trap is made impossible, not
+named (D.1); a citation is spot-checked before it ships (D); "already
+present in apps_venv" is never a reason to declare a dependency.

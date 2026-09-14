@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 09:59Z: task 38 Part D complete (2a4b05b, 7758323); 1156 tests; the person look's mechanism; two silent-axis traps; a cross-slice gain hazard
+
+D.4: with the fallback off there is no selector, so "the person look
+drives the target and perception takes over" is forced; the mechanism
+was the choice, and the obvious one is wrong: the old app's
+look_yaw_with_hold registers a DirectedTurnVoice at GAZE_SUPPRESSION
+0.0 (voices.py:1502, verified), silencing gaze for the whole 3 s
+turn-and-hold, so perception's next frame could not take over (results
+36 G.5's open loop replacing a closed one, and it would have passed
+review); the person branch instead occupies the gaze slot at the same
+weight with no suppression and a real gaze.target supersedes it in one
+tick. Decision: task 35 H's flag does not flip in slice 2; its
+precondition is a window-3 observation (a person look superseded by a
+gaze.target within one gaze period, from the pose frames). Two traps
+made impossible: pitch sign (contract positive up, channels positive
+down; headframe.py the one place either direction is spelled) and
+emotion intensity (the wire's alpha against MAX_INTENSITY 1.5 would
+have run every emotion at two thirds). A cross-slice hazard now in
+Part E's text: TARGET_GAIN 0.95 applied once on the body side; a second
+margin in perception compounds to a 9.75 percent undershoot that reads
+as a tracking fault. D.3 verified by the real-bytes harness a second
+time (a real manager at 47 Hz, a real LookVoice move, frames by
+frames.pose, the brain's real parse and dispatch against a real store),
+finding three things: withholding the start edge makes the brain write
+that the head never moved; moving must be over head yaw and pitch only
+(30 s of always-on voices gives head velocity exactly zero and
+any-channel 0.262, so including them makes moving true for life); a
+LookVoice produces two completions, out and back, with a 360 ms still
+apex between them that is exactly when perception can trust a bearing,
+so they are never coalesced. Recorded, not fixed: ConfusedShakeVoice
+absent from ParkVoice's suppression list. Two citations off by three
+lines caught by spot-check; the rules gain the line. D's results entry
+owed and gx10-1's; Part E next, perception-side with its own announced
+restart; window 3 not started; the robot untouched.
+
 ## 2026-09-14 09:13Z: task 38 D.1 landed (63f1758): the motion code lifted; traps made impossible; the old app's motion suite has been red
 
 944 passed. The three traps are not documented, they are made
