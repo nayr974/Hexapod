@@ -6,7 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
-## 2026-09-13 00:21Z: task 36 Part J landed (7712cb5); every part of task 36 is in; the tree is ahead of both units
+## 2026-09-14 00:28Z: Phase 4 closed
+
+Results 36 closed task 36 at 5ff43b2 (Part G: the untested-rules list
+with each zero saying whether it is correct or untested; the gates
+table with five met, one relaxed then closed anyway, the last met at
+23:44:43Z, and "one shelf is one shelf" deliberately not claimed; the
+size, perception/ 16,562 against 6k, read as the pipeline plus its
+instruments; the tree ahead of both units by Part J's value-identical
+substitutions; gx10-1's own five errors beside the six checks that
+measured nothing). Written from it at bdb7052: REWRITE-PLAN section
+7's Phase 4 paragraph gains its close; section 9 gains seven rows (a
+reader's key the writer does not write; a rule written for a state that
+cannot yet occur; a repair green on its fixture; two services on one
+GPU; the manifest describing a unit that is not serving; a service that
+can only be killed; a record derived rather than read); DESIGN-SUMMARY
+section 8 gains the Phase 4 paragraph. Phase 5 starts from the
+fourteen-item Pi-side list and the draft brief at
+docs/tasks/drafts/37-thin-body-app-slice-1.md, to be issued after the
+git-corruption investigation on the Windows box reports and Ryan has
+read the close. Both workers idle: gx10-1 watches only for an
+unlabelled re-mint (G's and H's wake-side seen-to-work); gx10-2 has
+nothing owed. (The 00:21Z heading below carried the 13th's date past
+midnight; corrected here.)
+
+## 2026-09-14 00:21Z: task 36 Part J landed (7712cb5); every part of task 36 is in; the tree is ahead of both units
 
 J: brain must not import perception and perception may take no
 dependency (the workspace venv is the live brain's), so the keys live
