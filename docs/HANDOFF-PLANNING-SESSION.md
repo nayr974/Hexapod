@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 05:51Z: task 38 Part A, the camera half (02fa21e): the wedge's stated cause is refuted
+
+docs/rules/body-camera.md, 94 rules in ten sections, read-only. The
+codec wedged twice and the second falsified the explanation the
+surviving design rests on: wedge 1 (about 2026-07-10, in the daemon) was
+a JPEG branch teed into the shared pipeline, never root-caused,
+ENABLE_JPEG_BRANCH false to this day; the avoidance moved the media
+path in-process on the theory that plain appsinks do not have the
+fault, verified standalone with two branches; wedge 2 (2026-09-06,
+09-11, 09-12, in the app) was three plain appsinks in-process wedging
+the same codec, queue2:src (the ASD HD branch) in D state in
+v4l2_m2m_fop_poll. So the brief's two-branch constraint is sound and
+was right for the wrong stated reason; it now says two branches are
+what has been shown to work, the in-process topology immunised
+nothing, and the SDK pin (with the daemon venv) is Ryan's next lever if
+two ever wedge. Also from the extraction: the Pi has no camera health
+surface at all (no bus watch, counter, flag or watchdog; the 10 s
+throughput counter sits after the blocking pull so 0.0 Hz can never
+print, the check-that-cannot-fail shape again, which is why both
+wedges were found from the kernel log), now Part C.4 with item 11; no
+frame timestamp exists on the Pi's camera path, confirmed by absence;
+eight comment-versus-code disagreements recorded in their own section,
+the module header still diagramming three branches. Correction sent:
+gx10-1 has held the live .env since 37 B.1.8, so the four camera values
+are read from it rather than recorded as code defaults. The RRRobot
+checkout carries a pre-existing pyproject.toml change (mtime 2026-09-07)
+that is not ours. The motion half of Part A is running.
+
 ## 2026-09-14 05:34Z: task 38 issued: the eyes and the neck (Phase 5 slice 2); the slice order corrected
 
 docs/tasks/38-thin-body-app-slice-2.md. The draft phase map put motion

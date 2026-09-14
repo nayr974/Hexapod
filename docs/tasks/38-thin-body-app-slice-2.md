@@ -81,9 +81,31 @@ assert, and what it takes to run them in the body package.
    old app does (`RRROBOT_OWN_CAMERA` and the override daemon patches are
    hardware facts and carry), with exactly two branches: the JPEG route
    at today's rate and the lores tee for the Coral fallback, and never a
-   third (the codec wedge, results 34; section 9's row). The device
-   reopen takes about 29 s after a switch (results 37 C.9); the shell
-   answers 503 until the first frame, as slice 1 did.
+   third. The reason is empirical, not mechanistic (corrected NOW from
+   `docs/rules/body-camera.md`, 02fa21e): the codec wedged twice, once
+   in the daemon around 2026-07-10 when a JPEG branch was teed into the
+   shared pipeline, and three times in the app on 2026-09-06, 09-11 and
+   09-12 with three plain appsinks in-process (`queue2:src`, the ASD HD
+   branch, in D state in `v4l2_m2m_fop_poll`), which refutes the code's
+   own comment that an in-process pipeline with plain appsinks does not
+   have the fault; that comment is the thing that would mislead an
+   implementer. Two branches are what has been shown to work; if two
+   ever wedge, the next lever is the SDK pin to 1.8.4 with the daemon
+   venv pinned too, Ryan's. The device reopen takes about 29 s after a
+   switch (results 37 C.9); the shell answers 503 until the first frame,
+   as slice 1 did.
+4. The camera health surface (added NOW; Pi-side item 11): the Pi has
+   none today, no bus watch, no fault counter, no health flag, no
+   watchdog, and the app's 10 s throughput counter sits after the
+   blocking pull-sample so the one line that would print 0.0 Hz cannot
+   print, which is why both wedges were found from the kernel log. The
+   shell has a bus watch, a fault counter and a health flag on the
+   `status` frame, the throughput counter before the blocking pull, and
+   a dead pipeline reported as a fault the daemon and the console can
+   see; test: a stalled appsink is reported within ten seconds. The
+   absence of any frame timestamp on the Pi's camera path is confirmed
+   by absence (the only frame identity is an integer counter), which is
+   why task 37 C.2 was never measurable.
 2. `latest.jpg` with the frame timestamp header and the monotonic
    sequence (Pi-side item 5), the conditional GET and ETag shape
    preserved exactly (results 37 B.2), `frame_ts` as `CLOCK_MONOTONIC`
@@ -99,6 +121,12 @@ assert, and what it takes to run them in the body package.
    / 28.0 / 43.3 ms link, 31.3 ms p50 together); the self-heal disarmed
    around the switch and re-armed after, from the rows; the old app
    restored; a person seen again as the proof (results 37 C.9).
+
+The four camera values (`RRROBOT_OWN_CAMERA`, `RRROBOT_LORES_FPS`,
+`RRROBOT_JPEG_FPS`, `REACHY_CAMERA_MODE`) are read from the robot's live
+`.env` that gx10-1 has held since task 37 B.1.8 (b180b92), not from
+code defaults, and the rules file says which it read and the file's
+digest.
 
 ## Part D: the neck in the shell
 
