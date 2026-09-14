@@ -833,3 +833,175 @@ pipeline's own latency, ending where the cache begins. Then
 nest properly and the split is honest. That is a slice-3 item; the current header
 cannot be decomposed after the fact, because the cache boundary is exactly the
 thing it does not record.
+
+---
+
+## Part D.1: the motion code lifted
+
+Landed at `63f1758`. **Nothing on the robot; no unit restarted.** D.2–D.8 are separate.
+
+### D.1.1 What was lifted, and how much of it is unchanged
+
+From `RRRobot@487a4db robot/src/rrrobot/motion/` into `body/src/body/motion/`:
+
+| file | lines changed | what changed |
+|---|---|---|
+| `bus.py`, `channels.py`, `integrator.py`, `emotion.py` | **0** | byte-identical |
+| `voices.py` | **5** | the dead `scipy` import and `numpy` deleted; `np.deg2rad(30.0)` → `math.radians(30.0)` |
+| `emotion_specs.py` | 21 | **comment only** — the soft-limit crib corrected |
+| `manager.py` | 327 | the SDK, config and numpy edges |
+
+`math.radians(30.0)` was checked bit-identical to `float(np.deg2rad(30.0))`:
+`0.5235987755982988`. Four modules carry **no** change at all, which is the
+strongest statement available about a lift.
+
+New beside them: `head.py` (the SDK seam), `health.py` (the health surface),
+`attention.py` (the target shape D.2 will produce), `config.py` (eleven values).
+
+### D.1.2 What changed to make them import
+
+1. `rrrobot.motion.X` → `body.motion.X` — 27 import statements across 8 test files.
+2. **`reachy_mini` removed** → a `RobotSink` protocol and an injectable
+   `HeadPoseFactory`. On the robot the SDK's `create_head_pose` is injected; off
+   it, a pure-stdlib 4×4.
+3. **`numpy` removed** → `head.max_abs_diff` (the send dedup over 16 floats, which
+   still works on an `ndarray`) and `head.snapshot_head`; `np.ndarray` hints →
+   `Any`.
+4. **`rrrobot.config` singleton removed** → a frozen `MotionConfig` dataclass with
+   the prefix **`BODY_MOTION_`**, built through the shell's `pick()` — process
+   environment, then the robot's `.env` — and **never `os.environ` at import
+   time**. Both choices are deliberate: the robot's `.env` already holds the *old
+   app's* unprefixed `REST_*` and `MOTION_REACT_*` keys and the two apps share
+   that file; and `os.environ`-at-import is Pi-side item 16's exact bug.
+5. **No fake was reshaped.** `HeadPose` carries `.shape`, `__getitem__` and
+   `copy()`, so the lifted `FakeRobot`'s `isinstance(head, np.ndarray)` branch and
+   its `call["head"].shape == (4, 4)` assertion work untouched. Reshaping the fake
+   was permitted; not needing to is better.
+
+### D.1.3 numpy: measured on the robot, and it decided nothing
+
+`/venvs/apps_venv` holds **numpy 2.5.2 and scipy 1.18.1** (read-only on the Pi,
+2026-09-14). So an `ImportError` at app start was never a real hazard.
+
+**It changed no decision.** All twelve motion modules came out **stdlib-only**, and
+`test_the_only_non_stdlib_name_is_gi_inside_a_function_in_the_camera_module`
+**passes unchanged** — the packaging rule was **not** widened. Keeping numpy out of
+modules that did not need it was cheaper than an allowance, and it keeps the rule
+narrow enough to still mean something. numpy now appears only in test files, which
+are outside the checker's path.
+
+The principle, stated because it will be tested again: **"already present in
+`apps_venv`" is never a reason to declare a dependency.** The wheel declares
+nothing and installs nothing. That is true of `gi` and it is true of numpy.
+
+### D.1.4 The three traps are made impossible, not documented
+
+This is the pattern, and it is now the rule for the rest of the lift.
+
+| trap | how it is made impossible |
+|---|---|
+| **`create_head_pose`'s units** | the factory is **keyword-only with no defaults** on `degrees`/`mm`, so the neutral site's six positional zeros is a **`TypeError`**, not a silent 57.3× on every rotation and 1000× on every translation. A separate test demonstrates the factor |
+| **The WAITING weight** | `attention.waiting_weight()` is the linear 1.0 → 0 decay, `camera_worker.py:1808-1809` verbatim, with the ping-pong bug quoted above it. A test **runs the docstring's 0.8 step-down and fails**. A grep-as-test asserts the literal `0.8` appears nowhere near "waiting" except in the explanation of why it is wrong |
+| **The quiet-tick short circuit** | `step` still runs every tick; only the pose build is gated, with the latch explained at the line. A `HoistedManager` subclass — **the obvious optimisation, written out** — fails the test, and the test then demonstrates the latch: 500 further ticks move nothing and send nothing while `health.state()` still says `ok` |
+
+Naming a trap protects the reader who reads the note. Making it impossible
+protects the one who does not — which, at the distance of a month, is everyone.
+
+**The crib** (`emotion_specs.py`) now reads body-yaw ±1.6 rad (~92°) and antennas
+±3.0 rad (~172°), dated and explained, and
+`test_the_soft_limit_crib_matches_the_channels` reads the numbers from
+`build_default_channels()` rather than from the comment.
+
+A first version of its companion test asserted every spec target lies inside its
+soft limit and **went red on `happy`** (z-bob 0.05 against 0.03). That is not the
+rule: targets are pulls and the channel bounces elastically. Replaced with a test
+of what actually happens — which makes the crib's accuracy matter more, not less.
+
+### D.1.5 Three of the 163 tests were already red against the unlifted source
+
+**This is `docs/rules/body-motion.md` section 18.3's error, and it is corrected
+there.** The section said the tests "have only ever run green". Three of them fail
+in RRRobot too:
+
+* `test_manager_constructs_with_default_voices` asserts `len(mgr.voices) == 6`
+  (`test_manager.py:111`) while the original `_always_on` holds **nine**
+  (`manager.py:212-222`). **Verified by hand before the lift was accepted.**
+* `test_breathing_voice_oscillates_head_tz_and_antennas` samples a
+  **phase-integrated** voice as though it were `sin(2πft)`.
+* `test_tick_calls_set_target` asserts antennas are exactly `0.0` against
+  breathing's `3.17e-05` sway.
+
+Each was reproduced to the last digit against the original modules **before a
+character was changed** — the distinction between "the lift broke it" and "it was
+already broken" is the whole value of the check, and it cost one script.
+
+**So the old app's motion suite has been red, and therefore unrun, for some time.**
+Nothing in this slice depends on it. The consequence for future briefs: *"the old
+app's tests cover this"* is not currently a true statement about the motion code.
+
+**160 of 163 passed unchanged on the first run**, against Part A's estimate of 139.
+The estimate was pessimistic and is now a measurement.
+
+### D.1.6 The motion health surface
+
+The old app has **one** counter, `_sends_in_window`, incremented **before** the
+send (`manager.py:880`), and swallows `set_target`'s exception at **debug**
+(`:896-897`) while the dedup state updates as though the pose landed. **Every
+surface reports a healthy send rate while nothing moves.** Read by hand; it is
+section 19's second-most-dangerous item.
+
+The replacement counts **`poses_committed` / `sends_attempted` /
+`sends_acknowledged`** as three different numbers, keeps the swallowed exception's
+words at WARNING (`"set_target: ConnectionResetError: …"`), records the RT-priority
+outcome in words, and flags stalls per path. **The no-retry is carried with its
+reasoning; only the silence is not.**
+
+Throughput windows are closed **by the watch's own thread**, so a dead tick can
+actually print `0.0 Hz` — the generalisation of results 34's recommendation 3 and
+the same fix C.4 made for the camera.
+
+It rides on `status.motion_detail`: optional, **absent** when there is no motion
+system, and **four required keys** (`faults`, `last_fault`, `sends_attempted`,
+`sends_acknowledged`) where `camera_detail` has two — because the
+attempted-against-acknowledged **pair** is the diagnosis, and either number alone
+is precisely the lie the old app tells. Schema, prose, one CHANGE-LOG line,
+brain-side parse (rejecting `acknowledged > attempted`) and **14 conformance
+tests** in the same change, following `camera_detail`'s precedent at `4b0bc1b`.
+
+**The ten-second stall** is driven against a fake clock in two tests — one for the
+tick, one for a pose committed and never acknowledged, where nothing raises and so
+the fault counter alone sees nothing. Both assert the reported delay is `< 10.0`.
+Also asserted: one fault per stall rather than per pass, recovery clears the flag
+but never the count, and a quiet robot nobody asked to move is **not** a stalled
+send.
+
+### D.1.7 Seen to fail, and what is untested
+
+Eight failures recorded beside their passes, including: the docstring's 0.8
+step-down against the decay; the neutral site's call shape against the tick's; the
+hoisted quiet check (fails, then latches); a `motion_detail` carrying only the
+camera's two keys (refused at the producer); eight malformed shapes including
+`acknowledged > attempted` (all parse to `None`, **never to healthy**);
+`sends_attempted: -1` against the schema; and the stall watch given a health object
+whose every other attribute raises — proving it touches nothing that can block.
+
+**Untested until the robot**, in docstrings and not only here:
+`head.create_head_pose`'s rotation composition (it has never driven a motor, and on
+the Reachy the SDK's own factory is injected instead); whether the SDK agrees with
+`degrees=False, mm=False`; the antenna `(left, right)` order, which is a hardware
+comment and uncheckable here; that `set_target` raises rather than blocking on a
+dead daemon; whether the RT-priority request ever succeeds (no `CAP_SYS_NICE` on
+this box); and `FACE_LOST_DELAY_S` with its ~0.008-per-frame figure, which is
+arithmetic rather than a measurement.
+
+### D.1.8 Housekeeping
+
+`pyproject.toml`'s ruff `extend-exclude` gained the six byte-verbatim modules and
+the eight lifted test files, in the same shape as the existing vendored entries:
+reformatting ~2,900 lines would break the line-number identity that makes both
+rules files findable. Everything written for this slice is linted and clean.
+
+The tree carries **24 pre-existing ruff errors** in files this change does not
+touch (`perception/gist.py`, `perception/people.py`, `tests/rules/*`,
+`tests/contract/test_console_api.py`). Confirmed pre-existing: the count is
+identical with this change stashed. Not mine, not fixed, recorded.

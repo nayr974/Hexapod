@@ -667,7 +667,29 @@ is Part D.1's work regardless, and is the only part that touches a test
 Concretely: **139 of the 163 tests should run unchanged** (everything but `test_manager.py`'s
 24), and those 24 need only their fake robot re-shaped.
 
-One caution, in the project's own terms. These 163 tests have only ever run green, in a tree
+**CORRECTED 2026-09-14 by task 38 D.1, and the correction is this section's own error.**
+The sentence below said these 163 tests "have only ever run green". **Three of them were
+already RED against the unlifted source** — they fail in RRRobot too, and the lift did not
+break them:
+
+* `test_manager_constructs_with_default_voices` asserts `len(mgr.voices) == 6`
+  (`robot/tests/motion/test_manager.py:111`) while the original `_always_on` holds **nine**
+  (`robot/src/rrrobot/motion/manager.py:212-222`). Verified by hand before the lift was
+  accepted.
+* `test_breathing_voice_oscillates_head_tz_and_antennas` samples a **phase-integrated**
+  voice as though it were `sin(2*pi*f*t)`.
+* `test_tick_calls_set_target` asserts antennas are exactly `0.0` against breathing's
+  `3.17e-05` sway.
+
+Each was reproduced to the last digit against the original modules before a character was
+changed. **So the old app's motion suite has been red, and therefore unrun, for some time.**
+Nothing in slice 2 depends on it, and no brief should claim "the old app's tests cover this".
+
+The caution below still stands on its own merits — a suite is not a gate until it has been
+seen to fail — and 160 of the 163 did pass unchanged on the first run, against this section's
+estimate of 139.
+
+One caution, in the project's own terms. These 163 tests had only ever *been reported* green, in a tree
 where they were written alongside the code they test. Before any of them is trusted as a gate
 on the body package, slice 1's practice applies: **run them once against a mutation that must
 fail them, and record the failure beside the pass**
