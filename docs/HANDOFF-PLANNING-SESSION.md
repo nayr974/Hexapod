@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 06:07Z: task 38 Part A complete (922f488): 288 rules; the porting trap named
+
+docs/rules/body-motion.md, 194 rules in 18 sections, with the camera
+half 288 rules extracted read-only. The porting trap, now named in
+Part D: the WAITING attention weight is a linear 1.0 to 0 decay over
+the 5 s face_lost_delay (a dropped frame costs about 0.008); the
+docstring's fixed 0.8 step-down was the head ping-pong bug
+(camera_worker.py:1791-1809), and a port from the docstring would
+reintroduce it exactly where Ryan judges the head. Thirteen more
+comment-versus-code disagreements in section 17, the emotion_specs
+crib's pre-raise limits (60, 155 against the live 92, 172) the likeliest
+to bite. Two plan numbers wrong: the motion tests are 3,039 lines and
+163 functions, not 2,400 (plan 6.6 corrected with a dated note); and
+HEAD_TRACKER_TYPE's code default is mediapipe with the deployed .env
+overriding to coral, so Part D's flag off returns the code to its
+default. The tests can come as-is (outside the stdlib checker's path,
+numpy and pytest in the venv, one dead scipy import, voices.py two
+lines from stdlib-only, only manager.py needing real work; 139 of 163
+unchanged as an estimate until run). The checkout at 487a4db is
+byte-identical to the installed wheel for all thirteen cited files
+today, a fact with a stated shelf life. The Coral rate is a comment, not
+carried. Nothing has touched the robot since the 37 window; Part B
+starts.
+
 ## 2026-09-14 05:51Z: task 38 Part A, the camera half (02fa21e): the wedge's stated cause is refuted
 
 docs/rules/body-camera.md, 94 rules in ten sections, read-only. The

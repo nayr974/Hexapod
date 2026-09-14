@@ -1157,7 +1157,9 @@ arbitration, face detection for gaze, tag parsing, and the choice of when to
 play a filler sound.
 
 Keep as code, with a fresh package around it: the motion integrator, force
-bus, channels, voices and emotion specs, and their 2,400 lines of tests.
+bus, channels, voices and emotion specs, and their tests (3,039 lines and
+163 functions by `wc -l robot/tests/motion/test_*.py` on 2026-09-14,
+`docs/rules/body-motion.md`; this paragraph said 2,400 until then).
 They are dimension-agnostic. Keep the camera override daemon patches (the
 2304x1296 mode, the WebRTC fakesink, the lores tee, the intrinsics fix); they
 are hardware facts, not cruft. Keep the raw ALSA path through PortAudio with

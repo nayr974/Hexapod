@@ -134,6 +134,30 @@ digest.
    lifted as code into the body package with their tests, run in the
    body package before anything moves; the real-time priority split
    kept; what changed to make them import (paths, config prefix) listed.
+   From Part A (`docs/rules/body-motion.md`, 922f488; added 2026-09-14 06:07Z), by
+   name so it is not found in Part F: (a) the WAITING attention weight
+   is a linear 1.0 to 0 decay over the 5 s `face_lost_delay`, where a
+   single dropped frame costs about 0.008 of weight; the docstring at
+   `camera_worker.py:89` says a fixed 0.8, and that 0.8 step-down was
+   the head ping-pong bug (`camera_worker.py:1791-1809`), so a port that
+   implements the docstring reintroduces a bug that was found and fixed
+   once, exactly where Ryan is judging the head; the decay is the rule
+   and the docstring is wrong. (b) `emotion_specs.py`'s soft-limit crib
+   lists the pre-raise body-yaw 60 and antenna 155 against the live 92
+   and 172; thirteen comment-versus-code disagreements are in the rules
+   file's section 17, and the code is the rule in every case. (c) The
+   tests are 3,039 lines and 163 functions (not the plan's 2,400) and
+   can come as-is: they live outside the stdlib checker's path, numpy
+   and pytest are already in the shared venv, the one scipy reference
+   is a dead import, and `voices.py` needs a two-line edit (a dead scipy
+   import at :51, one `np.deg2rad` at :420) to be stdlib-only; five of
+   seven modules already are; only `manager.py` needs real work
+   (`reachy_mini` and `rrrobot.config`). The estimate of 139 of 163
+   running unchanged is an estimate until run. (d) The RRRobot checkout
+   at 487a4db is byte-identical to the installed wheel for all thirteen
+   cited files today, so every line number in both rules files is
+   verified against what runs; this stops being true the moment anyone
+   deploys, and the results say on which day it was true.
 2. The `gaze` consumer, all three shapes: `target` drives the voices
    with the velocity lead and edge gain as today, `ttl_ms` past `ts`
    then release to idle behaviour, `track_id` change drops the local
@@ -153,7 +177,12 @@ digest.
 5. The Coral tracker behind a flag, off by default, its interface from
    Part A; a test that the flag arms the selector and that off means the
    sidecar process does not exist (results 37 C.1: it is the dearer
-   half of the old app).
+   half of the old app). `HEAD_TRACKER_TYPE`'s code default is
+   `mediapipe`; the deployed `.env` overrides it to coral, which is why
+   the sidecar was running, so off returns the code to its own default.
+   The Coral rate ("about 18 FPS") is a comment with no measurement on
+   this box and is not carried; if the flag decision in Part E needs the
+   number it is measured in window 2, not assumed.
 6. `emotion` and `sfx` consumed as frames (the emotion specs from Part
    A; `sfx` plays nothing in this slice, since audio is slice 3's, and
    says so in a status counter rather than silently).
