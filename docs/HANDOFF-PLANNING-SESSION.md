@@ -6,6 +6,44 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-13 00:21Z: task 36 Part J landed (7712cb5); every part of task 36 is in; the tree is ahead of both units
+
+J: brain must not import perception and perception may take no
+dependency (the workspace venv is the live brain's), so the keys live
+in two mirrored modules held equal in both directions by 90
+parametrised cases (the precedent: SERVICE_RESTART_CLOSE_CODE in
+brain/__init__.py); mind imports nothing, so its keys sit in the READS
+sets and its files outside the lint, the cost of the layering written
+into both docstrings. The lint is cut by file, key and shape, each
+miss named (wake is declared and unlinted because turn/gates.py uses
+it for the rest gate's own action); 131 literals rewritten once; 0.12 s
+inside make test. The three cases seen to fail (pcm_sec put back fails
+three tests); the other two named in the test module as closed by the
+overlay rule and Part I. A correction to results 35: present_duration_s
+was not invented, people.PersonEntity.as_dict writes it on the
+perception-internal snapshot that feeds RoomStage.payload, and the row
+that leaves the process calls it present_s; a real key borrowed from
+the wrong surface one hop away; neither renamed, both declared. Five
+more: two identical HEALTH_KEYS (bench/19 fixed and registered,
+bench/28 a dated record); room_now.objects[] a sixth surface;
+/health's in-tree reader is console/health.py; perception reads the
+brain-written speech_outcome column, which neither module can serve;
+turn/why.py:476 spelled "turn_marks" as a literal beside its own
+constant. gx10-1's own bug found by the whole-tree run: G.1 reached
+through the Stage seam and a StubFaceStage has no gallery; fixed to
+getattr, a build with no gallery seeds nothing and records which; the
+neighbourhood runs had passed, the tree found it three hours later in
+someone else's test, the argument for the whole-tree run before any
+restart. 4145 passed, 11 skipped, 1 xfailed; lint clean; imports
+CPU-only. Decision: no restart for J; the running processes are behind
+the tree on value-identical substitutions as of 7712cb5, recorded so
+the next natural restart's step line names it. Left: Part G's
+close-out sections (the untested-rules list, the gates table with
+tonight's gate met, the size against the target); then the plan's
+section 9 rows and the design summary's entry from results 36, mine.
+A git-corruption investigator (Opus, read-only) is running on this
+box at Ryan's request.
+
 ## 2026-09-13 23:50Z: the phase's last gate met: "Hey, Ryan." on a measured absence
 
 Ryan, about 23:45Z: "it just greeted me with 'hey'". The rows
