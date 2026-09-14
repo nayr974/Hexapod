@@ -289,7 +289,13 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.http_keepalive = _as_bool(environ.get("BODY_HTTP_KEEPALIVE"), cfg.http_keepalive)
     cfg.frame_source = environ.get("BODY_FRAME_SOURCE") or cfg.frame_source
     cfg.camera_stale_s = _as_float(environ.get("BODY_CAMERA_STALE_S"), cfg.camera_stale_s)
-    cfg.camera_enabled = _as_bool(environ.get("BODY_CAMERA"), cfg.camera_enabled)
+    # THROUGH `pick`, NOT `environ.get`: the daemon starts the app with its OWN
+    # environment, so a BODY_* key read only from the process environment cannot
+    # be set on the robot at all -- the robot's config travels in the `.env` file
+    # (that is how REACHYD_URL and REACHYD_TOKEN arrive). Found on 2026-09-14
+    # while preparing window 1: the camera could not have been switched on.
+    # Process environment still wins, so a hand-run shell overrides the file.
+    cfg.camera_enabled = _as_bool(pick("BODY_CAMERA"), cfg.camera_enabled)
     cfg.camera_lores_fps = _as_float(
         environ.get("BODY_CAMERA_LORES_FPS"), cfg.camera_lores_fps
     )

@@ -202,3 +202,34 @@ def test_the_overrides_are_readable_from_the_environment_alone() -> None:
 def test_a_junk_number_falls_back_instead_of_raising() -> None:
     cfg = configmod.load({"BODY_HTTP_PORT": "eight-thousand"}, env_file="/nonexistent")
     assert cfg.http_port == configmod.DEFAULT_HTTP_PORT
+
+
+def test_the_camera_switch_can_come_from_the_robots_env_file(tmp_path) -> None:
+    """`BODY_CAMERA` must be settable where the robot's config actually lives.
+
+    Found 2026-09-14 while preparing window 1: `camera_enabled` was read with
+    `environ.get`, and the daemon starts the app with its OWN environment, so
+    there was no way to switch the camera on on the robot at all. The robot's
+    config travels in the `.env` file -- that is how `REACHYD_URL` and
+    `REACHYD_TOKEN` arrive -- so the switch reads through `pick` like they do.
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text("BODY_CAMERA=1\n", encoding="utf-8")
+
+    cfg = configmod.load(environ={}, env_file=str(env_file))
+    assert cfg.camera_enabled is True, "the file must be able to turn it on"
+
+    # And the process environment still wins, so a hand-run shell can override.
+    cfg = configmod.load(environ={"BODY_CAMERA": "0"}, env_file=str(env_file))
+    assert cfg.camera_enabled is False, "process environment wins over the file"
+
+
+def test_the_camera_switch_is_seen_to_fail_from_the_file(tmp_path) -> None:
+    """Seen to fail: the same file with the key ABSENT leaves it off.
+
+    Without this the test above would pass against a switch that was simply
+    always on, which is the shape of check this project keeps finding.
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text("SOMETHING_ELSE=1\n", encoding="utf-8")
+    assert configmod.load(environ={}, env_file=str(env_file)).camera_enabled is False
