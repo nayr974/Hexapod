@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-14 07:55Z: task 38 Part C built (4b0bc1b); the split measured in durations, not instants; window 1 released
+
+Items 1, 2 and 4 done, 890 tests, tree clean; nothing on the robot yet.
+The status frame did not need the ruling's field in that form:
+status.camera already existed as the fault-state flag the brain reads,
+so the detail went in beside it as status.camera_detail (optional,
+contract prose, schema, brain-side parse, seven conformance tests, a
+CHANGE-LOG line) rather than redefining a field 119 tests depend on. The
+correction that matters: frame_ts as CLOCK_MONOTONIC on the Pi read on
+gx10-1 would have differenced two monotonic clocks that share no epoch,
+a number that looks like milliseconds and means nothing; the wire now
+carries durations (X-Frame-Age-Ms, X-Frame-Interval-Ms, both ends on
+the Pi's clock) and the perception/link split is a subtraction of
+durations; the Pi's wall stamp is emitted when synced and must not be
+used for the split (NTP on a WiFi Pi with no RTC is tens of ms, the
+order of the quantity). None of the camera code has executed: GStreamer
+cannot run on gx10-1, so every hardware line is marked untested in its
+docstring and its failure modes are written in advance with what each
+looks like in the journal. Window 1 released at 2026-09-14 07:55Z: announced, bounded
+at fifteen minutes, deaf and mute but sighted, the self-heal disarmed
+around the switch, restored with a person seen again.
+
 ## 2026-09-14 06:46Z: results 38 A and B written (59483c4); Part C building; two decisions
 
 The shell cannot own the camera and stay stdlib-only: GStreamer comes
