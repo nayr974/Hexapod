@@ -1379,3 +1379,154 @@ carries that host and its offset or is converted before it is written; a bare `Z
 is only ever this box's own `date -u`.** It is live every time a Pi journal line
 and a gx10-1 ledger row appear in the same paragraph — which is most of this
 document.
+
+---
+
+## Part F, window 4: the loop closes, and Ryan's gate is not met
+
+**02:34:45.366Z → 02:43:36.189Z [gx10-1 UTC], 8 minutes 51 seconds**, bound
+fifteen. `body` **0.3.1**, sha256 `d172c239…`. `rrrobot` restored, `.env` back to
+sha256 `63cd6722…` with every `BODY_*` key absent, self-heal re-armed
+02:43:51.074Z. Ryan was in frame throughout (`person.enter id:Ryan`
+02:32:40.819Z, before the switch).
+
+### F.10 The loop closed, end to end, for the first time
+
+    perception   targets_built 220   targets_sent 220   targets_dropped 0   lock_changes 1
+    relay        documents 468   frames_new 223   pushed 223   delivered 223
+                 dropped 0   gaps 0   no_client 0   last_refusal None
+    body         motion ok   faults 0   sends_attempted 1780 == sends_acknowledged 1780
+    pose back    poses_seen 241   256 move/complete pairs, yaw −57.97° to +57.37°
+
+Every link that was unexercised the previous morning is exercised: a gaze target
+built from Ryan's face, relayed by the brain, driven by the neck, and the
+resulting pose read back by perception.
+
+### F.11 RYAN'S JUDGEMENT, VERBATIM — and the gate is NOT met
+
+> *"the movement is more responsive but also less natural than the previous
+> tracking. It seems to hunt more the further I move away from center,
+> overshooting, then wobbling back and forth for a bit. The body itself no longer
+> pivots after a gaze comes to a rest, and the eyes are black and disabled.
+> Overall working, but needs some fine tuning."*
+
+**The plan's gate — "tracking feels no worse than today" — is not met.** Slice 2
+does not close on this window. No tuning was done inside the window.
+
+### F.12 The hunting is real and it is in the rows, not only in the room
+
+256 completions. Taking successive completion yaws, a settled track gives small
+deltas of consistent sign; hunting gives **direction reversals** — overshoot, then
+correction back.
+
+| \|yaw\| from centre | n | direction reversals | median correction |
+|---|---|---|---|
+| 0–15° | 64 | 38 % | **0.54°** |
+| 15–30° | 165 | 33 % | **0.85°** |
+| **30–45°** | 17 | **65 %** | **7.27°** |
+| **45°+** | 8 | **62 %** | **5.25°** |
+
+Overall 94 reversals in 254 (37 %), median \|delta\| 0.86°, p95 16.95°.
+
+**Beyond 30° from centre the reversal rate roughly doubles and the correction
+amplitude grows about ninefold.** That is Ryan's sentence — *"hunts more the
+further I move away from center"* — measured. He is describing something the
+instrument agrees with, at the distance he says it starts.
+
+### F.13 The four candidates, ruled in or out from the frames
+
+**Candidate 4 — the spring constants against the tick rate — is RULED OUT.** The
+integrator ran at **`tick_hz` 46.98**, which is the rate those constants were
+tuned at in the old app. The tick is not what changed.
+
+**Candidates 1 and 2 are RULED IN, and they are one mechanism, not two.**
+
+What changed is not the tick but the **target** rate. The old app's local tracker
+fed `AttentionVoice` at ~25 Hz; perception feeds it at the fresh-frame rate —
+**5.531 Hz in window 2, 7.30 Hz here** with the camera at 15 fps. The integrator
+still runs at 47 Hz, so between targets it is integrating toward a **stale** aim.
+
+The edge gain then does exactly the wrong thing at exactly the wrong place. It is
+`head_weight = weight × head_gain`, up to **`EDGE_BOOST_MAX = 0.40`** above a dead
+zone at `R0 = 0.45` of the frame radius, maxed at `R1 = 0.95` — *"a higher pull
+weight → higher spring ω → faster convergence onto an edge face"*
+(`voices.py:1350-1356`). **A higher ω against a slower target is the classic
+recipe for overshoot**: the loop closes harder on information it receives less
+often, and the boost is applied *only near the frame edges*, which is precisely
+where the reversal rate doubles.
+
+The damping does not save it, and the rules file says why without knowing it:
+adaptive critical damping (`c = 2√(mk)`, `integrator.py:129-136`) is what section 6
+calls *"what makes the edge gain free"* — **free at 25 Hz**. Critical damping is a
+continuous-time property; sampled at 7.3 Hz with ω raised 40 %, the system is no
+longer critically damped in the loop that matters.
+
+So the mechanism is: **an edge boost tuned for a 25 Hz loop, running on a 7.3 Hz
+one.** It predicts distance-dependence (the boost is zero inside `R0`), and the
+data shows distance-dependence beginning between 15–30° and 30–45°.
+
+**Candidate 3 — the WAITING decay — is NOT ruled out, as a secondary.** It governs
+a *lost* face, and a face is likelier to be lost at the frame edge, where a lost
+lock's last `head_gain` is also held (`camera_worker.py:1818-1822`). It cannot be
+the primary, because the hunting Ryan describes happens while the face is tracked.
+
+**No tuning was done, and none should be until the diagnosis is confirmed**: the
+prediction above is falsifiable in one window by reading the reversal rate against
+`head_gain` per completion, which needs the gaze journal armed (F.16).
+
+### F.14 The body no longer pivots — not lifted, and it is recorded as a decision
+
+Ryan: *"The body itself no longer pivots after a gaze comes to a rest."* He is
+right, and it is **deliberate and already recorded** in Part D: **body-follow is
+NOT carried** — the old app's 5 s consensus loop that commands an absolute body
+yaw after a gaze rests. `docs/rules/body-motion.md` section 7 says re-derive it on
+a hexapod, and Part D predicted this exact observation: *"standing far off-axis,
+the head reaches its ±92° limit and the body does not slowly rotate to let it
+re-centre."*
+
+Body **spill** is carried (a joint pinned at its soft limit is visible); the
+consensus turn is not. The plan moves body yaw to `base_state` and `look_at`, so
+this is the base's, not slice 2's — but it is a **visible regression against the
+old app today** and belongs in the gate's accounting, not filed as intended.
+
+### F.15 The eyes are black — an omission of the brief, not a fault
+
+The LED eyes are on the Pi's keep list (plan 6.6) and **were not in any of slice
+2's parts**. The shell does not drive them, so black is the honest state: it is
+not pretending to an expression it has no code for. Recorded plainly as **an
+omission of the brief**. The brief gains the item and a slice takes it.
+
+### F.16 What the window could not measure, and the instrument that was not armed
+
+**The round trip (E.3) was not taken.** E.3's capture 1 is a gaze journal
+(`PERCEPTION_GAZE_JOURNAL`), and **it was not armed** — the env key was never set
+for this window. The rolling gaze document holds only the last sixteen frames, so
+gaze `ts` cannot be paired to completion poses after the fact for 220 targets.
+
+That is a miss of mine and it costs the fallback threshold, the `[LOOK:ryan]`
+supersession observation (task 35 Part H's precondition) and the 60 s hold. **The
+instrument existed and was designed for exactly this; it simply was not switched
+on**, which is the same shape as the keys that looked settable and were not.
+Window 5 arms it first.
+
+### F.17 What the window did measure
+
+**The encoder sustains 15 fps at 1080p.** `jpeg_sink` **14.70 Hz** against a
+target of 15, `lores_sink` 14.71, **faults 0**, `Content-Length` p50 234,541 B →
+about **3.45 MB/s** on the link. That is the question window 3 could not ask.
+
+**And it lifts perception.** `fresh_hz` **7.30–7.40** at an unchanged 8 Hz pull,
+against **5.531** in window 2 — perception now gets a new frame on ~92 % of polls
+instead of ~69 %. `in_hz` 8.001. `X-Frame-Interval-Ms` 33.041.
+
+**The shell's cost, camera at 15 fps and the neck driven** (`/proc` delta, 20 s,
+02:41:58.286Z): **36.45 % of one core, 149,600 kB RSS, one process.**
+
+| | CPU | RSS | processes |
+|---|---|---|---|
+| `rrrobot` + Coral sidecar | 84.65 % | 220,892 kB | 2 |
+| shell, camera only @8 (window 2) | 3.50 % | 25,516 kB | 1 |
+| **shell, camera @15 + motion** | **36.45 %** | **149,600 kB** | **1** |
+
+Still **2.3× less CPU and 1.5× less memory than the old app**, while running the
+camera at nearly twice the frame rate and driving the neck.
