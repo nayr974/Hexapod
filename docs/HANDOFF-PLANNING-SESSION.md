@@ -6,6 +6,42 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 19:29Z: F.1 read: the ears work and beat the old app; the robot spoke once and never again, because the gateway's driven socket speaks one reply
+
+The shell started 19:10:52Z gx10-1 UTC after Ryan's daemon restart
+(the daemon's restart leaves the backend limp, motor_control_mode
+disabled, so with motion off the head sat in rest; the old app asserts
+a neutral pose at start, fail-soft, and has no wake-up call, which is
+the whole reason it visibly wakes; whether the shell asserts a pose
+with motion off is a decision for the next brief with three shapes
+recorded). Ryan spoke; the eyes lit by his eye. STT heard "The year's
+window is open and I'm counting one, two, three, four, five" against
+the old app's "A nine Counting" on the same sentence seventeen minutes
+earlier; turns and LLM replies present for every line; position_source
+device (56 frames); gain level 100 changes 0; blocks_dropped_full flat
+at 41 while blocks_in went 1,029 to 24,453; send_failures 0,
+reconnects 0. The break: TTS requested twice at 19:13Z and never again;
+one tts_trace row; decode_pacing hold_release "audio_sent" on the reply
+that spoke and "cap" at 4.001 s on every later one. The gateway's
+driven socket speaks exactly one reply (session.py 1406, 1426, 1475,
+1898: _driven_done set by audio.end and audio.cancelled, on_run_text
+returns when set, "the Pi opens a new socket for the next reply"); the
+old app satisfied it with a socket per reply (nine attach lines, which
+also explains D.5's zero-byte sockets), the shell attached once for
+its lifetime as body protocol v2 chose. Decided: the gateway goes
+one-socket-many-replies (_driven_done per reply, cleared when a new run
+attaches; the Speaker probe at 1487 and every reader audited; contract
+amended with a CHANGE-LOG line; tests for a second reply and for the
+cancel path, seen to fail; the v1 one-reply-then-close path unchanged),
+then units-install and restart, the shell's socket re-attaching, then
+one more sentence from Ryan to hear the reply, then F.2 on the same
+running shell. F.1 closes first with the teardown measured as stop
+then start-app/body. Found, not fixed: store/server.py:194 raises on
+asyncio's 64 KiB readline cap since 2026-09-14, a silent dropped write
+from some store client, to the Phase 4 next-slice list. Open question
+for Ryan: whether he heard the one reply that did play at 19:13:31Z
+(257,920 samples written, one underrun).
+
 ## 2026-09-15 19:11Z: Ryan's word to the end of Phase 5; no way back per window; the daemon's app manager wedged on the old app's stop, cleared by Ryan's sudo restart
 
 Ryan at 17:3xZ: "can we continue through to the end of Phase 5?", and
