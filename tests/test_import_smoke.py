@@ -27,7 +27,7 @@ import pytest
 # 0.1.0 slice 1 -> 0.2.0 the camera -> 0.2.1 the action-signal pull fix.
 # It went red between Part C and Part E because the bump was made here and
 # not there; that is the whole point of pinning it.
-VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.3.1"}
+VERSIONS = {"brain": "0.0.0", "mind": "0.0.0", "perception": "0.0.0", "body": "0.4.0"}
 PACKAGES = list(VERSIONS)
 
 
