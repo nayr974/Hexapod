@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 23:13Z: the acknowledgement chirp live (b9f6480, restart 23:11:08Z); the rule is retrospective; the orphan path still unproven live
+
+The old app's gate was two facts about the past (the robot was
+speaking when the person spoke; the utterance clobbered playing
+audio), fired at the ack, in the same breath as the thinking delay;
+"no audible reply is coming" was never tested by it, and waiting for
+that forward fact would put the chirp about 4.6 s after the person
+stops (the 4.0 s clause hold measured at its cap plus 575 to 599 ms to
+first chunk), which the late-chirp constraint forbids. So the chirp
+fires at the user_message_ack with a real run_id, no bound; the ack
+clip renders in 0.180 s against a fastest first chunk of 575 ms, so
+it cannot overlap the reply. The bank is ack, found by decoding all
+nine banks and searching for peak 0.18, ascending, 180 ms or less
+(the test performs the search). Seen to fail in four stages so that no
+assertion passed for the wrong reason. Live: five sfx keys on the
+brain's counters, zeroed, speaking false between turns. The orphan
+read after the restart: reconnect happened (connects 2, close 1012),
+run None, orphans_cleared 0, no orphan existed because nothing was in
+flight; the clearing path is untested in production and the quiet
+gate that keeps publishes clean is what keeps it unexercised; proving
+it live needs a deliberate mid-reply restart, its own window, not
+tonight. Flagged, not fixed: the shell has no guard of its own
+against a clip landing on speech (the old app's _play_filler refused
+while a TTS session was open), so the brain's speaking suppression is
+the only guard, next wheel; superseded and superseded_merge fall
+through why._REASON_WHY to "did not say why" when the body did say,
+the rows wrong, a separate fix. For Ryan: the chirp is an
+acknowledgement at the moment he stops speaking, as the old app did,
+not a "nothing to say" sound.
+
 ## 2026-09-15 23:07Z: body 0.5.1 on the robot: the start assert times what it names, both bounds pass; the chirp's brain restart pending
 
 Quiet gate 23:04:25Z (last turn 694 s old); wheel 0.5.1 (sha256
