@@ -1594,3 +1594,162 @@ trip, the fallback threshold, or task 35 Part H's supersession precondition
 (F.16). **Window 5 arms it before the switch and verifies it from the row**, and
 the confirmation read comes before any change — if the mechanism is not confirmed,
 the window stops at the read rather than tuning something that was not the cause.
+
+---
+
+## Part F, window 5: the read refutes the diagnosis, and the gate is met anyway
+
+**03:12:50.455Z → 03:24:12.633Z [gx10-1 UTC]**, on the **already-installed 0.3.1**.
+`PERCEPTION_GAZE_JOURNAL` **armed and verified from the row before the switch** —
+`stages.gaze.sink_detail.journal` named the path, `journal_errors 0`. That is
+F.16's miss closed.
+
+**0.4.0 was never installed.** The window stopped at the read, as sequenced.
+
+### F.24 The sequencing that made the read possible
+
+The briefed order was *read first, then the boost if confirmed*. **The boost has no
+off switch** — the agent added no config key, deliberately, because the rate is
+measured and there is nothing to configure. So installing it would have applied it.
+
+And with the boost active the ceiling clamps `head_gain` to 1.0 everywhere, **which
+deletes the independent variable the read correlates against**. The read would not
+have been distorted; it would have been *impossible*. The fix was to take the read
+on the **already-installed bytes** — the same build that produced window 4's table —
+and install afterwards. One extra app restart, and it is the reason there is a
+result here at all.
+
+### F.25 RYAN'S JUDGEMENT ON 0.3.1 AT 15 fps — the gate is MET
+
+First, mid-window, with the confound he spotted himself:
+
+> *"I would call it slightly better, but the eyes are lit so I'm uncertain now if
+> that's the correct app."*
+
+Then, after the app was verified four ways:
+
+> *"right now it is perfectly acceptable, and slightly better than the old app."*
+
+**The plan's gate — *tracking feels no worse than today* — is MET**, on the
+**unfixed** bytes, at the faster target rate.
+
+**The eyes confound, named beside it.** He was right to doubt and wrong about the
+fact: the shell **was** current — daemon `current-app` `body`; `/status` version
+`0.3.1`, pid 1608903; `Server: hexapod-body/0.3.1` with `X-Frame-Intake-Ms` on
+`latest.jpg` (only the shell emits `X-Frame-*`); `journalctl -t hexapod-body` on the
+same pid. The eyes were lit because **window 4 ran the same build with them black**:
+same bytes, nothing in the package touching them either time, so the board was
+showing whatever the previous app left. See F.28.
+
+### F.26 THE CONFIRMATION READ — the mechanism is REFUTED
+
+2,789 gaze frames journalled, 300 completions, 296 paired.
+
+    measured target rate            7.98 Hz   (window 4: 7.30 Hz)
+    head_gain == 1.0 (NO boost)     n=296   reversals 106 (36%)   median |delta| 0.92 deg
+    head_gain  > 1.0 (boosted)      n=0
+
+**Every paired completion had `head_gain == 1.0`.** The edge boost was never applied
+in the 600 ms before any completion, anywhere in the window — and **36 % still
+reversed**. The hunting happens where no boost exists, so **the edge gain cannot be
+how the rate hurts**.
+
+That is the *"wrong"* branch the agent wrote into the code **before** the read:
+*"reversals spread across `head_gain == 1.0` completions too … then the rate is not
+the mechanism, this change should come out rather than be tuned."* It fired.
+
+**And the change would have been inert.** The highest edge gain seen **anywhere** in
+the window was **1.1115**; the ceiling the rule imposes at 7.98 Hz is **1.1530**.
+The rule never binds. Installing it would have changed **not one servo command** —
+and Ryan judged that build *"slightly better than the old app"*, so **the
+improvement would have been credited to a change that did nothing**, and a false
+explanation would have shipped with his judgement as its evidence.
+
+Reverted at `31d9d2d`. The derivation survives in its parent commit and in F.13: it
+was good work against a wrong target.
+
+### F.27 What stands, and what is now open
+
+**The target rate was the lever.** On the *same bytes*: **7.30 Hz** read *"less
+natural, hunting"*; **7.98 Hz** read *"perfectly acceptable, and slightly better
+than the old app"*. **The camera's frame rate was the fix** — and it was already
+made, in window 4's `BODY_CAMERA_JPEG_FPS=15`, before anyone wrote a line of the
+boost.
+
+**Window 4's distance dependence now has no mechanism.** This window sampled near
+centre — **215 of 232 completions inside 15°** — so its bands are **not comparable**
+to window 4's, and no trend is read across two differently-sampled distributions.
+**The WAITING decay is the one candidate left**, and the journal now exists to test
+it against. The next window asks Ryan to spend time **out at the edges on purpose**,
+so the bands are populated.
+
+### F.28 The eyes: a known state, not an inherited one
+
+Built (`caaa603`), **not installed** — the window stopped before it.
+
+The lift had its own window-1 moment, found by asking *what would be wrong on this
+robot rather than the old one*: `start()` blanks the eyes and waits for `wake()`,
+**synced to the old app's startup greeting**. This shell has no greeting. Lifted
+verbatim, the eyes would have stayed **black until the first `emotion` frame** —
+reproducing exactly the state window 5 existed to remove. Fixed structurally: the
+controller queues its own wake once the port is open, so no caller can forget.
+
+And the requirement changed **because of the robot**: the eyes being lit on a build
+whose package never touches them means **the board shows whatever the last app
+left**. So the rule is not *light the eyes* but **set a known state on start and
+leave a known state on stop** — a robot whose face depends on what ran before it
+made Ryan doubt a measurement, correctly.
+
+`set_on_emotion` had **no writer in this package** until now: one of F.1's three
+docstrings naming a caller that does not exist. This is its first.
+
+### F.29 The restore failed, and I reported it before confirming it
+
+    03:20:28.091  stop-current-app (body)
+    03:20:48.554  start-app/rrrobot -- returned, DID NOT TAKE
+    03:23:23      found: current-app "body", state ERROR, "Process exited with code -9"
+    03:23:41      stop-current-app again, then start-app/rrrobot -- took
+    03:24:12.633  camera back
+
+**The robot had no working app for 3 minutes 44 seconds**, about three of them
+*after* I had said I was restoring it. **I reported the first half of the way back
+before checking it** — the window's own rule is the old app restored *and a person
+seen*, and I announced the restore while writing up the read.
+
+**The cause is a shell bug, not only my sequencing.** The shell exited on **SIGKILL
+(-9)**: `stop_current_app` sends SIGINT and kills the tree after 20 s, and the
+teardown outlasted it. Motion is **not** what hung — the journal shows *"Stopping
+MovementManager"* and *"Movement loop stopped"* one second apart. The unseparated
+candidates are the GStreamer pipeline's `set_state(NULL)`, the SDK's teardown and
+the HTTP server; the camera and the SDK are both new since the last clean stop.
+
+**And the second-order effect is the dangerous one**: a SIGKILLed app leaves the
+daemon holding it in **ERROR**, and `start-app/<other>` then **fails silently** until
+a second `stop-current-app` clears it. That is results 37 B.1.7's DONE trap wearing
+a different hat, and the two cases together are why the way back is **two calls with
+the stop confirmed between them**.
+
+Both land as rules: **the confirmed way back** (stop → confirm stopped and not in
+error → start → confirm running → confirm the camera answers 200, **no step reported
+before its own confirmation returns**), and **the teardown budget** as slice 3's
+first item — it must stop inside the daemon's 20 s or every stop is a kill and every
+kill blocks the next app.
+
+---
+
+## Slice 2 closes
+
+**The gate is met.** *"Right now it is perfectly acceptable, and slightly better
+than the old app"* — on the thin shell, driving the neck, with perception closing
+the loop through the brain.
+
+**The cause of the hunting is open, and named as open.** The edge-gain mechanism is
+refuted by measurement; the target rate is established as the lever by Ryan's own
+judgement on identical bytes at two rates; the distance dependence has no mechanism
+and the WAITING decay is the one candidate left.
+
+**What slice 3 inherits**: the teardown budget (its first item), the eyes with their
+known-state requirement, the WAITING-decay window with the journal armed and the
+bands deliberately populated, `set_automatic_body_yaw` read-not-decided for the body
+pivot, and the three unexercised window items — the round trip, the fallback
+threshold and task 35 Part H's supersession — which the armed journal can now take.
