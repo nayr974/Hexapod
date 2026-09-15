@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 19:11Z: Ryan's word to the end of Phase 5; no way back per window; the daemon's app manager wedged on the old app's stop, cleared by Ryan's sudo restart
+
+Ryan at 17:3xZ: "can we continue through to the end of Phase 5?", and
+at 18:0xZ: "we don't need to switch back to the old app if we're
+progressing on the new one, as I said we don't need to maintain the
+robot functions during development." So the shell stays as the running
+app between and after windows, the way back only when a window needs
+the old app or the shell is broken, the self-heal disarmed for as long
+as the shell runs, the old app installed and startable as the gate's
+fallback item, proven once. The ears window (F.1) opened with the
+sentence "The ears window is open, and I am counting one, two, three,
+four, five"; Ryan had held the console mute 42 minutes, released it on
+request (the unmute edge taken for D.5), and spoke the sentence early
+to the old app, whose STT wrote "A nine" for "and I am" at 18:05:42Z,
+kept as the baseline. At 18:07:48Z the old app's stop returned 400
+"Motor communication error" after the app had stopped and released
+the lock: in the daemon's manager, enable_motors in the return-to-zero
+block sits outside the try, the exception left current_app set in
+STOPPING, is_app_running counts STOPPING as running, stop refuses a
+STOPPING app, and the daemon's in-process restart route keeps the
+manager (its own docstring names the missing force-release). No API
+path recovers it; the robot had no app from 18:07:48Z. Ryan ran `sudo
+systemctl restart reachy-mini-daemon` on the Pi at 18:2xZ. Item 15's
+daemon-API list gains its sharpest entry: a clean stop can leave the
+robot appless if the bus glitches during the daemon's own
+return-to-zero. F.1 continues from step 10 once the daemon is
+confirmed back; F.2 follows on the same running shell.
+
 ## 2026-09-15 17:25Z: the mute measured: the console's mute reaches the brain and the old app's microphone keeps streaming (results 39 D.5, 9927513)
 
 Ryan pressed the console mute at 17:10:46Z (all three writes, state,
