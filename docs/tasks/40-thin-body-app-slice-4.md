@@ -110,8 +110,13 @@ table against the plan. Then Phase 5 closes.
    (results 38 F.28's argument, the eyes' precedent), and the robot's
    `.env` carries only what the defaults cannot (the two voice keys and
    the daemon's). The `.env` before and after by key count and sha256.
-2. The start pose decided from results 39 F.1's three shapes, with the
-   argument written first. The expected choice is the bounded one-shot
+2. Moved into task 39's Part G wheel on 2026-09-15 22:06Z (gx10-1's judgement: Part
+   G's window runs with motion on and a head at rest with lit eyes
+   would contaminate the pivot judgement; the wheel was being rebuilt
+   anyway). Results 39 records it as landed early with this pointer;
+   this slice reads its status field and exercises its failure path
+   only. The item as written, for the record: the start pose decided
+   from results 39 F.1's three shapes, with the argument written first. The expected choice is the bounded one-shot
    assert outside the motion system (enable, neutral head, antennas
    level, body yaw zero, released, fail-soft, inside a bound the
    teardown table's style), on the SDK seam `close_robot_sink` already
