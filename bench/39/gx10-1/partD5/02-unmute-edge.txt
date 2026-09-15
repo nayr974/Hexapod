@@ -1,0 +1,23 @@
+Task 39 D.5 -- the unmute edge, gx10-1, 2026-09-15
+Watcher armed while the OLD app is still up, before the F.1 switch.
+watcher armed at 2026-09-15T17:53:42.820Z
+READ 0 at 2026-09-15T17:53:42.821Z
+  totals: bytes=123732992 measured_s=3871.531 rate_bps=32089.3
+  session reachy: bytes=123732992 seconds=3866.656 rate_bps=32089.3 mean_bps=31959.7 silent_s=0.019 quiet=False
+  state.mute=true at 2026-09-15T17:10:46.539Z
+UNMUTE SEEN:
+  ledger 2026-09-15T18:05:16.662Z console unmute muted=0 source=console
+READ 1 at 2026-09-15T18:05:18.379Z
+  totals: bytes=145974272 measured_s=4567.088 rate_bps=32075.6
+  session reachy: bytes=145974272 seconds=4561.696 rate_bps=32075.6 mean_bps=31962.2 silent_s=0.036 quiet=False
+  state.mute=false at 2026-09-15T18:05:16.662Z
+READ 2 at 2026-09-15T18:05:33.404Z
+  totals: bytes=146455552 measured_s=4582.116 rate_bps=31987.7
+  session reachy: bytes=146455552 seconds=4576.736 rate_bps=31987.7 mean_bps=31962.4 silent_s=0.026 quiet=False
+  state.mute=false at 2026-09-15T18:05:16.662Z
+READ 3 at 2026-09-15T18:05:48.429Z
+  totals: bytes=146936832 measured_s=4603.256 rate_bps=32117.4
+  session reachy: bytes=146936832 seconds=4591.776 rate_bps=32117.4 mean_bps=31962.7 silent_s=0.008 quiet=False
+  state.mute=false at 2026-09-15T18:05:16.662Z
+EDGE CAPTURED
+WATCHER-EXIT

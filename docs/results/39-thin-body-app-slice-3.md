@@ -1501,3 +1501,121 @@ release either, that is the same fault seen from the other side.** The watcher's
 timeout is in `bench/39/gx10-1/partD5/01-mute-ingest.txt` with the reads, the
 deltas, and a note that an earlier five-read sampler took three because its
 `nohup`'d child was killed with its parent's process group.
+
+### D.5 closed: the unmute edge, and a caveat about the counter's own denominator
+
+Ryan released the mute at **18:05:16.662Z** (`state.mute` false, ledger
+`console`/`unmute`, `source=console`). A watcher armed at 17:53:42.820Z caught it
+and took three reads. The old app was still the running app throughout.
+
+| read | at | `bytes` | `silent_s` |
+|---|---|---|---|
+| 0 (muted) | 17:53:42.821Z | 123,732,992 | 0.019 |
+| 1 (+1.7 s after release) | 18:05:18.379Z | 145,974,272 | 0.036 |
+| 2 | 18:05:33.404Z | 146,455,552 | 0.026 |
+| 3 | 18:05:48.429Z | 146,936,832 | 0.008 |
+
+**Across the release: 481,280 bytes per 15.025 s in both intervals — 32,031.9 B/s,
+identical either side.** The muted span before it read 31,976.2 B/s. The unmute
+edge is **invisible in the byte stream**, which is the same fault seen from the
+other side and closes D.5 with both edges: *the old app's mute changes nothing
+about what leaves the robot, in either direction.*
+
+**A caveat found while computing this, and it matters for every window that reads
+this counter.** The third interval appears to run at 22,766 B/s if the registry's
+`measured_s` is used as the denominator — and that is wrong. `measured_s` is a
+**sum of armed seconds across sockets**, not a wall clock. Two sockets opened and
+closed inside that interval, each taking **zero bytes**:
+
+    2026-09-15T18:05:54.451Z  346fe805  bytes=0  armed_s=11.267
+    2026-09-15T18:05:41.434Z  271f5da5  bytes=0  armed_s=0.868
+
+so `measured_s` advanced 21.140 s while the clock advanced 15.025 s. Those two rows
+are the counter working exactly as designed — *a socket that received nothing still
+writes its row, and that row is the measured zero* — but it means:
+
+* **a rate over a span is computed against the wall clock or against one socket's
+  own `seconds`**, never against the registry's `measured_s`;
+* `bytes / measured_s` **understates** the rate whenever an idle socket is open,
+  and the understatement is invisible unless the socket count is read beside it.
+
+The **−0.2 %** cumulative-vs-trailing agreement recorded in E.2 is unaffected — it
+was taken with `open: 1` and a single socket — but the general form of that check
+needs the socket count beside it, and this is the paragraph that says so.
+
+---
+
+## F.1, first attempt: the daemon deadlocked itself on the way out
+
+**The window did not open.** The shell never started. What follows is a fault in
+the **robot daemon**, found by running the list, and it is recorded here because
+it is now a permanent hazard for every switch this project will ever do.
+
+### What happened
+
+| time (gx10-1 UTC) | event |
+|---|---|
+| 18:07:42.402Z | `POST /api/apps/stop-current-app` (step 10) |
+| 18:07:48Z | daemon logs `App stopped successfully`, then `RobotAppLock: released by local app 'rrrobot'` |
+| 18:07:48Z | the same POST returns **HTTP 400**: `{"detail":"Motor communication error! Check connections and power supply."}` |
+| 18:07:48Z → | `current-app-status` answers `rrrobot` / **`stopping`** / `error: null`, and does not change |
+
+**The old app really is gone**, confirmed three ways rather than inferred: `ps` on
+the Pi shows only pid 925 (the daemon itself) — no `rrrobot`, no coral sidecar;
+`camera/latest.jpg` answers **000**, connection refused; and the brain's
+`mic_ingest` shows `open: 0`, `rate_bps: 0`, the socket closed at 18:07:46.436Z
+with 150,707,200 bytes. The robot lock is **free**
+(`{"state":"free","holder_name":null}`).
+
+### The deadlock, from the daemon's own source
+
+Read read-only on the Pi, `reachy_mini/apps/manager.py`:
+
+* `stop_current_app` (:301) sets `state = STOPPING`, stops the process, cancels the
+  monitor task, then runs a **return-to-zero** block, and only at the very end does
+  `self.current_app = None`.
+* In that block, `backend.enable_motors()` is **not inside the try/except** — only
+  the `goto_target` below it is. The motor-bus error propagated out of the
+  coroutine **before `current_app` was cleared**.
+* `is_app_running()` (:99) counts `STOPPING` as running → `start-app` answers
+  **"An app is already running"**.
+* `stop_current_app` (:303) raises **"No app is currently running"** when the state
+  *is* `STOPPING` → a second stop cannot clear it.
+
+**Both messages are false, in opposite directions, and between them no API call
+recovers it.** Tried and all 400: a second `stop-current-app`, `start-app/body`,
+`start-app/body/no-evict`.
+
+**The motor error was transient.** `/api/daemon/status` minutes later: backend
+ready, `motor_control_mode: enabled`, control loop **49.68 Hz**, `nb_error: 0`,
+`error: null`. The bus glitched during the stop and the exception happened to land
+on the one line in that block with no `except` around it.
+
+**And `/api/daemon/restart` does not fix it** — that endpoint is
+`daemon.restart()` = stop + start of the *backend*, in-process. `daemon.stop()`'s
+own docstring says why:
+
+> *"A local-app hold is not force-released here because the daemon is going down;
+> the lock object dies with the process. **If restart-in-place is ever added,
+> force-release the `LOCAL_APP` state here before restart.**"*
+
+Restart-in-place **was** added. The force-release **was not**. So the apps
+manager's `current_app` survives the endpoint, and so does the wedge. The only fix
+is a restart of the daemon **process**, which is `sudo` and therefore Ryan's.
+
+### What this changes for every future switch
+
+**`stop-current-app` returning 400 is not a failed stop.** It stopped the app and
+then died on the way out. A procedure that reads the HTTP status as the stop's
+verdict gets the opposite of the truth — which is why the list's confirmation is
+`current-app-status`, `ps`, the camera port and the mic socket, and not the POST's
+return code. That was already the rule; this is the first time it was the
+difference between "the stop failed" and "the stop succeeded and the daemon then
+broke".
+
+**`stopping` is a terminal state, not a transient one.** Window 5's lesson was that
+`ERROR` needs a second stop. This is worse: `STOPPING` cannot be cleared by any
+call, and the way back from it is not in the daemon's API at all. Any future
+procedure that polls "until the app is neither running nor in error" must **bound
+the poll** and treat a `stopping` that outlives the daemon's own 20 s kill budget
+as this fault, by name, rather than polling for ever.
