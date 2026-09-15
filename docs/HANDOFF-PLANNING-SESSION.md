@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 23:07Z: body 0.5.1 on the robot: the start assert times what it names, both bounds pass; the chirp's brain restart pending
+
+Quiet gate 23:04:25Z (last turn 694 s old); wheel 0.5.1 (sha256
+9cca2baf...) installed 23:05:07Z; app stop 23:05:23Z clean, running
+23:05:33Z, camera 200. Start assert: client step 3.865 s against a
+10.0 s bound of its own (the first measurement of the SDK client's
+construction under a bound), pose step 2.011 s against 4.0 (the 2.0 s
+goto plus round trips), outcomes ok, after_abandonment [] beside a
+sealed_at stamp (an empty list that means nothing arrived after the
+verdict), automatic body yaw requested and asserted, settle stated in
+a sentence (the goto call blocked its whole duration, nothing left to
+settle); the journal in order with the start wording fixed. Pre-flight
+green, teardown still 10.0 exact, version 0.5.1 read from the robot.
+Total start cost 5.876 s with motion off; with motion on the client
+step does not run and Part G's window should read client_step null,
+the first read when it opens. On the record: 0.5.0's start assert was
+wrong in a way only the robot could show (a bound sized for a motion
+spent on a network connect; an abandonment that kept working and
+overwrote its evidence), invisible to 850 passing tests, the seventh
+and eighth faults this slice caught by reading a start that had
+already happened. Still to come: the chirp's brain restart at the
+next quiet window with the orphan path read against 0.5.1's code.
+
 ## 2026-09-15 22:57Z: the robot's first non-speech sound, the arrival wake fired, four spoken replies in ordinary use; publishes wait for the quiet gate
 
 gx10-1 at 22:55:46Z, nothing touched: sfx.played 13 on the body with
