@@ -2483,3 +2483,66 @@ resolution.** A restore landing in the same second as the reversal's compile lef
 interpreter running **reversed bytecode against correct source**, with
 `inspect.getsource` showing the right code beside it. Any edit–run–revert loop on
 this box clears `__pycache__` before its result is believed.
+
+### Three confirmations nobody set out to collect
+
+Read at **2026-09-15T22:55:46.187Z** (gx10-1 UTC, same call), eight minutes after the
+0.5.0 publish, while Ryan was using the robot in the ordinary way. Nothing was
+touched to produce them.
+
+**1. The robot made a sound that is not speech, for the first time in this project's
+life.**
+
+    curl -s http://192.168.88.2:8765/status | python3 -c '…["audio_detail"]["sfx"]'     -> played: 13
+    curl -s http://127.0.0.1:18792/health | python3 -c '…["body"]["sfx"]'
+      -> {armed: 4, filler_sent: 1, filler_stopped: 1, cancelled_before_sound: 3, tool_sent: 0}
+
+**The asymmetry is the design, not a partial failure.** Four replies armed the 1.0 s
+filler timer; **three were cancelled before any sound** because the reply began
+inside a second; one was slow enough to play. *The median case makes no sound at
+all*, which is what the old app's own comment said it should do. `build_sfx` had no
+caller for the life of the project until tonight.
+
+**2. The arrival wake fired — and could not have done this morning.**
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, role, substr(replace(text,char(10),' '),1,80), speech_outcome
+      FROM turns WHERE ts > '2026-09-15T22:47:26Z' ORDER BY ts LIMIT 8;"
+
+    2026-09-15T22:52:48.677Z | user      | [camera-presence] Ryan just arrived. It has been about 15 minutes…
+    2026-09-15T22:52:50.257Z | assistant | Hey Ryan.                                            | spoken
+
+**That row exists because perception can write `state.room_now` again.** Until
+21:00 tonight the room model had been frozen since 03:22 reading `camera_ok: false,
+people: 0`; the robot could not have known he walked in. The store fix paid for
+itself in a behaviour nobody set out to test.
+
+**3. Four replies in ordinary use, all spoken, all on one socket.**
+
+    22:48:58.291Z  "It's a nice mug. What are you saying about it?"     spoken
+    22:50:41.942Z  "Hold it up to the camera and I'll take a look."     spoken
+    22:51:37.142Z  "That's the desk. What about it?"                    spoken
+    22:52:50.257Z  "Hey Ryan."                                          spoken
+
+**F.1b's fix running unattended**, in conversation rather than under a window, with
+the per-reply TTS flag live. Four for four.
+
+And the baseline the reconnect test will be measured against: the shell's `run`
+field shows a **completed** run (`started: true, ended: true, written_samples
+26,240`) rather than the unstarted orphan shape, with `orphans_cleared: 0` — the
+correct reading for a session in which nothing has gone wrong.
+
+### The quiet gate, named
+
+Both remaining publishes (the 0.5.1 wheel, and the brain restart that carries the
+chirp) wait for a window that meets **both** conditions, with the ISO cutoff form:
+
+* **no non-terminal run** on `reachy` — newest row per `run_id` not in
+  `FINAL, SILENT, ABORTED, ERROR`;
+* **at least five minutes since the last turn** on that session.
+
+Ryan's standing rule is that a restart mid-use is expected during the build, so
+**the gate is for the measurement's cleanliness and the record, not for his
+uptime** — a restart landing inside a run produces exactly the orphan this wheel
+exists to fix, and a publish measured across someone's conversation is a publish
+whose readings cannot be trusted afterwards.
