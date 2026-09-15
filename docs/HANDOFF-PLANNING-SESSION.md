@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 22:50Z: both halves published in one disruption (4aa1c71; body 0.5.0 on the Pi, brain restarted 22:47Z); the start pose overran its bound and the abandonment did not stop it; 0.5.1 building
+
+Quiet gate 22:44:45Z; wheel 0.5.0 (sha256 5e686914...) installed
+22:45:10Z; units-install and brain restart 22:47:06Z on a clean tree
+at 4aa1c71; app stop 22:47:12Z, start 22:47:26Z, running 22:47:29Z,
+camera 200, run None, orphans_cleared 0. Pre-flight six checks green,
+including the new constants on the robot (HOLD_S 5.0, JITTER_DEG 8.0,
+DEAD_ZONE_DEG 5.0, MAX_DEG 90.0, AUTOMATIC_BODY_YAW True,
+START_POSE_BOUND_S 4.0, UNSTARTED_RUN_DEADLINE_S 15.0) and the
+teardown still 10.0 exact with the start-pose bound outside it. The
+overrun: constructing the SDK client took about 4.5 s, so the 4.0 s
+bound fired before a pose call was made (it timed a network connect,
+not a motion); worse, the abandoned thread carried on, reached neutral
+about 22:47:33Z and wrote a successful pose under outcome "overran",
+two readings of one event that disagree with nothing to order them:
+abandoned meant unsupervised, not stopped. 0.5.1 building: the client
+borrow outside the pose step with its own bound and line, the pose
+bound justified against the measured 2.0 s goto, the abandonment
+either cancelling or the late completion its own timestamped fact,
+settled_s's meaning stated. Part G's window waits for 0.5.1 and Ryan's
+next time at the robot, since start_pose.outcome is the field the
+window reads to trust the head's state and it reads overran on every
+healthy start today. Live now: the per-reply TTS flag, the sfx caller,
+body-follow, orphan clearing.
+
 ## 2026-09-15 22:34Z: the brain half of the rebuild done locally on gx10-1 (b916bfc, unpushed); one publish with the wheel; the ack chirp asked of Ryan
 
 _tts_failed is per-reply: the divergent user of the flag was a setter,
