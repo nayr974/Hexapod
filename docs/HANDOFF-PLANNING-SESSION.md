@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 07:48Z: the console's volume has never reached the robot; a v2 volume frame in slice 3
+
+Ryan: "the console doesn't change the volume of the robot." The record
+had it since task 13: the route sends no frame (neither protocol
+declares one), stores a knob nobody reads; the old app's scales are
+import-time and the robot's mixer is decorative, so only a software
+gain works. Task 39 Part D.9: an additive v2 volume frame, the shell
+applying it live as a software gain before the speaker, the console
+emitting it and persisting the knob for the converge push, the slider
+reading the knob; tests seen to fail; brain side with Part E's restart,
+body side with the audio.
+
 ## 2026-09-15 07:10Z: the SDK's body yaw is spill, not follow; Part G is the consensus-loop lift
 
 gx10-1 read both SDK methods on the robot: thin wrappers sending daemon

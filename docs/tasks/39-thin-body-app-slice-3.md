@@ -182,6 +182,27 @@ window of this slice shows them lit from the shell's own code.
 7. Direction of arrival (item 10): what the microphone array exposes
    (read from the device on the Pi), carried on `sensors` if it exists,
    recorded as absent if not.
+9. Added 2026-09-15 07:48Z from Ryan ("the console doesn't change the volume of the
+   robot"): it never has. Results 13 Part A and console-api.md line 252
+   record that `POST /api/robot/volume` sends no frame, body protocol v1
+   declares none and v2 kept it that way, the route validates and stores
+   the knob `robot.volume` and nothing reads it; body-audio.md records
+   that the old app's volume scales are read at module import (a
+   restart to change) and that the USB card's ALSA mixer is decorative
+   and the daemon's PipeWire volume acts on an empty graph, so only a
+   software gain works on this robot. An additive v2 frame `volume`
+   (brain to body, `{"level": 0..100}`, schema, change-log line and
+   two-sided conformance test as `camera_detail`'s precedent); the
+   shell applies it live as a software gain on its playback path before
+   the speaker, never a restart and never the mixer, and the beep and
+   thinking-sound scales become runtime settings under the same level;
+   the console route emits the frame and persists the knob so a
+   reconnecting body receives the current level in the converge push,
+   and the console's slider reads the knob on load; the level must not
+   touch the heard-text estimate. Tests seen to fail: a level change
+   mid-playback changes the next buffer's amplitude; a reconnect
+   receives the level. Brain side with Part E's restart, body side with
+   the audio; no window of its own.
 8. The three likeliest first-window failures, from Part A, written down
    in advance with what each looks like (2026-09-15 04:11Z): (a) the `error` frame on
    one duplex socket: today's discrimination is which socket the error
