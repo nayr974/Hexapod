@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 16:56Z: ready for F.1; the brain restarted at 0125aac, body 0.4.0 on the Pi, pre-flight green
+
+gx10-1 (results 39 Part E and the wheel record at 8852ac0, 16:55Z):
+units-install then restart at 16:49:09Z on a clean tree at 0125aac,
+`systemctl --user show` afterwards TimeoutStopUSec 10 s, KillMode
+control-group; robot reconnected 16:49:12Z. The ingest-rate fix
+verified live: cumulative against trailing ten-second window disagree
+by -0.2 percent where the first implementation disagreed with itself by
++9.7. Body 0.4.0 (sha256 9fcf4d46...) installed on the Pi at 16:50Z
+with --no-deps, Requires empty; the robot had been on 0.3.1, which
+predates every task 39 change. Pre-flight on the robot, five checks, no
+seventh fault: nine modules import, all four seams resolve there
+(audioop still in the 3.12.12 stdlib), the eleven-step teardown sums to
+10.0 with audio first, the pose factory identical to the SDK's, and the
+gain run on the hardware with 512 bytes in and out at every level. The
+robot's .env has the window keys out. Decided: F.1 runs with motion off
+and camera on; the self-heal disarmed around the window as before; the
+robot not switched until Ryan says he is at it. Waiting on Ryan for
+the sentence.
+
 ## 2026-09-15 16:49Z: Part E landed in full, half of it live; the three steps to the first audio window given the word
 
 Ryan asked for status at 16:4xZ. gx10-1 at 16:46:45Z (its own UTC):
