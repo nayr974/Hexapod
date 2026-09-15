@@ -947,3 +947,444 @@ fix dangerous to ship blind.
 
 **No seventh fault was found.** The pre-flight that caught six is green, and the
 slice is **ready for F.1**, which needs one spoken sentence from Ryan.
+
+---
+
+## Part F.1: the ears window, written out before it is run
+
+Planning's instruction, 2026-09-15: *"write into results 39 the F.1 procedure as a
+numbered step list with the `.env` keys that go in and come out, so the window is a
+read of a list, not an improvisation."*
+
+Everything below is written **before** the window. Nothing in this section is a
+measurement; every value the window produces is an angle-bracket placeholder, and
+the window fills them in. The reason for writing it now is the one results 38 F.29
+paid for: at 03:20 in the morning the way back was **announced before it was true**,
+and the missing half — *a person seen* — was the half that would have caught it. A
+list read off a page cannot skip a confirmation the way a person composing one can.
+
+**The robot is at 0.4.0 already** (installed 16:50:10Z, five pre-flight checks
+green). F.1 installs nothing. It is an `.env` edit, a switch, one spoken sentence,
+and the way back.
+
+### The four decisions already taken, and why
+
+**1. F.1 runs with motion OFF and camera ON.** This is a choice, not an
+inheritance.
+
+* **Camera on**, because perception's feed is `http://192.168.88.2:8765/camera/latest.jpg`
+  and the shell owns that port during the window. With the camera off, perception
+  goes dark for the whole window, the self-heal has something to act on, and the
+  way back's last confirmation — *perception sees a person* — has nothing to read.
+  The gaze relay also keeps running, so the room is still being watched.
+* **Motion off**, because a head that is moving is a microphone that is moving, and
+  three of F.1's readings (`mic.bytes_sent`, the heard text, `position_source`) are
+  about what the microphone did. Servo noise, the neck's own motor hum and a
+  changing mouth-to-mic geometry are three confounds this window does not need to
+  carry, and window 4 already showed how expensive an unnamed confound is.
+* **Audio-with-motion is F.2, not F.1.** It is a real question — whether the head
+  moving degrades what the brain hears — and it gets its own window with its own
+  read. Naming it here stops it being smuggled into this one.
+
+With motion off, `status.motion` reads **`unknown`** and the `gaze` / `look_at`
+frames the relay pushes reach a body with no consumer for them. **That is the
+configuration, not a fault**, and it is written here so nobody reads a zero in a
+motion counter as a regression.
+
+**2. The self-heal is disarmed around the window, and the re-arm time is
+recorded.** Same as slice 1 C.0/C.6 and slice 2 window 1. The camera is on this
+time, so `latest.jpg` should answer 200 throughout and the gate should have nothing
+to act on — which is exactly what was said before window 1, where the pipeline
+played and served nothing for 117 seconds. The disarm costs two perception restarts
+of about a third of a second; the arm-through case costs a mid-window app restart
+under a measurement.
+
+**3. The robot is NOT switched over until Ryan says he is at it.** The ears window
+is short and its subject is a sentence only he can say. Switching early buys
+nothing and idles the shell on his robot — deaf to the old app's behaviours — for
+an unknown time. Step 9 is a **wait**, and it is a step so that it is not skipped.
+
+**4. The voice keys are already on the robot and are not touched.** `CORTEX_WS_URL`
+and `CORTEX_AUTH_TOKEN` are both present in the robot's `.env` as of the
+2026-09-14T03:02:50Z pull (`body/env/robot.env`, checked **by key name only**), and
+`config.py` reads exactly those two spellings before falling back to
+`BODY_VOICE_URL` / `BODY_VOICE_TOKEN`. So the gateway needs **no `.env` edit**, and
+neither key appears in the in/out table below. Step 4 confirms their presence, by
+name, and never prints either value.
+
+### The `.env` keys: what goes in, and what comes out
+
+The robot's `.env` is `/venvs/apps_venv/lib/python3.12/.env` — the literal path,
+named and never derived (B.1.3). Baseline before the window: **12,934 bytes,
+sha256 `63cd6722…`**, with every `BODY_*` key **absent**.
+
+| key | value in | in at step | out at step | re-read confirms absent (step 26) |
+|---|---|---|---|---|
+| `BODY_AUDIO` | `1` | 7 | 26 | ☐ |
+| `BODY_CAMERA` | `1` | 7 | 26 | ☐ |
+
+**Two keys, and that is the whole edit.** A blank in the last column is a key left
+on the robot.
+
+And the keys the brief named that are deliberately **not written**, each with the
+reason, so their absence is a decision and not an omission:
+
+| key | not set, because |
+|---|---|
+| `BODY_MOTION` | the default is already `False` (`config.py`), and the file does not contain the key. Writing `BODY_MOTION=0` would add a key to take out again for no change in behaviour. **Motion-off is confirmed at step 11 from `/status` → `config.motion_enabled: false`** — the shell's own effective value, which is a stronger check than the file being right |
+| `BODY_EYES` | defaults **ON**, deliberately (results 38 F.28: the eyes must not depend on a key being remembered). Setting `BODY_EYES=1` is a no-op with a removal step attached. Eyes-on is confirmed at step 19 from `eyes_detail` |
+| `BODY_CAMERA_JPEG_FPS` | left at the 0.4.0 default **8.0**. The 15 fps of windows 4–5 was the *tracking* lever, and tracking is not this window's subject; perception ran fine on 8 fps in window 2. One fewer key in is one fewer key to take out |
+| `CORTEX_WS_URL`, `CORTEX_AUTH_TOKEN` | already in the file (above). Confirmed present at step 4 by key name; never printed, never edited |
+
+### The house rules, encoded in the steps below
+
+* **The way back is two calls with the stop confirmed between them.** A SIGKILLed
+  app is held by the daemon in **ERROR**, and `start-app/<other>` then fails
+  *silently* until a second `stop-current-app` clears it (results 38 F.29; window 5
+  cost 3 min 44 s to exactly this). Steps 21–25 are five steps and not one.
+* **No step is reported before its own confirmation returns.** The confirmation is
+  part of the step, not a follow-up.
+* **The Pi runs BST (UTC+1); the GX10s run UTC.** Every Pi journal read below uses
+  `journalctl --utc -o short-iso`, so there is nothing to convert. If a line is ever
+  quoted from a default-format read, it is **converted** (minus one hour) and said
+  to be converted — labelling it is not enough.
+* **A bare `Z` is this box's own `date -u`**, read in the same call as the sentence
+  that quotes it.
+* **Kill by PID only**, never `pkill -f`, and never the shell's `$!` for a `uv run`
+  wrapper. Nothing in this procedure kills anything; the daemon stops the app.
+* **A count is reported with the query that produced it, in the same message.**
+* **Ledger cutoffs are ISO**: `strftime('%Y-%m-%dT%H:%M:%SZ', 'now', '-N minutes')`.
+  **Never `datetime('now', …)`** — the store's `ts` carries a `T` and a `Z`, so a
+  `datetime()` cutoff (`2026-09-15 17:04:00`) compares as a string against
+  `2026-09-15T17:04:00.123Z` and silently matches everything. Take the cutoff a
+  second or two *before* the moment of interest as well: a fractional `ts` at the
+  cutoff second sorts *below* a whole-second cutoff (`.` < `Z`).
+* **`perception.env` is never `cat`-ed.** It carries a Tier B key; a bare `cat`
+  publishes it into the session. Read it with a grep for the one key wanted.
+
+---
+
+### The procedure
+
+**On gx10-1 unless a step says otherwise. `ssh` to the robot is `pollen@10.0.0.43`
+(Wi-Fi); HTTP to the robot is over the direct link, `192.168.88.2`.**
+
+**1. Stamp the start.**
+
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ        # <start time, gx10-1 date -u>
+
+**2. Baseline the robot, before anything is touched.** Three reads, all
+read-only, and all three must pass before the window is allowed to begin.
+
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    # expect {"name":"rrrobot","state":"running","error":null}
+    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.2:8765/camera/latest.jpg
+    # expect 200
+    ssh pollen@10.0.0.43 '/venvs/apps_venv/bin/pip show body | head -2'
+    # expect Version: 0.4.0
+
+**3. Baseline the brain's ingest counter, BEFORE the switch.** This is the
+reading that makes the window's zero legible.
+
+    curl -s http://127.0.0.1:18792/health \
+      | python3 -c 'import json,sys; v=json.load(sys.stdin)["voice"]; print(v["mic_ingest"]); print(v["playback"])'
+
+`voice.mic_ingest` **must not be `null`** — `null` means the gateway is not mounted
+and nothing is being counted. Record `armed`, `bytes`, `measured_s`, `mic_sockets`
+as `<mic_ingest before>`.
+
+**4. Confirm the two voice keys are on the robot, by name only.**
+
+    ssh pollen@10.0.0.43 "grep -c '^[[:space:]]*\(export \)\?CORTEX_WS_URL=' /venvs/apps_venv/lib/python3.12/.env; \
+                          grep -c '^[[:space:]]*\(export \)\?CORTEX_AUTH_TOKEN=' /venvs/apps_venv/lib/python3.12/.env"
+
+Two `1`s. **Counts, never values.** If either is `0`, stop: the shell will start
+with `voice_url` empty and the window has no gateway to reach.
+
+**5. Disarm the self-heal, and confirm it from a live row.** Edit
+`PERCEPTION_ALLOW_APP_RESTART` to `0` in `~/.config/hexapod/perception.env`
+(a backup sits beside it), then restart perception and read the **tick**, not the
+file:
+
+    grep -n '^PERCEPTION_ALLOW_APP_RESTART=' ~/.config/hexapod/perception.env
+    systemctl --user restart perception
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.restart_armed'),
+             coalesce(substr(json_extract(json,'\$.restart_block_reason'),1,60),'(none)')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 2;"
+
+**The newest row must read `restart_armed` = 0** with the reason
+`PERCEPTION_ALLOW_APP_RESTART is set to '0', which is not a yes`. A file that says
+`0` and a tick that says armed is a disarm that did not happen. Record
+`<disarm ts>`. **The grep, not `cat`** — the file carries a Tier B key.
+
+**6. Back the robot's `.env` up, on the Pi, and record what it was.**
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      cp -p $F $F.bak-f1; stat -c "%s %y" $F; sha256sum $F $F.bak-f1'
+
+Expect **12,934 bytes** and sha256 `63cd6722…` on both. gx10-1 also holds a
+byte-identical copy at `body/env/robot.env`, so the way back does not depend on the
+Pi's SD card.
+
+**7. Append the two window keys.**
+
+    ssh pollen@10.0.0.43 'printf "BODY_AUDIO=1\nBODY_CAMERA=1\n" >> /venvs/apps_venv/lib/python3.12/.env'
+
+**8. Re-read the file by key name and confirm exactly two keys were added.**
+
+    ssh pollen@10.0.0.43 'grep -n "^BODY_" /venvs/apps_venv/lib/python3.12/.env; \
+      stat -c "%s" /venvs/apps_venv/lib/python3.12/.env'
+
+Expect exactly `BODY_AUDIO=1` and `BODY_CAMERA=1`, and **12,961 bytes**
+(12,934 + 27). Any other `BODY_*` line is a key from an earlier window that was
+never removed, and it is removed now before the switch.
+
+**9. WAIT for Ryan. Do not switch until he says he is at the robot.** This step
+exists so that it is not skipped. Announce that everything up to the switch is
+done, that the robot is still on `rrrobot`, and what the switch will do.
+
+**10. Switch to the shell.** Stop, confirm the stop, then start — never a start on
+an unconfirmed stop.
+
+    curl -s -X POST http://192.168.88.2:8000/api/apps/stop-current-app
+    # poll until the current app is neither "body"/"rrrobot" running nor state ERROR:
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    curl -s -X POST http://192.168.88.2:8000/api/apps/start-app/body
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    # expect {"name":"body","state":"running",...}
+
+**If `current-app-status` shows `state: ERROR`** — `"Process exited with code -9"`
+or anything else — **a second `stop-current-app` is required before any
+`start-app` will take.** A `start-app` POST that returns and does not take is the
+window-5 failure, and it is silent.
+
+**11. Confirm the shell is serving, and confirm the configuration it actually
+took.** Boot to `healthz` 200 was 0.668 s without the camera and 4.493 s with
+motion; allow the camera's device open.
+
+    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.2:8765/healthz
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["config"]; \
+        print(d["version"], d["pid"]); \
+        print({k:c[k] for k in ("camera_enabled","motion_enabled","audio_enabled","eyes_enabled","voice_url","voice_token_len","env_file","env_keys_used")})'
+
+Four things must be true here and each is a decision from this section:
+`version` **0.4.0**; `camera_enabled` **true**; `motion_enabled` **false**
+(decision 1, confirmed from the shell rather than from the file);
+`audio_enabled` **true**; `voice_url` **non-null** and `voice_token_len`
+**non-zero** — the length, never the token.
+
+**12. Confirm the ears and the voice opened.**
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; a=json.load(sys.stdin)["audio_detail"]; \
+        print(a["state"], a["unavailable"], a["last_fault"]); \
+        print(a["backend"]); print(a["doa"]); print(a["mic"])'
+
+`state` must be **`ok`**. `unknown` or `unavailable` names the import or the device
+that failed and the robot is deaf and mute for the window — which ends it. Record
+`backend.rt_priority` (`SCHED_RR 50`, or `SCHED_OTHER` for want of `CAP_SYS_NICE`,
+in which case the robot sounds subtly worse and said so once at boot), and
+`doa.present` with `doa.absent_reason` — **Part D.7's answer, which only the robot
+has.** Record `mic.bytes_sent` now as `<bytes at t0>`.
+
+**13. Announce the switch.** The app, the version, the pid, `audio_detail.state`,
+the camera's 200, and the fact that motion is off on purpose. Nothing about the
+sentence yet — it has not been said.
+
+**14. The sentence.** Ryan says `<sentence Ryan says>` at `<time, gx10-1 date -u>`.
+Then, in one read:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; a=json.load(sys.stdin)["audio_detail"]; \
+        print("mic", a["mic"]); print("pos", a["position_source"], a["position_device_reads"], a["position_fallbacks"]); \
+        print("voice", a["voice"]); print("idle_s", a["idle_s"])'
+    curl -s http://127.0.0.1:18792/health \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["voice"]["mic_ingest"])'
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, role, substr(text,1,200) FROM turns
+      WHERE session_id='reachy'
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 minutes')
+      ORDER BY ts DESC LIMIT 6;"
+
+Five readings, and each is reported with what it settles:
+
+| reading | what it must say |
+|---|---|
+| the `user` turn's `text` | **the heard text against what he actually said** — quoted both ways, his words and the STT's, never one standing in for the other |
+| `mic.bytes_sent` | risen from `<bytes at t0>`. Audio is leaving the robot |
+| `voice.mic_ingest.bytes` / `mean_bps` | risen from step 3's baseline. Audio is **arriving at the brain** — the body's counter and the gateway's counter are two different claims and both are needed. `mean_bps` is `null` below one bucket of armed time; that is "not yet", not a fault |
+| `position_source` | **`device`**. `latency` is the stand-in; **`buffer` means no gate threshold may be tuned against this window** |
+| `voice.delays` | every inter-session sleep in order. Nothing below 0.25 is reachable; a run doubling to 5.0 is an accept-then-close being **absorbed** rather than stormed |
+
+**15. The mute press** (console button, or the double tap on the head — both end in
+the same `state.mute`, which is Ryan's design and `MuteSwitch` is its only writer).
+Read *immediately* after the press and again ~10 s later:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; m=json.load(sys.stdin)["audio_detail"]["mic"]; \
+        print(m["muted"], m["bytes_sent"], m["dropped_muted"], m["sent"], m["offered"])'
+
+**`mic.bytes_sent` must stop rising** while `dropped_muted` rises. That is A.2's
+live privacy fault fixed on the hardware: a muted robot that keeps streaming
+28.3 kB/s is the thing this gate exists to stop. `voice.mic_ingest.bytes` on the
+brain must stop rising with it — and `silent_s` / `quiet` on the live socket row is
+how a muted socket is told from one that never opened. If the tap was the trigger:
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.event'), json_extract(json,'\$.muted')
+      FROM ledger WHERE source='gateway'
+        AND json_extract(json,'\$.event') IN ('body.gesture','body.touch')
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-5 minutes')
+      ORDER BY id DESC LIMIT 8;"
+
+**16. Unmute, and confirm the microphone comes back.** Same read as step 15:
+`muted` false, `bytes_sent` rising again. A mute that cannot be lifted is worse
+than one that never engaged.
+
+**17. The gain — Ryan's *"the console doesn't change the volume of the robot"*,
+on the hardware.** Read the block, have him move the console's volume, read it
+again:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; a=json.load(sys.stdin)["audio_detail"]; \
+        print(a["gain"]); print(a["speaker"]); print(a["run"])'
+
+`gain.available` must be **true** (`false` is exactly the `audioop`-is-gone state,
+where the slider does nothing and the robot still talks). `gain.level` is what the
+console last sent, `gain.factor` what a sample is multiplied by, `gain.changes`
+counts the levels applied this process. **The orthogonality property is the point**:
+the pre-flight showed 512 bytes in and 512 bytes out at every level on the robot,
+so `speaker`'s sample counts and `run.written_samples` must **not** move with the
+level. If they do, what the brain believes it heard moves with the volume, and the
+fix that shipped is dangerous.
+
+**18. Stamp the end of the measured part.** `date -u` on gx10-1;
+`<end time, gx10-1 date -u>`. The window is bounded at **fifteen minutes** from
+step 10, the bound every window in slices 1–3 has used.
+
+**19. The eyes.** Read the surface and ask Ryan what the face is doing:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["eyes"])'
+
+`enabled` true, `state` **`ok`**. The requirement is results 38 F.28's: **a known
+state on start and a known state on stop**, because the board shows whatever the
+last app left and a face that depends on the previous app made Ryan doubt a real
+measurement. `<what Ryan says the eyes are doing>`.
+
+**20. Announce, before the way back is started**: the sentence and the heard text,
+the two byte counters, the mute result, `position_source`, the gain, the eyes, the
+delays, the DoA answer and `rt_priority`. Then say the way back is beginning.
+
+**21. Stop the shell, and CONFIRM the stop.**
+
+    curl -s -X POST http://192.168.88.2:8000/api/apps/stop-current-app
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+
+Poll until the current app is **neither the shell nor in `ERROR`**. **If it is in
+`ERROR` — `"Process exited with code -9"` — POST `stop-current-app` a second
+time and confirm again.** No `start-app` is issued until this returns clean.
+Nothing is reported as restored yet.
+
+**22. Read the teardown table off the Pi's journal, in UTC.** This is Part B's
+first real measurement and the way back is the only place it can be taken.
+
+    ssh pollen@10.0.0.43 'journalctl --utc -o short-iso -t hexapod-body -n 60 --no-pager'
+
+Record, as a table with one row per step:
+
+| what | expected |
+|---|---|
+| the summary line | `teardown: 10 steps in <X>s (budget 10.00s); every step completed; 1 step(s) follow this line, where the journal closes` — **that line is the pass.** `abandoned: <name>` names a guilty step and is still a *successful* stop. **It says 10, not 11, and that is correct**: `Report.summary` counts the results it has when it is emitted, and the plan's eleventh step is the one that closes the journal |
+| the step lines | prefixed `<i>/11`, ten of them under `-t hexapod-body`: `audio, status, link, pose_out, motion, sdk, eyes, poller, camera, http`, each with its own duration; bounds `0.75, 0.10, 0.50, 0.10, 3.00, 0.50, 1.50, 0.10, 3.00, 0.25` against `journal`'s `0.20`, summing to 10.00 exactly |
+| the eleventh line, `11/11 journal` | **it will not be in `journalctl -t hexapod-body`.** `run_step` logs a step's result *after* running it, and this step closes the journal writer — so its own line falls back to stdout, where the daemon re-emits it under `daemon_launcher.sh` (B.1.2). Look for it with `journalctl --utc -o short-iso -u reachy-mini-daemon`, and record its absence from the shell's own journal as expected rather than as a lost line |
+| `audio` (step 1 of 11) | first, because it is the only step with a frame to send on the way out (`chat.abort`, reason `shutdown`) and the microphone is the most privacy-carrying thing the app owns. **Over 0.75 s means the two PortAudio closes are the hang** |
+| the camera's two half-lines | `threads joined in X; calling set_state(NULL)` then `pipeline stopped in Y`. **If the second is absent, `set_state(NULL)` is the hang** |
+| the `sdk` step's duration | if it overruns, the SDK teardown is the hang and the camera is not |
+| the daemon's verdict | **DONE, not ERROR**, and no `"Process exited with code -9"` |
+
+`journal` runs *after* the summary line, so the line says `1 step(s) follow this
+line, where the journal closes` — that is the design, not a truncation. **Results 39
+B.5 item 2 is wrong on the format it predicted** (*"ten `teardown step i/10 <name>:`
+lines"*): the prefix is `<i>/11`, because `run_plan` takes it from `len(steps)`.
+The count of ten is right, for the reason in the row above.
+
+**23. Start the old app, and confirm it is running.**
+
+    curl -s -X POST http://192.168.88.2:8000/api/apps/start-app/rrrobot
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    # expect {"name":"rrrobot","state":"running","error":null}
+
+**24. Confirm the camera answers 200.** The device reopen took ~29 s after the
+window-1 switch, so poll rather than conclude:
+
+    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.2:8765/camera/latest.jpg
+
+**25. Confirm perception sees a person. This is the step that makes step 23 a fact
+rather than an intention** (results 38 F.29), and the count is reported with the
+query that produced it:
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.event'), json_extract(json,'\$.id')
+      FROM ledger WHERE source='perception'
+        AND json_extract(json,'\$.event') IN ('person.enter','person.identity_resolved')
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-4 minutes')
+      ORDER BY id DESC LIMIT 6;"
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT COUNT(*) FROM ledger WHERE source='perception'
+        AND json_extract(json,'\$.event')='camera_fault'
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-4 minutes');"
+
+A `person.enter` row after the restore, and **zero `camera_fault` rows** since it.
+A 200 says the app is serving; these rows say the robot is working.
+
+**26. Restore the `.env`, and re-read it to confirm both keys are gone.** This is
+the step the in/out table's last column is checked against.
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      cp -p $F.bak-f1 $F; stat -c "%s" $F; sha256sum $F; grep -c "^BODY_" $F || true'
+
+**12,934 bytes, sha256 `63cd6722…`, and `grep -c "^BODY_"` = 0.** Byte for byte
+what it was. Then tick both boxes in the in/out table; a box left blank is a key
+left on the robot.
+
+**27. Re-arm the self-heal, and confirm it from a live row. Record the re-arm
+time.** Set `PERCEPTION_ALLOW_APP_RESTART` back to its original value, restart
+perception, and read the tick:
+
+    grep -n '^PERCEPTION_ALLOW_APP_RESTART=' ~/.config/hexapod/perception.env
+    systemctl --user restart perception
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.restart_armed'),
+             coalesce(substr(json_extract(json,'\$.restart_block_reason'),1,60),'(none)')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 2;"
+
+**`restart_armed` = 1 with no block reason**, and `<re-arm ts, gx10-1 UTC>` goes
+into the results beside `<disarm ts>` and the elapsed disarmed time. Again: the
+grep, never `cat`.
+
+**28. Report, with every confirmation returned.** The switch time, the window's
+span and the disarmed span, the readings of steps 12–19, the teardown table, and
+each of steps 21–27 with the confirmation that closed it. **Nothing in that report
+is written before its own confirmation has come back** — which is the one rule
+window 5 broke, and the reason this list exists.
+
+### What ends the window early
+
+Three things, and each is a stop rather than a workaround:
+
+* `audio_detail.state` is not `ok` at step 12 — the ears did not open, and there is
+  nothing to measure. Go to step 21.
+* `voice_url` is empty or `voice_token_len` is 0 at step 11 — the shell has no
+  gateway; step 4 should have caught it, and if it did not, that is the finding.
+* the fifteen-minute bound from step 10. A window that runs long stops being
+  comparable with the five before it.
+
+**And one thing that is not a stop**: the robot being down. Ryan, 2026-09-15 —
+*"you don't have to concern yourself with robot downtime while we're building the
+robot, it's expected that the robot will be down or have issues."* What is not
+excused is a restore reported before it is true.
