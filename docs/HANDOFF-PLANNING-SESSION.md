@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 22:34Z: the brain half of the rebuild done locally on gx10-1 (b916bfc, unpushed); one publish with the wheel; the ack chirp asked of Ryan
+
+_tts_failed is per-reply: the divergent user of the flag was a setter,
+"_observer is None" (no run watcher, a build property), now its own
+sticky _driven_unavailable with the existing no-run-watcher contract
+test passing unmodified; the gate on on_tts had to move below the
+driven dispatch, since it returned above the line where _begin_reply
+could clear anything. No consecutive-failure bound: nothing retries,
+one health check per reply at the conversation's rate, and the TTS
+unit is one the console restarts mid-conversation, so a sticky flag
+would outlive its outage; _tts_failures counts and decides nothing.
+Ambiguity 8 resolved in voice-protocol-v1 with a 10.7 entry and a
+10.4 row. build_sfx's caller: the filler on a long hold (1.0 s after
+an ack with a run_id, cancelled by the first delta, so the median case
+makes no sound) and the tool chirp on tool_call start, both from
+RRRobot's own events; the bank is ambient, not thinking, because the
+old app's thinking bank never played in service and the shell renders
+it louder, asserted on the rendered bytes. The ack chirp needs state
+this tap lacks (the old app's "no audible reply and not clobbered",
+one per utterance) and is asked of Ryan; default not built. Push held
+because the shell agent's tree is dirty; restart held because a brain
+restart now would orphan a run on the live shell before the wheel
+carrying that fix is installed. One publish when the wheel lands.
+
 ## 2026-09-15 22:04Z: Ryan's judgement of the voice: "it felt natural"; the voice is done for slice 3; the rebuild for Part G ordered
 
 His answer verbatim, after F.2's three parts. Ordered on gx10-1, no
