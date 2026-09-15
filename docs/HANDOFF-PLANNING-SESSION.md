@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 20:43Z: the robot answers out loud on the shell; a brain restart mid-reply had latched the shell mute
+
+After the 19:59Z brain restart Ryan spoke two lines and heard nothing.
+gx10-1's read (20:07Z): the shell held run r494207016e19, in flight
+at the restart (stream_turn rows at 19:59:02Z to 19:59:12Z, the
+restart 19:59:12.569Z), started false, ended false, cancelled false;
+_on_assistant_delta refuses to attach while a run is neither ended nor
+cancelled, and ended is set only by audio.end from a process that was
+gone, so the shell sent no driven request for any turn after the
+restart: zero attach lines, zero TTS requests, decode_pacing
+hold_release none, turn_marks driven false, speech_outcome silent on
+all five assistant turns; his lines heard correctly ("This is a
+separate line." / "This is another line"). A brain restart mid-reply
+mutes the shell for the life of its process. The independent speaker
+test could not run: the shell plays sfx only on an sfx frame and the
+brain's build_sfx has no caller (sfx.played 0, banks loaded). The body
+app restarted 20:09:21Z to 20:09:38Z (stop 1.257 s), run None, a first
+handshake; Ryan spoke again at 20:1xZ: "it's now responding". The
+gateway's many-replies fix exercised for the first time; the six
+checks and speaker samples_written from zero go into results 39 F.1.
+Two shell items for one rebuild after F.2 with Part G: a run is
+cleared on the link's reconnect and on an unstarted-run timeout (a
+brain dying without a close frame); build_sfx gets its caller and the
+console a play-beep control behind the token. The robot's reply text
+at 20:06Z said the camera had been dark sixteen hours: perception's
+camera health under the shell asked for before F.2 opens.
+
 ## 2026-09-15 20:01Z: the gateway speaks many replies on one socket (dcdf087, live 19:59Z); Ryan called for the second sentence
 
 _driven_done is per-reply state: DRIVEN_REPLY_STATE names the fields
