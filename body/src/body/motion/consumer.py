@@ -158,11 +158,19 @@ class MotionFrames:
         gaze: Any = None,
         glances: Any = None,
         clock: Any = None,
+        eyes: Any = None,
     ) -> None:
         self.manager = manager
         self.gaze = gaze
         self.glances = glances
         self.clock = clock
+        #: The LED eyes, when there are any (`shell/eyes.py`, task 38 window
+        #: 5). Only `rest` reaches them from here; `emotion` reaches them
+        #: through `MovementManager.set_on_emotion`, which is the old app's
+        #: own wiring and the hook that carries the recorded reason for
+        #: firing once per bump rather than on every sustain tick
+        #: (`manager.py:407-411`). Optional like every other collaborator.
+        self.eyes = eyes
         self.sfx = SfxCounts()
         self.emotion = EmotionCounts()
         self.looks_open_loop = 0
@@ -257,6 +265,15 @@ class MotionFrames:
         tag = frame.get("tag")
         if tag is None:
             self.manager.queue_emotion_clear()
+            if self.eyes is not None:
+                # The face is part of "the ambient mood pose". The emotion
+                # hook fires on `queue_emotion` and NOT on
+                # `queue_emotion_clear` (`manager.py:407-411`), so without
+                # this line a cleared emotion would leave the eyes on the old
+                # colour until the decay lapsed -- a body whose posture had
+                # returned to ambient and whose face had not. The old app
+                # never called `set_idle` at all; this is its one caller.
+                self.eyes.set_idle()
             self.emotion.cleared += 1
             self.emotion.last_tag = None
             return True
@@ -312,6 +329,14 @@ class MotionFrames:
         attending voices; the `resting` BOOLEAN gates the idle glances
         outright. The third gated behaviour -- sound-seeking head turns -- is
         slice 3's and is recorded here rather than silently absent.
+
+        The eyes are the fourth consumer of this one frame, added in window 5:
+        brightness fades with `depth`, goes off while `resting`, and the
+        `event` shapes the transition (a `stir` is an ember through the dark,
+        a `surface` a low glow held while the Inner Voice deliberates). The
+        old app fanned `rest` out at ITS assembly point too
+        (`RRRobot main.py:665-669`) rather than through the manager, and this
+        package's manager has no rest observer to hang one on.
         """
         depth = frame.get("depth")
         try:
@@ -319,13 +344,22 @@ class MotionFrames:
         except (TypeError, ValueError):
             depth = 0.0  # fail-awake, matching `frames.apply`
         resting = bool(frame.get("resting"))
+        event = frame.get("event") or None
         if self.manager is not None:
             self.manager.set_resting(
-                depth, resting, frame.get("event") or None, str(frame.get("reason") or "")
+                depth, resting, event, str(frame.get("reason") or "")
             )
         if self.glances is not None:
             self.glances.resting = resting
-        return self.manager is not None or self.glances is not None
+        if self.eyes is not None:
+            # `set_rest` is a bounded enqueue that swallows everything; this
+            # call cannot raise and cannot block the link's frame path.
+            self.eyes.set_rest(depth, resting, event)
+        return (
+            self.manager is not None
+            or self.glances is not None
+            or self.eyes is not None
+        )
 
     def _on_session_reset(self) -> bool:
         """4.9: "the body drops every per-run buffer, releases a held gaze,

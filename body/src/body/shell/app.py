@@ -8,6 +8,7 @@
     link        the /robot socket, verified and backed off (link.py)
     http        latest.jpg with the new headers, and the way back (httpapi.py)
     motion      the neck: the gaze consumer, the tick, `pose` out (motion/)
+    eyes        the USB LED eyes, on their own thread, fail-soft (eyes.py)
 
 WHAT IT DOES NOT TOUCH, ON PURPOSE
 
@@ -44,12 +45,20 @@ WHAT IT DOES NOT TOUCH, ON PURPOSE
   -- and the neck, `BODY_MOTION=1`, off by default for the same reasons and
   one more: with it on this app commands the servos.
 
+  -- and the eyes, `BODY_EYES`, which is ON by default and is the one switch
+  in this shell that is. They take no lock, no camera and no motor, and on a
+  box with no board the controller disables itself and the shell is
+  bit-identical to one built without it. `shell/config.py` carries the whole
+  argument; the short form is that window 5 asks Ryan to judge how NATURAL
+  the head looks, black eyes are the confound that judgement must not carry,
+  and a default of off would make that turn on a key being remembered.
+
   The consequence to say out loud, because it is the whole cost of the
   window: while this app is the current app, the robot does not listen and
-  does not speak. From slice 2 it sees (window 2) and moves (window 3).
-  Everything else the old app does is off, which is what makes the
-  measurement clean, and it is why the slice ends with the old app running
-  again.
+  does not speak. From slice 2 it sees (window 2) and moves (window 3), and
+  from window 5 its eyes are lit. Everything else the old app does is off,
+  which is what makes the measurement clean, and it is why the slice ends
+  with the old app running again.
 """
 
 from __future__ import annotations
@@ -70,6 +79,7 @@ from ..motion.sdk import qualified_name
 from . import camera as cameramod
 from . import clock as clockmod
 from . import config as configmod
+from . import eyes as eyesmod
 from . import framesource, httpapi, journal
 from .link import BrainLink, StatusReporter
 
@@ -163,6 +173,22 @@ class BodyShell:
         #: `motion_seam()` reports those two apart, this string only carries
         #: the reason.
         self._motion_seam_error = motion_seam_error
+        #: The LED eyes (task 38 window 5). Built BEFORE the motion system,
+        #: because `_build_motion` wires them onto the manager's emotion hook
+        #: and into the frame router -- an eyes object that arrived after
+        #: would be an observer nobody registered, which is the family this
+        #: slice keeps finding. `None` only when `BODY_EYES` is off; with it
+        #: on there is always a controller, and on a box with no board that
+        #: controller disables itself and says why on `/status`.
+        self.eyes: eyesmod.EyesController | None = None
+        if self.cfg.eyes_enabled:
+            self.eyes = eyesmod.EyesController(
+                port=self.cfg.eyes_port,
+                idle_rgb=self.cfg.eyes_idle_rgb,
+                fade_in_s=self.cfg.eyes_fade_in_s,
+                hold_s=self.cfg.eyes_hold_s,
+                decay_s=self.cfg.eyes_decay_s,
+            )
         if self.cfg.motion_enabled:
             self._build_motion(robot_sink, head_pose_factory)
         link_kwargs = {"state": self.state}
@@ -239,8 +265,21 @@ class BodyShell:
             manager_kwargs["head_pose_factory"] = head_pose_factory
         manager = MovementManager(robot_sink, camera_worker=self.gaze, **manager_kwargs)
         self.motion = manager
+        if self.eyes is not None:
+            # The old app's own wiring (`RRRobot main.py:253`), onto a hook
+            # that until now had no writer in this package at all: fired on
+            # every `queue_emotion` bump and deliberately NOT on
+            # `queue_emotion_set`, so "the eyes react once per bump, not on
+            # every sustain tick" (`manager.py:407-411`). The manager already
+            # guards the callback, and `express` is a bounded enqueue that
+            # cannot raise -- two layers, because this runs on the frame path.
+            manager.set_on_emotion(self.eyes.express)
         self.motion_frames = motionframes.MotionFrames(
-            manager=manager, gaze=self.gaze, glances=self.glances, clock=self.clock
+            manager=manager,
+            gaze=self.gaze,
+            glances=self.glances,
+            clock=self.clock,
+            eyes=self.eyes,
         )
 
     def _tick_gaze(self) -> None:
@@ -351,6 +390,38 @@ class BodyShell:
             )
         return seam
 
+    def eyes_detail(self) -> dict:
+        """What a window reads to know whether the eyes are alive.
+
+        ON THE LOCAL SURFACE ONLY, and deliberately not a field on the frozen
+        v2 `status` frame. The `sfx` counter's reasoning applies exactly
+        (`motion/consumer.py`): a frozen-contract field costs schema, prose,
+        conformance in both directions and a CHANGE-LOG line, which is the
+        right price for a health surface that outlives the slice and the wrong
+        price for one whose job is to tell window 5 that the eyes lit. So this
+        rides beside `camera_pipeline`, `motion_seam` and `pose_out`, and
+        `health()` -- which IS the wire's -- is untouched.
+
+            curl -s http://192.168.88.2:8765/status | \\
+                python3 -c 'import json,sys; print(json.load(sys.stdin)["eyes"])'
+
+        `state` is `ok` when the port is open and writes are landing, `fault`
+        when it opened and writes have started failing (a device that went
+        away mid-window), `disabled` when there is nothing to drive and
+        `error` says which of the three reasons, and `unknown` while the
+        worker is still opening -- the value a checker that has not finished
+        looking reports, never `ok`.
+        """
+        if self.eyes is None:
+            return {
+                "enabled": False,
+                "state": "unknown",
+                "error": "BODY_EYES is off; no controller was built",
+            }
+        detail: dict[str, Any] = {"enabled": True}
+        detail.update(self.eyes.snapshot())
+        return detail
+
     def snapshot(self) -> dict:
         writer = self.journal_writer
         return {
@@ -381,6 +452,7 @@ class BodyShell:
                 None if self.motion_frames is None else self.motion_frames.snapshot()
             ),
             "motion_seam": self.motion_seam(),
+            "eyes": self.eyes_detail(),
             "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
             "status_frame": self.status.last_frame,
             "config": self.cfg.masked_summary(),
@@ -480,6 +552,15 @@ class BodyShell:
         if self.motion is not None:
             log.info("motion seam: %s", self.motion_seam())
             self.motion.start()
+        if self.eyes is not None:
+            # Non-blocking BY CONSTRUCTION: the port is resolved, opened,
+            # handshaken and configured on the eyes' own worker thread, so
+            # nothing here waits on a serial device and this line cannot
+            # delay `/status` or the brain link. The old app opened it inline
+            # and paid ~1.05 s of firmware settle time in its start path
+            # (`RRRobot main.py:899-903`). The outcome lands on `/status`
+            # under `eyes`, and a failed open logs itself at WARNING.
+            self.eyes.start()
         if self.pose_out is not None:
             self.pose_out.start()
         self.poller.start()
@@ -513,6 +594,12 @@ class BodyShell:
             self.pose_out.stop()
         if self.motion is not None:
             self.motion.stop()
+        if self.eyes is not None:
+            # After the manager, so no emotion bump can arrive at a stopping
+            # controller. `stop()` blanks the eyes and closes the port; with
+            # no port it is a flag and a join on a thread that has already
+            # returned. It swallows everything either way.
+            self.eyes.stop()
         self.poller.stop()
         if self.camera is not None:
             self.camera.stop()

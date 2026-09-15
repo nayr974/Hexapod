@@ -17,16 +17,20 @@ EVERY IMPORT AT MODULE SCOPE IN THIS PACKAGE IS THE STANDARD LIBRARY.
   even a stdlib-only app depends on is the interpreter: Python 3.12.12 in
   both venvs (results 37 B.1.4).
 
-  Slice 2 adds ONE non-stdlib name, `gi`, in ONE module, `shell/camera.py`,
-  inside ONE function, `load_gst()`. It is not a dependency and
-  `body/pyproject.toml` still declares none: `gi` is already in apps_venv
-  (GStreamer 1.26.2) and `--no-deps` would not install a declared one
-  anyway. Because the import is inside a function, a box without it -- which
-  is gx10-1 and every box that is not the robot -- starts the shell, serves
-  `/status` and `/healthz`, runs its brain link, and reports `camera:
-  unknown`. `tests/body/test_shell_packaging.py` states the rule in two
-  halves, each seen to fail: module-scope imports are stdlib, and `gi` is
-  the only exception anywhere, in that module, inside a function.
+  Slice 2 adds ONE non-stdlib name to this sub-package, `gi`, in ONE module,
+  `shell/camera.py`, inside ONE function, `load_gst()`. Task 38 window 5
+  adds a second, `serial`, in `shell/eyes.py`, inside `open_serial()` and
+  `find_eyes_port()`. Neither is a dependency and `body/pyproject.toml`
+  still declares none: `gi` is already in apps_venv (GStreamer 1.26.2) and
+  pyserial is too (3.5, measured 2026-09-15), and `--no-deps` would not
+  install a declared one anyway. Because both imports are inside functions,
+  a box without them -- which is gx10-1 and every box that is not the robot
+  -- starts the shell, serves `/status` and `/healthz`, runs its brain link,
+  reports `camera: unknown` and runs with `eyes.state` `disabled`.
+  `tests/body/test_shell_packaging.py` states the rule in two halves, each
+  seen to fail: module-scope imports are stdlib, and the non-stdlib names
+  anywhere in the package are EXACTLY the three on `SEAMS`, each in its own
+  module, inside a function, behind `except ImportError`.
 
 WHAT IT DOES NOT DO
 

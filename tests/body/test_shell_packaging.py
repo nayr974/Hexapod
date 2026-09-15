@@ -6,23 +6,28 @@ imports something apps_venv does not have is an ImportError at start,
 `monitor_process` marks ERROR, the robot lock is released, and nothing
 restarts the app (results 37 B.1.5).
 
-THE RULE IS A LIST, AND THE LIST IS TWO NAMES LONG
+THE RULE IS A LIST, AND THE LIST IS THREE NAMES LONG
 
-  This is the third time this rule has been touched, so it is written as
+  This is the fourth time this rule has been touched, so it is written as
   what it has become rather than as another condition on the last shape.
 
     Slice 1: "every import in every file is stdlib", walked with `ast.walk`.
     Slice 2: the camera needs GStreamer, which reaches Python through `gi`.
     Slice 3 (2026-09-15): motion needs the SDK, which is `reachy_mini`.
+    Window 5 (2026-09-15): the LED eyes are a CDC-ACM device, which reaches
+      Python through `serial` (pyserial).
 
-  Twice now the answer has been to widen a condition, and an allowlist
-  widened twice is one nobody checks the third time. So the allowance is no
-  longer a condition with an exception bolted on: it is `SEAMS`, a literal
-  list with ONE ENTRY PER NAME, each carrying the module it may appear in
-  and the reason it is there. The fourth person who needs one has to write
-  their name, their module and their reason into a visibly short list, in a
-  diff, under these paragraphs -- which is the point. If that list is ever
-  long, the thing to fix is the package, not the test.
+  Twice the answer was to widen a condition, and an allowlist widened twice
+  is one nobody checks the third time. So the allowance is no longer a
+  condition with an exception bolted on: it is `SEAMS`, a literal list with
+  ONE ENTRY PER NAME, each carrying the module it may appear in and the
+  reason it is there. The list has now been added to once under that rule,
+  which is what it is for -- a name, a module and a reason, written into a
+  visibly short list, in a diff, under these paragraphs. THE LIST IS STILL
+  SHORT ENOUGH TO READ IN ONE GLANCE, AND THAT IS THE PROPERTY BEING KEPT:
+  the fifth person to want an entry should still feel like they are signing
+  a short list, not appending to a manifest. If it is ever long, the thing
+  to fix is the package, not the test.
 
   The two checks the list feeds:
 
@@ -39,18 +44,18 @@ THE RULE IS A LIST, AND THE LIST IS TWO NAMES LONG
        module, a listed name at module scope, and a listed name imported
        without a guard are all the same failure: the allowance widening.
 
-  Why these two are allowed at all, and why `dependencies = []` still
-  stands. Both are ALREADY in the robot's `/venvs/apps_venv` (GStreamer
-  1.26.2; `reachy_mini`, measured 2026-09-15), the wheel goes in with
-  `pip install --no-deps` (results 37 B.1.5: the SD card is 91 % full with
-  1.3 G free), so a declared dependency would not be installed anyway --
-  and "already present in apps_venv" is a reason a guarded import WORKS,
-  never a reason to declare one. Neither is in gx10-1's `.venv`, where every
-  test in this repo runs, on a box with no camera and no robot. The shell
-  must start, serve `/status` and `/healthz` and run its brain link with
-  neither present, which is exactly what "inside a function, behind a guard"
-  buys. `test_the_wheel_declares_no_dependencies` is unchanged and still
-  passes.
+  Why these three are allowed at all, and why `dependencies = []` still
+  stands. All three are ALREADY in the robot's `/venvs/apps_venv` (GStreamer
+  1.26.2; `reachy_mini`; pyserial 3.5 -- each measured, the last two on
+  2026-09-15), the wheel goes in with `pip install --no-deps` (results 37
+  B.1.5: the SD card is 91 % full with 1.3 G free), so a declared dependency
+  would not be installed anyway -- and "already present in apps_venv" is a
+  reason a guarded import WORKS, never a reason to declare one. None of them
+  is in gx10-1's `.venv`, where every test in this repo runs, on a box with
+  no camera, no robot and no eyes board. The shell must start, serve
+  `/status` and `/healthz` and run its brain link with none of them present,
+  which is exactly what "inside a function, behind a guard" buys.
+  `test_the_wheel_declares_no_dependencies` is unchanged and still passes.
 """
 
 from __future__ import annotations
@@ -101,6 +106,18 @@ SEAMS: tuple[Seam, ...] = (
             "create_head_pose is the pose factory, both built by main() when "
             "BODY_MOTION is on. Already in apps_venv, never declared; absent "
             "on gx10-1, where BODY_MOTION starts nothing and says so."
+        ),
+    ),
+    Seam(
+        name="serial",
+        module="shell/eyes.py",
+        why=(
+            "The USB LED eyes are a CDC-ACM device: pyserial opens the port "
+            "(open_serial) and finds the board by USB VID:PID "
+            "(find_eyes_port). pyserial 3.5 is already in apps_venv, "
+            "measured 2026-09-15, and is never declared; absent on gx10-1, "
+            "where the controller disables itself and the shell runs "
+            "unchanged with eyes.state `disabled`."
         ),
     ),
 )
@@ -236,9 +253,11 @@ def test_the_non_stdlib_imports_are_exactly_the_seams_on_the_list() -> None:
     A set and not a list because a module legitimately names its seam more
     than once -- `shell/camera.py` has `import gi` and then
     `from gi.repository import Gst`, `motion/sdk.py` has `from reachy_mini
-    import ReachyMini` and `from reachy_mini.utils import create_head_pose`
-    -- and how many times the allowed name appears in the allowed place is
-    not what this rule is about.
+    import ReachyMini` and `from reachy_mini.utils import create_head_pose`,
+    `shell/eyes.py` has `import serial` in `open_serial` and `from
+    serial.tools import list_ports` in `find_eyes_port` -- and how many times
+    the allowed name appears in the allowed place is not what this rule is
+    about.
     """
     found: set[tuple[str, str, bool, bool]] = set()
     for path in SOURCES:

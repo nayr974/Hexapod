@@ -223,6 +223,36 @@ class Config:
     #: completion is not a rate and is not configurable.
     pose_period_s: float = 0.1
 
+    # --- the eyes (task 38 window 5) ---------------------------------------
+    #: `BODY_EYES`. ON by default, and that is a decision against the camera's
+    #: and the neck's. Those two are off by default because they take
+    #: exclusive hardware and change what the robot DOES: the camera owns
+    #: v4l2, the neck commands the servos. The eyes take neither. They open a
+    #: CDC-ACM port nothing else on the robot uses, drive two LEDs, and on a
+    #: box with no board (gx10-1, every developer machine) the controller
+    #: disables itself and the shell is bit-identical to one built without it.
+    #:
+    #: The cost of the other default is the one window 1 already paid: a key
+    #: that had to be set correctly, in the right file, for the window to
+    #: measure anything (results 38 C.3). Window 5 asks Ryan to judge how
+    #: natural the head looks, and black eyes are the confound this exists to
+    #: remove -- so the eyes must not depend on a key being remembered.
+    #: `BODY_EYES=0` is the body-side kill switch, which
+    #: `docs/rules/body-motion.md` section 16 asks for on every brain-driven
+    #: behaviour. Read through `pick` for `BODY_CAMERA`'s reason.
+    eyes_enabled: bool = True
+    #: `auto` resolves the board by USB VID/PID, which survives `ttyACM*`
+    #: renumbering; an explicit `/dev/ttyACMx` overrides. The old app's
+    #: default and its recorded reason (`RRRobot config.py:173-176`).
+    eyes_port: str = "auto"
+    #: The resting glow, and the emotion envelope. The old app's numbers
+    #: (`RRRobot config.py:177-180`), carried unchanged so window 5 judges the
+    #: eyes Ryan already knows rather than a new tuning.
+    eyes_idle_rgb: str = "0,65,170"
+    eyes_fade_in_s: float = 0.5
+    eyes_hold_s: float = 3.0
+    eyes_decay_s: float = 5.0
+
     # --- cadence -----------------------------------------------------------
     status_period_s: float = 5.0
     #: How long the link loop sleeps between polls of its inbound queue.
@@ -254,6 +284,8 @@ class Config:
             "frame_source": self.frame_source,
             "camera_enabled": self.camera_enabled,
             "motion_enabled": self.motion_enabled,
+            "eyes_enabled": self.eyes_enabled,
+            "eyes_port": self.eyes_port,
             "camera_lores_fps": self.camera_lores_fps,
             "camera_jpeg_fps": self.camera_jpeg_fps,
             "old_app_camera": dict(self.old_app_camera),
@@ -336,6 +368,16 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.pose_period_s = _as_float(
         pick("BODY_POSE_PERIOD_S"), cfg.pose_period_s
     )
+    # `pick` again, and for the same reason: the daemon starts the app with
+    # its OWN environment, so a BODY_* key read only from `os.environ` cannot
+    # be set on the robot at all. This one defaults ON, so the key that must
+    # work is the OFF switch -- which is the direction that matters.
+    cfg.eyes_enabled = _as_bool(pick("BODY_EYES"), cfg.eyes_enabled)
+    cfg.eyes_port = pick("BODY_EYES_PORT") or cfg.eyes_port
+    cfg.eyes_idle_rgb = pick("BODY_EYES_IDLE_RGB") or cfg.eyes_idle_rgb
+    cfg.eyes_fade_in_s = _as_float(pick("BODY_EYES_FADE_IN_S"), cfg.eyes_fade_in_s)
+    cfg.eyes_hold_s = _as_float(pick("BODY_EYES_HOLD_S"), cfg.eyes_hold_s)
+    cfg.eyes_decay_s = _as_float(pick("BODY_EYES_DECAY_S"), cfg.eyes_decay_s)
     cfg.status_period_s = _as_float(pick("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
     cfg.tick_s = _as_float(pick("BODY_TICK_S"), cfg.tick_s)
     cfg.daemon_base = pick("BODY_DAEMON_BASE") or cfg.daemon_base
