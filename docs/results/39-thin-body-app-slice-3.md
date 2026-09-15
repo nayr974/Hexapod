@@ -1896,3 +1896,120 @@ from here; the old app stays installed and startable, which is the fallback and 
 proven rather than re-proven per window. The self-heal stays **disarmed** for as
 long as the shell is the running app — disarmed at 18:07:06.579Z, and the re-arm
 belongs to whichever window hands the robot back.
+
+---
+
+## F.1b: the gateway learns to speak twice
+
+The fix for F.1's break, landed the same evening at **`dcdf087`**. The decision was
+planning's: **the contract changes, not the shell** — body protocol v2 chose one
+duplex socket for the body's lifetime deliberately (Part D), so the gateway's
+one-reply-per-socket is the v1 shape left standing.
+
+### The shape
+
+`_driven_done` becomes **per-reply state**. `DRIVEN_REPLY_STATE` is a module-level
+dict of *name → opening value*; `_begin_reply()` sets exactly those. All fourteen
+readers were audited, and **four of them — the floor's `Speaker` probe, the attach
+guard, `drop_speech` and `_end_audio` — now read one predicate**,
+`_reply_in_progress()`, so the probe and the guard cannot drift apart. It is still
+two attribute reads with no await, because `holds_floor` is called with the floor's
+lock held.
+
+**The reset is guarded by a test, not by care.** The per-reply dataclass was
+considered and rejected for a reason worth recording: those fields are shared with
+drive mode and read at roughly a hundred sites, and *a dataclass only protects the
+fields somebody remembered to put in it*. Instead
+`test_no_per_reply_state_survives_into_the_next_reply` photographs the socket's own
+scalars at its first attach and again at its third — **with a cancelled reply in
+between, so the barge path's flags are exercised** — and requires them equal apart
+from an explicit `CUMULATIVE` allowlist. A per-reply field added later and left out
+of the dict **fails that test without anyone extending it**. Writing it found two
+real leaks in the first draft.
+
+`_utterance_open` is deliberately **not** in the dict: an open `audio.start` is not
+something an attach may silently forget, so the attach is refused while one is open.
+
+**And the silent discard is now loud.** `on_run_text` returned on `_driven_done`
+with no log, no error frame and no row — that silence is the only reason three lost
+replies left no trace but a `decode_pacing` row waiting out its cap.
+`_note_late_text` now says so, once per reply rather than once per delta.
+
+### It was in a contract, not only in comments
+
+`docs/contracts/voice-protocol-v1.md` **§10.1** — *"How many | exactly one per
+socket"* — plus §10.2, §10.3 and §10.4. All amended, the schema's `driven`
+description with them, and a **§10.7 change log added** because the file had none:
+it freezes a wire lifted from RRRobot. The sentence that makes the change safe is
+**"one reply then close is a special case of many"** — the v1 old-app path is
+byte-identical.
+
+### Two findings from the fix
+
+* **The clearing hook already existed.** The shell sends a driven `tts` **per
+  reply** on its one socket (`body/shell/audio.py` `begin_speech`), so
+  `attach_driven` was already being called four times and returning at its first
+  line. No new frame, no shell change, nothing to reinstall on the Pi.
+* **`RunObserver.attach` was not idempotent** — a sink listed twice would have
+  spoken the reply **double**. Fixed. Otherwise `driven.py` needed no behavioural
+  change: every terminal path already detaches, which is correct, because `_begin`
+  drops sinks bound to the previous run.
+
+### Seen to fail, and honest about the one that cannot
+
+`bench/39/gx10-1/partF1/02-seen-to-fail.txt`. Run 1 against `HEAD` **cannot even
+collect** the test file (`ImportError: DRIVEN_REPLY_STATE`); run 2 shims that one
+import, prints the diff, and gives **`FFF.FF`**, each failure naming the reply that
+never reached its terminal. **The v1-shape test passes before and after by
+construction** — it is the regression guard on the half that must not move — and the
+evidence file says so rather than dressing it up as a fifth failure. **321 passed**
+across the gateway, contract, turn-marks and playback suites.
+
+### Published, and the shell re-attached by itself
+
+| step | reading |
+|---|---|
+| `make units-install` | 19:59:06.653Z |
+| restart, clean tree at `dcdf087` | 19:59:12.569Z, returned in **0.304 s** |
+| `systemctl --user show` | `MainPID 2360040`, `TimeoutStopUSec 10s`, `KillMode control-group` |
+| brain `/health` | `status: ok` at 19:59:31.535Z |
+| **the shell's link** | `connected True`, **`connects 2`, `reconnects 1`, `hello_seen 2`**, `identity_verified True`, `may_speak True`, `last_close_code 1012`, `backoff_s 1.0` |
+| `mic_ingest`, new socket | `a09b9a5b`, 548,864 bytes, `rate_bps` 31,812.1, `quiet False` |
+| the shell | still 0.4.0, untouched, `audio state ok`, `send_failures 0` |
+
+**The body was not reinstalled and not restarted.** The reconnect is the shell's own
+backoff doing what D.3 measured, and `hello_seen 2` is the second handshake on a
+process that has only ever had one socket open at a time.
+
+### The six checks the next window reads, in order of strength
+
+1. brain log: `voice: socket <id> attached as driven speech (reply 2 on this
+   socket)`, then 3, 4 — **the same socket id with an incrementing count**. The
+   counter is new and exists for exactly this: before, the log showed nine different
+   socket ids for the old app and one line for the shell.
+2. `POST /v1/audio/speech` **at least once per reply**, not two for the window.
+3. `decode_pacing`: `hold_release: "audio_sent"` with a sub-second `hold_s` on the
+   2nd, 3rd and 4th runs — **not `"cap"` at 4.001 s**. That row caught the fault and
+   is the cleanest instrument for the fix.
+4. `turn_marks`: one row per reply, all `driven: true`, **one shared `socket_id`**,
+   distinct `run_id`s.
+5. `speech_outcome` on each assistant turn = `spoken`, not NULL.
+6. **Negative check**: no `was handed N chars after its reply ended` warning. If it
+   appears, a reply was still dropped — and the record now says so out loud.
+
+### Two decisions taken, neither built during the window
+
+* **`_tts_failed` becomes per-reply state** in `DRIVEN_REPLY_STATE`, **after F.2**.
+  On a lifetime socket a sticky failure mutes the whole session; the shell already
+  reports its own audio faults, and *a reply that failed is one row, not a mute
+  robot*. That resolves contract **ambiguity 8** in the other direction, with a
+  change-log line and a test seen to fail: **a failed reply followed by a spoken one
+  on the same socket**.
+* **The body-side gap goes to the Phase 4 next-slice list**, not fixed here.
+  `_on_assistant_delta` refuses to attach while its current run is neither ended nor
+  cancelled, and `run.ended` is only set by `audio.end`; so a run that streams **and
+  finishes** while the previous reply is still playing, uncancelled, never gets a
+  driven request. Any later delta recovers it, so it bites only a run with no deltas
+  after the previous reply's `audio.end` — a console-submitted turn while the robot
+  is talking. The fix is `begin_speech` re-arming on **run end** rather than on
+  delta, which is a shell change with a reinstall.
