@@ -109,15 +109,18 @@ UNTESTED UNTIL THE ROBOT (window 3), recorded here and not only in a report
     (a gain above 1 rings; a gain below 1 only falls short) but is still
     wrong, and it is the reason the constant has a name instead of being
     multiplied in inline.
-  * BODY-FOLLOW IS NOT CARRIED. Rules 7 has two body rules: **spill**
-    (immediate, so a head at its yaw soft limit does not wait) and
-    **follow** (a 5 s consensus, "the head can then re-centre"). Spill is
-    here because it is pure and because a joint pinned at its limit is
-    visible. Follow is not: it needs the 5 s stability window over the
-    commanded head yaw and a hexapod's body turn is a gait, not a servo
-    (rules 7's own port note says re-derive). The consequence Ryan may see
-    in window 3: standing far off-axis, the head reaches its limit and the
-    body does not slowly rotate to let it re-centre.
+  * BODY-FOLLOW IS NOW CARRIED, AND IT WAS NOT (task 39 Part G,
+    2026-09-15). This paragraph used to say follow was dropped because "a
+    hexapod's body turn is a gait, not a servo" -- which was true of the
+    six-legged base and irrelevant to the body actually being written:
+    Ryan's scope correction on 2026-09-15 put the base out of the rewrite,
+    so "the body" is the Reachy Mini's own body-yaw servo, and rules 7's
+    "re-derive" collapses to a carry. `bodyfollow.BodyFollow` is the
+    five-second consensus; `body_spill_rad` below is still the immediate
+    half; `_body_target` arbitrates them at the one place a body yaw leaves
+    this package. What Ryan reported missing in window 3 -- "standing far
+    off-axis, the head reaches its limit and the body does not slowly
+    rotate to let it re-centre" -- is this.
 """
 
 from __future__ import annotations
@@ -128,6 +131,7 @@ from typing import Any
 
 from .. import frames as protocol
 from .attention import FACE_LOST_DELAY_S, AttentionTarget, waiting_weight
+from .bodyfollow import BodyFollow, arbitrate
 from .headframe import to_channels
 
 log = logging.getLogger(__name__)
@@ -333,6 +337,7 @@ class GazeConsumer:
         "_look",
         "_look_until_iso",
         "_channels",
+        "_body_follow",
         "lock_drops",
         "acquires",
         "releases",
@@ -348,6 +353,7 @@ class GazeConsumer:
         local_tracker: Any = None,
         fallback: bool = False,
         channels: list | None = None,
+        body_follow: BodyFollow | None = None,
     ) -> None:
         self.state = state
         self._tracker = local_tracker
@@ -357,6 +363,15 @@ class GazeConsumer:
         #: Part E.3's to measure; this flag is what it sets.
         self.fallback = bool(fallback)
         self._channels = channels
+
+        #: Task 39 Part G: the five-second body-follow consensus. ALWAYS
+        #: constructed, never optional, so there is one object to read on
+        #: `/status` whether or not anything has bound a head-yaw source to
+        #: it -- "bound: false" and "no body follow at all" are different
+        #: facts and a window has to be able to tell them apart. The source
+        #: is bound by `BodyShell._build_motion` one line after the manager
+        #: exists, because this consumer is constructed BEFORE it.
+        self._body_follow = body_follow if body_follow is not None else BodyFollow()
 
         #: The wire-clock "now" the current tick is evaluating at. Set by
         #: `tick`, read by `get_attention_target`. `None` before the first
@@ -440,6 +455,91 @@ class GazeConsumer:
             if elapsed is not None and elapsed >= 0.0:
                 self._look = None
                 self._look_until_iso = None
+
+        # LAST, after every deadline above has been applied, so the consensus
+        # sees the phase this tick actually ended in rather than the one it
+        # started in.
+        self._drive_body_follow()
+
+    # -- body follow, task 39 Part G ----------------------------------------
+
+    def bind_head_yaw(self, source: Any) -> None:
+        """Give the consensus the integrator's COMMANDED head yaw to watch.
+
+        `MovementManager.get_commanded_head_yaw` on the robot -- the same
+        cross-thread getter the old app's camera worker read, and whose
+        docstring in this package still names this caller: "Cross-thread
+        getter for camera_worker's body-follow stability check".
+
+        It is a separate call rather than a constructor argument because the
+        manager does not exist yet when this consumer is built: `BodyShell.
+        _build_motion` passes the consumer INTO `MovementManager(...)`. Rules
+        19.4 records what that shape costs when the follow-up line is
+        forgotten -- in the old app, dropping the two re-bind lines means
+        "gaze never sees a camera, the head never follows a face, and nothing
+        errors" -- so `tests/body/test_shell_motion_wiring.py` asserts the
+        binding by identity and by behaviour rather than trusting it.
+        """
+        self._body_follow.head_yaw_source = source
+
+    @property
+    def body_follow(self) -> BodyFollow:
+        """The consensus, for `/status` and for the wiring test."""
+        return self._body_follow
+
+    def _waiting_phase(self) -> str | None:
+        """`"waiting"`, `"past"`, or `None` if nothing was ever tracked.
+
+        The same three-phase machine `_waiting_target` reads, expressed as a
+        phase so the consensus and the head weight cannot disagree about
+        which one the tick is in.
+        """
+        if self._released_at is None or self._last_pose is None:
+            return None
+        if self._now_iso is None:
+            return None
+        elapsed_ms = _ms_between_or_none(self._released_at, self._now_iso)
+        if elapsed_ms is None or elapsed_ms < 0.0:
+            return None
+        return "waiting" if elapsed_ms / 1000.0 < FACE_LOST_DELAY_S else "past"
+
+    def _drive_body_follow(self) -> None:
+        """Which of the four things this tick is, for the consensus window.
+
+          a HOLD          -> RESET. A hold is an order about where the HEAD
+                             points, and it carries `body_yaw: None` -- "no
+                             opinion". Turning the body underneath a held
+                             head would move the held gaze in the world,
+                             which is the one thing 4.10.3 exists to stop. So
+                             a hold centres the body and closes the window.
+          a live TARGET
+          or a `look_at`  -> UPDATE. This is the old app's `_on_face_tick`
+                             call site (`camera_worker.py:1687`).
+          WAITING         -> HOLD THE WINDOW. Neither advance nor clear: a
+                             brief dropout inside `face_lost_delay` must not
+                             cost the five seconds already banked.
+          anything else   -> RESET. CALM_HOLD onward, and the never-tracked
+                             case: "Body returns to centre"
+                             (`camera_worker.py:1753-1755`, `1836`).
+        """
+        follow = self._body_follow
+        if self.state.hold is not None:
+            self._log_reset(follow.reset())
+            return
+        if self.state.target is not None or self._look is not None:
+            follow.update()
+            return
+        if self._waiting_phase() == "waiting":
+            follow.hold_window()
+            return
+        self._log_reset(follow.reset())
+
+    @staticmethod
+    def _log_reset(line: str | None) -> None:
+        """`BodyFollow.reset` returns `None` when there was nothing to reset,
+        which is what stops this logging once per tick at 47 Hz."""
+        if line is not None:
+            log.info("%s", line)
 
     def on_link_down(self) -> None:
         """The socket died. End any hold at once (D.2's fourth end condition).
@@ -581,7 +681,7 @@ class GazeConsumer:
             head = _head_xyzrpy(yaw_deg, pitch_deg)
             return AttentionTarget(
                 head_xyzrpy=head,
-                body_yaw=self._spill(head[5]),
+                body_yaw=self._body_target(head[5]),
                 weight=1.0,
                 source="look",
                 head_gain=1.0,
@@ -628,6 +728,10 @@ class GazeConsumer:
             "releases": self.releases,
             "lock_drops": self.lock_drops,
             "looks": self.looks,
+            #: Task 39 Part G. `bound` is the one to read first: false means
+            #: nothing wired the commanded head yaw and the consensus can
+            #: never fire, which looks exactly like "the body never followed".
+            "body_follow": self._body_follow.snapshot(),
         }
 
     # -- counting, which is never state -------------------------------------
@@ -738,7 +842,7 @@ class GazeConsumer:
         head = _head_xyzrpy(yaw_deg, pitch_deg)
         return AttentionTarget(
             head_xyzrpy=head,
-            body_yaw=self._spill(head[5]),
+            body_yaw=self._body_target(head[5]),
             weight=weight,
             source="waiting",
             # Rules 7: "Hold the last lock's edge boost so the WAITING hold
@@ -747,10 +851,24 @@ class GazeConsumer:
             head_gain=self._last_head_gain,
         )
 
-    def _spill(self, head_yaw_rad: float) -> float | None:
-        """Body spill, or `None` for "no opinion" when inside the threshold."""
+    def _body_target(self, head_yaw_rad: float) -> float | None:
+        """The body yaw this tick asks for: spill vs follow, or `None`.
+
+        THE ONE PLACE A BODY YAW LEAVES THIS PACKAGE, which is why the
+        arbitration is here and not inside either producer. `head_yaw_rad` is
+        the DEMANDED head yaw of this tick (post-gain, `head[5]`) -- spill is
+        a function of the demand, because a demand the head cannot reach is
+        exactly when the body must help. Follow is a function of the
+        COMMANDED yaw the integrator is actually sending, which
+        `BodyFollow.update` reads for itself.
+
+        `None` is "no opinion", the third state `AttentionTarget.body_yaw`
+        carries: with both at zero the body channel rests on its own spring
+        rather than being pulled to a zero somebody asserted.
+        """
         spill = body_spill_rad(head_yaw_rad)
-        return None if spill == 0.0 else spill
+        value = arbitrate(spill, self._body_follow.target_rad)
+        return None if value == 0.0 else value
 
     def _target_to_attention(self, target: protocol.Target) -> AttentionTarget:
         head = _head_xyzrpy(target.yaw_deg, target.pitch_deg)
@@ -762,7 +880,7 @@ class GazeConsumer:
                 weight = smoothstep(elapsed / ramp_ms)
         return AttentionTarget(
             head_xyzrpy=head,
-            body_yaw=self._spill(head[5]),
+            body_yaw=self._body_target(head[5]),
             weight=weight,
             source="gaze",
             head_gain=edge_gain_from_image(target.image),
@@ -801,6 +919,7 @@ def _iso_plus_ms(now_iso: str, ms: int) -> str | None:
 
 __all__ = [
     "ACQUIRE_RAMP_S",
+    "BodyFollow",
     "CALM_HOLD_S",
     "EDGE_BOOST_MAX",
     "EDGE_BOOST_R0",

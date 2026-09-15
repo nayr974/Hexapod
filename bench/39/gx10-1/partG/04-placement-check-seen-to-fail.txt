@@ -1,0 +1,34 @@
+Task 39 Part G, item 2: the PLACEMENT check, seen to fail on its own subject.
+
+A check that cannot fail is a check that passes for ever (CLAUDE.md). The
+orphan deadline lives BEFORE `_tick_playback`'s `if not run.started` return --
+an unstarted run is precisely what it catches, so after that guard it would
+never run at all -- and `test_the_check_is_before_the_unstarted_guard_or_it_
+would_never_run` asserts the ordering by AST. This is that assertion run
+against the ordering it forbids: the deadline block moved BELOW the guard.
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:28:08Z
+
+$ .venv/bin/python -m pytest tests/body/test_shell_audio.py -q -k placement_or_guard --no-header
+    
+        src = inspect.getsource(audiomod.AudioService._tick_playback)
+        tree = ast.parse(src.lstrip())
+        body = tree.body[0].body
+        text = [ast.unparse(node) for node in body]
+        deadline = next(
+            i for i, t in enumerate(text) if "UNSTARTED_RUN_DEADLINE_S" in t
+        )
+        guard = next(
+            i for i, t in enumerate(text)
+            if t.startswith("if not run.started or run.cancelled")
+        )
+>       assert deadline < guard
+E       assert 3 < 2
+
+tests/body/test_shell_audio.py:2483: AssertionError
+=========================== short test summary info ============================
+FAILED tests/body/test_shell_audio.py::test_the_check_is_before_the_unstarted_guard_or_it_would_never_run
+
+RESTORED:
+.                                                                        [100%]

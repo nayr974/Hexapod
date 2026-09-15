@@ -1,0 +1,69 @@
+Task 39 Part G pre-flight: the production entry point, run on gx10-1.
+
+CLAUDE.md: "Before any window on the robot, the production entry point is run
+once against the target's shape, because every test injects its own fake and
+the production path is the only one never exercised."
+
+This box has NO `reachy_mini`, so both runs take the `SdkUnavailable` branch.
+What is proved here is that `main()` still constructs, starts, serves, asserts
+and stops with the new `start_pose_seam` argument in place, in BOTH motion
+states -- not that the pose lands, which only the robot can show.
+
+Note where the lines are: `journal.install` puts everything after it on the
+journald socket under this app's own identifier, so stdout carries only the
+two lines outside that window. The reads below are `journalctl -t
+hexapod-body`, on THIS box, which is where the robot's window will read them
+too.
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:36:45Z
+
+=========== BODY_MOTION=1 (pid 2506570, 22:35Z) ===========
+$ BODY_MOTION=1 BODY_HTTP_PORT=8799 BODY_EYES=0 BODY_AUDIO=0 BODY_CAMERA=0 \
+    timeout -s TERM 5 .venv/bin/python -m body.main
+$ journalctl -t hexapod-body --no-pager -o cat
+body.app: BODY_MOTION is set but no robot sink was given (reachy_mini is not importable: No module named 'reachy_mini'): the motion system is NOT started and status.motion stays `unknown`. ...
+body.app: body 0.4.0 starting: pid=2506570 python=3.12.14
+body.app: local surface on 0.0.0.0:8799 (GET  /camera/latest.jpg, GET  /status, GET  /healthz, POST /app/restart-previous)
+body.app: BODY_MOTION is on and the motion system is NOT running: reachy_mini is not importable. THE HEAD WILL NOT MOVE. ...
+body.app: start assert start_pose: ok in 0.000s (bound 4.00s)
+body.app: start pose not asserted: could not borrow an SDK client: SdkUnavailable: reachy_mini is not importable: No module named 'reachy_mini'
+body.main: signal SIGTERM received; stopping
+body.app: body stopping (uptime 4.9s)
+body.app: teardown step 1/11 audio: ok in 0.000s (bound 0.75s)
+body.app: teardown step 2/11 status: ok in 0.000s (bound 0.10s)
+body.app: teardown step 3/11 link: ok in 0.000s (bound 0.50s)
+body.app: teardown step 4/11 pose_out: ok in 0.000s (bound 0.10s)
+body.app: teardown step 5/11 motion: ok in 0.000s (bound 3.00s)
+body.app: teardown step 6/11 sdk: ok in 0.000s (bound 0.50s)
+body.app: teardown step 7/11 eyes: ok in 0.000s (bound 1.50s)
+body.app: teardown step 8/11 poller: ok in 0.000s (bound 0.10s)
+body.app: teardown step 9/11 camera: ok in 0.000s (bound 3.00s)
+body.app: teardown step 10/11 http: ok in 0.100s (bound 0.25s)
+body.app: teardown: 10 steps in 0.102s (budget 10.00s); every step completed; 1 step(s) follow this line, where the journal closes
+body.app: teardown step 11/11 journal: ok in 0.000s (bound 0.20s)
+
+READ FROM THAT RUN, three things:
+
+  * "start assert start_pose" is its own line with its own bound, and it does
+    NOT say "teardown step" -- run_step's new `label` is doing its job, so a
+    reader is not told that a startup line is part of a stop.
+  * the teardown is STILL ELEVEN STEPS against the SAME 10.00 s budget. Part G
+    added no teardown step and took no seconds from one; the start assert
+    borrows teardown.py's machinery and none of its budget.
+  * "start pose not asserted: <reason>" -- "nothing to assert on" is a recorded
+    reason, not a silence. On the robot this line becomes the record of what
+    was actually set.
+
+=========== BODY_MOTION=0 (pid 2506677) ===========
+$ BODY_MOTION=0 BODY_HTTP_PORT=8799 ... timeout -s TERM 5 .venv/bin/python -m body.main
+body.app: body 0.4.0 starting: pid=2506677 python=3.12.14
+body.app: start assert start_pose: ok in 0.000s (bound 4.00s)
+body.app: start pose not asserted: could not borrow an SDK client: SdkUnavailable: reachy_mini is not importable: No module named 'reachy_mini'
+
+THE POINT OF THE SECOND RUN: with BODY_MOTION OFF the shell still TRIES.
+That is task 40 Part B.2's "run at start whether motion is on or off",
+and before Part G there was no such attempt in either state.
+
+(Both runs were made at version 0.4.0, minutes before the bump to 0.5.0;
+ the bump changes no code path either run took.)

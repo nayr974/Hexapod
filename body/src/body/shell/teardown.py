@@ -289,12 +289,27 @@ def validate_plan(steps: list[Step], budget_s: float) -> None:
         )
 
 
-def run_step(step: Step, *, logger: logging.Logger = log, prefix: str = "") -> StepResult:
+def run_step(
+    step: Step,
+    *,
+    logger: logging.Logger = log,
+    prefix: str = "",
+    label: str = "teardown step",
+) -> StepResult:
     """Run one step on its own daemon thread and join it for at most its bound.
 
     Returns rather than raises, always: a teardown that stops at its first
     exception leaves every step after it undone, and the steps after the
     failure are the ones that close the sockets.
+
+    `label` exists because this runner is no longer only the teardown's. The
+    start-pose assert (`shell/app.py`, task 40 Part B.2) wants exactly these
+    three properties -- a bound a step cannot be built without, an overrun
+    that is abandoned rather than awaited, and one line per step naming the
+    outcome and its measured duration -- at the OTHER end of the process. It
+    passes its own label so a journal reader is not told that a line emitted
+    during startup is part of a teardown. The default keeps every existing
+    line byte-identical.
     """
     box: dict[str, BaseException] = {}
 
@@ -313,7 +328,7 @@ def run_step(step: Step, *, logger: logging.Logger = log, prefix: str = "") -> S
     elapsed = time.monotonic() - started
     if thread.is_alive():
         result = StepResult(step.name, step.bound_s, elapsed, OVERRAN)
-        logger.error("teardown step %s%s", prefix, result.line())
+        logger.error("%s %s%s", label, prefix, result.line())
         return result
     error = box.get("error")
     if error is not None:
@@ -324,10 +339,10 @@ def run_step(step: Step, *, logger: logging.Logger = log, prefix: str = "") -> S
             RAISED,
             f"{type(error).__name__}: {error}",
         )
-        logger.error("teardown step %s%s", prefix, result.line())
+        logger.error("%s %s%s", label, prefix, result.line())
         return result
     result = StepResult(step.name, step.bound_s, elapsed, OK)
-    logger.info("teardown step %s%s", prefix, result.line())
+    logger.info("%s %s%s", label, prefix, result.line())
     return result
 
 

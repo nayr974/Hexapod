@@ -407,6 +407,10 @@ def test_the_status_carries_the_seam_failure_when_there_is_one() -> None:
         "robot_sink": None,
         "head_pose_factory": None,
         "head_pose_factory_is_the_stdlib_standin": None,
+        # Task 39 Part G: the IK's spill flag, and `None` is its own reading --
+        # the start assert has not run, so nothing was set and nothing is
+        # claimed. `asserted: false` with an error would be a different fact.
+        "automatic_body_yaw": None,
     }
 
 
@@ -430,3 +434,249 @@ def test_the_seam_failure_reason_reaches_the_log_at_start(caplog) -> None:
         assert any("nope" in m for m in messages)
     finally:
         app.stop()
+
+
+# ==========================================================================
+# Task 39 Part G: body-follow is WIRED, the flag is ASSERTED, the pose is SET
+# ==========================================================================
+
+
+class PoseSink(Sink):
+    """The injected seam plus the three methods the start assert reaches for.
+
+    `ReachyMini` has all of them; `Sink` above deliberately has none, which is
+    what keeps "a stand-in with only `set_target`" a tested case.
+    """
+
+    def __init__(self, *, fail: str | None = None, block: float = 0.0) -> None:
+        super().__init__()
+        self.calls: list[str] = []
+        self._fail = fail
+        self._block = block
+
+    def set_automatic_body_yaw(self, enabled) -> None:
+        if self._fail == "flag":
+            raise RuntimeError("no")
+        self.calls.append(f"set_automatic_body_yaw={enabled}")
+
+    def enable_motors(self) -> None:
+        if self._fail == "enable":
+            raise RuntimeError("Motor communication error!")
+        self.calls.append("enable_motors")
+
+    def goto_target(self, *, head, antennas, duration, body_yaw) -> None:
+        if self._block:
+            import time as _t
+            _t.sleep(self._block)
+        self.calls.append(f"goto_target duration={duration} body_yaw={body_yaw}")
+
+    def set_target(self, *, head, antennas, body_yaw) -> None:
+        # Recorded in the SAME list as the assert's calls, because the thing
+        # under test is the ORDER between them (rules 19.4's race).
+        super().set_target(head=head, antennas=antennas, body_yaw=body_yaw)
+        self.calls.append("set_target")
+
+
+def _fast_pose(monkeypatch) -> None:
+    """Make the 2 s settle free, so a unit test is not a two-second test.
+
+    The settle's VALUE is argued and tested in `tests/body/motion/
+    test_sdk_seam.py`; what these tests are about is the wiring around it.
+    """
+    monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
+
+
+def test_the_body_follow_consensus_is_bound_to_the_MANAGERS_commanded_yaw() -> None:
+    """The line that makes body-follow exist, asserted by identity.
+
+    Rules 19.4 records the old app's version of exactly this hazard: the two
+    camera-worker re-binds "look redundant", and dropping them means "gaze
+    never sees a camera, the head never follows a face, and nothing errors".
+    Same shape here, so the binding is a test and not a comment.
+    """
+    app = shell(sink=Sink())
+    assert app.gaze is not None and app.motion is not None
+    source = app.gaze.body_follow.head_yaw_source
+    # `==` and not `is`: a bound method is a fresh object on every attribute
+    # access, and what is being asserted is which OBJECT and which FUNCTION,
+    # which is exactly what a bound method's equality compares.
+    assert source == app.motion.get_commanded_head_yaw
+    assert source.__self__ is app.motion
+    assert app.gaze.snapshot()["body_follow"]["bound"] is True
+
+
+def test_an_unwired_consensus_is_seen_to_fail_and_says_bound_false() -> None:
+    """SEEN TO FAIL. A `GazeConsumer` built the way every test outside the
+    shell builds one has nobody to ask, so the consensus can never fire --
+    which from a window looks exactly like "the body never followed"."""
+    lonely = GazeConsumer(protocol.BodyState())
+    assert lonely.body_follow.head_yaw_source is None
+    assert lonely.snapshot()["body_follow"]["bound"] is False
+    for _ in range(500):
+        lonely.body_follow.update()
+    assert lonely.body_follow.fires == 0
+
+
+def test_the_start_assert_runs_once_inside_its_bound_and_before_the_tick(
+    monkeypatch, caplog,
+) -> None:
+    """The brief's three conditions for the start pose, in one run.
+
+    ORDER MATTERS AND IS PART OF THIS: rules 19.4 says the manager's first
+    tick always sends, "so a 47 Hz stream of `set_target` races a 2 s
+    `goto_target` from the first millisecond". The assert's calls must all be
+    on the sink BEFORE the first `set_target`.
+    """
+    _fast_pose(monkeypatch)
+    sink = PoseSink()
+    app = shell(sink=sink)
+    with caplog.at_level(logging.INFO):
+        app.start()
+    try:
+        # ONCE, and ALL OF IT BEFORE THE FIRST `set_target`. The tick thread
+        # is already running by now and appending to this same list, so the
+        # assertion is on the PREFIX -- an exact equality here would be a
+        # race, and a race in a test is a test that gets deleted.
+        assert sink.calls[:3] == [
+            "set_automatic_body_yaw=True",
+            "enable_motors",
+            "goto_target duration=0.0 body_yaw=0.0",
+        ]
+        assert sink.calls.count("enable_motors") == 1
+        assert sink.calls.count("set_automatic_body_yaw=True") == 1
+        assert len([c for c in sink.calls if c.startswith("goto_target")]) == 1
+        record = app.start_pose
+        assert record["attempted"] is True
+        assert record["borrowed_client"] is False
+        assert record["step"]["outcome"] == "ok"
+        assert record["step"]["elapsed_s"] <= record["step"]["bound_s"]
+        assert record["pose"]["errors"] == []
+        lines = [r.getMessage() for r in caplog.records]
+        assert any("start assert start_pose: ok in" in m for m in lines), (
+            "the journal line must not claim to be part of a teardown"
+        )
+        assert not any("teardown step start_pose" in m for m in lines)
+    finally:
+        app.stop()
+
+
+def test_the_start_asserts_failure_is_a_status_field_and_not_a_dead_start(
+    monkeypatch,
+) -> None:
+    """`enable_motors()` is the one line the daemon left unguarded and it is
+    the one that took the daemon down (results 39, "F.1, first attempt"). Here
+    it raises and the shell still starts, still serves, still links."""
+    _fast_pose(monkeypatch)
+    app = shell(sink=PoseSink(fail="enable"))
+    app.start()
+    try:
+        assert app.motion is not None, "the motion system still started"
+        record = app.start_pose
+        assert record["step"]["outcome"] == "ok", "the STEP did not fail"
+        assert record["pose"]["enabled_motors"] is False
+        assert any("enable_motors" in e for e in record["pose"]["errors"])
+        assert app.snapshot()["start_pose"] is record
+    finally:
+        app.stop()
+
+
+def test_a_start_assert_that_overruns_is_abandoned_and_the_shell_carries_on(
+    monkeypatch,
+) -> None:
+    """The teardown's property 3, at the other end of the process: an
+    overrunning step is abandoned on its own daemon thread, the outcome is
+    recorded by name, and `start()` returns inside the bound. Waiting is what
+    produced the SIGKILL in results 38 F.29; not asserting at all is what Ryan
+    saw in seconds."""
+    monkeypatch.setattr("body.shell.app.START_POSE_BOUND_S", 0.05)
+    monkeypatch.setattr("body.motion.sdk.START_POSE_GOTO_S", 0.0)
+    app = shell(sink=PoseSink(block=0.6))
+    started = __import__("time").monotonic()
+    app.start()
+    try:
+        elapsed = __import__("time").monotonic() - started
+        assert app.start_pose["step"]["outcome"] == "overran"
+        assert elapsed < 0.5, f"start() waited on the abandoned step ({elapsed:.2f}s)"
+        assert app.motion is not None
+    finally:
+        app.stop()
+
+
+def test_the_pose_is_asserted_with_motion_OFF_by_borrowing_a_client(
+    monkeypatch,
+) -> None:
+    """Task 40 Part B.2: "run at start whether motion is on or off".
+
+    With `BODY_MOTION` off there is no sink at all -- that is the one
+    configuration that exists to keep the seam shut -- so the assert borrows a
+    client, uses it, and RELEASES it through the same `close_robot_sink` the
+    teardown uses. `BODY_MOTION=0` still means no manager, no tick, no `pose`
+    frames and `status.motion: unknown`.
+    """
+    _fast_pose(monkeypatch)
+    sink = PoseSink()
+    sink.client = type("C", (), {"disconnect": lambda self: closed.append(True)})()
+    closed: list[bool] = []
+    app = shell(motion=False)
+    app._start_pose_seam = lambda: (sink, None)
+    app.start()
+    try:
+        assert app.motion is None and app.pose_out is None
+        assert app.health()["motion"] == "unknown"
+        assert sink.calls == [
+            "set_automatic_body_yaw=True",
+            "enable_motors",
+            "goto_target duration=0.0 body_yaw=0.0",
+        ]
+        assert app.start_pose["borrowed_client"] is True
+        assert closed == [True], "the borrowed client was not released"
+    finally:
+        app.stop()
+
+
+def test_with_no_sink_and_no_seam_the_reason_is_recorded_not_guessed(
+    monkeypatch,
+) -> None:
+    """"nothing to assert on" and "asserted and it failed" are different
+    facts; gx10-1 is the first, every window on the robot is the second."""
+    _fast_pose(monkeypatch)
+    app = shell(motion=False)
+    app.start()
+    try:
+        assert app.start_pose["attempted"] is False
+        assert "no robot sink" in app.start_pose["skipped_reason"]
+        assert app.snapshot()["motion_seam"]["automatic_body_yaw"] is None
+    finally:
+        app.stop()
+
+
+def test_the_status_carries_the_flag_the_shell_ACTUALLY_SET(monkeypatch) -> None:
+    """Item 1.3's whole point: a window reads what the shell set, not what a
+    constructor default happened to be. Recorded as UNREAD in results 39:
+    whether automatic body yaw is enabled on the RUNNING daemon."""
+    _fast_pose(monkeypatch)
+    app = shell(sink=PoseSink())
+    app.start()
+    try:
+        flag = app.snapshot()["motion_seam"]["automatic_body_yaw"]
+        assert flag == {"requested": True, "asserted": True, "error": None}
+    finally:
+        app.stop()
+
+    refused = shell(sink=PoseSink(fail="flag"))
+    refused.start()
+    try:
+        flag = refused.snapshot()["motion_seam"]["automatic_body_yaw"]
+        assert flag["requested"] is True and flag["asserted"] is False
+        assert "RuntimeError" in flag["error"]
+    finally:
+        refused.stop()
+
+
+def test_the_link_has_an_on_connect_hook_and_it_is_the_audio_one() -> None:
+    """Task 39 item 2: the event the orphaned run is cleared on. The hook
+    already existed on `BrainLink` and this shell was not using it."""
+    app = shell(motion=False)
+    assert app.link._on_connect == app._on_link_up
+    # And with no audio service it is a no-op rather than an attribute error.
+    app._on_link_up()

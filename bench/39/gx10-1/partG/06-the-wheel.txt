@@ -1,0 +1,71 @@
+Task 39 Part G: the wheel. Built on gx10-1, NOT copied to the robot.
+
+  $ date -u +%Y-%m-%dT%H:%M:%SZ
+  2026-09-15T22:41:41Z   (a first build at 22:38:20Z was superseded: `ruff
+                          check --fix` reordered two import lines in
+                          shell/app.py afterwards, so the wheel was rebuilt
+                          and the sha below is the rebuild's)
+
+  $ uv build --wheel --out-dir body/env/wheels body
+  Building wheel...
+  Successfully built body/env/wheels/body-0.5.0-py3-none-any.whl
+
+| | |
+|---|---|
+| version | 0.5.0 (from 0.4.0) |
+| sha256 | 5e6869146286ec3214c5de5e9b7c22530508bf9503fecb354d87c10538fc181b |
+| bytes | 331703 |
+| files in the wheel | 43 (42 at 0.4.0, plus `motion/bodyfollow.py`) |
+| Requires-Dist | 0 |
+| Requires-Python | <3.13,>=3.12 |
+| entry point | [reachy_mini_apps] body = body.main:BodyApp |
+| install line (the ORCHESTRATOR's, not run here) | pip install --force-reinstall --no-deps body-0.5.0-py3-none-any.whl |
+
+MODULES PRESENT (39 .py files under body/):
+
+  body/__init__.py  frames.py  main.py
+  body/motion/  __init__ aim attention BODYFOLLOW bus channels config consumer
+                coral emotion emotion_specs gaze head headframe health idle
+                integrator manager pose_out sdk voices
+  body/shell/   __init__ app audio camera clock config eyes framesource httpapi
+                journal link sfx teardown wayback wsclient
+
+`motion/bodyfollow.py` is the only NEW module. Everything else is a 0.4.0
+module with edits: `motion/gaze.py`, `motion/sdk.py`, `motion/__init__.py`,
+`shell/app.py`, `shell/audio.py`, `shell/teardown.py`, `main.py`.
+
+THE PACKAGING RULE IS UNCHANGED AND WAS NOT WIDENED. `dependencies = []`,
+`Requires-Dist` 0, and `SEAMS` in tests/body/test_shell_packaging.py is still
+the same four entries (`gi` -> shell/camera.py, `reachy_mini` -> motion/sdk.py,
+`serial` -> shell/eyes.py, `sounddevice` -> shell/audio.py). Part G needed no
+new seam: `set_automatic_body_yaw`, `enable_motors` and `goto_target` are
+methods reached by `getattr` on the ALREADY-INJECTED sink, exactly as
+`close_robot_sink` reaches `client.disconnect`, so no module says a new name.
+
+  $ .venv/bin/python -m pytest tests/body/test_shell_packaging.py -p no:warnings
+  50 passed in 0.33s
+
+THE WHEEL RUNS ON A BARE INTERPRETER (the property `dependencies = []` is
+about). Unzipped into a scratch dir and imported with /usr/bin/python3 3.12.3 --
+a system interpreter with no reachy_mini, no gi, no serial, no sounddevice and
+none of this repo's venv:
+
+  $ /usr/bin/python3 -m zipfile -e body-0.5.0-py3-none-any.whl .
+  $ PYTHONPATH=. /usr/bin/python3 -c "import body.main, body.shell.app, ..."
+  all 10 modules import on a bare interpreter: 3.12.3
+  version 0.5.0
+  TEARDOWN_BUDGET_S 10.0 sum 10.0 steps 11
+  START_POSE_BOUND_S 4.0
+  UNSTARTED_RUN_DEADLINE_S 15.0
+  BodyFollow HOLD_S 5.0 MAX_DEG 90.0
+  AUTOMATIC_BODY_YAW True START_POSE_GOTO_S 2.0
+
+THE TEARDOWN TABLE IS UNCHANGED: eleven steps, bounds summing to 10.00 exactly,
+read out of the WHEEL's own copy above. The start assert's 4.00 s is a separate
+bound on a separate one-shot and takes nothing from the budget.
+
+THE TESTS BEHIND THIS WHEEL:
+
+  $ .venv/bin/python -m pytest tests/body tests/contract/test_body_protocol_v2.py \
+      tests/test_import_smoke.py -p no:warnings
+  850 passed in 47.24s

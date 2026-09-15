@@ -91,6 +91,7 @@ from ..motion import consumer as motionframes
 from ..motion import gaze as gazemod
 from ..motion import head as headmod
 from ..motion import idle as idlemod
+from ..motion import sdk as sdkmod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
 from ..motion.sdk import close_robot_sink, qualified_name
@@ -221,6 +222,42 @@ TEARDOWN_BUDGET_S = 10.0
 #:   journal    0.20  one `socket.close()`. It runs after the summary line,
 #:                    because a line logged after it lands on stdout under
 #:                    the daemon's identity (results 37 B.1.2).
+#: THE START ASSERT'S BOUND, in the teardown table's style and for its reasons
+#: (task 40 Part B.2, pulled into slice 3's wheel by task 39 Part G).
+#:
+#: This is NOT a teardown step and it takes NOTHING from `TEARDOWN_BUDGET_S`:
+#: the eleven bounds still sum to 10.00 exactly and `validate_plan` still
+#: refuses them otherwise. It borrows the MACHINERY -- `teardown.Step`, which
+#: cannot be constructed without a finite positive bound, and
+#: `teardown.run_step`, which joins for at most that bound and ABANDONS the
+#: thread rather than waiting -- because the three properties that argument
+#: buys at the end of the process are exactly the ones wanted at the start.
+#:
+#: WHERE THE 4.00 COMES FROM, term by term:
+#:
+#:   2.00   the goto itself. `sdk.START_POSE_GOTO_S`, carried from the old
+#:          app's `goto_target(..., duration=2.0)` and its `sleep(2)` -- the
+#:          only move that has ever taken this head out of rest.
+#:   1.00   `enable_motors()`, `set_automatic_body_yaw()` and the pose build:
+#:          three daemon round trips over the SDK's websocket, none of which
+#:          has ever been timed from this box.
+#:   1.00   the client, when the shell had to BORROW one. With `BODY_MOTION`
+#:          off there is no sink, so the assert constructs a `ReachyMini`,
+#:          uses it and releases it (`close_robot_sink`) inside this bound.
+#:          `ReachyMini()` "TAKES THE ROBOT CONNECTION" (`motion/sdk.py`) and
+#:          its cost has never been measured either.
+#:
+#: WHAT AN OVERRUN COSTS, said plainly rather than left implicit. The step is
+#: abandoned on a daemon thread and `start()` carries on, so the tick may
+#: begin while a `goto_target` is still in flight -- the race rules 19.4
+#: names. That is a degraded start with a `/status` field saying so, and it is
+#: strictly better than the two alternatives: waiting (which is how results 38
+#: F.29 produced a SIGKILL) and not asserting at all (which is the fault Ryan
+#: saw in seconds). A borrowed client abandoned mid-assert is also not
+#: released; that is recorded here as a known cost, not hidden.
+START_POSE_BOUND_S = 4.0
+
+
 def _nothing_to_stop() -> None:
     """The run for a step whose component is not there on this box.
 
@@ -269,6 +306,7 @@ class BodyShell:
         robot_sink=None,
         head_pose_factory=None,
         motion_seam_error: str | None = None,
+        start_pose_seam=None,
         install_logging: bool = True,
     ) -> None:
         self.cfg = cfg or configmod.load()
@@ -361,6 +399,7 @@ class BodyShell:
             self.cfg,
             self.clock,
             on_frame=self._on_brain_frame,
+            on_connect=self._on_link_up,
             on_disconnect=self._on_link_down,
             **link_kwargs,
         )
@@ -407,6 +446,20 @@ class BodyShell:
         self.robot_sink = getattr(self, "robot_sink", None)
         self.http_server = None
         self._http_error: str | None = None
+        #: The SDK-seam builder the START ASSERT may borrow a client from when
+        #: `BODY_MOTION` is off (task 40 Part B.2: the pose is asserted
+        #: "whether motion is on or off"). A FACTORY and not a client, for
+        #: `doa_factory`'s reason exactly: it is called inside `start()`, on
+        #: the robot, in the app's own start path, where taking the robot
+        #: connection is a logged line and a `/status` field rather than a
+        #: surprise in a constructor -- and where it can be released again in
+        #: the same bounded step. `main()` passes
+        #: `body.motion.sdk.build_motion_seam`.
+        self._start_pose_seam = start_pose_seam
+        #: What the start assert did: `None` until `start()` runs it. Shown on
+        #: `/status` under `start_pose`, and its `automatic_body_yaw` record is
+        #: what `motion_seam` reports for the IK flag.
+        self.start_pose: dict[str, Any] | None = None
         #: What the last `stop()` did, step by step: `None` until one runs.
         #: `main()` reads `.abandoned` off it to decide whether this process
         #: may take the normal interpreter exit -- see `main.py`.
@@ -480,6 +533,17 @@ class BodyShell:
             manager_kwargs["head_pose_factory"] = head_pose_factory
         manager = MovementManager(robot_sink, camera_worker=self.gaze, **manager_kwargs)
         self.motion = manager
+        # TASK 39 PART G, AND THE LINE THAT MAKES BODY-FOLLOW EXIST. The
+        # consensus watches the COMMANDED head yaw -- what `set_target` is
+        # actually receiving -- which only the manager knows, and the consumer
+        # was constructed before the manager because the manager takes it as
+        # an argument. This is the old app's `self.camera_worker.
+        # movement_manager = self.movement_manager` (`RRRobot main.py:888-891`),
+        # and rules 19.4 records what forgetting it costs there: "gaze never
+        # sees a camera, the head never follows a face, and nothing errors".
+        # `tests/body/test_shell_motion_wiring.py` asserts this by identity AND
+        # by behaviour, so the same line cannot be dropped here as redundant.
+        self.gaze.bind_head_yaw(manager.get_commanded_head_yaw)
         if self.eyes is not None:
             # The old app's own wiring (`RRRobot main.py:253`), onto a hook
             # that until now had no writer in this package at all: fired on
@@ -552,6 +616,41 @@ class BodyShell:
                 self.eyes.express("curious" if listening else "neutral")
             except Exception:  # noqa: BLE001 -- a cue must never raise at audio
                 log.debug("eyes did not take the listening cue")
+
+    def _on_link_up(self) -> None:
+        """A `/robot` socket came up. Whatever the last one owed is not coming.
+
+        TASK 39 ITEM 2, AND THE FAULT IT CLOSES. Measured twice on 2026-09-15,
+        and it cost a window each time: the shell held `run: {run_id, started:
+        false, ended: false, cancelled: false}` -- a run whose brain went away
+        mid-flight (`r494207016e19`, in flight at 19:59:12.569Z when the brain
+        restarted). `ended` is only ever set by `audio.end`, the process that
+        owed that frame no longer exists, and `AudioService._on_assistant_delta`
+        refuses to attach while a run is neither ended nor cancelled. So every
+        later reply was `driven: false` on its `turn_marks` row and
+        `speech_outcome: silent`, and THE SHELL WAS MUTE UNTIL THE APP
+        RESTARTED.
+
+        The 1012 close and the new hello are the event, and this is the hook
+        the link already had and this shell was not using: `on_connect` fires
+        once per accepted socket, before any frame of that session is applied,
+        so the slot is free before the first `assistant_delta` of the new
+        brain arrives. The first connect of a process finds no run and does
+        nothing, which is why this needs no "is it a reconnect" test --
+        `link.stats.connects`/`reconnects` are on `/status` for the reader,
+        not for a branch here.
+
+        This is the half with an event to hang on. The half without one -- a
+        brain that dies with no clean close -- is `audio.UNSTARTED_RUN_DEADLINE_S`.
+        """
+        if self.audio is not None:
+            try:
+                self.audio.on_brain_reconnect(
+                    connects=self.link.stats.connects,
+                    reconnects=self.link.stats.reconnects,
+                )
+            except Exception:  # noqa: BLE001 -- a hook must not drop the socket
+                log.exception("the audio reconnect hook raised")
 
     def _on_link_down(self) -> None:
         """The socket died: end any `gaze.hold` at once (contract 4.10.3)."""
@@ -633,6 +732,16 @@ class BodyShell:
             "robot_sink": None,
             "head_pose_factory": None,
             "head_pose_factory_is_the_stdlib_standin": None,
+            #: THE VALUE THE SHELL ACTUALLY SET, not the SDK default it would
+            #: otherwise have inherited (task 39 Part G item 1.3). `None`
+            #: means the start assert has not run yet or found nothing to
+            #: assert on; a record with `asserted: false` and an `error` means
+            #: it ran and the daemon did not take it. Those are three
+            #: readings, and a window needs all three apart.
+            "automatic_body_yaw": (
+                None if self.start_pose is None
+                else self.start_pose.get("automatic_body_yaw")
+            ),
         }
         if self.motion is not None:
             factory = self.motion.head_pose_factory
@@ -754,6 +863,7 @@ class BodyShell:
                 None if self.motion_frames is None else self.motion_frames.snapshot()
             ),
             "motion_seam": self.motion_seam(),
+            "start_pose": self.start_pose,
             "eyes": self.eyes_detail(),
             "audio_detail": self.audio_detail(),
             "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
@@ -787,6 +897,119 @@ class BodyShell:
             self._stopped.wait(max(0.05, self.cfg.tick_s))
 
     # -- lifecycle ----------------------------------------------------------
+
+    # -- the start assert (task 40 Part B.2, pulled forward) -----------------
+
+    def _assert_start_state(self) -> None:
+        """A known state on the neck at start, once, inside a bound.
+
+        WHY IT IS HERE AT ALL. Ryan, seconds into F.1 on 2026-09-15: *"the
+        robot did not exit its rest position when the app started."* The old
+        app asserts a pose and the shell did not, so the shell's posture was a
+        function of whatever had run before it -- the exact property the eyes
+        had removed from themselves in Part C (results 38 F.28). It is pulled
+        into THIS wheel rather than the next because Part G's window runs with
+        motion ON, and a head sitting at rest under lit eyes reads as a fault.
+
+        WHY IT IS NOT A THIRD CONFIG KEY. Results 39 F.1 weighed
+        `BODY_POSE_ON_START` and rejected it on results 38 F.28's argument: a
+        key that must be remembered is a key that will not be. So it runs
+        whenever a client can be had, with motion on or off.
+
+        WHAT IT ASSERTS, in order, each failure a field and not an exception:
+
+          1. `set_automatic_body_yaw(True)` -- the IK's spill flag, asserted
+             rather than inherited (`motion/sdk.py AUTOMATIC_BODY_YAW`).
+          2. `enable_motors()`.
+          3. `goto_target(neutral head, antennas [0, 0], body_yaw 0.0,
+             duration 2.0)`, then the remainder of that duration as a settle.
+
+        WHERE IT SITS IN `start()`: BEFORE `motion.start()`, because the
+        manager's first tick always sends and "a 47 Hz stream of `set_target`
+        races a 2 s `goto_target` from the first millisecond" (rules 19.4).
+
+        THE CLIENT, AND THE ONE WORD "RELEASED". With motion on, the assert
+        uses the sink the manager will drive and leaves it open -- the
+        teardown's `sdk` step closes it. With motion off there is no sink, so
+        this BORROWS one from `_start_pose_seam`, asserts, and releases it
+        immediately through the same `close_robot_sink` the teardown uses. So
+        `BODY_MOTION=0` still means no manager, no tick, no `pose` frames and
+        `status.motion: unknown`; it no longer also means an inherited
+        posture.
+        """
+        record: dict[str, Any] = {
+            "attempted": False,
+            "borrowed_client": False,
+            "skipped_reason": None,
+            "automatic_body_yaw": None,
+            "pose": None,
+            "step": None,
+        }
+        self.start_pose = record
+
+        def _run() -> None:
+            sink = self.robot_sink
+            borrowed = False
+            if sink is None:
+                if self._start_pose_seam is None:
+                    record["skipped_reason"] = (
+                        "no robot sink and no SDK seam builder: nothing to "
+                        "assert a pose on"
+                    )
+                    return
+                try:
+                    sink, _factory = self._start_pose_seam()
+                except Exception as exc:  # noqa: BLE001 -- a reason, not a raise
+                    record["skipped_reason"] = (
+                        f"could not borrow an SDK client: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
+                    return
+                borrowed = True
+                record["borrowed_client"] = True
+            record["attempted"] = True
+            try:
+                record["automatic_body_yaw"] = sdkmod.assert_automatic_body_yaw(sink)
+                record["pose"] = sdkmod.assert_start_pose(
+                    sink, pose_factory=self._start_pose_factory()
+                )
+            finally:
+                if borrowed:
+                    # "released": the CLIENT, not the motors. A Reachy Mini
+                    # with its motors released droops, which is the pose this
+                    # assert exists to leave behind, not to command.
+                    try:
+                        log.info(
+                            "start pose: borrowed client released (%s)",
+                            close_robot_sink(sink),
+                        )
+                    except Exception:  # noqa: BLE001
+                        log.exception("the borrowed SDK client did not close")
+
+        step = teardownmod.Step(
+            name="start_pose", bound_s=START_POSE_BOUND_S, run=_run
+        )
+        result = teardownmod.run_step(step, logger=log, label="start assert")
+        record["step"] = {
+            "bound_s": round(result.bound_s, 3),
+            "elapsed_s": round(result.elapsed_s, 3),
+            "outcome": result.outcome,
+            "detail": result.detail,
+        }
+        if record["skipped_reason"] is not None:
+            log.info("start pose not asserted: %s", record["skipped_reason"])
+        else:
+            log.info("start pose: %s", record)
+
+    def _start_pose_factory(self):
+        """The SDK's pose factory when the manager has one, else the stand-in.
+
+        Read off the MANAGER for `motion_seam`'s reason -- what is running,
+        not what was passed -- and `None` is fine: `sdk.assert_start_pose`
+        falls back to the pure-stdlib stand-in, which is exact here because
+        every argument of the neutral pose is zero.
+        """
+        return getattr(self.motion, "head_pose_factory", None)
 
     def start(self) -> None:
         log.info(
@@ -852,6 +1075,10 @@ class BodyShell:
                 "reason under `motion_seam`.",
                 f": {self._motion_seam_error}" if self._motion_seam_error else "",
             )
+        # BEFORE the tick thread, always: rules 19.4's race. It is also
+        # before the eyes light, so the head is on its way to neutral by the
+        # time there is anything lit to read it against.
+        self._assert_start_state()
         if self.motion is not None:
             log.info("motion seam: %s", self.motion_seam())
             self.motion.start()

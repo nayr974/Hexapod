@@ -237,6 +237,47 @@ DRAIN_FLOOR_SAMPLES_DIVISOR = 50
 #: whole-reply stream." Driven mode is what this body runs, so 10 s is live.
 END_IDLE_GRACE_S = 10.0
 
+#: THE ORPHANED RUN'S BOUND (task 39 item 2, 2026-09-15).
+#:
+#: THE FAULT. `ended` is set by exactly one thing, `audio.end` from the
+#: gateway. A run whose BRAIN went away is a run nothing will ever end:
+#: `_on_assistant_delta` refuses to attach while a run is neither ended nor
+#: cancelled, so one orphan makes the shell MUTE until the app restarts.
+#: Measured twice on 2026-09-15 and it cost a window each time -- run
+#: `r494207016e19` was in flight at 19:59:12.569Z when the brain restarted,
+#: and every `turn_marks` row afterwards read `driven: false` with
+#: `speech_outcome: silent`.
+#:
+#: `BodyShell._on_link_up` clears the run on the link's reconnect, which is
+#: the cheap and exact fix -- but it needs an EVENT, and a brain that dies
+#: without a clean close leaves none. This is the backstop for that case: how
+#: long a run may sit ATTACHED BUT NEVER STARTED (no `audio.start`, no PCM,
+#: and so `started` still false) before the body treats it as gone.
+#:
+#: WHY 15 s, ARGUED AGAINST WHAT A REAL RUN'S FIRST AUDIO COSTS. The window
+#: being bounded runs from `begin_speech` -- the first `assistant_delta` of a
+#: reply -- to the first audio of that reply, and it has two measured terms:
+#:
+#:   * the gateway's clause-boundary hold, capped at 4.0 s. Results 39's
+#:     `decode_pacing` rows show both ends of it: `hold_s` 0.145 and 0.517 on
+#:     replies that spoke, and `hold_s` 4.001 with `hold_release: "cap"` on
+#:     the one that did not -- i.e. the full cap is REACHABLE, and was reached.
+#:   * the TTS engine's first chunk. Four `tts_trace` rows from Part F.2
+#:     (`bench/39/gx10-1/partF2/01-gateway-rows.txt`) give
+#:     `t_first_chunk_ms` = 597.012, 594.146, 575.385, 599.447 -- so ~0.6 s,
+#:     tightly clustered.
+#:
+#: The slowest path anybody has measured from attach to first audio is
+#: therefore about 4.6 s, and 15 s is more than three times it. The floor is
+#: also argued from this module's own table: `END_IDLE_GRACE_S` is 10 s for a
+#: run that HAS started and then went quiet mid-reply, and a run that has not
+#: started yet is not more urgent than one that stalled -- a bound below 10 s
+#: would cut off slower first clauses than the backstop already tolerates
+#: mid-stream. The cost of being generous is bounded and small: at most this
+#: many seconds of silence after a brain death that had no clean close, once,
+#: and only in the case the reconnect hook did not already cover.
+UNSTARTED_RUN_DEADLINE_S = 15.0
+
 #: 19.4, carried WITH THE RELATION, not the number: audio `SCHED_RR 50` against
 #: the motion tick's 40, "so the PortAudio callback wins when both want a
 #: core, which fixes the ~300 ms callback gaps ... that lost speech samples at
@@ -1457,6 +1498,12 @@ class SpeechRun:
     #: position.
     ended_at: float = 0.0
     end_reported: bool = False
+    #: When `begin_speech` attached this socket to the run, on the monotonic
+    #: clock. The one thing `UNSTARTED_RUN_DEADLINE_S` is measured from --
+    #: never a wall clock, because the deadline is about how long THIS process
+    #: has waited and a wall clock that steps would make it fire, or never
+    #: fire, at the step (`shell/clock.py`).
+    attached_at: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -1971,6 +2018,14 @@ class AudioService:
         self._threads_lock = threading.Lock()
         self._stopping = threading.Event()
         self.started = False
+        #: Task 39 item 2. How many runs this process has had to release
+        #: because the brain that owed their `audio.end` went away, and what
+        #: the last one was. ZERO IS A REAL READING and it is the one a
+        #: healthy window shows; a rising count with replies still speaking
+        #: means the clearing is doing its job, and a rising count with replies
+        #: still silent means something else is wrong.
+        self.orphans_cleared = 0
+        self.last_orphan: dict | None = None
         self._run_lock = threading.Lock()
         self._run: SpeechRun | None = None
         self._epoch = 0
@@ -2303,7 +2358,9 @@ class AudioService:
         """
         with self._run_lock:
             self._epoch += 1
-            self._run = SpeechRun(run_id=run_id, epoch=self._epoch)
+            self._run = SpeechRun(
+                run_id=run_id, epoch=self._epoch, attached_at=self.clock.mono()
+            )
         self.voice.send_json({"type": "tts", "driven": True})
 
     def _current_run(self) -> SpeechRun | None:
@@ -2375,6 +2432,61 @@ class AudioService:
             return
         self._cancel_run(run, reason=None, abort=False)
 
+    # -- the orphaned run (task 39 item 2) ----------------------------------
+
+    def on_brain_reconnect(self, *, connects: int = 0, reconnects: int = 0) -> bool:
+        """A new `/robot` socket. Release a run the old brain can never end.
+
+        Returns True if a run was cleared, so a test and a caller can both
+        tell "there was nothing to clear" from "there was".
+
+        WHY CLEARING IS `_cancel_run` AND NOT `self._run = None`. Setting the
+        slot to `None` would unblock the attach and leave three other things
+        wrong: the epoch would not move, so PCM already in flight for the dead
+        run would keep being written to the speaker; the speaker would keep
+        whatever of the dead reply is queued and play it over the next one;
+        and the brain would never be told the reply did not finish. Cancelling
+        does all four -- `cancelled` is a state `_on_assistant_delta` already
+        treats as attachable, which is why no change to that method is needed.
+
+        `abort=False` and `reason=None`: contract 3.2's `chat.abort` names a
+        reason to the brain that OWNS the run, and that brain is gone. The
+        socket that just came up belongs to a process that has never heard of
+        `run_id`, so an abort on it would be a frame about a stranger. The
+        `playback` `cancelled` frame `_cancel_run` emits is the honest report
+        and it goes to whoever is listening now.
+        """
+        run = self._current_run()
+        if run is None:
+            return False
+        if run.cancelled or run.ended:
+            # Nothing is blocked: `_on_assistant_delta` attaches over both.
+            return False
+        log.warning(
+            "the brain link reconnected (connects=%d reconnects=%d) while run "
+            "%s was in flight (started=%s ended=%s); the process that owed its "
+            "audio.end is gone, so the run is cleared rather than left to block "
+            "every later reply",
+            connects, reconnects, run.run_id, run.started, run.ended,
+        )
+        self._clear_orphan_run(run, "brain link reconnected")
+        return True
+
+    def _clear_orphan_run(self, run: SpeechRun, why: str) -> None:
+        """One place both orphan paths go through, so both are counted."""
+        self.orphans_cleared += 1
+        self.last_orphan = {
+            "run_id": run.run_id,
+            "why": why,
+            "started": run.started,
+            "waited_s": (
+                None
+                if not run.attached_at
+                else round(self.clock.mono() - run.attached_at, 3)
+            ),
+        }
+        self._cancel_run(run, reason=None, abort=False)
+
     def _cancel_run(self, run: SpeechRun, *, reason: str | None, abort: bool = True) -> None:
         """Stop this reply. `reason` non-None sends `chat.abort` with it.
 
@@ -2427,7 +2539,32 @@ class AudioService:
 
     def _tick_playback(self) -> None:
         run = self._current_run()
-        if run is None or not run.started or run.cancelled:
+        if run is None:
+            return
+        # THE ORPHAN BACKSTOP, and it must be BEFORE the `not run.started`
+        # return below -- an unstarted run is exactly the shape being caught,
+        # so a check placed after that guard would never run. This is the half
+        # of task 39 item 2 with no event to hang on: a brain that dies with
+        # no clean 1012 leaves no reconnect for `on_brain_reconnect` to fire on.
+        if (
+            not run.started
+            and not run.cancelled
+            and not run.ended
+            and run.attached_at
+            and self.clock.mono() - run.attached_at >= UNSTARTED_RUN_DEADLINE_S
+        ):
+            log.warning(
+                "run %s has been attached for %.1fs with no audio.start and no "
+                "audio at all (bound %.0fs); treating it as gone so the next "
+                "reply can attach. Nothing but audio.end sets `ended`, and the "
+                "process that owed it is not answering.",
+                run.run_id,
+                self.clock.mono() - run.attached_at,
+                UNSTARTED_RUN_DEADLINE_S,
+            )
+            self._clear_orphan_run(run, "no audio within the unstarted bound")
+            return
+        if not run.started or run.cancelled:
             return
         if run.end_reported:
             return
@@ -2811,7 +2948,17 @@ class AudioService:
                 "ended": run.ended,
                 "cancelled": run.cancelled,
                 "clauses_played": run.clauses_reported,
+                "attached_for_s": (
+                    None
+                    if not run.attached_at
+                    else round(self.clock.mono() - run.attached_at, 2)
+                ),
             },
+            #: Task 39 item 2: how often an orphaned run has had to be
+            #: released, and by which of the two paths.
+            "orphans_cleared": self.orphans_cleared,
+            "last_orphan": self.last_orphan,
+            "unstarted_run_deadline_s": UNSTARTED_RUN_DEADLINE_S,
             "sfx": {
                 "banks": list(self.banks.names()),
                 "bytes": self.banks.total_bytes(),

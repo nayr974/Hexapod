@@ -1,0 +1,51 @@
+Task 39 Part G, item 1: the body-follow consensus, SEEN TO FAIL.
+Box: gx10-1. No robot was touched. Every command below is reproducible from
+/home/ryan/Repos/Hexapod with the repo's own .venv.
+
+THE REVERSAL. `BodyFollow.update()` is made a no-op -- which is exactly the
+state of this package before Part G: body SPILL was carried in task 38 Part D
+and body FOLLOW was not (the paragraph in `motion/gaze.py` that said so is in
+the diff). Nothing else is changed.
+
+  python3 - <<'PY'
+  import pathlib
+  p = pathlib.Path("body/src/body/motion/bodyfollow.py")
+  s = p.read_text()
+  s = s.replace("        head = self._read_head_yaw()",
+                "        return self.target_rad  # REVERSAL\n        head = self._read_head_yaw()")
+  p.write_text(s)
+  PY
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:27:05Z
+
+$ .venv/bin/python -m pytest tests/body/motion/test_body_follow.py tests/body/test_shell_motion_wiring.py -q
+            clock.advance(0.2)
+            gaze.tick(at(ms))
+        snap = gaze.snapshot()["body_follow"]
+        assert snap["bound"] is True
+        assert snap["hold_s"] == bf.HOLD_S
+>       assert snap["fires"] == 1
+E       assert 0 == 1
+
+tests/body/motion/test_body_follow.py:429: AssertionError
+=========================== short test summary info ============================
+FAILED tests/body/motion/test_body_follow.py::test_the_consensus_does_not_fire_before_its_window_elapses
+FAILED tests/body/motion/test_body_follow.py::test_the_consensus_fires_after_the_window_and_aims_where_the_head_points
+FAILED tests/body/motion/test_body_follow.py::test_a_move_bigger_than_the_jitter_window_restarts_it
+FAILED tests/body/motion/test_body_follow.py::test_the_dead_zone_stops_a_body_that_has_already_caught_up
+FAILED tests/body/motion/test_body_follow.py::test_the_target_is_clamped_to_the_body_channels_working_envelope
+FAILED tests/body/motion/test_body_follow.py::test_the_window_watches_the_COMMANDED_yaw_and_not_the_demand
+FAILED tests/body/motion/test_body_follow.py::test_a_source_that_raises_costs_a_tick_and_is_counted
+FAILED tests/body/motion/test_body_follow.py::test_spill_still_wins_when_the_head_is_at_its_limit
+FAILED tests/body/motion/test_body_follow.py::test_the_two_obvious_arbitrations_are_seen_to_fail
+FAILED tests/body/motion/test_body_follow.py::test_a_live_target_advances_the_window_and_the_body_turns
+FAILED tests/body/motion/test_body_follow.py::test_a_brief_dropout_inside_the_waiting_window_does_not_cost_the_seconds
+FAILED tests/body/motion/test_body_follow.py::test_the_end_of_waiting_centres_the_body
+FAILED tests/body/motion/test_body_follow.py::test_a_hold_centres_the_body_and_closes_the_window
+FAILED tests/body/motion/test_body_follow.py::test_the_consensus_reaches_the_body_channel_and_not_the_head
+FAILED tests/body/motion/test_body_follow.py::test_the_snapshot_is_what_a_window_reads_from_gx10_1
+
+RESTORED. The same command with the consensus back:
+$ .venv/bin/python -m pytest tests/body/motion/test_body_follow.py tests/body/test_shell_motion_wiring.py -q
+...................................................                      [100%]

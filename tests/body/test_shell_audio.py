@@ -2287,3 +2287,215 @@ def test_the_level_survives_on_status_for_the_first_audio_window() -> None:
     assert service.snapshot()["sfx"]["balance"] == {
         "beep": 1.0, "chirp": 1.0, "thinking": 1.0
     }
+
+
+# ===========================================================================
+# The orphaned run (task 39 item 2): a run whose brain went away
+# ===========================================================================
+
+#: The shape measured on the robot, twice, on 2026-09-15 -- `/status` under
+#: `audio_detail.run`. `started: false` is the diagnostic half: the reply's
+#: text began (that is what attached the socket) and its audio never did.
+ORPHAN = {"started": False, "ended": False, "cancelled": False}
+
+
+def delta(run_id: str) -> dict:
+    return {"type": "assistant_delta", "run_id": run_id, "text": "Hello"}
+
+
+def orphan_service():
+    """A service holding exactly the run the robot held: attached, unstarted."""
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.handle(delta("r494207016e19"))
+    run = service._current_run()
+    assert run is not None and run.run_id == "r494207016e19"
+    assert {k: getattr(run, k) for k in ORPHAN} == ORPHAN
+    return service, run
+
+
+def test_the_orphaned_run_is_seen_to_block_every_later_reply() -> None:
+    """SEEN TO FAIL FIRST, because this is the fault and not the fix.
+
+    `ended` is set by exactly one thing, `audio.end`. The brain that owed that
+    frame restarted at 19:59:12.569Z with run `r494207016e19` in flight, and
+    `_on_assistant_delta` refuses to attach while a run is neither ended nor
+    cancelled -- so every later reply was `driven: false` on its `turn_marks`
+    row and `speech_outcome: silent`, and the shell was mute until the app
+    restarted. This test is that state, reproduced.
+    """
+    service, run = orphan_service()
+    for i in range(5):
+        service.handle(delta(f"r_later_{i}"))
+        assert service._current_run() is run, (
+            "the orphan is still holding the slot; no later reply can attach"
+        )
+    driven = [f for f in service.voice._ws.text if f.get("type") == "tts"]
+    assert len(driven) == 1, "one attach in the whole process, and it was the orphan"
+
+
+def test_the_run_is_cleared_on_the_links_reconnect_and_the_next_delta_attaches() -> None:
+    """The brief's first condition. The 1012 close and the new hello are the
+    event; `on_connect` fires once per accepted socket, before any frame of
+    that session is applied, so the slot is free before the new brain's first
+    `assistant_delta` arrives."""
+    service, run = orphan_service()
+    assert service.on_brain_reconnect(connects=2, reconnects=1) is True
+    assert run.cancelled is True
+    assert service.orphans_cleared == 1
+    assert service.last_orphan["run_id"] == "r494207016e19"
+    assert service.last_orphan["why"] == "brain link reconnected"
+
+    service.handle(delta("r_after_the_restart"))
+    fresh = service._current_run()
+    assert fresh is not run and fresh.run_id == "r_after_the_restart"
+    driven = [f for f in service.voice._ws.text if f.get("type") == "tts"]
+    assert len(driven) == 2, "the new reply attached driven, which is the fix"
+
+
+def test_a_reconnect_with_nothing_in_flight_clears_nothing() -> None:
+    """The first connect of every process takes this path, which is why the
+    hook needs no "is it a reconnect" branch of its own."""
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    assert service.on_brain_reconnect(connects=1, reconnects=0) is False
+    assert service.orphans_cleared == 0
+
+    # And a run that has already ended is not an orphan: `_on_assistant_delta`
+    # attaches straight over it, so there is nothing to release.
+    service.handle(delta("r_done"))
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_audio_end()
+    assert service.on_brain_reconnect(connects=3, reconnects=2) is False
+    assert service.orphans_cleared == 0
+
+
+def test_the_reconnect_clearing_moves_the_epoch_and_empties_the_speaker() -> None:
+    """Why the clearing is `_cancel_run` and not `self._run = None`.
+
+    Setting the slot to None would unblock the attach and leave three things
+    wrong: PCM already in flight for the dead run would keep reaching the
+    speaker, whatever of the dead reply is queued would play over the next
+    one, and the brain would never be told the reply did not finish.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.handle(delta("r_in_flight"))
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_pcm(silence(4800))
+    assert service.speaker.buffered_samples > 0
+    epoch = service._epoch
+
+    service.on_brain_reconnect(connects=2, reconnects=1)
+    assert service._epoch > epoch, "stale PCM would still be written"
+    assert service.speaker.buffered_samples == 0, "the dead reply would play on"
+    states = [f["state"] for f in service.sent if f.get("type") == "playback"]
+    assert states[-1] == "cancelled", "the brain was never told"
+    # NO `chat.abort`: contract 3.2 names a reason to the brain that OWNS the
+    # run, and that brain is gone. The socket that just came up has never
+    # heard of this run_id.
+    assert not [f for f in service.sent if f.get("type") == "chat.abort"]
+
+
+def test_an_unstarted_run_with_no_frames_stops_blocking_after_the_bound() -> None:
+    """The brief's second condition: a brain that dies WITHOUT a clean close
+    leaves no reconnect event to hang the fix on, so there is a bound too."""
+    service, run = orphan_service()
+    clock = service.clock_fake
+
+    clock.advance(audiomod.UNSTARTED_RUN_DEADLINE_S - 0.5)
+    service._tick_playback()
+    assert service._current_run() is run and not run.cancelled, (
+        "a slow first clause must not be cut off early"
+    )
+
+    clock.advance(1.0)
+    service._tick_playback()
+    assert run.cancelled is True
+    assert service.orphans_cleared == 1
+    assert service.last_orphan["why"] == "no audio within the unstarted bound"
+
+    service.handle(delta("r_after_the_bound"))
+    assert service._current_run().run_id == "r_after_the_bound"
+
+
+def test_the_bound_outlasts_the_slowest_first_audio_anyone_has_measured() -> None:
+    """The number, argued against the measurements rather than chosen.
+
+    From `begin_speech` (the first `assistant_delta`) to the first audio there
+    are two measured terms: the gateway's clause-boundary hold, capped at
+    4.0 s and MEASURED AT ITS CAP (results 39, `decode_pacing` `hold_release:
+    "cap"`, `hold_s` 4.001, on the reply that went silent); and the TTS
+    engine's first chunk, `t_first_chunk_ms` 597.012 / 594.146 / 575.385 /
+    599.447 across the four Part F.2 `tts_trace` rows. So ~4.6 s is the
+    slowest path anybody has measured, and the bound is more than 3x it.
+
+    The floor is argued from this module's own table too: `END_IDLE_GRACE_S`
+    is 10 s for a run that HAS started and then went quiet, and a run that
+    has not started is not more urgent than one that stalled mid-reply.
+    """
+    gateway_hold_cap_s = 4.001
+    slowest_first_chunk_s = max(0.597012, 0.594146, 0.575385, 0.599447)
+    slowest_measured = gateway_hold_cap_s + slowest_first_chunk_s
+    assert slowest_measured < 5.0
+    assert audiomod.UNSTARTED_RUN_DEADLINE_S >= 3.0 * slowest_measured
+    assert audiomod.UNSTARTED_RUN_DEADLINE_S >= audiomod.END_IDLE_GRACE_S
+
+
+def test_a_run_that_is_merely_slow_to_start_is_not_an_orphan() -> None:
+    """SEEN TO FAIL on a bound chosen from the happy path. At 4.5 s -- inside
+    the gateway's own measured cap -- the audio arrives and the reply speaks;
+    a bound below the cap would have cancelled it."""
+    service, run = orphan_service()
+    clock = service.clock_fake
+    clock.advance(4.6)
+    service._tick_playback()
+    assert not run.cancelled
+
+    service._on_audio_start({"sample_rate": 24000})
+    assert run.started is True
+    clock.advance(30.0)
+    service._tick_playback()
+    assert not run.cancelled, (
+        "once started, the run is the END_IDLE_GRACE_S backstop's, not this one"
+    )
+    assert service.orphans_cleared == 0
+
+
+def test_the_check_is_before_the_unstarted_guard_or_it_would_never_run() -> None:
+    """The placement is the whole trick, so it is asserted rather than
+    commented: `_tick_playback` returns early on `not run.started`, and an
+    unstarted run is precisely what is being caught."""
+    import ast
+    import inspect
+
+    src = inspect.getsource(audiomod.AudioService._tick_playback)
+    tree = ast.parse(src.lstrip())
+    body = tree.body[0].body
+    text = [ast.unparse(node) for node in body]
+    deadline = next(
+        i for i, t in enumerate(text) if "UNSTARTED_RUN_DEADLINE_S" in t
+    )
+    guard = next(
+        i for i, t in enumerate(text)
+        if t.startswith("if not run.started or run.cancelled")
+    )
+    assert deadline < guard
+
+
+def test_the_status_carries_the_two_numbers_a_window_reads() -> None:
+    """`orphans_cleared` rising with replies speaking means the clearing is
+    working; rising with replies silent means something else is wrong. Zero is
+    a real reading and it is the healthy one."""
+    service, run = orphan_service()
+    snap = service.snapshot()
+    assert snap["orphans_cleared"] == 0 and snap["last_orphan"] is None
+    assert snap["unstarted_run_deadline_s"] == audiomod.UNSTARTED_RUN_DEADLINE_S
+    assert snap["run"]["attached_for_s"] == 0.0
+
+    service.clock_fake.advance(20.0)
+    service._tick_playback()
+    snap = service.snapshot()
+    assert snap["orphans_cleared"] == 1
+    assert snap["last_orphan"]["started"] is False
+    assert snap["last_orphan"]["waited_s"] == 20.0

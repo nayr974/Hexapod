@@ -234,3 +234,160 @@ def test_qualified_name_reports_functions_classes_and_instances() -> None:
     )
     assert sdk.qualified_name(Sink).endswith("Sink")
     assert sdk.qualified_name(type(Sink())).endswith("Sink")
+
+
+# ===========================================================================
+# The start assert (task 39 Part G item 1.3, task 40 Part B.2)
+# ===========================================================================
+
+
+class FakeSink:
+    """A `ReachyMini` stand-in that records the calls, in order.
+
+    Only the three methods the start assert reaches for, each by `getattr` --
+    which is the point: the injected seam's Protocol has ONE method
+    (`head.RobotSink.set_target`) and everything else on the real client is
+    optional from this package's side, exactly as `close_robot_sink` treats
+    `client.disconnect`.
+    """
+
+    def __init__(self, *, fail: str | None = None, missing: tuple = ()) -> None:
+        self.calls: list[tuple] = []
+        self._fail = fail
+        for name in missing:
+            setattr(self, name, None)
+
+    def _maybe_fail(self, where: str) -> None:
+        if self._fail == where:
+            raise RuntimeError("Motor communication error! Check connections")
+
+    def set_automatic_body_yaw(self, enabled):
+        self._maybe_fail("set_automatic_body_yaw")
+        self.calls.append(("set_automatic_body_yaw", enabled))
+
+    def enable_motors(self):
+        self._maybe_fail("enable_motors")
+        self.calls.append(("enable_motors",))
+
+    def goto_target(self, *, head, antennas, duration, body_yaw):
+        self._maybe_fail("goto_target")
+        self.calls.append(("goto_target", antennas, duration, body_yaw))
+
+    def set_target(self, *, head, antennas, body_yaw):
+        self.calls.append(("set_target",))
+
+
+def _missing(name):
+    sink = FakeSink()
+    setattr(sink, name, None)
+    return sink
+
+
+def test_the_automatic_body_yaw_flag_is_ASSERTED_and_not_inherited() -> None:
+    """The eyes' rule pointed at the kinematics. The SDK's constructor default
+    is also True, so this changes nothing on a fresh client -- and that is
+    exactly why it must be said out loud: results 39 records as UNREAD whether
+    the flag is enabled on the RUNNING daemon, and a constructor default is
+    not evidence about a live instance."""
+    sink = FakeSink()
+    record = sdk.assert_automatic_body_yaw(sink)
+    assert sink.calls == [("set_automatic_body_yaw", True)]
+    assert record == {"requested": True, "asserted": True, "error": None}
+
+
+def test_the_flag_records_what_HAPPENED_and_not_what_was_asked() -> None:
+    """Three readings, and a window needs all three apart: never asserted,
+    asserted, and asked-for-but-refused."""
+    absent = sdk.assert_automatic_body_yaw(object())
+    assert absent["asserted"] is False and "no set_automatic_body_yaw" in absent["error"]
+
+    raised = sdk.assert_automatic_body_yaw(FakeSink(fail="set_automatic_body_yaw"))
+    assert raised["requested"] is True
+    assert raised["asserted"] is False
+    assert "RuntimeError" in raised["error"]
+
+
+def test_the_start_pose_is_the_old_apps_sequence_in_the_old_apps_units() -> None:
+    """`RRRobot robot/src/rrrobot/main.py:814-829`: enable, then a neutral
+    `goto_target` with antennas LEVEL, body yaw ZERO and duration 2.0. The
+    antennas go as a LIST, which is the form rules 19.4 records for the init
+    path (the tick's is a 2-tuple, and both reach the SDK in one process)."""
+    sink = FakeSink()
+    slept: list[float] = []
+    record = sdk.assert_start_pose(
+        sink, sleep=slept.append, monotonic=lambda: 0.0
+    )
+    assert sink.calls == [("enable_motors",), ("goto_target", [0.0, 0.0], 2.0, 0.0)]
+    assert record["enabled_motors"] is True and record["goto"] is True
+    assert record["errors"] == []
+    assert slept == [2.0], "the goto must be given its duration to arrive"
+
+
+def test_the_settle_is_charged_once_even_if_goto_blocks_for_its_duration() -> None:
+    """Whether `goto_target` blocks is not knowable from this box, so the wait
+    is what is LEFT of the duration rather than another whole one on top."""
+    sink = FakeSink()
+    ticks = iter([0.0, 2.0])
+    slept: list[float] = []
+    record = sdk.assert_start_pose(
+        sink, sleep=slept.append, monotonic=lambda: next(ticks)
+    )
+    assert slept == [] and record["settled_s"] == 0.0
+
+
+def test_a_raising_enable_motors_is_a_FIELD_and_not_an_exception() -> None:
+    """THE fault of the night, and the reason every call is guarded
+    separately. The daemon's own `stop_current_app` has `enable_motors()`
+    outside its try/except; a transient "Motor communication error!"
+    propagated out of it before `current_app` was cleared, and the daemon
+    deadlocked itself into a state no API call could recover (results 39,
+    "F.1, first attempt"). The motor bus really does glitch."""
+    sink = FakeSink(fail="enable_motors")
+    record = sdk.assert_start_pose(sink, sleep=lambda s: None, monotonic=lambda: 0.0)
+    assert record["enabled_motors"] is False
+    assert any("enable_motors: RuntimeError" in e for e in record["errors"])
+    # AND THE POSE IS STILL COMMANDED. A body whose motors were already on
+    # from the last app is the common case, and refusing to command it
+    # because one status call failed is the fault this test names.
+    assert record["goto"] is True
+    assert ("goto_target", [0.0, 0.0], 2.0, 0.0) in sink.calls
+
+
+def test_a_raising_goto_is_a_field_too_and_nothing_propagates() -> None:
+    record = sdk.assert_start_pose(
+        FakeSink(fail="goto_target"), sleep=lambda s: None, monotonic=lambda: 0.0
+    )
+    assert record["goto"] is False
+    assert any("goto_target: RuntimeError" in e for e in record["errors"])
+
+
+def test_a_sink_that_has_neither_method_says_so_rather_than_raising() -> None:
+    """A stand-in stays a stand-in: everything past `set_target` is optional
+    from this package's side and its absence is a reason, not a crash."""
+    record = sdk.assert_start_pose(object(), sleep=lambda s: None)
+    assert record["enabled_motors"] is False and record["goto"] is False
+    assert len(record["errors"]) == 2
+
+
+def test_the_neutral_pose_is_the_one_case_the_standin_factory_is_exact() -> None:
+    """Every argument is zero, so every composition order agrees -- which is
+    rules 19.4's point read the other way: the old app's two `degrees=True`
+    neutral calls "are harmless only because every argument is zero"."""
+    seen = {}
+
+    def factory(**kwargs):
+        seen.update(kwargs)
+        return headmod.create_head_pose(**kwargs)
+
+    sdk.assert_start_pose(
+        FakeSink(), pose_factory=factory, sleep=lambda s: None, monotonic=lambda: 0.0
+    )
+    assert seen == {
+        "x": 0.0, "y": 0.0, "z": 0.0,
+        "roll": 0.0, "pitch": 0.0, "yaw": 0.0,
+        "degrees": True, "mm": True,
+    }
+    stdlib = headmod.create_head_pose(**seen)
+    assert math.isclose(headmod.max_abs_diff(stdlib, headmod.create_head_pose(
+        x=0.0, y=0.0, z=0.0, roll=0.0, pitch=0.0, yaw=0.0, degrees=False, mm=False,
+    )), 0.0, abs_tol=1e-12), "zero is zero in either unit reading"

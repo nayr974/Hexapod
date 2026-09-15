@@ -1,0 +1,87 @@
+Task 39 Part G, item 2: the orphaned run, SEEN TO FAIL.
+Box: gx10-1. No robot was touched, and the live store was not opened.
+
+THE REVERSAL. Both halves of the fix are removed and nothing else changes:
+`AudioService.on_brain_reconnect` returns immediately, and the unstarted-run
+deadline in `_tick_playback` is disarmed. That is the shell exactly as it ran
+on 2026-09-15, when run r494207016e19 was in flight at 19:59:12.569Z, the
+brain restarted, and every `turn_marks` row afterwards read `driven: false`
+with `speech_outcome: silent`.
+
+  python3 - <<'PY'
+  import pathlib
+  p = pathlib.Path("body/src/body/shell/audio.py")
+  s = p.read_text()
+  s = s.replace("        run = self._current_run()\n        if run is None:\n            return False",
+                "        return False  # REVERSAL\n        run = self._current_run()\n        if run is None:\n            return False")
+  s = s.replace("        if (\n            not run.started\n            and not run.cancelled",
+                "        if (\n            False  # REVERSAL\n            and not run.started\n            and not run.cancelled")
+  p.write_text(s)
+  PY
+
+Note what does NOT fail under the reversal: every other test in the file. The
+fault is invisible to a body that only ever serves one reply per process,
+which is why it survived two windows.
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:27:41Z
+
+$ .venv/bin/python -m pytest tests/body/test_shell_audio.py -q
+        assert snap["orphans_cleared"] == 0 and snap["last_orphan"] is None
+        assert snap["unstarted_run_deadline_s"] == audiomod.UNSTARTED_RUN_DEADLINE_S
+        assert snap["run"]["attached_for_s"] == 0.0
+    
+        service.clock_fake.advance(20.0)
+        service._tick_playback()
+        snap = service.snapshot()
+>       assert snap["orphans_cleared"] == 1
+E       assert 0 == 1
+
+tests/body/test_shell_audio.py:2499: AssertionError
+=============================== warnings summary ===============================
+tests/body/test_shell_audio.py::test_a_tts_error_ends_the_reply_and_keeps_the_session
+  /home/ryan/Repos/Hexapod/body/src/body/shell/audio.py:482: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop  # noqa: PLC0415 -- deliberate: see this docstring
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/body/test_shell_audio.py::test_the_run_is_cleared_on_the_links_reconnect_and_the_next_delta_attaches
+FAILED tests/body/test_shell_audio.py::test_the_reconnect_clearing_moves_the_epoch_and_empties_the_speaker
+FAILED tests/body/test_shell_audio.py::test_an_unstarted_run_with_no_frames_stops_blocking_after_the_bound
+FAILED tests/body/test_shell_audio.py::test_the_status_carries_the_two_numbers_a_window_reads
+
+RESTORED:
+$ .venv/bin/python -m pytest tests/body/test_shell_audio.py -q
+  /home/ryan/Repos/Hexapod/body/src/body/shell/audio.py:482: DeprecationWarning: 'audioop' is deprecated and slated for removal in Python 3.13
+    import audioop  # noqa: PLC0415 -- deliberate: see this docstring
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+-----------------------------------------------------------------------------
+CORRECTION, and a trap worth recording on its own.
+
+The "RESTORED" run above was run against a STALE `__pycache__`. CPython stores
+the source mtime in a .pyc at ONE-SECOND resolution, and the restore (`cp`
+from the backup) landed in the same second as the reversal's compile:
+
+  $ ls -la --time-style=full-iso body/src/body/shell/audio.py \
+       body/src/body/shell/__pycache__/audio.cpython-312.pyc
+  -rw-rw-r-- 1 ryan ryan 137768 2026-09-15 22:28:08.484659330 +0000 audio.py
+  -rw-rw-r-- 1 ryan ryan 142494 2026-09-15 22:28:08.219902168 +0000 audio...pyc
+
+so the interpreter kept running the REVERSED bytecode against the restored
+source, and `inspect.getsource` (which reads the file) showed the correct code
+beside it. Two tests then "failed" against a file that was right. The fix, and
+the check re-run clean:
+
+  $ find body/src tests -name __pycache__ -type d -exec rm -rf {} +
+  $ .venv/bin/python -m pytest tests/body/test_shell_audio.py -p no:warnings
+  97 passed in 2.43s
+
+  $ .venv/bin/python -m pytest tests/body tests/contract/test_body_protocol_v2.py -p no:warnings
+  846 passed in 46.92s
+
+This is the same family the repo keeps finding -- an instrument reading
+something other than what it is pointed at -- and it applies to ANY
+edit-run-revert loop on this box inside one second. A reversal run clears
+`__pycache__` before it is believed.

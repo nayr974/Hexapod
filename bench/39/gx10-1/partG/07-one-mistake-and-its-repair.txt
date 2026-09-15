@@ -1,0 +1,60 @@
+Task 39 Part G: a mistake I made, recorded because a failure is a result.
+
+WHAT HAPPENED. Looking for how to build the body wheel I read the Makefile,
+saw `robot-build-wheel: ## uv build the Pi wheel into body/env/wheels; robot
+untouched`, and ran it at 2026-09-15 22:37:04Z. That target is the OLD app's:
+
+  body/deploy/robot_deploy.py --build-only
+    -> uv build --wheel --out-dir body/env/wheels ~/Repos/RRRobot/robot
+
+so it built `rrrobot-0.2.566-py3-none-any.whl`, not the body wheel. The
+Makefile comment says "the Pi wheel" and predates the body app; "the Pi wheel"
+meant the old app's when it was written. I should have checked what the target
+actually runs before running it, which is this repo's own rule about reading
+the command rather than the label.
+
+TWO THINGS IT TOUCHED, AND WHAT WAS DONE ABOUT EACH.
+
+1. `body/env/wheels/rrrobot-0.2.566-py3-none-any.whl` -- THE ROLLBACK STORE,
+   "the last two wheels actually deployed to the robot". It was overwritten
+   with a fresh build of the same source at the same version. The content is
+   NOT byte-identical, because a wheel is a zip and a zip carries timestamps:
+
+     rebuilt (22:37:04Z)  d857450c90a642e978d252b474574b036ef8585aacd6fcd58695b6e052a1b8e6
+     original            97d33312a6710df73f15ef5855618455320941f06d887c4b33c02c5f3e47a00f
+
+   REPAIRED. `~/Repos/RRRobot/robot/dist/rrrobot-0.2.566-py3-none-any.whl` is
+   the file the deploy path copies from and it was untouched (mtime
+   2026-09-07 21:19:45.223193390 +0000). It was copied back with `cp -p`, so
+   the store now holds that exact file with its original timestamp:
+
+     $ cp -p ~/Repos/RRRobot/robot/dist/rrrobot-0.2.566-py3-none-any.whl \
+          body/env/wheels/rrrobot-0.2.566-py3-none-any.whl
+     $ sha256sum body/env/wheels/rrrobot-0.2.566-py3-none-any.whl
+     97d33312a6710df73f15ef5855618455320941f06d887c4b33c02c5f3e47a00f
+     $ ls -la --time-style=full-iso body/env/wheels/rrrobot*.whl
+     3242527 2026-09-07 01:57:27.438635329 +0000 rrrobot-0.2.565-...whl
+     3242526 2026-09-07 21:19:45.223193390 +0000 rrrobot-0.2.566-...whl
+
+   `body/env/` is gitignored, so nothing reached the repo either way.
+
+2. `~/Repos/RRRobot/robot/build/bdist.linux-aarch64/` -- the READ-ONLY
+   reference. The build recreated this directory (mtime now 22:37). It is
+   EMPTY and it was empty before: every wheel build ends by removing its
+   contents ("removing build/bdist.linux-aarch64/wheel" is the last line of
+   both this build and the Sep 7 one). `git status` in that checkout is
+   unchanged -- one file, `robot/pyproject.toml`, which was already modified
+   before today and is the same file `docs/rules/body-motion.md` records as
+   the tree's single unstaged file. No tracked file in the reference was
+   touched, and nothing was read from it but source.
+
+THE BODY WHEEL WAS THEN BUILT THE RIGHT WAY (see 06-the-wheel.txt):
+
+  $ uv build --wheel --out-dir body/env/wheels body
+
+WHAT THE NEXT PERSON SHOULD DO ABOUT THE MAKEFILE. `robot-build-wheel`'s help
+text is now wrong by two apps' worth of history and there is no target for the
+body wheel at all, which is why it was reached for. That is a one-line fix in
+the Makefile and it is NOT made here -- the brief scopes this session to
+`body/` and a Makefile edit during another agent's session is the kind of
+shared-path change CLAUDE.md warns about. It is reported instead.

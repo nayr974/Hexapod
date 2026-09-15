@@ -61,6 +61,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+import time
 from typing import Any
 
 from .head import create_head_pose as stdlib_create_head_pose
@@ -216,6 +217,223 @@ def close_robot_sink(sink: Any) -> str:
         return "client has no disconnect(); nothing to do"
     disconnect()
     return "client disconnected"
+
+
+# ==========================================================================
+# The start assert: a known state on the sink, at start, never inherited
+# (task 39 Part G items 1.3 and 3; task 40 Part B.2, pulled forward)
+# ==========================================================================
+
+#: What the shell ASKS the daemon's inverse kinematics for, spelled once.
+#:
+#: WHY `True`. `set_automatic_body_yaw` is body SPILL at the IK level, not
+#: body follow: read on the robot 2026-09-15, the daemon routes it to
+#: `head_kinematics.set_automatic_body_yaw`, one flag read in
+#: `AnalyticalKinematics.ik` (`kinematics/analytical_kinematics.py:80-96`),
+#: which with the flag on solves `inverse_kinematics_safe(..., max_relative_
+#: yaw=65deg, max_body_yaw=160deg)` -- it turns the body only far enough to
+#: keep the head REACHABLE. That is the same rule this package's own
+#: `gaze.body_spill_rad` carries ("a joint at its limit must not wait on a
+#: slow consensus loop") and the shell wants both: its own spill starts at 40
+#: degrees of demand and the IK's backstop only engages past 65 degrees of
+#: relative yaw, so the finer one acts first and the coarse one catches what
+#: it misses. Turning the flag OFF would mean a body yaw request the IK must
+#: honour exactly, including one the head cannot be reached from.
+#:
+#: WHY IT IS ASSERTED AND NOT INHERITED. The SDK constructor's default is
+#: also `True`, so asserting it changes nothing on a fresh client -- and that
+#: is the point. Recorded as UNREAD in results 39: whether automatic body yaw
+#: is currently enabled on the RUNNING daemon was never checked, and a
+#: constructor default is not evidence about a live instance. This is the
+#: eyes' rule (task 38 Part C) pointed at the kinematics: a robot whose
+#: behaviour depends on what ran before it is a robot whose behaviour depends
+#: on history. The value the shell actually set is on `/status` under
+#: `motion_seam.automatic_body_yaw`, read off the record of the call rather
+#: than off this constant, so a window learns what HAPPENED and not what was
+#: intended.
+AUTOMATIC_BODY_YAW = True
+
+#: The neutral pose's move time, carried from the old app:
+#: `goto_target(..., duration=2.0)` (`RRRobot robot/src/rrrobot/main.py:824-829`).
+#: It is the only duration that has ever moved this head from rest, and the
+#: old app's `_run_inner` then sleeps 2 s "let the goto reach the neutral
+#: pose" (`main.py:878`) -- so the wait is part of the assert, not decoration.
+START_POSE_GOTO_S = 2.0
+
+#: The antennas, level. A LIST and not a tuple, deliberately: rules 19.4
+#: records that the old app's init path passes `antennas=[0.0, 0.0]` while
+#: its tick passes a 2-tuple, that BOTH reach the SDK in the same process,
+#: and that "a port that standardises on one and finds it works has tested
+#: one of the two paths". This is the init path, so it uses the init path's
+#: form.
+START_POSE_ANTENNAS: list[float] = [0.0, 0.0]
+
+
+def assert_automatic_body_yaw(sink: Any, enabled: bool = AUTOMATIC_BODY_YAW) -> dict:
+    """Set the IK's automatic-body-yaw flag explicitly. Never raises.
+
+    Returns the RECORD of what happened -- `requested`, `asserted`, `error` --
+    because "the shell asked for True" and "the daemon took True" are
+    different facts and `/status` has to be able to show the second.
+
+    A sink with no such method is `asserted: False` with a reason, not an
+    exception: the injected seam is a Protocol with one method
+    (`head.RobotSink.set_target`) and everything else on the real
+    `reachy_mini.ReachyMini` is reached the way `close_robot_sink` reaches
+    `client.disconnect` -- by `getattr`, so a stand-in stays a stand-in.
+
+    UNTESTED UNTIL THE ROBOT: the call itself. What IS tested here is the
+    record's three shapes, driven by stand-ins.
+    """
+    record: dict[str, Any] = {
+        "requested": bool(enabled),
+        "asserted": False,
+        "error": None,
+    }
+    setter = getattr(sink, "set_automatic_body_yaw", None)
+    if setter is None:
+        record["error"] = (
+            "the sink has no set_automatic_body_yaw(); the IK flag is "
+            "whatever the daemon was left holding"
+        )
+        return record
+    try:
+        setter(bool(enabled))
+    except Exception as exc:  # noqa: BLE001 -- recorded, never raised
+        record["error"] = f"{type(exc).__name__}: {exc}"
+        return record
+    record["asserted"] = True
+    return record
+
+
+def assert_start_pose(
+    sink: Any,
+    *,
+    pose_factory: Any = None,
+    goto_s: float | None = None,
+    sleep: Any = None,
+    monotonic: Any = None,
+) -> dict:
+    """Enable the motors and command the neutral pose, once, fail-soft.
+
+    WHAT THIS IS FOR. Ryan, during F.1 on 2026-09-15: *"the robot did not
+    exit its rest position when the app started."* The shell inherits
+    whatever the daemon was left holding; the old app does not, because
+    `_init_robot_pose` (`RRRobot robot/src/rrrobot/main.py:814-829`) asserts a
+    known pose at start. That assertion "is the entire reason the robot
+    visibly wakes when it starts" (results 39 F.1 note). It is the eyes' rule
+    -- known state on start, never inherited (results 38 F.28) -- pointed at
+    the neck.
+
+    IT IS NOT THE MOTION SYSTEM, and that is the whole shape. It runs whether
+    `BODY_MOTION` is on or off, it is one call sequence rather than a tick, it
+    takes no thread of its own here, and when the shell had to borrow an SDK
+    client to make it the caller releases that client immediately afterwards
+    (`close_robot_sink`). `BODY_MOTION=0` still means no manager, no tick, no
+    `pose` frames and `status.motion: unknown`.
+
+    IT MUST COMPLETE BEFORE THE TICK THREAD STARTS. Rules 19.4: the manager's
+    first tick ALWAYS sends (`_channels_quiet_since_last_send` is False while
+    `_last_commanded_p is None`), "so a 47 Hz stream of `set_target` races a
+    2 s `goto_target` from the first millisecond". The caller orders this
+    before `MovementManager.start()`; the settle wait below is the old app's
+    `await asyncio.sleep(2)` in a form that does not double-charge when
+    `goto_target` happens to block for its own duration.
+
+    EVERY CALL IS INDIVIDUALLY GUARDED, INCLUDING `enable_motors()`. That is
+    not belt and braces, it is the fault of the night: the daemon's own
+    `stop_current_app` has `backend.enable_motors()` OUTSIDE its try/except,
+    a transient "Motor communication error!" propagated out of it before
+    `current_app` was cleared, and the daemon deadlocked itself into a state
+    no API call could recover (results 39, "F.1, first attempt"). The motor
+    bus really does glitch, and the one line without a guard is the one that
+    takes the process with it.
+
+    `pose_factory` defaults to this package's pure-stdlib stand-in and that is
+    safe HERE and nowhere else: every argument is zero, so every composition
+    order agrees (rules 19.4 makes the same point the other way round -- the
+    old app's two `degrees=True` neutral calls "are harmless only because
+    every argument is zero"). The SDK's own factory is passed when the caller
+    has one.
+
+    Returns the record. Never raises.
+
+    UNTESTED UNTIL THE ROBOT: `enable_motors` and `goto_target` themselves --
+    there is no `reachy_mini` on gx10-1, so neither has been called by this
+    code. What IS tested here: the order, the one-shot, the settle arithmetic,
+    and that each failure becomes a field rather than an exception.
+    """
+    sleep = sleep or time.sleep
+    monotonic = monotonic or time.monotonic
+    factory = pose_factory or stdlib_create_head_pose
+    # Resolved HERE and not in the signature's default, so a test can shorten
+    # the settle by setting the module constant. A default bound at `def`
+    # time would be the same unmovable 2.0 s in every test in the tree, and a
+    # two-second unit test is a test people stop running.
+    goto_s = START_POSE_GOTO_S if goto_s is None else goto_s
+    record: dict[str, Any] = {
+        "attempted": True,
+        "enabled_motors": False,
+        "goto": False,
+        "goto_s": float(goto_s),
+        "settled_s": 0.0,
+        "errors": [],
+    }
+
+    def _note(where: str, exc: BaseException) -> None:
+        record["errors"].append(f"{where}: {type(exc).__name__}: {exc}")
+
+    enable = getattr(sink, "enable_motors", None)
+    if enable is None:
+        record["errors"].append(
+            "enable_motors: the sink has no enable_motors(); the motors are "
+            "in whatever state the daemon left them"
+        )
+    else:
+        try:
+            enable()
+            record["enabled_motors"] = True
+        except Exception as exc:  # noqa: BLE001 -- THE line the daemon left bare
+            _note("enable_motors", exc)
+
+    goto = getattr(sink, "goto_target", None)
+    if goto is None:
+        record["errors"].append(
+            "goto_target: the sink has no goto_target(); no pose was commanded"
+        )
+        return record
+
+    try:
+        neutral = factory(
+            x=0.0, y=0.0, z=0.0, roll=0.0, pitch=0.0, yaw=0.0,
+            degrees=True, mm=True,
+        )
+    except Exception as exc:  # noqa: BLE001
+        _note("create_head_pose", exc)
+        return record
+
+    issued = monotonic()
+    try:
+        goto(
+            head=neutral,
+            antennas=list(START_POSE_ANTENNAS),
+            duration=float(goto_s),
+            body_yaw=0.0,
+        )
+        record["goto"] = True
+    except Exception as exc:  # noqa: BLE001
+        _note("goto_target", exc)
+        return record
+
+    # The old app's `await asyncio.sleep(2)` -- "let the goto reach the
+    # neutral pose" -- charged ONCE. Whether `goto_target` blocks for its
+    # duration is not knowable from this box, so the wait is what is LEFT of
+    # the duration rather than another whole one on top of it.
+    remaining = float(goto_s) - (monotonic() - issued)
+    if remaining > 0.0:
+        sleep(remaining)
+        record["settled_s"] = round(remaining, 3)
+    return record
 
 
 def build_motion_seam() -> tuple[Any, Any]:

@@ -1,0 +1,46 @@
+Task 39 Part G, item 1.3 (the automatic-body-yaw flag asserted, never
+inherited) and item 3 (the start pose), SEEN TO FAIL.
+Box: gx10-1. No robot was touched.
+
+THE REVERSAL. `BodyShell._assert_start_state` is made a no-op -- the state of
+the shell during F.1 on 2026-09-15, when Ryan said "the robot did not exit its
+rest position when the app started" and when the IK's automatic-body-yaw flag
+was whatever the daemon had been left holding.
+
+  python3 - <<'PY'
+  import pathlib
+  p = pathlib.Path("body/src/body/shell/app.py")
+  s = p.read_text()
+  s = s.replace('        record: dict[str, Any] = {\n            "attempted": False,',
+                '        return  # REVERSAL\n        record: dict[str, Any] = {\n            "attempted": False,')
+  p.write_text(s)
+  PY
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:27:22Z
+
+$ .venv/bin/python -m pytest tests/body/test_shell_motion_wiring.py -q
+        _fast_pose(monkeypatch)
+        app = shell(sink=PoseSink())
+        app.start()
+        try:
+            flag = app.snapshot()["motion_seam"]["automatic_body_yaw"]
+>           assert flag == {"requested": True, "asserted": True, "error": None}
+E           AssertionError: assert None == {'requested': True, 'asserted': True, 'error': None}
+
+tests/body/test_shell_motion_wiring.py:662: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  body.motion.manager:manager.py:727 movement-loop scheduling: unavailable: PermissionError: [Errno 1] Operation not permitted (run as root or grant CAP_SYS_NICE)
+WARNING  body.link:link.py:224 no brain url configured (REACHYD_URL unset): the link stays down and the body serves its local functions
+WARNING  body.shell.eyes:eyes.py:633 eyes: serial.tools.list_ports is not importable: No module named 'serial' -- the eyes are disabled for this run. Nothing else in the shell is affected; /status carries the reason under `eyes.error`.
+=========================== short test summary info ============================
+FAILED tests/body/test_shell_motion_wiring.py::test_the_start_assert_runs_once_inside_its_bound_and_before_the_tick
+FAILED tests/body/test_shell_motion_wiring.py::test_the_start_asserts_failure_is_a_status_field_and_not_a_dead_start
+FAILED tests/body/test_shell_motion_wiring.py::test_a_start_assert_that_overruns_is_abandoned_and_the_shell_carries_on
+FAILED tests/body/test_shell_motion_wiring.py::test_the_pose_is_asserted_with_motion_OFF_by_borrowing_a_client
+FAILED tests/body/test_shell_motion_wiring.py::test_with_no_sink_and_no_seam_the_reason_is_recorded_not_guessed
+FAILED tests/body/test_shell_motion_wiring.py::test_the_status_carries_the_flag_the_shell_ACTUALLY_SET
+
+RESTORED:
+$ .venv/bin/python -m pytest tests/body/test_shell_motion_wiring.py tests/body/motion/test_sdk_seam.py -q
+..........................................................               [100%]

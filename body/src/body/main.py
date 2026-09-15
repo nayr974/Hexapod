@@ -189,6 +189,15 @@ def main(argv: list[str] | None = None) -> int:
         robot_sink=robot_sink,
         head_pose_factory=head_pose_factory,
         motion_seam_error=motion_seam_error,
+        # THE START ASSERT'S CLIENT, as a factory and not a client (task 40
+        # Part B.2). With `BODY_MOTION` on the shell asserts the pose on the
+        # sink above; with it OFF there is no sink, and the pose is still
+        # asserted -- so the shell is handed the builder and borrows a client
+        # inside its own bounded start step, releasing it again in the same
+        # step. Passing the BUILDER rather than a built client is `doa_factory`
+        # 's rule: the robot connection is taken on the robot, in the app's
+        # start path, where its failure is a logged line and a `/status` field.
+        start_pose_seam=sdkmod.build_motion_seam,
         doa_factory=doa_factory,
     )
 
