@@ -54,6 +54,39 @@ METHODS = ("get", "set", "append", "query")
 
 #: One line is one request; a store row of turns text is the biggest thing that
 #: crosses, and 8 MiB is far past it. A longer line is a broken client.
+#:
+#: **THIS NUMBER WAS DECLARED HERE AND NEVER GIVEN TO ASYNCIO** (task 39 Part
+#: F.1). `asyncio.start_unix_server` defaults its `StreamReader` to a 64 KiB
+#: buffer, and `readline()` past that raises `LimitOverrunError`, re-raised as
+#: `ValueError` -- which fell straight out of `_serve`, killed the connection,
+#: and put nothing on the wire. So the real bound was 64 KiB, 128x smaller than
+#: the one written down two lines above, and the `len(line) > MAX_LINE` check
+#: below could never fire because `readline()` had already raised. Measured
+#: cost, 2026-09-14T04:37:28 to 2026-09-15: 304,957 `ValueError` incidents in
+#: `brain.log`, 154,149 `store socket closed mid-call` warnings in
+#: `perception.log`, 153,876 of them `state[room_now]`, and `state.room_now`
+#: frozen for seventeen hours at `camera_ok: false` while perception's camera
+#: ticked at 8 Hz with zero faults. The robot spent an evening telling its
+#: owner it was blind.
+#:
+#: Why 8 MiB and not more: it is the bound this file already chose and
+#: documented, so passing it to `limit=` makes the declared bound the real one
+#: rather than inventing a second number. It is 4,600x a healthy 1,807-byte
+#: `state.room_now` row, 128x the 64 KiB that broke, and 160x the largest row
+#: in the live `state` table tonight (`mind.predict`, 52,492 bytes). Planning
+#: suggested ~16 MiB; 8 MiB is already far past any legitimate line and a
+#: smaller ceiling keeps a runaway writer a bounded allocation per connection
+#: rather than an unbounded one. Over it is an error REPLY (`LineTooLong`), not
+#: a dropped connection -- see `_serve`.
+#:
+#: **NOT IMPLEMENTED, ON THE PHASE 4 NEXT-SLICE LIST: this raise is a bound,
+#: not a design.** The correct shape for this protocol is a length-prefixed
+#: frame (read a fixed-width length, then exactly that many bytes) rather than
+#: newline-delimited JSON. A length prefix lets the server refuse an oversized
+#: payload *before* buffering it, resynchronise exactly -- an over-long line
+#: leaves a newline-delimited reader guessing where the next request starts --
+#: and removes the need for any limit constant at all. Whoever raises this
+#: number again should change the framing instead.
 MAX_LINE = 8 * 1024 * 1024
 
 
@@ -102,6 +135,11 @@ class StoreServer:
         self._acl = acl
         #: Refusals since start, for `/health` and for a test that counts them.
         self.refused = 0
+        #: Request lines over `MAX_LINE` since start (task 39 Part F.1). On
+        #: `/health` beside `refused` for the same reason: this counter is the
+        #: one that was missing on 2026-09-14, when 304,957 of these were
+        #: dropped connections with nothing anywhere to count them.
+        self.oversize = 0
 
     @property
     def path(self) -> Path:
@@ -117,7 +155,12 @@ class StoreServer:
             self._path.parent.mkdir(parents=True, exist_ok=True)
         if self._path.exists():
             self._path.unlink()
-        self._server = await asyncio.start_unix_server(self._serve, str(self._path))
+        #: `limit=MAX_LINE` is the whole of task 39 Part F.1's fix: without it
+        #: asyncio gives the reader a 64 KiB buffer and `readline()` raises on
+        #: anything longer. See `MAX_LINE`.
+        self._server = await asyncio.start_unix_server(
+            self._serve, str(self._path), limit=MAX_LINE
+        )
         os.chmod(self._path, 0o660)
         log.info("store socket listening on %s", self._path)
 
@@ -187,15 +230,72 @@ class StoreServer:
     async def __aexit__(self, *exc: object) -> None:
         await self.stop()
 
+    def _too_long(self, detail: str) -> dict[str, Any]:
+        """The reply an over-long line gets. Task 39 Part F.1.
+
+        The shape is `_dispatch`'s, not a new one: `{"id", "ok": False,
+        "error": {"type", "message"}}` with a class name from
+        `brain.store.errors`, so `StoreClient` re-raises `LineTooLong` exactly
+        as it re-raises `WriteRefused`. `id` is `null` because the line was
+        never parsed and the request's id was never read -- the module
+        docstring already says "a request without one gets `null` back".
+        """
+        self.oversize += 1
+        log.warning(
+            "store socket: refused a request line over %d bytes (%s); "
+            "the connection is kept and the client gets a LineTooLong reply",
+            MAX_LINE,
+            detail,
+        )
+        return {
+            "id": None,
+            "ok": False,
+            "error": {
+                "type": _errors.LineTooLong.__name__,
+                "message": (
+                    f"request line exceeds MAX_LINE ({MAX_LINE} bytes); "
+                    f"{detail}"
+                ),
+            },
+        }
+
     async def _serve(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         self._clients.add(writer)
         try:
             while True:
-                line = await reader.readline()
+                try:
+                    line = await reader.readline()
+                except ValueError as exc:
+                    # `StreamReader.readline()` re-raises `LimitOverrunError`
+                    # as `ValueError`. THIS USED TO FALL OUT OF `_serve` AND
+                    # KILL THE CONNECTION WITH NOTHING ON THE WIRE -- the
+                    # 304,957-incident fault of 2026-09-14/15 (see `MAX_LINE`).
+                    # It is now a reply, and the connection lives.
+                    #
+                    # Resynchronisation caveat, and the reason the next slice
+                    # should move to length-prefixed frames: asyncio consumes
+                    # through the newline when the separator was found inside
+                    # the buffer (the common case, so the next `readline()`
+                    # starts on a fresh request), but clears the buffer when it
+                    # was not, in which case the tail of the giant line arrives
+                    # as further lines. Those become further `LineTooLong` or
+                    # JSON-parse error replies -- noisy, bounded, and answered.
+                    # A length prefix removes the guess entirely.
+                    writer.write(json.dumps(self._too_long(str(exc))).encode("utf-8") + b"\n")
+                    await writer.drain()
+                    continue
                 if not line:
                     return
                 if len(line) > MAX_LINE:
-                    return
+                    # Belt and braces: a line at exactly the limit can come
+                    # back from `readline()` rather than raise. Same reply,
+                    # same surviving connection -- this branch used to be the
+                    # other silent `return`.
+                    writer.write(
+                        json.dumps(self._too_long(f"{len(line)} bytes")).encode("utf-8") + b"\n"
+                    )
+                    await writer.drain()
+                    continue
                 reply = self._dispatch(line)
                 writer.write(json.dumps(reply).encode("utf-8") + b"\n")
                 await writer.drain()
@@ -204,6 +304,26 @@ class StoreServer:
         finally:
             self._clients.discard(writer)
             writer.close()
+
+    def snapshot(self) -> dict[str, Any]:
+        """For `/health`. Task 39 Part F.1.
+
+        `refused` and `oversize` are two different failures told apart, the
+        same way `body.gaze_relay`'s counters are: a client writing something
+        its kind may not write, and a client writing a line the socket will not
+        carry. Both used to be invisible from outside the process; `oversize`
+        is the one whose silence cost seventeen hours of a frozen
+        `state.room_now`. A non-zero `oversize` means a writer is being
+        dropped RIGHT NOW and the row it writes is stale, so it is a reading a
+        health check can act on rather than a log line nobody greps.
+        """
+        return {
+            "path": str(self._path),
+            "clients": len(self._clients),
+            "max_line": MAX_LINE,
+            "refused": self.refused,
+            "oversize": self.oversize,
+        }
 
     def _check(self, method: str, args: dict[str, Any]) -> None:
         """The ACL, and the one line a refusal leaves behind.
@@ -259,9 +379,24 @@ class StoreClient:
         self._writer: asyncio.StreamWriter | None = None
         self._next_id = 0
         self._lock = asyncio.Lock()
+        #: Calls that ended in a store error since the client was built, and
+        #: the last one's text (task 39 Part F.1). Counted here rather than
+        #: only raised for the same reason perception's client counts its own
+        #: (`perception/tick.py`, `StoreSocketLedger.failures`): a caller that
+        #: catches and carries on -- which is the correct thing for a write
+        #: that must not cost a tick -- leaves nothing for `/health` to read,
+        #: and 153,876 dropped writes with both sides reporting healthy is
+        #: what that costs. See `snapshot()`.
+        self.failures = 0
+        self.last_failure: str | None = None
 
     async def connect(self) -> None:
-        self._reader, self._writer = await asyncio.open_unix_connection(str(self._path))
+        #: `limit=MAX_LINE` on this side too: a `query` result can be as big as
+        #: the row that was written, so a client reading back what it wrote
+        #: would hit the same 64 KiB default the server just stopped hitting.
+        self._reader, self._writer = await asyncio.open_unix_connection(
+            str(self._path), limit=MAX_LINE
+        )
 
     async def close(self) -> None:
         if self._writer is not None:
@@ -290,7 +425,7 @@ class StoreClient:
             await self._writer.drain()
             line = await self._reader.readline()
         if not line:
-            raise _errors.StoreRemoteError("store socket closed mid-call")
+            raise self._fail(_errors.StoreRemoteError("store socket closed mid-call"))
         reply = json.loads(line)
         if reply.get("ok"):
             return _decode(reply.get("result"))
@@ -298,8 +433,27 @@ class StoreClient:
         cls = getattr(_errors, str(error.get("type")), None)
         message = str(error.get("message"))
         if isinstance(cls, type) and issubclass(cls, _errors.StoreError):
-            raise cls(message)
-        raise _errors.StoreRemoteError(f"{error.get('type')}: {message}")
+            raise self._fail(cls(message))
+        raise self._fail(_errors.StoreRemoteError(f"{error.get('type')}: {message}"))
+
+    def _fail(self, exc: _errors.StoreError) -> _errors.StoreError:
+        """Count a failure on the way past, then hand it back to be raised."""
+        self.failures += 1
+        self.last_failure = f"{type(exc).__name__}: {exc}"
+        return exc
+
+    def snapshot(self) -> dict[str, Any]:
+        """For a `/health` read: calls made, calls that failed, and the last
+        failure's text. `failures` climbing while `calls` climbs is a client
+        whose writes are not landing, which is the reading that did not exist
+        on 2026-09-14."""
+        return {
+            "path": str(self._path),
+            "connected": self._writer is not None,
+            "calls": self._next_id,
+            "failures": self.failures,
+            "last_failure": self.last_failure,
+        }
 
     async def get(self, table: str, key: str) -> Row | None:
         return await self._call("get", table=table, key=key)

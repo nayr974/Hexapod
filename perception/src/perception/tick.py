@@ -301,7 +301,27 @@ class StoreSocketLedger:
         self._sock: socket.socket | None = None
         self._file: Any = None
         self._next_id = 0
+        #: Write calls that failed after their retry, since the process
+        #: started. Task 39 Part F.3 adds the three fields beside it, because
+        #: a lifetime total alone cannot tell "it dropped one write at the
+        #: brain's restart last Tuesday" from "it has dropped every write for
+        #: seventeen hours", and on 2026-09-14/15 it was the second: 154,149
+        #: of these warnings, 153,876 of them `state[room_now]`, while both
+        #: sides reported healthy and the row froze at `camera_ok: false`.
         self.failures = 0
+        #: Write calls attempted, so `failures` has a denominator.
+        self.calls = 0
+        #: Failures since the last success. THIS IS THE FAULT READING: any
+        #: non-zero value means the row this client writes is stale RIGHT NOW,
+        #: which a lifetime counter cannot say. Reset by the first write that
+        #: lands.
+        self.consecutive_failures = 0
+        #: The last failure's text and what it was writing, for a reader who
+        #: has the summary row but not the log.
+        self.last_failure: str | None = None
+        #: The last write that landed, so "never written" and "wrote and
+        #: stopped" are different readings rather than the same silence.
+        self.last_ok_ts: str | None = None
 
     def _connect(self) -> None:
         s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -335,14 +355,19 @@ class StoreSocketLedger:
         healthy client held the brain open past SIGTERM until it was killed, so
         this retry used to be paid thirty seconds later than it is now.
         """
+        self.calls += 1
         for attempt in (1, 2):
             try:
                 self._call(method, args)
+                self.consecutive_failures = 0
+                self.last_ok_ts = utcnow()
                 return
             except (OSError, ValueError) as exc:
                 self._close()
                 if attempt == 2:
                     self.failures += 1
+                    self.consecutive_failures += 1
+                    self.last_failure = f"{method} {what}: {exc}"
                     log.warning("store[perception] %s failed: %s; %s",
                                 method, exc, what)
 
@@ -392,6 +417,24 @@ class StoreSocketLedger:
             {"table": table, "key": key, "value": value, "writer": writer},
             what=f"{table}[{key}]",
         )
+
+    def snapshot(self) -> dict[str, Any]:
+        """The store client's own health, for the `tick_summary` row.
+
+        Task 39 Part F.3. The shape is this file's own `faults`/`camera_*`
+        shape on `summary_row`: scalar counters plus a `last_*` string, so the
+        reading is on a row a reader already has rather than in a log line.
+        `consecutive_failures` is the one to act on -- non-zero means the rows
+        this client writes are stale now.
+        """
+        return {
+            "calls": self.calls,
+            "failures": self.failures,
+            "consecutive_failures": self.consecutive_failures,
+            "ok": self.consecutive_failures == 0,
+            "last_ok_ts": self.last_ok_ts,
+            "last_failure": self.last_failure,
+        }
 
     def close(self) -> None:
         """Let go of the socket. An asyncio `StoreServer` cannot finish
@@ -530,6 +573,9 @@ class PerceptionTick:
         self._fault_started_ts: str | None = None
         self._last_suppression: str | None = None
         self.ticks = 0
+        #: `faults.store_writes`' epoch: `StoreSocketLedger.failures` as it
+        #: read when the last summary row was written (task 39 Part F.3).
+        self._store_failures_mark = 0
 
     # ---- one tick ----------------------------------------------------------
 
@@ -797,6 +843,15 @@ class PerceptionTick:
                 "restart_requests": c.restart_requests,
                 "restart_suppressions": c.restart_suppressions,
                 "overruns": c.overruns,
+                # TASK 39 PART F.3. Store writes that failed after their retry
+                # IN THIS WINDOW, beside the other five faults. A write that
+                # does not land is a fault that counts, not a WARNING that
+                # carries on: on 2026-09-14/15 this number would have read
+                # ~2,800 per 60 s window for seventeen hours while every other
+                # field on this row said the camera was healthy, which it was.
+                # The row the brain reads to know whether it can see was the
+                # one not landing.
+                "store_writes": self._store_failures_this_window(),
             },
             "camera": health.state,
             "camera_ok": health.camera_ok,
@@ -812,14 +867,50 @@ class PerceptionTick:
             # a transport error, which `camera`/`last_fresh_ts` already date.
             "last_etag": c.last_etag if c.last_etag else health.last_fresh_etag,
             "last_seq": c.last_seq if c.last_etag else health.last_fresh_seq,
+            # TASK 39 PART F.3: the tick's own store client. `consecutive_
+            # failures` non-zero means the rows perception writes are stale
+            # RIGHT NOW -- the reading that did not exist when `state.room_now`
+            # froze for seventeen hours. `last_ok_ts` separates "never wrote"
+            # from "wrote and stopped".
+            "store": self._store_snapshot(),
             "decoder": self.ingest.decoder_info.name,
             "decoder_device": self.ingest.decoder_info.device,
             "connection": self.ingest.connection_mode,
         }
 
+    def _store_snapshot(self) -> dict[str, Any] | None:
+        """The ledger client's health, when the client is one that counts.
+
+        Guarded rather than assumed: replays and tests inject their own ledger
+        (`tick.py`'s `--replay`, `tests/rules/test_perception_ingest.py`), and a
+        fake with no `snapshot` must not cost the summary row. `None` here means
+        "this run has no socket client to report", which reads differently from
+        a client reporting zero failures.
+        """
+        snapshot = getattr(self.ledger, "snapshot", None)
+        if not callable(snapshot):
+            return None
+        try:
+            return dict(snapshot())
+        except Exception:  # a broken fake never costs the summary row
+            log.debug("perception: the ledger's snapshot() raised", exc_info=True)
+            return None
+
+    def _store_failures_this_window(self) -> int:
+        """`faults.store_writes`: failures since the last summary row.
+
+        `WindowCounters` resets per window and `StoreSocketLedger.failures` is
+        a lifetime total, so the window's number is the difference against the
+        mark taken when the last row was written. Clamped at 0 so a client
+        swapped mid-run reads as no failures rather than as a negative.
+        """
+        total = int(getattr(self.ledger, "failures", 0) or 0)
+        return max(0, total - self._store_failures_mark)
+
     def write_summary(self) -> dict[str, Any]:
         row = self.summary_row()
         self.ledger.append(row)
+        self._store_failures_mark = int(getattr(self.ledger, "failures", 0) or 0)
         self.counters = WindowCounters(started_mono=self._clock())
         self.ring.clear()
         return row

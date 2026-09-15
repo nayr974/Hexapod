@@ -367,6 +367,11 @@ class HealthMonitor:
             out["bytes"] = os.path.getsize(path) if path else None
         socket = getattr(self.brain, "store_server", None)
         out["socket"] = str(socket.path) if socket is not None else None
+        # Task 39 Part F.1: the socket's counters, not only its path. A bound
+        # socket that is refusing every line its only client sends reads as
+        # healthy on a path alone -- which is what it did for a day and a half.
+        with contextlib.suppress(Exception):
+            out["socket_server"] = socket.snapshot() if socket is not None else None
         return out
 
     def _perception_health(self) -> dict[str, Any]:

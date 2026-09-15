@@ -171,6 +171,7 @@ __all__ = [
     "TICK_STARTED",
     "TICK_STOPPED",
     "TICK_SUMMARY",
+    "TICK_STORE",
     "TICK_SUMMARY_READS",
     "TICK_SUMMARY_WRITES",
     "TICK_TICKS",
@@ -384,6 +385,13 @@ TICK_LAST_SEQ = "last_seq"
 TICK_DECODER = "decoder"
 TICK_DECODER_DEVICE = "decoder_device"
 TICK_CONNECTION = "connection"
+#: TASK 39 PART F.3, mirrored from `perception/row_keys.py`. The tick's own
+#: store client's health on the row a reader already has: `calls`, `failures`,
+#: `consecutive_failures`, `ok`, `last_ok_ts`, `last_failure`. It exists
+#: because on 2026-09-14/15 perception dropped 153,876 `state[room_now]` writes
+#: and reported nothing but a per-tick WARNING, so `state.room_now` froze for
+#: seventeen hours at `camera_ok: false` while the camera was fine.
+TICK_STORE = "store"
 
 TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_FROM, TICK_TO, TICK_TICKS, TICK_FRAMES_IN,
@@ -391,19 +399,23 @@ TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
 })
 
 TICK_SUMMARY_READS: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_TICKS, TICK_FRAMES_IN, TICK_FRAMES_FRESH,
     TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
     TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
 })
 
 TICK_FAULT_WRITES: frozenset[str] = frozenset({
     "dark", "errors", "reports", "restart_requests", "restart_suppressions",
     "overruns",
+    # Task 39 Part F.3: store writes that failed after their retry, in this
+    # window's terms -- a scalar beside the other five, so a reader already
+    # counting faults counts this one without learning a new shape.
+    "store_writes",
 })
 
 
@@ -488,6 +500,11 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
     "status", "store", "store_socket", "tools", "version", "views_dir", "voice",
+    # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,
+    # `clients`, `max_line`. NOT in `HEALTH_READS` yet: tonight's reader is a
+    # person running `curl .../health` after the 2026-09-14 fault, and
+    # declaring a read nobody makes is the mistake this module exists to stop.
+    "store_server",
     # Task 38 Part B: the body socket's v2 half -- `brain_id`, `instance_id`,
     # how the identity was arrived at, and the telemetry and look_at counters.
     # NOT in `HEALTH_READS`: no instrument in the tree asks for it yet, and

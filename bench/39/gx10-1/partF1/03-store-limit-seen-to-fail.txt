@@ -1,0 +1,280 @@
+# repo:      /home/ryan/Repos/Hexapod
+# HEAD:      e712d14
+# pre-fix server from: HEAD:brain/src/brain/store/server.py
+# python:    Python 3.12.14
+# date -u:   2026-09-15T20:54:55Z   (this box's own clock)
+
+# the one file swapped, diff against the fix (bytes: 13682 old vs 22050 new):
+#   differs, as it must
+
+==================================================================
+RUN 1: the new tests against the PRE-FIX server -- MUST FAIL
+  PYTHONPATH=$SCRATCH uv run pytest tests/rules/test_store_line_limit.py -p no:randomly -q
+==================================================================
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+___________________________ test_a_70_kib_line_lands ___________________________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-1187/test_a_70_kib_line_lands0')
+
+    @pytest.mark.asyncio
+    async def test_a_70_kib_line_lands(tmp_path: Path) -> None:
+        """THE REGRESSION. A 70 KiB request crosses the socket and is stored.
+    
+        Against the pre-fix server this raises `StoreRemoteError: store socket
+        closed mid-call` -- the client's read gets EOF because `_serve` died on the
+        `ValueError` -- and the brain logs
+        `ValueError: Separator is found, but chunk is longer than limit`.
+        """
+        with Store.open(tmp_path / "hexapod.db") as store:
+            sock = tmp_path / "s.sock"
+            payload = {"json": {"objects": ["x" * 100 for _ in range(SEVENTY_KIB // 100)]}}
+            assert len(json.dumps(payload)) > 64 * 1024, "the line must exceed the old default"
+            async with StoreServer(store, sock, acl=None), StoreClient(sock) as client:
+>               await client.set("state", "room_now", payload, writer="perception.room")
+
+tests/rules/test_store_line_limit.py:66: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/tmp/tmp.M9IEN0zEU7/brain/store/server.py:308: in set
+    await self._call("set", table=table, key=key, value=value, writer=writer)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <brain.store.server.StoreClient object at 0xea52fe548d40>, method = 'set'
+args = {'table': 'state', 'key': 'room_now', 'value': {'json': {'objects': ['xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx...xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx', ...]}}, 'writer': 'perception.room'}
+
+    async def _call(self, method: str, **args: Any) -> Any:
+        if self._writer is None or self._reader is None:
+            await self.connect()
+        assert self._writer is not None and self._reader is not None
+        async with self._lock:
+            self._next_id += 1
+            request = {"id": self._next_id, "method": method, "args": _encode(args)}
+            self._writer.write(json.dumps(request).encode("utf-8") + b"\n")
+            await self._writer.drain()
+            line = await self._reader.readline()
+        if not line:
+>           raise _errors.StoreRemoteError("store socket closed mid-call")
+E           brain.store.errors.StoreRemoteError: store socket closed mid-call
+
+/tmp/tmp.M9IEN0zEU7/brain/store/server.py:293: StoreRemoteError
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1833 Unhandled exception in client_connected_cb
+transport: <_SelectorSocketTransport closed fd=19>
+Traceback (most recent call last):
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 568, in readline
+    line = await self.readuntil(sep)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 663, in readuntil
+    raise exceptions.LimitOverrunError(
+asyncio.exceptions.LimitOverrunError: Separator is found, but chunk is longer than limit
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/tmp.M9IEN0zEU7/brain/store/server.py", line 194, in _serve
+    line = await reader.readline()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 577, in readline
+    raise ValueError(e.args[0])
+ValueError: Separator is found, but chunk is longer than limit
+___________ test_the_limit_is_the_declared_one_not_asyncio_s_default ___________
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-1187/test_the_limit_is_the_declared0')
+
+    @pytest.mark.asyncio
+    async def test_the_limit_is_the_declared_one_not_asyncio_s_default(tmp_path: Path) -> None:
+        """The bound in force is `MAX_LINE`, and `/health` can read it.
+    
+        This is the assertion that would have failed on 2026-09-14 while the
+        constant above it read 8 MiB, because the number that mattered lived in
+        asyncio's default argument rather than in this module.
+        """
+        with Store.open(tmp_path / "hexapod.db") as store:
+            sock = tmp_path / "s.sock"
+            async with StoreServer(store, sock, acl=None) as server:
+>               snapshot = server.snapshot()
+                           ^^^^^^^^^^^^^^^
+E               AttributeError: 'StoreServer' object has no attribute 'snapshot'
+
+tests/rules/test_store_line_limit.py:83: AttributeError
+____ test_a_line_over_the_limit_is_an_error_reply_and_the_connection_lives _____
+
+tmp_path = PosixPath('/tmp/pytest-of-ryan/pytest-1187/test_a_line_over_the_limit_is_0')
+
+    @pytest.mark.asyncio
+    async def test_a_line_over_the_limit_is_an_error_reply_and_the_connection_lives(
+        tmp_path: Path,
+    ) -> None:
+        """Over the bound is `LineTooLong` ON THE WIRE, not a dropped connection.
+    
+        This is the half that made the fault invisible for a day and a half: the
+        server said nothing and the client only ever saw EOF, which is
+        indistinguishable from a brain restart -- so perception's `_write_call`
+        retried once, shrugged, and logged a WARNING 153,876 times.
+    
+        A raw socket rather than `StoreClient` because the point is what crosses
+        the wire, and because the client's one-reply-per-call contract cannot
+        express the resynchronisation noise a giant line leaves behind.
+        """
+        with Store.open(tmp_path / "hexapod.db") as store:
+            sock = tmp_path / "s.sock"
+            async with StoreServer(store, sock, acl=None) as server:
+    
+                def _talk() -> dict:
+                    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    s.settimeout(30.0)
+                    s.connect(str(sock))
+                    f = s.makefile("rwb")
+                    try:
+                        giant = "y" * (MAX_LINE + 4096)
+                        f.write(json.dumps(
+                            {"id": 1, "method": "set",
+                             "args": {"table": "state", "key": "room_now",
+                                      "value": {"json": giant}, "writer": "perception.room"}},
+                        ).encode("utf-8") + b"\n")
+                        f.flush()
+                        first = json.loads(f.readline())
+                        # The connection is still here: a normal request, answered.
+                        f.write(json.dumps(
+                            {"id": 2, "method": "get",
+                             "args": {"table": "state", "key": "room_now"}},
+                        ).encode("utf-8") + b"\n")
+                        f.flush()
+                        return {"first": first, "after": _drain_for(f, 2)}
+                    finally:
+                        f.close()
+                        s.close()
+    
+>               out = await asyncio.to_thread(_talk)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/rules/test_store_line_limit.py:155: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/threads.py:25: in to_thread
+    return await loop.run_in_executor(None, func_call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/concurrent/futures/thread.py:59: in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/rules/test_store_line_limit.py:137: in _talk
+    f.write(json.dumps(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <socket.SocketIO object at 0xea52fe397070>
+b = <memory at 0xea52fe104dc0>
+
+    def write(self, b):
+        """Write the given bytes or bytearray object *b* to the socket
+        and return the number of bytes written.  This can be less than
+        len(b) if not all data could be written.  If the socket is
+        non-blocking and no bytes could be written None is returned.
+        """
+        self._checkClosed()
+        self._checkWritable()
+        try:
+>           return self._sock.send(b)
+                   ^^^^^^^^^^^^^^^^^^
+E           BrokenPipeError: [Errno 32] Broken pipe
+
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/socket.py:738: BrokenPipeError
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1833 Unhandled exception in client_connected_cb
+transport: <_SelectorSocketTransport closed fd=19>
+Traceback (most recent call last):
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 568, in readline
+    line = await self.readuntil(sep)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 646, in readuntil
+    raise exceptions.LimitOverrunError(
+asyncio.exceptions.LimitOverrunError: Separator is not found, and chunk exceed the limit
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/tmp.M9IEN0zEU7/brain/store/server.py", line 194, in _serve
+    line = await reader.readline()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 577, in readline
+    raise ValueError(e.args[0])
+ValueError: Separator is not found, and chunk exceed the limit
+___________________ test_the_client_re_raises_line_too_long ____________________
+
+self = <Coroutine test_the_client_re_raises_line_too_long>
+
+    def runtest(self) -> None:
+        runner_fixture_id = f"_{self._loop_scope}_scoped_runner"
+        runner = self._request.getfixturevalue(runner_fixture_id)
+        context = contextvars.copy_context()
+        synchronized_obj = _synchronize_coroutine(
+            getattr(*self._synchronization_target_attr), runner, context
+        )
+        with MonkeyPatch.context() as c:
+            c.setattr(*self._synchronization_target_attr, synchronized_obj)
+>           super().runtest()
+
+.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:569: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+.venv/lib/python3.12/site-packages/pytest_asyncio/plugin.py:905: in inner
+    runner.run(coro, context=context)
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/base_events.py:691: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+/tmp/tmp.M9IEN0zEU7/brain/store/server.py:270: in close
+    await self._writer.wait_closed()
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py:364: in wait_closed
+    await self._protocol._get_close_waiter(self)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <_SelectorSocketTransport closed fd=18>
+
+    def _read_ready__data_received(self):
+        if self._conn_lost:
+            return
+        try:
+>           data = self._sock.recv(self.max_size)
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E           ConnectionResetError: [Errno 104] Connection reset by peer
+
+../../.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/selector_events.py:1013: ConnectionResetError
+------------------------------ Captured log call -------------------------------
+ERROR    asyncio:base_events.py:1833 Unhandled exception in client_connected_cb
+transport: <_SelectorSocketTransport closed fd=19>
+Traceback (most recent call last):
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 568, in readline
+    line = await self.readuntil(sep)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 646, in readuntil
+    raise exceptions.LimitOverrunError(
+asyncio.exceptions.LimitOverrunError: Separator is not found, and chunk exceed the limit
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/tmp/tmp.M9IEN0zEU7/brain/store/server.py", line 194, in _serve
+    line = await reader.readline()
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/ryan/.local/share/uv/python/cpython-3.12.14-linux-aarch64-gnu/lib/python3.12/asyncio/streams.py", line 577, in readline
+    raise ValueError(e.args[0])
+ValueError: Separator is not found, and chunk exceed the limit
+=============================== warnings summary ===============================
+tests/rules/test_store_line_limit.py::test_a_70_kib_line_lands
+  /tmp/tmp.M9IEN0zEU7/brain/context/blocks.py:560: SyntaxWarning: invalid escape sequence '\w'
+    token: `[LOOK:(\w+)]` on the Pi cannot carry `obj:shelf:25`, so two lines
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/rules/test_store_line_limit.py::test_a_70_kib_line_lands - brain...
+FAILED tests/rules/test_store_line_limit.py::test_the_limit_is_the_declared_one_not_asyncio_s_default
+FAILED tests/rules/test_store_line_limit.py::test_a_line_over_the_limit_is_an_error_reply_and_the_connection_lives
+FAILED tests/rules/test_store_line_limit.py::test_the_client_re_raises_line_too_long
+RUN 1 exit: 1
+
+==================================================================
+RUN 2: the same tests against the FIXED server -- MUST PASS
+  uv run pytest tests/rules/test_store_line_limit.py -p no:randomly -q
+==================================================================
+....                                                                     [100%]
+RUN 2 exit: 0

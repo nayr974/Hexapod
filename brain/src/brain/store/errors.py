@@ -47,6 +47,22 @@ class StoreRemoteError(StoreError):
     """The socket server raised something the client has no local class for."""
 
 
+class LineTooLong(StoreError):
+    """A request line longer than `server.MAX_LINE`.
+
+    Task 39 Part F.1, and it is a reply rather than a dropped connection for
+    exactly the reason `WriteRefused` below is: **a write that vanishes
+    silently is how a misconfigured perception spends a week wondering why the
+    room is empty.** On 2026-09-14/15 it cost a day and a half -- the asyncio
+    stream's default 64 KiB `readline()` limit raised `ValueError` out of
+    `_serve`, which killed the connection and said nothing on the wire, so
+    304,957 refusals on the server and 153,876 dropped `state[room_now]`
+    writes on the client both reported healthy while the robot told its owner
+    it was blind. The client re-raises this class, so a caller finds out on the
+    call, and the connection survives.
+    """
+
+
 class WriteRefused(StoreError):
     """A socket client wrote outside what its kind is allowed to write.
 

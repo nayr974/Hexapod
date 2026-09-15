@@ -397,6 +397,15 @@ TICK_LAST_SEQ = "last_seq"
 TICK_DECODER = "decoder"
 TICK_DECODER_DEVICE = "decoder_device"
 TICK_CONNECTION = "connection"
+#: TASK 39 PART F.3. The tick's own store client's health, on the row a reader
+#: already has -- `calls`, `failures`, `consecutive_failures`, `ok`,
+#: `last_ok_ts`, `last_failure` (`tick.StoreSocketLedger.snapshot`). It is here
+#: because on 2026-09-14/15 perception dropped 153,876 `state[room_now]` writes
+#: and reported nothing but a per-tick WARNING: the row said `camera_ok` and the
+#: camera was fine, while the row the brain reads to know whether it can see had
+#: been frozen for seventeen hours. A write failure is a fault that counts, not
+#: a warning that carries on.
+TICK_STORE = "store"
 
 TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_FROM, TICK_TO, TICK_TICKS, TICK_FRAMES_IN,
@@ -404,7 +413,7 @@ TICK_SUMMARY_WRITES: frozenset[str] = frozenset({
     TICK_PULL_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS, TICK_CAMERA,
     TICK_CAMERA_OK, TICK_CAMERA_DARK_S, TICK_CAMERA_FROZEN_S,
     TICK_LAST_FRESH_TS, TICK_LAST_ETAG, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
 })
 
 #: `bench/31/gx10-1/partD/run_partd.py`, `bench/36/gx10-1/partB/remeasurement.md`
@@ -414,13 +423,18 @@ TICK_SUMMARY_READS: frozenset[str] = frozenset({
     EVENT, TICK_WINDOW_S, TICK_TICKS, TICK_FRAMES_IN, TICK_FRAMES_FRESH,
     TICK_IN_HZ, TICK_FRESH_HZ, TICK_STAGES, TICK_STAGE_COUNTERS, TICK_FAULTS,
     TICK_CAMERA, TICK_CAMERA_OK, TICK_LAST_SEQ, TICK_DECODER,
-    TICK_DECODER_DEVICE, TICK_CONNECTION,
+    TICK_DECODER_DEVICE, TICK_CONNECTION, TICK_STORE,
 })
 
 #: `tick_summary.faults` -- `WindowCounters`, one level down.
 TICK_FAULT_WRITES: frozenset[str] = frozenset({
     "dark", "errors", "reports", "restart_requests", "restart_suppressions",
     "overruns",
+    # Task 39 Part F.3: store writes that failed after their retry, in this
+    # window's terms -- a scalar beside the other five so a reader already
+    # counting faults counts this one without learning a new shape. The full
+    # reading (consecutive, last_ok_ts, last_failure) is under `store`.
+    "store_writes",
 })
 
 

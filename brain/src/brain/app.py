@@ -3365,6 +3365,17 @@ class Brain:
             # the engine could not be asked and the boundary is a guess.
             "prefix_block": self.block_size.as_dict() if self.block_size else None,
             "store_socket": str(self.store_server.path) if self.store_server else None,
+            # TASK 39 PART F.1/F.3. `store_socket` above is a path and says
+            # only that the socket was bound. THIS is the reading: `refused`
+            # (a client writing outside its ACL) and `oversize` (a client
+            # writing a line the socket will not carry) told apart, plus the
+            # limit in force. `StoreServer.refused` has carried the comment
+            # "for `/health`" since task 31 and nothing ever read it; on
+            # 2026-09-14/15 `oversize` would have counted 304,957 while this
+            # endpoint answered `"status": "ok"` and `state.room_now` had been
+            # frozen for seventeen hours. A counter with no reader is a check
+            # that measures nothing.
+            "store_server": self.store_server.snapshot() if self.store_server else None,
             # Task 38 Part B: the body socket's v2 half, and the one place an
             # operator can READ `brain_id` off the running process. It has to
             # be readable somewhere other than a log line, because the value
