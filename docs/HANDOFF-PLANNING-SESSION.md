@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 05:20Z: the console fault found and fixed: one missing parenthesis killed the whole inline script since task 33 Part C
+
+Ryan: Firefox, no blocker, cache disabled, the button and Enter both
+dead. Node exists on the Windows box: node --check over the inline
+script extracted from console/index.html reported "missing ) after
+argument list" at script line 1212, index.html line 1378, the
+perception faults view's table row from task 33 Part C (378b652,
+2026-09-12): `num(x.error || x.camera_url)));` closed num, el and
+table and never appendChild. A parse error kills the entire 1,282-line
+inline block in every browser before it runs, so no handler bound and
+the gate stayed visible looking like a working login; the console has
+been dead since that commit and nobody opened it until tonight. Fixed
+with one paren at 6b7facc, node --check clean, pushed; the brain
+serves the repo's console/ from disk, so gx10-1's pull publishes it
+with no restart, confirmed by the served sha256 changing. gx10-1's
+server-side reads were all correct and its instrument was on the
+wrong box (no JS engine there). Next-slice item 13: the console's
+inline script is syntax-checked in make test (a Python JS parser as a
+dev dependency, or the check run where node exists and recorded), and
+the console's own tests never loaded the page in a browser, the
+check-that-cannot-fail family in a new place. Ryan reloads after the
+pull; the mute check and his old-app decision follow.
+
 ## 2026-09-15 05:13Z: the console's Unlock does nothing in Ryan's browser; the served page is the repo's; the fault is in his browser
 
 Ryan reached http://gx10-1.local:18792/console/ (the .local name
@@ -967,8 +990,11 @@ the gist's unreadable-store yield, the self-heal's idle gate (task 36
 L), D.2's state carry, K.3's disagreement row. (9) ANON_THETA 0.48:
 Part F found no bar separates the populations; not a tuning waiting to
 happen. (10) The bench/28 copy of HEALTH_KEYS, left as a dated record.
-(12, added 2026-09-15) The console's HTML is served with no
-Cache-Control; send `no-cache` so a browser revalidates against the
+(13, added 2026-09-15) The console's inline script is syntax-checked
+in make test and its page loaded once in a real browser engine; one
+missing parenthesis (task 33 Part C) left the console dead for two days
+with every test green. (12, added 2026-09-15) The console's HTML is
+served with no Cache-Control; send `no-cache` so a browser revalidates against the
 ETag, since an authenticated single page that silently runs older than
 its API looks like a broken button every time the bundle changes.
 (11, added 2026-09-14 from task 38 E) `perception_views.py:1115`
