@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 23:25Z: the two window lists written (b8d6a50); rulings: within-window comparison only, the keys stay in the file
+
+G.1 is 22 steps and G.2 is 19, F.1's shape, the words for Ryan drafted.
+Rulings: the decay comparison is within the window only (results 38's
+band table and head_gain correlation are differently sampled and F.27
+says not comparable; the "doubles beyond 30 degrees" sentence rests on
+n=17 and n=8), four landings pre-committed; the body yaw witnessed by
+/status's sent value and the Pi journal's fire line, the SDK read not
+taken (3.9 s to construct a second client); BODY_MOTION and the jpeg
+fps key stay in the .env after the windows so the file and the process
+agree at every close, the out-columns rewritten "left in by ruling"
+with key count and sha256 at each close. Results 38 carries two
+inconsistent denominators (F.12 256 against a table summing to 254;
+F.26 300/296 then 215 of 232), left as found. Brief 39 corrected. Ryan
+asked whether tonight.
+
 ## 2026-09-15 23:13Z: the acknowledgement chirp live (b9f6480, restart 23:11:08Z); the rule is retrospective; the orphan path still unproven live
 
 The old app's gate was two facts about the past (the robot was

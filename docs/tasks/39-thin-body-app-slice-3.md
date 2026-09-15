@@ -341,7 +341,24 @@ can and cannot do in each.
    purpose so window 4's bands are populated; the reversal table by
    band at 15 fps; the one remaining candidate confirmed or refuted
    from the frames; a change only from a confirmed mechanism with its
-   argument written first.
+   argument written first. Corrected 2026-09-15 23:25Z from results 39 G.2's
+   writing: the WAITING decay was never the primary candidate (results
+   38 F.13 says it cannot be, since the hunting happens while the face
+   is tracked), so it is a secondary tested on its own; window 4's band
+   table (F.12, n=254, computed without the journal) and window 5's
+   head_gain correlation (F.26) are not controls for a 15 fps window
+   with the journal armed, and F.27 says the two are not comparable,
+   so the comparison is within this window only, the WAITING-touched
+   subset against the clean subset from the same frames, with four
+   landings pre-committed (confirmed, refuted, under-powered, the
+   dependence collapsed) and n floors stated; the "doubles beyond 30
+   degrees" sentence rests on n=17 and n=8 and is re-measured, not
+   assumed. The body yaw is witnessed by /status's sent value and the
+   Pi journal's fire line, the SDK present-position read deliberately
+   not taken (a second client costs 3.9 s to construct beside the
+   shell's). BODY_MOTION and the jpeg fps key stay in the robot's
+   .env after the windows by ruling, since the shell is the robot's
+   app (Ryan, 2026-09-15) and task 40 B.1 makes them defaults.
 
 ## Part G: body-follow comes back to the shell (added 2026-09-15 07:08Z)
 
