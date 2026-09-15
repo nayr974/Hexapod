@@ -696,3 +696,254 @@ running daemon*. That is a live read that would touch the robot, and the
 constructor default is not evidence about the running instance. It is read in the
 window that lands the lift, which comes **after** the head judgement — so a
 pivoting body never confounds the head read.
+
+---
+
+## Part E: the brain half — ingest, the gates, the double tap
+
+Written by the orchestrator on 2026-09-15 because the implementing agent and
+this session would otherwise both have held this file. The agent's own note:
+*"Part E is not written — the brief asked for a report, and CLAUDE.md says a
+commit is not a record."* Correct, and this is it.
+
+### E.1 The microphone-ingest counter
+
+`brain/src/brain/gateway_voice/ingest.py` (new). `MicIngest` per socket, a
+process-wide `IngestRegistry`, the same shape as `FLOOR`/`HEARD`. A window reads
+it in **one call** — `GET /health` → `voice.mic_ingest` — with process totals, a
+live rate, and one row per open socket (capped at 8, `listed` beside `open` so
+truncation is visible). No second endpoint, no `ss`, no log scrape.
+
+**`note()` is the first statement of `Session.on_binary`, before every guard**,
+because the subject is arrival on the wire, not acceptance.
+`tests/rules/test_mic_ingest.py` AST-walks the real method and fails if it is
+not first. A closed session still counts arrivals, and counts them again as
+dropped.
+
+**Zero and not-measured are three different readings**, which is the whole point
+of the counter:
+
+| read | means |
+|---|---|
+| `voice.mic_ingest: null` | the gateway is not mounted — the **only** thing that means nothing was measured |
+| `{bytes: 0, measured_s: 0.0}` | untested |
+| `{bytes: 0, measured_s: 812.4}` | thirteen minutes of **measured silence** |
+
+Closed sockets' totals survive in the registry, so a health read cannot report
+zero for a process that took 67 MB.
+
+### E.2 The rate fix, and its verification after the restart
+
+The first implementation read **9.7 % high**: `_trim` keeps **11** buckets and the
+denominator was **10**. The repair divides by the span actually covered:
+
+```python
+oldest_index = self._buckets[0][0]
+covered = (at - self.armed_at) - oldest_index * BUCKET_S
+span = max(BUCKET_S, min(covered, self.armed_s(at)))
+return round(total / span, 1) if span > 0 else 0.0
+```
+
+**My first attempt at that fix dropped the `max(BUCKET_S, …)` floor** and
+reinstated the `132,100,444 B/s` reading a 24 µs-old socket had produced — caught
+immediately by the agent's own regression test for that incident. The floor is
+not decoration; it is the fix for a fault that already happened once.
+
+**Verified live on the running brain after the restart**, not in a fixture:
+
+| read | value |
+|---|---|
+| cumulative (`bytes / measured_s`) | **32,002 B/s** |
+| trailing 10 s window (`rate_bps`) | **31,932 B/s** |
+| disagreement | **−0.2 %** (was **+9.7 %**) |
+
+Two numbers that can disagree, made to meet. That is the check the first
+implementation did not have.
+
+### E.3 The gates, keyed on `playback` — and the trap made impossible
+
+`playback.py` and `gates.py` (both new). Decision order, and what each rule
+actually keys on:
+
+| gate | keys on | writes |
+|---|---|---|
+| `audible` | the body's `playback` frame; the gateway's send state only as a guarded fallback | `not_audible` |
+| `echo` | **playback position first**, text substring as the second vote | `echo_position` / `echo_text_only` / `echo_refuted_by_position` / `no_text_match` |
+| `trust_words` | the partial's word count (≥3 skips the run gate) | `short_partial` |
+| `speech_run` | continuous Silero speech since onset, on the endpointer's *audio* clock | `speech_run_too_short` |
+| `cooldown` | 2.5 s, or 1.2 s with a run ≥ 0.8 s | `cooldown` |
+| `name_gate` | 2+ faces without a wake name | `crowd_without_name` |
+
+The echo check's third outcome is the one the Pi could never make: text matched,
+but the device says those words **have not been played yet** → **not an echo**,
+on the row as `echo_refuted_by_position`.
+
+**`audio.end` is not the end of playback** (Part D), so keying on it is made
+impossible in four places rather than warned about in a docstring:
+
+1. `PlaybackTracker.note` **raises** on any frame whose type is not `playback`.
+2. `PLAYBACK_STATES` is the contract's closed four; there is no state named for a
+   send.
+3. The **only** position accessor is `PlaybackWindow.heard_through_s()`, which
+   returns `None` unless a real frame from a trusted source produced it — no
+   number derived from the send state exists to compare against.
+4. The send state reaches `gates.py` only as the boolean `gateway_sending`
+   (never `speaking`), behind `DRAIN_GUARD_S = 3.0` — exactly Part D's measured
+   gap.
+
+Plus an AST check over both gate files that fails on the identifiers `_speaking`,
+`_utterance_open`, `speaking`, `audio_end` and on any comparison against
+`"audio.end"`. **Seen to fail against the deployed trigger.**
+
+**A structural change the numbers forced**: Silero calls `speech_start` at
+0.10 s and rules 4's floor is 0.4 s, so a gate evaluated at the trigger would
+have **failed every barge for ever, with a plausible reason on every row**. The
+onset now *arms*; the table is re-asked on each audio frame and each partial.
+
+**A deleted reason**: `position_untrusted` was drafted and removed before it
+shipped — no path produced it. A test asserts every member of `BARGE_REASONS` is
+produced by some path, `missing == set()`. A declared reason nothing writes is a
+row field that can only ever be absent — the same fault family as a reader with
+no writer.
+
+### E.4 `position_source` — where it landed
+
+Added to contract 3.8 (prose, schema, `x-emitter-required`, CHANGE-LOG,
+conformance both directions), `body/frames.py`, `body/shell/audio.py` and
+`brain/body/v2.py`. **Absent reads as `unread`, never `device`**;
+`TRUSTED_SOURCES = {device, latency}`, and anything else makes `heard_through_s()`
+return `None` so no threshold is ever computed.
+
+**Dated pointer, 2026-09-15**: the two contract files landed in **`7513b09`
+("results: the body pivot settled by a read…")**, whose message says nothing
+about them — I staged them with `git add docs/` while the agent held them. The
+content is intact (`tests/contract/test_body_protocol_v2.py`: 136 passed), the
+record is what was wrong. Searching the log for `position_source` will not find
+that commit; this line is how the next reader gets there.
+
+### E.5 The double tap, and one mute
+
+`body/gesture.py` and `body/mute.py` (new). Constants lifted with citations
+spot-checked against the read-only checkout: `BUMP_MIN_GAP_S = 0.15`,
+`BUMP_MAX_GAP_S = 1.4`, `BUMP_COOLDOWN_S = 2.0`, `TOUCH_WARMUP_S = 10.0`.
+
+**The old app's `DoubleBumpDetector` default of `max_gap_s = 0.9` is measured
+wrong**, and is made unreachable twice: `DoubleTap.__init__` takes **no gap
+argument at all** (asserted on its signature), and `Thresholds.__post_init__`
+refuses `max_gap_s < 1.2`. Seen to fail: 0.9 fires on **none** of 1.0 / 1.05 /
+1.1 s; the shipped 1.4 fires on all three.
+
+`Tap` has **no `__bool__`**, so `if detector.update(...)` is a `TypeError` rather
+than a bug. The warm-up lives inside the detector, on the **body's** clock
+(`status.uptime_s`) bounded by socket connect time — a brain restart never mutes
+the gesture and a reconnect never re-arms it.
+
+**Ryan's instruction, verbatim**: *"I would like the robot's 'double tap' action
+to persist, but the mute action can trigger the console's mute — it does not need
+a separate mute mechanism."* So `MuteSwitch` is the **only writer of
+`state.mute`**, asserted by an AST walk over all of `brain/src/brain` — and the
+check was **seen to find the console's own pre-fix line**.
+
+### E.6 The pre-flight found a fault no test had
+
+`app.py` passed `self.hub.broadcast` straight into `MuteSwitch(broadcast=…)`.
+**`Hub.broadcast(session_id, frame)` and `ConsoleAPI.broadcast(frame, session_id)`
+take their arguments in opposite orders**, and every test used a double with the
+console's shape. The first real double tap would have raised `'str' object has no
+attribute 'get'` **after** the `state.mute` row and the knob mirror were written:
+store muted, wire never told, button reading "muted", microphone still
+streaming — the exact two-sources-of-truth failure the module exists to prevent,
+produced by the wiring rather than the logic. Fixed with `MuteSwitch.for_hub`.
+
+That is the sixth fault this slice's pre-flight-against-the-target's-shape has
+caught that no test did.
+
+### E.7 Verification
+
+`tests/rules` + `tests/body` + `tests/contract`: **4906 passed, 11 skipped**
+(154 s). `ruff` clean on every file touched; `tools/row_keys_lint.py` clean
+across 18 registered files. Seen-to-fail evidence in
+`bench/39/gx10-1/partE/01-seen-to-fail.txt`: 12 named cases plus five checks run
+against input that must fail them.
+
+### E.8 The restart, and the safety property it rests on
+
+`make units-install` at **16:49:08.997Z**, restart at **16:49:09.173Z** on a clean
+tree at **`0125aac`**, returned in **0.360 s**. `systemctl --user show` after the
+install: `TimeoutStopUSec=10s`, `KillMode=control-group`, `MainPID=2218462`. The
+robot reconnected at **16:49:12.270Z**.
+
+**The safety property was asserted rather than reasoned about**: on the deployed
+topology the mic socket's `_speaking` is never true and the old app sends no
+`playback` frame, so the `audible` gate answers `silent` and the gateway's barge
+stays inert — exactly as before the restart.
+`test_the_deployed_topology_is_unchanged_by_this_part` pins it.
+
+### E.9 Untested until the robot
+
+Recorded in `gates.CARRIED` with `exercised=False` and an owner file that exists:
+`TTS_SPEAKER_PREFILL_MS` (80 ms), `SPEAKER_HIGH_WATER_S` (3.0 s), `ACK_CHIRP_GATE`,
+`THINKING_DELAY_S` (1.0 s), `THINKING_SUPPRESSED_WHILE_TTS` — with a test
+asserting their values against `docs/rules/voice-gateway.md` so they cannot drift
+while nobody runs them. `HALLUCINATION_TIERS` is carried **off**: rules 6's own
+finding is that the cascade is fully inert under cortex, and three of four tiers
+need per-word logprobs this STT does not emit. The **crowd/name gate is inert in
+production** — nothing fills `faces` or `wake_name_heard`, and a test asserts
+`_barge_input` fills neither and **fails the day somebody does**. Everything
+playback-keyed is untested until a body sends `playback` frames, which is Part F.
+
+---
+
+## The robot was running 0.3.1: the wheel, and the pre-flight before F
+
+### The gap, stated plainly
+
+The robot was running **body 0.3.1**, which predates **all of task 39**: the
+audio module, the sfx bank, the eyes' known-state fix, the bounded eleven-step
+teardown, the SDK close and the volume gain. Every one of them existed only in
+the tree. A restart is a publish — but only of the box whose tree it runs from,
+and the Pi runs an **installed wheel**, so for the robot the publish is the
+install.
+
+### The wheel
+
+| | |
+|---|---|
+| version | **0.4.0** (from 0.3.1) |
+| sha256 | `9fcf4d46d3fad1141c0dafa9f8d1638368692d7802dc1ae40b70c052682a0363` |
+| files | 42, including `shell/audio.py`, `shell/sfx.py`, `shell/eyes.py`, `shell/teardown.py`, `motion/sdk.py` |
+| `Requires-Dist` | **0** |
+| copied to the Pi | 2026-09-15 **16:50:02.416Z** (gx10-1 clock) |
+| install line | `pip install --force-reinstall --no-deps body-0.4.0-py3-none-any.whl` |
+| installed | 2026-09-15 **16:50:10Z** |
+| `pip show body` on the Pi, after | `Version: 0.4.0`, `Requires:` **empty** |
+
+`--no-deps` is not a convenience: `dependencies = []` is the packaging rule, and
+`SEAMS` is now a literal list — one entry per allowed non-stdlib name with the
+module that may import it and why. Anything the wheel would have pulled is
+something the robot's own venv is supposed to provide.
+
+### The pre-flight, on the robot, before the first audio window
+
+Five checks. None opens a device or constructs a robot.
+
+| # | check | result |
+|---|---|---|
+| 1 | nine modules import | `body.main`, `shell.app/audio/sfx/eyes/camera/teardown`, `motion.sdk/gaze` — all import |
+| 2 | all four seams resolve **there** | `audioop` (gain), `sounddevice`, `gi`/`Gst`, `serial` (eyes) — Python **3.12.12**, `audioop` present in `sys.stdlib_module_names` |
+| 3 | the teardown plan on the robot's own copy | **11 steps, sum 10.0 against a 10.0 budget**, order `audio, status, link, pose_out, motion, sdk, eyes, poller, camera, http, journal` — `audio` first |
+| 4 | the pose factory against the SDK's | `verdict: identical`, worst **2.22e-16** over 7 samples — the SDK seam survived the bump |
+| 5 | **the gain, on the robot** | level 100 → peak 10000 (unity, multiply skipped); 50 → 5000; 10 → 1000; **512 bytes in, 512 bytes out at every level** |
+
+The robot's `.env` reads `camera False | motion False | audio False | jpeg_fps 8.0`
+— the window keys are not added yet, which is expected: they are set in the window
+and unset after it.
+
+**Check 5 is the orthogonality property confirmed on the hardware rather than in
+a fixture.** The sample count does not move with the level, so what the brain
+believes it heard cannot move with the volume — which is precisely the coupling
+that would have made Ryan's *"the console doesn't change the volume of the robot"*
+fix dangerous to ship blind.
+
+**No seventh fault was found.** The pre-flight that caught six is green, and the
+slice is **ready for F.1**, which needs one spoken sentence from Ryan.
