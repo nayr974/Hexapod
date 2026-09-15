@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 02:51Z: results 38 window 4 written (6af82d3); the eyes liftable and in window 5; the SDK's body-yaw calls read
+
+The eyes: rrrobot/eyes.py is 455 lines, stdlib plus serial lazily
+behind ImportError, fail-soft by design, pyserial in apps_venv,
+/dev/ttyACM0 openable by pollen; one SEAMS entry; in window 5 so Ryan
+is not judging a blind-eyed robot when the question is how natural it
+feels. The body pivot: ReachyMini's API has set_automatic_body_yaw and
+set_target_body_yaw, read and not tested, recorded read-not-decided for
+the base's brief; not window 5. The change for window 5, if the
+confirmation read is clean: the rate-aware edge boost (a rule that
+confirms the mechanism by making the symptom rate-dependent) over the
+extrapolator (a patch that would mask a wrong diagnosis); the reversal
+table at 7.30 Hz against window 4's compared first, free evidence
+needing no change. Sent: build the eyes and the boost off the robot
+now, tests seen to fail both ways, so window 5 is the switch, the
+reads and his judgement. Robot untouched since 02:43:36Z.
+
 ## 2026-09-15 02:49Z: window 4 closed (02:43:36Z, 8 min 51 s); the hunting diagnosed from the frames; window 5 planned
 
 The old app back, .env byte-identical, self-heal re-armed 02:43:51Z,

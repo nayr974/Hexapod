@@ -566,6 +566,29 @@ say which and why; (4) at 15 fps; (5) the round trip, the fallback
 threshold and task 35 H's supersession from the armed journal; (6) his
 judgement asked again once the head is following.
 
+Settled 2026-09-15 02:51Z: the eyes are in window 5. `rrrobot/eyes.py` is 455 lines
+of stdlib plus `serial` imported lazily inside a function behind
+ImportError, fail-soft by its own docstring (no device or no pyserial
+means eyes disabled), the wire protocol in the module (RGB, CFG and
+INTENSITY over CDC-ACM at 115200), the smoothing in the firmware so
+there is no tick to add; pyserial is in `apps_venv`, `/dev/ttyACM0`
+exists and is openable by `pollen`; one SEAMS entry, no dependency
+declared. The change, if the confirmation read is clean, is the
+rate-aware edge boost, with the argument written before the change:
+making the boost a function of the measured target rate makes the
+symptom rate-dependent in a predictable direction and so confirms the
+mechanism, where extrapolating the target improves a stale aim whatever
+its cause and would mask a wrong diagnosis; a rule against a patch,
+with slice 3 adding a third consumer of the same loop. The free first
+evidence: the reversal table at 7.30 Hz compared with window 4's,
+before any change. The SDK's `set_automatic_body_yaw` and
+`set_target_body_yaw` are read-not-decided and go into the base's brief
+before anyone budgets for the old consensus loop; not window 5, since a
+body pivoting while Ryan judges the head would confound the one
+measurement. The eyes and the boost are built off the robot first, tests
+seen to fail both ways, so window 5 is the switch, the reads and his
+judgement.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip
