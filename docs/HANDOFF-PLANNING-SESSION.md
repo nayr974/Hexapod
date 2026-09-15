@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 22:04Z: Ryan's judgement of the voice: "it felt natural"; the voice is done for slice 3; the rebuild for Part G ordered
+
+His answer verbatim, after F.2's three parts. Ordered on gx10-1, no
+window until built and pre-flighted: _tts_failed per-reply on the
+gateway (restart when quiet, the shell's run field read after, the
+body app restarted if it holds an orphan); one shell wheel carrying
+Part G's body-follow lift (the five-second consensus loop from
+body-motion.md section 7, the automatic body-yaw flag asserted at
+start, its state on /status), the orphaned run cleared on the link's
+reconnect and on an unstarted-run timeout, build_sfx's caller with a
+console play-beep behind the token, and the start pose (task 40 B.2)
+if gx10-1 judges it belongs in this wheel; tests seen to fail, version
+bump, sha256, install, pre-flight on the robot's shape. Then Part G's
+window and the decay window with Ryan, called through this session.
+Nothing more is asked of Ryan tonight.
+
 ## 2026-09-15 21:55Z: F.2 passes on all three parts (f0bb7c3): the Phase 5 conversation gate is met; Ryan's judgement of the voice asked
 
 Ran 21:49:03Z to 21:50:52Z on the running shell. Part 1 spoken end
