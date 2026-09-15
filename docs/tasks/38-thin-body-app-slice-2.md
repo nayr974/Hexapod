@@ -589,6 +589,37 @@ measurement. The eyes and the boost are built off the robot first, tests
 seen to fail both ways, so window 5 is the switch, the reads and his
 judgement.
 
+Window 5 ran (opened 03:12:50Z gx10-1 UTC, 2026-09-15 03:21Z) on the installed 0.3.1
+at 15 fps with the gaze journal armed and verified from the row; the
+eyes were not built in time and the window opened without them; the
+sequence became the read first on the unfixed bytes and 0.4.0 only if
+confirmed, because the rate-aware boost has no off switch (the rate is
+measured) and with it active `head_gain` clamps to 1.0 everywhere and
+the read's independent variable vanishes. Ryan on 0.3.1 at 15 fps:
+"right now it is perfectly acceptable, and slightly better than the old
+app" (the eyes confound named: the LED board held the last app's state,
+black in window 4 and lit in window 5 on identical bytes). The
+confirmation read refuted the mechanism: 2,789 gaze frames, 296 paired
+completions, every one with `head_gain` 1.0, 36 percent still
+reversing, the boost never applied anywhere in the window, and the
+rate-aware ceiling at 7.98 Hz (1.1530) above the highest gain seen
+(1.1115), so 0.4.0 would have changed no servo command and a "better"
+would have been credited to a change that did nothing. 0.4.0 is not
+installed and the boost comes out rather than being tuned. What
+stands: the target rate was the lever (7.30 Hz read "less natural,
+hunting" and 7.98 Hz read "perfectly acceptable" on the same bytes),
+and the plan's gate is met on 0.3.1 at 15 fps; the camera's frame rate
+was the fix. Open and named: window 4's distance dependence has no
+mechanism; window 5 sampled near centre (215 of 232 completions inside
+15 degrees) so the bands are not comparable; the WAITING decay is the
+one candidate left, tested in the next window against the journal with
+Ryan asked to spend time at the edges. The eyes item gains the
+requirement: a known state on start and on stop, and the driver's own
+finding that a verbatim lift leaves them black until the first emotion
+frame. The old app restored inside the bound. Slice 2 closes on results
+38 with the gate met and the hunting's cause open; slice 3 (audio, with
+the eyes and the decay window folded in) follows.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip

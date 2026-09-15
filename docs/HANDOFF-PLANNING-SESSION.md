@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 03:21Z: the mechanism refuted at the read; 0.4.0 not installed; the gate met on 0.3.1 at 15 fps; slice 2 closes
+
+The confirmation read at 03:19Z on 0.3.1: 2,789 gaze frames, 300
+completions, 296 paired, every one with head_gain 1.0 and 36 percent
+reversing, the edge boost never applied in the 600 ms before any
+completion; the rate-aware rule's ceiling at 7.98 Hz (1.1530) sits
+above the highest gain seen (1.1115), so 0.4.0 would have changed no
+servo command and Ryan's "better" would have been credited to a change
+that did nothing. The boost comes out rather than being tuned: a
+correct rule for a mechanism not operating. Read-first was the saving
+decision, since the boost has no off switch and installing it would
+have clamped the variable away. What stands: the target rate was the
+lever (7.30 Hz "less natural, hunting", 7.98 Hz "perfectly acceptable,
+and slightly better than the old app", same bytes), so the plan's gate
+is met on 0.3.1 at 15 fps and the camera's frame rate was the fix. Open
+and named: window 4's distance dependence (reversals 62 to 65 percent
+beyond 30 degrees) has no mechanism; window 5 sampled near centre and
+is not comparable by band; the WAITING decay is the one candidate left,
+for the next window against the journal with Ryan at the edges on
+purpose. The eyes requirement (known state on start and stop) in the
+eyes item; the driver built. The old app restored inside the bound.
+Slice 2 closes on results 38; slice 3 (audio) folds in the eyes and the
+decay window.
+
 ## 2026-09-15 03:19Z: window 5 open on 0.3.1 at 15 fps; the eyes inherited; the gate met
 
 Ryan at the robot at 02:53Z. The eyes were not built in time and the
