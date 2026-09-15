@@ -301,6 +301,24 @@ can and cannot do in each.
    from the frames; a change only from a confirmed mechanism with its
    argument written first.
 
+## Part G: body-follow comes back to the shell (added 2026-09-15 07:08Z)
+
+Ryan, on the Teensy question: "from my perspective the rewrite wasn't
+intended to cover the development of the hexapod robot, just the Reachy
+Mini brain/cortex functionality. If the teensy helps solidify some
+contracts as part of this, fine, but there is no leg rig or robot
+balance intended at this time." So the body pivot after a gaze rests
+(results 38 F.14, his window-4 judgement) is the Reachy Mini's own
+body-yaw servo, not a base's, and "restored through `base_state` and
+`look_at`" is withdrawn. The SDK's `set_automatic_body_yaw` and
+`set_target_body_yaw` (read in task 38, not tested) are the first
+candidate: read what each does (the SDK's own consensus, or a target it
+drives), then choose the smaller of "the SDK does it" and "the old
+app's five-second consensus loop lifted" (rules body-motion section 7)
+with the reason, tested in its own window after the head judgement so a
+pivoting body never confounds the head read; Ryan's judgement of the
+pivot asked once.
+
 ## Out of scope
 
 The stream to the GX10 and perception's ingest from it, the shell as

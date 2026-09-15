@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 07:08Z: scope correction from Ryan: the rewrite is the Reachy Mini's brain and cortex; no base
+
+Asked what the Teensy does in Phase 6 and given the design summary's
+answer, Ryan: "from my perspective the rewrite wasn't intended to cover
+the development of the hexapod robot, just the Reachy Mini brain/cortex
+functionality. If the teensy helps solidify some contracts as part of
+this, fine, but there is no leg rig or robot balance intended at this
+time." Recorded in memory and in REWRITE-PLAN 6.7 and Phase 6: the base
+is a design the contracts may name and nothing in the rewrite builds.
+Consequence: the body pivot after a gaze rests is the Mini's own
+body-yaw servo, so body-follow comes back into the shell as task 39
+Part G (the SDK's two body-yaw calls read first, the smaller of the SDK
+or the lifted consensus loop chosen with the reason, its own window
+after the head judgement); "the base's to restore" in results 38 and
+earlier handoff entries is withdrawn. Sent to gx10-1.
+
 ## 2026-09-15 06:16Z: task 34 D.3's backoff exercised and off the untested list
 
 gx10-1's read across 06:11:18Z to 06:11:22Z from brain.log and the

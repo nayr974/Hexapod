@@ -1208,6 +1208,15 @@ with backoff, so a brain restart or a LAN flap never takes the body down.
 
 ### 6.7 Base (new)
 
+Scope, Ryan 2026-09-15: "from my perspective the rewrite wasn't intended
+to cover the development of the hexapod robot, just the Reachy Mini
+brain/cortex functionality. If the teensy helps solidify some contracts
+as part of this, fine, but there is no leg rig or robot balance intended
+at this time." This section and Phase 6's base half are therefore a
+design that the rewrite's contracts may name and nothing in the rewrite
+builds; the Reachy Mini's body-yaw servo is the Mini's own, so
+body-follow belongs to the thin body app (Phase 5), not to a base.
+
 Per `DESIGN-SUMMARY.md` sections 7 and 8.1. Teensy firmware with IK, gait,
 IMU balance, both Feetech buses, foot contacts, watchdog and the joint-target
 mode for a learned policy. ROS 2 `base_bridge`, slam_toolbox, nav2, the
@@ -1348,6 +1357,9 @@ brain and the spatial model on a real base pose. Gate: the robot walks to a
 named place in the map, looks at a person who called it, follows a person
 across a room, and the room model survives a translation. This is the
 `DESIGN-SUMMARY.md` next-steps list and the sim work in section 8.1.
+Out of the rewrite's scope as of 2026-09-15 by Ryan's word (6.7): no leg
+rig, no balance, no base; the depth-camera half stays a possible later
+slice; contracts may name the base's frames as placeholders.
 
 **Phase 7, full console and decommission.** The remaining console views
 (galleries, enrollment, voice clone, STT substitutions, robot control,
