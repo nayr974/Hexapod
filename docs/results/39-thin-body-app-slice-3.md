@@ -1840,3 +1840,59 @@ the client is never told. **Open question for the next slice: which client write
 line longer than 64 KiB to `/run/user/1000/hexapod/store.sock`?** An embedding row
 and a large perception payload are the two candidates worth checking first. It goes
 on the Phase 4 next-slice list, not into this window.
+
+### F.1 close: the teardown measured on the robot, and the eleventh line found where it was predicted
+
+**The stop, 2026-09-15:** posted 19:30:32.416Z, returned **`null`** — no error — in
+**1.598 s**. `current-app-status` **`null`** and the robot lock **free** at
+19:30:39.402Z. No `ERROR`, no second stop, no deadlock: the shell stops the way the
+old app did not.
+
+**The eleven steps, from the robot's own journal** (`journalctl --utc -o short-iso
+-t hexapod-body`), against the bounds compiled into the plan:
+
+| # | step | took | bound |
+|---|---|---|---|
+| 1 | audio | 0.111 s | 0.75 |
+| 2 | status | 0.000 s | 0.10 |
+| 3 | link | 0.002 s | 0.50 |
+| 4 | pose_out | 0.000 s | 0.10 |
+| 5 | motion | 0.000 s | 3.00 |
+| 6 | sdk | 0.000 s | 0.50 |
+| 7 | eyes | 0.303 s | 1.50 |
+| 8 | poller | 0.001 s | 0.10 |
+| 9 | camera | 0.501 s | 3.00 |
+| 10 | http | 0.078 s | 0.25 |
+| 11 | journal | 0.001 s | 0.20 |
+
+    body.app: teardown: 10 steps in 0.997s (budget 10.00s); every step completed;
+              1 step(s) follow this line, where the journal closes
+
+**0.998 s against a 10.00 s budget**, every step inside its own bound, `audio` first
+and `journal` last. The camera's own lines are there too — threads joined in
+0.444 s, pipeline stopped in 0.054 s — inside the camera step's 0.501 s.
+
+**And B.5's corrected prediction was exactly right, in all three particulars.** The
+prefix is `i/11`; the summary counts **10** because `Report.summary` reads
+`self.results` before the journal step runs; and the eleventh line does **not**
+appear under `-t hexapod-body` at all. It is under the daemon's unit, re-emitted by
+the launcher after the shell's journal writer has closed:
+
+    2026-09-15T19:30:33Z  daemon_launcher.sh[2298875]: reachy_mini.apps.manager.runner - INFO -
+      hexapod-body: body.app: teardown step 11/11 journal: ok in 0.001s (bound 0.20s)
+
+Then `App stopped successfully` and `RobotAppLock: released by local app 'body'` at
+19:30:34Z. **A prediction corrected before the window is a window not spent
+explaining a discrepancy** — this one cost nothing to read because the correction
+told the reader which unit to look in.
+
+**Back up, and left running** per Ryan's *"we don't need to switch back to the old
+app if we're progressing on the new one"*: `start-app/body` posted 19:31:02.042Z,
+returned `starting` in 0.127 s, `running` by 19:31:08.623Z and steady through
+19:31:20.707Z; **camera 200 and `healthz` 200** at 19:31:23.749Z.
+
+**The way back is no longer part of every window.** The shell is the running app
+from here; the old app stays installed and startable, which is the fallback and is
+proven rather than re-proven per window. The self-heal stays **disarmed** for as
+long as the shell is the running app — disarmed at 18:07:06.579Z, and the re-arm
+belongs to whichever window hands the robot back.
