@@ -88,10 +88,23 @@ window of this slice shows them lit from the shell's own code.
 ## Part D: audio in the shell
 
 1. One module: capture to the voice socket, socket to the speaker,
-   playback position reported, filler banks on `sfx`. The raw ALSA path
+   playback position reported, filler sounds on `sfx`. The raw ALSA path
    through PortAudio with the real-time split kept as code from Part A;
-   the firmware AEC as today; the 1.5 s self-mute window at TTS start
-   as a rule carried with its reason.
+   the firmware AEC as today. Corrected 2026-09-15 04:11Z from Part A (f867ee6,
+   cd9b42e): the 1.5 s self-mute window does not run today (it sits
+   behind `if not self._cortex_stt`, which is hard-set true, about 250
+   lines of `_mic_consumer` unreachable) and is not carried, since
+   carrying it would re-break endpointing on the duplex socket; the
+   filler sounds are not files but synthesised in numpy at boot, with
+   the tool chirp embedded as zlib and base64 in the module (its stated
+   reason, that the prompt file is absent from the wheel, is false: the
+   wheel declares and carries it), so the shell synthesises or embeds
+   them the same way and declares no asset. Eight fire-and-forget
+   `create_task` calls keep no task reference in the old app and three
+   fail silently and totally (the mic never starting while "ready" is
+   logged; a session never leaving SPEAKING; no tts_cancel on abort),
+   marked as risk, not observation; the coordinator's `_spawn_action_task`
+   is the correct idiom and the shell uses it everywhere.
 2. One duplex socket to the gateway (5.2): continuous microphone audio
    during playback, `partial`/`final`/`turn_end` in, PCM down, the
    `error` code discriminated so a TTS error does not drop the STT
@@ -126,6 +139,31 @@ window of this slice shows them lit from the shell's own code.
 7. Direction of arrival (item 10): what the microphone array exposes
    (read from the device on the Pi), carried on `sensors` if it exists,
    recorded as absent if not.
+8. The three likeliest first-window failures, from Part A, written down
+   in advance with what each looks like (2026-09-15 04:11Z): (a) the `error` frame on
+   one duplex socket: today's discrimination is which socket the error
+   arrived on, and one socket deletes that by design, so a TTS-side
+   error would tear down STT, renumber the diarizer and leave the robot
+   deaf while the log says it reconnected; the old code has nothing to
+   carry here and the shell discriminates on the frame's own code with
+   a test per code; (b) the STT reconnect storm is on the close path,
+   not the connect path (an accept-then-close takes the try branch with
+   no delay), so lifting the connect backoff does not satisfy "the 64 ms
+   storm cannot recur"; the shell's backoff covers close-after-accept
+   and is tested with a server that accepts and closes; (c) the old
+   app's playback position is an app-buffer depth, not a device
+   position, and its 50 ms estimate of the gap is about five times low
+   against a 256 ms ALSA buffer; the `playback` frame reads the device
+   and the two playback-keyed gateway rules in Part E read that.
+   Measured on the old app (2026-09-15 04:08Z, `ss -tni` on the voice
+   socket, no Pi contact): 28.3 kB/s received over 20 s with nobody
+   speaking, 88 percent of a continuous 16 kHz stream, 67 MB cumulative
+   against 4.5 kB sent; the microphone streams continuously and
+   speech-independently. Whether a mute changes that rate cannot be
+   separated from "the Pi never applied the mute" by the rate alone; it
+   needs Ryan in the room to see the robot go quiet while the rate
+   holds, and a console mute is an action on his live session, his to
+   take.
 
 ## Part E: the gates move to the gateway
 
@@ -139,7 +177,10 @@ trigger is Silero onset during playback plus the playback position, so
 the robot's own speech is never a barge; a barge clears the queue as
 results 30 Part C ruled. Each rule table-driven and tested on the
 fixture day; the gate rows already written by task 30 carry the new
-reasons. The STT reconnect backoff (task 34 D.3) is exercised for the
+reasons. The gateway gains a microphone-ingest counter per session
+(bytes received per second, on health and on the session's rows),
+because `Session.on_binary` counts nothing today and the only ingest
+measurement possible was the kernel's socket counters (added 2026-09-15 04:11Z). The STT reconnect backoff (task 34 D.3) is exercised for the
 first time by a deliberate STT restart on gx10-2 in a quiet window
 (announced to gx10-2; its box, its unit), and the results say what the
 gateway did.

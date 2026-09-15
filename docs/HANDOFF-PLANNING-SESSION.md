@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 04:11Z: the microphone measured streaming continuously; the mute test needs Ryan in the room; Part A's other findings
+
+The gateway has no microphone-ingest counter (Session.on_binary
+counts nothing; pcm_bytes is the speaker side), so gx10-1 measured
+passively with the kernel's socket counters: 28.3 kB/s received on the
+voice socket over 20 s at 04:08Z with nobody speaking, 88 percent of a
+continuous 16 kHz stream, 67 MB cumulative against 4.5 kB sent; the
+microphone streams speech-independently. A mute was not exercised: the
+rate holding across a console mute cannot separate "the Pi never
+applied it" (the eight-hour fault of 2026-09-12) from "applied and
+streams anyway" (the finding), and a console mute is an action on
+Ryan's live session, the one rule not about uptime; what separates
+them is Ryan seeing the robot go quiet while the rate holds, five
+seconds of his, asked. Part A's other findings (f867ee6, cd9b42e): the
+1.5 s self-mute window is unreachable code (behind a hard-set flag)
+and is not carried; the filler sounds are synthesised at boot, the
+chirp embedded, the "prompt file absent from the wheel" reason false;
+eight fire-and-forget create_task calls with three silent total
+failures, a risk; the three likeliest first-window failures for the
+audio written in advance (the error frame on one duplex socket, the
+storm on the close path, the playback position as an app-buffer depth
+five times low). The brief corrected; Part E gains a mic-ingest counter
+on the gateway. Part B running.
+
 ## 2026-09-15 04:07Z: task 39 Part A's first finding: the old app's mute does not stop audio leaving the robot
 
 Read in the source by gx10-1 and verified: the live streaming branch
