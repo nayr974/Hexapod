@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 17:07Z: the F.1 procedure written (285c254); five assumptions corrected before the window; holding for Ryan
+
+Results 39 F.1: 28 numbered steps, step 9 the wait for Ryan, every
+value an angle-bracket placeholder. Corrections to what both sessions
+had assumed: BODY_EYES and BODY_MOTION are not window keys (config
+defaults eyes on and motion off, confirmed on /status rather than in
+the file), so the in/out table is BODY_AUDIO and BODY_CAMERA only,
+restored from a .bak and re-read by count and sha256; the voice keys
+are already in the robot's .env, confirmed by name; voice.mic_ingest
+and voice.playback are on the brain's /health, the robot has only
+/healthz, /status, latest.jpg and restart-previous, so the window reads
+both hosts because "left the robot" and "arrived at the brain" are two
+claims; position_source device expected, latency the acceptable
+stand-in, buffer means no gate threshold may be tuned against the
+window; the heard text comes from the turns table (role user), not
+turn_marks, which carries only counts. A prediction in B.5 corrected
+before the window: the teardown journal prefixes i/11, the summary
+line says ten steps because it is emitted before the journal step, and
+the eleventh line falls to the daemon's unit because that step closes
+the journal writer; B.5 is not quoted outside results 39 (grep over
+the brief, handoff, rules, plan and contract at 2026-09-15 17:07Z). Self-heal still
+armed, robot untouched.
+
 ## 2026-09-15 16:56Z: ready for F.1; the brain restarted at 0125aac, body 0.4.0 on the Pi, pre-flight green
 
 gx10-1 (results 39 Part E and the wheel record at 8852ac0, 16:55Z):
