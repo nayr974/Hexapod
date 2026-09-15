@@ -1619,3 +1619,55 @@ call, and the way back from it is not in the daemon's API at all. Any future
 procedure that polls "until the app is neither running nor in error" must **bound
 the poll** and treat a `stopping` that outlives the daemon's own 20 s kill budget
 as this fault, by name, rather than polling for ever.
+
+### F.1 note: the head stayed in rest, and what the old app does that the shell does not
+
+Ryan, 2026-09-15 during the window: *"the robot did not exit its rest position when
+the app started."*
+
+**Expected for this window, and worth saying precisely why.** Motion is off by
+decision 1, so the shell constructs no robot sink and commands no pose; and the
+daemon had just been restarted out of the deadlock above, which leaves the backend
+limp — `/api/daemon/status` at 19:10:46.071Z read `motor_control_mode: disabled`.
+So the head sat where the restart left it. Nothing in the shell was going to move
+it, and nothing tried.
+
+**What the old app does, read-only from `RRRobot/robot/src/rrrobot/main.py`:** it
+does **not** call the daemon's `wake_up`. `_run_inner` (:874-879) calls
+`_init_robot_pose` (:814-829) on a worker thread and then sleeps 2 s:
+
+    self.robot.enable_motors()
+    neutral = create_head_pose(0, 0, 0, 0, 0, 0, degrees=True)
+    self.robot.goto_target(head=neutral, antennas=[0.0, 0.0],
+                           duration=2.0, body_yaw=0.0)
+
+wrapped in a `try/except` that logs and continues. So the old app **asserts a known
+pose at start**, fail-soft, and that assertion is the entire reason the robot
+visibly "wakes" when it starts. The shell inherits whatever the daemon left.
+
+### The question this raises, recorded rather than answered
+
+**Should the shell assert a known head pose on start when motion is off?** This is
+the eyes' rule pointed at the neck — *known state on start, never inherited* —
+which the eyes earned in Part C for exactly this reason.
+
+The tension is real and it is not a small edit:
+
+* **For**: a robot whose posture depends on what ran before it is a robot whose
+  posture is a function of history, which is the property Part C removed from the
+  eyes. Ryan noticed within seconds, which is the usual sign that a default is
+  wrong.
+* **Against**: `BODY_MOTION=0` currently means *the shell constructs no SDK client
+  at all*. Asserting a pose would open the motion seam in the one configuration
+  that exists to keep it shut, and this window's own reason for motion-off is that
+  a moving head is a moving microphone.
+
+So the shapes worth weighing, none chosen here: a **pose assert that is not the
+motion system** (enable, goto neutral, release — a bounded one-shot on the same
+SDK seam `close_robot_sink` already owns); or **motion-off meaning exactly what it
+says**, with the rest position documented as the expected start state and the
+window's write-up saying so; or **a third key** (`BODY_POSE_ON_START`), which is a
+key that must then be remembered, and results 38 F.28 is the argument against that.
+
+**It is not decided during a window**, and it is not built during Ryan's windows —
+Part G's rule. It goes to the next brief with this section as its input.
