@@ -113,9 +113,23 @@ JOBS_SCAN_MAX = 50_000
 
 #: `POST /api/robot/{action}`: the contract's six, plus `restart`, which is the
 #: other half of the voice-clone route's answer (a new voice needs the TTS unit
-#: restarted). `restart` adds no route -- the action is a path parameter -- and
-#: is recorded as an addition in the results.
-ROBOT_ACTIONS = ("start", "stop", "restart", "deploy", "volume", "mute", "unmute")
+#: restarted), plus `beep` (task 39 Part F.2). `restart` adds no route -- the
+#: action is a path parameter -- and both are recorded as additions in the
+#: results.
+#:
+#: **`beep` exists to make the speaker path testable with no reply at all.**
+#: Until Part F.2 the only way to find out whether the robot could make a
+#: sound was to say something to it and wait for an LLM reply to come back
+#: through TTS -- which is what cost an hour of diagnosis on 2026-09-15, with
+#: four separate subsystems between the question and the answer. One button,
+#: one frame, and `sfx.played` on the body's `/status` is the read that
+#: confirms it. It authenticates exactly as the other robot actions do,
+#: because it IS one of them: the route calls `api.authorize(request)` before
+#: it looks at the action at all, so being in this tuple is the whole of the
+#: wiring and there is no second auth path to get wrong.
+ROBOT_ACTIONS = (
+    "start", "stop", "restart", "deploy", "volume", "mute", "unmute", "beep"
+)
 
 #: Which units `start`/`stop`/`restart` may name, by the short name the health
 #: object uses. `brain` is deliberately absent from `stop` and `restart`: this
@@ -1813,6 +1827,63 @@ async def _robot_action(
                 "body v2 `volume` frame; the body applies it as a software gain "
                 "in its output callback, so it takes effect on the next device "
                 "block rather than after the audio already buffered"
+            ),
+        }
+
+    if action == "beep":
+        # TASK 39 PART F.2: THE SPEAKER PATH, TESTABLE WITH NO REPLY AT ALL.
+        #
+        # The shape is `volume`'s deliberately -- validate, build with the v2
+        # emitter, broadcast, ledger, and answer with the frame and the client
+        # count -- with ONE difference, which is that nothing is stored. A beep
+        # is an event and not a setting: there is no state for a reconnecting
+        # body to converge to (contract 2.1), and writing one would mean a
+        # robot that beeps every time it reconnects.
+        #
+        # There is no `beeps_enabled` check here, and that is the contract, not
+        # an omission: 4.7 puts the gate ON THE BODY, at the play site, for the
+        # reason `_on_sfx` quotes -- "a body that reconnected to a brain that
+        # forgot still cannot make a noise it was told not to". A brain-side
+        # copy of the predicate would be a second opinion about a fact the body
+        # owns, and the first time the two disagreed the console would report a
+        # sound that nothing made. With beeps off the body counts the frame
+        # under `sfx.dropped_beeps_off` instead of `sfx.played`, which is
+        # exactly the diagnosis this route exists to give.
+        from ..body import v2 as v2mod
+
+        bank = str(body.get("bank") or v2mod.SFX_BANKS[0])
+        if bank not in v2mod.SFX_BANKS:
+            raise ConsoleError(
+                422,
+                f"{bank!r} is not a bank the body renders",
+                {"banks": list(v2mod.SFX_BANKS)},
+            )
+        stop = bool(body.get("stop", False))
+        if stop and bank not in v2mod.SFX_LOOP_BANKS:
+            raise ConsoleError(
+                422,
+                f"{bank!r} is a one-shot clip; only a loop bank can be stopped",
+                {"loop_banks": list(v2mod.SFX_LOOP_BANKS)},
+            )
+        frame = v2mod.build_sfx(bank, stop=stop)
+        clients = api.broadcast(frame, body.get("session"))
+        api.ledger(
+            request,
+            "robot_action",
+            {"action": action, "bank": bank, "stop": stop, "clients": clients},
+        )
+        return {
+            "action": action,
+            "bank": bank,
+            "stop": stop,
+            "frame": frame,
+            "clients": clients,
+            "note": (
+                "sent as the body v2 `sfx` frame and not stored -- a beep is an "
+                "event, not a setting a reconnecting body converges to. The body "
+                "gates it on its own `beeps` flag (contract 4.7), so read "
+                "`sfx.played` on the body's status to confirm it sounded, and "
+                "`sfx.dropped_beeps_off` / `sfx.dropped_unknown_bank` if it did not"
             ),
         }
 

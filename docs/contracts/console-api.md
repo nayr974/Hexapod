@@ -53,7 +53,7 @@ The knobs table is the only tuning write path.
 | method and path | body | effect |
 |---|---|---|
 | `PUT /api/knobs/{name}` | `{ "value": ... }` | validated against `type`, `min`, `max`, `choices`; 422 with the bounds on failure; `restart_required` knobs return 202 and a note |
-| `POST /api/robot/{action}` | `action` in `start`, `stop`, `deploy`, `volume`, `mute`, `unmute`; body per action (`volume`: `{ "level": 0..100 }`) | sends the matching body-protocol frame or systemd action; returns the resulting state |
+| `POST /api/robot/{action}` | `action` in `start`, `stop`, `deploy`, `volume`, `mute`, `unmute`, and the additions `restart` and `beep`; body per action (`volume`: `{ "level": 0..100 }`; `beep`: `{ "bank": "ack", "stop": false }`, both optional) | sends the matching body-protocol frame or systemd action; returns the resulting state |
 | `POST /api/voice/clone` | multipart: `audio` (wav), `ref_text`, `name` | writes the reference under the TTS unit's voices directory, registers it in `voices.json`, returns the voice id; nothing is enabled until `PUT /api/knobs/tts.voice` |
 | `PUT /api/voice/settings` | speed, volume, and the engine's documented per-request options | stored as knobs |
 | `PUT /api/stt/substitutions` | the full substitution table | replaces the table; validated as a list of `[pattern, replacement]` |
@@ -272,6 +272,25 @@ Full detail, with the evidence for each, in
    five units of `deploy/` and run `systemctl --user`; `stop` and `restart` of
    `brain.service` are refused 409, because that is the unit serving the
    request.
+3b. **`POST /api/robot/{action}` also accepts `beep`. — ADDED 2026-09-15
+   (task 39 Part F.2).** Again no new route and no new auth path: `beep` is a
+   member of `ROBOT_ACTIONS` and the route calls `api.authorize(request)`
+   before it looks at the action, so it carries the same `CONSOLE_TOKEN` as
+   every other robot action, on either carrier. It sends one body v2 `sfx`
+   frame (4.12) and **stores nothing** -- a beep is an event, not a setting a
+   reconnecting body converges to. `bank` defaults to `ack` and must be one of
+   the nine the body renders (`brain.body.v2.SFX_BANKS`, asserted equal to
+   `body.shell.sfx.SfxBanks.names()`); an unknown bank is 422 with the list
+   rather than a frame the robot silently drops. `stop: true` is accepted only
+   for the two loop banks. **It exists so the speaker path can be tested with
+   no reply at all**: before it, the only way to ask whether the robot could
+   make a sound was to speak to it and wait for an LLM reply to come back
+   through TTS, with four subsystems between the question and the answer. The
+   read that confirms it is `sfx.played` on the body's own `status` frame, with
+   `sfx.dropped_beeps_off` and `sfx.dropped_unknown_bank` beside it for the two
+   ways it can fail quietly. The brain does not check `beeps`: contract 4.7
+   puts that gate on the body on purpose.
+
 4. **`PUT /api/stt/substitutions` stores and does not apply.** The table is
    written to `state.stt_substitutions`; this brain has no STT substitution
    service, and the wake-name aliases the gates use are the seeded constant

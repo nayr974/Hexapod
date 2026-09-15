@@ -1,0 +1,213 @@
+Task 39 Part F.2, item 1 -- SEEN TO FAIL
+`_tts_failed` was sticky for the socket's life; a reply whose TTS fails muted
+every later reply on the same socket. The shell keeps ONE socket for its whole
+lifetime, so that is the whole session.
+
+Test file: tests/rules/test_tts_failure_is_one_reply.py
+Box: gx10-1. No robot contact; no systemd unit touched; store is the tmp_path
+fixture, never ~/.local/share/hexapod/hexapod.db.
+
+Three tests are expected to FAIL here and to pass after the change:
+  test_a_reply_after_a_failed_one_is_still_spoken
+  test_a_failure_does_not_survive_two_replies
+  test_the_failure_is_declared_per_reply
+Two are expected to PASS here AND after -- they are the guards on the halves
+that must not move:
+  test_a_brain_with_no_run_watcher_stays_refused   (the divergent reader)
+  test_a_v1_socket_still_drops_the_rest_of_a_failed_reply
+
+=== $ git rev-parse --short HEAD
+fcbb47f
+
+=== $ date -u +%FT%TZ
+2026-09-15T22:11:37Z
+
+=== $ git stash list / status of the file under test (uncommitted, by the brief)
+?? tests/rules/test_tts_failure_is_one_reply.py
+
+=== $ grep -n '_tts_failed' brain/src/brain/gateway_voice/session.py
+144:#: `_reply_in_progress`), `_tts_failed` (sticky for the socket's life,
+379:        self._tts_failed = False  #: contract ambiguity 8: sticky after one error
+1370:        if self._tts_failed:
+1456:            self._tts_failed = True
+1852:            self._tts_failed = True
+1943:        elif self.driven and self._tts_failed and self._utterance_open:
+2563:        if self._tts_failed or self._driven_done:
+
+=== $ uv run pytest tests/rules/test_tts_failure_is_one_reply.py -p no:randomly -q
+FFF..                                                                    [100%]
+=================================== FAILURES ===================================
+_______________ test_a_reply_after_a_failed_one_is_still_spoken ________________
+
+store = <brain.store.store.Store object at 0xfa8972776660>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfa89725d3590>
+
+    @pytest.mark.asyncio
+    async def test_a_reply_after_a_failed_one_is_still_spoken(store, monkeypatch):
+        """**The fault, in its smallest form.** One outage, then a healthy engine.
+    
+        Reply A's lazy connect fails; the engine recovers (the operator restarts
+        `tts-qwen3-vc.service`, which is one console button); reply B arrives on
+        the SAME socket and must be spoken.
+    
+        Before this part: reply B's `tts` frame returned at `on_tts`'s first line
+        and this socket never made another sound.
+        """
+        bind_recorder(monkeypatch, store)
+        turn_for(store, "rA")
+        turn_for(store, "rB")
+        tts = StubTtsEngine(delay_s=0.001, open_fail=RuntimeError("connection refused"))
+        observer = RunObserver(hub=None, session_id="reachy")
+        observer.progress = SpeechProgress()
+        async with shell_socket(observer, store, tts) as socket:
+            # -- reply A: the backend is down.
+            await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+            await observer.on_frame({"type": "assistant_delta", "run_id": "rA", "text": REPLY_A})
+            await socket.on_tts(dict(DRIVEN_TTS))
+            assert socket.sends.errors() == ["tts_unavailable"], (
+                "the failed reply is owed its one error frame"
+            )
+            assert socket.sends.count("audio.start") == 0
+            await observer.on_frame({"type": "run_state", "run_id": "rA", "state": "final"})
+    
+            # -- the engine comes back. Nothing on the socket changes; nothing
+            # reconnects; the next reply simply asks again.
+            tts.open_fail = None
+    
+            # -- reply B, on the same socket, the same object, the same wire.
+>           await speak_one_reply(observer, socket, "rB", REPLY_B)
+
+tests/rules/test_tts_failure_is_one_reply.py:199: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/rules/test_tts_failure_is_one_reply.py:156: in speak_one_reply
+    await until(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+predicate = <function speak_one_reply.<locals>.<lambda> at 0xfa89725deca0>
+timeout_s = 10.0, what = 'the reply for rB never reached its terminal frame'
+
+    async def until(predicate, timeout_s: float = 10.0, what: str = "") -> None:
+        for _ in range(int(timeout_s * 1000)):
+            if predicate():
+                return
+            await asyncio.sleep(0.001)
+>       raise AssertionError(what or "the condition never became true")
+E       AssertionError: the reply for rB never reached its terminal frame
+
+tests/rules/test_tts_failure_is_one_reply.py:141: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  brain.gateway_voice.session:session.py:1853 voice: TTS engine not reachable (connection refused)
+_________________ test_a_failure_does_not_survive_two_replies __________________
+
+store = <brain.store.store.Store object at 0xfa897293e540>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfa89725f3cb0>
+
+    @pytest.mark.asyncio
+    async def test_a_failure_does_not_survive_two_replies(store, monkeypatch):
+        """Three replies: fail, speak, speak. Nothing accumulates.
+    
+        Two is the fix; three is the evidence that the clear is the reply's own
+        and not a one-shot pardon.
+        """
+        bind_recorder(monkeypatch, store)
+        for run_id in ("rA", "rB", "rC"):
+            turn_for(store, run_id)
+        tts = StubTtsEngine(delay_s=0.001, open_fail=RuntimeError("connection refused"))
+        observer = RunObserver(hub=None, session_id="reachy")
+        observer.progress = SpeechProgress()
+        async with shell_socket(observer, store, tts) as socket:
+            await observer.on_frame({"type": "user_message_ack", "run_id": "rA"})
+            await observer.on_frame({"type": "assistant_delta", "run_id": "rA", "text": REPLY_A})
+            await socket.on_tts(dict(DRIVEN_TTS))
+            await observer.on_frame({"type": "run_state", "run_id": "rA", "state": "final"})
+            tts.open_fail = None
+    
+>           await speak_one_reply(observer, socket, "rB", REPLY_B)
+
+tests/rules/test_tts_failure_is_one_reply.py:237: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/rules/test_tts_failure_is_one_reply.py:156: in speak_one_reply
+    await until(
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+predicate = <function speak_one_reply.<locals>.<lambda> at 0xfa8972609260>
+timeout_s = 10.0, what = 'the reply for rB never reached its terminal frame'
+
+    async def until(predicate, timeout_s: float = 10.0, what: str = "") -> None:
+        for _ in range(int(timeout_s * 1000)):
+            if predicate():
+                return
+            await asyncio.sleep(0.001)
+>       raise AssertionError(what or "the condition never became true")
+E       AssertionError: the reply for rB never reached its terminal frame
+
+tests/rules/test_tts_failure_is_one_reply.py:141: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  brain.gateway_voice.session:session.py:1853 voice: TTS engine not reachable (connection refused)
+____________________ test_the_failure_is_declared_per_reply ____________________
+
+store = <brain.store.store.Store object at 0xfa8972645d00>
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xfa8972646c90>
+
+    @pytest.mark.asyncio
+    async def test_the_failure_is_declared_per_reply(store, monkeypatch):
+        """`_tts_failed` is in `DRIVEN_REPLY_STATE`, so `_begin_reply` clears it.
+    
+        The declaration is the reset (Part F.1), so this asserts on the
+        declaration rather than on a second run of assignments somebody has to
+        keep in step.
+        """
+>       assert "_tts_failed" in DRIVEN_REPLY_STATE
+E       AssertionError: assert '_tts_failed' in {'_driven_done': False, '_drop': False, '_hold': '', '_tag_carry': '', ...}
+
+tests/rules/test_tts_failure_is_one_reply.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_tts_failure_is_one_reply.py::test_a_reply_after_a_failed_one_is_still_spoken
+FAILED tests/rules/test_tts_failure_is_one_reply.py::test_a_failure_does_not_survive_two_replies
+FAILED tests/rules/test_tts_failure_is_one_reply.py::test_the_failure_is_declared_per_reply
+
+########################################################################
+# AFTER THE CHANGE -- the same command, the same file, nothing else
+########################################################################
+
+=== $ date -u +%FT%TZ
+2026-09-15T22:30:06Z
+
+=== $ grep -n '_tts_failed\|_driven_unavailable\|_tts_failures' brain/src/brain/gateway_voice/session.py
+144:#: `_reply_in_progress`), `_driven_unavailable` (a fact about the BUILD, not
+146:#: design), `_tts_failures` (the consecutive count, which only means
+163:    "_tts_failed": False,
+393:        self._tts_failed = False
+396:        #: deliberately NOT `_tts_failed`: it will be just as true on reply
+401:        self._driven_unavailable = False
+406:        self._tts_failures = 0
+1400:        # this, `_tts_failed` was tested here at the very first line, above the
+1410:        if self._driven_unavailable:
+1421:        if self._tts_failed:
+1491:        `tts_unavailable` and it is sticky -- under `_driven_unavailable`,
+1497:        if self._driven_unavailable:
+1502:            # in it. Part F.2 moved this OFF `_tts_failed`, which now means
+1521:            self._driven_unavailable = True
+1928:        is one request against a service on this same box. `_tts_failures` is
+1938:            self._tts_failed = True
+1939:            self._tts_failures += 1
+1943:                exc, self.socket_id, self._tts_failures,
+1947:        if self._tts_failures:
+1950:                self.socket_id, self._tts_failures,
+1951:                "y" if self._tts_failures == 1 else "ies",
+1953:            self._tts_failures = 0
+2041:        elif self.driven and self._tts_failed and self._utterance_open:
+2661:        if self._tts_failed or self._driven_done:
+
+=== $ uv run pytest tests/rules/test_tts_failure_is_one_reply.py -p no:randomly -q
+.....                                                                    [100%]
+
+=== $ uv run pytest tests/contract/test_voice_protocol_v1.py tests/rules/test_driven_socket_speaks_again.py -p no:randomly -q
+    (the contract suite is UNMODIFIED: the amendment is scoped to the TTS
+     backend and 10.4's no-run-watcher row is unchanged)
+.....................................................................    [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+
+=== $ uv run ruff check brain/src/brain/gateway_voice/session.py tests/rules/test_tts_failure_is_one_reply.py
+All checks passed!

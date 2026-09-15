@@ -141,8 +141,10 @@ SendBytes = Callable[[bytes], Awaitable[None]]
 #: **What is deliberately NOT here**, each for a reason:
 #: `_utterance_open` (an open `audio.start` is not a thing an attach may
 #: silently forget -- the attach is refused while one is open instead, see
-#: `_reply_in_progress`), `_tts_failed` (sticky for the socket's life,
-#: ambiguity 8), `_cancel_epoch` (monotonic by design), `_sending_stopped_at`
+#: `_reply_in_progress`), `_driven_unavailable` (a fact about the BUILD, not
+#: about a reply -- see `attach_driven`), `_cancel_epoch` (monotonic by
+#: design), `_tts_failures` (the consecutive count, which only means
+#: anything across replies), `_sending_stopped_at`
 #: and `_last_barge_at` (facts about the SESSION being audible, which outlive a
 #: reply on purpose -- `playback.DRAIN_GUARD_S` reads the first), and
 #: everything `_finish_turn` already takes with the row (`marks`, `_tts_text`,
@@ -150,6 +152,15 @@ SendBytes = Callable[[bytes], Awaitable[None]]
 DRIVEN_REPLY_STATE: dict[str, Any] = {
     #: This reply has sent its terminal (`audio.end` or `audio.cancelled`).
     "_driven_done": False,
+    #: **This REPLY's synthesis failed**, not this socket's. TASK 39 PART F.2,
+    #: contract ambiguity 8 resolved: the flag used to be sticky for the
+    #: socket's life, which was harmless while the Pi opened one socket per
+    #: reply and mutes the whole session on the shell's one. Planning's rule,
+    #: on Ryan's authority: "a reply that failed is one row, not a mute robot".
+    #: Set by `_open_tts` when the lazy connect fails; read by `on_tts` and
+    #: `_speak_clause` to drop the REST OF THIS REPLY, and by `_speak` to pay
+    #: the reply the `audio.end` its one `tts` request bought.
+    "_tts_failed": False,
     #: Contract 4.3's in-flight discard, cleared by the next `audio.start`.
     "_drop": False,
     #: The word-boundary hold across `tts` frames (rules 7).
@@ -376,7 +387,23 @@ class VoiceSession:
         self._heard_final = False
         self._drop = False  #: discard in-flight PCM until the next audio.start
         self._current: asyncio.Task[None] | None = None
-        self._tts_failed = False  #: contract ambiguity 8: sticky after one error
+        #: Ambiguity 8, resolved by Part F.2: PER REPLY, and so declared in
+        #: `DRIVEN_REPLY_STATE` rather than reset here. Assigned here as well
+        #: because a v1 socket never calls `_begin_reply` at all.
+        self._tts_failed = False
+        #: **This BRAIN cannot speak a run it did not submit** -- no run
+        #: watcher, or driven speech disabled in the build. Sticky, and
+        #: deliberately NOT `_tts_failed`: it will be just as true on reply
+        #: 200, so contract 10.4's "every later `tts` on that socket is
+        #: dropped" is still right for it and wrong for a backend hiccup.
+        #: Sharing one flag between the two facts is what made "the TTS unit
+        #: was restarting" and "this brain will never speak" the same state.
+        self._driven_unavailable = False
+        #: Consecutive replies on this socket whose lazy TTS connect failed,
+        #: back to 0 on the first one that opens. NOT a bound -- see
+        #: `_open_tts` for why this socket keeps trying -- but the number an
+        #: operator reads to tell one hiccup from an engine that is gone.
+        self._tts_failures = 0
         self._cancel_epoch = 0
         #: How the turn ended, when something other than the queue draining
         #: decided it. The queue worker and the cancelling caller both reach
@@ -1367,10 +1394,36 @@ class VoiceSession:
 
         Contract v1.1: `driven: true` is not a clause, it is an attachment.
         """
-        if self._tts_failed:
-            return  # ambiguity 8: sticky and silent after the first error
+        # **The driven branch is FIRST, and that ordering is Part F.2.**
+        # `driven: true` is not a clause, it is the start of a new reply, so a
+        # flag that belongs to the LAST reply must not answer for it. Before
+        # this, `_tts_failed` was tested here at the very first line, above the
+        # dispatch: one failed lazy connect dropped every later driven request
+        # on the socket before it was even looked at -- no `error`, no row, no
+        # log -- and on the shell's one lifetime socket that is the rest of the
+        # conversation. Clearing the flag in `_begin_reply` alone would not
+        # have been enough: `_begin_reply` runs inside `attach_driven`, which
+        # this line returned above.
         if frame.get("driven"):
             await self.attach_driven()
+            return
+        if self._driven_unavailable:
+            # Contract 10.4's last row, kept WHOLE: "every later `tts` on that
+            # socket is dropped" -- the clause frames of a client that fell
+            # back to v1 chunking included. Part F.2 narrows ambiguity 8 to the
+            # TTS backend and deliberately narrows nothing else: this brain
+            # answered `tts_unavailable` once, and re-deciding what a socket it
+            # already refused may do is a second change with its own client to
+            # think about. `tests/contract/test_voice_protocol_v1.py:
+            # test_a_driven_request_with_no_run_watcher_is_tts_unavailable`
+            # passes unchanged, which is the proof that it stayed still.
+            return
+        if self._tts_failed:
+            # The REST OF THIS REPLY, dropped: the engine that refused the
+            # first clause will refuse the second, and the client is owed one
+            # `error` per reply rather than one per clause. A v1 socket is one
+            # reply (contract 2.3), so for it this reads exactly as ambiguity 8
+            # always did.
             return
         text = str(frame.get("text") or "")
         flush = bool(frame.get("flush", False))
@@ -1435,8 +1488,20 @@ class VoiceSession:
         The failure is the contract's, not a new code: a brain with no run
         watcher cannot speak a run it did not submit, which is the same thing
         to the client as a TTS path that will never produce audio, so it is
-        `tts_unavailable` and it is sticky (ambiguity 8).
+        `tts_unavailable` and it is sticky -- under `_driven_unavailable`,
+        which is its own flag as of Part F.2. **The TTS BACKEND failing is not
+        that and no longer shares its flag**: the engine is a systemd unit on
+        this box that the console can restart mid-conversation, so a reply that
+        could not be synthesised is one reply, and the next one asks again.
         """
+        if self._driven_unavailable:
+            # Contract 10.4, unchanged: one `tts_unavailable` and every later
+            # driven request on this socket refused, silently. The fact is the
+            # build's and cannot become true again between two replies, so
+            # re-answering it per reply would be noise with no new information
+            # in it. Part F.2 moved this OFF `_tts_failed`, which now means
+            # only "the reply that just ended could not be synthesised".
+            return
         if self.driven and self._reply_in_progress():
             return
         # **The last reply's row is already written when we get here**, and
@@ -1453,7 +1518,7 @@ class VoiceSession:
         # here would be that turn's marks under the last reply's name.
 
         if self._observer is None:
-            self._tts_failed = True
+            self._driven_unavailable = True
             log.warning("voice: a driven `tts` arrived but this brain has no run watcher")
             await self.send_error(
                 protocol.ERROR_TTS_UNAVAILABLE, "driven speech is not enabled on this brain"
@@ -1842,7 +1907,28 @@ class VoiceSession:
             log.exception("voice: writing the speech_dropped row failed")
 
     async def _open_tts(self) -> bool:
-        """The lazy first use. One failure is sticky (contract ambiguity 8)."""
+        """The lazy first use. **One failure ends one reply** (Part F.2).
+
+        Contract ambiguity 8 said this failure was sticky for the socket's
+        life. That was true of the code and harmless in service, because the
+        client of the day opened a socket per reply: a muted socket was a muted
+        reply. The shell keeps one socket for its whole lifetime, so the same
+        stickiness mutes the session until the app restarts -- and the thing it
+        mutes over is `tts-qwen3-vc.service`, a unit an operator restarts from
+        the console (`ROBOT_ACTIONS`) in the middle of a conversation. The flag
+        would have outlived the outage that set it.
+
+        **AND THERE IS DELIBERATELY NO CONSECUTIVE-FAILURE BOUND.** A bound of
+        N is this same fault at N instead of 1: the robot goes silent for good
+        on the N+1th reply and only an app restart brings it back, which is
+        exactly what Part F.2 exists to stop. What makes that safe to leave
+        unbounded is that this is not a retry loop -- nothing here re-tries
+        anything. One health check is made per REPLY, and a reply exists only
+        because a person spoke, so the rate is the conversation's and the work
+        is one request against a service on this same box. `_tts_failures` is
+        the count, kept so the log can tell one hiccup from an engine that is
+        gone, and read by nothing that decides anything.
+        """
         health = getattr(self.tts_engine, "health", None)
         if health is None:
             return True
@@ -1850,9 +1936,21 @@ class VoiceSession:
             await health()
         except Exception as exc:  # noqa: BLE001
             self._tts_failed = True
-            log.warning("voice: TTS engine not reachable (%s)", exc)
+            self._tts_failures += 1
+            log.warning(
+                "voice: TTS engine not reachable (%s); this reply is not spoken "
+                "(consecutive failures on socket %s: %d)",
+                exc, self.socket_id, self._tts_failures,
+            )
             await self.send_error(protocol.ERROR_TTS_UNAVAILABLE, "TTS engine not reachable")
             return False
+        if self._tts_failures:
+            log.info(
+                "voice: TTS engine reachable again on socket %s after %d failed repl%s",
+                self.socket_id, self._tts_failures,
+                "y" if self._tts_failures == 1 else "ies",
+            )
+            self._tts_failures = 0
         return True
 
     # ----------------------------------------------------------- the queue

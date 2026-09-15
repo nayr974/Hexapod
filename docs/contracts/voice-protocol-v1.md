@@ -411,6 +411,11 @@ gateway.
    lazy connect, `_tts_failed` stays true and every later `tts` is dropped with
    no message; the flag is only cleared by the down-pump, which never runs
    because the engine never opened (`realtime.py:400-415, 417-441`).
+   **RESOLVED 2026-09-15 by task 39 Part F.2 — see 10.7.** It is no longer an
+   ambiguity of this gateway's: a failed synthesis ends **the reply it belongs
+   to** and leaves the socket able to speak the next one. The paragraph above
+   is kept because it describes the wire this document froze, and because
+   sections 10.4 and 10.7 are written against it.
 9. **`tts_cancel` has no reliable acknowledgement.** `audio.cancelled` arrives
    only if the interrupted clause had already sent `audio.start`. Queued
    clauses are dropped with no message. A client counting one `audio.end` per
@@ -486,6 +491,10 @@ client that never sends `driven` cannot tell v1.1 from v1.
 Amended 2026-09-15 by task 39 Part F.1: **a driven socket speaks one reply at a
 time, not one reply per socket.** See the change log at 10.7 for what moved and
 why; 10.1, 10.2, 10.3 and 10.4 below carry the amendment.
+
+Amended again the same day by task 39 Part F.2: **a TTS failure ends the reply
+it belongs to and does not disable the socket**, which resolves ambiguity 8.
+Same change log, same reason -- one client, one socket, for the whole session.
 
 ### 10.1 The one new field
 
@@ -581,6 +590,7 @@ The cut the gateway performs, in the same one utterance:
 | `tts_cancel` before any audio | nothing, as in v1 (ambiguity 9) |
 | The run terminates `aborted` or `error` | `audio.cancelled` if audio had started |
 | The TTS backend fails mid-reply | `error` `tts_backend` (with `status` on a non-200) then the reply's `audio.end`, so the client's one end is still owed and delivered. The client ends its audio stream on the `error` alone (`cortex_client.py:545-547`), so the reply stops there either way |
+| The TTS backend cannot be reached at all when a reply attaches | `error` `tts_unavailable` and no audio for **that reply**. The socket is not disabled: the next driven request on it asks the engine again (amended 2026-09-15, ambiguity 8 resolved; 10.7) |
 | `driven: true` on a gateway that cannot speak a run it did not submit (no run watcher, or the mode disabled) | `error` `tts_unavailable`, and every later `tts` on that socket is dropped (ambiguity 8) |
 | The socket closes | nothing; the run keeps going and the client hears no more of it |
 
@@ -606,13 +616,15 @@ No new error code: the four of section 5.8 are still the whole list.
 |---|---|
 | `driven` accepted, socket attached | `brain/src/brain/gateway_voice/session.py`, `VoiceSession.attach_driven` |
 | The per-reply state and the one reset of it | `session.py`, `DRIVEN_REPLY_STATE` and `VoiceSession._begin_reply` |
+| A reply that could not be synthesised, and the socket that outlives it | `session.py`, `VoiceSession._open_tts` (`_tts_failed`, per reply) |
+| "This brain cannot drive speech at all", which is NOT that | `session.py`, `VoiceSession.attach_driven` (`_driven_unavailable`, sticky) |
 | "Is a reply still in flight" -- the attach guard and the floor's probe, one predicate | `session.py`, `VoiceSession._reply_in_progress` |
 | The per-session run watcher and the unspoken text | `brain/src/brain/gateway_voice/driven.py` |
 | One `audio.start` per reply, and why | `session.py`, `VoiceSession._begin_audio` |
 | The clause cut and the eight-word floor | `brain/src/brain/gateway_voice/tts.py`, `ClauseCutter`, `FIRST_CUT_MIN_WORDS` |
 | The client's accounting this is built around | `robot/src/rrrobot/voice/cortex_client.py:311-314, 387-411, 413-433, 531-542` |
 | The one-socket client | `body/src/body/shell/audio.py`, `SpeechService.begin_speech` and `_on_assistant_delta` |
-| Tests | `tests/contract/test_voice_protocol_v1.py`, section 7; `tests/rules/test_driven_socket_speaks_again.py` for the many-replies amendment |
+| Tests | `tests/contract/test_voice_protocol_v1.py`, section 7; `tests/rules/test_driven_socket_speaks_again.py` for the many-replies amendment; `tests/rules/test_tts_failure_is_one_reply.py` for the TTS-failure amendment |
 
 ### 10.7 Change log for this section
 
@@ -645,3 +657,37 @@ test, and this line.
   costs a v1 client is nothing: one request then close is the one-reply case,
   byte for byte, and `tests/rules/test_driven_socket_speaks_again.py` holds
   that half as a regression test beside the four new cases.
+
+* **2026-09-15 -- a TTS failure ends the reply it belongs to and does not
+  disable the socket (10.4, and with it ambiguity 8).** Task 39 Part F.2, and
+  the same finding as the entry above seen from the other side. `_tts_failed`
+  was set by the lazy connect's health check and was **sticky for the socket's
+  life**; ambiguity 8 recorded that as a property of the wire this file froze.
+  It was harmless for the client of the day for exactly the reason the entry
+  above gives: the Pi opened a socket per reply, so a muted socket was a muted
+  reply and the next reply arrived on a clean one. On the shell's one lifetime
+  socket the same flag mutes **the whole session**, and only an app restart
+  clears it. What makes that indefensible rather than merely unlucky is what
+  the flag is set over: the TTS engine on this box is `tts-qwen3-vc.service`, a
+  unit the console restarts mid-conversation (`ROBOT_ACTIONS`), and a voice
+  clone does exactly that. The flag would routinely outlive the outage that set
+  it. **The new rule, in planning's words on Ryan's authority: "a reply that
+  failed is one row, not a mute robot."** `_tts_failed` is now declared in
+  `DRIVEN_REPLY_STATE`, so `_begin_reply` clears it with every other per-reply
+  flag, and the gate that used to sit at `on_tts`'s first line now sits below
+  the `driven` dispatch -- clearing the flag alone would have changed nothing,
+  because the line that dropped the next reply's request returned above the
+  call that clears it. **Two things deliberately did NOT move.** A brain that
+  has no run watcher still refuses every later `tts` on the socket, 10.4's last
+  row byte for byte: that is a fact about the BUILD, true again on reply 200,
+  and it now carries its own flag (`_driven_unavailable`) rather than borrowing
+  this one -- sharing them is what made "the TTS unit is restarting" and "this
+  brain will never speak" one state. And the clauses of a reply whose engine is
+  unreachable are still dropped, one `error` per reply and not one per clause.
+  **There is no consecutive-failure bound**, deliberately: a bound of N is this
+  same fault at N instead of 1. Nothing retries -- one health check is made per
+  reply, and a reply exists only because a person spoke -- so the rate is the
+  conversation's; `_open_tts` carries the argument and `_tts_failures` carries
+  the count for the log. `tests/rules/test_tts_failure_is_one_reply.py` holds
+  all of it, including the two unchanged halves as regression guards, and
+  `tests/contract/test_voice_protocol_v1.py` passes unmodified.

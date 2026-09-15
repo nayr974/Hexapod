@@ -214,6 +214,40 @@ MOTION_DETAIL_REQUIRED: tuple[str, ...] = (
 #: say what the body does with it (Pi-side item 14, a slice-2 decision).
 LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
 
+#: Contract 4.12. **The banks the shell actually renders**, sorted, which is
+#: `body.shell.sfx.SfxBanks.names()` and what the body publishes on `/status`.
+#:
+#: The WIRE keeps its open set and the schema is untouched -- 4.12 is right
+#: that the asset list is the body's, and a body with different assets is
+#: still conformant. This tuple narrows the EMITTER, and only the emitter:
+#: `build_sfx` refuses a name that is not here, so a typo is a `ValueError` in
+#: the brain's own test run instead of a frame the body counts under
+#: `sfx.dropped_unknown_bank` and an `INFO` line nobody reads on a Pi
+#: (`body/shell/audio.py`, `_on_sfx`). Two string literals drifting apart is
+#: precisely how a sound goes missing silently, and this task exists because a
+#: sound was missing silently.
+#:
+#: `tests/rules/test_body_sfx.py` asserts this equals `SfxBanks().names()`, so
+#: a bank added or renamed on the body side fails a test here rather than
+#: leaving the brain able to name something that no longer exists.
+SFX_BANKS: tuple[str, ...] = (
+    "ack",
+    "ambient",
+    "clobber",
+    "face_lock",
+    "greeting",
+    "reject",
+    "thinking",
+    "thinking_intro",
+    "tool",
+)
+
+#: The two of `SFX_BANKS` the body plays as a LOOP rather than as one clip
+#: (`_on_sfx` dispatches on exactly this pair into `_start_thinking_loop`), and
+#: therefore the only two a `stop: true` frame means anything for. Named here
+#: so the brain's one caller does not have to re-derive the body's dispatch.
+SFX_LOOP_BANKS: tuple[str, ...] = ("thinking", "ambient")
+
 
 def reaches_robot_socket(frame_type: str) -> bool:
     """Contract section 8's deletion rule, as a predicate.
@@ -571,9 +605,16 @@ def build_sfx(
 ) -> Frame:
     """Contract 4.12. Which filler bank, and when -- the brain's call now.
 
-    `bank` is an OPEN set: it is the body's asset list, not the wire's, and a
-    body drops a bank it does not have.
+    `bank` is an OPEN set ON THE WIRE: it is the body's asset list, not the
+    wire's, and a body drops a bank it does not have. **This emitter is
+    closed anyway** (`SFX_BANKS`, task 39 Part F.2). The open wire is what lets
+    a differently-equipped body be conformant; it is not a licence for the
+    brain to guess a name, and the cost of guessing is invisible -- the shell
+    counts the drop under `sfx.dropped_unknown_bank` and logs at INFO, which
+    on the robot is nothing at all.
     """
+    if bank not in SFX_BANKS:
+        raise ValueError(f"sfx bank must be one of {SFX_BANKS}: {bank!r}")
     return {
         "type": "sfx",
         "ts": ts or iso_ms(),
@@ -892,6 +933,8 @@ __all__ = [
     "LEGACY_ABORT_ALIASES",
     "LEGACY_ABORT_REASONS",
     "LOOK_KINDS",
+    "SFX_BANKS",
+    "SFX_LOOP_BANKS",
     "MOTION_DETAIL_REQUIRED",
     "NON_ROBOT_FRAMES",
     "POSITION_SOURCES",

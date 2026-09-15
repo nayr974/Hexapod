@@ -1096,6 +1096,12 @@ class Brain:
         self.gesture: Any = None
         self.mute: Any = None
         self.look_at: Any = None
+        #: Task 39 Part F.2: the `sfx` tap. `None` before `start()`, like
+        #: the rest; its counters are on `health()` for the reason the
+        #: `look_at` ones are, and with a sharper case behind them -- this
+        #: whole part exists because `sfx.played` read 0 for the life of
+        #: the shell and nothing anywhere said so.
+        self.sfx: Any = None
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
@@ -1221,6 +1227,7 @@ class Brain:
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import look as body_look
+        from .body import sfx as body_sfx
         from .body.gaze_relay import GazeRelay
         from .body.gesture import GestureRecogniser
         from .body.mute import MuteSwitch
@@ -1420,11 +1427,25 @@ class Brain:
         self.look_at = body_look.look_at_tap(
             self.store, console_frame_tap(self.events, self.hub.broadcast)
         )
+        # TASK 39 PART F.2: the two sounds that are not speech, given their
+        # caller. `v2.build_sfx` has existed since Part A.3 with NO caller in
+        # `brain/src/brain`, and the body's `sfx.played` has read 0 for the
+        # whole life of the shell -- the robot has never made a non-speech
+        # sound. This tap watches the same broadcast for the two events the
+        # brain owns (`user_message_ack` with a real run, and `tool_call`) and
+        # puts an `sfx` frame on it (`brain/body/sfx.py` has the cadence and
+        # the RRRobot lines it is carried from).
+        #
+        # OUTSIDE the look tap, so its own frames reach the console's event bus
+        # too, and so a `look_at` never passes through the sfx watch: the order
+        # here is the order the frames are decided in, and each wrapper sees
+        # only what the one inside it emitted.
+        self.sfx = body_sfx.sfx_tap(self.look_at)
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
-            broadcast=self.look_at,
+            broadcast=self.sfx,
             max_tokens=cfg.max_tokens,
             clock=clock,
             gate=self.gates,
@@ -3389,6 +3410,7 @@ class Brain:
                 "telemetry": (self.body_telemetry.snapshot()
                               if self.body_telemetry else None),
                 "look_at": self.look_at.snapshot() if self.look_at else None,
+                "sfx": self.sfx.snapshot() if self.sfx else None,
                 # Task 38 Part E.4. THE POINT OF THE COUNTERS IS THAT A RELAY
                 # PUSHING NOTHING IS VISIBLE: window 1's whole lesson was that
                 # a failure with no surface costs a window. `absent` climbing
