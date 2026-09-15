@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 22:57Z: the robot's first non-speech sound, the arrival wake fired, four spoken replies in ordinary use; publishes wait for the quiet gate
+
+gx10-1 at 22:55:46Z, nothing touched: sfx.played 13 on the body with
+the brain's counters armed 4, filler_sent 1, filler_stopped 1,
+cancelled_before_sound 3, tool_sent 0 (three of four replies started
+inside the 1.0 s so no sound, the design working); the arrival wake
+fired at 22:52:48Z ("Ryan just arrived") and the robot said "Hey
+Ryan." spoken at 22:52:50Z, which the frozen room row had made
+impossible all day; Ryan at the robot talking to it, four for four
+spoken on one socket on 0.5.0. The shell's run field shows a completed
+run and orphans_cleared 0, the baseline for the reconnect test. Both
+publishes (0.5.1 on the Pi, the chirp on the brain) wait for the quiet
+gate, no non-terminal run and about five minutes since the last turn
+with an ISO cutoff, for the measurement's cleanliness rather than his
+uptime; no word from Ryan needed.
+
 ## 2026-09-15 22:54Z: Ryan wants the acknowledgement chirp back
 
 Ryan, verbatim: "yes I would like an acknowledgement chirp". Ordered
