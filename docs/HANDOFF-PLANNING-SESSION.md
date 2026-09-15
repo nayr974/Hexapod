@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 21:52Z: the store fixed (6f1b0d0, live 20:58Z), room_now alive with Ryan by name; F.2 run live, three parts done
+
+The cause was not a low limit: MAX_LINE 8 MiB has been declared in
+store/server.py since task 31 with a comment and was never passed to
+asyncio, whose reader defaults to 64 KiB, so readline raised before
+the len check two lines below could run, unreachable code guarding a
+bound nothing enforced. Fix: limit=MAX_LINE on both sides; /health
+store_server carries max_line, refused and oversize; after the brain
+(20:58:11Z on 6f1b0d0) and perception (20:58:17Z) restarts, zero
+ValueError incidents anchored by line number (gx10-1's first count of
+308,032 was an awk comparing untimestamped lines against a stamp,
+withdrawn), perception store failures 0, room_now fresh at 21:00:25Z
+with camera ok, people 1, names ["Ryan"]. Withdrawn by gx10-1:
+mind.predict was never at risk (written in-process); the brain has no
+production store client, its surface is the server counters. Filed,
+not fixed, Phase 4 next-slice: room.py:709 folds objects admitted()
+(sticky, never cleared, rehydrated to 1000 at start) instead of
+located(), about 120 bytes each, so the row crosses 64 KiB near 540
+objects and 8 MiB is headroom not a cure; console/health.py:372 still
+says no perception process exists. The orphaned-run rule fired after
+the brain restart (the shell held re16937c6a2a6 from the dead process)
+and the body app was restarted 20:59:49Z to 21:00:06Z. F.2 is live,
+not the replay: the recording can only be injected at the gateway,
+which is either the live session (never a bench) or a bench session
+that exercises none of the robot's microphone, speaker, echo or
+position path, and the gate is read as the live turns and barge
+against the recording's shape. Ryan ran the three parts (a clean
+exchange let finish; a barge two seconds into a long reply with "Stop.
+What time is it?"; "Count slowly from one to twenty" in silence, the
+echo gate keyed on playback position, never exercised before) and
+reported done; gx10-1 reading and writing F.2.
+
 ## 2026-09-15 20:46Z: the six checks pass, four barge-ins happened unasked; the room row has been frozen seventeen hours by the store readline fault; F.2 held for the store fix
 
 gx10-1 at 20:43Z: reply 1 and reply 2 attached on one socket id
