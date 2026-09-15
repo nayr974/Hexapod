@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 03:26Z: the restore failed on its first attempt; the robot had no app for 3 min 44 s
+
+gx10-1's timeline: stop-current-app 03:20:28Z; start-app/rrrobot
+03:20:48Z returned and did not take; at 03:23:23Z the daemon read
+current app body in state ERROR, "process exited with code -9"; a
+second stop and start at 03:23:41Z took; the camera back 03:24:12Z.
+About three of those minutes were after the restore had been
+reported; gx10-1 verified two minutes late because it was writing the
+read, and named it rather than let it sit inside a success message.
+The cause is a shell bug as well as sequencing: the daemon sends SIGINT
+and kills the tree after 20 s, motion stopped in one second (the
+journal, converted from BST), so something else in the teardown
+outlasted the budget, the unseparated candidates being the SDK's
+teardown, the GStreamer pipeline's set_state(NULL) and the HTTP
+server, the camera at 15 fps and the SDK both new since the last clean
+stop. The second-order effect is the dangerous one: a killed app is
+held in ERROR and start-app for another app fails silently until a
+second stop clears it, B.1.7's DONE trap in another form. Changes: the
+way back is stop, confirm stopped and not error, start, confirm
+running, confirm the camera and a person, no step reported before its
+confirmation (CLAUDE.md); the teardown timeout is slice 3's first
+item. The robot is back: rrrobot running, camera 200, zero faults
+since, self-heal armed, .env byte-identical, the journal key removed.
+The read stands, 0.4.0 is not installed, the gate is met.
+
 ## 2026-09-15 03:21Z: the mechanism refuted at the read; 0.4.0 not installed; the gate met on 0.3.1 at 15 fps; slice 2 closes
 
 The confirmation read at 03:19Z on 0.3.1: 2,789 gaze frames, 300

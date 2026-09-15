@@ -181,6 +181,20 @@ other worker's box; a brief names the box it is for.
   quoted it into three files before the hour was checked. A Pi line
   quoted beside a GX10 row is converted, not merely labelled, so a
   reader comparing two stamps never does the arithmetic.
+- The way back on the Pi is two calls with the stop confirmed between
+  them, and no step is reported before its own confirmation returns:
+  `stop-current-app`, then poll `current-app-status` until the current
+  app is neither the shell nor in error, then `start-app/<old>`, then
+  confirm running, then confirm the camera answers 200 and perception
+  sees a person. The daemon SIGKILLs an app that does not stop inside
+  20 s, a killed app is held in ERROR, and `start-app` for another app
+  then fails silently until a second stop clears it (task 38 window 5,
+  2026-09-15 03:20Z: the shell was killed on its first stop, the old
+  app's start did not take, and the robot had no working app for 3 min
+  44 s, about three of them after the restore had been reported); a
+  DONE app makes `restart-current-app` answer 400 for ever (task 37
+  B.1.7). A shell that cannot stop inside the daemon's budget is a bug
+  in the shell.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
