@@ -700,3 +700,41 @@ def test_the_journal_names_the_step_that_overran(monkeypatch, tmp_path, caplog) 
     # Every step names itself and its duration, which is what window 5 lacked.
     for index, name in enumerate(TEARDOWN_BOUNDS_S, start=1):
         assert any(f"teardown step {index}/{total} {name}: " in line for line in lines), name
+
+
+def test_the_abandoned_line_is_the_TEARDOWNS_by_default_and_the_callers_on_ask(
+) -> None:
+    """Whose process is carrying on, and which thread is it carrying on from.
+
+    The start assert borrows this runner (`shell/app.py`), and 0.5.0 shipped
+    it borrowing the WORDS too: read off the robot at 22:47:31 on 2026-09-15,
+    a start-pose overrun said "the stop carries on without it" about a step
+    that runs at start, on "thread body-teardown-start_pose", which is not
+    what that thread was called for a reader who went looking. Both halves
+    are the caller's to say; both default to the teardown's own.
+    """
+    default = teardown.StepResult("camera", 3.0, 3.001, teardown.OVERRAN)
+    assert default.line() == (
+        "camera: OVERRAN its 3.00s bound and was ABANDONED on thread "
+        "body-teardown-camera; the stop carries on without it"
+    ), "an existing teardown line changed, and windows grep for these"
+
+    never = threading.Event()
+    step = teardown.Step(name="start_pose", bound_s=0.05, run=never.wait)
+    try:
+        result = teardown.run_step(
+            step,
+            label="start assert",
+            thread_prefix="body-start-",
+            carry_on="the start carries on without it",
+        )
+    finally:
+        never.set()
+    assert result.outcome == teardown.OVERRAN
+    assert result.line() == (
+        "start_pose: OVERRAN its 0.05s bound and was ABANDONED on thread "
+        "body-start-start_pose; the start carries on without it"
+    )
+    # And the thread really is called that, which is the half a reader can
+    # check with `py-spy` while the process is still up.
+    assert result.thread_name == "body-start-start_pose"

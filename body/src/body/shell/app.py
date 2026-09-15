@@ -84,6 +84,7 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from typing import Any
 
 from .. import frames as protocol
@@ -222,40 +223,93 @@ TEARDOWN_BUDGET_S = 10.0
 #:   journal    0.20  one `socket.close()`. It runs after the summary line,
 #:                    because a line logged after it lands on stdout under
 #:                    the daemon's identity (results 37 B.1.2).
-#: THE START ASSERT'S BOUND, in the teardown table's style and for its reasons
-#: (task 40 Part B.2, pulled into slice 3's wheel by task 39 Part G).
+#: THE START ASSERT'S TWO BOUNDS, in the teardown table's style and for its
+#: reasons (task 40 Part B.2; corrected against the robot, task 39 Part G).
 #:
-#: This is NOT a teardown step and it takes NOTHING from `TEARDOWN_BUDGET_S`:
-#: the eleven bounds still sum to 10.00 exactly and `validate_plan` still
-#: refuses them otherwise. It borrows the MACHINERY -- `teardown.Step`, which
-#: cannot be constructed without a finite positive bound, and
-#: `teardown.run_step`, which joins for at most that bound and ABANDONS the
-#: thread rather than waiting -- because the three properties that argument
-#: buys at the end of the process are exactly the ones wanted at the start.
+#: These are NOT teardown steps and they take NOTHING from
+#: `TEARDOWN_BUDGET_S`: the eleven bounds still sum to 10.00 exactly and
+#: `validate_plan` still refuses them otherwise. They borrow the MACHINERY --
+#: `teardown.Step`, which cannot be constructed without a finite positive
+#: bound, and `teardown.run_step`, which joins for at most that bound and
+#: ABANDONS the thread rather than waiting -- because the three properties
+#: that argument buys at the end of the process are exactly the ones wanted
+#: at the start.
 #:
-#: WHERE THE 4.00 COMES FROM, term by term:
+#: WHY THERE ARE TWO OF THEM. 0.5.0 shipped ONE bound of 4.00 s over both the
+#: client construction and the pose, and the robot showed in one window why
+#: that is not a bound on anything (gx10-1 UTC, `journalctl --utc`):
 #:
-#:   2.00   the goto itself. `sdk.START_POSE_GOTO_S`, carried from the old
-#:          app's `goto_target(..., duration=2.0)` and its `sleep(2)` -- the
-#:          only move that has ever taken this head out of rest.
-#:   1.00   `enable_motors()`, `set_automatic_body_yaw()` and the pose build:
-#:          three daemon round trips over the SDK's websocket, none of which
-#:          has ever been timed from this box.
-#:   1.00   the client, when the shell had to BORROW one. With `BODY_MOTION`
-#:          off there is no sink, so the assert constructs a `ReachyMini`,
-#:          uses it and releases it (`close_robot_sink`) inside this bound.
-#:          `ReachyMini()` "TAKES THE ROBOT CONNECTION" (`motion/sdk.py`) and
-#:          its cost has never been measured either.
+#:     22:47:26  app starts (body 0.5.0)
+#:     22:47:31  SDK seam built: robot_sink=...ReachyMini            <- ~4.5 s
+#:     22:47:31  start assert start_pose: OVERRAN its 4.00s bound
+#:     22:47:33  start pose: borrowed client released                <- ~2 s
+#:
+#: `ReachyMini()` alone cost ~4.5 s -- MORE THAN THE WHOLE BOUND, before a
+#: single pose call was made. The verdict was therefore a stopwatch on a
+#: constructor, and the motion it was written to bound had not started. The
+#: numbers below take that measurement as their base.
+#:
+#: WHY NOT SIMPLY MOVE THE CONSTRUCTION OUTSIDE ANY BOUND. Because it can
+#: hang and it is the likeliest thing here that will: `ReachyMini()` opens a
+#: connection to the `reachy_mini` daemon, a network service on the same Pi,
+#: and an unbounded wait on a socket in `start()` is the fault results 38
+#: F.29 produced at the other end of the process. So it keeps a bound -- its
+#: OWN, with its own name, its own step, its own journal line and its own
+#: `/status` field, because "the client would not open" and "the head would
+#: not move" are different faults and one number over both can only ever
+#: report the first one it meets.
+#:
+#:   client   10.00  `_start_pose_seam()`: the import checks and
+#:                   `ReachyMini()`, which "TAKES THE ROBOT CONNECTION"
+#:                   (`motion/sdk.py`). MEASURED ONCE at ~4.5 s on the Pi
+#:                   (22:47:26 -> 22:47:31 above). 10.00 is that measurement
+#:                   plus a factor of two and a bit: it is a cold connection
+#:                   to a daemon whose own load at app-start is not known,
+#:                   one sample is not a distribution, and the cost of being
+#:                   generous here is bounded -- an app that takes 10 s to
+#:                   decide it has no client still starts, still serves
+#:                   `/status`, still links.
+#:
+#:   pose      4.00  the calls that MOVE THE ROBOT, which is what a bound on
+#:                   a motion is for. Term by term:
+#:                     2.00  the goto. `sdk.START_POSE_GOTO_S`, carried from
+#:                           the old app's `goto_target(..., duration=2.0)`,
+#:                           and the settle is charged ONCE inside it (see
+#:                           `assert_start_pose`), so the pair costs 2.00 and
+#:                           not 4.00. MEASURED on the Pi: the whole sequence
+#:                           ran in the ~2 s between 22:47:31 and 22:47:33.
+#:                     1.00  `enable_motors()`, `set_automatic_body_yaw()`
+#:                           and the pose build -- three daemon round trips,
+#:                           still never timed individually from this box.
+#:                     1.00  headroom over the one window that has been
+#:                           measured, because one window is one window.
+#:
+#: THE TOTAL START COST is therefore bounded by 14.00 s with a borrowed
+#: client and by 4.00 s with motion ON (the manager's sink already exists, so
+#: the client step does not run at all). The one measured window would have
+#: spent ~4.5 s + ~2.0 s = ~6.5 s of it, and both steps would have passed.
 #:
 #: WHAT AN OVERRUN COSTS, said plainly rather than left implicit. The step is
 #: abandoned on a daemon thread and `start()` carries on, so the tick may
 #: begin while a `goto_target` is still in flight -- the race rules 19.4
-#: names. That is a degraded start with a `/status` field saying so, and it is
-#: strictly better than the two alternatives: waiting (which is how results 38
-#: F.29 produced a SIGKILL) and not asserting at all (which is the fault Ryan
-#: saw in seconds). A borrowed client abandoned mid-assert is also not
-#: released; that is recorded here as a known cost, not hidden.
+#: names. That is a degraded start with a `/status` field saying so, and it
+#: is strictly better than the two alternatives: waiting (which is how
+#: results 38 F.29 produced a SIGKILL) and not asserting at all (which is the
+#: fault Ryan saw in seconds). What an abandoned step may NOT do is edit the
+#: record its own verdict was computed from -- see `_assert_start_state`.
+START_CLIENT_BOUND_S = 10.0
 START_POSE_BOUND_S = 4.0
+
+#: The client borrow and the pose are two steps of ONE assert, so they share
+#: the label; the names are what a journal reader greps for.
+START_CLIENT_STEP = "start_client"
+START_POSE_STEP = "start_pose"
+START_STEP_LABEL = "start assert"
+#: The other half of the abandoned line, which 0.5.0 left at the teardown's
+#: default and so told a reader "the stop carries on without it" about a step
+#: that runs at START (robot, 22:47:31).
+START_THREAD_PREFIX = "body-start-"
+START_CARRY_ON = "the start carries on without it"
 
 
 def _nothing_to_stop() -> None:
@@ -458,7 +512,10 @@ class BodyShell:
         self._start_pose_seam = start_pose_seam
         #: What the start assert did: `None` until `start()` runs it. Shown on
         #: `/status` under `start_pose`, and its `automatic_body_yaw` record is
-        #: what `motion_seam` reports for the IK flag.
+        #: what `motion_seam` reports for the IK flag. The fields in it are
+        #: SEALED when the step's verdict is taken (`_assert_start_state`), so
+        #: what a reader sees under an `overran` outcome is what that outcome
+        #: was computed from, and never a later edit by the abandoned thread.
         self.start_pose: dict[str, Any] | None = None
         #: What the last `stop()` did, step by step: `None` until one runs.
         #: `main()` reads `.abandoned` off it to decide whether this process
@@ -734,10 +791,13 @@ class BodyShell:
             "head_pose_factory_is_the_stdlib_standin": None,
             #: THE VALUE THE SHELL ACTUALLY SET, not the SDK default it would
             #: otherwise have inherited (task 39 Part G item 1.3). `None`
-            #: means the start assert has not run yet or found nothing to
-            #: assert on; a record with `asserted: false` and an `error` means
-            #: it ran and the daemon did not take it. Those are three
-            #: readings, and a window needs all three apart.
+            #: means the start assert has not run yet, found nothing to
+            #: assert on, or was ABANDONED before the flag was set -- and in
+            #: that last case `start_pose.step.outcome` says `overran` and
+            #: `start_pose.after_abandonment` carries whatever the abandoned
+            #: thread went on to do. A record with `asserted: false` and an
+            #: `error` means it ran and the daemon did not take it. Those are
+            #: separate readings, and a window needs them apart.
             "automatic_body_yaw": (
                 None if self.start_pose is None
                 else self.start_pose.get("automatic_body_yaw")
@@ -901,15 +961,13 @@ class BodyShell:
     # -- the start assert (task 40 Part B.2, pulled forward) -----------------
 
     def _assert_start_state(self) -> None:
-        """A known state on the neck at start, once, inside a bound.
+        """A known state on the neck at start, in TWO bounded steps.
 
         WHY IT IS HERE AT ALL. Ryan, seconds into F.1 on 2026-09-15: *"the
         robot did not exit its rest position when the app started."* The old
         app asserts a pose and the shell did not, so the shell's posture was a
         function of whatever had run before it -- the exact property the eyes
-        had removed from themselves in Part C (results 38 F.28). It is pulled
-        into THIS wheel rather than the next because Part G's window runs with
-        motion ON, and a head sitting at rest under lit eyes reads as a fault.
+        had removed from themselves in Part C (results 38 F.28).
 
         WHY IT IS NOT A THIRD CONFIG KEY. Results 39 F.1 weighed
         `BODY_POSE_ON_START` and rejected it on results 38 F.28's argument: a
@@ -928,14 +986,58 @@ class BodyShell:
         manager's first tick always sends and "a 47 Hz stream of `set_target`
         races a 2 s `goto_target` from the first millisecond" (rules 19.4).
 
+        TWO STEPS, NOT ONE, AND WHY (corrected against the robot, 22:47 on
+        2026-09-15). Borrowing an SDK client cost ~4.5 s there, which is more
+        than the whole 4.00 s bound that was supposed to be watching a
+        MOTION. A bound that a constructor can exhaust before the first pose
+        call is not a bound on the pose. So the borrow has its own step,
+        `start_client`, with its own bound, its own line and its own
+        `/status` field, and `start_pose` now times only the calls that move
+        the robot. See `START_CLIENT_BOUND_S` above for the arithmetic.
+
+        AND AN ABANDONED STEP MAY NOT EDIT ITS OWN VERDICT. This is the
+        serious one. In that same window the 4.00 s bound fired at 22:47:31
+        with `pose: None`, the abandoned thread carried on, finished the
+        pose at 22:47:33 and wrote its result into the SAME field -- so
+        `/status` at 22:47:49 showed a successful pose record underneath an
+        `overran` verdict, two readings of one event that disagree with no
+        way to tell which came first. That is the fault family this whole
+        slice exists to find, committed by the instrument itself.
+
+        The fix is not a lock around the whole thing, because the work cannot
+        be cancelled: there is no way in CPython to interrupt a thread parked
+        inside the SDK's `goto_target` (`teardown.py`, property 3, makes the
+        argument at the other end of the process). What CAN be made true is
+        that the record never contradicts itself. The record is SEALED the
+        instant the verdict is taken. Every write the step makes goes through
+        `_write`, which is atomic against the seal:
+
+          * before the seal, it lands in the field it names, and the verdict
+            that follows is computed from exactly what is there;
+          * after the seal, the field is left alone FOREVER and the late fact
+            is appended to `after_abandonment` as its own entry, stamped with
+            the wall clock and with how long after the verdict it arrived,
+            and logged at WARNING.
+
+        So `pose: null` under `outcome: overran` stays `pose: null`, and a
+        reader who wants to know what the abandoned thread went on to do
+        reads it as what it is: something that happened afterwards. The
+        sequence is never ambiguous, because the two facts are never in the
+        same place.
+
+        A BORROWED CLIENT THAT ARRIVES LATE IS RELEASED, NOT LEAKED. The one
+        piece of this that CAN be cancelled is cancelled: if `ReachyMini()`
+        returns after its bound has fired, the step does not use it -- it
+        closes it through `close_robot_sink` and records that it did. An
+        unheld client holds the robot connection away from whoever asks next.
+
         THE CLIENT, AND THE ONE WORD "RELEASED". With motion on, the assert
         uses the sink the manager will drive and leaves it open -- the
         teardown's `sdk` step closes it. With motion off there is no sink, so
-        this BORROWS one from `_start_pose_seam`, asserts, and releases it
-        immediately through the same `close_robot_sink` the teardown uses. So
-        `BODY_MOTION=0` still means no manager, no tick, no `pose` frames and
-        `status.motion: unknown`; it no longer also means an inherited
-        posture.
+        this BORROWS one and releases it immediately through the same
+        `close_robot_sink` the teardown uses. So `BODY_MOTION=0` still means
+        no manager, no tick, no `pose` frames and `status.motion: unknown`;
+        it no longer also means an inherited posture.
         """
         record: dict[str, Any] = {
             "attempted": False,
@@ -943,35 +1045,159 @@ class BodyShell:
             "skipped_reason": None,
             "automatic_body_yaw": None,
             "pose": None,
+            "client_released": None,
+            #: The client borrow's own verdict. `None` when the shell had a
+            #: sink already, i.e. whenever motion is on.
+            "client_step": None,
             "step": None,
+            #: When the pose step's verdict was taken and the record stopped
+            #: accepting writes into the fields above.
+            "sealed_at": None,
+            #: Whatever an ABANDONED step produced after its verdict. Empty
+            #: on every healthy start. Never a field the verdict was computed
+            #: from -- that is the whole point of it.
+            "after_abandonment": [],
         }
         self.start_pose = record
 
-        def _run() -> None:
-            sink = self.robot_sink
-            borrowed = False
-            if sink is None:
-                if self._start_pose_seam is None:
-                    record["skipped_reason"] = (
-                        "no robot sink and no SDK seam builder: nothing to "
-                        "assert a pose on"
-                    )
-                    return
+        seal = threading.Lock()
+        live: dict[str, Any] = {"step": None, "verdict_at": 0.0}
+
+        def _open(name: str) -> None:
+            with seal:
+                live["step"] = name
+
+        def _close(name: str) -> None:
+            """Take the verdict. After this, `name` cannot write a field."""
+            with seal:
+                if live["step"] == name:
+                    live["step"] = None
+                    live["verdict_at"] = time.monotonic()
+                    record["sealed_at"] = protocol.iso_ms()
+
+        def _write(name: str, **fields: Any) -> bool:
+            """Record `fields`, live if the step still owns the record.
+
+            Returns True if they landed in the record proper. False means the
+            step was abandoned first and the facts are in
+            `after_abandonment`, where they cannot be mistaken for evidence
+            the verdict saw.
+            """
+            with seal:
+                if live["step"] == name:
+                    record.update(fields)
+                    return True
+                late = {
+                    "step": name,
+                    "at": protocol.iso_ms(),
+                    "after_verdict_s": round(
+                        time.monotonic() - live["verdict_at"], 3
+                    ),
+                    "fields": dict(fields),
+                }
+                record["after_abandonment"].append(late)
+            log.warning(
+                "start pose: the ABANDONED %s step produced %s %.3fs AFTER its "
+                "verdict; it is on /status under start_pose.after_abandonment "
+                "and NOT under the field it names, so an overrun can never be "
+                "read as a success",
+                name,
+                ", ".join(sorted(fields)),
+                late["after_verdict_s"],
+            )
+            return False
+
+        def _verdict(result: teardownmod.StepResult) -> dict[str, Any]:
+            return {
+                "bound_s": round(result.bound_s, 3),
+                "elapsed_s": round(result.elapsed_s, 3),
+                "outcome": result.outcome,
+                "detail": result.detail,
+            }
+
+        def _run_step(name: str, bound_s: float, run: Any) -> teardownmod.StepResult:
+            step = teardownmod.Step(name=name, bound_s=bound_s, run=run)
+            _open(name)
+            result = teardownmod.run_step(
+                step,
+                logger=log,
+                label=START_STEP_LABEL,
+                thread_prefix=START_THREAD_PREFIX,
+                carry_on=START_CARRY_ON,
+            )
+            _close(name)
+            return result
+
+        def _borrow() -> Any:
+            """The SDK client, inside `START_CLIENT_BOUND_S`. `None` if not."""
+            box: dict[str, Any] = {}
+
+            def _run() -> None:
                 try:
-                    sink, _factory = self._start_pose_seam()
+                    built, _factory = self._start_pose_seam()
                 except Exception as exc:  # noqa: BLE001 -- a reason, not a raise
-                    record["skipped_reason"] = (
-                        f"could not borrow an SDK client: "
-                        f"{type(exc).__name__}: {exc}"
+                    _write(
+                        START_CLIENT_STEP,
+                        skipped_reason=(
+                            f"could not borrow an SDK client: "
+                            f"{type(exc).__name__}: {exc}"
+                        ),
                     )
                     return
-                borrowed = True
-                record["borrowed_client"] = True
-            record["attempted"] = True
+                if _write(START_CLIENT_STEP, borrowed_client=True):
+                    box["sink"] = built
+                    return
+                # LATE. `ReachyMini()` returned after its bound fired, so the
+                # assert has already carried on without it -- and this object
+                # holds the robot connection. Release it rather than leak it:
+                # this is the one part of an abandoned step that CAN be
+                # cancelled, so it is.
+                try:
+                    detail = close_robot_sink(built)
+                except Exception as exc:  # noqa: BLE001
+                    detail = f"{type(exc).__name__}: {exc}"
+                _write(START_CLIENT_STEP, client_released=detail)
+
+            result = _run_step(START_CLIENT_STEP, START_CLIENT_BOUND_S, _run)
+            record["client_step"] = _verdict(result)
+            sink = box.get("sink")
+            if sink is None and record["skipped_reason"] is None:
+                record["skipped_reason"] = (
+                    f"the SDK client did not arrive inside its "
+                    f"{result.bound_s:.2f}s bound ({result.outcome}); no pose "
+                    f"was commanded"
+                )
+            return sink
+
+        sink = self.robot_sink
+        borrowed = False
+        if sink is None:
+            if self._start_pose_seam is None:
+                record["skipped_reason"] = (
+                    "no robot sink and no SDK seam builder: nothing to "
+                    "assert a pose on"
+                )
+                log.info("start pose not asserted: %s", record["skipped_reason"])
+                return
+            sink = _borrow()
+            if sink is None:
+                log.info("start pose not asserted: %s", record["skipped_reason"])
+                return
+            borrowed = True
+
+        record["attempted"] = True
+
+        def _run() -> None:
             try:
-                record["automatic_body_yaw"] = sdkmod.assert_automatic_body_yaw(sink)
-                record["pose"] = sdkmod.assert_start_pose(
-                    sink, pose_factory=self._start_pose_factory()
+                _write(
+                    START_POSE_STEP,
+                    automatic_body_yaw=sdkmod.assert_automatic_body_yaw(sink),
+                )
+                _write(
+                    START_POSE_STEP,
+                    pose=sdkmod.assert_start_pose(
+                        sink, pose_factory=self._start_pose_factory()
+                    ),
                 )
             finally:
                 if borrowed:
@@ -979,27 +1205,16 @@ class BodyShell:
                     # with its motors released droops, which is the pose this
                     # assert exists to leave behind, not to command.
                     try:
-                        log.info(
-                            "start pose: borrowed client released (%s)",
-                            close_robot_sink(sink),
-                        )
-                    except Exception:  # noqa: BLE001
+                        detail = close_robot_sink(sink)
+                    except Exception as exc:  # noqa: BLE001
                         log.exception("the borrowed SDK client did not close")
+                        detail = f"{type(exc).__name__}: {exc}"
+                    log.info("start pose: borrowed client released (%s)", detail)
+                    _write(START_POSE_STEP, client_released=detail)
 
-        step = teardownmod.Step(
-            name="start_pose", bound_s=START_POSE_BOUND_S, run=_run
-        )
-        result = teardownmod.run_step(step, logger=log, label="start assert")
-        record["step"] = {
-            "bound_s": round(result.bound_s, 3),
-            "elapsed_s": round(result.elapsed_s, 3),
-            "outcome": result.outcome,
-            "detail": result.detail,
-        }
-        if record["skipped_reason"] is not None:
-            log.info("start pose not asserted: %s", record["skipped_reason"])
-        else:
-            log.info("start pose: %s", record)
+        result = _run_step(START_POSE_STEP, START_POSE_BOUND_S, _run)
+        record["step"] = _verdict(result)
+        log.info("start pose: %s", record)
 
     def _start_pose_factory(self):
         """The SDK's pose factory when the manager has one, else the stand-in.

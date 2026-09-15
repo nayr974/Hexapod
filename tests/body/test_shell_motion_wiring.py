@@ -680,3 +680,208 @@ def test_the_link_has_an_on_connect_hook_and_it_is_the_audio_one() -> None:
     assert app.link._on_connect == app._on_link_up
     # And with no audio service it is a no-op rather than an attribute error.
     app._on_link_up()
+
+
+# ==========================================================================
+# Task 39 Part G, the robot's corrections to 0.5.0 (22:47 on 2026-09-15):
+# what the bounds are ON, and what an ABANDONED step may not do afterwards
+# ==========================================================================
+
+
+def _wait_for(predicate, *, timeout_s: float = 3.0) -> bool:
+    """Poll until `predicate()` or the timeout. Returns what it last saw.
+
+    The thing being waited for here is a thread that has ALREADY been
+    abandoned, so there is nothing to join -- which is the property under
+    test, not a shortcut around it.
+    """
+    import time as _t
+
+    deadline = _t.monotonic() + timeout_s
+    while _t.monotonic() < deadline:
+        if predicate():
+            return True
+        _t.sleep(0.01)
+    return predicate()
+
+
+def test_an_abandoned_start_pose_may_not_backfill_the_field_its_verdict_used(
+    monkeypatch,
+) -> None:
+    """THE fault the robot showed, and it is the instrument's own.
+
+    Journal, gx10-1 UTC, body 0.5.0:
+
+        22:47:31  start assert start_pose: OVERRAN its 4.00s bound and was
+                  ABANDONED ...          <- `pose: None` at this moment
+        22:47:33  start pose: borrowed client released
+
+    and `/status` read at 22:47:49 showed `start_pose.pose` FILLED IN and
+    successful under `step.outcome: "overran"`. Two readings of one event
+    that disagree, with nothing in the record to say which came first --
+    precisely the fault family this slice keeps finding, committed by the
+    thing doing the finding.
+
+    The work cannot be cancelled (there is no interrupting a thread inside
+    the SDK's `goto_target`), so the RECORD is what is made unambiguous: it
+    is sealed when the verdict is taken, and the late completion becomes its
+    own timestamped fact instead of an edit to the field the verdict was
+    computed from.
+    """
+    monkeypatch.setattr("body.shell.app.START_POSE_BOUND_S", 0.05)
+    _fast_pose(monkeypatch)
+    sink = PoseSink(block=0.6)
+    app = shell(sink=sink)
+    app.start()
+    try:
+        record = app.start_pose
+        assert record["step"]["outcome"] == "overran"
+        assert record["sealed_at"] is not None, "the verdict did not seal the record"
+        # The late thread is still inside `goto_target` right now.
+        assert record["pose"] is None
+
+        # Wait for the abandoned thread to finish its pose, by EITHER signal:
+        # a late fact appearing where late facts go, or -- the fault -- the
+        # verdict's own field changing under a reader's feet.
+        assert _wait_for(
+            lambda: bool(record["after_abandonment"]) or record["pose"] is not None
+        ), "the abandoned thread never finished; this test proved nothing"
+        # THE HEADLINE, first: /status at 22:47:49 showed a successful pose
+        # record under an `overran` verdict, and could not say which came
+        # first.
+        assert record["pose"] is None, (
+            "a reader of /status sees a SUCCESSFUL pose under an OVERRAN "
+            "verdict: the abandoned step edited the field its own verdict "
+            "was computed from"
+        )
+        late = [e for e in record["after_abandonment"] if "pose" in e["fields"]]
+        assert len(late) == 1, record["after_abandonment"]
+        entry = late[0]
+        assert entry["step"] == "start_pose"
+        assert entry["at"].endswith("Z")
+        assert entry["after_verdict_s"] >= 0.0
+        assert entry["fields"]["pose"]["goto"] is True, (
+            "the pose really did complete -- that is why this matters"
+        )
+        assert app.snapshot()["start_pose"] is record
+    finally:
+        app.stop()
+
+
+def test_the_abandoned_start_line_says_START_and_names_the_right_thread(
+    monkeypatch, caplog,
+) -> None:
+    """`run_step`'s wording is the teardown's, and 0.5.0 shipped it verbatim
+    at the other end of the process: "the stop carries on without it", about
+    a step that runs at START, on a thread called `body-teardown-start_pose`
+    that no longer exists under that name."""
+    monkeypatch.setattr("body.shell.app.START_POSE_BOUND_S", 0.05)
+    _fast_pose(monkeypatch)
+    app = shell(sink=PoseSink(block=0.4))
+    with caplog.at_level(logging.ERROR):
+        app.start()
+    try:
+        lines = [r.getMessage() for r in caplog.records]
+        overran = [m for m in lines if "OVERRAN" in m]
+        assert len(overran) == 1, lines
+        assert "the start carries on without it" in overran[0]
+        assert "the stop carries on" not in overran[0]
+        assert "on thread body-start-start_pose" in overran[0]
+        assert "body-teardown-" not in overran[0]
+    finally:
+        app.stop()
+
+
+def test_the_client_borrow_has_its_OWN_bound_and_its_own_verdict(
+    monkeypatch,
+) -> None:
+    """The bound was on a constructor, not on a motion.
+
+    `ReachyMini()` cost ~4.5 s on the Pi (22:47:26 app start -> 22:47:31 "SDK
+    seam built"), which is more than the whole 4.00 s bound that was supposed
+    to be watching a 2 s `goto_target`. The borrow is its own step now, so
+    "the client would not open" and "the head would not move" are two
+    different readings and the pose's bound is a bound on the pose.
+    """
+    monkeypatch.setattr("body.shell.app.START_CLIENT_BOUND_S", 0.05)
+    _fast_pose(monkeypatch)
+    closed: list[bool] = []
+    sink = PoseSink()
+    sink.client = type("C", (), {"disconnect": lambda self: closed.append(True)})()
+
+    def _slow_seam():
+        import time as _t
+
+        _t.sleep(0.4)
+        return sink, None
+
+    app = shell(motion=False)
+    app._start_pose_seam = _slow_seam
+    app.start()
+    try:
+        record = app.start_pose
+        assert record["client_step"]["outcome"] == "overran"
+        assert record["client_step"]["bound_s"] == 0.05
+        assert record["step"] is None, "the pose step must not have run at all"
+        assert record["attempted"] is False
+        assert record["borrowed_client"] is False
+        assert "did not arrive inside its 0.05s bound" in record["skipped_reason"]
+        assert sink.calls == [], "no pose was commanded on a client we do not hold"
+
+        # AND THE LATE CLIENT IS RELEASED, NOT LEAKED. This is the one part of
+        # an abandoned step that CAN be cancelled, so it is: the object holds
+        # the robot connection away from whoever asks for it next.
+        assert _wait_for(lambda: closed == [True]), (
+            "the client that arrived after its bound was left open"
+        )
+        fields = [e["fields"] for e in record["after_abandonment"]]
+        assert {"borrowed_client": True} in fields
+        assert any("client_released" in f for f in fields)
+        assert record["borrowed_client"] is False, (
+            "a late client must not backfill the field the verdict used"
+        )
+    finally:
+        app.stop()
+
+
+def test_a_client_that_arrives_inside_its_bound_is_used_normally(
+    monkeypatch,
+) -> None:
+    """The happy path of the same two steps: both verdicts `ok`, the pose
+    commanded on the borrowed client, and nothing after the verdict."""
+    _fast_pose(monkeypatch)
+    closed: list[bool] = []
+    sink = PoseSink()
+    sink.client = type("C", (), {"disconnect": lambda self: closed.append(True)})()
+    app = shell(motion=False)
+    app._start_pose_seam = lambda: (sink, None)
+    app.start()
+    try:
+        record = app.start_pose
+        assert record["client_step"]["outcome"] == "ok"
+        assert record["client_step"]["bound_s"] == 10.0
+        assert record["step"]["outcome"] == "ok"
+        assert record["step"]["bound_s"] == 4.0
+        assert record["borrowed_client"] is True
+        assert record["client_released"] == "client disconnected"
+        assert record["after_abandonment"] == []
+        assert closed == [True]
+    finally:
+        app.stop()
+
+
+def test_with_motion_ON_there_is_no_client_step_because_nothing_is_borrowed(
+    monkeypatch,
+) -> None:
+    """`client_step: null` is its own reading: the manager's sink already
+    existed, so the start cost is bounded by the pose's 4 s alone."""
+    _fast_pose(monkeypatch)
+    app = shell(sink=PoseSink())
+    app.start()
+    try:
+        assert app.start_pose["client_step"] is None
+        assert app.start_pose["borrowed_client"] is False
+        assert app.start_pose["client_released"] is None
+        assert app.start_pose["step"]["outcome"] == "ok"
+    finally:
+        app.stop()

@@ -1,0 +1,365 @@
+Task 39 Part G, the robot's three corrections to body 0.5.0, SEEN TO FAIL.
+Box: gx10-1. NO ROBOT WAS TOUCHED. Every command below is reproducible from
+/home/ryan/Repos/Hexapod with the repo's own .venv.
+
+WHAT THE ROBOT SHOWED, and what each reversal restores. Journal read with
+`journalctl --utc` on the Pi, 2026-09-15:
+
+    22:47:26  app starts (body 0.5.0)
+    22:47:31  body.motion.sdk: SDK seam built: robot_sink=...ReachyMini
+    22:47:31  body.app: start assert start_pose: OVERRAN its 4.00s bound and
+              was ABANDONED on thread body-teardown-start_pose; the stop
+              carries on without it          <- `start_pose.pose` is None here
+    22:47:33  body.app: start pose: borrowed client released
+    22:47:49  /status: start_pose.pose FILLED IN and SUCCESSFUL, under
+              step = {bound_s 4.0, elapsed_s 4.001, outcome "overran"},
+              and pose.settled_s = 0.0 with goto_s = 2.0
+
+THE FOUR REVERSALS, applied together. Each one puts back exactly one property
+0.5.0 had:
+
+  1. THE BOUND OVER THE CLIENT, NOT THE MOTION. The client borrow shares the
+     pose's bound instead of having its own -- 0.5.0's arrangement, in which
+     a ~4.5 s `ReachyMini()` exhausted the whole 4.00 s before a pose call
+     was made.
+  2. THE RECORD UNSEALED. `_write` lands every field in the record whatever
+     the verdict already said -- 0.5.0's `record["pose"] = ...` from an
+     abandoned thread.
+  3. THE TEARDOWN'S WORDS AT START. `run_step` loses `thread_prefix` and
+     `carry_on` and the shell stops passing them.
+  4. THE SETTLE THAT CANNOT SAY WHICH ZERO IT IS. `goto_call_s` and `settle`
+     come out of the pose record, leaving `settled_s: 0.0` on its own.
+
+  .venv/bin/python - <<'PY'
+  import pathlib
+
+  # 1. THE BOUND BACK OVER THE CLIENT: the borrow shares the pose's bound
+  app = pathlib.Path("body/src/body/shell/app.py")
+  s = app.read_text()
+  s = s.replace(
+      "result = _run_step(START_CLIENT_STEP, START_CLIENT_BOUND_S, _run)",
+      "result = _run_step(START_CLIENT_STEP, START_POSE_BOUND_S, _run)  # REVERSAL",
+      1,
+  )
+  # 2. THE RECORD UNSEALED: a late write lands in the field, as in 0.5.0
+  s = s.replace(
+      '            with seal:\n                if live["step"] == name:\n'
+      "                    record.update(fields)\n                    return True",
+      '            with seal:\n                if True:  # REVERSAL: no seal\n'
+      "                    record.update(fields)\n                    return True",
+      1,
+  )
+  # 3. THE TEARDOWN'S WORDS AT START
+  s = s.replace(
+      "                thread_prefix=START_THREAD_PREFIX,\n"
+      "                carry_on=START_CARRY_ON,\n",
+      "",
+      1,
+  )
+  app.write_text(s)
+
+  t = pathlib.Path("body/src/body/shell/teardown.py")
+  s = t.read_text()
+  s = s.replace(
+      '    label: str = "teardown step",\n'
+      "    thread_prefix: str = TEARDOWN_THREAD_PREFIX,\n"
+      "    carry_on: str = TEARDOWN_CARRY_ON,\n"
+      ") -> StepResult:",
+      '    label: str = "teardown step",\n) -> StepResult:  # REVERSAL: fixed words',
+      1,
+  )
+  s = s.replace(
+      "    box: dict[str, BaseException] = {}",
+      "    thread_prefix, carry_on = TEARDOWN_THREAD_PREFIX, TEARDOWN_CARRY_ON\n"
+      "    box: dict[str, BaseException] = {}",
+      1,
+  )
+  t.write_text(s)
+
+  # 4. THE SETTLE THAT CANNOT SAY WHICH ZERO IT IS
+  k = pathlib.Path("body/src/body/motion/sdk.py")
+  s = k.read_text()
+  s = s.replace('        "goto_call_s": None,\n', "", 1)
+  s = s.replace('        "settle": None,\n', "", 1)
+  s = s.replace('    record["goto_call_s"] = round(blocked, 3)\n', "", 1)
+  start = s.index('        record["settle"] = (\n            f"waited')
+  end = s.index("    return record", start)
+  s = s[:start] + s[end:]
+  s = s.replace(
+      '            f"{record[\'goto_call_s\']}s of its {float(goto_s)}s duration"\n'
+      "        )\n",
+      "",
+  )
+  k.write_text(s)
+  PY
+
+$ date -u +%Y-%m-%dT%H:%M:%SZ
+2026-09-15T22:59:30Z
+
+$ .venv/bin/python -m pytest tests/body/test_shell_motion_wiring.py tests/body/motion/test_sdk_seam.py tests/body/test_shell_teardown.py -q
+
+..................................FFFF.....................FF........... [ 87%]
+.........F                                                               [100%]
+=================================== FAILURES ===================================
+___ test_an_abandoned_start_pose_may_not_backfill_the_field_its_verdict_used ___
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe957bad6a480>
+
+    def test_an_abandoned_start_pose_may_not_backfill_the_field_its_verdict_used(
+        monkeypatch,
+    ) -> None:
+        """THE fault the robot showed, and it is the instrument's own.
+    
+        Journal, gx10-1 UTC, body 0.5.0:
+    
+            22:47:31  start assert start_pose: OVERRAN its 4.00s bound and was
+                      ABANDONED ...          <- `pose: None` at this moment
+            22:47:33  start pose: borrowed client released
+    
+        and `/status` read at 22:47:49 showed `start_pose.pose` FILLED IN and
+        successful under `step.outcome: "overran"`. Two readings of one event
+        that disagree, with nothing in the record to say which came first --
+        precisely the fault family this slice keeps finding, committed by the
+        thing doing the finding.
+    
+        The work cannot be cancelled (there is no interrupting a thread inside
+        the SDK's `goto_target`), so the RECORD is what is made unambiguous: it
+        is sealed when the verdict is taken, and the late completion becomes its
+        own timestamped fact instead of an edit to the field the verdict was
+        computed from.
+        """
+        monkeypatch.setattr("body.shell.app.START_POSE_BOUND_S", 0.05)
+        _fast_pose(monkeypatch)
+        sink = PoseSink(block=0.6)
+        app = shell(sink=sink)
+        app.start()
+        try:
+            record = app.start_pose
+            assert record["step"]["outcome"] == "overran"
+            assert record["sealed_at"] is not None, "the verdict did not seal the record"
+            # The late thread is still inside `goto_target` right now.
+            assert record["pose"] is None
+    
+            # Wait for the abandoned thread to finish its pose, by EITHER signal:
+            # a late fact appearing where late facts go, or -- the fault -- the
+            # verdict's own field changing under a reader's feet.
+            assert _wait_for(
+                lambda: bool(record["after_abandonment"]) or record["pose"] is not None
+            ), "the abandoned thread never finished; this test proved nothing"
+            # THE HEADLINE, first: /status at 22:47:49 showed a successful pose
+            # record under an `overran` verdict, and could not say which came
+            # first.
+>           assert record["pose"] is None, (
+                "a reader of /status sees a SUCCESSFUL pose under an OVERRAN "
+                "verdict: the abandoned step edited the field its own verdict "
+                "was computed from"
+            )
+E           AssertionError: a reader of /status sees a SUCCESSFUL pose under an OVERRAN verdict: the abandoned step edited the field its own verdict was computed from
+E           assert {'attempted': True, 'enabled_motors': True, 'goto': True, 'goto_s': 0.0, ...} is None
+
+tests/body/test_shell_motion_wiring.py:752: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    body.app:teardown.py:368 start assert start_pose: OVERRAN its 0.05s bound and was ABANDONED on thread body-teardown-start_pose; the stop carries on without it
+WARNING  body.motion.manager:manager.py:727 movement-loop scheduling: unavailable: PermissionError: [Errno 1] Operation not permitted (run as root or grant CAP_SYS_NICE)
+WARNING  body.shell.eyes:eyes.py:633 eyes: serial.tools.list_ports is not importable: No module named 'serial' -- the eyes are disabled for this run. Nothing else in the shell is affected; /status carries the reason under `eyes.error`.
+WARNING  body.link:link.py:224 no brain url configured (REACHYD_URL unset): the link stays down and the body serves its local functions
+_____ test_the_abandoned_start_line_says_START_and_names_the_right_thread ______
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe957bad9c830>
+caplog = <_pytest.logging.LogCaptureFixture object at 0xe957bad9c950>
+
+    def test_the_abandoned_start_line_says_START_and_names_the_right_thread(
+        monkeypatch, caplog,
+    ) -> None:
+        """`run_step`'s wording is the teardown's, and 0.5.0 shipped it verbatim
+        at the other end of the process: "the stop carries on without it", about
+        a step that runs at START, on a thread called `body-teardown-start_pose`
+        that no longer exists under that name."""
+        monkeypatch.setattr("body.shell.app.START_POSE_BOUND_S", 0.05)
+        _fast_pose(monkeypatch)
+        app = shell(sink=PoseSink(block=0.4))
+        with caplog.at_level(logging.ERROR):
+            app.start()
+        try:
+            lines = [r.getMessage() for r in caplog.records]
+            overran = [m for m in lines if "OVERRAN" in m]
+            assert len(overran) == 1, lines
+>           assert "the start carries on without it" in overran[0]
+E           AssertionError: assert 'the start carries on without it' in 'start assert start_pose: OVERRAN its 0.05s bound and was ABANDONED on thread body-teardown-start_pose; the stop carries on without it'
+
+tests/body/test_shell_motion_wiring.py:787: AssertionError
+------------------------------ Captured log call -------------------------------
+ERROR    body.app:teardown.py:368 start assert start_pose: OVERRAN its 0.05s bound and was ABANDONED on thread body-teardown-start_pose; the stop carries on without it
+_________ test_the_client_borrow_has_its_OWN_bound_and_its_own_verdict _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe957bad68b60>
+
+    def test_the_client_borrow_has_its_OWN_bound_and_its_own_verdict(
+        monkeypatch,
+    ) -> None:
+        """The bound was on a constructor, not on a motion.
+    
+        `ReachyMini()` cost ~4.5 s on the Pi (22:47:26 app start -> 22:47:31 "SDK
+        seam built"), which is more than the whole 4.00 s bound that was supposed
+        to be watching a 2 s `goto_target`. The borrow is its own step now, so
+        "the client would not open" and "the head would not move" are two
+        different readings and the pose's bound is a bound on the pose.
+        """
+        monkeypatch.setattr("body.shell.app.START_CLIENT_BOUND_S", 0.05)
+        _fast_pose(monkeypatch)
+        closed: list[bool] = []
+        sink = PoseSink()
+        sink.client = type("C", (), {"disconnect": lambda self: closed.append(True)})()
+    
+        def _slow_seam():
+            import time as _t
+    
+            _t.sleep(0.4)
+            return sink, None
+    
+        app = shell(motion=False)
+        app._start_pose_seam = _slow_seam
+        app.start()
+        try:
+            record = app.start_pose
+>           assert record["client_step"]["outcome"] == "overran"
+E           AssertionError: assert 'ok' == 'overran'
+E             
+E             - overran
+E             + ok
+
+tests/body/test_shell_motion_wiring.py:823: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  body.link:link.py:224 no brain url configured (REACHYD_URL unset): the link stays down and the body serves its local functions
+WARNING  body.shell.eyes:eyes.py:633 eyes: serial.tools.list_ports is not importable: No module named 'serial' -- the eyes are disabled for this run. Nothing else in the shell is affected; /status carries the reason under `eyes.error`.
+_________ test_a_client_that_arrives_inside_its_bound_is_used_normally _________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0xe957bafb5ee0>
+
+    def test_a_client_that_arrives_inside_its_bound_is_used_normally(
+        monkeypatch,
+    ) -> None:
+        """The happy path of the same two steps: both verdicts `ok`, the pose
+        commanded on the borrowed client, and nothing after the verdict."""
+        _fast_pose(monkeypatch)
+        closed: list[bool] = []
+        sink = PoseSink()
+        sink.client = type("C", (), {"disconnect": lambda self: closed.append(True)})()
+        app = shell(motion=False)
+        app._start_pose_seam = lambda: (sink, None)
+        app.start()
+        try:
+            record = app.start_pose
+            assert record["client_step"]["outcome"] == "ok"
+>           assert record["client_step"]["bound_s"] == 10.0
+E           assert 4.0 == 10.0
+
+tests/body/test_shell_motion_wiring.py:862: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  body.link:link.py:224 no brain url configured (REACHYD_URL unset): the link stays down and the body serves its local functions
+WARNING  body.shell.eyes:eyes.py:633 eyes: serial.tools.list_ports is not importable: No module named 'serial' -- the eyes are disabled for this run. Nothing else in the shell is affected; /status carries the reason under `eyes.error`.
+___________________ test_a_zero_settle_SAYS_WHICH_ZERO_IT_IS ___________________
+
+    def test_a_zero_settle_SAYS_WHICH_ZERO_IT_IS() -> None:
+        """`settled_s: 0.0` has two readings and the robot produced one of them.
+    
+        Read from `/status` on 2026-09-15: `goto_s 2.0, settled_s 0.0`. True, and
+        unreadable -- "the settle was cut short when the bound fired" and "there
+        was nothing left of the duration to wait" are different facts about the
+        robot's neck and they were the same two characters. `goto_call_s` is the
+        measurement that separates them and `settle` is the sentence.
+        """
+        # The robot's case: the CALL itself consumed the whole duration.
+        blocked = sdk.assert_start_pose(
+            FakeSink(), sleep=lambda s: None, monotonic=iter([0.0, 2.0]).__next__
+        )
+>       assert blocked["goto_call_s"] == 2.0
+               ^^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'goto_call_s'
+
+tests/body/motion/test_sdk_seam.py:351: KeyError
+______ test_a_pose_that_never_reached_a_goto_has_no_settle_reading_at_all ______
+
+    def test_a_pose_that_never_reached_a_goto_has_no_settle_reading_at_all() -> None:
+        """`None`, not zero: a sink with no `goto_target` commanded nothing, so
+        there is no settle to report either way."""
+        record = sdk.assert_start_pose(object(), sleep=lambda s: None)
+        assert record["goto"] is False
+>       assert record["goto_call_s"] is None and record["settle"] is None
+               ^^^^^^^^^^^^^^^^^^^^^
+E       KeyError: 'goto_call_s'
+
+tests/body/motion/test_sdk_seam.py:371: KeyError
+__ test_the_abandoned_line_is_the_TEARDOWNS_by_default_and_the_callers_on_ask __
+
+    def test_the_abandoned_line_is_the_TEARDOWNS_by_default_and_the_callers_on_ask(
+    ) -> None:
+        """Whose process is carrying on, and which thread is it carrying on from.
+    
+        The start assert borrows this runner (`shell/app.py`), and 0.5.0 shipped
+        it borrowing the WORDS too: read off the robot at 22:47:31 on 2026-09-15,
+        a start-pose overrun said "the stop carries on without it" about a step
+        that runs at start, on "thread body-teardown-start_pose", which is not
+        what that thread was called for a reader who went looking. Both halves
+        are the caller's to say; both default to the teardown's own.
+        """
+        default = teardown.StepResult("camera", 3.0, 3.001, teardown.OVERRAN)
+        assert default.line() == (
+            "camera: OVERRAN its 3.00s bound and was ABANDONED on thread "
+            "body-teardown-camera; the stop carries on without it"
+        ), "an existing teardown line changed, and windows grep for these"
+    
+        never = threading.Event()
+        step = teardown.Step(name="start_pose", bound_s=0.05, run=never.wait)
+        try:
+>           result = teardown.run_step(
+                step,
+                label="start assert",
+                thread_prefix="body-start-",
+                carry_on="the start carries on without it",
+            )
+E           TypeError: run_step() got an unexpected keyword argument 'thread_prefix'
+
+tests/body/test_shell_teardown.py:725: TypeError
+=========================== short test summary info ============================
+FAILED tests/body/test_shell_motion_wiring.py::test_an_abandoned_start_pose_may_not_backfill_the_field_its_verdict_used
+FAILED tests/body/test_shell_motion_wiring.py::test_the_abandoned_start_line_says_START_and_names_the_right_thread
+FAILED tests/body/test_shell_motion_wiring.py::test_the_client_borrow_has_its_OWN_bound_and_its_own_verdict
+FAILED tests/body/test_shell_motion_wiring.py::test_a_client_that_arrives_inside_its_bound_is_used_normally
+FAILED tests/body/motion/test_sdk_seam.py::test_a_zero_settle_SAYS_WHICH_ZERO_IT_IS
+FAILED tests/body/motion/test_sdk_seam.py::test_a_pose_that_never_reached_a_goto_has_no_settle_reading_at_all
+FAILED tests/body/test_shell_teardown.py::test_the_abandoned_line_is_the_TEARDOWNS_by_default_and_the_callers_on_ask
+
+THE SEVEN THAT FAIL, and which reversal each one catches:
+
+  test_an_abandoned_start_pose_may_not_backfill_the_field_its_verdict_used
+      reversal 2. The failure IS the robot's reading, reproduced on this box:
+      "a reader of /status sees a SUCCESSFUL pose under an OVERRAN verdict".
+  test_the_abandoned_start_line_says_START_and_names_the_right_thread
+      reversal 3. The line under it is the robot's line, byte for byte.
+  test_the_client_borrow_has_its_OWN_bound_and_its_own_verdict
+  test_a_client_that_arrives_inside_its_bound_is_used_normally
+      reversal 1. `client_step` is the pose's 4.00 s verdict rather than the
+      client's own, so a slow constructor reads as a failed pose.
+  test_a_zero_settle_SAYS_WHICH_ZERO_IT_IS
+  test_a_pose_that_never_reached_a_goto_has_no_settle_reading_at_all
+      reversal 4. KeyError: the record has no way to say which zero it is.
+  test_the_abandoned_line_is_the_TEARDOWNS_by_default_and_the_callers_on_ask
+      reversal 3, from the other side: the runner has no parameter for the
+      words, and the teardown's own line is asserted byte-identical in the
+      same test so the fix cannot be made by changing it.
+
+ONE NEW TEST THAT DOES NOT FAIL UNDER THESE REVERSALS, said rather than left
+to be noticed: `test_with_motion_ON_there_is_no_client_step_because_nothing_
+is_borrowed` asserts the SHAPE of the record when nothing is borrowed
+(`client_step: null`, and the start cost bounded by the pose's 4 s alone).
+No reversal above changes the motion-on path, which is the point of it.
+
+THE SOURCES WERE RESTORED and the same three files re-run clean:
+
+$ .venv/bin/python -m pytest tests/body/test_shell_motion_wiring.py tests/body/motion/test_sdk_seam.py tests/body/test_shell_teardown.py -q
+........................................................................ [ 87%]
+..........                                                               [100%]
+
+$ grep -rn REVERSAL body/src/body/ | wc -l
+0

@@ -165,6 +165,16 @@ class StepResult:
     outcome: str
     #: The exception's `type: message`, for `raised`. `None` otherwise.
     detail: str | None = None
+    #: The thread the step actually ran on. `None` means the teardown's own
+    #: naming, which is what every teardown line has always said.
+    thread_name: str | None = None
+    #: What the CALLER does next when this step is abandoned. The teardown's
+    #: wording is the default because the teardown is where this runner was
+    #: born; the start assert passes its own, because a line that tells a
+    #: reader "the stop carries on" about a step that ran during START is a
+    #: reading of the process that is simply false (found on the robot,
+    #: 2026-09-15 22:47:31).
+    carry_on: str = "the stop carries on without it"
 
     @property
     def abandoned(self) -> bool:
@@ -178,10 +188,10 @@ class StepResult:
                 f"{self.name}: RAISED after {self.elapsed_s:.3f}s "
                 f"(bound {self.bound_s:.2f}s): {self.detail}"
             )
+        thread = self.thread_name or f"body-teardown-{self.name}"
         return (
             f"{self.name}: OVERRAN its {self.bound_s:.2f}s bound and was "
-            f"ABANDONED on thread body-teardown-{self.name}; the stop carries on "
-            f"without it"
+            f"ABANDONED on thread {thread}; {self.carry_on}"
         )
 
 
@@ -289,12 +299,22 @@ def validate_plan(steps: list[Step], budget_s: float) -> None:
         )
 
 
+#: The thread-name prefix and the abandoned-line ending that the teardown
+#: itself uses. They are named here so that a caller which is NOT the
+#: teardown has to pass its own -- see `run_step`'s `label` for the same
+#: argument made about the other half of the line.
+TEARDOWN_THREAD_PREFIX = "body-teardown-"
+TEARDOWN_CARRY_ON = "the stop carries on without it"
+
+
 def run_step(
     step: Step,
     *,
     logger: logging.Logger = log,
     prefix: str = "",
     label: str = "teardown step",
+    thread_prefix: str = TEARDOWN_THREAD_PREFIX,
+    carry_on: str = TEARDOWN_CARRY_ON,
 ) -> StepResult:
     """Run one step on its own daemon thread and join it for at most its bound.
 
@@ -310,6 +330,18 @@ def run_step(
     passes its own label so a journal reader is not told that a line emitted
     during startup is part of a teardown. The default keeps every existing
     line byte-identical.
+
+    `thread_prefix` and `carry_on` are the REST of that same sentence, and
+    they were missed the first time. Read on the robot at 22:47:31 on
+    2026-09-15, an overrunning start assert announced itself as
+
+        start assert start_pose: OVERRAN its 4.00s bound and was ABANDONED
+        on thread body-teardown-start_pose; the stop carries on without it
+
+    -- naming a thread that does not exist under that name and telling the
+    reader the process is stopping when it is starting. Both halves are the
+    caller's to say, and both default to the teardown's own words, so every
+    existing teardown line stays byte-identical.
     """
     box: dict[str, BaseException] = {}
 
@@ -319,15 +351,21 @@ def run_step(
         except BaseException as exc:  # noqa: BLE001 -- recorded, never re-raised
             box["error"] = exc
 
-    thread = threading.Thread(
-        target=worker, name=f"body-teardown-{step.name}", daemon=True
-    )
+    thread_name = f"{thread_prefix}{step.name}"
+    thread = threading.Thread(target=worker, name=thread_name, daemon=True)
     started = time.monotonic()
     thread.start()
     thread.join(timeout=step.bound_s)
     elapsed = time.monotonic() - started
     if thread.is_alive():
-        result = StepResult(step.name, step.bound_s, elapsed, OVERRAN)
+        result = StepResult(
+            step.name,
+            step.bound_s,
+            elapsed,
+            OVERRAN,
+            thread_name=thread_name,
+            carry_on=carry_on,
+        )
         logger.error("%s %s%s", label, prefix, result.line())
         return result
     error = box.get("error")
@@ -338,10 +376,19 @@ def run_step(
             elapsed,
             RAISED,
             f"{type(error).__name__}: {error}",
+            thread_name=thread_name,
+            carry_on=carry_on,
         )
         logger.error("%s %s%s", label, prefix, result.line())
         return result
-    result = StepResult(step.name, step.bound_s, elapsed, OK)
+    result = StepResult(
+        step.name,
+        step.bound_s,
+        elapsed,
+        OK,
+        thread_name=thread_name,
+        carry_on=carry_on,
+    )
     logger.info("%s %s%s", label, prefix, result.line())
     return result
 
@@ -380,6 +427,8 @@ def run_plan(
 
 __all__ = [
     "EPSILON_S",
+    "TEARDOWN_CARRY_ON",
+    "TEARDOWN_THREAD_PREFIX",
     "OK",
     "OVERRAN",
     "RAISED",

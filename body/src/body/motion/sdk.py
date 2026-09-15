@@ -376,7 +376,16 @@ def assert_start_pose(
         "enabled_motors": False,
         "goto": False,
         "goto_s": float(goto_s),
+        #: MEASURED: how long the `goto_target` CALL itself took to return.
+        #: `None` until one is made. See `settle` below for why it is here.
+        "goto_call_s": None,
         "settled_s": 0.0,
+        #: The sentence `settled_s` on its own cannot say. Read on the robot
+        #: at 22:47 on 2026-09-15: `goto_s 2.0, settled_s 0.0`, which has two
+        #: readings -- "the settle was cut short" and "there was nothing left
+        #: to wait" -- and a record that cannot separate them is the fault
+        #: this slice keeps finding. `None` means no goto was commanded.
+        "settle": None,
         "errors": [],
     }
 
@@ -429,10 +438,28 @@ def assert_start_pose(
     # neutral pose" -- charged ONCE. Whether `goto_target` blocks for its
     # duration is not knowable from this box, so the wait is what is LEFT of
     # the duration rather than another whole one on top of it.
-    remaining = float(goto_s) - (monotonic() - issued)
+    #
+    # AND THE RECORD SAYS WHICH HAPPENED. On the robot, 2026-09-15, this
+    # produced `goto_s 2.0, settled_s 0.0` -- true, and unreadable: zero
+    # because the call blocked for the whole duration and zero because the
+    # settle never ran would be the same two characters. `goto_call_s` is the
+    # measurement that separates them and `settle` is the sentence.
+    blocked = monotonic() - issued
+    record["goto_call_s"] = round(blocked, 3)
+    remaining = float(goto_s) - blocked
     if remaining > 0.0:
         sleep(remaining)
         record["settled_s"] = round(remaining, 3)
+        record["settle"] = (
+            f"waited {record['settled_s']}s: goto_target returned after "
+            f"{record['goto_call_s']}s of its {float(goto_s)}s duration"
+        )
+    else:
+        record["settle"] = (
+            f"not waited, and not skipped: the goto_target call itself blocked "
+            f"{record['goto_call_s']}s, which is the whole {float(goto_s)}s "
+            f"duration, so there was nothing left of it to settle"
+        )
     return record
 
 

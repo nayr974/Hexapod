@@ -335,6 +335,42 @@ def test_the_settle_is_charged_once_even_if_goto_blocks_for_its_duration() -> No
     assert slept == [] and record["settled_s"] == 0.0
 
 
+def test_a_zero_settle_SAYS_WHICH_ZERO_IT_IS() -> None:
+    """`settled_s: 0.0` has two readings and the robot produced one of them.
+
+    Read from `/status` on 2026-09-15: `goto_s 2.0, settled_s 0.0`. True, and
+    unreadable -- "the settle was cut short when the bound fired" and "there
+    was nothing left of the duration to wait" are different facts about the
+    robot's neck and they were the same two characters. `goto_call_s` is the
+    measurement that separates them and `settle` is the sentence.
+    """
+    # The robot's case: the CALL itself consumed the whole duration.
+    blocked = sdk.assert_start_pose(
+        FakeSink(), sleep=lambda s: None, monotonic=iter([0.0, 2.0]).__next__
+    )
+    assert blocked["goto_call_s"] == 2.0
+    assert blocked["settled_s"] == 0.0
+    assert "not waited, and not skipped" in blocked["settle"]
+    assert "nothing left of it to settle" in blocked["settle"]
+
+    # The other case: the call returned at once and the settle was waited.
+    slept: list[float] = []
+    quick = sdk.assert_start_pose(
+        FakeSink(), sleep=slept.append, monotonic=iter([0.0, 0.5]).__next__
+    )
+    assert slept == [1.5]
+    assert quick["goto_call_s"] == 0.5 and quick["settled_s"] == 1.5
+    assert quick["settle"].startswith("waited 1.5s")
+
+
+def test_a_pose_that_never_reached_a_goto_has_no_settle_reading_at_all() -> None:
+    """`None`, not zero: a sink with no `goto_target` commanded nothing, so
+    there is no settle to report either way."""
+    record = sdk.assert_start_pose(object(), sleep=lambda s: None)
+    assert record["goto"] is False
+    assert record["goto_call_s"] is None and record["settle"] is None
+
+
 def test_a_raising_enable_motors_is_a_FIELD_and_not_an_exception() -> None:
     """THE fault of the night, and the reason every call is guarded
     separately. The daemon's own `stop_current_app` has `enable_motors()`

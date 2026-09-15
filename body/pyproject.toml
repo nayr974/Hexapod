@@ -57,7 +57,7 @@
 #   subprocess, and `uninstall_package` pip-uninstalls by the app name.
 [project]
 name = "body"
-version = "0.5.0"
+version = "0.5.1"
 description = "The thin Reachy CM4 app: body protocol v2, the journal, the frame timestamp."
 requires-python = ">=3.12,<3.13"
 dependencies = []
