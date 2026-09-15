@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 17:25Z: the mute measured: the console's mute reaches the brain and the old app's microphone keeps streaming (results 39 D.5, 9927513)
+
+Ryan pressed the console mute at 17:10:46Z (all three writes, state,
+knob and ledger, inside 3 ms, Part E's one-mute path). Four gateway
+reads from 17:11:13Z to 17:23:17Z, deltas from the byte counter:
+23,171,072 bytes over 724.079 s is 32,000.8 B/s, which is 16 kHz 16-bit
+mono exactly, longest silence 55 ms, over twelve minutes of held mute.
+The old app's microphone is live the whole time the console says muted;
+the brain does not act on what it hears, which is a different property
+from not hearing it. The unmute edge is owed, not taken: Ryan had not
+released the mute when the watcher timed out at 17:23Z, and the muted
+half carries the finding. For the redesign, already the brief's shape
+and now with its number: the gate belongs on the sending side (the
+shell's MuteGate.send, the single send_bytes call site); mic_ingest is
+the check that it works, bytes flat and quiet true under mute, seen to
+fail against the old app; silent_s separates muted from a quiet room,
+since a quiet room still sends 32 kB/s with silent_s in milliseconds.
+Raw in bench/39/gx10-1/partD5/. The Pi-side list's mute item (this
+file's earlier entry) is settled by measurement. Holding for Ryan's
+sentence; robot untouched.
+
 ## 2026-09-15 17:10Z: F.1's queries dry-run read-only (2fbb583); the self-heal check needed the row's time, not its value
 
 gx10-1 parsed the four gx10-1-local queries against the live store
