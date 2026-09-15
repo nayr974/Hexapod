@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 06:16Z: task 34 D.3's backoff exercised and off the untested list
+
+gx10-1's read across 06:11:18Z to 06:11:22Z from brain.log and the
+ledger: 29 Pi socket reopens served by the gateway, 3 STT dials, 25
+held-off refusals; the ladder read off the countdown lines is 250, 500,
+1000 ms, exact doubling from 250 as D.3 wrote it, the 5 s ceiling never
+approached because the engine answered on the third dial; the reset on
+success confirmed by absence (zero held-off lines in the 70 s after the
+acceptance at 06:11:20.231Z); the reconnect a new socket and a new
+speaker epoch (task 34's rule: the engine renumbers on reconnect and
+says nothing) with diarization re-asked and re-accepted 2.0 s after the
+socket ended. The two boxes agree to the second: the first refused dial
+at 06:11:18.437Z before gx10-2's systemctl returned at 06:11:18.676Z,
+the accepted session 1.6 s before gx10-2's poller saw a transcript.
+The wire watch did not fire, the correct negative: the gateway never
+went down, only STT behind it, so the Pi streamed throughout; the Pi's
+microphone stream is independent of STT's availability, which is why
+the gateway absorbs the storm. Results 34 had measured the untreated
+case at 47 reconnects in two bursts; this is the treatment working on
+the same event. CLAUDE.md's restart rule now cites both cases (a change
+without a warning, a warning without a change).
+
 ## 2026-09-15 06:14Z: gx10-2 restarted the STT: 13.6 s deaf; the daemon-reload warning is mtime-based
 
 All from gx10-2's own date -u (the box is UTC): stop issued

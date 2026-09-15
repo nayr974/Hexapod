@@ -108,7 +108,17 @@ other worker's box; a brief names the box it is for.
   results record the unit's settings as `systemctl --user show` reads
   them after the install, never from the file (task 36 A.6, 2026-09-13:
   the repo's `TimeoutStopSec=10` sat beside an installed unit still at
-  30 s, so a stop would have measured the old one).
+  30 s, so a stop would have measured the old one). Two cases, one rule:
+  a change without a warning (that one) and a warning without a change
+  (systemd's "unit file changed on disk, run daemon-reload" is
+  mtime-based, and on 2026-09-15 it fired on a file a `git pull` had
+  rewritten with identical content three days earlier; it clears after
+  a restart, so it is neither necessary nor sufficient). The check is
+  the running process's argv against the unit file flag for flag, the
+  engine's own start line as the second witness, and `systemctl --user
+  show` rather than the file; a reload happens because the content
+  changed, never because the warning appeared, and is not skipped
+  because it did not.
 - A rule that cannot be exercised yet is recorded as untested, not as
   implemented. Two tonight-correct-looking pieces of code were found
   wrong on the first night they could run: the arrival wake (written
