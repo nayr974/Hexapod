@@ -2263,3 +2263,105 @@ Recorded 2026-09-15T22:04:37Z (gx10-1 UTC, read in the same call as this line). 
 for this slice.** No threshold is tuned on the strength of a passing measurement:
 the numbers said the machinery was right and the only remaining question was the
 one no row can answer.
+
+---
+
+## After the voice: a failed reply is one row, and the robot can make a sound that is not speech
+
+Two brain-side changes that follow from the body holding **one socket for its whole
+life** instead of one per reply. Committed at **`b916bfc`**.
+
+### `_tts_failed` becomes per-reply — and the flag that must NOT
+
+Sticky for the socket's life was harmless when the Pi opened a socket per reply.
+On a lifetime socket it means **one TTS backend blip mutes the robot until the app
+restarts**. Planning's sentence, which is the whole rule: *a reply that failed is
+one row, not a mute robot.*
+
+**The divergent reader was a setter, and moving the flag alone would have made
+things worse.** `_observer is None` — *"this brain has no run watcher"* — borrowed
+the same flag. That is a property of the **build**, set once at socket open and
+still true on reply 200; cleared per reply it would have re-errored on **every
+reply for ever**. It is now its own sticky `_driven_unavailable`. **The split is
+proved by a test nobody edited**: `tests/contract/test_voice_protocol_v1.py::`
+`test_a_driven_request_with_no_run_watcher_is_tts_unavailable` passes
+**unmodified**, which is the evidence that the amendment is scoped to the TTS
+backend and reaches nothing else.
+
+**And the gate had to move too.** `on_tts` tested the flag at its very first line,
+**above** the driven dispatch, so it dropped the next reply's *attach* rather than
+the failed reply's remaining clauses — and `_begin_reply()` runs *inside*
+`attach_driven`, below the line that returned, so the clear could never have been
+reached. A per-reply flag behind a socket-level gate is a fix that reads correct
+and does nothing.
+
+**No consecutive-failure bound, deliberately, with the argument recorded** — this
+was asked for explicitly and the answer is no:
+
+* a bound of N is **the same fault at N instead of 1**: silent for good on reply
+  N+1, app restart to recover;
+* what makes unbounded safe is that **nothing retries** — one health check per
+  *reply*, and a reply exists only because a person spoke, so the rate is the
+  conversation's, not a loop's;
+* and the thing being failed over is **`tts-qwen3-vc`, a unit the console restarts
+  mid-conversation** (it is in `ROBOT_ACTIONS`; a voice clone does exactly that), so
+  a sticky flag would **routinely outlive the outage that set it**.
+
+`_tts_failures` counts consecutive failures for the log and **decides nothing** —
+a number that moves, not a gate. Contract **ambiguity 8 is marked RESOLVED** with a
+§10.7 change-log entry and a new §10.4 row for the unreachable-backend case.
+
+### `build_sfx` gets its caller: the robot has never made a sound that was not speech
+
+`brain/src/brain/body/v2.py:564` `build_sfx` **had no caller anywhere in the
+brain**, while the shell has handled `sfx` frames all along with nine banks and
+**361,564 bytes** of synthesised audio loaded and `sfx.played` at **0** for the life
+of the project. A builder with no sender — and the practical cost was measured
+tonight: with no non-speech sound available, **the speaker path could not be tested
+without a full LLM reply**, which is what left the 19:13 question open for an hour.
+
+**Two events, both evidenced from the old app rather than chosen:**
+
+| event | shape | source (read-only) |
+|---|---|---|
+| filler on a long hold | `THINKING_DELAY_S = 1.0`, armed on an ack with a **real** `run_id`, cancelled by the first delta | `audio_coordinator.py:107`, armed `:1762`, null-run early return `:1746-1752` |
+| tool chirp | on `tool_call`, **start only** | `main.py:641-643` — exactly one such broadcast in the whole old brain, so there is no end event to chirp on |
+
+**The median case makes no sound at all**: a reply that starts inside a second
+cancels the filler before it plays.
+
+**The bank is `ambient`, not `thinking`, and that is a measured choice.** The old
+app looped `_ambient_bank` and reached `_thinking_bank` only through the fallback
+`self._ambient_bank or self._thinking_bank` (`audio_subprocess.py:2443`), which
+never fired — **the `thinking` bank has never played a clip in service**. The shell
+reproduces the old level split in its render (`think * 0.6` against `think`), so
+sending `thinking` would be **louder than anything Ryan has ever lived with**.
+Asserted on the rendered bytes, not on the name.
+
+**A closed set on both sides**: `v2.SFX_BANKS` raises on any other name, exactly as
+`build_look_at` does for `LOOK_KINDS`, and a test asserts `v2.SFX_BANKS` equals the
+shell's own `SfxBanks().names()` — the two-sided conformance this repo already uses
+for `POSITION_SOURCES`. **`beeps_enabled` was checked, not assumed**: contract 4.7
+puts that gate on the **body** (*"a body that reconnected to a brain that forgot
+still cannot make a noise it was told not to"*), so the brain does not refuse, and a
+test asserts that direction.
+
+**The console can now play a beep**, behind the same token as every other robot
+action: `"beep"` joins `ROBOT_ACTIONS` and the route authorises **before** it looks
+at the action, so membership is the whole wiring and no new auth path exists. This
+is the control that makes the speaker testable with no reply at all — `sfx.played`
+is the read, and `sfx.dropped_beeps_off` / `sfx.dropped_unknown_bank` are the two
+ways it can fail quietly.
+
+### Owed: the `ack` chirp, not built and not guessed
+
+The one real candidate left out. The old app gated it on
+`play_chirp = not (reply_was_audible or clobbered_tts)` with **one chirp per
+utterance** (`audio_coordinator.py:1589-1591`) — **state this tap does not have**.
+Building it would mean inventing the state, and the sound is Ryan's to want or not.
+
+**Recorded as the shape it would take** if he says yes: the gate is *"no audible
+reply and not clobbered"*, once per utterance, which needs the tap to know whether
+the reply that just ended was heard (the `speech_outcome` it already writes) and
+whether a clobber occurred. Asked of him; if he has not answered by the time the
+wheel lands, it is not built and this paragraph is the record.
