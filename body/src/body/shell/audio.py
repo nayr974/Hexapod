@@ -2267,6 +2267,15 @@ class AudioService:
                 run_id=run.run_id,
                 samples_played=samples,
                 sample_rate=run.src_rate,
+                # Contract 3.8, added 2026-09-15 (task 39 Part E): WHICH of the
+                # three answers produced `samples_played`. It was on this
+                # body's local status surface only, and the two consumers --
+                # the gateway's echo check and its barge-in gate -- are on the
+                # other box, so they were reading a position with no way to
+                # know whether it was the device's or the deployed app's
+                # 256 ms-early buffer depth. Read AFTER
+                # `played_stream_samples`, because that call is what sets it.
+                position_source=self.position.source,
                 clauses_played=run.clauses_reported,
                 text_played=prefix,
             )

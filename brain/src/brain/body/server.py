@@ -94,6 +94,22 @@ BODY_TELEMETRY_FRAMES: dict[str, str] = {
 }
 
 
+def _note_playback(playback: Any, session_id: str, frame: dict[str, Any]) -> None:
+    """One `playback` frame into the gateway's registry, refusals counted.
+
+    `PlaybackTracker.note` RAISES on a frame that is not a playback frame or
+    whose `state` is outside contract 3.8's closed four -- that refusal is how
+    `audio.end` is kept out of the position path (`gateway_voice/playback.py`).
+    A malformed frame is the BODY's bug and the contract's rule for it is
+    "ignore, no reply" (invariant 12), so it is logged and stepped over here
+    rather than being allowed to end the socket's read loop.
+    """
+    try:
+        playback.note(session_id, frame)
+    except ValueError as exc:
+        log.warning("playback frame refused: %s", exc)
+
+
 def _validate_out(frame: dict[str, Any]) -> None:
     """Check one outbound frame against the contract it was BUILT to.
 
@@ -195,6 +211,8 @@ def build_app(
     lifespan: Any = None,
     identity: Any = None,
     telemetry: Any = None,
+    gesture: Any = None,
+    playback: Any = None,
 ) -> FastAPI:
     """The FastAPI app carrying `/robot` and `/health`.
 
@@ -206,6 +224,14 @@ def build_app(
     `pose`, `touch` and `imu_event` reach the store (contract 3.5-3.7); with
     None they fall through with no effect and no reply, as every unknown type
     does.
+
+    `gesture` is a `brain.body.gesture.GestureRecogniser` or None (task 39
+    Part E): with one, a double tap on the head toggles the same mute the
+    console's button sets. `playback` is a
+    `brain.gateway_voice.playback.PlaybackRegistry` or None: with one, contract
+    3.8's frames reach the voice gateway's barge-in and echo gates, which is
+    what the contract's change log has always said this frame is for. With
+    None, each falls through with no effect, exactly as before this part.
     """
     app = FastAPI(title="Hexapod brain", version="1", lifespan=lifespan)
     app.state.engine = engine
@@ -233,6 +259,11 @@ def build_app(
         session_id = websocket.query_params.get("session") or default_session_id
         client = hub.register(session_id, "robot")
         log.info("robot %s connected to session %s", client.id, session_id)
+        if gesture is not None:
+            # A BOUND on the body's start, replaced by the first `status`
+            # frame's `uptime_s`. `gesture.note_connect` has the argument for
+            # why the socket's clock is not the warm-up's clock.
+            gesture.note_connect(session_id, now=time.monotonic())
         # 2.1 step 3: queue the converge frames BEFORE the pump starts, so
         # they precede anything a concurrent run might broadcast.
         #
@@ -269,7 +300,8 @@ def build_app(
                         frames.validate_in(frame)
                     except frames.FrameSchemaError as exc:
                         log.warning("inbound frame failed the protocol schema: %s", exc)
-                await dispatch(engine, session_id, frame, telemetry=telemetry)
+                await dispatch(engine, session_id, frame, telemetry=telemetry,
+                               gesture=gesture, playback=playback)
         except WebSocketDisconnect as disconnect:
             # Task 36 Part A.3: the close code, so the shutdown's close frame
             # is READABLE FROM THIS PROCESS'S OWN LOG and does not have to be
@@ -346,7 +378,13 @@ def _equal(a: str, b: str) -> bool:
 
 
 async def dispatch(
-    engine: Any, session_id: str, frame: Any, *, telemetry: Any = None
+    engine: Any,
+    session_id: str,
+    frame: Any,
+    *,
+    telemetry: Any = None,
+    gesture: Any = None,
+    playback: Any = None,
 ) -> None:
     """One inbound frame (`app.py:388-433`).
 
@@ -436,10 +474,29 @@ async def dispatch(
             confidence=confidence,
             speaker_epoch=frame.get("speaker_epoch"),
         )
-    elif telemetry is not None and kind in BODY_TELEMETRY_FRAMES:
-        # Contract 3.5, 3.6, 3.7. `status` is NOT here: it is accepted by
-        # falling through, which is what it has always done, and slice 2 does
-        # not change it.
+    elif kind == "playback":
+        # TASK 39 PART E. Contract 3.8, and the frame the contract's own change
+        # log says is "read by the voice gateway". Until this part it was
+        # PARSED by `v2.parse` and dropped here -- a writer publishing where
+        # nobody reads, which is one of the five faults this slice keeps
+        # finding, sitting inside the contract's own claim.
+        #
+        # It does not go to the ledger. `playback` is lossy by declaration
+        # (contract 2.6, invariant 18) and arrives several times a second; the
+        # consumer is a live gate, not a record.
+        if playback is not None:
+            _note_playback(playback, session_id, frame)
+    elif kind == "status":
+        # Contract 3.10. STILL accepted by doing nothing with the frame itself
+        # -- slice 2's behaviour is unchanged -- with one read added: the
+        # double tap's warm-up needs the BODY's start, and `uptime_s` is
+        # "seconds since the body process started, not since the socket
+        # opened", which is the only clock that answers it across a reconnect.
+        if gesture is not None:
+            gesture.note_uptime(session_id, frame.get("uptime_s"),
+                                now=time.monotonic())
+    elif kind in BODY_TELEMETRY_FRAMES:
+        # Contract 3.5, 3.6, 3.7.
         parsed = v2.parse(frame)
         if parsed is None:
             return
@@ -453,6 +510,14 @@ async def dispatch(
         # slice 3's touch gate needs the edge. Taking it from the frame here
         # costs nothing and changes no frozen test. For `pose` this is the
         # same value `parse` already read.
-        getattr(telemetry, BODY_TELEMETRY_FRAMES[parsed.kind])(
-            {**parsed.data, "ts": frame.get("ts")}, session_id=session_id
-        )
+        data = {**parsed.data, "ts": frame.get("ts")}
+        if telemetry is not None:
+            getattr(telemetry, BODY_TELEMETRY_FRAMES[parsed.kind])(
+                data, session_id=session_id
+            )
+        if parsed.kind == "touch" and gesture is not None:
+            # TASK 39 PART E: the double tap, recognised HERE and nowhere on
+            # the body. Contract 3.6: "The body reports the raw edge and judges
+            # nothing"; `body/gesture.py` carries Ryan's decision and the
+            # thresholds, and the mute it throws is the console's own switch.
+            gesture.touch(data, session_id=session_id, now=time.monotonic())

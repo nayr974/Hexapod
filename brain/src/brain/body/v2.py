@@ -161,6 +161,14 @@ RESET_REASONS: tuple[str, ...] = ("console", "daily")
 #: `unknown`, never `ok`.
 FAULT_STATES: tuple[str, ...] = ("ok", "fault", "unknown")
 
+#: Contract 3.8, CHANGE-LOG 2026-09-15: `playback.position_source`. Written out
+#: here for the reason `CAMERA_DETAIL_REQUIRED` is -- the brain does not import
+#: the body and the body does not import the brain -- and asserted equal to
+#: `body.frames.POSITION_SOURCES`, `gateway_voice.playback`'s four and the
+#: schema's enum by the conformance test. That is what makes the duplication a
+#: contract and not a copy.
+POSITION_SOURCES: tuple[str, ...] = ("device", "latency", "buffer", "unread")
+
 #: Contract 3.10, CHANGE-LOG 2026-09-14: the two keys `status.camera_detail`
 #: must carry when it is present at all. Written out here rather than imported
 #: from `body.frames` for the reason `iso_ms` is written out twice -- the
@@ -693,6 +701,17 @@ def parse(frame: Any) -> Inbound | None:
                 "state": frame.get("state"),
                 "samples_played": int(frame.get("samples_played") or 0),
                 "sample_rate": int(frame.get("sample_rate") or 0),
+                # Contract 3.8, added 2026-09-15. ABSENT IS `unread`, NEVER
+                # `device`: a body older than this change says nothing about
+                # where its position came from, and reading that silence as the
+                # trusted source is exactly the "absent answer read as the
+                # good one" fault. A value outside the closed four is also
+                # `unread`, for the reason `_fault` falls to `unknown`.
+                "position_source": (
+                    frame.get("position_source")
+                    if frame.get("position_source") in POSITION_SOURCES
+                    else "unread"
+                ),
                 "clauses_played": int(frame.get("clauses_played") or 0),
                 "text_played": frame.get("text_played") or "",
             },
@@ -824,6 +843,7 @@ __all__ = [
     "LOOK_KINDS",
     "MOTION_DETAIL_REQUIRED",
     "NON_ROBOT_FRAMES",
+    "POSITION_SOURCES",
     "PROTOCOL",
     "RESET_REASONS",
     "ROBOT_FRAMES",

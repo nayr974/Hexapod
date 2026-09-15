@@ -1,0 +1,215 @@
+"""**One mute, and the brain owns it.** Task 39 Part E.
+
+Ryan's decision, 2026-09-15 05:57Z, in his words:
+
+    "I would like the robot's 'double tap' action to persist, but the mute
+    action can trigger the console's mute it does not need a separate mute
+    mechanism."
+
+There are two ways to ask for the microphone to stop -- the console's button
+and the robot's double tap -- and **one state**. This module is that state's
+only writer. The console's `POST /api/robot/{mute,unmute}` calls it and the
+gesture (`body/gesture.py`) calls it, and neither of them writes the store row
+or builds the frame itself.
+
+WHY A MODULE RATHER THAN A SECOND CALL SITE. Before this part, the whole of the
+mute lived inside `console/api.py:_robot_action` -- four statements that had to
+happen together (the `state.mute` row, the `knobs.robot.mute` mirror, the
+broadcast, the ledger line). A second caller would have had to repeat all four,
+and a repetition of four statements is three chances to write one of them and
+not the others. The failure would be silent in the worst way: the robot goes
+quiet, the console's button still reads "unmuted", and the two disagree with
+nobody to notice.
+
+`tests/rules/test_one_mute.py` walks every file under `brain/src/brain` with
+`ast` and asserts that `("state", "mute")` is written in exactly ONE place --
+here -- and that `frames.mute` / `v2.build_mute` are called in exactly two: here
+(the push) and `body/server.py`'s converge (the connect-time re-push, which
+READS the row this module writes and never sets it).
+
+WHAT THE BODY DOES WITH IT, AND WHAT IT DOES NOT DECIDE. Contract 2.1: the
+body treats `mute`, `beeps` and `rest` as absolute state on every connect, and
+`ConvergeState` re-pushes this row's value on every reconnect. The body honours
+it by sending no audio at all (task 39 Part D's `MuteGate`, one send path) and
+by the beep and the pose agreeing with the wire. The body holds no mute opinion
+of its own and says so in its own docstring; this is the other end of that
+sentence.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import logging
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+__all__ = [
+    "MUTE_KNOB",
+    "MUTE_STATE_KEY",
+    "MUTE_STATE_TABLE",
+    "MUTE_SOURCES",
+    "MuteSwitch",
+]
+
+#: The store row that IS the mute. `brain/store/__init__.py:11` uses it as the
+#: package's worked example of a `state` row, which is a fair measure of how
+#: load-bearing it is.
+MUTE_STATE_TABLE = "state"
+MUTE_STATE_KEY = "mute"
+
+#: The console-facing mirror (`console/knobs.py:162`, "Microphone mute. Pushed
+#: as the body `mute` frame"). Best-effort: the knobs table is the console's
+#: view of the state and not the state, so a failure to mirror must not stop
+#: the robot being muted.
+MUTE_KNOB = "robot.mute"
+
+#: Who asked. A closed set, on the ledger row, because "the mute changed" and
+#: "somebody tapped the robot's head" are different facts and a window reading
+#: the day back needs both.
+SOURCE_CONSOLE = "console"
+SOURCE_GESTURE = "gesture"
+MUTE_SOURCES: tuple[str, ...] = (SOURCE_CONSOLE, SOURCE_GESTURE)
+
+
+class MuteSwitch:
+    """The mute, read and written in one place.
+
+    `broadcast` is **`(frame, session) -> int`**: the console API's own
+    (`console/api.py:728`), which returns how many clients took the frame.
+    `ledger` is `(action, payload) -> None` and is optional -- the console
+    supplies its request-aware one; the gesture has no request and passes
+    none, so the switch writes the row and the frame and says so in the log.
+
+    **DO NOT PASS `Hub.broadcast` HERE. Use `MuteSwitch.for_hub`.** There are
+    two callables in this tree spelled `broadcast` and their arguments are in
+    OPPOSITE ORDERS:
+
+        ConsoleAPI.broadcast(frame, session_id=None) -> int
+        Hub.broadcast(session_id, frame) -> None
+
+    Task 39 Part E's pre-flight caught exactly that: `app.py` handed
+    `self.hub.broadcast` straight to this constructor, every test used a double
+    with the console's shape, and the first real double tap raised
+    `'str' object has no attribute 'get'` INSIDE the toggle -- after the
+    `state.mute` row and the knob mirror had been written. The robot would have
+    been left muted in the store, unmuted on the wire, with the console's
+    button reading "muted" and the microphone still streaming: the two-sources
+    -of-truth failure this module exists to prevent, produced by the wiring
+    rather than by a second state. It is why the adapter below exists and why
+    it is a named constructor rather than a lambda at the call site.
+    """
+
+    def __init__(
+        self,
+        store: Any,
+        *,
+        broadcast: Any,
+        writer: str,
+        ledger: Any = None,
+    ) -> None:
+        self.store = store
+        self.broadcast = broadcast
+        self.writer = writer
+        self.ledger = ledger
+
+    @classmethod
+    def for_hub(
+        cls,
+        store: Any,
+        hub: Any,
+        *,
+        session_id: str,
+        writer: str,
+        ledger: Any = None,
+    ) -> MuteSwitch:
+        """Build a switch that pushes through `body.hub.Hub`.
+
+        The one place the two argument orders are reconciled, with the count
+        taken the way `ConsoleAPI.broadcast` takes it -- `len(hub.clients(...))`
+        -- so "the robot heard it" means the same thing whichever asker moved
+        the mute. Both calls are suppressed for the same reason the console's
+        are: a hub that raises must not leave the state half-written.
+        """
+
+        def push(frame: dict[str, Any], session: str | None = None) -> int:
+            target = session or session_id
+            clients = 0
+            with contextlib.suppress(Exception):
+                clients = len(hub.clients(target))
+            with contextlib.suppress(Exception):
+                hub.broadcast(target, frame)
+            return clients
+
+        return cls(store, broadcast=push, writer=writer, ledger=ledger)
+
+    # -- the read -----------------------------------------------------------
+
+    def read(self) -> bool:
+        """The current mute, or False when the row has never been written.
+
+        False on an unreadable store, and loudly: contract 2.1 makes `mute`
+        one of the four frames that is ALWAYS pushed on connect and must have a
+        definite value, and a robot that cannot read its mute must default to
+        hearing rather than to being deaf -- the same fail-open rule every gate
+        in `turn/gates.py` states ("going mute on a camera or a file is worse
+        than the gate being wrong").
+        """
+        try:
+            row = self.store.get(MUTE_STATE_TABLE, MUTE_STATE_KEY)
+        except Exception:  # noqa: BLE001
+            log.exception("mute: state.mute could not be read; reporting unmuted")
+            return False
+        return bool((row or {}).get("json"))
+
+    # -- the write ----------------------------------------------------------
+
+    def set(
+        self,
+        muted: bool,
+        *,
+        source: str,
+        session: str | None = None,
+    ) -> dict[str, Any]:
+        """**The one write.** Row, knob mirror, frame, ledger -- in that order.
+
+        The order is the decision: the STATE is written before the frame goes
+        out, so a body that reconnects a millisecond later converges to the new
+        value rather than the old one. The knob mirror sits between them and is
+        suppressed, because it is the console's view and not the state.
+        """
+        from . import frames  # local: `console/api.py` does the same, and the
+        # body package must not be imported at brain import time.
+
+        if source not in MUTE_SOURCES:
+            raise ValueError(f"mute source must be one of {MUTE_SOURCES}: {source!r}")
+        muted = bool(muted)
+        self.store.set(
+            MUTE_STATE_TABLE, MUTE_STATE_KEY, {"json": muted}, writer=self.writer
+        )
+        try:
+            self.store.set(
+                "knobs", MUTE_KNOB, {"value": 1 if muted else 0}, writer=self.writer
+            )
+        except Exception:  # noqa: BLE001 - the console's view, not the state
+            log.debug("mute: the knobs mirror could not be written", exc_info=True)
+        frame = frames.mute(muted)
+        clients = self.broadcast(frame, session)
+        action = "mute" if muted else "unmute"
+        if self.ledger is not None:
+            self.ledger(action, {"action": action, "muted": muted,
+                                 "clients": clients, "source": source})
+        log.info("mute: %s by %s (%d client%s took the frame)",
+                 action, source, clients, "" if clients == 1 else "s")
+        return {"action": action, "muted": muted, "frame": frame,
+                "clients": clients, "source": source}
+
+    def toggle(self, *, source: str, session: str | None = None) -> dict[str, Any]:
+        """Read, invert, write. What the double tap does.
+
+        Read-then-write and not an atomic store operation on purpose: the two
+        askers are a person's finger and a person's mouse, seconds apart at the
+        closest, and the store has no compare-and-set. A lost update here would
+        cost one press of a button that is idempotent on the next press.
+        """
+        return self.set(not self.read(), source=source, session=session)

@@ -216,6 +216,43 @@ def test_producer_playback() -> None:
                           text_played="Hi there.", ts=TS), direction="in")
 
 
+def test_producer_playback_position_source() -> None:
+    """3.8, CHANGE-LOG 2026-09-15. The addition's producer half.
+
+    Every member of the enum is emitted and checked, and the builder refuses
+    anything else -- the source is the field the gateway's two playback-keyed
+    rules decide whether to trust a position by, and a value outside the four
+    would be read as `unread` on the far side with nothing saying why.
+    """
+    for source in bf.POSITION_SOURCES:
+        frame = bf.playback("position", run_id=RUN, samples_played=91_200,
+                            sample_rate=24_000, position_source=source,
+                            clauses_played=2, text_played="Hi there.", ts=TS)
+        assert frame["position_source"] == source
+        check(frame, direction="in")
+    with pytest.raises(ValueError, match="position_source"):
+        bf.playback("position", run_id=RUN, samples_played=1, sample_rate=24_000,
+                    position_source="dac", ts=TS)
+
+
+def test_the_position_source_vocabulary_is_one_declaration_in_three_places() -> None:
+    """The body's tuple, the brain's mirror and the schema's enum.
+
+    Written out three times because the brain does not import the body and the
+    body does not import the brain (`v2.CAMERA_DETAIL_REQUIRED`'s argument);
+    asserted equal here, which is what makes the duplication a contract and not
+    a copy. `gateway_voice.playback` is the fourth reader and is included: it
+    is the module that decides which of them a threshold may be computed from.
+    """
+    from brain.gateway_voice import playback as gw
+
+    enum = tuple(SCHEMA["$defs"]["playback"]["properties"]["position_source"]["enum"])
+    assert bf.POSITION_SOURCES == v2.POSITION_SOURCES == enum
+    assert set(enum) == {gw.SOURCE_DEVICE, gw.SOURCE_LATENCY,
+                         gw.SOURCE_BUFFER, gw.SOURCE_UNREAD}
+    assert gw.TRUSTED_SOURCES == {gw.SOURCE_DEVICE, gw.SOURCE_LATENCY}
+
+
 def test_producer_sensors() -> None:
     # 3.9: the shipped value for DoA is null until the array is measured.
     check(bf.sensors(battery_pct=78.0, battery_charging=False, ts=TS), direction="in")
@@ -524,6 +561,22 @@ def test_consumer_playback() -> None:
     assert parsed.data["samples_played"] == 91_200
     assert parsed.data["clauses_played"] == 2
     assert parsed.data["text_played"] == "Hi there."
+
+
+def test_consumer_playback_reads_an_absent_position_source_as_unread() -> None:
+    """3.8, CHANGE-LOG 2026-09-15. The addition's consumer half, and the rule
+    that makes it safe: a body older than the change says nothing about where
+    its position came from, and **that silence must not read as the trusted
+    source**. `unread`, never `device`."""
+    built = bf.playback("position", run_id=RUN, samples_played=91_200,
+                        sample_rate=24_000, position_source="device")
+    assert v2.parse(built).data["position_source"] == "device"
+    older = {k: v for k, v in built.items() if k != "position_source"}
+    assert v2.parse(older).data["position_source"] == "unread"
+    strange = {**built, "position_source": "dac"}
+    assert v2.parse(strange).data["position_source"] == "unread", (
+        "a value outside the four is read the way `_fault` reads one: as the "
+        "answer that claims nothing")
 
 
 def test_consumer_sensors_keeps_a_null_doa_null() -> None:

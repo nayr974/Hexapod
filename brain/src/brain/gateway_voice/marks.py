@@ -47,7 +47,7 @@ import logging
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from ..row_keys import DIARIZATION_EVENT, TURN_MARKS_EVENT
+from ..row_keys import DIARIZATION_EVENT, MARKS_MIC, TURN_MARKS_EVENT
 
 log = logging.getLogger(__name__)
 
@@ -160,6 +160,7 @@ def build_turn_marks_row(
     now_monotonic: float,
     now_wall: float,
     speaker: Mapping[str, Any] | None = None,
+    mic: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -191,6 +192,19 @@ def build_turn_marks_row(
         "pcm_bytes": int(pcm_bytes),
         "pcm_seconds": round(pcm_bytes / (2.0 * sample_rate), 3) if sample_rate else None,
         "sample_rate": int(sample_rate),
+        # TASK 39 PART E: THE OTHER DIRECTION, ON THE SAME ROW. The three keys
+        # above are the SPEAKER -- "the PCM seconds sent to the Pi ... which is
+        # what the Pi could have played" (ruling 4) -- at the TTS engine's
+        # 24 kHz. `mic` is what ARRIVED from the microphone on this socket, at
+        # 16 kHz, from `gateway_voice/ingest.py`. Before this part the row
+        # carried only the speaker side and `Session.on_binary` counted
+        # nothing, so "with mute set, no audio at all leaves the body" could be
+        # measured only with `ss -tni` against the kernel's socket counters.
+        # `None` means this socket has no counter (a test double), which is not
+        # the same as a counter reading zero -- the counter's own `armed_s`
+        # says which, and that is the whole reason it is an object and not an
+        # int.
+        MARKS_MIC: None if mic is None else dict(mic),
         "marks_ms": {
             name: _ms(anchor, value) for name, value in present.items() if anchor is not None
         },

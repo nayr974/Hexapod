@@ -54,6 +54,7 @@ __all__ = [
     "BODY_POSE_STATE_KEY",
     "BODY_POSE_WRITES",
     "BODY_TOUCH_EVENT",
+    "BODY_GESTURE_EVENT",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -87,6 +88,8 @@ __all__ = [
     "HEALTH_WRITES",
     "LINTED",
     "DIARIZATION_EVENT",
+    "MIC_INGEST_EVENT",
+    "MARKS_MIC",
     "LINTED_EVENTS",
     "MARKS_ANCHOR",
     "MARKS_ANCHOR_TS",
@@ -531,6 +534,13 @@ HEALTH_READS: frozenset[str] = frozenset({
 #: part closes, inside the module that writes the row.
 TURN_MARKS_EVENT = "turn_marks"
 DIARIZATION_EVENT = "stt_diarization"
+#: TASK 39 PART E's third event on the same `gateway` source: one row per voice
+#: socket saying how many bytes of microphone audio ARRIVED on it, and over how
+#: long. It is a separate event from `turn_marks` for the reason
+#: `stt_diarization` is: its subject is the SOCKET, not the turn -- a socket
+#: that carried no turn at all still writes one, and that row is the measured
+#: zero the mute claim is made of (`gateway_voice/ingest.py`).
+MIC_INGEST_EVENT = "mic_ingest"
 
 MARKS_RUN_ID = "run_id"
 MARKS_SESSION_ID = "session_id"
@@ -554,12 +564,22 @@ MARKS_SAMPLE_RATE = "sample_rate"
 MARKS_MS = "marks_ms"
 MARKS_CHAIN = "chain"
 MARKS_SPEAKER = "speaker"
+#: TASK 39 PART E. The microphone ingest counter for the SOCKET that carried
+#: this turn, as it stood when the row was written. It is a sibling of
+#: `pcm_bytes` and the opposite direction, which is exactly why it is a nested
+#: object with its own key names rather than four more `MARKS_*` fields: the
+#: two nearly-identical flat sets would be the `pcm_sec`/`pcm_seconds` fault
+#: waiting to happen. `pcm_bytes` is what the gateway SENT at 24 kHz;
+#: `mic.bytes` is what ARRIVED at 16 kHz, and no reader can confuse a nested
+#: `mic` for either. `None` on a socket with no counter (every test double).
+MARKS_MIC = "mic"
 
 TURN_MARKS_WRITES: frozenset[str] = frozenset({
     EVENT, MARKS_RUN_ID, MARKS_SESSION_ID, MARKS_SOCKET_ID, MARKS_CLIENT_MSG_ID,
     MARKS_REASON, MARKS_DRIVE, MARKS_DRIVEN, MARKS_ANCHOR, MARKS_ANCHOR_TS,
     MARKS_TRANSCRIPT_CHARS, MARKS_TRANSCRIPT_WORDS, MARKS_PCM_BYTES,
     MARKS_PCM_SECONDS, MARKS_SAMPLE_RATE, MARKS_MS, MARKS_CHAIN, MARKS_SPEAKER,
+    MARKS_MIC,
 })
 
 #: `brain/turn/why.py:find_turn_marks_id` joins a dropped turn to its row on
@@ -619,9 +639,14 @@ SPEECH_OUTCOME_READS: frozenset[str] = frozenset({
 BODY_POSE_EVENT = "body.pose"
 BODY_TOUCH_EVENT = "body.touch"
 BODY_IMU_EVENT = "body.imu_event"
+#: TASK 39 PART E. One row per DETECTED double tap, fired or suppressed.
+#: Separate from `body.touch`, which is the raw edge: a reader asking "did the
+#: gesture work" must not have to re-run the detector over the edges to find
+#: out, and a tap the warm-up suppressed leaves no other trace at all.
+BODY_GESTURE_EVENT = "body.gesture"
 
 BODY_EVENTS: frozenset[str] = frozenset({
-    BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT,
+    BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
 })
 
 # =====================================================================
@@ -694,7 +719,7 @@ SURFACES: dict[str, Surface] = {
 #: everything" failure in miniature, on the very first run. It stays declared
 #: and stays out of the lint.
 LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
-    TURN_MARKS_EVENT, DIARIZATION_EVENT,
+    TURN_MARKS_EVENT, DIARIZATION_EVENT, MIC_INGEST_EVENT,
 } | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,

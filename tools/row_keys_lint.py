@@ -149,6 +149,19 @@ REGISTRY: dict[str, Reg] = {
         "reads over the store socket in Part E; the three `body.*` ledger "
         "event names are written here and nowhere else"),
 
+    "brain/src/brain/gateway_voice/ingest.py": Reg(
+        BRAIN_KEYS, (),
+        "task 39 Part E: the WRITER of the `mic_ingest` ledger row, the "
+        "gateway's third event on `source='gateway'`. Registered for the event "
+        "name alone -- its payload keys are the counter's own and are not a "
+        "declared surface, because nothing outside this module builds one"),
+
+    "brain/src/brain/body/gesture.py": Reg(
+        BRAIN_KEYS, (),
+        "task 39 Part E: the WRITER of the `body.gesture` ledger row, beside "
+        "`body.touch`'s writer in `body/telemetry.py`. A reader joining the "
+        "gesture to the edges it was recognised from selects on both names"),
+
     "brain/src/brain/console/health.py": Reg(
         BRAIN_KEYS, ("health",),
         "`GET /api/health` lifts twelve of `Brain.health()`'s keys to its own "

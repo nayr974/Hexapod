@@ -1,0 +1,16 @@
+playback frame refused: playback state must be one of ('start', 'position', 'end', 'cancelled'): 'sent'
+# task 39 Part E pre-flight, 2026-09-15T06:54:19Z
+# python 3.12.14
+
+PASS  mount_body accepts gesture and playback
+PASS  the double tap wrote state.mute through the real dispatcher  -- {"id": 2, "key": "mute", "ts": "2026-09-15T06:54:20.143Z", "updated_at": "2026-09-15T06:54:20.143Z", "writer": "brain.body", "json": true}
+PASS  and the console's knob mirror moved with it
+PASS  and the mute frame went to the hub's robot clients  -- toggles=1
+PASS  one body.touch row per edge and one body.gesture row  -- ['body.touch', 'body.touch', 'body.gesture']
+PASS  the gesture row says it fired and what the mute became
+PASS  the playback frame reached the gateway's registry  -- source=device frames=1
+PASS  a position is returned only from a trusted source
+PASS  a malformed playback frame was refused and counted, not raised  -- refused=1
+PASS  a tap inside the body's first ten seconds is detected and suppressed  -- reason='warmup'
+
+all checks passed

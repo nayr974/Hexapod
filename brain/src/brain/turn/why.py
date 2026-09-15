@@ -383,6 +383,7 @@ def build_dropped_speech_row(
     unspoken_chars: int = 0,
     spoke: bool = False,
     listening: Listening | None = None,
+    gate: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `speech_dropped` row. Pure, so the test is cheap.
 
@@ -428,6 +429,21 @@ def build_dropped_speech_row(
         "spoke": bool(spoke),
     }
     row.update((listening or NOTHING).as_json())
+    if gate:
+        # TASK 39 PART E. The barge-in decision moved to the gateway as a
+        # table of rules (`gateway_voice/gates.py`), and these are its four
+        # fields: the deciding gate's reason, whether it fired, WHICH SIGNAL
+        # said the robot was audible (`playback` from the body's own device
+        # position, or `gateway_send` -- the degraded fallback held for
+        # `DRAIN_GUARD_S`), and every gate that also voted to suppress.
+        #
+        # Added rather than merged into `why`: `why` is the floor's closed set
+        # (`barge` | `queue_replaced` | `run_terminal`) and says what happened
+        # to the SPEECH; these say what decided. Absent on every row whose
+        # barge came from somewhere else, which is the deployed Pi's
+        # `chat.abort` path -- and absent, not null, so a row from before this
+        # part and a row whose barge had no gate read the same way.
+        row.update(dict(gate))
     return row
 
 

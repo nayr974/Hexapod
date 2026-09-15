@@ -1747,17 +1747,26 @@ def _substitutions(raw: Any) -> list[list[str]]:
 async def _robot_action(
     api: ConsoleAPI, request: Request, action: str, body: dict[str, Any]
 ) -> Any:
-    from ..body import frames
+    from ..body import mute as mutemod
 
     if action in ("mute", "unmute"):
-        muted = action == "mute"
-        frame = frames.mute(muted)
-        api.store.set("state", "mute", {"json": muted}, writer=WRITER)
-        with contextlib.suppress(Exception):
-            api.store.set("knobs", "robot.mute", {"value": 1 if muted else 0}, writer=WRITER)
-        clients = api.broadcast(frame, body.get("session"))
-        api.ledger(request, "robot_action", {"action": action, "muted": muted, "clients": clients})
-        return {"action": action, "muted": muted, "frame": frame, "clients": clients}
+        # TASK 39 PART E: ONE MUTE, AND THIS IS NO LONGER ITS ONLY ASKER.
+        # Ryan's decision of 2026-09-15 05:57Z gives the robot's double tap the
+        # same switch ("the mute action can trigger the console's mute it does
+        # not need a separate mute mechanism"), so the four statements that
+        # used to live here -- the `state.mute` row, the `knobs` mirror, the
+        # broadcast and the ledger line -- moved to `brain/body/mute.py` whole.
+        # Two callers repeating four statements is three chances to write one
+        # and not the others, and the failure would be silent in the worst way:
+        # the robot goes quiet and the console's button still reads "unmuted".
+        # `tests/rules/test_one_mute.py` asserts there is exactly one writer.
+        return mutemod.MuteSwitch(
+            api.store,
+            broadcast=api.broadcast,
+            writer=WRITER,
+            ledger=lambda act, payload: api.ledger(request, "robot_action", payload),
+        ).set(action == "mute", source=mutemod.SOURCE_CONSOLE,
+              session=body.get("session"))
 
     if action == "volume":
         if "level" not in body:

@@ -153,8 +153,19 @@ def test_a_stubbed_turn_writes_one_turn_marks_row(tmp_path) -> None:
     # refused, so the acceptance record stays pending through the turn and
     # settles at the close, after the marks row. On the robot, where the
     # words come back tagged, the acceptance row still lands first.
-    assert [r["json"].get("event") for r in raw] == ["turn_marks", "stt_diarization"]
+    # TASK 39 PART E added a THIRD event on the same source: `mic_ingest`, one
+    # row per SOCKET saying how many bytes of microphone audio arrived on it
+    # and over how long. A socket that received nothing still writes one --
+    # that row IS the measured zero the mute claim is made of -- so it is here
+    # on a stub turn too, written last, when the socket closes.
+    events = [r["json"].get("event") for r in raw]
+    assert events == ["turn_marks", "stt_diarization", "mic_ingest"]
     diar = raw[1]["json"]
+    mic = raw[2]["json"]
+    assert mic["frames"] == 1 and mic["bytes"] == len(PCM_FRAME), (
+        "the counter is armed at the socket and counts the one frame this "
+        "harness sent")
+    assert mic["armed_s"] >= 0.0 and mic["armed_ts"].endswith("Z")
     assert diar["state"] == "empty" and diar["empty"] == 1, (
         "nobody spoke into the stub: an empty word list is silence, not a "
         "diarizer refusing")
@@ -503,7 +514,10 @@ async def test_a_driven_row_keeps_the_run_it_spoke_when_the_next_run_overlaps() 
     await a.aclose()
     await b.aclose()
 
-    driven_rows = [r for r in rows if r["driven"]]
+    # Task 39 Part E: `rows` is the raw sink and now carries the per-socket
+    # `mic_ingest` rows too, so the marks rows are taken by their event.
+    driven_rows = [r for r in rows
+                   if r.get("event") == "turn_marks" and r["driven"]]
     by_socket = {r["socket_id"]: r for r in driven_rows}
     assert set(by_socket) == {a.socket_id, b.socket_id}, "one row per socket"
     assert by_socket[a.socket_id]["run_id"] == RUN_A

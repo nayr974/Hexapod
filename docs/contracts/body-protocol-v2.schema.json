@@ -239,10 +239,11 @@
         "state": { "type": "string", "enum": ["start", "position", "end", "cancelled"] },
         "samples_played": { "type": "integer", "minimum": 0, "description": "Samples of THIS stream emitted by the device so far, at `sample_rate`. Monotonic within a stream; the position the echo check compares against." },
         "sample_rate": { "type": "integer", "exclusiveMinimum": 0, "description": "24000 for gateway TTS (voice-protocol-v1 2.2)." },
+        "position_source": { "type": "string", "enum": ["device", "latency", "buffer", "unread"], "description": "OPTIONAL, added 2026-09-15 (CHANGE-LOG). Which of the body's three answers produced samples_played: `device` (outputBufferDacTime), `latency` (the stream's reported latency), `buffer` (the deployed app's app-buffer depth, ~256 ms ahead of the sound), `unread` (nobody has computed a position yet). Absent is read as `unread`, never as `device`. Only `device` and `latency` may be compared against a gate threshold." },
         "clauses_played": { "type": "integer", "minimum": 0, "description": "How many whole clauses of the reply have been emitted. 'the text heard so far by clause' (5.1); the clause is the unit the serial-speech path already works in (task 27)." },
         "text_played": { "type": "string", "description": "The prefix of the reply the listener has actually heard, to the last completed clause. '' before the first clause completes." }
       },
-      "x-emitter-required": ["type", "ts", "run_id", "state", "samples_played", "sample_rate", "clauses_played", "text_played"]
+      "x-emitter-required": ["type", "ts", "run_id", "state", "samples_played", "sample_rate", "position_source", "clauses_played", "text_played"]
     },
 
     "sensors": {

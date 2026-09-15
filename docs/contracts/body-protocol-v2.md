@@ -37,6 +37,29 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-15 — `playback.position_source` added (optional, section 3.8).**
+  Task 39 Part E. The body has three ways to answer "where is the device"
+  and Part D made it publish which one answered
+  (`body/shell/audio.py:DevicePosition`): `device` (the DAC time,
+  `outputBufferDacTime` — the real answer), `latency` (the stream's own
+  reported latency subtracted from what has been handed over — a real device
+  number), `buffer` (the DEPLOYED APP'S app-buffer depth, which runs about
+  256 ms AHEAD of the sound), and `unread` (nobody has computed a position
+  yet). Until this entry that answer was on the body's own local status
+  surface only, and the two consumers of the position — the gateway's
+  playback-position echo check and its barge-in gate (section 3.8's own
+  rationale, "Slice 3 moves the Pi's six gates to the gateway as rules with a
+  playback-position echo check") — are on the OTHER box, so they could not
+  read it. A gate threshold tuned against a `buffer` number is tuned against a
+  quarter-second of sound nobody has heard, and the symptoms are silent
+  judgement errors: the echo check suppresses words the user has not heard
+  yet, and the barge-in gate treats the robot's own tail as finished. So the
+  source travels with the position. **Absent is read as `unread`, never as
+  `device`** (`brain/gateway_voice/playback.py`), and only `device` and
+  `latency` are compared against a threshold at all — with anything else the
+  rule falls back to the vote that needs no position, and the gate row carries
+  `barge_position_source` so the degradation is readable rather than inferred.
+
 * **2026-09-14 — `status.camera_detail` added (optional, section 3.10).**
   Task 38 Part C.4, Pi-side item 11. The body gained a camera health surface
   — a GStreamer bus watch, a fault counter and a stall watchdog — and
@@ -388,7 +411,7 @@ nothing on the brain side reads a stream and a 100 Hz stream through a
 
 ```json
 {"type": "playback", "ts": "…", "run_id": "r3f9a1c2d4e5b", "state": "position",
- "samples_played": 91200, "sample_rate": 24000,
+ "samples_played": 91200, "sample_rate": 24000, "position_source": "device",
  "clauses_played": 2, "text_played": "Hi there. Good to see you."}
 ```
 
@@ -397,8 +420,16 @@ nothing on the brain side reads a stream and a 100 Hz stream through a
 | `state` | `start`, `position`, `end`, `cancelled` |
 | `samples_played` | samples of **this stream** emitted by the device, at `sample_rate`; monotonic within a stream |
 | `sample_rate` | 24000 for gateway TTS (voice protocol v1 2.2) |
+| `position_source` | **optional, added 2026-09-15 (see CHANGE-LOG).** Which of the body's three answers produced `samples_played`: `device`, `latency`, `buffer`, or `unread` before any has. Absent is read as `unread`. A gate threshold may be computed only from `device` and `latency`; `buffer` is the deployed app's app-buffer depth and runs ~256 ms ahead of the sound |
 | `clauses_played` | how many whole clauses have been emitted |
 | `text_played` | the prefix the listener has actually heard, to the last completed clause |
+
+**`state: "end"` is the LISTENER's end, and the voice socket's `audio.end` is
+not.** `audio.end` (voice protocol v1 5.5) means the gateway stopped sending;
+task 39 Part D measured the two up to **3 s** apart on a 256 ms ALSA buffer
+plus the body's own queue, and the body's `audio.end` handler now waits for the
+device to drain before it reports this state. No gateway rule may key on
+`audio.end` as the end of playback.
 
 **Why both a sample count and a clause count.** The echo check needs a
 position in *samples* to compare a microphone frame against; the model needs

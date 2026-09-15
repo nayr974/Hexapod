@@ -294,12 +294,19 @@ def imu_event(event: str, magnitude: float | None = None, *, ts: str | None = No
     return {"type": "imu_event", "ts": ts or iso_ms(), "event": event, "magnitude": magnitude}
 
 
+#: Contract 3.8's `position_source`, added 2026-09-15 (CHANGE-LOG). The same
+#: four `DevicePosition.source` publishes on the local status surface, spelled
+#: here so the frame builder and the position class cannot drift.
+POSITION_SOURCES: tuple[str, ...] = ("device", "latency", "buffer", "unread")
+
+
 def playback(
     state: str,
     *,
     run_id: str | None,
     samples_played: int,
     sample_rate: int,
+    position_source: str = "unread",
     clauses_played: int = 0,
     text_played: str = "",
     ts: str | None = None,
@@ -311,9 +318,23 @@ def playback(
     other needs synthesis timing the body does not have. Voice protocol v1
     records that the deployed Pi "reports no playback position", which is why
     the barge-in decision stayed on the Pi through Phase 2 (plan 5.2).
+
+    `position_source` (task 39 Part E, contract CHANGE-LOG 2026-09-15) says
+    WHICH of the body's three answers produced `samples_played`. It is on the
+    wire because the two consumers of the position are on the other box: a
+    gate threshold computed from `buffer` -- the deployed app's app-buffer
+    depth, about 256 ms ahead of the sound -- is computed from a quarter second
+    nobody has heard, and the symptoms are silent judgement errors rather than
+    failures. The default is `unread`, not `device`, for the reason Part D's
+    pre-flight changed `DevicePosition.source`'s default: a field whose default
+    is the trusted value is a field nobody can trust.
     """
     if state not in PLAYBACK_STATES:
         raise ValueError(f"playback state must be one of {PLAYBACK_STATES}: {state!r}")
+    if position_source not in POSITION_SOURCES:
+        raise ValueError(
+            f"position_source must be one of {POSITION_SOURCES}: {position_source!r}"
+        )
     return {
         "type": "playback",
         "ts": ts or iso_ms(),
@@ -321,6 +342,7 @@ def playback(
         "state": state,
         "samples_played": int(samples_played),
         "sample_rate": int(sample_rate),
+        "position_source": position_source,
         "clauses_played": int(clauses_played),
         "text_played": text_played,
     }
@@ -752,6 +774,7 @@ __all__ = [
     "IdentityRefused",
     "NON_ROBOT_FRAMES",
     "PLAYBACK_STATES",
+    "POSITION_SOURCES",
     "PROTOCOL",
     "ROBOT_FRAMES",
     "STATUS_PERIOD_S",

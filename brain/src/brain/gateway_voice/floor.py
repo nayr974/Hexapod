@@ -92,6 +92,15 @@ class Speaker(Protocol):
         `why_` for the module `brain.turn.why`, which the implementation reads
         it from and which would otherwise be shadowed at the one call site that
         needs both.
+
+        `gate` is task 39 Part E's: the `BargeVerdict.as_row()` of the gate
+        table that admitted this barge, or None when the barge came from
+        somewhere else (the body's own `chat.abort` reaching a run's terminal,
+        which is how the deployed Pi delivers one). It travels WITH the barge
+        rather than being looked up, because the socket that decided and the
+        socket that is silenced are different sockets on the deployed topology
+        -- the Pi opens one per reply -- and a registry keyed by session would
+        have to guess which barge a late drop belonged to.
         """
         ...
 
@@ -317,8 +326,8 @@ class SpeechFloor:
 FLOOR = SpeechFloor()
 
 
-async def barge(session_id: str, *, run_id: str | None = None, floor: SpeechFloor | None = None
-                ) -> Barge:
+async def barge(session_id: str, *, run_id: str | None = None,
+                floor: SpeechFloor | None = None, gate: dict | None = None) -> Barge:
     """Clear the floor and end everything that was on it. The one barge path.
 
     Called from `driven.RunObserver.on_frame` when the body's abort reaches a
@@ -326,6 +335,14 @@ async def barge(session_id: str, *, run_id: str | None = None, floor: SpeechFloo
     today, and the gateway adds no judgement of its own about whether the
     speech was addressed to the robot (`docs/rules/voice-gateway.md` 4; the
     addressed-or-overheard question is deferred until perception exists).
+
+    TASK 39 PART E ADDED A SECOND CALLER: the gateway's own barge, now that the
+    decision lives in `gates.py`. Before this part the gateway's barge cancelled
+    only the deciding socket's TTS and left the queue alone, so a barge would
+    have silenced the speaking reply and let the next queued one start talking
+    over the person who interrupted -- which is the opposite of results 30
+    Part C's ruling ("a barge-in cancels the speaking reply and clears the
+    queue", Ryan, 2026-09-11 16:10Z). `gate` is that caller's evidence.
 
     The speaking reply goes through the socket's existing cancel path and the
     waiting ones are dropped, each with its own `speech_outcome` and its own
@@ -337,14 +354,16 @@ async def barge(session_id: str, *, run_id: str | None = None, floor: SpeechFloo
     if hit.holder is not None:
         try:
             await hit.holder.drop_speech(
-                DROP_BARGE, role=ROLE_SPEAKING, barge_run_id=run_id, queue_depth=depth
+                DROP_BARGE, role=ROLE_SPEAKING, barge_run_id=run_id,
+                queue_depth=depth, gate=gate,
             )
         except Exception:  # noqa: BLE001 - the queue is still cleared
             log.exception("voice: cancelling the speaking reply for a barge failed")
     for speaker in hit.waiting:
         try:
             await speaker.drop_speech(
-                DROP_BARGE, role=ROLE_QUEUED, barge_run_id=run_id, queue_depth=depth
+                DROP_BARGE, role=ROLE_QUEUED, barge_run_id=run_id,
+                queue_depth=depth, gate=gate,
             )
         except Exception:  # noqa: BLE001
             log.exception("voice: dropping a queued reply for a barge failed")

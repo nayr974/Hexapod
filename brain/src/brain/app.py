@@ -98,6 +98,8 @@ from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
+from .gateway_voice.ingest import INGEST
+from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .integrations import (
     DEFAULT_INTEGRATIONS_ENV,
     FIRST_PROBE_S,
@@ -1088,6 +1090,11 @@ class Brain:
         #: a started brain.
         self.identity: Any = None
         self.body_telemetry: Any = None
+        #: Task 39 Part E. The double-tap recogniser and the one mute switch it
+        #: throws. None until `start()`, like the three above, so `health()`
+        #: answering before `start()` reports `null` rather than raising.
+        self.gesture: Any = None
+        self.mute: Any = None
         self.look_at: Any = None
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
@@ -1215,6 +1222,10 @@ class Brain:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
         from .body import look as body_look
         from .body.gaze_relay import GazeRelay
+        from .body.gesture import GestureRecogniser
+        from .body.mute import MuteSwitch
+        from .body.telemetry import LEDGER_SOURCE as TELEMETRY_SOURCE
+        from .body.telemetry import WRITER as TELEMETRY_WRITER
         from .console import EventBus as ConsoleEventBus
         from .console import frame_tap as console_frame_tap
         from .context import (
@@ -1460,6 +1471,31 @@ class Brain:
         # every reconnect the body makes.
         self.identity = BrainIdentity(self.store, configured=cfg.brain_id)
         self.body_telemetry = BodyTelemetry(self.store)
+        # Task 39 Part E. The double tap is the SAME mute the console's button
+        # sets (Ryan, 2026-09-15 05:57Z), so the switch is built here, beside
+        # the store it writes, and both askers hold this one object. The
+        # recogniser is process-wide for the reason the telemetry sink is: a
+        # per-connection detector would lose its cooldown on every reconnect,
+        # and the body reconnects with a 250 ms to 5 s backoff (contract 2.4).
+        # `for_hub`, NOT `broadcast=self.hub.broadcast`: `Hub.broadcast` takes
+        # `(session_id, frame)` and `ConsoleAPI.broadcast` takes
+        # `(frame, session_id)`, and this line held the second shape with the
+        # first callable until Part E's pre-flight ran the real dispatcher.
+        # `body/mute.py:MuteSwitch` has what that would have cost.
+        self.mute = MuteSwitch.for_hub(
+            self.store, self.hub, session_id=cfg.session_id,
+            writer=TELEMETRY_WRITER,
+        )
+        # The `body.gesture` row's sink: the same table, source and writer
+        # `BodyTelemetry` uses for the raw `touch` edge, so the gesture row and
+        # the edges it was recognised from come back in one query.
+        def gesture_ledger(row: dict[str, Any]) -> Any:
+            return self.store.append(
+                "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                writer=TELEMETRY_WRITER,
+            )
+
+        self.gesture = GestureRecogniser(self.mute, ledger=gesture_ledger)
         # Task 38 Part E.4: perception's `gaze` document onto this hub. BUILT
         # here and STARTED on the lifespan -- it is a poll task and belongs on
         # the running loop, beside the scheduler, not on the startup path.
@@ -1489,6 +1525,12 @@ class Brain:
             lifespan=self._lifespan,
             identity=self.identity,
             telemetry=self.body_telemetry,
+            gesture=self.gesture,
+            # Task 39 Part E: contract 3.8's frames into the voice gateway's
+            # barge-in and echo gates. The registry is process-wide because the
+            # frame arrives on `/robot` and the gate that reads it is on the
+            # voice socket (body protocol v2, 1198-1200).
+            playback=VOICE_PLAYBACK,
         )
         self._mount_voice()
         self._mount_console()
@@ -3346,6 +3388,11 @@ class Brain:
                 # no relay at all (`BRAIN_GAZE_RELAY=0`).
                 "gaze_relay": (self.gaze_relay.snapshot()
                                if self.gaze_relay else None),
+                # Task 39 Part E: the double tap. `detected` beside `fired`
+                # beside `toggles` is three different failures told apart --
+                # nobody tapped, the warm-up suppressed it, and the gesture
+                # fired but the mute did not move.
+                "gesture": (self.gesture.snapshot() if self.gesture else None),
             },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
@@ -3465,6 +3512,35 @@ class Brain:
                 "drive_turns": bool(self.config.voice and self.config.voice.drive_turns),
                 "port": self.config.voice.port if self.config.voice else None,
                 "stt_url": self.config.voice.stt_url if self.config.voice else None,
+                # TASK 39 PART E. **THE MICROPHONE-INGEST COUNTER, IN ONE
+                # CALL.** Bytes that ARRIVED per socket and per second, which
+                # `Session.on_binary` counted nowhere until this part -- the
+                # only ingest measurement available on 2026-09-15 was `ss -tni`
+                # against the kernel's socket counters (28.3 kB/s sustained,
+                # 67 MB cumulative; `bench/39/gx10-1/partA/
+                # 01-mic-ingest-rate.txt`), which measures a box and not a
+                # session and cannot be read without a shell on the host.
+                #
+                # `null` HERE MEANS NOT MEASURED, and it is the only thing that
+                # does: with the gateway unmounted there are no sockets and no
+                # counters, so a `0` would be a claim nobody made. With it
+                # mounted, `measured_s` is what separates a real zero from an
+                # untested one (`gateway_voice/ingest.py`).
+                "mic_ingest": (
+                    INGEST.snapshot()
+                    if (self.config.voice and self.config.voice.enabled)
+                    else None
+                ),
+                # Which sessions report a playback position, and from which
+                # source. A session sitting on `buffer` or `unread` is one
+                # whose position votes are abstaining in the barge-in and echo
+                # gates, and that has to be readable without opening the body's
+                # own status page (`gateway_voice/playback.py`).
+                "playback": (
+                    VOICE_PLAYBACK.snapshot()
+                    if (self.config.voice and self.config.voice.enabled)
+                    else None
+                ),
             },
         }
 

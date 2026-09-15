@@ -67,7 +67,10 @@ from .config import VoiceConfig
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
+from .gates import BargeInput, decide_barge
+from .ingest import INGEST, build_mic_ingest_row
 from .marks import build_diarization_row, build_turn_marks_row
+from .playback import PLAYBACK
 from .stt import (
     DIAR_ACCEPTED,
     DIAR_ASKED,
@@ -220,6 +223,12 @@ class VoiceSession:
         #: This socket, in the record. The Pi opens one socket per TTS reply
         #: (contract 2.3), so the row needs it to tell those apart.
         self.socket_id = secrets.token_hex(4)
+        #: TASK 39 PART E: the microphone-ingest counter, ARMED HERE -- when the
+        #: socket exists, not at the first byte. A counter that started at the
+        #: first frame could not tell "twenty seconds of silence" from "this
+        #: socket opened a moment ago", which is the one distinction a mute
+        #: test turns on. `ingest.py` has the whole argument.
+        self.ingest = INGEST.open(session_id, self.socket_id)
         self.drive = config.drive_turns if drive is None else bool(drive)
         #: `?speak=0` (task 10): submit the turn, but leave the speech to the
         #: driven socket. Default `1`; only a driving socket can turn it off,
@@ -256,6 +265,46 @@ class VoiceSession:
         self._worker: asyncio.Task[None] | None = None
         self._hold = ""  #: the word-boundary hold across `tts` frames
         self._speaking = False  #: `audio.start` seen and not yet terminated
+        #: TASK 39 PART E. When `_speaking` last went False, on the monotonic
+        #: clock. **It is not the end of playback** -- it is the instant the
+        #: GATEWAY stopped sending, which task 39 Part D measured at up to 3 s
+        #: before the listener stops hearing. It reaches a gate only through
+        #: `BargeInput.sending_stopped_s`, where `playback.DRAIN_GUARD_S` holds
+        #: the session audible for exactly that gap; no threshold is ever
+        #: computed from it. See `playback.py`'s header.
+        self._sending_stopped_at: float | None = None
+        #: The reply text handed to the TTS engine for the utterance in flight,
+        #: and when the last piece of it was handed over. The echo check's
+        #: second vote (rules 4: "last TTS text addition is under
+        #: `ECHO_FRESHNESS_S` old"). Cleared with the turn.
+        self._tts_text = ""
+        self._tts_text_at: float | None = None
+        #: When THIS SOCKET last barged, for the cooldown gate; None until it
+        #: has. On the socket and not the session, which is a real limit and is
+        #: written down rather than implied: on the deployed topology the
+        #: microphone socket is one long-lived socket and every barge it makes
+        #: is on it, so the cooldown holds; a session whose barges came from
+        #: two different microphone sockets would not serve one. Nothing on
+        #: this box opens two.
+        self._last_barge_at: float | None = None
+        #: The endpointer's audio clock at the onset that armed a barge, or
+        #: None when none is armed. `_arm_barge` has the whole argument for why
+        #: an arm exists at all instead of a decision at the onset.
+        self._barge_armed_audio_s: float | None = None
+        #: The last suppression reason logged for this arm, so a gate that
+        #: holds on every 20 ms frame writes one line rather than fifty a
+        #: second. Cleared when the arm clears.
+        self._barge_logged = ""
+        #: The last verdict `gates.decide_barge` returned on this socket, for
+        #: the gate row and for a test. Public, because that is what it is for.
+        self.barge_verdict: Any = None
+        #: The newest STT observation on THIS socket -- not `heard.HEARD`'s,
+        #: which is the session's and may be another socket's utterance. The
+        #: echo check compares the robot's own reply against what THIS
+        #: microphone heard, and a cross-socket read would compare it against
+        #: somebody else's.
+        self._heard_text = ""
+        self._heard_final = False
         self._drop = False  #: discard in-flight PCM until the next audio.start
         self._current: asyncio.Task[None] | None = None
         self._tts_failed = False  #: contract ambiguity 8: sticky after one error
@@ -490,6 +539,28 @@ class VoiceSession:
             self._close_diarization_record(self.stt)
             await self.stt.aclose()
             self.stt = None
+        self._close_ingest("closed")
+
+    def _close_ingest(self, reason: str) -> None:
+        """TASK 39 PART E: one `mic_ingest` row, then the counter is closed.
+
+        **A socket that received nothing still writes a row.** That row IS the
+        measured zero the mute claim is made of: without it, "the robot was
+        muted and nothing arrived" is indistinguishable from "no socket ever
+        opened", which is the distinction CLAUDE.md's counter rule is about.
+
+        Never raises: the record is a record (`_finish_turn`'s rule), and the
+        counter is closed in the `finally` so a wedged ledger cannot leak it
+        out of the registry and leave `/health` reporting an open socket for
+        the life of the process.
+        """
+        try:
+            if self.ledger is not None:
+                self.ledger(build_mic_ingest_row(self.ingest, reason=reason))
+        except Exception:  # noqa: BLE001 - the ledger never breaks a socket
+            log.exception("voice: writing the mic_ingest row failed")
+        finally:
+            INGEST.close(self.ingest)
 
     @property
     def _speaks(self) -> bool:
@@ -932,11 +1003,26 @@ class VoiceSession:
 
         This is also where the socket declares itself a microphone: the first
         frame that survives the two guards opens the STT session (Part A.2).
+
+        **TASK 39 PART E: THE FIRST STATEMENT IS THE COUNTER, BEFORE EVERY
+        GUARD.** Until this part nothing here counted anything, and the only
+        ingest measurement available was the kernel's socket counters
+        (`ss -tni`: 28.3 kB/s, `bench/39/gx10-1/partA/01-mic-ingest-rate.txt`).
+        The subject of the counter is ARRIVAL ON THE WIRE, not acceptance by a
+        consumer: a frame dropped because the session is closing, or because it
+        is empty, is still audio that left the robot and reached this process.
+        A `note` one guard lower would read zero for a muted body AND for a
+        closing one, which is the difference the mute test turns on, so
+        `tests/rules/test_mic_ingest.py` walks this method with `ast` and fails
+        if the `note` call is not its first statement.
         """
+        self.ingest.note(len(data))
         if self.closed or not data:
+            self.ingest.note_dropped(len(data))
             return
         if len(data) % 2:
             data = data[:-1]
+            self.ingest.note_dropped(1)
             if not data:
                 return
         if not await self._ensure_stt():
@@ -969,8 +1055,23 @@ class VoiceSession:
                 self.marks["speech_end"] = time.monotonic() - float(
                     getattr(event, "silence_s", 0.0) or 0.0
                 )
-            elif event.kind == "speech_start" and self.config.barge_in and self._speaking:
-                await self._barge_in()
+                # The run this barge was armed on is over; a later frame must
+                # not be able to complete it.
+                self._disarm_barge()
+            elif event.kind == "speech_start" and self.config.barge_in:
+                # TASK 39 PART E. The trigger was `speech_start and
+                # self._speaking`, and `_speaking` is cleared when the GATEWAY
+                # sends `audio.end` -- up to 3 s before the listener stops
+                # hearing (task 39 Part D). The onset now ARMS the barge and
+                # `gates.decide_barge` decides it; `_arm_barge` has why.
+                self._arm_barge()
+            elif event.kind == "turn_timeout":
+                self._disarm_barge()
+        if self._barge_armed_audio_s is not None:
+            # The run has grown by this frame's worth of audio, so the gates
+            # are asked again. Six pure predicates over one frozen object; a
+            # microphone frame does not notice it.
+            await self._maybe_barge()
         # Task 30 Part A, last in the frame and after the VAD has had it: the
         # session is replaced when the clock says so AND no turn is open, so
         # the swap lands in the silence between utterances -- where the fault
@@ -1118,6 +1219,8 @@ class VoiceSession:
         """
         if event.kind not in ("partial", "final"):
             return
+        self._heard_text = event.text or ""
+        self._heard_final = event.kind == "final"
         HEARD.note_heard(
             self.session_id,
             text=event.text or "",
@@ -1132,6 +1235,13 @@ class VoiceSession:
                 self.marks.setdefault("first_partial", time.monotonic())
             self.endpointer.note_partial(event.text)
             await self.send(protocol.partial(event.text))
+            # Rules 4's partial leg: "a partial with content is Scribe saying
+            # 'I recognised a word' ... ~300-400 ms sooner" than the final, and
+            # the trust-word gate is the one that needs the words. Asking here
+            # as well as on the audio frame is what lets a 3+-word partial skip
+            # the speech-run gate, which is rules 4's own rule.
+            if self._barge_armed_audio_s is not None:
+                await self._maybe_barge()
         elif event.kind == "final":
             self._note_engine_final(event)
 
@@ -1199,6 +1309,16 @@ class VoiceSession:
             # Contract ambiguity 10: a clause that synthesises to nothing
             # emits no `audio.*` at all.
             return
+        # TASK 39 PART E, the echo check's second vote. Rules 4: the Pi's check
+        # asked whether the heard text was a substring of "the normalized
+        # current TTS text" and whether "last TTS text addition is under
+        # `ECHO_FRESHNESS_S` old". This is that text and that instant, taken
+        # where the clause is handed over -- the last point at which the
+        # gateway knows what it is about to say. SHAPED, not raw: the shaped
+        # form is what the engine speaks, so it is what the microphone can
+        # hear coming back.
+        self._tts_text = f"{self._tts_text} {shaped}".strip()
+        self._tts_text_at = time.monotonic()
         if self._worker is None:
             if not await self._open_tts():
                 return
@@ -1401,6 +1521,7 @@ class VoiceSession:
         role: str = ROLE_QUEUED,
         barge_run_id: str | None = None,
         queue_depth: int = 0,
+        gate: dict[str, Any] | None = None,
     ) -> None:
         """`floor.Speaker`: **this reply will not be spoken.** Part C item 2.
 
@@ -1446,6 +1567,15 @@ class VoiceSession:
             queued_ms=None if queued_at is None else (time.monotonic() - queued_at) * 1000.0,
             unspoken_chars=unspoken,
             spoke=spoke,
+            # TASK 39 PART E: the gate rows task 30 already writes now carry
+            # the new reasons. `gate` is the deciding gate, whether the barge
+            # fired, which signal said the robot was audible, and every gate
+            # that also voted to suppress -- so "was this barge deliberate",
+            # which these rows exist to answer, can be answered from the rule
+            # that made it rather than inferred from the twelve `listening`
+            # fields beside it. None when the barge came from the body's own
+            # `chat.abort`, which is how the deployed Pi delivers one.
+            gate=gate,
         )
         self._queued = False
         self._held_text = ""
@@ -1492,6 +1622,7 @@ class VoiceSession:
         queued_ms: float | None,
         unspoken_chars: int,
         spoke: bool,
+        gate: dict[str, Any] | None = None,
     ) -> None:
         """One `speech_dropped` row. Never raises: the ledger never breaks a turn."""
         if self.ledger is None or not run_id:
@@ -1513,6 +1644,7 @@ class VoiceSession:
                     # The same twelve fields `run_aborted` carries, so the two
                     # rows answer "was this barge deliberate" in one query.
                     listening=HEARD.snapshot(self.session_id),
+                    gate=gate,
                 )
             )
         except Exception:  # noqa: BLE001 - the ledger never breaks a turn
@@ -1698,7 +1830,7 @@ class VoiceSession:
         if not self._utterance_open and not force:
             return
         self._utterance_open = False
-        self._speaking = False
+        self._stop_sending()
         if self.driven:
             self._driven_done = True
         # Task 14 Part D: 6.1's "the last audio chunk is out". This is after
@@ -1761,7 +1893,7 @@ class VoiceSession:
             with contextlib.suppress(asyncio.QueueEmpty):
                 self._queue.get_nowait()
         was_speaking = self._speaking
-        self._speaking = False
+        self._stop_sending()
         self._utterance_open = False
         # Task 14 Part D: a barge-in or an aborted run ends the reply with
         # `audio.cancelled` and no `audio.end`, so this is where those two
@@ -1787,10 +1919,144 @@ class VoiceSession:
         # dropped socket from muting the session.
         await self._leave_floor()
 
+    def _stop_sending(self) -> None:
+        """The gateway stopped sending PCM. **Not the end of playback.**
+
+        `_speaking` goes False here and `_sending_stopped_at` is stamped, and
+        the pair is the only thing a gate may learn from the send side: task 39
+        Part D measured the gateway's `audio.end` at up to 3 s before the
+        listener stops hearing, so `playback.DRAIN_GUARD_S` holds the session
+        audible for that long unless a `playback` frame says otherwise. Named
+        for what it is, so that a later reader reaching for "when did the
+        speech end" does not find this and take it.
+        """
+        if self._speaking:
+            self._sending_stopped_at = time.monotonic()
+        self._speaking = False
+
+    def _barge_input(self) -> BargeInput:
+        """Assemble the six gates' one frozen input (`gates.BargeInput`).
+
+        The playback window comes from the process-wide `PLAYBACK` registry,
+        which the `/robot` socket writes: the `playback` frame is on that
+        socket and this gate is on the voice socket (body protocol v2,
+        1198-1200), so there is no object the two already share.
+
+        `speech_run_s` is the VAD's own continuous-speech measure since onset,
+        taken off the endpointer's audio clock rather than the wall clock --
+        rules 4 says "`0.4` s of continuous VAD speech", and audio seconds are
+        what "continuous VAD speech" counts in. A gateway running ahead of real
+        time would otherwise pass the gate early.
+        """
+        now = time.monotonic()
+        armed = self._barge_armed_audio_s
+        stopped = self._sending_stopped_at
+        return BargeInput(
+            playback=PLAYBACK.window(self.session_id, now=now),
+            gateway_sending=self._speaking,
+            sending_stopped_s=None if stopped is None else now - stopped,
+            heard_text=self._heard_text,
+            heard_is_final=self._heard_final,
+            speech_run_s=0.0 if armed is None else max(
+                0.0, self.endpointer.audio_s - armed),
+            tts_text=self._tts_text,
+            tts_text_age_s=(None if self._tts_text_at is None
+                            else now - self._tts_text_at),
+            since_last_barge_s=(None if self._last_barge_at is None
+                                else now - self._last_barge_at),
+        )
+
+    def _arm_barge(self) -> None:
+        """Silero called speech onset. **The onset arms the barge; the gates
+        decide it.**
+
+        This is the one structural change the move makes and it is forced by
+        the numbers. The gateway's trigger was bare onset, and rules 4's
+        `MIN_BARGE_IN_SPEECH_RUN_S` is "0.4 s of continuous VAD speech" --
+        but Silero calls `speech_start` after `VAD_MIN_SPEECH_S`, which is
+        0.10 s (rules 3). A gate evaluated at the instant of the trigger would
+        therefore fail on every barge that ever happened, for ever, with a
+        plausible-looking reason on every row: the "check that measures
+        nothing" fault, with the robot's interruptibility as the cost.
+
+        So the onset sets the arm and the table is asked again on every audio
+        frame and every partial while it is set -- the run grows, a partial
+        arrives with words, and the barge fires on the first frame where the
+        gates are satisfied. `speech_end` and the turn's end disarm it.
+        """
+        self._barge_armed_audio_s = self.endpointer.audio_s
+        # A NEW UTTERANCE HAS NO TRANSCRIPT YET. `_heard_text` holds the last
+        # STT observation on this socket and would otherwise still be the
+        # PREVIOUS turn's at the moment of the onset -- so the echo check would
+        # be asked whether the words somebody said a minute ago are in the
+        # reply the robot is speaking now, which is a question with an answer
+        # and no meaning. Cleared here, refilled by the first partial.
+        self._heard_text = ""
+        self._heard_final = False
+        self._barge_logged = ""
+
+    def _disarm_barge(self) -> None:
+        self._barge_armed_audio_s = None
+
+    async def _maybe_barge(self) -> None:
+        """Ask the table, and say what it said. Called while the arm is set.
+
+        EVERY DECISION IS LOGGED, FIRED OR SUPPRESSED, WITH THE GATE THAT MADE
+        IT -- but a suppression is logged at most once per reason per arm, or a
+        gate that suppresses on every 20 ms frame would write fifty lines a
+        second. `docs/rules/body-audio.md`'s note on the deployed diagnostic
+        line is that it is "the row that makes a gate table testable on a
+        fixture day"; the Pi's was gated behind `DIAG_TRANSCRIPT` and this one
+        is not, because a suppression that leaves no trace is the fault this
+        whole slice keeps finding.
+        """
+        if self._barge_armed_audio_s is None:
+            return
+        verdict = decide_barge(self._barge_input())
+        self.barge_verdict = verdict
+        if not verdict.fire:
+            if verdict.reason != self._barge_logged:
+                self._barge_logged = verdict.reason
+                log.info(
+                    "voice: barge held by %s (audible via %s)",
+                    verdict.reason, verdict.audible.source,
+                )
+            return
+        log.info("voice: barge-in fired (audible via %s)", verdict.audible.source)
+        self._last_barge_at = time.monotonic()
+        self._disarm_barge()
+        self._barge_logged = ""
+        await self._barge_in()
+
     async def _barge_in(self) -> None:
-        """Contract 5.7 / rules 4: Silero onset while this session is speaking."""
+        """Contract 5.7 / rules 4: Silero onset during playback, gated.
+
+        **A BARGE CLEARS THE QUEUE**, as results 30 Part C ruled ("a new reply
+        admitted while the robot is speaking waits ...; a barge-in cancels the
+        speaking reply and clears the queue", Ryan, 2026-09-11 16:10Z). Before
+        this part the gateway's own barge cancelled only THIS socket's TTS, and
+        the queue clearing happened solely on the path where the Pi's
+        transcript-driven barge arrived as a `chat.abort` and the run reached
+        its terminal (`floor.barge`). With the decision moving here, the
+        gateway's barge has to do what the Pi's did, or a barge would silence
+        the reply that was speaking and let the next queued one start talking
+        over the person who interrupted.
+
+        `floor.barge` is awaited FIRST so that the reply waiting behind this
+        one is dropped before this socket's own cancel releases the floor to
+        it -- `_cancel_tts` ends in `_leave_floor`, which promotes the head of
+        the queue, and a queue cleared after that promotion would have already
+        started speaking.
+        """
+        from .floor import barge as clear_floor
+
         log.info("voice: barge-in on speech onset during playback")
         await self.send(protocol.barge_in())
+        verdict = self.barge_verdict
+        await clear_floor(
+            self.session_id, run_id=self._speech_run_id(),
+            gate=None if verdict is None else verdict.as_row(),
+        )
         await self._cancel_tts(notify=True, reason="barge_in")
         self._finish_turn("barge_in")
 
@@ -2139,6 +2405,14 @@ class VoiceSession:
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         self._clause_index = -1
         text, self._turn_text = self._turn_text, ""
+        # TASK 39 PART E: the reply's text and the barge arm are per-turn, so
+        # they are taken and cleared here with everything else. A reply's text
+        # surviving into the next turn would let the echo check match what the
+        # robot said a minute ago.
+        self._tts_text = ""
+        self._tts_text_at = None
+        self._disarm_barge()
+        self._barge_logged = ""
         run_id, self._turn_run_id = self._turn_run_id, None
         # Ruling 1: the record is closed, but this socket can still be
         # cancelled afterwards -- `aclose` writes the row and THEN calls
@@ -2177,6 +2451,10 @@ class VoiceSession:
                     now_monotonic=time.monotonic(),
                     now_wall=time.time(),
                     speaker=_speaker_block(speakers),
+                    # TASK 39 PART E: the OTHER direction, on the same row.
+                    # `pcm_bytes` above is what this socket SENT at 24 kHz;
+                    # this is what arrived from the microphone at 16 kHz.
+                    mic=self.ingest.snapshot(),
                 )
                 written = self.ledger(row)
                 # `marks.store_marks_sink` hands back `ledger.id`; a test's
