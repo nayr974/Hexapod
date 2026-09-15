@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 16:49Z: Part E landed in full, half of it live; the three steps to the first audio window given the word
+
+Ryan asked for status at 16:4xZ. gx10-1 at 16:46:45Z (its own UTC):
+Part E landed; the brain was restarted 07:22:19Z on a clean tree at
+949ebbe, so the ingest counter (verified on /health: one socket,
+1,050,624 bytes over 32.8 s), the gates keyed on playback and the
+double-tap gesture are live; the ingest-rate fix (1f14e4c, 9.7 percent
+high, caught by its own cumulative figures) and the volume frame with
+the callback gain (0125aac, 08:33Z) are landed and not live. Nothing
+blocked. The robot still runs body 0.3.1, which predates every audio
+change; the audio module, the sfx bank, the eyes' known-state fix, the
+eleven-step teardown, the SDK close and the gain exist only in the
+tree. The word given at 16:5xZ: one brain restart (units-install, the
+commit named), the wheel bumped, built, installed with --no-deps, and
+the pre-flight on the target's shape (six faults caught so far, two in
+the audio module this week), each announced; then stop at "ready for
+F.1", because the ears window needs one spoken sentence from Ryan and
+the scripted conversation needs his voice. The mute measurement is now
+possible from the gateway's own counter and needs five seconds of his:
+asked in the same reply as the status.
+
 ## 2026-09-15 07:50Z: the volume gain's placement decided; a dated Python dependency named
 
 From the built playback path: the gain goes in the output callback via
