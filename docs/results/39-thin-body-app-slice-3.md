@@ -624,3 +624,75 @@ Recorded because the discipline is the reusable part, not the outcome:
 
 **The proxy was not treated as the gate.** It is good evidence that nothing was
 speaking and no evidence at all about what the brain had started.
+---
+
+## The body pivot, settled by a read — and a scope correction
+
+### Ryan's scope, verbatim, 2026-09-15
+
+> *"from my perspective the rewrite wasn't intended to cover the development of
+> the hexapod robot, just the Reachy Mini brain/cortex functionality. If the
+> teensy helps solidify some contracts as part of this, fine, but there is no leg
+> rig or robot balance intended at this time."*
+
+So Phase 6's base and the walking layout are **out of the rewrite's scope for
+now**; contracts may name them, nothing is built for them.
+
+**The consequence for this work**: the body pivot Ryan missed in window 4 is
+**the Reachy Mini's own body-yaw servo**, not a future base's. Results 38 F.14
+assigned its restoration to *"the base's … through `base_state` and `look_at`"* —
+**that is withdrawn**, and body-follow comes back into the shell. Results 38 gets
+a dated pointer rather than a rewrite; it was right on the day it was written.
+
+### The SDK does not provide the pivot
+
+Read on the robot, 2026-09-15, read-only. Both methods are **thin wrappers that
+send a command to the daemon**, so the behaviour is not in the SDK at all:
+
+    set_automatic_body_yaw(enabled: bool) -> SetAutomaticBodyYawCmd
+    set_target_body_yaw(body_yaw: float)  -> SetBodyYawCmd   (radians)
+
+The daemon routes the first to `head_kinematics.set_automatic_body_yaw`, which
+sets one flag read in `AnalyticalKinematics.ik`
+(`kinematics/analytical_kinematics.py:80-96`):
+
+    if self.automatic_body_yaw:
+        # inverse kinematics solution that modulates the body yaw to
+        # stay within the mechanical limits (max_body_yaw)
+        # additionally it makes sure the relative yaw between the body and
+        # the head stays within the mechanical limits (max_relative_yaw)
+        reachy_joints = self.kin.inverse_kinematics_safe(
+            _pose.tolist(), body_yaw=body_yaw,
+            max_relative_yaw=np.deg2rad(65), max_body_yaw=np.deg2rad(160))
+    else:
+        # direct inverse kinematics solution with given body yaw
+        # it does not modify the body yaw
+
+**So "automatic body yaw" is body SPILL, not body FOLLOW.** It turns the body only
+as far as needed to keep the head **reachable** — relative yaw within **65°**, body
+within **160°** — and does nothing when the head is comfortably inside its limits.
+**It has no notion of a gaze coming to rest, no timer and no re-centring**, which
+is exactly the behaviour Ryan reported missing.
+
+**And its constructor default is `True`**, so the shell has been getting spill
+**for free all along**: the `body_yaw` the manager sends through `set_target` is a
+**request the IK may modulate**. That is consistent with task 38 Part D's
+deliberate choice — carry body spill, do not carry the five-second consensus. The
+two were always separate, and the SDK only ever had the half we already had.
+
+### What this settles, and what it saves
+
+The brief's choice — *"the smaller of 'the SDK does it' and 'the old app's
+five-second consensus lifted'"* — **resolves to the lift**, because the SDK does
+not do it. That is a slice of wrong work avoided by a read rather than found by a
+window.
+
+**The flag is asserted explicitly at start rather than inherited**, the same rule
+the eyes earned: a robot whose behaviour depends on what a default happened to be
+is a robot whose behaviour depends on what ran before it.
+
+**Recorded as unread**: whether automatic body yaw is *currently enabled on the
+running daemon*. That is a live read that would touch the robot, and the
+constructor default is not evidence about the running instance. It is read in the
+window that lands the lift, which comes **after** the head judgement — so a
+pivoting body never confounds the head read.

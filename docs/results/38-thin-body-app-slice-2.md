@@ -1478,7 +1478,16 @@ prediction above is falsifiable in one window by reading the reversal rate again
 
 Ryan: *"The body itself no longer pivots after a gaze comes to a rest."* He is
 right, and it is **deliberate and already recorded** in Part D: **body-follow is
-NOT carried** — the old app's 5 s consensus loop that commands an absolute body
+NOT carried**
+
+> **POINTER, 2026-09-15.** This section's closing sentence assigns the pivot's
+> restoration to "the base's … through `base_state` and `look_at`". **Ryan
+> withdrew that scope**: the rewrite covers the Reachy Mini's brain and cortex,
+> not a hexapod base, so the pivot is **this robot's own body-yaw servo** and
+> body-follow comes back into the shell. And the SDK's `set_automatic_body_yaw`
+> — read on the robot the same day — is **body spill, not body follow**. See
+> results 39, "The body pivot, settled by a read". The sentences below were
+> written before both and are left as they were — the old app's 5 s consensus loop that commands an absolute body
 yaw after a gaze rests. `docs/rules/body-motion.md` section 7 says re-derive it on
 a hexapod, and Part D predicted this exact observation: *"standing far off-axis,
 the head reaches its ±92° limit and the body does not slowly rotate to let it
@@ -1566,6 +1575,10 @@ today* — is **not met**, on Ryan's judgement of window 4.
    **Newly found and relevant**: the SDK exposes `set_automatic_body_yaw` and
    `set_target_body_yaw` on `ReachyMini`, so the restoration may not need the old
    app's 5 s consensus loop re-derived at all. Read, not yet decided.
+   **SETTLED 2026-09-15, THE OTHER WAY**: the SDK's automatic body yaw is **body
+   spill** — the IK turning the body only as far as the head's reachability needs
+   — with no notion of a gaze at rest. It does **not** provide the pivot, so the
+   item is the lift after all. See results 39.
 3. **The eyes are black.** In no part of slice 2 — **an omission of the brief**,
    not a fault.
 
