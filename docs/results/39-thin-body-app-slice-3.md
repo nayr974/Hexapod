@@ -2250,3 +2250,16 @@ not, and `tool_loop` for that run shows `iterations: 0, calls: 0`, so it answere
 from context rather than reading a clock. **The robot has no clock it consults.**
 Filed; it is the same family as every other fault tonight — an answer with no
 instrument behind it.
+
+### Ryan's judgement of the voice
+
+Asked, through planning, to set aside *what* the robot said and judge the voice
+itself — the timing of when it starts and stops, whether it talks over him or
+leaves him hanging, and whether interrupting it felt natural or like fighting it.
+
+> **"it felt natural"**
+
+Recorded 2026-09-15T22:04:37Z (gx10-1 UTC, read in the same call as this line). **The voice is done
+for this slice.** No threshold is tuned on the strength of a passing measurement:
+the numbers said the machinery was right and the only remaining question was the
+one no row can answer.
