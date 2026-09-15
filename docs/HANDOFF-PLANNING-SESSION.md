@@ -28,7 +28,11 @@ STOPPING, is_app_running counts STOPPING as running, stop refuses a
 STOPPING app, and the daemon's in-process restart route keeps the
 manager (its own docstring names the missing force-release). No API
 path recovers it; the robot had no app from 18:07:48Z. Ryan ran `sudo
-systemctl restart reachy-mini-daemon` on the Pi at 18:2xZ. Item 15's
+systemctl restart reachy-mini-daemon` on the Pi at a time this session
+did not read (the "18:2xZ" sent to gx10-1 was typed, not read, corrected
+19:12Z); the daemon answered clear at 19:10:46Z gx10-1 UTC and the shell
+was running by 19:10:57Z, so the robot had no app for about 63 minutes,
+Ryan's expected case. Item 15's
 daemon-API list gains its sharpest entry: a clean stop can leave the
 robot appless if the bus glitches during the daemon's own
 return-to-zero. F.1 continues from step 10 once the daemon is
