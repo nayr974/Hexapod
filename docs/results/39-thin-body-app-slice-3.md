@@ -1671,3 +1671,172 @@ key that must then be remembered, and results 38 F.28 is the argument against th
 
 **It is not decided during a window**, and it is not built during Ryan's windows —
 Part G's rule. It goes to the next brief with this section as its input.
+
+---
+
+## Part F.1: the ears window — the ears work, and the robot can only speak once
+
+**Ran 2026-09-15, 19:10:52Z (switch) to 19:26Z (last read), gx10-1 UTC.** Raw in
+`bench/39/gx10-1/partF1/01-window-reads.txt`. The window was preceded by a
+50-minute outage that was **not** the shell's doing — see the daemon deadlock
+above — and the whole procedure was run off the F.1 step list.
+
+### The switch, and the shell's own account of itself
+
+| step | reading |
+|---|---|
+| `start-app/body` | posted 19:10:52.286Z, `starting` in 0.142 s |
+| running | 19:10:57.651Z, steady to 19:11:12.764Z |
+| `healthz` | 200 at 19:11:21.031Z |
+| version / pid | **0.4.0** / 2298934 |
+| config, read from the **running shell** | `camera_enabled True`, **`motion_enabled False`**, `audio_enabled True`, `eyes_enabled True` |
+| voice | `voice_url ws://192.168.88.1:18800/v1/realtime`, `voice_token_len 43` (the length, never the token) |
+| `env_keys_used` | `REACHYD_URL, REACHYD_TOKEN, BODY_CAMERA, BODY_AUDIO, CORTEX_WS_URL, CORTEX_AUTH_TOKEN` |
+
+`motion_enabled False` confirmed from the process is decision 1 checked the way the
+`.env` cannot check it.
+
+### THE EARS WORK, and they beat the old app on the same sentence
+
+Ryan said the same sentence twice, 17 minutes apart, in the same room — once to the
+**old app** and once to the **shell**. This is the comparison the window existed for
+and it was not planned; it fell out of the daemon outage:
+
+| heard by | at | transcript |
+|---|---|---|
+| **old app** | 18:05:42.167Z | "The ears window is open. **A nine** Counting one, two, three, four, five" |
+| **the shell** | 19:22:28.026Z | "The **year's** window is open and **I'm** counting one, two, three, four, five." |
+
+Ryan's words were *"The ears window is open, and I am counting one, two, three, four,
+five."* The shell's ears got every content word but "ears" → "year's"; the old app
+lost "and I am" entirely and turned it into "A nine". **Same microphone, same room,
+same STT engine — the difference is the path to it.**
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, role, substr(replace(text,char(10),' '),1,140)
+      FROM turns WHERE ts > '2026-09-15T19:10:52Z' ORDER BY ts LIMIT 12;"
+
+### The mic path, measured
+
+| reading | value |
+|---|---|
+| `bytes_sent` (shell) | 24,932,352 over the window |
+| `blocks_in` | 1,029 → **24,453** |
+| **`blocks_dropped_full`** | **41, and it did not move** while he spoke |
+| `dropped_no_socket` | 64, all before the link came up |
+| `send_failures` | **0** |
+| `dropped_muted` | 0 |
+| brain socket `ba881995` | 24,934,400 bytes, `rate_bps` 32,157.8, `silent_s` 0.007, `quiet False` |
+
+**`blocks_dropped_full` is a startup artefact, not back-pressure** — the number to
+watch was whether it grew under speech, and it did not move once across 23,424
+blocks.
+
+### `position_source: device`, confirmed live
+
+The brain's playback registry during the window:
+
+    playback: {'sessions': 1, 'refused': 0, 'sources': {'reachy': 'device'},
+               'frames': {'reachy': 56}, 'trusted': []}
+
+**`sources: {reachy: device}` is Part E's `position_source` proven on hardware** —
+the body's own device clock, not `buffer` and not `unread`, so the playback-keyed
+gates were fed the number they were written for. `trusted: []` on the later read is
+**not** a fault: `trusted` requires `fresh`, and by then the last playback frame was
+minutes old. A stale window abstaining is the design.
+
+### The gain block, and the eyes
+
+`gain: {available True, changes 0, factor 1.0, level 100, unavailable_reason None}` —
+`audioop` resolved on the robot, at unity, with the multiply skipped. **The eyes were
+lit, confirmed by Ryan's own eye**, which is the only instrument for that one.
+
+### THE BREAK: a driven socket speaks exactly one reply
+
+**The robot heard every line and answered every line in text, and said exactly one
+of them out loud.**
+
+| stage | verdict |
+|---|---|
+| mic → brain | works |
+| STT → turn | works — `voice: turn ended (silence:0.35)` at 19:22:28.019Z |
+| turn → LLM reply | works — assistant turns at 19:22:36.575Z and 19:23:17.584Z, `finish_reason stop` |
+| **reply → TTS** | **dead** |
+| TTS → playback | one reply only |
+| playback → sound | one reply only |
+
+`POST http://192.168.200.2:8013/v1/audio/speech` appears **twice** since the switch —
+19:13:29.024Z and 19:13:32.779Z — and never again. `tts_trace` has exactly **one**
+row (19:13:41.249Z, 2 clauses, 50 chunks, 764,160 bytes, **15.92 s** at 24 kHz), and
+the shell's speaker reports `samples_written 257,920` with `underruns 1`, consistent
+with that one reply and nothing after it.
+
+**The evidence that names the mechanism is `decode_pacing`, the same field on both
+runs:**
+
+| run | `hold_release` | `hold_s` |
+|---|---|---|
+| 19:13:31 — spoke | **`audio_sent`** | 0.145 |
+| 19:23:17 — silent | **`cap`** | **4.001** |
+
+The gateway waited out its full 4 s cap for an audio-sent event that could never
+arrive, then wrote the turn anyway. That is why it presents as *"the robot ignored
+me"* and not as an error.
+
+**The cause, in the gateway's own words** (`brain/src/brain/gateway_voice/session.py:1898-1905`):
+
+    # The reply this socket was speaking is over: `audio.cancelled` is
+    # its terminal, and the Pi opens a new socket for the next reply.
+    self._driven_done = True
+
+`on_run_text` (:1426) opens with `if self._driven_done: return`, and :1475 states that
+**both** terminal paths set it — `_end_audio`'s `audio.end` and `_cancel_tts`'s
+`audio.cancelled`. So a driven socket is permanently spent after its first reply, and
+every later reply's text is discarded **silently**: no TTS request, no error frame,
+no row saying "refused". :1406's docstring says it outright — *"A driven socket
+speaks exactly one reply."*
+
+**The old app satisfied it; the log proves it.** `attached as driven speech` appears
+with a *different* socket id each time — `652346e2`, `99303165`, `b00323c1`,
+`9435c183`, `fd458f12`, `acb8d228`, `8c660995`, and `271f5da5` / `346fe805` at 18:05.
+**Those last two are the zero-byte sockets from D.5's unmute edge, now explained**:
+they are the old app opening a speech socket per reply, taking no microphone bytes on
+it at all. The shell attached **once**, `ba881995` at 19:13:28.135Z, and that is the
+only attach line in the window.
+
+**This is the fault family pointed outward.** Task 39's pre-flight rule is *"a
+docstring that names a caller is checked for a caller that exists"*. This is the same
+fault aimed at a **peer's behaviour** — an assumption about how the other side opens
+its sockets, asserted in a comment, with no check anywhere. Neither the body's tests
+nor the contract conformance suite could catch it, because **both sides are
+individually correct**. Body protocol v2 chose one duplex socket for the body's
+lifetime deliberately (Part D); the gateway's one-reply-per-socket is the v1 shape
+left standing.
+
+**Decision (planning, 2026-09-15): the contract changes, not the shell.** A driven
+socket may speak many replies in sequence; `_driven_done` becomes per-reply state
+cleared when a new run attaches. The v1 path stays byte-identical — one reply then
+close is a special case of many.
+
+### Found, not fixed: the store socket is dropping oversized lines
+
+Unrelated to F.1 and worth its own item. `brain/src/brain/store/server.py:194` calls
+`reader.readline()` on an asyncio stream whose default limit is 64 KiB, and a line
+over that raises:
+
+    asyncio.exceptions.LimitOverrunError: Separator is found, but chunk is longer than limit
+    → ValueError: Separator is found, but chunk is longer than limit
+      (store/server.py:194, in _serve)
+
+**304,957 incidents**, first at **2026-09-14 04:37:28**, continuing now:
+
+    grep -c "^ValueError: Separator is found" ~/.local/state/hexapod/log/brain.log   # 304957
+    grep -B 8 "Separator is found" ~/.local/state/hexapod/log/brain.log | grep -oE "^2026-09-[0-9]{2}" | sort | uniq -c
+    # 149952  2026-09-14
+    # 155001  2026-09-15
+
+That is roughly **2.6 a second**, every one of them a write that did not land, and
+the client is never told. **Open question for the next slice: which client writes a
+line longer than 64 KiB to `/run/user/1000/hexapod/store.sock`?** An embedding row
+and a large perception payload are the two candidates worth checking first. It goes
+on the Phase 4 next-slice list, not into this window.
