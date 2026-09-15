@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 17:10Z: F.1's queries dry-run read-only (2fbb583); the self-heal check needed the row's time, not its value
+
+gx10-1 parsed the four gx10-1-local queries against the live store
+with no robot contact. Finding: tick_started is a start-up row, not a
+heartbeat, and the newest one at 17:08Z was fourteen hours old (03:22Z,
+armed, over a 03:12Z row reading disarmed), so "the newest row reads
+restart_armed 0" confirmed the last restart's decision, not this
+disarm. Both the disarm (step 5, not step 1 as first reported) and the
+re-arm (step 27) now require the row's ts later than the restart
+against a date -u taken in the same call; on the way back an unchanged
+ts means perception did not come back and the self-heal is still
+disarmed. The turns, gesture and perception queries returned empty for
+their windows, the measured-zero baseline the same queries must not
+return during F.1. Holding for Ryan.
+
 ## 2026-09-15 17:07Z: the F.1 procedure written (285c254); five assumptions corrected before the window; holding for Ryan
 
 Results 39 F.1: 28 numbered steps, step 9 the wait for Ryan, every
