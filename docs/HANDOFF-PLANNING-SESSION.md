@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 07:50Z: the volume gain's placement decided; a dated Python dependency named
+
+From the built playback path: the gain goes in the output callback via
+audioop.mul (stdlib, C speed, int16 LE, no numpy), because a gain on
+write would leave up to three seconds of buffered audio at the old
+level; a pure-Python per-sample multiply on the real-time thread at 31
+Hz beside the camera and the neck would risk underruns. audioop is
+deprecated and removed in Python 3.13 (both boxes on 3.12 today and
+both warn on import): loaded behind the guard shape gst and
+sounddevice use, the removal in its docstring, a loud test when absent,
+recorded in the brief as a dated dependency on a Python version. The
+level is orthogonal to the heard-text estimate by construction and
+asserted by a test (identical playback frames at two levels). The sfx
+scales are already constructor arguments.
+
 ## 2026-09-15 07:48Z: the console's volume has never reached the robot; a v2 volume frame in slice 3
 
 Ryan: "the console doesn't change the volume of the robot." The record

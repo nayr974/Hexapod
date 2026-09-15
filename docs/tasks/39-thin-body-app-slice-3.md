@@ -202,7 +202,28 @@ window of this slice shows them lit from the shell's own code.
    touch the heard-text estimate. Tests seen to fail: a level change
    mid-playback changes the next buffer's amplitude; a reconnect
    receives the level. Brain side with Part E's restart, body side with
-   the audio; no window of its own.
+   the audio; no window of its own. Decided 2026-09-15 07:50Z from the built path: the
+   gain is applied in the output callback (the next buffer is about 32
+   ms away; a gain on write would leave up to three seconds of already
+   buffered audio at the old level, the console's broken feel again)
+   using `audioop.mul(fragment, 2, factor)`, stdlib at C speed on int16
+   LE with no numpy and no per-sample Python on the real-time thread.
+   THIS IS A DATED DEPENDENCY ON A PYTHON VERSION: `audioop` is
+   deprecated and removed in Python 3.13; gx10-1 runs 3.12.3 and the
+   robot's `apps_venv` 3.12.12, both carry `audioop.mul` and both warn
+   on import. It is loaded behind the same one-function guard shape as
+   `load_gst` and `load_sounddevice`, the 3.13 removal named in its
+   docstring, and a test fails loudly if the function is absent, so the
+   day the venv moves to 3.13 the failure is a red test here and not a
+   mute robot. The level is orthogonal to the heard-text estimate by
+   construction (`played_clause_prefix` takes a fraction built from a
+   sample count and a clock; a gain changes sample values, never
+   counts) and that is asserted, not noted: the same feed at level 100
+   and level 10 produces identical `playback` frames (`played_samples`,
+   `heard`, `position_source`) and differs only in what the speaker got,
+   so a gain ever implemented by dropping or padding samples fails the
+   test. `sfx.py` already takes its scales as constructor arguments, so
+   the runtime half is wiring only.
 8. The three likeliest first-window failures, from Part A, written down
    in advance with what each looks like (2026-09-15 04:11Z): (a) the `error` frame on
    one duplex socket: today's discrimination is which socket the error
