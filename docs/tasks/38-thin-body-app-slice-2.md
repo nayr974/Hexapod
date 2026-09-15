@@ -449,6 +449,46 @@ or caller that does not exist) and what it finds lands with the fix.
 Window 3 opens after the rebuild, the install (Ryan runs the line if
 refused) and a re-run pre-flight, announced.
 
+Window 3 ran (2026-09-15 00:19Z): 2026-09-15T00:11:29.672Z to 00:15:13.533Z, gx10-1
+UTC, 3 min 44 s. The head was driven by this system for the first
+time: motion started with the SDK robot as the sink and the SDK's pose
+factory, 250 ticks at 46.97 Hz, send 42.57 Hz, sends attempted 225 and
+acknowledged 225 (the pair the old app cannot show), faults 0,
+`SCHED_RR 40` granted on the robot (D.1's untested real-time item
+settled; it cannot be granted on gx10-1), boot 4.493 s of which about
+four seconds is the SDK taking the robot connection. Before the window,
+not in it: `python -m body.motion.sdk` on the Pi (constructs no
+ReachyMini, safe beside the old app) found D.1's stdlib pose
+composition identical to the SDK's to 2.2e-16 over seven samples, so
+it stays as verified. The split nests: 200 rows, sign violations 0 and
+0; intake p50 0.068 ms; dwell p50 76.976 ms pooled, but split by first
+delivery (n 134, p50 41.665) against repeat poll (n 66, p50 212.46):
+the serve is 42 ms and the tail is our own repeat polling; fetch p50
+13.524 ms against window 2's 12.871, so the header did not move the
+link. Perception read 172 head poses, `targets_no_pose` fell from 1509
+to 0, and the brain holds a `body.pose` row at 00:11:42Z as a
+transition from unknown, no further rows because nothing made a
+commanded move (D.3's measurement). What the window could not do:
+nobody was in view, so no gaze target was built, none relayed, and the
+round trip was not measured; Ryan's judgement was not asked for,
+correctly. The finding: `BODY_CAMERA_JPEG_FPS=15` was ignored (the
+shell ran at 8), the same process-environment-only read as
+`BODY_CAMERA` before window 1, and every `BODY_*` key but two was the
+same, nineteen keys that looked settable and were not; all 22 now read
+through `pick()` and an AST walk over `load` fails on any `BODY_*`
+read with `environ.get`, seen to fail (eca8169). Robot restored, the
+`.env` byte-identical, the self-heal re-armed at 00:15:29Z.
+
+Window 4, the slice's close, runs when Ryan is next at the robot and
+says so: bounded as before; `BODY_CAMERA_JPEG_FPS=15` (the encoder's
+sustained rate from the branch counters, `fresh_hz` at the 8 Hz pull,
+bytes per second); a gaze target built, relayed and driven with the
+round trip read from the completion pose (E.3); the person-look
+observation that is task 35 H's precondition; the 60 s hold recording
+with the head still; one `[LOOK:shelf]` to a `look_at`; and Ryan's
+judgement of the head following him against the old app, asked for
+once the head is following and not before.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip

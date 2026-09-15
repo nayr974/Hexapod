@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 00:19Z: window 3 ran (00:11Z to 00:15Z on the 15th, 3 min 44 s): the head driven by this system for the first time; window 4 needs Ryan in frame
+
+Motion started with the SDK robot as the sink and the SDK's pose
+factory; 250 ticks at 46.97 Hz, send 42.57 Hz, sends attempted 225 and
+acknowledged 225, faults 0, SCHED_RR 40 granted on the robot, boot
+4.493 s (the SDK's robot connection). D.1's stdlib pose composition
+verified identical to the SDK's to 2.2e-16 on the Pi before the window
+(python -m body.motion.sdk constructs no robot). The split nests: sign
+violations 0 and 0; intake p50 0.068 ms; dwell split by first delivery
+(p50 41.7 ms) against repeat poll (p50 212 ms), so window 2's 80 ms
+"staleness" is 0.07 ms of handoff, 42 ms of real dwell and the rest our
+own repeat polling; fetch p50 13.524 ms, the header did not move the
+link. Perception read 172 poses (targets_no_pose 1509 to 0); the
+brain's first body.pose row at 00:11:42Z as a transition from unknown.
+Nobody was in view, so no gaze target, no relay, no round trip, and
+Ryan's judgement not asked for. The finding: BODY_CAMERA_JPEG_FPS=15
+ignored, the shell ran at 8, the same environ.get read as BODY_CAMERA
+before window 1, and nineteen of the BODY_* keys were the same; all 22
+now read through pick() with an AST walk over load that fails on any
+environ.get read (eca8169). Robot restored, .env byte-identical,
+self-heal re-armed 00:15:29Z. Window 4, the slice's close, runs when
+Ryan is next at the robot: the JPEG cap at 15 with the key now read,
+the gaze round trip, the person-look observation, the hold recording,
+the object look, and his judgement.
+
 ## 2026-09-14 23:47Z: window 3 held by the pre-flight: the head would not have moved
 
 At 2026-09-14 23:45Z (the last read line of the SDK check) gx10-1's pre-flight found body/main.py building
