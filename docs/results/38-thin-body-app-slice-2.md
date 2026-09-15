@@ -1199,3 +1199,183 @@ in the source and corrected before the commit. Three others checked (`:1314`,
 value of the rules files and the plumbing section is that they can be trusted at
 speed by someone reimplementing; a citation off by three lines costs that reader
 more than a missing one, because they will read what is there and believe it.
+
+---
+
+## Part F, window 3: sighted and moving — the head is driven
+
+**Every stamp below names its clock.** gx10-1 is UTC; the Pi is **BST, UTC+1**, so
+a Pi journal line is one hour ahead of anything beside it. That is a rule this
+window earned — see F.9.
+
+**00:11:29.672Z → 00:15:13.533Z [gx10-1 UTC], 3 minutes 44 seconds**, against a
+fifteen-minute bound. `body` **0.3.0**, sha256 `c76701b2…`. `rrrobot` restored,
+the `.env` back to 12,934 bytes / sha256 `63cd6722…` with every `BODY_*` key
+absent, self-heal re-armed 00:15:29.398Z, zero `camera_fault` rows since.
+
+### F.1 The blocker the window did not hit, because the pre-flight found it
+
+**`main()` constructed the shell with no robot sink.** With `BODY_MOTION=1`,
+`_build_motion(None)` logged an error and started nothing: the head would not have
+moved, and the window would have been spent on one ERROR line. Its own docstring
+said *"on the robot main passes `reachy_mini.ReachyMini`"* — and nothing did.
+
+**This is the member of the fault family a test cannot catch.** Every test injects
+its own fake sink, so that seam is exercised on every run and **the production
+path is the only one never exercised**. Not a writer with no reader — a *reader
+with no writer, asserted in prose*.
+
+The sweep for the same shape found **three more**, all in `manager.py`, all
+comment-only corrections: `set_motion_report` and `set_on_emotion` say "wired by
+main" and have **zero** callers; `set_amplitude_source` says it "wires the getter
+at startup" and is called only by a test, so the wobble voice reads 0.0 for ever
+and **is silent by construction**. They differ from the blocker in severity, and
+that is the useful part: each degrades to a documented no-op, where
+`robot_sink=None` silently disabled the entire system.
+
+Two rules came out of it, landed in CLAUDE.md by the planning session: **before any
+window the production entry point is run once against the target's shape**, and **a
+docstring that names an injection or a caller is checked for a caller that
+exists.**
+
+### F.2 The pose factory: verified before the window, not in it
+
+`python -m body.motion.sdk` on the Pi constructs **no** `ReachyMini`, so it ran
+safely while Ryan's app held the robot:
+
+    verdict            identical
+    worst_max_abs_diff 2.220446049250313e-16
+    samples            7  (3 single-axis as the control, 2 three-axis — which is
+                          what separates the composition orders — and one at
+                          degrees=True, mm=True)
+
+**D.1's stdlib composition is verified against the SDK's own, on the real SDK**,
+and stops being an untested item. The robot runs the SDK's factory, per the
+planning session's ruling; the stdlib one stays for off-robot and tests.
+
+### F.3 The head, driven
+
+    motion_seam   started true
+                  robot_sink         reachy_mini.reachy_mini.ReachyMini
+                  head_pose_factory  reachy_mini.utils.create_head_pose
+                  head_pose_factory_is_the_stdlib_standin  false
+    motion        ok
+    motion_detail ticks 250   tick_hz 46.97   send_hz 42.57
+                  sends_attempted 225   sends_acknowledged 225   faults 0
+                  rt "SCHED_RR 40"   slow_sends 0   stalled {send:false, tick:false}
+
+**`sends_attempted == sends_acknowledged` is the pair the old app cannot show** —
+it counts before the send and swallows the failure at debug — and it is equal on
+the first run.
+
+**`SCHED_RR 40` settles another of D.1's untested items**: the real-time priority
+request *succeeds* on the robot. It cannot on gx10-1 (no `CAP_SYS_NICE`), which is
+why it could only ever be settled here.
+
+Boot to `healthz` 200 was **4.493 s**, against 0.609 s without motion in window 2.
+The extra ~3.9 s is `ReachyMini()` taking the robot connection.
+
+**And it hangs rather than raising when the lock is held.** The pre-flight's
+attempt to build the seam while `rrrobot` was current timed out at 120 s. So the
+failure mode of a switch that does not release cleanly is a *hang at startup*, not
+an error — worth knowing, since `SdkUnavailable` cannot catch it. The window's own
+sequence (stop, confirm stopped, then start) avoids it.
+
+### F.4 The split nests, and the dwell was not what it looked like
+
+200 rows, both of the checklist's sign items clean:
+
+| | value |
+|---|---|
+| **sign violations** | `intake < 0`: **0** · `dwell < 0`: **0** |
+| `intake_ms` | p50 **0.068** · p95 0.094 · max 0.135 |
+| `dwell_ms` (pooled) | p50 **76.976** · p95 307.769 |
+| `dwell`, **first delivery** | n 134 · p50 **41.665** · p95 103.81 |
+| `dwell`, **repeat poll** | n 66 · p50 **212.46** · p95 503.702 |
+| `fetch_ms` | p50 **13.524** (window 2: 12.871 — the header did not move the link) |
+
+**Window 2's 80.2 ms of "staleness" decomposes.** 0.07 ms of handoff, ~42 ms of
+genuine cache dwell on first delivery, and the rest is **our own repeat polling**.
+Pooled it reads as a slow serve; split, the serve is 42 ms — near half a capture
+interval, which is what a one-frame cache should cost — and the 212 ms tail is the
+poller asking twice for a frame it already had. **That is window 2's error one
+level down**, and pooling would have written a fat serving tail into the results.
+
+`X-Frame-Intake-Ms` p50 of **0.068 ms** also vindicates its name: had it been
+called `X-Frame-Pipeline-Ms`, "the camera pipeline costs 0.07 ms" would have gone
+into a results file. It measures the shell's handoff, and says so.
+
+### F.5 Perception reads the pose
+
+`targets_no_pose` fell from **1509 → 0** and `poses_seen` reached **172**: the
+reader B.2 declared and could not exercise is exercised. The brain holds one
+`body.pose` row, 00:11:42.222Z [gx10-1 UTC], `moving: false` — the first pose of a
+process recorded as a transition from unknown, exactly as D.3 designed.
+
+**No further rows, and that is correct**: nothing made a *commanded* move, and the
+always-on voices do not count as moving. That is not an assumption — D.3 measured
+it (30 s of the nine voices gives peak head yaw/pitch velocity of exactly
+0.000000 rad/s).
+
+### F.6 The camera at a rate it ignored, and the finding underneath
+
+`BODY_CAMERA_JPEG_FPS=15` was set in the robot's `.env` and **the shell ran at
+8.0**. `config.camera_jpeg_fps` read 8.0 and `env_keys_used` listed only
+`REACHYD_URL`, `REACHYD_TOKEN`, `BODY_CAMERA`, `BODY_MOTION`.
+
+Same bug as `BODY_CAMERA` before window 1: read with `environ.get`, and **the
+daemon starts the app with its own environment**, so the key is unreachable on the
+robot by construction.
+
+**Looking at the class rather than the symptom: every `BODY_*` key but two was
+still process-environment-only.** Nineteen keys that looked settable and were not,
+each waiting for the window that would need it. The two that worked were fixed one
+at a time, as each blocked something — which is how a class of bug survives being
+found twice.
+
+All 22 now read through `pick()` (`BODY_ENV_FILE` excepted: it names the file
+`pick` reads). **Made impossible, not fixed**: an AST walk over `load` fails on any
+`BODY_*` key read with `environ.get`, naming the offenders and why they cannot work
+on the robot; seen to fail against a `load` that reads one key the wrong way.
+
+The camera itself was healthy throughout: `state ok`, **faults 0**, `jpeg_sink`
+7.89 Hz, `lores_sink` 14.46 Hz, `Content-Length` p50 **246,942** bytes.
+
+**So the encoder question is still open**: can the hardware sustain 15 fps at
+1080p? It could not be asked this window. It *can* be asked now, which it could not
+this morning.
+
+### F.7 What the window could not do, and why that is not a failure
+
+**Nobody was in frame** at 01:12 Pi-local / 00:12Z. So no gaze target was built, no
+gaze frame was relayed, and **the round trip was not measured**. Ryan's judgement
+was not asked for and should not have been: the instruction is *when the head is
+following him and not before*.
+
+The loop's last link is the only one unexercised, and it needs **a person in
+frame and nothing else** — not another window's worth of setup. Everything
+upstream of it is now proven on the robot.
+
+### F.8 The relay, still correctly silent
+
+`polls 29188 / absent 29188 / pushed 0` throughout. With no target there is no
+document, and with no document the relay reports absent. The reader existing and
+finding nothing is exactly what it should look like, and it is the same reading as
+the BEFORE capture — which is how we know the silence is the expected one.
+
+### F.9 The rule this window earned about clocks
+
+The hold message that opened this section stamped the pre-flight at **00:46Z**. It
+was **23:45Z**. The Pi is BST and prints its log lines in local time; the hour was
+read off a Pi line, the minutes kept from gx10-1, and a `Z` appended. The planning
+session had already quoted the wrong figure into three files.
+
+**The rule adopted after 2026-09-13's clock error would not have caught it** — that
+rule is *a clock is read in the same tool call as the sentence quoting it*, and the
+reading **was** in the same call. It simply was not this box's clock.
+
+So the rule has a second half, now in CLAUDE.md: **a timestamp from another host
+carries that host and its offset or is converted before it is written; a bare `Z`
+is only ever this box's own `date -u`.** It is live every time a Pi journal line
+and a gx10-1 ledger row appear in the same paragraph — which is most of this
+document.
