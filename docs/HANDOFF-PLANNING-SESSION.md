@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 20:46Z: the six checks pass, four barge-ins happened unasked; the room row has been frozen seventeen hours by the store readline fault; F.2 held for the store fix
+
+gx10-1 at 20:43Z: reply 1 and reply 2 attached on one socket id
+88979198 (the fix's own witness), 12 TTS requests since the body
+restart, decode_pacing audio_sent at 0.54 s, turn_marks driven true
+on one socket with distinct run_ids, speech_outcome spoken then
+cancelled three times with audio_sent after the cancels (the cancel
+path leaves the socket able to speak, live), zero late-text warnings;
+speaker samples_written 0 to 896,640, playback trusted ['reachy'], 63,802
+device reads, 0 fallbacks; Ryan hears it. Whether the 19:13Z reply
+played is recorded as unknowable. Four barge-ins fired by themselves
+while he talked over it. The camera is fine (481 ticks, in_hz 8.005,
+fresh_hz 5.559, zero faults since 20:09Z; the earlier 503 note was the
+camera off, not audio on, corrected) but state.room_now is frozen at
+03:22:16Z with camera_ok false and people 0: perception's writes of
+room_now fail 153,876 times ("store socket closed mid-call") because
+the row grew past the store server's 64 KiB readline cap, so the
+brain has believed itself blind all day and said so in its replies.
+The client that writes lines that long is perception, key room_now.
+Decided (b): the store fix first, the smallest one (the server's
+limit raised to a named bound with an explicit error line instead of
+a dropped connection; the clients raising a counted fault instead of
+a per-tick warning; a test with a 70 KiB line seen to fail; what
+makes room_now over 64 KiB read and recorded; length-prefixed framing
+to the Phase 4 next-slice list), then a brain restart only when the
+session is quiet with the shell's run field read afterwards and the
+body app restarted if it holds an orphaned run, then room_now
+confirmed fresh with Ryan counted, then F.2. Ryan told twenty minutes.
+
 ## 2026-09-15 20:43Z: the robot answers out loud on the shell; a brain restart mid-reply had latched the shell mute
 
 After the 19:59Z brain restart Ryan spoke two lines and heard nothing.
