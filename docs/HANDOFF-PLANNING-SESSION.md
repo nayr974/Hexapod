@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 03:19Z: window 5 open on 0.3.1 at 15 fps; the eyes inherited; the gate met
+
+Ryan at the robot at 02:53Z. The eyes were not built in time and the
+window opened without them on gx10-1's recommendation (his time the
+scarce thing, the confirmation read the part that cannot be skipped).
+The briefed order had a conflict gx10-1 caught: the rate-aware boost
+(75debc2) has no off switch because the rate is measured, and with it
+active head_gain clamps to 1.0 everywhere, so the confirmation read's
+independent variable would have vanished; the sequence became the read
+on the installed 0.3.1 first, then 0.4.0 only if confirmed. Window
+opened 03:12:50Z gx10-1 UTC with the gaze journal armed and verified
+from the row (window 4's miss closed), jpeg_sink 16.1 Hz, the key live.
+Ryan: "I would call it slightly better, but the eyes are lit so I'm
+uncertain now if that's the correct app." Verified four ways at
+03:16:44Z: the daemon's current app body, /status version 0.3.1, the
+X-Frame headers only the shell emits, hexapod-body in the journal. The
+eyes: same bytes as window 4, black then and lit now, so the LED board
+holds whatever the last app set in its own firmware and the shell
+inherits it; requirement for the eyes item: a known state on start and
+on stop. His judgement, verbatim, with the confound named: "right now
+it is perfectly acceptable, and slightly better than the old app." The
+plan's gate (tracking feels no worse than today) is met on the unfixed
+bytes at the faster target rate, consistent with the mechanism (a
+third more target updates and no code change). The confirmation read
+in progress; 0.4.0 goes on tonight only if the mechanism is confirmed.
+
 ## 2026-09-15 02:51Z: results 38 window 4 written (6af82d3); the eyes liftable and in window 5; the SDK's body-yaw calls read
 
 The eyes: rrrobot/eyes.py is 455 lines, stdlib plus serial lazily
