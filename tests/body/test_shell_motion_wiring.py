@@ -12,14 +12,18 @@ from __future__ import annotations
 
 import json
 import logging
+import signal
 
 import pytest
+from body.motion import head as headmod
+from body.motion import sdk as sdkmod
 from body.motion.gaze import GazeConsumer
 from body.shell import config as configmod
 from body.shell import wsclient
 from body.shell.app import BodyShell
 
 from body import frames as protocol
+from body import main as mainmod
 
 TS = "2026-09-14T13:00:00.000Z"
 
@@ -34,11 +38,18 @@ class Sink:
         self.sends += 1
 
 
-def shell(*, motion=True, sink=None, **cfg_kwargs) -> BodyShell:
+def shell(*, motion=True, sink=None, factory=None, seam_error=None,
+          **cfg_kwargs) -> BodyShell:
     cfg = configmod.Config(
         brain_url="", motion_enabled=motion, tick_s=0.01, **cfg_kwargs
     )
-    return BodyShell(cfg, robot_sink=sink, install_logging=False)
+    return BodyShell(
+        cfg,
+        robot_sink=sink,
+        head_pose_factory=factory,
+        motion_seam_error=seam_error,
+        install_logging=False,
+    )
 
 
 # ==========================================================================
@@ -223,3 +234,199 @@ def test_the_snapshot_has_no_motion_sections_when_motion_is_off() -> None:
 @pytest.mark.parametrize("attribute", ["motion", "gaze", "motion_frames", "pose_out"])
 def test_nothing_motion_shaped_exists_with_the_switch_off(attribute) -> None:
     assert getattr(shell(motion=False), attribute) is None
+
+
+# ==========================================================================
+# main() is the caller the docstrings named and did not have (2026-09-15)
+# ==========================================================================
+
+class _StubShell:
+    """Records what `main()` hands `BodyShell`, and does nothing else."""
+
+    built: list[dict] = []
+
+    def __init__(self, cfg, **kwargs) -> None:
+        self.cfg = cfg
+        _StubShell.built.append(dict(kwargs))
+        self.started = False
+
+    def start(self) -> None:
+        self.started = True
+
+    def wait(self) -> None:
+        pass
+
+    def stop(self) -> None:
+        pass
+
+
+@pytest.fixture
+def stub_shell(monkeypatch):
+    """`main()` installs process-wide SIGINT/SIGTERM handlers that call
+    `shell.stop()`. Left in place they would outlive the test and point
+    pytest's own Ctrl-C at a stub, so they are restored here."""
+    _StubShell.built = []
+    monkeypatch.setattr(mainmod, "BodyShell", _StubShell)
+    saved = {sig: signal.getsignal(sig) for sig in (signal.SIGINT, signal.SIGTERM)}
+    yield _StubShell
+    for sig, handler in saved.items():
+        signal.signal(sig, handler)
+
+
+def _cfg(monkeypatch, **kwargs) -> None:
+    monkeypatch.setattr(
+        mainmod.configmod, "load", lambda: configmod.Config(brain_url="", **kwargs)
+    )
+
+
+def test_main_does_not_touch_the_sdk_when_motion_is_off(stub_shell, monkeypatch) -> None:
+    """Off is off: nothing is imported, nothing is constructed, no robot."""
+    _cfg(monkeypatch, motion_enabled=False)
+
+    def must_not_be_called():
+        raise AssertionError("the SDK was reached with BODY_MOTION off")
+
+    monkeypatch.setattr(mainmod.sdkmod, "build_motion_seam", must_not_be_called)
+    assert mainmod.main([]) == 0
+    assert mainmod.sdkmod is sdkmod, "main() loads the seam from this module"
+    assert stub_shell.built[0]["robot_sink"] is None
+    assert stub_shell.built[0]["head_pose_factory"] is None
+
+
+def test_main_builds_the_seam_and_passes_BOTH_halves_when_motion_is_on(
+    stub_shell, monkeypatch
+) -> None:
+    """THE BLOCKER, asserted at the only place it could have been caught.
+
+    Before this, `main()` did `BodyShell(cfg, version=...)` -- no sink, no
+    factory -- so `BODY_MOTION=1` on the robot started no motion system at
+    all and spent the window on one ERROR line.
+    """
+    _cfg(monkeypatch, motion_enabled=True)
+    robot, factory = Sink(), (lambda **kw: None)
+    monkeypatch.setattr(mainmod.sdkmod, "build_motion_seam", lambda: (robot, factory))
+    assert mainmod.main([]) == 0
+    built = stub_shell.built[0]
+    assert built["robot_sink"] is robot, "the sink reaches the shell"
+    assert built["head_pose_factory"] is factory, "and so does the pose factory"
+    assert built["motion_seam_error"] is None
+
+
+def test_main_starts_the_shell_anyway_when_the_seam_cannot_be_built(
+    stub_shell, monkeypatch, caplog
+) -> None:
+    """An app that exits is not restarted (results 37 B.1.5/B.1.7), and
+    exiting would take `/status` and the way back with it. So: loud, total,
+    and still serving."""
+    _cfg(monkeypatch, motion_enabled=True)
+
+    def explode():
+        raise sdkmod.SdkUnavailable("reachy_mini is not importable: no module")
+
+    monkeypatch.setattr(mainmod.sdkmod, "build_motion_seam", explode)
+    with caplog.at_level(logging.ERROR):
+        assert mainmod.main([]) == 0, "not an exit"
+    built = stub_shell.built[0]
+    assert built["robot_sink"] is None and built["head_pose_factory"] is None
+    assert "no module" in built["motion_seam_error"]
+    assert any("HEAD WILL NOT MOVE" in r.getMessage() for r in caplog.records)
+
+
+def test_main_lets_anything_that_is_not_an_sdk_failure_escape(
+    stub_shell, monkeypatch
+) -> None:
+    """`main()` catches exactly `SdkUnavailable`. A bug in the seam builder
+    must not be swallowed into "the robot is not there"."""
+    _cfg(monkeypatch, motion_enabled=True)
+
+    def bug():
+        raise KeyError("a bug, not a missing robot")
+
+    monkeypatch.setattr(mainmod.sdkmod, "build_motion_seam", bug)
+    with pytest.raises(KeyError):
+        mainmod.main([])
+
+
+# ==========================================================================
+# /status says WHICH pose factory ran
+# ==========================================================================
+
+def test_the_status_says_the_stdlib_standin_ran_when_that_is_what_ran() -> None:
+    """The off-robot default, named as the untested thing it is."""
+    app = shell(sink=Sink())
+    seam = app.snapshot()["motion_seam"]
+    assert seam["enabled"] is True and seam["started"] is True
+    assert seam["error"] is None
+    assert seam["head_pose_factory"] == "body.motion.head.create_head_pose"
+    assert seam["head_pose_factory_is_the_stdlib_standin"] is True
+    assert seam["robot_sink"].endswith("Sink")
+    json.dumps(seam), "the local surface serves this as JSON"
+
+
+def test_the_status_says_the_injected_factory_ran_when_that_is_what_ran() -> None:
+    """On the robot this reads `reachy_mini.utils.create_head_pose`, which is
+    how a window tells which kinematics drove the head."""
+    def sdk_create_head_pose(*, x, y, z, roll, pitch, yaw, degrees, mm):
+        return headmod.create_head_pose(
+            x=x, y=y, z=z, roll=roll, pitch=pitch, yaw=yaw, degrees=degrees, mm=mm
+        )
+
+    app = shell(sink=Sink(), factory=sdk_create_head_pose)
+    seam = app.snapshot()["motion_seam"]
+    assert seam["head_pose_factory"].endswith("sdk_create_head_pose")
+    assert seam["head_pose_factory_is_the_stdlib_standin"] is False
+    assert app.motion.head_pose_factory is sdk_create_head_pose, (
+        "and the manager is actually holding it, not just reporting it"
+    )
+
+
+def test_the_status_reads_the_factory_off_the_MANAGER_not_off_the_argument() -> None:
+    """"What was passed" and "what is running" are different facts, and the
+    one a window needs is the second. Swap it on the manager and the status
+    must follow."""
+    app = shell(sink=Sink())
+    assert app.snapshot()["motion_seam"]["head_pose_factory_is_the_stdlib_standin"]
+
+    def other(**kwargs):
+        return None
+
+    app.motion.head_pose_factory = other
+    seam = app.snapshot()["motion_seam"]
+    assert seam["head_pose_factory"].endswith(".other")
+    assert seam["head_pose_factory_is_the_stdlib_standin"] is False
+
+
+def test_the_status_carries_the_seam_failure_when_there_is_one() -> None:
+    """The line a window reads from gx10-1 without ssh when the head is still."""
+    app = shell(sink=None, seam_error="ReachyMini() could not be constructed: boom")
+    seam = app.snapshot()["motion_seam"]
+    assert seam == {
+        "enabled": True,
+        "started": False,
+        "error": "ReachyMini() could not be constructed: boom",
+        "robot_sink": None,
+        "head_pose_factory": None,
+        "head_pose_factory_is_the_stdlib_standin": None,
+    }
+
+
+def test_the_status_says_motion_was_never_asked_for_when_it_was_not() -> None:
+    """`enabled: False` and `started: False` is not the same fact as a
+    failure, and the two must not read alike."""
+    seam = shell(motion=False).snapshot()["motion_seam"]
+    assert seam["enabled"] is False and seam["started"] is False
+    assert seam["error"] is None
+
+
+def test_the_seam_failure_reason_reaches_the_log_at_start(caplog) -> None:
+    """`main()`'s copy of this line is emitted before the journal socket is
+    open, so it lands under the daemon's identity. This one does not."""
+    app = shell(sink=None, seam_error="reachy_mini is not importable: nope")
+    with caplog.at_level(logging.ERROR):
+        app.start()
+    try:
+        messages = [r.getMessage() for r in caplog.records]
+        assert any("HEAD WILL NOT MOVE" in m for m in messages)
+        assert any("nope" in m for m in messages)
+    finally:
+        app.stop()

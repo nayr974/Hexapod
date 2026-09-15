@@ -14,10 +14,19 @@ WHY THIS MODULE EXISTS AT ALL
   So the SDK becomes a seam with two halves, both injectable:
 
     * `HeadPoseFactory` -- anything with `create_head_pose`'s keyword
-      signature. On the Reachy, main passes the SDK's own function and the
+      signature. On the Reachy the SDK's own function is passed and the
       arithmetic below never runs. Off the robot, `create_head_pose` here is
       the default, and it is pure stdlib.
     * `RobotSink` -- anything with `set_target(head=, antennas=, body_yaw=)`.
+
+  BOTH HALVES ARE BUILT BY `body.motion.sdk.build_motion_seam()`, which
+  `body.main.main()` calls when `BODY_MOTION` is on, and by nothing else.
+  Named here as a path that exists rather than as "main passes it", which is
+  what these two sentences said from D.1 until 2026-09-15 while NOTHING
+  passed either one: `main()` built the shell with no sink at all, so
+  `BODY_MOTION=1` on the robot would have started no motion system and the
+  head would not have moved. A docstring naming a caller that does not exist
+  is the same family as a writer with no reader, and it reads as wiring.
 
 TRAP 2, BY NAME (docs/rules/body-motion.md 19.4 and 19.6 item 3)
 
@@ -65,6 +74,18 @@ UNITS, AND WHAT IS UNTESTED
   what this writes. It has never driven a motor, and on the Reachy it never
   will -- the SDK's own factory is injected there. It is a stand-in for the
   hexapod's forward kinematics, which does not exist yet.
+
+  HOW IT STOPS BEING UNTESTED: on the Pi both factories are importable, so
+  they can be run over the same inputs and differenced.
+
+      /venvs/apps_venv/bin/python -m body.motion.sdk
+
+  prints `body.motion.sdk.compare_pose_factories()` as JSON -- worst
+  element-wise difference per sample, and both matrices printed whenever a
+  sample disagrees. It imports the SDK and CONSTRUCTS NO ROBOT, so it takes
+  no robot lock and is safe to run while another app is the current app.
+  Verdict `identical` verifies this composition; `different` means it is
+  wrong for the Reachy and this file's claim is what changes, not the SDK's.
 """
 
 from __future__ import annotations

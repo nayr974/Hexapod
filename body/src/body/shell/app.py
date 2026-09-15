@@ -11,13 +11,21 @@
 
 WHAT IT DOES NOT TOUCH, ON PURPOSE
 
-  No `reachy_mini` import and no ALSA, still and always: `body/pyproject.toml`
-  declares no dependency and `tests/body/test_shell_packaging.py` checks it.
-  The SDK reaches the motion system as an INJECTED sink (`robot_sink`,
-  `motion/head.py`'s seam), so this package can command a robot it cannot
-  import -- and with no sink given, `BODY_MOTION=1` starts nothing and says
-  so, because a tick over no sink is the healthy-rate-over-a-frozen-robot
-  fault `motion_detail` exists to make visible.
+  No ALSA, and no `reachy_mini` in THIS module or at any module scope in the
+  package: `body/pyproject.toml` declares no dependency and
+  `tests/body/test_shell_packaging.py` checks it. The SDK reaches the motion
+  system as two INJECTED halves (`robot_sink` and `head_pose_factory`,
+  `motion/head.py`'s seam), built by `main()` through `motion/sdk.py` -- the
+  one module allowed to say the name, inside a function, behind
+  `try/except ImportError`, exactly as `shell/camera.py` says `gi`. So this
+  package can command a robot it cannot import, and a box with no SDK still
+  starts the shell and runs everything else.
+
+  With no sink given, `BODY_MOTION=1` starts nothing and says so, because a
+  tick over no sink is the healthy-rate-over-a-frozen-robot fault
+  `motion_detail` exists to make visible. `/status` carries `motion_seam`:
+  whether motion was asked for, whether it started, why not if it did not,
+  and WHICH pose factory is wired -- read off the running manager.
 
   Task 37 B.3: "running the shell instead of the old app is a measurement
   window, not a switch." The daemon takes the robot lock before it spawns any
@@ -54,9 +62,11 @@ from typing import Any
 from .. import frames as protocol
 from ..motion import consumer as motionframes
 from ..motion import gaze as gazemod
+from ..motion import head as headmod
 from ..motion import idle as idlemod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
+from ..motion.sdk import qualified_name
 from . import camera as cameramod
 from . import clock as clockmod
 from . import config as configmod
@@ -84,6 +94,8 @@ class BodyShell:
         spawn=None,
         camera_backend=None,
         robot_sink=None,
+        head_pose_factory=None,
+        motion_seam_error: str | None = None,
         install_logging: bool = True,
     ) -> None:
         self.cfg = cfg or configmod.load()
@@ -146,8 +158,13 @@ class BodyShell:
         self.glances: idlemod.GlanceDriver | None = None
         self.motion_frames: motionframes.MotionFrames | None = None
         self.pose_out: PoseReporter | None = None
+        #: Why the seam is not there, when `main()` tried to build one and
+        #: could not. `None` means either "motion is off" or "it worked" --
+        #: `motion_seam()` reports those two apart, this string only carries
+        #: the reason.
+        self._motion_seam_error = motion_seam_error
         if self.cfg.motion_enabled:
-            self._build_motion(robot_sink)
+            self._build_motion(robot_sink, head_pose_factory)
         link_kwargs = {"state": self.state}
         if connect is not None:
             link_kwargs["connect"] = connect
@@ -177,7 +194,7 @@ class BodyShell:
 
     # -- the neck (task 38 Part D) ------------------------------------------
 
-    def _build_motion(self, robot_sink) -> None:
+    def _build_motion(self, robot_sink, head_pose_factory=None) -> None:
         """The motion stack, when `BODY_MOTION` is on. Off, none of it exists.
 
         The order is the wiring: a `GazeConsumer` over the SAME `BodyState`
@@ -186,24 +203,41 @@ class BodyShell:
         `AttentionVoice` reads every tick, `voices.py:1297-1311`), and a
         `MotionFrames` router over both.
 
-        `robot_sink` is injected and has no default. On the robot main passes
-        `reachy_mini.ReachyMini`; there is no `reachy_mini` here and there
-        never will be (`body/pyproject.toml` declares nothing), so a body with
-        `BODY_MOTION=1` and no sink is a configuration error and says so
-        rather than starting a tick over nothing.
+        BOTH HALVES OF THE SDK SEAM ARE INJECTED AND BOTH COME FROM `main()`,
+        which builds them through `body.motion.sdk.build_motion_seam()` when
+        `BODY_MOTION` is on -- that call is the caller this docstring used to
+        name and did not have (fixed 2026-09-15, see `main.py`):
+
+          * `robot_sink` -- `reachy_mini.ReachyMini` on the robot. No
+            default: there is no `reachy_mini` here and there never will be
+            (`body/pyproject.toml` declares nothing), so `BODY_MOTION=1` with
+            no sink starts NOTHING and says so rather than running a tick
+            over nothing.
+          * `head_pose_factory` -- `reachy_mini.utils.create_head_pose` on
+            the robot, and `None` everywhere else, which leaves
+            `MovementManager`'s own default: the pure-stdlib stand-in in
+            `motion/head.py`, whose composition is recorded UNTESTED and has
+            never driven a motor. The robot gets the SDK's because the SDK's
+            is the only one that ever has. Which one actually ran is on
+            `/status` under `motion_seam` -- read off the manager, not off
+            the argument.
         """
         if robot_sink is None:
             log.error(
-                "%s is set but no robot sink was given: the motion system is "
+                "%s is set but no robot sink was given%s: the motion system is "
                 "NOT started and status.motion stays `unknown`. A tick over no "
                 "sink would report a healthy send rate over a robot that does "
                 "not exist, which is the exact fault motion_detail exists for.",
                 "BODY_MOTION",
+                f" ({self._motion_seam_error})" if self._motion_seam_error else "",
             )
             return
         self.gaze = gazemod.GazeConsumer(self.state)
         self.glances = idlemod.GlanceDriver(None)
-        manager = MovementManager(robot_sink, camera_worker=self.gaze)
+        manager_kwargs = {}
+        if head_pose_factory is not None:
+            manager_kwargs["head_pose_factory"] = head_pose_factory
+        manager = MovementManager(robot_sink, camera_worker=self.gaze, **manager_kwargs)
         self.motion = manager
         self.motion_frames = motionframes.MotionFrames(
             manager=manager, gaze=self.gaze, glances=self.glances, clock=self.clock
@@ -279,6 +313,44 @@ class BodyShell:
             health["motion_detail"] = self.motion.health.detail()
         return health
 
+    def motion_seam(self) -> dict:
+        """WHICH sink and WHICH pose factory are wired, read off the manager.
+
+        Not off the arguments `__init__` was given: "what was passed" and
+        "what is running" are different facts, and the one a measurement
+        window needs is the second. A window reads this from gx10-1 with
+
+            curl -s http://192.168.88.2:8765/status | \
+                python3 -c 'import json,sys; \
+                print(json.load(sys.stdin)["motion_seam"])'
+
+        and learns, without ssh, whether the head that is (or is not) moving
+        is being driven through the SDK's forward kinematics or through this
+        package's stdlib stand-in.
+
+        `head_pose_factory_is_the_stdlib_standin` is an identity check
+        against the one function that fact is about, not a guess from the
+        name: the stand-in in `motion/head.py` is UNTESTED against hardware
+        (`head.py`, "UNITS, AND WHAT IS UNTESTED"), so "was it that one" has
+        to be answerable exactly.
+        """
+        seam: dict[str, object] = {
+            "enabled": self.cfg.motion_enabled,
+            "started": self.motion is not None,
+            "error": self._motion_seam_error,
+            "robot_sink": None,
+            "head_pose_factory": None,
+            "head_pose_factory_is_the_stdlib_standin": None,
+        }
+        if self.motion is not None:
+            factory = self.motion.head_pose_factory
+            seam["robot_sink"] = qualified_name(type(self.motion.current_robot))
+            seam["head_pose_factory"] = qualified_name(factory)
+            seam["head_pose_factory_is_the_stdlib_standin"] = (
+                factory is headmod.create_head_pose
+            )
+        return seam
+
     def snapshot(self) -> dict:
         writer = self.journal_writer
         return {
@@ -308,6 +380,7 @@ class BodyShell:
             "motion": (
                 None if self.motion_frames is None else self.motion_frames.snapshot()
             ),
+            "motion_seam": self.motion_seam(),
             "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
             "status_frame": self.status.last_frame,
             "config": self.cfg.masked_summary(),
@@ -391,7 +464,21 @@ class BodyShell:
                     self.cfg.env_file,
                 )
             self.camera.start()
+        if self.cfg.motion_enabled and self.motion is None:
+            # Said again HERE, next to the start banner and after the journal
+            # socket is open, because `main()`'s copy of this line is emitted
+            # before `journal.install` and lands under the daemon's identity
+            # instead of this app's. A window that greps `journalctl -t
+            # hexapod-body` for why the head is still must find it.
+            log.error(
+                "BODY_MOTION is on and the motion system is NOT running%s. "
+                "THE HEAD WILL NOT MOVE. Everything else (the local surface, "
+                "the brain link, the way back) is up; /status carries the "
+                "reason under `motion_seam`.",
+                f": {self._motion_seam_error}" if self._motion_seam_error else "",
+            )
         if self.motion is not None:
+            log.info("motion seam: %s", self.motion_seam())
             self.motion.start()
         if self.pose_out is not None:
             self.pose_out.start()

@@ -192,18 +192,25 @@ class MovementManager:
         # test constructs a manager with a fake sink and nothing else, which
         # is what the 24 lifted manager tests do.
         self.motion_config = motion_config or MotionConfig()
-        #: `create_head_pose`'s shape. On the Reachy, main passes the SDK's
-        #: own function here. NEVER called positionally and never without
-        #: both unit flags -- see `head.py`'s module docstring, trap 2.
+        #: `create_head_pose`'s shape. On the Reachy this is the SDK's own
+        #: `reachy_mini.utils.create_head_pose`, passed down from
+        #: `body.main.main()` via `body.motion.sdk.build_motion_seam()`; the
+        #: default is this package's pure-stdlib stand-in, which is what
+        #: every test and every box without the SDK runs and whose rotation
+        #: composition is recorded UNTESTED. Which one is wired is reported
+        #: on `/status` under `motion_seam`. NEVER called positionally and
+        #: never without both unit flags -- see `head.py`, trap 2.
         self.head_pose_factory = head_pose_factory
         #: The surface that makes a healthy-looking loop over a frozen robot
         #: visible. Constructed here rather than by the caller so a manager
         #: always has one; the caller passes its own to share a clock.
         self.health = health or MotionHealth()
-        # Mutable: main.py sets this after camera_worker is constructed
-        # (`self.movement_manager.camera_worker = self.camera_worker`).
-        # The standin voice reads it each tick — None is handled
-        # gracefully.
+        # Mutable, and in the OLD app it was set after construction
+        # (`self.movement_manager.camera_worker = self.camera_worker` in
+        # rrrobot's main). In this package `BodyShell._build_motion` passes
+        # it to the constructor instead and nothing reassigns it; the slot
+        # stays writable because the tick re-binds it onto the voices every
+        # pass. The voice reads it each tick — None is handled gracefully.
         self.camera_worker = camera_worker
 
         # Integrator state.
@@ -264,13 +271,20 @@ class MovementManager:
             head_weight=self.motion_config.rest_head_weight,
             ant_weight=self.motion_config.rest_ant_weight,
         )
-        # Motion self-noise reporter (commit gate) — wired by main via
-        # set_motion_report(); None until then.
+        # Motion self-noise reporter (commit gate) — wired via
+        # set_motion_report(). NOTHING IN THIS PACKAGE CALLS THAT: the body
+        # shell opens no audio, so there is no bridge to report to and this
+        # stays None, which the tick handles by skipping the report. The
+        # setter is kept for the slice that opens audio; it is not wiring
+        # that exists today. (Audited 2026-09-15.)
         self._motion_report = None
-        # Emotion-expression observer (LED eyes) — wired by main via
+        # Emotion-expression observer (LED eyes) — wired via
         # set_on_emotion(). Fired as callback(name, delta) on every
         # queue_emotion bump. Best-effort; must not block (expected to
-        # enqueue and return). None until then.
+        # enqueue and return). NOTHING IN THIS PACKAGE CALLS THE SETTER --
+        # the shell drives no LEDs — so this stays None and the bump is
+        # simply not observed. Kept for the slice that adds them.
+        # (Audited 2026-09-15.)
         self._on_emotion = None
         # Identity-set used by `_prune_transients` and `_prune_dead_voices`
         # to detect "always-on" voices — these stay registered even when
@@ -296,7 +310,10 @@ class MovementManager:
         # shared-memory slot once per tick via `_amplitude_source`
         # (T1.2). Replaces the `EvtWobbleAmplitude` event the audio
         # coordinator used to forward. `set_amplitude_source` wires
-        # the getter at startup; None until then (tick reads 0.0).
+        # the getter; NOTHING IN THIS PACKAGE CALLS IT (no audio in the
+        # body shell), so this stays None and every tick reads 0.0 — the
+        # wobble voice is silent by construction here, not by tuning.
+        # (Audited 2026-09-15.)
         # No lock: the source is a plain `RawValue.value` read, which
         # is atomic, and the tick thread is its only hot reader.
         self._amplitude_source: Any | None = None
@@ -457,9 +474,11 @@ class MovementManager:
 
     def set_motion_report(self, callback) -> None:
         """Wire the motion self-noise reporter (commit gate): `callback(wall_t)`
-        is invoked from the tick thread while the body is audibly moving —
-        main passes `audio.bridge.set_motion_active` (a lock-free shared-double
-        store). Set before start(); not thread-safe to swap mid-run."""
+        is invoked from the tick thread while the body is audibly moving.
+        In the old app main passed `audio.bridge.set_motion_active` (a
+        lock-free shared-double store); IN THIS PACKAGE NOTHING CALLS THIS,
+        because the body shell opens no audio. Set before start(); not
+        thread-safe to swap mid-run."""
         self._motion_report = callback
 
     def set_listening(self, listening: bool) -> None:
@@ -485,8 +504,9 @@ class MovementManager:
         amplitude in [0, 1] — `AudioBridge.get_speech_amplitude`,
         which reads the audio subprocess's shared-memory slot. The
         tick thread samples it once per tick via `_sample_amplitude`.
-        Called once at startup before `start()`; a plain attribute
-        assignment is atomic enough for that.
+        In the old app this was called once at startup before `start()`;
+        IN THIS PACKAGE ONLY A TEST CALLS IT, so the tick reads 0.0. A
+        plain attribute assignment is atomic enough either way.
         """
         self._amplitude_source = source
 

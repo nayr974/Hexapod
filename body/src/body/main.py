@@ -43,6 +43,7 @@ import signal
 import sys
 
 from . import __version__
+from .motion import sdk as sdkmod
 from .shell import config as configmod
 from .shell.app import BodyShell
 
@@ -70,9 +71,67 @@ class BodyApp:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Load the config, build the SDK seam if motion is on, run the shell.
+
+    THE SDK SEAM IS BUILT HERE AND NOWHERE ELSE, and only when `BODY_MOTION`
+    is on. Until 2026-09-15 it was built nowhere at all: this function
+    constructed `BodyShell` with no `robot_sink`, `_build_motion` logged one
+    ERROR and returned, and `BODY_MOTION=1` on the robot would have produced
+    a running app with a dead neck -- while `shell/app.py` and
+    `motion/head.py` both said "on the robot main passes
+    `reachy_mini.ReachyMini`". The docstring named a caller that did not
+    exist; this is that caller.
+
+    WHY A FAILED SEAM DOES NOT EXIT
+
+      An app that exits is not restarted: `monitor_process` releases the
+      robot lock and marks the app DONE or ERROR, `restart-current-app`
+      answers 400 for ever afterwards, and only `start-app/<name>` brings
+      one back (results 37 B.1.5/B.1.7). Exiting would therefore also take
+      away `/status` and the way-back route -- the two things Ryan uses to
+      put the old app back -- at exactly the moment something has gone
+      wrong. So a seam failure is loud and total (no sink, no manager, no
+      tick, no `pose` thread, `status.motion` stays `unknown`), but the
+      shell still starts, still serves the local surface and still runs its
+      brain link. It is the same decision `start()` already makes when port
+      8765 is taken.
+
+      "Loud and total" is the half that matters: what must never happen is a
+      HALF system -- a 47 Hz tick and a healthy send rate over a robot that
+      is not there, which is the exact fault `motion_detail` exists to make
+      visible and the shape window 1 lost.
+    """
     argv = sys.argv[1:] if argv is None else argv
     cfg = configmod.load()
-    shell = BodyShell(cfg, version=__version__)
+
+    robot_sink = None
+    head_pose_factory = None
+    motion_seam_error: str | None = None
+    if cfg.motion_enabled:
+        try:
+            robot_sink, head_pose_factory = sdkmod.build_motion_seam()
+        except sdkmod.SdkUnavailable as exc:
+            motion_seam_error = str(exc)
+            # This line is before `journal.install` (which `BodyShell.__init__`
+            # does), so it goes to stderr and the daemon re-emits it under ITS
+            # identity. `BodyShell.start()` logs it again once the journal
+            # socket is open, so `journalctl -t hexapod-body` has it too. Two
+            # lines on a failure path is the cheap half of that trade.
+            log.error(
+                "BODY_MOTION is on but the SDK seam could not be built: %s. "
+                "The shell starts with NO motion system: no sink, no tick, no "
+                "pose thread, status.motion stays `unknown`. THE HEAD WILL NOT "
+                "MOVE.",
+                motion_seam_error,
+            )
+
+    shell = BodyShell(
+        cfg,
+        version=__version__,
+        robot_sink=robot_sink,
+        head_pose_factory=head_pose_factory,
+        motion_seam_error=motion_seam_error,
+    )
 
     def _handle(signum, _frame) -> None:
         log.info("signal %s received; stopping", signal.Signals(signum).name)

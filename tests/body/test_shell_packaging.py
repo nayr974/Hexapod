@@ -1,4 +1,4 @@
-"""The wheel's promises: nothing at import, one name in one function, startable.
+"""The wheel's promises: nothing at import, a short list of guarded seams, startable.
 
 Checked here rather than discovered on the robot, because the robot is where
 none of it can be fixed cheaply: a wheel installed with `--no-deps` that
@@ -6,34 +6,49 @@ imports something apps_venv does not have is an ImportError at start,
 `monitor_process` marks ERROR, the robot lock is released, and nothing
 restarts the app (results 37 B.1.5).
 
-WHY THE STDLIB CHECK IS NOW TWO CHECKS AND NOT ONE
+THE RULE IS A LIST, AND THE LIST IS TWO NAMES LONG
 
-  Slice 1's rule was "every import in every file is stdlib", walked with
-  `ast.walk`, which sees imports inside functions too. Slice 2's camera needs
-  GStreamer, and GStreamer reaches Python through `gi`. The rule is narrowed
-  rather than deleted, into the pair that is strictly stronger than the one
-  sentence it replaces:
+  This is the third time this rule has been touched, so it is written as
+  what it has become rather than as another condition on the last shape.
+
+    Slice 1: "every import in every file is stdlib", walked with `ast.walk`.
+    Slice 2: the camera needs GStreamer, which reaches Python through `gi`.
+    Slice 3 (2026-09-15): motion needs the SDK, which is `reachy_mini`.
+
+  Twice now the answer has been to widen a condition, and an allowlist
+  widened twice is one nobody checks the third time. So the allowance is no
+  longer a condition with an exception bolted on: it is `SEAMS`, a literal
+  list with ONE ENTRY PER NAME, each carrying the module it may appear in
+  and the reason it is there. The fourth person who needs one has to write
+  their name, their module and their reason into a visibly short list, in a
+  diff, under these paragraphs -- which is the point. If that list is ever
+  long, the thing to fix is the package, not the test.
+
+  The two checks the list feeds:
 
     1. Every import at MODULE SCOPE in every file is stdlib. That is the
        promise the daemon's start actually depends on -- `-m body.main`
        executes every module-scope import before anything else, so this is
-       what decides whether the app starts at all. Unchanged in strength;
-       now explicit about scope, where before the scope was implied by the
-       walker.
-    2. `gi` is the ONLY non-stdlib name anywhere in the package, it appears
-       only in `shell/camera.py`, and only inside a function body. That is a
-       narrower statement than "no third-party imports": it names the
-       module, the name and the scope, so a second one -- or the same one at
-       module scope, or in another file -- fails.
+       what decides whether the app starts at all. It applies to EVERY file
+       and knows nothing about the list: being on the list buys a name
+       nothing at module scope.
+    2. The set of non-stdlib imports in the package is EXACTLY the list, and
+       each one is inside a function AND inside a `try` that catches
+       `ImportError`. Four facts per entry -- name, module, scope, guard --
+       so a new third-party name anywhere, a listed name in an unlisted
+       module, a listed name at module scope, and a listed name imported
+       without a guard are all the same failure: the allowance widening.
 
-  Why `gi` is allowed at all, and why `dependencies = []` still stands:
-  `gi` is already installed in the robot's `/venvs/apps_venv` (GStreamer
-  1.26.2), the wheel goes in with `pip install --no-deps` (results 37 B.1.5:
-  the SD card is 91 % full with 1.3 G free), so a declared dependency would
-  not be installed anyway, and `gi` is NOT in gx10-1's `.venv` -- where every
-  test in this repo runs, on a box with no camera. The shell must therefore
-  start, serve `/status` and `/healthz` and run its brain link with no `gi`
-  present at all, which is exactly what rule 2's "inside a function body"
+  Why these two are allowed at all, and why `dependencies = []` still
+  stands. Both are ALREADY in the robot's `/venvs/apps_venv` (GStreamer
+  1.26.2; `reachy_mini`, measured 2026-09-15), the wheel goes in with
+  `pip install --no-deps` (results 37 B.1.5: the SD card is 91 % full with
+  1.3 G free), so a declared dependency would not be installed anyway --
+  and "already present in apps_venv" is a reason a guarded import WORKS,
+  never a reason to declare one. Neither is in gx10-1's `.venv`, where every
+  test in this repo runs, on a box with no camera and no robot. The shell
+  must start, serve `/status` and `/healthz` and run its brain link with
+  neither present, which is exactly what "inside a function, behind a guard"
   buys. `test_the_wheel_declares_no_dependencies` is unchanged and still
   passes.
 """
@@ -44,6 +59,7 @@ import ast
 import pathlib
 import sys
 import tomllib
+from typing import NamedTuple
 
 import pytest
 
@@ -55,44 +71,133 @@ PYPROJECT = REPO / "body" / "pyproject.toml"
 SOURCES = sorted(PKG.rglob("*.py"))
 
 
-#: The one exception, named in all three of its parts. Read by both checks
-#: and by nothing else, so the allowance cannot widen by accident.
-GI = "gi"
-GI_MODULE = "shell/camera.py"
+class Seam(NamedTuple):
+    """One allowed non-stdlib name: where it may appear, and why it may."""
+
+    name: str
+    module: str
+    why: str
+
+
+#: THE LIST. Every non-stdlib import in the package is one of these, in the
+#: module named beside it, inside a function, behind `except ImportError`.
+#: Adding an entry is adding a line here, in a diff, with a reason --
+#: deliberately not a condition anyone can widen from somewhere else.
+SEAMS: tuple[Seam, ...] = (
+    Seam(
+        name="gi",
+        module="shell/camera.py",
+        why=(
+            "GStreamer reaches Python through PyGObject. Already in the "
+            "robot's apps_venv (GStreamer 1.26.2), never declared; absent on "
+            "gx10-1, where the shell must still start with camera=unknown."
+        ),
+    ),
+    Seam(
+        name="reachy_mini",
+        module="motion/sdk.py",
+        why=(
+            "The robot SDK: ReachyMini is the sink and reachy_mini.utils."
+            "create_head_pose is the pose factory, both built by main() when "
+            "BODY_MOTION is on. Already in apps_venv, never declared; absent "
+            "on gx10-1, where BODY_MOTION starts nothing and says so."
+        ),
+    ),
+)
+
+#: The names a `try` must catch for an import to count as guarded. `except
+#: Exception` is deliberately NOT here: a guard that wide is not a statement
+#: about an optional dependency.
+IMPORT_ERRORS = frozenset({"ImportError", "ModuleNotFoundError"})
 
 ALLOWED = set(sys.stdlib_module_names) | {"body"}
 
 
-def _imports(source: str, filename: str = "<test>") -> list[tuple[str, int, bool]]:
-    """`(top-level name, line, is it inside a function)` for every import.
+class Imported(NamedTuple):
+    """One import statement, and the four facts rule 2 is about."""
 
-    `ast.walk` cannot answer the third question -- it flattens the tree -- so
-    this descends explicitly and carries the scope down. A class body is NOT
-    a function: it runs at import time, so an import there is a module-scope
-    import for the purpose that matters (whether `-m body.main` can start).
+    name: str          # the top-level name: `gi` for `from gi.repository import Gst`
+    line: int
+    in_function: bool  # a class body is NOT a function; see `_imports`
+    guarded: bool      # inside a `try` whose handlers catch ImportError
+
+
+def _catches_import_error(node: ast.Try) -> bool:
+    """Does any handler on this `try` name ImportError (or a subclass of it)?
+
+    `except (ImportError, ValueError)` counts -- `shell/camera.py` writes
+    exactly that around `from gi.repository import Gst`. A bare `except:` or
+    `except Exception:` does not: see `IMPORT_ERRORS`.
     """
-    found: list[tuple[str, int, bool]] = []
+    for handler in node.handlers:
+        caught = handler.type
+        names = caught.elts if isinstance(caught, ast.Tuple) else [caught]
+        for item in names:
+            if isinstance(item, ast.Name) and item.id in IMPORT_ERRORS:
+                return True
+    return False
 
-    def visit(node: ast.AST, in_function: bool) -> None:
+
+def _imports(source: str, filename: str = "<test>") -> list[Imported]:
+    """Every import in `source`, with its scope and whether it is guarded.
+
+    `ast.walk` can answer neither of the last two questions -- it flattens
+    the tree -- so this descends explicitly and carries both facts down.
+
+      * SCOPE. A class body is NOT a function: it runs at import time, so an
+        import there is a module-scope import for the purpose that matters
+        (whether `-m body.main` can start at all).
+      * GUARD. Only the `try`'s BODY is guarded. An import in an `except`,
+        `else` or `finally` clause is not, which is the strict reading and
+        the one that matches how the package actually imports its seams.
+    """
+    found: list[Imported] = []
+
+    def visit(node: ast.AST, in_function: bool, guarded: bool) -> None:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.append(
+                    Imported(alias.name.split(".")[0], node.lineno, in_function, guarded)
+                )
+        elif isinstance(node, ast.ImportFrom):
+            # relative: inside this package by construction
+            if not node.level and node.module:
+                found.append(
+                    Imported(node.module.split(".")[0], node.lineno, in_function, guarded)
+                )
+        if isinstance(node, ast.Try):
+            catches = _catches_import_error(node)
+            for child in node.body:
+                visit(child, in_function, guarded or catches)
+            for child in [*node.handlers, *node.orelse, *node.finalbody]:
+                visit(child, in_function, guarded)
+            return
         for child in ast.iter_child_nodes(node):
             inside = in_function or isinstance(
                 child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
             )
-            if isinstance(child, ast.Import):
-                for alias in child.names:
-                    found.append((alias.name.split(".")[0], child.lineno, in_function))
-            elif isinstance(child, ast.ImportFrom):
-                # relative: inside this package by construction
-                if not child.level and child.module:
-                    found.append((child.module.split(".")[0], child.lineno, in_function))
-            visit(child, inside)
+            visit(child, inside, guarded)
 
-    visit(ast.parse(source, filename=filename), False)
+    visit(ast.parse(source, filename=filename), False, False)
     return found
 
 
-def _imports_of(path: pathlib.Path) -> list[tuple[str, int, bool]]:
+def _imports_of(path: pathlib.Path) -> list[Imported]:
     return _imports(path.read_text(encoding="utf-8"), str(path))
+
+
+def _non_stdlib(source_imports, module: str) -> set[tuple[str, str, bool, bool]]:
+    """`(module, name, in_function, guarded)` for the imports rule 2 judges."""
+    return {
+        (module, imp.name, imp.in_function, imp.guarded)
+        for imp in source_imports
+        if imp.name not in ALLOWED
+    }
+
+
+def _declared() -> set[tuple[str, str, bool, bool]]:
+    """What `SEAMS` says the package may contain: in a function, guarded."""
+    return {(seam.module, seam.name, True, True) for seam in SEAMS}
 
 
 def test_the_package_has_sources_to_check() -> None:
@@ -102,11 +207,13 @@ def test_the_package_has_sources_to_check() -> None:
 
 @pytest.mark.parametrize("path", SOURCES, ids=lambda p: str(p.relative_to(PKG)))
 def test_every_module_scope_import_is_the_standard_library(path: pathlib.Path) -> None:
-    """Rule 1. What `-m body.main` executes before anything else runs."""
+    """Rule 1. What `-m body.main` executes before anything else runs.
+
+    Knows nothing about `SEAMS`: being on the list buys a name nothing here.
+    """
     offenders = [
-        (name, line)
-        for name, line, in_function in _imports_of(path)
-        if not in_function and name not in ALLOWED
+        (imp.name, imp.line) for imp in _imports_of(path)
+        if not imp.in_function and imp.name not in ALLOWED
     ]
     assert not offenders, (
         f"{path.relative_to(REPO)} imports non-stdlib {offenders} at MODULE SCOPE. "
@@ -115,74 +222,122 @@ def test_every_module_scope_import_is_the_standard_library(path: pathlib.Path) -
     )
 
 
-def test_the_only_non_stdlib_name_is_gi_inside_a_function_in_the_camera_module() -> None:
-    """Rule 2: the name, the module and the scope, all three.
+def test_the_non_stdlib_imports_are_exactly_the_seams_on_the_list() -> None:
+    """Rule 2: name, module, scope and guard, for every one of them.
 
-    Stated as one SET of (module, name, scope) triples so that a second
-    non-stdlib name, the same name in a second file, or the same name at
-    module scope in the right file all read as the same failure -- the
-    allowance widening. A set and not a list because `shell/camera.py`
-    legitimately names `gi` twice on adjacent lines (`import gi`, then
-    `from gi.repository import Gst`), and how many times the one allowed name
-    appears in the one allowed place is not what this rule is about.
+    One SET equality against `SEAMS`, so that all four ways the allowance
+    could widen read as the same failure with the same message:
+
+      * a name that is not on the list, anywhere in the package;
+      * a listed name in a module the list does not give it;
+      * a listed name at module scope in its own module;
+      * a listed name imported with no `except ImportError` around it.
+
+    A set and not a list because a module legitimately names its seam more
+    than once -- `shell/camera.py` has `import gi` and then
+    `from gi.repository import Gst`, `motion/sdk.py` has `from reachy_mini
+    import ReachyMini` and `from reachy_mini.utils import create_head_pose`
+    -- and how many times the allowed name appears in the allowed place is
+    not what this rule is about.
     """
-    found = sorted(
-        {
-            (str(path.relative_to(PKG)), name, in_function)
-            for path in SOURCES
-            for name, _line, in_function in _imports_of(path)
-            if name not in ALLOWED
-        }
+    found: set[tuple[str, str, bool, bool]] = set()
+    for path in SOURCES:
+        found |= _non_stdlib(_imports_of(path), str(path.relative_to(PKG)))
+    assert sorted(found) == sorted(_declared()), {
+        "found": sorted(found),
+        "declared by SEAMS": sorted(_declared()),
+    }
+
+
+def test_every_seam_on_the_list_names_a_module_that_exists_and_says_why() -> None:
+    """An entry may not go stale, and may not be added without a reason.
+
+    The module check is the same family this slice is fixing: a list naming
+    a file that is not there is a rule about nothing, and it would pass the
+    set equality above only by also having no imports to find. The `why` is
+    what makes the fourth entry cost something to add.
+    """
+    for seam in SEAMS:
+        assert (PKG / seam.module).is_file(), f"{seam.module} is not in the package"
+        assert len(seam.why) >= 60, f"{seam.name}: say why, in a sentence"
+    assert len({s.name for s in SEAMS}) == len(SEAMS), "one entry per name"
+
+
+def test_rule_two_is_seen_to_fail_on_each_of_the_four_ways_it_can_widen() -> None:
+    """Every new assertion run once against input that MUST fail it.
+
+    The inputs are the four failures the set equality is supposed to catch,
+    built the way the real check builds its set, plus the negative control:
+    the two real seam modules, which must pass.
+    """
+    real = _declared()
+
+    def guarded(name: str, catching: str = "ImportError") -> str:
+        """A seam-shaped import: in a function, in a `try`, with a handler."""
+        return (
+            f"def go():\n"
+            f"    try:\n"
+            f"        import {name}\n"
+            f"    except {catching}:\n"
+            f"        raise\n"
+        )
+
+    # (a) a name that is not on the list at all, guarded, in a listed module.
+    new_name = _non_stdlib(_imports(guarded("numpy")), "motion/sdk.py")
+    assert new_name == {("motion/sdk.py", "numpy", True, True)}
+    assert new_name != real and not new_name <= real
+
+    # (b) a LISTED name, correctly guarded, in a module the list does not
+    #     give it. This is the shape the second entry could have taken.
+    wrong_module = _non_stdlib(_imports(guarded("reachy_mini")), "shell/link.py")
+    assert wrong_module == {("shell/link.py", "reachy_mini", True, True)}
+    assert not wrong_module <= real
+
+    # (c) a listed name, in its own module, but at MODULE scope.
+    module_scope = _non_stdlib(
+        _imports("import gi\n\ndef load():\n    return gi\n"), "shell/camera.py"
     )
-    assert found == [(GI_MODULE, GI, True)], found
+    assert module_scope == {("shell/camera.py", "gi", False, False)}
+    assert not module_scope <= real
+
+    # (d) a listed name, in its own module, inside a function, with NO guard
+    #     -- or with one too wide to be a statement about an optional
+    #     dependency. Both must fail, and `except Exception` is the one that
+    #     would otherwise look right.
+    unguarded = _non_stdlib(
+        _imports("def go():\n    import reachy_mini\n    return reachy_mini\n"),
+        "motion/sdk.py",
+    )
+    assert unguarded == {("motion/sdk.py", "reachy_mini", True, False)}
+    assert not unguarded <= real
+
+    too_wide = _non_stdlib(
+        _imports(guarded("reachy_mini", catching="Exception")), "motion/sdk.py"
+    )
+    assert too_wide == {("motion/sdk.py", "reachy_mini", True, False)}
+    assert not too_wide <= real
+
+    # The negative control: the modules the allowance is FOR pass both rules.
+    for seam in SEAMS:
+        found = _non_stdlib(_imports_of(PKG / seam.module), seam.module)
+        assert found == {(seam.module, seam.name, True, True)}, seam.module
 
 
-def test_the_two_checks_are_seen_to_fail() -> None:
-    """Each new assertion run once against input that MUST fail it.
-
-    Four inputs, because the pair makes four distinct promises and a check
-    that only fails one way is half a check:
-
-      a. a third-party import at module scope        -> rule 1 fails
-      b. `gi` at module scope in the camera module   -> rule 1 fails
-      c. `gi` inside a function in ANOTHER module    -> rule 2 fails
-      d. a SECOND non-stdlib name inside a function  -> rule 2 fails
-
-    And the negative control: the real `shell/camera.py` passes both.
-    """
+def test_rule_one_is_seen_to_fail_on_a_module_scope_third_party_import() -> None:
+    """(a) a third-party import at module scope; (b) a seam name at one."""
     module_scope = [
-        (n, ln) for n, ln, inside in _imports("import numpy\nfrom websockets import connect\n")
-        if not inside and n not in ALLOWED
+        (imp.name, imp.line)
+        for imp in _imports("import numpy\nfrom websockets import connect\n")
+        if not imp.in_function and imp.name not in ALLOWED
     ]
-    assert module_scope == [("numpy", 1), ("websockets", 2)]  # (a)
+    assert module_scope == [("numpy", 1), ("websockets", 2)]
 
-    gi_at_module_scope = [
-        (n, ln) for n, ln, inside in _imports("import gi\n\ndef load():\n    return gi\n")
-        if not inside and n not in ALLOWED
+    seam_at_module_scope = [
+        (imp.name, imp.line)
+        for imp in _imports("import gi\n\ndef load():\n    return gi\n")
+        if not imp.in_function and imp.name not in ALLOWED
     ]
-    assert gi_at_module_scope == [("gi", 1)]  # (b)
-
-    # (c) and (d) are rule 2's shape: the triple, gathered the way the real
-    # check gathers it, over sources that must not satisfy it.
-    elsewhere = [
-        (n, inside) for n, _, inside in _imports("def go():\n    import gi\n    return gi\n")
-        if n not in ALLOWED
-    ]
-    assert elsewhere == [("gi", True)]
-    assert [("link.py", n, s) for n, s in elsewhere] != [(GI_MODULE, GI, True)]
-
-    two_names = [
-        (n, inside)
-        for n, _, inside in _imports("def go():\n    import gi\n    import numpy\n")
-        if n not in ALLOWED
-    ]
-    assert two_names == [("gi", True), ("numpy", True)]
-    assert [(GI_MODULE, n, s) for n, s in two_names] != [(GI_MODULE, GI, True)]
-
-    # The negative control: the module the allowance is FOR passes both rules.
-    camera = _imports_of(PKG / "shell" / "camera.py")
-    assert sorted({(n, s) for n, _, s in camera if n not in ALLOWED}) == [(GI, True)]
-    assert [(n, ln) for n, ln, inside in camera if not inside and n not in ALLOWED] == []
+    assert seam_at_module_scope == [("gi", 1)]
 
 
 def test_a_class_body_counts_as_module_scope() -> None:
@@ -190,7 +345,33 @@ def test_a_class_body_counts_as_module_scope() -> None:
     not. `ast.walk` could not tell; this descent can, and the distinction is
     only trustworthy if it is exercised."""
     found = _imports("class C:\n    import numpy\n")
-    assert found == [("numpy", 2, False)]
+    assert found == [Imported("numpy", 2, False, False)]
+
+
+def test_a_guard_is_only_a_guard_around_the_try_body() -> None:
+    """The other half of the descent, exercised for the same reason.
+
+    An import in an `except`/`else`/`finally` clause is NOT guarded by that
+    `try` -- it runs after the handler has been chosen -- and neither is one
+    after the statement. If this were not exercised, `guarded` could be True
+    everywhere below a `try` and rule 2 would still pass on the real package.
+    """
+    source = (
+        "def go():\n"
+        "    try:\n"
+        "        import gi\n"
+        "    except ImportError:\n"
+        "        import numpy\n"
+        "    else:\n"
+        "        import scipy\n"
+        "    finally:\n"
+        "        import torch\n"
+        "    import cv2\n"
+    )
+    by_name = {imp.name: imp.guarded for imp in _imports(source)}
+    assert by_name == {
+        "gi": True, "numpy": False, "scipy": False, "torch": False, "cv2": False,
+    }
 
 
 def test_the_wheel_declares_no_dependencies() -> None:
