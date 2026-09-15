@@ -1530,3 +1530,67 @@ instead of ~69 %. `in_hz` 8.001. `X-Frame-Interval-Ms` 33.041.
 
 Still **2.3× less CPU and 1.5× less memory than the old app**, while running the
 camera at nearly twice the frame rate and driving the neck.
+
+---
+
+## The slice's state, after four windows
+
+**Slice 2 does not close.** The plan's gate — *tracking feels no worse than
+today* — is **not met**, on Ryan's judgement of window 4.
+
+### What is proven on the robot
+
+| | evidence |
+|---|---|
+| the camera in the shell | two branches, zero faults, **15 fps sustained at 1080p** (`jpeg_sink` 14.70 Hz) |
+| perception on the shell's frames | `in_hz` 8.001, **`fresh_hz` 7.30** (was 5.531 at 8 fps) |
+| the frame timestamp | the split **nests** — 0 sign violations in 200 rows |
+| the brain's identity | `identity_verified` true, the v1 lapse line gone |
+| the neck | `sends_attempted` == `sends_acknowledged`, **1780/1780**, faults 0, `SCHED_RR 40` |
+| the pose factory | **identical** to the SDK's, 2.2e-16 over seven samples |
+| the loop, end to end | 220 targets built → 223 relayed → **223 delivered**, 0 dropped, 0 gaps |
+| the cost | **36.45 %** of one core, 146 MB, one process — against 84.65 % and 216 MB in two |
+
+### What is not met, and what each one is
+
+1. **The hunting.** Measured, distance-dependent, and diagnosed to one mechanism
+   (F.12, F.13): the target arrives at 5.5–7.3 Hz where the old tracker fed 25;
+   the integrator at 47 Hz chases a stale aim between targets; and the edge gain
+   raises ω by up to 40 % **only** where the reversals double. Critical damping is
+   a continuous-time property and the sampled loop at the edge is not critically
+   damped. **Confirmed or not in window 5's first read**, before any change.
+2. **The body no longer pivots.** Part D's recorded decision — body-follow not
+   carried — and Part D predicted the observation. It is nonetheless **a visible
+   regression against the old app** and is counted in the gate, not filed as
+   intended. The base's to restore through `base_state` and `look_at`.
+   **Newly found and relevant**: the SDK exposes `set_automatic_body_yaw` and
+   `set_target_body_yaw` on `ReachyMini`, so the restoration may not need the old
+   app's 5 s consensus loop re-derived at all. Read, not yet decided.
+3. **The eyes are black.** In no part of slice 2 — **an omission of the brief**,
+   not a fault.
+
+### The eyes: liftable, and therefore window 5's
+
+Measured rather than estimated, because the answer decides window 5's scope:
+
+* `robot/src/rrrobot/eyes.py` is **455 lines**, imports `logging`, `queue`,
+  `threading`, `time`, `typing` — **standard library** — and `serial` **lazily,
+  inside a function, behind `try/except`**, which is already the shape `gi` and
+  `reachy_mini` use here;
+* it is **fail-soft by its own design**: *"Fully optional and fail-soft: if the
+  device or pyserial is [unavailable] … eyes disabled"*;
+* **pyserial 3.5 is already in `apps_venv`**; `/dev/ttyACM0` exists on the Pi and
+  `pollen` is in `dialout` — verified openable.
+
+So it costs **one `SEAMS` entry** (`serial` → the eyes module) and no new
+dependency: *"already present in apps_venv" is never a reason to declare*, and it
+is not being declared. **It goes in window 5**, so Ryan is not judging a
+blind-eyed robot.
+
+### The miss to fix first
+
+`PERCEPTION_GAZE_JOURNAL` was never armed, so window 4 could not take the round
+trip, the fallback threshold, or task 35 Part H's supersession precondition
+(F.16). **Window 5 arms it before the switch and verifies it from the row**, and
+the confirmation read comes before any change — if the mechanism is not confirmed,
+the window stops at the read rather than tuning something that was not the cause.
