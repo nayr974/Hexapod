@@ -1375,7 +1375,7 @@ VIEWS.push({ id: "faults", label: "Faults", render(root) {
         : col === "for" ? el("td", { class: "mono" }, num(x.seconds) + " s")
         : col === "reports" ? el("td", { class: "mono" }, x.reports)
         : col === "status" ? el("td", { class: "mono" }, num(x.http_status))
-        : el("td", { class: "wrap dim" }, num(x.error || x.camera_url)));
+        : el("td", { class: "wrap dim" }, num(x.error || x.camera_url))));
     body.appendChild(el("h3", null, "self-heals"));
     body.appendChild(el("p", { class: "note" },
       "The one request the tick makes that changes the robot. It is armed by " +
