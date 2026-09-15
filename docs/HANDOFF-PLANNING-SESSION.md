@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 20:01Z: the gateway speaks many replies on one socket (dcdf087, live 19:59Z); Ryan called for the second sentence
+
+_driven_done is per-reply state: DRIVEN_REPLY_STATE names the fields
+_begin_reply resets, a test photographs the socket's scalars at the
+first and third attach with a cancelled reply between and requires
+equality outside a cumulative allowlist (it found two leaks in the
+first draft); fourteen readers audited, four (the floor's Speaker
+probe, the attach guard, drop_speech, _end_audio) read one predicate
+_reply_in_progress(); _utterance_open deliberately outside the dict,
+an attach refused while an audio.start is open; the silent discard now
+logs once per reply; RunObserver.attach made idempotent (a sink listed
+twice would have spoken double). voice-protocol-v1 10.1 to 10.4
+amended ("one at a time, and one per reply"), 10.7 change log added
+because the file had none; reviewed and accepted. Seen to fail in
+bench/39/gx10-1/partF1/02-seen-to-fail.txt; 321 tests green.
+units-install 19:59:06Z, restart 19:59:12Z on a clean tree at dcdf087,
+the shell re-attached by itself (reconnects 1, hello_seen 2, close
+code 1012), mic_ingest counting the new socket. The clearing hook
+already existed: the shell sends a driven tts per reply on its one
+socket, so nothing on the Pi changes. Decided: _tts_failed per-reply
+after F.2 (a sticky failure on a lifetime socket would mute the
+session; contract ambiguity 8); the body-side gap (a run that ends
+while the previous reply plays gets no driven request until a later
+delta) to the Phase 4 next-slice list. Ryan asked for two or three
+lines with a pause after each; the reads are the attach line with an
+incrementing reply count on one socket id, a TTS request per reply,
+decode_pacing hold_release audio_sent under a second, one turn_marks
+row per reply, speech_outcome spoken, and no late-text warning.
+
 ## 2026-09-15 19:36Z: F.1 closed with the teardown measured; the shell is the running app; task 40 drafted
 
 Results 39 (6b2c91b, 7462c87): the shell's stop, the same daemon call
