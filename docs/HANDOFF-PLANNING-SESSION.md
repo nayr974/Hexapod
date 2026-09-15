@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 06:14Z: gx10-2 restarted the STT: 13.6 s deaf; the daemon-reload warning is mtime-based
+
+All from gx10-2's own date -u (the box is UTC): stop issued
+06:11:08.228Z, systemctl returned 06:11:18.676Z, first real transcript
+06:11:21.807Z, 13.6 s deaf; readiness judged by a real WebSocket
+transcription of its 29 s clip with diarization on (a first partial at
+32.7 ms, 75 words all with a speaker; one attempt failed before it
+succeeded, so the engine was listening and not yet transcribing at
+about 06:11:20); the unit active, NRestarts 0, --diar-model in argv, the
+API key kept; three restarts of the unit at 14.0, 13.7 and 13.6 s.
+Finding: systemd's "unit file changed on disk" warning fired again on a
+file whose content has not changed since 4e9364e and whose mtime is a
+pull's rewrite from the 12th; the warning is mtime-based and clears
+after a restart, so it is neither necessary nor sufficient; argv
+against the file plus the engine's start line is the check; gx10-2 did
+not reload and was right because it had verified the cached ExecStart,
+not because of the warning. Section 9's row strengthened. The window
+sent to gx10-1 for the gateway's backoff rows, the Pi's reconnects and
+the wire's byte rate; D.3 moves off the untested list on that read.
+
 ## 2026-09-15 06:12Z: the gate read for the STT restart; go given to gx10-2; a timestamp-comparison bug caught
 
 gx10-2 (06:09Z its clock): the unit's state checked (the diar model on
