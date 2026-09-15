@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 07:10Z: the SDK's body yaw is spill, not follow; Part G is the consensus-loop lift
+
+gx10-1 read both SDK methods on the robot: thin wrappers sending daemon
+commands; the daemon's automatic body yaw is one flag in the analytical
+IK that modulates the body only to keep the head reachable (relative
+yaw within 65 degrees, body within 160), on by default, with no notion
+of a gaze at rest; so the shell has had spill all along (task 38 D
+carried it) and the pivot Ryan misses is the old app's five-second
+consensus loop, which is the lift, with the flag asserted explicitly at
+start. Task 39 Part G rewritten to that; results 38 F.14 gets a dated
+pointer. Whether the flag is enabled on the running daemon is unread
+until the window.
+
 ## 2026-09-15 07:08Z: scope correction from Ryan: the rewrite is the Reachy Mini's brain and cortex; no base
 
 Asked what the Teensy does in Phase 6 and given the design summary's

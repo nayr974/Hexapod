@@ -311,13 +311,20 @@ balance intended at this time." So the body pivot after a gaze rests
 (results 38 F.14, his window-4 judgement) is the Reachy Mini's own
 body-yaw servo, not a base's, and "restored through `base_state` and
 `look_at`" is withdrawn. The SDK's `set_automatic_body_yaw` and
-`set_target_body_yaw` (read in task 38, not tested) are the first
-candidate: read what each does (the SDK's own consensus, or a target it
-drives), then choose the smaller of "the SDK does it" and "the old
-app's five-second consensus loop lifted" (rules body-motion section 7)
-with the reason, tested in its own window after the head judgement so a
-pivoting body never confounds the head read; Ryan's judgement of the
-pivot asked once.
+`set_target_body_yaw` were read on the robot (2026-09-15 07:10Z) and settle it the
+unhopeful way: both are thin wrappers sending a daemon command, and the
+daemon's "automatic body yaw" is body spill, not body follow: the IK
+turns the body only as far as the head's reachability needs (relative
+yaw within 65 degrees, body within 160), with no notion of a gaze at
+rest, no timer and no re-centring; it is on by the constructor's
+default, so the shell has had spill all along, which is what task 38
+Part D chose to carry. The pivot Ryan misses is the old app's
+five-second consensus loop (rules body-motion section 7) and the item
+is that lift, with the automatic flag asserted explicitly at start
+rather than inherited (the eyes' rule); whether the flag is enabled on
+the running daemon is unread until the window that lands it. Tested in
+its own window after the head judgement so a pivoting body never
+confounds the head read; Ryan's judgement of the pivot asked once.
 
 ## Out of scope
 
