@@ -2574,15 +2574,27 @@ reaches the body only through perception's `gaze` frames, which need the camera 
 shell owns. Audio stays on because it is already on and turning it off would be an
 `.env` edit with no bearing on the question.
 
-**2. The camera goes to 15 fps in the same append, and the key belongs to the NEXT
-window.** Results 38 F.27 settled it on the same bytes: **7.30 Hz read *"less
+**2. The camera goes to 15 fps in the same append, the key serves BOTH windows, and
+then it STAYS.** Results 38 F.27 settled it on the same bytes: **7.30 Hz read *"less
 natural, hunting"*; 7.98 Hz read *"perfectly acceptable, and slightly better than
 the old app"*.* A pivot judgement taken at the 0.4.0 default of 8 fps would be taken
 through the hunting Ryan already rejected, and his answer would be about the
-tracking, not the body. So `BODY_CAMERA_JPEG_FPS=15` goes in **here**, and comes out
-in G.2 — because G.2 runs on this same process and **a config key is read once, at
-start**. There is no way to arm it for G.2 without a restart, and G.2's whole shape
-is that it does not restart.
+tracking, not the body. So `BODY_CAMERA_JPEG_FPS=15` goes in **here** and not in G.2,
+because G.2 runs on this same process and **a config key is read once, at start**:
+there is no way to arm it for G.2 without a restart, and G.2's whole shape is that it
+does not restart. One append, two windows.
+
+**And neither it nor `BODY_MOTION` comes out at either close.** Ruled 2026-09-15 with
+the user's authority: *the shell is the robot's app now by Ryan's word, and task 40
+Part B item 1 makes them defaults anyway, so the file and the process must agree at
+every close; a restart from any point lands the same shell that is running.* Task 40
+B.1 as written: `BODY_CAMERA`, `BODY_AUDIO` and `BODY_MOTION` **"default on in the
+shell's config"**, and the robot's `.env` then carries **"only what the defaults
+cannot"** — which is exactly what a 15 fps jpeg sink is while the shipped default is
+8.0, and task 40 Part A goes on to measure perception's pull at 15 against that sink.
+So `BODY_MOTION` is a key that is about to become a default and the fps key is a key
+the default cannot express; both stay, and the robot's normal state after these two
+windows is the shell exactly as it is running.
 
 **3. The self-heal is already disarmed and STAYS disarmed.** Newest `tick_started`
 row on this box at the time of writing: **2026-09-15T20:58:19.453Z,
@@ -2628,23 +2640,39 @@ named and never derived (B.1.3). **Baseline at this window's entry: 12,961 bytes
 carrying `BODY_AUDIO=1` and `BODY_CAMERA=1` from F.1. The pristine pre-F.1 file is
 `$F.bak-f1`, 12,934 bytes, sha256 `63cd6722…`.
 
-| key | value in | in at step | out at step | re-read confirms absent |
+**What this table is for, now that nothing comes out of it.** It is not a list of
+debts to unwind. It is **what this window put there and what the file must read
+afterwards** — the close reads the file back by key name, key count, byte count and
+sha256 whether or not anything is removed, and **a mismatch at the close is still
+exactly the failure it always was**: a second append, an editor's newline, a key
+written twice, or a hand that edited the robot between the windows. Nothing coming out
+does not make the read optional. It makes the read the whole of the step.
+
+| key | value in | in at step | out at step | re-read at the close confirms |
 |---|---|---|---|---|
-| `BODY_MOTION` | `1` | 6 | 20 | ☐ |
-| `BODY_CAMERA_JPEG_FPS` | `15` | 6 | **G.2 step 15** | ☐ (G.2's box) |
+| `BODY_MOTION` | `1` | 6 | **left in by ruling** — the shell is the robot's app by Ryan's word and task 40 B.1 makes it a shell default, so the file and the process must agree at every close | ☐ present, `=1`, inside the recorded sha256 |
+| `BODY_CAMERA_JPEG_FPS` | `15` | 6 | **left in by ruling** — same reason; B.1 leaves the `.env` carrying "only what the defaults cannot", and 15 is what the shipped default of 8.0 cannot | ☐ present, `=15`, inside the recorded sha256 (and again at G.2's close) |
 
-**Two keys in, one out here.** A blank in the last column is a key left on the robot.
-`BODY_CAMERA_JPEG_FPS`'s removal step is in the next section and it is **numbered
-there**, not left to a memory: the rule is that every key in has a numbered step
-taking it out, not that the step has to be in the same list.
+**Two keys in, neither out.** The close (step 20) records **12,999 bytes, four
+`BODY_*` lines and the file's sha256**, and G.2's close records the same three again
+and compares them. A key left on the robot is now the intended state rather than a
+debt — but an **unrecorded** file is still the failure, because G.2, and task 40 after
+it, inherit the file itself and not a memory of it.
 
-And on gx10-1, not the robot, but under the same rule for the same reason — a key
-left armed is a key left armed wherever it lives:
+And on gx10-1, not the robot, and **this one does come out** — the ruling above is
+about the robot's two `.env` keys and does not reach this one. The difference is not
+where the file lives; it is what the key does:
 
 | key | file | value in | in at step | out at step | re-read confirms absent |
 |---|---|---|---|---|---|
 | `PERCEPTION_GAZE_JOURNAL` | `~/.config/hexapod/perception.env` | `<journal path>` | 8 | **G.2 step 16** | ☐ (G.2's box) |
 
+`BODY_MOTION` and `BODY_CAMERA_JPEG_FPS` **configure the robot**, and leaving them is
+precisely what makes a restart land the app Ryan is using. `PERCEPTION_GAZE_JOURNAL`
+**arms an instrument** on this box. It is an unbounded append at the frame rate, it
+writes to disk continuously whether or not anything reads it, and after G.2's step 10
+nothing reads it — a writer with no reader, which is the fault this slice has named
+twice, and this one costs disk for as long as it stands.
 `gaze_roundtrip.GazeJournal` says it itself: *"UNBOUNDED APPEND, ARMED BY ENV, OFF BY
 DEFAULT … The unit must not carry `PERCEPTION_GAZE_JOURNAL` outside a window."*
 
@@ -2653,7 +2681,7 @@ decision and not an omission:
 
 | key | not set, because |
 |---|---|
-| `BODY_AUDIO`, `BODY_CAMERA` | **already on the robot and deliberately left there.** The shell is the running app and stays so past both windows; removing them would deafen and blind a robot Ryan is using. They are F.1's keys and they come out in the window that hands the robot back, which is not this one. Recorded here so the 12,961 baseline is not read as a leak |
+| `BODY_AUDIO`, `BODY_CAMERA` | **already on the robot and deliberately left there.** The shell is the running app and stays so past both windows; removing them would deafen and blind a robot Ryan is using. They are F.1's keys and, under the same ruling as the two above — task 40 B.1 makes both of them shell defaults too — they stay. Recorded here so the 12,961 baseline is not read as a leak |
 | `BODY_CAMERA_LORES_FPS` | the 0.4.0/0.5.1 default is **already 15.0** (`shell/config.py:200`). The lever measured in windows 4–5 was the **jpeg** sink, which is what `/camera/latest.jpg` serves and what perception polls. One key, not two |
 | `BODY_EYES` | defaults ON deliberately (results 38 F.28). Setting it is a no-op with a removal step attached. Eyes-on is confirmed at step 11 from `eyes_detail` |
 | `PERCEPTION_ALLOW_APP_RESTART` | **not touched.** It is already `0` and stays `0`. Confirmed at step 4 from a live row, never from the file |
@@ -3051,18 +3079,27 @@ observation with its own heading, not folded into the pivot's answer.
 **The gaze journal is NOT truncated and NOT disarmed.** G.2 runs on it, and the line
 count recorded here is how G.2's slice is taken without a restart.
 
-**20. The close: `BODY_MOTION` out, the file re-read, and the divergence named.**
+**20. The close: the `.env` read back and recorded, with nothing taken out.**
+
+Under the ruling both keys stay, so this close is a read and not an edit. It is not
+skippable for that: it is the step that proves the file is what this window thinks it
+is, before G.2 inherits it.
 
     ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
-      cp -p $F $F.tmp-g; grep -v "^BODY_MOTION=" $F.tmp-g > $F; rm -f $F.tmp-g; \
-      stat -c "%s" $F; grep -n "^BODY_" $F; grep -c "^BODY_MOTION=" $F || true'
+      stat -c "%s" $F; grep -c "^BODY_" $F; grep -n "^BODY_" $F; \
+      sha256sum $F $F.bak-g'
 
-**12,985 bytes** (12,999 − 14), three `BODY_*` lines — `BODY_AUDIO=1`,
-`BODY_CAMERA=1`, `BODY_CAMERA_JPEG_FPS=15` — and `grep -c "^BODY_MOTION=" ` **0**.
-Then tick the `BODY_MOTION` box in the in/out table.
+**12,999 bytes**, `grep -c "^BODY_"` **4**, and the four lines `BODY_AUDIO=1`,
+`BODY_CAMERA=1`, `BODY_MOTION=1`, `BODY_CAMERA_JPEG_FPS=15`. Record the sha256 of `$F`
+as `<sha after G.1>`; it must **differ** from `$F.bak-g`'s, because `$F.bak-g` is the
+pre-append entry state and is the way back, not the target. Then tick both boxes in
+the in/out table — the box now means *confirmed present and recorded*, not *confirmed
+absent*.
 
-The `cp -p` then redirect is deliberate: it truncates the original in place, so the
-file keeps its inode, owner and mode. A `mv` would not.
+Anything else is the failure this read exists for, and all of it is silent: a fifth
+`BODY_*` line is a hand that edited the robot mid-window, 12,961 bytes with a sha
+equal to `$F.bak-g` is an append that was undone, and any other byte count is a second
+append or an editor's newline. G.2 would inherit every one of them.
 
 **And then, in the same step, read the running process and report BOTH facts
 together:**
@@ -3071,12 +3108,12 @@ together:**
       | python3 -c 'import json,sys; c=json.load(sys.stdin)["config"]; \
         print(c["motion_enabled"], c["camera_jpeg_fps"], c["env_file"])'
 
-`motion_enabled` is **still `true`** and that is correct, not a failed removal: the
-config is read once, at start. **The file and the running process now disagree by
-design**, and the consequence is stated here rather than discovered later — **any
-restart of the app from this point lands a motion-OFF shell**, including one the
-daemon initiates on its own. G.2 depends on this process staying up, and that is the
-first thing G.2 confirms.
+`motion_enabled` **`true`**, `camera_jpeg_fps` **`15.0`**, and `env_file` naming the
+literal path above. **The file and the running process agree**, and that is the point
+of the ruling rather than an accident of it: **a restart of the app from this point —
+one the daemon initiates on its own, or a power cycle — lands the same shell that is
+running now.** G.2 still depends on this process staying up, but for its counters
+rather than for its configuration, and that is the first thing G.2 confirms.
 
 **21. What is deliberately left as it is.** Reported as a list, so none of it is
 mistaken for an oversight:
@@ -3085,8 +3122,10 @@ mistaken for an oversight:
 * **the self-heal stays disarmed** — the re-arm belongs to whichever window hands the
   robot back to the old app, and this is not it. Report `<disarm ts as read>` and the
   elapsed disarmed time so the debt is visible;
-* **`BODY_CAMERA_JPEG_FPS` stays in the file**, out at G.2 step 15;
-* **`PERCEPTION_GAZE_JOURNAL` stays armed** and appending, out at G.2 step 16;
+* **`BODY_MOTION` and `BODY_CAMERA_JPEG_FPS` stay in the file**, by the ruling above,
+  and the file's sha256 at this close is recorded as `<sha after G.1>`;
+* **`PERCEPTION_GAZE_JOURNAL` stays armed** and appending, out at G.2 step 16 — the
+  one key of the four that does come out, for the reason in its own table above;
 * `BODY_AUDIO` and `BODY_CAMERA` stay, for the reason in the table above.
 
 **22. Report, with every confirmation returned.** The restart time and the two pids,
@@ -3125,8 +3164,9 @@ excused is a restore, or a restart, reported before it is true.
 
 Written **before** the window, same as G.1 and for the same reason. It runs
 **immediately after G.1**, on the same running process, and it inherits G.1's close
-exactly: motion live in the process, `BODY_CAMERA_JPEG_FPS=15` still in the file, the
-gaze journal still armed and appending, the self-heal still disarmed.
+exactly: motion live in the process **and `BODY_MOTION=1` still in the file beside
+`BODY_CAMERA_JPEG_FPS=15`**, so the file and the process agree; the gaze journal still
+armed and appending; the self-heal still disarmed.
 
 **What this window asks, in one sentence.** Results 38 F.27: *"The WAITING decay is
 the one candidate left, and the journal now exists to test it against."* **Does the
@@ -3193,9 +3233,12 @@ each has a price attached:
 
 * a restart costs the start assert, the neutral pose, and about twenty seconds of
   Ryan's robot for nothing this window needs;
-* **it would land a motion-OFF shell**, because G.1 step 20 took `BODY_MOTION` out of
-  the file while the process kept running. The file and the process disagree by
-  design, and the first read of this window confirms the process is still the one
+* **it would buy nothing.** The old reason for refusing one was that G.1's close took
+  `BODY_MOTION` out of the file, so a restart would have landed a motion-off shell.
+  Under the ruling that is no longer true: the file carries `BODY_MOTION=1` and
+  `BODY_CAMERA_JPEG_FPS=15`, and a restart lands **this same shell**. What is left is a
+  restart that changes the process without changing a single thing this window
+  measures — and the first read of this window confirms the process is still the one
   G.1 left;
 * and a restart resets every counter the two windows are meant to be read across.
 
@@ -3231,28 +3274,43 @@ been the sentence that mattered in four consecutive windows.
 
 ### The `.env` keys: what goes in, and what comes out
 
-| key | file | value in | in at step | out at step | re-read confirms absent |
+This window adds nothing to either file. The table therefore says **what it must find
+and what the files must read at its close** — the same purpose G.1's has, and the
+reason the table survives a window in which only one of three keys moves.
+
+| key | file | value in | in at step | out at step | re-read at the close confirms |
 |---|---|---|---|---|---|
-| `BODY_CAMERA_JPEG_FPS` | robot `/venvs/apps_venv/lib/python3.12/.env` | `15` | **G.1 step 6** | 15 | ☐ |
-| `PERCEPTION_GAZE_JOURNAL` | gx10-1 `~/.config/hexapod/perception.env` | `<journal path>` | **G.1 step 8** | 16 | ☐ |
+| `BODY_MOTION` | robot `/venvs/apps_venv/lib/python3.12/.env` | `1` | **G.1 step 6** | **left in by ruling** — the shell is the robot's app by Ryan's word and task 40 B.1 makes it a shell default, so the file and the process agree at every close | ☐ present, `=1`, inside the recorded sha256 |
+| `BODY_CAMERA_JPEG_FPS` | robot, same file | `15` | **G.1 step 6** | **left in by ruling** — same reason; B.1 leaves the `.env` carrying "only what the defaults cannot", and 15 is what the shipped default of 8.0 cannot | ☐ present, `=15`, inside the recorded sha256 |
+| `PERCEPTION_GAZE_JOURNAL` | gx10-1 `~/.config/hexapod/perception.env` | `<journal path>` | **G.1 step 8** | 16 | ☐ confirmed **absent** |
 
-**Two keys out, none in.** A blank in the last column is a key left armed — on the
-robot for the first, on this box for the second, and the second is an unbounded
-append at the frame rate.
+**One key out, two recorded in place, none in.** The ruling is about the robot's
+`.env`: those two keys **configure the robot**, and leaving them is what makes a
+restart land the app Ryan is using. `PERCEPTION_GAZE_JOURNAL` is not a robot key at
+all — it **arms an instrument** on this box, it is an unbounded append at the frame
+rate, and after step 10 nothing reads it. An armed journal nobody reads is a writer
+with no reader that goes on writing to disk, so it comes out at step 16 and its
+re-read confirms it absent.
 
-Not touched, with reasons: `BODY_MOTION` (already removed at G.1 step 20; the
-process keeps it), `BODY_AUDIO` / `BODY_CAMERA` (F.1's, and the shell stays the
-running app), `PERCEPTION_ALLOW_APP_RESTART` (`0`, and it stays `0`).
+Not touched, with reasons: `BODY_AUDIO` / `BODY_CAMERA` (F.1's, shell defaults under
+task 40 B.1 as well, and the shell stays the running app),
+`PERCEPTION_ALLOW_APP_RESTART` (`0`, and it stays `0`).
 
-The file's byte arithmetic across both windows, written out so a mismatch is caught
-rather than reasoned about:
+The robot file's byte arithmetic across both windows, written out so a mismatch is
+caught rather than reasoned about. It moves once and then stands:
 
 | point | bytes | `BODY_*` lines |
 |---|---|---|
-| G.1 entry | 12,961 | `BODY_AUDIO`, `BODY_CAMERA` |
-| after G.1 step 6 | 12,999 | + `BODY_MOTION`, `BODY_CAMERA_JPEG_FPS` |
-| after G.1 step 20 | 12,985 | − `BODY_MOTION` |
-| after G.2 step 15 | **12,961** | − `BODY_CAMERA_JPEG_FPS`; back to entry, sha equal to `$F.bak-g` |
+| G.1 entry | 12,961 | `BODY_AUDIO`, `BODY_CAMERA`; this is `$F.bak-g`'s sha |
+| after G.1 step 6 | 12,999 | + `BODY_MOTION`, + `BODY_CAMERA_JPEG_FPS` |
+| G.1 close, step 20 | 12,999 | unchanged — four lines, sha recorded as `<sha after G.1>` |
+| G.2 close, step 15 | **12,999** | unchanged — four lines, sha **equal to `<sha after G.1>`** and **not** to `$F.bak-g`'s |
+
+`$F.bak-g` is no longer the state a close returns the file to; it is the way back if
+the file ever has to be restored, and each close's sha256 must **differ** from it. A
+close that reads 12,961 and matches `$F.bak-g` means something outside these windows
+undid the append — and the running shell would then be one restart away from changing
+underneath Ryan, which is the state the ruling exists to prevent.
 
 ### The house rules, encoded in the steps below
 
@@ -3341,9 +3399,12 @@ zero-row result and the `0` with the queries that produced them.
 `name` **`body`**, `state` **running**; `pid` **identical to G.1's post-restart
 pid**; `uptime_s` consistent with the elapsed time since G.1 step 10;
 `motion_enabled` **true**; `camera_jpeg_fps` **15.0**; `body_follow.bound` **true**
-and `fires` **carried over from G.1** rather than zero. **A pid that changed ends
-this window**: the process restarted, the file no longer carries `BODY_MOTION`, and
-what is running is a motion-off shell. Record `<completions t0>` and `<fires t0>`.
+and `fires` **carried over from G.1** rather than zero. **A pid that changed still
+ends this window**, and the reason is no longer the configuration — under the ruling
+the file carries both keys, so a restart lands this same shell — it is the
+**counters**: `fires`, `resets` and `pose_out.completions` are read as deltas against
+G.1's, a restart zeroes all three along with the orphan block, and the two windows
+stop being one series. Record `<completions t0>` and `<fires t0>`.
 
 **3. Confirm the journal is still armed AND still writing.** Two different claims:
 
@@ -3542,31 +3603,48 @@ attached and never started is told from one that is merely young. `orphans_clear
 **0** with a completed `run` is the correct reading for two windows in which nothing
 went wrong — and it is reported as a reading, not as a pass.
 
-**15. The close, part one: `BODY_CAMERA_JPEG_FPS` out, and the file back to its entry
-state.**
+**15. The close, part one: the robot's `.env` read back and recorded, with nothing
+taken out.**
+
+Under the ruling both robot keys stay. The close is a read, and it is the read that
+hands task 40 a file it can trust rather than a memory of one:
 
     ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
-      cp -p $F $F.tmp-g2; grep -v "^BODY_CAMERA_JPEG_FPS=" $F.tmp-g2 > $F; rm -f $F.tmp-g2; \
-      stat -c "%s" $F; sha256sum $F $F.bak-g; grep -n "^BODY_" $F'
+      stat -c "%s" $F; grep -c "^BODY_" $F; grep -n "^BODY_" $F; \
+      sha256sum $F $F.bak-g'
 
-**12,961 bytes**, sha256 **identical to `$F.bak-g`**, and exactly two `BODY_*`
-lines — `BODY_AUDIO=1` and `BODY_CAMERA=1`, F.1's keys, deliberately left because the
-shell is the running app. Tick the box.
+**12,999 bytes**, `grep -c "^BODY_"` **4**, the four lines `BODY_AUDIO=1`,
+`BODY_CAMERA=1`, `BODY_MOTION=1`, `BODY_CAMERA_JPEG_FPS=15`, and a sha256 **equal to
+`<sha after G.1>` and different from `$F.bak-g`'s**. Tick both boxes — here the box
+means *confirmed present and recorded*. An sha that moved between G.1's close and this
+one, with no step in between that touched the file, is a hand or a script editing the
+robot mid-window; it is the finding, and it is reported as one rather than corrected
+quietly.
 
 Then, in the same step, read the running process and report both facts together:
 
     curl -s http://192.168.88.2:8765/status \
       | python3 -c 'import json,sys; c=json.load(sys.stdin)["config"]; \
-        print(c["camera_jpeg_fps"], c["motion_enabled"])'
+        print(c["camera_jpeg_fps"], c["motion_enabled"], c["env_file"])'
 
-`camera_jpeg_fps` is **still 15.0** and `motion_enabled` **still true**, and both are
-correct: the config is read once, at start. **The file and the process disagree by
-design, and a restart from here lands a motion-off shell at 8 fps.** Say it in the
-report, in those words, because the next window inherits it.
+`camera_jpeg_fps` **15.0**, `motion_enabled` **true**, `env_file` the literal path.
+**The file and the process agree, and a restart from any point — the daemon's, task
+40's, or a power cycle — lands the same shell that is running.** Say it in the report,
+in those words, because task 40 inherits it: its Part B item 1 turns these switches
+into shell defaults and records **"the `.env` before and after by key count and
+sha256"**, and the *before* is the pair recorded here.
 
-**16. The close, part two: disarm the gaze journal on gx10-1.** It is an unbounded
-append at the frame rate and *"the unit must not carry `PERCEPTION_GAZE_JOURNAL`
-outside a window"*.
+**16. The close, part two: disarm the gaze journal on gx10-1.** **This one does come
+out, and the ruling that leaves the robot's two keys in does not reach it.** Those two
+configure the robot, and leaving them is what makes a restart land the app Ryan is
+using; this one arms an instrument on this box. It is an unbounded append at the frame
+rate, it keeps writing to disk whether or not anything reads it, and after step 10
+nothing does — a writer with no reader. *"The unit must not carry
+`PERCEPTION_GAZE_JOURNAL` outside a window."*
+
+The perception restart below is **this window's only restart, and it is on gx10-1, not
+the robot**: the shell stays up, its counters stand, and nothing about the robot's
+`.env` is touched by it.
 
     cp -p ~/.config/hexapod/perception.env ~/.config/hexapod/perception.env.tmp-g2
     grep -v '^PERCEPTION_GAZE_JOURNAL=' ~/.config/hexapod/perception.env.tmp-g2 \
@@ -3598,13 +3676,17 @@ were written where.
 
 **17. What is deliberately left as it is.**
 
-* **the shell is left running** on `body` 0.5.1 — motion on, camera at 15 fps, in the
-  process only;
+* **the shell is left running** on `body` 0.5.1 — motion on, camera at 15 fps, **in
+  the process and in the file**, which is the whole of the ruling: the robot's normal
+  state from here is the shell exactly as it is running, and a restart does not
+  change it;
 * **the self-heal stays disarmed.** Report the disarm's start and the total elapsed
   disarmed time. **The re-arm belongs to whichever window hands the robot back to the
   old app**, and neither of these two does. It is a debt and it is reported as one
   every time it is left standing;
-* the robot's `.env` is byte-identical to its state at G.1's entry.
+* the robot's `.env` is byte-identical to its state **after G.1 step 6** — 12,999
+  bytes, four `BODY_*` lines, sha `<sha after G.1>`. `$F.bak-g` holds the pre-append
+  entry state and is the way back, not the target.
 
 **18. Report, with every confirmation returned.** The slice bounds and `N0`; the four
 legs with their timestamps and per-leg counts, each with its query; the band table;
@@ -3616,9 +3698,10 @@ back.**
 
 ### What ends the window early
 
-* **the pid changed at step 2.** The process restarted, and what is running is a
-  motion-off shell at 8 fps. Nothing measured after that answers this window's
-  question. Report it and stop.
+* **the pid changed at step 2.** The process restarted. What is running is the *same*
+  shell — the file carries both keys — but every counter this window reads as a delta
+  against G.1 has been zeroed, so nothing measured after that is comparable with G.1
+  and the two windows are no longer one series. Report it and stop.
 * **`journal_errors` is non-zero or the file is not growing at step 3.** The gaze
   side is not being recorded and there is no table to compute. It fails silently by
   design, which is why it is checked before Ryan is asked to stand anywhere.
@@ -3629,5 +3712,5 @@ back.**
 * **the fifteen-minute bound from step 4.**
 
 **And, as in G.1, one thing that is not a stop**: the robot being down. What is not
-excused is a count reported without its query, a rate quoted off single digits, or a
-key left armed.
+excused is a count reported without its query, a rate quoted off single digits, or the
+gaze journal left armed past step 16.
