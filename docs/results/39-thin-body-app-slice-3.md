@@ -316,3 +316,175 @@ served sha256 changed from `6e57b330…` to `e1da4d96…`. Two items follow: a
 syntax check in `make test` **plus a reachable-handler assertion** (a parse-only
 check would not catch a handler bound to an id that no longer exists), and
 `Cache-Control: no-cache` on the console's HTML.
+
+---
+
+## Part D: audio in the shell
+
+Landed `25db6d4`. **645 body tests, ruff clean, teardown bounds sum to 10.00
+across eleven steps.** Nothing on the robot; no audio device opened anywhere.
+
+One module (`shell/audio.py`, 2,528 lines) and the sfx bank (`shell/sfx.py`), with
+`PortAudioBackend` behind a `backend_factory` seam — the camera's shape, so every
+test drives the real service over a fake device.
+
+### D.1 The three failures written down in advance, each prevented and each seen to fail
+
+**1 — the `error` frame on one duplex socket.** `classify_error` reads the frame's
+own code, **`error` first and then `code`**, because the wire spells it `error`:
+a reader that knew only `code` would be task 34's `pcm_sec`/`pcm_seconds` fault
+with **the robot's hearing** as the cost. `FATAL_ERROR_CODES` is a **closed
+two-member set**; everything else — **including unknown and absent codes** — ends
+the speech run and **keeps the session**.
+
+The asymmetry is the argument, and it belongs in the record: *a wrongly-dropped
+session costs deafness plus a diarizer renumber; a wrongly-kept one costs a
+stalled reply that the 10 s backstop ends* — and the gateway **closes the socket**
+for anything genuinely fatal, so the close path sits under the whole table.
+
+Seen to fail: the deployed STT handler's shape on one socket, written out, tears
+STT down on a `tts_backend` error — 5 failures including exactly that row.
+
+**2 — the storm is on the CLOSE path, not the connect path.** The sleep is on
+**every** session end and the doubling is decided by contract 2.4's close-shaped
+predicate, so **64 ms is unreachable by construction** (floor 250 ms). Tested
+against a **real loopback server that completes the handshake and closes 4502** —
+not a mocked close: delays came out `[0.25, 0.5, 1.0, 2.0, 4.0, …]`. Seen to fail
+twice: the deployed loop against the same server sleeps `[]`, and moving the delay
+back inside the connect-failure branch gives `min(delays) == 0.0`.
+
+**3 — the position is the device's.** `DevicePosition` reads the output callback's
+`outputBufferDacTime` — **the symmetric application of `io.py:110-116`'s mic
+argument, which was never made on the speaker**. `played = first_sample + (now −
+dac_time) × rate`, clamped. Against a modelled 256 ms dmix buffer the deployed
+`pushed − buffered` model **over-claims by 0.256 s**, more than **5×** its own
+50 ms constant.
+
+### D.2 A fourth failure, found while writing, and it reaches into Part E
+
+**`audio.end` means the GATEWAY stopped sending, not that the listener stopped
+hearing — up to 3 s apart** on a 256 ms buffer plus the queue. The `end` frame now
+waits for the device to drain, with a 20 ms floor and a 5 s outer bound, and
+nothing blocks on it.
+
+**No gate may key on `audio.end` as the end of playback.** Every playback-keyed
+rule in Part E inherits that.
+
+### D.3 The mute has one send path
+
+`wsclient.send_bytes` is referenced **exactly once** in the module, inside
+`MuteGate.send` — **checked by AST** — and `MicUplink` is handed `gate.send` and
+never holds a socket. With mute set: **0 bytes, 0 sends, 50 counted drops**, and
+the listening cue never fires **because it is downstream of the bytes**, not a
+second check that could disagree.
+
+**What that proves and what it does not**, said in the test's docstring and in
+`MuteGate`'s: it proves **the body does not call send**. It does **not** prove
+that nothing arrives at the gateway — the per-session ingest counter is **Part
+E's** and did not exist, which is why Part A had to measure with kernel socket
+counters. That is the one claim that matters for privacy and it is owed.
+
+Seen to fail twice: a mutation that lets 1,024 bytes leave, and the deployed
+branch written out verbatim — **50 kB leaves while muted**.
+
+**Ryan's decision is load-bearing rather than incidental.** `_is_muted()` carries
+his words verbatim, and `test_the_body_holds_no_mute_opinion_of_its_own` walks
+every `.py` in the package to assert `state.muted` has **exactly one writer**
+(`frames.apply`'s `mute` branch) and that `DoubleBump` / `double_tap` /
+`toggle_mute` / `set_mic_muted` appear **nowhere**. Seen to fail by adding a local
+toggle back: `assert 2 == 1`.
+
+**And no keepalive silence.** Its stated trigger is the dead self-mute window, and
+the one time it would fire on this body is **while muted** — which is audio
+leaving a muted robot. Liveness rests on the gateway's ping; `audio_detail.idle_s`
+is the watch. Recorded as a risk, not hidden.
+
+### D.4 SFX synthesised, and a licence not claimed
+
+Every clip is `math` / `array` / `random` as **int16 LE bytes** — which is what the
+speaker stream and the wire already want, so nothing converts anything. **No asset
+is declared.**
+
+`body` is stdlib-only, so **there is no numpy to synthesise with**; and the old
+tool chirp is five CC0 recordings embedded as zlib+base64. Copying 60 kB of that
+out of a read-only checkout **would carry a licence claim that could not be
+checked** — and its stated reason for embedding (that the prompt file is absent
+from the deployed wheel) is **false**.
+
+### D.5 A fourth `SEAMS` entry, and an inference upgraded to a measurement
+
+`sounddevice` → `shell/audio.py`. **The agent did not claim to have listed
+`apps_venv`**, because it could not reach the Pi: it reasoned from
+`rrrobot-0.2.566`'s `Requires-Dist` plus the fact that 28.3 kB/s of microphone
+audio was **observed working** that day, and said that is what it was.
+
+**Confirmed read-only afterwards: `sounddevice` 0.5.5 imports on the robot.** All
+four seam entries are now **measured** rather than three, and the packaging
+docstring records which and when.
+
+**numpy is not a fifth entry and must not become one**: `RawInputStream` /
+`RawOutputStream` hand the callback a plain buffer.
+
+### D.6 Where the audio step's seconds came from
+
+**0.75 s, taken from five steps whose work is either measured or a single
+in-process call with no I/O and no join.** No step that moves metal, opens a
+device or joins a thread gave up a millisecond: `http` 0.50 → 0.25 (**the only
+measured step** — `ok in ~0.1 s` on the robot, so 0.25 is 2.5× a measurement),
+`status`/`pose_out`/`poller` 0.25 → 0.10 each (an `Event.set()`), `journal`
+0.25 → 0.20 (a real syscall, so it keeps the most).
+
+**`eyes` was checked first and gave nothing** — its own `stop()` joins at 2.0 s
+then sleeps 0.3 s, so 1.50 is already **over-subscribed, not over-provisioned**.
+
+**`audio` is step 1 of 11**: it is the only step with a frame to send on the way
+out (`chat.abort` reason `shutdown`), and the microphone is the most
+privacy-carrying thing the app owns.
+
+### D.7 DoA: undetermined from this box, and the body says so at runtime
+
+`reachy_mini` is not installed on gx10-1 and there is no ReSpeaker here.
+`build_doa` probes with a **public** `get_DoA()` rather than the private
+`_respeaker` the deployed app reads, because `AudioDoA()` does not raise without a
+device. `/status` carries `doa.present` **with `doa.absent_reason`** — never null,
+so *"no array"* and *"nobody looked"* are distinguishable.
+
+### D.8 The pre-flight caught two more faults no test had
+
+Running the **production entry point** on this box — `python -m body.main` with
+`BODY_AUDIO=1`, no robot — found:
+
+* `position_source` defaulted to **`"buffer"`** — the **alarming** value, the one a
+  window is explicitly told not to tune a gate against. Now `"unread"`.
+* `doa.absent_reason` was **null beside `present: false`**, which cannot tell *"no
+  array"* from *"nobody looked"*.
+
+Both fixed with tests in the same diff. **That is the third and fourth fault the
+entry-point pre-flight has caught that the suite did not** (the first two: the
+missing robot sink in results 38, and the http bound overrunning CPython's default
+in Part B).
+
+### D.9 What the first audio window reads, in one call
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)["audio_detail"])'
+
+| field | what it settles |
+|---|---|
+| `state == "ok"` | a device opened. `unknown` + `unavailable` names which import or device failed, and the robot is deaf and mute for the window |
+| `mic.bytes_sent` rising | audio is leaving. **With the console mute on it must stop rising**; if it keeps rising, either the shell has the deployed fault or the brain never sent the frame — and `mic.muted` separates those two |
+| `position_source == "device"` | the `playback` frames are the device's own position, which Part E's playback-keyed rules assume. **`buffer` means no gate threshold may be tuned against it** |
+| `voice.delays` | every inter-session sleep in order. Nothing below 0.25 is reachable; doubling to 5.0 is an accept-then-close being **absorbed** rather than stormed |
+
+Then `doa.present` / `doa.absent_reason` (D.7's answer, which only the robot has),
+`backend.rt_priority` (`SCHED_RR 50`, or `SCHED_OTHER` for want of `CAP_SYS_NICE`
+— the robot will sound subtly worse and will have said so once at boot), and in
+the journal the **eleven-step teardown table with `audio` first**: if step 1
+overruns 0.75 s, the two PortAudio closes are the hang and that is the line that
+names it.
+
+**Untested until the robot**: every line of `PortAudioBackend`, `load_sounddevice`
+past its first `except`, `build_doa`/`DoADevice` past theirs,
+`_set_realtime_priority`'s **success** path (no `CAP_SYS_NICE` here — only the
+`PermissionError` branch has run), the big-endian byteswaps, and whether the
+256 ms dmix patch is still on the robot's `/etc/asound.conf`.
