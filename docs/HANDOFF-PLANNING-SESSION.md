@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 05:13Z: the console's Unlock does nothing in Ryan's browser; the served page is the repo's; the fault is in his browser
+
+Ryan reached http://gx10-1.local:18792/console/ (the .local name
+resolved for him after all), read his token himself over ssh (it
+passed through this session's output once and is written nowhere), and
+reported that Unlock submits nothing and Enter does not either, the
+field never clearing. From the repo: the gate is a form with a submit
+handler that clears the field before its empty check, so a field that
+never clears proves the handler never ran; the script's top level
+before the binding is declarations only with no syntax an older
+browser refuses. gx10-1: the served /console/index.html equals disk
+equals HEAD by sha256 (81cf96d, 81,288 bytes), the gate arrives on the
+wire as the repo has it, the brain serves the repo's console/ directly
+so there is no deploy copy to be stale, and no established connection
+from 10.0.0.x exists, so the event stream never started. The page is
+served with no Cache-Control at all (only Last-Modified and an ETag),
+so a browser may reuse a cached copy without revalidating; Ryan first
+opened the console tonight, so a stale copy is unlikely but the hard
+reload is asked first, then the F12 console on reload, then the
+sessionStorage bypass (the handler's own effect without the button;
+never ?token= in the URL), with his browser and version. Planning's
+inference that the served page differed is withdrawn. Durable item for
+the brain's next restart: Cache-Control: no-cache on the console's
+HTML (revalidate, the ETag already answering 304). The mute check and
+the old-app decision wait behind the console.
+
 ## 2026-09-15 04:31Z: the console's address, and two stale port claims
 
 Ryan could not reach http://gx10-1.local:8080/. From gx10-1's ss at
@@ -941,6 +967,10 @@ the gist's unreadable-store yield, the self-heal's idle gate (task 36
 L), D.2's state carry, K.3's disagreement row. (9) ANON_THETA 0.48:
 Part F found no bar separates the populations; not a tuning waiting to
 happen. (10) The bench/28 copy of HEALTH_KEYS, left as a dated record.
+(12, added 2026-09-15) The console's HTML is served with no
+Cache-Control; send `no-cache` so a browser revalidates against the
+ETag, since an authenticated single page that silently runs older than
+its API looks like a broken button every time the bundle changes.
 (11, added 2026-09-14 from task 38 E) `perception_views.py:1115`
 hardcodes IDENTITY_TF "head_camera" onto every object_bearing answer
 without reading the row's frame column, so entities.yaw cannot move
