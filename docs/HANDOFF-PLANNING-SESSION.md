@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 06:05Z: task 39 Part D landed (25db6d4); results 39 A to C (00fd5b6)
+
+645 body tests, teardown bounds summing to 10.00 across eleven steps,
+nothing on the robot. The three named first-window failures each
+prevented and seen to fail against the deployed shape: the error frame
+read by its wire name with a closed fatal set of two and the asymmetry
+argument for keeping the session on an unknown code; the storm fix
+against a real accept-then-close server. A fourth failure found while
+writing: audio.end is the gateway's stop, not the listener's, up to 3
+s apart, and no playback-keyed rule may key on it. The four seam
+entries measured (sounddevice imports on the robot; the agent reasoned
+from the wheel's Requires-Dist and the observed 28.3 kB/s rather than
+claim a listing it could not make, then gx10-1 read it). The audio
+teardown step is first of eleven with 0.75 s from steps with no I/O.
+The pre-flight caught its third and fourth faults the suite missed
+(position_source defaulting to the alarming value; doa.absent_reason
+null beside present false). SFX synthesised in stdlib as int16 LE; the
+old chirp's CC0 recordings not copied. The mute test proves the body
+does not send, not that nothing arrives, which is Part E's counter.
+Part E next: the ingest counter first, the gates keyed on playback
+with the audio.end distinction, the STT restart on gx10-2 announced;
+then Part F's first window with four fields in order (state,
+mic.bytes_sent rising and stopping under mute, position_source device,
+voice.delays). The wire watch armed; no state change since 25.7 kB/s.
+
 ## 2026-09-15 05:57Z: Ryan in the console; the mute decision: one mute, the brain's, the double tap as its trigger
 
 After the hard reload Ryan is in the console. His decision, verbatim:

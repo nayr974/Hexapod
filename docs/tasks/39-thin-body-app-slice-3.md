@@ -207,6 +207,34 @@ window of this slice shows them lit from the shell's own code.
    needs Ryan in the room to see the robot go quiet while the rate
    holds, and a console mute is an action on his live session, his to
    take.
+   Landed (25db6d4, 2026-09-15 06:05Z): each of the three prevented and seen to fail
+   against the deployed shape written out verbatim; the error frame is
+   read by its wire name `error` first and then `code` (a reader that
+   knew only `code` would be the `pcm_sec` fault with the robot's
+   hearing as the cost), the fatal set is closed at two members, and an
+   unknown or absent code ends the speech run and keeps the session,
+   because a wrongly dropped session costs deafness and a diarizer
+   renumber while a wrongly kept one costs a stalled reply that a 10 s
+   backstop ends; the storm fix is proven against a real loopback
+   server that completes the handshake and closes 4502 (delays 0.25 to
+   4.0 s against the deployed loop's none). A fourth failure, found
+   while writing and now named here and in every playback-keyed rule of
+   Part E: `audio.end` means the gateway stopped sending, not that the
+   listener stopped hearing, up to 3 s apart on a 256 ms buffer plus
+   the queue, so no rule keys on it as the end of playback. The four
+   seam entries are measured (sounddevice 0.5.5 imports on the robot;
+   numpy stays out, the raw streams hand the callback a plain buffer).
+   The teardown's audio step has 0.75 s taken from steps with no I/O
+   and no join, and is step 1 of 11 because it is the one step with a
+   frame to send and the microphone is the most privacy-carrying thing
+   the app owns. The pre-flight caught two faults the suite missed:
+   `position_source` defaulting to "buffer", the alarming value, now
+   "unread"; and `doa.absent_reason` null beside `present: false`. SFX
+   are synthesised in stdlib as int16 LE with no asset; the old chirp's
+   CC0 recordings were not copied, since the checkout carries a licence
+   claim the agent could not check. The mute test's own limit is stated:
+   it proves the body does not call send, not that nothing arrives at
+   the gateway, which needs Part E's counter.
 
 ## Part E: the gates move to the gateway
 
