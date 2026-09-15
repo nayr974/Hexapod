@@ -23,7 +23,10 @@ mutes the shell for the life of its process. The independent speaker
 test could not run: the shell plays sfx only on an sfx frame and the
 brain's build_sfx has no caller (sfx.played 0, banks loaded). The body
 app restarted 20:09:21Z to 20:09:38Z (stop 1.257 s), run None, a first
-handshake; Ryan spoke again at 20:1xZ: "it's now responding". The
+handshake; Ryan spoke again and wrote "it's now responding" at a
+time this session did not read (after 20:09:55Z and before this
+entry's 20:43Z clock; the "20:1xZ" sent to gx10-1 was typed, corrected
+20:44Z; the turns table holds the real stamps). The
 gateway's many-replies fix exercised for the first time; the six
 checks and speaker samples_written from zero go into results 39 F.1.
 Two shell items for one rebuild after F.2 with Part G: a run is
