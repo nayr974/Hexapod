@@ -2013,3 +2013,122 @@ process that has only ever had one socket open at a time.
   after the previous reply's `audio.end` — a console-submitted turn while the robot
   is talking. The fix is `begin_speech` re-arming on **run end** rather than on
   delta, which is a shell change with a reinstall.
+
+---
+
+## The store was dropping every room update, and the bound it violated was its own
+
+Found while answering a question about the camera during F.1, and fixed the same
+evening at **`6f1b0d0`**. It had been running for a day and a half.
+
+### The symptom Ryan heard
+
+Every reply all evening was about being blind — *"I've been blind for seventeen
+hours"*, *"the camera's been dark since Sunday"*. **The camera was fine.**
+Perception's newest `tick_summary` at 20:43:20.732Z: **481 ticks, `in_hz` 8.005,
+`fresh_hz` 5.559, zero `camera_fault` rows**, `gist_call` ok on a real 1920×1080
+frame, and a direct read of `latest.jpg` answering 200 with `X-Frame-Age-Ms`
+**192.592**.
+
+What was wrong was the **record**. `state.room_now` — the row the brain reads to
+know whether it can see — was **frozen at 2026-09-15T03:22:16.650Z**, seventeen
+hours old, saying `camera_ok: false, camera: "error", people: 0`. The robot was
+telling its owner the truth about what it could read.
+
+### The cause: a declared bound that nothing enforced, guarding a check that could never fire
+
+`brain/src/brain/store/server.py` has declared `MAX_LINE = 8 MiB` since task 31,
+**with a comment justifying the number** — and never passed it to asyncio.
+`asyncio.start_unix_server` defaults its `StreamReader` to **64 KiB**, so
+`readline()` raised `LimitOverrunError` → `ValueError` straight out of `_serve`,
+killed the connection, and **put nothing on the wire**. The `len(line) > MAX_LINE`
+check twelve lines below was **unreachable code**: `readline()` had already raised.
+
+**The real bound was 128× smaller than the number written two lines above it.**
+
+That is this slice's fault family in its purest form — not a reader with no writer
+but a *bound with no enforcer*, with a dead check standing where the enforcement
+was supposed to be, and both sides reporting healthy while every write died.
+
+### What it cost, with the queries
+
+| reading | value |
+|---|---|
+| `grep -c "^ValueError: Separator is found" ~/.local/state/hexapod/log/brain.log` | **304,957** since 2026-09-14T04:37:28 |
+| `grep -c "set failed" ~/.local/state/hexapod/log/perception.log` | **154,149** |
+| of those, `state[room_now]` | **153,876** |
+| `state.room_now` last landed row | 1,807 bytes, 03:22:16.650Z |
+
+Perception logged every failure — `store[perception] set failed: store socket
+closed mid-call; state[room_now]` — several times a second, for seventeen hours, on
+a path nobody was watching. The brain logged a stack trace with no key in it. **No
+health surface on either side carried the fact.**
+
+### The fix is the declared number, not a new one
+
+`limit=MAX_LINE` on both the server and the client. Choosing the number already in
+the file makes the declared bound the real one rather than adding a second number
+to disagree with it. 8 MiB is ~4,600× a healthy room row and 160× the largest live
+`state` row. **Length-prefixed framing is the correct shape and is named at the
+constant as Phase 4 next-slice work: this raise is a bound, not a design.**
+
+**And it answers now instead of dying.** An over-long line gets the dispatcher's own
+error shape — `{"id": null, "ok": false, "error": {"type": "LineTooLong", …}}` — so
+`StoreClient` re-raises it like any other `StoreError` and **the connection
+survives**. Both silent `return`s in `_serve` are replies.
+
+**And both sides count it where a health read looks.** `/health.store_server` now
+carries `{path, clients, max_line, refused, oversize}` — and `StoreServer.refused`
+had carried the comment *"for `/health`"* since task 31 with **nothing ever reading
+it**, so that gap closed too. Perception's `tick_summary` gains a `store` block and
+a scalar `faults.store_writes` beside its existing five. On 2026-09-14/15 that
+would have read **~2,800 per 60 s window for seventeen hours**.
+
+**Seen to fail**: a 70 KiB line against `HEAD`'s server, in a scratch copy with
+`git show HEAD:…server.py` first on `PYTHONPATH` so the working tree is never
+touched — 4 failed carrying the exact live text, 4 passed after. **610 passed**
+across the store, perception, row-key and console suites.
+
+### Confirmed live
+
+| reading | value |
+|---|---|
+| brain restart | 20:58:11.586Z on `6f1b0d0`, session confirmed quiet first |
+| perception restart | 20:58:17.189Z |
+| `/health.store_server` | `max_line 8388608`, `refused 0`, `oversize 0` |
+| `ValueError` after the restart | **0** |
+| perception `set failed` after its restart | **0** |
+| `tick_summary.store` | `{calls 275, failures 0, consecutive_failures 0, ok true}` |
+| **`state.room_now`** | `ts 21:00:25.132Z`, `camera ok`, **`people 1`, `names ["Ryan"]`** |
+
+### A correction to my own instrument, recorded because the number was sent
+
+My first count of "`ValueError` incidents since the restart" read **308,032** and was
+**wrong**. I used `awk '$0 >= "2026-09-15 20:58:12"'`, but the `ValueError:` lines
+carry **no timestamp**, and `"V"` sorts above `"2"` — so every such line in the
+whole file matched. Anchored by line number instead, the answer is **0**. The
+instrument was broken, not the fix; and it is the same shape as the `datetime()`
+cutoff fault from this morning — **a filter that silently does not filter**.
+
+Two more corrections to claims I had already sent: **`mind.predict` (52,492 bytes)
+was never at risk**, because the brain writes it in-process and never over the
+socket; and **the brain has no production store client at all** — `StoreClient`
+appears only in tests, so the brain's surface for this fault is the server-side
+counters.
+
+### Filed, not fixed
+
+* **The room row's real disease is `objects`.** `perception/src/perception/room.py:709`
+  folds `objects.model.admitted()` — *every object ever admitted* — rather than the
+  `located()` filter directly below it. `admitted` is sticky and never cleared
+  (`objects.py:450`); `object_should_leave`'s own docstring says it *"Returns False
+  for every real input on this slice"*; and startup rehydrates up to
+  `OBJECT_REHYDRATE_LIMIT = 1000` straight back to `admitted=True`
+  (`objects.py:613-636`, `:367`). At ~120 bytes each, **~540 objects crosses 64 KiB
+  and 1,000 reaches ~120 KB**. `roster`, `identity_states`, `events` and `gaze` are
+  all bounded, and no embeddings reach the row. **8 MiB buys ~70,000 objects of
+  headroom, not a cure** — the row grows monotonically with every object ever seen
+  and will re-cross any limit eventually. Phase 4 next-slice item.
+* **`brain/src/brain/console/health.py:372`** still answers *"perception is Phase 4;
+  no perception process exists yet"* while perception is running — a second check
+  that measures nothing, on the same endpoint.
