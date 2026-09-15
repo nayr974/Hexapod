@@ -2365,3 +2365,121 @@ reply and not clobbered"*, once per utterance, which needs the tap to know wheth
 the reply that just ended was heard (the `speech_outcome` it already writes) and
 whether a clobber occurred. Asked of him; if he has not answered by the time the
 wheel lands, it is not built and this paragraph is the record.
+
+---
+
+## Part G, the build: the body follows again — and "abandoned" turned out to mean "unsupervised"
+
+Three items in one wheel, **body 0.5.0**, sha256
+`5e6869146286ec3214c5de5e9b7c22530508bf9503fecb354d87c10538fc181b`, 43 files,
+`Requires-Dist` **0**, installed on the robot 2026-09-15 22:45:10Z.
+
+### The body-follow lift
+
+The SDK's automatic body yaw is **spill, not follow** (settled by the read above),
+so the old app's **five-second consensus** had to be lifted. `BodyFollow` is a state
+machine over **one number — the *commanded* head yaw** — and a monotonic clock;
+arbitration lives in the single place a body yaw leaves the package and returns the
+**larger absolute of spill and follow, sign preserved**, which is §7's rule that *a
+joint at its limit must not wait on a slow consensus loop*.
+
+Carried with citations: the 5 s hold, 8° jitter, 5° dead zone, 90° clamp; the window
+measured on the **commanded** yaw rather than the demand; the dead zone measured
+against the body **target** rather than its position; **a fire clears the window
+rather than restarting it**; and a brief dropout inside `face_lost_delay` not
+resetting the window — which in the old app fell out of a call site and is a named
+method here.
+
+**Dropped, and the reason is itself a finding**: `_BODY_FOLLOW_OMEGA = 1.5` and
+`_ZETA = 1.0` are **dead code in the old app** — defined, commented at length,
+referenced by nothing in the whole checkout. The ramp is the integrator's own
+channel, as its own line says. A fresh instance of rules §17's family, found by
+lifting rather than by reading.
+
+**The clock is `time.monotonic`**, not the wire clock: this measures how long *this
+body's* head has been still, and rules 19.3 says the motion system has one
+clock-domain crossing and this is not it.
+
+**The flag is asserted, never inherited**, and its record is three distinct readings
+on `/status` — `null` (never asserted), `asserted: true`, `asserted: false` with the
+error. Confirmed live at 22:47:49Z: `{"requested": true, "asserted": true, "error":
+null}`.
+
+### The orphaned run, bounded by measurement
+
+Cleared on the link's reconnect — through `_cancel_run`, **not** `run = None`, so the
+epoch bumps and stale PCM stops landing — and on `UNSTARTED_RUN_DEADLINE_S = 15.0`
+for the brain that dies **without** a close frame, which is the case that has no
+reconnect to hang a fix on.
+
+**The 15 s is justified against tonight's own numbers**: the gateway's clause hold is
+capped at 4.0 s and was **measured at its cap** (`hold_release: "cap"`, `hold_s`
+4.001), and `t_first_chunk_ms` across F.2's four `tts_trace` rows is 575–599 ms — so
+the slowest measured attach-to-first-audio is **≈4.6 s**. Fifteen is more than 3× it
+and not less than the module's own backstop for a run that *did* start: **a run that
+never started is not more urgent than one that stalled mid-reply.**
+
+### The start pose, and the two faults it found on the robot
+
+Built as task 40 B.2 specifies, **landed early** (pointer: task 40 B.2) because Ryan
+noticed the rest pose within seconds and Part G's window runs with motion **on**,
+where a head at rest under lit eyes would contaminate the judgement that window
+exists to collect.
+
+**Every call individually guarded, including `enable_motors()`** — the one line the
+daemon left bare, and a transient motor-bus error through it deadlocked the daemon
+tonight and cost fifty minutes.
+
+Then it ran on the robot, and **both** of the following are true of the same start:
+
+| the journal, 22:47:31Z | `/status`, 22:47:49Z |
+|---|---|
+| `start assert start_pose: OVERRAN its 4.00s bound and was ABANDONED on thread body-teardown-start_pose` | `step: {bound_s 4.0, elapsed_s 4.001, outcome "overran"}` |
+| `start pose: {… 'pose': None …}` | `pose: {attempted true, enabled_motors true, goto true, goto_s 2.0, settled_s 0.0, errors []}` |
+
+**Fault 1 — the bound was timing a network connect, not a motion.** The app started
+at 22:47:26Z and `SDK seam built` landed at **22:47:31Z**: constructing `ReachyMini`
+on this Pi takes **~4.5 s**, which alone exceeds the entire 4.0 s bound before a
+single pose call is made. The bound exists to stop a *motion* hanging.
+
+**Fault 2, the serious one — an abandoned step kept running and rewrote its own
+verdict's evidence.** At 22:47:31Z the step was declared overrun and abandoned with
+`pose: None`. The abandoned thread then **carried on**, completed the pose, and
+filled the record in; `borrowed client released` at 22:47:33Z. A reader at 22:47:49Z
+sees a **fully successful pose sitting under an `overran` outcome**, with nothing on
+the row to say which came first.
+
+**So "abandoned" meant *unsupervised*, not *stopped*** — and the head did reach
+neutral, about a second and a half after we had declared the attempt given up on.
+**Two readings of one event that disagree, produced by our own abandonment path.**
+It is the fault family this entire slice has been finding, and this time we built it
+ourselves, which is the sharpest possible evidence that naming a family is not the
+same as being immune to it.
+
+**Why this blocks Part G's window rather than merely annoying us**:
+`start_pose.step.outcome` is the field the window reads to decide whether the head's
+state at window start is trustworthy. With the bound firing on **every healthy
+start**, it reads `overran` every time. **A check that fails on every good run tells
+you nothing** — the sentence this slice has now written five times.
+
+### 0.5.1's shape, decided before it was built
+
+* the client borrow moves **outside** the pose step, with its own bound and its own
+  line if the construction needs one — it is a network service and can hang too;
+* the pose bound then covers only the pose calls, justified against the measured
+  2.0 s goto plus daemon round trips;
+* the abandonment **either truly cancels, or the late completion is recorded as its
+  own timestamped fact under the `overran` outcome** — never a success overwriting
+  the evidence the verdict was computed from;
+* `settled_s: 0.0` is made to say **which** it means: skipped because the bound
+  fired, or never waited at all;
+* and `run_step`'s *"the stop carries on without it"* is fixed for a step that runs
+  at **start** — the same borrowed-wording family as the `label` parameter.
+
+### A trap worth carrying out of this slice
+
+From the seen-to-fail work: **CPython stores a `.pyc`'s source mtime at one-second
+resolution.** A restore landing in the same second as the reversal's compile left the
+interpreter running **reversed bytecode against correct source**, with
+`inspect.getsource` showing the right code beside it. Any edit–run–revert loop on
+this box clears `__pycache__` before its result is believed.
