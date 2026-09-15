@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 04:14Z: task 39 Part B landed (4577962): the teardown bounded at 10 s; the overrun was window 5's alone
+
+gx10-1 corrected itself: three identical journal endings proved less
+than claimed (nothing between motion.stop() and the end logs), and
+windows 3 and 4 restored cleanly, so those exits were DONE inside 20 s;
+the overrun was window 5's alone, load or state dependent. Nothing of
+planning's carried the "never stopped cleanly" claim (the two "every
+stop a kill" lines in this file are the brain's, task 36 Part A, and
+true). FramePoller.stop() and the HTTP server's join are refuted as
+suspects on code; camera.stop() is the only step with an unbounded call
+(set_state(NULL), no timeout); the SDK, constructed and closed nowhere,
+may hang at interpreter exit with the same journal, so it is closed
+explicitly as its own bounded step. Budget 10.0 s, two-sided (margin
+below the failure line; every teardown second a second without an app;
+motion's 3.5 s kept because it parks the head). Made impossible: a
+step needs a finite bound, the bounds sum to the budget exactly (Part
+D's audio takes its seconds from a step in the same diff), an attribute
+walk puts every stoppable in the plan. The HTTP step overran its 0.5 s
+bound on the first run (CPython's serve_forever default), caught by
+the instrument before shipping. The next window reads two camera lines
+to separate the hang. 569 body tests. Ryan's five-second mute ask
+stands; his decision on the old app open, leaving it the default.
+
 ## 2026-09-15 04:11Z: the microphone measured streaming continuously; the mute test needs Ryan in the room; Part A's other findings
 
 The gateway has no microphone-ingest counter (Session.on_binary

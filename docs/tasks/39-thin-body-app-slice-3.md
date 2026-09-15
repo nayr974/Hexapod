@@ -75,6 +75,38 @@ so the next overrun names itself. Test: two stops by the daemon in a
 row end cleanly with the old app started after each. This lands before
 the audio, because every audio window ends with a stop.
 
+Landed (4577962, 2026-09-15 04:14Z), with a correction to the premise: the overrun
+was window 5's alone. Three identical journal endings proved less than
+claimed, since nothing between `motion.stop()` and the end logged
+anything, and windows 3 and 4 restored cleanly, which means those
+exits were DONE inside 20 s (an ERROR app is what makes the next start
+fail silently); it is load or state dependent. Two of the three
+suspects are refuted on code: `FramePoller.stop()` sets an event with
+no join, and the HTTP server's join is a no-op because its handler
+threads are daemon threads; `camera.stop()` is the only step with an
+unbounded call under it (four joins at 2 s, then `set_state(NULL)`
+with no timeout). A hypothesis the journal cannot exclude: the hang
+may not be in `stop()` at all, since `ReachyMini` is constructed in
+`motion/sdk.py` and closed nowhere, so its teardown happens at
+interpreter exit with the same journal; the SDK is therefore closed
+explicitly as its own bounded step at stop, so the hypothesis is
+tested by a step line with a duration. The budget is 10.0 s, two-sided:
+20 s is the failure line, not a target, and steps this box cannot
+measure need margin below it; and the daemon holds the robot lock
+across the whole stop, so every teardown second is a second without an
+app; motion keeps 3.5 s because it parks the head, which the next app
+otherwise inherits. Made impossible rather than documented: a step
+cannot be constructed without a finite positive bound; the bounds must
+sum to the budget exactly, so Part D's audio step takes its seconds
+from a step that has them, in the same diff; a test walks the shell's
+own attributes so every stoppable it holds is in the plan by identity.
+The instrument caught a fault on its first run (the HTTP step overran
+its 0.5 s bound on CPython's `serve_forever` default). The next window
+reads two lines and nothing else: "threads joined in X; calling
+set_state(NULL)" then "pipeline stopped in Y"; if the second is absent,
+`set_state(NULL)` is the hang; if the step lines are present and the
+summary line is missing, the hang is after `stop()`.
+
 ## Part C: the eyes
 
 Built in task 38 (the driver lifted, serial lazily behind ImportError,
