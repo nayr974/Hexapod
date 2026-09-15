@@ -242,8 +242,35 @@ class MicIngest:
         index = int((at - self.armed_at) // BUCKET_S)
         self._trim(index)
         total = sum(bucket[1] for bucket in self._buckets)
-        span = min(RATE_WINDOW_S, max(BUCKET_S, self.armed_s(at)))
-        return round(total / span, 1) if span else 0.0
+        if not self._buckets:
+            return 0.0
+        # THE DENOMINATOR IS THE SPAN THE RETAINED BUCKETS ACTUALLY COVER, from
+        # the START of the oldest one to `at` -- not the nominal window.
+        #
+        # It was `min(RATE_WINDOW_S, ...)`, and that over-reported by about a
+        # tenth. `_trim` drops buckets STRICTLY BELOW `index - 10`, so it keeps
+        # eleven: ten whole ones and the partial current one. Eleven buckets'
+        # bytes over a ten-second denominator reads high by up to 11/10, and by
+        # ~10.5/10 on average.
+        #
+        # FOUND BY READING THE INSTRUMENT AGAINST ITSELF on 2026-09-15: against
+        # the live microphone the cumulative figures said exactly real time
+        # (2,424,832 B over 75.975 s = 31,916 B/s, and audio_s/armed_s 0.997)
+        # while `rate_bps` on the same read said 35,020. Both cannot be true.
+        # The cumulative pair was right; this was 9.7 % high.
+        #
+        # Computing the span from the buckets held makes the two agree however
+        # many buckets `_trim` leaves, so the same fault cannot return through a
+        # change to the trim.
+        oldest_index = self._buckets[0][0]
+        covered = (at - self.armed_at) - oldest_index * BUCKET_S
+        # The floor stays: a socket 24 microseconds old that has taken one
+        # frame must read as its frame over a bucket, not over 24 microseconds
+        # (the 132,100,444 B/s of `test_the_mean_says_not_yet...`). Removing it
+        # while fixing the numerator put that fault straight back, and that
+        # test caught it in the same minute.
+        span = max(BUCKET_S, min(covered, self.armed_s(at)))
+        return round(total / span, 1) if span > 0 else 0.0
 
     def silent_s(self, now: float | None = None) -> float:
         """Seconds since the last byte -- or since ARMING when none has ever

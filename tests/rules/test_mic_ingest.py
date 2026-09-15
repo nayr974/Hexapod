@@ -327,3 +327,49 @@ def test_seen_to_fail_the_unfloored_mean_is_the_number_that_was_printed():
     unfloored = c.bytes_ / c.armed_s(0.0000242)
     assert unfloored > 100_000_000, unfloored
     assert c.snapshot(now=0.0000242)["mean_bps"] is None
+
+
+def test_the_trailing_rate_agrees_with_the_cumulative_one_on_a_real_time_feed():
+    """FOUND BY READING THE INSTRUMENT AGAINST ITSELF, 2026-09-15 07:23Z.
+
+    The live `/health` block reported, on one read of the same socket:
+
+        bytes 2,424,832   armed_s 75.975   ->  31,916 B/s cumulative
+        audio_s 75.776 / armed_s 75.975    ->  ratio 0.997, exactly real time
+        rate_bps                           ->  35,020.8
+
+    Both cannot be true. `_trim` drops buckets STRICTLY BELOW `index - 10`, so
+    it keeps ELEVEN -- ten whole and the partial current one -- and the
+    denominator was the nominal ten. Eleven buckets over ten seconds reads high
+    by up to 11/10.
+
+    Nothing in the suite compared the two numbers, which is why a 9.7 % error
+    survived: each was asserted alone and each looked reasonable.
+    """
+    c = MicIngest("reachy", "s1", now=0.0)
+    t = 0.0
+    while t < 40.0:                     # exactly 32,000 B/s, 16 kHz mono PCM16
+        t += 0.1
+        c.note(3200, now=t)
+    snap = c.snapshot(now=t)
+
+    assert snap["mean_bps"] == pytest.approx(32000.0, rel=0.001)
+    assert snap["rate_bps"] == pytest.approx(32000.0, rel=0.02), snap["rate_bps"]
+    # and the two agree with each other, which is the check that was missing
+    assert snap["rate_bps"] == pytest.approx(snap["mean_bps"], rel=0.02)
+
+
+def test_seen_to_fail_the_nominal_denominator_is_the_number_that_was_printed():
+    """THE FAULT, RUN: eleven buckets of bytes over the nominal ten seconds."""
+    c = MicIngest("reachy", "s1", now=0.0)
+    t = 0.0
+    while t < 40.0:
+        t += 0.1
+        c.note(3200, now=t)
+    total = sum(bucket[1] for bucket in c._buckets)
+    assert len(c._buckets) == 11, "ten whole buckets and the partial current one"
+    nominal = round(total / 10.0, 1)          # what the code used to divide by
+    assert nominal == pytest.approx(32320.0)
+    assert nominal > 32000.0 * 1.0, "the old denominator reads high"
+    # against the span the buckets actually cover, which is what it does now
+    assert c.snapshot(now=t)["rate_bps"] <= nominal
