@@ -1594,3 +1594,182 @@ trip, the fallback threshold, or task 35 Part H's supersession precondition
 (F.16). **Window 5 arms it before the switch and verifies it from the row**, and
 the confirmation read comes before any change — if the mechanism is not confirmed,
 the window stops at the read rather than tuning something that was not the cause.
+
+---
+
+## Part F, window 5 (pre-window): the rate-aware edge boost, written before the change
+
+**Written 2026-09-15T03:02Z [gx10-1 UTC], on the box, no robot touched.** This
+section is the argument for the one change window 5's diagnosis licenses, and it
+is recorded **before** the change rather than after, because the choice between
+the two candidates is the part a later reader cannot reconstruct from the diff.
+
+### F.18 The derivation, in the integrator's own constants
+
+Nothing below is a tuning constant. Every number is arithmetic on values that
+already live in `body/src/body/motion/channels.py`, `integrator.py` and
+`voices.py`, and on the target rates **measured** in F.13/F.17.
+
+The spring, from `integrator.step` (`integrator.py:128`, `:151`):
+
+    k_total = stiffness_base × (w_bus + rest_weight)
+    ω       = sqrt(k_total / mass_base)          τ = 1/ω
+
+The gaze pull arrives as `w_bus = BASE_WEIGHT × target.weight × my_factor ×
+emotion_factor × head_gain` (`voices.py:1346-1354`), so the edge gain `g` enters
+ω under a square root. At the head **rotation** channels (`channels.py`
+`head_r_kwargs`: mass 1.0, stiffness 36.0, `rest_weight` 0.04) and a locked
+target (`BASE_WEIGHT` 1.5, `target.weight` 1.0, no suppression):
+
+| | `k_total` | ω (rad/s) | τ |
+|---|---|---|---|
+| `g` = 1.00, no boost | 55.44 | **7.446** | 134.3 ms |
+| `g` = 1.40, `EDGE_BOOST_MAX` | 77.04 | **8.777** | 113.9 ms |
+
+The head **translation** channels (stiffness 16.0) run at ω 4.964 un-boosted —
+slower, longer τ, never the binding constraint. The implementation takes the
+minimum admissible gain over all five boosted channels rather than asserting
+which one binds.
+
+The target period, measured (F.13, F.17), against the boosted τ = 113.9 ms:
+
+| target rate | source | T | T/τ |
+|---|---|---|---|
+| 25 Hz | the old app's local tracker (`attention.ATTENTION_TICK_HZ`) | 40.0 ms | **0.35** |
+| 7.30 Hz | window 4, camera at 15 fps | 137.0 ms | **1.20** |
+| 5.531 Hz | window 2, camera at 8 fps | 180.8 ms | **1.59** |
+
+At 25 Hz the spring gets about three fresh aims per time constant. At 7.30 Hz it
+arrives before the aim does.
+
+**Where the boost becomes unsafe.** Solving `ω(g)·T ≤ 1` for `g`:
+
+    g ≤ ( mass / (stiffness · T²) − rest_weight ) / w_bus_unboosted
+
+At the rotation channels' constants and `w_bus_unboosted` = 1.5 the two crossings
+are **exactly the two ω values above, read as frequencies**, because τ = 1/ω:
+
+* the full 1.40 boost is admissible at and above **8.777 Hz**;
+* **any** boost at all is admissible above **7.446 Hz**;
+* below 7.446 Hz the formula returns < 1.0 and is clamped to 1.0 — the boost is
+  withheld, the base spring is **not** tuned.
+
+**Window 4 sat at 7.30 Hz, about 2 % below the floor.** So the rule predicts the
+edge boost was very nearly fully withdrawn at the rate Ryan judged. That is what
+makes it a falsifiable change rather than a softening: at 8.8 Hz or better it
+does nothing at all, and the old behaviour is reachable and bit-for-bit
+identical.
+
+### F.19 Why this change and not the other one
+
+Two candidates fix the symptom. The reasoning is recorded before the change:
+
+* **A rate-aware edge boost** makes the symptom **rate-dependent in a predictable
+  direction**, and so **confirms** the mechanism when it works and falsifies it
+  when it does not.
+* **Extrapolating the target from its own velocity** between arrivals would also
+  fix it — but it improves a stale aim *whatever the cause of the staleness*, so
+  it would **mask a wrong diagnosis**.
+
+A rule against a patch. Slice 3 adds audio and a **third consumer of the same
+loop**, which is why the rule is worth more here than the fix.
+
+**Nothing else was tuned.** `TARGET_GAIN`, `EDGE_BOOST_MAX/R0/R1`,
+`ACQUIRE_RAMP_S`, `CALM_HOLD_S`, `FACE_LOST_DELAY_S`, `HOLD_WEIGHT`, the spill
+constants and every channel constant are untouched, and
+`test_window_5_tuned_nothing_except_when_the_boost_may_be_spent` asserts each
+one. A second simultaneous change would make the confirmation read unreadable.
+
+### F.20 The rate is measured in-band, and what happens before it is known
+
+There is **no `BODY_MOTION_TARGET_HZ`** and there must not be one: perception's
+fresh-frame rate moved 5.531 → 7.30 Hz between two windows of the same slice with
+no code change on the body's side (F.17), so a configured rate would have been
+wrong on the second day and silently so.
+
+`GazeConsumer` samples the interval between targets **the tick thread actually
+noticed**, in `_on_new_target`, and keeps the last `RATE_WINDOW_N` = 8. Both ends
+are `now_iso` from the shell's `Clock.wall_iso()`, differenced — **no crossing
+into the brain's `ts` domain** (rules 19.3: the motion system has exactly one
+crossing and this is not it). It is also the physically operative quantity: how
+long the spring chases one aim before a fresh one arrives. Transport jitter and a
+dropped target both **lengthen** it, which withholds more boost — the safe side.
+
+The estimate is a **median**, not a mean: one long gap (a dropped target, a LAN
+hiccup) must move it without owning it, and a mean is owned by a single 2 s hole
+for the next eight arrivals. A **sustained** slow rate still withdraws the boost,
+which is the half that keeps the median honest. Both are tested.
+
+**Before `RATE_MIN_SAMPLES` = 3 intervals exist, the boost is withheld.** That is
+a judgement and it is written down: boosting until proven unsafe is the direction
+that produced window 4's hunting, and the cost of the other error is the
+un-boosted spring — exactly what every target inside `EDGE_BOOST_R0` already gets
+and what nobody has complained about. Three intervals is 0.41 s at 7.3 Hz and
+0.12 s at 25 Hz, shorter than the 0.4 s acquire ramp in both cases, so the
+unmeasured window sits inside the step the head is already easing.
+
+`snapshot()` now carries `target_hz`, `target_period_samples` and
+`edge_gain_ceiling` — F.16's lesson was that the instrument existed and was not
+switched on, so this one is armed in the same change that needs it.
+
+### F.21 Seen to fail, both ways
+
+The bar is that a check is seen to fail before it is trusted, and here it is seen
+to fail **in each direction**, because a rule that only ever withheld — or only
+ever boosted — would pass one of its own tests. Both assertions were run against
+the input that must fail them (scratch file, deleted; the shipped test wraps the
+same two calls in `pytest.raises(AssertionError)`):
+
+    test_boost_applies_MUST_FAIL_at_window_4s_7_30_hz
+    >       assert gain_at(7.30) == gz.edge_gain_from_image(CORNER)
+    E       AssertionError: assert 1.0 == 1.4
+
+    test_boost_withheld_MUST_FAIL_at_the_old_apps_25_hz
+    >       assert gain_at(ATTENTION_TICK_HZ) == 1.0
+    E       assert 1.4 == 1.0
+
+    2 failed in 0.03s
+
+Green, in `tests/body/motion/test_gaze_consumer.py`: **44 passed**; with the
+motion suite, the shell wiring, contract v2 and the gaze/look_at rules,
+**569 passed**, `make test` deliberately not run.
+
+The set of channels the rule is computed against is **parsed out of
+`voices.py`** rather than typed twice, so a sixth boosted pull or a channel
+retune cannot leave the rule reading the wrong spring —
+`test_the_rule_is_computed_against_exactly_the_channels_the_voice_boosts`, with
+its own seen-to-fail over a voice that boosted body yaw.
+
+### F.22 What window 5's confirmation read should show
+
+The window's first act is the confirmation read, **before** this change is
+switched on, and the window stops there if the mechanism is not confirmed.
+
+**If the diagnosis is right**, the read pairs each completion's reversal with the
+`head_gain` that produced it (the gaze journal, armed per F.16) and shows:
+
+* reversals concentrated on completions whose `head_gain` > 1.0 — i.e. outside
+  `EDGE_BOOST_R0` — and the 62–65 % beyond 30° falling toward the 33–38 % inside
+  it once the boost is withheld;
+* the median correction beyond 30° falling from 7.27° toward the 0.85° the
+  15–30° band shows, since the amplitude is the overshoot the extra ω bought;
+* `target_hz` in `/status` reading ~7.3 and `edge_gain_ceiling` reading 1.0, so
+  the change is visibly doing what it claims and not something else.
+
+**If the diagnosis is wrong**, the read shows reversals spread across `head_gain`
+1.0 completions as well — hunting inside the dead zone, where no boost was ever
+applied. Then the rate is not the mechanism, the withheld boost will not help,
+**and this change should come out rather than be tuned**. Candidate 3, the
+WAITING decay, is not ruled out as a secondary and is the next thing to read.
+
+### F.23 Untested until the robot
+
+* **Nothing here has moved a motor.** The arithmetic is checkable on this box and
+  the two directions of the rule are tested; the claim that withholding the boost
+  at 7.3 Hz removes the hunting Ryan saw is **untested** and is exactly what the
+  window decides.
+* The in-band rate estimator has never seen a real target stream — only streams a
+  test constructed. Its behaviour against real jitter, real drops and the
+  fallback/lock-drop paths is unmeasured.
+* The interaction with the acquire ramp's low weights (where a low ω genuinely
+  admits the full boost) has never been seen on hardware.

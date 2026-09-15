@@ -17,10 +17,18 @@ import math
 
 import pytest
 from body.motion import gaze as gz
-from body.motion.attention import FACE_LOST_DELAY_S, waiting_weight
+from body.motion.attention import (
+    ATTENTION_TICK_HZ,
+    FACE_LOST_DELAY_S,
+    waiting_weight,
+)
 from body.motion.bus import ForceBus
 from body.motion.channels import (
     CH_BODY_YAW,
+    CH_HEAD_PITCH,
+    CH_HEAD_TX,
+    CH_HEAD_TY,
+    CH_HEAD_TZ,
     CH_HEAD_YAW,
     N_CHANNELS,
     build_default_channels,
@@ -106,6 +114,25 @@ def feed(state, consumer, frame) -> None:
     consumer.note_frame(frame)
 
 
+def stream(state, c, *, hz, n=6, first_ms=0.0, **frame_kwargs) -> float:
+    """Feed `n` targets `1/hz` apart, ticking once per arrival. Returns the last ms.
+
+    WINDOW 5 IS WHY THIS HELPER EXISTS. The edge boost is now rate-aware and
+    the rate is measured in-band, so a test that wants the boost has to say
+    at what rate the targets arrive. Every test written before window 5
+    implicitly assumed the old app's 25 Hz (`ATTENTION_TICK_HZ`) because that
+    is what the old app's local tracker fed; the two that turn on the boost
+    now say so.
+    """
+    step = 1000.0 / hz
+    at_ms = first_ms
+    for _ in range(n):
+        feed(state, c, target_frame(ts_ms=at_ms, **frame_kwargs))
+        c.tick(at(at_ms))
+        at_ms += step
+    return at_ms - step
+
+
 # ==========================================================================
 # 4.10.1 the target shape
 # ==========================================================================
@@ -183,11 +210,14 @@ def test_the_edge_gain_reaches_the_head_channels_and_not_body_yaw() -> None:
     # gives the body an opinion at all, so "the head is boosted and the body
     # is not" is a comparison of two real weights and not of one against zero.
     state, c = consumer()
-    feed(state, c, target_frame(
+    # WINDOW 5: at the old app's 25 Hz, where the boost is what it always
+    # was. The rate is now part of the claim, so the test says it.
+    last = stream(
+        state, c, hz=ATTENTION_TICK_HZ, n=6,
         yaw=-70.0, ttl_ms=10_000,
         image={"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02},
-    ))
-    c.tick(at(1000))  # past the acquire ramp
+    )
+    c.tick(at(last + 1000))  # past the acquire ramp
     voice = AttentionVoice(camera_worker=c, emotion_state=None, channels=None)
     bus = ForceBus(N_CHANNELS)
     bus.reset()
@@ -358,9 +388,13 @@ def test_waiting_keeps_the_last_lock_s_edge_boost() -> None:
     """Rules 7: "matters when the face was lost while off-centre"."""
     state, c = consumer()
     corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
-    feed(state, c, target_frame(ttl_ms=0, ts_ms=0, image=corner))
-    c.tick(at(0))
-    c.tick(at(100))
+    # WINDOW 5: streamed at 25 Hz so the held boost is spendable; the rule
+    # is re-evaluated on the way out, and at the old rate it withholds
+    # nothing. `test_waiting_relaxes_the_rule_as_its_own_weight_decays`
+    # covers the low-rate half of the same path.
+    last = stream(state, c, hz=ATTENTION_TICK_HZ, n=6, ttl_ms=0, image=corner)
+    c.tick(at(last))
+    c.tick(at(last + 100))
     got = c.get_attention_target()
     assert got.source == "waiting"
     assert got.head_gain == pytest.approx(gz.edge_gain_from_image(corner))
@@ -726,3 +760,351 @@ def test_a_gaze_frame_is_never_a_fault_and_never_a_reconnect() -> None:
         c.tick(at(ms))
     assert c.get_attention_target().weight == 0.0
     assert c.get_attention_target().source == "neutral"
+
+
+# ==========================================================================
+# WINDOW 5: the rate-aware edge boost
+#
+# `docs/results/38-thin-body-app-slice-2.md` F.11, F.12, F.13. The claim is
+# that window 4's hunting is an edge boost tuned for a 25 Hz target loop
+# running on a 7.3 Hz one. Nothing here can judge how it FEELS -- there is no
+# motor on this box -- so what is asserted is the arithmetic, both directions
+# of the rule, and that nothing else moved.
+# ==========================================================================
+
+def test_the_derivation_is_an_identity_not_a_story() -> None:
+    """`omega(g_allowed) * T == 1` at the binding channel, by construction.
+
+    The docstring's derivation is checked here rather than believed: the
+    solve in `max_safe_edge_gain` is inverted through `head_spring_omega`,
+    which is the integrator's own arithmetic (`integrator.py:128`, `:151`).
+    If either drifts, this goes red.
+    """
+    channels = build_default_channels()
+    # A period strictly between the two crossings, so the answer is inside
+    # the open interval and neither clamp is what is being tested.
+    period = 1.0 / 8.0
+    allowed = gz.max_safe_edge_gain(period, weight=1.0, channels=channels)
+    assert 1.0 < allowed < 1.0 + gz.EDGE_BOOST_MAX
+
+    w_bus = AttentionVoice.BASE_WEIGHT * 1.0 * allowed
+    omegas = {
+        i: gz.head_spring_omega(w_bus, channels[i]) for i in gz.BOOSTED_CHANNELS
+    }
+    binding = max(omegas, key=lambda i: omegas[i])
+    # The head ROTATION channels bind, not the translation ones: same mass
+    # and rest weight, stiffness 36 against 16.
+    assert binding in (CH_HEAD_PITCH, CH_HEAD_YAW)
+    assert omegas[binding] * period == pytest.approx(1.0)
+    # And every other boosted channel has slack at that gain.
+    for i, w in omegas.items():
+        assert w * period <= 1.0 + 1e-9, i
+
+
+def test_the_two_crossings_are_the_springs_own_omega_in_hertz() -> None:
+    """tau = 1/omega, so the rate the boost runs out at IS omega, read as Hz.
+
+    No tuning constant: both numbers below are computed from `channels.py`
+    and `AttentionVoice.BASE_WEIGHT` and are not typed into the source.
+    """
+    channels = build_default_channels()
+    ch = channels[CH_HEAD_YAW]
+    full = 1.0 + gz.EDGE_BOOST_MAX
+    hz_any = gz.head_spring_omega(AttentionVoice.BASE_WEIGHT * 1.0, ch)
+    hz_full = gz.head_spring_omega(AttentionVoice.BASE_WEIGHT * full, ch)
+    assert hz_any == pytest.approx(7.4458, abs=1e-3)
+    assert hz_full == pytest.approx(8.7772, abs=1e-3)
+    assert hz_any < hz_full
+
+    # Above the upper crossing: the whole boost, untouched.
+    assert gz.max_safe_edge_gain(1.0 / hz_full, weight=1.0) == pytest.approx(full)
+    assert gz.max_safe_edge_gain(1.0 / 25.0, weight=1.0) == pytest.approx(full)
+    # Below the lower: nothing, and clamped at 1.0 rather than going under --
+    # this change withholds the boost, it does not tune the base spring.
+    assert gz.max_safe_edge_gain(1.0 / 7.30, weight=1.0) == 1.0
+    assert gz.max_safe_edge_gain(1.0 / 5.531, weight=1.0) == 1.0
+    assert gz.max_safe_edge_gain(1.0, weight=1.0) == 1.0
+    # Between them: monotone, and strictly inside.
+    mid = gz.max_safe_edge_gain(2.0 / (hz_any + hz_full), weight=1.0)
+    assert 1.0 < mid < full
+    assert gz.max_safe_edge_gain(1.0 / 8.5, weight=1.0) > mid
+
+
+def test_at_the_old_apps_25_hz_the_boost_is_bit_for_bit_what_it_always_was() -> None:
+    """The reachability assertion: rate-awareness, not a different gain.
+
+    Fed at `ATTENTION_TICK_HZ` -- the rate the old app's local tracker fed
+    `AttentionVoice` at -- the consumer emits EXACTLY `edge_gain_from_image`,
+    compared with `==` and not `approx`, for a sweep from the dead zone out
+    to the corner. If this ever drifts, the change stopped being about the
+    rate.
+    """
+    for image in (
+        {"x": 0.46, "y": 0.46, "w": 0.08, "h": 0.08},   # dead zone
+        {"x": 0.20, "y": 0.46, "w": 0.06, "h": 0.06},   # on the smoothstep
+        {"x": 0.05, "y": 0.30, "w": 0.04, "h": 0.04},
+        {"x": 0.00, "y": 0.00, "w": 0.02, "h": 0.02},   # the corner, maxed
+    ):
+        state, c = consumer()
+        last = stream(
+            state, c, hz=ATTENTION_TICK_HZ, n=6, ttl_ms=10_000, image=image
+        )
+        c.tick(at(last + 1000))
+        got = c.get_attention_target()
+        assert got.source == "gaze"
+        assert got.head_gain == gz.edge_gain_from_image(image), image
+    # And the corner one really was boosted, so the sweep is not four 1.0s.
+    assert gz.edge_gain_from_image(
+        {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+    ) == pytest.approx(1.0 + gz.EDGE_BOOST_MAX)
+
+
+def test_at_window_4s_measured_7_30_hz_the_boost_is_withheld() -> None:
+    """The other direction, at the rate Ryan actually judged (F.17).
+
+    7.30 Hz sits about 2 % below the 7.446 Hz floor, so the prediction is
+    that the boost is withdrawn essentially entirely at window 4's rate --
+    which is what makes this falsifiable rather than a softening.
+    """
+    corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+    state, c = consumer()
+    last = stream(state, c, hz=7.30, n=6, ttl_ms=10_000, image=corner)
+    c.tick(at(last + 1000))
+    got = c.get_attention_target()
+    assert got.source == "gaze"
+    assert got.head_gain == 1.0
+    # The raw geometric gain is unchanged -- it is the SPENDING that is
+    # withheld, so a rate that recovers gets the boost back without the
+    # target having to move.
+    assert gz.edge_gain_from_image(corner) > 1.0
+    assert c.snapshot()["target_hz"] == pytest.approx(7.30, abs=0.01)
+    assert c.snapshot()["edge_gain_ceiling"] == 1.0
+
+    # Window 2's 5.531 Hz, the same answer with more margin.
+    state2, c2 = consumer()
+    last2 = stream(state2, c2, hz=5.531, n=6, ttl_ms=10_000, image=corner)
+    c2.tick(at(last2 + 1000))
+    assert c2.get_attention_target().head_gain == 1.0
+
+
+def test_the_rule_is_seen_to_fail_in_BOTH_directions() -> None:
+    """A check is seen to fail before it is trusted -- here, each way round.
+
+    The two assertions above are run against the input that must fail them:
+    the "boost applies" assertion against 7.30 Hz targets, and the "boost is
+    withheld" assertion against 25 Hz targets. A rule that only ever
+    withheld, or only ever boosted, would pass one of its own tests and this
+    pair is what forbids both.
+    """
+    corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+
+    def gain_at(hz: float) -> float:
+        state, c = consumer()
+        last = stream(state, c, hz=hz, n=6, ttl_ms=10_000, image=corner)
+        c.tick(at(last + 1000))
+        return c.get_attention_target().head_gain
+
+    def assert_boost_applies(hz: float) -> None:
+        assert gain_at(hz) == gz.edge_gain_from_image(corner)
+
+    def assert_boost_withheld(hz: float) -> None:
+        assert gain_at(hz) == 1.0
+
+    # Each passes on its own input ...
+    assert_boost_applies(ATTENTION_TICK_HZ)
+    assert_boost_withheld(7.30)
+    # ... and each FAILS on the other's, which is the half that makes them
+    # worth trusting.
+    with pytest.raises(AssertionError):
+        assert_boost_applies(7.30)
+    with pytest.raises(AssertionError):
+        assert_boost_withheld(ATTENTION_TICK_HZ)
+
+
+def test_before_enough_samples_the_boost_is_withheld_and_not_assumed() -> None:
+    """The unmeasured state is a real state and it resolves to NO boost.
+
+    Boosting until proven unsafe is the direction that produced window 4's
+    hunting; the cost of the other error is the un-boosted spring, which is
+    what every target inside `EDGE_BOOST_R0` already gets.
+    """
+    corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+    state, c = consumer()
+    assert c.target_period_s() is None
+    assert c.snapshot()["target_hz"] is None
+
+    step = 1000.0 / ATTENTION_TICK_HZ
+    gains = []
+    for i in range(gz.RATE_MIN_SAMPLES + 2):
+        feed(state, c, target_frame(ts_ms=i * step, ttl_ms=10_000, image=corner))
+        c.tick(at(i * step))
+        gains.append(c.get_attention_target().head_gain)
+
+    # One and two arrivals are zero and one interval: not enough for a
+    # median, so no boost.
+    assert gains[0] == 1.0 and gains[1] == 1.0
+    assert c.snapshot()["target_period_samples"] == gz.RATE_MIN_SAMPLES + 1
+    # The arrival that completes `RATE_MIN_SAMPLES` intervals is the first
+    # one that can be boosted.
+    assert gains[gz.RATE_MIN_SAMPLES] == pytest.approx(
+        gz.edge_gain_from_image(corner)
+    )
+    # Seen to fail: the same assertion one arrival earlier.
+    with pytest.raises(AssertionError):
+        assert gains[gz.RATE_MIN_SAMPLES - 1] == pytest.approx(
+            gz.edge_gain_from_image(corner)
+        )
+
+
+def test_the_rate_is_measured_in_band_and_is_a_median_not_a_mean() -> None:
+    """One long gap must move the estimate without owning it.
+
+    A dropped target or a LAN hiccup inside an otherwise 25 Hz stream would,
+    under a mean, withdraw the boost for the next eight arrivals. Under a
+    median it does not -- and a SUSTAINED slow rate still does, which is the
+    half that keeps the median honest.
+    """
+    corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+    state, c = consumer()
+    step = 1000.0 / ATTENTION_TICK_HZ
+    # Seven arrivals at 25 Hz with one 2-second hole in the middle.
+    marks = [0.0, step, 2 * step, 2 * step + 2000.0]
+    marks += [marks[-1] + step * k for k in (1, 2, 3)]
+    for ms in marks:
+        feed(state, c, target_frame(ts_ms=ms, ttl_ms=10_000, image=corner))
+        c.tick(at(ms))
+    assert c.target_period_s() == pytest.approx(step / 1000.0)
+    assert c.get_attention_target().head_gain == pytest.approx(
+        gz.edge_gain_from_image(corner)
+    )
+    # The mean over those same six intervals is ~0.36 s -- 2.8 Hz -- and
+    # would have withheld the boost. Stated as arithmetic, not as a second
+    # implementation.
+    assert sum(c._arrivals) / len(c._arrivals) > 0.3
+    assert gz.max_safe_edge_gain(
+        sum(c._arrivals) / len(c._arrivals), weight=1.0
+    ) == 1.0
+
+    # And a sustained slow rate does withdraw it.
+    state2, c2 = consumer()
+    last = stream(state2, c2, hz=5.0, n=8, ttl_ms=10_000, image=corner)
+    c2.tick(at(last + 1000))
+    assert c2.get_attention_target().head_gain == 1.0
+
+
+def test_waiting_relaxes_the_rule_as_its_own_weight_decays() -> None:
+    """The rule is on the spring that will exist, so it follows the weight.
+
+    WAITING holds the last lock's raw edge boost (rules 7) while its own
+    weight decays 1.0 -> 0.0. A lower weight is a lower omega is a longer
+    tau, so the same held boost becomes admissible again at a rate that
+    could not carry it at full weight. That falls out of the formula rather
+    than being cased, and it is the reason the gain is rate-limited on the
+    way OUT and not stored limited.
+    """
+    corner = {"x": 0.0, "y": 0.0, "w": 0.02, "h": 0.02}
+    state, c = consumer()
+    # 7.9 Hz: above the 7.446 floor at a decayed weight, below what the full
+    # 1.40 boost needs (8.777) at full weight.
+    last = stream(state, c, hz=7.9, n=6, ttl_ms=0, image=corner)
+    early = c.get_attention_target()
+    assert early.source == "waiting"
+    c.tick(at(last + 0.6 * FACE_LOST_DELAY_S * 1000.0))
+    late = c.get_attention_target()
+    assert late.source == "waiting"
+    assert late.weight < early.weight
+    assert late.head_gain > early.head_gain
+    assert late.head_gain <= gz.edge_gain_from_image(corner)
+    # The raw held gain never changed; only what may be spent on it.
+    assert c._last_head_gain == pytest.approx(gz.edge_gain_from_image(corner))
+
+
+def test_the_rule_is_computed_against_exactly_the_channels_the_voice_boosts() -> None:
+    """MADE IMPOSSIBLE, NOT NAMED: the boosted set is read out of `voices.py`.
+
+    `AttentionVoice.contribute` multiplies `head_gain` into the pulls it
+    passes `weight=head_weight`; body yaw rides the un-boosted `weight`. If
+    a sixth channel joins that list, or one leaves, the rule below would
+    quietly be computed against the wrong springs -- so the set is parsed
+    out of the voice rather than typed twice.
+    """
+    import ast
+    import inspect
+
+    import body.motion.voices as voicesmod
+
+    tree = ast.parse(inspect.getsource(voicesmod))
+    fn = next(
+        n for n in ast.walk(tree)
+        if isinstance(n, ast.ClassDef) and n.name == "AttentionVoice"
+        for n in ast.walk(n)
+        if isinstance(n, ast.FunctionDef) and n.name == "contribute"
+    )
+    boosted, unboosted = [], []
+    for node in ast.walk(fn):
+        if not (isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Attribute)
+                and node.func.attr == "pull"):
+            continue
+        weight = next(
+            (kw.value for kw in node.keywords if kw.arg == "weight"), None
+        )
+        channel = node.args[0] if node.args else None
+        if not (isinstance(weight, ast.Name) and isinstance(channel, ast.Name)):
+            continue
+        (boosted if weight.id == "head_weight" else unboosted).append(channel.id)
+
+    names = {
+        "CH_HEAD_TX": CH_HEAD_TX, "CH_HEAD_TY": CH_HEAD_TY,
+        "CH_HEAD_TZ": CH_HEAD_TZ, "CH_HEAD_PITCH": CH_HEAD_PITCH,
+        "CH_HEAD_YAW": CH_HEAD_YAW, "CH_BODY_YAW": CH_BODY_YAW,
+    }
+    assert {names[n] for n in boosted} == set(gz.BOOSTED_CHANNELS)
+    assert CH_BODY_YAW not in set(gz.BOOSTED_CHANNELS)
+    assert unboosted == ["CH_BODY_YAW"]
+
+    # Seen to fail: the same walk over a voice that boosted body yaw too.
+    bad = ast.parse(
+        "class AttentionVoice:\n"
+        "    def contribute(self):\n"
+        "        bus.pull(CH_HEAD_YAW, target=0.0, weight=head_weight)\n"
+        "        bus.pull(CH_BODY_YAW, target=0.0, weight=head_weight)\n"
+    )
+    bad_boosted = [
+        n.args[0].id for n in ast.walk(bad)
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "pull"
+        and any(kw.arg == "weight" and getattr(kw.value, "id", None) == "head_weight"
+                for kw in n.keywords)
+    ]
+    with pytest.raises(AssertionError):
+        assert {names[n] for n in bad_boosted} == set(gz.BOOSTED_CHANNELS)
+
+
+def test_window_5_tuned_nothing_except_when_the_boost_may_be_spent() -> None:
+    """The window's one change, guarded: every other constant is untouched.
+
+    "Do not tune anything else while you are in there" -- a second
+    simultaneous change would make window 5's confirmation read unreadable.
+    These are the numbers window 4 ran with.
+    """
+    assert gz.TARGET_GAIN == 0.95
+    assert (gz.EDGE_BOOST_MAX, gz.EDGE_BOOST_R0, gz.EDGE_BOOST_R1) == (0.40, 0.45, 0.95)
+    assert gz.ACQUIRE_RAMP_S == 0.4
+    assert gz.CALM_HOLD_S == 30.0
+    assert FACE_LOST_DELAY_S == 5.0
+    assert gz.HOLD_WEIGHT == 1.0
+    assert (gz.SPILL_THRESHOLD_DEG, gz.SPILL_RANGE_DEG, gz.SPILL_MAX_FRACTION) == (
+        40.0, 60.0, 0.5
+    )
+    assert AttentionVoice.BASE_WEIGHT == 1.5
+    channels = build_default_channels()
+    for i in (CH_HEAD_PITCH, CH_HEAD_YAW):
+        assert (channels[i].mass_base, channels[i].stiffness_base,
+                channels[i].rest_weight) == (1.0, 36.0, 0.04)
+    for i in (CH_HEAD_TX, CH_HEAD_TY, CH_HEAD_TZ):
+        assert (channels[i].mass_base, channels[i].stiffness_base,
+                channels[i].rest_weight) == (1.0, 16.0, 0.04)
+    # The curve itself is still rules 7's curve -- the geometry did not move.
+    assert gz.edge_gain(0.0, 0.0) == 1.0
+    assert gz.edge_gain(1.0, 0.0) == pytest.approx(1.0 + gz.EDGE_BOOST_MAX)
