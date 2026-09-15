@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 21:55Z: F.2 passes on all three parts (f0bb7c3): the Phase 5 conversation gate is met; Ryan's judgement of the voice asked
+
+Ran 21:49:03Z to 21:50:52Z on the running shell. Part 1 spoken end
+to end (37,640 ms, audio_end 21:49:39Z) with the gate trace reading
+presence:present where every row before 21:00Z read daemon-stale, the
+store fix in the gate's own words. Part 2 the barge: barge_fired true,
+audible source playback, position source device, echo no_text_match,
+gate onset_during_playback, heard "Stop" 766 ms before the abort,
+speaking_audio 11,240 ms against elapsed 8,921 ms, so 2,319 ms of the
+reply had been sent and not yet heard when the barge landed (audio.end
+is not end of playback, measured in a room), outcome cut; the reply
+after the barge spoke on the same socket (hold 0.517 s, 17,920 ms).
+Part 3: the robot counted to twenty into its own live microphone and
+did not interrupt itself, zero speech_dropped rows in the 13.2 s (the
+query in the results), the echo gate's first exercise in a real room.
+The gate's four items: turns match (3 asks, 3 replies, 1 barge), the
+barge cancels and clears, echo never fires, first-clause floor held
+(12 / 67 / 47 chars). Nothing fired that should not have. Named gaps:
+barge_votes is empty on the arming path, so the record of why the
+barge was right cannot disagree with its verdict (next slice); the
+robot answered "What time is it?" with "Two fifty" at 22:50 BST from
+context with zero tool calls, so it has no clock it consults (the
+Phase 4 next-slice list, a tool not a behaviour rule). Of the plan's
+Phase 5 gate all four items are now met: motion tests (results 38
+D.1), tracking no worse (results 38 window 5), the fallback (every
+window through task 39 F.1), the conversation with barge-in (results
+39 F.2); the size against 4k and Ryan's judgement remain for the close
+(task 40 Part E). gx10-1's question for Ryan relayed verbatim; his
+answer decides thresholds next or Part G next.
+
 ## 2026-09-15 21:52Z: the store fixed (6f1b0d0, live 20:58Z), room_now alive with Ryan by name; F.2 run live, three parts done
 
 The cause was not a low limit: MAX_LINE 8 MiB has been declared in
