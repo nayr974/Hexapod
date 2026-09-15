@@ -223,7 +223,25 @@ fixture day; the gate rows already written by task 30 carry the new
 reasons. The gateway gains a microphone-ingest counter per session
 (bytes received per second, on health and on the session's rows),
 because `Session.on_binary` counts nothing today and the only ingest
-measurement possible was the kernel's socket counters (added 2026-09-15 04:11Z). The STT reconnect backoff (task 34 D.3) is exercised for the
+measurement possible was the kernel's socket counters. The double-tap
+mute gesture moves here with its values written out, not "the
+detector's defaults" (added 2026-09-15 05:58Z from Part A): two spikes 0.15 to 1.4 s
+apart (`TOUCH_BUMP_MIN_GAP_S`, `TOUCH_BUMP_MAX_GAP_S`), a 2.0 s cooldown
+after a fire, a lone first spike expiring after the max gap
+(`config.py:571-573`, `touch.py:181-208`); `DoubleBumpDetector`'s own
+constructor default of 0.9 s is the value measured wrong on 2026-07-11
+("natural bump-bump cadence measured about 1.0 to 1.1 s; 0.9 expired
+real pairs"), so a lift on defaults makes the gesture intermittently
+dead and reads as a flaky sensor; the 10 s warm-up suppression
+(`TOUCH_WARMUP_S`: motor enable, the neutral goto and start-up load
+spikes all read as touch) is owned by whoever owns the gesture or the
+robot mutes itself on every start; the cooldown's own comment,
+"debounce the mute toggle", is the proof the gesture was always the
+mute, so Ryan's decision moves an existing coupling to where the state
+lives; the head-pet detector removed on 2026-07-11 for an unreliable
+signal is a negative result not to retry. The body holds no mute
+opinion and says so in a docstring with his decision as the reason
+(added 2026-09-15 04:11Z). The STT reconnect backoff (task 34 D.3) is exercised for the
 first time by a deliberate STT restart on gx10-2 in a quiet window
 (announced to gx10-2; its box, its unit), and the results say what the
 gateway did.
