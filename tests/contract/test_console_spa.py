@@ -352,6 +352,29 @@ def test_a_live_robot_action_is_confirmed_before_it_is_sent(script: str) -> None
 
 
 def test_the_bundle_documents_the_two_part_a_differences_it_shows(script: str) -> None:
-    """The volume note, so a person is not looking at a bug that is not one."""
-    assert "declares no volume frame" in script
+    """The notes, so a person is not looking at a bug that is not one.
+
+    The volume note changed on 2026-09-15 (task 39 Part D.9): the frame exists
+    now, so the note says what the slider DOES rather than why it does nothing,
+    and keeps the history in one clause so a reader of the old results file is
+    not left wondering whether it was ever fixed.
+    """
+    assert "software gain in its output" in script
+    assert "declared no volume frame" in script
     assert "no STT substitution service" in script
+
+
+def test_the_volume_box_shows_the_knobs_own_default_before_it_reads_one(
+    script: str,
+) -> None:
+    """A number nobody ever chose is worse than the one the store would use.
+
+    The box used to open at 50, which is neither `robot.volume`'s catalogue
+    default (70) nor anything the store would return; a person who pressed
+    `set` without touching it set the robot to a level the console invented.
+    """
+    from brain.console import knobs as knobmod
+
+    spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
+    assert f"max: 100, step: 1, value: {spec.value}" in script
+    assert '/api/state/knobs/robot.volume' in script

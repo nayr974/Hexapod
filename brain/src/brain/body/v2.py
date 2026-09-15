@@ -79,15 +79,17 @@ V2_ONLY_ROBOT_FRAMES: tuple[str, ...] = (
     "sfx",
     "emotion",
     "base_state",
+    "volume",
 )
 
 #: Contract 1 and 2.0. The value of `hello.protocol`.
 PROTOCOL = "body/2"
 
-#: Contract 4.0: the fourteen frames a robot client is ever sent, in the
+#: Contract 4.0: the fifteen frames a robot client is ever sent, in the
 #: schema's `outbound` order. Transcribed, not read from the schema -- the
 #: conformance test proves the two are equal, which a test that read the
-#: schema could not do.
+#: schema could not do. `volume` is the fifteenth and the only one added since
+#: the freeze (4.14, CHANGE-LOG 2026-09-15).
 ROBOT_FRAMES: tuple[str, ...] = (
     "hello",
     "user_message_ack",
@@ -103,6 +105,7 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "sfx",
     "emotion",
     "base_state",
+    "volume",
 )
 
 #: Contract 4.0 and section 8: in the family, never on a robot client's
@@ -131,9 +134,24 @@ BODY_FRAMES: tuple[str, ...] = (
     "status",
 )
 
-#: Contract 2.1, unchanged from v1: the converge push, in this order, after
-#: `hello`.
-CONVERGE_ORDER = ("mood", "mute", "beeps", "rest")
+#: Contract 2.1: the converge push, in this order, after `hello`. The first
+#: four are v1's and unchanged; `volume` is step 5, added 2026-09-15 (4.14),
+#: and it is the one step a v1 connection does not get -- v1 has no such frame
+#: and `tests/contract/test_body_protocol_v1.py` asserts the deployed app's
+#: push unchanged. `brain/body/frames.py`'s CONVERGE_ORDER stays v1's four.
+CONVERGE_ORDER = ("mood", "mute", "beeps", "rest", "volume")
+
+#: Contract 4.14, and it is the console knob's default read twice on purpose:
+#: `brain/console/knobs.py` declares `robot.volume` as an int 0-100 defaulting
+#: to 70, and the converge push must have a definite level for a store that has
+#: never been written -- the same rule `mute` and `beeps` follow. Asserted equal
+#: to the knob catalogue's value by `tests/rules/test_body_volume.py`, so the
+#: two cannot drift into a robot that boots at a level the console never shows.
+DEFAULT_VOLUME_LEVEL = 70
+
+#: Contract 4.14: the closed bounds, which are the knob's bounds.
+VOLUME_MIN = 0
+VOLUME_MAX = 100
 
 #: Contract 3.2. The body's own abort causes, closed. Each maps to a
 #: `brain.turn.why` cause, which is the whole point: `why.WHY_BODY_ABORT`
@@ -200,7 +218,7 @@ LOOK_KINDS: tuple[str, ...] = ("person", "object", "place", "raw")
 def reaches_robot_socket(frame_type: str) -> bool:
     """Contract section 8's deletion rule, as a predicate.
 
-    True for the fourteen frames a robot client is sent, false for the six
+    True for the fifteen frames a robot client is sent, false for the six
     that exist in the family and never reach one, and false for anything
     else. It is deliberately a whitelist: a frame invented tomorrow does not
     reach the body until somebody adds it here and to the schema, which is
@@ -367,6 +385,38 @@ def build_mute(muted: bool, *, ts: str | None = None) -> Frame:
 def build_beeps(enabled: bool, *, ts: str | None = None) -> Frame:
     """Contract 4.7. Absolute state, and in v2 the gate on `sfx`."""
     return {"type": "beeps", "ts": ts or iso_ms(), "enabled": bool(enabled)}
+
+
+def build_volume(level: int, *, ts: str | None = None) -> Frame:
+    """Contract 4.14, added 2026-09-15. The first level control that works.
+
+    RAISES on a level outside 0 to 100 rather than clamping, and that is the
+    decision worth writing down. The console route already refuses one with
+    422 (`knobs.validate` against the `robot.volume` bounds), so anything that
+    reaches here is a caller that did not go through the route -- and a
+    builder that silently clamped would turn "some code path computed 250"
+    into a robot at full volume with nothing in the journal. `build_session_reset`
+    refuses an unknown reason for the same reason and in the same shape.
+
+    STRICTLY AN `int`, AND NOT `int(level)`. The schema says integer, because
+    the level IS the console knob (an int knob, 0-100, default 70) on the wire.
+    Coercing would be the quiet failure: `int(70.5)` is 70 and `int("70")` is
+    70, so a caller that computed a float or read a string out of a store row
+    would get a frame that validates, is one step off, and says nothing -- and
+    the test that asserts the schema refuses `70.5` would then disagree with
+    the builder that accepts it. `bool` is excluded for the same reason it is
+    everywhere: `True` is an `int` and `volume(True)` is not a level.
+    """
+    if isinstance(level, bool) or not isinstance(level, int):
+        raise ValueError(
+            f"volume level must be an integer {VOLUME_MIN}-{VOLUME_MAX}, "
+            f"not {level!r} ({type(level).__name__})"
+        )
+    if not VOLUME_MIN <= level <= VOLUME_MAX:
+        raise ValueError(
+            f"volume level must be {VOLUME_MIN}-{VOLUME_MAX}, not {level}"
+        )
+    return {"type": "volume", "ts": ts or iso_ms(), "level": level}
 
 
 def build_rest(
@@ -835,6 +885,7 @@ __all__ = [
     "BODY_FRAMES",
     "CONVERGE_ORDER",
     "CAMERA_DETAIL_REQUIRED",
+    "DEFAULT_VOLUME_LEVEL",
     "FAULT_STATES",
     "Frame",
     "Inbound",
@@ -849,6 +900,8 @@ __all__ = [
     "ROBOT_FRAMES",
     "SCHEMA_PATH",
     "V2_ONLY_ROBOT_FRAMES",
+    "VOLUME_MAX",
+    "VOLUME_MIN",
     "build_assistant_delta",
     "build_base_state",
     "build_beeps",
@@ -866,6 +919,7 @@ __all__ = [
     "build_session_reset",
     "build_sfx",
     "build_user_message_ack",
+    "build_volume",
     "iso_ms",
     "normalise_abort_reason",
     "parse",

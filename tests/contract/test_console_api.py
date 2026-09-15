@@ -674,22 +674,76 @@ def test_a_live_knob_reaches_the_running_object(seeded: Store, hub: Hub) -> None
 # ----------------------------------------------------------- the robot actions
 
 
-def test_robot_volume_150_is_rejected_and_40_is_stored(client, seeded: Store) -> None:
-    """"`robot/volume` with a level of 150 is rejected; with 40 ..."
+def test_robot_volume_150_is_rejected_and_40_is_stored_and_sent(
+    client, hub: Hub, seeded: Store
+) -> None:
+    """"`robot/volume` with a level of 150 is rejected; with 40 it is stored
+    and it emits the body frame the body-protocol schema validates."
 
-    ... "it emits the body frame the body-protocol schema validates" is the half
-    this build cannot honour: body protocol v1 declares no `volume` frame. See
-    the contract's "Differences recorded by task 13 Part A", item 1.
+    THE SECOND HALF IS NOW TRUE, and it was not for two and a half years of
+    this repo's life. Task 13 Part A recorded it as difference 1 -- "sends no
+    frame", because body protocol v1 declares none. Ryan, 2026-09-15: "the
+    console doesn't change the volume of the robot." Task 39 Part D.9 adds the
+    frame to v2 (4.14) and the software gain in the body that applies it, so
+    this test asserts the contract's original sentence rather than the
+    exception to it. v1 STILL has no such frame, which is why the frame is
+    checked against the v2 schema and why `SCHEMA_OUT_FRAMES` below is
+    unchanged.
     """
+    from brain.body import v2
+
+    hub_client = hub.register("reachy", "robot")
     bad = client.post("/api/robot/volume", headers=auth(), json={"level": 150})
     assert bad.status_code == 422
     assert bad.json()["error"]["detail"]["max"] == 100
+    assert not list(hub_client.queue), "a refused level puts nothing on the wire"
+
     ok = client.post("/api/robot/volume", headers=auth(), json={"level": 40})
     assert ok.status_code == 200 and ok.json()["level"] == 40
-    assert ok.json()["frame"] is None
+    frame = ok.json()["frame"]
+    assert frame["type"] == "volume" and frame["level"] == 40
+    v2.validate_out(frame)  # the real v2 schema, not a copy of it
+    assert ok.json()["clients"] == 1
+    assert list(hub_client.queue)[-1] == frame
     assert seeded.get("knobs", "robot.volume")["value"] == 40
     assert seeded.get("state", "volume")["json"] == 40
+    # v1 is untouched: the deployed app's out set has no `volume` in it, which
+    # is why the frame above had to be a v2 frame.
     assert "volume" not in SCHEMA_OUT_FRAMES
+
+
+def test_robot_volume_writes_the_state_row_before_it_sends_the_frame(
+    client, hub: Hub, seeded: Store
+) -> None:
+    """`MuteSwitch.set`'s ordering rule, on the other switch.
+
+    A body that reconnects a millisecond after the console moved the slider
+    converges (2.1 step 5) to whatever `state.volume` holds. If the frame went
+    out first and the row second, that body would converge to the OLD level and
+    then stay there -- the console showing one number and the robot playing
+    another, with nothing to see. Asserted by reading the row from inside the
+    broadcast, which is the only moment at which the order is observable.
+    """
+    seen: list[Any] = []
+    real = hub.broadcast
+
+    def watching(session, frame):
+        row = seeded.get("state", "volume")
+        seen.append((frame, None if row is None else row["json"]))
+        return real(session, frame)
+
+    hub.register("reachy", "robot")
+    hub.broadcast = watching
+    try:
+        client.post("/api/robot/volume", headers=auth(), json={"level": 33})
+    finally:
+        hub.broadcast = real
+    assert seen and seen[0][0]["level"] == 33
+    assert seen[0][1] == 33, (
+        "the row must already say 33 when the frame goes out; it said "
+        f"{seen[0][1]!r}, so a body reconnecting in that window converges to "
+        "the old level and stays there"
+    )
 
 
 def test_robot_mute_emits_a_frame_the_body_protocol_schema_validates(

@@ -1769,29 +1769,50 @@ async def _robot_action(
               session=body.get("session"))
 
     if action == "volume":
+        # TASK 39 PART D.9: THIS ROUTE NOW SENDS A FRAME. Ryan, 2026-09-15:
+        # "the console doesn't change the volume of the robot." Until this part
+        # it could not: the route validated a level and stored it, body protocol
+        # v1 declared no `volume` frame and v2 (frozen from v1) kept it that way,
+        # so nothing read the knob. v2 4.14 is the frame, added with its schema,
+        # its CHANGE-LOG line and its two-sided conformance test, and the body
+        # applies it as a software gain in the output callback -- which is the
+        # only level control this robot has that is not decorative
+        # (`docs/rules/body-audio.md`: the USB card's ALSA mixer is, and the
+        # daemon's PipeWire volume acts on an empty graph).
+        #
+        # THE ORDER IS `MuteSwitch.set`'s AND FOR ITS REASON: the `state` row is
+        # written BEFORE the frame goes out, so a body that reconnects a
+        # millisecond later converges (2.1 step 5) to the new level and not the
+        # old one. The knob mirror sits between them and is suppressed, because
+        # it is the console's view and not the state.
+        from ..body import v2 as v2mod
+
         if "level" not in body:
             raise ConsoleError(422, 'volume takes {"level": 0..100}', {"action": action})
         row = api.store.get("knobs", "robot.volume") or {
             "type": "int", "min": 0, "max": 100, "key": "robot.volume"
         }
         level = knobmod.validate("robot.volume", row, body["level"])
+        api.store.set("state", "volume", {"json": level}, writer=WRITER)
         with contextlib.suppress(Exception):
             api.store.set("knobs", "robot.volume", {"value": level}, writer=WRITER)
-        api.store.set("state", "volume", {"json": level}, writer=WRITER)
-        api.ledger(request, "robot_action", {"action": action, "level": level})
-        # Body protocol v1 has no `volume` frame: its out set is
-        # user_message_ack, user_message, assistant_delta, tool_call, run_state,
-        # mood, mute, beeps, rest, speaker_relabel, session_reset, wake
-        # (`docs/contracts/body-protocol-v1.schema.json`). The level is stored
-        # and the difference is recorded; v2 is where the frame belongs.
+        frame = v2mod.build_volume(level)
+        clients = api.broadcast(frame, body.get("session"))
+        api.ledger(
+            request,
+            "robot_action",
+            {"action": action, "level": level, "clients": clients},
+        )
         return {
             "action": action,
             "level": level,
-            "frame": None,
-            "clients": 0,
+            "frame": frame,
+            "clients": clients,
             "note": (
-                "stored as knobs.robot.volume and state.volume; body protocol v1 "
-                "declares no volume frame, so nothing was sent to the robot"
+                "stored as knobs.robot.volume and state.volume and sent as the "
+                "body v2 `volume` frame; the body applies it as a software gain "
+                "in its output callback, so it takes effect on the next device "
+                "block rather than after the audio already buffered"
             ),
         }
 

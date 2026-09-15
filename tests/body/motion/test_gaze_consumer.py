@@ -461,7 +461,11 @@ def test_property_4_a_hold_is_never_converge_state() -> None:
     from brain.body import v2
 
     assert "gaze" not in v2.CONVERGE_ORDER
-    assert v2.CONVERGE_ORDER == ("mood", "mute", "beeps", "rest")
+    # The push gained a fifth step on 2026-09-15 -- `volume`, contract 4.14 --
+    # and the list is spelled out rather than length-checked so that the next
+    # addition has to be typed here too, which is the whole point of reading
+    # the brain's own constant.
+    assert v2.CONVERGE_ORDER == ("mood", "mute", "beeps", "rest", "volume")
 
 
 def test_a_hold_ends_at_its_deadline_with_no_link_and_no_hook() -> None:

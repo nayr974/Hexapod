@@ -3,7 +3,7 @@
 Task 37 Part A.3: "the contract test on both sides ... every frame in the
 schema has a producer test and a consumer test." This module is the body's
 half of both. It is the producer of the ten body-to-brain frames and the
-consumer of the fourteen brain-to-body ones, and it is pure: no socket, no
+consumer of the fifteen brain-to-body ones, and it is pure: no socket, no
 audio, no motion, no hardware. Part B puts a shell around it.
 
 WHY PURE, AND WHY THAT IS THE POINT
@@ -122,7 +122,20 @@ ROBOT_FRAMES: tuple[str, ...] = (
     "sfx",
     "emotion",
     "base_state",
+    "volume",
 )
+
+#: Contract 4.14, added 2026-09-15. The closed bounds of `volume.level`, and
+#: the value a body uses until a `volume` frame arrives. FULL SCALE is the
+#: right default and not the knob's 70: this number is what the body plays at
+#: before the brain has said anything, and a body that quietly attenuated its
+#: own voice by 30 % on every boot would be a fault nobody could see. The
+#: brain's converge push (2.1 step 5) replaces it within milliseconds of the
+#: socket coming up, and `brain/body/v2.py:DEFAULT_VOLUME_LEVEL` (70) is the
+#: value it pushes when the store has never been written.
+VOLUME_MIN = 0
+VOLUME_MAX = 100
+DEFAULT_VOLUME_LEVEL = VOLUME_MAX
 
 #: Contract 4.0 and section 8: in the family, never on this socket.
 NON_ROBOT_FRAMES: tuple[str, ...] = (
@@ -490,6 +503,10 @@ class BodyState:
     #: 2.1, absolute state
     muted: bool = False
     beeps_enabled: bool = True
+    #: 2.1 step 5 / 4.14, added 2026-09-15. The speaker level 0-100, absolute
+    #: state like the two above. `DEFAULT_VOLUME_LEVEL` is full scale; see the
+    #: constant for why that and not the console knob's 70.
+    volume: int = DEFAULT_VOLUME_LEVEL
     mood: tuple[str | None, float] | None = None
     rest: tuple[float, bool, str | None, str] | None = None
     #: 4.10
@@ -591,6 +608,21 @@ def apply(state: BodyState, frame: Any) -> bool:
         # v1's fail-open default is kept: a malformed frame with `enabled`
         # absent leaves beeps ON, because only an explicit false silences.
         state.beeps_enabled = bool(frame.get("enabled", True))
+        return True
+    if kind == "volume":
+        # 4.14. FAIL-LOUD, WHICH IS THE OPPOSITE OF `beeps` ABOVE, and the
+        # asymmetry is deliberate. `beeps` fails open because the only thing a
+        # malformed frame could do is silence a robot that was told nothing;
+        # here a malformed frame could set the level to 0 and take the robot's
+        # voice away with `/status` still reporting audio `ok`. So a level that
+        # is not an integer in range LEAVES THE LEVEL ALONE -- the last good
+        # value stands, the frame is still "acted on" (invariant 12 is about
+        # unknown TYPES, and the brain's own builder refuses these before they
+        # can be sent), and the body keeps the voice it had.
+        level = frame.get("level")
+        if isinstance(level, bool) or not isinstance(level, int):
+            return True
+        state.volume = min(VOLUME_MAX, max(VOLUME_MIN, level))
         return True
     if kind == "rest":
         depth = frame.get("depth")
@@ -772,11 +804,14 @@ __all__ = [
     "Hold",
     "IMU_EVENTS",
     "IdentityRefused",
+    "DEFAULT_VOLUME_LEVEL",
     "NON_ROBOT_FRAMES",
     "PLAYBACK_STATES",
     "POSITION_SOURCES",
     "PROTOCOL",
     "ROBOT_FRAMES",
+    "VOLUME_MAX",
+    "VOLUME_MIN",
     "STATUS_PERIOD_S",
     "TOUCH_SENSORS",
     "Target",

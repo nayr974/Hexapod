@@ -37,6 +37,32 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-15 — the `volume` frame added (section 4.14, new outbound frame).**
+  Task 39 Part D.9, and it is an addition of a FRAME rather than a field, which
+  this log has not carried before — so the reason is given in full. Ryan,
+  2026-09-15: *"the console doesn't change the volume of the robot."* He is
+  right, and there has never been a path for it to. `POST /api/robot/volume`
+  validated a level and stored it (`docs/contracts/console-api.md`, "Differences
+  recorded by task 13 Part A", item 1: "sends no frame"); v1 declared no volume
+  frame and v2, frozen from v1, kept it that way; and all three level controls
+  the robot actually has are dead ends (`docs/rules/body-audio.md`): the old
+  app's volume scales are read at MODULE IMPORT so changing one needs a
+  subprocess restart, the USB card's ALSA mixer is decorative, and the daemon's
+  PipeWire volume acts on an empty graph. The only control that can work is a
+  software gain on the body's own playback path, and a gain needs a frame to
+  carry its level. **It is absolute state** — re-pushed on every connect after
+  `rest` (2.1, invariant 10), so a body that reboots comes back at the level the
+  console shows rather than at full scale. **The body applies it in the output
+  callback**, not at the write: the speaker buffers up to three seconds
+  (`SPEAKER_HIGH_WATER_S`), so a gain at the write would leave three seconds of
+  audio playing at the old level — the console's broken feel again, just
+  shorter. **It changes sample values and no sample count**, which is why
+  section 3.8's numbers are unaffected and why that is asserted rather than
+  noted: `played_clause_prefix` estimates the heard text from a sample count and
+  a clock, so a future "fade" implemented by dropping or padding samples would
+  make the heard-text path lie to the brain about what Ryan actually heard, and
+  the orthogonality test is what fails instead.
+
 * **2026-09-15 — `playback.position_source` added (optional, section 3.8).**
   Task 39 Part E. The body has three ways to answer "where is the device"
   and Part D made it publish which one answered
@@ -193,10 +219,19 @@ After `hello`, and before the pump starts, in this order:
 2. `mute` (always)
 3. `beeps` (always)
 4. `rest` (if there is rest state)
+5. `volume` (always, v2 connections only — added 2026-09-15, see the CHANGE-LOG)
 
-Unchanged from v1 2.1. `mute`, `beeps` and `rest` remain **absolute state**,
-re-pushed on every connect precisely so a body that rebooted and a brain that
-restarted converge in both directions (invariant 10).
+Steps 1 to 4 are unchanged from v1 2.1. `mute`, `beeps`, `rest` and now
+`volume` are **absolute state**, re-pushed on every connect precisely so a body
+that rebooted and a brain that restarted converge in both directions
+(invariant 10).
+
+`volume` is the one step of the five that a **v1** connection does not get, and
+the rule is mechanical rather than a judgement: a connection with no `hello` is
+a v1 connection (2.0), v1's push is exactly `mood, mute, beeps, rest`, and
+`tests/contract/test_body_protocol_v1.py` asserts that push on the deployed app's
+behalf. A v1 body would ignore the frame under invariant 12 anyway; not sending
+it is what keeps the way back byte-identical.
 
 **What is NOT converge state in v2, and why it matters:** `gaze` — including
 a standing `hold` — is a *command with a deadline*, not state. The brain does
@@ -564,11 +599,14 @@ Four rules, each of which is a test:
 
 ### 4.0 What is on this socket, and what is not
 
-Fourteen frames reach a robot client:
+Fifteen frames reach a robot client:
 
 `hello`, `user_message_ack`, `assistant_delta`, `run_state`, `mood`, `mute`,
 `beeps`, `rest`, `session_reset`, `gaze`, `look_at`, `sfx`, `emotion`,
-`base_state`.
+`base_state`, `volume`.
+
+`volume` is the fifteenth and was added 2026-09-15 (4.14, CHANGE-LOG); the
+other fourteen are the freeze's.
 
 Six frames exist in this protocol family and are **never delivered to a robot
 client**: `user_message`, `tool_call`, `speaker_relabel`, `wake`,
@@ -888,6 +926,56 @@ touch gate on `base_state.moving`, so walking vibration and parallax are not
 read as touch or scene motion." `heading_deg` is null when there is no base,
 which is every day until Phase 6.
 
+### 4.14 `volume`
+
+```json
+{"type": "volume", "ts": "…", "level": 70}
+```
+
+**Added 2026-09-15 (task 39 Part D.9). The only additive FRAME in this
+document; everything else the CHANGE-LOG carries is a field.** Absolute state,
+pushed on change and re-pushed on every connect (2.1 step 5, invariant 10).
+`level` is an integer 0 to 100: it is the console knob `robot.volume` on the
+wire, so it has the knob's type and the knob's bounds, and a level outside them
+is refused by the console route with 422 before a frame exists.
+
+**What the body does with it, and the three things it must not do.** The body
+applies the level as a software gain on its playback path —
+`audioop.mul(fragment, 2, level / 100)` over the int16 block the output
+callback is about to hand the device.
+
+1. **Not the ALSA mixer, and not the daemon.** `docs/rules/body-audio.md`: the
+   USB card's mixer is decorative on this robot and the daemon's PipeWire
+   volume acts on an empty graph. A body that "set the volume" through either
+   would report success and change nothing, which is the failure this frame
+   exists to end.
+2. **Not at the write.** The speaker buffer holds up to `SPEAKER_HIGH_WATER_S`
+   = 3 s. Scaling audio as it is written affects only audio not yet buffered,
+   so the worst case is three seconds still playing at the old level — the
+   console's broken feel again, just shorter. The callback is the only place
+   where "the next block the device gets" and "the level right now" are the
+   same instant.
+3. **Not by dropping or padding samples.** A gain multiplies sample *values*.
+   `playback.samples_played`, `clauses_played` and `text_played` (3.8) are
+   built from a sample count and a device clock — amplitude appears nowhere —
+   so the same reply at level 100 and at level 10 must produce **identical
+   `playback` frames** and differ only in what the speaker got. That is a
+   conformance assertion (section 9), not a note: implementing a fade the lazy
+   way would silently make the body's heard-text estimate lie to the brain
+   about what the user actually heard.
+
+**Level 0 is silence, not mute.** `mute` (4.6) is the microphone and is a
+different switch with a different owner (`brain/body/mute.py`). A body at level
+0 is still listening, still sends `playback` frames, and still reports the run
+it cannot be heard finishing.
+
+**The body's filler sounds are under the same level**, and under it exactly
+once: `sfx` clips go through the same speaker buffer and therefore through the
+same one multiplication. Their per-family scales (`beep_volume`,
+`chirp_volume`, `thinking_volume` — read at module import in the old app, so
+changing one needed a restart) are runtime settings in v2's body and are
+**balance between the families**, never a second copy of the level.
+
 ---
 
 ## 5. Invariants
@@ -910,8 +998,10 @@ note says otherwise. 14 to 18 are new in v2.
 8. **Priority preemption.** Unchanged.
 9. **Robot overflow aborts the run** — for the conversation frames only. See
    invariant 18.
-10. **`mute`, `beeps` and `rest` are absolute state and are re-pushed on every
-    connect.** Unchanged. `gaze` is not (2.1).
+10. **`mute`, `beeps`, `rest` and `volume` are absolute state and are
+    re-pushed on every connect.** Unchanged for the first three; `volume`
+    joined them 2026-09-15 (4.14, CHANGE-LOG) and is pushed on v2 connections
+    only, because v1 has no such frame. `gaze` is not (2.1).
 11. **The body will see runs it did not start.** Unchanged.
 12. **Unknown frame types are ignored on both sides, unknown fields on every
     frame are ignored.** Unchanged, and it is what makes v2's additions to v1
@@ -1377,8 +1467,14 @@ The tests, by kind:
    input that must fail it, and the failure is asserted — a `gaze` carrying
    both `target` and `hold`, a `chat.abort` with a reason outside the closed
    set, a `chat.bind` with no `speaker_epoch`, a frame missing an
-   `x-emitter-required` field, a `ts` without milliseconds, and a
-   `user_message` offered to the robot socket.
+   `x-emitter-required` field, a `ts` without milliseconds, a `volume` outside
+   0 to 100, and a `user_message` offered to the robot socket.
+5. **Orthogonality, for `volume` (4.14).** The same reply fed at level 100 and
+   at level 10 produces identical `playback` frames — same `samples_played`,
+   same `text_played`, same `position_source` — and differs only in the bytes
+   the speaker received. It is an assertion and not a note because a gain
+   implemented by dropping or padding samples would pass every other test in
+   this list and quietly corrupt 3.8.
 
 No test does a bare blocking `ws.receive_json()`: results 34 records a contract
 test that "blocked forever rather than failing" on exactly that shape.

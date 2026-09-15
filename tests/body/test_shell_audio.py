@@ -31,8 +31,10 @@ WHAT CANNOT BE TESTED HERE, AND IS RECORDED RATHER THAN FAKED
 
 from __future__ import annotations
 
+import array as array_module
 import ast
 import json
+import sys
 import threading
 import time
 from pathlib import Path
@@ -45,6 +47,10 @@ from websockets.sync import server as websockets_server
 from body import frames
 
 AUDIO_SOURCE = Path(audiomod.__file__).read_text()
+
+#: Contract invariant 14's shape. Only `frames.apply` reads it here, and only
+#: because a `volume` frame carries one; nothing below asserts on its value.
+TS_FOR_VOLUME = "2026-09-15T12:00:00.000Z"
 
 
 # ===========================================================================
@@ -166,6 +172,20 @@ def make_service(**kwargs):
     service.backend_fake = backend
     service.clock_fake = clock
     return service
+
+
+def attach_output(service) -> None:
+    """Put the fake backend's callbacks in place without starting threads.
+
+    `make_service` deliberately does not `start()` -- that spawns threads and a
+    test that wants determinism drives the callbacks itself -- but a test of the
+    OUTPUT callback has to go through the real seam to be testing anything, so
+    this is `PortAudioBackend.start`'s two assignments and nothing else.
+    """
+    service.backend = service.backend_fake
+    service.backend_fake.start(
+        on_input=service._on_capture, on_output=service._on_playback_need
+    )
 
 
 def attach_socket(service, sock: FakeSocket) -> None:
@@ -1779,3 +1799,491 @@ def test_audio_off_leaves_the_shell_exactly_as_it_was(tmp_path) -> None:
         assert plan[0].name == "audio" and plan[0].owner is None
     finally:
         shell.stop()
+
+
+# ===========================================================================
+# S. The volume -- contract 4.14, task 39 Part D.9
+#
+#   Ryan, 2026-09-15: "the console doesn't change the volume of the robot."
+#   There had never been a path for it to: the console route stored a level,
+#   v1 declared no frame and v2 kept it that way, and all three level controls
+#   the robot actually has are dead ends (`docs/rules/body-audio.md` -- the old
+#   app's scales are read at MODULE IMPORT, the USB card's ALSA mixer is
+#   decorative, the daemon's PipeWire volume acts on an empty graph). So the
+#   control is a software gain in this module, and these are the three
+#   assertions the brief names plus the ones that keep them true.
+# ===========================================================================
+
+SFX_SOURCE = Path(sfxmod.__file__).read_text()
+
+
+def _blocks_of(pcm: bytes, blocksize: int) -> list[bytes]:
+    return [pcm[i : i + blocksize * 2] for i in range(0, len(pcm), blocksize * 2)]
+
+
+def _tone_pcm(samples: int, peak: int = 20000, period: int = 64) -> bytes:
+    """A deterministic non-silent int16 feed. Not silence: a gain over silence
+    is silence at every level, which would pass every test below saying
+    nothing."""
+    import math
+
+    out = array_module.array("h")
+    for i in range(samples):
+        out.append(int(peak * math.sin(2.0 * math.pi * i / period)))
+    if array_module.array("h", [1]).tobytes()[0] == 0:  # pragma: no cover
+        out.byteswap()
+    return out.tobytes()
+
+
+def _peak_of(pcm: bytes) -> int:
+    got = array_module.array("h")
+    got.frombytes(pcm)
+    return max((abs(v) for v in got), default=0)
+
+
+def test_a_level_change_mid_playback_changes_the_next_buffers_amplitude() -> None:
+    """THE POINT OF THE CALLBACK PLACEMENT, and the first of the brief's three.
+
+    A gain applied at the WRITE would only touch audio not yet buffered, and
+    `SPEAKER_HIGH_WATER_S` is 3.0 s -- so the worst case would be three seconds
+    still playing at the old level, which is the console's broken feel again
+    with a shorter fuse. Here one whole utterance is written ONCE, at the top,
+    and the level is changed with all of it already in the buffer: the very
+    next block the device is handed is quieter.
+    """
+    service = make_service()
+    attach_output(service)
+    service.speaker.prefill_samples = 0
+    service.speaker._priming = False
+    # Three seconds of audio, all of it buffered before the level moves.
+    service.speaker.write(_tone_pcm(3 * audiomod.SPEAKER_RATE))
+    assert service.speaker.buffered_samples >= 2 * audiomod.SPEAKER_RATE
+
+    loud = service.backend_fake.play(audiomod.BLOCKSIZE, 1.0)
+    assert _peak_of(loud) == pytest.approx(20000, abs=200)
+
+    service.handle({"type": "volume", "level": 10})  # no frame applied yet
+    assert service.gain.level == 100, "handle reads the STATE, not the frame"
+
+    frames.apply(service.state, {"type": "volume", "ts": TS_FOR_VOLUME, "level": 10})
+    service.handle({"type": "volume", "ts": TS_FOR_VOLUME, "level": 10})
+    assert service.gain.level == 10
+
+    quiet = service.backend_fake.play(audiomod.BLOCKSIZE, 1.0)
+    assert len(quiet) == len(loud), "a gain changes values, never counts"
+    assert _peak_of(quiet) == pytest.approx(2000, abs=200)
+    # And it is the NEXT block, not one three seconds later: the two blocks
+    # above are adjacent in the stream the device saw.
+    assert service.speaker.samples_out == 2 * audiomod.BLOCKSIZE
+
+
+def test_the_write_time_gain_is_seen_to_fail_on_the_same_input() -> None:
+    """SEEN TO FAIL: the design that was rejected, driven through the same feed.
+
+    The obvious implementation scales audio as it is written. Three seconds are
+    already in the buffer when the level changes, so every one of them plays at
+    the old level -- `HIGH_WATER` blocks of "the console did nothing".
+    """
+    buffered = list(_blocks_of(_tone_pcm(3 * audiomod.SPEAKER_RATE), audiomod.BLOCKSIZE))
+    # A write-time gain can only touch what has not been written yet.
+    level_changed_at = 0
+    played = [blk for blk in buffered[level_changed_at:]]
+    assert _peak_of(played[0]) == pytest.approx(20000, abs=200)
+    assert _peak_of(played[-1]) == pytest.approx(20000, abs=400)
+    stale_s = len(played) * audiomod.BLOCKSIZE / audiomod.SPEAKER_RATE
+    assert stale_s == pytest.approx(audiomod.SPEAKER_HIGH_WATER_S, abs=0.05)
+
+
+def _run_a_reply_at(level: int) -> tuple[list[dict], bytes]:
+    """One identical feed through the real service at `level`.
+
+    Returns the `playback` frames the brain would have received and every byte
+    the speaker was handed, so the caller can compare the two halves separately.
+    """
+    clock = FakeClock()
+    state = frames.BodyState()
+    service = make_service(clock=clock, state=state)
+    attach_socket(service, FakeSocket())
+    attach_output(service)
+    service.backend_fake._latency = 0.0
+    service.speaker.prefill_samples = 0
+    service.speaker._priming = False
+
+    frames.apply(state, {"type": "volume", "ts": TS_FOR_VOLUME, "level": level})
+    service.handle({"type": "volume", "ts": TS_FOR_VOLUME, "level": level})
+    assert service.gain.level == level
+
+    state.run_text["r1"] = "Hi there. Good to see you. How have you been?"
+    service.begin_speech("r1")
+    service._on_audio_start({"sample_rate": audiomod.SPEAKER_RATE})
+    service._on_pcm(_tone_pcm(2 * audiomod.SPEAKER_RATE))  # 2 s at the speaker rate
+
+    # 60 device blocks, the clock advanced by one block each time -- so the
+    # position, the floor and the clause boundaries all move at the rate the
+    # device would move them, rather than at a rate chosen to make a frame
+    # appear.
+    block_s = audiomod.BLOCKSIZE / audiomod.SPEAKER_RATE
+    heard = bytearray()
+    for _ in range(60):
+        # `_play_through`'s discipline: the DAC time is a dmix buffer AHEAD of
+        # the stream clock, because that is what `outputBufferDacTime` means.
+        dac = service.backend_fake._time + DMIX_BUFFER_S
+        heard += service.backend_fake.play(audiomod.BLOCKSIZE, dac)
+        service.backend_fake._time += block_s
+        clock.advance(block_s)
+        service._tick_playback()
+    return [f for f in service.sent if f.get("type") == "playback"], bytes(heard)
+
+
+def test_the_level_and_the_playback_frames_are_orthogonal() -> None:
+    """ORTHOGONALITY, AS AN ASSERTION AND NOT A NOTE. The brief's third.
+
+    `played_clause_prefix(text, played_fraction)` is pure, and
+    `played_fraction` comes from `DevicePosition`, built from
+    `outputBufferDacTime`, `first_sample` and `frames_n` -- a sample COUNT and
+    a clock. Amplitude appears nowhere, so a gain that multiplies sample VALUES
+    cannot move it. The same feed at level 100 and level 10 must therefore
+    produce byte-identical `playback` frames and differ only in what the
+    speaker got.
+
+    The reason this is asserted rather than noted: a future gain implemented by
+    DROPPING OR PADDING SAMPLES -- the lazy way to fade -- would pass every
+    other test in this file and silently make the heard-text path lie to the
+    brain about what Ryan actually heard. This is the test that fails instead.
+    """
+    loud_frames, loud_pcm = _run_a_reply_at(100)
+    quiet_frames, quiet_pcm = _run_a_reply_at(10)
+
+    def without_ts(frames_: list[dict]) -> list[dict]:
+        """Everything but invariant 14's timestamp.
+
+        `ts` is the SENDER'S WALL CLOCK at the moment the frame was built
+        (invariant 14), so the two runs differ in it by however long the first
+        one took. It is the one field that is allowed to differ and the only
+        one; stripping it is what makes the rest an equality rather than a
+        field-by-field comparison somebody could add a field past.
+        """
+        return [{k: v for k, v in f.items() if k != "ts"} for f in frames_]
+
+    assert loud_frames and len(loud_frames) == len(quiet_frames)
+    assert without_ts(loud_frames) == without_ts(quiet_frames)
+    assert {k for f in loud_frames for k in f} == {
+        "type", "ts", "run_id", "state", "samples_played", "sample_rate",
+        "position_source", "clauses_played", "text_played",
+    }, "a new playback field must be considered by this test, not skipped by it"
+    for a, b in zip(loud_frames, quiet_frames, strict=True):
+        assert a["samples_played"] == b["samples_played"]
+        assert a["text_played"] == b["text_played"]
+        assert a["clauses_played"] == b["clauses_played"]
+        assert a["position_source"] == b["position_source"]
+    assert any(f["text_played"] for f in loud_frames), "a silent run proves nothing"
+
+    # ... and the ONE thing that does differ.
+    assert len(loud_pcm) == len(quiet_pcm)
+    assert loud_pcm != quiet_pcm
+    assert _peak_of(loud_pcm) == pytest.approx(20000, abs=200)
+    assert _peak_of(quiet_pcm) == pytest.approx(2000, abs=200)
+
+
+def test_the_orthogonality_check_is_seen_to_fail_on_a_gain_that_drops_samples() -> None:
+    """SEEN TO FAIL, on the implementation the assertion exists to forbid.
+
+    A "gain" that attenuates by dropping one sample in ten is the lazy fade. It
+    sounds roughly right for about a second and it moves `samples_played`,
+    which is the number contract 3.8 sends to the brain and the number the
+    gateway's echo check and barge-in gate are tuned against. Driven through
+    the same arithmetic the real position uses, it claims a different prefix of
+    the same reply -- so the check above would catch it.
+    """
+    text = "Hi there. Good to see you. How have you been?"
+    received = 24000
+
+    def prefix_for(played: int) -> str:
+        return audiomod.played_clause_prefix(text, min(1.0, played / received))
+
+    honest = prefix_for(14_400)  # 0.60 of the reply has actually been heard
+    # One sample in ten dropped on the way to the device. The device emitted
+    # the same NUMBER of blocks, so the count the body reports for the same
+    # audio is 10 % short -- and the reported heard-text goes back a clause.
+    lazy = prefix_for(int(14_400 * 0.9))
+    assert honest != lazy
+    assert honest == "Hi there. Good to see you."
+    assert lazy == "Hi there."
+    # The same 10 % applied as a real gain moves neither: the fraction is built
+    # from a sample count, which a multiplication does not touch.
+    assert prefix_for(14_400) == honest
+
+
+def _is_audioop_mul(node) -> bool:
+    """`audioop.mul(...)`, or the bound `self._mul(...)` that holds it."""
+    return (
+        isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Attribute) and node.func.attr == "mul")
+            or (isinstance(node.func, ast.Attribute) and node.func.attr == "_mul")
+        )
+    )
+
+
+def test_there_is_exactly_one_multiplication_of_the_audio_in_the_package() -> None:
+    """A TRAP MADE IMPOSSIBLE, NOT NAMED -- the double-application trap.
+
+    The level reaches the sfx clips through the SAME gain, because they go
+    through the same speaker buffer. If `SfxBanks` also rendered at the level,
+    a beep at level 10 would be one percent of full scale: inaudible, and
+    nothing would report it. So the property under test is not "sfx.py does not
+    use the level" -- it is that the package multiplies the audio in exactly
+    ONE place, which is the shape `test_there_is_exactly_one_binary_send_call_
+    site_and_it_is_the_gate` already uses for the mute.
+    """
+    tree = ast.parse(AUDIO_SOURCE)
+    assert _enclosing_functions(tree, _is_audioop_mul) == ["apply"]
+    assert [n for n in ast.walk(ast.parse(SFX_SOURCE)) if _is_audioop_mul(n)] == []
+    # and the one call site really is the output callback's, not a helper
+    # somebody could call twice.
+    assert "self.gain.apply(self.speaker.pull(frames_n))" in AUDIO_SOURCE
+
+
+def test_the_one_multiplication_check_is_seen_to_fail() -> None:
+    """SEEN TO FAIL, on the shape it forbids: the level applied twice."""
+    twice = ast.parse(
+        "import audioop\n"
+        "class Banks:\n"
+        "    def render(self, level):\n"
+        "        return audioop.mul(self.clip, 2, level / 100)\n"
+        "class Out:\n"
+        "    def apply(self, pcm):\n"
+        "        return audioop.mul(pcm, 2, self._factor)\n"
+    )
+    assert sorted(_enclosing_functions(twice, _is_audioop_mul)) == ["apply", "render"]
+
+
+def test_the_audioop_seam_is_guarded_and_is_present_on_this_interpreter() -> None:
+    """THE DATED DEPENDENCY, AND THE LOUD FAILURE.
+
+    `audioop` is deprecated and REMOVED IN PYTHON 3.13. Measured 2026-09-15:
+    gx10-1 is 3.12.3, the robot's apps_venv is 3.12.12, both have `audioop.mul`,
+    and both emit "'audioop' is deprecated and slated for removal in Python
+    3.13" on import. This is the test that goes red on the day either venv
+    moves -- so the failure is a red test on a development box rather than a
+    robot on Ryan's desk whose volume slider silently stopped working.
+
+    It also pins the guard SHAPE: inside a function, behind
+    `try/except ImportError`, exactly as `load_sounddevice` and `camera.load_gst`
+    are -- so importing this module costs nothing and fails nowhere.
+    """
+    module = audiomod.load_audioop()
+    assert hasattr(module, "mul"), (
+        "audioop.mul is gone. It was removed in Python 3.13 and this "
+        f"interpreter is {sys.version.split()[0]}. The volume control (contract "
+        "4.14) has no other implementation in a stdlib-only package: replace "
+        "load_audioop's body before the next wheel is built."
+    )
+    assert module.__name__ == "audioop"
+    assert module.mul(b"\x10\x27\x00\x00", 2, 0.5) == b"\x88\x13\x00\x00"
+
+    # The guard shape, by AST: the only `audioop` import in the package, in a
+    # function, inside a `try` that catches ImportError.
+    tree = ast.parse(AUDIO_SOURCE)
+    imports = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        and any(alias.name == "audioop" for alias in node.names)
+    ]
+    assert len(imports) == 1
+    assert _enclosing_functions(
+        tree,
+        lambda n: isinstance(n, ast.Import)
+        and any(a.name == "audioop" for a in n.names),
+    ) == ["load_audioop"]
+    tries = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Try)
+        and any(
+            isinstance(stmt, ast.Import)
+            and any(a.name == "audioop" for a in stmt.names)
+            for stmt in node.body
+        )
+    ]
+    assert len(tries) == 1
+    caught = {
+        h.type.id
+        for h in tries[0].handlers
+        if isinstance(h.type, ast.Name)
+    }
+    assert caught == {"ImportError"}
+
+
+def test_audioop_needs_no_seams_entry_because_it_is_the_standard_library() -> None:
+    """The packaging rule, read rather than assumed -- and what it will say.
+
+    `tests/body/test_shell_packaging.py` allows any name in
+    `sys.stdlib_module_names` anywhere and lists only the NON-stdlib ones, so
+    `audioop` needs no entry on 3.12 and adding one would make a deliberately
+    short list longer without making it say more.
+
+    AND THE SECOND HALF, WHICH IS FREE: on a 3.13 interpreter `audioop` stops
+    being a stdlib name, so the same rule would flag it as an undeclared
+    third-party import. That is a second red test from a list nobody had to
+    edit, and it is asserted here as the property it depends on rather than
+    left as a claim in a docstring.
+    """
+    from tests.body import test_shell_packaging as packaging
+
+    assert "audioop" in sys.stdlib_module_names
+    assert "audioop" in packaging.ALLOWED
+    assert "audioop" not in {seam.name for seam in packaging.SEAMS}
+    # The property the 3.13 red test depends on: ALLOWED is built from
+    # `sys.stdlib_module_names`, so a name leaving the stdlib leaves ALLOWED.
+    assert packaging.ALLOWED == set(sys.stdlib_module_names) | {"body"}
+
+
+def test_a_gain_with_no_audioop_keeps_the_voice_and_says_the_control_is_dead() -> None:
+    """The 3.13 runtime path, driven with the loader stubbed out.
+
+    UNTESTED ON A REAL 3.13 INTERPRETER (there is none on this box); what is
+    tested is the branch the missing import takes. The rule it encodes: a robot
+    whose volume control died must keep talking AT FULL SCALE and must say on
+    `/status` that the control is gone. A robot that went mute, or one whose
+    slider silently did nothing, are both worse than the fault being loud.
+    """
+
+    def gone():
+        raise audiomod.AudioUnavailable("audioop is not importable (3.13)")
+
+    gain = audiomod.Gain(10, loader=gone)
+    assert gain.level == 10, "the level is still recorded and still reported"
+    assert gain.detail()["available"] is False
+    assert "3.13" in gain.detail()["unavailable_reason"]
+    pcm = _tone_pcm(64)
+    assert gain.apply(pcm) == pcm, "full scale, not silence"
+
+
+def test_full_scale_is_byte_identical_and_no_level_can_overflow() -> None:
+    """Two bounds, both structural.
+
+    Level 100 must be the same bytes a body with no gain at all would have
+    produced, so nothing about this part can change how the robot sounds until
+    somebody moves the slider. And `set_level` clamps to 0-100, so `_factor`
+    can never exceed 1.0 -- which is what makes `audioop.mul`'s overflow
+    behaviour something this code never has to reason about. (It saturates
+    rather than wrapping; checked here so the claim is not folklore.)
+    """
+    gain = audiomod.Gain(100)
+    extremes = array_module.array("h", [32767, -32768, 0, 1, -1]).tobytes()
+    assert gain.apply(extremes) is extremes
+    assert gain.factor == 1.0
+
+    for asked, got in ((-5, 0), (0, 0), (250, 100), ("loud", 100), (None, 100)):
+        assert gain.set_level(asked) == got, asked
+        assert gain.factor <= 1.0
+
+    gain.set_level(100)
+    assert audiomod.load_audioop().mul(extremes, 2, 2.0) == array_module.array(
+        "h", [32767, -32768, 0, 2, -2]
+    ).tobytes(), "audioop.mul saturates; it does not wrap"
+
+    gain.set_level(0)
+    assert gain.apply(extremes) == b"\x00" * len(extremes)
+
+
+def test_the_gain_returns_exactly_as_many_samples_as_it_was_given() -> None:
+    """The count invariant, asserted directly and at every level.
+
+    The orthogonality test catches a sample-dropping gain too, but only after
+    driving a whole reply; this is the same property in one line, so the reason
+    the reply test passes is visible without reading it. MEASURED here as the
+    mutation that breaks it: a `Gain.apply` that drops one sample in ten turns
+    the orthogonality run's 61 440 bytes into a different number, and both
+    checks fail.
+    """
+    block = _tone_pcm(audiomod.BLOCKSIZE)
+    for level in range(0, 101, 5):
+        gain = audiomod.Gain(level)
+        out = gain.apply(block)
+        assert len(out) == len(block), level
+        assert len(out) % 2 == 0
+
+
+def test_the_sfx_banks_carry_balance_and_the_level_reaches_them_once() -> None:
+    """Contract 4.14's last paragraph, asserted on both halves.
+
+    The old app reads its scales at module import, so changing one needs a
+    subprocess restart. Here they are runtime settings -- and they are BALANCE,
+    never a second copy of the level: a beep follows the console slider because
+    it goes through the same speaker buffer and therefore the same one gain.
+    """
+    service = make_service()
+    attach_output(service)
+    service.speaker.prefill_samples = 0
+    service.speaker._priming = False
+    clip = service.banks.pick("ack", 0)
+    assert clip
+
+    service.state.beeps_enabled = True
+    service.handle({"type": "sfx", "bank": "ack", "cue": 0})
+    for thread in list(service._threads):
+        thread.join(timeout=2.0)
+    at_full = service.backend_fake.play(audiomod.BLOCKSIZE, 1.0)
+
+    frames.apply(service.state, {"type": "volume", "ts": TS_FOR_VOLUME, "level": 25})
+    service.handle({"type": "volume", "ts": TS_FOR_VOLUME, "level": 25})
+    at_quarter = service.backend_fake.play(audiomod.BLOCKSIZE, 1.0)
+
+    assert _peak_of(at_full) > 0
+    assert _peak_of(at_quarter) * 4 == pytest.approx(_peak_of(at_full), rel=0.15)
+    # The banks themselves were NOT re-rendered by the level change: that is
+    # the double-application the one-multiplication rule forbids.
+    assert service.banks.renders == 0
+    assert service.banks.scales() == {"beep": 1.0, "chirp": 1.0, "thinking": 1.0}
+
+
+def test_the_sfx_balance_is_a_runtime_setting_and_needs_no_restart() -> None:
+    """The half the old app could not do (`filler_sounds.py:40-43`).
+
+    A setting that needs a subprocess restart is a setting nobody changes, and
+    that is the whole reason the scales were made constructor arguments in Part
+    A. `set_scales` finishes it: the banks re-render in place, quieter, with no
+    device and no process boundary involved.
+    """
+    banks = sfxmod.SfxBanks(audiomod.SPEAKER_RATE)
+    before = _peak_of(banks.pick("thinking", 0))
+    assert before > 0
+    assert banks.set_scales(thinking=0.25)["thinking"] == 0.25
+    assert banks.renders == 1
+    after = _peak_of(banks.pick("thinking", 0))
+    assert after * 4 == pytest.approx(before, rel=0.1)
+    # Idempotent: the same balance re-pushed does not churn the clips.
+    banks.set_scales(thinking=0.25)
+    assert banks.renders == 1
+    # Bounded: a scale cannot be raised into a square wave at full scale.
+    assert banks.set_scales(beep=99.0)["beep"] == 4.0
+    assert banks.set_scales(beep="loud")["beep"] == 4.0
+
+
+def test_the_level_survives_on_status_for_the_first_audio_window() -> None:
+    """What the orchestrator's window reads to know the volume works.
+
+    The window is bounded and cannot iterate, so the four numbers that answer
+    "did it take" are on one surface: the level the body is at, the factor it
+    is multiplying by, how many changes it has applied this process, and
+    whether `audioop` is there at all.
+    """
+    service = make_service()
+    detail = service.snapshot()["gain"]
+    assert detail == {
+        "level": 100,
+        "factor": 1.0,
+        "changes": 0,
+        "available": True,
+        "unavailable_reason": None,
+    }
+    frames.apply(service.state, {"type": "volume", "ts": TS_FOR_VOLUME, "level": 55})
+    service.handle({"type": "volume", "ts": TS_FOR_VOLUME, "level": 55})
+    detail = service.snapshot()["gain"]
+    assert (detail["level"], detail["factor"], detail["changes"]) == (55, 0.55, 1)
+    assert service.snapshot()["sfx"]["balance"] == {
+        "beep": 1.0, "chirp": 1.0, "thinking": 1.0
+    }

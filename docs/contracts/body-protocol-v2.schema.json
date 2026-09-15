@@ -345,7 +345,7 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state"]
+          "enum": ["hello", "user_message_ack", "assistant_delta", "run_state", "mood", "mute", "beeps", "rest", "session_reset", "gaze", "look_at", "sfx", "emotion", "base_state", "volume"]
         }
       },
       "oneOf": [
@@ -362,7 +362,8 @@
         { "$ref": "#/$defs/look_at" },
         { "$ref": "#/$defs/sfx" },
         { "$ref": "#/$defs/emotion" },
-        { "$ref": "#/$defs/base_state" }
+        { "$ref": "#/$defs/base_state" },
+        { "$ref": "#/$defs/volume" }
       ]
     },
 
@@ -609,6 +610,19 @@
         "heading_deg": { "type": ["number", "null"], "description": "The base's heading in the map frame, or null when there is no base (which is every day until Phase 6)." }
       },
       "x-emitter-required": ["type", "ts", "moving", "heading_deg"]
+    },
+
+    "volume": {
+      "description": "Brain to body. The speaker level, 0 to 100. ADDED 2026-09-15 (task 39 Part D.9; contract section 4.14 and the CHANGE-LOG). Absolute state, re-pushed on every connect after `rest` (section 2.1), and the FIRST effective level control this robot has ever had: it is a SOFTWARE gain on the body's playback path -- every int16 sample multiplied by level/100 inside the output callback, before the speaker. Deliberately not the USB card's ALSA mixer (decorative on this robot) and not the daemon's PipeWire volume (acts on an empty graph): docs/rules/body-audio.md. The CALLBACK is the placement and not the write, because the speaker holds up to 3 s of audio (SPEAKER_HIGH_WATER_S) and a gain applied at the write would leave three seconds playing at the old level. It changes sample VALUES only: `playback.samples_played`, `clauses_played` and `text_played` are identical at every level (section 3.8, and it is an assertion, not a note).",
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["type"],
+      "properties": {
+        "type": { "const": "volume" },
+        "ts": { "$ref": "#/$defs/ts" },
+        "level": { "type": "integer", "minimum": 0, "maximum": 100, "description": "0 is silence, 100 is unity gain. An INTEGER with these bounds because it is the console knob `robot.volume` on the wire (brain/console/knobs.py, an int knob 0-100 defaulting to 70), and linear in amplitude because that is what audioop.mul(fragment, 2, level/100) does and no perceptual curve has been measured on this speaker." }
+      },
+      "x-emitter-required": ["type", "ts", "level"]
     },
 
     "user_message": {

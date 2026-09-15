@@ -249,11 +249,20 @@ SSE event. The store holds the same truth as `state.integration.<name>`
 Full detail, with the evidence for each, in
 `docs/results/13-console-and-golden-tests.md` Part A. In brief:
 
-1. **`POST /api/robot/volume` sends no frame.** Body protocol v1 declares no
-   `volume` frame (`docs/contracts/body-protocol-v1.schema.json`, the out-frame
-   enum). A level of 150 is rejected 422 as this file requires; a level of 40 is
-   stored as `knobs.robot.volume` and `state.volume` and nothing is sent to the
-   robot. The frame belongs in body protocol v2.
+1. **`POST /api/robot/volume` sends no frame. — CLOSED 2026-09-15 (task 39
+   Part D.9).** The difference stood from task 13 until Ryan said, on
+   2026-09-15, "the console doesn't change the volume of the robot". It was
+   recorded here as: body protocol v1 declares no `volume` frame
+   (`docs/contracts/body-protocol-v1.schema.json`, the out-frame enum), so a
+   level of 150 is rejected 422 as this file requires and a level of 40 is
+   stored as `knobs.robot.volume` and `state.volume` with nothing sent to the
+   robot; and "the frame belongs in body protocol v2", which is where it now
+   is. Body protocol v2 section 4.14 declares `volume`, the route emits it, and
+   the body applies it as a software gain in its output callback — the only
+   level control on this robot that is not decorative
+   (`docs/rules/body-audio.md`). **v1 is unchanged and still has no such
+   frame**, so a v1 connection gets no `volume` in its converge push and the
+   way back is byte-identical.
 2. **`POST /api/robot/deploy` answers 501.** The robot deploy is an SSH
    build-and-install against the Pi (`body/deploy/robot_deploy.py`), minutes
    long; the route exists and says what to run instead.

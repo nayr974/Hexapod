@@ -75,8 +75,10 @@ BODY_TO_BRAIN: tuple[tuple[str, str], ...] = (
     ("status", "3.10"),
 )
 
-#: Contract section 4: the fourteen frames the BRAIN produces and the BODY
-#: consumes.
+#: Contract section 4: the fifteen frames the BRAIN produces and the BODY
+#: consumes. `volume` is the fifteenth and the only one added since the freeze
+#: (4.14, CHANGE-LOG 2026-09-15) -- transcribed here like the rest, so the
+#: addition had to be typed into this table to exist.
 BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("hello", "4.1"),
     ("user_message_ack", "4.2"),
@@ -92,6 +94,7 @@ BRAIN_TO_BODY: tuple[tuple[str, str], ...] = (
     ("sfx", "4.12"),
     ("emotion", "4.12"),
     ("base_state", "4.13"),
+    ("volume", "4.14"),
 )
 
 #: Contract section 8: in the family, never on a robot client's queue. The
@@ -445,6 +448,30 @@ def test_producer_mute_and_beeps() -> None:
     check(v2.build_beeps(True, ts=TS), direction="out")
 
 
+def test_producer_volume() -> None:
+    """4.14, added 2026-09-15. Both ends of the range and the knob's default."""
+    for level in (v2.VOLUME_MIN, 10, v2.DEFAULT_VOLUME_LEVEL, v2.VOLUME_MAX):
+        frame = check(v2.build_volume(level, ts=TS), direction="out")
+        assert frame["level"] == level
+        assert isinstance(frame["level"], int) and not isinstance(frame["level"], bool)
+
+
+def test_producer_volume_default_is_the_console_knobs_own_default() -> None:
+    """The converge push's level and the console's slider are one number.
+
+    Two declarations of 70 that could drift would be a robot that boots at a
+    level the console never shows, with nothing to see: the store row is absent
+    on a fresh box exactly when nobody has touched the slider, which is exactly
+    when the two would disagree and nobody would be looking.
+    """
+    from brain.console import knobs as knobmod
+
+    spec = next(s for s in knobmod.CATALOGUE if s.name == "robot.volume")
+    assert spec.value == v2.DEFAULT_VOLUME_LEVEL
+    assert (spec.min, spec.max) == (v2.VOLUME_MIN, v2.VOLUME_MAX)
+    assert spec.type == "int"
+
+
 def test_producer_rest() -> None:
     check(v2.build_rest(0.35, False, "stir", "overheard", ts=TS), direction="out")
     check(v2.build_rest(0.0, False, None, "", ts=TS), direction="out")
@@ -787,6 +814,34 @@ def test_consumer_mood_mute_beeps_rest_are_absolute_state() -> None:
     assert s.rest == (0.35, False, "stir", "overheard")
 
 
+def test_consumer_volume_is_absolute_state_and_reaches_the_body() -> None:
+    """4.14. The brain's real frame through the body's real consumer."""
+    s = state()
+    assert s.volume == bf.DEFAULT_VOLUME_LEVEL == 100
+    assert bf.apply(s, v2.build_volume(10, ts=TS)) is True
+    assert s.volume == 10
+    assert bf.apply(s, v2.build_volume(0, ts=TS)) is True
+    assert s.volume == 0
+
+
+def test_consumer_a_malformed_volume_keeps_the_last_good_level() -> None:
+    """4.14, and the asymmetry with `beeps` is the point.
+
+    `beeps` fails OPEN on a malformed frame because the worst it can do is
+    silence a robot that was told nothing. A volume that failed open to 0 would
+    take the robot's voice away with `/status` still reporting audio `ok`, so a
+    level that is not an integer in range leaves the last good level standing.
+    """
+    s = state()
+    bf.apply(s, v2.build_volume(40, ts=TS))
+    for bad in ("loud", None, 4.5, True, [40]):
+        assert bf.apply(s, {"type": "volume", "ts": TS, "level": bad}) is True
+        assert s.volume == 40, bad
+    # absent entirely, which is what an older brain would send
+    assert bf.apply(s, {"type": "volume", "ts": TS}) is True
+    assert s.volume == 40
+
+
 def test_consumer_a_malformed_rest_reads_as_awake() -> None:
     """4.8, carried from v1: the body lifts rather than pinning asleep."""
     s = state()
@@ -1086,6 +1141,29 @@ def test_seen_to_fail_a_run_state_with_a_non_terminal_state() -> None:
     engine-internal and never reach the wire."""
     assert fails({"type": "run_state", "ts": TS, "run_id": RUN,
                   "state": "streaming", "reason": ""})
+
+
+def test_seen_to_fail_a_volume_outside_the_closed_bounds() -> None:
+    """4.14, seen to fail on BOTH sides and in both directions.
+
+    A level of 250 is the shape that matters: a caller that computed one and a
+    builder that clamped instead of refusing would give a robot at full volume
+    with nothing in the journal.
+    """
+    for bad in (-1, 101, 250):
+        assert fails({"type": "volume", "ts": TS, "level": bad})
+        with pytest.raises(ValueError, match="volume level"):
+            v2.build_volume(bad)
+    # Not an integer: the schema says integer because the knob is an int knob,
+    # and the builder REFUSES rather than coercing -- `int(70.5)` is 70, which
+    # would validate, be one step off, and say nothing.
+    assert fails({"type": "volume", "ts": TS, "level": 70.5})
+    for not_a_level in ("loud", "70", 70.5, None, True, [70]):
+        with pytest.raises(ValueError, match="volume level"):
+            v2.build_volume(not_a_level)
+    # The negative control: the same frame in range passes, so the failures
+    # above are about the bound and not about the frame.
+    assert not fails(v2.build_volume(70, ts=TS))
 
 
 def test_seen_to_fail_a_session_reset_that_does_not_say_which_boundary() -> None:

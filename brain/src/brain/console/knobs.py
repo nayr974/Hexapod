@@ -156,7 +156,11 @@ CATALOGUE: tuple[KnobSpec, ...] = (
         value=70,
         min=0,
         max=100,
-        description="Speaker volume 0-100. No body-protocol v1 frame carries it; see results.",
+        description=(
+            "Speaker volume 0-100. Pushed as the body v2 `volume` frame (4.14, added "
+            "2026-09-15); the body applies it as a software gain in its output "
+            "callback. v1 carried no such frame, which is why it was stored only."
+        ),
     ),
     _spec(
         "robot.mute",
@@ -264,7 +268,10 @@ def _unavailable(what: str) -> ConsoleError:
 #: name here is `restart_required = False` in the catalogue, and every name not
 #: here is `True`. `robot.mute`, `robot.beeps` and `robot.volume` are absent on
 #: purpose: they are pushed to the robot by `POST /api/robot/{action}`, which is
-#: where the body frame belongs, and a knob write only records the intent.
+#: where the body frame belongs, and a knob write only records the intent. That
+#: is still true of `robot.volume` after task 39 Part D.9 gave it a frame: the
+#: ROUTE sends it, a knob write does not, and the knob row is the console's
+#: mirror of `state.volume`.
 APPLIERS: dict[str, Applier] = {
     "gate.presence": _gate_field("presence_mode"),
     "gate.rest": _gate_field("rest_mode"),

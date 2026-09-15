@@ -54,6 +54,19 @@ WHY THERE IS NO AUDIO FILE ANYWHERE IN THIS PACKAGE
   the old app's and are marked for Ryan's ear on the new speaker, not
   inherited as correct.
 
+  TASK 39 PART D.9 FINISHED THAT SENTENCE, and pinned what these scales ARE.
+  They are now genuinely runtime settings -- `set_scales()` below re-renders
+  every bank in place, no restart, which is the property the old app could not
+  have -- and they are **balance between the families**: how loud a thinking
+  blip is RELATIVE to an ack chirp. They are **not** the speaker level. The
+  level is contract 4.14's `volume` frame and lives in `shell/audio.py`'s
+  `Gain`, applied once in the output callback to everything on the way to the
+  speaker, these clips included. Putting the level in here as well would
+  multiply it twice -- a bank rendered at level 10 and then played through a
+  gain of 0.10 is a beep at one percent, which is a beep nobody hears and
+  nothing reports -- so `test_shell_audio.py` asserts, by AST, that the whole
+  package has exactly ONE `audioop.mul` call site, and it is not in this file.
+
 NOTHING HERE TOUCHES A DEVICE
 
   No socket, no stream, no thread, no clock. That is why this is its own
@@ -81,7 +94,9 @@ FULL_SCALE = 32767
 
 #: Section 13, carried: the global scale, then a per-family one. Both are
 #: arguments now (see the module docstring) and both default to the old app's
-#: `config.py` values.
+#: `config.py` values. BALANCE, not level: contract 4.14's `volume` is applied
+#: once, in `shell/audio.py`'s output callback, over everything these clips
+#: share the speaker with.
 DEFAULT_BEEP_VOLUME = 1.0
 DEFAULT_CHIRP_VOLUME = 1.0
 DEFAULT_THINKING_VOLUME = 1.0
@@ -176,7 +191,89 @@ class SfxBanks:
         self.beep_volume = beep_volume
         self.chirp_volume = chirp_volume
         self.thinking_volume = thinking_volume
+        #: How many times the banks have been re-rendered since construction.
+        #: On `/status` beside the scales, so "the balance was changed at
+        #: runtime" is a number a window can read rather than an inference.
+        self.renders = 0
         self.banks: dict[str, list[bytes]] = self._render()
+
+    # -- the balance, at runtime --------------------------------------------
+
+    def scales(self) -> dict[str, float]:
+        """The three family scales, for `/status`. BALANCE, never the level."""
+        return {
+            "beep": self.beep_volume,
+            "chirp": self.chirp_volume,
+            "thinking": self.thinking_volume,
+        }
+
+    def set_scales(
+        self,
+        *,
+        beep: float | None = None,
+        chirp: float | None = None,
+        thinking: float | None = None,
+    ) -> dict[str, float]:
+        """Re-render every bank under new balance. No restart, no device.
+
+        THE HALF THE OLD APP COULD NOT DO. `filler_sounds.py:40-43` reads its
+        scales at module import, so "the audio subprocess must restart to pick
+        up a new value" -- and a setting that needs a restart is a setting
+        nobody changes. Here the render is `math`, `array` and `random` over a
+        few seconds of 16 kHz audio: MEASURED on gx10-1 2026-09-15 at ~30 ms
+        for all nine banks, so it can happen between two beeps. It must not
+        happen on the output callback's thread, and it does not -- no caller of
+        this method is on one.
+
+        WHO CALLS IT, said plainly rather than left to be discovered: nothing
+        on the wire does, today. Contract 4.14 carries a LEVEL and no balance,
+        so the console's slider reaches these clips through `shell/audio.py`'s
+        single `Gain` in the output callback, like every other sound. This
+        method is what makes the scales settings rather than constants -- the
+        property the old app's restart requirement denied -- and it is what a
+        balance knob would call if Ryan ever wants the thinking blips quieter
+        relative to the chirps. It is exercised by `test_shell_audio.py`.
+
+        It is a NO-OP when nothing actually changed, which matters because the
+        caller is free to push the same balance repeatedly: re-rendering picks
+        new seeded contents for nothing and, more to the point, swaps the
+        `bytes` objects a concurrently-playing `pick()` result came from.
+        (That swap is safe -- `pick` returns an immutable `bytes` and
+        `SpeakerBuffer` already holds its own reference -- but doing it for no
+        reason is still churn on a real-time path's neighbour.)
+
+        Each scale is clamped to [0, 4]: 0 silences a family, and the upper
+        bound exists because these are multiplied into peaks that are already
+        fractions of full scale and `_to_pcm16` clips -- an unbounded scale
+        would turn a UI tick into a square wave at full scale with nothing
+        erroring, which is the shape of fault this file's `ACK_PEAK` comment
+        exists to prevent.
+        """
+        def _clamp(value, current):
+            if value is None:
+                return current
+            try:
+                return min(4.0, max(0.0, float(value)))
+            except (TypeError, ValueError):
+                return current
+
+        beep_v = _clamp(beep, self.beep_volume)
+        chirp_v = _clamp(chirp, self.chirp_volume)
+        think_v = _clamp(thinking, self.thinking_volume)
+        if (beep_v, chirp_v, think_v) == (
+            self.beep_volume,
+            self.chirp_volume,
+            self.thinking_volume,
+        ):
+            return self.scales()
+        self.beep_volume, self.chirp_volume, self.thinking_volume = (
+            beep_v,
+            chirp_v,
+            think_v,
+        )
+        self.banks = self._render()
+        self.renders += 1
+        return self.scales()
 
     # -- the banks ----------------------------------------------------------
 

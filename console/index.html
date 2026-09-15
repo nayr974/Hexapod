@@ -470,7 +470,11 @@ function unitBtn(action, u) {
 function robotPanel(h) {
   // Robot control, Phase-2 scope: volume, mute, unmute. `start`/`stop` are on
   // the unit rows above. Everything else is Phase 7 (see "Not yet").
-  const vol = el("input", { type: "number", min: 0, max: 100, step: 1, value: 50 });
+  // 70 is `robot.volume`'s catalogue default (brain/console/knobs.py), so the
+  // box shows the level the robot would converge to if the store were empty,
+  // rather than a number (50) that was never anybody's default. The real value
+  // is read from the knob below and overwrites it.
+  const vol = el("input", { type: "number", min: 0, max: 100, step: 1, value: 70 });
   const out = el("p", { class: "note" }, "");
   const send = async (path, body) => {
     try {
@@ -488,9 +492,12 @@ function robotPanel(h) {
       el("button", { onclick: () => send("/api/robot/mute") }, "mute"),
       el("button", { onclick: () => send("/api/robot/unmute") }, "unmute")),
     el("p", { class: "note" }, "volume is stored as ", el("code", null, "knobs.robot.volume"),
-      " and ", el("code", null, "state.volume"), "; body protocol v1 declares no volume frame, ",
-      "so nothing is sent to the robot (task 13 Part A, difference 1). ",
-      el("code", null, "mute"), "/", el("code", null, "unmute"), " do send a frame."),
+      " and ", el("code", null, "state.volume"), " and sent as the body v2 ", el("code", null, "volume"),
+      " frame (4.14, task 39 Part D.9). The body applies it as a software gain in its output ",
+      "callback, so it takes effect on the next device block, not after the audio already buffered; ",
+      "it is re-pushed on every reconnect. Body protocol v1 declared no volume frame, which is why ",
+      "this box stored the level and sent nothing until now (task 13 Part A, difference 1). ",
+      el("code", null, "mute"), "/", el("code", null, "unmute"), " send a frame too."),
     out);
 }
 

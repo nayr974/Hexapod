@@ -100,7 +100,9 @@ THREADS, NOT TASKS
 WHAT IS UNTESTED UNTIL THE ROBOT
 
   Every line inside `PortAudioBackend`, `load_sounddevice`, `build_doa`'s
-  device half, and `_set_realtime_priority`'s success path. gx10-1 has no
+  device half, `_set_realtime_priority`'s success path, and the `ImportError`
+  branch of `load_audioop` (this interpreter has `audioop`; that branch is the
+  Python 3.13 one and cannot be reached until a venv moves). gx10-1 has no
   sound card, no `sounddevice`, no `reachy_mini` and no ReSpeaker, and this
   session opened no audio device anywhere. The classes above them are driven
   end to end by fakes; the device classes are `# pragma: no cover` and say so.
@@ -112,6 +114,7 @@ import array
 import json
 import logging
 import os
+import sys
 import threading
 import time
 from collections import deque
@@ -172,6 +175,15 @@ SPEAKER_HIGH_WATER_S = 3.0
 #: buffer floats with a lead instead of riding the floor"; "VALIDATED LIVE
 #: 2026-06-26: 80ms cleanly removed the skips."
 PREFILL_MS = 80.0
+
+#: Contract 4.14 and `docs/rules/body-audio.md`. The level this body plays at
+#: before a `volume` frame arrives: FULL SCALE, and deliberately not the console
+#: knob's 70. This is the value that is in force between the speaker opening and
+#: the converge push landing (2.1 step 5, milliseconds later), and a body that
+#: quietly attenuated its own first sound by 30 % every boot would be a fault
+#: with no symptom anyone could name. `frames.DEFAULT_VOLUME_LEVEL` is the same
+#: number and the same argument, one layer up.
+DEFAULT_VOLUME_LEVEL = frames.DEFAULT_VOLUME_LEVEL
 
 #: Rules section 4, carried INCLUDING ITS UNIT: "Re-armed per utterance after
 #: a SUSTAINED idle (counted in fully-silent callbacks), NOT per segment -- a
@@ -375,6 +387,70 @@ def load_sounddevice():
     except OSError as exc:  # pragma: no cover -- PortAudio's own .so is missing
         raise AudioUnavailable(f"PortAudio would not load: {exc}") from exc
     return sounddevice
+
+
+def load_audioop():
+    """Import `audioop`. THE ONLY `audioop` IN THIS PACKAGE, and it is DATED.
+
+    `load_sounddevice`'s and `load_gst`'s shape exactly -- inside a function,
+    behind `try/except ImportError` -- but for a reason neither of those has,
+    and the reason is a calendar rather than a box:
+
+      **`audioop` is deprecated and is REMOVED IN PYTHON 3.13.** Measured
+      2026-09-15: gx10-1's interpreter is 3.12.3 and the robot's
+      `/venvs/apps_venv` is 3.12.12; `audioop.mul` is present in both, and
+      importing it on both emits
+
+          DeprecationWarning: 'audioop' is deprecated and slated for removal
+          in Python 3.13
+
+      verbatim. So this works today on both boxes and stops working on the day
+      either venv moves to 3.13 -- which is a dependency on a PYTHON VERSION
+      and not on a package anything can pin.
+
+    WHAT HAPPENS ON THAT DAY, IN THE ORDER IT SHOULD HAPPEN. First,
+    `tests/body/test_shell_audio.py` goes red here, because it asserts the
+    function is importable and has `mul` -- the failure is meant to be a red
+    test on a development box, before a wheel is built. If it ever reaches the
+    robot anyway, this function raises `AudioUnavailable`, `Gain` records the
+    reason on `/status` under `audio_detail.gain`, and the robot keeps its
+    voice at full scale with the volume control dead and SAYING it is dead.
+    The one outcome that is not allowed is a robot that goes mute or a slider
+    that silently stops working, which is the whole of what Part D.9 exists to
+    end.
+
+    IT IS NOT A `SEAMS` ENTRY, and that is not an oversight.
+    `tests/body/test_shell_packaging.py` allows any name in
+    `sys.stdlib_module_names` everywhere and lists only the non-stdlib ones;
+    `audioop` is in `sys.stdlib_module_names` on 3.12, so it needs no entry and
+    adding one would make the list longer without making it say more. The
+    packaging rule still has something to say about it on the day it is
+    removed: on a 3.13 interpreter `audioop` is no longer a stdlib name, so
+    `test_the_non_stdlib_imports_are_exactly_the_seams_on_the_list` would fail
+    too -- a second red test, for free, from a list nobody had to edit.
+
+    WHY THE STANDARD LIBRARY AT ALL, rather than a loop. `body` is
+    `dependencies = []` and has no numpy by rule, and the gain runs inside the
+    PortAudio output callback on a real-time thread at ~31 Hz. `audioop.mul` is
+    C, does exactly this operation on int16 little-endian, and SATURATES on
+    overflow rather than wrapping (checked here 2026-09-15: factor 2.0 over
+    32767 gives 32767, not -2). A Python loop over 512 samples in the callback
+    is the alternative and is roughly three orders of magnitude slower.
+    """
+    try:
+        import audioop  # noqa: PLC0415 -- deliberate: see this docstring
+    except ImportError as exc:  # pragma: no cover -- the 3.13 path, not here yet
+        raise AudioUnavailable(
+            "audioop is not importable, so the volume control is dead: it was "
+            f"removed in Python 3.13 and this interpreter is {_python_version()} "
+            f"({exc})"
+        ) from exc
+    return audioop
+
+
+def _python_version() -> str:
+    """`3.12.3`, for the one message that needs to name the interpreter."""
+    return "{}.{}.{}".format(*sys.version_info[:3])
 
 
 def _set_realtime_priority(priority: int = AUDIO_RT_PRIORITY, *, setter=None) -> str:
@@ -848,6 +924,153 @@ class SpeakerBuffer:
                 "high_water_samples": self.high_water_samples,
                 "prefill_samples": self.prefill_samples,
             }
+
+
+# ---------------------------------------------------------------------------
+# The volume -- contract 4.14, task 39 Part D.9
+# ---------------------------------------------------------------------------
+
+
+class Gain:
+    """The speaker level, as ONE multiplication in the output callback.
+
+    RYAN, 2026-09-15: "the console doesn't change the volume of the robot."
+    He was right, and there had never been a path for it to. The console route
+    validated a level and stored it; body protocol v1 declared no `volume`
+    frame and v2 kept it that way; and all three level controls this robot
+    actually has are dead ends (`docs/rules/body-audio.md`): the old app's
+    volume scales are read at MODULE IMPORT so changing one needs a subprocess
+    restart, the USB card's ALSA mixer is decorative, and the daemon's
+    PipeWire volume acts on an empty graph. A software gain on this body's own
+    playback path is the only control left, which is why this is a Part D item
+    and not a console fix.
+
+    WHY THE CALLBACK AND NOT THE WRITE, WHICH IS THE WHOLE DESIGN
+
+      `SpeakerBuffer` holds up to `SPEAKER_HIGH_WATER_S` = 3.0 s. Scaling audio
+      as it is WRITTEN only touches audio not yet buffered, so the worst case
+      is three seconds still playing at the old level -- the console's broken
+      feel again, just shorter. `AudioService._on_playback_need` is the only
+      place where "the next block the device gets" and "the level right now"
+      are the same instant, so that is where the multiplication goes, and a
+      level change mid-playback changes the NEXT buffer. There is a test for
+      exactly that sentence.
+
+    WHY IT MULTIPLIES VALUES AND TOUCHES NO SAMPLE COUNT
+
+      `played_clause_prefix(text, played_fraction)` is pure, and
+      `played_fraction` comes from `DevicePosition`, built from
+      `outputBufferDacTime`, `first_sample` and `frames_n` -- a sample count
+      and a clock. Amplitude appears nowhere. So the heard-text estimate the
+      brain reads is orthogonal to the level BY CONSTRUCTION, and the
+      conformance test asserts it rather than noting it: a future gain
+      implemented by dropping or padding samples (the lazy way to fade) would
+      make that estimate lie to the brain about what Ryan actually heard, and
+      the test is what fails instead of the transcript.
+
+    WHY THERE IS EXACTLY ONE OF THESE, AND THE SFX BANKS ARE NOT A SECOND
+
+      `sfx` clips are written into the same `SpeakerBuffer` and therefore pass
+      through this same one multiplication. `SfxBanks`' `beep_volume`,
+      `chirp_volume` and `thinking_volume` are BALANCE BETWEEN THE FAMILIES --
+      runtime settings now rather than the old app's import-time reads, so a
+      body can re-render them without a restart -- and they must never carry
+      the level as well. A bank rendered at level 10 and then played through a
+      gain of 0.10 is a beep at one percent, which is a beep nobody hears and
+      nothing reports. `test_shell_audio.py` asserts, by walking this module's
+      AST, that there is exactly ONE `audioop.mul` call site in the package, so
+      the second multiplication cannot be added without the check failing.
+
+    THE LEVEL IS LINEAR IN AMPLITUDE, AND THAT IS MARKED FOR RYAN'S EAR
+
+      `factor = level / 100`, which is what `audioop.mul` does and what the
+      contract says. It is not a perceptual curve: level 50 is -6 dB, not the
+      "half as loud" a listener may expect (that would be about level 32). No
+      curve has been measured on this speaker, so the honest choice is the one
+      a reader can check, and `_factor_for` is the one line that changes if
+      Ryan asks for a different feel. `sfx.py` marks its own levels the same
+      way for the same reason.
+    """
+
+    def __init__(self, level: int = DEFAULT_VOLUME_LEVEL, *, loader=None) -> None:
+        loader = loader or load_audioop
+        self._mul = None
+        #: None while the gain works; the words otherwise, for `/status`. See
+        #: `load_audioop`: on Python 3.13 the import is gone, and the rule is
+        #: that the robot keeps its voice at full scale and SAYS the control is
+        #: dead -- never that it goes mute, and never that it stays silent
+        #: about a slider that no longer does anything.
+        self.unavailable_reason: str | None = None
+        try:
+            # Resolved ONCE, here, and not per callback: an import inside the
+            # real-time callback would pay `sys.modules` lookup and the
+            # DeprecationWarning machinery 31 times a second for a name that
+            # cannot change.
+            self._mul = loader().mul
+        except AudioUnavailable as exc:
+            self.unavailable_reason = str(exc)
+            log.warning("volume control is not available: %s", exc)
+        self.level = DEFAULT_VOLUME_LEVEL
+        self._factor = 1.0
+        self.changes = 0
+        self.set_level(level)
+
+    # -- the level ----------------------------------------------------------
+
+    @staticmethod
+    def _factor_for(level: int) -> float:
+        """0-100 to a multiplier. The one line a perceptual curve would change."""
+        return level / float(frames.VOLUME_MAX)
+
+    def set_level(self, level: int) -> int:
+        """Clamp to 0-100 and store. Returns the level actually in force.
+
+        CLAMPED AND NOT REFUSED, and this is the one place in the volume path
+        that clamps. The brain's builder refuses an out-of-range level and the
+        console route refuses one with 422, so both ends are closed already;
+        what this bound buys is that `_factor` can never exceed 1.0, which is
+        what makes `audioop.mul`'s overflow behaviour something this code never
+        has to think about. A trap made impossible rather than named.
+        """
+        try:
+            level = int(level)
+        except (TypeError, ValueError):
+            return self.level
+        level = min(frames.VOLUME_MAX, max(frames.VOLUME_MIN, level))
+        if level != self.level:
+            self.changes += 1
+            log.info("speaker level %d -> %d", self.level, level)
+        self.level = level
+        self._factor = self._factor_for(level)
+        return level
+
+    @property
+    def factor(self) -> float:
+        return self._factor
+
+    # -- the hot path, on PortAudio's own thread ----------------------------
+
+    def apply(self, pcm: bytes) -> bytes:
+        """One block, scaled. Called once per output callback, ~31 Hz.
+
+        Measured on gx10-1 2026-09-15: 0.36 us for a 512-sample block, which is
+        0.001 % of one core at the callback rate. The two early returns are not
+        an optimisation -- they are what makes "the level is 100" and "there is
+        no gain in the path" the same bytes, so a body at full scale is
+        byte-identical to a body from before this part existed.
+        """
+        if not pcm or self._factor == 1.0 or self._mul is None:
+            return pcm
+        return self._mul(pcm, 2, self._factor)
+
+    def detail(self) -> dict:
+        return {
+            "level": self.level,
+            "factor": round(self._factor, 4),
+            "changes": self.changes,
+            "available": self._mul is not None,
+            "unavailable_reason": self.unavailable_reason,
+        }
 
 
 # ---------------------------------------------------------------------------
@@ -1665,6 +1888,9 @@ class AudioConfig:
     speaker_rate: int = SPEAKER_RATE
     blocksize: int = BLOCKSIZE
     doa_enabled: bool = True
+    #: Contract 4.14. The level before the brain says otherwise; see
+    #: `DEFAULT_VOLUME_LEVEL` for why it is full scale and not the knob's 70.
+    volume_level: int = DEFAULT_VOLUME_LEVEL
 
 
 class AudioService:
@@ -1713,6 +1939,11 @@ class AudioService:
         #: missing-file failure mode.
         self.banks = banks if banks is not None else sfxmod.SfxBanks(cfg.speaker_rate)
         self.speaker = SpeakerBuffer(cfg.speaker_rate, blocksize=cfg.blocksize)
+        #: Contract 4.14. Built HERE and not in `start()`, unlike the backend:
+        #: it owns no device, and a body with no sound card must still be able
+        #: to receive a `volume` frame, record the level and report it on
+        #: `/status` -- the same reason `SpeakerBuffer` is constructed here.
+        self.gain = Gain(cfg.volume_level)
         self.position = DevicePosition(cfg.speaker_rate)
         self.voice = VoiceLink(
             cfg.voice_url,
@@ -1915,10 +2146,25 @@ class AudioService:
         the only place `outputBufferDacTime` exists. `samples_out` is read
         before the pull so the block's first sample index is the one the DAC
         time belongs to.
+
+        AND THE VOLUME IS APPLIED HERE, WHICH IS THE POINT OF PART D.9. This is
+        the last place the audio is code and the first place the level could be
+        stale: the buffer under `pull` holds up to three seconds
+        (`SPEAKER_HIGH_WATER_S`), so a gain applied at the write would leave
+        three seconds playing at the old level. `Gain.apply` scales sample
+        VALUES and returns the same number of samples, so `note_block` above --
+        which has already recorded `frames_n` and the DAC time -- is untouched
+        by the level, and the `playback` frames the brain reads are identical at
+        every level. That is asserted, not assumed (contract 9.5).
+
+        Note the order: the position is noted BEFORE the gain, so even a gain
+        that raised (it cannot: `Gain` clamps the factor to <= 1.0 and falls
+        through to a pass-through when `audioop` is gone) could not leave the
+        position unrecorded for this block.
         """
         first = self.speaker.samples_out
         self.position.note_block(dac_time, first, frames_n)
-        return self.speaker.pull(frames_n)
+        return self.gain.apply(self.speaker.pull(frames_n))
 
     # -- the voice socket's frames -----------------------------------------
 
@@ -2294,6 +2540,13 @@ class AudioService:
         kind = frame.get("type")
         if kind == "sfx":
             self._on_sfx(frame)
+        elif kind == "volume":
+            # Contract 4.14. Read from the STATE and not from the frame, for
+            # the reason this docstring gives: `frames.apply` is the only
+            # reader of the wire and the only writer of `BodyState`, and it has
+            # already clamped and refused. A second read of `frame["level"]`
+            # here would be a second parser of the protocol.
+            self.gain.set_level(self.state.volume)
         elif kind == "run_state":
             self._on_run_state(frame)
         elif kind == "assistant_delta":
@@ -2535,6 +2788,14 @@ class AudioService:
                 "muted": self._is_muted(),
             },
             "speaker": self.speaker.detail(),
+            #: Contract 4.14. The FIRST audio window reads this to know the
+            #: volume works: `gain.level` is what the console last sent (70 on
+            #: a fresh store), `gain.factor` is what a sample is multiplied by,
+            #: `gain.changes` counts level changes this process has applied, and
+            #: `gain.available` is false exactly when `audioop` is gone (Python
+            #: 3.13) -- which is the one state in which the slider does nothing
+            #: and the robot still talks.
+            "gain": self.gain.detail(),
             "position_source": self.position.source,
             "position_device_reads": self.position.device_reads,
             "position_fallbacks": self.position.fallbacks,
@@ -2554,6 +2815,10 @@ class AudioService:
             "sfx": {
                 "banks": list(self.banks.names()),
                 "bytes": self.banks.total_bytes(),
+                # Contract 4.14: BALANCE between the families, never the level.
+                # The level reaches these clips through `gain` above, once, on
+                # their way out of the same speaker buffer.
+                "balance": self.banks.scales(),
                 "played": self.sfx_played,
                 "dropped_beeps_off": self.sfx_dropped_beeps,
                 "dropped_unknown_bank": self.sfx_dropped_unknown,

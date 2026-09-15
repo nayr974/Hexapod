@@ -126,12 +126,26 @@ def _validate_out(frame: dict[str, Any]) -> None:
 
 
 class ConvergeState:
-    """The four connect-time frames, read from the store's `state` table.
+    """The connect-time frames, read from the store's `state` table.
 
     `mute` and `beeps` are always sent and have defaults, because "The Pi
     treats `mute`, `beeps` and `rest` as absolute state on every connect"
     (contract 2.1) -- a brain with an empty store must still push something
     definite. `mood` and `rest` are conditional exactly as the contract says.
+
+    `volume` (v2 4.14, added 2026-09-15) is the fifth step and is NOT in
+    `frames()`. It is `volume_frame()`, called by the socket only when there is
+    an identity -- which is this file's existing test for "this is a v2
+    connection" (see `build_app`'s docstring). Two reasons, and the second is
+    the load-bearing one:
+
+      * v1 declares no `volume` frame, so a v1 body would ignore it (invariant
+        12) and the push would carry a frame nobody reads;
+      * `tests/contract/test_body_protocol_v1.py` asserts the deployed app's
+        converge push is exactly `["mute", "beeps"]` on an empty store. That
+        test is the way back, and `frames()` is what it calls. Keeping the v2
+        step out of `frames()` means the way back is byte-identical rather
+        than "identical except for a frame we believe is ignored".
     """
 
     def __init__(
@@ -176,6 +190,31 @@ class ConvergeState:
                 )
             )
         return out
+
+    def volume_frame(self) -> frames.Frame:
+        """Contract 2.1 step 5 / 4.14. Always a frame, always a definite level.
+
+        The same fail-definite rule `mute` and `beeps` follow: a body that
+        reconnects must converge to a level, and a store that has never been
+        written must not leave it at whatever the last process set. An
+        unreadable or out-of-range row reads as `v2.DEFAULT_VOLUME_LEVEL` (70,
+        the console knob's own default) and says so in the log -- never as 100,
+        which would make an unreadable store a robot at full volume in a quiet
+        house, and never as 0, which would be a robot that has silently lost
+        its voice with `/status` reporting audio `ok`.
+        """
+        level = self._state("volume")
+        try:
+            return v2.build_volume(level)
+        except (TypeError, ValueError):
+            if level is not None:
+                log.warning(
+                    "converge: state.volume is %r, which is not a level 0-100; "
+                    "pushing the knob default %d",
+                    level,
+                    v2.DEFAULT_VOLUME_LEVEL,
+                )
+            return v2.build_volume(v2.DEFAULT_VOLUME_LEVEL)
 
     def _mood_frame(self) -> frames.Frame | None:
         if not self.mood_push_enabled:
@@ -278,6 +317,12 @@ def build_app(
                 v2.build_hello(identity.brain_id, identity.instance_id, session_id)
             )
         queued.extend(converge.frames())
+        if identity is not None:
+            # 2.1 step 5, v2 only: the level the console last set, so a body
+            # that rebooted comes back at it rather than at full scale. See
+            # `ConvergeState.volume_frame` for why this is not inside
+            # `frames()`.
+            queued.append(converge.volume_frame())
         for frame in queued:
             if debug_frames:
                 _validate_out(frame)
