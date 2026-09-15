@@ -488,3 +488,95 @@ past its first `except`, `build_doa`/`DoADevice` past theirs,
 `_set_realtime_priority`'s **success** path (no `CAP_SYS_NICE` here — only the
 `PermissionError` branch has run), the big-endian byteswaps, and whether the
 256 ms dmix patch is still on the robot's `/etc/asound.conf`.
+
+### B.6 The STT reconnect backoff, exercised for the first time
+
+**Task 34 D.3 moves off the untested list.** It has been carried code with no
+evidence since it was written; a deliberate restart of `stt-nemo-speech` on
+**gx10-2** exercised it, and the rows below are what the gateway did.
+
+#### gx10-2's section, in its words
+
+> Every stamp from its own `date -u` (the box is UTC; its local PDT is minus
+> seven): **stop issued 2026-09-15T06:11:08.228Z**, **systemctl returned
+> 06:11:18.676Z**, **first real transcript 06:11:21.807Z** — a real WebSocket
+> transcription of its 29 s clip with diarization on, polled once a second, a
+> first partial at 32.7 ms with 75 words all carrying a speaker; **one attempt
+> failed before it succeeded, so the engine was listening and not yet
+> transcribing at about 06:11:20**. **13.6 s deaf**, the unit active with
+> `NRestarts 0` and `--diar-model` in argv; three restarts of that unit now at
+> **14.0, 13.7 and 13.6 s**.
+
+Its box, its unit, its clock. gx10-1 did not touch it.
+
+#### What the gateway did, 06:11:18–06:11:22Z [gx10-1 UTC]
+
+    Pi socket reopens SERVED by the gateway .......... 29
+    gateway STT connect attempts actually DIALLED .....  3
+    held-off refusals, no dial made ................... 25
+
+**That ratio is the whole claim.** The gateway keeps accepting the Pi's reopens
+and holds its **own** STT attempts. Results 34 measured the untreated case at
+**47 reconnects in two bursts with nothing rate-limiting the gateway**; this is
+the same shape of event, absorbed.
+
+**The ladder**, read off the countdown lines (which report the *remaining* hold):
+
+| after | remaining, as observed | the hold was |
+|---|---|---|
+| 1 failure | 187, 118, 60 ms | **250 ms** |
+| 2 failures | 437, 373, 309 … 54 ms | **500 ms** |
+| 3 failures | 937, 874, 809 … 42 ms | **1000 ms** |
+
+**250 → 500 → 1000**, exact doubling from 250 ms, which is D.3's *"250 ms doubling
+to 5 s"* verbatim. The ceiling was never approached: the engine came back on the
+third dial.
+
+**The reset is confirmed by absence, checked rather than assumed**: `STT
+diarization accepted on epoch 258f0a94` at **06:11:20.231Z**, and **zero**
+`held off` lines after it — 0 in the following 70 s and 0 since. Had it not reset,
+the next transient would have started at 2 s.
+
+**The reconnect is a new session, not just a new socket:**
+
+    06:11:18.383Z  stt_diarization accepted  socket 2a7126fc  epoch e7b42062
+                   "2 of 2 words on the completed event carried a speaker"
+    06:11:20.231Z  stt_diarization accepted  socket ea0842fc  epoch 258f0a94
+                   "session.updated echoed speaker_diarization: true"
+
+A **new speaker epoch**, which is task 34's rule working — the engine renumbers
+from zero on reconnect and says nothing, so `speaker_epoch` stays the gateway's
+own mint. And **diarization was re-asked and re-accepted within 2.0 s** of the
+socket ending: the thing that would silently not happen if `session.update` went
+after the first audio frame.
+
+#### The two boxes agree to the second
+
+Our first refused dial — `not reachable: [Errno 111] Connect call failed` — is
+**06:11:18.437Z**, *before* gx10-2's `systemctl` returned at **06:11:18.676Z**,
+which is right: the socket died when the process did. Our accepted session at
+**06:11:20.231Z** is **1.6 s before** its poller saw a transcript at 06:11:21.807Z,
+which fits its own note that the engine was listening but not yet transcribing at
+about 06:11:20.
+
+#### The wire watch's negative, which is a result
+
+**It did not fire, and that is correct.** The watch reads the Pi-to-gateway voice
+socket, and **the gateway never went down — only STT behind it**. So the Pi kept
+streaming throughout and the byte rate never crossed the threshold.
+
+**The Pi's microphone stream is independent of STT's availability**, which is
+exactly why the gateway has to absorb the storm rather than the Pi.
+
+#### gx10-2's second finding, and its mirror here
+
+> systemd's *"unit file changed on disk"* warning is **mtime-based, not
+> content-based** — it fired on a file rewritten with identical content by a pull
+> three days ago — and so is **neither necessary nor sufficient**.
+
+**We have the mirror of that already**: task 36 A.6, where the repo's
+`TimeoutStopSec=10` sat beside an installed unit still at 30 s, so a stop would
+have measured the old one. **One warns without a change; the other changes without
+a warning.** The check is **argv against the file plus the engine's own start
+line**, and `systemctl --user show` rather than the file — now cited both ways in
+the restart rule.
