@@ -1,4 +1,4 @@
-"""The shell, assembled: five parts, one process, and nothing that exits.
+"""The shell, assembled: one process, and nothing that exits.
 
     config      what the robot's `.env` and the environment say (config.py)
     journal     lines under this app's OWN identifier (journal.py)
@@ -9,6 +9,8 @@
     http        latest.jpg with the new headers, and the way back (httpapi.py)
     motion      the neck: the gaze consumer, the tick, `pose` out (motion/)
     eyes        the USB LED eyes, on their own thread, fail-soft (eyes.py)
+    audio       the ears and the voice: one duplex socket, the device's own
+                playback position, one mute (audio.py, sfx.py)
 
 WHAT IT DOES NOT TOUCH, ON PURPOSE
 
@@ -53,12 +55,28 @@ WHAT IT DOES NOT TOUCH, ON PURPOSE
   the head looks, black eyes are the confound that judgement must not carry,
   and a default of off would make that turn on a key being remembered.
 
+  -- and, from slice 3, the ears and the voice: `BODY_AUDIO`, off by default,
+  and off by a wider margin than either of the other two, because with it on
+  this app OPENS THE MICROPHONE AND STREAMS THE ROOM to the gateway. Its one
+  seam is `sounddevice`, imported inside a function behind `try/except
+  ImportError` exactly as `gi`, `reachy_mini` and `serial` are, and on a box
+  without it the shell starts and reports `audio: unknown` -- the value
+  contract 3.10 reserves for a checker that could not run.
+
   The consequence to say out loud, because it is the whole cost of the
-  window: while this app is the current app, the robot does not listen and
-  does not speak. From slice 2 it sees (window 2) and moves (window 3), and
-  from window 5 its eyes are lit. Everything else the old app does is off,
-  which is what makes the measurement clean, and it is why the slice ends
-  with the old app running again.
+  window, and it CHANGED in slice 3. Through slice 2 the sentence was "while
+  this app is the current app, the robot does not listen and does not speak";
+  with `BODY_AUDIO=1` that is no longer true, and the honest version is:
+
+    it sees (slice 2 window 2), it moves (window 3), its eyes are lit
+    (window 5), and it now hears and speaks -- but it judges nothing. Every
+    barge-in gate, the echo check, the hallucination cascade and the wake
+    name are the gateway's (Part E). The body streams audio up, plays audio
+    down, reports where the SOUND is, and submits every final it is given.
+
+  Everything else the old app does is still off, which is what makes the
+  measurement clean, and it is why the slice ends with the old app running
+  again.
 """
 
 from __future__ import annotations
@@ -76,11 +94,12 @@ from ..motion import idle as idlemod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
 from ..motion.sdk import close_robot_sink, qualified_name
+from . import audio as audiomod
 from . import camera as cameramod
 from . import clock as clockmod
 from . import config as configmod
 from . import eyes as eyesmod
-from . import framesource, httpapi, journal
+from . import framesource, httpapi, journal, wsclient
 from . import teardown as teardownmod
 from .link import BrainLink, StatusReporter
 
@@ -125,13 +144,54 @@ TEARDOWN_BUDGET_S = 10.0
 #: added here (Part D's audio, say) must TAKE its seconds from a step that
 #: has them, in the same diff, rather than quietly raising the total.
 #:
+#: WHERE PART D'S AUDIO STEP TOOK ITS 0.75 s FROM, since that is the question
+#: this comment exists to answer for the next person who adds a step.
+#:
+#:   NOT from any step that moves metal, opens a device or joins a thread.
+#:   `motion` parks the head, `camera` has `set_state(NULL)` under it, `eyes`
+#:   joins a worker at 2.0 s and then sleeps 0.3 s, `sdk` disconnects the
+#:   robot, `link` closes a socket that may meet a peer that is not
+#:   answering. None of those five gave up a millisecond.
+#:
+#:   FROM the five whose entire work is either MEASURED or a single in-process
+#:   call with no I/O and no join:
+#:
+#:     http      0.50 -> 0.25   the only step in this plan with a measured
+#:                              duration on the robot -- `ok in ~0.1s` (task
+#:                              39 Part B, after `httpapi.SHUTDOWN_POLL_S`
+#:                              went to 0.1 s). 0.25 s is 2.5x a measurement.
+#:     status    0.25 -> 0.10   `Event.set()`
+#:     pose_out  0.25 -> 0.10   `Event.set()`
+#:     poller    0.25 -> 0.10   `Event.set()`, and it does not join
+#:     journal   0.25 -> 0.20   one `socket.close()`; a real syscall, so it
+#:                              keeps the most of the four.
+#:
+#:   An `Event.set()` costs well under a microsecond, so 0.10 s is five orders
+#:   of magnitude of margin and the change is not a tightening in any sense a
+#:   stop can feel. The principle, in one line: a step pays for a new step out
+#:   of what it can prove it does not need.
+#:
 #: What each number is for:
 #:
-#:   status     0.25  `Event.set()`. A tenth of a second would do.
+#:   audio      0.75  the ONLY step that sends a frame on the way out
+#:                    (`chat.abort` with reason `shutdown`, contract 3.2's one
+#:                    member the deployed app has no call site for), which is
+#:                    why it is FIRST -- the frame needs a link that is still
+#:                    up. Then two PortAudio `stop()`+`close()` calls, which
+#:                    are the unbounded part and have never run on this box; a
+#:                    websocket `close()`; and four thread joins sharing ONE
+#:                    0.25 s deadline inside the step (`audio.JOIN_BUDGET_S`,
+#:                    `CameraService.stop`'s discipline: N joins at T seconds
+#:                    each is N*T of a budget that has one T). It is also
+#:                    first for a reason that has nothing to do with frames:
+#:                    the microphone is the most privacy-carrying thing this
+#:                    app owns and a stop should close it at the first
+#:                    opportunity, not the last.
+#:   status     0.10  `Event.set()`.
 #:   link       0.50  `Event.set()` plus a websocket `close()`, the only
 #:                    socket close in the list that can meet a peer that is
 #:                    not answering.
-#:   pose_out   0.25  `Event.set()`.
+#:   pose_out   0.10  `Event.set()`.
 #:   motion     3.50  the park (above), then two 2 s joins. The manager's own
 #:                    worst case is ParkVoice.MAX_DURATION_S + 0.5 + 2 + 2 =
 #:                    9.5 s, which on its own would eat half the daemon's
@@ -139,7 +199,7 @@ TEARDOWN_BUDGET_S = 10.0
 #:                    cost ~1 s.
 #:   eyes       1.50  a 0.2 s fade set, a 0.3 s settle, a serial write and a
 #:                    join; the worker's own poll is 0.5 s (eyes.py POLL_S).
-#:   poller     0.25  `Event.set()`, and it does NOT join -- so the suspicion
+#:   poller     0.10  `Event.set()`, and it does NOT join -- so the suspicion
 #:                    that the frame poller hangs the stop is refuted by
 #:                    `framesource.FramePoller.stop` itself.
 #:   camera     3.00  the only step with an unbounded call under it:
@@ -150,19 +210,21 @@ TEARDOWN_BUDGET_S = 10.0
 #:                    each, i.e. 8 s), which leaves ~1.5 s inside this bound
 #:                    for the pipeline itself. Neither half has ever run on
 #:                    this box.
-#:   http       0.50  `shutdown()` returns within one `serve_forever` poll
-#:                    interval (0.5 s, CPython's default) and `server_close()`
-#:                    joins nothing, because `daemon_threads = True` makes
+#:   http       0.25  `shutdown()` returns within one `serve_forever` poll
+#:                    interval, which `httpapi.SHUTDOWN_POLL_S` sets to 0.1 s,
+#:                    and `server_close()` joins nothing, because
+#:                    `daemon_threads = True` makes
 #:                    `socketserver._Threads.append` drop every handler
-#:                    thread. Bounded by construction; the number is a
-#:                    backstop, not an expectation.
-#:   journal    0.25  one `socket.close()`. It runs after the summary line,
+#:                    thread. MEASURED on the robot at ~0.1 s (task 39 Part
+#:                    B), which is why this is the step that could afford to
+#:                    give.
+#:   journal    0.20  one `socket.close()`. It runs after the summary line,
 #:                    because a line logged after it lands on stdout under
 #:                    the daemon's identity (results 37 B.1.2).
 def _nothing_to_stop() -> None:
     """The run for a step whose component is not there on this box.
 
-    Not `None` and not a skipped step: the plan is the same nine steps
+    Not `None` and not a skipped step: the plan is the same eleven steps
     everywhere, so the bounds sum to the budget everywhere and the journal's
     teardown table has one shape. Whether a component EXISTS is `/status`'s
     question, and it answers it while the app is still up.
@@ -170,9 +232,10 @@ def _nothing_to_stop() -> None:
 
 
 TEARDOWN_BOUNDS_S: dict[str, float] = {
-    "status": 0.25,
+    "audio": 0.75,
+    "status": 0.10,
     "link": 0.50,
-    "pose_out": 0.25,
+    "pose_out": 0.10,
     "motion": 3.00,
     # The SDK's client disconnect, its own step so the hypothesis is a line with
     # a duration rather than the summary's absence. Its 0.50 s comes OUT OF
@@ -182,10 +245,10 @@ TEARDOWN_BOUNDS_S: dict[str, float] = {
     # that has them. This one takes them from the step it follows.
     "sdk": 0.50,
     "eyes": 1.50,
-    "poller": 0.25,
+    "poller": 0.10,
     "camera": 3.00,
-    "http": 0.50,
-    "journal": 0.25,
+    "http": 0.25,
+    "journal": 0.20,
 }
 
 
@@ -201,6 +264,8 @@ class BodyShell:
         connect=None,
         spawn=None,
         camera_backend=None,
+        audio_backend=None,
+        doa_factory=None,
         robot_sink=None,
         head_pose_factory=None,
         motion_seam_error: str | None = None,
@@ -299,6 +364,36 @@ class BodyShell:
             on_disconnect=self._on_link_down,
             **link_kwargs,
         )
+        #: The ears and the voice (task 39 Part D). Built AFTER the link,
+        #: because every frame it produces -- `chat.send` for a final,
+        #: `playback` for a position, `chat.abort` for a barge or a shutdown,
+        #: `sensors` for a bearing -- goes out through `link.send`, and a
+        #: service handed a sender that did not exist yet would be the
+        #: reader-with-no-writer fault this slice keeps finding. `None` only
+        #: when `BODY_AUDIO` is off; with it on there is always a service, and
+        #: on a box with no sound card that service reports `audio: unknown`
+        #: and says why on `/status`.
+        self.audio: audiomod.AudioService | None = None
+        if self.cfg.audio_enabled:
+            self.audio = audiomod.AudioService(
+                audiomod.AudioConfig(
+                    voice_url=self.cfg.voice_url,
+                    token=self.cfg.voice_token,
+                    mic_device=self.cfg.mic_device,
+                    speaker_device=self.cfg.speaker_device,
+                    mic_rate=self.cfg.mic_rate,
+                    speaker_rate=self.cfg.speaker_rate,
+                    blocksize=self.cfg.audio_blocksize,
+                    doa_enabled=self.cfg.doa_enabled,
+                ),
+                self.clock,
+                self.state,
+                send_frame=self.link.send,
+                connect=link_kwargs.get("connect", wsclient.connect),
+                backend_factory=audio_backend,
+                doa_factory=doa_factory,
+                on_listening=self._on_listening,
+            )
         if self.motion is not None:
             self.pose_out = PoseReporter(
                 self.motion,
@@ -327,6 +422,9 @@ class BodyShell:
         #: returned early would read `None` and skip that decision while the
         #: first teardown was still running.
         self._stop_lock = threading.Lock()
+        #: Whether the gateway has told this body the user is speaking. Local
+        #: surface only; it is what the mute test reads beside the byte count.
+        self.listening = False
         self._clock_watch = threading.Thread(
             target=self._watch_clock, name="body-clock", daemon=True
         )
@@ -413,11 +511,47 @@ class BodyShell:
             self.gaze.tick(protocol.iso_ms())
 
     def _on_brain_frame(self, frame: dict) -> None:
-        """Every applied inbound frame, after `frames.apply` has seen it."""
+        """Every applied inbound frame, after `frames.apply` has seen it.
+
+        TWO consumers now, and neither is a second reader of the protocol:
+        `frames.apply` stays the only writer of `BodyState` and both of these
+        get a frame it has already acted on. Each is wrapped, because a
+        consumer that raises must not drop the socket -- and the audio one is
+        wrapped for a second reason: it is the consumer that owns a device,
+        and a device fault must not take the neck down with it.
+        """
         if self.motion_frames is not None:
             self.motion_frames.handle(
                 frame, beeps_enabled=self.state.beeps_enabled
             )
+        if self.audio is not None:
+            try:
+                self.audio.handle(frame)
+            except Exception:  # noqa: BLE001
+                log.exception("audio frame consumer raised")
+
+    def _on_listening(self, listening: bool) -> None:
+        """The robot has heard the user start, or stop.
+
+        Part D.5's "the beep and the pose agree with the wire": in the
+        deployed app the mute DOES reach the speech-onset emit and the
+        transcript door, so a muted robot stops beeping and stops taking the
+        listening pose while it keeps streaming the room -- which is exactly
+        why it looks muted. Here there is one flag and one send path, so the
+        three agree without three checks: with the mute on nothing is sent, no
+        `partial` comes back, and this is never called.
+
+        The pose itself is the eyes for now. `look_at` owns the neck (slice 2)
+        and this body has no listening pose of its own to take; lighting the
+        eyes on the user's first word is the visible half, and it is the half
+        Ryan can see go quiet on a mute.
+        """
+        self.listening = listening
+        if self.eyes is not None:
+            try:
+                self.eyes.express("curious" if listening else "neutral")
+            except Exception:  # noqa: BLE001 -- a cue must never raise at audio
+                log.debug("eyes did not take the listening cue")
 
     def _on_link_down(self) -> None:
         """The socket died: end any `gaze.hold` at once (contract 4.10.3)."""
@@ -429,10 +563,12 @@ class BodyShell:
     def health(self) -> dict:
         """The seven fields of contract 3.10, and where each one comes from.
 
-        `audio` is `unknown` and will stay `unknown` until slice 3 opens it.
-        That is not a placeholder: this app opens no audio, so it has not
-        looked, and "a checker that could not run reports unknown, never ok"
-        is the rule the enum exists for.
+        `audio` now has a real checker (task 39 Part D) and reports `unknown`
+        in exactly the two cases where nothing has looked: `BODY_AUDIO` is
+        off, or `sounddevice` is not importable here. It becomes `ok` once a
+        device has opened and `fault` on the first counted fault. The detail
+        object is LOCAL only -- `audio_detail` on `/status`, not a field on the
+        frozen v2 `status` frame -- for `eyes_detail`'s reason exactly.
 
         `motion` now has a real checker -- a fault counter, sends attempted
         against sends acknowledged, and a stall watch on both the tick and
@@ -457,7 +593,7 @@ class BodyShell:
                 if self.camera is not None
                 else self.frames_store.camera_state(self.cfg.camera_stale_s)
             ),
-            "audio": "unknown",
+            "audio": "unknown" if self.audio is None else self.audio.state_name(),
             "motion": (
                 "unknown" if self.motion is None else self.motion.health.state()
             ),
@@ -539,6 +675,55 @@ class BodyShell:
         detail.update(self.eyes.snapshot())
         return detail
 
+    def audio_detail(self) -> dict:
+        """What window 1 reads to know the ears and the voice are alive.
+
+        ON THE LOCAL SURFACE ONLY, `eyes_detail`'s argument exactly: a field on
+        the frozen v2 `status` frame costs schema, prose, conformance in both
+        directions and a CHANGE-LOG line, which is the right price for a
+        health surface that outlives the slice and the wrong price for one
+        whose job is to tell this window that the microphone opened.
+
+        THE FIRST WINDOW'S READ, in one command from gx10-1 and no ssh:
+
+            curl -s http://192.168.88.2:8765/status | \
+                python3 -c 'import json,sys; \
+                print(json.load(sys.stdin)["audio_detail"])'
+
+        and the four things it must say, in this order:
+
+          `state` == "ok"                   a device opened.
+          `mic.bytes_sent` rising           audio is LEAVING the body. With the
+                                            console mute on it must not be.
+          `position_source` == "device"     the `playback` frames are the
+                                            device's own position. `latency`
+                                            is the stand-in; `buffer` means
+                                            the body is reporting the deployed
+                                            app's app-buffer depth, which runs
+                                            ~256 ms ahead of the sound -- do
+                                            not tune a gate against it.
+          `voice.delays`                    every inter-session sleep, in
+                                            order. No value below 0.25 is
+                                            reachable from the loop; a run of
+                                            them doubling to 5.0 is an
+                                            accept-then-close being absorbed.
+
+        and two that answer this slice's open questions: `doa.present` with
+        `doa.absent_reason` (Part D.7 -- whether THIS array exposes a bearing
+        could not be answered from gx10-1), and `backend.rt_priority`, which
+        says whether `SCHED_RR 50` was granted or the app fell back to
+        `SCHED_OTHER` for want of `CAP_SYS_NICE`.
+        """
+        if self.audio is None:
+            return {
+                "enabled": False,
+                "state": "unknown",
+                "error": "BODY_AUDIO is off; no audio service was built",
+            }
+        detail: dict[str, Any] = {"enabled": True}
+        detail.update(self.audio.snapshot())
+        return detail
+
     def snapshot(self) -> dict:
         writer = self.journal_writer
         return {
@@ -570,6 +755,7 @@ class BodyShell:
             ),
             "motion_seam": self.motion_seam(),
             "eyes": self.eyes_detail(),
+            "audio_detail": self.audio_detail(),
             "pose_out": None if self.pose_out is None else self.pose_out.snapshot(),
             "status_frame": self.status.last_frame,
             "config": self.cfg.masked_summary(),
@@ -684,6 +870,24 @@ class BodyShell:
         self._clock_watch.start()
         self.link.start()
         self.status.start()
+        if self.audio is not None:
+            # AFTER the link, because the voice link's first act on a final is
+            # `chat.send` through `link.send` -- and before `status`, no: the
+            # order here is the one the failure modes want. A microphone that
+            # opens while the brain socket is still connecting simply drops
+            # its first finals at the gate (`dropped_no_socket`, counted), and
+            # that is a counted, visible, one-second cost. The reverse -- a
+            # brain link up and no audio -- is what the window is for.
+            #
+            # `start()` returns False rather than raising when there is no
+            # sound card, and the shell carries on with `audio: unknown`:
+            # `CameraService.start`'s contract, for its reason.
+            if not self.audio.start():
+                log.warning(
+                    "BODY_AUDIO is on and no audio device opened. The robot is "
+                    "DEAF AND MUTE for this window; everything else is up and "
+                    "/status carries the reason under `audio_detail`."
+                )
 
     def wait(self) -> None:
         """Block until `stop()`. The process lives here."""
@@ -693,9 +897,9 @@ class BodyShell:
     # -- the stop, and its budget --------------------------------------------
 
     def _teardown_plan(self) -> list[teardownmod.Step]:
-        """The nine steps, in order, each with its share of the budget.
+        """The eleven steps, in order, each with its share of the budget.
 
-        ALWAYS NINE, whether or not the component exists. A step whose
+        ALWAYS ELEVEN, whether or not the component exists. A step whose
         component is absent runs a no-op, which costs one thread start
         (tens of microseconds) and buys two things: the bounds still sum to
         `TEARDOWN_BUDGET_S` exactly on every box and every configuration, and
@@ -704,8 +908,14 @@ class BodyShell:
         matching names.
 
         THE ORDER IS NOT ARBITRARY and is unchanged from the hand-written
-        stop this replaced:
+        stop this replaced, except at the front, where slice 3 put the audio:
 
+          audio         -- FIRST, for two reasons. It is the only step with a
+                           frame to send on the way out (`chat.abort` with
+                           reason `shutdown`), and that frame needs the link
+                           still up. And the microphone is the most
+                           privacy-carrying thing this app owns: a stop closes
+                           it at the first opportunity, not the last.
           status, link  -- stop talking to the brain before anything it
                            describes goes away.
           pose_out      -- the reader of the manager, before the manager.
@@ -741,6 +951,7 @@ class BodyShell:
             )
 
         return [
+            _step("audio", self.audio, self.audio.stop if self.audio else None),
             _step("status", self.status, self.status.stop),
             _step("link", self.link, self.link.stop),
             _step("pose_out", self.pose_out, self.pose_out.stop if self.pose_out else None),

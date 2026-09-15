@@ -83,10 +83,15 @@ def test_a_step_cannot_be_built_without_a_finite_positive_bound() -> None:
 def test_validate_plan_refuses_a_plan_whose_bounds_do_not_sum_to_the_budget() -> None:
     """Property 2, and THE trap this file exists to set.
 
-    Part D adds an audio module to the shell. If its step can carry any bound
-    it likes, the budget is a suggestion. Here it is arithmetic: the plan
-    below is exactly the shipping table plus one 0.5 s `audio` step, which is
-    how the next diff will look, and it fails.
+    Part D added the audio module to the shell, and this is the check that
+    made it pay for itself: its 0.75 s came OUT of `http`, `status`,
+    `pose_out`, `poller` and `journal` in the same diff (see
+    `shell/app.py TEARDOWN_BOUNDS_S`), because a step appended without that
+    subtraction fails right here. The placeholder below is therefore a step
+    the plan does NOT have -- `audio` is in the shipping table now, and using
+    a name the table already holds would have this test failing on
+    "duplicate teardown step names" instead of on the arithmetic it is for,
+    which is a check passing for the wrong reason.
     """
     good = [
         teardown.Step(name=name, bound_s=bound, run=lambda: None)
@@ -94,9 +99,9 @@ def test_validate_plan_refuses_a_plan_whose_bounds_do_not_sum_to_the_budget() ->
     ]
     teardown.validate_plan(good, TEARDOWN_BUDGET_S)  # the shipping table passes
 
-    with_audio = good + [teardown.Step(name="audio", bound_s=0.5, run=lambda: None)]
+    with_extra = good + [teardown.Step(name="base", bound_s=0.5, run=lambda: None)]
     with pytest.raises(ValueError, match="sum to 10.500s but the budget is 10.000s"):
-        teardown.validate_plan(with_audio, TEARDOWN_BUDGET_S)
+        teardown.validate_plan(with_extra, TEARDOWN_BUDGET_S)
 
 
 def test_validate_plan_refuses_an_empty_plan_and_duplicate_names() -> None:
@@ -350,8 +355,16 @@ def _uncovered_stoppables(shell) -> list[str]:
     return sorted(missing)
 
 
-class _FakeAudioModule:
-    """What Part D will add to the shell. It has a `stop()`; that is the point."""
+class _FakeStoppable:
+    """A component added to the shell and not to the plan. It has a `stop()`.
+
+    It used to be called `_FakeAudioModule` and used to be attached as
+    `shell.audio`, which was the right shape while Part D was in the future.
+    Part D landed, `audio` is a real step, and an object named after a step
+    the plan already covers would be matched by identity and the check would
+    pass -- for ever, silently. So the placeholder is the NEXT component
+    instead (the base, slice 4's), and the check is still seen to fail below.
+    """
 
     def stop(self) -> None:
         return None
@@ -363,11 +376,11 @@ def test_every_stoppable_thing_the_shell_holds_is_in_the_teardown_plan(
     shell = make_shell(tmp_path, camera_enabled=True, backend=_Quiet(), journal_writer=True)
     assert _uncovered_stoppables(shell) == []
 
-    # SEEN TO FAIL. This is Part D's diff in miniature: a component added to
-    # the shell and not to the plan. The check must notice, or it is a check
-    # that passes for ever (CLAUDE.md).
-    shell.audio = _FakeAudioModule()
-    assert _uncovered_stoppables(shell) == ["audio"]
+    # SEEN TO FAIL. Slice 4's diff in miniature: a component added to the
+    # shell and not to the plan. The check must notice, or it is a check that
+    # passes for ever (CLAUDE.md).
+    shell.base = _FakeStoppable()
+    assert _uncovered_stoppables(shell) == ["base"]
 
 
 # ===========================================================================

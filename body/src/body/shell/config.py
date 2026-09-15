@@ -253,6 +253,40 @@ class Config:
     eyes_hold_s: float = 3.0
     eyes_decay_s: float = 5.0
 
+    # --- the ears and the voice (task 39 Part D) ---------------------------
+    #: `BODY_AUDIO`. OFF by default, with the camera's and the neck's reason
+    #: and one that is stronger than either: with it on this app OPENS THE
+    #: MICROPHONE AND STREAMS THE ROOM to the gateway. gx10-1 has no sound
+    #: card and no `sounddevice`, every test in this repo runs there, and
+    #: turning it on is a step on Ryan's robot inside an announced window.
+    #: Read through `pick` for `BODY_CAMERA`'s reason -- the daemon starts the
+    #: app with its own environment, so a key readable only from `os.environ`
+    #: could not be set on the robot at all (results 38 C.3).
+    audio_enabled: bool = False
+    #: Where the gateway's duplex realtime socket is. The deployed app spells
+    #: these two keys exactly this way (`RRRobot config.py:28-29`), so a robot
+    #: whose `.env` already has them needs no edit.
+    voice_url: str = ""
+    voice_token: str = ""
+    #: The ALSA aliases, NAMED and not hard-coded. `.asoundrc` is written by
+    #: the SDK (`reachy_mini.media.audio_utils.write_asoundrc_to_home`) and
+    #: patched out of band by `robot/tools/patch_asoundrc.py`; if a hardware
+    #: revision renames them, this is the edit, not a code change
+    #: (`docs/rules/body-audio.md` section 2, and `io.py:42-44`'s own note).
+    mic_device: str = "reachymini_audio_src"
+    speaker_device: str = "reachymini_audio_sink"
+    #: 16 kHz both ways: the gateway's VAD and STT engine are hard-wired to it
+    #: (voice protocol v1 2.1) and the robot's sink runs at it. The gateway
+    #: SYNTHESISES at 24 kHz and says so on `audio.start`, which is read off
+    #: the frame, never from here.
+    mic_rate: int = 16000
+    speaker_rate: int = 16000
+    #: 512 samples = 32 ms = one Silero window (`io.py:48-51`).
+    audio_blocksize: int = 512
+    #: Whether to look for the microphone array's bearing at all. On, because
+    #: "recorded as absent if not" (Part D.7) needs the look to happen.
+    doa_enabled: bool = True
+
     # --- cadence -----------------------------------------------------------
     status_period_s: float = 5.0
     #: How long the link loop sleeps between polls of its inbound queue.
@@ -285,6 +319,14 @@ class Config:
             "camera_enabled": self.camera_enabled,
             "motion_enabled": self.motion_enabled,
             "eyes_enabled": self.eyes_enabled,
+            "audio_enabled": self.audio_enabled,
+            # The URL, never the token. `voice_token_len` is the same masking
+            # the brain token gets: enough to tell "unset" from "set to
+            # something" without putting a secret in the journal.
+            "voice_url": self.voice_url or None,
+            "voice_token_len": len(self.voice_token),
+            "mic_device": self.mic_device,
+            "speaker_device": self.speaker_device,
             "eyes_port": self.eyes_port,
             "camera_lores_fps": self.camera_lores_fps,
             "camera_jpeg_fps": self.camera_jpeg_fps,
@@ -378,6 +420,22 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.eyes_fade_in_s = _as_float(pick("BODY_EYES_FADE_IN_S"), cfg.eyes_fade_in_s)
     cfg.eyes_hold_s = _as_float(pick("BODY_EYES_HOLD_S"), cfg.eyes_hold_s)
     cfg.eyes_decay_s = _as_float(pick("BODY_EYES_DECAY_S"), cfg.eyes_decay_s)
+    # `pick` for `BODY_CAMERA`'s reason, and the direction that matters here
+    # is ON: the shell ships with audio off, so the key that must work on the
+    # robot is the one that turns it on.
+    cfg.audio_enabled = _as_bool(pick("BODY_AUDIO"), cfg.audio_enabled)
+    # The deployed app's own spellings first, then a BODY_-prefixed override,
+    # exactly as `REACHYD_URL` / `BODY_BRAIN_URL` pair above -- so a robot
+    # whose `.env` already points at the gateway needs no edit, and a window
+    # can still point one run somewhere else from a command line.
+    cfg.voice_url = pick("CORTEX_WS_URL") or pick("BODY_VOICE_URL") or ""
+    cfg.voice_token = pick("CORTEX_AUTH_TOKEN") or pick("BODY_VOICE_TOKEN") or ""
+    cfg.mic_device = pick("BODY_MIC_DEVICE") or cfg.mic_device
+    cfg.speaker_device = pick("BODY_SPEAKER_DEVICE") or cfg.speaker_device
+    cfg.mic_rate = _as_int(pick("BODY_MIC_RATE"), cfg.mic_rate)
+    cfg.speaker_rate = _as_int(pick("BODY_SPEAKER_RATE"), cfg.speaker_rate)
+    cfg.audio_blocksize = _as_int(pick("BODY_AUDIO_BLOCKSIZE"), cfg.audio_blocksize)
+    cfg.doa_enabled = _as_bool(pick("BODY_DOA"), cfg.doa_enabled)
     cfg.status_period_s = _as_float(pick("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
     cfg.tick_s = _as_float(pick("BODY_TICK_S"), cfg.tick_s)
     cfg.daemon_base = pick("BODY_DAEMON_BASE") or cfg.daemon_base

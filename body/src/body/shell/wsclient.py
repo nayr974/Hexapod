@@ -103,6 +103,25 @@ class WebSocket:
         Ping is answered here, so a caller that is only reading still keeps
         the connection alive. Binary frames are dropped; the brain sends none.
         """
+        while True:
+            is_text, payload = self.recv_message()
+            if is_text:
+                return payload.decode("utf-8", "replace")
+
+    def recv_message(self) -> tuple[bool, bytes]:
+        """The next message and whether it was text. For the VOICE socket.
+
+        `/robot` sends JSON and nothing else, so `recv()` above drops binary
+        and returns a string. The gateway's `/v1/realtime` is duplex on ONE
+        socket (REWRITE-PLAN 5.2): text frames are control JSON and BINARY
+        FRAMES ARE THE TTS PCM (voice protocol v1 section 2.2). The deployed
+        app's STT reader has `if isinstance(raw, (bytes, bytearray)): continue
+        # STT path is text-only down` (`cortex_client.py:242-243`) -- which is
+        correct for a socket that carries no audio down and is the line that
+        would silently eat every sample on a socket that does. So the voice
+        path gets a reader that says which kind arrived, and `recv()` keeps
+        its own contract unchanged for the link that has no binary.
+        """
         buffer = bytearray()
         opcode_started: int | None = None
         while True:
@@ -136,10 +155,7 @@ class WebSocket:
             if not fin:
                 continue
             started, opcode_started = opcode_started, None
-            if started == OP_BINARY:
-                buffer = bytearray()
-                continue
-            return buffer.decode("utf-8", "replace")
+            return started == OP_TEXT, bytes(buffer)
 
     def _read_frame(self) -> tuple[bool, int, bytes]:
         head = self._read_exactly(2)
@@ -163,6 +179,16 @@ class WebSocket:
 
     def send_text(self, text: str) -> None:
         self._send_frame(OP_TEXT, text.encode("utf-8"))
+
+    def send_bytes(self, data: bytes) -> None:
+        """One binary message. The microphone uplink, and nothing else here.
+
+        `audio.py` is the only caller and reaches it through ONE gate (see
+        `MuteGate` there); a second call site anywhere in that module fails
+        `tests/body/test_shell_audio.py`'s AST check, because the fault this
+        slice exists to stop is a send path that does not consult the mute.
+        """
+        self._send_frame(OP_BINARY, data)
 
     def _send_frame(self, opcode: int, payload: bytes) -> None:
         length = len(payload)

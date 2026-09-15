@@ -1,0 +1,2605 @@
+"""The ears and the voice: one duplex socket, two devices, one mute.
+
+WHAT THIS MODULE IS
+
+  Task 39 Part D.1: "One module: capture to the voice socket, socket to the
+  speaker, playback position reported, filler sounds on `sfx`." The 4,610-line
+  `audio_subprocess.py` it replaces owned both devices, both sockets, six
+  barge-in gates, a hallucination cascade, an endpointer and a wake-name
+  regex. Part E moves every gate to the gateway; what is left here is a pipe
+  with a position on it.
+
+  `sfx.py` is the one thing beside this file: pure synthesis, no device, no
+  socket, no thread. The old app splits the same way (`audio/filler_sounds.py`
+  beside `audio/io.py`).
+
+WHAT IT DELIBERATELY DOES NOT CARRY (Part A, measured -- not assumed)
+
+  * **The 1.5 s self-mute window at TTS start.** It DOES NOT RUN today:
+    `_extend_tts_mute(_TTS_STARTUP_MUTE_S)` sits behind `if not
+    self._cortex_stt:` (`audio_subprocess.py:2198-2205`) and `_cortex_stt` is
+    hard-set `True` (`:1519`), so `mic_muted = now < self._tts_playback_until`
+    (`:3133`) is always False and about 250 lines of `_mic_consumer` are
+    unreachable. Its own code says why it is off: "Under cortex STT the mic
+    must stream continuously: cortex owns turn-detection ... and a mute-window
+    gaps the stream so turns never endpoint." Carrying it would re-break
+    endpointing on the duplex socket. The pre-first-chunk gap it was written
+    for is covered here by the stream epoch (`_StreamEpoch`), which is the
+    mechanism the old app already uses for the same job (rules section 9).
+  * **The text gates.** No wake-name regex, no echo substring check, no
+    connector-word VAD ladder, no hallucination cascade. Part D.6: the Pi
+    parses no text. The one text-shaped operation left is
+    `played_clause_prefix`, and it decides nothing -- it fills a field on the
+    `playback` frame. See `PlaybackReporter`.
+  * **The keepalive silence.** Carried as a WATCH, not as a behaviour. Its
+    stated trigger is the dead mute window above ("The robot streams NO mic
+    audio up while it's speaking"), so on a continuously-streaming mic it can
+    never fire; and while this body is MUTED, sending 20 ms of zeros would be
+    audio leaving a muted robot, which is the one thing section 20.1 is about.
+    The reason behind it is kept and watched instead: an idle close costs a
+    `speaker_epoch` and renumbers the diarizer. Liveness rests on the
+    gateway's own WebSocket ping, which `wsclient.recv_message` answers, and
+    `audio_detail.idle_s` is what says whether that is holding.
+
+THE THREE FAILURES WRITTEN DOWN IN ADVANCE (brief D.8), AND WHERE EACH IS ANSWERED
+
+  1. **An `error` frame on ONE duplex socket.** Today the discrimination is
+     which socket it arrived on -- fatal on STT (`cortex_client.py:268-272`),
+     a `break` on TTS (`:571-573`) -- and one socket deletes that by design.
+     Answered by `ErrorPolicy` below: a closed FATAL set read off the frame's
+     own `code`, everything else scoped to the speech run, with a test per
+     code. The old code has nothing to carry here.
+  2. **The reconnect storm is on the CLOSE path.** The old 2 s backoff sits
+     inside `except` (`audio_subprocess.py:4446-4475`), so an accept-then-
+     close takes the `try` branch and returns with no delay. Answered by
+     `VoiceLink.run`, which puts the delay on EVERY session end and uses
+     `frames.is_refusal` -- the close-shaped predicate the brain link already
+     had -- so a close inside `AUTH_FAIL_WINDOW_S` keeps doubling instead of
+     resetting.
+  3. **The playback position is an app-buffer depth.** `pushed - buffered`
+     counts a sample played the instant PortAudio copies it out of the deque,
+     while it is still in the ring and the 256 ms ALSA dmix buffer, and the
+     app's own 50 ms estimate of that gap is ~5x low. Answered by
+     `DevicePosition`, which reads the callback's `outputBufferDacTime` --
+     doing on the speaker what `io.py:110-116` already argues for on the mic
+     and never applied.
+
+THE MUTE (Part D.5, section 20.1)
+
+  The deployed app's `mute` does not stop audio leaving the robot: the live
+  send path (`audio_subprocess.py:3490-3504`) checks neither the mute flag nor
+  the send gate and ends in an unconditional `continue`, while the gated path
+  below it is unreachable and three docstrings assert the opposite. Measured
+  from the gateway side on 2026-09-15 04:08Z: 28.3 kB/s sustained with nobody
+  speaking.
+
+  Here there is exactly ONE call site of `wsclient.WebSocket.send_bytes` in
+  this module and it is inside `MuteGate.send`, which consults the flag first
+  -- and the flag is the BRAIN'S, never the body's: Ryan ruled on 2026-09-15
+  that there is one mute and the console owns it, so this body holds no mute
+  state, recognises no gesture, and never closes the loop between the `touch`
+  edges it reports and the `mute` frame it obeys. `AudioService._is_muted`
+  carries his words and the reason.
+  That is checked by an AST test rather than asserted in prose
+  (`tests/body/test_shell_audio.py`), because "two send paths, one of them
+  unchecked" is precisely how the deployed fault happened. `MicUplink` is
+  handed `gate.send` and never sees a socket at all.
+
+THREADS, NOT TASKS
+
+  Section 20.2 records eight fire-and-forget `asyncio.create_task` calls in
+  the old app that keep no task reference, three of which fail silently and
+  totally, and names `audio_coordinator._spawn_action_task` as the correct
+  idiom. There is no event loop in this shell -- every part of it is threads
+  -- so the weak-reference hazard the language documents does not exist here.
+  The SHAPE of the fix does: every thread this module starts goes through
+  `_spawn`, which keeps it in `self._threads` and discards it on completion,
+  and a bare `threading.Thread(` anywhere else in this module fails the same
+  AST test. An untracked thread is this file's version of a collected task.
+
+WHAT IS UNTESTED UNTIL THE ROBOT
+
+  Every line inside `PortAudioBackend`, `load_sounddevice`, `build_doa`'s
+  device half, and `_set_realtime_priority`'s success path. gx10-1 has no
+  sound card, no `sounddevice`, no `reachy_mini` and no ReSpeaker, and this
+  session opened no audio device anywhere. The classes above them are driven
+  end to end by fakes; the device classes are `# pragma: no cover` and say so.
+"""
+
+from __future__ import annotations
+
+import array
+import json
+import logging
+import os
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, field
+
+from .. import frames
+from . import sfx as sfxmod
+from . import wsclient
+
+log = logging.getLogger("body.audio")
+
+# ---------------------------------------------------------------------------
+# Constants, each with the rule it comes from
+# ---------------------------------------------------------------------------
+
+#: Rules section 2, carried: 16 kHz everywhere on the up path. "Not declared
+#: on the wire; the server's VAD and STT engine are both hard-wired to 16 kHz"
+#: (voice protocol v1 2.1). This is not a preference, it is the gateway's.
+MIC_RATE = 16000
+
+#: Rules section 2, carried WITH ITS REASON: "512 samples at 16 kHz = 32 ms --
+#: matches the Silero VAD window so the mic consumer doesn't end up
+#: reassembling windows from oddly-sized chunks" (`io.py:48-51`). The
+#: endpointer is the gateway's now and it is the same Silero window, so the
+#: reason travels with the number.
+BLOCKSIZE = 512
+
+#: Rules section 2: "firmware exposes 2 channels but they're duplicates of the
+#: same AEC-processed mic signal ... We take ch0 and drop ch1" (`io.py:58-61`).
+#: NOT a mean of the two -- 19.1: averaging would, if a future firmware put a
+#: playback reference on ch1, mix the robot's own voice back in at -6 dB with
+#: nothing erroring.
+MIC_CHANNELS = 2
+
+#: Rules section 2: "Backpressure: mic consumer hasn't drained fast enough.
+#: Single dropped chunk is acceptable" (`io.py:219-221`). 64 blocks is ~2.0 s
+#: at 32 ms. Bounded rather than grown: `maxsize=0` replaces a counted drop
+#: with unbounded latency, and a stalled consumer then feeds the socket audio
+#: minutes old with the turn boundaries in the wrong place and no error.
+MIC_QUEUE_BLOCKS = 64
+
+#: The speaker's rate. The gateway synthesises at 24 kHz (`audio.start
+#: .sample_rate`, default `TTS_SAMPLE_RATE=24000`) and the robot's ALSA sink
+#: is 16 kHz, so something resamples; REWRITE-PLAN 6.6's "receive the final
+#: rate" is not true yet. `_LinearResampler` below is the old app's stage,
+#: carried with its tail-carrying discipline (19.3).
+SPEAKER_RATE = 16000
+
+#: Rules section 4, carried: `max_buffered_samples = sample_rate * 3`. The cap
+#: "only sets how far AHEAD the drain loop may run before backpressure"; it
+#: adds no reply latency. The 3.0 s figure absorbs a 1.7-2.6 s TTS delivery
+#: stall, which is a property of a hop the plan changes -- so the SHAPE is
+#: carried and the number is marked for re-derivation on the robot.
+SPEAKER_HIGH_WATER_S = 3.0
+
+#: Rules section 4, carried: `TTS_SPEAKER_PREFILL_MS` default 80.0, ON.
+#: "holds silent until this many ms are buffered before draining, so the
+#: buffer floats with a lead instead of riding the floor"; "VALIDATED LIVE
+#: 2026-06-26: 80ms cleanly removed the skips."
+PREFILL_MS = 80.0
+
+#: Rules section 4, carried INCLUDING ITS UNIT: "Re-armed per utterance after
+#: a SUSTAINED idle (counted in fully-silent callbacks), NOT per segment -- a
+#: naive per-segment prefill was the Phase-3 boundary-gap bug" (`io.py:295-301`).
+#: 0.4 s of fully-silent callbacks, counted as callbacks.
+REPRIME_IDLE_S = 0.4
+
+#: Rules section 5, re-derived and kept as a CAP, not as a position. The old
+#: app used it for both: the estimate was "the smaller of two bounds: (a)
+#: proportional ... and (b) rate -- played seconds x 17.0". (a) is now a real
+#: device position, so (b) has only one job left -- stopping an over-claim
+#: when TEXT RACES AHEAD OF AUDIO, which in this shell it certainly does:
+#: `assistant_delta` arrives on `/robot` as the model generates and the PCM
+#: arrives on the voice socket after synthesis. The derivation of 17 is
+#: recorded nowhere (19.7); it is kept because it is the only number anyone
+#: has, and the first window's own `playback` rows are what re-derives it.
+MAX_CLAIMED_CHARS_PER_S = 17.0
+
+#: Rules section 5, carried verbatim from `audio_subprocess.py:149`.
+CLAUSE_MARKS = frozenset(".!?,;:—–")
+
+#: Contract 3.8's cadence, re-derived. TWO rules, both stated, because they
+#: answer different consumers:
+#:   * one frame per CLAUSE BOUNDARY -- the brief's rule, and what the model
+#:     needs ("the prefix the listener has actually heard");
+#:   * and a floor, because Part E's echo check and barge-in gate are keyed on
+#:     the POSITION and a one-clause reply would otherwise give them two
+#:     frames in eight seconds. A body that holds no reply text at all (the
+#:     `assistant_delta` relay is off, or the run is someone else's) has no
+#:     clause boundaries whatever, and the floor is then the only cadence.
+POSITION_FLOOR_S = 0.25
+
+#: How often the reporter looks. Below the floor, so the floor is the floor.
+POSITION_POLL_S = 0.1
+
+#: Rules section 9, carried as a SHAPE with its deadline re-derived: "poll
+#: until `buffered_samples <= SAMPLE_RATE // 50` (20 ms) or 5.0 s". The port
+#: note asks for the deadline to be re-derived against Part B's teardown
+#: budget, because "a 5 s wait inside `end()` is 5 s the shell owes the
+#: daemon's 20 s stop". Here it never touches the budget at all: the drain is
+#: WATCHED by the position loop rather than WAITED FOR by anyone, and `stop()`
+#: does not wait for it -- it closes the buffer and goes. So 5.0 s is the
+#: outer bound on how long a stream may sit "ended but not yet heard" before
+#: the `end` frame is sent anyway, and nothing blocks on it.
+DRAIN_DEADLINE_S = 5.0
+DRAIN_FLOOR_SAMPLES_DIVISOR = 50
+
+#: Rules section 8, carried: `_END_IDLE_GRACE_DRIVEN_S`. "the backstop has to
+#: outlast a gap in RECEPTION (a TTS-engine stall mid-reply), not just a
+#: dropped end frame. 3 s is the v1 per-clause figure and is too tight for a
+#: whole-reply stream." Driven mode is what this body runs, so 10 s is live.
+END_IDLE_GRACE_S = 10.0
+
+#: 19.4, carried WITH THE RELATION, not the number: audio `SCHED_RR 50` against
+#: the motion tick's 40, "so the PortAudio callback wins when both want a
+#: core, which fixes the ~300 ms callback gaps ... that lost speech samples at
+#: the ALSA layer. The user explicitly chose 'audio wins over motor'." The
+#: stated COST -- EOU inference preempting the motor -- no longer applies, the
+#: detector does not load under cortex; the relation should be re-argued on a
+#: six-legged body where a dropped tick is not absorbed by a `DT_MAX` clamp.
+AUDIO_RT_PRIORITY = 50
+
+#: Rules section 15, carried: ~10 Hz, and the read is blocking USB-HID,
+#: "typically <5 ms but can spike". It gets its own thread here for the same
+#: reason the old app puts it on `to_thread`.
+DOA_POLL_S = 0.10
+
+#: Rules section 15, carried: "Doesn't clear the cache -- the same reading can
+#: satisfy a late-arriving final after an early partial."
+DOA_MAX_AGE_S = 3.0
+
+#: Contract 3.9: "On change, at most 1 Hz."
+SENSORS_MIN_INTERVAL_S = 1.0
+
+#: One shared deadline across every thread this module joins at stop, inside
+#: the `audio` teardown bound -- `CameraService.stop`'s discipline, for its
+#: reason: N joins at T seconds each is N*T of a budget that has one T.
+JOIN_BUDGET_S = 0.25
+
+
+# ---------------------------------------------------------------------------
+# The `error` frame: the one thing with nothing to carry (brief D.8a)
+# ---------------------------------------------------------------------------
+
+#: Voice protocol v1 section 5.8 is the whole vocabulary, and section 10.4
+#: confirms it: "No new error code: the four of section 5.8 are still the
+#: whole list."
+ERROR_CODES: tuple[str, ...] = (
+    "engine_unavailable",
+    "stream_begin_failed",
+    "tts_unavailable",
+    "tts_backend",
+)
+
+#: The codes that end the SESSION. Closed, and short on purpose.
+#:
+#: `engine_unavailable` is the STT engine being unreachable; the gateway sends
+#: it and then closes 4502 (`realtime.py:602-608`), so the close is coming
+#: either way and this entry only makes the body's own log say why.
+#: `stream_begin_failed` is the STT engine failing to open a stream
+#: (`parakeet_cpp_stt.py:150-151`): the socket stays up and transcription is
+#: dead on it, which is the one case where staying attached is worse than
+#: reconnecting -- a robot that is deaf with a healthy socket.
+FATAL_ERROR_CODES: frozenset[str] = frozenset(
+    {"engine_unavailable", "stream_begin_failed"}
+)
+
+
+@dataclass
+class ErrorDecision:
+    """What one `error` frame does. Two booleans and the code that chose them."""
+
+    code: str
+    drop_session: bool
+    end_speech: bool
+    known: bool
+
+
+def classify_error(frame: dict) -> ErrorDecision:
+    """Decide on the frame's own `code`, never on which socket it arrived on.
+
+    THE FAULT THIS EXISTS TO STOP, in the brief's words: "a TTS-side error
+    would tear down STT, renumber the diarizer (`speaker_epoch`) and leave the
+    robot deaf while the log says it reconnected." On two sockets the app got
+    that discrimination for free -- fatal on STT, one `break` on TTS -- and
+    "No code field is read; there is no allow-list, no severity, no
+    retryable/fatal split" (rules section 7, the row marked the single most
+    important one in the file for Part D.2). One socket deletes it.
+
+    WHY THE DEFAULT IS NON-FATAL, which is the load-bearing half.
+
+    An unknown code, or a missing one, ends the speech run and KEEPS the
+    session. The two costs are not symmetric:
+
+      * dropping a session that did not need dropping costs deafness for the
+        reconnect, plus a diarizer renumber under a fresh `speaker_epoch` --
+        the "conflation churn" the keepalive was written against
+        (`cortex_client.py:174-184`) -- and every speaker binding keyed on the
+        old epoch stops resolving;
+      * keeping a session that should have gone costs at most a stalled
+        speech run, which `END_IDLE_GRACE_S` already terminates, and the
+        gateway CLOSES the socket for anything genuinely fatal to it
+        (`engine_unavailable` is followed by close 4502). The close path is
+        therefore the backstop under this whole table, and it is the path
+        `VoiceLink` backs off on.
+
+    So a new gateway error code arriving at an old body degrades to "that
+    reply stopped", not to "the robot went deaf", and making a code fatal is a
+    deliberate line in `FATAL_ERROR_CODES` rather than a default.
+
+    `error` on the wire carries `error`, not `code` (voice protocol 5.8:
+    `{"type":"error","error":"tts_unavailable","message":"..."}`). Both keys
+    are read, `error` first, because the contract's spelling is the one the
+    gateway uses and a body that read only `code` would classify every real
+    frame as unknown -- the reader-with-no-writer fault, in the one place
+    where its cost is the robot's hearing.
+    """
+    raw = frame.get("error")
+    if raw is None:
+        raw = frame.get("code")
+    code = str(raw or "")
+    known = code in ERROR_CODES
+    return ErrorDecision(
+        code=code,
+        drop_session=code in FATAL_ERROR_CODES,
+        end_speech=True,
+        known=known,
+    )
+
+
+# ---------------------------------------------------------------------------
+# The device seam
+# ---------------------------------------------------------------------------
+
+
+class AudioUnavailable(RuntimeError):
+    """No `sounddevice`, no PortAudio, or the device would not open.
+
+    `GstUnavailable`'s shape exactly (`shell/camera.py`): it means NOTHING
+    LOOKED, so `status.audio` stays `unknown` rather than becoming a fault.
+    """
+
+
+def load_sounddevice():
+    """Import PortAudio's binding. THE ONLY `sounddevice` IN THIS PACKAGE.
+
+    Inside a function and behind `try/except ImportError`, for `gi`'s and
+    `serial`'s reasons exactly: importing `body.shell.audio` -- which
+    `body.shell.app` does unconditionally -- must cost nothing and fail
+    nowhere on a box without it.
+
+    UNTESTED UNTIL THE ROBOT: every line below the first `except`. There is no
+    `sounddevice` on gx10-1 (checked 2026-09-15: `python -c "import
+    sounddevice"` raises `ModuleNotFoundError` in both the system interpreter
+    and the workspace `.venv`), so this function has only ever raised here.
+    """
+    try:
+        import sounddevice  # noqa: PLC0415 -- deliberate: see the module docstring
+    except ImportError as exc:  # pragma: no cover -- this IS the gx10-1 path
+        raise AudioUnavailable(f"sounddevice is not importable: {exc}") from exc
+    except OSError as exc:  # pragma: no cover -- PortAudio's own .so is missing
+        raise AudioUnavailable(f"PortAudio would not load: {exc}") from exc
+    return sounddevice
+
+
+def _set_realtime_priority(priority: int = AUDIO_RT_PRIORITY, *, setter=None) -> str:
+    """`SCHED_RR` on THIS thread, before PortAudio's callback thread exists.
+
+    19.4, and the half that is easy to get backwards: the old app calls
+    `sched_setscheduler(0, ...)` on the main thread of the audio SUBPROCESS,
+    before `_AudioSubprocess` is constructed, "because children inherit the
+    calling thread's scheduling class, so this single call covers the
+    PortAudio callback, the asyncio loop, and `asyncio.to_thread` workers".
+    `body-motion.md` 19.4 records the SAME call as the wrong form on the
+    motion side -- and both are right, because there the target is a thread
+    that already exists and here the whole point is inheritance.
+
+    This shell has no subprocess: the motion tick already runs at `SCHED_RR`
+    40 in a thread of THIS process, so raising the process would raise motion
+    too and delete the relation the number exists to create. So the call is
+    made on the audio device thread, whose only job after it is to open the
+    streams -- and PortAudio spawns its callback thread from `Pa_StartStream`,
+    on this thread, which is what makes the inheritance work.
+
+    The failure is `logger.warning` and names the capability, which is the
+    audio side's level and 19.4 records the motion side's `debug` as a fault:
+    "a deploy that skipped `-SkipCap` produces a robot that sounds subtly
+    worse and says so once, at warning, at boot."
+
+    UNTESTED UNTIL THE ROBOT on its success path: gx10-1 grants this process
+    no `CAP_SYS_NICE`, so only the `PermissionError` branch has ever run here.
+    """
+    setter = setter or getattr(os, "sched_setscheduler", None)
+    if setter is None:  # pragma: no cover -- not Linux
+        return "sched_setscheduler is not available on this platform"
+    try:
+        setter(0, os.SCHED_RR, os.sched_param(priority))
+    except (OSError, PermissionError, ValueError, AttributeError) as exc:
+        message = (
+            f"audio RT scheduling unavailable: {exc} (need CAP_SYS_NICE or "
+            f"root; falling back to SCHED_OTHER)"
+        )
+        log.warning("%s", message)
+        return message
+    return f"SCHED_RR {priority}"
+
+
+class Backend:
+    """What the audio service needs of a sound card. Four calls, no numpy.
+
+    The seam is the same one `CameraService` has (`backend_factory`): the
+    default builds a `PortAudioBackend` that has never run on this box, and
+    every test drives a fake through this interface.
+
+    `on_input(pcm_bytes)` -- one mono int16 LE block, already copied.
+    `on_output(frames) -> bytes` -- exactly `frames * 2` bytes, always.
+    """
+
+    def start(self, *, on_input, on_output) -> None:
+        raise NotImplementedError
+
+    def stop(self) -> None:
+        raise NotImplementedError
+
+    def output_time(self) -> float | None:
+        """The output stream's own clock, in `time_info`'s domain, or None."""
+        return None
+
+    def output_latency_s(self) -> float | None:
+        """What the device says its output latency is, or None."""
+        return None
+
+    def detail(self) -> dict:
+        return {}
+
+
+class PortAudioBackend(Backend):  # pragma: no cover -- no sound card on gx10-1
+    """The real devices. EVERY LINE OF THIS CLASS IS UNTESTED (CLAUDE.md).
+
+    RAW STREAMS, AND WHY THAT IS THE WHOLE NUMPY ARGUMENT
+
+      `sounddevice`'s `InputStream`/`OutputStream` hand the callback a numpy
+      array and therefore need numpy. `RawInputStream`/`RawOutputStream` hand
+      it a plain buffer. `body` declares no dependencies and has no numpy, so
+      this module uses the raw pair and speaks int16 bytes end to end -- which
+      is also exactly what the wire wants (PCM16LE, voice protocol 2.1/2.2)
+      and what `sfx.py` renders, so nothing converts anything. The old app
+      converts twice (`pcm.astype(np.float32) / 32768.0` at
+      `audio_subprocess.py:888`) because its speaker is a float32 stream.
+
+    WHAT IS COPIED FROM 19.1, AND WHY
+
+      * **Callback mode on both streams, never read/write mode.** "Callbacks
+        fire on a private thread; we marshal data across ... No `to_thread`
+        round-trips on the hot path" (`io.py:18-22`). `stream.read()` is the
+        obvious API and it is blocking: on the mic that is a thread parked in
+        ALSA that cannot be cancelled at teardown, and every timing property
+        in rules sections 2 and 4 assumes the callback form.
+      * **ch0 is COPIED before the callback returns.** "`indata` ... is reused
+        by PortAudio on the next callback; we must copy ch0 before returning"
+        (`io.py:201-202`). Pass the buffer through and every queued chunk
+        mutates to whatever is captured next -- the VAD sees a repeated last
+        32 ms and the transcript is garbage, with nothing erroring. The
+        `array` slice below is that copy.
+      * **The `time_info` read is bare-excepted AND sanity-bounded.**
+        "`time_info` fields are not guaranteed populated by every PortAudio
+        host API. Read them bare and an unsupported backend raises INSIDE the
+        audio callback, on every callback" (19.1). An unpopulated
+        `outputBufferDacTime` of 0.0 would otherwise pin the position for the
+        life of the process, which is the speaker's version of the ADC-age
+        bound at `io.py:173-180`.
+      * **`stop()` then `close()`, both inside one try, the handle cleared
+        OUTSIDE it.** "`close()` alone leaves the callback firing until the
+        object is collected; calling them in the other order raises. Leaving
+        `self._stream` set on the exception path makes `start()` a silent
+        no-op for the rest of the process" (19.1).
+      * **The devices stop FIRST.** "Stop the ALSA streams first so PortAudio
+        callbacks stop firing before we tear down [what] they ...
+        `call_soon_threadsafe` into" (`audio_subprocess.py:1691-1693`). Here
+        that is the mic queue and the speaker buffer.
+
+    The ALSA aliases are named in config, never hard-coded: `.asoundrc` is
+    written by the SDK (`reachy_mini.media.audio_utils.write_asoundrc_to_home`)
+    and patched out of band by `robot/tools/patch_asoundrc.py`, which is the
+    file that sets the 256 ms playback dmix buffer `DevicePosition` exists
+    for. Whether that patch is still applied on the robot is 19.7's open
+    question and the first window reads `/etc/asound.conf` to answer it.
+    """
+
+    def __init__(
+        self,
+        *,
+        mic_device: str,
+        speaker_device: str,
+        mic_rate: int = MIC_RATE,
+        speaker_rate: int = SPEAKER_RATE,
+        blocksize: int = BLOCKSIZE,
+    ) -> None:
+        self.mic_device = mic_device
+        self.speaker_device = speaker_device
+        self.mic_rate = mic_rate
+        self.speaker_rate = speaker_rate
+        self.blocksize = blocksize
+        self._sd = None
+        self._in = None
+        self._out = None
+        self._on_input = None
+        self._on_output = None
+        self.rt_priority = "not attempted"
+        self.callback_overflow_count = 0
+        self.callback_other_status_count = 0
+        self.adc_age_ms_max = 0.0
+        self.dac_time_faults = 0
+        self._last_dac: tuple[float, int] | None = None
+
+    # -- lifecycle ----------------------------------------------------------
+
+    def start(self, *, on_input, on_output) -> None:
+        self._on_input = on_input
+        self._on_output = on_output
+        self._sd = load_sounddevice()
+        sd = self._sd
+        # BEFORE either stream is opened, on this thread. See
+        # `_set_realtime_priority`: PortAudio's callback threads are spawned
+        # from `Pa_StartStream` on the calling thread and inherit its class.
+        self.rt_priority = _set_realtime_priority()
+        try:
+            self._out = sd.RawOutputStream(
+                device=self.speaker_device,
+                samplerate=self.speaker_rate,
+                blocksize=self.blocksize,
+                channels=1,
+                dtype="int16",
+                callback=self._output_callback,
+            )
+            self._in = sd.RawInputStream(
+                device=self.mic_device,
+                samplerate=self.mic_rate,
+                blocksize=self.blocksize,
+                channels=MIC_CHANNELS,
+                dtype="int16",
+                callback=self._input_callback,
+            )
+        except Exception as exc:
+            self.stop()
+            raise AudioUnavailable(f"could not open the audio devices: {exc}") from exc
+        # The speaker starts FIRST and the mic second -- rules section 2's
+        # ordering, whose original reason (a 12 s cold EOU load starving the
+        # callback) is gone with the detector, and whose surviving reason is
+        # that the first sound the app makes is a sound, not a capture.
+        self._out.start()
+        self._in.start()
+
+    def stop(self) -> None:
+        for name in ("_in", "_out"):
+            stream = getattr(self, name)
+            if stream is None:
+                continue
+            try:
+                stream.stop()
+                stream.close()
+            except Exception as exc:  # noqa: BLE001 -- 19.1: debug, and clear it
+                log.debug("audio stream %s did not close cleanly: %s", name, exc)
+            setattr(self, name, None)
+
+    # -- the callbacks, on PortAudio's own threads --------------------------
+
+    def _input_callback(self, indata, frames_n, time_info, status) -> None:
+        if status:
+            # 19.1: `input_overflow` at INFO and everything else at debug.
+            # "those samples are GONE at the ALSA layer ... these are the
+            # smoking gun for hardware-level audio loss". `if status:
+            # logger.debug(...)` is the obvious one-liner and it is how a
+            # robot loses a quarter of its audio for a week with nothing in
+            # the journal.
+            if getattr(status, "input_overflow", False):
+                self.callback_overflow_count += 1
+                log.info("mic input overflow (#%d)", self.callback_overflow_count)
+            else:
+                self.callback_other_status_count += 1
+                log.debug("mic callback status: %s", status)
+        try:
+            age_ms = (time_info.currentTime - time_info.inputBufferAdcTime) * 1000.0
+            if 0.0 <= age_ms < 5000.0 and age_ms > self.adc_age_ms_max:
+                self.adc_age_ms_max = age_ms
+        except Exception:  # noqa: BLE001 -- 19.1: never raise inside a callback
+            pass
+        block = array.array("h")
+        block.frombytes(bytes(indata))
+        mono = block[0::MIC_CHANNELS]  # THE COPY. See the class docstring.
+        if _BIG_ENDIAN:
+            mono.byteswap()
+        self._on_input(mono.tobytes())
+
+    def _output_callback(self, outdata, frames_n, time_info, status) -> None:
+        dac = None
+        try:
+            dac = float(time_info.outputBufferDacTime)
+            now = float(time_info.currentTime)
+            if not (0.0 <= dac - now < 5.0):
+                # An unpopulated field reads as seconds-since-epoch and would
+                # pin the position for ever -- `io.py:173-180`'s bound, on the
+                # other stream.
+                self.dac_time_faults += 1
+                dac = None
+        except Exception:  # noqa: BLE001
+            self.dac_time_faults += 1
+            dac = None
+        payload = self._on_output(frames_n, dac)
+        outdata[: len(payload)] = payload
+        if len(payload) < len(outdata):
+            outdata[len(payload) :] = b"\x00" * (len(outdata) - len(payload))
+
+    # -- what the position asks of the device -------------------------------
+
+    def output_time(self) -> float | None:
+        stream = self._out
+        if stream is None:
+            return None
+        try:
+            return float(stream.time)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def output_latency_s(self) -> float | None:
+        stream = self._out
+        if stream is None:
+            return None
+        try:
+            return float(stream.latency)
+        except Exception:  # noqa: BLE001
+            return None
+
+    def detail(self) -> dict:
+        return {
+            "mic_device": self.mic_device,
+            "speaker_device": self.speaker_device,
+            "rt_priority": self.rt_priority,
+            "input_overflows": self.callback_overflow_count,
+            "other_callback_status": self.callback_other_status_count,
+            "adc_age_ms_max": round(self.adc_age_ms_max, 2),
+            "dac_time_faults": self.dac_time_faults,
+            "output_latency_s": self.output_latency_s(),
+        }
+
+
+#: Pinned once, read by the two places that pack or unpack PCM for the wire.
+#: 19.3: "native-endian on a big-endian host emits byte-swapped audio that
+#: decodes as noise" -- with no error. Never true on the Pi or on a GX10, and
+#: therefore never exercised: recorded as untested rather than as handled.
+_BIG_ENDIAN = array.array("h", [1]).tobytes()[0] == 0
+
+
+# ---------------------------------------------------------------------------
+# The speaker buffer
+# ---------------------------------------------------------------------------
+
+
+class SpeakerBuffer:
+    """The pending audio, the prefill cushion, and the interrupt.
+
+    CARRIED FROM 19.2, WITH THE CONSEQUENCE OF EACH
+
+      * **A deque of `(bytes, offset)` pairs, drained in place.**
+        `self._pending[0] = chunk[take:]` is the obvious form and allocates a
+        new buffer INSIDE the PortAudio callback, per callback, at 31 Hz, on a
+        real-time thread. The tuple form does one integer write.
+      * **`write()` appends the caller's bytes by reference.** `bytes` is
+        immutable here, which is a property the old app's numpy arrays did not
+        have -- it holds a `.copy()` discipline the whole way through
+        (`audio_subprocess.py:2458` copies a bank clip before mixing "for
+        exactly this reason; drop that `.copy()` and the bank itself is
+        permanently corrupted"). Immutability makes that class of fault
+        impossible here rather than documented, which is why `sfx.py` renders
+        to `bytes`.
+      * **The backpressure wait.** The old app builds this out of a lock and
+        an `asyncio.Event` and has to clear the event UNDER the lock and await
+        it OUTSIDE, "so the callback can't slip a set() between this check and
+        the await" -- a lost wakeup that would hang a reply for ever.
+        `threading.Condition.wait` releases the lock atomically as part of the
+        wait, so the window it guards does not exist. That is the same
+        hazard, made impossible rather than handled.
+      * **`clear()` is callable from any thread**, and it notifies OUTSIDE
+        nothing -- the condition is the lock, so the notify happens under it,
+        which for a `Condition` is the correct side. The interrupt path does
+        not hold a lock across an event-loop hop here because there is no
+        event loop.
+
+    UNDERRUNS are counted the old app's way and only the old app's way:
+    "A fully-empty buffer (`written == 0`) is silence-by-design (pre-first-
+    write, post-interrupt, or end-of-utterance tail)" (`io.py:412-418`). A
+    counter whose definition was wrong once is carried with its definition.
+    """
+
+    def __init__(self, rate: int = SPEAKER_RATE, *, high_water_s: float = SPEAKER_HIGH_WATER_S,
+                 prefill_ms: float = PREFILL_MS, blocksize: int = BLOCKSIZE) -> None:
+        self.rate = rate
+        self.high_water_samples = int(rate * high_water_s)
+        self.prefill_samples = int(rate * prefill_ms / 1000.0)
+        self._reprime_after_cbs = max(1, int(rate * REPRIME_IDLE_S / blocksize))
+        self._cond = threading.Condition()
+        self._pending: deque[tuple[bytes, int]] = deque()
+        self._buffered = 0
+        self._priming = True
+        self._silent_cbs = 0
+        #: Every sample this stream has handed the device, ever. Monotonic,
+        #: and the origin of every playback position.
+        self.samples_out = 0
+        self.samples_written = 0
+        self.underruns = 0
+        self.clears = 0
+        self._closed = False
+
+    # -- the producer side --------------------------------------------------
+
+    def write(self, pcm: bytes, *, timeout: float | None = None) -> bool:
+        """Block above the high-water mark. False if the buffer was cleared.
+
+        "the device's natural rate-of-consumption provides the real-time
+        pacing for free" (`io.py:234-238`) -- which is also what makes the
+        thinking loop's cadence the speaker's backpressure and not a timer
+        (rules section 14, and Part D.5's "never from the body's own timer").
+        """
+        if not pcm:
+            return True
+        deadline = None if timeout is None else time.monotonic() + timeout
+        with self._cond:
+            generation = self.clears
+            while (
+                not self._closed
+                and self._buffered >= self.high_water_samples
+                and self.clears == generation
+            ):
+                remaining = None if deadline is None else deadline - time.monotonic()
+                if remaining is not None and remaining <= 0:
+                    return False
+                self._cond.wait(remaining if remaining is not None else 0.25)
+            if self._closed or self.clears != generation:
+                return False
+            self._pending.append((pcm, 0))
+            self._buffered += len(pcm) // 2
+            self.samples_written += len(pcm) // 2
+            return True
+
+    def clear(self) -> None:
+        """Drop everything pending and re-arm the cushion.
+
+        "Re-cushion the next utterance after a barge-in / interrupt"
+        (`io.py:380`). `clears` is a generation counter, so a `write()` that
+        was blocked on backpressure when the clear happened returns False
+        instead of quietly enqueueing its chunk into the emptied buffer --
+        which is the "audio cuts, tiny gap, fragment plays, cuts again"
+        symptom `audio_subprocess.py:890-901` describes and re-checks for by
+        hand after every write. Here the generation makes the re-check
+        unnecessary; the caller still re-checks, because one of the two is
+        cheap and the symptom reads as a gateway fault.
+        """
+        with self._cond:
+            self._pending.clear()
+            self._buffered = 0
+            self._priming = True
+            self._silent_cbs = 0
+            self.clears += 1
+            self._cond.notify_all()
+
+    def close(self) -> None:
+        with self._cond:
+            self._closed = True
+            self._pending.clear()
+            self._buffered = 0
+            self._cond.notify_all()
+
+    # -- the consumer side, on PortAudio's thread ---------------------------
+
+    def pull(self, frames_n: int) -> bytes:
+        """Exactly `frames_n` samples, padded with silence. Never raises.
+
+        The priming gate is carried: while `_priming`, the callback plays
+        silence until `prefill_samples` are buffered. "Holding silence here is
+        by-design (building the lead), NOT an underrun -- so it isn't
+        counted" (`io.py:423-425`).
+        """
+        need = frames_n * 2
+        out = bytearray()
+        with self._cond:
+            if self._priming:
+                if self._buffered < self.prefill_samples:
+                    self.samples_out += frames_n
+                    return b"\x00" * need
+                self._priming = False
+            while self._pending and len(out) < need:
+                chunk, offset = self._pending[0]
+                take = min(need - len(out), len(chunk) - offset)
+                out += chunk[offset : offset + take]
+                if offset + take >= len(chunk):
+                    self._pending.popleft()
+                else:
+                    self._pending[0] = (chunk, offset + take)
+                self._buffered -= take // 2
+            written = len(out)
+            if 0 < written < need:
+                # `io.py:445-452`: only a PARTIAL fill is an underrun.
+                self.underruns += 1
+            if written == 0:
+                self._silent_cbs += 1
+                if self._silent_cbs >= self._reprime_after_cbs:
+                    # Counted in CALLBACKS, not wall clock -- `io.py:295-301`,
+                    # and that unit is the whole point of the rule.
+                    self._priming = True
+                    self._silent_cbs = 0
+            else:
+                self._silent_cbs = 0
+            if written < need:
+                out += b"\x00" * (need - written)
+            if self._buffered < self.high_water_samples:
+                self._cond.notify_all()
+            self.samples_out += frames_n
+            return bytes(out)
+
+    @property
+    def buffered_samples(self) -> int:
+        with self._cond:
+            return self._buffered
+
+    def detail(self) -> dict:
+        with self._cond:
+            return {
+                "buffered_samples": self._buffered,
+                "samples_written": self.samples_written,
+                "samples_out": self.samples_out,
+                "underruns": self.underruns,
+                "clears": self.clears,
+                "priming": self._priming,
+                "high_water_samples": self.high_water_samples,
+                "prefill_samples": self.prefill_samples,
+            }
+
+
+# ---------------------------------------------------------------------------
+# The playback position -- brief D.8c
+# ---------------------------------------------------------------------------
+
+
+class DevicePosition:
+    """Where the sound actually is, from the device's own clock.
+
+    THE FAULT THIS REPLACES (rules section 5, 19.6 item 3)
+
+      The deployed app's only position signal is
+      `played = max(0, pushed_samples - speaker.buffered_samples)`
+      (`audio_subprocess.py:688-699`), and `buffered_samples`
+      (`io.py:388-391`) is the length of the APP-SIDE DEQUE. A sample is
+      counted as played the instant PortAudio's callback copies it out of that
+      deque -- while it is still in PortAudio's ring and in the 256 ms ALSA
+      dmix buffer `patch_asoundrc.py:54-55` installs. The app's own estimate
+      of that gap, `_SPEAKER_PIPELINE_LATENCY_S = 0.050`, is about 5x low AND
+      is applied to a different consumer (`_audio_lag_seconds`) and never to
+      the progress path.
+
+      Every symptom is a JUDGEMENT error, not a failure: the echo check
+      suppresses words the user has not heard yet, the barge-in gate treats
+      the robot's own tail as finished, and the reconciliation directive tells
+      the brain the user heard something they did not. Nothing logs, nothing
+      counts, and it gets chased in the gate thresholds.
+
+    THE FIX WAS ALREADY ARGUED FOR, ON THE MIC, TWENTY LINES UP THE SAME FILE
+
+      `MicStream` reads `time_info.inputBufferAdcTime` because "This sits
+      BEFORE our queue and consumer, so it is invisible to `chunks_emitted`
+      ... yet it shifts the entire VAD / transcript timeline"
+      (`io.py:110-116`). The speaker callback takes `time_info` and IGNORES
+      it (`io.py:404`). `outputBufferDacTime` is, per PortAudio, the time at
+      which the first sample of this buffer will reach the output -- so a
+      sample whose DAC time is in the future has not been heard, and that is
+      the whole of `played_samples` below.
+
+    THREE SOURCES, IN ORDER, AND THE ONE THAT IS PUBLISHED
+
+      `device`  -- the DAC time. What this class is for.
+      `latency` -- `stream.latency` subtracted from what has been handed to
+                   the device. A real device number, not a constant.
+      `buffer`  -- what the deployed app does, and it is here only so that a
+                   body with neither of the above still reports SOMETHING and
+                   says which. `audio_detail.position_source` publishes it,
+                   and a window that reads `buffer` there knows the gateway's
+                   two playback-keyed rules are being fed the old estimate.
+
+    PURE, AND TESTED AS PURE. No clock of its own, no device, no thread: every
+    time it needs comes in as an argument, which is what lets a test drive a
+    256 ms buffer and see the old model over-claim by a quarter of a second.
+    """
+
+    def __init__(self, rate: int = SPEAKER_RATE) -> None:
+        self.rate = rate
+        #: ONE tuple, written and read as one, because the writer is
+        #: PortAudio's callback thread and the reader is the position loop.
+        #: Three separate attributes would each be atomic on their own and
+        #: torn as a set -- a DAC time from one callback against a first
+        #: sample from the next, which is a position wrong by a block with
+        #: nothing to show for it. A single rebind cannot tear.
+        self._block: tuple[float, int, int] | None = None
+        #: `unread` until a position has actually been computed, and NOT
+        #: `buffer`. Found by the pre-flight (2026-09-15 05:48Z): a freshly
+        #: built service published `position_source: buffer` on `/status`,
+        #: which reads as "this body is reporting the deployed app's
+        #: app-buffer depth" -- the one value a window is told not to tune a
+        #: gate against. A field whose default is the alarming value is a
+        #: field nobody can read; the four values are now three answers and
+        #: "nobody has asked yet".
+        self.source = "unread"
+        self.device_reads = 0
+        self.fallbacks = 0
+
+    def note_block(self, dac_time: float | None, first_sample: int, frames_n: int) -> None:
+        """One output callback: this block starts at `first_sample` and will
+        reach the DAC at `dac_time`. Called from PortAudio's thread."""
+        if dac_time is None:
+            return
+        self._block = (dac_time, first_sample, frames_n)
+        self.device_reads += 1
+
+    def played_samples(
+        self,
+        now: float | None,
+        *,
+        handed_to_device: int,
+        latency_s: float | None = None,
+        buffered_samples: int = 0,
+    ) -> int:
+        """Total samples the DEVICE has emitted, by the best source available.
+
+        `handed_to_device` is `SpeakerBuffer.samples_out`: everything the
+        callback has taken, silence included, which is the same axis
+        `note_block`'s `first_sample` is on.
+        """
+        block = self._block
+        if block is not None and now is not None:
+            dac_time, first_sample, _frames = block
+            # `outputBufferDacTime` is when `_dac_first_sample` REACHES the
+            # output, and PortAudio calls the callback ahead of that by the
+            # whole device depth -- so at a `now` EARLIER than the DAC time
+            # the played position is earlier than that block by exactly the
+            # difference. Signing this the other way (clamping the negative
+            # case to the block's own first sample) is the mistake that makes
+            # the answer look almost right: it reports the position as one
+            # block behind what was handed over, when the truth is a whole
+            # ALSA buffer behind it -- 512 samples where the answer is 4,096,
+            # which is the deployed app's error wearing a different mask.
+            played = first_sample + (now - dac_time) * self.rate
+            self.source = "device"
+            # Never past what the device has actually been given, and never
+            # negative: the two ends the clock cannot be trusted beyond.
+            return max(0, min(handed_to_device, int(played)))
+        self.fallbacks += 1
+        if latency_s is not None and latency_s >= 0:
+            self.source = "latency"
+            return max(0, handed_to_device - int(latency_s * self.rate))
+        self.source = "buffer"
+        return max(0, handed_to_device - buffered_samples)
+
+
+def played_clause_prefix(text: str, played_fraction: float) -> str:
+    """The conservative prefix of `text` estimated to have played.
+
+    CARRIED VERBATIM from `audio_subprocess.py:152-175`, including its purity,
+    because it is the one piece of the old playback path with a real test
+    (`robot/tests/test_tts_progress.py`, 10 tests) and because
+    "Conservative by construction -- it never over-claims, so the brain may
+    repeat a little but never skips something the user actually missed"
+    (`:930-934`).
+
+    What changed is what feeds it: `played_fraction` is now derived from a
+    DEVICE position, not from an app-buffer depth.
+    """
+    text = (text or "").strip()
+    if not text or played_fraction <= 0.0:
+        return ""
+    if played_fraction >= 1.0:
+        return text
+    cut = int(played_fraction * len(text))
+    if cut <= 0:
+        return ""
+    prefix = text[:cut]
+    for i in range(len(prefix) - 1, -1, -1):
+        if prefix[i] in CLAUSE_MARKS:
+            return prefix[: i + 1].strip()
+    space = prefix.rfind(" ")
+    if space > 0:
+        return prefix[:space].strip()
+    return ""
+
+
+def count_clauses(text: str) -> int:
+    """Whole clauses in a prefix. `played_clause_prefix` ends on a mark or on
+    nothing, so this is a count of marks and never a scan for a boundary."""
+    return sum(1 for ch in text if ch in CLAUSE_MARKS)
+
+
+# ---------------------------------------------------------------------------
+# The resampler (19.3)
+# ---------------------------------------------------------------------------
+
+
+class LinearResampler:
+    """24 kHz down to the speaker's rate, phase-continuous across chunks.
+
+    Carried from `cortex_client.py:81-112` with the discipline that makes it
+    work: it keeps the fractional read position and the unconsumed tail
+    BETWEEN chunks, "so there's no per-chunk boundary discontinuity".
+
+    19.3's two opposite mistakes, both of which look like tidying:
+
+      * rebuild it PER CHUNK and the boundary discontinuity it exists to
+        remove comes straight back;
+      * reuse ONE across `audio.start` boundaries and the tail of one
+        synthesis leaks into the head of the next. In driven mode there is
+        exactly one `audio.start` per reply (voice protocol 10.3), so one
+        resampler per reply is both rules at once.
+
+    Bytes in, bytes out, int16 LE, no numpy.
+    """
+
+    def __init__(self, src_rate: int, dst_rate: int) -> None:
+        self.src_rate = src_rate
+        self.dst_rate = dst_rate
+        self.ratio = src_rate / dst_rate if dst_rate else 1.0
+        self._pos = 0.0
+        self._tail: array.array = array.array("h")
+
+    @property
+    def passthrough(self) -> bool:
+        return self.src_rate == self.dst_rate
+
+    def feed(self, pcm: bytes) -> bytes:
+        if self.passthrough:
+            return pcm
+        if len(pcm) & 1:
+            # 19.3: `np.frombuffer` on an odd length raises INSIDE the read
+            # loop, killing the run's audio mid-reply. "One byte of framing
+            # slop from any intermediary is enough."
+            pcm = pcm[:-1]
+        incoming = array.array("h")
+        incoming.frombytes(pcm)
+        if _BIG_ENDIAN:  # pragma: no cover -- never true on the Pi or a GX10
+            incoming.byteswap()
+        samples = self._tail + incoming
+        out = array.array("h")
+        pos = self._pos
+        limit = len(samples) - 1
+        while pos < limit:
+            index = int(pos)
+            frac = pos - index
+            value = samples[index] * (1.0 - frac) + samples[index + 1] * frac
+            out.append(int(round(value)))
+            pos += self.ratio
+        consumed = int(pos)
+        self._tail = samples[consumed:]
+        self._pos = pos - consumed
+        if _BIG_ENDIAN:  # pragma: no cover
+            out.byteswap()
+        return out.tobytes()
+
+
+# ---------------------------------------------------------------------------
+# The mute gate -- brief D.5, section 20.1
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class GateStats:
+    offered: int = 0
+    sent: int = 0
+    bytes_sent: int = 0
+    dropped_muted: int = 0
+    dropped_no_socket: int = 0
+    send_failures: int = 0
+
+
+class MuteGate:
+    """The ONLY thing in this module that puts bytes on the voice socket.
+
+    THE FAULT THIS EXISTS TO MAKE IMPOSSIBLE (rules section 20.1)
+
+      In the deployed app `mute` does not stop audio leaving the robot. The
+      live cortex send path (`audio_subprocess.py:3490-3504`) consults neither
+      `_is_mic_muted()` nor `_should_send_to_scribe()`, and ends in an
+      unconditional `continue` at `:3504` -- so the gated path at `:3505-3515`
+      is unreachable. Three docstrings assert the opposite, including
+      "Two gates, both dropping audio BEFORE it leaves the device"
+      (`audio_subprocess.py:1869`). What mute actually does is suppress the
+      speech-onset event (`:3399-3400`) and drop every arriving transcript at
+      the door (`:3606-3613`) -- so the beep stops, the pose stops, and the
+      robot LOOKS muted from the room while 28.3 kB/s of it keeps arriving at
+      the gateway (measured 2026-09-15 04:08Z, `bench/39/gx10-1/partA/`).
+
+      The fix is not a second check. It is that there is one send path and it
+      is this method: `MicUplink` is constructed with `gate.send` and never
+      holds a socket, and a test walks this module's AST to assert that
+      `send_bytes` is referenced exactly once in the file and inside this
+      function. A second call site is a failing test, not a code review.
+
+    WHAT THIS DOES AND DOES NOT PROVE, said here because the results will
+    repeat it: the assertion is at the BODY's own send seam. The gateway's
+    per-session microphone-ingest counter is Part E's and does not exist yet
+    (`Session.on_binary` counts nothing today, which is why the only ingest
+    measurement possible was the kernel's socket counters). So this proves the
+    body does not call send; it does not yet prove nothing arrives. The window
+    that closes that gap is Part E's, and it is one number.
+    """
+
+    def __init__(self, is_muted, socket_getter) -> None:
+        self._is_muted = is_muted
+        self._socket = socket_getter
+        self.stats = GateStats()
+
+    def send(self, pcm: bytes) -> bool:
+        self.stats.offered += 1
+        if self._is_muted():
+            self.stats.dropped_muted += 1
+            return False
+        ws = self._socket()
+        if ws is None:
+            self.stats.dropped_no_socket += 1
+            return False
+        try:
+            ws.send_bytes(pcm)
+        except (OSError, wsclient.WebSocketError, wsclient.WebSocketClosed) as exc:
+            self.stats.send_failures += 1
+            log.debug("mic uplink send failed: %s", exc)
+            return False
+        self.stats.sent += 1
+        self.stats.bytes_sent += len(pcm)
+        return True
+
+
+class MicUplink:
+    """Drain the capture queue and offer every block to the gate.
+
+    It is handed `send` and nothing else. There is no socket in scope here, so
+    "the send path that forgot the mute" cannot be written in this class.
+
+    The queue is bounded and a full queue is a COUNTED DROP, never a grow:
+    19.1's reason, which is that an unbounded queue replaces the drop with
+    unbounded latency and then feeds the gateway audio minutes old, with the
+    turn boundaries in the wrong place and nothing erroring.
+    """
+
+    def __init__(self, send, *, maxlen: int = MIC_QUEUE_BLOCKS) -> None:
+        self._send = send
+        self._cond = threading.Condition()
+        self._queue: deque[bytes] = deque()
+        self._maxlen = maxlen
+        self._stopping = threading.Event()
+        self.blocks_in = 0
+        self.blocks_dropped_full = 0
+
+    def offer(self, pcm: bytes) -> None:
+        """Called from PortAudio's capture thread. Never blocks, never raises."""
+        with self._cond:
+            self.blocks_in += 1
+            if len(self._queue) >= self._maxlen:
+                self.blocks_dropped_full += 1
+                self._queue.popleft()
+            self._queue.append(pcm)
+            self._cond.notify()
+
+    def run(self) -> None:
+        while not self._stopping.is_set():
+            with self._cond:
+                if not self._queue:
+                    self._cond.wait(0.1)
+                    continue
+                block = self._queue.popleft()
+            self._send(block)
+
+    def stop(self) -> None:
+        self._stopping.set()
+        with self._cond:
+            self._cond.notify_all()
+
+    def detail(self) -> dict:
+        return {"blocks_in": self.blocks_in, "blocks_dropped_full": self.blocks_dropped_full}
+
+
+# ---------------------------------------------------------------------------
+# The speech run
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class SpeechRun:
+    """One reply's audio: one `audio.start`, one `audio.end` (voice 10.3).
+
+    `epoch` is rules section 9's interrupt epoch, carried: "one integer;
+    `_run_interrupt` bumps it and every live session's `is_active()` goes
+    false". It is the mechanism that replaces the dead 1.5 s self-mute window
+    for the gap before the first chunk -- an abort that lands between the
+    `{tts,driven}` and the first PCM invalidates the run rather than gating
+    the microphone.
+    """
+
+    run_id: str | None
+    epoch: int
+    src_rate: int = 24000
+    origin_sample: int = 0
+    written_samples: int = 0
+    received_samples: int = 0
+    started: bool = False
+    ended: bool = False
+    cancelled: bool = False
+    last_audio_mono: float = 0.0
+    resampler: LinearResampler | None = None
+    clauses_reported: int = 0
+    text_reported: str = ""
+    last_emit_mono: float = 0.0
+    #: `ended` means the GATEWAY has finished sending. `end_reported` means
+    #: the DEVICE has finished playing and the `end` frame has gone. They are
+    #: up to three seconds apart -- the speaker's high-water mark -- and
+    #: collapsing them is how a frame named `end` comes to carry a mid-stream
+    #: position.
+    ended_at: float = 0.0
+    end_reported: bool = False
+
+
+# ---------------------------------------------------------------------------
+# The voice socket
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class VoiceStats:
+    attempts: int = 0
+    connects: int = 0
+    reconnects: int = 0
+    refusals: int = 0
+    closes: int = 0
+    frames_in: int = 0
+    binary_in: int = 0
+    pcm_bytes_in: int = 0
+    partials: int = 0
+    finals: int = 0
+    finals_submitted: int = 0
+    turn_ends: int = 0
+    barge_ins: int = 0
+    unknown_frames: int = 0
+    errors_total: int = 0
+    errors_by_code: dict[str, int] = field(default_factory=dict)
+    errors_dropped_session: int = 0
+    last_error: str | None = None
+    last_close_code: int | None = None
+    #: Every delay this process has slept between voice sessions, in order.
+    #: A backoff is a claim about a SEQUENCE, so the sequence is recorded --
+    #: `LinkStats.delays`' reason, and the thing results 34 D could only infer
+    #: from timestamps on the gateway's side.
+    delays: list[float] = field(default_factory=list)
+
+
+class VoiceLink(threading.Thread):
+    """One duplex socket to the gateway, reconnected with a bounded backoff.
+
+    THE STORM IS ON THE CLOSE PATH (brief D.8b, 19.3, 19.6 item 2)
+
+      The deployed reconnect is
+
+          while not stop:
+              try:
+                  await self._scribe.start()
+                  return          # <-- no delay, ever, on this branch
+              except ...:
+                  ... wait 2 s
+
+      and its comment claims "Backoff: 2 s between attempts, capped
+      indefinitely so a sustained outage doesn't restart-storm"
+      (`audio_subprocess.py:4455-4456`). A gateway that ACCEPTS and then
+      closes -- which is exactly what `engine_unavailable` / close 4502 does
+      -- takes the `try` branch, returns with no delay, the consumer loop
+      sees `_CLOSED` from the reader's `finally`, and it reconnects at the
+      speed of a LAN handshake. Results 34 D measured 47 reopens 64 ms apart
+      over 2.944 s and put the damper on the GATEWAY because the body had
+      none. Lifting this function therefore does NOT satisfy "the 64 ms storm
+      cannot recur from the body's side".
+
+      So the delay here is on EVERY session end, not on the connect failure,
+      and the doubling is decided by `frames.is_refusal` -- contract 2.4's
+      close-shaped predicate, already in this package for the brain link's
+      accept-then-4401 hazard, which is the same shape with a different code.
+      A close within `AUTH_FAIL_WINDOW_S` of the handshake is a refusal and
+      does NOT reset the backoff, so an accept-then-close settles at
+      `BACKOFF_MAX_S` instead of hammering. A session that lived longer than
+      the window resets, which is what makes a genuine mid-conversation blip
+      cost 250 ms and not five seconds.
+
+      The floor matters as much as the doubling: `next_backoff_s(None)` is
+      250 ms, so even the happiest possible reconnect cannot come round
+      faster than that. 64 ms is unreachable from this loop by construction.
+
+    NOTHING HERE EXITS THE PROCESS. `link.py`'s rule, for `link.py`'s reason:
+    an app that exits is not restarted, and a robot with no app is a robot
+    Ryan has to go and fix.
+    """
+
+    def __init__(
+        self,
+        url: str,
+        token: str,
+        *,
+        clock,
+        on_text,
+        on_pcm,
+        connect=wsclient.connect,
+        sleep=time.sleep,
+        on_connect=None,
+        on_disconnect=None,
+    ) -> None:
+        super().__init__(name="body-voice-link", daemon=True)
+        self.url = url
+        self._token = token
+        self.clock = clock
+        self._connect = connect
+        self._sleep = sleep
+        self._on_text = on_text
+        self._on_pcm = on_pcm
+        self._on_connect = on_connect
+        self._on_disconnect = on_disconnect
+        self._stopping = threading.Event()
+        self._ws: wsclient.WebSocket | None = None
+        self._ws_lock = threading.Lock()
+        self.connected = False
+        self.backoff_s: float | None = None
+        self.stats = VoiceStats()
+        self.last_activity_mono = 0.0
+        #: Set by the dispatcher when a FATAL error code arrives, so the read
+        #: loop leaves without waiting for the server's close. Cleared per
+        #: session.
+        self._drop_session = threading.Event()
+
+    # -- the surface --------------------------------------------------------
+
+    def socket(self) -> wsclient.WebSocket | None:
+        """The live socket, or None. `MuteGate` is the only caller that sends
+        BINARY through it; text goes through `send_json` below."""
+        with self._ws_lock:
+            return self._ws if self.connected else None
+
+    def send_json(self, payload: dict) -> bool:
+        ws = self.socket()
+        if ws is None:
+            return False
+        try:
+            ws.send_text(json.dumps(payload, separators=(",", ":")))
+            return True
+        except (OSError, wsclient.WebSocketError, wsclient.WebSocketClosed) as exc:
+            self.stats.last_error = f"send: {type(exc).__name__}: {exc}"
+            self.connected = False
+            return False
+
+    def drop_session(self, why: str) -> None:
+        """End this session and let the loop reconnect. The FATAL error path."""
+        self.stats.errors_dropped_session += 1
+        log.warning("voice session dropped: %s", why)
+        self._drop_session.set()
+        with self._ws_lock:
+            ws = self._ws
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def stop(self) -> None:
+        self._stopping.set()
+        with self._ws_lock:
+            ws, self._ws = self._ws, None
+            self.connected = False
+        if ws is not None:
+            try:
+                ws.close()
+            except Exception:  # noqa: BLE001
+                pass
+
+    def snapshot(self) -> dict:
+        stats = self.stats
+        return {
+            "url": self.url or None,
+            "connected": self.connected,
+            "backoff_s": self.backoff_s,
+            "attempts": stats.attempts,
+            "connects": stats.connects,
+            "reconnects": stats.reconnects,
+            "refusals": stats.refusals,
+            "closes": stats.closes,
+            "frames_in": stats.frames_in,
+            "binary_in": stats.binary_in,
+            "pcm_bytes_in": stats.pcm_bytes_in,
+            "partials": stats.partials,
+            "finals": stats.finals,
+            "finals_submitted": stats.finals_submitted,
+            "turn_ends": stats.turn_ends,
+            "barge_ins": stats.barge_ins,
+            "unknown_frames": stats.unknown_frames,
+            "errors_total": stats.errors_total,
+            "errors_by_code": dict(stats.errors_by_code),
+            "errors_dropped_session": stats.errors_dropped_session,
+            "last_error": stats.last_error,
+            "last_close_code": stats.last_close_code,
+            "delays": list(stats.delays[-16:]),
+        }
+
+    # -- the loop -----------------------------------------------------------
+
+    def run(self) -> None:
+        if not self.url:
+            log.warning(
+                "no voice url configured: the body captures nothing and speaks "
+                "nothing, and says so here rather than on a status field alone"
+            )
+            return
+        while not self._stopping.is_set():
+            refused = True
+            try:
+                refused = self._session()
+            except Exception as exc:  # noqa: BLE001 -- link.py's reason exactly
+                self.stats.last_error = f"{type(exc).__name__}: {exc}"
+                log.exception("voice session raised; reconnecting anyway")
+            if self._stopping.is_set():
+                break
+            if refused:
+                self.stats.refusals += 1
+            self.backoff_s = frames.next_backoff_s(
+                self.backoff_s if refused else None, refused=refused
+            )
+            self.stats.delays.append(self.backoff_s)
+            self._sleep(self.backoff_s)
+
+    def _session(self) -> bool:
+        """One connection. True when the close was a REFUSAL (contract 2.4)."""
+        self.stats.attempts += 1
+        self._drop_session.clear()
+        headers = {}
+        if self._token:
+            # Voice protocol 1: the deployed client sends the token on the
+            # header AND as `?token=`. The header alone is carried here: the
+            # gateway accepts either (`main.py:386-390`), and a token in a URL
+            # lands in logs, proxies and `ss` output. Never logged.
+            headers["Authorization"] = f"Bearer {self._token}"
+        try:
+            ws = self._connect(self.url, headers=headers, timeout=10.0)
+        except Exception as exc:  # noqa: BLE001
+            self.stats.last_error = f"connect: {type(exc).__name__}: {exc}"
+            log.warning("voice gateway unreachable (%s): %s", self.url, exc)
+            return True
+
+        handshake = self.clock.mono()
+        with self._ws_lock:
+            self._ws = ws
+            self.connected = True
+        self.stats.connects += 1
+        if self.stats.connects > 1:
+            self.stats.reconnects += 1
+        self.last_activity_mono = handshake
+        log.info("voice socket up (%s)", self.url)
+        if self._on_connect is not None:
+            self._on_connect()
+
+        close_code: int | None = None
+        try:
+            while not self._stopping.is_set() and not self._drop_session.is_set():
+                is_text, payload = ws.recv_message()
+                self.stats.frames_in += 1
+                self.last_activity_mono = self.clock.mono()
+                if is_text:
+                    self._on_text(payload)
+                else:
+                    self.stats.binary_in += 1
+                    self.stats.pcm_bytes_in += len(payload)
+                    self._on_pcm(payload)
+        except wsclient.WebSocketClosed as exc:
+            close_code = exc.code
+            self.stats.last_close_code = exc.code
+        except (OSError, wsclient.WebSocketError) as exc:
+            self.stats.last_error = f"recv: {type(exc).__name__}: {exc}"
+        finally:
+            self.stats.closes += 1
+            with self._ws_lock:
+                self._ws = None
+                self.connected = False
+            try:
+                ws.close()
+            except Exception:  # noqa: BLE001
+                pass
+            if self._on_disconnect is not None:
+                self._on_disconnect()
+        lived = self.clock.mono() - handshake
+        # THE LINE THAT ANSWERS D.8b. Not `except` -- here, on the close, with
+        # the session's own lifetime deciding whether the backoff resets.
+        return frames.is_refusal(close_code, lived)
+
+
+# ---------------------------------------------------------------------------
+# Direction of arrival (Part D.7)
+# ---------------------------------------------------------------------------
+
+
+class DoAPoller:
+    """The microphone array's bearing, if the array has one.
+
+    WHAT THIS BOX COULD AND COULD NOT ESTABLISH
+
+      Rules section 15 reads the deployed app's DoA path in full: a ReSpeaker
+      array reached through `reachy_mini.media.audio_doa.AudioDoA` over
+      USB-HID, "Independent USB-HID channel -- doesn't contend with the ALSA
+      capture, so it can run alongside MicStream", polled at 10 Hz, only
+      `speech_detected=True` readings cached, 3 s freshness, cache not cleared
+      on read. All of that is carried below.
+
+      What this box CANNOT establish is whether THIS robot's array exposes
+      one: `reachy_mini` is not installed on gx10-1, there is no ReSpeaker
+      here, and the brief forbids touching the robot. 19.7 lists it as
+      inference. So the answer ships as a runtime fact rather than a claim:
+      `probe()` asks the device once, `/status` carries `doa.present` with the
+      reason it is false, and `sensors.doa_deg` stays null -- "A null here is
+      the honest value; a zero would be a bearing" (contract 3.9).
+
+    PRESENCE IS TESTED BY CALLING `get_DoA()`, NOT BY READING `_respeaker`
+
+      19.5: the deployed app does `AudioDoA()` and then checks the PRIVATE
+      `self._doa._respeaker is None`, because `AudioDoA()` evidently does not
+      raise when no array is present -- it constructs with `_respeaker = None`,
+      so `try: AudioDoA() except:` yields a live-looking object whose
+      `get_DoA()` fails on every 10 Hz poll, 36,000 debug lines an hour, with
+      `doa_angle_rad` always None and nothing saying why. 19.5's own
+      recommendation for a reimplementation is "call `get_DoA()` once at init
+      and treat a failure as absence -- a public test with the same meaning",
+      and that is what `probe()` does.
+    """
+
+    def __init__(self, device, clock, *, poll_s: float = DOA_POLL_S) -> None:
+        self.device = device
+        self.clock = clock
+        self.poll_s = poll_s
+        self._stopping = threading.Event()
+        self._lock = threading.Lock()
+        self._angle_rad: float | None = None
+        self._stamp: float = 0.0
+        self.reads = 0
+        self.speech_reads = 0
+        self.errors = 0
+        self.last_error: str | None = None
+
+    def run(self) -> None:
+        while not self._stopping.is_set():
+            try:
+                reading = self.device.read()
+            except Exception as exc:  # noqa: BLE001 -- a poller must not exit
+                self.errors += 1
+                self.last_error = f"{type(exc).__name__}: {exc}"
+                if self.errors == 1:
+                    log.warning("DoA read failed (logged once): %s", self.last_error)
+                self._stopping.wait(self.poll_s)
+                continue
+            self.reads += 1
+            if reading is not None:
+                angle, speech = reading
+                # Carried, with its reason: "We deliberately don't use the
+                # on-chip VAD as the speech trigger anywhere else -- Silero +
+                # Scribe already gate that. The DoA's `speech_detected` flag is
+                # just a quality filter on the angle reading itself (the chip
+                # emits stale angles between utterances)."
+                if speech:
+                    self.speech_reads += 1
+                    with self._lock:
+                        self._angle_rad = float(angle)
+                        self._stamp = self.clock.mono()
+            self._stopping.wait(self.poll_s)
+
+    def recent_angle_rad(self, max_age_s: float = DOA_MAX_AGE_S) -> float | None:
+        """Carried: the cache is NOT cleared on read, "the same reading can
+        satisfy a late-arriving final after an early partial"."""
+        with self._lock:
+            if self._angle_rad is None:
+                return None
+            if self.clock.mono() - self._stamp > max_age_s:
+                return None
+            return self._angle_rad
+
+    def stop(self) -> None:
+        self._stopping.set()
+
+    def detail(self) -> dict:
+        return {
+            "reads": self.reads,
+            "speech_reads": self.speech_reads,
+            "errors": self.errors,
+            "last_error": self.last_error,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Health
+# ---------------------------------------------------------------------------
+
+
+class AudioHealth:
+    """Contract 3.10's `audio` enum, with `unknown` meaning nothing looked.
+
+    `CameraHealth`'s shape and its rule: a body that has not opened a device
+    reports `unknown`, never `ok`. A zero fault count from a checker that
+    could not run is the fault CLAUDE.md names.
+    """
+
+    def __init__(self, clock) -> None:
+        self.clock = clock
+        self.started_mono: float | None = None
+        self.unavailable: str | None = None
+        self.faults = 0
+        self.last_fault: str | None = None
+
+    def note_unavailable(self, why: str) -> None:
+        self.unavailable = why
+
+    def note_start(self, mono: float) -> None:
+        self.started_mono = mono
+        self.unavailable = None
+
+    def note_fault(self, where: str, what: str) -> None:
+        self.faults += 1
+        self.last_fault = f"{where}: {what}"
+        log.warning("audio fault (%s): %s", where, what)
+
+    def state(self) -> str:
+        if self.started_mono is None:
+            return "unknown"
+        return "fault" if self.faults else "ok"
+
+    def detail(self) -> dict:
+        return {"faults": self.faults, "last_fault": self.last_fault}
+
+
+# ---------------------------------------------------------------------------
+# The service
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class AudioConfig:
+    voice_url: str = ""
+    token: str = ""
+    mic_device: str = "reachymini_audio_src"
+    speaker_device: str = "reachymini_audio_sink"
+    mic_rate: int = MIC_RATE
+    speaker_rate: int = SPEAKER_RATE
+    blocksize: int = BLOCKSIZE
+    doa_enabled: bool = True
+
+
+class AudioService:
+    """Everything above, wired. The object `BodyShell` holds as `self.audio`.
+
+    ORDER OF CONSTRUCTION MATTERS IN ONE PLACE and it is the same place it
+    mattered for the camera: the backend is a FACTORY, called inside `start()`
+    so that a box with no sound card constructs this object, serves `/status`,
+    and reports `audio: unknown` -- rather than failing at import or at
+    `__init__` and taking the app with it.
+    """
+
+    def __init__(
+        self,
+        cfg: AudioConfig,
+        clock,
+        state: frames.BodyState,
+        *,
+        send_frame,
+        backend_factory=None,
+        connect=wsclient.connect,
+        sleep=time.sleep,
+        banks: sfxmod.SfxBanks | None = None,
+        doa_factory=None,
+        on_listening=None,
+    ) -> None:
+        self.cfg = cfg
+        self.clock = clock
+        self.state = state
+        self._send_frame = send_frame
+        self._sleep = sleep
+        self.health = AudioHealth(clock)
+        self.backend: Backend | None = None
+        self._backend_factory = backend_factory or (
+            lambda: PortAudioBackend(
+                mic_device=cfg.mic_device,
+                speaker_device=cfg.speaker_device,
+                mic_rate=cfg.mic_rate,
+                speaker_rate=cfg.speaker_rate,
+                blocksize=cfg.blocksize,
+            )
+        )
+        self._doa_factory = doa_factory
+        #: Rendered at construction, before any device exists -- rules section
+        #: 13's pre-render, which is why a beep has no disk latency and no
+        #: missing-file failure mode.
+        self.banks = banks if banks is not None else sfxmod.SfxBanks(cfg.speaker_rate)
+        self.speaker = SpeakerBuffer(cfg.speaker_rate, blocksize=cfg.blocksize)
+        self.position = DevicePosition(cfg.speaker_rate)
+        self.voice = VoiceLink(
+            cfg.voice_url,
+            cfg.token,
+            clock=clock,
+            on_text=self._on_text,
+            on_pcm=self._on_pcm,
+            connect=connect,
+            sleep=sleep,
+            on_connect=self._on_voice_up,
+            on_disconnect=self._on_voice_down,
+        )
+        self.gate = MuteGate(self._is_muted, self.voice.socket)
+        self.mic = MicUplink(self.gate.send)
+        self.doa: DoAPoller | None = None
+        #: Never None while `doa` is None. Also the pre-flight's find: a
+        #: `/status` that says `present: false` with no reason cannot tell
+        #: "there is no array" from "nobody looked", which is the whole of
+        #: Part D.7's "recorded as absent if not".
+        self.doa_absent_reason: str | None = "the array has not been probed yet"
+        self._on_listening = on_listening
+        #: Every thread this module owns, kept by `_spawn` -- section 20.2's
+        #: idiom in the shape this shell has. Never a bare `threading.Thread`.
+        self._threads: set[threading.Thread] = set()
+        self._threads_lock = threading.Lock()
+        self._stopping = threading.Event()
+        self.started = False
+        self._run_lock = threading.Lock()
+        self._run: SpeechRun | None = None
+        self._epoch = 0
+        self._sfx_stop: dict[str, threading.Event] = {}
+        self._listening = False
+        self.sfx_played = 0
+        self.sfx_dropped_beeps = 0
+        self.sfx_dropped_unknown = 0
+        self._last_sensors: tuple[float | None, ...] | None = None
+        self._last_sensors_mono = 0.0
+        self.abort_sent: list[str] = []
+        #: Contract 3.1's `client_msg_id`, per final, per process.
+        self._final_seq = 0
+
+    # -- the tracked-thread idiom ------------------------------------------
+
+    def _spawn(self, name: str, target) -> threading.Thread:
+        """The only `threading.Thread` construction in this module.
+
+        Section 20.2's `_spawn_action_task`, in threads: the thread is kept in
+        a set and discarded on completion, so nothing this module starts is
+        untracked and `stop()` can join all of them under one deadline. A bare
+        construction elsewhere in this file fails the AST test.
+        """
+        thread = threading.Thread(target=self._tracked(target), name=name, daemon=True)
+        with self._threads_lock:
+            self._threads.add(thread)
+        thread.start()
+        return thread
+
+    def _tracked(self, target):
+        def _run() -> None:
+            try:
+                target()
+            except Exception:  # noqa: BLE001 -- a worker that dies must say so
+                log.exception("audio worker raised")
+                self.health.note_fault("worker", "unhandled exception")
+            finally:
+                with self._threads_lock:
+                    self._threads.discard(threading.current_thread())
+
+        return _run
+
+    # -- lifecycle ----------------------------------------------------------
+
+    def start(self) -> bool:
+        """True when a device opened. False is reported, never raised.
+
+        `CameraService.start`'s contract, for its reason: an app that exits is
+        not restarted, and the brain link, `/status` and the way back all
+        matter more than the microphone.
+        """
+        if self.started:
+            return True
+        backend = self._backend_factory()
+        try:
+            backend.start(on_input=self._on_capture, on_output=self._on_playback_need)
+        except AudioUnavailable as exc:
+            self.health.note_unavailable(str(exc))
+            log.warning(
+                "audio not opened: %s. `audio` stays `unknown` -- this box has "
+                "not looked at a sound card, which is not a fault (contract 3.10).",
+                exc,
+            )
+            return False
+        except Exception as exc:  # noqa: BLE001 -- a real failure IS a fault
+            self.health.note_start(self.clock.mono())
+            self.health.note_fault("start", f"{type(exc).__name__}: {exc}")
+            return False
+        self.backend = backend
+        self.health.note_start(self.clock.mono())
+        self._start_doa()
+        self._spawn("body-mic-uplink", self.mic.run)
+        self._spawn("body-playback", self._position_loop)
+        self.voice.start()
+        with self._threads_lock:
+            self._threads.add(self.voice)
+        self.started = True
+        log.info(
+            "audio started: mic %d Hz x%d blocks of %d, speaker %d Hz; "
+            "sfx banks %s (%d bytes, synthesised, no asset)",
+            self.cfg.mic_rate, MIC_CHANNELS, self.cfg.blocksize,
+            self.cfg.speaker_rate, ",".join(self.banks.names()),
+            self.banks.total_bytes(),
+        )
+        return True
+
+    def _start_doa(self) -> None:
+        if not self.cfg.doa_enabled or self._doa_factory is None:
+            self.doa_absent_reason = (
+                "no DoA factory was injected (gx10-1 has no `reachy_mini` and "
+                "no ReSpeaker); the array is UNREAD, not absent"
+            )
+            return
+        try:
+            device = self._doa_factory()
+        except Exception as exc:  # noqa: BLE001 -- fail-soft, carried
+            self.doa_absent_reason = f"{type(exc).__name__}: {exc}"
+            log.info("no direction of arrival: %s", self.doa_absent_reason)
+            return
+        if device is None:
+            self.doa_absent_reason = "the array answered no bearing when probed"
+            log.info("no direction of arrival: %s", self.doa_absent_reason)
+            return
+        self.doa = DoAPoller(device, self.clock)
+        self._spawn("body-doa", self.doa.run)
+
+    def stop(self) -> None:
+        """Devices first, then the socket, then the threads. Bounded.
+
+        THE ORDER IS 19.4's: "Stop the ALSA streams first so PortAudio
+        callbacks stop firing before we tear down the [structures] they
+        ... into." Reverse it and every in-flight callback raises into
+        PortAudio's thread during shutdown, which is a traceback per callback
+        for the whole of a teardown that is being timed.
+
+        THE ABORT COMES FIRST OF ALL. If a reply is audible when the app is
+        told to stop, the brain is owed `chat.abort(reason="shutdown")` --
+        contract 3.2's one member with no call site in the deployed app, and
+        the only one this body can raise honestly. It is sent BEFORE the link
+        step runs, which is why `audio` is the FIRST step of the teardown plan
+        and not a later one: the frame needs a socket that is still up.
+
+        AND THE MICROPHONE STOPS FIRST FOR A SECOND REASON. It is the most
+        privacy-carrying thing this app owns; a stop should close it at the
+        first opportunity, not the last.
+        """
+        if self._stopping.is_set():
+            return
+        self._stopping.set()
+        self._abort_for_shutdown()
+        backend, self.backend = self.backend, None
+        if backend is not None:
+            try:
+                backend.stop()
+            except Exception as exc:  # noqa: BLE001
+                log.debug("audio backend did not stop cleanly: %s", exc)
+        self.speaker.close()
+        self.mic.stop()
+        if self.doa is not None:
+            self.doa.stop()
+        self.voice.stop()
+        deadline = time.monotonic() + JOIN_BUDGET_S
+        with self._threads_lock:
+            threads = list(self._threads)
+        for thread in threads:
+            if thread.is_alive():
+                thread.join(timeout=max(0.0, deadline - time.monotonic()))
+        alive = [t.name for t in threads if t.is_alive()]
+        if alive:
+            # Named, because an abandoned audio thread is a thread still
+            # holding a socket or a device handle while the process exits.
+            log.warning("audio threads still alive after %.2fs: %s",
+                        JOIN_BUDGET_S, ", ".join(alive))
+        self.started = False
+
+    def _abort_for_shutdown(self) -> None:
+        run = self._current_run()
+        if run is None or run.ended or run.cancelled or not run.started:
+            return
+        self._cancel_run(run, reason="shutdown")
+
+    # -- the device callbacks ----------------------------------------------
+
+    def _on_capture(self, pcm: bytes) -> None:
+        """One mono block from PortAudio's capture thread. Never blocks."""
+        self.mic.offer(pcm)
+
+    def _on_playback_need(self, frames_n: int, dac_time: float | None) -> bytes:
+        """One output block for PortAudio's playback thread.
+
+        The position is noted HERE, from inside the callback, because this is
+        the only place `outputBufferDacTime` exists. `samples_out` is read
+        before the pull so the block's first sample index is the one the DAC
+        time belongs to.
+        """
+        first = self.speaker.samples_out
+        self.position.note_block(dac_time, first, frames_n)
+        return self.speaker.pull(frames_n)
+
+    # -- the voice socket's frames -----------------------------------------
+
+    def _on_voice_up(self) -> None:
+        log.info("voice link up; the body is listening")
+
+    def _on_voice_down(self) -> None:
+        run = self._current_run()
+        if run is not None and run.started and not run.ended:
+            self._cancel_run(run, reason="barge_in", abort=False)
+        self._set_listening(False)
+
+    def _on_text(self, payload: bytes) -> None:
+        try:
+            frame = json.loads(payload)
+        except ValueError:
+            # Voice protocol 2: "both sides parse text frames with
+            # `json.loads`, ignore text that is not valid JSON".
+            self.voice.stats.unknown_frames += 1
+            return
+        if not isinstance(frame, dict):
+            self.voice.stats.unknown_frames += 1
+            return
+        kind = frame.get("type")
+        if kind == "partial":
+            self._on_partial(frame)
+        elif kind == "final":
+            self._on_final(frame)
+        elif kind == "turn_end":
+            self.voice.stats.turn_ends += 1
+            self._set_listening(False)
+        elif kind == "barge_in":
+            self._on_barge_in()
+        elif kind == "audio.start":
+            self._on_audio_start(frame)
+        elif kind == "audio.end":
+            self._on_audio_end()
+        elif kind == "audio.cancelled":
+            self._on_audio_cancelled()
+        elif kind == "error":
+            self._on_error(frame)
+        else:
+            # Voice protocol 5.9: unknown types are logged and ignored.
+            self.voice.stats.unknown_frames += 1
+
+    def _on_error(self, frame: dict) -> None:
+        """Brief D.8a. The decision is `classify_error`'s; this is its effect."""
+        decision = classify_error(frame)
+        stats = self.voice.stats
+        stats.errors_total += 1
+        key = decision.code or "<absent>"
+        stats.errors_by_code[key] = stats.errors_by_code.get(key, 0) + 1
+        stats.last_error = f"gateway error {key}: {frame.get('message') or ''}".strip()
+        log.warning(
+            "gateway error %r (%s): %s",
+            key,
+            "known" if decision.known else "UNKNOWN code",
+            frame.get("message") or "",
+        )
+        if decision.end_speech:
+            run = self._current_run()
+            if run is not None and not run.ended and not run.cancelled:
+                self._cancel_run(run, reason=None, abort=False)
+        if decision.drop_session:
+            self.voice.drop_session(f"error {key} is fatal to the session")
+
+    def _on_partial(self, frame: dict) -> None:
+        self.voice.stats.partials += 1
+        self._set_listening(True)
+
+    def _on_final(self, frame: dict) -> None:
+        """Part D.4: the body submits every final and judges nothing.
+
+        WHAT IS DELIBERATELY NOT CARRIED. The deployed app decides three
+        things here -- `_final_disposition` (emit / clobber / drop),
+        `_overhear_disposition`, and the empty-transcript drop at
+        `audio_subprocess.py:3652-3658` -- and every one of them is a
+        judgement on text. Part D.4 says the disposition report "in v2 is
+        simple: the body submits every final and judges nothing, so the report
+        is 'submitted' and the gateway's gate rows carry the rest." So the
+        disposition here is one word, and it is the same word every time:
+        `finals` and `finals_submitted` are two counters that must be equal,
+        and a window that finds them unequal has found a judgement that crept
+        back in.
+
+        `speaker` and `speaker_epoch` are relayed exactly as they arrive. The
+        epoch is required by contract 3.4 and is what a binding is keyed on;
+        the body mints neither and interprets neither.
+        """
+        self.voice.stats.finals += 1
+        text = str(frame.get("text") or "")
+        # Contract 3.1/6.7: `client_msg_id` is REQUIRED of a v2 body, because
+        # "a null-id ack then means 'a turn you did not send' and is ignored
+        # rather than matched loosely" -- which matters now that the brain's
+        # own autonomous turns carry real namespaced ids. Namespaced here too,
+        # so a row in the brain's log says which surface produced it.
+        self._final_seq += 1
+        msg_id = f"voice:{self._final_seq}"
+        # Recorded as pending BEFORE the send, because `frames.apply` ignores
+        # an ack for an id it has no pending send for -- and the ack can be
+        # back before `send` returns.
+        self.state.pending[msg_id] = None
+        sent = self._send_frame(
+            frames.chat_send(
+                text,
+                client_msg_id=msg_id,
+                speaker=frame.get("speaker"),
+                speaker_epoch=frame.get("speaker_epoch"),
+            )
+        )
+        if sent:
+            self.voice.stats.finals_submitted += 1
+        self._set_listening(False)
+
+    def _on_barge_in(self) -> None:
+        """The gateway decided. Rules section 9, carried: a barge clears the
+        queue, and results 30 Part C ruled that."""
+        self.voice.stats.barge_ins += 1
+        run = self._current_run()
+        if run is not None:
+            self._cancel_run(run, reason="barge_in")
+        else:
+            self.speaker.clear()
+
+    # -- the speech run -----------------------------------------------------
+
+    def begin_speech(self, run_id: str | None) -> None:
+        """Attach this socket to the run: one `{tts, driven: true}`.
+
+        Voice protocol 10.1/10.3: exactly one driven request per socket, no
+        text, and the gateway cuts and synthesises the whole reply. 19.3's row
+        on the deployed equivalent is a warning about layering, not about
+        need: "Nothing else opens the socket in driven mode, so omitting this
+        -- which looks like removing a layering violation -- means the gateway
+        never learns the reply started, and the first PCM never arrives."
+        """
+        with self._run_lock:
+            self._epoch += 1
+            self._run = SpeechRun(run_id=run_id, epoch=self._epoch)
+        self.voice.send_json({"type": "tts", "driven": True})
+
+    def _current_run(self) -> SpeechRun | None:
+        with self._run_lock:
+            return self._run
+
+    def _on_audio_start(self, frame: dict) -> None:
+        run = self._current_run()
+        if run is None:
+            # A reply this body did not ask for. Invariant 11's shape: the
+            # body will see runs it did not start. Attach anyway rather than
+            # dropping audio on the floor.
+            self.begin_speech(None)
+            run = self._current_run()
+            if run is None:  # pragma: no cover -- belt and braces
+                return
+        src = int(frame.get("sample_rate") or 24000)
+        run.src_rate = src
+        run.resampler = LinearResampler(src, self.cfg.speaker_rate)
+        run.origin_sample = self.speaker.samples_out
+        run.started = True
+        run.last_audio_mono = self.clock.mono()
+        self._emit_playback(run, "start")
+
+    def _on_pcm(self, payload: bytes) -> None:
+        run = self._current_run()
+        if run is None or run.cancelled or run.epoch != self._epoch:
+            return
+        if run.resampler is None:
+            run.resampler = LinearResampler(24000, self.cfg.speaker_rate)
+            run.origin_sample = self.speaker.samples_out
+            run.started = True
+        run.received_samples += len(payload) // 2
+        run.last_audio_mono = self.clock.mono()
+        pcm = run.resampler.feed(payload)
+        if not pcm:
+            return
+        ok = self.speaker.write(pcm)
+        run.written_samples += len(pcm) // 2
+        # 19.2, COPIED VERBATIM IN INTENT: "A barge-in interrupt can fire while
+        # `write()` is blocked on backpressure ... Without this second check,
+        # that one chunk (~450 ms of audio) plays after the interrupt,
+        # producing the 'audio cuts, tiny gap, fragment plays, cuts again'
+        # symptom." One check before the write is not enough; the symptom
+        # reads as a gateway problem, not a body one.
+        if not ok or run.cancelled or run.epoch != self._epoch:
+            self.speaker.clear()
+
+    def _on_audio_end(self) -> None:
+        """The gateway has finished SENDING. The listener has not finished HEARING.
+
+        So this does not emit the `end` frame: it marks the stream ended and
+        leaves the position loop to watch the speaker drain, which is rules
+        section 9's shape ("Wait for speaker buffer to drain near-empty so
+        audio plays out before we emit Finished") without anyone blocking on
+        it. Emitting here would put a mid-stream position on a frame called
+        `end` -- up to three seconds of it, which is the speaker's high-water
+        mark -- and Part E's echo check reads that number.
+        """
+        run = self._current_run()
+        if run is None or run.ended:
+            return
+        run.ended = True
+        run.ended_at = self.clock.mono()
+
+    def _on_audio_cancelled(self) -> None:
+        run = self._current_run()
+        if run is None:
+            return
+        self._cancel_run(run, reason=None, abort=False)
+
+    def _cancel_run(self, run: SpeechRun, *, reason: str | None, abort: bool = True) -> None:
+        """Stop this reply. `reason` non-None sends `chat.abort` with it.
+
+        `tts_cancel` before the socket is left, carried from
+        `cortex_client.py:452-459`: "tell the server to stop synthesizing the
+        rest of the queued clauses before closing (cortex keeps generating +
+        discarding the remainder otherwise)."
+        """
+        with self._run_lock:
+            if run.cancelled:
+                return
+            run.cancelled = True
+            self._epoch += 1
+        self.speaker.clear()
+        self.voice.send_json({"type": "tts_cancel"})
+        self._emit_playback(run, "cancelled", force=True)
+        if abort and reason is not None:
+            # Contract 3.2: `reason` is required and closed, and
+            # `frames.chat_abort` raises on anything outside the set -- "the
+            # producer test is the last place a wrong one can be caught
+            # cheaply". The body has exactly two of the five call sites:
+            # `barge_in` (the gateway said the user spoke over audible
+            # playback) and `shutdown` (this app is going down and will not
+            # hear the reply). `superseded`, `superseded_merge` and
+            # `stale_ack` are the coordinator's routes and in v2 the
+            # coordinator is the gateway, so this body never raises them.
+            self._send_frame(frames.chat_abort(run.run_id, reason))
+            self.abort_sent.append(reason)
+
+    # -- the playback frame -------------------------------------------------
+
+    def _position_loop(self) -> None:
+        """The playback position, and the one other thing on this cadence.
+
+        `sensors` rides here rather than on its own thread because contract
+        3.9 caps it at 1 Hz on change and this loop already runs at 10 Hz for
+        the position -- a second thread to send at most one frame a second is
+        a thread to join in the teardown budget for nothing.
+        """
+        while not self._stopping.is_set():
+            try:
+                self._tick_playback()
+            except Exception:  # noqa: BLE001
+                log.exception("playback position tick raised")
+            try:
+                self.maybe_send_sensors()
+            except Exception:  # noqa: BLE001
+                log.exception("sensors tick raised")
+            self._stopping.wait(POSITION_POLL_S)
+
+    def _tick_playback(self) -> None:
+        run = self._current_run()
+        if run is None or not run.started or run.cancelled:
+            return
+        if run.end_reported:
+            return
+        if run.ended:
+            floor = self.cfg.speaker_rate // DRAIN_FLOOR_SAMPLES_DIVISOR
+            drained = self.speaker.buffered_samples <= floor
+            timed_out = self.clock.mono() - run.ended_at >= DRAIN_DEADLINE_S
+            if drained or timed_out:
+                run.end_reported = True
+                self._emit_playback(run, "end", force=True)
+                return
+            self._emit_playback(run, "position")
+            return
+        if (
+            not run.ended
+            and run.last_audio_mono
+            and self.clock.mono() - run.last_audio_mono > END_IDLE_GRACE_S
+        ):
+            # Rules section 8's end backstop, driven-mode value: "the backstop
+            # has to outlast a gap in RECEPTION (a TTS-engine stall mid-reply),
+            # not just a dropped end frame."
+            log.warning("no TTS audio for %.0fs; ending the run", END_IDLE_GRACE_S)
+            self._on_audio_end()
+            return
+        self._emit_playback(run, "position")
+
+    def played_stream_samples(self, run: SpeechRun) -> int:
+        """Where this reply is, in the STREAM's own sample rate.
+
+        Contract 3.8: "`samples_played` -- samples of THIS stream emitted by
+        the device, at `sample_rate`", and `sample_rate` is the gateway's
+        24 kHz, not the speaker's 16 kHz. So the device position is mapped
+        back through the resampler's ratio. The conversion is exact by
+        construction (the ratio IS `src/dst`), and it is written out rather
+        than folded in because a reader of the gateway's rows comparing
+        `samples_played` against the audio it sent must be able to see which
+        rate each number is in.
+        """
+        device_played = self.position.played_samples(
+            self.backend.output_time() if self.backend is not None else None,
+            handed_to_device=self.speaker.samples_out,
+            latency_s=self.backend.output_latency_s() if self.backend is not None else None,
+            buffered_samples=self.speaker.buffered_samples,
+        )
+        in_stream = device_played - run.origin_sample
+        if in_stream <= 0:
+            return 0
+        in_stream = min(in_stream, run.written_samples)
+        ratio = run.src_rate / self.cfg.speaker_rate if self.cfg.speaker_rate else 1.0
+        return int(in_stream * ratio)
+
+    def _emit_playback(self, run: SpeechRun, state: str, *, force: bool = False) -> None:
+        """One `playback` frame, on a clause boundary or on the floor.
+
+        Contract 3.8's cadence, re-derived into two rules that answer two
+        consumers -- see `POSITION_FLOOR_S`. `state` is one of the four the
+        contract closes on, and `frames.playback` raises on anything else.
+        """
+        samples = self.played_stream_samples(run)
+        text = self.state.run_text.get(str(run.run_id or ""), "")
+        prefix = ""
+        if text and run.written_samples:
+            fraction = min(1.0, max(0.0, samples / max(1, run.received_samples)))
+            played_s = samples / run.src_rate if run.src_rate else 0.0
+            # The rate cap. Its only remaining job is the case the deployed
+            # app's comment names -- "text was sent to the WS well ahead of
+            # its audio (proportional would over-claim)" -- which in this
+            # shell is the normal case, because `assistant_delta` arrives on
+            # `/robot` as the model generates and the PCM arrives here after
+            # synthesis. See `MAX_CLAIMED_CHARS_PER_S`.
+            cap = (played_s * MAX_CLAIMED_CHARS_PER_S) / max(1, len(text))
+            prefix = played_clause_prefix(text, min(fraction, cap))
+        now = self.clock.mono()
+        changed = prefix != run.text_reported
+        if not force and not changed and (now - run.last_emit_mono) < POSITION_FLOOR_S:
+            return
+        run.text_reported = prefix
+        run.clauses_reported = count_clauses(prefix)
+        run.last_emit_mono = now
+        self._send_frame(
+            frames.playback(
+                state,
+                run_id=run.run_id,
+                samples_played=samples,
+                sample_rate=run.src_rate,
+                clauses_played=run.clauses_reported,
+                text_played=prefix,
+            )
+        )
+
+    # -- the brain's frames -------------------------------------------------
+
+    def handle(self, frame: dict) -> None:
+        """One inbound `/robot` frame, AFTER `frames.apply` has seen it.
+
+        `frames.apply` is the only writer of `BodyState`; this reads the state
+        it wrote and acts. `mute`, `beeps` and `rest` are therefore already
+        applied when this runs, which is why the gate below reads
+        `state.beeps_enabled` rather than the frame.
+        """
+        kind = frame.get("type")
+        if kind == "sfx":
+            self._on_sfx(frame)
+        elif kind == "run_state":
+            self._on_run_state(frame)
+        elif kind == "assistant_delta":
+            self._on_assistant_delta(frame)
+        elif kind == "session_reset":
+            run = self._current_run()
+            if run is not None and not run.ended:
+                self._cancel_run(run, reason=None, abort=False)
+
+    def _on_assistant_delta(self, frame: dict) -> None:
+        """A reply has begun. Attach the socket at the head of it.
+
+        Voice protocol 10.1: "a driven socket that attaches after the reply
+        began still gets the words that came before it", but 19.3 records the
+        cost -- "(The gateway hands a late attach the text it missed, but not
+        for free.)" -- so the attach happens on the first delta of a run, not
+        on the first PCM.
+        """
+        run_id = str(frame.get("run_id") or "")
+        current = self._current_run()
+        if current is not None and current.run_id == run_id and not current.ended:
+            return
+        if current is not None and not current.ended and not current.cancelled:
+            # Rules section 9, "one voice at a time": a second reply does not
+            # overlap the first. The deployed app blocks the new session's
+            # drain loop on the predecessor's done event; here the gateway
+            # serialises replies per session, so the body's job is only to not
+            # attach twice. Recorded as a DIFFERENCE, not as a carried rule.
+            return
+        self.begin_speech(run_id or None)
+
+    def _on_run_state(self, frame: dict) -> None:
+        run = self._current_run()
+        if run is None:
+            return
+        if str(frame.get("run_id") or "") != str(run.run_id or ""):
+            return
+        state = str(frame.get("state") or "")
+        if state in ("aborted", "error") and not run.ended:
+            self._cancel_run(run, reason=None, abort=False)
+
+    def _on_sfx(self, frame: dict) -> None:
+        """Contract 4.12, gated on `beeps` (4.7), one predicate at the site.
+
+        Rules section 13's shape, carried: "one predicate `_beeps_enabled()`
+        consulted at each play site", and 4.7's reason for the gate being on
+        the BODY -- "a body that reconnected to a brain that forgot still
+        cannot make a noise it was told not to". `frames.apply` already
+        refuses to record an `sfx` while beeps are off; this is the second
+        half, at the only place a sound is actually made.
+        """
+        bank = str(frame.get("bank") or "")
+        if frame.get("stop"):
+            event = self._sfx_stop.pop(bank, None)
+            if event is not None:
+                event.set()
+            return
+        if not self.state.beeps_enabled:
+            self.sfx_dropped_beeps += 1
+            return
+        if not self.banks.has(bank):
+            # 4.12: "a body drops a bank it does not have". Counted, so the
+            # gateway's asset assumptions are visible rather than silent.
+            self.sfx_dropped_unknown += 1
+            log.info("sfx bank %r is not one of %s; dropped", bank, self.banks.names())
+            return
+        cue = frame.get("cue")
+        variant = None if cue is None else _as_int(cue)
+        if bank in ("thinking", "ambient"):
+            self._start_thinking_loop(bank)
+            return
+        clip = self.banks.pick(bank, variant)
+        if not clip:
+            return
+        self.sfx_played += 1
+        self._spawn("body-sfx", lambda: self.speaker.write(clip, timeout=1.0))
+
+    def _start_thinking_loop(self, bank: str) -> None:
+        """The loop whose cadence is the speaker, never a timer (Part D.5).
+
+        Rules section 14: "the loop is `while not stop: pick a clip; await
+        speaker.write(clip)` -- `write()` blocks above the 3 s high-water and
+        returns as the device drains". "Never from the body's own timer" is
+        satisfied by pacing on the device, and the change from the old app is
+        only that the DECISION to start comes from `sfx` instead of from a
+        command the body issued itself.
+
+        Suppressed while a reply is audible, carried with its reason: "TTS
+        already started -- thinking would overlap badly". And the flush on
+        stop is NOT carried here: `speaker.clear()` on the running-to-stopped
+        transition is only safe in the old app BECAUSE of that mutual
+        exclusion, and carrying the clear without being able to prove the
+        exclusion holds on a socket the gateway drives would eat a reply.
+        """
+        if bank in self._sfx_stop:
+            return
+        stop = threading.Event()
+        self._sfx_stop[bank] = stop
+        intro = self.banks.pick("thinking_intro")
+
+        def _loop() -> None:
+            if intro:
+                self.speaker.write(intro, timeout=1.0)
+            while not stop.is_set() and not self._stopping.is_set():
+                run = self._current_run()
+                if run is not None and run.started and not run.ended:
+                    break
+                clip = self.banks.pick(bank)
+                if not clip:
+                    break
+                self.sfx_played += 1
+                if not self.speaker.write(clip, timeout=1.0):
+                    break
+            self._sfx_stop.pop(bank, None)
+
+        self._spawn("body-sfx-loop", _loop)
+
+    def _is_muted(self) -> bool:
+        """The brain's mute, read. THE BODY HOLDS NO MUTE OPINION OF ITS OWN.
+
+        RYAN'S DECISION, 2026-09-15, in his words: "I would like the robot's
+        'double tap' action to persist, but the mute action can trigger the
+        console's mute it does not need a separate mute mechanism."
+
+        So there is ONE mute and the brain owns it. Concretely, and this is
+        the shape to keep:
+
+          * the body reports a double tap as RAW TOUCH EDGES (contract 3.6,
+            edge-triggered) and judges nothing about them;
+          * the brain recognises the gesture and toggles the same mute state
+            the console's button sets;
+          * the brain sends `mute`;
+          * the body honours it by sending no audio at all, with the beep and
+            the pose agreeing with the wire.
+
+        The gesture's own thresholds -- 0.15 s to 1.4 s apart, a 2.0 s
+        cooldown, and a 10 s startup warmup during which a double bump is
+        detected and SUPPRESSED because motor enable and the neutral goto read
+        as touch (`docs/rules/body-motion.md` section 15) -- are the brain's
+        now. None of it is lifted here.
+
+        WHAT THAT BUYS, and why it is written in a docstring rather than left
+        to be rediscovered: there is no local mute state to disagree with the
+        brain's, so "the console says muted and the robot thinks otherwise"
+        cannot happen on the body's side BY CONSTRUCTION. It is not a bug that
+        is fixed; it is a bug that has nowhere to live. Anyone adding a local
+        toggle here as a "fix" is putting it back, and
+        `test_the_body_holds_no_mute_opinion_of_its_own` is what stops them:
+        `frames.apply` is the only writer of `state.muted` in the package, and
+        the whole audio module only reads it.
+        """
+        return bool(self.state.muted)
+
+    def _set_listening(self, listening: bool) -> None:
+        """The pose and the cue that must agree with the wire.
+
+        Section 20.1's other half: in the deployed app the mute DOES reach the
+        speech-onset emit (`:3399-3400`) and the transcript door
+        (`:3606-3613`), so the beep stops and the listening pose stops -- and
+        that is exactly why a muted robot LOOKS muted from the room while it
+        streams. Here the three agree by construction rather than by three
+        checks: with the mute on, nothing is sent, so no `partial` can come
+        back, so this is never called. The test asserts all three from the one
+        flag, and the reason it can is that there is only one flag.
+        """
+        if listening == self._listening:
+            return
+        self._listening = listening
+        if self._on_listening is not None:
+            try:
+                self._on_listening(listening)
+            except Exception:  # noqa: BLE001 -- a consumer must not drop audio
+                log.exception("listening consumer raised")
+
+    # -- sensors ------------------------------------------------------------
+
+    def maybe_send_sensors(self) -> bool:
+        """Contract 3.9: on change, at most 1 Hz. Called from the pose poll.
+
+        `doa_deg` is degrees in the head frame, positive left, from a reading
+        in radians. Null until the array is measured to expose one -- which on
+        this body it has not been, from this box (see `DoAPoller`).
+        """
+        angle_rad = self.doa.recent_angle_rad() if self.doa is not None else None
+        doa_deg = None if angle_rad is None else round(angle_rad * 180.0 / 3.141592653589793, 1)
+        reading = (doa_deg,)
+        now = self.clock.mono()
+        if reading == self._last_sensors and (now - self._last_sensors_mono) < 60.0:
+            return False
+        if (now - self._last_sensors_mono) < SENSORS_MIN_INTERVAL_S:
+            return False
+        self._last_sensors = reading
+        self._last_sensors_mono = now
+        return self._send_frame(frames.sensors(doa_deg=doa_deg))
+
+    # -- the surfaces -------------------------------------------------------
+
+    def state_name(self) -> str:
+        return self.health.state()
+
+    def snapshot(self) -> dict:
+        """What a window reads to know whether the ears and the voice are alive.
+
+        ON THE LOCAL SURFACE ONLY, deliberately not a field on the frozen v2
+        `status` frame -- `eyes_detail`'s argument exactly: a frozen-contract
+        field costs schema, prose, conformance in both directions and a
+        CHANGE-LOG line, which is the right price for a health surface that
+        outlives the slice and the wrong price for one whose job is to tell
+        window 1 that the microphone opened.
+
+        `position_source` is the field to read FIRST. `device` means the
+        `playback` frames are the device's own position, which is what Part E's
+        two playback-keyed rules assume. `latency` means the DAC time was
+        unusable and the stream's own reported latency is standing in.
+        `buffer` means neither was available and the body is reporting the
+        deployed app's app-buffer depth -- a number known to run ~256 ms ahead
+        of the sound, which the gateway's echo check and barge-in gate would
+        then be reading. A window that sees `buffer` here should not tune a
+        gate threshold.
+        """
+        run = self._current_run()
+        return {
+            "state": self.health.state(),
+            "started": self.started,
+            "unavailable": self.health.unavailable,
+            "faults": self.health.faults,
+            "last_fault": self.health.last_fault,
+            "mic": {
+                "rate": self.cfg.mic_rate,
+                "blocksize": self.cfg.blocksize,
+                "channels": MIC_CHANNELS,
+                **self.mic.detail(),
+                "offered": self.gate.stats.offered,
+                "sent": self.gate.stats.sent,
+                "bytes_sent": self.gate.stats.bytes_sent,
+                "dropped_muted": self.gate.stats.dropped_muted,
+                "dropped_no_socket": self.gate.stats.dropped_no_socket,
+                "send_failures": self.gate.stats.send_failures,
+                "muted": self._is_muted(),
+            },
+            "speaker": self.speaker.detail(),
+            "position_source": self.position.source,
+            "position_device_reads": self.position.device_reads,
+            "position_fallbacks": self.position.fallbacks,
+            "voice": self.voice.snapshot(),
+            "run": None
+            if run is None
+            else {
+                "run_id": run.run_id,
+                "src_rate": run.src_rate,
+                "received_samples": run.received_samples,
+                "written_samples": run.written_samples,
+                "started": run.started,
+                "ended": run.ended,
+                "cancelled": run.cancelled,
+                "clauses_played": run.clauses_reported,
+            },
+            "sfx": {
+                "banks": list(self.banks.names()),
+                "bytes": self.banks.total_bytes(),
+                "played": self.sfx_played,
+                "dropped_beeps_off": self.sfx_dropped_beeps,
+                "dropped_unknown_bank": self.sfx_dropped_unknown,
+                "beeps_enabled": self.state.beeps_enabled,
+            },
+            "doa": {
+                "present": self.doa is not None,
+                "absent_reason": self.doa_absent_reason,
+                **(self.doa.detail() if self.doa is not None else {}),
+            },
+            "rest": self.state.rest,
+            "listening": self._listening,
+            "aborts_sent": list(self.abort_sent),
+            "idle_s": round(max(0.0, self.clock.mono() - self.voice.last_activity_mono), 1)
+            if self.voice.last_activity_mono
+            else None,
+            "backend": self.backend.detail() if self.backend is not None else {},
+        }
+
+
+def _as_int(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+__all__ = [
+    "AudioConfig",
+    "AudioHealth",
+    "AudioService",
+    "AudioUnavailable",
+    "Backend",
+    "BLOCKSIZE",
+    "CLAUSE_MARKS",
+    "DevicePosition",
+    "DoAPoller",
+    "ERROR_CODES",
+    "ErrorDecision",
+    "FATAL_ERROR_CODES",
+    "GateStats",
+    "LinearResampler",
+    "MAX_CLAIMED_CHARS_PER_S",
+    "MIC_RATE",
+    "MicUplink",
+    "MuteGate",
+    "POSITION_FLOOR_S",
+    "PortAudioBackend",
+    "SPEAKER_RATE",
+    "SpeakerBuffer",
+    "SpeechRun",
+    "VoiceLink",
+    "VoiceStats",
+    "classify_error",
+    "count_clauses",
+    "load_sounddevice",
+    "played_clause_prefix",
+]

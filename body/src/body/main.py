@@ -173,12 +173,23 @@ def main(argv: list[str] | None = None) -> int:
                 motion_seam_error,
             )
 
+    # THE DoA SEAM, built here for the motion seam's reason: `motion/sdk.py`
+    # is the one module in this package allowed to say `reachy_mini`, and
+    # `main()` is the one caller that builds anything from it. Passed as the
+    # FACTORY and not as a device, so it is called inside `AudioService.start`
+    # -- on the robot, in the app's own start path, where its failure is a
+    # logged line and a `/status` field rather than an import-time surprise.
+    # `build_doa` never raises and returns None when there is no array, which
+    # is the honest answer contract 3.9 wants (`doa_deg` null, never zero).
+    doa_factory = sdkmod.build_doa if (cfg.audio_enabled and cfg.doa_enabled) else None
+
     shell = BodyShell(
         cfg,
         version=__version__,
         robot_sink=robot_sink,
         head_pose_factory=head_pose_factory,
         motion_seam_error=motion_seam_error,
+        doa_factory=doa_factory,
     )
 
     def _handle(signum, _frame) -> None:

@@ -1,0 +1,76 @@
+Task 39 Part D -- every new check run once against input that must fail it.
+
+CLAUDE.md: 'A check is seen to fail before it is trusted ... A new assertion is
+run once against input that must fail it, and the failure is in the results
+beside the pass.' The input here is the DEPLOYED APP'S OWN SHAPE: each mutation
+below puts one line of rrrobot back into the shell and runs the tests against it.
+
+gx10-1, 2026-09-15T05:56:34Z (date -u on gx10-1). NO robot contact, NO
+audio device opened. The tree is restored from a byte-identical copy between
+runs, and the last block below is the shipped tree for comparison.
+
+=== MUTATION 1 -- D.8a: every error is fatal.
+    The deployed STT handler (cortex_client.py:268-272) on ONE duplex socket,
+    where every frame arrives on 'the STT socket' because there is only one.
+        drop_session=code in FATAL_ERROR_CODES   ->   drop_session=True
+FAILED tests/body/test_shell_audio.py::test_an_error_is_discriminated_on_its_own_code[tts_unavailable-False-True]
+FAILED tests/body/test_shell_audio.py::test_an_error_is_discriminated_on_its_own_code[tts_backend-False-True]
+FAILED tests/body/test_shell_audio.py::test_an_error_is_discriminated_on_its_own_code[something_new_in_2027-False-False]
+FAILED tests/body/test_shell_audio.py::test_an_error_is_discriminated_on_its_own_code[-False-False]
+FAILED tests/body/test_shell_audio.py::test_a_tts_error_ends_the_reply_and_keeps_the_session
+
+=== MUTATION 2 -- D.8b: the backoff back inside the connect-failure path.
+    audio_subprocess.py:4446-4475 -- no delay when the accept SUCCEEDED,
+    driven by a real accept-then-close server on loopback.
+E       assert 0.0 >= 0.25
+FAILED tests/body/test_shell_audio.py::test_an_accept_then_close_gateway_cannot_produce_a_64ms_storm
+
+=== MUTATION 3 -- D.8c: the position back to the app-buffer depth.
+    audio_subprocess.py:688-699 -- pushed_samples - buffered_samples.
+E       assert 11264.0 < 512
+E       assert 0.96 == 0.256 ± 0.032
+E         comparison failed
+FAILED tests/body/test_shell_audio.py::test_the_device_position_lags_the_push_by_the_hardware_depth
+FAILED tests/body/test_shell_audio.py::test_the_app_buffer_model_is_seen_to_over_claim_by_a_quarter_second
+
+=== MUTATION 4 -- D.5/section 20.1: the mute check removed from the one send path.
+    audio_subprocess.py:3490-3504 -- the live cortex branch, which checks
+    neither the mute flag nor the send gate. Measured cost on the robot:
+    28.3 kB/s of the room, with nobody speaking (bench/39/.../partA).
+E       assert 1024 == 0
+FAILED tests/body/test_shell_audio.py::test_with_mute_set_no_audio_at_all_leaves_the_body
+FAILED tests/body/test_shell_audio.py::test_the_beep_and_the_listening_cue_agree_with_the_wire
+
+=== MUTATION 5 -- the two structural rules: a SECOND binary send call site,
+    and one bare threading.Thread outside _spawn (section 20.2's shape).
+E       assert 2 == 1
+E       assert 2 == 1
+FAILED tests/body/test_shell_audio.py::test_a_muted_body_sends_no_keepalive_audio_either
+FAILED tests/body/test_shell_audio.py::test_there_is_exactly_one_binary_send_call_site_and_it_is_the_gate
+FAILED tests/body/test_shell_audio.py::test_every_thread_this_module_starts_goes_through_spawn
+
+=== MUTATION 6 -- D.4: the deployed no-alphanumeric drop put back on the final.
+    audio_subprocess.py:3652-3658 -- a judgement the v2 body must not make.
+E       assert 2 == 4
+FAILED tests/body/test_shell_audio.py::test_the_body_submits_every_final_and_judges_nothing
+
+=== MUTATION 7 -- the  frame emitted when the GATEWAY stopped sending
+    rather than when the DEVICE stopped playing (up to 3 s of position early).
+FAILED tests/body/test_shell_audio.py::test_the_end_frame_waits_for_the_device_not_for_the_gateway
+FAILED tests/body/test_shell_audio.py::test_the_end_frame_is_not_held_for_ever_by_a_stalled_device
+
+=== THE SHIPPED TREE, restored, for comparison
+........................................................................ [ 98%]
+.                                                                        [100%]
+    (and the whole body suite:)
+........................................................................ [ 89%]
+....................................................................     [100%]
+=== MUTATION 8 -- Ryan's decision of 2026-09-15: a LOCAL mute toggle put back
+    on the body ('the mute action can trigger the console's mute it does not
+    need a separate mute mechanism'). One mute, and the brain owns it.
+E       assert 2 == 1
+FAILED tests/body/test_shell_audio.py::test_the_body_holds_no_mute_opinion_of_its_own
+
+=== THE SHIPPED TREE, restored, for comparison (re-run after mutation 8)
+........................................................................ [ 89%]
+.....................................................................    [100%]

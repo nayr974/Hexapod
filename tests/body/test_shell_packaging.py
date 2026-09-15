@@ -44,18 +44,35 @@ THE RULE IS A LIST, AND THE LIST IS THREE NAMES LONG
        module, a listed name at module scope, and a listed name imported
        without a guard are all the same failure: the allowance widening.
 
-  Why these three are allowed at all, and why `dependencies = []` still
-  stands. All three are ALREADY in the robot's `/venvs/apps_venv` (GStreamer
-  1.26.2; `reachy_mini`; pyserial 3.5 -- each measured, the last two on
-  2026-09-15), the wheel goes in with `pip install --no-deps` (results 37
+  Why these four are allowed at all, and why `dependencies = []` still
+  stands. All four are ALREADY in the robot's `/venvs/apps_venv` (GStreamer
+  1.26.2; `reachy_mini`; pyserial 3.5; `sounddevice` 0.5.5 -- ALL FOUR NOW
+  MEASURED on the robot read-only, 2026-09-15; the sounddevice entry was
+  written from the old wheel's `Requires-Dist` because the agent could not
+  reach the Pi, and the orchestrator confirmed it imports there at 0.5.5,
+  which is the stronger form of the same claim), the wheel goes in with
+  `pip install --no-deps` (results 37
   B.1.5: the SD card is 91 % full with 1.3 G free), so a declared dependency
   would not be installed anyway -- and "already present in apps_venv" is a
   reason a guarded import WORKS, never a reason to declare one. None of them
   is in gx10-1's `.venv`, where every test in this repo runs, on a box with
-  no camera, no robot and no eyes board. The shell must start, serve
-  `/status` and `/healthz` and run its brain link with none of them present,
-  which is exactly what "inside a function, behind a guard" buys.
+  no camera, no robot, no eyes board and no sound card. The shell must start,
+  serve `/status` and `/healthz` and run its brain link with none of them
+  present, which is exactly what "inside a function, behind a guard" buys.
   `test_the_wheel_declares_no_dependencies` is unchanged and still passes.
+
+  THE FOURTH ENTRY, ADDED 2026-09-15 (task 39 Part D). It is the first one
+  added under the rule above since the rule was written, and it is the one
+  the rule was written for: the standard library has no audio capture, so
+  `body` cannot hear without a binding to something. `sounddevice` was chosen
+  over spawning `arecord`/`aplay` because Part D.1 keeps the raw ALSA path
+  through PortAudio as code, and because every timing property this slice
+  carries (the 512-sample Silero-aligned block, the callback-mode streams, the
+  ADC and DAC timestamps the playback position is built on) exists only in the
+  callback API. NUMPY IS NOT A FIFTH ENTRY and must not become one:
+  `shell/audio.py` uses `RawInputStream`/`RawOutputStream`, which hand the
+  callback a plain buffer, so nothing in this package imports numpy even
+  though the robot has it.
 """
 
 from __future__ import annotations
@@ -104,7 +121,10 @@ SEAMS: tuple[Seam, ...] = (
         why=(
             "The robot SDK: ReachyMini is the sink and reachy_mini.utils."
             "create_head_pose is the pose factory, both built by main() when "
-            "BODY_MOTION is on. Already in apps_venv, never declared; absent "
+            "BODY_MOTION is on; reachy_mini.media.audio_doa.AudioDoA is the "
+            "microphone array's bearing (task 39 D.7), kept in THIS module "
+            "rather than in shell/audio.py so the name stays in one file. "
+            "Already in apps_venv, never declared; absent "
             "on gx10-1, where BODY_MOTION starts nothing and says so."
         ),
     ),
@@ -118,6 +138,26 @@ SEAMS: tuple[Seam, ...] = (
             "measured 2026-09-15, and is never declared; absent on gx10-1, "
             "where the controller disables itself and the shell runs "
             "unchanged with eyes.state `disabled`."
+        ),
+    ),
+    Seam(
+        name="sounddevice",
+        module="shell/audio.py",
+        why=(
+            "PortAudio's binding: the microphone and the speaker "
+            "(load_sounddevice), opened as RawInput/RawOutput streams so no "
+            "numpy is needed anywhere in this package. The fourth entry, and "
+            "it is deliberate: the standard library has no audio capture at "
+            "all, and task 39 Part D.1 keeps the raw ALSA path through "
+            "PortAudio as code. HOW IT WAS CHECKED, since nothing on gx10-1 "
+            "can list apps_venv and the robot must not be touched: "
+            "`sounddevice>=0.4.6` is a Requires-Dist of the rrrobot 0.2.566 "
+            "wheel this box holds (METADATA, read 2026-09-15), that wheel is "
+            "what the robot runs, and its audio path opens PortAudio streams "
+            "at `audio/io.py:122-130` -- which was observed WORKING from this "
+            "box on the same day, 28.3 kB/s of microphone audio arriving on "
+            "the voice socket (bench/39/gx10-1/partA). Absent on gx10-1, "
+            "where the shell starts and status.audio stays `unknown`."
         ),
     ),
 )

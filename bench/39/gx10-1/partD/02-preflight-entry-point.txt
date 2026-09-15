@@ -1,0 +1,80 @@
+Task 39 Part D -- the PRODUCTION entry point, pre-flighted on gx10-1.
+
+CLAUDE.md: 'the production entry point is run once against the target's shape,
+because every test injects its own fake and the production path is the only one
+never exercised.' Task 38 window 1 was lost to exactly this: main() built the
+shell with no robot sink and the motion system started nothing.
+
+Stamp: 2026-09-15T05:50:53Z (date -u on gx10-1). NO robot contact,
+NO audio device opened -- this box has no sound card and no sounddevice, so the
+expected result is 'audio unknown' with the reason named, not a crash and not a
+silent start. HTTP on 18765, not 8765, so nothing here resembles the robot's.
+
+  $ cat preflight.env
+      BODY_AUDIO=1
+      BODY_VOICE_URL=ws://127.0.0.1:1/v1/realtime
+      BODY_VOICE_TOKEN=not-a-real-token
+      BODY_EYES=0
+      (BODY_VOICE_TOKEN is a literal placeholder; no real token was used here)
+
+  $ BODY_ENV_FILE=preflight.env BODY_HTTP_PORT=18765 .venv/bin/python -m body.main
+  $ curl -s http://127.0.0.1:18765/status      # three seconds in
+  (SIGINT at six seconds)
+
+WHAT THE FIRST RUN FOUND, before the two lines that fix it:
+  * position_source read 'buffer' on a service that had never computed a
+    position. 'buffer' is the ALARMING value -- the deployed app's app-buffer
+    depth, ~256 ms ahead of the sound -- and a field whose default is its own
+    alarm is a field nobody can read. It now starts 'unread'.
+  * doa.absent_reason was null beside present:false, which cannot tell 'there
+    is no array' from 'nobody looked'. It now always carries a reason.
+  Both are covered by tests added in the same diff.
+
+=== GET /status, read while it was up ===
+health.audio            : unknown
+status_frame.audio      : unknown
+audio_detail.enabled    : True
+audio_detail.state      : unknown
+unavailable             : sounddevice is not importable: No module named 'sounddevice'
+position_source         : unread
+sfx.banks               : ['ack', 'ambient', 'clobber', 'face_lock', 'greeting', 'reject', 'thinking', 'thinking_intro', 'tool']
+sfx.bytes               : 361564
+doa.present             : False
+doa.absent_reason       : the array has not been probed yet
+voice.url               : ws://127.0.0.1:1/v1/realtime
+voice.connected         : False
+voice.delays            : []
+mic.bytes_sent          : 0
+mic.muted               : False
+config.audio_enabled    : True
+config.voice_url        : ws://127.0.0.1:1/v1/realtime
+config.voice_token_len  : 16
+
+=== journalctl -t hexapod-body, this run (gx10-1 runs UTC; no Pi line here) ===
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.app: body 0.3.1 starting: pid=1625890 python=3.12.14
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.app: local surface on 0.0.0.0:18765 (GET  /camera/latest.jpg, GET  /status, GET  /healthz, POST /app/restart-previous)
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.link: no brain url configured (REACHYD_URL unset): the link stays down and the body serves its local functions
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=0.0s
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.audio: audio not opened: sounddevice is not importable: No module named 'sounddevice'. `audio` stays `unknown` -- this box has not looked at a sound card, which is not a fault (contract 3.10).
+  2026-09-15T05:50:53+00:00 gx10-1 hexapod-body[1625890]: body.app: BODY_AUDIO is on and no audio device opened. The robot is DEAF AND MUTE for this window; everything else is up and /status carries the reason under `audio_detail`.
+  2026-09-15T05:50:58+00:00 gx10-1 hexapod-body[1625890]: body.link: status (not sent, no brain): camera=unknown audio=unknown motion=unknown uptime=5.0s
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.main: signal SIGINT received; stopping
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: body stopping (uptime 6.0s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 1/11 audio: ok in 0.001s (bound 0.75s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 2/11 status: ok in 0.000s (bound 0.10s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 3/11 link: ok in 0.000s (bound 0.50s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 4/11 pose_out: ok in 0.000s (bound 0.10s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 5/11 motion: ok in 0.000s (bound 3.00s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 6/11 sdk: ok in 0.000s (bound 0.50s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 7/11 eyes: ok in 0.000s (bound 1.50s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 8/11 poller: ok in 0.000s (bound 0.10s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 9/11 camera: ok in 0.000s (bound 3.00s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown step 10/11 http: ok in 0.012s (bound 0.25s)
+  2026-09-15T05:50:59+00:00 gx10-1 hexapod-body[1625890]: body.app: teardown: 10 steps in 0.014s (budget 10.00s); every step completed; 1 step(s) follow this line, where the journal closes
+
+READ: the eleven-step teardown table, with `audio` first at its 0.75 s bound;
+`http` measured at 0.012 s inside its new 0.25 s bound (it gave 0.25 s to the
+audio step and is still 20x inside what is left); the whole stop 0.014 s against
+a 10.00 s budget. Nothing in the audio path raised, and the one thing that could
+not work on this box said which thing it was and why -- which is the difference
+between this pre-flight and window 1 of task 38.

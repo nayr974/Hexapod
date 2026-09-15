@@ -412,3 +412,97 @@ def _main() -> int:  # pragma: no cover -- the robot's entry point, not a test
 
 if __name__ == "__main__":  # pragma: no cover
     raise SystemExit(_main())
+
+
+# ---------------------------------------------------------------------------
+# Direction of arrival (task 39 Part D.7)
+# ---------------------------------------------------------------------------
+
+#: Where the SDK keeps the microphone array's bearing, spelled once.
+SDK_DOA_MODULE = "reachy_mini.media.audio_doa"
+
+
+class DoADevice:
+    """One bearing read, wrapped so the audio module never says the SDK's name.
+
+    WHY THIS LIVES IN THE MOTION PACKAGE'S SDK MODULE AND NOT IN `shell/audio.py`
+
+      `tests/body/test_shell_packaging.py`'s `SEAMS` list allows the name
+      `reachy_mini` in exactly one module, `motion/sdk.py`, and that rule is a
+      CONTAINMENT rule rather than a topical one: its value is that there is
+      one file to read to know everything this package asks of the SDK. The
+      direction of arrival is audio's fact and the SDK's name, so the name
+      stays here and the fact is handed across as a plain callable. The
+      alternative -- a fourth `SEAMS` entry for a name already on the list,
+      in a second module -- widens the allowance without buying anything.
+
+    WHAT THE DEPLOYED APP DOES AND WHAT IS DIFFERENT HERE (rules section 15,
+    19.5). It constructs `AudioDoA()` and then tests the PRIVATE attribute
+    `self._doa._respeaker is None`, because `AudioDoA()` evidently does not
+    raise when no array is present -- so `try: AudioDoA() except:` yields a
+    live-looking object whose `get_DoA()` fails on every 10 Hz poll, 36,000
+    debug lines an hour, with the angle always null and nothing saying why.
+    19.5's own recommendation for a reimplementation is "call `get_DoA()` once
+    at init and treat a failure as absence -- a public test with the same
+    meaning", and `build_doa()` below is that. The private attribute is NOT
+    read here.
+
+    UNTESTED UNTIL THE ROBOT: every line that touches the SDK. `reachy_mini`
+    is not installed on gx10-1, there is no ReSpeaker here, and whether THIS
+    robot's array exposes a bearing at all is recorded as unknown from this
+    box (`docs/rules/body-audio.md` 19.7).
+    """
+
+    def __init__(self, doa: Any) -> None:
+        self._doa = doa
+
+    def read(self) -> tuple[float, bool] | None:
+        """`(angle_rad, speech_detected)`, or None when the chip said nothing.
+
+        The blocking USB-HID call is the caller's to place: `DoAPoller` gives
+        it its own thread, which is this shell's form of the deployed app's
+        `await asyncio.to_thread(self._doa.get_DoA)` -- "Off-thread because
+        `_respeaker.read()` is a blocking USB-HID call -- typically <5 ms but
+        can spike."
+        """
+        reading = self._doa.get_DoA()  # pragma: no cover -- no device here
+        if reading is None:  # pragma: no cover
+            return None
+        angle, speech = reading  # pragma: no cover
+        return float(angle), bool(speech)  # pragma: no cover
+
+
+def build_doa() -> DoADevice | None:
+    """A `DoADevice`, or None when this body has no array. Never raises.
+
+    None is a real answer and it is the one contract 3.9 wants: `doa_deg` is
+    "null until the array is measured to expose one ... A null here is the
+    honest value; a zero would be a bearing." The caller records WHY it is
+    null on `/status`, so "there is no array" and "nobody looked" stay apart.
+
+    UNTESTED UNTIL THE ROBOT below the first `except`.
+    """
+    try:
+        from reachy_mini.media.audio_doa import AudioDoA  # noqa: PLC0415
+    except ImportError as exc:  # pragma: no cover -- this IS the gx10-1 path
+        log.info("no direction of arrival: %s is not importable (%s)", SDK_DOA_MODULE, exc)
+        return None
+    try:  # pragma: no cover -- never reached on a box without the SDK
+        device = AudioDoA()
+    except Exception as exc:  # noqa: BLE001
+        log.info("no direction of arrival: AudioDoA() raised %s: %s", type(exc).__name__, exc)
+        return None
+    try:  # pragma: no cover
+        # THE PUBLIC PRESENCE TEST. One real read, because construction
+        # succeeding proves nothing (19.5).
+        device.get_DoA()
+    except Exception as exc:  # noqa: BLE001
+        log.info(
+            "no direction of arrival: AudioDoA().get_DoA() raised %s: %s "
+            "(the array is absent or not readable; the poller is not started)",
+            type(exc).__name__,
+            exc,
+        )
+        return None
+    log.info("direction of arrival available through %s", SDK_DOA_MODULE)  # pragma: no cover
+    return DoADevice(device)  # pragma: no cover
