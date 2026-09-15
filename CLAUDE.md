@@ -195,6 +195,17 @@ other worker's box; a brief names the box it is for.
   DONE app makes `restart-current-app` answer 400 for ever (task 37
   B.1.7). A shell that cannot stop inside the daemon's budget is a bug
   in the shell.
+- A timestamp compared against a differently formatted literal is a
+  filter that silently does not filter. The store's `ts` is ISO with a
+  `T`; SQLite's `datetime('now', ...)` returns a space; the comparison
+  is a string comparison and `T` sorts above a space, so `ts >=
+  datetime('now','-900 seconds')` reported 63 rows in a fifteen-minute
+  window that held none (task 39, 2026-09-15 06:10Z), and the same
+  mistake with the inequality reversed would open a quiet-session gate
+  during a live run. A cutoff is built as an ISO string
+  (`strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', ...)` or the probe's own
+  `_iso()`), and a count that contradicts another read of the same
+  rows is the instrument, not a curiosity.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

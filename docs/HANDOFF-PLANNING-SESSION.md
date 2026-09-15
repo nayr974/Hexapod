@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 06:12Z: the gate read for the STT restart; go given to gx10-2; a timestamp-comparison bug caught
+
+gx10-2 (06:09Z its clock): the unit's state checked (the diar model on
+disk with its marker, systemd's ExecStart carrying the --diar-model
+line, no uncommitted change, no daemon-reload needed, the API key kept
+by systemd's EnvironmentFile parser after a false alarm from shell
+sourcing), and the gate not closable from its box (no route to the
+store; its proxy read zero TTS and Tier B activity since 03:28Z).
+gx10-1 read the gate at 06:10:18Z: zero runs on reachy with a
+non-terminal newest row (Part L's shape), the last FINAL at
+03:27:56Z. Its first query had a bug it caught and reported: a window
+written as ts >= datetime('now','-900 seconds') compares an ISO string
+with a T against a literal with a space, T sorting above the space,
+so every row on the date passed and an empty window read 63 rows; the
+contradiction with "the newest row is 2 h 42 m old" was the
+instrument. CLAUDE.md gains the rule. Go relayed to gx10-2 at 2026-09-15 06:12Z: the
+stop and readiness times (a real transcription) from its own clock
+with its zone stated; gx10-1 reads the gateway's backoff rows, the
+Pi's reconnects and the voice socket's byte rate across the window.
+
 ## 2026-09-15 06:07Z: Part E started; the STT restart routed to gx10-2
 
 gx10-1 started Part E in the set order (the gateway's microphone-ingest
