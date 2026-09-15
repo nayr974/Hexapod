@@ -109,7 +109,14 @@ table against the plan. Then Phase 5 closes.
    `BODY_AUDIO` and `BODY_MOTION` default on in the shell's config
    (results 38 F.28's argument, the eyes' precedent), and the robot's
    `.env` carries only what the defaults cannot (the two voice keys and
-   the daemon's). The `.env` before and after by key count and sha256.
+   the daemon's). Amended 2026-09-15 23:33Z: `BODY_CAMERA_JPEG_FPS` is the fourth
+   key, left on the robot at task 39's windows by ruling, and its
+   default moves from 8.0 to the rate Part A measures (15 if the pull
+   at 15 holds), so that the key leaves the `.env` with the other
+   three; until Part A's measurement it is the one value a default
+   cannot express. The `.env` before and after by key count and
+   sha256, against results 39 G.2's close (four `BODY_` lines, 12,999
+   bytes, its sha256).
 2. Moved into task 39's Part G wheel on 2026-09-15 22:06Z (gx10-1's judgement: Part
    G's window runs with motion on and a head at rest with lit eyes
    would contaminate the pivot judgement; the wheel was being rebuilt
