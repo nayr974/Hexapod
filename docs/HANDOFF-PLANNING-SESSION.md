@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 04:07Z: task 39 Part A's first finding: the old app's mute does not stop audio leaving the robot
+
+Read in the source by gx10-1 and verified: the live streaming branch
+(audio_subprocess.py:3490-3504, cortex_stt hard-set true at :1519)
+sends every chunk to the gateway regardless of the mute flag and the
+send gate, then continues unconditionally; the comment says
+"non-muted". About 32 kB/s of the room goes to gx10-1's gateway while
+muted; only the transcript is dropped; the beep, the listening pose and
+the reactions honour the flag, so everything observable says muted.
+The audio stays on the LAN (the gateway on gx10-1, the STT on gx10-2).
+Ryan told first, with three options (leave it until the shell's mute
+frame replaces the path in Part D, with the caveat loud; fix the old
+app's one condition under his word; call mute broken until the shell
+owns audio) and gx10-1's lean to the first; his decision, the first
+the default. Sent: measure it from the gateway's ingest counters across
+a mute, no Pi contact (and say which mute, since the console's is a
+frame the Pi ignores); Part D's mute test is this exact case. The rest
+of Part A: 127 rules, 48 plumbing items, 20 sections, 35 files
+re-verified against the wheel today, 330 citations bounds-checked (8
+misquotes of the agent's own caught); two premise corrections and a
+second live fault (eight fire-and-forget create_task calls, three
+failing silently) to follow.
+
 ## 2026-09-15 03:39Z: Ryan's word to complete Phase 5; task 39 issued (slice 3, the ears and the voice); what is left
 
 Ryan: "what's left for Phase 5, let's work to complete it", and on the

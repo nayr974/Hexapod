@@ -107,7 +107,19 @@ window of this slice shows them lit from the shell's own code.
    judges nothing, so the report is "submitted" and the gateway's gate
    rows carry the rest.
 5. `mute`, `beeps`, `rest` consumed as frames; the thinking sound from
-   `sfx` only, never from the body's own timer.
+   `sfx` only, never from the body's own timer. Added 2026-09-15 04:07Z from Part A:
+   the old app's mute does not stop audio leaving the robot
+   (`audio_subprocess.py:3490-3504`: the live streaming branch checks
+   neither the mute flag nor the send gate and ends in an unconditional
+   `continue`, while the comment above it says "stream every non-muted
+   chunk"; only the returning transcript is dropped, and the beep, the
+   pose and the reactions honour the flag, so it looks muted from the
+   room). The shell's `mute` is tested against exactly that case: with
+   mute set, no audio at all leaves the body, measured at the gateway's
+   ingest counters, and the beep and the pose agree with the wire. The
+   old app's fix is Ryan's decision, outside this brief's scope; the
+   results carry the measurement from the gateway's side and his
+   decision.
 6. The Pi parses no text: emotion by the `emotion` frame (Part C), look
    by `look_at` (slice 2); `assistant_delta` is displayed or spoken,
    never interpreted. The old inline-tag path stays in the old app.
