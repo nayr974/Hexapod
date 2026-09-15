@@ -1703,7 +1703,7 @@ made Ryan doubt a measurement, correctly.
 `set_on_emotion` had **no writer in this package** until now: one of F.1's three
 docstrings naming a caller that does not exist. This is its first.
 
-### F.29 The restore failed, and I reported it before confirming it
+### F.29 The restore failed, and the record ran ahead of the fact
 
     03:20:28.091  stop-current-app (body)
     03:20:48.554  start-app/rrrobot -- returned, DID NOT TAKE
@@ -1711,10 +1711,21 @@ docstrings naming a caller that does not exist. This is its first.
     03:23:41      stop-current-app again, then start-app/rrrobot -- took
     03:24:12.633  camera back
 
-**The robot had no working app for 3 minutes 44 seconds**, about three of them
-*after* I had said I was restoring it. **I reported the first half of the way back
-before checking it** — the window's own rule is the old app restored *and a person
-seen*, and I announced the restore while writing up the read.
+**The robot had no working app for 3 minutes 44 seconds.** Recorded as a fact with
+its times and its cause, not as an incident: Ryan's word, 2026-09-15 — *"you don't
+have to concern yourself with robot downtime while we're building the robot, it's
+expected that the robot will be down or have issues."*
+
+**What is mine is not the downtime; it is that I reported the restore before it was
+true.** I announced the way back at 03:20:48 and confirmed it at 03:23:23, and for
+those three minutes the record said something that had not happened. The window's
+own rule is the old app restored *and a person seen* — the second half is what makes
+the first half a fact rather than an intention, and I skipped it while writing up
+the read.
+
+That is the same fault this slice has been finding all night in the code — a
+docstring naming a caller that does not exist, a writer with no reader, a check that
+cannot fail — committed in a report instead of a source file.
 
 **The cause is a shell bug, not only my sequencing.** The shell exited on **SIGKILL
 (-9)**: `stop_current_app` sends SIGINT and kills the tree after 20 s, and the
@@ -1729,11 +1740,21 @@ a second `stop-current-app` clears it. That is results 37 B.1.7's DONE trap wear
 a different hat, and the two cases together are why the way back is **two calls with
 the stop confirmed between them**.
 
-Both land as rules: **the confirmed way back** (stop → confirm stopped and not in
-error → start → confirm running → confirm the camera answers 200, **no step reported
-before its own confirmation returns**), and **the teardown budget** as slice 3's
-first item — it must stop inside the daemon's 20 s or every stop is a kill and every
-kill blocks the next app.
+Both land as rules, **and neither is about uptime**:
+
+* **the confirmed way back** — stop → confirm stopped and not in error → start →
+  confirm running → confirm the camera answers 200, **no step reported before its own
+  confirmation returns**. Its purpose is that *the after-state is known*, so the next
+  window starts from a fact rather than an assumption.
+* **the teardown budget** as slice 3's first item — the shell must stop inside the
+  daemon's 20 s. **Because a shell that cannot stop is a shell bug**, and because
+  every kill leaves the ERROR that blocks the next app; not because the robot was
+  down.
+
+The same holds for the three rules this slice has been keeping: the **bounded
+window** keeps a measurement comparable, the **self-heal disarmed around a switch**
+keeps an automated action out of a measurement, and **the live session is never a
+bench** — that one is about Ryan's conversation, and it is untouched by any of this.
 
 ---
 
