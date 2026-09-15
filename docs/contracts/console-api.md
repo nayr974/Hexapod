@@ -8,8 +8,18 @@ the API is the contract, not the SPA.
 
 ## Transport and auth
 
-- HTTP/1.1 and SSE on the brain's port (default 8080, loopback and the LAN
-  address; never the Wi-Fi AP side without the token).
+- HTTP/1.1 and SSE on the brain's port. As gx10-1 runs it (read from
+  `ss -ltnp` on 2026-09-15 04:29Z) the brain listens on 18792 (and the
+  voice gateway on 18800) on loopback, the LAN address 10.0.0.44 and the
+  head link 192.168.88.1; nothing listens on 8080 or 8090, so "default
+  8080" here and the `--port 8090` comment in `deploy/brain.service`
+  were stale against what runs (the unit's comment is corrected at its
+  next restart, since the unit file is part of the publish). The SPA is
+  mounted at `/console/` (the bare `/` is 404 and `/console` redirects);
+  the page itself is served unauthenticated and every `/api/*` route
+  under it is bearer-gated, so a page that loads with empty panels is
+  the token, not the address. The hostname is plain `gx10-1` with no
+  domain, so there is no `.local` name.
 - One bearer token, `CONSOLE_TOKEN`, from the env file. Every request and the
   SSE connection carry it. There is one token name; the three the current
   surfaces use are retired.

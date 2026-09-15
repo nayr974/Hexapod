@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 04:31Z: the console's address, and two stale port claims
+
+Ryan could not reach http://gx10-1.local:8080/. From gx10-1's ss at
+04:29Z: the brain listens on 18792 and the voice gateway on 18800, on
+loopback, 10.0.0.44 (the WiFi LAN, the one his Windows box reaches) and
+192.168.88.1; nothing on 8080 or 8090, so the contract's "default 8080"
+and brain.service's "--port 8090" comment were both stale; the contract
+corrected, the unit's comment left for its next restart. The SPA is at
+/console/ (the bare root 404s), the page unauthenticated and the API
+bearer-gated; the hostname is plain gx10-1 with no domain. Ryan given
+http://10.0.0.44:18792/console/. Planning first guessed 10.0.0.45 and
+port 8080 from the record; wrong on both, corrected within minutes.
+Two decisions still his: the five-second mute check while gx10-1 reads
+the wire, and what to do about the old app's mute (leaving it the
+default).
+
 ## 2026-09-15 04:14Z: task 39 Part B landed (4577962): the teardown bounded at 10 s; the overrun was window 5's alone
 
 gx10-1 corrected itself: three identical journal endings proved less
