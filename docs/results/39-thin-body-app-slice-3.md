@@ -1119,6 +1119,21 @@ file:
 `0` and a tick that says armed is a disarm that did not happen. Record
 `<disarm ts>`. **The grep, not `cat`** — the file carries a Tier B key.
 
+**And the row's `ts` must be later than the restart**, which is a stronger
+requirement than "the newest row" and the reason is a mechanism worth knowing at
+three in the morning: **`tick_started` is a START-UP row, not a heartbeat.**
+Dry-run against the live store at 2026-09-15T17:08:43Z: perception is running and
+writing (`gist_call` at 17:08:54.840Z), and yet the newest `tick_started` row is
+**2026-09-15T03:22:22.523Z** — fourteen hours old, from the last restart, reading
+`restart_armed = 1`. The row beneath it is `03:12:15.895Z` with `0`.
+
+So the confirmation works **because the disarm restarts perception**, and it is
+only a confirmation of *this* disarm if its row is newer than the restart. Two
+stale rows, one armed and one disarmed, are sitting there right now waiting to be
+misread by an `ORDER BY id DESC LIMIT 2` taken in a hurry. Compare the `ts`
+against the `date -u` taken in the same call as the restart, and if it has not
+moved, the restart is what failed — not the edit.
+
 **6. Back the robot's `.env` up, on the Pi, and record what it was.**
 
     ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
@@ -1365,7 +1380,10 @@ perception, and read the tick:
 
 **`restart_armed` = 1 with no block reason**, and `<re-arm ts, gx10-1 UTC>` goes
 into the results beside `<disarm ts>` and the elapsed disarmed time. Again: the
-grep, never `cat`.
+grep, never `cat` — and again, **the row's `ts` must be later than this restart**,
+for step 5's reason: `tick_started` is written at start-up, so an unchanged `ts`
+means perception did not come back and the self-heal is still disarmed. Leaving it
+disarmed is the failure this step exists to prevent, and it is silent.
 
 **28. Report, with every confirmation returned.** The switch time, the window's
 span and the disarmed span, the readings of steps 12–19, the teardown table, and
