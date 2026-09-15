@@ -1,4 +1,4 @@
-Task 39 Part A — the Pi's microphone ingest rate, measured passively on gx10-1.
+Task 39 Part A -- the Pi's microphone ingest rate, measured passively on gx10-1.
 No Pi contact; read from the kernel's own socket counters on this box.
 
     ss -tni  |  192.168.88.1:18800 <- 192.168.88.2:33448   (the voice socket;
@@ -11,15 +11,25 @@ No Pi contact; read from the kernel's own socket counters on this box.
     = 28.3 kB/s = 1.70 MB/min
 
 16 kHz int16 mono continuous would be exactly 32.0 kB/s, so this is ~88 % of a
-continuous stream — the microphone is sending essentially all the time, with
+continuous stream -- the microphone is sending essentially all the time, with
 nobody speaking (04:08Z / 05:08 Pi-local).
 
 Cumulative on that socket at the first read: 67.3 MB received against 4.5 kB
 sent. The direction is the point: this socket is almost entirely the Pi talking.
 
-WHAT THIS DOES AND DOES NOT SHOW. It shows the stream is continuous and
-speech-independent. It does NOT by itself show that mute fails — that is read
-from the code (audio_subprocess.py:3490-3504, no mute check on the live cortex
-branch, unconditional  past the checked path, 
-hard-set at :1519). See the note in body-audio.md section 20 on why a console-mute
-test cannot discriminate.
+WHAT THIS SHOWS AND WHAT IT DOES NOT. It shows the stream is continuous and
+speech-independent. It does NOT by itself show that mute fails -- that is read
+from the code: audio_subprocess.py:3490-3504 has no mute check on the live
+cortex branch, its unconditional "continue" means the checked path below is
+never reached, and "_cortex_stt = True" is hard-set at :1519.
+
+WHY A CONSOLE-MUTE TEST CANNOT DISCRIMINATE. If the rate does not fall across a
+console mute, there are TWO explanations and this measurement cannot separate
+them: (a) the Pi never applied the mute at all -- the console mute is a frame
+the Pi can ignore, and did for eight hours on 2026-09-12 -- or (b) the Pi
+applied it and streams anyway, which is the fault above. Only (b) is the
+finding; (a) is a different fault with the same reading. What separates them is
+observable to a person in the room and not to this box: on a mute the robot
+stops beeping and stops taking the listening pose, because _is_mic_muted() IS
+honoured for the speech-onset emit. If the robot visibly goes quiet AND the byte
+rate holds, that is (b).
