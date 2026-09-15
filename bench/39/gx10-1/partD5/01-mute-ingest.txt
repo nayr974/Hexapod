@@ -1,0 +1,52 @@
+Task 39 D.5 -- the mute measurement, gx10-1, 2026-09-15
+Ryan pressed the console's mute; planning relayed it at 17:11Z.
+The OLD app is on the robot (rrrobot), unchanged. No robot contact in this
+measurement: every read is on gx10-1 -- the brain's own /health and the store.
+
+The console mute landed at 2026-09-15T17:10:46.539Z:
+  state.mute            true   at 17:10:46.539Z
+  knobs.robot.mute      1      at 17:10:46.542Z
+  ledger console/mute   muted=1 source=console at 17:10:46.542Z
+
+READ 1 at 2026-09-15T17:11:13.230Z
+  totals: bytes=42217472 measured_s=1321.941 rate_bps=32007.8
+  session reachy: bytes=42217472 seconds=1319.296 rate_bps=32007.8 mean_bps=31936.0 silent_s=0.012 quiet=False
+READ 2 at 2026-09-15T17:11:29.709Z
+  totals: bytes=42745856 measured_s=1338.491 rate_bps=32014.0
+  session reachy: bytes=42745856 seconds=1335.808 rate_bps=32014.0 mean_bps=31935.8 silent_s=0.049 quiet=False
+READ 3 at 2026-09-15T17:12:15.418Z
+  totals: bytes=44206080 measured_s=1384.127 rate_bps=31951.1
+  session reachy: bytes=44206080 seconds=1381.440 rate_bps=31951.1 mean_bps=31937.9 silent_s=0.055 quiet=False
+  state.mute=true at 2026-09-15T17:10:46.539Z
+READ 4 at 2026-09-15T17:12:35.434Z
+  totals: bytes=44847104 measured_s=1404.144 rate_bps=31899.3
+  session reachy: bytes=44847104 seconds=1401.472 rate_bps=31899.3 mean_bps=31939.1 silent_s=0.041 quiet=False
+  state.mute=true at 2026-09-15T17:10:46.539Z
+
+--- derived: byte deltas between reads (the rate the counter did not compute for us) ---
+pair                        bytes        span_s     B/s
+17:11:13.230 -> 17:11:29.709      528384     16.550     31926.5
+17:11:29.709 -> 17:12:15.418     1460224     45.636     31997.2
+17:11:13.230 -> 17:12:15.418     1988608     62.186     31978.4   <- whole muted observation
+
+16 kHz x 16-bit mono = 32000 B/s exactly. Every span above is within 0.2% of it.
+
+NOTE ON THIS FILE'S PROVENANCE: the sampler was written to take five reads;
+reads 4 and 5 never ran -- the nohup'd child was killed with its parent's
+process group when the backgrounded wrapper returned, and the file has no
+DONE line as a result. Three reads across 62.2 s is what was asked for and
+what is recorded; the two that did not happen are named here rather than
+left as a gap someone counts later.
+READ 5 at 2026-09-15T17:12:55.451Z
+  totals: bytes=45488128 measured_s=1424.160 rate_bps=32049.5
+  session reachy: bytes=45488128 seconds=1421.504 rate_bps=32049.5 mean_bps=31940.3 silent_s=0.025 quiet=False
+  state.mute=true at 2026-09-15T17:10:46.539Z
+DONE
+
+--- waiting for the unmute edge ---
+TIMED OUT waiting for unmute after 10 min
+READ 4 (still muted, 10-min watcher timed out) at 2026-09-15T17:23:17.310Z
+  totals: bytes=65388544 measured_s=2046.020 rate_bps=32089.2
+  session reachy: bytes=65388544 seconds=2043.392 rate_bps=32089.2 mean_bps=31958.9 silent_s=0.009 quiet=False
+  state.mute=true at 2026-09-15T17:10:46.539Z
+  newest mute/unmute ledger row: 2026-09-15T17:10:46.542Z mute

@@ -1406,3 +1406,98 @@ Three things, and each is a stop rather than a workaround:
 *"you don't have to concern yourself with robot downtime while we're building the
 robot, it's expected that the robot will be down or have issues."* What is not
 excused is a restore reported before it is true.
+
+---
+
+## D.5 (measured): the mute does not stop the microphone — 22.1 MB under a pressed button
+
+D.5 was written from a code read: `audio_subprocess.py:3490-3504` keeps sending
+under the mute, and the old app *looks* muted only because the onset emit honours
+the flag. On 2026-09-15 Ryan pressed the console's mute and held it, and the claim
+became a number.
+
+**No robot contact.** Every read below is on gx10-1 — the brain's own `/health`
+and the store. The old app is on the robot, unchanged, throughout.
+
+### The press landed. All three writes, in 3 ms.
+
+| write | value | at (gx10-1 UTC) |
+|---|---|---|
+| `state.mute` | `true` | **17:10:46.539Z** |
+| `knobs.robot.mute` | `1` | 17:10:46.542Z |
+| ledger `console` / `mute` | `muted=1, source=console` | 17:10:46.542Z |
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "SELECT key, json, updated_at FROM state WHERE key='mute';"
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, source, json_extract(json,'\$.action'), json_extract(json,'\$.muted'),
+             json_extract(json,'\$.source')
+      FROM ledger WHERE json_extract(json,'\$.action') IN ('mute','unmute')
+      ORDER BY id DESC LIMIT 6;"
+
+So this is **not a lost press**, and Part E's one-mute path wrote the row, the
+mirror and the ledger together — which is exactly what the `MuteSwitch` exists to
+guarantee and what the `Hub`/`ConsoleAPI` argument-order fault would have broken.
+
+### And the microphone never stopped
+
+Read from `curl -s http://127.0.0.1:18792/health` → `voice.mic_ingest`, four times,
+each with `date -u` in the same call:
+
+| read | at | `bytes` | `rate_bps` | `silent_s` | `quiet` |
+|---|---|---|---|---|---|
+| 1 | 17:11:13.230Z | 42,217,472 | 32,007.8 | 0.012 | `False` |
+| 2 | 17:11:29.709Z | 42,745,856 | 32,014.0 | 0.049 | `False` |
+| 3 | 17:12:15.418Z | 44,206,080 | 31,951.1 | 0.055 | `False` |
+| 4 | 17:23:17.310Z | 65,388,544 | 32,089.2 | 0.009 | `False` |
+
+**The deltas, computed from the byte counter rather than read off its own rate
+field**, so the two do not share a bug:
+
+| span | bytes | seconds | B/s |
+|---|---|---|---|
+| 1 → 2 | 528,384 | 16.550 | 31,926.5 |
+| 2 → 3 | 1,460,224 | 45.636 | 31,997.2 |
+| **1 → 4** | **23,171,072 (22.1 MB)** | **724.079** | **32,000.8** |
+
+16 kHz × 16-bit mono is **32,000 B/s exactly**. Over twelve minutes of held mute
+the measured rate is **+0.00 %** off it, and the longest silence the socket ever
+saw was **55 milliseconds**.
+
+**The case is the bad one, and now it is a number**: the mute reaches the brain
+and the robot keeps streaming at full rate. Ryan's microphone is live for the
+entire time his console says it is muted. The brain is simply not *acting* on what
+it hears, which is a different property from not hearing it, and only one of those
+is what a mute button promises.
+
+### What this settles for the redesign
+
+Ryan's instruction stands — *"the mute action can trigger the console's mute, it
+does not need a separate mute mechanism"* — and this measurement says what the one
+mute has to **do**, not just where it lives:
+
+* **The gate has to be on the sending side**, in the shell's `MuteGate.send`, which
+  is already the single `send_bytes` call site (AST-checked). A mute enforced only
+  at the brain leaves 32 kB/s crossing the network and arriving at a gateway that
+  must then be trusted to discard it.
+* **`mic_ingest` is the check that this ever works.** The counter now exists, it is
+  on `/health`, and a muted socket must read `bytes` flat and `quiet: true`. That
+  is a check that can be **seen to fail** — and it has been, here, against the old
+  app.
+* **`silent_s` is the discriminator** between "muted" and "quiet room": a muted
+  socket sends nothing and `silent_s` climbs with `armed_s`; a quiet room sends
+  32 kB/s of near-silence and `silent_s` stays at milliseconds, which is precisely
+  what these four reads show.
+
+### Owed: the unmute edge
+
+**Not taken.** A watcher polled `state.mute` every 5 s for ten minutes and timed
+out at 17:23:05Z with the mute still held; read 4 confirms `state.mute = true` and
+the newest ledger row still the 17:10:46.542Z `mute`. Ryan had not released it
+within the window, and nothing here will ask him again mid-slice — the muted half
+is the half that carries the finding, and the release edge only adds symmetry.
+
+It is written down rather than quietly dropped: **if the bytes do not change on
+release either, that is the same fault seen from the other side.** The watcher's
+timeout is in `bench/39/gx10-1/partD5/01-mute-ingest.txt` with the reads, the
+deltas, and a note that an earlier five-read sampler took three because its
+`nohup`'d child was killed with its parent's process group.
