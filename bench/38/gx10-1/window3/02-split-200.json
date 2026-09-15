@@ -1,0 +1,62 @@
+{
+  "n": 200,
+  "n_with_headers": 200,
+  "statuses": {
+    "200": 200
+  },
+  "SIGN_VIOLATIONS": {
+    "intake_lt_0": 0,
+    "dwell_lt_0": 0
+  },
+  "intake_ms": {
+    "p50": 0.068,
+    "p95": 0.094,
+    "max": 0.135
+  },
+  "dwell_ms": {
+    "p50": 76.976,
+    "p95": 307.769,
+    "max": 756.093
+  },
+  "dwell_first_delivery_ms": {
+    "n": 134,
+    "p50": 41.665,
+    "p95": 103.81
+  },
+  "dwell_repeat_poll_ms": {
+    "n": 66,
+    "p50": 212.46,
+    "p95": 503.702
+  },
+  "fetch_ms": {
+    "p50": 13.524,
+    "p95": 15.724
+  },
+  "interval_ms": {
+    "p50": 109.878,
+    "mean": 137.64
+  },
+  "distinct_frames": 134,
+  "bytes_p50": 246942,
+  "headers_seen": [
+    "cache-control",
+    "content-length",
+    "content-type",
+    "date",
+    "etag",
+    "server",
+    "x-body-uptime-s",
+    "x-clock-synced",
+    "x-frame-age-ms",
+    "x-frame-intake-ms",
+    "x-frame-interval-ms",
+    "x-frame-seq",
+    "x-frame-ts",
+    "x-frame-ts-mono"
+  ],
+  "window2_baseline": {
+    "fetch_p50": 12.871,
+    "age_p50": 80.226,
+    "transport_p50_WRONG": -65.618
+  }
+}

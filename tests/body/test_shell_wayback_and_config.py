@@ -9,6 +9,7 @@ day it is needed.
 from __future__ import annotations
 
 import json
+import textwrap
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -233,3 +234,92 @@ def test_the_camera_switch_is_seen_to_fail_from_the_file(tmp_path) -> None:
     env_file = tmp_path / ".env"
     env_file.write_text("SOMETHING_ELSE=1\n", encoding="utf-8")
     assert configmod.load(environ={}, env_file=str(env_file)).camera_enabled is False
+
+
+def test_every_body_key_is_read_through_pick_not_the_process_environment() -> None:
+    """Made impossible, after the same bug cost two windows and nearly a third.
+
+    `BODY_CAMERA` was `environ.get` and could not be set on the robot at all,
+    found before window 1. `BODY_CAMERA_JPEG_FPS` was the same and was found
+    IN window 3, where it silently ignored the rate the window existed to
+    measure. Both were fixed one key at a time; the class was not. At that
+    point EVERY `BODY_*` key but two was still process-environment-only --
+    nineteen keys that looked settable and were not, each waiting for the
+    window that would need it.
+
+    The daemon starts the app with its OWN environment. The robot's config
+    travels in the `.env` file. So a `BODY_*` key read with `environ.get` is
+    unreachable on the robot BY CONSTRUCTION, and the only way to stop
+    re-discovering that one window at a time is to make the wrong form fail
+    here.
+
+    `BODY_ENV_FILE` is the one exception and must stay `environ.get`: it names
+    the file `pick` reads, so routing it through `pick` is a chicken and egg.
+    """
+    import ast
+    import inspect
+
+    source = inspect.getsource(configmod.load)
+    tree = ast.parse(textwrap.dedent(source))
+
+    offenders: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr == "get"):
+            continue
+        if not (isinstance(func.value, ast.Name) and func.value.id == "environ"):
+            continue
+        if not node.args or not isinstance(node.args[0], ast.Constant):
+            continue
+        key = node.args[0].value
+        if isinstance(key, str) and key.startswith("BODY_") and key != "BODY_ENV_FILE":
+            offenders.append(key)
+
+    assert offenders == [], (
+        f"{offenders} are read with environ.get, so they CANNOT be set on the "
+        "robot: the daemon starts the app with its own environment and the "
+        "robot's config lives in the .env file. Use pick()."
+    )
+
+
+def test_the_pick_rule_is_seen_to_fail() -> None:
+    """The same walk over a `load` that reads one key the wrong way."""
+    import ast
+    import textwrap as _tw
+
+    bad = _tw.dedent(
+        """
+        def load(environ=None):
+            cfg = Config()
+            cfg.camera_jpeg_fps = _as_float(environ.get("BODY_CAMERA_JPEG_FPS"), 8.0)
+            return cfg
+        """
+    )
+    tree = ast.parse(bad)
+    offenders = [
+        n.args[0].value
+        for n in ast.walk(tree)
+        if isinstance(n, ast.Call)
+        and isinstance(n.func, ast.Attribute)
+        and n.func.attr == "get"
+        and isinstance(n.func.value, ast.Name)
+        and n.func.value.id == "environ"
+        and n.args
+        and isinstance(n.args[0], ast.Constant)
+        and str(n.args[0].value).startswith("BODY_")
+    ]
+    assert offenders == ["BODY_CAMERA_JPEG_FPS"], offenders
+
+
+def test_a_rate_key_can_now_come_from_the_robots_env_file(tmp_path) -> None:
+    """The exact key window 3 could not set, set the way the robot sets it."""
+    env_file = tmp_path / ".env"
+    env_file.write_text("BODY_CAMERA_JPEG_FPS=15\n", encoding="utf-8")
+    cfg = configmod.load(environ={}, env_file=str(env_file))
+    assert cfg.camera_jpeg_fps == 15.0
+    # and absent leaves the default, so the test above is not passing on a
+    # value that was always 15.
+    (tmp_path / "empty.env").write_text("X=1\n", encoding="utf-8")
+    assert configmod.load(environ={}, env_file=str(tmp_path / "empty.env")).camera_jpeg_fps == 8.0

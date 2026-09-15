@@ -1,0 +1,109 @@
+{
+  "sdk_factory": "reachy_mini.utils.create_head_pose",
+  "stdlib_factory": "body.motion.head.create_head_pose",
+  "tolerance": 1e-09,
+  "samples": 7,
+  "errors": 0,
+  "worst_max_abs_diff": 2.220446049250313e-16,
+  "verdict": "identical",
+  "rows": [
+    {
+      "sample": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 0.0,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "roll": 0.3,
+        "pitch": 0.0,
+        "yaw": 0.0,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 1.1102230246251565e-16,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "roll": 0.0,
+        "pitch": 0.3,
+        "yaw": 0.0,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 1.1102230246251565e-16,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": 0.0,
+        "y": 0.0,
+        "z": 0.0,
+        "roll": 0.0,
+        "pitch": 0.0,
+        "yaw": 0.3,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 1.1102230246251565e-16,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": 0.01,
+        "y": -0.02,
+        "z": 0.03,
+        "roll": 0.2,
+        "pitch": -0.35,
+        "yaw": 0.45,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 2.220446049250313e-16,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": -0.015,
+        "y": 0.025,
+        "z": -0.005,
+        "roll": -0.5,
+        "pitch": 0.15,
+        "yaw": -0.25,
+        "degrees": false,
+        "mm": false
+      },
+      "max_abs_diff": 1.1102230246251565e-16,
+      "same": true
+    },
+    {
+      "sample": {
+        "x": 10.0,
+        "y": -20.0,
+        "z": 30.0,
+        "roll": 11.459,
+        "pitch": -20.054,
+        "yaw": 25.783,
+        "degrees": true,
+        "mm": true
+      },
+      "max_abs_diff": 2.220446049250313e-16,
+      "same": true
+    }
+  ]
+}

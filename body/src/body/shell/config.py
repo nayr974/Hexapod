@@ -292,16 +292,16 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.env_file = path if file_values else None
     cfg.env_keys_read = len(file_values)
 
-    cfg.brain_url = pick(ENV_BRAIN_URL) or environ.get("BODY_BRAIN_URL", "")
-    cfg.token = pick(ENV_BRAIN_TOKEN) or environ.get("BODY_BRAIN_TOKEN", "")
-    cfg.brain_id = pick(ENV_BRAIN_ID) or environ.get("BODY_BRAIN_ID") or None
+    cfg.brain_url = pick(ENV_BRAIN_URL) or (pick("BODY_BRAIN_URL") or "")
+    cfg.token = pick(ENV_BRAIN_TOKEN) or (pick("BODY_BRAIN_TOKEN") or "")
+    cfg.brain_id = pick(ENV_BRAIN_ID) or pick("BODY_BRAIN_ID") or None
 
-    cfg.hello_timeout_s = _as_float(environ.get("BODY_HELLO_TIMEOUT_S"), cfg.hello_timeout_s)
-    cfg.http_host = environ.get("BODY_HTTP_HOST") or cfg.http_host
-    cfg.http_port = _as_int(environ.get("BODY_HTTP_PORT"), cfg.http_port)
-    cfg.http_keepalive = _as_bool(environ.get("BODY_HTTP_KEEPALIVE"), cfg.http_keepalive)
-    cfg.frame_source = environ.get("BODY_FRAME_SOURCE") or cfg.frame_source
-    cfg.camera_stale_s = _as_float(environ.get("BODY_CAMERA_STALE_S"), cfg.camera_stale_s)
+    cfg.hello_timeout_s = _as_float(pick("BODY_HELLO_TIMEOUT_S"), cfg.hello_timeout_s)
+    cfg.http_host = pick("BODY_HTTP_HOST") or cfg.http_host
+    cfg.http_port = _as_int(pick("BODY_HTTP_PORT"), cfg.http_port)
+    cfg.http_keepalive = _as_bool(pick("BODY_HTTP_KEEPALIVE"), cfg.http_keepalive)
+    cfg.frame_source = pick("BODY_FRAME_SOURCE") or cfg.frame_source
+    cfg.camera_stale_s = _as_float(pick("BODY_CAMERA_STALE_S"), cfg.camera_stale_s)
     # THROUGH `pick`, NOT `environ.get`: the daemon starts the app with its OWN
     # environment, so a BODY_* key read only from the process environment cannot
     # be set on the robot at all -- the robot's config travels in the `.env` file
@@ -310,17 +310,17 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     # Process environment still wins, so a hand-run shell overrides the file.
     cfg.camera_enabled = _as_bool(pick("BODY_CAMERA"), cfg.camera_enabled)
     cfg.camera_lores_fps = _as_float(
-        environ.get("BODY_CAMERA_LORES_FPS"), cfg.camera_lores_fps
+        pick("BODY_CAMERA_LORES_FPS"), cfg.camera_lores_fps
     )
     cfg.camera_jpeg_fps = _as_float(
-        environ.get("BODY_CAMERA_JPEG_FPS"), cfg.camera_jpeg_fps
+        pick("BODY_CAMERA_JPEG_FPS"), cfg.camera_jpeg_fps
     )
     cfg.camera_jpeg_quality = _as_int(
-        environ.get("BODY_CAMERA_JPEG_QUALITY"), cfg.camera_jpeg_quality
+        pick("BODY_CAMERA_JPEG_QUALITY"), cfg.camera_jpeg_quality
     )
-    cfg.camera_stall_s = _as_float(environ.get("BODY_CAMERA_STALL_S"), cfg.camera_stall_s)
+    cfg.camera_stall_s = _as_float(pick("BODY_CAMERA_STALL_S"), cfg.camera_stall_s)
     cfg.camera_first_frame_grace_s = _as_float(
-        environ.get("BODY_CAMERA_FIRST_FRAME_GRACE_S"), cfg.camera_first_frame_grace_s
+        pick("BODY_CAMERA_FIRST_FRAME_GRACE_S"), cfg.camera_first_frame_grace_s
     )
     # Read, never obeyed: the four keys are the OLD app's, and the shell's
     # switch is `BODY_CAMERA`. A key absent from the file is absent here too,
@@ -334,14 +334,14 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     # could not be set on the robot at all.
     cfg.motion_enabled = _as_bool(pick("BODY_MOTION"), cfg.motion_enabled)
     cfg.pose_period_s = _as_float(
-        environ.get("BODY_POSE_PERIOD_S"), cfg.pose_period_s
+        pick("BODY_POSE_PERIOD_S"), cfg.pose_period_s
     )
-    cfg.status_period_s = _as_float(environ.get("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
-    cfg.tick_s = _as_float(environ.get("BODY_TICK_S"), cfg.tick_s)
-    cfg.daemon_base = environ.get("BODY_DAEMON_BASE") or cfg.daemon_base
-    cfg.previous_app = environ.get("BODY_PREVIOUS_APP") or cfg.previous_app
-    cfg.syslog_identifier = environ.get("BODY_SYSLOG_IDENTIFIER") or cfg.syslog_identifier
-    cfg.journal_socket = environ.get("BODY_JOURNAL_SOCKET") or cfg.journal_socket
-    cfg.log_level = (environ.get("BODY_LOG_LEVEL") or cfg.log_level).upper()
+    cfg.status_period_s = _as_float(pick("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
+    cfg.tick_s = _as_float(pick("BODY_TICK_S"), cfg.tick_s)
+    cfg.daemon_base = pick("BODY_DAEMON_BASE") or cfg.daemon_base
+    cfg.previous_app = pick("BODY_PREVIOUS_APP") or cfg.previous_app
+    cfg.syslog_identifier = pick("BODY_SYSLOG_IDENTIFIER") or cfg.syslog_identifier
+    cfg.journal_socket = pick("BODY_JOURNAL_SOCKET") or cfg.journal_socket
+    cfg.log_level = (pick("BODY_LOG_LEVEL") or cfg.log_level).upper()
     cfg.env_keys_used = tuple(used)
     return cfg
