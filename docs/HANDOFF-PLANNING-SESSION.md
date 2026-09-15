@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 22:54Z: Ryan wants the acknowledgement chirp back
+
+Ryan, verbatim: "yes I would like an acknowledgement chirp". Ordered
+on gx10-1 as a brain-side change after 0.5.1 is installed, in its own
+publish: the old app's gate lifted as a rule (one chirp per utterance,
+only when no audible reply is coming and the utterance was not
+clobbered), the state kept where the gateway already knows the facts,
+the bank from what the old app actually played with the rendered-bytes
+assertion, tests seen to fail for both suppressions, a chirps-sent
+counter on /health, a quiet-gated restart with the shell's run field
+read after. Results 39 to record it with his sentence.
+
 ## 2026-09-15 22:50Z: both halves published in one disruption (4aa1c71; body 0.5.0 on the Pi, brain restarted 22:47Z); the start pose overran its bound and the abandonment did not stop it; 0.5.1 building
 
 Quiet gate 22:44:45Z; wheel 0.5.0 (sha256 5e686914...) installed
