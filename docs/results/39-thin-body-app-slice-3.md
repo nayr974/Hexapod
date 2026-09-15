@@ -2596,6 +2596,15 @@ So `BODY_MOTION` is a key that is about to become a default and the fps key is a
 the default cannot express; both stay, and the robot's normal state after these two
 windows is the shell exactly as it is running.
 
+**Dated pointer, 2026-09-15 (written after this paragraph was):** task 40 B.1 has
+since been amended at **`6b7c097`** to **name the fps key as the fourth**, with its
+default moving to Part A's measured rate so that it leaves the `.env` alongside the
+other three, and G.2's close figures cited as the *before*. The paragraph above was
+written against B.1 as it then read — which named three keys and not this one — and
+is left as written rather than rewritten, because the distinction it drew (a key
+about to become a default, versus a key the default cannot express) is the reason
+the amendment was asked for. After `6b7c097` both keys are in the first category.
+
 **3. The self-heal is already disarmed and STAYS disarmed.** Newest `tick_started`
 row on this box at the time of writing: **2026-09-15T20:58:19.453Z,
 `restart_armed` 0**, reason *"PERCEPTION_ALLOW_APP_RESTART is set to '0', which is
