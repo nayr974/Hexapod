@@ -489,6 +489,34 @@ with the head still; one `[LOOK:shelf]` to a `look_at`; and Ryan's
 judgement of the head following him against the old app, asked for
 once the head is following and not before.
 
+Window 4 ran (opened 2026-09-15T02:34:45Z gx10-1 UTC) and the loop
+closed end to end for the first time: targets built 220, sent 220,
+dropped 0; the relay pushed 223 with 0 gaps; sends attempted 1780
+equal to acknowledged; the pose edges showing commanded moves
+completing around his bearing. Ryan's judgement, verbatim (2026-09-15 02:42Z): "the
+movement is more responsive but also less natural than the previous
+tracking. It seems to hunt more the further I move away from center,
+overshooting, then wobbling back and forth for a bit. The body itself
+no longer pivots after a gaze comes to a rest, and the eyes are black
+and disabled. Overall working, but needs some fine tuning." The plan's
+gate ("tracking feels no worse than today") is not met. Before
+anything changes, three reads from this window's rows and pose frames:
+(1) the hunting: overshoot amplitude and settle time against target
+bearing from the pose edges, the candidates from the rules file ruled
+in or out from the frames (the edge gain on a target already carrying
+perception's conversion, the `TARGET_GAIN` hazard in reverse; the
+velocity lead against a 5.5 Hz target where the old loop had 25 Hz;
+the WAITING decay; the spring constants against a 47 Hz tick), no
+tuning by feel; (2) the body pivot after a gaze rests: whether the old
+app's body-follow is not lifted or not wired, and whether it is this
+slice's or the base's (plan 6.6 moves body yaw to `base_state` and
+`look_at`); (3) the eyes: the LED eyes are on the Pi's keep list (plan
+6.6) and were not in this brief's parts, an omission of the brief and
+not a fault; black is the honest state for a shell that does not
+drive them; they become an item of this slice or the next, stated.
+Slice 2 does not close until window 5, after the diagnosis and the
+fix, with his judgement asked again.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip

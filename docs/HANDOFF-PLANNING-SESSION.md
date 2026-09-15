@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 02:42Z: window 4: the loop closed end to end; Ryan's judgement: responsive, working, less natural, hunting off-centre; the gate not met
+
+Ryan back at the robot at 00:20Z; window 4 opened 02:34:45Z gx10-1
+UTC. At 02:35:41Z: targets built 220, sent 220, dropped 0, lock
+changes 1; the relay 468 documents, 223 new frames, 223 pushed and
+delivered, 0 gaps; the body's sends attempted 1780 equal to
+acknowledged, faults 0; 241 poses back, the brain's body.pose rows
+edging as the head made and completed commanded moves around his
+bearing of 20 to 22 degrees. Every link unexercised in the morning was
+exercised. His judgement, verbatim: "the movement is more responsive
+but also less natural than the previous tracking. It seems to hunt
+more the further I move away from center, overshooting, then wobbling
+back and forth for a bit. The body itself no longer pivots after a
+gaze comes to a rest, and the eyes are black and disabled. Overall
+working, but needs some fine tuning." The plan's gate is not met.
+Instructions sent: finish the window's measurements (the JPEG cap at
+15 now read, the round trip, the person-look supersession, the hold,
+the shelf look), close on the bound, restore, no tuning inside the
+window; then three reads from the frames (the hunting's candidates
+ruled in or out; the body pivot lifted or wired or the base's; the eyes
+as a brief omission, which slice) and a window 5 with his judgement
+asked again before slice 2 closes.
+
 ## 2026-09-15 00:19Z: window 3 ran (00:11Z to 00:15Z on the 15th, 3 min 44 s): the head driven by this system for the first time; window 4 needs Ryan in frame
 
 Motion started with the SDK robot as the sink and the SDK's pose
