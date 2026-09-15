@@ -2546,3 +2546,1088 @@ Ryan's standing rule is that a restart mid-use is expected during the build, so
 uptime** — a restart landing inside a run produces exactly the orphan this wheel
 exists to fix, and a publish measured across someone's conversation is a publish
 whose readings cannot be trusted afterwards.
+
+---
+
+## Part G.1: the body-pivot window, written out before it is run
+
+Written **before** the window, for F.1's reason and the one results 38 F.29 paid
+for: *a list read off a page cannot skip a confirmation the way a person composing
+one can.* Nothing below is a measurement. Every value the window produces is an
+angle-bracket placeholder and the window fills it in.
+
+**The robot is at body 0.5.1 already** (installed 2026-09-15T23:05:07Z) and the
+shell is the running app. G.1 installs nothing. It is an `.env` append, one restart
+of the app that is already running, two holds by a person standing still, and a
+judgement asked once.
+
+**What this window asks, in one sentence.** Ryan, window 4: *"The body itself no
+longer pivots after a gaze comes to a rest."* The five-second consensus is now in
+the package (`body/motion/bodyfollow.py`, lifted in Part G's build). **Does the body
+turn, and does the head re-centre as it does?**
+
+### The decisions already taken, and why
+
+**1. Motion ON, camera ON, audio left as it is.** Motion is the subject; the camera
+is the loop. The body pivot is not visible without a face to track, and the face
+reaches the body only through perception's `gaze` frames, which need the camera the
+shell owns. Audio stays on because it is already on and turning it off would be an
+`.env` edit with no bearing on the question.
+
+**2. The camera goes to 15 fps in the same append, and the key belongs to the NEXT
+window.** Results 38 F.27 settled it on the same bytes: **7.30 Hz read *"less
+natural, hunting"*; 7.98 Hz read *"perfectly acceptable, and slightly better than
+the old app"*.* A pivot judgement taken at the 0.4.0 default of 8 fps would be taken
+through the hunting Ryan already rejected, and his answer would be about the
+tracking, not the body. So `BODY_CAMERA_JPEG_FPS=15` goes in **here**, and comes out
+in G.2 — because G.2 runs on this same process and **a config key is read once, at
+start**. There is no way to arm it for G.2 without a restart, and G.2's whole shape
+is that it does not restart.
+
+**3. The self-heal is already disarmed and STAYS disarmed.** Newest `tick_started`
+row on this box at the time of writing: **2026-09-15T20:58:19.453Z,
+`restart_armed` 0**, reason *"PERCEPTION_ALLOW_APP_RESTART is set to '0', which is
+not a yes"* — the disarm has stood since 18:07:06.579Z. This window does not arm it
+and does not disarm it. **The re-arm belongs to whichever window hands the robot
+back to the old app**, and this one does not: the shell is the running app and stays
+so. Step 4 confirms the disarm from a live row rather than assuming it.
+
+**4. The gaze journal is armed BEFORE the switch, not after.** Results 38 F.16 is
+the whole reason: the instrument existed, was designed for exactly this, and *"simply
+was not switched on"*, which cost window 4 its round trip. And here it costs more
+than a round trip — **the journal is the only place the DEMANDED head yaw is
+recorded**, and the spill half of the arbitration is a function of the demand.
+Without it, step 16 cannot check the arbitration by hand at all. Arming it takes a
+perception restart, so it goes in the same restart that re-confirms the disarm: one
+restart, two confirmations.
+
+**5. The start assert is read FIRST, before Ryan does anything.** With motion ON the
+manager's sink already exists, so **the client step must not run at all**:
+`client_step: null`, `borrowed_client: false`. If the client step ran with motion on,
+the shell borrowed a client it did not need and a second client was on the daemon
+during a motion measurement — which invalidates everything after it.
+
+**6. `motion.gaze.body_follow.bound` is read before the window is allowed to
+proceed, and a `false` ENDS it.** `BodyFollow.head_yaw_source` is optional and `None`
+is a real state: the consumer is constructed before the manager exists and the source
+is bound a line later (`bodyfollow.py`, and `tests/body/test_shell_motion_wiring.py`
+asserts the binding happened). **`bound: false` and "the body never followed" look
+identical from the room** — a body that does not turn, and no error anywhere. It is
+rules 19.4's family: *"gaze never sees a camera, the head never follows a face, and
+nothing errors."* If it is false, the window cannot answer its question and there is
+nothing to be gained by asking Ryan to stand still for ten seconds.
+
+**7. Nothing is tuned in this window.** Same rule as windows 4 and 5, and it has
+already paid twice: window 5's read refuted a diagnosis a tuning would have shipped
+with Ryan's judgement as its evidence.
+
+### The `.env` keys: what goes in, and what comes out
+
+The robot's `.env` is `/venvs/apps_venv/lib/python3.12/.env` — the literal path,
+named and never derived (B.1.3). **Baseline at this window's entry: 12,961 bytes**,
+carrying `BODY_AUDIO=1` and `BODY_CAMERA=1` from F.1. The pristine pre-F.1 file is
+`$F.bak-f1`, 12,934 bytes, sha256 `63cd6722…`.
+
+| key | value in | in at step | out at step | re-read confirms absent |
+|---|---|---|---|---|
+| `BODY_MOTION` | `1` | 6 | 20 | ☐ |
+| `BODY_CAMERA_JPEG_FPS` | `15` | 6 | **G.2 step 15** | ☐ (G.2's box) |
+
+**Two keys in, one out here.** A blank in the last column is a key left on the robot.
+`BODY_CAMERA_JPEG_FPS`'s removal step is in the next section and it is **numbered
+there**, not left to a memory: the rule is that every key in has a numbered step
+taking it out, not that the step has to be in the same list.
+
+And on gx10-1, not the robot, but under the same rule for the same reason — a key
+left armed is a key left armed wherever it lives:
+
+| key | file | value in | in at step | out at step | re-read confirms absent |
+|---|---|---|---|---|---|
+| `PERCEPTION_GAZE_JOURNAL` | `~/.config/hexapod/perception.env` | `<journal path>` | 8 | **G.2 step 16** | ☐ (G.2's box) |
+
+`gaze_roundtrip.GazeJournal` says it itself: *"UNBOUNDED APPEND, ARMED BY ENV, OFF BY
+DEFAULT … The unit must not carry `PERCEPTION_GAZE_JOURNAL` outside a window."*
+
+The keys deliberately **not** written, each with its reason, so the absence is a
+decision and not an omission:
+
+| key | not set, because |
+|---|---|
+| `BODY_AUDIO`, `BODY_CAMERA` | **already on the robot and deliberately left there.** The shell is the running app and stays so past both windows; removing them would deafen and blind a robot Ryan is using. They are F.1's keys and they come out in the window that hands the robot back, which is not this one. Recorded here so the 12,961 baseline is not read as a leak |
+| `BODY_CAMERA_LORES_FPS` | the 0.4.0/0.5.1 default is **already 15.0** (`shell/config.py:200`). The lever measured in windows 4–5 was the **jpeg** sink, which is what `/camera/latest.jpg` serves and what perception polls. One key, not two |
+| `BODY_EYES` | defaults ON deliberately (results 38 F.28). Setting it is a no-op with a removal step attached. Eyes-on is confirmed at step 11 from `eyes_detail` |
+| `PERCEPTION_ALLOW_APP_RESTART` | **not touched.** It is already `0` and stays `0`. Confirmed at step 4 from a live row, never from the file |
+
+### The house rules, encoded in the steps below
+
+* **The way back is two calls with the stop confirmed between them.** A SIGKILLed app
+  is held by the daemon in **ERROR** and `start-app/<name>` then fails *silently*
+  until a second `stop-current-app` clears it (results 38 F.29; window 5 cost 3 min
+  44 s to exactly this). This window restarts the app it is already running, and that
+  restart is still four calls and not one.
+* **No step is reported before its own confirmation returns.** The confirmation is
+  part of the step, not a follow-up.
+* **The Pi runs BST (UTC+1); the GX10s run UTC.** Every Pi journal read below uses
+  `journalctl --utc -o short-iso`, so there is nothing to convert. Any line quoted
+  from a default-format read is **converted** (minus one hour) and said to be
+  converted — labelling it is not enough.
+* **A bare `Z` is this box's own `date -u`**, read in the same call as the sentence
+  that quotes it.
+* **Kill by PID only**, never `pkill -f`. Nothing here kills anything; the daemon
+  stops the app.
+* **A count is reported with the query that produced it, in the same message.**
+* **Ledger and store cutoffs are ISO**:
+  `strftime('%Y-%m-%dT%H:%M:%SZ','now','-N minutes')`. **Never `datetime('now', …)`**
+  — the store's `ts` carries a `T` and a `Z`, so a `datetime()` cutoff
+  (`2026-09-16 00:04:00`) compares as a string against `2026-09-16T00:04:00.123Z` and
+  silently matches everything. Take the cutoff a second or two *before* the moment of
+  interest as well: a fractional `ts` at the cutoff second sorts *below* a
+  whole-second cutoff (`.` < `Z`).
+* **`perception.env` is never `cat`-ed.** It carries a Tier B key; a bare `cat`
+  publishes it into the session. Read it with a grep for the one key wanted, and
+  edit it with a command that does not print it.
+
+---
+
+### The procedure
+
+**On gx10-1 unless a step says otherwise. `ssh` to the robot is `pollen@10.0.0.43`
+(Wi-Fi); HTTP to the robot is over the direct link, `192.168.88.2`.**
+
+**1. Stamp the start.**
+
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ        # <start time, gx10-1 date -u>
+
+**2. The quiet gate. Both conditions, and the ISO cutoff form.** The gate is for the
+measurement's cleanliness and the record, not for Ryan's uptime — his standing rule
+is that a restart mid-use is expected during the build. A restart landing inside a
+run produces exactly the orphan 0.5.1 exists to clear, and the orphan counters are
+read in this window.
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT r.run_id, r.state, r.ts FROM runs r
+        JOIN (SELECT run_id, MAX(id) AS id FROM runs
+               WHERE session_id='reachy' GROUP BY run_id) m ON r.id = m.id
+       WHERE r.state NOT IN ('FINAL','SILENT','ABORTED','ERROR')
+       ORDER BY r.ts DESC LIMIT 10;"
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT COUNT(*) FROM turns WHERE session_id='reachy'
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-5 minutes');"
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, role FROM turns WHERE session_id='reachy' ORDER BY ts DESC LIMIT 1;"
+
+**Zero rows from the first, `0` from the second.** The third is reported beside them
+as `<last turn ts>` so the five minutes is a fact and not an inference. **Never
+`datetime('now', …)`.** If the gate is not met, wait — it is a wait, not a warning.
+
+**3. Baseline the robot, before anything is touched.** Four reads, all read-only, all
+four must pass.
+
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    # expect {"name":"body","state":"running","error":null}
+    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.2:8765/camera/latest.jpg
+    # expect 200
+    ssh pollen@10.0.0.43 '/venvs/apps_venv/bin/pip show body | head -2'
+    # expect Version: 0.5.1
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); \
+        print(d["version"], d["pid"], d["health"]["uptime_s"])'
+
+Record `<pid before>` — step 11 must show a **different** pid, which is how a restart
+that did not happen is told from one that did.
+
+**4. Confirm the self-heal is still disarmed, from a live row and not from the
+file.**
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.restart_armed'),
+             coalesce(substr(json_extract(json,'\$.restart_block_reason'),1,60),'(none)')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 2;"
+
+Newest row **`restart_armed` = 0**. **`tick_started` is a START-UP row, not a
+heartbeat** — it is written when perception starts and not again — so this read says
+what perception was armed with when it last came up, which is what matters. Record
+`<disarm ts as read>` and the elapsed time since. If it reads `1`, the disarm lapsed
+and the window stops here: a mid-window app restart under a measurement is the thing
+the disarm exists to prevent.
+
+**5. Back the robot's `.env` up, on the Pi, and record what it was.**
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      cp -p $F $F.bak-g; stat -c "%s %y" $F; sha256sum $F $F.bak-g; grep -n "^BODY_" $F'
+
+Expect **12,961 bytes**, identical sha256 on both, and exactly two `BODY_*` lines:
+`BODY_AUDIO=1` and `BODY_CAMERA=1`. Any third is a key from an earlier window that
+was never removed, and it is removed now, before the append.
+
+**6. Append the two window keys.**
+
+    ssh pollen@10.0.0.43 'printf "BODY_MOTION=1\nBODY_CAMERA_JPEG_FPS=15\n" \
+      >> /venvs/apps_venv/lib/python3.12/.env'
+
+**7. Re-read the file by key name and confirm exactly two keys were added.**
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      grep -n "^BODY_" $F; stat -c "%s" $F'
+
+Expect four `BODY_*` lines and **12,999 bytes** (12,961 + 14 + 24). The arithmetic is
+written out because a byte count that does not match is a second append, an editor
+that added a newline, or a key written twice — and all three are silent.
+
+**8. Arm the gaze journal on gx10-1, and confirm it from a live row.** The journal
+path is `<journal path>` = `bench/39/gx10-1/partG/gaze.jsonl` under the repo. Arm it
+with a command that never prints the file:
+
+    mkdir -p ~/Repos/Hexapod/bench/39/gx10-1/partG
+    grep -c '^PERCEPTION_GAZE_JOURNAL=' ~/.config/hexapod/perception.env || true
+    printf 'PERCEPTION_GAZE_JOURNAL=%s\n' \
+      "$HOME/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl" \
+      >> ~/.config/hexapod/perception.env
+    grep -c '^PERCEPTION_GAZE_JOURNAL=' ~/.config/hexapod/perception.env   # expect 1
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; systemctl --user restart perception
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.stages.gaze.sink_detail'),
+             json_extract(json,'\$.restart_armed')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 1;"
+
+Three things in that one row, and all three are required:
+
+* `sink_detail.journal` **names the path**, and `counters.journal_errors` is `0`.
+  Window 5's own phrasing: *armed and verified from the row before the switch.* A
+  `sink_detail` with no `journal` key is an arming that did not take.
+* `restart_armed` is still **`0`** — the restart did not lose the disarm.
+* **the row's `ts` is LATER than the `date -u` taken in the same call as the
+  restart.** `tick_started` is a start-up row, so an unchanged `ts` means perception
+  did not come back and both confirmations above are reading a stale row. If it has
+  not moved, the restart is what failed, not the edit.
+
+**The grep, never `cat`** — the file carries a Tier B key.
+
+**9. WAIT for Ryan. Do not restart the app until he says he is at the robot.** This
+step exists so that it is not skipped. Announce that everything up to the restart is
+done, that the shell is still running on the old configuration, and what the restart
+will do: bring the same app back up with motion on and the camera at 15 fps, which
+costs him the robot for about twenty seconds.
+
+**10. Restart the shell at the gate. Stop, confirm the stop, then start.**
+
+    curl -s -X POST http://192.168.88.2:8000/api/apps/stop-current-app
+    # poll until the current app is neither "body" running nor state ERROR:
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    curl -s -X POST http://192.168.88.2:8000/api/apps/start-app/body
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    # expect {"name":"body","state":"running",...}
+    curl -s -o /dev/null -w '%{http_code}\n' http://192.168.88.2:8765/camera/latest.jpg
+    # expect 200 — poll; the device reopen took ~29 s after the window-1 switch
+
+**If `current-app-status` shows `state: ERROR`** — `"Process exited with code -9"`
+or anything else — **a second `stop-current-app` is required before any `start-app`
+will take.** A `start-app` POST that returns and does not take is the window-5
+failure, and it is silent. Nothing is reported as restarted until the 200 returns.
+
+**11. READ FIRST, BEFORE RYAN DOES ANYTHING. The start assert, and the configuration
+the shell actually took.**
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); s=d["start_pose"]; c=d["config"]; \
+        print(d["version"], d["pid"]); \
+        print("client_step", s["client_step"], "borrowed", s["borrowed_client"]); \
+        print("step", s["step"]); print("after_abandonment", s["after_abandonment"]); \
+        print("sealed_at", s["sealed_at"]); print("aby", s["automatic_body_yaw"]); \
+        print("pose", s["pose"]); \
+        print({k:c[k] for k in ("motion_enabled","camera_enabled","camera_jpeg_fps", \
+                                "camera_lores_fps","audio_enabled","eyes_enabled")}); \
+        print("eyes", d["eyes"]); print("seam", d["motion_seam"])'
+
+Eight things must be true, and each is a decision from this section or from Part G's
+build:
+
+| reading | must say | if it does not |
+|---|---|---|
+| `pid` | **different from `<pid before>`** | the restart did not happen; everything after is measuring the old configuration |
+| `version` | `0.5.1` | wrong bytes |
+| `client_step` | **`null`** | **with motion ON the client step must not run at all** — the manager's sink already exists. A client step that ran means the shell borrowed a second client onto the daemon during a motion measurement |
+| `borrowed_client` | **`false`** | same |
+| `step.outcome` | `ok`, `bound_s` 4.0, `elapsed_s` around 2.0 | 0.5.0's `overran` on every healthy start is what 0.5.1 fixed; an `overran` here says the fix did not land |
+| `after_abandonment` | **`[]`** | a non-empty list is a late completion under an `overran` verdict — the fault 0.5.1 made legible, and the evidence must be read from the list, never from `pose` |
+| `automatic_body_yaw` | `{requested: true, asserted: true, error: null}` | `asserted: false` means the daemon did not take the IK spill flag, and the IK's 65° backstop is whatever the last app left it at |
+| `pose` + `pose.settle` | `attempted true, enabled_motors true, goto true`, and a settle **sentence** saying which of the two zeros `settled_s` is | a bare `settled_s: 0.0` is the reading 0.5.1 made say which it means |
+| `config.motion_enabled` | **`true`** | the append did not take — read from the shell, never from the file |
+| `config.camera_jpeg_fps` | **`15.0`** | decision 2 did not take, and Ryan's judgement would be taken through window 4's hunting |
+
+`config.camera_lores_fps` is expected at its default **15.0** and is reported so the
+two rates are never confused. `eyes.enabled` true and `eyes.state` `ok` — results 38
+F.28's rule, a known state on start, so a lit or black face is never a confound in a
+judgement again.
+
+**12. READ SECOND: `bound` must be true. This is the read that decides whether the
+window can answer its question at all.**
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; \
+        print(json.load(sys.stdin)["motion"]["gaze"]["body_follow"])'
+
+Expect `bound` **`true`**, `hold_s` **5.0**, `fires` 0, `resets` 0, `reads_failed` 0,
+`target_deg` 0.0, `head_deg` `<a number or null>`, `stable_for_s` `<null or a
+number>`.
+
+**`bound: false` ENDS THE WINDOW** and it is not a small finding. It means nothing
+wired `MovementManager.get_commanded_head_yaw` into `BodyFollow.head_yaw_source`, so
+the consensus can never fire and no amount of standing still will make it. **From the
+room that is indistinguishable from "the body never followed"**, which is the exact
+sentence this window exists to test — so a window run past a `false` here would
+produce a confident, wrong answer to Ryan's question. Go to step 20.
+
+`reads_failed` climbing on later reads is the other half of the same fault: a source
+that raises on every tick is a body-follow that silently never fires, counted rather
+than swallowed. Report it whenever it is non-zero, with the read that produced it.
+
+**13. Baseline the counters, before Ryan moves.** These are the numbers steps 15 and
+16 are deltas against, and they are taken while the room is still.
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); \
+        print("bf", d["motion"]["gaze"]["body_follow"]); \
+        print("gaze", {k:d["motion"]["gaze"][k] for k in \
+              ("acquires","releases","lock_drops","fallback","target_track_id")}); \
+        print("md", d["health"]["motion_detail"]); \
+        print("pose_out", d["pose_out"]); \
+        print("run", d["audio_detail"]["run"], \
+              d["audio_detail"]["orphans_cleared"], \
+              d["audio_detail"]["last_orphan"], \
+              d["audio_detail"]["unstarted_run_deadline_s"])'
+
+Record `<fires t0>`, `<resets t0>`, `<completions t0>`, `tick_hz` (window 4 measured
+**46.98**; the constants were tuned at that rate), and the orphan block — the restart
+at step 10 is exactly the event `orphans_cleared` was built for, and
+`run.attached_for_s` beside `unstarted_run_deadline_s` **15.0** is how a run that
+attached and never started is told from one that is merely young.
+
+**14. Announce, then Ryan. His instruction, in his words, and the pauses ARE the
+measurement.**
+
+Say to him, verbatim:
+
+> *"Stand where the robot can see you and give it a couple of seconds to find your
+> face. Then move off to one side — your left — until you're well off to the side of
+> it, far enough that it has to turn its head a long way to keep looking at you. Stop
+> there, and then stand still for a slow count of ten: don't step, don't turn your
+> head, just watch it. Tell me when you start counting and tell me when you get to
+> ten. Then do the same thing on the other side. There are two holds and the standing
+> still is the measurement — the robot needs five unbroken seconds of your head not
+> moving before it will do anything at all."*
+
+Record `<hold 1 start, gx10-1 date -u>`, `<hold 1 end>`, `<hold 2 start>`,
+`<hold 2 end>` — each taken in the same call as the sentence that quotes it.
+
+**Why the hold is ten seconds and not five.** `HOLD_S` is 5.0 s of the *commanded*
+head yaw staying inside an 8° jitter window; the anchor re-seats on every excursion
+past 8°, so a five-second instruction buys a five-second window only if he is
+perfectly still from the first instant. Ten gives the window room to form after he
+has settled. And the fire needs more than the window: `|head − body target|` must
+exceed the **5° dead zone**, which is why the instruction says *well off to the
+side* and not *a little to one side*.
+
+**15. The reads that show the pivot.** Take this read at the end of each hold, in the
+same call as a `date -u`, and again ~5 s later so the spring's approach is visible
+rather than inferred:
+
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); \
+        b=d["motion"]["gaze"]["body_follow"]; \
+        print(b["fires"], b["target_deg"], b["head_deg"], b["anchor_deg"], \
+              b["stable_for_s"], b["resets"], b["reads_failed"]); \
+        print(d["pose_out"]["completions"], d["pose_out"]["moving"], d["pose_out"]["last"])'
+
+Four readings, and each is reported with what it settles:
+
+| reading | what it must say |
+|---|---|
+| `fires` | **incremented by 1 per hold**, from `<fires t0>`. Zero fires across two ten-second holds with `bound: true` is the finding, and it is a different finding from `bound: false` |
+| `target_deg` vs `head_deg` | at the fire, `target_deg` lands at the **commanded head yaw**, clamped to ±90°. They should agree to within the retarget epsilon. `target_deg` landing at something unrelated to `head_deg` means the arbitration, not the consensus, chose it — see step 16 |
+| `head_deg` after the fire | **falls toward the dead zone.** This is the head re-centring, and it happens through the camera: the camera rides on the head which rides on the body, so as the body turns toward the face the face's pixel bearing shrinks, and perception's composed head-frame target — `yaw_deg = head_yaw_deg − bearing`, an **absolute** head angle, not a correction — comes back toward centre by about the body's turn. It therefore takes a perception frame (7–8 Hz) plus the head channel's spring, not one tick. **A `head_deg` that does not fall is the loop not closing**, and it means either the body servo did not physically move or the camera did not see it move |
+| `pose_out.completions` | rising. If it is flat, the head is not moving at all and the body-follow numbers are about a head that is not being driven |
+
+**And the body yaw is read from TWO witnesses, not one.** The second is the Pi's own
+journal, in UTC, taken after both holds:
+
+    ssh pollen@10.0.0.43 'journalctl --utc -o short-iso -t hexapod-body -n 200 --no-pager' \
+      | grep -E 'body follow|motion seam|start assert'
+
+The fire writes one line per fire and it carries the whole state at the fire:
+
+    body follow: target <a> deg -> <b> deg (head <c> deg commanded, head-body <d> deg, stable <e>s)
+
+`<b>` must equal the `target_deg` step 15 read, `<c>` the `head_deg`, and `<e>` must
+be **≥ 5.0**. Two independent records of one event that agree is the standard this
+slice set after 0.5.0 produced two readings of one start that disagreed; if they
+disagree here, **the journal is the record and `/status` is the reconstruction**, and
+the disagreement is the finding.
+
+**Recorded as NOT read, and it is a decision:** the robot's **physically present**
+body yaw is not read from the SDK in this window. There is no present-position read
+anywhere in this tree — not in the shell, not on `/status`, not on any HTTP route
+(`ROUTES` is four entries and none of them is a pose) — so taking one would mean
+constructing a **second `ReachyMini` client** on the Pi while the shell holds the
+first, during a motion measurement. That is a heavier intervention than the reading
+is worth, and the third witness that costs nothing is **Ryan's eyes**, which step 18
+asks for. The two witnesses above are the shell's own record of the value it sent to
+the SDK seam and the Pi journal's independently-stamped record of the same fire.
+
+**16. The reads that show follow and spill are NOT fighting.** This is the subtle
+one, and it is why the journal is armed.
+
+The two rules are different in kind, and the arbitration is one line —
+`arbitrate(spill, follow)` returns the **larger absolute, sign preserved**:
+
+* **spill** is immediate and per-tick, a function of the **demanded** head yaw:
+  `alpha = min(1, (|yaw| − 40°)/60°) × 0.5`, `body = yaw × alpha`. Zero below 40°,
+  and **never more than half the demand**.
+* **follow** is a 5 s consensus over the **commanded** head yaw, sticky, clamped
+  ±90°, and a fire clears the window rather than restarting it.
+
+Both self-attenuate as the body turns, for step 15's reason: the demand shrinks
+because the camera moved. So **the healthy signature is one step and then decay** —
+`fires` +1, `target_deg` steps once and holds, `head_deg` decays toward the dead
+zone, and nothing oscillates.
+
+The demand is not on `/status`. It is in the journal, as the emitted frame's
+`target.yaw_deg`, which is why step 8 is a precondition for this step:
+
+    tail -n 400 ~/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl \
+      | python3 -c 'import json,sys,math
+    for line in sys.stdin:
+        r=json.loads(line); f=r["frame"]; t=f.get("target")
+        if not t: continue
+        d=abs(t["yaw_deg"]); a=min(1.0,max(0.0,(d-40.0)/60.0))*0.5
+        print(round(r["at"],3), f["ts"], round(t["yaw_deg"],2), "spill", round(t["yaw_deg"]*a,2))'
+
+**What a fight looks like in the numbers.** Each of these is a stop-and-report, not a
+tuning:
+
+| signature | what it would mean |
+|---|---|
+| **`fires` climbing about once a second** | impossible by construction — a fire sets `_stable_since = None`, and a new fire needs a fresh 5 s window inside an 8° jitter band. `fires` rising faster than once per ~5 s means either `HOLD_S` is not being honoured or the **body's own motion is re-anchoring the window**: follow moves the body, the head re-centres, the commanded yaw moves more than 8°, a new window anchors, five seconds later it fires again — a body marching round in 5 s steps instead of turning once |
+| **`target_deg` alternating between two values while `head_deg` is roughly constant** | follow and spill disagreeing in **sign**. The arbitration takes the larger absolute and preserves its sign, so two stable inputs cannot alternate; alternation means the demand and the commanded yaw have opposite signs. That is a convention fault, exactly the family `headframe.py` was written to make impossible, and it is reported as one |
+| **`target_deg` larger in absolute value than BOTH the hand-computed spill and `head_deg`** | the two were **summed** rather than arbitrated. `bodyfollow.arbitrate`'s docstring names this as one of the two obvious-and-wrong forms and `tests/body/motion/test_body_follow.py` fails it — so it would mean the running bytes are not these bytes |
+| **spill taking the body over while follow's target stands** | legitimate **only** when the demand exceeds **twice** the follow target, because spill is capped at half the demand. Read the demand from the journal and check the arithmetic before calling it a fight; a body that visibly moves further than the head is pointing during a big off-axis swing is spill doing its job, which is *"a joint at its limit must not wait on a slow consensus loop"* |
+| **`fires` incrementing while `target_deg` does not change** | the retarget epsilon path — the head is past the clamp and the body is already at it. `fires` should not increment in that case; if it does, the counter is counting non-events |
+
+**17. Stamp the end of the measured part.** `date -u` on gx10-1;
+`<end time, gx10-1 date -u>`. The window is bounded at **fifteen minutes** from step
+10, the bound every window in slices 1–3 has used.
+
+**18. Ryan's judgement of the pivot, asked ONCE, through planning, in his own
+words.** Ask exactly this, and nothing else:
+
+> *"Watching the robot and nothing else: while you were standing still, did its body
+> turn round to face you, and did its head come back towards the middle as the body
+> turned? Does that turn look deliberate, or does it look like a snap, or a drift?
+> I'm only asking about the body turning — not about anything it said or didn't
+> say."*
+
+Record his answer **verbatim**, as `<Ryan's judgement, verbatim>`, and do not
+paraphrase it into the result. Asked once: window 4's judgement was taken once and
+carried the whole slice's gate, and a second ask after a read has been taken is a
+question about the read.
+
+**The question is about the pivot only.** The robot's speech, the eyes, the tracking
+smoothness and the 15 fps are all live in this window and none of them is what is
+being asked. If he volunteers something about them it is recorded as a separate
+observation with its own heading, not folded into the pivot's answer.
+
+**19. Capture the evidence, before anything is unwound.**
+
+    mkdir -p ~/Repos/Hexapod/bench/39/gx10-1/partG-window
+    curl -s http://192.168.88.2:8765/status \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-window/01-status.json
+    ssh pollen@10.0.0.43 'journalctl --utc -o short-iso -t hexapod-body -n 400 --no-pager' \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-window/02-journal.txt
+    wc -l ~/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl
+    # record the line count as <journal lines at G close> — G.2 slices from here
+
+**The gaze journal is NOT truncated and NOT disarmed.** G.2 runs on it, and the line
+count recorded here is how G.2's slice is taken without a restart.
+
+**20. The close: `BODY_MOTION` out, the file re-read, and the divergence named.**
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      cp -p $F $F.tmp-g; grep -v "^BODY_MOTION=" $F.tmp-g > $F; rm -f $F.tmp-g; \
+      stat -c "%s" $F; grep -n "^BODY_" $F; grep -c "^BODY_MOTION=" $F || true'
+
+**12,985 bytes** (12,999 − 14), three `BODY_*` lines — `BODY_AUDIO=1`,
+`BODY_CAMERA=1`, `BODY_CAMERA_JPEG_FPS=15` — and `grep -c "^BODY_MOTION=" ` **0**.
+Then tick the `BODY_MOTION` box in the in/out table.
+
+The `cp -p` then redirect is deliberate: it truncates the original in place, so the
+file keeps its inode, owner and mode. A `mv` would not.
+
+**And then, in the same step, read the running process and report BOTH facts
+together:**
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; c=json.load(sys.stdin)["config"]; \
+        print(c["motion_enabled"], c["camera_jpeg_fps"], c["env_file"])'
+
+`motion_enabled` is **still `true`** and that is correct, not a failed removal: the
+config is read once, at start. **The file and the running process now disagree by
+design**, and the consequence is stated here rather than discovered later — **any
+restart of the app from this point lands a motion-OFF shell**, including one the
+daemon initiates on its own. G.2 depends on this process staying up, and that is the
+first thing G.2 confirms.
+
+**21. What is deliberately left as it is.** Reported as a list, so none of it is
+mistaken for an oversight:
+
+* **the shell is left running**, on `body` 0.5.1, motion on, camera at 15 fps;
+* **the self-heal stays disarmed** — the re-arm belongs to whichever window hands the
+  robot back to the old app, and this is not it. Report `<disarm ts as read>` and the
+  elapsed disarmed time so the debt is visible;
+* **`BODY_CAMERA_JPEG_FPS` stays in the file**, out at G.2 step 15;
+* **`PERCEPTION_GAZE_JOURNAL` stays armed** and appending, out at G.2 step 16;
+* `BODY_AUDIO` and `BODY_CAMERA` stay, for the reason in the table above.
+
+**22. Report, with every confirmation returned.** The restart time and the two pids,
+the window's span, the start assert's eight readings, `bound`, the two holds with
+their timestamps, `fires`/`target_deg`/`head_deg` per hold, the journal's fire lines
+beside the `/status` readings as two witnesses, the fight table with whichever row
+fired or the statement that none did, Ryan's judgement verbatim, the orphan counters
+across the restart, and the close's two facts. **Nothing in that report is written
+before its own confirmation has come back** — the one rule window 5 broke, and the
+reason this list exists.
+
+### What ends the window early
+
+Four things, and each is a stop rather than a workaround:
+
+* **`motion.gaze.body_follow.bound` is `false` at step 12.** Nothing wired the
+  commanded head yaw; the consensus cannot fire and the window's question cannot be
+  answered. It is a real finding and it is a bigger one than a body that did not
+  turn. Go to step 19.
+* **`client_step` is not `null` or `borrowed_client` is `true` at step 11.** With
+  motion on the client step must not run; a second client on the daemon during a
+  motion measurement invalidates what follows.
+* **`config.motion_enabled` is `false` at step 11.** The append did not take. Fix the
+  file and restart, or stop — but do not measure a motion-off robot for a pivot.
+* **the fifteen-minute bound from step 10.** A window that runs long stops being
+  comparable with the six before it.
+
+**And one thing that is not a stop**: the robot being down. Ryan, 2026-09-15 —
+*"you don't have to concern yourself with robot downtime while we're building the
+robot, it's expected that the robot will be down or have issues."* What is not
+excused is a restore, or a restart, reported before it is true.
+
+---
+
+## Part G.2: the decay window — the WAITING decay candidate, written out before it is run
+
+Written **before** the window, same as G.1 and for the same reason. It runs
+**immediately after G.1**, on the same running process, and it inherits G.1's close
+exactly: motion live in the process, `BODY_CAMERA_JPEG_FPS=15` still in the file, the
+gaze journal still armed and appending, the self-heal still disarmed.
+
+**What this window asks, in one sentence.** Results 38 F.27: *"The WAITING decay is
+the one candidate left, and the journal now exists to test it against."* **Does the
+WAITING decay account for the direction reversals, or does it not?**
+
+### What results 38 actually claimed, and what it left open
+
+Read before writing this, and it is worth restating because three of the four
+candidates are already dead and the fourth has been quietly promoted twice:
+
+* **F.12** measured the hunting: 254 paired completions, **94 reversals (37 %)**,
+  median |delta| 0.86°, p95 16.95°, and a band table in which **beyond 30° the
+  reversal rate roughly doubles (65 %, 62 %) and the median correction grows about
+  ninefold (7.27°, 5.25°)**. That table is the instrument this window re-populates.
+* **F.13** ruled out candidate 4 (spring constants against tick rate: the integrator
+  ran at 46.98 Hz, the rate the constants were tuned at), ruled *in* candidates 1 and
+  2 as one mechanism (an edge boost tuned for 25 Hz running on a 7.3 Hz loop), and
+  left **candidate 3, the WAITING decay, "NOT ruled out, as a secondary"** — *"It
+  governs a lost face, and a face is likelier to be lost at the frame edge, where a
+  lost lock's last `head_gain` is also held."* It explicitly could not be the primary,
+  *"because the hunting Ryan describes happens while the face is tracked."*
+* **F.26** then **refuted the primary**: 2,789 gaze frames, 300 completions, **296
+  paired, every one with `head_gain == 1.0`, and 106 of them (36 %) still reversed**.
+  The edge boost was never applied in the 600 ms before any completion anywhere in
+  the window. *"The hunting happens where no boost exists, so the edge gain cannot be
+  how the rate hurts."*
+* **F.27** recorded the honest limit of that read: window 5 **sampled near centre —
+  215 of 232 completions inside 15°** — so *"its bands are not comparable to window
+  4's, and no trend is read across two differently-sampled distributions."*
+
+**So what is actually open is narrower than "is the WAITING decay the cause".** Two
+separate things are open and this window must not merge them:
+
+1. **Window 4's distance dependence has no mechanism.** Every band figure at 30°+
+   rests on **17 and 8 completions**. It has never been re-measured at the faster
+   frame rate, and it might not survive re-measurement.
+2. **The WAITING decay is the last named candidate for it**, and it has never been
+   isolated from the frames at all — not in window 4, where the journal was not
+   armed, and not in window 5, where nobody stood at the edge.
+
+### The candidate, stated precisely, before any data
+
+Stated now so it cannot be restated afterwards to fit what came back.
+
+During WAITING the consumer holds the **last** target while
+`waiting_weight = max(0, 1 − elapsed/5.0)` decays linearly to zero, and it holds the
+**last lock's `head_gain`** with it (`gaze.py:_waiting_target`, rules 7). A
+re-acquire inside the 5 s does **not** arm the acquire ramp — *"since that path was
+holding the last target anyway"*. So on a re-acquire the weight steps from whatever
+the decay had reached back to **1.0 in one tick**, against a target that may have
+moved while the head was being pulled by a decaying hold.
+
+**The candidate: reversals are produced at the WAITING boundary** — the head drifts
+under the decaying hold, the re-acquire snaps the weight back, and the correction
+that follows is the reversal. It predicts distance-dependence for free, because a
+face is lost more often at the frame edge, which is where window 4's rate doubled.
+
+**This is an instrument window, not a tuning window.** Nothing is changed in it.
+
+### The decisions already taken, and why
+
+**1. It runs on the SAME running shell. No switch, no restart.** Three reasons and
+each has a price attached:
+
+* a restart costs the start assert, the neutral pose, and about twenty seconds of
+  Ryan's robot for nothing this window needs;
+* **it would land a motion-OFF shell**, because G.1 step 20 took `BODY_MOTION` out of
+  the file while the process kept running. The file and the process disagree by
+  design, and the first read of this window confirms the process is still the one
+  G.1 left;
+* and a restart resets every counter the two windows are meant to be read across.
+
+**2. 15 fps, and the key is already in.** `BODY_CAMERA_JPEG_FPS` (`shell/config.py`;
+the 0.4.0/0.5.1 default is **8.0**) is the key, and **15 rather than 8 because on the
+same bytes it was the difference between two judgements**: 7.30 Hz read *"less
+natural, hunting"*, 7.98 Hz read *"perfectly acceptable, and slightly better than
+the old app"* (results 38 F.25/F.27). Window 5's 36 % reversal figure — the number
+this window's table is compared against — **was measured at 15 fps**, so measuring
+this one at 8 would compare two different loops and call the difference a decay.
+
+It is in the in/out table below, and it went in at **G.1 step 6**, not here, because
+**a config key is read once at start** and this window restarts nothing. That is the
+whole reason G.1 and G.2 share one append.
+
+`BODY_CAMERA_LORES_FPS` is **not** touched: its default is already 15.0, and the
+sink this window's rate is about is the **jpeg** one, which is what
+`/camera/latest.jpg` serves and what perception polls.
+
+**3. The journal is already armed, and this window takes a slice of it by LINE
+OFFSET, not by a restart.** Disarming and re-arming it to get a clean file would cost
+a perception restart in the middle of a measurement whose subject is a perception
+frame stream. The line count recorded at G.1 step 19 is the slice point, and `tail -n
++N` is the whole mechanism.
+
+**4. Ryan is asked for no judgement in this window.** Its answer is in the rows. He
+is asked to stand somewhere and to be told when to move, and that is all — a
+judgement asked here would be a judgement about the 15 fps tracking, which window 5
+already took.
+
+**5. Nothing is tuned.** Step 12 is that sentence as a numbered step, because it has
+been the sentence that mattered in four consecutive windows.
+
+### The `.env` keys: what goes in, and what comes out
+
+| key | file | value in | in at step | out at step | re-read confirms absent |
+|---|---|---|---|---|---|
+| `BODY_CAMERA_JPEG_FPS` | robot `/venvs/apps_venv/lib/python3.12/.env` | `15` | **G.1 step 6** | 15 | ☐ |
+| `PERCEPTION_GAZE_JOURNAL` | gx10-1 `~/.config/hexapod/perception.env` | `<journal path>` | **G.1 step 8** | 16 | ☐ |
+
+**Two keys out, none in.** A blank in the last column is a key left armed — on the
+robot for the first, on this box for the second, and the second is an unbounded
+append at the frame rate.
+
+Not touched, with reasons: `BODY_MOTION` (already removed at G.1 step 20; the
+process keeps it), `BODY_AUDIO` / `BODY_CAMERA` (F.1's, and the shell stays the
+running app), `PERCEPTION_ALLOW_APP_RESTART` (`0`, and it stays `0`).
+
+The file's byte arithmetic across both windows, written out so a mismatch is caught
+rather than reasoned about:
+
+| point | bytes | `BODY_*` lines |
+|---|---|---|
+| G.1 entry | 12,961 | `BODY_AUDIO`, `BODY_CAMERA` |
+| after G.1 step 6 | 12,999 | + `BODY_MOTION`, `BODY_CAMERA_JPEG_FPS` |
+| after G.1 step 20 | 12,985 | − `BODY_MOTION` |
+| after G.2 step 15 | **12,961** | − `BODY_CAMERA_JPEG_FPS`; back to entry, sha equal to `$F.bak-g` |
+
+### The house rules, encoded in the steps below
+
+Every rule from G.1 carries unchanged: the two-call way back with the stop confirmed
+between (this window does not use it, and it is still what a failure falls back to);
+no step reported before its own confirmation returns; the Pi is BST and every Pi line
+is **converted**, not merely labelled, with `journalctl --utc -o short-iso` used so
+there is nothing to convert; a bare `Z` is this box's own `date -u` read in the same
+call; kill by PID, never `pkill -f`; **a count carries the query that produced it**;
+ISO cutoffs and **never `datetime('now', …)`**; `perception.env` is grepped, never
+`cat`-ed.
+
+One more, and it is this window's own: **the instrument is dry-run against known
+data before it is pointed at new data.** Step 0 below.
+
+---
+
+### The procedure
+
+**All on gx10-1 unless a step says otherwise.**
+
+**0. BEFORE the window: write the reversal-table script and prove it on window 5's
+own journal.** The script is `bench/39/gx10-1/partG-decay/reversals.py` and it is
+written, run and checked **before Ryan is asked to stand anywhere**. A script first
+run on the window's own data is an instrument nobody has tested, and this window has
+one shot at populating the edge bands.
+
+    uv run python bench/39/gx10-1/partG-decay/reversals.py \
+      --gaze bench/38/gx10-1/window5/gaze.jsonl \
+      --store ~/.local/share/hexapod/hexapod.db \
+      --since 2026-09-15T03:12:50Z --until 2026-09-15T03:24:13Z
+
+It must reproduce **F.26 exactly**: `n = 296`, `head_gain == 1.0` for all 296,
+**106 reversals (36 %)**, median |delta| **0.92°**. If it does not, the script is
+wrong and the window has no instrument. Report which of the two files
+(`gaze.jsonl`, 3,234 lines, or `gaze-final.jsonl`, 3,232) reproduced it, because
+they are not the same file and only one of them is what F.26 read.
+
+**What the script computes, as rules and not as a description:**
+
+1. **Pairing** is `perception.gaze_roundtrip.pair` and nothing else — the first
+   `moving: false` completion whose own preceding `moving: true` edge is at or after
+   the gaze frame's `ts`, bounded by `MAX_START_LAG_S = 0.400`. Second completions
+   and `unmatched_already_moving` are reported, never folded in. The completions come
+   from the ledger, `source='gateway'`, `writer='brain.body'`,
+   `json.event = 'body.pose'`, and the pairing reads the **ledger `ts` column**, never
+   the Pi's `pose.ts` — the forbidden subtraction the module makes impossible.
+2. **The sign convention.** Order the paired completions by their completion time.
+   `delta_i = yaw_i − yaw_{i−1}` on the completion's `yaw_deg` (contract head frame,
+   **positive left**). A **reversal** is `sign(delta_i) != sign(delta_{i−1})` with
+   both non-zero. The first two completions of a run produce no reversal verdict.
+3. **The bands** are window 4's, unchanged, so the tables can be laid beside each
+   other: `|yaw_i|` in **0–15°, 15–30°, 30–45°, 45°+**. Per band: `n`, reversals,
+   reversal rate, median |delta|.
+4. **`head_gain`** is recomputed from the journal with the body's own
+   `body.motion.gaze.edge_gain_from_image` over the frame's `image` bbox — it is
+   **not** a field on the wire. Reported per completion for window 5 comparability,
+   and expected at 1.0 for most of them again.
+5. **The WAITING classification**, which is this window's new column. A gaze frame
+   carries its own `ttl_ms` (400 in the journalled frames). A **WAITING interval**
+   opens when the gap between successive **target** frames exceeds that `ttl_ms`, and
+   runs for `FACE_LOST_DELAY_S = 5.0 s` from the last target frame before the gap; an
+   explicit `target: null` release opens one at the release. A completion is
+   **WAITING-touched** if its commanding frame falls inside a WAITING interval or is
+   the **first target frame after one** (the re-acquire, which is the boundary the
+   candidate is about). Everything else is **clean**.
+6. **The output** is two tables: the four bands over all paired completions, and the
+   four bands split WAITING-touched / clean, each cell carrying its `n`.
+
+**1. Stamp the start, and re-take the quiet gate.** It is a second window and it gets
+its own gate — the same two queries and the same ISO form as G.1 step 2. Report the
+zero-row result and the `0` with the queries that produced them.
+
+**2. Confirm nothing switched and nothing restarted.** This is the read that makes
+"the same running shell" a fact rather than an assumption.
+
+    curl -s http://192.168.88.2:8000/api/apps/current-app-status
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); c=d["config"]; \
+        print(d["version"], d["pid"], d["health"]["uptime_s"]); \
+        print(c["motion_enabled"], c["camera_jpeg_fps"], c["camera_lores_fps"]); \
+        print(d["motion"]["gaze"]["body_follow"]["bound"], \
+              d["motion"]["gaze"]["body_follow"]["fires"]); \
+        print(d["health"]["motion_detail"]["tick_hz"], d["pose_out"]["completions"])'
+
+`name` **`body`**, `state` **running**; `pid` **identical to G.1's post-restart
+pid**; `uptime_s` consistent with the elapsed time since G.1 step 10;
+`motion_enabled` **true**; `camera_jpeg_fps` **15.0**; `body_follow.bound` **true**
+and `fires` **carried over from G.1** rather than zero. **A pid that changed ends
+this window**: the process restarted, the file no longer carries `BODY_MOTION`, and
+what is running is a motion-off shell. Record `<completions t0>` and `<fires t0>`.
+
+**3. Confirm the journal is still armed AND still writing.** Two different claims:
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.stages.gaze.sink_detail')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 1;"
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; wc -l ~/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl
+
+`sink_detail.journal` names the path and `counters.journal_errors` is `0`; and the
+line count is **higher than `<journal lines at G close>`**. The row says it was armed
+at start-up; only the growing file says it is writing now. `journal_errors` rising is
+a disk or path fault and the journal *never costs a frame*, so it fails silently by
+design — which is why it is read.
+
+**4. Mark the slice.** In one call, so the two are the same instant:
+
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; wc -l ~/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl
+
+Record `<N0>` and `<slice start, gx10-1 date -u>`. **This window's frames are lines
+`N0+1` onward**, and its completions are the ledger rows at or after `<slice start>`.
+
+**5. Confirm completions are arriving at all, before Ryan is asked to do anything.**
+This is capture 2's check and it is the one failure that would otherwise be
+discovered after the robot was handed back.
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT COUNT(*) FROM ledger WHERE source='gateway' AND writer='brain.body'
+        AND json_extract(json,'\$.event')='body.pose'
+        AND json_extract(json,'\$.moving')=0
+        AND ts > strftime('%Y-%m-%dT%H:%M:%SZ','now','-2 minutes');"
+
+**Zero means the body is not reporting and the whole measurement is not happening.**
+Window 5's rate for scale, with the query that produced it: **333** completions
+between `2026-09-15T03:12:50Z` and `2026-09-15T03:24:13Z` — about **0.49/s**, so a
+three-minute leg is roughly **88** completions and the 40-per-band floor in step 11 is
+reachable. Report the count with its query, every time.
+
+**6. Announce, then Ryan. His instruction, in his words.**
+
+Say to him, verbatim:
+
+> *"This one is about where you stand, not what you say. Stand out at the far left
+> edge of what the camera can see — far enough that you're only just still in the
+> picture — and stay out there. Every twenty or thirty seconds, look away from the
+> robot for a second or two, the way you'd glance at your phone, then look back at
+> it. I'll say 'swap' when I've got enough, and you move to the far right edge and do
+> the same. Four legs, about three minutes each. You don't have to talk to it — just
+> stay out at the edge."*
+
+**Why each half of that is there:**
+
+* **the edge** is the sampling fix. Window 5 put **215 of 232 completions inside
+  15°**, which is why its bands cannot be compared with window 4's. The camera's
+  horizontal field is **98°** (`IMX708_WIDE_HFOV_DEG`, and it is 98 and not the
+  datasheet's 102, which is the diagonal), so the frame edge is about **±45°** — the
+  two bands that have never carried more than 17 completions;
+* **the deliberate look-aways** are the WAITING generator, and they are the ordinary
+  behaviour the decay was written for: *"a phone glance, looking at a screen,
+  side-eye"*. Without them there are no WAITING intervals and step 11 has one column
+  and no comparison. Every twenty to thirty seconds over four three-minute legs is
+  roughly **24–36 WAITING intervals**;
+* **four legs, left/right/left/right**, so a one-sided asymmetry — a lamp, a window,
+  the room — shows up as a left/right difference rather than as a distance effect.
+
+**7. How he is told when to move.** Not by a timer alone. Every 30 s, read the leg's
+completion count with the query that produced it, and call `swap` when the leg has
+**≥ 40** completions or **3 minutes** have passed, whichever comes first:
+
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT COUNT(*) FROM ledger WHERE source='gateway' AND writer='brain.body'
+        AND json_extract(json,'\$.event')='body.pose'
+        AND json_extract(json,'\$.moving')=0
+        AND ts > '<leg start ts>';"
+
+Say the word **"swap"** and nothing else — a mid-window explanation of what is being
+counted is a mid-window instruction to stand differently. Record
+`<leg n start>`/`<leg n end>` for all four.
+
+**8. Watch for the two things that would invalidate the legs**, once per leg, in the
+same call as the count:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; d=json.load(sys.stdin); g=d["motion"]["gaze"]; \
+        print(g["target_track_id"], g["locked_track_id"], g["acquires"], \
+              g["releases"], g["lock_drops"], g["fallback"]); \
+        print(d["health"]["motion_detail"]["tick_hz"], \
+              d["health"]["motion_detail"]["faults"]); \
+        print(d["camera_pipeline"])'
+
+`lock_drops` climbing hard means the track is churning rather than being lost and
+re-found, and a churned track is a different target, not a WAITING hold —
+`_on_new_target` runs the acquire ramp for it, which the WAITING path deliberately
+does not. `tick_hz` must stay near **47**; the jpeg sink must hold near **15**
+(window 4 measured `jpeg_sink` 14.70 Hz, faults 0). Report both per leg.
+
+**9. Stamp the end of the measured part.** `date -u`; `<end time>`. Bounded at
+**fifteen minutes** from step 4 — four three-minute legs plus the reads. If the legs
+overrun, the window stops with three legs and reports three, rather than running long
+and becoming incomparable with the six before it.
+
+**10. Slice the journal and compute the table.**
+
+    mkdir -p ~/Repos/Hexapod/bench/39/gx10-1/partG-decay
+    tail -n +<N0+1> ~/Repos/Hexapod/bench/39/gx10-1/partG/gaze.jsonl \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/gaze-decay.jsonl
+    wc -l ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/gaze-decay.jsonl
+    uv run python -m perception.gaze_roundtrip \
+      --gaze ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/gaze-decay.jsonl \
+      --store ~/.local/share/hexapod/hexapod.db \
+      --out ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/roundtrip.json
+    uv run python ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/reversals.py \
+      --gaze ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/gaze-decay.jsonl \
+      --store ~/.local/share/hexapod/hexapod.db \
+      --since '<slice start>' --until '<end time>' \
+      --out ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/reversals.json
+
+Report, together and each with the `n` that produced it: the paired count, the band
+table, the WAITING/clean split, the WAITING interval count, and the `head_gain`
+distribution. And report the **band population** plainly — if 30–45° and 45°+ again
+carry single-digit `n`, say so first, before any rate is quoted from them.
+
+**11. THE READ: confirm or refute. Both outcomes are stated HERE, before the data,
+and the window cannot be talked into either.**
+
+The comparison is **within this window only**. Window 4's bands were sampled
+differently and window 5's were sampled near centre; neither is a control for this
+one. The pre-committed thresholds:
+
+* **the floors**: `n ≥ 40` in the WAITING-touched subset, `n ≥ 40` in the clean
+  subset, and `n ≥ 40` in the two edge bands (30–45° and 45°+) combined;
+* **the margin**: **≥ 15 percentage points** between the two subsets' reversal rates.
+
+**CONFIRMED — the WAITING decay is the mechanism — if and only if:** the
+WAITING-touched subset's reversal rate exceeds the clean subset's by **≥ 15 points**
+with both floors met, **and** the clean subset's edge bands fall back toward its
+centre bands — i.e. removing the WAITING-touched completions removes most of the
+distance dependence. Then the decay is named as the mechanism, the fix is designed
+against it in a later slice, and *nothing is changed in this window*.
+
+**REFUTED — the WAITING decay is NOT the mechanism — if:** the two subsets' reversal
+rates are within **15 points** of each other with both floors met, **or** the clean
+subset alone still shows the edge bands reversing at roughly double its centre bands.
+Then **the last named candidate is gone**: reversals happen where no boost exists
+(F.26) and where no WAITING happened (here), and the honest next step is a **new
+candidate list**, not a tuning of the decay. That is the same shape as F.26's
+pre-written wrong branch, which fired — *"then the rate is not the mechanism, this
+change should come out rather than be tuned"* — and it is written before the read for
+exactly that reason.
+
+**And a third landing that is neither, stated so it cannot be reported as a
+refutation:** if either floor is unmet, the window is **under-powered**. Report the
+`n` that did pair, per band and per subset, say plainly that the question is still
+open, and do not compute a rate from single digits. Window 4's 65 % came from
+**17 completions** and it has driven two windows of work.
+
+**A fourth possibility that is a finding in its own right:** if the overall reversal
+rate at the edges has **collapsed** relative to window 4 — the 30–45° band coming
+back near the centre bands' rate at a healthy `n` — then **the distance dependence
+did not survive the frame-rate change**, the thing the WAITING decay was nominated to
+explain no longer exists, and there is nothing left to fix. Report it that way rather
+than as a refutation of the decay.
+
+**12. NOTHING IS CHANGED IN THIS WINDOW.** As a step, because it is the step that has
+mattered most. No constant is touched, no key is added, no build is installed, and no
+tuning is proposed inside the report of the read. **Tuning comes after the baseline,
+never instead of it** — F.24's sequencing is the reason there is a result in results
+38 at all: installing the boost first would have clamped `head_gain` to 1.0
+everywhere and *deleted the independent variable the read correlates against*. The
+same trap is live here: any change to the WAITING decay, made before this read,
+deletes the WAITING/clean split.
+
+**13. Capture the evidence.**
+
+    curl -s http://192.168.88.2:8765/status \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/01-status.json
+    curl -s http://127.0.0.1:18792/health \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/02-brain-health.json
+    ssh pollen@10.0.0.43 'journalctl --utc -o short-iso -t hexapod-body -n 400 --no-pager' \
+      > ~/Repos/Hexapod/bench/39/gx10-1/partG-decay/03-journal.txt
+
+`roundtrip.json`, `reversals.json` and `gaze-decay.jsonl` are already there from step
+10. The files are written; **they are not committed and not `git add`ed** — the
+orchestrator commits.
+
+**14. Read the orphan counters across both windows, before the close.** Free, and it
+is the first ordinary use of 0.5.1's clearing path across an app restart:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; a=json.load(sys.stdin)["audio_detail"]; \
+        print(a["orphans_cleared"], a["last_orphan"], a["unstarted_run_deadline_s"]); \
+        print(a["run"])'
+
+`unstarted_run_deadline_s` **15.0**; `run.attached_for_s` beside it is how a run that
+attached and never started is told from one that is merely young. `orphans_cleared`
+**0** with a completed `run` is the correct reading for two windows in which nothing
+went wrong — and it is reported as a reading, not as a pass.
+
+**15. The close, part one: `BODY_CAMERA_JPEG_FPS` out, and the file back to its entry
+state.**
+
+    ssh pollen@10.0.0.43 'F=/venvs/apps_venv/lib/python3.12/.env; \
+      cp -p $F $F.tmp-g2; grep -v "^BODY_CAMERA_JPEG_FPS=" $F.tmp-g2 > $F; rm -f $F.tmp-g2; \
+      stat -c "%s" $F; sha256sum $F $F.bak-g; grep -n "^BODY_" $F'
+
+**12,961 bytes**, sha256 **identical to `$F.bak-g`**, and exactly two `BODY_*`
+lines — `BODY_AUDIO=1` and `BODY_CAMERA=1`, F.1's keys, deliberately left because the
+shell is the running app. Tick the box.
+
+Then, in the same step, read the running process and report both facts together:
+
+    curl -s http://192.168.88.2:8765/status \
+      | python3 -c 'import json,sys; c=json.load(sys.stdin)["config"]; \
+        print(c["camera_jpeg_fps"], c["motion_enabled"])'
+
+`camera_jpeg_fps` is **still 15.0** and `motion_enabled` **still true**, and both are
+correct: the config is read once, at start. **The file and the process disagree by
+design, and a restart from here lands a motion-off shell at 8 fps.** Say it in the
+report, in those words, because the next window inherits it.
+
+**16. The close, part two: disarm the gaze journal on gx10-1.** It is an unbounded
+append at the frame rate and *"the unit must not carry `PERCEPTION_GAZE_JOURNAL`
+outside a window"*.
+
+    cp -p ~/.config/hexapod/perception.env ~/.config/hexapod/perception.env.tmp-g2
+    grep -v '^PERCEPTION_GAZE_JOURNAL=' ~/.config/hexapod/perception.env.tmp-g2 \
+      > ~/.config/hexapod/perception.env
+    rm -f ~/.config/hexapod/perception.env.tmp-g2
+    grep -c '^PERCEPTION_GAZE_JOURNAL=' ~/.config/hexapod/perception.env || true   # expect 0
+    grep -n '^PERCEPTION_ALLOW_APP_RESTART=' ~/.config/hexapod/perception.env
+    date -u +%Y-%m-%dT%H:%M:%S.%3NZ; systemctl --user restart perception
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT ts, json_extract(json,'\$.stages.gaze.sink_detail'),
+             json_extract(json,'\$.restart_armed')
+      FROM ledger WHERE json_extract(json,'\$.event')='tick_started'
+      ORDER BY id DESC LIMIT 1;"
+
+Three confirmations from that one row, and the third is the one that is silent if it
+fails:
+
+* `sink_detail` has **no `journal` key** — it is back to `{"sink":"file","path":
+  "/run/user/1000/hexapod/gaze.json","keep":16,…}`;
+* `restart_armed` is still **`0`** — the restart did not re-arm the self-heal;
+* **the row's `ts` is later than the `date -u` in the same call as the restart.**
+  `tick_started` is a start-up row; an unchanged `ts` means perception did not come
+  back, and then the journal is still armed and nobody can tell from the file.
+
+**The grep, never `cat`.** Both greps, and neither prints a value.
+
+Record the journal's final size and line count, and say plainly how many megabytes
+were written where.
+
+**17. What is deliberately left as it is.**
+
+* **the shell is left running** on `body` 0.5.1 — motion on, camera at 15 fps, in the
+  process only;
+* **the self-heal stays disarmed.** Report the disarm's start and the total elapsed
+  disarmed time. **The re-arm belongs to whichever window hands the robot back to the
+  old app**, and neither of these two does. It is a debt and it is reported as one
+  every time it is left standing;
+* the robot's `.env` is byte-identical to its state at G.1's entry.
+
+**18. Report, with every confirmation returned.** The slice bounds and `N0`; the four
+legs with their timestamps and per-leg counts, each with its query; the band table;
+the WAITING/clean split with both `n`s; which of the four landings in step 11 the
+data produced, named as the one that was written before the read; the `head_gain`
+distribution; the two close steps with their confirmations; and the disarmed-time
+debt. **Nothing in that report is written before its own confirmation has come
+back.**
+
+### What ends the window early
+
+* **the pid changed at step 2.** The process restarted, and what is running is a
+  motion-off shell at 8 fps. Nothing measured after that answers this window's
+  question. Report it and stop.
+* **`journal_errors` is non-zero or the file is not growing at step 3.** The gaze
+  side is not being recorded and there is no table to compute. It fails silently by
+  design, which is why it is checked before Ryan is asked to stand anywhere.
+* **zero completions at step 5.** The body is not reporting; the whole measurement is
+  not happening.
+* **the instrument failed its dry-run at step 0.** The window does not run at all
+  until the script reproduces F.26's 296 / 106 / 36 %.
+* **the fifteen-minute bound from step 4.**
+
+**And, as in G.1, one thing that is not a stop**: the robot being down. What is not
+excused is a count reported without its query, a rate quoted off single digits, or a
+key left armed.
