@@ -25,6 +25,7 @@ wrong on the body is dropped with an INFO line on a Pi, which is silence.
 
 from __future__ import annotations
 
+import array
 import asyncio
 import json
 import pathlib
@@ -69,8 +70,17 @@ class Sink:
     def __call__(self, session_id: str, frame: dict) -> None:
         self.frames.append((session_id, frame))
 
-    def sfx(self) -> list[dict]:
-        return [f for _, f in self.frames if f.get("type") == "sfx"]
+    def sfx(self, bank: str | None = None) -> list[dict]:
+        return [
+            f
+            for _, f in self.frames
+            if f.get("type") == "sfx" and (bank is None or f.get("bank") == bank)
+        ]
+
+    def filler(self) -> list[dict]:
+        """Everything the WAIT sent. Part G puts an `ack` chirp on the same
+        frame the wait is armed on, so a test about the filler says so."""
+        return self.sfx(brain_sfx.THINKING_BANK)
 
     def kinds(self) -> list[str]:
         return [str(f.get("type")) for _, f in self.frames]
@@ -213,10 +223,10 @@ async def test_a_long_hold_starts_the_filler() -> None:
     tap = brain_sfx.sfx_tap(sink, delay_s=0.02)
     try:
         tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
-        assert sink.sfx() == [], "the filler must not play before the wait"
+        assert sink.filler() == [], "the filler must not play before the wait"
         await asyncio.sleep(0.08)
 
-        frames = sink.sfx()
+        frames = sink.filler()
         assert len(frames) == 1
         assert frames[0]["bank"] == "ambient"
         assert frames[0]["run_id"] == RUN_1
@@ -241,7 +251,7 @@ async def test_a_fast_reply_makes_no_sound_at_all() -> None:
         tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
         tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0, "text": "Yes."})
         await asyncio.sleep(0.3)
-        assert sink.sfx() == [], "a fast reply still made a noise"
+        assert sink.filler() == [], "a fast reply still made a filler noise"
         assert tap.snapshot()["cancelled_before_sound"] == 1
         assert tap.snapshot()["filler_sent"] == 0
     finally:
@@ -256,10 +266,10 @@ async def test_the_filler_is_stopped_by_the_first_word_of_the_reply() -> None:
     try:
         tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
         await asyncio.sleep(0.08)
-        assert len(sink.sfx()) == 1
+        assert len(sink.filler()) == 1
 
         tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 0, "text": "The"})
-        frames = sink.sfx()
+        frames = sink.filler()
         assert len(frames) == 2
         assert frames[1]["bank"] == "ambient"
         assert frames[1]["stop"] is True
@@ -268,7 +278,7 @@ async def test_the_filler_is_stopped_by_the_first_word_of_the_reply() -> None:
         # And not a second time on the next delta: the wait is over, not
         # repeatedly ending.
         tap("reachy", {"type": "assistant_delta", "run_id": RUN_1, "seq": 1, "text": " sill"})
-        assert len(sink.sfx()) == 2
+        assert len(sink.filler()) == 2
     finally:
         tap.close()
 
@@ -286,9 +296,9 @@ async def test_a_terminal_ends_the_wait_even_with_no_reply() -> None:
         try:
             tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_1})
             await asyncio.sleep(0.08)
-            assert len(sink.sfx()) == 1, state
+            assert len(sink.filler()) == 1, state
             tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": state, "reason": ""})
-            frames = sink.sfx()
+            frames = sink.filler()
             assert len(frames) == 2 and frames[1]["stop"] is True, state
         finally:
             tap.close()
@@ -328,15 +338,15 @@ async def test_back_to_back_turns_do_not_stack_two_fillers() -> None:
     try:
         tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
         await asyncio.sleep(0.08)
-        assert len(sink.sfx()) == 1
+        assert len(sink.filler()) == 1
 
         tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
-        frames = sink.sfx()
+        frames = sink.filler()
         assert frames[1]["stop"] is True, "r1's filler was left playing under r2"
         await asyncio.sleep(0.08)
-        assert len(sink.sfx()) == 3
-        assert sink.sfx()[2]["run_id"] == RUN_2
-        assert sink.sfx()[2]["stop"] is False
+        assert len(sink.filler()) == 3
+        assert sink.filler()[2]["run_id"] == RUN_2
+        assert sink.filler()[2]["stop"] is False
     finally:
         tap.close()
 
@@ -369,9 +379,291 @@ def test_no_timer_means_silence_not_a_crash() -> None:
     sink = Sink()
     tap = brain_sfx.sfx_tap(sink, delay_s=0.01)
     tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
-    assert sink.sfx() == []
+    assert sink.filler() == []
     tap("reachy", {"type": "tool_call", "run_id": RUN_1, "name": "x", "args": "-"})
-    assert len(sink.sfx()) == 1
+    assert len(sink.sfx(brain_sfx.TOOL_BANK)) == 1
+
+
+# ==========================================================================
+# 3. THE ACKNOWLEDGEMENT CHIRP (task 39 Part G)
+#
+# Ryan, 2026-09-15: "yes I would like an acknowledgement chirp". The rule is
+# `audio_coordinator.py:1589-1591`'s, read around rather than trusted as one
+# line: BOTH of its terms are facts about the past, so the decision is made at
+# the ack and never waits. See `brain/body/sfx.py`'s docstring.
+# ==========================================================================
+
+
+def _decode(clip: bytes) -> array.array:
+    a = array.array("h")
+    a.frombytes(clip)
+    if array.array("h", [1]).tobytes()[0] == 0:  # big-endian host
+        a.byteswap()
+    return a
+
+
+def _measure(clip: bytes, rate: int = 16000) -> tuple[float, float, int, int]:
+    """(seconds, peak 0-1, pitch of the first half, pitch of the second half).
+
+    Pitch by zero-crossing rate, which is exact enough for a sine burst and
+    needs no dependency: these clips are one or two pure tones.
+    """
+    a = _decode(clip)
+    half = len(a) // 2
+
+    def zcr(seg: array.array) -> int:
+        crossings = sum(1 for i in range(1, len(seg)) if (seg[i - 1] < 0) != (seg[i] < 0))
+        return round(crossings * rate / (2 * max(1, len(seg))))
+
+    peak = max((abs(v) for v in a), default=0) / 32767.0
+    return len(a) / rate, peak, zcr(a[:half]), zcr(a[half:])
+
+
+def test_the_ack_bank_is_chosen_on_the_rendered_bytes() -> None:
+    """**The bank is not chosen by its name.** Same method as `ambient`.
+
+    What the old app actually PLAYED for the acknowledgement is
+    `filler_sounds.build_bank()`: assigned to `_filler_bank`
+    (`audio_subprocess.py:1496`) and picked from by `_play_filler` (`:2975`),
+    which is its only consumer. Its render has three properties, all readable
+    in `~/Repos/RRRobot` at `filler_sounds.py:116-128` and `:57`:
+
+      * peak `_PEAK_AMPLITUDE = 0.18`,
+      * pitch ASCENDING in every clip (C5->G5, A4->E5, a 500->800 Hz sweep),
+      * every clip at most 180 ms.
+
+    Decode all nine of the shell's banks and exactly one is all three. The
+    test is the search, not the assertion: `greeting` also ascends and is
+    excluded by its LENGTH, `clobber` is a two-tone of the same shape and is
+    excluded by its DIRECTION, and both facts come off the PCM.
+    """
+    banks = body_sfx.SfxBanks(16000)
+
+    matches = []
+    for name in banks.names():
+        clips = banks.banks[name]
+        if not clips:
+            continue
+        measured = [_measure(c) for c in clips]
+        if all(
+            abs(peak - 0.18) < 0.005 and seconds <= body_sfx.ACK_MAX_S and second > first
+            for seconds, peak, first, second in measured
+        ):
+            matches.append(name)
+
+    assert matches == [brain_sfx.ACK_BANK] == ["ack"], (
+        "the old app's acknowledgement render is ascending, 0.18 peak and "
+        f"under {body_sfx.ACK_MAX_S}s; the shell banks that are all three: {matches}"
+    )
+
+    # The two near misses, named so a future bank cannot quietly join them.
+    greeting = _measure(banks.banks["greeting"][0])
+    assert greeting[0] > body_sfx.ACK_MAX_S, "greeting ascends but is too long"
+    assert greeting[3] > greeting[2], "greeting does ascend -- length is the cut"
+    clobber = _measure(banks.banks["clobber"][0])
+    assert clobber[3] < clobber[2], "clobber is the DESCENDING two-tone"
+
+
+def test_the_clobber_reasons_are_the_bodys_own_closed_set() -> None:
+    """Retyping the body's reasons is the fault `SFX_BANKS` exists to refuse.
+
+    A suppression spelled wrong is a suppression that never fires, and it
+    fires so rarely that nobody would notice. Every member is a real contract
+    3.2 reason (`v2.ABORT_REASONS`) or its v1 spelling.
+    """
+    known = set(v2.ABORT_REASONS) | set(v2.LEGACY_ABORT_REASONS)
+    assert set(brain_sfx.CLOBBER_ABORT_REASONS) <= known
+    # And the engine's own causes are NOT in it: nobody spoke.
+    assert not set(brain_sfx.CLOBBER_ABORT_REASONS) & {
+        "preempt", "stall-timeout", "shutdown", "queue-age-cap", "reset",
+    }
+
+
+def test_an_admitted_turn_is_acknowledged_at_the_ack() -> None:
+    """**The decision point.** The ack frame, and nothing later.
+
+    The old app fired it here too (`audio_coordinator.py:1759-1760`, `if
+    play_chirp: self.bridge.play_filler()`), in the same breath as arming the
+    filler. Waiting for "no audible reply is coming" would cost up to ~4.6 s
+    by results 39's own numbers (a 4.0 s clause hold measured at its cap plus
+    a 575-599 ms first chunk), and a late chirp is worse than none.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+
+    chirps = sink.sfx(brain_sfx.ACK_BANK)
+    assert len(chirps) == 1
+    assert chirps[0]["run_id"] == RUN_1
+    assert chirps[0]["stop"] is False
+    validate(chirps[0])
+    # The robot is served first, here as everywhere: the ack reached the
+    # downstream before the chirp did.
+    assert sink.kinds() == ["user_message_ack", "sfx"]
+
+    snap = tap.snapshot()
+    assert (snap["utterances"], snap["ack_sent"]) == (1, 1)
+
+
+def test_a_reply_that_speaks_is_not_chirped_over() -> None:
+    """**Suppression 1: `reply_was_audible`.** Seen to fail before it was trusted.
+
+    `audio_coordinator.py:1508` is `reply_was_audible = phase is
+    ReplyPhase.SPEAKING`, sampled BEFORE the utterance is routed, and `:1587`
+    says what it is for in the app's own words: "no chirp piled on top of a
+    just-cleared speaker".
+
+    It matters more here than it did there. The old app had a second guard on
+    the device -- `_play_filler` refused while a streaming TTS session was open
+    (`audio_subprocess.py:2961-2971`) -- and the shell's `_on_sfx` has NO
+    equivalent: it writes the clip straight to the speaker. This is the only
+    guard between a chirp and a reply the robot is saying out loud.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+
+    # The gateway reports the reply's first streamed token. This is the same
+    # call `brain/app.py:_on_speech` already receives (task 14 Part D).
+    tap.note_speech(True, "first token of " + RUN_1)
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+
+    assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
+    snap = tap.snapshot()
+    assert snap["ack_sent"] == 0
+    assert snap["ack_suppressed_speaking"] == 1
+    assert snap["utterances"] == 1, "the denominator counts the turn either way"
+
+    # The last audio chunk is out; the next turn is acknowledged again.
+    tap.note_speech(False, "audio.end")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m3", "run_id": RUN_1})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
+
+
+def test_a_clobbered_utterance_is_not_chirped() -> None:
+    """**Suppression 2: `clobbered_tts`.** Seen to fail before it was trusted.
+
+    The Pi's barge is `chat.abort` then `chat.send` (`docs/rules/
+    voice-gateway.md` 4), so the aborted terminal reaches this tap BEFORE the
+    ack it suppresses -- which is why the fact is latched rather than read.
+    `turn/why.py` owns the judgement; nothing here re-derives it.
+
+    The MERGE resend the old app suppressed separately (`:1590-1591`, "one
+    chirp per utterance") arrives as the same terminal with the body's
+    `superseded_merge` reason, so one predicate covers both and no counter of
+    utterances is needed to do it.
+    """
+    for reason in ("barge_in", "superseded_merge"):
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+        assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
+
+        tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                       "reason": reason})
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+
+        chirps = sink.sfx(brain_sfx.ACK_BANK)
+        assert len(chirps) == 1, f"{reason}: the clobbering utterance chirped"
+        snap = tap.snapshot()
+        assert snap["ack_suppressed_clobbered"] == 1, reason
+        assert (snap["utterances"], snap["ack_sent"]) == (2, 1), reason
+
+
+def test_the_brains_own_abort_is_not_a_clobber() -> None:
+    """A run the ENGINE ended is not the person cutting the robot off.
+
+    `turn/why.py:185-211`: "The ENGINE's own aborts -- `preempt`,
+    `stall-timeout`, `robot-overflow`, `queue-age-cap`, `shutdown`, `reset` --
+    name themselves and are not barges: nobody spoke." Suppressing on those
+    would make the robot go quiet exactly when it had already failed the
+    person once.
+    """
+    for reason in ("preempt", "stall-timeout", "queue-age-cap", "shutdown"):
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+        tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                       "reason": reason})
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_2})
+        assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
+    # A run that simply ended is not a clobber either.
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "final", "reason": ""})
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m", "run_id": RUN_2})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1
+
+
+def test_one_barge_silences_one_utterance_and_not_the_next() -> None:
+    """The latch is consumed by the ack it belongs to, chirp or no chirp.
+
+    Two silent turns from one barge would read to the person as the robot
+    having stopped hearing them, which is the opposite of what an
+    acknowledgement is for. The case that makes it subtle: the ack that
+    consumes the latch is ALSO suppressed by `speaking`, so the pop cannot
+    live behind that early return.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    tap.note_speech(True, "first token")
+    tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                   "reason": "barge_in"})
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    assert sink.sfx(brain_sfx.ACK_BANK) == []
+    assert tap.snapshot()["ack_suppressed_speaking"] == 1
+
+    tap.note_speech(False, "audio.end")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "m3", "run_id": RUN_1})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, "the barge silenced two turns"
+    assert tap.snapshot()["ack_suppressed_clobbered"] == 0
+
+
+def test_the_health_counter_reads_chirps_against_utterances() -> None:
+    """**The ratio is the reading**, and the two silences are told apart.
+
+    `brain/app.py`'s `health()["body"]["sfx"]` is this snapshot verbatim. A
+    raw count of chirps says nothing: 9 could be every turn or half of them.
+    `ack_sent / utterances` is the reading, and the two suppression counters
+    are what keeps a ratio below 1 from being a mystery.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "a", "run_id": RUN_1})
+    tap.note_speech(True, "first token")
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "b", "run_id": RUN_2})
+    tap.note_speech(False, "audio.end")
+    tap("reachy", {"type": "run_state", "run_id": RUN_2, "state": "aborted",
+                   "reason": "barge_in"})
+    tap("reachy", {"type": "user_message_ack", "client_msg_id": "c", "run_id": RUN_1})
+
+    snap = tap.snapshot()
+    assert snap["utterances"] == 3
+    assert snap["ack_sent"] == 1
+    assert snap["ack_suppressed_speaking"] == 1
+    assert snap["ack_suppressed_clobbered"] == 1
+    # Nothing is unaccounted for: every utterance either chirped or is named.
+    assert snap["ack_sent"] + snap["ack_suppressed_speaking"] + snap[
+        "ack_suppressed_clobbered"
+    ] == snap["utterances"]
+    # The counters keep the shape the tap already published.
+    assert {"armed", "filler_sent", "filler_stopped", "tool_sent", "waiting"} <= set(snap)
+
+
+def test_a_brain_with_no_voice_gateway_still_acknowledges() -> None:
+    """`speaking` defaults False, and that is the safe default.
+
+    `note_speech` is fed by `brain/app.py:_on_speech`, which exists only when
+    the voice gateway is mounted. A brain with `BRAIN_VOICE_ENABLED=0` can
+    make no audible reply at all, so every admitted turn is acknowledged --
+    the failure direction is a chirp too many, never an acknowledgement
+    missing.
+    """
+    sink = Sink()
+    tap = brain_sfx.sfx_tap(sink)
+    for i, run in enumerate((RUN_1, RUN_2, RUN_1)):
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": f"m{i}", "run_id": run})
+    assert len(sink.sfx(brain_sfx.ACK_BANK)) == 3
+    assert tap.snapshot()["speaking"] is False
 
 
 # ==========================================================================

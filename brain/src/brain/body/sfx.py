@@ -1,4 +1,4 @@
-"""The two sounds the old app made that were not speech, given their caller.
+"""The three sounds the old app made that were not speech, given their caller.
 
 Task 39 Part F.2. `v2.build_sfx` was written by Part A.3 with the rest of the
 v2 emitters and **had no caller anywhere in `brain/src/brain`**. The body's half
@@ -8,15 +8,22 @@ synthesised, no asset file), `beeps_enabled` is true, and `sfx.played` on the
 body's `/status` has read **0 for the whole life of the shell**. The robot has
 never made a sound that was not speech.
 
-WHAT THIS SENDS, AND WHY EXACTLY THESE TWO
+WHAT THIS SENDS, AND WHY EXACTLY THESE THREE
 
   `docs/rules/body-audio.md` sections 13 and 14 extract the old app's sfx
   behaviour, and a read of `~/Repos/RRRobot` at `487a4db` gives the cadence
-  each sound actually had. Of the nine banks, **two are events the brain owns**
-  -- it is the brain that knows a reply is being waited for and the brain that
-  calls a tool -- and those two are the ones here:
+  each sound actually had. Of the nine banks, **three are events the brain
+  owns** -- it is the brain that knows a turn was admitted, the brain that
+  knows a reply is being waited for, and the brain that calls a tool -- and
+  those three are the ones here:
 
-  1. **The filler on a long hold.** The old app armed a delayed task the moment
+  1. **The acknowledgement chirp, on the ack.** Task 39 Part G, and see THE
+     ACK CHIRP below: it is the sound Ryan asked for on 2026-09-15 ("yes I
+     would like an acknowledgement chirp"), it fires at the same instant the
+     filler is armed, and it is suppressed by exactly the two conditions the
+     old app suppressed it by.
+
+  2. **The filler on a long hold.** The old app armed a delayed task the moment
      the brain's ack came back with a real `run_id`
      (`audio_coordinator.py:1762`, right after the null-run early return at
      `:1746-1752`, whose comment is "Stay silent (no chirp, no thinking loop)")
@@ -28,7 +35,7 @@ WHAT THIS SENDS, AND WHY EXACTLY THESE TWO
      module's whole shape**, moved one hop upstream: the brain now arms the
      timer, because under body protocol v2 the brain is what knows.
 
-  2. **The tool chirp, on tool START only.** `main.py:641-643` wires
+  3. **The tool chirp, on tool START only.** `main.py:641-643` wires
      `set_on_tool_call(lambda _name: self.audio.bridge.play_tool_chirp())` to
      the brain's `tool_call` frame, which the old brain broadcast *before*
      executing ("Surface the call AS IT HAPPENS", `engine.py:1289-1291`).
@@ -52,17 +59,93 @@ WHAT THIS DELIBERATELY DOES NOT SEND, AND THAT IS MOST OF THEM
     (`camera_worker.py:1588-1590`), deliberately not the CALM_HOLD re-acquire.
   * `greeting` is the first sound the app makes, at its own startup, before any
     brain is necessarily reachable.
-  * `ack` IS a brain-ack event (`audio_coordinator.py:1760`) and is the one
-    real candidate. It is left out on purpose: the old app gated it on
-    `play_chirp = not (reply_was_audible or clobbered_tts)` and forced it off
-    on a MERGE resend, "one chirp per utterance"
-    (`audio_coordinator.py:1589-1591`) -- state about what the SPEAKER was
-    doing, which this tap does not have. Sending it ungated would put a chirp
-    on top of a reply the robot was already speaking. It wants the barge state
-    and a decision from Ryan about whether every turn should click, not a
-    guess from here.
+  * `ack` was left out by Part F.2 for want of the speaker state, and Part G
+    is that state arriving. It is sent here now; see THE ACK CHIRP below.
   * `thinking_intro` is not sent by anybody: the body plays it itself as phase
     one of the loop (`_start_thinking_loop`), exactly as the old app did.
+
+THE ACK CHIRP: WHERE THE DECISION IS MADE, AND WHY IT IS NOT LATER
+
+  Ryan, 2026-09-15: "yes I would like an acknowledgement chirp". The rule is
+  the old app's, and the old app's rule is ONE LINE
+  (`audio_coordinator.py:1589-1591`):
+
+      play_chirp = not (reply_was_audible or clobbered_tts)
+      if supersedes_run_id is not None:      # MERGE resend: one chirp per
+          play_chirp = False                 # utterance
+
+  **Read around it and both terms turn out to be facts about the PAST.**
+  `reply_was_audible` is `phase is ReplyPhase.SPEAKING` (`:1508`) sampled
+  BEFORE this utterance is routed -- "the robot was talking when you talked",
+  not "the robot will talk". `clobbered_tts` (`audio_ipc.py:316-324`) is "this
+  final interrupted TTS audio that was already playing". The comment above the
+  line says so in the app's own words: "`play_chirp` carries the barge-in skip
+  condition (no chirp piled on top of a just-cleared speaker)." And the chirp
+  itself fires at the ACK (`:1759-1760`, `if play_chirp: self.bridge.
+  play_filler()`), immediately, in the same breath as arming the filler.
+
+  So the decision point is **the `user_message_ack` frame carrying a real
+  `run_id`**, and that is the FIRST instant every fact the rule needs is
+  certain:
+
+    * *the turn was admitted* -- `run_id` is null exactly when a gate dropped
+      it (contract 4.2), and a gate decision is final. Before the ack this is
+      unknown; after it, it never changes.
+    * *the robot was audible when the person spoke* -- the gateway reports
+      both edges of that already (`gateway_voice/driven.py:RunObserver._speech`,
+      "the first streamed token" and "the last audio chunk is out"), and the
+      ack frame is observed here SYNCHRONOUSLY on the broadcast, before the
+      observer's own pump has resumed to consume it. So `speaking` still holds
+      the previous reply's answer at exactly the moment the rule asks.
+    * *the person cut the previous reply off* -- the `run_state: aborted`
+      terminal carrying one of the body's own closed reasons has already gone
+      out (contract 3.2; the Pi's barge is `chat.abort` then `chat.send`).
+
+  **A later decision point was considered and rejected on the measurement.**
+  "No audible reply is coming" -- the run reaching a terminal with
+  `speech_outcome: silent`, or no driven socket attaching -- is knowable, but
+  only afterwards, and results 39 says how long afterwards: the clause hold is
+  capped at 4.0 s and was **measured at its cap** (`hold_release: "cap"`,
+  `hold_s` 4.001), `t_first_chunk_ms` across F.2's four `tts_trace` rows is
+  575-599 ms, and the slowest measured attach-to-first-audio is therefore
+  **~4.6 s**. A chirp that waits for that certainty arrives four and a half
+  seconds after the person stopped talking, which is a chirp arriving after
+  they have moved on. **A late chirp is worse than none**, so there is no
+  bound here and no timer: the rule is evaluated once, at the ack, and the
+  answer is already known.
+
+  The same measurement is why the chirp does not need to wait to avoid the
+  reply: the `ack` bank renders at 180 ms (`body/shell/sfx.py:ACK_MAX_S` is
+  0.25 and asserted), and the FASTEST first audio chunk measured tonight is
+  575 ms. The clip is over before the reply's first PCM, which is the property
+  `filler_sounds.py:10-20` wrote down -- "total duration <250 ms so it never
+  overlaps with the actual TTS reply" -- and tonight's numbers confirm on this
+  stack.
+
+  **One chirp per utterance** needs no counter of utterances, and this module
+  deliberately does not add one: one ack IS one admitted utterance (contract
+  4.2, one `chat.send` -> one ack), and the MERGE resend the old app suppressed
+  arrives here as the body's `superseded` / `superseded_merge` abort reason --
+  the same terminal the barge does, caught by the same predicate.
+
+THE ACK BANK IS `ack`, AND THAT IS PROVEN ON THE RENDERED BYTES
+
+  The name is not the evidence; the bytes are, by the same method that chose
+  `ambient` over `thinking`. What the old app actually PLAYED for the
+  acknowledgement is `filler_sounds.build_bank()` -- assigned to
+  `_filler_bank` (`audio_subprocess.py:1496`) and picked from by `_play_filler`
+  (`:2975`), which is the only consumer. Its render has three properties:
+  peak `_PEAK_AMPLITUDE = 0.18` (`filler_sounds.py:57`), pitch ASCENDING in
+  every clip (C5->G5, A4->E5, a 500->800 Hz sweep), and every clip at most
+  180 ms.
+
+  Decoding all nine of the shell's rendered banks and measuring them, `ack` is
+  the ONLY bank that is all three -- 0.180 peak, 0.180 s, and a second half
+  higher in pitch than the first (511->878, 544->989, 478->833 Hz). The one
+  other ascending bank, `greeting`, renders at 0.360 s (over `ACK_MAX_S`) and
+  0.160 peak; `clobber` descends (707->507); `reject` and `face_lock` are flat
+  single tones at 0.100. `tests/rules/test_body_sfx.py` asserts this on the
+  decoded PCM, not on the constants.
 
 THE LOOP BANK IS `ambient`, NOT `thinking`, AND THAT IS NOT A TYPO
 
@@ -120,6 +203,30 @@ THINKING_BANK = "ambient"
 #: One chirp per tool call, at the call's start. There is no end frame.
 TOOL_BANK = "tool"
 
+#: The acknowledgement chirp, chosen on the RENDERED BYTES and not on the
+#: name -- see THE ACK BANK section of the module docstring, and
+#: `tests/rules/test_body_sfx.py`, which decodes all nine of the shell's banks
+#: and asserts this is the only one that matches what the old app played.
+ACK_BANK = "ack"
+
+#: Contract 3.2's abort reasons that mean **the person ended the previous
+#: reply**, which is `clobbered_tts` and the MERGE resend of
+#: `audio_coordinator.py:1589-1591` arriving as one fact instead of two.
+#:
+#: Every member is checked against `v2.ABORT_REASONS` + `v2.LEGACY_ABORT_REASONS`
+#: by a test, for the reason `SFX_BANKS` is checked against the shell's asset
+#: list: a reason spelled wrong here is a suppression that silently never
+#: fires. The engine's own causes (`preempt`, `stall-timeout`, `shutdown`,
+#: `queue-age-cap`, `reset`) are deliberately absent -- nobody spoke -- and an
+#: abort the body sent with NO reason at all is caught by `why.is_body_barge`
+#: instead, which is what RRRobot sends and what `WHY_BODY_ABORT` is for.
+CLOBBER_ABORT_REASONS: tuple[str, ...] = (
+    "barge_in",
+    "superseded",
+    "superseded_merge",
+    "superseded-merge",
+)
+
 #: How many sessions' pending waits are tracked at once. A bound, not a
 #: tuning: this brain serves one robot and `reachy` is the only session that
 #: has ever reached a body, but a tap that grew a dict entry per session id
@@ -165,11 +272,43 @@ class SfxTap:
         self.delay_s = float(delay_s)
         self.max_sessions = max_sessions
         self._waits: OrderedDict[str, _Wait] = OrderedDict()
+        #: **The one bit of state Part G adds**, and the only fact the rule
+        #: needs that nothing on the wire still holds at the ack: the person
+        #: cut the previous reply off. The terminal that says so goes out
+        #: BEFORE the ack it suppresses (the Pi's barge is `chat.abort` then
+        #: `chat.send`), so it has to be latched for exactly one ack. Bounded
+        #: by `max_sessions` like `_waits`, and popped by the ack it belongs
+        #: to whether or not that ack chirps -- a latch left set would
+        #: suppress the NEXT utterance too.
+        #:
+        #: It is NOT a second record of a turn: it holds no run, no text and
+        #: no count, it is written only from the terminal frame this tap
+        #: already reads, and it is consumed once.
+        self._clobbered: OrderedDict[str, str] = OrderedDict()
+        #: `reply_was_audible` (`audio_coordinator.py:1508`), relayed rather
+        #: than re-derived. `gateway_voice/driven.py:RunObserver._speech` owns
+        #: this fact -- "the first streamed token" to "the last audio chunk is
+        #: out" -- and `brain/app.py:_on_speech` is already the one line
+        #: between it and the rest of the brain; `note_speech` is a second
+        #: reader on that same line. Defaults False, which is a brain with no
+        #: voice gateway mounted: nothing can be audible, so every admitted
+        #: turn chirps.
+        self.speaking = False
         self.armed = 0
         self.filler_sent = 0
         self.filler_stopped = 0
         self.tool_sent = 0
         self.cancelled_before_sound = 0
+        #: Acks carrying a real `run_id`: **the denominator**, and the count
+        #: of admitted utterances by contract 4.2's own definition (one
+        #: `chat.send` -> one ack). The reading on `/health` is
+        #: `ack_sent / utterances`, never the raw count.
+        self.utterances = 0
+        self.ack_sent = 0
+        #: The two suppressions, told apart. A ratio below 1 with both of
+        #: these at 0 would mean a third cause nobody has named yet.
+        self.ack_suppressed_speaking = 0
+        self.ack_suppressed_clobbered = 0
 
     def __call__(self, session_id: str, frame: Frame) -> None:
         try:
@@ -183,6 +322,14 @@ class SfxTap:
                 )
 
     def snapshot(self) -> dict[str, Any]:
+        """`health()["body"]["sfx"]`. Counters only; no state is exported.
+
+        `utterances` beside `ack_sent` is the point: **the ratio is the
+        reading**. A window sees "the robot acknowledged 9 of 11 turns" and
+        the two suppression counters say why the other two were silent, which
+        is three different silences told apart rather than one number that
+        could mean any of them.
+        """
         return {
             "armed": self.armed,
             "filler_sent": self.filler_sent,
@@ -190,13 +337,35 @@ class SfxTap:
             "tool_sent": self.tool_sent,
             "cancelled_before_sound": self.cancelled_before_sound,
             "waiting": len(self._waits),
+            "utterances": self.utterances,
+            "ack_sent": self.ack_sent,
+            "ack_suppressed_speaking": self.ack_suppressed_speaking,
+            "ack_suppressed_clobbered": self.ack_suppressed_clobbered,
+            "speaking": self.speaking,
         }
+
+    def note_speech(self, active: bool, reason: str = "") -> None:
+        """The gateway's `(active, reason)`, relayed. **One reader, no record.**
+
+        `brain/app.py:_on_speech` is called on the first streamed token of a
+        reply and again when its last audio chunk is out (task 14 Part D,
+        `REWRITE-PLAN.md` 6.1). This is a second consumer of that same call,
+        not a second derivation: nothing here decides when speech starts or
+        ends, and a missed call makes the tap chirp, never double-speak.
+
+        Signature note: `_on_speech` carries no `session_id`, because the yield
+        valve it feeds is process-wide for the same reason -- one robot, one
+        session. The flag here follows it rather than inventing a per-session
+        answer the gateway does not have.
+        """
+        self.speaking = bool(active)
 
     def close(self) -> None:
         """Cancel every pending timer. For a test's teardown and a shutdown."""
         for wait in list(self._waits.values()):
             self._disarm(wait)
         self._waits.clear()
+        self._clobbered.clear()
 
     # -- the watch ----------------------------------------------------------
 
@@ -213,7 +382,18 @@ class SfxTap:
             # An empty room, a resting name-gate: nothing the person needs a
             # sound about, because nothing is being waited for.
             if run_id:
+                # **The decision point.** Both facts the old app's rule needs
+                # are certain HERE and nowhere earlier, and waiting for a
+                # third ("no audible reply is coming") costs up to ~4.6 s by
+                # results 39's own measurement -- see the module docstring.
+                #
+                # `_arm` first, so that a stale filler loop's `stop` goes out
+                # ahead of the chirp rather than behind it: the old app's
+                # `_cancel_inflight` called `_stop_thinking()` before the send
+                # for the same reason.
+                self.utterances += 1
                 self._arm(session_id, run_id)
+                self._chirp(session_id, run_id)
             return
 
         if kind == "tool_call":
@@ -235,7 +415,47 @@ class SfxTap:
             # Contract 4.5's one terminal. An aborted or errored run ends the
             # wait exactly as a finished one does; a filler that outlived its
             # run is the worst version of this sound.
+            if _person_cut_it_off(frame):
+                self._latch_clobbered(session_id, run_id)
             self._end(session_id, run_id)
+
+    # -- the acknowledgement --------------------------------------------------
+
+    def _chirp(self, session_id: str, run_id: str) -> None:
+        """`play_chirp = not (reply_was_audible or clobbered_tts)`, evaluated.
+
+        The latch is consumed FIRST and unconditionally. A clobber that was
+        also suppressed by `speaking` must not stay set for the next
+        utterance: that would turn one barge into two silent turns, and the
+        person would read the second as the robot not hearing them.
+        """
+        clobbered = self._clobbered.pop(session_id, None)
+        if self.speaking:
+            # `reply_was_audible`. The robot is talking right now -- the old
+            # app's comment is "no chirp piled on top of a just-cleared
+            # speaker", and the shell has no guard of its own here: its
+            # `_on_sfx` writes a one-shot clip straight to the speaker, where
+            # the old app's `_play_filler` refused while a streaming session
+            # was open (`audio_subprocess.py:2961-2971`). This IS that guard.
+            self.ack_suppressed_speaking += 1
+            log.debug("sfx: no ack chirp for run %s (the robot is speaking)", run_id)
+            return
+        if clobbered is not None:
+            # `clobbered_tts`, and the MERGE resend's "one chirp per
+            # utterance" -- the same terminal carries both.
+            self.ack_suppressed_clobbered += 1
+            log.debug(
+                "sfx: no ack chirp for run %s (run %s was cut off)", run_id, clobbered
+            )
+            return
+        self.ack_sent += 1
+        self._send(session_id, ACK_BANK, run_id=run_id)
+
+    def _latch_clobbered(self, session_id: str, run_id: str) -> None:
+        self._clobbered[session_id] = run_id
+        self._clobbered.move_to_end(session_id)
+        while len(self._clobbered) > self.max_sessions:
+            self._clobbered.popitem(last=False)
 
     # -- the wait -----------------------------------------------------------
 
@@ -320,12 +540,38 @@ class SfxTap:
         self.downstream(session_id, v2.build_sfx(bank, run_id=run_id, stop=stop))
 
 
+def _person_cut_it_off(frame: Frame) -> bool:
+    """Did THE PERSON end this run, or did the brain?
+
+    `turn/why.py` owns the judgement and this adds none of its own. The
+    import is deferred for the reason `gateway_voice/driven.py:_is_barge`
+    defers the same one: `brain.turn` pulls in the run engine, which is this
+    module's peer and not its dependency. Never raises -- a reason that cannot
+    be read is not a clobber, and the cost of being wrong in that direction is
+    one extra chirp rather than one missing acknowledgement.
+    """
+    if str(frame.get("state") or "") != "aborted":
+        return False
+    reason = frame.get("reason")
+    if str(reason or "").strip().lower() in CLOBBER_ABORT_REASONS:
+        return True
+    try:
+        from ..turn.why import is_body_barge
+
+        return is_body_barge(None if reason is None else str(reason))
+    except Exception:  # noqa: BLE001
+        log.debug("sfx: classifying an abort reason failed", exc_info=True)
+        return False
+
+
 def sfx_tap(downstream: Callable[[str, Frame], None], **kwargs: Any) -> SfxTap:
     """`frame_tap`-shaped constructor, for `brain/app.py`'s wiring line."""
     return SfxTap(downstream, **kwargs)
 
 
 __all__ = [
+    "ACK_BANK",
+    "CLOBBER_ABORT_REASONS",
     "MAX_LIVE_SESSIONS",
     "THINKING_BANK",
     "THINKING_DELAY_S",

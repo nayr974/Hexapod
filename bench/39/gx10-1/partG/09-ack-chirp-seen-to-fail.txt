@@ -1,0 +1,329 @@
+================================================================================
+TASK 39 PART G -- THE ACKNOWLEDGEMENT CHIRP: THE TWO SUPPRESSIONS, SEEN TO FAIL
+================================================================================
+
+Box: gx10-1.  Repo: /home/ryan/Repos/Hexapod at 88f0f7b (working tree dirty).
+Clock (this box): 2026-09-15T23:06:15Z
+Python: Python 3.12.14
+pytest: pytest 9.1.1
+
+CLAUDE.md: "A check is seen to fail before it is trusted."  Two failures are
+recorded for each suppression, because one of them alone would be a pass for
+the wrong reason:
+
+  A. against the CURRENT code (HEAD's brain/body/sfx.py, which sends no ack
+     chirp at all) -- proves the test exercises something that did not exist.
+  B. against Part G's code with THAT ONE SUPPRESSION REMOVED -- proves the
+     suppression is what makes the test pass, and not the absence of the
+     chirp.  Without B, test_a_reply_that_speaks_is_not_chirped_over's first
+     assertion (sfx('ack') == []) passes at HEAD for the wrong reason.
+
+The two suppressions:
+  1. reply_was_audible -- a reply the robot is SPEAKING is not chirped over.
+  2. clobbered_tts     -- an utterance that cut a reply off is not chirped,
+                          and the MERGE resend rides the same terminal.
+Source: ~/Repos/RRRobot/robot/src/rrrobot/audio_coordinator.py:1589-1591 (read-only).
+
+================================================================================
+STAGE A -- AGAINST THE CURRENT CODE (HEAD, no ack chirp anywhere)
+================================================================================
+
+$ git show HEAD:brain/src/brain/body/sfx.py > brain/src/brain/body/sfx.py
+$ git show HEAD:brain/src/brain/app.py     > brain/src/brain/app.py
+$ grep -c ACK_BANK brain/src/brain/body/sfx.py
+0
+
+$ ./.venv/bin/python -m pytest tests/rules/test_body_sfx.py::test_a_reply_that_speaks_is_not_chirped_over tests/rules/test_body_sfx.py::test_a_clobbered_utterance_is_not_chirped -q
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_________________ test_a_reply_that_speaks_is_not_chirped_over _________________
+    def test_a_reply_that_speaks_is_not_chirped_over() -> None:
+        """**Suppression 1: `reply_was_audible`.** Seen to fail before it was trusted.
+    
+        `audio_coordinator.py:1508` is `reply_was_audible = phase is
+        ReplyPhase.SPEAKING`, sampled BEFORE the utterance is routed, and `:1587`
+        says what it is for in the app's own words: "no chirp piled on top of a
+        just-cleared speaker".
+    
+        It matters more here than it did there. The old app had a second guard on
+        the device -- `_play_filler` refused while a streaming TTS session was open
+        (`audio_subprocess.py:2961-2971`) -- and the shell's `_on_sfx` has NO
+        equivalent: it writes the clip straight to the speaker. This is the only
+        guard between a chirp and a reply the robot is saying out loud.
+        """
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+    
+        # The gateway reports the reply's first streamed token. This is the same
+        # call `brain/app.py:_on_speech` already receives (task 14 Part D).
+>       tap.note_speech(True, "first token of " + RUN_1)
+        ^^^^^^^^^^^^^^^
+E       AttributeError: 'SfxTap' object has no attribute 'note_speech'
+tests/rules/test_body_sfx.py:527: AttributeError
+__________________ test_a_clobbered_utterance_is_not_chirped ___________________
+    def test_a_clobbered_utterance_is_not_chirped() -> None:
+        """**Suppression 2: `clobbered_tts`.** Seen to fail before it was trusted.
+    
+        The Pi's barge is `chat.abort` then `chat.send` (`docs/rules/
+        voice-gateway.md` 4), so the aborted terminal reaches this tap BEFORE the
+        ack it suppresses -- which is why the fact is latched rather than read.
+        `turn/why.py` owns the judgement; nothing here re-derives it.
+    
+        The MERGE resend the old app suppressed separately (`:1590-1591`, "one
+        chirp per utterance") arrives as the same terminal with the body's
+        `superseded_merge` reason, so one predicate covers both and no counter of
+        utterances is needed to do it.
+        """
+        for reason in ("barge_in", "superseded_merge"):
+            sink = Sink()
+            tap = brain_sfx.sfx_tap(sink)
+            tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+>           assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
+                                ^^^^^^^^^^^^^^^^^^
+E           AttributeError: module 'brain.body.sfx' has no attribute 'ACK_BANK'
+tests/rules/test_body_sfx.py:559: AttributeError
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+    from starlette.testclient import TestClient as TestClient  # noqa
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/rules/test_body_sfx.py::test_a_reply_that_speaks_is_not_chirped_over
+FAILED tests/rules/test_body_sfx.py::test_a_clobbered_utterance_is_not_chirped
+
+================================================================================
+STAGE B -- SUPPRESSION 1 REMOVED FROM PART G's CODE (reply_was_audible)
+================================================================================
+
+Mutation: the `if self.speaking:` early return deleted from SfxTap._chirp.
+$ sed -n "/def _chirp/,/self._send(session_id, ACK_BANK/p" brain/src/brain/body/sfx.py | tail -12
+        clobbered = self._clobbered.pop(session_id, None)
+        # MUTATED FOR THE EVIDENCE: suppression 1 removed.
+        if clobbered is not None:
+            # `clobbered_tts`, and the MERGE resend's "one chirp per
+            # utterance" -- the same terminal carries both.
+            self.ack_suppressed_clobbered += 1
+            log.debug(
+                "sfx: no ack chirp for run %s (run %s was cut off)", run_id, clobbered
+            )
+            return
+        self.ack_sent += 1
+        self._send(session_id, ACK_BANK, run_id=run_id)
+
+$ ./.venv/bin/python -m pytest tests/rules/test_body_sfx.py::test_a_reply_that_speaks_is_not_chirped_over tests/rules/test_body_sfx.py::test_one_barge_silences_one_utterance_and_not_the_next -q
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_________________ test_a_reply_that_speaks_is_not_chirped_over _________________
+    def test_a_reply_that_speaks_is_not_chirped_over() -> None:
+        """**Suppression 1: `reply_was_audible`.** Seen to fail before it was trusted.
+    
+        `audio_coordinator.py:1508` is `reply_was_audible = phase is
+        ReplyPhase.SPEAKING`, sampled BEFORE the utterance is routed, and `:1587`
+        says what it is for in the app's own words: "no chirp piled on top of a
+        just-cleared speaker".
+    
+        It matters more here than it did there. The old app had a second guard on
+        the device -- `_play_filler` refused while a streaming TTS session was open
+        (`audio_subprocess.py:2961-2971`) -- and the shell's `_on_sfx` has NO
+        equivalent: it writes the clip straight to the speaker. This is the only
+        guard between a chirp and a reply the robot is saying out loud.
+        """
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+    
+        # The gateway reports the reply's first streamed token. This is the same
+        # call `brain/app.py:_on_speech` already receives (task 14 Part D).
+        tap.note_speech(True, "first token of " + RUN_1)
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    
+>       assert sink.sfx(brain_sfx.ACK_BANK) == [], "the chirp landed on top of speech"
+E       AssertionError: the chirp landed on top of speech
+E       assert [{'type': 'sf...': None, ...}] == []
+E         
+E         Left contains one more item: {'type': 'sfx', 'ts': '2026-09-15T23:06:38.418Z', 'bank': 'ack', 'cue': None, ...}
+E         Use -v to get more diff
+tests/rules/test_body_sfx.py:530: AssertionError
+____________ test_one_barge_silences_one_utterance_and_not_the_next ____________
+    def test_one_barge_silences_one_utterance_and_not_the_next() -> None:
+        """The latch is consumed by the ack it belongs to, chirp or no chirp.
+    
+        Two silent turns from one barge would read to the person as the robot
+        having stopped hearing them, which is the opposite of what an
+        acknowledgement is for. The case that makes it subtle: the ack that
+        consumes the latch is ALSO suppressed by `speaking`, so the pop cannot
+        live behind that early return.
+        """
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+        tap.note_speech(True, "first token")
+        tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                       "reason": "barge_in"})
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+        assert sink.sfx(brain_sfx.ACK_BANK) == []
+>       assert tap.snapshot()["ack_suppressed_speaking"] == 1
+
+================================================================================
+STAGE C -- SUPPRESSION 2 REMOVED FROM PART G's CODE (clobbered_tts)
+================================================================================
+
+Mutation: the `if clobbered is not None:` early return deleted from
+SfxTap._chirp.  The latch is still popped, so ONLY the suppression is gone.
+$ sed -n "/def _chirp/,/self._send(session_id, ACK_BANK/p" brain/src/brain/body/sfx.py | tail -8
+            # the old app's `_play_filler` refused while a streaming session
+            # was open (`audio_subprocess.py:2961-2971`). This IS that guard.
+            self.ack_suppressed_speaking += 1
+            log.debug("sfx: no ack chirp for run %s (the robot is speaking)", run_id)
+            return
+        # MUTATED FOR THE EVIDENCE: suppression 2 removed.
+        self.ack_sent += 1
+        self._send(session_id, ACK_BANK, run_id=run_id)
+
+$ ./.venv/bin/python -m pytest tests/rules/test_body_sfx.py::test_a_clobbered_utterance_is_not_chirped tests/rules/test_body_sfx.py::test_the_health_counter_reads_chirps_against_utterances -q
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_a_clobbered_utterance_is_not_chirped ___________________
+    def test_a_clobbered_utterance_is_not_chirped() -> None:
+        """**Suppression 2: `clobbered_tts`.** Seen to fail before it was trusted.
+    
+        The Pi's barge is `chat.abort` then `chat.send` (`docs/rules/
+        voice-gateway.md` 4), so the aborted terminal reaches this tap BEFORE the
+        ack it suppresses -- which is why the fact is latched rather than read.
+        `turn/why.py` owns the judgement; nothing here re-derives it.
+    
+        The MERGE resend the old app suppressed separately (`:1590-1591`, "one
+        chirp per utterance") arrives as the same terminal with the body's
+        `superseded_merge` reason, so one predicate covers both and no counter of
+        utterances is needed to do it.
+        """
+        for reason in ("barge_in", "superseded_merge"):
+            sink = Sink()
+            tap = brain_sfx.sfx_tap(sink)
+            tap("reachy", {"type": "user_message_ack", "client_msg_id": "m1", "run_id": RUN_1})
+            assert len(sink.sfx(brain_sfx.ACK_BANK)) == 1, reason
+    
+            tap("reachy", {"type": "run_state", "run_id": RUN_1, "state": "aborted",
+                           "reason": reason})
+            tap("reachy", {"type": "user_message_ack", "client_msg_id": "m2", "run_id": RUN_2})
+    
+            chirps = sink.sfx(brain_sfx.ACK_BANK)
+>           assert len(chirps) == 1, f"{reason}: the clobbering utterance chirped"
+E           AssertionError: barge_in: the clobbering utterance chirped
+E           assert 2 == 1
+E            +  where 2 = len([{'type': 'sfx', 'ts': '2026-09-15T23:06:50.188Z', 'bank': 'ack', 'cue': None, ...}, {'type': 'sfx', 'ts': '2026-09-15T23:06:50.188Z', 'bank': 'ack', 'cue': None, ...}])
+tests/rules/test_body_sfx.py:566: AssertionError
+___________ test_the_health_counter_reads_chirps_against_utterances ____________
+    def test_the_health_counter_reads_chirps_against_utterances() -> None:
+        """**The ratio is the reading**, and the two silences are told apart.
+    
+        `brain/app.py`'s `health()["body"]["sfx"]` is this snapshot verbatim. A
+        raw count of chirps says nothing: 9 could be every turn or half of them.
+        `ack_sent / utterances` is the reading, and the two suppression counters
+        are what keeps a ratio below 1 from being a mystery.
+        """
+        sink = Sink()
+        tap = brain_sfx.sfx_tap(sink)
+    
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "a", "run_id": RUN_1})
+        tap.note_speech(True, "first token")
+        tap("reachy", {"type": "user_message_ack", "client_msg_id": "b", "run_id": RUN_2})
+        tap.note_speech(False, "audio.end")
+        tap("reachy", {"type": "run_state", "run_id": RUN_2, "state": "aborted",
+                       "reason": "barge_in"})
+
+================================================================================
+STAGE D -- PART G's CODE UNMUTATED: both suppressions pass, whole file green
+================================================================================
+
+$ ./.venv/bin/python -m pytest tests/rules/test_body_sfx.py -q
+...........................                                              [100%]
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+    from starlette.testclient import TestClient as TestClient  # noqa
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+$ ./.venv/bin/python -m pytest tests/contract/test_body_protocol_v2.py tests/rules/test_null_run_and_aborts.py -q
+=============================== warnings summary ===============================
+.venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+    from starlette.testclient import TestClient as TestClient  # noqa
+.venv/lib/python3.12/site-packages/starlette/testclient.py:53
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+
+$ ./.venv/bin/ruff check brain/src/brain/body/sfx.py brain/src/brain/app.py tests/rules/test_body_sfx.py
+All checks passed!
+
+Counts (tail -1 of each run, same commands, 2026-09-15T23:08:13Z):
+  tests/rules/test_body_sfx.py                 27 passed, 2 warnings in 1.92s
+  tests/contract/test_body_protocol_v2.py      143 passed, 2 warnings in 0.09s
+  tests/rules/test_null_run_and_aborts.py      79 passed, 2 warnings in 1.22s
+  tests/body/test_shell_audio.py               97 passed, 1 warning in 2.09s
+
+================================================================================
+STAGE E -- THE BANK, ON THE RENDERED BYTES (not on the name)
+================================================================================
+
+What the old app PLAYED for the acknowledgement is filler_sounds.build_bank():
+assigned to _filler_bank (audio_subprocess.py:1496) and picked from by
+_play_filler (:2975), its only consumer.  Its render (filler_sounds.py:57,
+:116-128, read-only citations):  peak _PEAK_AMPLITUDE = 0.18; ASCENDING in every
+clip (C5->G5, A4->E5, a 500->800 Hz sweep, one 660 Hz blip); <= 180 ms per clip.
+
+Every one of the shell's nine rendered banks, decoded from its PCM16 bytes.
+Pitch is the zero-crossing rate of each half of the clip, which is exact for a
+sine burst.  Command:
+
+$ ./.venv/bin/python - <<EOF
+  import array, sys; from body.shell import sfx as b
+  ... (the same measurement tests/rules/test_body_sfx.py::
+       test_the_ack_bank_is_chosen_on_the_rendered_bytes performs)
+EOF
+
+  bank            clips   dur_s   peak  Hz 1st  Hz 2nd  direction
+  ack                 3   0.180  0.180     511     878  ASCENDING  <== all three
+  ambient            16   0.308  0.042     201     145  mixed/flat
+  clobber             1   0.150  0.160     707     507  descending
+  face_lock           1   0.045  0.100    1178    1200  ASCENDING
+  greeting            1   0.360  0.160     581     769  ASCENDING
+  reject              1   0.100  0.100     310     320  ASCENDING
+  thinking           12   0.304  0.070     145     138  mixed/flat
+  thinking_intro      6   0.405  0.112     168     148  descending
+  tool                5   0.030  0.101    1433     967  descending
+
+  ACK_MAX_S = 0.25   ACK_PEAK = 0.18
+
+Exactly one bank is all three -- peak 0.180, <= 0.25 s, ascending -- and it is
+'ack'.  The near misses are excluded by a MEASUREMENT, not by their names:
+  * greeting  ascends too, and is 0.360 s: over ACK_MAX_S, so it would be able
+              to land inside the reply it acknowledges (filler_sounds.py:10-20).
+  * clobber   is a two-tone of the same shape and DESCENDS (707 -> 507 Hz).
+  * reject / face_lock are single tones and read as "ascending" by a few Hz --
+              that is the zero-crossing count of one tone's two halves rounding
+              apart, not a pitch move -- and both are excluded by PEAK: 0.100,
+              not the old app's 0.18.  Naming the reason each one fails is the
+              point; "it is called ack" is not evidence.
+Asserted in tests/rules/test_body_sfx.py::test_the_ack_bank_is_chosen_on_the_rendered_bytes,
+which performs the search over all nine banks rather than asserting the answer.
+
+================================================================================
+WHY THE DECISION IS MADE AT THE ACK AND NOT LATER (the numbers)
+================================================================================
+
+From docs/results/39-thin-body-app-slice-3.md (this box's own record):
+  * the gateway's clause hold is capped at 4.0 s and was MEASURED at its cap
+    (hold_release: "cap", hold_s 4.001);
+  * t_first_chunk_ms across F.2's four tts_trace rows is 575-599 ms;
+  * so the slowest measured attach-to-first-audio is ~4.6 s.
+
+Two consequences, both load-bearing:
+  1. A chirp that WAITED to learn 'no audible reply is coming' would arrive up
+     to ~4.6 s after the person stopped talking.  A late chirp is worse than
+     none, so there is no bound and no timer: the rule is evaluated once, at
+     the ack, where both of its terms are already certain.
+  2. A chirp sent AT the ack cannot land inside the reply: the ack clip renders
+     at 0.180 s and the FASTEST measured first audio chunk is 575 ms.  That is
+     the property filler_sounds.py:10-20 wrote down ('total duration <250 ms so
+     it never overlaps with the actual TTS reply'), confirmed on this stack.
+

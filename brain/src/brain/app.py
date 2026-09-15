@@ -1646,6 +1646,17 @@ class Brain:
                 self.mind.hold(active, reason)
         except Exception:  # noqa: BLE001 - a yield valve never breaks a reply
             log.exception("yield: could not %s the hold", "set" if active else "clear")
+        # TASK 39 PART G: the acknowledgement chirp's `reply_was_audible`.
+        # A SECOND READER on this one line, not a second derivation -- the
+        # gateway's observer owns both instants and this method is already
+        # the only wire between it and the rest of the brain. Its own `try`,
+        # after the valve: the yield rule is the reply's and must not be at
+        # the mercy of a beep (`sfx.py`'s standing rule, the other way round).
+        try:
+            if self.sfx is not None:
+                self.sfx.note_speech(active, reason)
+        except Exception:  # noqa: BLE001 - a beep never breaks a reply
+            log.exception("sfx: could not note speech %s", active)
 
     def _mount_voice(self) -> None:
         """Task 09 Part C.5: `/v1/realtime` on the same app and the same port.
