@@ -39,6 +39,7 @@ SIGINT, NOT SIGTERM
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import sys
 
@@ -48,6 +49,53 @@ from .shell import config as configmod
 from .shell.app import BodyShell
 
 log = logging.getLogger("body.main")
+
+#: `os._exit`, named here so a test can replace it. NOT `sys.exit`: the whole
+#: point is to skip interpreter finalisation, and `sys.exit` runs it.
+FORCE_EXIT = os._exit
+
+
+def _force_exit_if_a_step_was_abandoned(shell) -> None:
+    """Leave the process on time when a teardown step did not come back.
+
+    `BodyShell.stop()` abandons a step that overruns its bound (see
+    `shell/teardown.py`), which gets the STOP inside the budget. It does not
+    on its own get the PROCESS out: an abandoned step's thread is a daemon
+    thread, so `threading._shutdown` will not wait for it, but the thread is
+    still running arbitrary third-party code -- a GStreamer state change, an
+    SDK teardown -- through interpreter finalisation, and a finaliser that
+    blocks there hangs the exit just as expensively as the stop did. The
+    daemon cannot tell the two apart: either way the 20 s lapses, SIGKILL
+    lands, the exit code is -9, and the app is left in ERROR so the next
+    `start-app` does not take (results 38 F.29).
+
+    AND THERE IS A SECOND REASON, which is the one the evidence actually
+    supports. The shell logs nothing between `motion.stop()` and the end, so
+    the three stops in results 38's journal CANNOT distinguish "a teardown
+    step hung" from "the teardown finished and the process would not exit".
+    Bounding the steps fixes the first. This fixes the second, and it is
+    cheap: it only runs when a step has already been reported as abandoned,
+    by name, in the line above it.
+
+    `os._exit(0)` and not a non-zero code: 0 makes the daemon mark the app
+    DONE, and a DONE app is what the way back already handles (`stop` ->
+    confirm -> `start-app/<old>`, CLAUDE.md). ERROR is the state that makes
+    the next start fail SILENTLY, so an exit code chosen to signal a problem
+    would signal it by breaking the restore. The problem is signalled in the
+    journal, where a person reads it, and every buffer that matters has
+    already been flushed by the steps that ran.
+    """
+    report = getattr(shell, "teardown_report", None)
+    if report is None or not report.abandoned:
+        return
+    log.error(
+        "teardown abandoned %s; exiting the hard way (os._exit(0)) rather than "
+        "letting interpreter shutdown wait on a thread that did not come back. "
+        "The daemon sees a clean exit and the app is DONE, not ERROR.",
+        ", ".join(report.abandoned),
+    )
+    logging.shutdown()
+    FORCE_EXIT(0)
 
 #: Read as text by the daemon's lister, never imported
 #: (`local_common_venv._get_custom_app_url_from_file`). None means "no custom
@@ -159,7 +207,12 @@ def main(argv: list[str] | None = None) -> int:
         shell.stop()
         return 1
     finally:
+        # In the `finally`, so it covers the crash path too: a shell that
+        # abandoned a teardown step must not be held open by it, whichever
+        # way `main` was leaving. It returns immediately unless a step was
+        # actually abandoned, so the clean path pays one attribute read.
         shell.stop()
+        _force_exit_if_a_step_was_abandoned(shell)
     return 0
 
 

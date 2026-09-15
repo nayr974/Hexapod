@@ -231,6 +231,21 @@ def _default_spawn(argv: list[str]) -> int:
     return proc.pid
 
 
+#: `serve_forever`'s wake-up interval, and therefore the WORST CASE of
+#: `shutdown()` -- the loop checks the shutdown flag once per interval, so a
+#: stop waits up to one of these for the serve thread to notice.
+#:
+#: CPython's default is 0.5 s, which is exactly the shell's whole `http`
+#: teardown bound (`shell/app.py TEARDOWN_BOUNDS_S`), so a stop that happened
+#: to arrive just after a wake-up was abandoned at its bound for no reason
+#: other than the default. 0.1 s is a wake-up on an idle thread ten times a
+#: second -- a `select` that returns nothing, costing nothing measurable --
+#: and it turns the http step from marginal into 5x inside its bound.
+#: Measured on gx10-1, 2026-09-15: the step was reported OVERRAN at 0.5 s
+#: before this line and `ok in ~0.1s` after it.
+SHUTDOWN_POLL_S = 0.1
+
+
 class BodyHTTPServer(ThreadingHTTPServer):
     """Threaded so one slow poll cannot block the next, and the status read."""
 
@@ -416,7 +431,12 @@ def serve(app) -> tuple[BodyHTTPServer, threading.Thread]:
     not restarted.
     """
     server = BodyHTTPServer((app.cfg.http_host, app.cfg.http_port), make_handler(app), app)
-    thread = threading.Thread(target=server.serve_forever, name="body-http", daemon=True)
+    thread = threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": SHUTDOWN_POLL_S},
+        name="body-http",
+        daemon=True,
+    )
     thread.start()
     return server, thread
 

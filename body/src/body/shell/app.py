@@ -81,6 +81,7 @@ from . import clock as clockmod
 from . import config as configmod
 from . import eyes as eyesmod
 from . import framesource, httpapi, journal
+from . import teardown as teardownmod
 from .link import BrainLink, StatusReporter
 
 log = logging.getLogger("body.app")
@@ -89,6 +90,96 @@ log = logging.getLogger("body.app")
 #: and the package directory. They are one string on purpose -- see
 #: `body/README.md` and the report for why each of the four wants it.
 APP_NAME = "body"
+
+
+#: THE STOP'S BUDGET, AND WHY IT IS 10 SECONDS AND NOT 20.
+#:
+#: The daemon sends SIGINT and kills the process tree 20 s later
+#: (`09-manager-restart.txt`, results 37 B.1). 20 s is therefore the FAILURE
+#: line, not the target, and a budget set at the failure line has no margin
+#: for the things this box cannot measure: a Pi already carrying the camera
+#: at 15 fps and ~3.45 MB/s on the brain link (results 38 F.27), a
+#: `Gst.Element.set_state(NULL)` that has never run here, and an SDK teardown
+#: that this package has never watched. Half the daemon's budget leaves a
+#: factor of two for all of it at once.
+#:
+#: The second half of the argument is the one the daemon does not state. The
+#: daemon holds the robot lock across the whole stop, so every second of
+#: teardown is a second in which the robot HAS NO APP -- and slice 3's
+#: windows each end with a stop followed by the old app coming back. Results
+#: 38 F.29 measured what that costs when it goes wrong: 3 min 44 s. A stop
+#: that takes 19 "successful" seconds is still a robot that is dark for 19 s
+#: on every window. 10 s is where a stop is a beat rather than an outage.
+#:
+#: Why not smaller: `motion.stop()` PARKS THE HEAD, which is a real physical
+#: movement (`ParkVoice`), measured at ~1 s on the robot (results 38 F.29:
+#: "Stopping MovementManager" and "Movement loop stopped" one second apart).
+#: Cutting that short leaves the head wherever it was pointing for the next
+#: app to inherit -- the same fault the eyes' known-state rule exists to stop
+#: (results 38 F.28). So the floor is set by the one step that moves metal,
+#: and its share is 3.5 s: three and a half times the measured cost.
+TEARDOWN_BUDGET_S = 10.0
+
+#: Each step's share of `TEARDOWN_BUDGET_S`. THEY SUM TO IT EXACTLY, and
+#: `teardown.validate_plan` refuses a plan where they do not -- so a step
+#: added here (Part D's audio, say) must TAKE its seconds from a step that
+#: has them, in the same diff, rather than quietly raising the total.
+#:
+#: What each number is for:
+#:
+#:   status     0.25  `Event.set()`. A tenth of a second would do.
+#:   link       0.50  `Event.set()` plus a websocket `close()`, the only
+#:                    socket close in the list that can meet a peer that is
+#:                    not answering.
+#:   pose_out   0.25  `Event.set()`.
+#:   motion     3.50  the park (above), then two 2 s joins. The manager's own
+#:                    worst case is ParkVoice.MAX_DURATION_S + 0.5 + 2 + 2 =
+#:                    9.5 s, which on its own would eat half the daemon's
+#:                    budget; this is the outer bound that says no. Measured
+#:                    cost ~1 s.
+#:   eyes       1.50  a 0.2 s fade set, a 0.3 s settle, a serial write and a
+#:                    join; the worker's own poll is 0.5 s (eyes.py POLL_S).
+#:   poller     0.25  `Event.set()`, and it does NOT join -- so the suspicion
+#:                    that the frame poller hangs the stop is refuted by
+#:                    `framesource.FramePoller.stop` itself.
+#:   camera     3.00  the only step with an unbounded call under it:
+#:                    `Gst.Element.set_state(NULL)` on a live pipeline with a
+#:                    hardware JPEG encoder (camera.py `GstBackend.stop`).
+#:                    `CameraService.stop` now shares ONE 1.5 s deadline
+#:                    across its four thread joins (it used to allow 2 s
+#:                    each, i.e. 8 s), which leaves ~1.5 s inside this bound
+#:                    for the pipeline itself. Neither half has ever run on
+#:                    this box.
+#:   http       0.50  `shutdown()` returns within one `serve_forever` poll
+#:                    interval (0.5 s, CPython's default) and `server_close()`
+#:                    joins nothing, because `daemon_threads = True` makes
+#:                    `socketserver._Threads.append` drop every handler
+#:                    thread. Bounded by construction; the number is a
+#:                    backstop, not an expectation.
+#:   journal    0.25  one `socket.close()`. It runs after the summary line,
+#:                    because a line logged after it lands on stdout under
+#:                    the daemon's identity (results 37 B.1.2).
+def _nothing_to_stop() -> None:
+    """The run for a step whose component is not there on this box.
+
+    Not `None` and not a skipped step: the plan is the same nine steps
+    everywhere, so the bounds sum to the budget everywhere and the journal's
+    teardown table has one shape. Whether a component EXISTS is `/status`'s
+    question, and it answers it while the app is still up.
+    """
+
+
+TEARDOWN_BOUNDS_S: dict[str, float] = {
+    "status": 0.25,
+    "link": 0.50,
+    "pose_out": 0.25,
+    "motion": 3.50,
+    "eyes": 1.50,
+    "poller": 0.25,
+    "camera": 3.00,
+    "http": 0.50,
+    "journal": 0.25,
+}
 
 
 class BodyShell:
@@ -213,7 +304,21 @@ class BodyShell:
         self.status = StatusReporter(self.cfg, self.health, self.link.send)
         self.http_server = None
         self._http_error: str | None = None
+        #: What the last `stop()` did, step by step: `None` until one runs.
+        #: `main()` reads `.abandoned` off it to decide whether this process
+        #: may take the normal interpreter exit -- see `main.py`.
+        self.teardown_report: teardownmod.Report | None = None
         self._stopped = threading.Event()
+        #: Held for the whole of `stop()`. A SECOND caller does not return
+        #: until the first teardown has finished and `teardown_report` is
+        #: set. On the robot the two callers are the signal handler and
+        #: `main()`'s `finally`, and the handler runs on the main thread, so
+        #: they are already ordered -- but `POST /app/restart-previous` and
+        #: any future caller are not, and `main()` reads the report to decide
+        #: whether the process may take the normal exit. A second caller that
+        #: returned early would read `None` and skip that decision while the
+        #: first teardown was still running.
+        self._stop_lock = threading.Lock()
         self._clock_watch = threading.Thread(
             target=self._watch_clock, name="body-clock", daemon=True
         )
@@ -573,6 +678,66 @@ class BodyShell:
         while not self._stopped.is_set():
             self._stopped.wait(1.0)
 
+    # -- the stop, and its budget --------------------------------------------
+
+    def _teardown_plan(self) -> list[teardownmod.Step]:
+        """The nine steps, in order, each with its share of the budget.
+
+        ALWAYS NINE, whether or not the component exists. A step whose
+        component is absent runs a no-op, which costs one thread start
+        (tens of microseconds) and buys two things: the bounds still sum to
+        `TEARDOWN_BUDGET_S` exactly on every box and every configuration, and
+        the journal's teardown table has the SAME SHAPE on the robot as it
+        does here -- so a window compares two runs row by row instead of
+        matching names.
+
+        THE ORDER IS NOT ARBITRARY and is unchanged from the hand-written
+        stop this replaced:
+
+          status, link  -- stop talking to the brain before anything it
+                           describes goes away.
+          pose_out      -- the reader of the manager, before the manager.
+          motion        -- parks the head. The only step that moves metal.
+          eyes          -- AFTER the manager, so no emotion bump can arrive
+                           at a stopping controller (results 38 F.28).
+          poller, camera, http -- the frame path, source-ward: nothing new
+                           arrives, then the pipeline goes, then the surface
+                           that served it.
+          journal       -- last, and after the summary line. See
+                           `after_summary` in teardown.py.
+        """
+        bounds = TEARDOWN_BOUNDS_S
+
+        def _http_stop() -> None:
+            self.http_server.shutdown()
+            self.http_server.server_close()
+
+        def _step(name: str, owner, call, **kw) -> teardownmod.Step:
+            return teardownmod.Step(
+                name=name,
+                bound_s=bounds[name],
+                run=call if owner is not None else _nothing_to_stop,
+                owner=owner,
+                **kw,
+            )
+
+        return [
+            _step("status", self.status, self.status.stop),
+            _step("link", self.link, self.link.stop),
+            _step("pose_out", self.pose_out, self.pose_out.stop if self.pose_out else None),
+            _step("motion", self.motion, self.motion.stop if self.motion else None),
+            _step("eyes", self.eyes, self.eyes.stop if self.eyes else None),
+            _step("poller", self.poller, self.poller.stop),
+            _step("camera", self.camera, self.camera.stop if self.camera else None),
+            _step("http", self.http_server, _http_stop),
+            _step(
+                "journal",
+                self.journal_writer,
+                self.journal_writer.close if self.journal_writer else None,
+                after_summary=True,
+            ),
+        ]
+
     def stop(self) -> None:
         """Idempotent, because it is called twice on the normal path.
 
@@ -583,31 +748,27 @@ class BodyShell:
         -- where the daemon re-emits it under its own identity, which is
         exactly the thing this app exists to stop doing. Caught by the
         installed-wheel smoke run, not by a unit test.
+
+        WHAT CHANGED IN SLICE 3, AND WHY (results 38 F.29, task 39 Part B).
+        This used to be nine calls in a row with no timing and no bound, and
+        the first one that did not return took the whole process past the
+        daemon's 20 s -- SIGKILL, `"Process exited with code -9"`, the daemon
+        left holding the app in ERROR, and the next `start-app` silently not
+        taking. The journal could not even say WHICH call, because nothing
+        after `motion.stop()` logged anything at all.
+
+        Now every step is timed, bounded and logged by name, and a step that
+        overruns is abandoned on its own daemon thread rather than waited
+        for. `teardown.py` carries the argument for abandoning; the bounds
+        and the argument for the 10 s budget are at the top of this module.
+        The report is kept on `self.teardown_report` so `main()` can decide
+        whether the process may exit normally -- see `main.py`.
         """
-        if self._stopped.is_set():
-            return
-        log.info("%s stopping (uptime %.1fs)", self.name, self.clock.uptime_s())
-        self._stopped.set()
-        self.status.stop()
-        self.link.stop()
-        if self.pose_out is not None:
-            self.pose_out.stop()
-        if self.motion is not None:
-            self.motion.stop()
-        if self.eyes is not None:
-            # After the manager, so no emotion bump can arrive at a stopping
-            # controller. `stop()` blanks the eyes and closes the port; with
-            # no port it is a flag and a join on a thread that has already
-            # returned. It swallows everything either way.
-            self.eyes.stop()
-        self.poller.stop()
-        if self.camera is not None:
-            self.camera.stop()
-        if self.http_server is not None:
-            try:
-                self.http_server.shutdown()
-                self.http_server.server_close()
-            except Exception:  # noqa: BLE001
-                pass
-        if self.journal_writer is not None:
-            self.journal_writer.close()
+        with self._stop_lock:
+            if self._stopped.is_set():
+                return
+            log.info("%s stopping (uptime %.1fs)", self.name, self.clock.uptime_s())
+            self._stopped.set()
+            self.teardown_report = teardownmod.run_plan(
+                self._teardown_plan(), budget_s=TEARDOWN_BUDGET_S, logger=log
+            )

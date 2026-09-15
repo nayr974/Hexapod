@@ -113,6 +113,7 @@ from __future__ import annotations
 
 import logging
 import threading
+import time
 from dataclasses import dataclass
 
 log = logging.getLogger("body.camera")
@@ -239,6 +240,12 @@ THROUGHPUT_WINDOW_S = 10.0
 #: below this -- but it is what lets the reader's own counter print `0.0 Hz`
 #: for every failure mode short of that one.
 PULL_TIMEOUT_S = 1.0
+
+#: How long ALL FOUR of this service's threads get to finish, together, when
+#: `stop()` is called. One shared deadline, not one timeout each: see
+#: `CameraService.stop`. It is `PULL_TIMEOUT_S` plus half a second, because
+#: one pull timeout is what a healthy reader needs to see the stop flag.
+JOIN_BUDGET_S = 1.5
 
 #: Frames older than this make the served frame stale. Read by the HTTP
 #: surface through `Config.camera_stale_s`; named here so the two agree.
@@ -1050,18 +1057,63 @@ class CameraService:
         return True
 
     def stop(self) -> None:
-        """Readers first, then the pipeline -- `camera_pipeline.py:413-420`."""
+        """Readers first, then the pipeline -- `camera_pipeline.py:413-420`.
+
+        THE FOUR JOINS SHARE ONE DEADLINE (task 39 Part B). They used to take
+        `timeout=2.0` EACH, which is up to 8 s of a 20 s daemon stop budget
+        spent before `set_state(NULL)` -- the call that actually might hang --
+        is even reached. The old app does not pay that: it joins its two
+        readers and has no bus or stall watch (`camera_pipeline.py:413-420`,
+        `:179-184`), so the four-thread join is a cost THIS shell added.
+
+        `JOIN_BUDGET_S` is 1.5 s because `PULL_TIMEOUT_S` is 1.0: a healthy
+        reader parked in `pull` notices the stop flag within one pull
+        timeout, so 1.0 s is the smallest bound that does not abandon a
+        working thread, and 1.5 gives it the deliver callback as well. What
+        is left of the shell's 3.0 s `camera` bound is for the pipeline.
+
+        UNTESTED ON THIS BOX: what `set_state(NULL)` costs. There is no
+        GStreamer on gx10-1, so the split of the 3.0 s between these joins
+        and that call has never been measured -- which is exactly why the
+        shell now logs the step's duration by name. `time.monotonic` and not
+        `self.clock`: this is a wall bound on a `join`, not a measurement,
+        and a fake clock that does not advance must not turn it into four
+        full-length joins.
+        """
+        started = time.monotonic()
         for thread in (*self.readers.values(), self.bus, self.stall):
             if thread is not None:
                 thread.stop()
+        deadline = started + JOIN_BUDGET_S
         for thread in (*self.readers.values(), self.bus, self.stall):
             if thread is not None and thread.is_alive():
-                thread.join(timeout=2.0)
+                thread.join(timeout=max(0.0, deadline - time.monotonic()))
+        alive = [
+            t.name
+            for t in (*self.readers.values(), self.bus, self.stall)
+            if t is not None and t.is_alive()
+        ]
+        # THE TWO HALVES, SEPARATED IN THE JOURNAL. The shell's teardown log
+        # names the step (`camera`); this names WHICH HALF of it, because the
+        # two suspects live here and cannot be told apart from outside: the
+        # threads (which this box can drive) and `set_state(NULL)` (which it
+        # cannot). If the second line below is missing from a window's
+        # journal, the pipeline is what hung, and that is the whole answer.
+        log.info(
+            "camera teardown: threads joined in %.3fs%s; calling set_state(NULL)",
+            time.monotonic() - started,
+            f", STILL RUNNING: {', '.join(alive)}" if alive else "",
+        )
+        pipeline_started = time.monotonic()
         if self.backend is not None:
             try:
                 self.backend.stop()
             except Exception:  # noqa: BLE001
                 pass
+        log.info(
+            "camera teardown: pipeline stopped in %.3fs",
+            time.monotonic() - pipeline_started,
+        )
         self.readers = {}
         self.bus = None
         self.stall = None
