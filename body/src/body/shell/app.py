@@ -75,7 +75,7 @@ from ..motion import head as headmod
 from ..motion import idle as idlemod
 from ..motion.manager import MovementManager
 from ..motion.pose_out import PoseReporter
-from ..motion.sdk import qualified_name
+from ..motion.sdk import close_robot_sink, qualified_name
 from . import camera as cameramod
 from . import clock as clockmod
 from . import config as configmod
@@ -173,7 +173,14 @@ TEARDOWN_BOUNDS_S: dict[str, float] = {
     "status": 0.25,
     "link": 0.50,
     "pose_out": 0.25,
-    "motion": 3.50,
+    "motion": 3.00,
+    # The SDK's client disconnect, its own step so the hypothesis is a line with
+    # a duration rather than the summary's absence. Its 0.50 s comes OUT OF
+    # motion's 3.50, which stays comfortably above the ~1 s the head park was
+    # measured at -- the budget sums to 10.00 exactly and `validate_plan`
+    # refuses it otherwise, so a new step has to take its seconds from a step
+    # that has them. This one takes them from the step it follows.
+    "sdk": 0.50,
     "eyes": 1.50,
     "poller": 0.25,
     "camera": 3.00,
@@ -302,6 +309,7 @@ class BodyShell:
                 period_s=self.cfg.pose_period_s,
             )
         self.status = StatusReporter(self.cfg, self.health, self.link.send)
+        self.robot_sink = getattr(self, "robot_sink", None)
         self.http_server = None
         self._http_error: str | None = None
         #: What the last `stop()` did, step by step: `None` until one runs.
@@ -363,6 +371,10 @@ class BodyShell:
                 f" ({self._motion_seam_error})" if self._motion_seam_error else "",
             )
             return
+        #: Kept so the teardown can disconnect it explicitly. Until the `sdk`
+        #: step existed this was constructed and closed nowhere, so the SDK's
+        #: own `__del__` ran it at interpreter exit -- see `close_robot_sink`.
+        self.robot_sink = robot_sink
         self.gaze = gazemod.GazeConsumer(self.state)
         self.glances = idlemod.GlanceDriver(None)
         manager_kwargs = {}
@@ -712,6 +724,13 @@ class BodyShell:
             self.http_server.shutdown()
             self.http_server.server_close()
 
+        def _sdk_close() -> None:
+            # After `motion`, because the manager must stop sending to the sink
+            # before the sink is disconnected; before interpreter exit, which is
+            # the whole point. `close_robot_sink` explains why this is
+            # `client.disconnect()` and not the context manager's `__exit__`.
+            log.info("teardown: %s", close_robot_sink(self.robot_sink))
+
         def _step(name: str, owner, call, **kw) -> teardownmod.Step:
             return teardownmod.Step(
                 name=name,
@@ -726,6 +745,7 @@ class BodyShell:
             _step("link", self.link, self.link.stop),
             _step("pose_out", self.pose_out, self.pose_out.stop if self.pose_out else None),
             _step("motion", self.motion, self.motion.stop if self.motion else None),
+            _step("sdk", self.robot_sink, _sdk_close),
             _step("eyes", self.eyes, self.eyes.stop if self.eyes else None),
             _step("poller", self.poller, self.poller.stop),
             _step("camera", self.camera, self.camera.stop if self.camera else None),

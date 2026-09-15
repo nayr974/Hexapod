@@ -666,10 +666,24 @@ def test_the_journal_names_the_step_that_overran(monkeypatch, tmp_path, caplog) 
         backend.never.set()
 
     lines = [r.getMessage() for r in caplog.records]
+    # DERIVED, not hardcoded: adding a teardown step must not fail this test for
+    # the wrong reason. Inserting `sdk` once moved camera from 7/9 to 8/10 and
+    # broke two literals that were asserting position rather than behaviour.
+    names = list(TEARDOWN_BOUNDS_S)
+    total = len(names)
+    camera_i = names.index("camera") + 1
+    before_summary = total - 1  # `journal` alone runs after the summary line
     assert any(
-        line.startswith("teardown step 7/9 camera: OVERRAN its 3.00s bound") for line in lines
+        line.startswith(
+            f"teardown step {camera_i}/{total} camera: "
+            f"OVERRAN its {TEARDOWN_BOUNDS_S['camera']:.2f}s bound"
+        )
+        for line in lines
     ), lines
-    assert any("teardown: 8 steps in" in line and "abandoned: camera" in line for line in lines)
+    assert any(
+        f"teardown: {before_summary} steps in" in line and "abandoned: camera" in line
+        for line in lines
+    ), lines
     # Every step names itself and its duration, which is what window 5 lacked.
     for index, name in enumerate(TEARDOWN_BOUNDS_S, start=1):
-        assert any(f"teardown step {index}/9 {name}: " in line for line in lines), name
+        assert any(f"teardown step {index}/{total} {name}: " in line for line in lines), name

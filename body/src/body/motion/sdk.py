@@ -170,6 +170,54 @@ def _require_keywords(fn: Any, keywords: tuple[str, ...], label: str) -> None:
         )
 
 
+def close_robot_sink(sink: Any) -> str:
+    """Disconnect the SDK client, explicitly, before interpreter exit.
+
+    WHY THIS EXISTS AT ALL. `ReachyMini` is constructed in `build_motion_seam`
+    and, until this, was closed NOWHERE -- so its teardown happened whenever the
+    garbage collector got to `__del__`, which is at interpreter exit. That is
+    indistinguishable in the journal from a hang inside `stop()`: both produce
+    the step lines and then silence (results 38 F.29, results 39 Part B). Giving
+    it its own bounded step turns a hypothesis into a line with a duration.
+
+    WHY `client.disconnect()` AND NOT `__exit__`. The SDK is a context manager
+    and `__exit__` is the obvious call. Read on the robot, 2026-09-15:
+
+        def __exit__(self, exc_type, exc_value, traceback) -> None:
+            if self._media_released:
+                self.acquire_media()          # <-- RE-ACQUIRES THE CAMERA
+            self.media_manager.close()
+            self.client.disconnect()
+
+    Two of those three lines are wrong for this shell. It **re-acquires media**
+    on the way out if media was released -- a camera grab during teardown, which
+    is the last thing a stopping app should do -- and it closes a
+    `media_manager` this shell never opened, because the shell owns its camera
+    through GStreamer directly and never asks the SDK for media at all.
+
+    `__del__` does the one line that matters, and its own docstring says why:
+
+        "The client is disconnected explicitly to avoid a thread pending issue."
+
+    A pending thread at garbage collection is exactly the shape being chased, so
+    this calls the same thing `__del__` calls, at a moment we choose and inside a
+    bound, rather than at interpreter exit and unbounded.
+
+    UNTESTED UNTIL THE ROBOT: no `reachy_mini` on gx10-1, so neither the
+    disconnect nor its cost has ever run here. What the next window reads is the
+    step's own duration; if `sdk` overruns its bound, the SDK teardown is the
+    hang and the camera is not.
+    """
+    client = getattr(sink, "client", None)
+    if client is None:
+        return "no client attribute; nothing to disconnect"
+    disconnect = getattr(client, "disconnect", None)
+    if disconnect is None:
+        return "client has no disconnect(); nothing to do"
+    disconnect()
+    return "client disconnected"
+
+
 def build_motion_seam() -> tuple[Any, Any]:
     """`(robot_sink, head_pose_factory)` for `BodyShell`. Raises `SdkUnavailable`.
 
