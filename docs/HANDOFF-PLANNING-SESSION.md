@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 06:07Z: Part E started; the STT restart routed to gx10-2
+
+gx10-1 started Part E in the set order (the gateway's microphone-ingest
+counter first, the gates keyed on playback with audio.end never the end
+of playback, the gesture with its values written out and the 0.9
+default made unconstructible) and, rightly, did not start the STT
+restart: gx10-2's box and unit. Sent to gx10-2: one deliberate restart
+of stt-nemo-speech in a quiet window (no run in flight on reachy),
+announced before and after with its own clock, readiness by a real
+transcription, nothing else touched; gx10-1 reads the gateway's
+backoff rows and the Pi's reconnects across the same window; both
+records into results 39 Part E. Until it runs, task 34 D.3's backoff
+stays on the untested list and no claim that the storm cannot recur is
+made. The wire watch on the old app's socket stands until the
+counter's brain restart replaces it.
+
 ## 2026-09-15 06:05Z: task 39 Part D landed (25db6d4); results 39 A to C (00fd5b6)
 
 645 body tests, teardown bounds summing to 10.00 across eleven steps,
