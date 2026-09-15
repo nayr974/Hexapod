@@ -1,0 +1,178 @@
+# Task 39: the thin body app, slice 3: the ears and the voice (Phase 5)
+
+For `gx10-1`, after task 38 (results 38; slice 2: the camera and the
+neck in the shell, the tracking gate met on 0.3.1 at 15 fps, the
+hunting's cause open). Issued under Ryan's word to complete Phase 5
+("what's left for Phase 5, let's work to complete it", 2026-09-15
+03:3xZ) and his word on downtime (outages during the build are facts in
+the results, not incidents). Every Pi step announced with the confirmed
+way back (CLAUDE.md); a step that depends on a permission says what to
+do if it is refused; the production entry point pre-flighted before
+every window.
+
+## What is left of Phase 5, and where this slice sits
+
+The plan's gate (section 7): motion tests pass (met: 163 lifted, 160
+unchanged, results 38 D.1); tracking feels no worse than today (met:
+Ryan on 0.3.1 at 15 fps, results 38 window 5); the old app can still be
+started as a fallback (true throughout); a scripted conversation with
+barge-in matches the recorded one (this slice). Target 4k lines
+(measured at the close). After this slice: slice 4 (task 40) takes the
+stream to the GX10, perception's ingest from it, the shell as the
+startup app and the old app's retirement to fallback, and the daemon's
+API; then the phase's close.
+
+Inputs: REWRITE-PLAN 5.2 (the voice protocol carried as is; the Pi
+does no VAD, endpointing, hallucination filtering or wake matching;
+one duplex socket, continuous microphone during playback, the
+`playback` frame) and 6.6 (audio is one module: capture to socket,
+socket to speaker, playback position, filler banks on `sfx`; the
+4,600-line subprocess becomes a few hundred lines; the hallucination
+cascade, the echo and barge-in gates, the TTS self-mute window, the
+prefix pad and the listening-hold timings become gateway rules; the raw
+ALSA path through PortAudio with the real-time split kept; the firmware
+AEC finding stands); `docs/rules/voice-gateway.md` sections 1 to 12
+(the Pi's barge-in, echo, cushion, thinking-sound and emotion-tag rules
+with their sources); `docs/contracts/voice-protocol-v1.md` and
+`body-protocol-v2.md` (`playback` 3.8, `sfx` and `emotion` 4.12,
+`mute`, `beeps`, `rest`, `chat.abort` with a reason); results 30 (one
+voice at a time; the gate and abort reasons), 34 Part D (the speaker
+tag, the reconnect storm, D.3's backoff untested), 37 and 38 (the
+shell, its windows, the teardown overrun). Pi-side list items 2, 3, 4,
+8 (done), 10, 12 (Ryan's), 15.
+
+## Part A: the audio rules and plumbing, extracted before anything is lifted
+
+`docs/rules/body-audio.md`, read-only from the installed wheel and the
+RRRobot checkout (byte-identical today; say on which day): the capture
+and playback path (PortAudio device selection, sample rates, buffer
+sizes, the real-time priority split between audio and motion and what
+it is set with), the firmware AEC and the 1.5 s self-mute window at TTS
+start, the speaker prefill cushion, the thinking-sound cadence and the
+filler banks (where the files live, their format, how one is chosen),
+the realtime socket client (`cortex_client.py`: the one STT socket and
+the per-run TTS sockets, the `error` codes fatal to the STT socket, the
+reconnect on every 64 ms), the barge-in gates and the echo check as
+they run today (rules section 4, the six gates), the heard-text and
+playback-position estimate (17 chars per second, clause-trimmed), the
+inline emotion tags (section 12), and how `chat.abort` is raised with
+no reason. With the plumbing section from the start (task 38's lesson):
+every call that touches a device, a binding, a socket or the SDK, the
+exact form, why that form, what breaks with the obvious one. The old
+app's audio tests, if any: where, what they assert, whether they run.
+
+## Part B: the shell's teardown, first
+
+Results 38 window 5: the shell outlasted the daemon's 20 s stop budget
+and was SIGKILLed, leaving the daemon holding it in ERROR so the old
+app's start did not take. Motion stopped in one second; the
+unseparated candidates are the SDK's teardown, the GStreamer pipeline's
+`set_state(NULL)` and the HTTP server. Separate them on the Pi
+(read-only timing of each teardown step from the journal on a stop),
+fix the shell so a stop completes inside a bound that is a decision
+(say the number), and the shell's own stop logs each step's duration
+so the next overrun names itself. Test: two stops by the daemon in a
+row end cleanly with the old app started after each. This lands before
+the audio, because every audio window ends with a stop.
+
+## Part C: the eyes
+
+Built in task 38 (the driver lifted, serial lazily behind ImportError,
+fail-soft). Land it with the requirement results 38 added: a known
+state on start and on stop, so no app inherits the last app's
+expression (window 4 black, window 5 lit, identical bytes); the
+`emotion` frame drives them as the old inline tags did (rules section
+12); a test that start sets the state and stop leaves one. The first
+window of this slice shows them lit from the shell's own code.
+
+## Part D: audio in the shell
+
+1. One module: capture to the voice socket, socket to the speaker,
+   playback position reported, filler banks on `sfx`. The raw ALSA path
+   through PortAudio with the real-time split kept as code from Part A;
+   the firmware AEC as today; the 1.5 s self-mute window at TTS start
+   as a rule carried with its reason.
+2. One duplex socket to the gateway (5.2): continuous microphone audio
+   during playback, `partial`/`final`/`turn_end` in, PCM down, the
+   `error` code discriminated so a TTS error does not drop the STT
+   session; reconnect with the backoff the shell already has, so the
+   64 ms reopen storm (results 34 D) cannot recur from the body's side.
+3. The `playback` frame (contract 3.8): samples played and the text
+   heard so far by clause, derived from the device's own position, not
+   the 17 chars per second estimate; one frame per clause boundary and
+   on cancel.
+4. `chat.abort` with a reason from the closed vocabulary (Pi-side item
+   2); the body's disposition of every final it receives reported
+   (item 3), which in v2 is simple: the body submits every final and
+   judges nothing, so the report is "submitted" and the gateway's gate
+   rows carry the rest.
+5. `mute`, `beeps`, `rest` consumed as frames; the thinking sound from
+   `sfx` only, never from the body's own timer.
+6. The Pi parses no text: emotion by the `emotion` frame (Part C), look
+   by `look_at` (slice 2); `assistant_delta` is displayed or spoken,
+   never interpreted. The old inline-tag path stays in the old app.
+7. Direction of arrival (item 10): what the microphone array exposes
+   (read from the device on the Pi), carried on `sensors` if it exists,
+   recorded as absent if not.
+
+## Part E: the gates move to the gateway
+
+The Pi's six barge-in gates, the echo check, the hallucination cascade,
+the prefix pad and the listening-hold and idle-refresh timings
+(rules voice-gateway sections 3, 4, 6, 8, 9) become gateway rules with
+their reasons, keyed on the `playback` frame where the Pi keyed on
+text: the echo check is a playback-position check (the plan's
+re-derivation) with the text check kept as a second vote; the barge-in
+trigger is Silero onset during playback plus the playback position, so
+the robot's own speech is never a barge; a barge clears the queue as
+results 30 Part C ruled. Each rule table-driven and tested on the
+fixture day; the gate rows already written by task 30 carry the new
+reasons. The STT reconnect backoff (task 34 D.3) is exercised for the
+first time by a deliberate STT restart on gx10-2 in a quiet window
+(announced to gx10-2; its box, its unit), and the results say what the
+gateway did.
+
+## Part F: the windows
+
+Each announced, bounded, the confirmed way back, the self-heal
+disarmed around the switch, the production entry point pre-flighted;
+deaf and mute no longer true once Part D is on, so say what the robot
+can and cannot do in each.
+
+1. Window 1, the ears: the shell with camera, neck, eyes and audio; one
+   spoken sentence from Ryan transcribed and answered through the
+   duplex socket, the `playback` rows written, the eyes lit from the
+   shell; the teardown inside its bound at the end.
+2. Window 2, the scripted conversation: the plan's gate. A recorded
+   conversation with a barge-in (the recording from results 30 Part C's
+   live barge, or a new one taken on the old app first in this slice)
+   replayed against the shell: the turns match, the barge cancels the
+   speaking run and clears the queue, the echo check never fires on the
+   robot's own voice, the first-clause floor holds (task 29); the
+   instrument is task 19 Part B's with E.4's run row and the
+   contamination rule. Ryan's judgement of the voice asked for once,
+   in his words.
+3. The decay window, from slice 2: the WAITING decay tested against
+   the armed gaze journal with Ryan asked to spend time at the edges on
+   purpose so window 4's bands are populated; the reversal table by
+   band at 15 fps; the one remaining candidate confirmed or refuted
+   from the frames; a change only from a confirmed mechanism with its
+   argument written first.
+
+## Out of scope
+
+The stream to the GX10 and perception's ingest from it, the shell as
+the startup app, the old app's retirement, the daemon's API and item
+12 (slice 4, task 40); the base (body-follow through the SDK's body-yaw
+calls, `base_state`); behaviour rules; any change to the speaker key.
+
+## Rules
+
+Everything in CLAUDE.md and tasks 31 to 38's rules. Nothing is lifted
+before Part A's rules and plumbing exist; nothing moves or sounds on
+the robot before its tests pass in the body package and the production
+entry point is pre-flighted; the brain restarted once per landing on a
+clean tree with `make units-install` named; the gateway's rules changed
+only with their fixture-day tests; every stamp names its clock and a Pi
+line is converted; no enrolment of anyone but Ryan; no file over 5 MB
+under `bench/39/`; results `docs/results/39-thin-body-app-slice-3.md`.

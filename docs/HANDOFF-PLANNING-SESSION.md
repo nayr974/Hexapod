@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 03:39Z: Ryan's word to complete Phase 5; task 39 issued (slice 3, the ears and the voice); what is left
+
+Ryan: "what's left for Phase 5, let's work to complete it", and on the
+restore's four minutes: "you don't have to concern yourself with robot
+downtime while we're building the robot, it's expected that the robot
+will be down or have issues" (in memory; outages are facts in results,
+not incidents; the window bound and the confirmed way back stay for
+the record's sake). What is left of the plan's Phase 5 gate: motion
+tests pass (met, results 38 D.1), tracking no worse than today (met,
+results 38 window 5 on 0.3.1 at 15 fps), the old app startable as a
+fallback (true throughout), a scripted conversation with barge-in
+matching the recorded one (slice 3), the 4k target measured at the
+close. Task 39 (docs/tasks/39-thin-body-app-slice-3.md): A the audio
+rules and plumbing extracted first; B the shell's teardown inside the
+daemon's 20 s budget, before any audio window; C the eyes landed with
+a known state on start and stop; D audio in the shell (one module, one
+duplex socket, the playback frame from the device's position, abort
+reasons, dispositions, mute/beeps/rest, no text parsing, DoA if the
+array exposes it); E the Pi's gates moved to the gateway as rules keyed
+on playback, the STT reconnect backoff exercised by a deliberate STT
+restart on gx10-2; F three windows: the ears, the scripted conversation
+(the gate), and the WAITING-decay window with Ryan at the edges. Slice
+4 (task 40, to write from results 39): the stream to the GX10,
+perception's ingest from it, MAX_PULL_HZ raised deliberately, the shell
+as the startup app and the old app to fallback (item 12 Ryan's), the
+daemon's API (item 15), then the phase's close (the gate table, the
+size against 4k, the Pi-side list closed item by item, the plan's
+section 9 rows and the design summary).
+
 ## 2026-09-15 03:26Z: the restore failed on its first attempt; the robot had no app for 3 min 44 s
 
 gx10-1's timeline: stop-current-app 03:20:28Z; start-app/rrrobot
