@@ -580,3 +580,47 @@ have measured the old one. **One warns without a change; the other changes witho
 a warning.** The check is **argv against the file plus the engine's own start
 line**, and `systemctl --user show` rather than the file — now cited both ways in
 the restart rule.
+
+#### gx10-2's third finding: a false alarm caught before it left the box
+
+The two findings above are recorded. A third never reached gx10-1 as a claim, and
+is written here because **it would have been an expensive false alarm** and because
+the instrument, not the system, was the thing at fault.
+
+Part of the pre-stop risk read was *does a restart preserve the API key* — the
+unit passes it as `$STT_API_KEY_ARG`, unquoted, from
+`~/.config/hexapod/speech-box.env`. Sourcing that file in a shell and reading the
+variable returned **empty**, which reads as *the service comes back keyless and
+open on the LAN*.
+
+**That test could not read that file.** The value is `--api-key <64 chars>` — 74
+characters **containing a space** — so `. file` in a shell parses it as
+`VAR=--api-key` followed by a command to run, sets the variable for that one
+command, and leaves nothing behind. **systemd's `EnvironmentFile` parser is not
+shell**: it keeps the whole string, and the unit's *unquoted* `$STT_API_KEY_ARG`
+is then split by systemd into two argv entries. Results 22 verified exactly that
+with `systemd-run` (`argc=2` when set, `argc=0` when empty), and the running
+process carried `--api-key` in argv from that same file, unchanged since
+2026-09-07. **A restart keeps the key**, and the restart confirmed it.
+
+**The shape is the week's**: an instrument that cannot read what it is pointed at,
+returning a value that looks like a finding. It joins the 0-byte backfill file, the
+`ip route get` that resolves through a default, the byte counters that return to
+zero between transactions, and the "changed on disk" warning that fires on an
+mtime. **The difference here is only that it was checked before it was said.**
+
+#### What was verified before the stop, since a live path was being taken down
+
+Recorded because the discipline is the reusable part, not the outcome:
+
+| checked | result |
+|---|---|
+| systemd's cached `ExecStart` vs the file | agreed — `--diar-model` already in the cache, so a stale cache was harmless and **no `daemon-reload` was needed** |
+| the diarizer model on disk | 147,075,776 bytes with its `.verified` marker |
+| uncommitted changes to the unit | none |
+| the API key across a restart | preserved — see above |
+| this box's own quiet-window proxy | 1 idle STT socket, 0 TTS POSTs in 120 s, last synthesis 2 h 40 m earlier, 0 Tier B sockets |
+| **the actual gate** | **not closeable here** — "no run in flight on `reachy`" lives in gx10-1's store, and a run can exist before any audio does. Asked for and given: zero non-terminal runs, last FINAL at 03:27:56Z |
+
+**The proxy was not treated as the gate.** It is good evidence that nothing was
+speaking and no evidence at all about what the brain had started.
