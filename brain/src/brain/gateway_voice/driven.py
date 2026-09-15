@@ -128,8 +128,11 @@ class RunObserver:
         self._pump: asyncio.Task[None] | None = None
         self._sinks: list[SpeechSink] = []
         #: The sinks that have been handed text of the **current** run. A
-        #: driven socket speaks exactly one reply (contract 2.3), so these are
-        #: dropped when the next run begins -- see `_begin`.
+        #: driven socket speaks one reply per attachment (contract 10.1 as task
+        #: 39 Part F.1 amended it), so these are dropped when the next run
+        #: begins -- see `_begin`. A socket that speaks again asks for it, with
+        #: another driven `tts` request, and is attached afresh; nothing here
+        #: keeps a sink across two runs.
         self._bound: list[SpeechSink] = []
 
     # ------------------------------------------------------------ lifecycle
@@ -183,8 +186,17 @@ class RunObserver:
 
         A run that already finished is handed its tail and its terminal in one
         go, so a socket that arrives late still speaks the reply and still
-        ends it -- the Pi is waiting for exactly one `audio.end`.
+        ends it -- the client is waiting for exactly one `audio.end` per driven
+        request it sent.
+
+        **The same socket may attach again, for the next reply** (task 39 Part
+        F.1): body protocol v2's shell keeps one socket and sends one driven
+        request per reply. Every terminal path on the session detaches it
+        first, so the guard below is belt and braces -- but a sink listed twice
+        would be handed every delta twice, and that is a reply spoken double.
         """
+        if any(s is sink for s in self._sinks):
+            return
         self._sinks.append(sink)
         if self.run_id is None:
             return
@@ -391,12 +403,18 @@ class RunObserver:
     def _begin(self, run_id: str) -> None:
         if self.run_id is not None and self._bound:
             # The sockets that were speaking the run that just ended do not
-            # speak this one: the Pi opens one socket per reply and reply *n*'s
-            # socket is still draining its audio when run *n+1* is acked. While
-            # they stayed attached they were handed the new run's text -- which
-            # marked it `consumed`, so the socket that WAS opened for it lost
-            # the opening words, and stamped their `turn_marks` row with the
-            # wrong run (`bench/10/runs/c3-continuous/NOTES.md`).
+            # speak this one: reply *n*'s socket is still draining its audio
+            # when run *n+1* is acked. While they stayed attached they were
+            # handed the new run's text -- which marked it `consumed`, so the
+            # socket that WAS opened for it lost the opening words, and stamped
+            # their `turn_marks` row with the wrong run
+            # (`bench/10/runs/c3-continuous/NOTES.md`).
+            #
+            # Task 39 Part F.1 did not change this and needs it unchanged: a
+            # socket that will speak run *n+1* asks for it with another driven
+            # `tts` request and is attached then, with `consumed` still where
+            # reply *n* left it, so it gets the new run's opening words. Being
+            # dropped here is what makes that attach a fresh one.
             self._sinks = [
                 s for s in self._sinks if not any(b is s for b in self._bound)
             ]

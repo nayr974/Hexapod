@@ -483,6 +483,10 @@ above describe v1 and are unchanged. This section is additive: **a `tts`
 request with no `driven` field behaves exactly as section 4.2 says**, and a
 client that never sends `driven` cannot tell v1.1 from v1.
 
+Amended 2026-09-15 by task 39 Part F.1: **a driven socket speaks one reply at a
+time, not one reply per socket.** See the change log at 10.7 for what moved and
+why; 10.1, 10.2, 10.3 and 10.4 below carry the amendment.
+
 ### 10.1 The one new field
 
 | | |
@@ -491,7 +495,7 @@ client that never sends `driven` cannot tell v1.1 from v1.
 | Field | `driven`: boolean, optional, default `false` |
 | Meaning of `true` | this request is **not a clause**. It attaches this socket as the speech output for the session's current or next run -- the run the client submitted somewhere else, over `/robot` on the deployed topology. |
 | Other fields | `text`, `flush` and `instructions` are ignored on a driven request. The gateway takes the text from the run and the style from the reply's own `[EMOTION:...]` cues. |
-| How many | exactly one per socket. A second driven request on the same socket is ignored (it would replay text the socket is already speaking). |
+| How many | **one at a time, and one per reply** (amended 2026-09-15). A driven request that arrives while this socket's current reply is still in progress is ignored -- it would replay text the socket is already speaking. A driven request that arrives after that reply's terminal (`audio.end` or `audio.cancelled`) attaches the socket to the **next** run, and the socket speaks that reply too, and the one after it. A client that sends one request and then closes the socket is the one-reply case of this and sees no difference. |
 | Which run | the session's current run if one is streaming, otherwise the next one to start. "Current" means *the text of the run that has not been spoken yet*: the gateway watches the session's runs from the moment any voice socket for that session is open, so a driven socket that attaches after the reply began still gets the words that came before it. A run that is already finished **and** already spoken is not handed over -- the socket waits for the next run rather than being ended before it said anything. |
 
 Example, the whole request as the Pi sends it:
@@ -506,8 +510,14 @@ Behind the robot's `TTS_DRIVEN_BY_GATEWAY=true`:
 
 1. The turn still reaches the brain as `chat.send` on `/robot`. Nothing about
    the body protocol changes.
-2. When the reply starts, the client opens its per-reply TTS socket
-   (contract 2.3) and sends **one** `tts` request, `driven: true`, no text.
+2. When the reply starts, the client sends **one** `tts` request,
+   `driven: true`, no text, on the socket it wants the reply spoken down.
+   Two client shapes do this and the gateway serves both from the same code:
+   the Pi's relay opens a fresh TTS socket per reply (contract 2.3) and closes
+   it when the reply ends, so each of its sockets carries exactly one request;
+   the body app of protocol v2 keeps ONE duplex socket for its whole lifetime
+   and sends one request per reply on it (`body/src/body/shell/audio.py`,
+   `begin_speech`, called on the first `assistant_delta` of a run).
 3. It sends **no** per-sentence `tts` requests, does no clause chunking, and
    flushes nothing.
 4. It plays every binary frame until `audio.end`, and keeps its playback
@@ -535,7 +545,7 @@ the load-bearing difference from v1 and it is forced by the client's own
 accounting: `cortex_client.py:311-314, 387-411, 535-542` ends the TTS run when
 `_ends_seen >= _frames_sent` and `send_end()` has been called, counting one
 `audio.end` per `tts` request it sent. A driven client sends exactly one `tts`
-request, so:
+request **per reply**, so:
 
 * one pair for the whole reply balances the counters exactly, at the right
   moment, with the client's accounting **unchanged**;
@@ -565,7 +575,9 @@ The cut the gateway performs, in the same one utterance:
 |---|---|
 | The run reaches its terminal `run_state` and the queue drains | the reply's one `audio.end` |
 | The run produced nothing speakable (an empty reply, or text that survives the emoji strip as nothing) | a bare `audio.end` with no `audio.start` before it. The client is owed exactly one end for its one request and counts it either way (`cortex_client.py:535-542`); without it, it waits out its 3 s idle backstop |
-| `tts_cancel` from the client, or server barge-in, after audio started | one `audio.cancelled` (section 5.6) and no `audio.end`; the socket detaches from the run and speaks no more of it |
+| `tts_cancel` from the client, or server barge-in, after audio started | one `audio.cancelled` (section 5.6) and no `audio.end`; the socket detaches from the run and speaks no more of **that** reply. It is not finished: a later driven request on it attaches it to the next run (10.1). A barge-in that silenced the socket for good would mute the robot for the rest of the conversation, which is what it did between 2026-09-08 and 2026-09-15 for a client that keeps one socket |
+| A driven request while this socket's reply is still in progress | nothing; it is ignored (10.1) |
+| A driven request after this socket's reply has terminated | the socket attaches to the session's current or next run, as at 10.1's "Which run". One new `audio.start`/`audio.end` pair is owed, for that reply |
 | `tts_cancel` before any audio | nothing, as in v1 (ambiguity 9) |
 | The run terminates `aborted` or `error` | `audio.cancelled` if audio had started |
 | The TTS backend fails mid-reply | `error` `tts_backend` (with `status` on a non-200) then the reply's `audio.end`, so the client's one end is still owed and delivered. The client ends its audio stream on the `error` alone (`cortex_client.py:545-547`), so the reply stops there either way |
@@ -593,8 +605,43 @@ No new error code: the four of section 5.8 are still the whole list.
 | Item | Where |
 |---|---|
 | `driven` accepted, socket attached | `brain/src/brain/gateway_voice/session.py`, `VoiceSession.attach_driven` |
+| The per-reply state and the one reset of it | `session.py`, `DRIVEN_REPLY_STATE` and `VoiceSession._begin_reply` |
+| "Is a reply still in flight" -- the attach guard and the floor's probe, one predicate | `session.py`, `VoiceSession._reply_in_progress` |
 | The per-session run watcher and the unspoken text | `brain/src/brain/gateway_voice/driven.py` |
 | One `audio.start` per reply, and why | `session.py`, `VoiceSession._begin_audio` |
 | The clause cut and the eight-word floor | `brain/src/brain/gateway_voice/tts.py`, `ClauseCutter`, `FIRST_CUT_MIN_WORDS` |
 | The client's accounting this is built around | `robot/src/rrrobot/voice/cortex_client.py:311-314, 387-411, 413-433, 531-542` |
-| Tests | `tests/contract/test_voice_protocol_v1.py`, section 7 |
+| The one-socket client | `body/src/body/shell/audio.py`, `SpeechService.begin_speech` and `_on_assistant_delta` |
+| Tests | `tests/contract/test_voice_protocol_v1.py`, section 7; `tests/rules/test_driven_socket_speaks_again.py` for the many-replies amendment |
+
+### 10.7 Change log for this section
+
+This file froze a wire that already existed, so it has no change log of its
+own; section 10 is the only part of it that describes something this repo
+writes, and this is that part's. The rule is body protocol v2's, carried:
+**the freeze forbids a SILENT change, not one that arrives with its test and
+its reason.** Every entry lands in one change with its prose, its schema, its
+test, and this line.
+
+* **2026-09-15 -- a driven socket speaks many replies in sequence (10.1, and
+  with it 10.2, 10.3, 10.4).** Task 39 Part F.1. Before this, 10.1 said
+  "exactly one per socket" and the gateway enforced it: `_driven_done` was set
+  at the reply's terminal and every later run on that socket was ignored --
+  silently, at `on_run_text`'s first line, with no TTS request, no `error` and
+  no row. That was true to the client of the day: the Pi's relay opened a fresh
+  socket per reply, and the brain log shows nine different socket ids across
+  one conversation. **Body protocol v2's app is not that client.** It opens one
+  duplex socket for its whole lifetime (task 39 Part D, a deliberate choice)
+  and sends one driven request per reply on it, so on 2026-09-15 four user
+  turns produced four assistant replies and the robot spoke the first:
+  `POST /v1/audio/speech` twice at 19:13:29.024Z and 19:13:32.779Z and never
+  again, `decode_pacing` releasing the run that spoke on
+  `hold_release: "audio_sent"` after 0.145 s and every later run on
+  `hold_release: "cap"` after 4.001 s -- each of them waiting out the cap for an
+  audio-sent event that could never arrive. **The contract changed and the
+  client did not**, on Ryan's authority, because one socket for the session is
+  the right shape and "one reply then never again" was an assumption about the
+  transport that the speech contract had no business making. What the amendment
+  costs a v1 client is nothing: one request then close is the one-reply case,
+  byte for byte, and `tests/rules/test_driven_socket_speaks_again.py` holds
+  that half as a regression test beside the four new cases.

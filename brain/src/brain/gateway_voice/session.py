@@ -13,7 +13,11 @@ means *the gateway speaks a run somebody else submitted*: the Pi submitted it
 over `/robot`, and this socket is the reply's speech output. A driven socket
 carries no microphone, sends no `final`, and never submits anything.
 `driven.py` has the attachment; the rest of the difference is here, and it is
-one rule: **a driven reply is one utterance on the wire.**
+one rule: **a driven reply is one utterance on the wire.** Task 39 Part F.1
+adds the second half of that rule: a driven SOCKET is a sequence of those
+utterances, one per `tts` request, because body protocol v2's app keeps one
+socket for its whole lifetime. `DRIVEN_REPLY_STATE` is what a socket forgets
+between two of them.
 
 **`?speak=0` splits the two halves of `drive`.** Submitting the turn and
 speaking the reply arrived as one flag, and with the Pi attached as a driven
@@ -33,7 +37,9 @@ its own server session". Nothing here needs to know which role a socket is
 playing: a session that receives binary audio behaves as the STT socket, a
 session that receives `tts` frames behaves as a TTS socket, and a session that
 does both (the Part C smoke, and body protocol v2 later) works because the
-roles do not overlap. That is exactly what the deployed relay did.
+roles do not overlap. That is exactly what the deployed relay did -- and the
+shell is the case that does both on one socket, which is what made "one driven
+reply per socket" a fault rather than a description (Part F.1).
 
 **Where the turn goes.** Task 09 Part C.5: a `final` becomes a `chat.send`
 into the run engine. The engine already takes a turn from a non-WebSocket
@@ -108,6 +114,69 @@ __all__ = ["VoiceSession", "has_speech"]
 
 SendJson = Callable[[dict[str, Any]], Awaitable[None]]
 SendBytes = Callable[[bytes], Awaitable[None]]
+
+#: **The per-reply state of a driven socket, and the whole of it.**
+#:
+#: TASK 39 PART F.1. A driven socket used to speak exactly one reply and then
+#: ignore every later run, because the Pi opened a fresh socket per reply
+#: (contract 2.3). Body protocol v2's shell opens ONE duplex socket for its
+#: whole lifetime and sends one `{"type":"tts","driven":true}` per reply on it
+#: (`body/src/body/shell/audio.py:2294`, `begin_speech`), so on 2026-09-15 four
+#: replies landed as assistant turns and exactly one of them was spoken: the
+#: rest were dropped at `on_run_text`'s first line, silently -- no TTS request,
+#: no `error`, no row. **So the contract changed, not the shell** (voice
+#: protocol v1.1 section 10.1): a driven socket speaks replies in sequence, and
+#: what used to be the socket's terminal is now one reply's.
+#:
+#: Which makes every flag below per-REPLY, and this dict the one declaration of
+#: that list. `_begin_reply` sets exactly these, by iterating this dict rather
+#: than by a run of assignments somebody has to keep in step: **a reset that
+#: forgets one flag is this project's recurring fault**, and forgetting one
+#: here means the socket carries the last reply's ending into the next one.
+#: `tests/rules/test_driven_socket_speaks_again.py` holds the other half of the
+#: guarantee -- it diffs the socket's own scalar state at its first attach
+#: against its state at a later one, so a per-reply field added later and left
+#: out of this dict fails a test rather than shipping.
+#:
+#: **What is deliberately NOT here**, each for a reason:
+#: `_utterance_open` (an open `audio.start` is not a thing an attach may
+#: silently forget -- the attach is refused while one is open instead, see
+#: `_reply_in_progress`), `_tts_failed` (sticky for the socket's life,
+#: ambiguity 8), `_cancel_epoch` (monotonic by design), `_sending_stopped_at`
+#: and `_last_barge_at` (facts about the SESSION being audible, which outlive a
+#: reply on purpose -- `playback.DRAIN_GUARD_S` reads the first), and
+#: everything `_finish_turn` already takes with the row (`marks`, `_tts_text`,
+#: `_pcm_bytes`, `_clause_index`, `_trace`, the barge arm).
+DRIVEN_REPLY_STATE: dict[str, Any] = {
+    #: This reply has sent its terminal (`audio.end` or `audio.cancelled`).
+    "_driven_done": False,
+    #: Contract 4.3's in-flight discard, cleared by the next `audio.start`.
+    "_drop": False,
+    #: The word-boundary hold across `tts` frames (rules 7).
+    "_hold": "",
+    #: Task 32's split-tag carry.
+    "_tag_carry": "",
+    #: The `SAY:` prefix is stripped at the head of a reply only.
+    "_at_head": True,
+    #: The run's terminal frame has been handled.
+    "_run_done": False,
+    #: How the LAST reply ended; `_finish_turn` consumes it and it must not
+    #: reach the next reply's row.
+    "_end_reason": None,
+    #: The floor's queue state and the text held while waiting on it.
+    "_queued": False,
+    "_held_text": "",
+    "_held_terminal": None,
+    #: Ruling 1's two run bindings. `_finish_turn` keeps `_audio_run_id` past
+    #: the row so a late cancel still names the reply that just ended; the next
+    #: reply must not inherit it, or `_speech_run_id` answers with the previous
+    #: run until the first delta arrives.
+    "_turn_run_id": None,
+    "_audio_run_id": None,
+    #: Whether the "text arrived after this reply's terminal" line has been
+    #: logged for this reply. One line per reply, not one per delta.
+    "_late_text_logged": False,
+}
 
 
 def has_speech(text: str) -> bool:
@@ -322,10 +391,27 @@ class VoiceSession:
         #: One `audio.start` is out and its `audio.end` is not: the whole
         #: reply, when driven; one clause otherwise.
         self._utterance_open = False
-        #: A driven socket speaks exactly one reply. Once its utterance has
-        #: terminated it detaches and ignores every later run, because the Pi
-        #: opens a fresh socket per reply (contract 2.3).
+        #: **This REPLY has reached its terminal**, not this socket. Set by
+        #: the two paths that end a driven reply (`_end_audio`'s `audio.end`
+        #: and `_cancel_tts`'s `audio.cancelled`) and cleared by the next
+        #: driven `tts` request on the same socket (`_begin_reply`). Task 39
+        #: Part F.1: the shell keeps one socket for its whole lifetime, so
+        #: "the reply is over" and "the socket is finished" stopped being the
+        #: same fact. Every reader of it asks the first question, and
+        #: `_reply_in_progress` is the one place the pair is read together.
         self._driven_done = False
+        #: One line per reply when a delta arrives after its terminal, rather
+        #: than one per delta -- and rather than the silence that hid this
+        #: task's fault for a day (`DRIVEN_REPLY_STATE`).
+        self._late_text_logged = False
+        #: **How many replies this socket has been attached for.** Cumulative,
+        #: so it is NOT in `DRIVEN_REPLY_STATE`. It is in the attach log line
+        #: because that line is the only place the live record can show the new
+        #: contract working: before task 39 Part F.1 the brain log carried
+        #: `attached as driven speech` with a DIFFERENT socket id every time
+        #: and the shell's one socket appeared once (ba881995, 2026-09-15);
+        #: after it, the same socket id appears with reply 1, 2, 3, 4.
+        self._driven_replies = 0
         #: Part D's `SpeechProgress` (`brain/turn/pacing.py`). The object
         #: belongs to the *session* and is held by `driven.RunObserver`, so it
         #: outlives the per-reply sockets that feed it; only a build with no
@@ -1330,17 +1416,42 @@ class VoiceSession:
     async def attach_driven(self) -> None:
         """Contract v1.1: this socket becomes the run's speech output.
 
-        One request per socket. A second one is ignored rather than
-        re-attached: the Pi sends exactly one, and a repeat would replay the
-        unspoken text it is already speaking.
+        **One reply at a time, not one reply per socket** (task 39 Part F.1,
+        contract 10.1 as amended 2026-09-15). A driven request that arrives
+        while this socket's reply is still in progress is ignored, exactly as
+        before -- a repeat would replay the unspoken text it is already
+        speaking, and `ClauseCutter` reset mid-reply would drop what it holds.
+        A driven request that arrives after the reply's terminal attaches the
+        socket to the NEXT run: every per-reply flag is cleared together
+        (`_begin_reply`), the floor is asked again, and the observer hands over
+        the new run's unspoken text.
+
+        That second case is body protocol v2's shell, which keeps one duplex
+        socket for its whole lifetime and sends one driven `tts` per reply
+        (`begin_speech`, on the first `assistant_delta` of a run). The Pi's
+        old per-reply socket is the special case of it that stops after one --
+        it attaches once and closes, and nothing on that path changed.
 
         The failure is the contract's, not a new code: a brain with no run
         watcher cannot speak a run it did not submit, which is the same thing
         to the client as a TTS path that will never produce audio, so it is
         `tts_unavailable` and it is sticky (ambiguity 8).
         """
-        if self.driven or self._driven_done:
+        if self.driven and self._reply_in_progress():
             return
+        # **The last reply's row is already written when we get here**, and
+        # nothing here writes it. `_maybe_finish_turn` writes it at `audio.end`
+        # and every cancel path writes it at `audio.cancelled`, both BEFORE the
+        # terminal that lets this guard through. The one ordering that could
+        # arrive in between is `_end_audio` awaiting `_leave_floor` between
+        # setting the terminal and `_finish_turn` -- and that await only
+        # suspends when another socket is queued behind this one, which is the
+        # multi-socket topology, where the socket that just finished is closing
+        # rather than attaching again. Writing the row defensively here is what
+        # NOT to do: on body protocol v2 this socket is the microphone as well,
+        # so `marks` between replies holds the user's turn, and a row written
+        # here would be that turn's marks under the last reply's name.
+
         if self._observer is None:
             self._tts_failed = True
             log.warning("voice: a driven `tts` arrived but this brain has no run watcher")
@@ -1351,6 +1462,8 @@ class VoiceSession:
         if not await self._open_tts():
             return
         self.driven = True
+        # Before the admission, which is what sets `_queued` for this reply.
+        self._begin_reply()
         # **Task 30 Part C item 1: admission.** This is the path the brain
         # speaks on, and it is the only place a reply's speech can begin, so
         # it is the only place the question "is another reply speaking on this
@@ -1391,6 +1504,36 @@ class VoiceSession:
                 self.socket_id, self.session_id, admission.depth,
             )
         self.marks.setdefault("attach", now)
+        if self._worker is None:
+            self._worker = self._spawn(self._run_queue(), "voice:tts")
+        log.info(
+            "voice: socket %s attached as driven speech (reply %d on this socket)",
+            self.socket_id, self._driven_replies,
+        )
+        # The observer hands over the run's unspoken text, and its terminal
+        # when the run already finished, before this returns.
+        await self._observer.attach(self)
+
+    def _begin_reply(self) -> None:
+        """**A new reply starts on this driven socket.** The one reset.
+
+        Task 39 Part F.1. Every flag in `DRIVEN_REPLY_STATE` goes back to its
+        opening value here and nowhere else, by iterating that dict rather than
+        by a run of assignments: the failure this exists to make impossible is
+        a reset that forgets one of them, which is how a socket carries the
+        last reply's ending into the next one and speaks nothing.
+
+        The cutter and the emotion span are rebuilt rather than cleared,
+        because a cutter is configured (`_first_cut_min_chars(driven=True)`,
+        which a `drive=1` socket resolves differently) and a fresh one is the
+        only way to be sure it holds nothing.
+
+        Called on EVERY accepted driven attach, the first included, so the
+        first reply and the fourth start from the same state by construction.
+        """
+        for name, value in DRIVEN_REPLY_STATE.items():
+            setattr(self, name, value)
+        self._driven_replies += 1
         self._cutter = ClauseCutter(
             first_max_chars=self.config.tts_first_cut_chars,
             later_max_chars=self.config.tts_later_cut_chars,
@@ -1398,15 +1541,47 @@ class VoiceSession:
             first_min_chars=self._first_cut_min_chars(driven=True),
         )
         self._span = EmotionSpan()
-        self._tag_carry = ""
-        self._at_head = True
-        self._run_done = False
-        if self._worker is None:
-            self._worker = self._spawn(self._run_queue(), "voice:tts")
-        log.info("voice: socket %s attached as driven speech", self.socket_id)
-        # The observer hands over the run's unspoken text, and its terminal
-        # when the run already finished, before this returns.
-        await self._observer.attach(self)
+
+    def _reply_in_progress(self) -> bool:
+        """**Is a reply still in flight on this socket?** One predicate.
+
+        The floor's liveness probe and the attach guard ask the same question
+        and must not drift -- a socket that looks forever busy wedges the floor,
+        one that looks free while it is speaking breaks the queue, and a second
+        driven request accepted mid-reply would reset the cutter under it. So
+        they read one method.
+
+        A reply is in flight until its terminal has gone out, and an open
+        `audio.start` overrides the flag: `_driven_done` with an utterance
+        still open is a state no path produces (`_end_audio` closes the
+        utterance first), and if one ever does, the reply that is making a
+        sound is the one that counts.
+
+        Reads two attributes and returns. `holds_floor` calls it with the
+        floor's lock held, so it must not block and must not await -- the rule
+        every probe in this gateway keeps.
+        """
+        return not (self._driven_done and not self._utterance_open)
+
+    def _note_late_text(self, text: str) -> None:
+        """Text for a reply that has already ended. **Say so, once.**
+
+        This is the line that was missing on 2026-09-15: `on_run_text` returned
+        on `_driven_done` with no log, no `error` frame and no row, so three
+        replies were discarded and the only trace was `decode_pacing` waiting
+        out its 4 s cap for an `audio_sent` that could never come. After Part
+        F.1 the ordinary path re-attaches instead, and anything still reaching
+        here is a real fault -- so it is loud, and once per reply rather than
+        once per delta.
+        """
+        if self._late_text_logged:
+            return
+        self._late_text_logged = True
+        log.warning(
+            "voice: socket %s was handed %d chars after its reply ended; "
+            "they are not spoken (run %s)",
+            self.socket_id, len(text or ""), self._speech_run_id() or "?",
+        )
 
     async def on_run_text(self, text: str) -> None:
         """`driven.SpeechSink`: more of the reply. Same path as drive mode.
@@ -1419,11 +1594,17 @@ class VoiceSession:
         acked, so both `turn_marks` rows ended up stamped with run *n+1* and
         the join from a row to its run was lost
         (`bench/10/runs/c3-continuous/NOTES.md`, the split utterance;
-        `r4f5cf208b192` and `r6e7fe784f159`). A driven socket speaks exactly
-        one reply, so text belonging to any other run is not this socket's to
-        speak either.
+        `r4f5cf208b192` and `r6e7fe784f159`). A driven socket speaks one reply
+        AT A TIME (task 39 Part F.1), so text belonging to any other run is not
+        this socket's to speak on this attachment; the next driven request
+        starts the next reply and takes its run id then.
         """
         if self._driven_done:
+            # The reply is over and this socket has not been attached to
+            # another. Normally unreachable -- every terminal path detaches the
+            # socket from the observer -- so it is logged rather than dropped
+            # in silence (task 39 Part F.1, and the whole of the fault).
+            self._note_late_text(text)
             return
         run_id = self._observer.run_id if self._observer else None
         if self._turn_run_id is None:
@@ -1478,13 +1659,23 @@ class VoiceSession:
         outcome, so "not yet at its terminal" and "the outcome is unwritten"
         cannot disagree.
 
-        Reads four attributes and returns. It is called with the floor's lock
+        **Task 39 Part F.1: "its terminal" is the REPLY's, not the socket's.**
+        The four states a socket now passes through, and the answer to each:
+        attached with nothing said yet -> True (it is about to speak, and the
+        floor is its); speaking -> True; between two replies on one socket ->
+        **False**, and that is the point -- it released the floor at
+        `audio.end` and takes it again at the next attach, so a socket sitting
+        idle between replies can neither mute the session nor be taken for a
+        speaker; closed -> False. The expression is unchanged; what changed is
+        that a socket may leave the third state and come back.
+
+        Reads three attributes and returns. It is called with the floor's lock
         held, so it must not block and must not await -- the rule every probe
         in this gateway keeps (`heard.HeardRegistry`, `SpeechProgress.set_flush`).
         """
         if self.closed or not self.driven:
             return False
-        return not (self._driven_done and not self._utterance_open)
+        return self._reply_in_progress()
 
     async def take_floor(self) -> None:
         """`floor.Speaker`: **the reply ahead has sent its last audio.**
@@ -1546,8 +1737,8 @@ class VoiceSession:
         Both write one `speech_dropped` ledger row naming the cause --
         `barge` for item 2's, `queue_replaced` for the bound's.
         """
-        if self._driven_done and not self._utterance_open:
-            return  # already terminated; a drop is not a second ending
+        if not self._reply_in_progress():
+            return  # this reply already terminated; a drop is not a second ending
         run_id = self._speech_run_id()
         # Taken BEFORE the cancel, which clears the holds the cutter is keeping.
         unspoken = len(self._held_text) + len(self._cutter.buffer)
@@ -1815,17 +2006,19 @@ class VoiceSession:
 
         `force` is contract v1.1's *owed* end: a driven reply that produced no
         audio at all -- an empty reply, or one that was all emoji -- still
-        terminates, because the Pi counts one `audio.end` per `tts` request it
-        sent and its single driven request bought exactly one. A bare
+        terminates, because the client counts one `audio.end` per `tts` request
+        it sent and each driven request buys exactly one. A bare
         `audio.end` is enough: the client's reader counts it without a
         preceding `audio.start` (`cortex_client.py:535-542`). Without it the
         Pi waits out its 3 s idle backstop before it will speak again.
         """
-        if self._driven_done and not self._utterance_open:
-            # Already terminated -- `audio.cancelled` went out and the Pi's one
-            # end is spent. The queue worker and `_cancel_tts` both wake on the
-            # same cancelled clause task, in scheduler order, so this guard is
-            # what keeps a forced end from following a cancel.
+        if not self._reply_in_progress():
+            # This reply already terminated -- `audio.cancelled` went out and
+            # the end its `tts` request bought is spent. The queue worker and
+            # `_cancel_tts` both wake on the same cancelled clause task, in
+            # scheduler order, so this guard is what keeps a forced end from
+            # following a cancel. It is per reply: the socket's NEXT driven
+            # request clears it and buys another end.
             return
         if not self._utterance_open and not force:
             return
@@ -1901,7 +2094,12 @@ class VoiceSession:
         self._note_audio(False, reason)
         if self.driven:
             # The reply this socket was speaking is over: `audio.cancelled` is
-            # its terminal, and the Pi opens a new socket for the next reply.
+            # its terminal. The socket is NOT finished -- task 39 Part F.1: it
+            # detaches from the run, and the next driven `tts` on it starts the
+            # next reply (the Pi's per-reply socket simply closes instead,
+            # which is the same thing with one reply in it). A barge-in must
+            # leave the socket able to speak what the person's new turn
+            # produces; before Part F.1 it silenced the socket for good.
             self._driven_done = True
             if self._observer is not None:
                 self._observer.detach(self)

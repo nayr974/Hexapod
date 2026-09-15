@@ -1,0 +1,130 @@
+TASK 39 PART F.1 -- every new test, SEEN TO FAIL against the code as it was.
+gx10-1 worker session, 2026-09-15.
+
+WHAT THIS IS. The fix is `_driven_done` becoming per-reply state: a driven
+socket may speak many replies in sequence (contract 10.1 as amended today).
+A test that would also have passed before the fix proves nothing about it, so
+each behavioural test here was run against the two source files restored to
+HEAD -- unmodified -- and its failure recorded.
+
+HOW IT WAS RUN. `bash seen_to_fail2.sh`, whose whole body is:
+
+    cp brain/src/brain/gateway_voice/{session,driven}.py "$BK/"     # backup
+    trap restore EXIT                                              # always undone
+    git show HEAD:brain/src/brain/gateway_voice/session.py > .../session.py
+    git show HEAD:brain/src/brain/gateway_voice/driven.py  > .../driven.py
+    uv run pytest tests/rules/test_driven_socket_speaks_again.py -p no:warnings -q
+    # then the same file with ONE import shimmed (the diff is printed below)
+    uv run pytest tests/rules/test_seen_to_fail_before_partF1.py -p no:warnings -q --tb=line -rf
+
+Nothing was committed, nothing was stashed, and the two files were restored by
+the trap; `git status --porcelain` after the run is at the end of this file.
+Line numbers in run 2 are the SHIM copy's and run three higher than the
+shipped file's from line 44 on (the shim replaces one import line with four).
+
+THE RESULT IN ONE LINE. Five of the six fail against the code before Part F.1;
+the sixth is `test_the_v1_shape_is_unchanged`, which PASSES before and after --
+deliberately, because it is the regression guard on the half of the contract
+that must not move ("one reply then close" is byte-identical). It is written
+with no attribute this task added so that it can be run against both.
+
+    test_a_second_run_on_one_socket_is_spoken .................. FAILS before
+    test_four_replies_in_sequence_are_all_spoken ............... FAILS before
+    test_a_barge_leaves_the_socket_able_to_speak_the_next_reply . FAILS before
+    test_the_v1_shape_is_unchanged ............................. PASSES before (by design)
+    test_the_floor_probe_answers_all_four_states ............... FAILS before
+    test_no_per_reply_state_survives_into_the_next_reply ....... FAILS before
+
+The three "never reached its terminal frame" / "never became audible" failures
+ARE the measured fault, reproduced in a unit test: the second `attach_driven`
+returns at its first line, the second run's text is dropped at `on_run_text`'s
+first line, and no TTS request is ever made for it -- in silence, which is why
+the live window needed `decode_pacing` rows to notice at all.
+
+-------------------------------------------------------------------------------
+### 0. the code under test is HEAD's, unmodified (empty diff = the code before Part F.1)
+$ git diff --stat -- brain/src/brain/gateway_voice/
+(no lines above = clean)
+
+### 1. the new test file as it ships, against the code before Part F.1
+$ uv run pytest tests/rules/test_driven_socket_speaks_again.py -p no:warnings -q
+
+==================================== ERRORS ====================================
+_______ ERROR collecting tests/rules/test_driven_socket_speaks_again.py ________
+ImportError while importing test module '/home/ryan/Repos/Hexapod/tests/rules/test_driven_socket_speaks_again.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests/rules/test_driven_socket_speaks_again.py:44: in <module>
+    from brain.gateway_voice.session import DRIVEN_REPLY_STATE, VoiceSession
+E   ImportError: cannot import name 'DRIVEN_REPLY_STATE' from 'brain.gateway_voice.session' (/home/ryan/Repos/Hexapod/brain/src/brain/gateway_voice/session.py)
+=========================== short test summary info ============================
+ERROR tests/rules/test_driven_socket_speaks_again.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+
+It cannot even be collected: the per-reply declaration it imports does not
+exist yet. So run 2 shims that ONE import and nothing else, to see each
+test fail on its own behaviour.
+
+$ diff tests/rules/test_driven_socket_speaks_again.py tests/rules/test_seen_to_fail_before_partF1.py
+44c44,47
+< from brain.gateway_voice.session import DRIVEN_REPLY_STATE, VoiceSession
+---
+> from brain.gateway_voice import session as _session
+> from brain.gateway_voice.session import VoiceSession
+> 
+> DRIVEN_REPLY_STATE = getattr(_session, 'DRIVEN_REPLY_STATE', {})
+
+### 2. each test, seen to fail
+$ uv run pytest tests/rules/test_seen_to_fail_before_partF1.py -p no:warnings -q --tb=line -rf
+FFF.FF                                                                   [100%]
+=================================== FAILURES ===================================
+E   AssertionError: the reply for rB never reached its terminal frame
+/home/ryan/Repos/Hexapod/tests/rules/test_seen_to_fail_before_partF1.py:156: AssertionError: the reply for rB never reached its terminal frame
+E   AssertionError: the reply for r2 never reached its terminal frame
+/home/ryan/Repos/Hexapod/tests/rules/test_seen_to_fail_before_partF1.py:156: AssertionError: the reply for r2 never reached its terminal frame
+E   AssertionError: the reply for rB never reached its terminal frame
+/home/ryan/Repos/Hexapod/tests/rules/test_seen_to_fail_before_partF1.py:156: AssertionError: the reply for rB never reached its terminal frame
+E   AssertionError: the socket speaks again, so it holds again
+    assert False is True
+     +  where False = holds_floor()
+     +    where holds_floor = <brain.gateway_voice.session.VoiceSession object at 0xf8494034b740>.holds_floor
+/home/ryan/Repos/Hexapod/tests/rules/test_seen_to_fail_before_partF1.py:385: AssertionError: the socket speaks again, so it holds again
+E   AssertionError: B never became audible
+/home/ryan/Repos/Hexapod/tests/rules/test_seen_to_fail_before_partF1.py:156: AssertionError: B never became audible
+=========================== short test summary info ============================
+FAILED tests/rules/test_seen_to_fail_before_partF1.py::test_a_second_run_on_one_socket_is_spoken
+FAILED tests/rules/test_seen_to_fail_before_partF1.py::test_four_replies_in_sequence_are_all_spoken
+FAILED tests/rules/test_seen_to_fail_before_partF1.py::test_a_barge_leaves_the_socket_able_to_speak_the_next_reply
+FAILED tests/rules/test_seen_to_fail_before_partF1.py::test_the_floor_probe_answers_all_four_states
+FAILED tests/rules/test_seen_to_fail_before_partF1.py::test_no_per_reply_state_survives_into_the_next_reply
+EXIT=1
+
+-------------------------------------------------------------------------------
+AND AFTER THE FIX, the same file against the working tree (the final state of
+it, docstrings and all):
+$ uv run pytest tests/rules/test_driven_socket_speaks_again.py -p no:warnings -q
+......                                                                   [100%]
+EXIT=0
+
+and with every other test that reads this code path:
+$ uv run pytest tests/rules/test_driven_socket_speaks_again.py \
+      tests/rules/test_one_voice_at_a_time.py tests/rules/test_playback_gates.py \
+      tests/contract/test_voice_protocol_v1.py tests/rules/test_speech_outcome.py \
+      tests/rules/test_tts_trace.py tests/rules/test_decode_pacing.py \
+      tests/rules/test_speaker_binding_seq_floor.py tests/test_turn_marks.py \
+      -p no:warnings -q
+........................................................................ [ 22%]
+........................................................................ [ 44%]
+........................................................................ [ 67%]
+........................................................................ [ 89%]
+.................................                                        [100%]
+EXIT=0   (321 passed)
+
+the working tree after the run (the two source files restored, the shim gone):
+$ git status --porcelain
+ M brain/src/brain/gateway_voice/driven.py
+ M brain/src/brain/gateway_voice/session.py
+ M docs/contracts/voice-protocol-v1.md
+ M docs/contracts/voice-protocol-v1.schema.json
+?? bench/39/gx10-1/partF1/02-seen-to-fail.txt
+?? tests/rules/test_driven_socket_speaks_again.py

@@ -74,7 +74,7 @@
         "driven": {
           "type": "boolean",
           "default": false,
-          "description": "v1.1 addition (task 10 Part C.2). true means this is not a clause: it attaches the socket as the speech output for the session's current or next run, which the client submitted elsewhere (over /robot). `text`, `flush` and `instructions` are ignored on such a request. The gateway then cuts, synthesises and streams the whole reply itself and sends exactly ONE audio.start ... audio.end pair for it, because the client counts one audio.end per tts request it sent (cortex_client.py:535-542). Absent or false is v1 behaviour, unchanged. See voice-protocol-v1.md section 10."
+          "description": "v1.1 addition (task 10 Part C.2). true means this is not a clause: it attaches the socket as the speech output for the session's current or next run, which the client submitted elsewhere (over /robot). `text`, `flush` and `instructions` are ignored on such a request. The gateway then cuts, synthesises and streams the whole reply itself and sends exactly ONE audio.start ... audio.end pair for it, because the client counts one audio.end per tts request it sent (cortex_client.py:535-542). Amended 2026-09-15 (task 39 Part F.1): ONE PER REPLY, not one per socket. A driven request while the socket's current reply is still in progress is ignored; one that arrives after that reply's terminal (audio.end or audio.cancelled) attaches the socket to the next run, and it speaks that reply too. A client that sends one request and closes is the one-reply case. Absent or false is v1 behaviour, unchanged. See voice-protocol-v1.md section 10."
         }
       },
       "required": ["type"],
