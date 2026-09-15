@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 02:49Z: window 4 closed (02:43:36Z, 8 min 51 s); the hunting diagnosed from the frames; window 5 planned
+
+The old app back, .env byte-identical, self-heal re-armed 02:43:51Z,
+no tuning in the window; results 38 at 0e4a1bc. Ryan's judgement is in
+the rows: reversal rate 38 and 33 percent with median corrections 0.54
+and 0.85 degrees inside 30 degrees of yaw, 65 and 62 percent with 7.27
+and 5.25 degrees beyond, over 256 completions; he described a
+mechanism and the instrument agrees where he said it starts. Diagnosis:
+the tick ran at 46.98 Hz (ruled out); the target rate changed, 5.5 to
+7.3 Hz from perception against about 25 Hz from the old local tracker,
+so the integrator chases a stale aim between targets, and the edge
+gain (EDGE_BOOST_MAX 0.40 above R0 0.45) hardens the loop exactly
+where the reversals double; critical damping is continuous-time and
+the sampled edge loop is not critically damped; the WAITING decay a
+possible secondary, not primary. The encoder sustains 15 fps at 1080p
+(14.70 Hz, zero faults, 3.45 MB/s) and at the unchanged 8 Hz pull
+fresh_hz rose 5.531 to 7.30 (92 percent of polls fresh against 69), a
+32 percent faster target rate; the full shell 36.45 percent of a core
+and 146 MB in one process against 84.65 and 216 in two. A miss: the
+gaze journal was not armed, so the round trip, the fallback threshold
+and task 35 H's supersession could not be paired after the fact; the
+instrument existed and was not switched on. The body pivot is
+body-follow, not carried by Part D's decision and predicted, filed as
+a visible regression in the gate's accounting, the base's (base_state
+and look_at). The eyes in no part of the slice; lifted in window 5 if
+trivial per body-motion.md, else slice 3. Window 5 when Ryan is next at
+the robot: the journal armed first, the confirmation read (reversals
+against head_gain), one change from the confirmed mechanism with a
+sampled-loop argument (the edge boost as a function of target rate, or
+the target extrapolated between frames), at 15 fps, the three
+measurements from the journal, his judgement again.
+
 ## 2026-09-15 02:42Z: window 4: the loop closed end to end; Ryan's judgement: responsive, working, less natural, hunting off-centre; the gate not met
 
 Ryan back at the robot at 00:20Z; window 4 opened 02:34:45Z gx10-1

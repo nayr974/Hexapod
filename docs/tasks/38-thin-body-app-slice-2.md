@@ -517,6 +517,55 @@ drive them; they become an item of this slice or the next, stated.
 Slice 2 does not close until window 5, after the diagnosis and the
 fix, with his judgement asked again.
 
+Window 4 closed at 02:43:36Z (8 min 51 s), the old app back, the
+self-heal re-armed; results 38 at 0e4a1bc. His judgement is in the
+rows: over 256 completions, successive-completion yaw reversals run 38
+and 33 percent with median corrections of 0.5 and 0.9 degrees inside
+30 degrees of yaw, and 65 and 62 percent with corrections of 7.3 and
+5.3 degrees beyond it; he described a mechanism and the instrument
+agrees at the distance he named. The diagnosis from the frames, no
+tuning by feel (2026-09-15 02:49Z): the tick was 46.98 Hz, the rate the spring
+constants were tuned at, so the tick is ruled out; what changed is the
+target rate, 5.5 to 7.3 Hz from perception against about 25 Hz from the
+old local tracker, so the 47 Hz integrator chases a stale aim between
+targets, and the edge gain raises omega by up to `EDGE_BOOST_MAX` 0.40
+only above `R0` 0.45 of the frame radius, exactly where the reversals
+double; adaptive critical damping is a continuous-time property and the
+sampled loop at the edge is not critically damped. The WAITING decay
+is a possible secondary and cannot be primary, since the hunting
+happens while the face is tracked. Measured and good: the encoder
+sustains 15 fps at 1080p (jpeg_sink 14.70 Hz, zero faults, about 3.45
+MB/s), and at an unchanged 8 Hz pull `fresh_hz` rose from 5.531 to
+7.30, a new frame on about 92 percent of polls instead of 69, a 32
+percent faster target rate on the mechanism's side; the full shell
+costs 36.45 percent of a core and 146 MB in one process against the
+old app's 84.65 percent and 216 MB in two. A miss, recorded: the gaze
+journal (`PERCEPTION_GAZE_JOURNAL`) was not armed, and the rolling
+document holds sixteen frames, so the round trip, the fallback
+threshold and task 35 H's supersession could not be paired after the
+fact; the instrument existed and was not switched on, the shape of the
+keys. The body pivot after a gaze rests is body-follow, not carried by
+Part D's recorded decision (rules section 7, re-derive on a hexapod)
+and predicted in those words, but it goes in the gate's accounting as
+a visible regression against the old app, the base's to restore
+through `base_state` and `look_at`. The eyes: in no part of this
+slice; lifted in window 5 if `body-motion.md` shows the LED driver
+trivial, else slice 3, stated.
+
+Window 5, when Ryan is next at the robot, in this order: (1) the gaze
+journal armed before the switch, verified from the row; (2) the
+confirmation read first, reversal rate against `head_gain` per
+completion, the window stopping at the read if the mechanism is not
+confirmed; (3) one change decided from the confirmed mechanism with a
+sampled-loop argument written before it is made, not a gain by feel:
+the edge boost made a function of the measured target rate (no boost
+when the target period exceeds the spring's time constant), or the
+target extrapolated between frames from its own velocity so the
+integrator aims where the face is rather than where it was; the results
+say which and why; (4) at 15 fps; (5) the round trip, the fallback
+threshold and task 35 H's supersession from the armed journal; (6) his
+judgement asked again once the head is following.
+
 Announced, bounded at fifteen minutes, deaf and mute stated: the shell
 with camera and motion, the brain with `hello`. Read from the rows and
 the shell's journal: `identity_verified` true; the gaze round trip
