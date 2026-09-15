@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 05:57Z: Ryan in the console; the mute decision: one mute, the brain's, the double tap as its trigger
+
+After the hard reload Ryan is in the console. His decision, verbatim:
+"I would like the robot's 'double tap' action to persist, but the mute
+action can trigger the console's mute it does not need a separate mute
+mechanism." Design for task 39 Parts D and E: the body reports the
+double tap as raw touch edges and judges nothing; the brain recognises
+the gesture (the old app's thresholds from Part A, moved with their
+reason) and toggles the one mute state the console's button sets, then
+sends the mute frame; the body honours it by sending no audio at all,
+measured at the gateway, with the beep and pose agreeing with the
+wire. The old app is left as it is, his first option, with the
+measurement in the results. The five-second wire read across a console
+mute is still worth taking for the old app's record if he presses it.
+
 ## 2026-09-15 05:20Z: the console fault found and fixed: one missing parenthesis killed the whole inline script since task 33 Part C
 
 Ryan: Firefox, no blocker, cache disabled, the button and Enter both

@@ -164,7 +164,18 @@ window of this slice shows them lit from the shell's own code.
    ingest counters, and the beep and the pose agree with the wire. The
    old app's fix is Ryan's decision, outside this brief's scope; the
    results carry the measurement from the gateway's side and his
-   decision.
+   decision. Decided 2026-09-15 05:57Z, his words: "I would like the robot's 'double
+   tap' action to persist, but the mute action can trigger the
+   console's mute it does not need a separate mute mechanism." So one
+   mute, the brain's: the body reports the double tap as the raw touch
+   edges of contract 3.6 and judges nothing; the brain recognises the
+   gesture from the edges (Part A records where the old app recognises
+   it and with what thresholds, and that rule moves to the brain with
+   its reason) and toggles the same mute state the console's button
+   sets; the brain sends the `mute` frame; the body honours it by
+   sending no audio at all and by the beep and the pose agreeing with
+   the wire; unmute the same way. The old app is left as it is (his
+   first option), stated in the results with the measurement.
 6. The Pi parses no text: emotion by the `emotion` frame (Part C), look
    by `look_at` (slice 2); `assistant_delta` is displayed or spoken,
    never interpreted. The old inline-tag path stays in the old app.
