@@ -2132,3 +2132,121 @@ counters.
 * **`brain/src/brain/console/health.py:372`** still answers *"perception is Phase 4;
   no perception process exists yet"* while perception is running — a second check
   that measures nothing, on the same endpoint.
+
+---
+
+## Part F.2: the scripted conversation, with a barge and a silence
+
+**Ran live with Ryan, 2026-09-15, 21:49:03.129Z to 21:50:52.882Z (gx10-1 UTC),** on
+the same running shell as F.1 — no switch, no restart. Raw in
+`bench/39/gx10-1/partF2/`.
+
+### Why live and not the replay, recorded as the gate's reading
+
+The brief offered results 30 Part C's recording replayed against the shell. **It
+cannot be done without breaking a rule.** The recording can only be injected at the
+gateway, which means either the live `reachy` session — *the live session is never a
+bench* — or a bench session, which would exercise **none** of the robot's
+microphone, speaker, echo or playback-position path. F.2's entire subject is
+barge-in **against the robot's own voice in the room**, and a replay cannot produce
+that. So the gate is read as the live conversation's shape against the recording's:
+turns match, barge cancels and clears, echo never fires, first-clause floor held.
+
+### Part 1 — a clean exchange
+
+> *"Tell me a few sentences of what you see in the room right now."* — 21:49:03.129Z
+
+| reading | value |
+|---|---|
+| reply | 21:49:15.757Z, **`spoken`**, **37,640 ms** |
+| terminal | `turn_marks` reason **`audio_end`** at 21:49:39.987Z, `driven: true` |
+| socket | `d92d8569` |
+| gate | `presence:present rest:awake floor:solo`, `admit: true`, speaker `speaker_1` |
+
+**`presence:present` is the store fix showing up in the gate's own trace.** Every
+gate row before 21:00 tonight read `presence:daemon-stale`. The brain could not see
+him; now it can, and the gate says so.
+
+### Part 2 — the barge
+
+> *"Now tell me the whole story of what happened here tonight slowly."* — 21:49:57.540Z
+> then, **0.7 s into the reply's audio**: *"Stop. What time is it?"* — 21:50:15.544Z
+
+The `speech_dropped` row, in full, is the best single artefact this slice has
+produced:
+
+| field | value | what it settles |
+|---|---|---|
+| `why` | `barge` | |
+| `barge_fired` | **`true`** | |
+| **`barge_audible_source`** | **`playback`** | **the body's own playback frame decided audibility — not the gateway's send state.** Part E's whole design, on hardware |
+| **`barge_position_source`** | **`device`** | the device clock, trusted; not `buffer`, not `unread` |
+| `barge_echo` | **`no_text_match`** | the heard words are not the words being played, so this is a person, not an echo |
+| `barge_gate` | `onset_during_playback` | |
+| `heard_text` / `heard_words` / `heard_kind` | `"Stop"` / 1 / `partial` | it fired on a **one-word partial** |
+| `heard_ms_before_abort` | **766.2 ms** | |
+| `speaking_audio_ms` | **11,240** | audio *sent* |
+| `speaking_elapsed_ms` | **8,921** | audio *elapsed* |
+| `unspoken_chars` | 90 | never spoken |
+| `spoke` | `true` → `speech_outcome` **`cut`** | some of it was heard, so `cut` and not `cancelled` |
+
+**`speaking_audio_ms` 11,240 against `speaking_elapsed_ms` 8,921 is `audio.end` ≠
+end of playback, measured in the field**: **2.3 s** of this reply had been sent and
+not yet heard at the moment of the barge. That is the gap Part D named and the
+reason the echo check keys on position rather than on the send.
+
+**And the reply after the barge spoke, on the same socket**: 21:50:20.555Z,
+`decode_pacing` `hold_release: "audio_sent"` at `hold_s` **0.517**, `speech_outcome`
+**`spoken`**, 17,920 ms, `audio_end` at 21:50:31.088Z, socket `d92d8569`
+throughout. **F.1b's fix exercised under a live barge** — the cancel path leaves the
+socket able to speak, which until tonight was only a fixture's claim.
+
+### Part 3 — the silence, and the reading no window had ever taken
+
+> *"Count from one to twenty."* — 21:50:41.436Z, then **Ryan said nothing at all.**
+
+| reading | value |
+|---|---|
+| reply | 21:50:44.984Z, **`spoken`**, **13,160 ms**, `hold_release: audio_sent` at 0.557 s |
+| terminal | `audio_end` 21:50:52.882Z |
+| **`speech_dropped` rows during the count** | **ZERO** |
+
+    sqlite3 -readonly ~/.local/share/hexapod/hexapod.db "
+      SELECT COUNT(*) FROM ledger WHERE source='gateway'
+        AND json_extract(json,'\$.event')='speech_dropped'
+        AND ts BETWEEN '2026-09-15T21:50:44Z' AND '2026-09-15T21:50:54Z';"   -- 0
+
+**The robot counted to twenty out loud, into its own microphone, and did not
+interrupt itself.** The mic was live throughout — `bytes_sent` climbing, `muted`
+false — so the gateway heard every word of it and did not treat one of them as a
+person taking the floor. This is the echo gate's first exercise in a real room, and
+it is the half that cannot be tested any other way.
+
+### The gate's four items
+
+| item | reading | row |
+|---|---|---|
+| turns match the recording's shape | 3 asks, 3 replies, 1 barge | `02-turns.txt` |
+| barge cancels **and clears** | `barge_fired true`, then the next reply `spoken` on the same socket | `speech_dropped` + `decode_pacing` 21:50:20.555Z |
+| echo never fires | zero `speech_dropped` across 13.2 s of the robot's own voice | the count above |
+| first-clause floor held | `first_clause_spoken_chars` 12 / 67 / 47, none below the floor | `decode_pacing` ×3 |
+
+### What fired that should not have, and what did not fire that should
+
+**Nothing.** No false barge, no dropped reply, no late-text warning, no
+`speech_dropped` outside the one Ryan caused.
+
+**One field is empty and worth naming rather than passing over**: `barge_votes` is
+`[]` on the barge row. The verdict came from `barge_gate: onset_during_playback` —
+the arming path — so no per-rule votes were recorded. **A vote list that is empty on
+the one path that fires is a field that cannot disagree with its verdict**, which is
+this slice's own definition of a check that measures nothing. It is not a fault in
+the barge; it is a gap in the record of *why* the barge was right. Filed for the
+next slice.
+
+**Separately, and not F.2's subject**: asked the time at 21:50:15Z (22:50 BST), the
+robot answered *"Two fifty. Tuesday afternoon."* — the day is right and the hour is
+not, and `tool_loop` for that run shows `iterations: 0, calls: 0`, so it answered
+from context rather than reading a clock. **The robot has no clock it consults.**
+Filed; it is the same family as every other fault tonight — an answer with no
+instrument behind it.
