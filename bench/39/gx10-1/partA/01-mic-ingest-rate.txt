@@ -1,0 +1,25 @@
+Task 39 Part A — the Pi's microphone ingest rate, measured passively on gx10-1.
+No Pi contact; read from the kernel's own socket counters on this box.
+
+    ss -tni  |  192.168.88.1:18800 <- 192.168.88.2:33448   (the voice socket;
+    the brain serves /v1/realtime on 18800, /robot on 18792)
+
+    2026-09-15T04:08:16.323Z  bytes_received = 67,329,357
+    2026-09-15T04:08:36.338Z  bytes_received = 67,896,267
+    delta 566,910 bytes over 20.0 s
+
+    = 28.3 kB/s = 1.70 MB/min
+
+16 kHz int16 mono continuous would be exactly 32.0 kB/s, so this is ~88 % of a
+continuous stream — the microphone is sending essentially all the time, with
+nobody speaking (04:08Z / 05:08 Pi-local).
+
+Cumulative on that socket at the first read: 67.3 MB received against 4.5 kB
+sent. The direction is the point: this socket is almost entirely the Pi talking.
+
+WHAT THIS DOES AND DOES NOT SHOW. It shows the stream is continuous and
+speech-independent. It does NOT by itself show that mute fails — that is read
+from the code (audio_subprocess.py:3490-3504, no mute check on the live cortex
+branch, unconditional  past the checked path, 
+hard-set at :1519). See the note in body-audio.md section 20 on why a console-mute
+test cannot discriminate.
