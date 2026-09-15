@@ -21,10 +21,7 @@ THE SEAM, IN ONE SENTENCE
       leads on the HEAD's velocity, not the target's -- rules 6 records that
       these are two independent leads cancelling different terms, and only
       the head-velocity one can live on the body);
-    * the edge gain, because it is a weight on the body's own springs --
-      and, since window 5, the RATE at which it is safe to spend it, because
-      that too is a fact about the body's own springs and not about the
-      picture (see WINDOW 5 below, and `max_safe_edge_gain`);
+    * the edge gain, because it is a weight on the body's own springs;
     * the acquire ramp, because it eases the body's own step;
     * the WAITING decay, because a brain that stopped sending must not read
       as a person who left (rules 7's port note, in as many words).
@@ -98,54 +95,6 @@ THE FOUR LOAD-BEARING PROPERTIES OF `gaze.hold` (contract 4.10.3)
      `on_link_down` never called, so the TTL path is proved not to depend on
      the hook.
 
-WINDOW 5: WHY THE EDGE BOOST IS NOW RATE-AWARE, WRITTEN BEFORE THE CHANGE
-
-  Ryan judged window 4: "the movement is more responsive but also less
-  natural than the previous tracking. It seems to hunt more the further I
-  move away from center, overshooting, then wobbling back and forth for a
-  bit." It is in the rows and it is distance-dependent -- 256 completions,
-  direction reversals 33-38 % inside 30 deg of centre and 62-65 % beyond it,
-  median correction 0.85 deg inside and 7.27 deg beyond (results 38 F.12).
-
-  THE MECHANISM (F.13), and the candidate it rules out. The integrator still
-  ticks at 46.98 Hz, measured -- the rate its spring constants were tuned at,
-  so "the constants against the tick" is RULED OUT; the tick is not what
-  changed. What changed is the TARGET rate: the old app's local tracker fed
-  `AttentionVoice` at ~25 Hz (`attention.ATTENTION_TICK_HZ`) and perception
-  feeds it at the fresh-frame rate, 5.531 Hz in window 2 and 7.30 Hz in
-  window 4. Between targets the integrator chases a stale aim. The edge gain
-  then raises the head channels' pull weight by up to `EDGE_BOOST_MAX` --
-  "a higher pull weight -> higher spring omega -> faster convergence onto an
-  edge face" (`voices.py:1347-1354`) -- and only outside `EDGE_BOOST_R0`,
-  which is exactly where the reversals double. Adaptive critical damping
-  does not save it: `docs/rules/body-motion.md:125` calls `c = 2*sqrt(mk)`
-  (`integrator.py:128-136`) "what makes the edge gain (section 6) free", and
-  it is free at 25 Hz -- critical damping is a CONTINUOUS-TIME property, and
-  sampled at 7.3 Hz with omega raised 40 % the loop that matters is not
-  critically damped.
-
-  (Citation note, spot-checked 2026-09-15: that sentence lives in section
-  4's adaptive-damping row at `docs/rules/body-motion.md:125`, pointing AT
-  section 6; F.13 and the brief attribute it to section 6 itself. The claim
-  is unchanged; the line number is corrected here. `voices.py:1350-1356` in
-  F.13 is the RRRobot copy's numbering; this package's copy is 1347-1354.)
-
-  THE CHANGE, AND WHY IT AND NOT THE OTHER ONE. `max_safe_edge_gain` below
-  withholds the boost when the measured target period exceeds the boosted
-  spring's time constant. The other candidate -- extrapolating the target
-  from its own velocity between arrivals -- would also remove the symptom,
-  but it improves a stale aim WHATEVER the cause of the staleness, so it
-  would mask a wrong diagnosis. This one makes the symptom rate-dependent in
-  a predictable direction and therefore CONFIRMS the mechanism when it works
-  and falsifies it when it does not. A rule against a patch, and slice 3 adds
-  a third consumer of this same loop, which is why the rule is worth more.
-
-  NOTHING ELSE IS TUNED. `TARGET_GAIN`, `EDGE_BOOST_MAX/R0/R1`,
-  `ACQUIRE_RAMP_S`, the WAITING decay, the spill constants and every channel
-  constant are untouched. A second simultaneous change would make window 5's
-  confirmation read unreadable, which is the whole reason the read comes
-  first.
-
 UNTESTED UNTIL THE ROBOT (window 3), recorded here and not only in a report
 
   * Nothing here has moved a motor. Every weight below is carried
@@ -160,12 +109,6 @@ UNTESTED UNTIL THE ROBOT (window 3), recorded here and not only in a report
     (a gain above 1 rings; a gain below 1 only falls short) but is still
     wrong, and it is the reason the constant has a name instead of being
     multiplied in inline.
-  * THE RATE-AWARE EDGE BOOST (window 5) HAS NEVER MOVED A MOTOR. The
-    arithmetic below is checkable on this box and the two directions of the
-    rule are tested; the claim that withholding the boost at 7.3 Hz removes
-    the hunting Ryan saw is UNTESTED and is the thing window 5's read
-    decides. If the reversal rate at 30-45 deg does not fall, the diagnosis
-    is wrong and this change should come out rather than be tuned.
   * BODY-FOLLOW IS NOT CARRIED. Rules 7 has two body rules: **spill**
     (immediate, so a head at its yaw soft limit does not wait) and
     **follow** (a 5 s consensus, "the head can then re-centre"). Spill is
@@ -184,23 +127,8 @@ import math
 from typing import Any
 
 from .. import frames as protocol
-from .attention import (
-    ATTENTION_TICK_HZ,
-    FACE_LOST_DELAY_S,
-    AttentionTarget,
-    waiting_weight,
-)
-from .channels import (
-    CH_HEAD_PITCH,
-    CH_HEAD_TX,
-    CH_HEAD_TY,
-    CH_HEAD_TZ,
-    CH_HEAD_YAW,
-    Channel,
-    build_default_channels,
-)
+from .attention import FACE_LOST_DELAY_S, AttentionTarget, waiting_weight
 from .headframe import to_channels
-from .voices import AttentionVoice
 
 log = logging.getLogger(__name__)
 
@@ -323,228 +251,6 @@ def edge_gain_from_image(image: dict[str, float] | None) -> float:
     return edge_gain(2.0 * cx - 1.0, 2.0 * cy - 1.0)
 
 
-# ---------------------------------------------------------------------------
-# WINDOW 5: THE RATE-AWARE EDGE BOOST
-# ---------------------------------------------------------------------------
-#
-# Everything from here to `body_spill_rad` is task 38 window 5's ONE change,
-# and the argument for it is written down BEFORE it rather than after.
-# `docs/results/38-thin-body-app-slice-2.md` F.11, F.12, F.13.
-
-#: The five channels `AttentionVoice` multiplies by `head_gain`
-#: (`voices.py:1354-1359`: the five `bus.pull(..., weight=head_weight)` calls).
-#: Body yaw is deliberately NOT here -- it rides the un-boosted `weight`, and
-#: so the rule below must not be computed against its spring.
-#:
-#: MADE IMPOSSIBLE, NOT NAMED: `test_the_rule_is_computed_against_exactly_the
-#: _channels_the_voice_boosts` parses `voices.py` and asserts this tuple is
-#: the set of channel constants that call actually names. A channel retune or
-#: a sixth boosted pull cannot silently leave the rule reading the wrong
-#: spring.
-BOOSTED_CHANNELS: tuple[int, ...] = (
-    CH_HEAD_TX, CH_HEAD_TY, CH_HEAD_TZ, CH_HEAD_PITCH, CH_HEAD_YAW,
-)
-
-#: How many inter-arrival intervals the in-band rate estimate keeps, and how
-#: few it will answer on. NOT physics and not tuning: the physics is entirely
-#: in `max_safe_edge_gain`, which reads the channels' own constants. These two
-#: are the estimator's window, and they are a judgement -- 8 intervals is
-#: about 1.1 s at window 4's 7.3 Hz and 0.32 s at 25 Hz, long enough for a
-#: median to survive two or three outlying gaps and short enough to notice a
-#: rate change inside a second. 3 is the fewest intervals a median means
-#: anything on.
-RATE_WINDOW_N = 8
-RATE_MIN_SAMPLES = 3
-
-
-def head_spring_omega(
-    bus_weight: float, channel: Channel,
-) -> float:
-    """The channel's undamped natural frequency at a given bus pull weight.
-
-    Read straight off `integrator.step`: `k_total = stiffness_eff * (weight +
-    rest_weight)` (`integrator.py:128`) and `accel = (spring + ...) / mass_eff`
-    (`integrator.py:151`), so `omega = sqrt(k_total / mass_eff)`. Nothing here
-    is a new constant; it is the integrator's own arithmetic, named.
-
-    Nothing in the shipped path calls this: `max_safe_edge_gain` solves the
-    same relation algebraically. It exists so the derivation is CHECKABLE --
-    `test_the_derivation_is_an_identity_not_a_story` inverts the solve
-    through this function and asserts `omega(g_allowed) * T == 1` at the
-    binding channel. A reader who doubts the algebra can run it.
-    """
-    k_total = channel.stiffness_base * (bus_weight + channel.rest_weight)
-    if k_total <= 0.0 or channel.mass_base <= 0.0:
-        return 0.0
-    return math.sqrt(k_total / channel.mass_base)
-
-
-def max_safe_edge_gain(
-    target_period_s: float,
-    *,
-    weight: float,
-    channels: list | None = None,
-) -> float:
-    """The largest edge gain whose spring still outruns the target it chases.
-
-    THE RULE, IN ONE LINE: a head channel may be boosted only while the
-    boosted spring's time constant is at least as long as the period between
-    fresh targets -- `omega(g) * T <= 1`, i.e. `tau(g) >= T`.
-
-    THE DERIVATION, so the next person can check the physics and not the
-    taste. All of it is arithmetic on constants that live in `channels.py`
-    and `voices.py`; no number below is chosen here.
-
-      The spring. `integrator.step` gives each channel
-          k_total = stiffness_base * (w_bus + rest_weight)
-          omega   = sqrt(k_total / mass_base)
-      and damps it adaptively at `c = 2*sqrt(m*k)` (`integrator.py:128-136`).
-      The gaze pull arrives as
-          w_bus = AttentionVoice.BASE_WEIGHT * target.weight * my_factor
-                  * emotion_factor * head_gain            (`voices.py:1346-1354`)
-      so the edge gain `g` enters omega under a square root.
-
-      The numbers, for the head ROTATION channels (`channels.py`
-      `head_r_kwargs`: mass 1.0, stiffness 36.0, rest_weight 0.04) at a
-      locked target (`target.weight` 1.0, no suppression, no emotion), which
-      is `w_bus = 1.5 * g`:
-
-          g = 1.00 (no boost)   k_total = 55.44   omega = 7.446   tau = 134.3 ms
-          g = 1.40 (EDGE_BOOST_MAX)  k_total = 77.04   omega = 8.777   tau = 113.9 ms
-
-      The head TRANSLATION channels (stiffness 16.0) run at omega 4.964
-      un-boosted -- slower, longer tau, so they are never the binding
-      constraint. The rule below takes the MINIMUM admissible gain over all
-      five boosted channels rather than asserting which one binds.
-
-      The target period, measured (F.13, F.17), not assumed:
-
-          25 Hz   (the old app's local tracker)   T =  40.0 ms
-          7.30 Hz (window 4, camera at 15 fps)    T = 137.0 ms
-          5.531 Hz (window 2, camera at 8 fps)    T = 180.8 ms
-
-      Against the boosted tau = 113.9 ms:
-
-          25 Hz    T/tau = 0.35   -- three fresh aims per time constant
-          7.30 Hz  T/tau = 1.20   -- the spring arrives before the aim does
-          5.531 Hz T/tau = 1.59
-
-      WHERE THE BOOST BECOMES UNSAFE. Solving `omega(g) * T <= 1` for g:
-
-          g <= (mass / (stiffness * T**2) - rest_weight) / w_bus_unboosted
-
-      At the rotation channels' constants and w_bus_unboosted = 1.5 the two
-      crossings are exactly the two omegas above, read as frequencies:
-
-          full 1.40 boost is admissible at and above  8.777 Hz
-          ANY boost at all is admissible above        7.446 Hz
-          below 7.446 Hz the formula returns < 1.0 and is clamped to 1.0
-
-      That is not a coincidence and it is the point: `tau = 1/omega`, so the
-      rate at which the boost runs out is the spring's own omega, read as a
-      frequency.
-
-      THE ONE THING HERE THAT IS A JUDGEMENT, SAID PLAINLY. Every NUMBER
-      above is read from `channels.py` and `voices.py`; none is chosen here.
-      But the CRITERION -- `omega(g) * T <= 1`, one time constant per fresh
-      target -- IS a choice, and it is the only one in this function. A
-      stricter reading is defensible and would withdraw the boost sooner:
-      `omega * T <= 0.5` (two aims per time constant) puts the any-boost
-      floor at 14.9 Hz rather than 7.446, which today's camera cannot reach
-      at any setting. A Nyquist-flavoured criterion on the natural frequency
-      `f_n = omega / 2*pi` differs from this one by 2*pi and would withdraw
-      the boost far later.
-
-      This criterion was chosen because it is the weakest one that still
-      predicts window 4: at 7.30 Hz it withdraws the boost almost exactly,
-      and at the old app's 25 Hz it withdraws nothing. A stricter criterion
-      would also have "worked" while changing behaviour at rates nobody has
-      complained about, which would make the change unfalsifiable -- it
-      would improve the feel whether or not the mechanism is right.
-
-      So: the physics fixes the SHAPE (boost falls as the target slows, by
-      `sqrt`, from constants nobody here picked) and the judgement fixes the
-      THRESHOLD. If window 5's confirmation read is clean the threshold is
-      corroborated; if the hunting persists at `head_gain == 1.0`, the
-      threshold is not the thing to move -- the change comes out.
-
-      WINDOW 4 SAT AT 7.30 Hz, about 2 % BELOW THE FLOOR. So this rule
-      predicts the edge boost was very nearly fully withdrawn at the rate
-      Ryan judged -- which is what makes it a falsifiable change rather than
-      a softening: at 8.8 Hz or better it does nothing at all.
-
-    WHAT THIS DOES NOT DO, AND WHY NOT (the rule against the patch). The
-    other candidate was to EXTRAPOLATE the target from its own velocity
-    between arrivals. That also fixes the symptom -- but it improves a stale
-    aim whatever the cause of the staleness, so a wrong diagnosis would be
-    masked rather than exposed. This change instead makes the symptom
-    rate-dependent in a predictable direction, so window 5's read either
-    confirms the mechanism or falsifies it. Slice 3 adds audio and a THIRD
-    consumer of this same loop, which is why the rule is worth more here
-    than the fix.
-
-    `weight` is `AttentionTarget.weight` -- the acquire ramp's or the WAITING
-    decay's, not a fixed 1.0 -- because the constraint is on the spring that
-    will actually exist. `my_factor` and `emotion_factor` are not visible
-    from here and are assumed 1.0; both only ever REDUCE the bus weight,
-    which lowers omega and lengthens tau, so assuming them away withholds
-    the boost slightly earlier than strictly necessary. That is the safe
-    side: the symptom is over-boosting.
-
-    UNTESTED UNTIL THE ROBOT. Every claim about how this FEELS is untested --
-    nothing on this box has a motor. What is testable here is the arithmetic
-    and the two directions of the rule, and that is all that is claimed.
-    """
-    span = 1.0 + EDGE_BOOST_MAX
-    if target_period_s <= 0.0:
-        # No period means nothing goes stale: the un-rate-limited case.
-        return span
-    chans = build_default_channels() if channels is None else channels
-    w_unboosted = AttentionVoice.BASE_WEIGHT * float(weight)
-    if w_unboosted <= 0.0:
-        # The gain multiplies a zero pull; it cannot destabilise anything.
-        return span
-    allowed = span
-    t2 = target_period_s * target_period_s
-    for index in BOOSTED_CHANNELS:
-        ch = chans[index]
-        if ch.stiffness_base <= 0.0 or ch.mass_base <= 0.0:
-            continue
-        # omega(g)**2 * T**2 <= 1  <=>  k*(w_unboosted*g + rest)/m <= 1/T**2
-        ceiling = (ch.mass_base / (ch.stiffness_base * t2) - ch.rest_weight)
-        allowed = min(allowed, ceiling / w_unboosted)
-    return min(span, max(1.0, allowed))
-
-
-def rate_aware_edge_gain(
-    raw_gain: float,
-    target_period_s: float | None,
-    *,
-    weight: float,
-    channels: list | None = None,
-) -> float:
-    """`edge_gain`'s answer, withheld when the targets are too slow to carry it.
-
-    `target_period_s` of `None` means "not measured yet" and returns 1.0 --
-    see `GazeConsumer.target_period_s`. A `raw_gain` of 1.0 or less is
-    returned untouched: there is nothing to withhold inside the dead zone,
-    and the un-boosted spring is NOT tuned by this change.
-
-    OLD BEHAVIOUR, REACHABLE AND IDENTICAL: at the old app's 25 Hz
-    (`attention.ATTENTION_TICK_HZ`) `max_safe_edge_gain` returns 11.5, far
-    above `1 + EDGE_BOOST_MAX`, so this is `raw_gain` exactly. Asserted by
-    `test_at_the_old_apps_25_hz_the_boost_is_bit_for_bit_what_it_always_was`.
-    """
-    if raw_gain <= 1.0:
-        return raw_gain
-    if target_period_s is None:
-        return 1.0
-    return min(
-        raw_gain,
-        max_safe_edge_gain(target_period_s, weight=weight, channels=channels),
-    )
-
-
 def body_spill_rad(head_yaw_rad: float) -> float:
     """Rules section 7: immediate body rotation when the head demand is far off.
 
@@ -624,8 +330,6 @@ class GazeConsumer:
         "_last_target",
         "_last_pose",
         "_last_head_gain",
-        "_arrivals",
-        "_last_arrival_iso",
         "_look",
         "_look_until_iso",
         "_channels",
@@ -673,26 +377,6 @@ class GazeConsumer:
         self._last_pose: tuple[float, float] | None = None
         self._last_head_gain: float = 1.0
 
-        #: WINDOW 5. The in-band target-rate estimate: the last
-        #: `RATE_WINDOW_N` intervals between targets the tick thread actually
-        #: NOTICED, in seconds, and the tick-clock time of the last one.
-        #:
-        #: MEASURED, NOT CONFIGURED. There is no `BODY_MOTION_TARGET_HZ` and
-        #: there must not be one: perception's fresh-frame rate moved 5.531
-        #: -> 7.30 Hz between two windows of the same slice with no code
-        #: change on this side (results 38 F.17), so a configured rate would
-        #: have been wrong on the second day and silently so.
-        #:
-        #: BOTH ENDS ARE THE SAME CLOCK. These are two `now_iso` values from
-        #: the shell's `Clock.wall_iso()`, differenced -- no crossing into
-        #: the brain's `ts` domain (rules 19.3: the motion system has exactly
-        #: one clock-domain crossing and this is not it). It is also the
-        #: physically operative quantity: how long the spring chases one aim
-        #: before a fresh one arrives. Transport jitter and a dropped target
-        #: both LENGTHEN it, which withholds more boost -- the safe side.
-        self._arrivals: list[float] = []
-        self._last_arrival_iso: str | None = None
-
         #: A `look_at` the brain resolved, held as a provisional target until
         #: perception's next `gaze` frame supersedes it. See `look_at`.
         self._look: tuple[float, float] | None = None
@@ -724,7 +408,7 @@ class GazeConsumer:
 
         target = self.state.target
         if target is not None and target is not self._last_target:
-            self._on_new_target(target, now_iso)
+            self._on_new_target(target)
         elif target is None and self._last_target is not None:
             # 4.10.2, the RELEASE shape. `frames.apply` clears `state.target`
             # on its own thread, so from here the only evidence a release
@@ -927,7 +611,6 @@ class GazeConsumer:
         """What `/status` shows. Counts, not judgements."""
         hold = self.state.hold
         target = self.state.target
-        period = self.target_period_s()
         return {
             "hold": None if hold is None else {
                 "yaw_deg": hold.yaw_deg,
@@ -945,21 +628,6 @@ class GazeConsumer:
             "releases": self.releases,
             "lock_drops": self.lock_drops,
             "looks": self.looks,
-            # WINDOW 5's confirmation read, armed here rather than owed:
-            # F.16's lesson is that the instrument existed and was not
-            # switched on. These three are what the read needs and they are
-            # counts and measurements, never judgements.
-            "target_hz": None if period is None else round(1.0 / period, 3),
-            "target_period_samples": len(self._arrivals),
-            "edge_gain_ceiling": (
-                None if period is None
-                else round(
-                    max_safe_edge_gain(
-                        period, weight=1.0, channels=self._channels
-                    ),
-                    4,
-                )
-            ),
         }
 
     # -- counting, which is never state -------------------------------------
@@ -984,14 +652,8 @@ class GazeConsumer:
 
     # -- internals ----------------------------------------------------------
 
-    def _on_new_target(self, target: protocol.Target, now_iso: str) -> None:
-        """A target the consumer has not seen before: the lock and the ramp.
-
-        WINDOW 5 also samples the arrival interval here, because this is the
-        one place that runs exactly once per target the tick thread notices --
-        which is the definition of "a fresh aim for the spring".
-        """
-        self._note_arrival(now_iso)
+    def _on_new_target(self, target: protocol.Target) -> None:
+        """A target the consumer has not seen before: the lock and the ramp."""
         previous = self._last_target
         self._last_target = target
         self._last_pose = (target.yaw_deg, target.pitch_deg)
@@ -1018,67 +680,6 @@ class GazeConsumer:
             self._acquired_at = target.ts
             self.acquires += 1
 
-    def _note_arrival(self, now_iso: str) -> None:
-        """One inter-arrival sample, on the tick clock. WINDOW 5."""
-        previous, self._last_arrival_iso = self._last_arrival_iso, now_iso
-        if previous is None:
-            return
-        ms = _ms_between_or_none(previous, now_iso)
-        if ms is None or ms <= 0.0:
-            # A clock that went backwards, or two arrivals inside one
-            # millisecond. Not a sample -- dropping it leaves the estimate
-            # where it was rather than inventing an interval.
-            return
-        self._arrivals.append(ms / 1000.0)
-        if len(self._arrivals) > RATE_WINDOW_N:
-            del self._arrivals[0]
-
-    def target_period_s(self) -> float | None:
-        """The MEDIAN interval between noticed targets, or `None`. WINDOW 5.
-
-        `None` means "fewer than `RATE_MIN_SAMPLES` intervals in hand", and
-        it is a real state, not a missing value: the consumer is asked for a
-        gain from the first tick, and a rate cannot be measured from one
-        arrival.
-
-        WHAT HAPPENS BEFORE ENOUGH SAMPLES EXIST, said out loud because it is
-        a judgement: `rate_aware_edge_gain` returns 1.0 -- NO BOOST. The
-        alternative, boosting until proven unsafe, is the direction that
-        produced window 4's hunting, and the cost of being wrong the other
-        way is the un-boosted spring, which is exactly what every target
-        inside `EDGE_BOOST_R0` gets anyway and what nobody has complained
-        about. Three intervals is 0.41 s at window 4's 7.3 Hz and 0.12 s at
-        25 Hz -- shorter than the 0.4 s acquire ramp in both cases, so the
-        unmeasured window is inside the step the head is already easing.
-
-        MEDIAN, not mean: one long gap (a dropped target, a lost lock, a LAN
-        hiccup) must move the estimate without owning it, and the mean is
-        owned by a single 30 s gap for the next eight arrivals.
-        """
-        n = len(self._arrivals)
-        if n < RATE_MIN_SAMPLES:
-            return None
-        ordered = sorted(self._arrivals)
-        mid = n // 2
-        if n % 2:
-            return ordered[mid]
-        return 0.5 * (ordered[mid - 1] + ordered[mid])
-
-    def _edge_gain_now(self, raw_gain: float, weight: float) -> float:
-        """The edge gain this tick may actually spend. WINDOW 5, one place.
-
-        Applied on the way OUT, in both emission paths, and never on the way
-        in: `_last_head_gain` keeps the raw geometric gain so rules 7's "hold
-        the last lock's edge boost" still means the boost that lock had, and
-        the rate rule is re-evaluated against the rate that holds NOW.
-        """
-        return rate_aware_edge_gain(
-            raw_gain,
-            self.target_period_s(),
-            weight=weight,
-            channels=self._channels,
-        )
-
     def release_target(self, now_iso: str) -> None:
         """Enter WAITING. The release is a DECAY, never a step.
 
@@ -1101,11 +702,6 @@ class GazeConsumer:
         self.state.target = None
         self._last_target = None
         self._acquired_at = None
-        # WINDOW 5: the arrival ring is NOT cleared. A release is not evidence
-        # about the rate, and the silence that follows one is measured the
-        # moment a target returns -- the gap becomes the next interval, which
-        # withholds the boost for the first arrivals after a long absence.
-        # That is the right answer and it falls out rather than being cased.
 
     def _release_hold(self, why: str) -> None:
         hold, self.state.hold = self.state.hold, None
@@ -1148,10 +744,7 @@ class GazeConsumer:
             # Rules 7: "Hold the last lock's edge boost so the WAITING hold
             # weights the head channels consistently with the track it's
             # holding (matters when the face was lost while off-centre)."
-            # WINDOW 5: held at the raw gain and rate-limited on the way out,
-            # against the DECAYING weight -- as the pull weakens, omega falls
-            # and the same boost becomes admissible again.
-            head_gain=self._edge_gain_now(self._last_head_gain, weight),
+            head_gain=self._last_head_gain,
         )
 
     def _spill(self, head_yaw_rad: float) -> float | None:
@@ -1172,7 +765,7 @@ class GazeConsumer:
             body_yaw=self._spill(head[5]),
             weight=weight,
             source="gaze",
-            head_gain=self._edge_gain_now(edge_gain_from_image(target.image), weight),
+            head_gain=edge_gain_from_image(target.image),
         )
 
 
@@ -1208,8 +801,6 @@ def _iso_plus_ms(now_iso: str, ms: int) -> str | None:
 
 __all__ = [
     "ACQUIRE_RAMP_S",
-    "ATTENTION_TICK_HZ",
-    "BOOSTED_CHANNELS",
     "CALM_HOLD_S",
     "EDGE_BOOST_MAX",
     "EDGE_BOOST_R0",
@@ -1220,17 +811,12 @@ __all__ = [
     "SOURCES",
     "SPILL_MAX_FRACTION",
     "SPILL_RANGE_DEG",
-    "RATE_MIN_SAMPLES",
-    "RATE_WINDOW_N",
     "SPILL_THRESHOLD_DEG",
     "TARGET_GAIN",
     "GazeConsumer",
     "body_spill_rad",
     "edge_gain",
     "edge_gain_from_image",
-    "head_spring_omega",
-    "max_safe_edge_gain",
-    "rate_aware_edge_gain",
     "smoothstep",
     "waiting_weight",
 ]
