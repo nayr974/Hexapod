@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-15 19:36Z: F.1 closed with the teardown measured; the shell is the running app; task 40 drafted
+
+Results 39 (6b2c91b, 7462c87): the shell's stop, the same daemon call
+that wedged on the old app an hour earlier, returned null in 1.598 s;
+eleven steps in 0.998 s against a 10.00 s budget, every step inside
+its own bound (camera 0.501 of 3.00, eyes 0.303 of 1.50, audio 0.111 of
+0.75); B.5's corrected prediction right in all three particulars, the
+eleventh line under the daemon's unit. The shell restarted 19:31:02Z
+and is the running app from here; self-heal disarmed since 18:07:06Z
+while that is true. The store readline fault counted: 304,957 lines
+since 2026-09-14 04:37Z (grep -c on brain.log), about 2.6 a second,
+each a dropped write the client is never told about; which client
+writes a line over 64 KiB is the next slice's question. The gateway's
+one-socket-many-replies fix is being built on gx10-1 with no robot
+contact. Task 40 drafted (docs/tasks/40-thin-body-app-slice-4.md):
+A the pull rate raised to the encoder's measured 15 and the stream
+measured only if the pull cannot reach it; B the window keys become
+defaults, the start pose decided from F.1's three shapes, startup-app
+set with the antenna and power-cycle tests Ryan's, the sudo unit edit
+written for him, the fallback proved once; C the self-heal re-pointed
+or retired with its never-passed idle gate fixed or removed, the
+daemon wedge written as a rule with the sudo recovery, the daemon API's
+LAN exposure recorded with the nftables half asked once; D the sixteen
+Pi-side items closed by citation or moved; E the gate table, the size
+against 4k, the untested-rules list, Ryan's judgement after a full day
+on the shell, then the plan's close. Issued when results 39 closes.
+
 ## 2026-09-15 19:29Z: F.1 read: the ears work and beat the old app; the robot spoke once and never again, because the gateway's driven socket speaks one reply
 
 The shell started 19:10:52Z gx10-1 UTC after Ryan's daemon restart

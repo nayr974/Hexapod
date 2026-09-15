@@ -1,0 +1,237 @@
+# Task 40: thin body app, slice 4: the shell as the robot's app, and the phase's close
+
+**Box:** gx10-1 (the brain, perception and the head link; the Pi at
+10.0.0.43 through the SSH access already used in tasks 37 to 39).
+**Depends on:** results 39 closed (Parts F and G; the gateway's
+one-socket-many-replies change live). **Results:** `docs/results/40-thin-body-app-slice-4.md`,
+raw under `bench/40/gx10-1/`. Drafted 2026-09-15 19:36Z while task 39's
+F.1 fix ran; issued when results 39 closes, with the corrections that
+close makes.
+
+## Goal
+
+Slices 1 to 3 built the shell (`body` 0.4.0 on the Pi at task 39's
+wheel record) and drove the robot from it with camera, neck, eyes and
+audio, each behind a window. Ryan's word on 2026-09-15 (handoff, 19:11Z
+entry): the shell stays as the running app between windows, and the
+robot's functions are not maintained during the build. This slice makes
+that the robot's normal state rather than a window's: the shell starts
+with the robot and survives a reboot as far as the daemon allows, the
+old app is a fallback and nothing else, the self-heal knows which app it
+is healing, perception reads the camera at the rate the encoder
+sustains, the daemon's unauthenticated app API is closed to the LAN as
+far as this side can close it, and the phase's gate is written as a
+table against the plan. Then Phase 5 closes.
+
+## Inputs, each with its results section
+
+- Results 38, window 4 (results 38 at 0e4a1bc): the encoder sustains
+  15 fps at 1080p (jpeg_sink 14.70 Hz, zero faults, about 3.45 MB/s);
+  at an unchanged 8 Hz pull, `fresh_hz` rose from 5.531 to 7.30, a new
+  frame on about 92 percent of polls; the full shell costs 36.45 percent
+  of a core and 146 MB in one process against the old app's 84.65
+  percent and 216 MB in two. Perception's `MAX_PULL_HZ` is 8.0
+  (`perception/src/perception/ingest_head.py:116`), so the pull cannot
+  ask for the rate the encoder now serves.
+- Results 37 B.1 and B.2: `startup_app` is null; the daemon's unit runs
+  `--no-wake-up-on-start`, so a startup app fires only from the wake-up
+  hook or the antenna-touch watcher, both physical; `PUT
+  /api/apps/startup-app` and `start-app` answer unauthenticated on both
+  of the Pi's addresses (Pi-side items 12 and 15).
+- Results 39, the daemon wedge (6b2c91b, 7462c87): the old app's stop
+  returned 400 "Motor communication error" after the app had stopped
+  and released the lock; in the daemon's `manager.py` the
+  `enable_motors` call in the return-to-zero block sits outside the
+  try, the exception left `current_app` in STOPPING, `is_app_running`
+  counts STOPPING as running, stop refuses a STOPPING app, and the
+  daemon's in-process restart keeps the manager. No API path recovers
+  it; Ryan's `sudo systemctl restart reachy-mini-daemon` did. The shell's
+  own stop, the same call an hour later, returned in 1.598 s with
+  eleven steps inside 0.998 s of a 10.00 s budget.
+- Results 39 F.1: motion off leaves the head where the daemon left it,
+  and a freshly restarted daemon starts limp (`motor_control_mode:
+  disabled`); the old app asserts a neutral pose at start, fail-soft,
+  with no wake-up call, and that assertion is why it visibly wakes.
+  Three shapes recorded, none chosen: a bounded one-shot pose assert
+  outside the motion system; motion-off meaning rest is the start
+  state; a third key (results 38 F.28 argues against a key that must
+  be remembered).
+- Results 39 D.5: the old app's microphone streams 32,000.8 B/s under a
+  held console mute for twelve minutes; the shell's `MuteGate.send`
+  honours the flag; `mic_ingest` on the brain's `/health` is the
+  instrument, `silent_s` the discriminator between muted and a quiet
+  room.
+- The perception unit's camera self-heal (`ingest_head.py`, the
+  `AppRestarter`): restarts the old app by name when the camera is dark
+  past its threshold; disarmed since 2026-09-15 18:07:06Z while the
+  shell runs; its idle gate has never passed (results 36 Part B).
+- The Pi-side list (handoff, "The Pi-side list (consolidated
+  2026-09-13 01:05Z)"), sixteen items, with what slices 1 to 3 closed
+  recorded in results 37 (items 8 and 12), results 38 (items 11 and 16)
+  and results 39; the rest are this slice's or are carried forward
+  with a home named.
+- The plan's Phase 5 gate (REWRITE-PLAN section 7): motion tests pass,
+  a scripted conversation with barge-in matches the recorded one,
+  tracking feels no worse than today, the old app can still be started
+  as a fallback; target 4k lines. Section 9's wedge row: "Adding an
+  H.264 branch wedges the Reachy's camera pipeline".
+
+## Part A: the pull rate raised deliberately, and the stream measured against it
+
+1. Raise `MAX_PULL_HZ` and the default `PERCEPTION_PULL_HZ` to the
+   encoder's sustained rate from results 38 (15), with the docstring at
+   `ingest_head.py:13` corrected to say why the ceiling was 8 (the old
+   app's encoder) and what it is now measured against. Perception's
+   unit restarted through its own publish path (the CLAUDE.md restart
+   rule applies to perception as to the brain: clean tree, commit
+   named, `systemctl --user show` after).
+2. Measure at 15: `fresh_hz`, the fraction of polls with a new frame,
+   tick p50 and p95, the link's bytes per second, the shell's CPU and
+   memory on the Pi (results 38's method), and perception's CPU on
+   gx10-1, each with its command; the same at 8 in the same hour as
+   the baseline, so the comparison is within one session of the shell.
+3. The stream is measured only if the pull at 15 cannot reach the
+   encoder's rate or costs more than the wedge row's alternative would:
+   an H.264 (or MJPEG, the row's own fallback) push from the shell's
+   existing GStreamer branch to a perception-side source, over the
+   head link, with the branch counters read for a fault (the row's
+   "wedges the pipeline" is the thing to look for, with the shell's
+   camera fault reporting from task 38 as the instrument). If the pull
+   at 15 serves 92 percent or more fresh polls at a tick no worse than
+   results 38's, the stream is recorded as not needed with the numbers
+   that say so, and the wedge row in section 9 is closed by
+   measurement either way. Size runs to the effect: ten minutes per
+   configuration, no longer.
+
+## Part B: the shell as the robot's app
+
+1. The window keys become the configuration: `BODY_CAMERA`,
+   `BODY_AUDIO` and `BODY_MOTION` default on in the shell's config
+   (results 38 F.28's argument, the eyes' precedent), and the robot's
+   `.env` carries only what the defaults cannot (the two voice keys and
+   the daemon's). The `.env` before and after by key count and sha256.
+2. The start pose decided from results 39 F.1's three shapes, with the
+   argument written first. The expected choice is the bounded one-shot
+   assert outside the motion system (enable, neutral head, antennas
+   level, body yaw zero, released, fail-soft, inside a bound the
+   teardown table's style), on the SDK seam `close_robot_sink` already
+   owns, run at start whether motion is on or off, because the head at
+   rest with the eyes lit reads as a fault to Ryan within seconds and a
+   known state on start is the rule the eyes earned. If a different
+   shape is chosen the results say why. Tested: the assert runs once,
+   inside its bound, and its failure is a status field, not a dead
+   start.
+3. `PUT /api/apps/startup-app` set to `body`, from this side, with the
+   read-back and the way back (null) recorded. What that does on this
+   daemon: fires only from the wake-up hook or the antenna touch while
+   the unit runs `--no-wake-up-on-start`. Recorded as such, and the
+   physical test is Ryan's: one antenna touch after a stop, the app
+   that starts read from `current-app-status` with the clock in the
+   same call.
+4. The sudo unit edit that makes the robot start the shell after a
+   power cycle (dropping `--no-wake-up-on-start` from the daemon's unit
+   in `/opt/reachy_overrides`, or whichever line the unit actually
+   carries, read first) is written out as the exact command for Ryan
+   with its way back, and is not run by the worker. If Ryan runs it,
+   the reboot test follows (a power cycle is his hand): boot stamp from
+   the journal after the NTP step (item 13), the app running, the
+   camera answering, perception seeing a person, each with the clock.
+5. The old app stays installed and startable. The fallback is proved
+   once in this slice as the gate's item: `start-app/rrrobot` from a
+   stopped shell, running, camera 200, a person seen, then back to the
+   shell the same way, each step confirmed before it is reported
+   (CLAUDE.md's way back). Then the shell is the running app and the
+   old app is not started again in this slice.
+
+## Part C: the self-heal and the daemon's API
+
+1. The perception unit's `AppRestarter` names the old app. Decide and
+   build one of: the restarter restarts whatever `current-app-status`
+   reports, or the restarter is retired because the shell reports its
+   own camera fault (task 38) and the daemon's `restart-current-app`
+   route 400s on a DONE app (results 37 B.1.7) so an app-level restart
+   from outside is the wrong shape. Its idle gate has never passed
+   (results 36 Part B) and is fixed or removed with the decision, not
+   left. The self-heal is re-armed only if it is kept and points at
+   the shell, and the re-arm is confirmed from a `tick_started` row
+   later than the restart (results 39 F.1 step 5's rule).
+2. The daemon wedge, item 15's sharpest entry: the shell cannot fix
+   the daemon, but it can refuse to be the app that wedges it. Read
+   the daemon's return-to-zero block once more and record whether the
+   shell's own stop can avoid the bus glitch (the old app's stop was
+   the one that hit it; the shell's did not, one sample each). The
+   recovery is a sudo restart and stays Ryan's; write the exact line
+   and the symptom (`current-app-status` in `stopping` for more than
+   the daemon's 20 s with the lock free) into `docs/rules/body-motion.md`
+   or a new `docs/rules/pi-daemon.md`, with the source lines, so the
+   next person does not spend an hour on it.
+3. The daemon's app API is unauthenticated on both of the Pi's
+   addresses. What this side can do without sudo: nothing that binds
+   the daemon. What needs sudo and is Ryan's: an nftables rule on the
+   Pi restricting the daemon's port to localhost and the head link
+   (192.168.88.1), written out with its way back. What the brain can
+   do now: the brain's own routes that reach the daemon (`/app/restart-previous`
+   on the shell, the console's app controls if any) stay behind the
+   console token, verified by a request without the token answering
+   401, with the command. Recorded, the sudo half asked once.
+4. `REACHY_CAMERA_MODE` (item 16) and any other process-environment
+   read the old app had are not the shell's problem once the old app
+   is the fallback; recorded as closed by retirement, with the AST
+   walk from task 38 (eca8169) cited as the shell's guard.
+
+## Part D: the Pi-side list, closed item by item
+
+A table of the sixteen items: the item, the results section that
+closed it (37, 38, 39 or this file), or "open" with the home it moves
+to (Phase 7's console list, the Phase 4 next-slice list, or Ryan's
+hand). No item is closed by assertion; each closed row cites the read
+that shows it (the log line, the frame, the row). Items expected open:
+10 (direction of arrival: results 39 D.7 says undetermined from gx10-1
+and the body reports it at runtime; closed only if the window read
+`doa.present` true with a bearing that moved when Ryan moved), 13 (no
+RTC: the shell's `wall_clock_synced` flag from results 37 is the
+mitigation; the fix is hardware and is not this rewrite's), 14 (the
+selector arming: the brain's, task 35 Part H, flag off).
+
+## Part E: the phase's close
+
+1. The gate table: the four gate items with the results section and
+   the number that meets each; the conversation gate is results 39 F.2
+   and no other read stands in for it.
+2. The size: the shell's lines by `wc -l` over `body/` excluding tests,
+   with the command, against the plan's 4k target; the tests' lines
+   separately; the count of tests. Whether it is over-build is Ryan's
+   to judge from the number and the sentence beside it, as Phase 4's
+   close did.
+3. The untested-rules list for the shell: every rule the slices marked
+   untested (the DoA path, the pose assert's failure path, the fallback
+   unit path, the gain's 3.13 fallback) with whether this slice
+   exercised it.
+4. Ryan's judgement, asked once: the robot as it runs on the shell
+   against the old app, in his words, after at least one full day of
+   the shell as the running app with nothing switched. The day is the
+   slice's last step and the results record the day's faults from the
+   shell's own status and the brain's health, with their queries.
+5. The planning session then writes the plan's Phase 5 close in
+   section 7, the section 9 rows this slice measured (the wedge row,
+   the fallback row), the design summary's section 8 paragraph, and
+   the Phase 7 list from what is open.
+
+## Out of scope
+
+The base and the Teensy (Ryan, 2026-09-15); the console's remaining
+views (Phase 7); the store readline fault (`store/server.py:194`, the
+Phase 4 next-slice list); the STT and TTS engines; any behaviour rule.
+
+## Rules
+
+CLAUDE.md's, all of them, and the ones task 39 added: a count with its
+query in the same message; a check seen to fail; an unexercisable
+rule recorded untested; the production entry point pre-flighted before
+any window; the cross-host stamp converted; the way back on the Pi as
+two calls with the stop confirmed between; a timestamp compared only
+against an ISO literal; `tick_started` is a start-up row, not a
+heartbeat. No window needs Ryan except the antenna touch, the power
+cycle and his judgement; each of those is asked once through the
+planning session. The shell stays the running app throughout; the old
+app is started once, for B.5, and stopped again.
