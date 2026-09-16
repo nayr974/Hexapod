@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 17:59Z: Ryan's two observations are one fault: the prompt carries the diarizer's label where the bound name exists; the one-line fix ordered after B.5
+
+Ryan: the robot keeps saying "Ryan's voice confirmed from lipmotion
+match" and "the diarization is still reading speaker_1". gx10-1's
+read: context/assembly.py:613 renders `f"{speaker}: {user_text}"`
+with run.turn.speaker, the raw diarizer label, from engine.py:1804
+and :2948, so every turn reaches the model as "speaker_1: ..." while
+speaker_bindings holds a row per turn binding that label to Ryan by
+face at 0.87 to 0.99 (six rows 17:54Z to 17:56Z, key
+epoch:turn_seq:label, per turn, so nothing went stale across the
+restarts and the diarizer did not renumber). The identity is resolved
+and thrown away at the prompt boundary; the model reasons about a
+speaker id and narrates it. The lipmotion sentence is not in the
+source (grep over brain and perception finds nothing): three complete
+assistant turns without emotion tags, the model's own paraphrase of
+the binding it is shown. Ordered after B.5: the callers pass the bound
+name when a binding exists and the label otherwise, one constant for
+the key, a test seen to fail, a quiet-gated restart, his next turn's
+prompt read; recorded in results 40 as a brain change carried by this
+slice. The separable half, an internal confirmation spoken aloud with
+no rule saying an internal note is not the user's business, stays on
+the Phase 4 next-slice list as a behaviour rule for the full stack.
+
 ## 2026-09-16 16:10Z: B.1 landed (body 0.6.0, the .env byte-identical to the pristine file); the robot has been muted from the console since 04:35Z, which proved the shell's mute
 
 state.mute true since 2026-09-16T04:35:22Z, a console press eighteen
