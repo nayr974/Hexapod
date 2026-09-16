@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 04:05Z: the publish exonerated; the microphone's capture control reads 0 of 60 (-60 dB); the room reads -92 dBFS; a ten-minute capture rolling
+
+The diff across the 22:47Z restart (6f1b0d0 to 4aa1c71) touches
+nothing between on_binary and the endpointer (vad.py and turn_end.py
+unmodified since 2026-09-11). A 2 s arecord from the Pi's dsnoop
+device runs beside the shell without disturbing it (the device is
+2-channel by its own shape, which is why the shell reports channels
+2). The empty room reads -92.6 dBFS, peak about 12 LSB, Silero zero
+events on it, correct. amixer on the Pi: 'Headset',0 stereo capture
+at 0 of 60, -60.00 dB, both channels; 'Headset',1 mono at 60, 0 dB.
+Two timed captures missed Ryan's sentences because the relay is not
+real time (his speech at 03:58Z and 04:02Z, the captures between);
+the live path answered those through partial_stall, so the robot is
+answering, not deaf, with the VAD path dead: responsiveness is what
+is broken. The hypothesis that fits everything: at -60 dB the STT
+normalises and transcribes what Silero's absolute 0.5 threshold never
+crosses. Ordered: a ten-minute continuous capture piped to gx10-1's
+disk (the Pi at 91 percent) with Ryan talking normally, every
+utterance paired with the live log; a read-only grep of the old app
+for any mixer control set at start (the eyes' rule: a known state on
+start, never inherited, which would date the fault to the first shell
+start after the old app last ran); the saved mixer state and who
+restores it. The mixer not touched; raising the capture gain is a
+change to Ryan's hardware and waits for his word, with the way back
+`amixer -c 0 sset 'Headset',0 0`.
+
 ## 2026-09-16 03:53Z: Ryan reports the robot answers once then seems deaf for tens of minutes; the VAD has produced no event since 21:50Z
 
 Ryan at 03:5xZ: after an absence the robot answers, then does not pick
