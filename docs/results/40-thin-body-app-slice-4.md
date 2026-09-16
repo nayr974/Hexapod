@@ -318,3 +318,43 @@ is already above the rate at which the only human judgement on tracking was give
 benefit of about **3.8 frames a second** (14.9 produced against 11.1 captured), and
 the row's own measured risk, which is that the branch has wedged this pipeline
 before. It is not built in this slice.
+
+### Part A, the three rows as one table
+
+Ten minutes each, one session, one shell (`body` 0.5.1), camera sink at 15 fps
+throughout, `bench/40/gx10-1/partA/at-{8,15,14}hz.txt`. **The gate is captured frames
+per second at overruns near zero**; the fresh fraction is the diagnostic beside it.
+
+| | **8 Hz** | **15 Hz** | **14 Hz** |
+|---|---|---|---|
+| `pull_hz`, from the live `tick_started` row | 8.0 | 15.0 | **14.0** |
+| `in_hz` | 7.99–8.01 | 14.75–15.00 | 13.89–14.01 |
+| **CAPTURED frames/s (`fresh_hz`)** | **7.32** | **11.11** | **10.77** |
+| of the ~14.9 the shell makes | 49 % | 74 % | 72 % |
+| fresh fraction (diagnostic) | 0.917 | 0.746 | **0.762** |
+| **`faults.overruns` per 10 min** | 1 | **58** | **7** |
+| `stages.total` p95 | 40.8–49.1 ms | 39.2–55.2 ms | **36.4–48.4 ms** |
+| slot | 125 ms | 66.7 ms | 71.4 ms |
+| `fetch` p95 | 17.3–18.3 ms | 17.0–18.1 ms | 17.0–18.2 ms |
+| shell CPU on the Pi | 41.9 % of a core | 43.2 % | — |
+| `camera` / `dark` / `errors` / store failures | ok / 0 / 0 / 0 | ok / 0 / 0 / 0 | ok / 0 / 0 / 0 |
+
+**14 is the rate.** It captures **10.77 frames a second against 15's 11.11 — three
+percent fewer — for an eighth of the overruns (7 against 58)**, and its p95 is the
+lowest of the three. 15 buys 0.34 frames a second and pays 51 overruns for them.
+
+And against 8, which passed the brief's original gate: **14 captures 47 % more frames
+a second** (10.77 against 7.32) for six more overruns in ten minutes and no change in
+fetch cost, camera health or store writes.
+
+`MAX_PULL_HZ` stays **15**: it is the ceiling the encoder was measured serving on an
+idle shell (results 38 window 4, `jpeg_sink` 14.70 Hz) and confirmed under full load
+here (13.0–16.4 Hz, median ~14.4). **The ceiling is a refusal; the default is a
+choice.** They are different numbers for a reason and the docstring says so.
+
+**Left running at 14** — `PERCEPTION_PULL_HZ=14` in `~/.config/hexapod/perception.env`,
+perception restarted on it at 06:05:10.353Z on a clean tree at `526aa78`, confirmed
+from the live row (`pull_hz 14.0`, `max_pull_hz 15.0`) and **still holding nine hours
+later**: the `tick_summary` at 15:32:44.479Z reads `in_hz 14.007`, `fresh_hz 10.626`,
+`overruns 0`, `camera ok`. That nine-hour run is the soak this rate did not otherwise
+get.
