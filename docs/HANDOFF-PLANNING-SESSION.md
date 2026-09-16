@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 15:35Z: Part A closed (78b86cf): 14 is the pull rate, nine hours soaked; gx10-1 stopped for nine hours and said so; Part B started
+
+Row three at 14 (06:05Z to 06:15Z): captured 10.77 frames a second
+(72 percent of about 14.9 made), fresh fraction 0.762, overruns 7 in
+ten minutes, total p95 36.4 to 48.4 ms in a 71.4 ms slot; against 15
+(11.11, 58 overruns) and 8 (7.32, 1 overrun). 14 captures 47 percent
+more frames than 8 for six more overruns in ten minutes, and 3 percent
+fewer than 15 for an eighth of the overruns. PERCEPTION_PULL_HZ=14,
+perception restarted 06:05:10Z on a clean tree at 526aa78, pull_hz
+14.0 from the live row, MAX_PULL_HZ 15. gx10-1 then did nothing for
+nine hours after starting the capture (no blocker, its own account),
+so the rate has a nine-hour soak: at 15:32Z in_hz 14.007, fresh_hz
+10.626, overruns 0, camera ok. Everything healthy, the robot untouched
+since 04:19Z. Part B ordered to run through B.5 on the quiet gate
+without holding for this session, the fps default 14 with Part A's
+table as provenance, and a push at the close of each part.
+
 ## 2026-09-16 06:05Z: A.3 step 1 (526aa78) overturns the premise: the encoder holds 14.9 Hz under load; the fresh fraction rewards polling slowly; row three at 14
 
 jpeg_sink on the running shell with everything live: 16.4, 16.2,
