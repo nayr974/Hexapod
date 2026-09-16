@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 01:23Z: G.2 run (Ryan done at 01:2xZ by his word, the frames give the stamps); the legs classified by gaze yaw, not x_mid; the script proved before the table
+
+G.1 closed 01:13:29Z (four BODY_ lines, 12,999 bytes, sha256 differs
+from the backup as it must, the process agreeing). Ryan's judgement
+read against the record: the residual is DEAD_ZONE_DEG 5.0 (every
+fire ends head-body 5.0 to 6.1), the moves-pauses is the consensus,
+and his "only when perfectly still" is supported: rolling 5 s wander
+of the head demand p50 8.5 deg over the session, 47 percent of windows
+inside JITTER_DEG 8.0, and in his cleanest hold p50 5.7 with a max of
+8.8 deg while he was genuinely still (yaw span 3.86), so the 8 deg
+test on the head demand is marginal and breakable by detection jitter
+with the subject motionless; the tracker re-identified one stationary
+man five times (identity churn under motion, a perception finding).
+The old app's four values are identical and it left the same residual;
+its spring omega 1.5 and zeta 1.0 were never referenced (rules file
+corrected, 38a590a). G.2: Ryan did not follow the left-then-right
+words in real time, so the legs are classified from the record; my
+instruction to classify by x_mid was wrong and withdrawn (the camera
+is on the head and the head tracks him, so a person at the room's edge
+sits at the frame's centre; x_mid measures tracking quality), the gaze
+target yaw in the body frame is the instrument. Leg 1 (01:14:35Z to
+01:15:51Z, 545 frames, 55 completions) is the centre control (yaw p50
+0.9 deg); the right-edge leg from 01:17:42Z by the frames, with the
+body at its MAX_DEG 90.0 clamp and the head carrying the rest at a
+person at about 100 deg (the first time the clamp was reached; the
+head cannot re-centre there); then the left edge; Ryan said done.
+gx10-1 ran the window without G.2's step 0 (the reversal script proved
+on window 5's journal first), named it, and had the script built and
+proved offline while he stood (it must reproduce results 38 F.26
+exactly, n 296, 106 reversals, median 0.92 deg, and say which of
+gaze.jsonl and gaze-final.jsonl it read; no tuning to a target). The
+table, the four legs by yaw, the landing from the four pre-committed
+and F.3 are being written. Ryan released for the night.
+
 ## 2026-09-16 01:13Z: G.1 run: the body follows on the five-second consensus; Ryan's judgement of the pivot
 
 Ryan at the robot from 01:03Z (gx10-1 UTC). Steps 1 to 13 green:
