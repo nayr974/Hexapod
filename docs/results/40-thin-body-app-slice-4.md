@@ -358,3 +358,64 @@ from the live row (`pull_hz 14.0`, `max_pull_hz 15.0`) and **still holding nine 
 later**: the `tick_summary` at 15:32:44.479Z reads `in_hz 14.007`, `fresh_hz 10.626`,
 `overruns 0`, `camera ok`. That nine-hour run is the soak this rate did not otherwise
 get.
+
+## Part B.3: the startup app set from this side — and a 200 that changed nothing
+
+**The way back, read first**: `GET /api/apps/startup-app` → `{"startup_app": null}` at
+2026-09-16T15:35:09.456Z. That null is the way back and is recorded before the write.
+
+**A fault found in the doing, and it is this slice's own family:**
+
+    PUT /api/apps/startup-app  {"app_name":"body"}    -> 200  {"startup_app": null}
+
+**A 200 that accepted an unknown field, wrote nothing, and answered with the
+unchanged value.** FastAPI ignored `app_name`, defaulted the real field to null, and
+returned it — so the response *looks* like a successful read-back of a successful
+write and is neither. Had I not read the response body against what I sent, this
+would have been recorded as done. **The schema's own field name is `startup_app`**,
+read from the daemon's `openapi.json` rather than guessed a second time:
+
+    PUT /api/apps/startup-app  {"startup_app":"body"}  -> 200  {"startup_app": "body"}
+    GET /api/apps/startup-app                          -> 200  {"startup_app": "body"}
+    confirmed 2026-09-16T15:35:38.654Z
+
+**What this actually does on this daemon**, from results 37 B.1/B.2 and confirmed
+here by reading the unit rather than assuming it: the daemon runs
+
+    /etc/systemd/system/reachy-mini-daemon.service.d/override.conf
+      ExecStart=/opt/reachy_overrides/daemon_launcher.sh
+    daemon_launcher.sh:41
+      exec python -u /opt/reachy_overrides/daemon_main.py --wireless-version \
+           --no-wake-up-on-start --no-media
+
+**`--no-wake-up-on-start` means the startup app does not start at boot.** It fires
+from the wake-up hook or the antenna-touch watcher, both physical. So B.3 is set and
+read back, and **what it is worth is untested until Ryan touches an antenna** — that
+is his step, recorded under "when Ryan is back", not something this side can exercise.
+
+## Part B.4: the sudo line, written out and NOT run
+
+The line that would make the robot start the shell after a power cycle is a **one-word
+edit to a file this worker may not write**, on a unit it may not reload. It is written
+here exactly, with its way back, and it is **Ryan's to run or not**:
+
+    # make the daemon wake the robot at boot, so the startup app (now `body`) starts:
+    sudo sed -i 's/ --no-wake-up-on-start//' /opt/reachy_overrides/daemon_launcher.sh
+    sudo systemctl restart reachy-mini-daemon
+
+    # the way back, exactly as it is now:
+    sudo sed -i 's|--wireless-version|--wireless-version --no-wake-up-on-start|' \
+        /opt/reachy_overrides/daemon_launcher.sh
+    sudo systemctl restart reachy-mini-daemon
+
+**Read the file before running either** — the line is `daemon_launcher.sh:41` today
+and a `sed` against a moved line is a silent no-op, which is the fault this section
+already caught once in the same hour.
+
+**What it costs if it goes wrong**: the daemon restart is the operation that cleared
+the wedge on 2026-09-15 (results 39), so it is known-safe on this robot; and
+`--no-media` stays, because the shell owns the camera. **What it buys**: the robot
+comes back by itself after a power cycle instead of waiting for a hand. **The reboot
+test is his too** — a power cycle is his hand, and the reads that follow it (boot
+stamp after the NTP step, the app running, camera answering, perception seeing a
+person, each with the clock) are queued under "when Ryan is back".
