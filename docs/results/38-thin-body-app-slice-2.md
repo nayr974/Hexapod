@@ -1703,8 +1703,13 @@ series definition — *every completion in the window except the first*, 296 of 
 
     n = 296    reversals = 106    35.8 % -> 36 %    median |delta| = 0.9169 -> 0.92
 
-all three to the digit. So the delta series here was built over the whole completion
-sequence with the unpaired and second completions folded in. Removing a completion
+all three to the digit — **on one precise reading of "except the first"**, and the
+precision matters: the first delta must produce no verdict **and** be dropped from
+the median. Scanning all 296 deltas of the 297 completions instead gives **107
+reversals and median 0.9235**. The reproduction is exact, but it identifies F.26's
+method to within that one choice rather than beyond all doubt. So the delta series
+here was built over the whole completion sequence with the unpaired and second
+completions folded in. Removing a completion
 merges two adjacent deltas, which is why the median moves 0.92 → 0.95 between the two
 definitions. **Task 39's "reported, never folded in" is a correction to this section,
 not a restatement of it**, and the 106 agreeing at both cutoffs is coincidence rather
