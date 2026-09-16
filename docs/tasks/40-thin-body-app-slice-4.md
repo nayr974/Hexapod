@@ -271,7 +271,25 @@ selector arming: the brain's, task 35 Part H, flag off).
    rest of results 39's close list when it is handed over) with whether
    this slice exercised it. The orphan clearing is exercised only by a
    deliberate restart mid-reply in a window of its own, if at all; if
-   not, it stays on the list as untested.
+   not, it stays on the list as untested. Added 2026-09-16 02:06Z: results 39's
+   close (f9ce32d) carries the full list as 22 rows in its section 2
+   with what would exercise each; this slice's table is that list
+   re-read row by row, not a new one. Two rows cost one gesture at the
+   console and are asked of Ryan through the planning session, not
+   held for a window: the shell's mute (F.1 steps 15 and 16 never ran;
+   `mic.muted` true and `dropped_muted` rising with the gateway's
+   ingest flat and `silent_s` climbing is the pass; the counter-case
+   was measured on the old app and the case never has been) and the
+   volume frame end to end (step 17 never ran; `gain.changes` has read
+   0 for the life of the shell, so the slider-to-speaker path has never
+   run, only the in-process levels). One row is a read, taken in this
+   slice: `/etc/asound.conf` on the Pi, since the 256 ms dmix figure
+   under every buffer argument in results 39 Part D is inherited and
+   nobody has read the file. DoA (item 10): the array is discharged
+   (present, 10,777 reads, 581 speech reads, 0 errors) and nothing
+   consumes the values; this slice records it as read-and-unused with
+   the consumer named (the brain's two-person speaker binding, a later
+   brain slice), not wired.
 4. Ryan's judgement, asked once: the robot as it runs on the shell
    against the old app, in his words, after at least one full day of
    the shell as the running app with nothing switched. The day is the

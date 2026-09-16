@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 02:06Z: results 39 closed (f9ce32d, 4,734 lines); task 40 Part A started; two one-gesture asks of Ryan
+
+The close found nine contradictions in the file it summarised, fixed
+in place with dated lines and the diff proved minimal by reverse
+application. The untested list is 22 rows in the close's section 2.
+The two at the top are gx10-1's own misses and are asked of Ryan now:
+the shell's mute was never exercised (F.1 steps 15 and 16 dropped when
+the "did not respond" diagnosis took over; the old app's streaming
+under mute is measured, the shell's stopping is not) and the volume
+frame end to end never ran (gain.changes 0 for the life of the shell).
+Also on the list: the double tap end to end, TOUCH_WARMUP_S, the
+orphan clearing on both paths (the quiet gate prevents it firing at a
+publish; needs a deliberate mid-reply restart), the latency position
+source, echo_position and echo_refuted_by_position (F.2's barge wrote
+no_text_match, so the position-first verdicts have never been written
+in production), the teardown's abandonment path, classify_error and
+FATAL_ERROR_CODES (no error frame has ever arrived), the tool chirp
+and the console beep, the eyes on an emotion frame, the gain's
+big-endian branch. /etc/asound.conf has never been read (the 256 ms
+dmix figure is inherited): a read in task 40. DoA discharged (present,
+10,777 reads, 581 speech reads, 0 errors) and unconsumed: recorded as
+read-and-unused with the consumer named. E.4's stale hash pointer
+replaced by a git log -S form. Task 40 E.3 amended to point at the 22
+rows (this commit). gx10-1 pulled 1c09bfc and started Part A.
+
 ## 2026-09-16 01:47Z: task 39's F.3 pushed (8c1d783), results 38 F.26 corrected by its author (570bc2e, 9d05fc8); Ryan: "Once 39 closes, start on 40"; task 40 issued
 
 Task 40 issued at this stamp to begin when results 39's close section
