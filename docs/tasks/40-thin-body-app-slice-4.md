@@ -5,8 +5,11 @@
 **Depends on:** results 39 closed (Parts F and G; the gateway's
 one-socket-many-replies change live). **Results:** `docs/results/40-thin-body-app-slice-4.md`,
 raw under `bench/40/gx10-1/`. Drafted 2026-09-15 19:36Z while task 39's
-F.1 fix ran; issued when results 39 closes, with the corrections that
-close makes.
+F.1 fix ran; issued 2026-09-16 01:47Z on Ryan's word ("Once 39 closes, start on
+40"), to begin the moment results 39's close section is pushed; the
+worker reads the whole brief first and sends corrections before Part
+A. Ryan's physical and sudo steps queue under "when Ryan is back" in
+the results and everything else proceeds.
 
 ## Goal
 

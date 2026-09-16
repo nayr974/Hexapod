@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 01:47Z: task 39's F.3 pushed (8c1d783), results 38 F.26 corrected by its author (570bc2e, 9d05fc8); Ryan: "Once 39 closes, start on 40"; task 40 issued
+
+Task 40 issued at this stamp to begin when results 39's close section
+is pushed, gx10-1 reading the whole brief first and sending
+corrections before Part A. Order A, B, B2, C, D, E as written; Ryan's
+steps (an antenna touch after a stop, a power cycle, the two sudo
+lines for the startup app and the daemon's port, his judgement after
+a full day on the shell) queue under "when Ryan is back" and come
+through this session. Phase 5's gate is met on all four items; task 40
+is the shell as the robot's normal state and the close.
+
 ## 2026-09-16 01:34Z: G.2's landing: the distance dependence collapsed; the WAITING comparison under-powered; the hunting has no candidate left
 
 Ryan gave the extra negative-side leg (first frame beyond -45 at
