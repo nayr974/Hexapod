@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 18:15Z: Ryan: the history half is not needed, the conversation log will likely be reset when done; the current-turn half ships now
+
+Ryan, verbatim: "the history does not need to be updated. We will
+likely reset the conversation log completely when done." The history
+edits are dropped, the current-turn half (green, seen to fail) is
+committed and the brain restarted on zero non-terminal runs without
+the five-minute proxy (a fix he is waiting on; the earlier hold was
+the mid-edit tree, not the gate, and I had told him otherwise and
+corrected it). Results 40 records that the history region still
+renders the raw label by his decision with the two-people risk stated
+and his reason. Confirmation: one turn from him after the restart,
+the prompt read for "Ryan:".
+
 ## 2026-09-16 18:07Z: the name fix held for its other half: history renders past turns from the raw column; ruled correct over cacheable
 
 The current turn now reaches the model as "Ryan:" (assembly's one
