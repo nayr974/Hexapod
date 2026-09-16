@@ -203,3 +203,73 @@ settle first, before any H.264 branch: **whether the encoder's rate fell because
 shell is now doing everything at once**, which is a cheaper question than a new
 transport and is answered by reading `jpeg_sink` on this shell rather than by
 building anything.
+
+### A.3 step 1: the encoder did not slow down, and the gate rewards polling slowly
+
+**Read on the running shell, 06:01–06:02Z, with everything on** — motion at 44 Hz,
+the body-follow consensus, audio, the voice socket:
+
+    body.camera: jpeg_sink 164 frames / 10.0s = 16.4 Hz
+    body.camera: jpeg_sink 162 frames / 10.0s = 16.2 Hz
+    body.camera: jpeg_sink 146 frames / 10.0s = 14.6 Hz
+    body.camera: jpeg_sink 131 frames / 10.1s = 13.0 Hz
+    body.camera: jpeg_sink 143 frames / 10.0s = 14.3 Hz
+    body.camera: jpeg_sink 143 frames / 10.1s = 14.2 Hz
+    body.camera: jpeg_sink 146 frames / 10.1s = 14.5 Hz
+
+**13.0–16.4 Hz, median ≈ 14.4.** Results 38's 14.70 Hz on an idle shell **stands
+under full load**. The encoder did not fall, and the hypothesis that it had is
+refuted before anything was built on it.
+
+**Which means 11.1 is not the encoder's rate.** The shell's own frame sequence says
+so directly — `last_seq` deltas from the same `tick_summary` rows that gave the
+fresh counts:
+
+| | shell produced (seq/s) | perception saw (`fresh_hz`) | captured |
+|---|---|---|---|
+| 8 Hz pull | 14.20–15.57 | 7.21–7.64 | **49 %** |
+| 15 Hz pull | 13.99–15.75 | 10.71–11.30 | **74 %** |
+
+**The shell produces ~14.9 frames a second in both configurations.** At 8 Hz
+perception cannot see more than 8 of them and catches 7.3. At 15 Hz it could in
+principle catch all 14.9 and catches 11.1.
+
+### The gate and the frames pull in opposite directions
+
+A poll cannot capture what it does not ask for, and asking at the production rate
+does not capture it either — because **both rates jitter**. The sink ranges 13.0 to
+16.4 Hz over 10 s windows; the pull is regular. When production momentarily exceeds
+the poll, frames are overwritten unseen; when it falls below, polls return repeats.
+Both reduce the count, and at 15 against 14.9 we measured **74 %** where a perfectly
+regular producer would have given 99 %.
+
+So the two readings the brief asks for move against each other:
+
+| poll | distinct frames captured | fresh fraction | the brief's 92 % gate |
+|---|---|---|---|
+| 8 | 7.3 (49 % of those made) | 91 % | **PASS** |
+| 15 | 11.1 (74 % of those made) | 75 % | fail |
+| ~25 (not run) | approaching 14.9 | ~60 % | fail |
+
+**The 92 % gate rewards polling slowly.** A pull at 11 would read ~95 % fresh and
+capture *fewer frames than 15 did* — it would pass the gate by asking for less. That
+is worth saying plainly because it was nearly the decision: *"set the pull to the
+encoder's measured rate with everything on, about 11"* reads 11.1 as the encoder's
+rate, and 11.1 is what a 15 Hz poll captured of a 14.9 Hz source.
+
+### What this says about A.3, against my own expectation and planning's
+
+**A polling transport cannot have both.** To capture nearly every frame the poll must
+run well above production, which drives the fresh fraction down by construction; to
+hold a high fresh fraction the poll must run below production, which discards frames
+the encoder already paid for. **A push does not alias**: each frame is sent once, as
+made, and both numbers go to one.
+
+That is an argument *for* the section-9 branch rather than against it, and it is the
+opposite of what both sessions expected going in. It is not yet a recommendation —
+the wedge row's own warning ("adding an H.264 branch wedges the Reachy's camera
+pipeline") is a measured risk against a measured benefit of about **3.8 frames a
+second**, and 11.1 may simply be enough for tracking. **Results 38 is the place that
+answers "enough"**, and until it does, the honest position is that the pull rate is a
+choice between two numbers that cannot both be maximised, not a number to be tuned
+until the gate passes.
