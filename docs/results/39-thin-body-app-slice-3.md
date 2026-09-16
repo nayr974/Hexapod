@@ -11,7 +11,12 @@ met and the hunting's cause open).
 ## Part A: the audio rules, with the plumbing from the start
 
 `docs/rules/body-audio.md` — **127 rules and 48 plumbing items across 20
-sections**, read-only, nothing lifted. Landed `f867ee6`.
+sections**, read-only, nothing lifted. Landed **`4e14288`**.
+
+**Hash corrected 2026-09-16.** This line read `f867ee6` until the close was
+written. That commit was rewritten by a rebase across the two boxes and is not
+in `main`'s history; `4e14288` is its replayed twin and the content is
+identical, checked by `git patch-id --stable` rather than by the message.
 
 **The plumbing section is there from the outset rather than bolted on**, which is
 task 38's lesson paid forward: the camera was rebuilt from 94 extracted rules and
@@ -489,6 +494,25 @@ past its first `except`, `build_doa`/`DoADevice` past theirs,
 `PermissionError` branch has run), the big-endian byteswaps, and whether the
 256 ms dmix patch is still on the robot's `/etc/asound.conf`.
 
+**Discharged on the robot, 2026-09-15, written here 2026-09-16 so the list does
+not outlive it** (raw: `bench/39/gx10-1/partF1/01-window-reads.txt`). Three of
+those five ran in F.1 and this file never said so:
+
+* **`PortAudioBackend`** — `audio_detail.state: ok`, both devices named
+  (`reachymini_audio_src` / `reachymini_audio_sink`), 34,065 blocks in,
+  `send_failures 0`, `dac_time_faults 0`, `input_overflows 8`;
+* **`build_doa`/`DoADevice`** — the array is there: **10,777 reads**, see the
+  DoA subsection in F.1 below;
+* **`_set_realtime_priority`'s success path** — **`rt_priority: "SCHED_RR 50"`**.
+  On this box only the `PermissionError` branch had ever run, so the robot is
+  the first machine to take the other one, and it took it.
+
+**Still untested after F.1**: the big-endian byteswaps (this host is
+little-endian and nothing else is coming), `load_sounddevice` past its first
+`except` (it imported), `DoADevice` past its own (it did not raise), and
+`/etc/asound.conf` — **nobody has read it**, so the 256 ms dmix figure every
+buffer argument in Part D rests on is still an inherited number.
+
 ### B.6 The STT reconnect backoff, exercised for the first time
 
 **Task 34 D.3 moves off the untested list.** It has been carried code with no
@@ -820,6 +844,28 @@ about them — I staged them with `git add docs/` while the agent held them. The
 content is intact (`tests/contract/test_body_protocol_v2.py`: 136 passed), the
 record is what was wrong. Searching the log for `position_source` will not find
 that commit; this line is how the next reader gets there.
+
+**Corrected 2026-09-16, and the correction is larger than a hash.** Both halves
+of the paragraph above are now false, and they failed in opposite directions.
+
+* **`7513b09` is not in `main`.** It was rewritten by a rebase across the two
+  boxes. Its replayed twin `f6ce240` **does not carry the contract files at
+  all** — checked, not assumed: `git show --stat f6ce240` is two results files
+  and nothing else, and the two commits' patch-ids differ.
+* **The rebase put them where they belonged.** In `main`'s history the two
+  contract files are in **`949ebbe`** — *"brain: the ingest counter, the gates
+  keyed on playback, the double tap (task 39 Part E)"* — a commit whose message
+  describes exactly the change they are part of. `git log -S'position_source'
+  -- docs/contracts/body-protocol-v2.md` returns `949ebbe` and `0125aac` (the
+  `volume` frame) and nothing else.
+
+**So the mis-staging this paragraph exists to compensate for no longer exists,
+and the compensation is what broke.** A pointer whose whole job is to reach a
+commit the log cannot find is the most expensive possible place to write a hash
+that the log cannot find either: it fails silently, it fails to the one reader
+who needed it, and it looks like diligence while doing it. The durable form is
+the `-S` query above, which searches content and survives any rebase — and it
+is written here rather than the hash for that reason.
 
 ### E.5 The double tap, and one mute
 
@@ -1751,6 +1797,77 @@ minutes old. A stale window abstaining is the design.
 `audioop` resolved on the robot, at unity, with the multiply skipped. **The eyes were
 lit, confirmed by Ryan's own eye**, which is the only instrument for that one.
 
+**`changes 0` is the whole of what that block says, and it is less than it
+looks** — see *what this window did not run*, below.
+
+### The DoA answer, which only the robot had — and a field that contradicts it
+
+**Written 2026-09-16 from `bench/39/gx10-1/partF1/01-window-reads.txt`, the
+19:29:04.715Z snapshot. It was read during the window and never written up**,
+which is the same defect as a measurement that exists only in chat: the raw
+held the answer to a question D.7 said only the robot could answer, and the
+prose went to press without it.
+
+    "doa": {"present": true, "reads": 10777, "speech_reads": 581,
+            "errors": 0, "last_error": null,
+            "absent_reason": "the array has not been probed yet"}
+
+**D.7's *undetermined from this box* is discharged: the array is there.** 10,777
+successful `get_DoA()` reads across the window, 581 of them while the gate
+thought there was speech, **zero errors**. `reachy_mini` is not installed on
+gx10-1 and there is no ReSpeaker here, so this reading could only ever have come
+from the robot, and now it has.
+
+**And the field that was supposed to make this legible says the opposite.**
+`absent_reason` reads *"the array has not been probed yet"* **beside
+`present: true` and 10,777 reads**. D.8 caught `absent_reason` being *null*
+beside `present: false` — *"which cannot tell 'no array' from 'nobody
+looked'"* — and fixed it; the fix is now producing the mirror fault, a
+never-cleared reason asserting nobody looked while the counter beside it says
+somebody looked ten thousand times.
+
+**It is not a DoA fault; it is a reader that cannot disagree with its own
+subject.** A field that says the same thing whatever the probe did is exactly
+this slice's *check that measures nothing*, and the pre-flight could not catch
+it because on gx10-1 `present` is always false, which is the one case where the
+string is true. **What Pi-side item 10 asked — what the array exposes, and
+whether it rides on `sensors` — is answered on the first half and open on the
+second**: the values are read and nothing carries them anywhere.
+
+### What this window did NOT run, and what is therefore still untested
+
+**Steps 15, 16 and 17 of the twenty-eight were skipped**, and until this
+paragraph was added on 2026-09-16 nothing in this section said so. They were
+dropped live when *"the robot answered me in text and did not speak"* took the
+window over — the driven-socket break below — and the diagnosis was the right
+call. **Reporting the window as though the list had been finished was not.**
+
+| step | what it was for | what the raw says instead |
+|---|---|---|
+| **15** | the mute press: `mic.bytes_sent` must stop rising while `dropped_muted` rises | `muted: false`, **`dropped_muted: 0`**, `send_failures: 0` — the gate has never been closed on the hardware |
+| **16** | the unmute: the microphone comes back | never reached |
+| **17** | Ryan moves the console's volume; the next buffer's amplitude changes and the `playback` frames do not | **`gain.changes: 0`**, `level 100`, `factor 1.0` — **the gain has never been changed on this robot, only read at unity** |
+
+**Two things this slice most believes it proved are therefore still owed on
+hardware**, and both are named at the top of the close's untested list:
+
+* **Part D.3's mute, the privacy path.** D.3 said it plainly at the time — the
+  test proves *the body does not call send*, not that nothing arrives at the
+  gateway — and named the ingest counter as the check that would close it. The
+  counter exists, it was watched all evening, and **it has never once watched a
+  muted body**. What it *has* measured is the old app failing the same check:
+  22.1 MB under a held button (D.5). **The counter-case is proven and the case
+  is not**, which is the wrong way round for a privacy claim.
+* **Part D.9's `volume` frame.** The pre-flight exercised the gain in-process on
+  the robot at three levels with 512 bytes in and 512 out at each, and that is
+  the orthogonality property, not the frame. **Console slider → route → frame →
+  wire → `apply` → the speaker has never run end to end.** Ryan's complaint —
+  *"the console doesn't change the volume of the robot"* — is the thing this
+  part exists to fix, and it is the one sentence no reading in this file yet
+  contradicts.
+
+Both cost one console press each, and neither needs a wheel.
+
 ### THE BREAK: a driven socket speaks exactly one reply
 
 **The robot heard every line and answered every line in text, and said exactly one
@@ -2269,7 +2386,11 @@ one no row can answer.
 ## After the voice: a failed reply is one row, and the robot can make a sound that is not speech
 
 Two brain-side changes that follow from the body holding **one socket for its whole
-life** instead of one per reply. Committed at **`b916bfc`**.
+life** instead of one per reply. Committed at **`ebd269a`**.
+
+**Hash corrected 2026-09-16.** This read `b916bfc` until the close was written;
+that commit was rewritten by a rebase and is not in `main`. `ebd269a` is its
+replayed twin, content identical by `git patch-id --stable`.
 
 ### `_tts_failed` becomes per-reply — and the flag that must NOT
 
@@ -2365,6 +2486,13 @@ reply and not clobbered"*, once per utterance, which needs the tap to know wheth
 the reply that just ended was heard (the `speech_outcome` it already writes) and
 whether a clobber occurred. Asked of him; if he has not answered by the time the
 wheel lands, it is not built and this paragraph is the record.
+
+**He answered, and it was built. See *The acknowledgement chirp* below**
+(2026-09-16 pointer; it landed at `84d50e4` the same night). **The shape above
+is wrong in its first term and the section says how**: *"no audible reply"* is
+not a fact the tap has to wait for, because the old app never waited for it
+either — its rule reads backwards, not forwards. This paragraph is left as
+written because the mistake in it is the finding.
 
 ---
 
@@ -2546,6 +2674,194 @@ Ryan's standing rule is that a restart mid-use is expected during the build, so
 uptime** — a restart landing inside a run produces exactly the orphan this wheel
 exists to fix, and a publish measured across someone's conversation is a publish
 whose readings cannot be trusted afterwards.
+
+---
+
+## body 0.5.1 on the robot: the bound now times what it names
+
+**Written 2026-09-16.** 0.4.0 and 0.5.0 each got a wheel table and a pre-flight
+table in this file; **0.5.1 got neither**, and until this section it existed
+here only as *"the robot is at body 0.5.1 already"* in G.1's preamble and as an
+`ok` in F.3's step-11 row. It is the wheel every reading in both G windows was
+taken on, so it gets the same treatment the two before it got.
+
+### The wheel
+
+| | |
+|---|---|
+| version | **0.5.1** (from 0.5.0) |
+| sha256 | `9cca2bafb0d6a809f6cd5c5ac9304fc407669da6356e611813e61e0b0df47d9b` |
+| bytes | 336,102 |
+| files | **43** — the same 43 as 0.5.0; no module added, `shell/app.py`, `shell/teardown.py` and `motion/sdk.py` edited |
+| `Requires-Dist` | **0** |
+| `Requires-Python` | `<3.13,>=3.12` |
+| copied to the Pi | 2026-09-15 **23:04:58.024Z** (gx10-1 clock) |
+| install line | `pip install --force-reinstall --no-deps body-0.5.1-py3-none-any.whl` |
+| installed | 2026-09-15 **23:05:07.120Z** |
+| `pip show body` on the Pi, after | `Version: 0.5.1` |
+
+**The sha256, the file count, the version, `Requires-Dist 0` and both start
+bounds were re-read out of the wheel on gx10-1 on 2026-09-16** while writing
+this — `body/env/wheels/body-0.5.1-py3-none-any.whl` is still on disk — rather
+than copied from the publishing session's report. The two Pi-side stamps and
+the pre-flight table below are that session's own reads and **their raw is the
+handoff commit `d53f5ef`, not a file under `bench/39/`**, which is itself part
+of what this section is closing.
+
+### What changed, and why each is a correction rather than a feature
+
+| 0.5.0 did | 0.5.1 does |
+|---|---|
+| one 4.0 s bound over *borrow a client* **and** *move the head* | the borrow is its own step with its own bound, **`START_CLIENT_BOUND_S = 10.0`**, because constructing `ReachyMini` on this Pi takes **~4.5 s** and is a network service that can hang on its own account |
+| `START_POSE_BOUND_S = 4.0` covering both, so it fired on **every healthy start** | the same 4.0 s now covers only the pose calls, justified against the measured 2.0 s goto plus daemon round trips — and F.3 measured it at **2.01 s** |
+| an abandoned step carried on and **overwrote the evidence its own verdict was computed from** | the late completion lands in **`after_abandonment`** as its own timestamped fact under the `overran` outcome; `pose` is no longer where a reader learns what happened |
+| `settled_s: 0.0` meaning either *skipped because the bound fired* or *never waited* | a settle **sentence** that says which |
+
+**`START_CLIENT_BOUND_S = 10.0` and `START_POSE_BOUND_S = 4.0`, read out of the
+wheel itself** — not out of the tree, which is the same distinction the
+teardown bounds get. Neither takes a second from `TEARDOWN_BUDGET_S`; the start
+asserts are separate one-shots on separate bounds.
+
+### The pre-flight on the robot, before the two G windows
+
+Six checks, none of which opens a device or constructs a robot. As reported by
+the publishing session:
+
+| # | check | result |
+|---|---|---|
+| 1 | ten modules import | all import |
+| 2 | the teardown plan on the robot's own copy | **11 steps, sum 10.0 against a 10.0 budget** — unchanged by the start-step split, which is the property the split had to have |
+| 3 | all four seams resolve there | `audioop`, `sounddevice`, `gi`/`Gst`, `serial` — Python **3.12.12**, `audioop` in `sys.stdlib_module_names` |
+| 4 | the pose factory against the SDK's | `identical`, worst **4.44e-16** over 7 samples |
+| 5 | the gain, on the robot | 100 → 10000, 50 → 5000, 10 → 1000; **512 bytes in, 512 bytes out at every level** |
+| 6 | the two start bounds from the robot's own copy | `START_CLIENT_BOUND_S` **10.0**, `START_POSE_BOUND_S` **4.0** |
+
+**Check 2 is the one that had to be run.** Adding a step at *start* is exactly
+the diff shape Part B made impossible at *stop* — bounds that must sum to the
+budget exactly — and the check proves the start split did not quietly borrow a
+teardown second.
+
+**Its first motion-on exercise is G.1 step 11**, and that is where the fix is
+actually confirmed: `client_step: null`, `borrowed_client: false`,
+`step: {bound_s 4.0, elapsed_s 2.01, outcome "ok"}`, `after_abandonment: []`.
+0.5.0 read `overran` there on every healthy start; **a check that fails on
+every good run tells you nothing**, and this is the reading that says it stopped.
+
+---
+
+## The acknowledgement chirp: the rule turned out to be retrospective
+
+**Landed `84d50e4`, 2026-09-15, written up 2026-09-16.** Ryan, asked whether he
+wanted it: **"yes I would like an acknowledgement chirp"**. The section above —
+*"Owed: the `ack` chirp, not built and not guessed"* — is the last thing this
+file said about it until now, and it was wrong within the hour.
+
+### The finding: both terms of the old app's rule are facts about the PAST
+
+The old app's whole rule is one line (`audio_coordinator.py:1589-1591`):
+
+    play_chirp = not (reply_was_audible or clobbered_tts)
+    if supersedes_run_id is not None:      # MERGE resend: one chirp per
+        play_chirp = False                 # utterance
+
+**Read as English it sounds predictive** — *don't chirp if a reply is coming* —
+and that reading is what made the chirp look unbuildable from this tap, because
+it would need state about a reply that has not happened. **Read around it, both
+terms turn out to be retrospective:**
+
+* `reply_was_audible` is `phase is ReplyPhase.SPEAKING` (`:1508`), sampled
+  **before this utterance is routed**. It means *"the robot was talking when you
+  talked"*, not *"the robot will talk"*.
+* `clobbered_tts` (`audio_ipc.py:316-324`) is *"this final interrupted TTS audio
+  that was already playing"*. Also past tense.
+* And the app's own comment says so: *"`play_chirp` carries the barge-in skip
+  condition (no chirp piled on top of a just-cleared speaker)."*
+
+**So "no audible reply is coming" was never a thing the old app tested**, and
+the state the owed-paragraph said the tap was missing was state the old app did
+not have either. The chirp fires at the **ack** (`:1759-1760`), in the same
+breath as arming the filler.
+
+### The decision point, and why there is no bound
+
+**The `user_message_ack` frame carrying a real `run_id`** is the first instant
+every fact the rule needs is certain, and none of them can change afterwards:
+
+* *the turn was admitted* — `run_id` is null exactly when a gate dropped it
+  (contract 4.2), and a gate decision is final;
+* *the robot was audible when the person spoke* — the ack is observed
+  **synchronously on the broadcast**, before the run observer's pump has resumed,
+  so `speaking` still holds the previous reply's answer at the moment the rule
+  asks;
+* *the person cut the previous reply off* — the `run_state: aborted` terminal
+  with one of the body's closed reasons has already gone out.
+
+**A later decision point was considered and rejected on this slice's own
+numbers.** Waiting for the forward-looking fact — the run reaching a terminal
+with `speech_outcome: silent`, or no driven socket attaching — is knowable, but
+only afterwards: F.2 measured the clause hold **at its 4.0 s cap**
+(`hold_release: "cap"`, `hold_s` 4.001) and `t_first_chunk_ms` at **575–599 ms**
+across four `tts_trace` rows, so the slowest measured attach-to-first-audio is
+**≈4.6 s**. A chirp that waits for certainty arrives four and a half seconds
+after the person stopped talking, at someone who has moved on. **A late chirp is
+worse than none**, so there is no timer and no bound: the rule is evaluated
+once, at the ack, and the answer is already known.
+
+The same measurement is why the chirp needs no guard against the reply it
+precedes: the `ack` bank renders at **180 ms** (`ACK_MAX_S = 0.25`, asserted)
+and the **fastest** first chunk measured all evening is 575 ms. The clip is over
+before the reply's first PCM — which is the property `filler_sounds.py:10-20`
+wrote down (*"total duration <250 ms so it never overlaps with the actual TTS
+reply"*) and which tonight's numbers confirm on this stack rather than on that
+one.
+
+### The bank is `ack`, and that is proven on the rendered bytes
+
+Same method that chose `ambient` over `thinking`: **the name is not the
+evidence**. What the old app actually played for the acknowledgement is
+`filler_sounds.build_bank()`, and its render has three properties — peak 0.18,
+pitch **ascending** in every clip, every clip at most **180 ms**.
+
+**Decoding all nine of the shell's rendered banks, `ack` is the only one that is
+all three**: 0.180 peak, 0.180 s, and a second half higher than the first
+(511→878, 544→989, 478→833 Hz). `greeting` is the other ascending bank and
+renders at 0.360 s, over `ACK_MAX_S`; `clobber` descends (707→507); `reject` and
+`face_lock` are flat single tones. `tests/rules/test_body_sfx.py` asserts this
+on the decoded PCM.
+
+### One bit added, and no counter of utterances
+
+*One chirp per utterance* needs no utterance counter and the module deliberately
+does not add one: **one ack is one admitted utterance** (contract 4.2, one
+`chat.send` → one ack), and the MERGE resend the old app suppressed separately
+arrives here as the body's `superseded` / `superseded_merge` abort reason — the
+same terminal a barge produces, caught by the same predicate. So the two old
+suppressions collapse into one, and the only new state is a single latched bit,
+`_clobbered`, per session.
+
+`CLOBBER_ABORT_REASONS` is `barge_in`, `superseded`, `superseded_merge`, checked
+member by member against `v2.ABORT_REASONS` + `LEGACY_ABORT_REASONS` by a test,
+for the reason `SFX_BANKS` is checked against the shell's asset list: **a reason
+spelled wrong here is a suppression that silently never fires.** The engine's own
+causes (`preempt`, `stall-timeout`, `shutdown`, `queue-age-cap`, `reset`) are
+deliberately absent — nobody spoke — and an abort the body sent with no reason at
+all is caught by `why.is_body_barge` instead.
+
+### The health read is a ratio, and the sum accounts for every utterance
+
+`utterances`, `ack_sent`, `ack_suppressed_speaking`, `ack_suppressed_clobbered`,
+all on the snapshot. **The read is `ack_sent / utterances`, never the raw
+count**, and the three lower numbers sum to the top one by construction — so a
+chirp that silently stops firing shows up as a ratio falling rather than as a
+counter that merely stopped moving, and *which* suppression took it is on the
+same read. `speaking` is tested before `clobbered`, and the clobber bit is
+cleared either way so it cannot survive into the next utterance.
+
+**Untested on hardware, and named as such**: no reply has been audible at an ack
+and no clobber has occurred since it landed, so **both suppressions have fired
+only in tests**. The seen-to-fail evidence is
+`bench/39/gx10-1/partG/09-ack-chirp-seen-to-fail.txt`. It is in the close's
+untested list with what would exercise it.
 
 ---
 
@@ -4164,3 +4480,255 @@ disarmed. The row confirming the disarm is 2026-09-15T20:58:19.453Z with
 **4 h 30 m** from that row to G.2's close. **The re-arm belongs to whichever window
 hands the robot back to the old app, and neither of these two did.** It is reported as
 a debt every time it is left standing.
+
+---
+
+## The close: what landed, what is untested, and what this slice hands on
+
+Written 2026-09-16 against the whole of this file, the brief
+(`docs/tasks/39-thin-body-app-slice-3.md`) and this session's commits from
+`0125aac` to `8c1d783`. **Nothing below is a new measurement**; it is the
+record of what the sections above add up to.
+
+**The brief's other number, measured here as it asked**: target 4k lines, and
+this file closes at **4,734**.
+
+**A note on this section's own edits.** The close was written first as an
+append, against a file whose earlier sections were byte-identical to what the
+windows left. Sweeping it found six places where the record was behind what had
+shipped (the last subsection lists them), and four of those would have let this
+close certify holes it did not know about — so on 2026-09-16 those six sections
+were amended in place, **each with a dated line saying what it read before and
+none of the original prose deleted**. Everything else above this line is
+unchanged, and the amendments are the only edits to sections older than this
+one.
+
+**The brief's gate, read first.** Phase 5's section-7 gate had four items and
+this slice owed the fourth: *a scripted conversation with barge-in matches the
+recorded one*. **It is met** — F.2 ran live on the robot with three asks, three
+replies and one barge; the barge cancelled and cleared, the next reply spoke on
+the same socket, the echo gate never fired across 13.2 s of the robot counting
+to twenty into its own microphone, and the first-clause floor held on all three
+(`first_clause_spoken_chars` 12 / 67 / 47). Ryan's judgement of the voice,
+asked once: **"it felt natural"**. The other three items stood throughout:
+motion tests passed in results 38, tracking was judged no worse on 0.3.1, and
+the old app is still installed and startable — proven at 19:30Z on the F.1 way
+back, and not re-proven per window since, by Ryan's *"we don't need to switch
+back to the old app if we're progressing on the new one"*.
+
+**What the robot can do now that it could not on 2026-09-14.** It hears through
+the shell and hears better than the old app did on the same sentence in the
+same room; it speaks, and goes on speaking past its first reply; it can be
+interrupted and knows the difference between a person and its own voice,
+because the body tells it what the speaker has actually played; it makes a
+sound that is not speech, for the first time in this project's life; its body
+pivots to follow a person again; and its head leaves rest at start instead of
+inheriting whatever the last app left. **What it still cannot do is go quiet
+when its owner presses mute** — that fix is written, tested and installed, and
+has never been exercised on the hardware. It is the first item of the untested
+list below and it is the one that matters most.
+
+### 1. What each part landed, with its commit
+
+Three commits this file cited by hash were **not in `HEAD`'s history** — they
+were rewritten by a rebase across the two boxes. All three have been corrected
+in place above, each with a dated line saying what it read before; the table
+gives the hash a reader can now find. The note after the table says why one of
+the three mattered far more than a typo would.
+
+| part | what it was | what landed | commit |
+|---|---|---|---|
+| **A** | the audio rules extracted before anything was lifted, with the plumbing section from the outset | `docs/rules/body-audio.md`, **127 rules and 48 plumbing items across 20 sections**; 35 cited files re-diffed byte-identical *that day*; 330 citations bounds-checked, 8 misquotes caught; two of the brief's premises corrected (the 1.5 s self-mute does not run; the filler banks are not files); the live mute fault found by hand and measured passively at 28.3 kB/s | **`4e14288`** (was cited as `f867ee6`; corrected in place), bench `cd9b42e` |
+| **B** | the shell's teardown, bounded, before the audio | `TEARDOWN_BUDGET_S = 10.0` across ten steps, each timed and logged; a `Step` cannot be built without a finite bound and the bounds must sum exactly; two of three suspects refuted on code and my own three-identical-journals evidence withdrawn | `4577962` |
+| **B** (second half) | the SDK closed explicitly rather than at interpreter exit | an eleventh step, `sdk`, calling what `__del__` calls and not what `__exit__` does | `9efd6f2` |
+| **C** | the eyes | lifted from task 38 with results 38's requirement — a known state on start **and** on stop, the wake queued by the controller so no caller can forget; `set_on_emotion`'s first writer in this package | `caaa603` |
+| **D** | audio in the shell | `shell/audio.py` (2,528 lines) and `shell/sfx.py`, one duplex socket, one send path behind `MuteGate`, the device's own playback position, SFX synthesised in stdlib with no asset declared; three named first-window failures each prevented and each seen to fail; a fourth found while writing — **`audio.end` is not the end of playback** | `25db6d4` |
+| **D.9** | the console volume, which had never reached the robot | an additive v2 `volume` frame, the gain applied in the output callback via `audioop.mul` behind a guard that names the 3.13 removal, and the orthogonality property asserted rather than noted | `c237f4f` → `1a36a1d` → **`0125aac`** |
+| **E** | the gates move to the gateway | `ingest.py`, `playback.py`, `gates.py`, `body/gesture.py`, `body/mute.py`; the mic-ingest counter the brief asked for and Part A had to work around; the echo check keyed on position first with text as a second vote; `audio.end` made unkeyable in four places plus an AST check | `949ebbe` |
+| **E.2** | the ingest rate read against itself | the 9.7 % overcount fixed and the `max(BUCKET_S, …)` floor reinstated after I dropped it | `1f14e4c` |
+| **E.4** | `position_source` into contract 3.8 | prose, schema, `x-emitter-required`, change log, conformance both directions, and the body and brain constants pinned equal | **`949ebbe`** — *not* `7513b09` as E.4 said, and not its replayed twin either; see the note below the table |
+| **B.6** | task 34 D.3's STT backoff, carried code with no evidence since it was written | exercised for the first time by a deliberate STT restart on gx10-2: **29 Pi reopens served, 3 dials, 25 held-off refusals**, the 250 → 500 → 1000 ms ladder read off the countdown lines, and the reset confirmed by absence | `bcb24bd`, `81580e4` |
+| **the console aside** | not this task; recorded because the fault family is the slice's own | one missing parenthesis had killed the console's whole inline script since 2026-09-13 and it rendered identically to a working page | `6b7facc` |
+| **the wheel** | body **0.4.0** on the robot, five pre-flight checks green | the first publish of anything in this slice to the hardware; `Requires-Dist` 0, the gain confirmed on the robot at three levels with 512 bytes in and 512 out at each | `4203c72` |
+| **F.1** | the ears window | **the ears work and beat the old app on the same sentence**; `position_source: device` proven on hardware; `send_failures 0`; the teardown measured at **0.998 s against a 10.00 s budget** with every step inside its own bound, and B.5's corrected prediction right in all three particulars. **Partly landed, and the section now says so**: steps 15–17 of the 28 — the mute, the unmute and the gain — **were not run**, dropped live when the driven-socket break took the window over; and the DoA answer the window was the only place to take sat unwritten in the raw. Both were written into F.1 on 2026-09-16 | procedure `285c254`, `2fbb583`; results `6b2c91b`, `7462c87`; the first attempt and the daemon deadlock `c8f6bef`, `14da976` |
+| **F.1's break** | a driven socket spoke exactly one reply and discarded the rest silently | found from `decode_pacing`'s `hold_release: cap` at 4.001 s — an assumption about a peer's behaviour, asserted in a comment, with no check anywhere, and both sides individually correct | diagnosed in `6b2c91b` |
+| **F.1b** | the gateway learns to speak twice | `_driven_done` becomes per-reply through `DRIVEN_REPLY_STATE`; four readers collapsed onto one predicate; contract v1 §10.1–10.4 amended and a §10.7 change log added to a file that had none; the silent discard made loud | fix `dcdf087`, results `e712d14` |
+| **the store fix** | outside every part; found while answering a question about the camera | `MAX_LINE = 8 MiB` had been declared since task 31 and **never passed to asyncio**, so the real bound was 64 KiB and `state.room_now` had been frozen **seventeen hours**; 304,957 brain-side incidents and 153,876 perception-side. The fix is the declared number, the over-long line now gets an error reply instead of a dead connection, and both sides count it where a health read looks | fix `6f1b0d0`, results `a2fb4ea` |
+| **F.2** | the scripted conversation, the plan's gate | read live rather than replayed, with the reason written down; the `speech_dropped` row is the best single artefact this slice produced — `barge_audible_source: playback`, `barge_position_source: device`, `speaking_audio_ms` 11,240 against `speaking_elapsed_ms` 8,921, which is **`audio.end` ≠ end of playback measured in the field** | `f0bb7c3`, Ryan's judgement `fcbb47f` |
+| **after the voice** | two brain-side changes that follow from one lifetime socket | `_tts_failed` per-reply with the divergent reader split off as `_driven_unavailable`, no consecutive-failure bound and the argument recorded; `build_sfx` gets its caller, so the robot can make a sound that is not speech; `beep` joins `ROBOT_ACTIONS` | **`ebd269a`** (was cited as `b916bfc`; corrected in place), results `8535508` |
+| **G, the build** | body **0.5.0** | the five-second consensus lifted as `BodyFollow` over one number and a monotonic clock, arbitrated against spill by larger-absolute-sign-preserved; the orphaned run cleared on reconnect and on a 15 s deadline; the start pose landed early from task 40 B.2. The spring constants `ω 1.5 / ζ 1.0` were **dropped because they are dead code in the old app** | `4aa1c71`, results `f8c24bb`, `c9ee935` |
+| **0.5.1** | the correction to 0.5.0, decided before it was built | the client borrow moved outside the pose step with its own 10.0 s bound (constructing `ReachyMini` takes ~4.5 s and alone exceeded the 4.0 s bound, so the check failed on every healthy start); an abandoned step can no longer rewrite its own verdict's evidence — the late completion lands in `after_abandonment` as its own timestamped fact. **It had no results section until 2026-09-16**; it has one now — *body 0.5.1 on the robot*, with the wheel table, the six pre-flight checks, and G.1 step 11 as its first motion-on exercise | `5103020` |
+| **the ack chirp** | Ryan: *"yes I would like an acknowledgement chirp"* | the old app's one-line rule turned out to be **retrospective** — both its terms are facts about the past — so the decision point is the `user_message_ack` frame, the first instant every fact it needs is certain; a later point was rejected on this slice's own measurement (~4.6 s slowest attach-to-first-audio, and **a late chirp is worse than none**). The `ack` bank was chosen **on the rendered bytes**, not on the name. **It had no results section until 2026-09-16**; it has one now — *The acknowledgement chirp: the rule turned out to be retrospective* — and the owed-paragraph above it now points forward instead of contradicting it | `84d50e4`, seen-to-fail `bench/39/gx10-1/partG/09-ack-chirp-seen-to-fail.txt` |
+| **G.1 / G.2** | both windows written out as step lists before they were run | nine contradictions found in the writing; the keys ruled to stay in the robot's `.env` by Ryan's word, and fourteen places had quietly assumed they would not | `b8d6a50`, `6aff7a9`, `454d987` |
+| **F.3 (G.1 measured)** | the body-pivot window | **the body follows again** — 42 fires, `bound: true`, 0.5.1's start step `ok` at 2.01 s of a 4.0 s bound. Ryan's residual is `DEAD_ZONE_DEG = 5.0` working; his *"moves, pauses, moves"* is the five-second consensus walking in steps; his *"too sensitive to my head motion"* is **right about the gate and wrong about whose motion** — the 8° test is applied to the head *demand*, which carries the tracker's noise, and was broken with him motionless | `8c1d783` |
+| **F.3 (G.2 measured)** | the decay window | **the distance dependence collapsed**: 24 / 29 / 25 / 30 % across four bands on n = 113 / 84 / 209 / 137, against window 4's claimed doubling to 65 % and 62 % on n = 17 and n = 8. The WAITING comparison is **under-powered by three completions and a tenth of a point** — and the pre-commitment is what stopped it being written up as confirmed | `8c1d783` |
+| **the rules-file correction** | `docs/rules/body-motion.md` §7 documented two dead constants as live | fixed by planning, citing F.3's line | `38a590a` |
+| **the results-38 correction** | F.26's reproduction | the script reproduced F.26 **to the digit** only under F.26's own definition, taken mid-window at 03:19Z, which folds in the completions step 0's rule 1 forbids — so results 38 now carries a dated correction written by its author | `570bc2e`, `9d05fc8` |
+
+**Why the three rebased hashes are worth a paragraph rather than a footnote.**
+Two of them are clean swaps, verified by `git patch-id --stable` rather than by
+the message: Part A's `f867ee6` → **`4e14288`** and the post-voice brain
+commit's `b916bfc` → **`ebd269a`**, content identical in both cases.
+
+**E.4's is not a swap, and checking the mapping rather than accepting it is
+what found that.** Its dated pointer exists *for exactly this problem* — *"this
+line is how the next reader gets there"* — and the hash it handed the reader,
+`7513b09`, is not in `HEAD`. Its replayed twin `f6ce240` turns out **not to
+carry the contract files at all**; in `main`'s history they are in **`949ebbe`**
+(*"brain: the ingest counter, the gates keyed on playback, the double tap (task
+39 Part E)"*), a commit whose message describes precisely the change they belong
+to. **The rebase fixed the mis-staging the paragraph was written to compensate
+for, and left the compensation standing.** So the pointer was doubly wrong: an
+unresolvable hash, attached to a fault that no longer existed. It has been
+corrected in place with the durable form — `git log -S'position_source' --
+docs/contracts/body-protocol-v2.md`, which searches content and survives any
+rebase.
+
+**The general lesson is cheap and this slice paid for it twice**: a hash written
+into a results file is a reader-with-no-writer waiting to happen the moment
+anyone rebases, and a pointer whose own subject is *"the commit message does not
+mention this"* is the worst possible place to learn it. **A content query does
+not rot.**
+
+### 2. The untested rules
+
+CLAUDE.md: *"A rule that cannot be exercised yet is recorded as untested, not
+as implemented."* Everything below shipped in this slice and **has not been
+exercised on the hardware**. Two of these were found by sweeping this file
+against the raw reads rather than by remembering them, which is the argument
+for the sweep.
+
+**The first two rows are the two this slice most believes it proved.** They are
+first on purpose: both are Part D claims with a green suite, a pre-flight and a
+prose section behind them, and **neither has ever run on the robot**, because
+F.1's steps 15, 16 and 17 were skipped when the driven-socket break took that
+window over. A part that is tested everywhere except the one place it is for is
+the shape this whole file has been finding in other people's code.
+
+| what is untested | why it could not be exercised | what would exercise it |
+|---|---|---|
+| **1. the shell's `mute` — the whole privacy fix** | **F.1 steps 15 and 16 were not run**, and no mute has been set since the shell became the running app: `mic.muted false`, **`dropped_muted 0`**, `send_failures 0` on every read taken. D.3 said plainly that the test proves *the body does not call send*, not that nothing arrives — and the arrival half is still owed. **The counter-case is measured and the case is not**: the old app streamed 22.1 MB under a held button (D.5), so the check has been seen to fail and never seen to pass | a console mute or a double tap with the shell running, read as `mic.bytes_sent` flat **and** `voice.mic_ingest.bytes` flat with `quiet: true` on the socket. One console press |
+| **2. the `volume` frame end to end** | **F.1 step 17 was not run.** `gain.changes 0`, `level 100`, `factor 1.0` for the life of the shell — **the gain has never been changed on this robot, only read at unity**. What ran on the hardware was the pre-flight's in-process levels (100 / 50 / 10, 512 bytes in and out at each), which is the orthogonality property and not the frame: console slider → route → frame → wire → `apply` → speaker has never run | Ryan moving the console slider while the shell is running: the next buffer's amplitude changes, `gain.changes` increments, and `played_samples` / `heard` / `position_source` do **not** move. One console slider drag |
+| the **double tap** end to end — `gesture.py`, `mute.py`, `MuteSwitch.for_hub` | no double tap has been delivered to the brain. The argument-order fault E.6 found would have fired on the *first* one, which is a measure of how untested this path is | Ryan tapping the head twice, 0.15–1.4 s apart, more than 10 s after a start |
+| `TOUCH_WARMUP_S = 10.0` | the same; and its failure mode is a robot that mutes itself on every start, which nothing has yet had the chance to do | a double bump inside ten seconds of a start, suppressed and logged |
+| **0.5.1's orphan-run clearing**, both paths — the reconnect `_cancel_run` and `UNSTARTED_RUN_DEADLINE_S = 15.0` | `orphans_cleared: 0` at both G closes, correctly. **The quiet gate that keeps a publish clean is precisely what prevents a run being in flight at a restart** — the two G windows were gated on *no non-terminal run and five minutes since the last turn*, which is the exact condition under which the orphan cannot exist | a brain restart or a link drop deliberately taken **inside** a reply, announced, with `orphans_cleared` and `last_orphan` read after. It cannot be got for free by waiting |
+| the **`ack` chirp's two suppressions** — `reply_was_audible`, and `CLOBBER_ABORT_REASONS` | built and unit-tested the same night (329 lines of seen-to-fail evidence), but **no TTS failure and no clobber has occurred since it landed**. Every chirp so far has fired on a clean ack | talking over the robot mid-reply and then speaking again: the barge writes the abort reason, the next ack must be silent |
+| `_tts_failed` per-reply, and the `_driven_unavailable` split | **no TTS backend failure has happened** since it landed. The test that proves the split is scoped is a test nobody edited, which is evidence about the change and not about the robot | restarting `tts-qwen3-vc` mid-conversation — which the console does as a `ROBOT_ACTION` already, so this is a deliberate act and not a wait |
+| the playback-keyed gates' **`latency` position source** | `position_source: device` and `position_fallbacks: 0` on every read the robot has produced. **Only `device` has ever been seen**; `latency` and `buffer` are both unreached code on this hardware | a backend whose output callback carries no `outputBufferDacTime` — a different device, or PortAudio on a host API that does not report it |
+| `echo_position` and `echo_refuted_by_position` | F.2's one barge wrote `barge_echo: no_text_match`. The position-first verdicts — the outcomes the Pi could never produce and the whole reason the check moved — have **never been written in production** | a partial whose text matches what is being spoken: the robot repeating a phrase back, or a person reading the reply aloud |
+| `HALLUCINATION_TIERS`, carried **off** | not merely untested: rules 6's own finding is that the cascade is **fully inert under cortex**, and three of the four tiers need per-word logprobs and word timestamps `NeMo-Speech` does not emit | an STT that emits logprobs and word timings, at which point the numbers are re-derived rather than switched on |
+| the **crowd / name gate** (`faces >= 2 and not wake_name_heard`) | **nothing fills `faces` or `wake_name_heard`** — the room count does not reach the gateway. A test asserts `_barge_input` fills neither and **fails the day somebody does**, which is the right shape for this | perception's room count wired into the gateway's barge input (Phase 4 work) |
+| `TTS_SPEAKER_PREFILL_MS` (80 ms) and `SPEAKER_HIGH_WATER_S` (3.0 s) | carried numbers whose stated reason is a LAN hop the plan removes; `exercised=False` in `gates.CARRIED` with an owner file that exists | measuring underruns on the body's own speaker at and either side of 80 ms. F.1 saw `underruns 1` on one reply and nothing has been read against it |
+| `THINKING_SUPPRESSED_WHILE_TTS` | `exercised=False`; it needs a reply to arrive while TTS is already active, which the median case makes impossible — three of four fillers were cancelled before any sound | a second turn admitted while the robot is still speaking |
+| the **teardown's abandonment path**, and the `os._exit(0)` behind it | every one of the eleven steps completed on the one measured stop (0.998 s of 10.00). The only abandonment this project has ever seen was 0.5.0's **start** step, which is a different code path | a stop with a genuinely hung step. B.3's honest limit stands unchanged: a thread in uninterruptible kernel sleep cannot be abandoned at all |
+| 0.5.1's `after_abandonment` list | `[]` on every read, correctly — nothing has overrun since the bound was fixed | the same event as the row above |
+| the store's `LineTooLong` **reply** path, and `refused` / `oversize` | `refused 0, oversize 0` since the fix. The 8 MiB bound has not been approached; what was proven was the 64 KiB fault, against `HEAD`'s server in a scratch copy | a line over 8 MiB — which the `objects` fold will eventually produce, and which is the argument for length-prefixed framing rather than a larger number |
+| `classify_error` and the two-member `FATAL_ERROR_CODES` | **no `error` frame has arrived from the gateway** in any window. The unknown-and-absent-code branch is the one most likely to run first and is the one least likely to be noticed | an STT or TTS error on the duplex socket, which B.6's restart produced on gx10-2's side but not as a frame to this body |
+| the `sfx` **tool chirp**, and the console's `beep` action | `tool_sent: 0`; no tool call has run while the shell was the app, and the console beep has not been pressed. `sfx.dropped_beeps_off` and `sfx.dropped_unknown_bank` are the two ways it fails quietly and both read zero | a tool-calling turn; and one press of the console's beep, which exists precisely to make the speaker testable with no reply at all |
+| the eyes driven by the **`emotion` frame** | the eyes have been lit from the controller's own queued wake in every window. `set_on_emotion` has a writer now and **no `emotion` frame has been sent to the robot** | a reply carrying an emotion tag, or a console-driven `emotion` frame |
+| the big-endian byteswaps; `load_sounddevice` past its first `except`; whether the 256 ms dmix patch is still on `/etc/asound.conf` | what is left of D.9's own untested list after its discharge was written in on 2026-09-16. **Three of its five members had run on the robot and the list never said so** — `PortAudioBackend`, `build_doa`, and `_set_realtime_priority`'s **success** path (`rt_priority: "SCHED_RR 50"`; only the `PermissionError` branch had ever run on this box). `/etc/asound.conf` is the one that still matters: **nobody has read it**, and the 256 ms dmix figure every buffer argument in Part D rests on is an inherited number | a big-endian host for the first (none is coming); one read of `/etc/asound.conf` for the third, which is a read-only `ssh` and costs nothing |
+| **DoA on `sensors`** | the array itself is no longer untested — F.1 measured **`present: true`, 10,777 reads, 581 speech reads, 0 errors**, written into F.1 on 2026-09-16 and discharging D.7's *undetermined from this box*. **What is untested is that the values go anywhere**: Pi-side item 10 asked whether direction of arrival rides on `sensors`, and nothing carries it | deciding whether DoA belongs on `sensors` at all, and if not, recording it as read-and-unused rather than leaving a probe whose output has no consumer |
+| `gates.CARRIED`'s own `exercised` flags | hand-maintained, and at least one is now stale: `THINKING_DELAY_S` is marked `exercised=False` and **was exercised in production** on 2026-09-15 at 22:55Z — four arms, one sound, three cancelled before any sound. `ACK_CHIRP_GATE` is still `False` although the chirp shipped | a test that fails when a flag disagrees with a counter the health surface already carries — the same shape as the reason-with-no-writer check in E.3 |
+
+### 3. The open items, each with its home
+
+Not a wish list. Every row names where it goes, and three of them are already
+closed by a commit in this session's log.
+
+| item | home |
+|---|---|
+| **The hunting has no candidate left.** The WAITING decay was never the primary (F.13: the hunting happens while the face is tracked), it is now under-powered as a secondary by three completions, and **the distance dependence it was nominated to explain has collapsed** at proper sampling. The honest next step is a **new candidate list**, not a tuning of the decay | **task 40 Part B.2**, which already carries this slice's motion findings (`418a151`) |
+| **The 8° jitter test is applied to the head demand**, which carries the tracker's noise: 47.0 % of five-second windows passed it across the whole session, and it was broken at 8.8° with Ryan motionless by two independent measures. **A perception fault, not a motion one** | **task 40 Part B.2**, and the perception side of the Phase 4 next-slice list |
+| **The tracker's identity churn** — 57 acquisitions and 21 releases for one man in one room, worse at the edge, with the journal's own evidence that these are not phantom faces. The same signal as the row above, seen from the other end | as above |
+| **The body's 90° clamp was reached on both sides**, for the first time on this robot: `target_deg 90.0` against `head_deg 91.67`. At 99° the head cannot re-centre because the body is out of travel. **Whether 90 is right for this body** is not a rows question | **needs Ryan** (it is a judgement about his room), then task 40 Part B.2 with the measurement above as its input |
+| **The shell has no sfx guard of its own.** The brain's `speaking` suppression is the only thing between a chirp and a spoken reply; the body plays whatever `sfx` bank it is sent. The ack clip is 180 ms against a 575 ms fastest first chunk, so the margin is real — and it is a margin, not a gate | **task 40** — a shell change, and therefore a wheel and a reinstall |
+| **`superseded` and `superseded_merge` fall through `why._REASON_WHY`.** The map carries only the v1 spelling `superseded-merge`; v2's `ABORT_REASONS` are the underscored pair, so a v2 body's supersede lands on `WHY_BODY_ABORT` by the origin fallback instead of `WHY_SUPERSEDED`. Verified on code today. The chirp's own `CLOBBER_ABORT_REASONS` gets it right, which is how the two spellings were noticed | **task 40** (brain), with the fixture-day test the gateway's rules require |
+| **The `objects` fold.** `room.py:709` folds `objects.model.admitted()` — every object ever admitted — rather than the `located()` filter directly below it; `admitted` is sticky, never cleared, and rehydrated up to 1,000 at start. **8 MiB buys ~70,000 objects of headroom, not a cure**: the row grows monotonically and will re-cross any limit | **Phase 4 next-slice list** |
+| **`brain/console/health.py`'s `_perception_health`** still answers *"perception is Phase 4; no perception process exists yet"* while perception is running and writing the room row. A second check that measures nothing, on the same endpoint as the one that was fixed. (The line number this file gives, `:372`, moved when the store fix landed; it is the function, not the line) | **Phase 4 next-slice list** |
+| **Length-prefixed framing for the store socket.** Named at the constant in the same diff as the fix, and said there in as many words: *this raise is a bound, not a design* | **Phase 4 next-slice list** |
+| **Which client writes a line longer than 64 KiB** was the open question when the fault was found; the `objects` fold is now the answer's leading candidate and the two items should be read together | **Phase 4 next-slice list** |
+| **`begin_speech` re-arming on run end rather than on delta.** A run that streams and finishes while the previous reply is still playing, uncancelled, never gets a driven request — a console-submitted turn while the robot is talking. Any later delta recovers it | **Phase 4 next-slice list**, filed at F.1b; a shell change with a reinstall |
+| **`barge_votes` is `[]` on the one path that fires.** The verdict came from the arming path, so no per-rule votes were recorded. A vote list that is empty exactly when the gate fires **cannot disagree with its verdict** — this slice's own definition of a check that measures nothing | **task 40** or the next gateway slice; it is a gap in the record of *why*, not a fault in the barge |
+| **The robot has no clock it consults.** Asked the time it answered *"Two fifty. Tuesday afternoon."* with `tool_loop` showing `iterations: 0, calls: 0` — the day right, the hour wrong, answered from context | **task 40 / behaviour**; filed, not this slice's subject |
+| **The daemon's `STOPPING` wedge.** `enable_motors()` sits outside the try/except in `stop_current_app`, `is_app_running()` counts `STOPPING` as running and `stop_current_app` refuses a second stop in that state, so **no API call recovers it** and `/api/daemon/restart` does not either — the force-release its own docstring asks for was never added when restart-in-place was. The only fix is a daemon **process** restart, which is `sudo` | **needs Ryan** for the recovery; and every future procedure bounds its "poll until neither running nor error" and names this fault rather than polling for ever |
+| **The self-heal has been disarmed since 2026-09-15T18:07:06.579Z** — at least 4 h 30 m at G.2's close, and still disarmed. The re-arm belongs to whichever window hands the robot back to the old app, and neither G window did | **task 40's first window**, or **needs Ryan** if the shell is to stay the app indefinitely — in which case the self-heal's relationship to the shell is a design question and not a debt |
+| **F.1's steps 15–17 were never run** — the mute, the unmute and the gain on the hardware. Written into F.1 on 2026-09-16 with the raw that shows it (`dropped_muted 0`, `muted false`, `gain.changes 0`); the *record* is fixed and the *measurement* is still owed. They are the hardware half of Part D's privacy fix and the whole of Part D.9's point | **task 40's first window**; one console press and one slider drag |
+| **DoA's `absent_reason` contradicts its own `present`.** It reads *"the array has not been probed yet"* beside `present: true` and 10,777 reads. D.8 built that field to tell *"no array"* from *"nobody looked"* and the fix now produces the mirror fault: a never-cleared reason asserting nobody looked while the counter beside it says somebody looked ten thousand times. **A field that says the same thing whatever the probe did is a reader that cannot disagree with its own subject** — and the pre-flight could not catch it, because on gx10-1 `present` is always false, which is the one case where the string is true | **task 40 Part D item 10**, which expected DoA open: the array half is **closed** by F.1's read, and this field is what is left of the item. A body change, so a wheel |
+| **`gates.CARRIED`'s `exercised` flags are stale in the code.** `THINKING_DELAY_S` is marked `exercised=False` and was exercised in production on 2026-09-15 at 22:55Z — armed 4, `filler_sent` 1, `cancelled_before_sound` 3; `ACK_CHIRP_GATE` is still `False` although the chirp shipped at `84d50e4`. **A flag claiming untested after the thing has run is the same fault family as a rule recorded implemented before it could run** — CLAUDE.md's sentence read backwards — and it is worse than the original, because the untested list is the one place a reader trusts to be pessimistic. Not edited here; recorded | **a brain change, next slice.** The durable form is not a hand-maintained boolean but a test that fails when a flag disagrees with a counter the health surface already carries — the same shape as E.3's every-declared-reason-has-a-writer check |
+| **The G.1 and G.2 evidence captures named in their own step lists were never taken.** `partG-window/01-status.json`, `partG-window/02-journal.txt`, and `partG-decay/01-status.json` / `02-brain-health.json` / `03-journal.txt` do not exist under `bench/39/`, and `partG-window/` was never created. **The evidence is not lost — it is somewhere else**: the canonical 10,404-line gaze journal with its sha256, `JOURNALS.md`, the reversals instrument and its outputs, and F.3's own prose, which carries the fire lines, the band tables and the counters. What is gone is the two `/status` snapshots and the Pi journal dump as *files*. **A step list that names a capture nobody takes is a check that measures nothing** — the fault this slice has named in five other people's code, committed here in a procedure this session wrote, and not noticed until the close swept the directory | **the record** — task 40's first act: either take the equivalent captures on the next window, or amend the step lists so they name what is actually kept. A procedure that is routinely half-run stops being a procedure |
+| **Three commit hashes in this file were not in `HEAD`** (§1 above). **Corrected in place on 2026-09-16**, each with a dated line saying what it read before; E.4's needed more than a swap, because the rebase had also undone the fault its pointer existed to compensate for | **closed here.** What planning may still want is the general rule: a results file cites content queries, not hashes, wherever the hash is the only route to the thing |
+| **`docs/rules/body-motion.md` §7's dead spring constants** — documented as live body-follow values, referenced nowhere in the old app's checkout | **closed**: planning fixed it at `38a590a`, citing F.3 |
+| **F.26's method correction** — the published figures were read mid-window and fold in completions the pairing rule forbids | **closed**: results 38 carries a dated correction by its author at `570bc2e` and `9d05fc8` |
+| **The start-pose question** — *should the shell assert a known head pose when motion is off* — raised in F.1 and deliberately not answered in a window | **closed**: moved into task 40 B.2 (`a364bd1`) and landed early in 0.5.0 (`4aa1c71`), because Part G's window runs with motion on and a head at rest under lit eyes would have contaminated the judgement |
+| **The console's inline-script syntax check in `make test`, plus a reachable-handler assertion, and `Cache-Control: no-cache` on the console's HTML** | **next-slice items 12 and 13**, filed when the console aside was written |
+
+### What this slice got wrong, and corrected itself on
+
+The close should not read as a victory lap, and this slice does not support
+one. Its own corrections, in the order they happened:
+
+* **B.1** — I reported that every stop had been a SIGKILL from three identical
+  journal endings. True, and it proves less than I claimed: a 0.2 s stop and a
+  19.8 s stop leave an identical journal, and two of those three apps restored
+  cleanly. **I read an instrument that cannot tell the cases apart as though it
+  could** — this slice's own fault family, pointed at my reasoning.
+* **A.3** — two of the brief's premises were wrong and had to be corrected
+  before anything was lifted.
+* **E.2** — my first repair of the ingest rate dropped the `max(BUCKET_S, …)`
+  floor and reinstated a 132 MB/s reading from a 24 µs-old socket.
+* **B.5** — the teardown-journal format it predicted was wrong, corrected
+  before the window, and the correction was right in all three particulars.
+* **The `ValueError` count** — my first "incidents since the restart" read
+  308,032 because the lines carry no timestamp and `"V"` sorts above `"2"`.
+  Anchored by line number the answer is **0**. The instrument was broken, not
+  the fix, and it is the same shape as the `datetime()` cutoff fault from the
+  same morning.
+* **0.5.0's start pose** — we built an abandonment that did not stop anything.
+  The abandoned thread carried on, completed the pose and **rewrote the
+  evidence its own `overran` verdict had been computed from**. Two readings of
+  one event that disagree, produced by our own code, hours after naming that
+  family. Naming a family is not the same as being immune to it.
+* **G.2 step 0** — the brief required the reversal script proven against window
+  5 *before* the window ran. It was not; it was built while Ryan stood at the
+  edge. The analysis is offline and nothing was spoiled, but **the instrument
+  was untested at the moment its data was being made**, which is the exact
+  condition step 0 exists to prevent. Recorded as a miss, not a near-miss.
+* **`x_mid`** — the plan's leg classifier cannot work, because the camera is on
+  the head and the head tracks the person, so the edge of the room is the
+  centre of the frame. Withdrawn mid-analysis and replaced by gaze target yaw.
+* **F.26** — reproduced exactly, and the exactness is what exposed two faults
+  in the original rather than in the script.
+
+### And the corrections this close itself forced
+
+Writing the close swept the whole file against the raw and the log, and found
+**six places where this file was behind what had shipped**. Four of them would
+have let the record certify holes it did not know it had, so all six were fixed
+in the sections themselves on 2026-09-16 rather than only noted here — each with
+a dated line saying what it read before, in the file's own idiom, and none of
+the original prose deleted:
+
+| what was wrong | where it is fixed |
+|---|---|
+| **F.1 read as though the window completed.** Steps 15–17 — the mute, the unmute, the gain — were dropped live when the driven-socket break took over, and nothing said so. The two claims this slice most believes it proved were resting on it | F.1, *What this window did NOT run*; and rows 1 and 2 of the untested list |
+| **The DoA answer sat in the raw and never reached the prose**, which is the same defect as a measurement that lives only in chat. And `absent_reason` contradicts the `present` beside it | F.1, *The DoA answer*; D.9's list; a new open item |
+| **0.5.1 had no landing record**, although every reading in both G windows was taken on it | *body 0.5.1 on the robot* |
+| **The `ack` chirp's last word here was that it does not exist**, hours after it shipped — with a finding the owed paragraph could not have predicted, that the old app's rule is *retrospective* and therefore decidable at the ack | *The acknowledgement chirp*; the owed paragraph now points forward |
+| **three rebased commit hashes**, one of them a pointer whose only job was to be findable, attached to a fault the rebase had already undone | Part A, E.4, the post-voice section |
+| **D.9's untested list outlived its own discharge** — three of its five members had run on the robot | D.9 |
+
+**The shape of all six is one shape, and it is this slice's own.** Every one is a
+record that disagrees with a reading taken the same day: a list that says
+untested after the thing ran, a field that says nobody looked beside a counter
+of ten thousand looks, a paragraph that says not built beside the commit that
+built it, a pointer that cannot resolve, a window reported as though its last
+five steps had happened. **This file spent four thousand lines finding that fault
+in the old app, the SDK, the daemon, the store and the console, and produced six
+instances of it in itself.** Naming a family is not the same as being immune to
+it — which is the sentence Part G already had to write once tonight about code
+we had just built, and this is the second time in one slice.
+
+**What is deliberately *not* patched above are the measurements themselves.** The
+mute has still never been closed on the hardware and the volume slider has still
+never been moved. Writing down that a thing is untested is not the same as
+testing it, and the close is careful about which of the two it just did.
