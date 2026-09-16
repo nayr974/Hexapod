@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 04:25Z: the gain applied on a fresh stream (app restart 04:19Z); the after sentence taken; the quiet-gate rule stated
+
+Read back 04:18:31Z: the daemon's route 100, amixer 60 of 60 at 0 dB;
+the restoring line 10.0.0.32 POST /api/volume/microphone/set at
+04:17:21Z, the same actor and route as the break at 20:44:27Z. The app
+restarted 04:19:01Z to 04:19:26Z (0.5.1, new pid, run None) with the
+quiet gate's direct half met (zero non-terminal runs) and its
+five-minute proxy not (25 s since his last turn), gx10-1's call,
+accepted and written into CLAUDE.md as the rule. The before capture
+(04:05Z to 04:15Z, 38.4 MB on gx10-1) holds his speech at -60 dB; the
+after capture from 04:19:36Z holds one sentence he confirmed at 04:2xZ;
+the pass is the live VAD's speech_start and speech_end and a turn
+ending by silence. The finding then goes into results 40 and A.2
+resumes.
+
 ## 2026-09-16 04:18Z: the gain change dated: a machine on Ryan's LAN set the microphone to 0 through the dashboard route at 20:44:27Z; Ryan set it back to 100 himself
 
 The daemon's access log (journalctl --utc): 10.0.0.32 POST
