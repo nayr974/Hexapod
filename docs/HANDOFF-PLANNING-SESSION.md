@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 06:03Z: A.2 measured (3dd3688): the pull at 15 does not meet the 92 percent gate because the loaded shell's encoder serves about 11; decision: pull at the encoder's measured rate
+
+Ten minutes each, one session, body 0.5.1, sink at 15 fps. At 8 Hz:
+fresh/in 0.900 to 0.954, overruns 0 to 1 per minute, total p95 40.8
+to 49.1 ms in a 125 ms slot. At 15 Hz: in_hz 14.75 to 15.00, fresh_hz
+10.71 to 11.30, fresh/in 0.720 to 0.753 (median 0.746), overruns 0 to
+16 per minute (58 in ten), p95 39.2 to 55.2 ms in a 66.7 ms slot,
+fetch p95 unchanged at about 17 ms, the shell 43.2 against 41.9
+percent of a Pi core and 154 against 155 MB, no faults. Fresh frames
+per second rose 7.32 to 11.11 (52 percent) for 1.3 points of a core;
+the fraction fell because the pull asks faster than frames are made:
+results 38's 14.70 Hz jpeg_sink was a shell doing the camera and
+little else, and this one runs motion at 44 Hz, body-follow, audio
+and the voice socket. Decided: read jpeg_sink on the running shell
+first (A.3's first step), then set the pull default to the encoder's
+measured rate under full load, rounded down (about 11), measure ten
+minutes the same way, and record 8, 15 and the measured rate as one
+table; MAX_PULL_HZ stays 15 as the ceiling measured on an idle shell,
+the docstring saying both; the 92 percent gate read beside frames
+per second, overruns the cost that decides against higher. An H.264
+branch is built only if that table says so; expectation: the wedge
+row closes with the encoder's rate under load as its reason. gx10-1
+to interleave writing with measuring (the hour's gap between the
+numbers and their push named as its own).
+
 ## 2026-09-16 04:27Z: the VAD is back; before and after on Ryan's own voice differ by 59.9 dB; A.2 running at 15
 
 First silence turn ends since 21:50:41Z: 04:23:39Z, 04:23:56Z and
