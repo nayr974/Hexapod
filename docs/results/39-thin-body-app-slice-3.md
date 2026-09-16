@@ -3723,3 +3723,444 @@ back.**
 **And, as in G.1, one thing that is not a stop**: the robot being down. What is not
 excused is a count reported without its query, a rate quoted off single digits, or the
 gaze journal left armed past step 16.
+
+## Part F.3 (G.1 measured): the body follows again — and the residual Ryan sees is the dead zone
+
+**Ran 2026-09-16, 01:03:27.117Z (start stamp) to 01:13:29.083Z (close), gx10-1 UTC.**
+Run off the G.1 step list above, every step confirmed before it was reported. The
+gaze journal for both windows is `bench/39/gx10-1/partG/gaze.jsonl`.
+
+**What it settles, first:** the body pivots to follow Ryan under the shell, 0.5.1's
+start step lands inside its bound, and the **off-centre residual he can see with his
+own eye is `DEAD_ZONE_DEG = 5.0` doing exactly what it says.** What it does *not*
+settle is the stability window: the 8° jitter test is applied to the head **demand**,
+which carries the tracker's own noise, so it can be broken with the subject
+motionless. That is a different fault from the one he guessed at, and it is a
+perception fault, not a motion one.
+
+### The gate, the append, and the switch
+
+| step | reading |
+|---|---|
+| start stamp | 01:03:27.117Z |
+| quiet gate | zero non-terminal runs; **0** turns in 5 min; last turn 00:49:00.790Z |
+| baseline | app `body`/`running`, camera 200, version **0.5.1**, pid **2479594** |
+| self-heal | disarmed, confirmed from a **live** `tick_started` row at 2026-09-15T20:58:19.453Z, `restart_armed` **0** |
+| `.env` backup `$F.bak-g` | **12,961** bytes, sha `0a3cdf34…`, **two** `BODY_*` lines |
+| append | `BODY_MOTION=1` + `BODY_CAMERA_JPEG_FPS=15` → **12,999** bytes, **four** `BODY_*` lines |
+| the arithmetic | 12,961 + 14 + 24 = 12,999, exact — no editor touched anything else |
+| journal armed | verified from a live row at 01:04:32.878Z, **later than** perception's restart at 01:04:30.324Z; `sink_detail.journal` names the path; `journal_errors` **0**; `restart_armed` still **0** |
+| stop / start | stop 01:04:54.577Z clean; start 01:05:07.124Z; `running` 01:05:11.232Z; camera 200 at 01:05:15.257Z |
+
+The byte arithmetic is in the record because it is the cheapest possible proof that
+the append is an append. A file that is 12,999 bytes by a different route is a file
+something else has edited.
+
+### Step 11: the read taken before Ryan moved at all
+
+This is the read the whole window was built around — the shell's own account of its
+start, taken while the room was still.
+
+| item | reading | why it is in the table |
+|---|---|---|
+| pid | **2570385**, different from 2479594 | the restart really happened |
+| version | 0.5.1 | the build under test |
+| `client_step` / `borrowed_client` | **`null`** / **`false`** | motion is on, so the client step **must not** run — and it did not |
+| `step` | `{bound_s 4.0, elapsed_s 2.01, outcome "ok"}` | **0.5.0 overran here on every start.** 2.01 s against a 4.0 s bound |
+| `after_abandonment` | `[]` | no orphan block to clear |
+| `automatic_body_yaw` | `{requested true, asserted true, error null}` | asserted, not merely requested |
+| `pose` | `{enabled_motors true, goto true, goto_call_s 2.009}` + the settle sentence | where the 2.01 s went |
+| `config` | `motion_enabled true`, `camera_jpeg_fps 15.0`, `lores 15.0` | the two appended keys, read back **from the process** |
+| eyes | enabled / ok | |
+
+**Step 12**, the read that decides whether this window can answer its question at all:
+`body_follow.bound: true`, `hold_s 5.0`, `reads_failed 0`. **Step 13 baseline**:
+fires 3, resets 0, `pose_out` completions 14, edges 29, `frames_emitted` 267.
+
+### The fires, from the Pi's own journal
+
+`journalctl --utc -o short-iso -t hexapod-body`, so there is no BST to convert. Every
+line below carries `stable ≥ 5.0 s` — the five-second consensus was met before each
+one:
+
+```
+01:05:20  target   0.0 ->  22.5  (head 22.5 commanded, head-body 22.5, stable 5.0s)
+01:05:26  target  22.5 ->  27.6  (head 27.6, head-body  5.1, stable 5.8s)
+01:05:31  target  27.6 ->  20.4  (head 20.4, head-body -7.2, stable 5.0s)
+01:05:49  target  20.4 ->  26.5  (head 26.5, head-body  6.1, stable 5.0s)
+01:05:55  target  26.5 ->  31.5  (head 31.5, head-body  5.0, stable 5.8s)
+01:06:18  target  31.5 ->  26.5  (head 26.5, head-body -5.1, stable 23.9s)
+01:06:34  target  26.5 -> -12.1  (head -12.1, head-body -38.5, stable 5.0s)
+01:06:39  target -12.1 -> -18.2  (head -18.2, head-body -6.1, stable 5.0s)
+01:06:48  target -18.2 -> -12.8  (head -12.8, head-body  5.4, stable 8.8s)
+01:06:57  target -12.8 ->  53.2  (head 53.2, head-body 66.1, stable 5.0s)
+01:07:04  target  53.2 ->  58.8  (head 58.8, head-body  5.5, stable 5.0s)
+01:07:20  target  58.8 ->  53.2  (head 53.2, head-body -5.6, stable 15.4s)
+01:07:32  target  53.2 ->  11.6  (head 11.6, head-body -41.6, stable 5.0s)
+01:07:51  target  11.6 ->  35.2  (head 35.2, head-body 23.6, stable 5.0s)
+```
+
+Read the `head-body` column down: a large first move, then a **5-to-6 degree**
+follow-up, then nothing until the head moves somewhere else. That column is this
+window's central fact and it is the answer to Ryan's question below.
+
+### The three holds, and the hold that produced nothing
+
+**Holds 1 and 2 have no start word**, and the record says so rather than inventing
+one. Ryan, verbatim: *"I did not originally move left. I'm not following your requests
+in realtime."* So the two early holds are bounded by the fires, not by an instruction,
+and nothing here is timed against a word that was not said when it was written.
+
+**Hold 3 is bounded at both ends by receipt stamps: 01:08:41.596Z → 01:08:47.783Z.**
+
+**It produced zero fires, and zero is the correct answer.** Head-body was **0.6°** at
+the start and **2.1°** at the end, both inside `DEAD_ZONE_DEG = 5.0`: the body was
+already where the head was pointing, so there was nothing to fire for. The hold is in
+the record because it is the negative that makes the positives mean something.
+
+Two further readings from that six seconds:
+
+* `stable_for_s` went **7.64 → 13.83**, a rise of **6.19 s** against **6.187 s**
+  between the two receipt stamps — three milliseconds apart. The instrument and the
+  wall clock agree, and the consensus counter is counting real time;
+* the journal shows **15 frames with a target** in the hold, **target yaw span
+  3.86°**, `x_mid` **0.480–0.508**, a span of **0.028**. He was still, and the
+  instrument says so independently of him.
+
+### Ryan's judgement, and what the record says back
+
+> *"just me in the room, the body doesn't seem to perfectly center it's close but off
+> by some degrees. It does correct it self over time. Moves, pauses, moves, pauses,
+> moves. Maybe it's too sensitive to my head motion and only moves when I'm perfectly
+> still?"*
+
+Three claims, taken one at a time against the rows above.
+
+**"close but off by some degrees" is `DEAD_ZONE_DEG = 5.0`.** Every fire in the
+journal ends at a head-body offset of **5.0–6.1°**, because the consumer stops asking
+once the error is inside the dead zone. The residual he is seeing is the constant,
+working. It is not drift and it is not a calibration error.
+
+**"Moves, pauses, moves, pauses, moves" is the five-second consensus walking in
+steps.** `hold_s 5.0` means the body will not move until the head demand has been
+stable for five seconds, so a continuous head motion is served as a staircase by
+construction. That is the design, not a defect in it.
+
+**"Maybe it's too sensitive to my head motion" is supported by measurement — with a
+correction to what "my head motion" means.** The rolling 5-second wander of the
+**head demand** across the session:
+
+| statistic | rolling 5 s wander of the head demand |
+|---|---|
+| p50 | **8.5°** |
+| p75 | **14.2°** |
+| p90 | **30.9°** |
+| within `JITTER_DEG` 8.0 | **47.0 %** (1,548 of 3,292 windows) |
+
+**Fewer than half the five-second windows in the whole session were quiet enough to
+pass the 8° test.** And during hold 3, when he was genuinely still by two independent
+measures, the rolling wander still **reached 8.8°** (p50 5.7°) — over the threshold,
+with the subject motionless.
+
+**The mechanism: the 8° test is applied to the head DEMAND, and the head demand
+carries the tracker's own noise.** So the stability window can be broken by detection
+jitter alone. His hypothesis is right that the gate is being tripped too easily; it is
+wrong only in whom it is tripped by. **That is a perception finding, not a motion
+one** — and G.2's identity churn below is the same signal seen from the other end.
+
+### This is not a regression: the old app's four constants, and one correction owed
+
+| constant | old app (`docs/rules/body-motion.md` §7, `camera_worker.py:131-138`) | the shell |
+|---|---|---|
+| hold | 5.0 s | **5.0 s** |
+| jitter | 8° | **8°** |
+| dead zone | 5° | **5°** |
+| clamp | ±90° | **±90°** |
+
+**All four identical.** The old app left the same residual by the same constant, in
+the same room, for the same reason. What changed tonight is not the behaviour but the
+visibility of it: the fire lines now say `head-body 5.1` out loud. **This is the
+behaviour Ryan already had, newly instrumented.**
+
+**A correction owed to the rules file.** `docs/rules/body-motion.md` §7 also lists a
+spring `ω 1.5 / ζ 1.0` among the body-follow values. Those are `_BODY_FOLLOW_OMEGA`
+and `_BODY_FOLLOW_ZETA`, and they are **dead code in the old app, referenced nowhere
+in the checkout** — found when the lift dropped them and nothing missed them. The
+rules file documents them as live constants and it should not. **Planning owns that
+fix and will cite this line.**
+
+### G.1 close, 01:13:29.083Z
+
+| check | reading |
+|---|---|
+| `.env` | **12,999** bytes, **4** `BODY_*` lines in order, sha **`919074db…`** |
+| sha vs `$F.bak-g` | **different** (`0a3cdf34…`) — and different is the **correct** direction |
+| process | 0.5.1, pid **2570385 unchanged**, `motion_enabled true`, `camera_jpeg_fps 15.0` |
+| `body_follow` | fires **42**, resets **1**, `reads_failed` **0**, `bound` **true** |
+
+The sha comparison runs the way round the ruling requires. **A file that matched the
+backup at the close would mean the window's append had been undone** — and the
+running shell would then be one restart away from changing underneath Ryan. It does
+not match, the file and the process agree, and **a restart from here lands the shell
+that is running.**
+
+---
+
+## Part F.3 (G.2 measured): the decay window — the distance dependence collapsed, and the WAITING comparison is under-powered
+
+**Ran 2026-09-16, 01:14:35.870Z (leg 1) to 01:28:34.132Z (the extra leg's end),
+gx10-1 UTC**, on the same process G.1 left — pid 2570385 throughout, no restart, no
+switch. Frozen journals and the instrument are in `bench/39/gx10-1/partG-decay/`.
+
+**The landing, before anything else.** Of the four landings written down in step 11
+before the read, **two came back**:
+
+1. **THE DISTANCE DEPENDENCE COLLAPSED.** On the clean subset the reversal rate is
+   **24 / 29 / 25 / 30 %** across the four bands, on n = 113 / 84 / 209 / 137. Window
+   4 claimed *"beyond 30° the rate roughly doubles"* — 65 % and 62 % — **on n = 17 and
+   n = 8**. Those two bands now carry **209 and 137 completions** and read **25 % and
+   30 %** against **24 %** at centre. **The thing the WAITING decay was nominated to
+   explain does not exist.** Overall 27.3 %, against window 4's 37 % and window 5's
+   36 %.
+2. **THE WAITING COMPARISON IS UNDER-POWERED, by three completions.** WAITING-touched
+   n = **37** against the pre-committed floor of **40**. It reads **41.2 %** against
+   clean **26.3 %** — a gap of **14.9 points against a pre-committed margin of 15**,
+   missed by **a tenth of a point**.
+
+**The pre-commitment earned its keep tonight.** Without it, a 41 % against a 26 % on
+n = 37 would have been written up this evening as the WAITING decay CONFIRMED. It is
+under its own floor on both counts, so it is not confirmed — **and it is not refuted
+either.** It is the same candidate it was, now with a number attached and a sample
+size that says the number cannot be trusted yet.
+
+### The procedural miss, stated plainly
+
+**G.2 step 0 requires the reversal script written and proven against window 5's
+journal BEFORE the window runs. It was not.** Leg 1 started at 01:14:35 and the script
+was built while Ryan was standing at the edge.
+
+The window was not spoiled — the analysis is entirely offline, the frames were being
+recorded by perception and not by the script, and the script was proven against window
+5 before a single number below was read off it. But **the instrument was untested at
+the moment its data was being made**, and that is precisely the condition step 0
+exists to prevent. If the script had turned out to need a field the journal was not
+carrying, the legs would have been unrepeatable and Ryan's fourteen minutes gone. It
+is recorded as a miss, not as a near-miss.
+
+### `x_mid` could not classify the legs, and that is itself a finding
+
+The plan classified the four legs by the face's horizontal position in the frame.
+**It cannot be done, and the reason is structural: the camera is on the head, and the
+head tracks the person.** Someone at the far edge of the **room** therefore sits at
+the **centre of the frame**, because the head has turned to put them there.
+
+The proof is a single call at 01:18:47, all three numbers from the same instant:
+
+| reading | value |
+|---|---|
+| `x_mid` p50 | **0.437** — near the middle of the frame |
+| gaze target yaw | **99.8°** — near the edge of the room |
+| head pose yaw | **91.67°** — the head, turned to do it |
+
+**So the legs are classified by gaze target yaw in the body frame**, which is the
+quantity that actually says where in the room he stood. `x_mid` stays in the record as
+what it really is: a reading of **tracking quality**, not of position.
+
+**A sign note, as measured and no further.** Ryan called it *"the right edge"* and the
+head went to **+99°**, which the contract head frame calls positive-**left**. A person
+standing to the robot's left is on the observer's right when facing it, so the two
+descriptions are not necessarily in conflict. This record says **"the positive-yaw
+side, which Ryan called right"** and does not assert which of the two is wrong,
+because nothing in this window measured it.
+
+### The four legs
+
+From the frozen final journal, by gaze target yaw:
+
+| leg | from → to | s | n | yaw p10 | yaw p50 | yaw p90 |
+|---|---|---|---|---|---|---|
+| CENTRE control | 01:11:35 → 01:17:41 | 366 | 2,693 | −7.0 | **0.5** | 7.7 |
+| POSITIVE edge | 01:17:54 → 01:19:51 | 117 | 821 | 57.2 | **99.2** | 101.1 |
+| NEGATIVE mid | 01:20:26 → 01:21:45 | 79 | 577 | −42.3 | **−36.3** | −29.2 |
+| NEGATIVE edge | 01:26:08 → 01:28:34 | 146 | 1,070 | −100.0 | **−85.8** | −40.7 |
+
+**The negative edge leg is an extra leg**, and it was asked for because the first pass
+left the 45+ band single-sided: the negative side had topped out at **−36°** while the
+positive side sat at +99°. A band populated from one side only is a band that cannot
+tell distance from direction. Ryan gave ninety more seconds and it became a true
+mirror — **−94.1° median against +99.2°**. The watch that detected the shortfall and
+then the extra leg is `partG-decay/extra-leg-watch.txt`.
+
+### The instrument did not reproduce F.26 — and that is a correction to results 38
+
+Step 0's own command, run against window 5's journal at the cutoff the plan wrote
+(`--until 2026-09-15T03:24:13Z`), returns **n = 325, 119 reversals (36.8 %), median
+0.94** — against F.26's published **296 / 106 (36 %) / 0.92**. The plan said a
+mismatch means the script is wrong. It was not. **Two mechanisms were found, both
+verified, and both are faults in F.26 rather than in the script:**
+
+1. **F.26 was taken mid-window.** Its *"2,789 gaze frames"* is the journal's line
+   count at **03:19:27.054** and its *"300 completions"* the ledger count at
+   **03:19:29.06** — both read while window 5 was still running. `--until
+   03:24:13Z` is simply **not the cutoff F.26 read**. At F.26's own read point the
+   journal carries 2,789 in-window frames and the ledger 297 completions, which is
+   where its numbers came from.
+2. **At that cutoff, F.26 folded in the completions rule 1 forbids.** Under F.26's own
+   definition — every completion in the window except the first, **296 of 297**,
+   paired or not — the script reproduces it **exactly**: **n = 296, reversals = 106,
+   35.8 % → 36 %, median |delta| 0.9169 → 0.92.** All three to the digit.
+
+**So step 0 rule 1's "reported, never folded in" is a *correction* to F.26, not a
+restatement of it.** Under rule 1, the same window at the same read point gives n =
+290 and 106 reversals — and the fact that 106 appears at both cutoffs is
+**coincidence, not agreement**: the two 106s are computed over different completion
+sets. The proofs are `proof-window5-gaze.txt`,
+`proof-window5-gaze-final.txt` and `proof-window5-at-F26-read-point.txt`.
+
+**Nothing was tuned to hit a target.** The reproduction was obtained by implementing
+F.26's definition and running it, not by adjusting rule 1 until the published number
+appeared.
+
+**And a naming trap, documented so nobody falls into it twice.** Window 5's
+`gaze-final.jsonl` (3,232 lines) is a **byte-exact prefix** of `gaze.jsonl` (3,234) —
+it is missing the last two frames, both of them written after window 5's stop. **The
+file called "final" is the EARLIER snapshot.** The two produce **identical tables**;
+they differ only in the line, candidate and `unmatched_no_completion` counts, which is
+why the difference has never mattered and why it would be easy to miss. The same trap
+is disarmed for this window by naming: `gaze-window.jsonl` and
+`gaze-window-final.jsonl` below.
+
+### The table
+
+    uv run python bench/39/gx10-1/partG-decay/reversals.py \
+      --gaze bench/39/gx10-1/partG-decay/gaze-window-final.jsonl \
+      --store ~/.local/share/hexapod/hexapod.db \
+      --since 2026-09-16T01:14:35Z --until 2026-09-16T01:28:34.132Z
+
+```
+journal lines       10170  (in window 6135, targets 6124, releases 11)
+pose edges          1174  (starts 587, completions 587)
+
+PAIRING   paired completions (n) 580   [864 pairings collapsed]
+          unmatched_already_moving 1209  <- reported, never folded in
+          second_completions          7  <- reported, never folded in
+HEAD_GAIN == 1.0: 579 of 580;  > 1.0: 1  (max 1.3195)
+WAITING   22 intervals (gap 11, release 11)
+          completions waiting 30, reacquire 7, clean 543
+```
+
+**TABLE 1 — all paired completions**
+
+| band | n | verdicts | reversals | rate | median \|delta\| |
+|---|---|---|---|---|---|
+| 0–15 | 115 | 113 | 29 | 26 % | 0.78 |
+| 15–30 | 89 | 89 | 25 | 28 % | 0.80 |
+| 30–45 | 217 | 217 | 57 | 26 % | 0.95 |
+| 45+ | 159 | **124** | 37 | 30 % | 0.65 |
+
+n 580, deltas 579, verdicts 543, reversals **148**, **27.3 %** of verdicts, median
+**0.80**, p95 9.22.
+
+**TABLE 2a — WAITING-touched** — n 37, verdicts 34, reversals 14, **41.2 %**, median
+0.85, p95 55.29
+
+| band | n / verdicts / reversals | rate | median \|delta\| |
+|---|---|---|---|
+| 0–15 | 2 / 2 / 2 | 100 % | 4.69 |
+| 15–30 | 5 / 5 / 1 | 20 % | 0.74 |
+| 30–45 | 8 / 8 / 5 | 62 % | 1.40 |
+| 45+ | 22 / 19 / 6 | 32 % | 0.76 |
+
+**TABLE 2b — clean** — n 543, verdicts 509, reversals 134, **26.3 %**, median 0.80,
+p95 8.31
+
+| band | n / verdicts / reversals | rate | median \|delta\| |
+|---|---|---|---|
+| 0–15 | 113 / 111 / 27 | 24 % | 0.78 |
+| 15–30 | 84 / 84 / 24 | 29 % | 0.81 |
+| 30–45 | 209 / 209 / 52 | 25 % | 0.94 |
+| 45+ | 137 / 105 / 31 | 30 % | 0.62 |
+
+### Three readings that change how that table is read
+
+**1. The 45+ band is contaminated by the yaw soft limit.** **39 of its 159
+completions sit at exactly ±91.673°** — the joint's soft limit — and they produce
+**36 zero deltas**, which correctly yield no verdict. This matters for how the band is
+read, not only for how it is divided: **at the limit, "no reversal" means the joint
+cannot move**, not that the head is settled. The script computes that band's rate on
+its **124 verdicts** and says so, rather than dividing by n and quietly crediting the
+mechanical stop with stability.
+
+**2. The first non-unity `head_gain` this instrument has ever seen.** One row, on a
+re-acquire at 86.11°, at **1.3195**. It decides nothing — 579 of 580 are still exactly
+1.0, and the edge boost remains refuted as the primary. But F.26's *"`head_gain` ==
+1.0 everywhere"* is **no longer a blanket fact**, and anything built on it as one
+needs this line.
+
+**3. The edge bands are populated at last.** **376 of 580 completions beyond 30°**,
+against window 4's 25 and window 5's near-zero. **F.27's non-comparability objection
+is answered by this window's sampling** — the bands can now be laid beside each other
+because they are no longer built from single digits. That is exactly what the four
+legs bought, and it is why the extra leg was worth ninety seconds of Ryan's evening.
+
+### The clamp was reached, for the first time
+
+`target_deg 90.0` against `head_deg 91.67` at the positive edge — **the first time
+`MAX_DEG = 90.0` has been hit on this robot.** At 99° the head **cannot** re-centre:
+the body is out of travel and the person is 9° beyond where the body can go. Whether
+90 is the right clamp for this body is a results question and not tonight's; what is
+settled is that the room is bigger than the clamp, and that a person at the edge of it
+will sit outside the body's reach.
+
+### The invalidators, and the health of the run
+
+None triggered.
+
+| invalidator | reading |
+|---|---|
+| `body_follow.reads_failed` | **0** |
+| `body_follow.bound` | **true** |
+| `lock_drops` | **0** |
+| motion faults | **0** across **63,465** poses at **43.17 Hz** |
+| slow sends | 12 |
+| fires / resets | **101 / 1** cumulative at the close, against 42 / 1 at G.1's — **59 fires** in this window |
+
+### The tracker's identity churn — a perception finding, and the same signal as G.1's
+
+**57 acquisitions and 21 releases, for one man in one room**, and worse at the edge.
+The 21 releases are confirmed independently in the combined journal for both windows.
+
+**The journal's own evidence that these are not phantom faces**: of the tracks, **four
+swept 0.35–0.85 of the frame width** — that is a person moving — and the **only
+stationary one lasted three frames, 0.37 s**, at the frame edge. Wall art or a
+reflection would have been there for the whole four minutes; a 0.37 s stationary track
+is a flicker, not a second person.
+
+**This is a perception finding, not a motion one — and it is the same signal whose
+noise breaks G.1's 8° jitter test.** The two windows found the same thing from
+opposite ends: the tracker's output is noisy enough to trip a stability gate applied
+to the head demand, and noisy enough to lose and re-acquire one stationary man
+fifty-seven times in fourteen minutes.
+
+### G.2 close, 01:28:58.921Z
+
+| check | reading |
+|---|---|
+| `.env` | **12,999** bytes, **4** `BODY_*` lines, sha **`919074db…`** — **unchanged from G.1's close**, as the ruling requires, both keys left in |
+| process | 0.5.1, pid **2570385**, `motion_enabled true`, `camera_jpeg_fps 15.0` |
+| file vs process | **they agree** — a restart from here lands the shell Ryan has been using |
+| gaze journal | disarmed 01:29:05.334Z, confirmed from a **live** `tick_started` row at **01:29:07.602Z** (later than the restart): **no `journal` key in `sink_detail`**, `restart_armed` still **0** |
+
+**Two frozen journals, and both are named so nobody analyses the wrong one:**
+
+| file | lines | what it is |
+|---|---|---|
+| `gaze-window.jsonl` | 7,365 | through the first "done" — **without** the extra leg |
+| `gaze-window-final.jsonl` | 10,170 | **with** the extra leg; this is the file every table above was computed from |
+
+**The debt this window hands on, unchanged and unpaid:** the self-heal is still
+disarmed. The row confirming the disarm is 2026-09-15T20:58:19.453Z with
+`restart_armed 0`, and it was still 0 at both closes — so it has stood at least the
+**4 h 30 m** from that row to G.2's close. **The re-arm belongs to whichever window
+hands the robot back to the old app, and neither of these two did.** It is reported as
+a debt every time it is left standing.

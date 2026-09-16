@@ -1,0 +1,60 @@
+gaze journal        bench/38/gx10-1/window5/gaze.jsonl
+store               /home/ryan/.local/share/hexapod/hexapod.db  (read-only)
+window              2026-09-15T03:12:50Z .. 2026-09-15T03:24:13Z
+journal lines       3234  (in window 3234, targets 3214, releases 20)
+pose edges          666  (starts 333, completions 333)
+
+PAIRING  (perception.gaze_roundtrip.pair, MAX_START_LAG_S=0.4)
+  candidates                 3138
+  below_tolerance            75
+  pairings                   809
+  paired completions (n)     325   [484 pairings collapsed onto a claimed completion]
+  unmatched_already_moving   1191   <- reported, never folded in
+  unmatched_no_completion    1138
+  second_completions         8   <- reported, never folded in
+
+HEAD_GAIN  (body.motion.gaze.edge_gain_from_image (imported))
+  == 1.0 (no boost)          325 of 325
+  >  1.0 (boosted)           0   max seen 1.0000
+
+WAITING  (body.motion.attention.FACE_LOST_DELAY_S (imported) = 5.0s)
+  intervals                  26   (gap 6, release 20)
+  completions waiting        45
+  completions reacquire      13
+  completions clean          267
+
+TABLE 1 -- all paired completions
+
+  | band   |   n | verdicts | reversals |  rate | median |delta| |
+  |--------|-----|----------|-----------|-------|---------------|
+  | 0-15   | 305 |      303 |       107 |   35% |     0.89      |
+  | 15-30  |  16 |       16 |         9 |   56% |    10.46      |
+  | 30-45  |   4 |        4 |         3 |   75% |     3.71      |
+  | 45+    |   0 |        0 |         0 |     - |         -      |
+
+  n(completions) 325   deltas 324   verdicts 323
+  reversals 119   rate/verdicts 36.8%   rate/n 36.6%   median |delta| 0.94   p95 15.55
+
+TABLE 2a -- WAITING-touched
+
+  | band   |   n | verdicts | reversals |  rate | median |delta| |
+  |--------|-----|----------|-----------|-------|---------------|
+  | 0-15   |  55 |       54 |        21 |   39% |     0.78      |
+  | 15-30  |   3 |        3 |         3 |  100% |    17.12      |
+  | 30-45  |   0 |        0 |         0 |     - |         -      |
+  | 45+    |   0 |        0 |         0 |     - |         -      |
+
+  n(completions) 58   deltas 57   verdicts 57
+  reversals 24   rate/verdicts 42.1%   rate/n 41.4%   median |delta| 0.87   p95 18.96
+
+TABLE 2b -- clean
+
+  | band   |   n | verdicts | reversals |  rate | median |delta| |
+  |--------|-----|----------|-----------|-------|---------------|
+  | 0-15   | 250 |      249 |        86 |   35% |     0.90      |
+  | 15-30  |  13 |       13 |         6 |   46% |     8.05      |
+  | 30-45  |   4 |        4 |         3 |   75% |     3.71      |
+  | 45+    |   0 |        0 |         0 |     - |         -      |
+
+  n(completions) 267   deltas 267   verdicts 266
+  reversals 95   rate/verdicts 35.7%   rate/n 35.6%   median |delta| 0.96   p95 14.28

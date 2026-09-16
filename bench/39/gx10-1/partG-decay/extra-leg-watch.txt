@@ -1,0 +1,21 @@
+watch armed 2026-09-16T01:23:41.656Z, looking for sustained yaw < -45 deg
+01:24:09.692Z since-done frames=855 beyond_-45=0
+01:24:37.750Z since-done frames=1064 beyond_-45=0
+01:25:05.806Z since-done frames=1271 beyond_-45=0
+01:25:33.865Z since-done frames=1478 beyond_-45=0
+01:26:01.909Z since-done frames=1681 beyond_-45=0
+01:26:29.968Z since-done frames=1882 beyond_-45=37
+01:26:58.011Z since-done frames=2082 beyond_-45=194
+EXTRA LEG DETECTED
+01:27:51.246Z leg_frames=743 deep_in_last120=120 last_yaw=-84.7
+01:28:16.307Z leg_frames=929 deep_in_last120=120 last_yaw=-86.6
+01:28:41.361Z leg_frames=1119 deep_in_last120=120 last_yaw=-99.7
+01:29:06.420Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:29:31.480Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:29:56.535Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:30:21.587Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:30:46.629Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:31:11.670Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:31:36.723Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:32:01.763Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
+01:32:26.803Z leg_frames=1300 deep_in_last120=120 last_yaw=-89.8
