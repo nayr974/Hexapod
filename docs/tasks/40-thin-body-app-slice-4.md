@@ -13,8 +13,10 @@ the results and everything else proceeds.
 
 ## Goal
 
-Slices 1 to 3 built the shell (`body` 0.4.0 on the Pi at task 39's
-wheel record) and drove the robot from it with camera, neck, eyes and
+Slices 1 to 3 built the shell (`body` 0.5.1 on the Pi, installed
+2026-09-15 23:05:07Z, sha256 9cca2baf..., results 39 Part G; 0.4.0
+and 0.5.0 are earlier wheels, 0.5.0 never ran a window; corrected
+2026-09-16 01:48Z) and drove the robot from it with camera, neck, eyes and
 audio, each behind a window. Ryan's word on 2026-09-15 (handoff, 19:11Z
 entry): the shell stays as the running app between windows, and the
 robot's functions are not maintained during the build. This slice makes
@@ -41,7 +43,7 @@ table against the plan. Then Phase 5 closes.
   hook or the antenna-touch watcher, both physical; `PUT
   /api/apps/startup-app` and `start-app` answer unauthenticated on both
   of the Pi's addresses (Pi-side items 12 and 15).
-- Results 39, the daemon wedge (6b2c91b, 7462c87): the old app's stop
+- Results 39, the daemon wedge (c8f6bef): the old app's stop
   returned 400 "Motor communication error" after the app had stopped
   and released the lock; in the daemon's `manager.py` the
   `enable_motors` call in the return-to-zero block sits outside the
@@ -193,10 +195,13 @@ old app"). This slice does not tune. It carries:
 3. The yaw soft limit at 91.673 degrees produced 36 zero-delta
    completions in the 45+ band (no verdict, correctly); the reversal
    script excludes them and says so. Any future table does the same.
-4. The tracker's identity churn (57 acquisitions and 21 releases for
-   one person in one room, worse at the edge) and a head_gain of
-   1.3195 seen once on a reacquire are perception findings, on the
-   Phase 4 next-slice list, not this slice's.
+4. The tracker's identity churn (the shell counted 57 acquisitions
+   and 21 releases for one person in one room; the journal carries 9
+   distinct track ids and 10 id switches across both windows, the 21
+   releases confirmed there and the 57 not derivable from it; worse at
+   the edge) and a head_gain of 1.3195 seen once on a reacquire are
+   perception findings, on the Phase 4 next-slice list, not this
+   slice's.
 
 ## Part C: the self-heal and the daemon's API
 
@@ -260,8 +265,13 @@ selector arming: the brain's, task 35 Part H, flag off).
    close did.
 3. The untested-rules list for the shell: every rule the slices marked
    untested (the DoA path, the pose assert's failure path, the fallback
-   unit path, the gain's 3.13 fallback) with whether this slice
-   exercised it.
+   unit path, the gain's 3.13 fallback, 0.5.1's orphan-run clearing on
+   both its paths, the reconnect and the 15 s unstarted-run bound,
+   which the quiet gate keeps from ever firing at a publish; and the
+   rest of results 39's close list when it is handed over) with whether
+   this slice exercised it. The orphan clearing is exercised only by a
+   deliberate restart mid-reply in a window of its own, if at all; if
+   not, it stays on the list as untested.
 4. Ryan's judgement, asked once: the robot as it runs on the shell
    against the old app, in his words, after at least one full day of
    the shell as the running app with nothing switched. The day is the
@@ -275,8 +285,14 @@ selector arming: the brain's, task 35 Part H, flag off).
 ## Out of scope
 
 The base and the Teensy (Ryan, 2026-09-15); the console's remaining
-views (Phase 7); the store readline fault (`store/server.py:194`, the
-Phase 4 next-slice list); the STT and TTS engines; any behaviour rule.
+views (Phase 7); the store socket's length-prefixed framing (the
+readline fault itself was fixed 2026-09-15 at 6f1b0d0, MAX_LINE passed
+to asyncio with an explicit LineTooLong answer and counters on health;
+the raise is a bound, not a design) and the `objects` fold
+(`room.py:709` folds `admitted()`, sticky and never cleared, rehydrated
+1,000 at a time, so the row will re-cross any limit), both on the
+Phase 4 next-slice list (corrected 2026-09-16 01:48Z); the STT and TTS engines;
+any behaviour rule.
 
 ## Rules
 
