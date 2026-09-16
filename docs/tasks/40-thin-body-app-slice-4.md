@@ -155,6 +155,46 @@ table against the plan. Then Phase 5 closes.
    (CLAUDE.md's way back). Then the shell is the running app and the
    old app is not started again in this slice.
 
+## Part B2: the motion findings carried from task 39 (added 2026-09-16 01:34Z from results 39 G.1 and F.3)
+
+The decay window landed two of its four pre-committed outcomes: the
+distance dependence collapsed (clean-subset reversal rates 24 / 29 /
+25 / 30 percent across the four bands on n 113 / 84 / 209 / 137, where
+window 4 had claimed a doubling beyond 30 degrees on n 17 and 8), and
+the WAITING comparison is under-powered (touched n 37 against a floor
+of 40, 41.2 against 26.3 percent, a 14.9-point gap against a 15-point
+margin). So the hunting Ryan described on 2026-09-15 has no candidate
+left, and the gate is met on his own word ("slightly better than the
+old app"). This slice does not tune. It carries:
+
+1. The stillness test is marginal on a still person: the body-follow
+   jitter test (`JITTER_DEG` 8.0 over `HOLD_S` 5.0) is applied to the
+   head demand, which carries the tracker's noise; in Ryan's cleanest
+   hold the rolling 5 s wander of the demand reached 8.8 degrees while
+   his own yaw span was 3.86, and only 47 percent of the session's
+   windows were inside 8. Decide, with the argument written first and
+   tested offline against G.2's frozen journal before any wheel: the
+   test applied to a filtered demand (the completion pose, or a median
+   over the hold) rather than the raw demand, or the window widened
+   with the number derived from the journal's distribution of a still
+   person, or left as is with the reason. If a change is made it rides
+   B.1's wheel and is read in B.5's fallback window only as "the body
+   still follows"; Ryan's judgement of the pivot is not asked again
+   unless he raises it.
+2. The body's 90-degree clamp (`MAX_DEG`) was reached on both sides
+   in G.2; at a person near 100 degrees the head carries the rest and
+   cannot re-centre. Record the SDK's and the daemon's own body-yaw
+   limits (read, not assumed) beside the shell's 90 and say whether 90
+   is the hardware's or the old app's number; change nothing unless
+   the hardware allows more and the results say so.
+3. The yaw soft limit at 91.673 degrees produced 36 zero-delta
+   completions in the 45+ band (no verdict, correctly); the reversal
+   script excludes them and says so. Any future table does the same.
+4. The tracker's identity churn (57 acquisitions and 21 releases for
+   one person in one room, worse at the edge) and a head_gain of
+   1.3195 seen once on a reacquire are perception findings, on the
+   Phase 4 next-slice list, not this slice's.
+
 ## Part C: the self-heal and the daemon's API
 
 1. The perception unit's `AppRestarter` names the old app. Decide and

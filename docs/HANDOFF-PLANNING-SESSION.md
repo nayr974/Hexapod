@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 01:34Z: G.2's landing: the distance dependence collapsed; the WAITING comparison under-powered; the hunting has no candidate left
+
+Ryan gave the extra negative-side leg (first frame beyond -45 at
+01:26:08Z, p50 -94.1 against the positive side's +99.2, both past the
+clamp), so the 45+ band is two-sided. The table, clean subset, by band
+0-15 / 15-30 / 30-45 / 45+: reversal rates 24 / 29 / 25 / 30 percent
+on n 113 / 84 / 209 / 137; overall 27.3 percent of 543 verdicts
+against window 4's 37 and window 5's 36; the bands beyond 30 carry
+217 and 159 completions where window 4 had 17 and 8 and claimed a
+doubling. The WAITING-touched subset: n 37 against the floor of 40,
+41.2 against 26.3 percent, 14.9 points against the 15-point margin:
+under-powered, not confirmed and not refuted, the pre-commitment
+doing its work. The instrument did not reproduce results 38 F.26
+under step 0's rules (325, 119, 36.8 percent, 0.94) and reproduced it
+to the digit under F.26's own definition (every completion but the
+first, mid-window at 03:19Z), so F.26 folded in what rule 1 forbids
+and gets a dated correction from its author; gaze-final.jsonl is a
+byte-exact prefix of gaze.jsonl (the earlier snapshot). The 45+ band
+holds 36 zero-delta completions at the 91.673-degree soft limit (no
+verdict, the joint cannot move); one head_gain of 1.3195 on a
+reacquire. Open from task 39, carried into task 40 Part B2 (added)
+and the Phase 4 list: no hunting candidate left; the jitter test
+marginal on a still person (applied to the head demand); the 90
+clamp; the tracker's identity churn (57 acquisitions, 21 releases);
+the shell's missing sfx guard; the superseded reasons; the objects
+fold; console/health.py:372; the orphan clearing unexercised. The
+robot left running the shell with motion at 15 fps, journal
+disarmed, self-heal down. Task 40 issues when F.3 is pushed.
+
 ## 2026-09-16 01:23Z: G.2 run (Ryan done at 01:2xZ by his word, the frames give the stamps); the legs classified by gaze yaw, not x_mid; the script proved before the table
 
 G.1 closed 01:13:29Z (four BODY_ lines, 12,999 bytes, sha256 differs

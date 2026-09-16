@@ -358,7 +358,16 @@ can and cannot do in each.
    not taken (a second client costs 3.9 s to construct beside the
    shell's). BODY_MOTION and the jpeg fps key stay in the robot's
    .env after the windows by ruling, since the shell is the robot's
-   app (Ryan, 2026-09-15) and task 40 B.1 makes them defaults.
+   app (Ryan, 2026-09-15) and task 40 B.1 makes them defaults. Landed
+   2026-09-16 01:34Z (results 39 F.3): the distance dependence collapsed at proper
+   sampling and the WAITING comparison is under-powered by three
+   completions and a tenth of a point, both from the pre-committed
+   landings; the reversal script reproduced results 38 F.26 to the
+   digit only under F.26's own definition (every completion but the
+   first, taken mid-window at 03:19Z), which folds in the completions
+   step 0's rule 1 forbids, so F.26 carries a dated correction from its
+   author; gaze-final.jsonl is a byte-exact prefix of gaze.jsonl,
+   "final" being the earlier snapshot.
 
 ## Part G: body-follow comes back to the shell (added 2026-09-15 07:08Z)
 
