@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 03:53Z: Ryan reports the robot answers once then seems deaf for tens of minutes; the VAD has produced no event since 21:50Z
+
+Ryan at 03:5xZ: after an absence the robot answers, then does not pick
+up his next speech, deaf for tens of minutes, unmeasured. gx10-1's
+read, nothing fixed: the last VAD speech_end in the brain log is
+21:50:41Z (F.2's count to twenty); every turn since ends by
+partial_stall, never by silence (by hour: 19h 10/2, 20h 15/39, 21h
+4/39, 22h 0/3, 23h 0/1, 00h 0/15, 01h 0/3, 02h 0/21, 03h 0/3
+silence/stall). The stall path catches an utterance only when STT's
+partial happens to go quiet long enough, which is his symptom exactly.
+Ruled out with reads: the gates (zero speech_dropped rows since 01:29Z,
+every gate row admit 1), the barge and echo flags, the orphan latch
+(orphans_cleared 1: 0.5.1's unstarted-run bound fired in production at
+15.039 s and cleared r5d8cbfe934f4, the untested rule exercised
+itself, to results 40 E.3), the mic path (312 MB sent, no drops, not
+muted, the gateway's socket at 32,047 B/s with silent_s 0.01), the
+model (SileroVad builds and responds offline), STT (90 partials, 27
+finals). The same bytes reach STT and the VAD; STT finds speech,
+Silero does not. The transition sits between 21:50Z and 22:48Z, which
+holds both the 22:47:06Z brain restart (sfx and _tts_failed) and the
+end of F.2 after which Ryan stopped speaking a metre from the robot.
+Ordered: the diff read (ebd269a^ to HEAD over gateway_voice and
+whatever sits between on_binary and the endpointer, including whether
+the chirp's speaking flag gates the VAD feed), then a capture on the
+Pi from the dsnoop device (a second reader, no gateway tap) of a
+sentence from Ryan, RMS on it and the same PCM through Silero offline
+against the live VAD's log on the same sentence; the capture kept
+under ~/bench-archive/40/ as a recording of his room. A.2's restart
+held; its 8 Hz baseline running.
+
 ## 2026-09-16 02:18Z: task 40 A.1 landed (2fd7127): the pull ceiling 15; a claim withdrawn; the asound citation corrected
 
 Withdrawn by gx10-1 and corrected here: "the encoder is serving nearly
