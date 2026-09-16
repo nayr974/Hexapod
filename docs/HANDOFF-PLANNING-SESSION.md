@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 16:10Z: B.1 landed (body 0.6.0, the .env byte-identical to the pristine file); the robot has been muted from the console since 04:35Z, which proved the shell's mute
+
+state.mute true since 2026-09-16T04:35:22Z, a console press eighteen
+minutes after the gain restore (Ryan's one-gesture check, never
+released); nothing has unmuted it. The shell under it: muted true,
+bytes_sent 0, blocks_in 1,924, dropped_muted 1,924; the gateway's
+socket 0 bytes over 61.5 s, quiet true. Results 39's top untested row
+(the shell's mute, seen to fail on the old app at 32,000 B/s and never
+seen to pass) is closed in production by accident: not one byte left
+the robot. Ryan told to unmute. B.1: wheel 0.6.0 (sha256 9895d667...,
+43 files, Requires-Python >=3.12,<3.13) installed 16:07:34Z; the .env
+12,999 bytes and 4 BODY_ lines before, 12,934 bytes and 0 BODY_ lines
+after, sha256 63cd6722..., byte-identical to the pristine pre-F.1 file
+and to body/env/robot.env; the shell restarted at the gate (last turn
+2,559 s old) and read from the process: camera, audio, motion, eyes
+on, jpeg 15.0, env_keys_used exactly the four no default can express,
+start pose ok in 2.009 s, client_step null, body_follow bound. A test
+that could not fail (writing 15 and asserting 15 once 15 was the
+default) now writes 8; seven mutations seen to fail. B.5 next at the
+gate.
+
 ## 2026-09-16 16:00Z: B.1: the sink default is 15 and the pull 14, two rates of two things; my instruction conflated them
 
 gx10-1 overruled one word and said so: Part A's rows are pull rates
