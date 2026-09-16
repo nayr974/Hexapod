@@ -203,6 +203,40 @@ old app"). This slice does not tune. It carries:
    perception findings, on the Phase 4 next-slice list, not this
    slice's.
 
+## Part B3: the microphone's capture gain (added 2026-09-16 04:08Z from Ryan's report of 2026-09-16 03:5xZ)
+
+Ryan: the robot answers once after an absence and then does not pick
+up his next speech for tens of minutes. The read (results 40): the VAD
+produced no event after 21:50Z on 2026-09-15 and every turn since
+ended by partial_stall; the daemon's own route read the microphone
+volume at 100 at 19:24Z and 0 at 04:0xZ, ALSA's 'Headset',0 capture
+at 0 of 60 (-60 dB) against a saved state of 60 (0 dB, asound.state
+of 2026-09-09) and the old app's own hardware note ("ALSA capture
+pinned at max"; quiet-room ambient peak 70 to 290, measured tonight
+at 12). STT normalises and transcribes at any level; Silero's
+absolute 0.5 threshold cannot be crossed 60 dB down, so turns close
+only by stall. Nothing in brain, body or perception references the
+daemon's volume routes. The fix is the daemon's route to 100 (or
+`amixer -c 0 sset 'Headset',0 60`), taken on Ryan's word with the
+before and after captured on the same voice. For this slice:
+
+1. The shell reads the capture gain at start (the daemon's route or
+   the mixer) and asserts the known value (the eyes' rule: a known
+   state on start, never inherited), with the value and its source on
+   `/status`, and a status fault when it cannot be read or set. The
+   speaker's volume the same way, since the console's volume field
+   acts on the shell's software gain and not on this control.
+2. The change is dated from the daemon's journal and the console's
+   ledger if the record allows, and the actor named or recorded as
+   unknown; if the daemon or the dashboard moves it on its own (a
+   restart, a media call), that is a Pi-side item with its line.
+3. The VAD's dependence on absolute level is recorded as a rule in
+   `docs/rules/body-audio.md`: a capture gain below the documented
+   baseline silences the VAD while STT keeps transcribing, and the
+   symptom is turns ending only by stall; the gateway's health carries
+   a VAD-events-per-turn ratio so the next drift is a number, not a
+   report from Ryan.
+
 ## Part C: the self-heal and the daemon's API
 
 1. The perception unit's `AppRestarter` names the old app. Decide and

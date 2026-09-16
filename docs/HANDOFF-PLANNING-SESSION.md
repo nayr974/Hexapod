@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 04:08Z: confirmed: the microphone's capture gain is at 0, was 100 at 19:24Z; the fix waits on Ryan's word
+
+The daemon's route reads microphone volume 0 now and read 100 at
+19:24Z in gx10-1's own transcript; ALSA 'Headset',0 capture 0 of 60
+(-60 dB) against asound.state's saved 60 (0 dB, 2026-09-09) and the
+old app's hardware note (capture pinned at max, quiet-room ambient
+peak 70 to 290 against tonight's 12). Nothing of ours references the
+daemon's volume routes; neither pipewire nor wireplumber runs on the
+Pi. The change came from the daemon, the dashboard or a hand between
+19:24Z and 21:50Z; gx10-1 reading the daemon's journal and the
+console's ledger to date it. The fix (the daemon's route to 100, way
+back to 0) waits on Ryan, asked at 04:0xZ; the ten-minute capture
+(from 04:05:00Z) gives the before on his voice, the after follows the
+fix. Task 40 gains Part B3: the shell asserts the capture gain and
+the speaker volume at start and reports them; the VAD's level
+dependence as a rule with a VAD-events-per-turn ratio on health.
+
 ## 2026-09-16 04:05Z: the publish exonerated; the microphone's capture control reads 0 of 60 (-60 dB); the room reads -92 dBFS; a ten-minute capture rolling
 
 The diff across the 22:47Z restart (6f1b0d0 to 4aa1c71) touches
