@@ -273,3 +273,48 @@ second**, and 11.1 may simply be enough for tracking. **Results 38 is the place 
 answers "enough"**, and until it does, the honest position is that the pull rate is a
 choice between two numbers that cannot both be maximised, not a number to be tuned
 until the gate passes.
+
+### Part A's gate, rewritten — and why the original wording measured the wrong thing
+
+**The brief's wording was**: *"92 percent or more fresh polls at a tick no worse than
+results 38's."* **That is the wrong quantity**, and this window is what showed it.
+
+`frames_fresh / frames_in` is a property of **the poll**, not of the feed. It rises
+when the pull asks for less and falls when it asks for more, and it reaches 1.0 in
+the limit of asking for nothing. A gate on it alone is satisfied by slowing down: a
+pull at 11 would have read about 95 % and delivered **fewer frames than the 15 that
+failed**. The number perception actually consumes — the number results 38's tracking
+work moves on — is **distinct frames per second**.
+
+**The gate is therefore read as: captured frames per second, at overruns near zero.**
+The fresh fraction stays in the table as the diagnostic it is (it tells you how much
+of the poll is wasted on repeats, which is a cost in fetches, not in frames), and the
+92 % is recorded as the brief's original wording with this paragraph as the reason it
+moved. Planning is amending the brief with the same sentence.
+
+**The cost of a wasted poll is one fetch**: `fetch` p95 sat at 17.0–18.3 ms in every
+configuration, unchanged by the rate. A repeat costs that and nothing downstream —
+`decode` only runs on a fresh frame (`n` in the stage table equals `frames_fresh`,
+not `frames_in`). **`faults.overruns` is the cost that decides against going higher**,
+because an overrun means the tick did not fit its slot and the loop resynced.
+
+### The wedge row, closed by measurement
+
+Section 9's row — *"Adding an H.264 branch wedges the Reachy's camera pipeline"* — is
+**closed without building one**, and the closing sentence is planning's:
+
+> *A push would capture every frame; the poll captures 74 % of 14.9 and that exceeds
+> the rate at which the tracking gate was met.*
+
+The supporting numbers: results 38 met the Phase 5 tracking gate — *"tracking feels
+no worse than today"*, on Ryan's own judgement — while perception was capturing
+**7.3 distinct frames a second**. Tonight's poll captures **11.1 at 15 Hz**, and the
+hunting that motivated two windows of tuning **collapsed at proper edge sampling**
+(results 39 F.3: clean-subset reversal rates 24 / 29 / 25 / 30 % across the four
+bands, where window 4 had claimed a doubling beyond 30° on n = 17 and 8). So the feed
+is already above the rate at which the only human judgement on tracking was given.
+
+**The H.264 push stays a later item, with both halves written beside it**: a measured
+benefit of about **3.8 frames a second** (14.9 produced against 11.1 captured), and
+the row's own measured risk, which is that the branch has wedged this pipeline
+before. It is not built in this slice.
