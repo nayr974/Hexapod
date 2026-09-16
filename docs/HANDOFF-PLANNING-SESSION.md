@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 04:27Z: the VAD is back; before and after on Ryan's own voice differ by 59.9 dB; A.2 running at 15
+
+First silence turn ends since 21:50:41Z: 04:23:39Z, 04:23:56Z and
+04:24:15Z ("You're lying about not hearing me"), all answered, the
+first two spoken. Level on the same voice in the same room: before
+(mic 0, 04:05Z to 04:15Z) loudest second rms 0.00024, peak 33 of
+32768, -72.6 dBFS; after (mic 100, 04:19Z to 04:21Z) loudest second
+rms 0.19975, -14.0 dBFS; peak ratio 992.9x, 59.9 dB, against a control
+that moved 60. Limits stated: Silero offline found no events in either
+capture because his three live utterances came after the after
+capture ended (the live VAD is the instrument, and it fired); the
+after's full-scale peak is 72 samples of 1,920,000, not clipping. A.2:
+the 8 Hz baseline (ten tick_summary rows) reads fresh/in 0.915 to
+0.954, overruns 0, p95 40.8 to 43.2 ms in a 125 ms slot, so the pull at
+8 already clears the 92 percent gate against the 15 fps sink (results
+38 reproduced); the question for 15 is whether it holds at about 13.8
+fresh frames a second in a 66.7 ms slot, overruns the deciding number.
+The env lever to 15 at 04:25:53Z, perception restarted 04:26:01Z on a
+clean tree at ac24ad4, tick_started carries pull_hz 15.0 from the live
+row; the 15 Hz capture to 04:36:26Z.
+
 ## 2026-09-16 04:25Z: the gain applied on a fresh stream (app restart 04:19Z); the after sentence taken; the quiet-gate rule stated
 
 Read back 04:18:31Z: the daemon's route 100, amixer 60 of 60 at 0 dB;
