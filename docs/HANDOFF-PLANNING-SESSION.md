@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 18:07Z: the name fix held for its other half: history renders past turns from the raw column; ruled correct over cacheable
+
+The current turn now reaches the model as "Ryan:" (assembly's one
+speaker-taking build call; engine.py:1804 is the user_message frame
+whose speaker must stay the raw tag by contracts 4.2 and 4.10 with the
+name in label, so only label was redirected through the shared
+resolution; the key composed in binder.binding_key, the accessor
+label_for; seen to fail on 'Ryan: Hi Richie Robot'; 739 tests). But
+history.py:965-972 renders past turns as "label: text" from the raw
+stored column, so half the fix would show the model speaker_1 in the
+past and Ryan now, two people in one room; gx10-1 held the restart
+and is resolving the history region through the same accessor at
+re-seal (history_reseed fires on grew and summary, a few times an
+hour, so one store read per user row per seal, not the hot path; if
+it renders per request, stop and talk). Ruled: correct over
+cacheable. Bindings are written per turn at the turn, so a row is
+almost never sealed before its binding and a late rename is rare;
+when it happens the row takes the name at the next re-seal and the
+prefix misses once; a count on health of rows whose label changed
+between seals shows whether it is rare. B.5 and the brain restart go
+in one quiet window, the run field read after, then his next turn's
+prompt read for "Ryan:".
+
 ## 2026-09-16 17:59Z: Ryan's two observations are one fault: the prompt carries the diarizer's label where the bound name exists; the one-line fix ordered after B.5
 
 Ryan: the robot keeps saying "Ryan's voice confirmed from lipmotion
