@@ -1681,6 +1681,54 @@ explanation would have shipped with his judgement as its evidence.
 Reverted at `31d9d2d`. The derivation survives in its parent commit and in F.13: it
 was good work against a wrong target.
 
+#### Dated correction to F.26's method, 2026-09-16 — the numbers above stand, their derivation does not
+
+Written by this section's own author after task 39 Part G.2 built a reversal-table
+script and could not reproduce these figures. **The original numbers are left exactly
+as they were**; what follows is how they were actually obtained, which is not what
+F.26 implies and not what a reader would reconstruct.
+
+**1. This read was taken mid-window, not at the window's close.** "2,789 gaze frames"
+is `bench/38/gx10-1/window5/gaze.jsonl`'s line count at **03:19:27.054**, and "300
+completions" is the ledger count at **03:19:29.06**. The files on disk carry about
+sixty seconds more — 3,234 lines and 333 completions, to 03:20:28. Anyone re-running
+F.26 over the window's stated bounds reads a **different and larger sample** and gets
+n=325, 119 reversals (36.8 %), median 0.94°.
+
+**2. The 296 folded in completions a strict pairing excludes.** Task 39's script pairs
+through `perception.gaze_roundtrip.pair` and drops second completions and
+`unmatched_already_moving`; at the 03:19:27.055 cutoff that gives **n=290, 106
+reversals, median 0.95°**. F.26's triple reproduces **exactly** under a different
+series definition — *every completion in the window except the first*, 296 of 297:
+
+    n = 296    reversals = 106    35.8 % -> 36 %    median |delta| = 0.9169 -> 0.92
+
+all three to the digit. So the delta series here was built over the whole completion
+sequence with the unpaired and second completions folded in. Removing a completion
+merges two adjacent deltas, which is why the median moves 0.92 → 0.95 between the two
+definitions. **Task 39's "reported, never folded in" is a correction to this section,
+not a restatement of it**, and the 106 agreeing at both cutoffs is coincidence rather
+than confirmation.
+
+**3. `gaze-final.jsonl` is the EARLIER file, not the later one.** It is a byte-exact
+**prefix** of `gaze.jsonl`, missing only its last two frames (03:20:28.177 and
+03:20:28.302, both *after* F.29's `stop-current-app` at 03:20:28.091). The last
+completion in the window is at 03:20:27.677, so those two frames command nothing and
+**the two files produce identical tables**. The name says the opposite of what is
+true; it is recorded here so the next reader does not choose between them believing
+it matters.
+
+**What still stands, unchanged:** every paired completion had `head_gain == 1.0`, the
+boost was never applied, about 36 % still reversed, the ceiling was never bound, and
+the revert was right. The conclusion survives its derivation being wrong — but it
+survives on 325 completions read properly, not on the 296 quoted above.
+
+**And task 39 G.2 has since removed the ground under the question F.26 was answering.**
+At proper edge sampling the distance dependence this window and window 4 were chasing
+**is not there**: 24 / 29 / 25 / 30 % across 0–15 / 15–30 / 30–45 / 45+ on n =
+113 / 84 / 209 / 137, against window 4's "roughly doubles beyond 30°" measured on
+n=17 and n=8. See results 39 Part F.3.
+
 ### F.27 What stands, and what is now open
 
 **The target rate was the lever.** On the *same bytes*: **7.30 Hz** read *"less
