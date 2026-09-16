@@ -106,7 +106,21 @@ table against the plan. Then Phase 5 closes.
    results 38's, the stream is recorded as not needed with the numbers
    that say so, and the wedge row in section 9 is closed by
    measurement either way. Size runs to the effect: ten minutes per
-   configuration, no longer.
+   configuration, no longer. Corrected 2026-09-16 06:05Z from results 40 A.2 and
+   A.3 step 1: the fresh fraction is the wrong quantity for the gate,
+   because it rewards polling slowly (8 Hz captured 7.3 of the shell's
+   14.9 frames a second at 91 percent fresh; 15 Hz captured 11.1 at 75
+   percent; 11 Hz would pass 92 percent by asking for less). The gate
+   is captured frames per second at overruns near zero, read beside
+   the fraction; the encoder holds 14.9 Hz under full load (jpeg_sink
+   13.0 to 16.4 over 10 s windows), so the third row runs at 14, one
+   under the production rate, and MAX_PULL_HZ stays 15. The H.264
+   push is not built in this slice: the tracking gate was met at 7.3
+   captured frames a second and the hunting collapsed at proper
+   sampling, so 11 to 14 exceeds what tracking has been shown to need;
+   the wedge row closes by measurement with the push's 3.8 frames a
+   second benefit and the row's risk written beside it as a later
+   item.
 
 ## Part B: the shell as the robot's app
 

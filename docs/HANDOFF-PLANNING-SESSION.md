@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 06:05Z: A.3 step 1 (526aa78) overturns the premise: the encoder holds 14.9 Hz under load; the fresh fraction rewards polling slowly; row three at 14
+
+jpeg_sink on the running shell with everything live: 16.4, 16.2,
+14.6, 13.0, 14.3, 14.2, 14.5 Hz, median about 14.4; results 38's
+14.70 stands. The shell's own last_seq deltas give 14.20 to 15.57
+frames a second at the 8 Hz pull and 13.99 to 15.75 at 15, so the
+source is about 14.9 in both and 11.1 was what a 15 Hz poll captured
+of it (74 percent) against 7.3 at 8 Hz (49 percent). Both clocks
+jitter, so production above the poll overwrites unseen and below it
+returns repeats; not a fault. A gate on the fresh fraction rewards
+polling slowly (11 Hz would pass 92 percent by asking for less), so my
+"set the pull to the measured rate, about 11" was set to the wrong
+quantity and is withdrawn. Ruled: row three at 14, MAX_PULL_HZ 15,
+the gate rewritten as captured frames per second at overruns near
+zero with the fraction beside it (brief amended, this commit); the
+H.264 push not built in this slice, since tracking met its gate at
+7.3 captured frames a second and 11 to 14 exceeds that; the wedge row
+closes by measurement with the push's 3.8 frames a second and the
+row's risk recorded as a later item.
+
 ## 2026-09-16 06:03Z: A.2 measured (3dd3688): the pull at 15 does not meet the 92 percent gate because the loaded shell's encoder serves about 11; decision: pull at the encoder's measured rate
 
 Ten minutes each, one session, body 0.5.1, sink at 15 fps. At 8 Hz:
