@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 01:13Z: G.1 run: the body follows on the five-second consensus; Ryan's judgement of the pivot
+
+Ryan at the robot from 01:03Z (gx10-1 UTC). Steps 1 to 13 green:
+BODY_MOTION=1 and BODY_CAMERA_JPEG_FPS=15 appended (12,961 to 12,999
+bytes, four BODY_ lines), the gaze journal armed from a live row later
+than the restart, the app restarted 01:04:54Z to 01:05:15Z, and the
+start read in the motion-on shape: client_step null, the pose step
+2.01 s ok, automatic body yaw asserted, body_follow bound with hold
+5.0 s. Three holds: left (seven fires, every fire at stable 5.0 s or
+more, one at 23.9 s, targets walking monotonically to the head, no
+oscillation, no resets, zero motion faults across thousands of poses)
+and right (three fires, same properties), read as two demonstrations
+of the mechanism rather than a side comparison, since neither had a
+start word and the head ended positive on both; the third with both
+ends from gx10-1's receipt stamps (01:08:41Z to 01:08:47Z): zero fires,
+correct, the head-body difference 0.6 to 2.1 deg inside the 5 deg dead
+zone, his head yaw span 3.86 deg over fifteen frames, stable_for_s
+rising 6.19 s against 6.187 s between the stamps. The fifteen
+re-acquisitions were Ryan re-identified five times while moving (four
+of five tracks swept the frame; the one stationary track lasted three
+frames at the edge), not the wall art; identity churn under motion,
+filed for perception. Ryan: "just me in the room, the body doesn't
+seem to perfectly center it's close but off by some degrees. It does
+correct it self over time. Moves, pauses, moves, pauses, moves. Maybe
+it's too sensitive to my head motion and only moves when I'm perfectly
+still?" Read against the record before any tuning: the residual is the
+5 deg dead zone plus the step's end (head-body 5.0 to 6.1 after each
+fire), the moves-pauses is the consensus walking in steps, and the
+"only when perfectly still" is JITTER_DEG 8.0 over 5 s, which the
+journal can test from his holds (how far his head wandered while he
+believed he was still); the old app's values beside the shell's in
+the results. No change in the window. G.1 closing; G.2 next on the
+same shell.
+
 ## 2026-09-15 23:25Z: the two window lists written (b8d6a50); rulings: within-window comparison only, the keys stay in the file
 
 G.1 is 22 steps and G.2 is 19, F.1's shape, the words for Ryan drafted.
