@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 04:18Z: the gain change dated: a machine on Ryan's LAN set the microphone to 0 through the dashboard route at 20:44:27Z; Ryan set it back to 100 himself
+
+The daemon's access log (journalctl --utc): 10.0.0.32 POST
+/api/volume/set at 20:44:25Z, then POST /api/volume/microphone/set at
+20:44:27Z; 10.0.0.32 is on Ryan's side of the LAN (gx10-1 is
+192.168.88.1 in the same log), the volume controls he had been
+trying. The mechanism that explains the 66-minute gap: the shell's
+capture stream opened at 20:09:34Z kept its gain, the VAD worked
+through F.2 to 21:50:41Z, and the 22:47:26Z app restart (0.5.0)
+opened a new stream at -60 dB; no turns between 21:50Z and 22:48Z to
+test. So the publish re-opened a device someone else had turned down,
+which is why it looked guilty and was not. Our console's ledger has no
+volume or mute action in the window. Ryan at 04:1xZ: "the microphone
+is back at 100%", set by his own hand. Ordered: read back the route
+and amixer, restart the body app at a quiet gate so the shell reopens
+the device at the new gain, then a two-minute capture with one
+sentence from Ryan for the after, paired with the live VAD events;
+the finding written into results 40; then A.2 resumes with the 8 Hz
+baseline folded in first.
+
 ## 2026-09-16 04:08Z: confirmed: the microphone's capture gain is at 0, was 100 at 19:24Z; the fix waits on Ryan's word
 
 The daemon's route reads microphone volume 0 now and read 100 at
