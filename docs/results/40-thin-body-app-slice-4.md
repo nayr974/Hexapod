@@ -419,3 +419,59 @@ comes back by itself after a power cycle instead of waiting for a hand. **The re
 test is his too** — a power cycle is his hand, and the reads that follow it (boot
 stamp after the NTP step, the app running, camera answering, perception seeing a
 person, each with the clock) are queued under "when Ryan is back".
+
+## E.3 row 1 closed: the shell's mute, both edges, on the new shell
+
+Results 39's close put this at the **top** of the untested list, with the sentence that
+made it first: *"the counter-case is measured and the case is not — the old app
+streamed 22.1 MB under a held button (D.5), so the check has been seen to fail and
+never seen to pass."* Both edges are now measured, on `body` 0.6.0, and neither was
+arranged: Ryan muted the robot from the console at 04:35 and released it at 17:54.
+
+**THE HOLD.** `state.mute = true` at **2026-09-16T04:35:22.656Z** (ledger row:
+`console` / `mute` / `source: console`), held **13 h 19 m**. Read at 16:09:38Z, with
+the shell 90 seconds into its 0.6.0 start:
+
+| | |
+|---|---|
+| shell `mic.muted` | `true` |
+| shell `mic.bytes_sent` | **0** |
+| shell `mic.blocks_in` | 1,924 |
+| shell `mic.dropped_muted` | **1,924** |
+| gateway socket `c20e154d` | `bytes` **0** over 61.5 s armed, `rate_bps` **0.0**, `quiet` **true** |
+
+**Every block the microphone produced was dropped at `MuteGate.send`, and not one byte
+left the robot.** 1,924 in, 1,924 dropped, zero sent — and the gateway, a different
+process on a different host counting independently, saw the same zero.
+
+**THE RELEASE.** `state.mute = false` at **2026-09-16T17:54:34.762Z** (`console` /
+`unmute`). Read 58.6 s later at **17:55:33.411Z**:
+
+| | at the hold | 58.6 s after release |
+|---|---|---|
+| shell `mic.muted` | true | **false** |
+| shell `mic.bytes_sent` | 0 | **1,878,016** |
+| shell `mic.dropped_muted` | 1,924 → 198,698 | **198,698, flat** |
+| shell `mic.send_failures` | 0 | 0 |
+| gateway `bytes` | 0 | **1,878,016** |
+| gateway `rate_bps` | 0.0 | **31,919.3** |
+| gateway `quiet` | true | **false** |
+
+**The two counters agree to the byte** — 1,878,016 on the shell and 1,878,016 at the
+gateway, one on the Pi and one on gx10-1, neither reading the other. And 1,878,016 ÷
+31,919 B/s = **58.8 s**, against 58.6 s of wall clock between the ledger's unmute row
+and the read: the byte count and the clock agree to a fifth of a second.
+
+`dropped_muted` **stopping** at 198,698 is the other half of the proof. During the
+hold it climbed with every block; at the release it froze and `bytes_sent` began. A
+mute that merely stopped *counting* would look the same in `bytes_sent` alone.
+
+**What this closes**: results 39 D.3's claim was that the body *does not call send* —
+proved in a test, unexercised on hardware. It is now measured from both ends, in both
+directions, on the robot, with 198,698 dropped blocks and zero bytes as the hold and a
+byte-exact agreement across two hosts as the release. **The privacy fix is no longer
+an untested rule.**
+
+**And a fault it rules out by measurement**: the old app's mute changed nothing about
+what left the robot (results 39 D.5: 22.1 MB under a held button, 32,000.8 B/s, +0.00 %
+of full rate). The shell's mute is the opposite reading on the same instrument.

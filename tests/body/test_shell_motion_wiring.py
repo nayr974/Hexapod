@@ -53,24 +53,35 @@ def shell(*, motion=True, sink=None, factory=None, seam_error=None,
 
 
 # ==========================================================================
-# Off by default, and honest about it
+# Switched off, and honest about it
 # ==========================================================================
 
-def test_motion_is_off_by_default_and_the_status_says_unknown() -> None:
-    """A body that has not looked reports `unknown`, never `ok`."""
+def test_motion_switched_off_starts_nothing_and_the_status_says_unknown() -> None:
+    """A body that has not looked reports `unknown`, never `ok`.
+
+    The DEFAULT is on since task 40 B.1 (`test_shell_wayback_and_config.py`
+    holds the four defaults); this is the `BODY_MOTION=0` side, which is now
+    the direction that has to keep working.
+    """
     app = shell(motion=False)
     assert app.motion is None and app.gaze is None and app.pose_out is None
     health = app.health()
     assert health["motion"] == "unknown"
     assert "motion_detail" not in health, "absent, not an empty object of zeros"
-    assert configmod.Config().motion_enabled is False
+    assert configmod.Config().motion_enabled is True
 
 
 def test_the_switch_is_read_through_pick_so_the_robots_env_can_set_it() -> None:
     """Window 1's lost hour: `BODY_CAMERA` was read from `os.environ` only,
     "which the daemon does not pass" (results 38 C.3). Same mistake, same fix,
-    and this is the test that says the fix was actually applied to this key."""
+    and this is the test that says the fix was actually applied to this key.
+
+    Since task 40 B.1 the key that must reach the robot is `BODY_MOTION=0`,
+    so that is the one read here from both places.
+    """
     cfg = configmod.load({}, env_file="/nonexistent")
+    assert cfg.motion_enabled is True
+    cfg = configmod.load({"BODY_MOTION": "0"}, env_file="/nonexistent")
     assert cfg.motion_enabled is False
     cfg = configmod.load({"BODY_MOTION": "1"}, env_file="/nonexistent")
     assert cfg.motion_enabled is True

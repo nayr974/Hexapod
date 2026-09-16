@@ -226,14 +226,24 @@ def test_the_camera_switch_can_come_from_the_robots_env_file(tmp_path) -> None:
 
 
 def test_the_camera_switch_is_seen_to_fail_from_the_file(tmp_path) -> None:
-    """Seen to fail: the same file with the key ABSENT leaves it off.
+    """Seen to fail: the same file with the key ABSENT leaves the default.
 
     Without this the test above would pass against a switch that was simply
-    always on, which is the shape of check this project keeps finding.
+    always on, which is the shape of check this project keeps finding -- and
+    since task 40 B.1 the default IS on, so the file has to be shown moving
+    the value in the direction that now matters. `BODY_CAMERA=0` is the kill
+    switch; an absent key is the default.
     """
     env_file = tmp_path / ".env"
     env_file.write_text("SOMETHING_ELSE=1\n", encoding="utf-8")
-    assert configmod.load(environ={}, env_file=str(env_file)).camera_enabled is False
+    assert configmod.load(environ={}, env_file=str(env_file)).camera_enabled is True
+
+    off = tmp_path / "off.env"
+    off.write_text("BODY_CAMERA=0\n", encoding="utf-8")
+    assert configmod.load(environ={}, env_file=str(off)).camera_enabled is False, (
+        "the robot's .env must be able to turn the camera OFF, which is the "
+        "only direction a default-on switch can be set in"
+    )
 
 
 def test_every_body_key_is_read_through_pick_not_the_process_environment() -> None:
@@ -314,12 +324,126 @@ def test_the_pick_rule_is_seen_to_fail() -> None:
 
 
 def test_a_rate_key_can_now_come_from_the_robots_env_file(tmp_path) -> None:
-    """The exact key window 3 could not set, set the way the robot sets it."""
+    """The exact key window 3 could not set, set the way the robot sets it.
+
+    The value in the file is NOT 15 any more, and that matters. Task 40 B.1
+    made 15.0 the default, so a file saying 15 and a config reading 15 would
+    be a check that cannot fail -- the shape this project keeps finding. 8 is
+    used instead because it is the one value that is certainly not the
+    default: it is the number B.1 replaced.
+    """
     env_file = tmp_path / ".env"
-    env_file.write_text("BODY_CAMERA_JPEG_FPS=15\n", encoding="utf-8")
+    env_file.write_text("BODY_CAMERA_JPEG_FPS=8\n", encoding="utf-8")
     cfg = configmod.load(environ={}, env_file=str(env_file))
-    assert cfg.camera_jpeg_fps == 15.0
-    # and absent leaves the default, so the test above is not passing on a
-    # value that was always 15.
+    assert cfg.camera_jpeg_fps == 8.0
+    # and absent leaves the default, so the assertion above is a claim about
+    # the file and not about a constant.
     (tmp_path / "empty.env").write_text("X=1\n", encoding="utf-8")
-    assert configmod.load(environ={}, env_file=str(tmp_path / "empty.env")).camera_jpeg_fps == 8.0
+    assert configmod.load(
+        environ={}, env_file=str(tmp_path / "empty.env")
+    ).camera_jpeg_fps == 15.0
+
+
+# ==========================================================================
+# Task 40 B.1: the window keys ARE the configuration
+# ==========================================================================
+
+def test_the_four_window_keys_are_the_shells_defaults(tmp_path) -> None:
+    """B.1, in one place, so a later edit cannot move any of them silently.
+
+    Through slices 1 to 3 each of these was a key someone had to set on the
+    robot for a window, and the `.env` grew one line per window: results 39
+    G.2 closed with four `BODY_` lines (`BODY_CAMERA=1`, `BODY_AUDIO=1`,
+    `BODY_MOTION=1`, `BODY_CAMERA_JPEG_FPS=15`). Task 40 B.1 makes the
+    defaults say all four, so the robot's `.env` carries only what no default
+    can express -- the two voice keys and the brain's two.
+
+    The fps default is 15.0 -- the SINK rate, what task 39's windows already
+    ran from the `.env`, and NOT perception's `PERCEPTION_PULL_HZ` of 14,
+    which is how often the consumer fetches. Part A's 8/15/14 table is pull
+    rates measured with the sink pinned at 15 throughout.
+
+    The argument for each lives in `shell/config.py` beside the field. What
+    lives HERE is the number, because "a default changed in one place and
+    left in another" is this project's most-repeated fault and Part A paid
+    for it on 2026-09-16.
+    """
+    cfg = configmod.Config()
+    assert cfg.camera_enabled is True
+    assert cfg.audio_enabled is True
+    assert cfg.motion_enabled is True
+    assert cfg.camera_jpeg_fps == 15.0
+    # The eyes' precedent, unchanged and now followed rather than excepted.
+    assert cfg.eyes_enabled is True
+
+
+def test_an_env_file_with_none_of_the_four_keys_is_the_running_configuration(
+    tmp_path,
+) -> None:
+    """The `.env` B.1 leaves on the robot, loaded: the four are still on.
+
+    This is the assertion that says the keys can actually COME OUT of the
+    file. The file below carries what B.1 says stays -- the brain's two and
+    the voice's two -- and nothing else.
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "REACHYD_URL=ws://10.0.0.1:8000/robot\n"
+        "REACHYD_TOKEN=" + "t" * 43 + "\n"
+        "CORTEX_WS_URL=ws://10.0.0.1:8000/v1/realtime\n"
+        "CORTEX_AUTH_TOKEN=" + "v" * 43 + "\n",
+        encoding="utf-8",
+    )
+    cfg = configmod.load(environ={}, env_file=str(env_file))
+    assert (cfg.camera_enabled, cfg.audio_enabled, cfg.motion_enabled) == (
+        True,
+        True,
+        True,
+    )
+    assert cfg.camera_jpeg_fps == 15.0
+    assert cfg.voice_url and cfg.voice_token, "the voice keys are what stays"
+    assert cfg.brain_url and cfg.token, "and the brain's two"
+    assert "BODY_CAMERA" not in cfg.env_keys_used
+    assert "BODY_AUDIO" not in cfg.env_keys_used
+    assert "BODY_MOTION" not in cfg.env_keys_used
+    assert "BODY_CAMERA_JPEG_FPS" not in cfg.env_keys_used
+
+
+def test_each_of_the_four_can_still_be_moved_from_the_robots_env_file(
+    tmp_path,
+) -> None:
+    """Seen to fail, four times: a default that cannot be overridden is a
+    constant wearing a key's name, and the OFF direction is the one that
+    matters now (`docs/rules/body-motion.md` s16's kill switch).
+    """
+    env_file = tmp_path / ".env"
+    env_file.write_text(
+        "BODY_CAMERA=0\nBODY_AUDIO=0\nBODY_MOTION=0\nBODY_CAMERA_JPEG_FPS=8\n",
+        encoding="utf-8",
+    )
+    cfg = configmod.load(environ={}, env_file=str(env_file))
+    assert cfg.camera_enabled is False
+    assert cfg.audio_enabled is False
+    assert cfg.motion_enabled is False
+    assert cfg.camera_jpeg_fps == 8.0
+    assert set(cfg.env_keys_used) >= {
+        "BODY_CAMERA",
+        "BODY_AUDIO",
+        "BODY_MOTION",
+        "BODY_CAMERA_JPEG_FPS",
+    }
+
+
+def test_the_jpeg_rate_is_one_number_in_two_modules() -> None:
+    """`shell/camera.py` carries the same default and must not drift.
+
+    The shell always passes `cfg.camera_jpeg_fps` into `CameraConfig`, so a
+    divergence is invisible on the robot and shows up only where someone
+    builds a `CameraConfig()` with no rate. Part A found five places agreeing
+    on 8 with nothing holding them together; this is one of the two halves
+    that now holds them (`tests/body/test_shell_camera.py` is the other).
+    """
+    from body.shell import camera as cameramod
+
+    assert configmod.Config().camera_jpeg_fps == cameramod.DEFAULT_JPEG_FPS
+    assert configmod.Config().camera_lores_fps == cameramod.DEFAULT_LORES_FPS

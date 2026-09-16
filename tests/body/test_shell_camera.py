@@ -179,16 +179,41 @@ def test_the_drop_probabilities_are_the_rates_the_live_env_produces() -> None:
     assert "drop-probability=0.733" in text
 
 
-def test_the_shell_defaults_are_the_rates_the_live_env_leaves_to_the_code() -> None:
-    """rules s11: three of the four camera keys are absent from the robot's
-    `.env`, so the numbers below are what the deployed robot runs -- carried
-    with their provenance, not read out of the robot at runtime."""
+def test_the_shell_defaults_are_the_lores_rate_inherited_and_the_jpeg_rate_shipped() -> None:
+    """One number, two provenances, and the module and the config must agree.
+
+    `lores` is still rules s11's: `RRROBOT_LORES_FPS` is absent from the
+    robot's `.env`, so 15 is what the deployed robot ran, carried with its
+    provenance and not read out of the robot at runtime.
+
+    `jpeg` is NOT inherited any more, even though it lands on the same 15. 8
+    was the old app's code default; task 39's windows ran
+    `BODY_CAMERA_JPEG_FPS=15` from the robot's `.env` and every figure in
+    results 38, 39 and 40 describes that shell, so task 40 B.1 ships 15 and
+    the key comes off the robot as a no-op.
+
+    15 is the SINK rate and is not perception's `PERCEPTION_PULL_HZ` (14).
+    Part A's 8/15/14 rows are PULL rates, measured with this sink pinned at
+    15 throughout -- no row measured a 14 fps sink.
+
+    The equality below is the point of this test. The number lives in two
+    modules; before Part A five places agreed on 8 with NOTHING holding them
+    together, and that cost a measurement on 2026-09-16. This assertion is
+    the thing that holds them.
+    """
     assert cam.DEFAULT_LORES_FPS == 15.0
-    assert cam.DEFAULT_JPEG_FPS == 8.0
+    assert cam.DEFAULT_JPEG_FPS == 15.0
     cfg = configmod.Config()
-    assert (cfg.camera_lores_fps, cfg.camera_jpeg_fps) == (15.0, 8.0)
-    # And the shell's switch is its own, never the old app's.
-    assert cfg.camera_enabled is False
+    assert (cfg.camera_lores_fps, cfg.camera_jpeg_fps) == (15.0, 15.0)
+    assert cfg.camera_jpeg_fps == cam.DEFAULT_JPEG_FPS, (
+        "shell/config.py and shell/camera.py must carry the SAME jpeg rate: "
+        "the shell passes the config's value to CameraConfig, so a divergence "
+        "is invisible until someone constructs a CameraConfig without one."
+    )
+    assert cfg.camera_lores_fps == cam.DEFAULT_LORES_FPS
+    # And the shell's switch is its own, never the old app's. On by default
+    # since task 40 B.1; the old app's key is still not a field here.
+    assert cfg.camera_enabled is True
     assert configmod.ENV_OWN_CAMERA == "RRROBOT_OWN_CAMERA"
     assert configmod.ENV_OWN_CAMERA not in configmod.Config.__dataclass_fields__
 

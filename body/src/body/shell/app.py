@@ -35,35 +35,41 @@ WHAT IT DOES NOT TOUCH, ON PURPOSE
   app, so the lock is held either way; this app uses almost nothing the lock
   protects.
 
-  ALMOST, AND LESS SO EACH SLICE. Slice 2 adds the camera -- `BODY_CAMERA=1`,
-  off by default, and off on every box that is not Ryan's robot inside an
-  announced window. `import body.shell.camera` costs nothing and imports no
-  GStreamer: the `gi` import is inside a function in that module, so a box
-  without it (gx10-1, every developer machine) starts the shell, serves
-  `/status` and `/healthz`, runs its brain link, and reports `camera:
-  unknown` -- the value contract 3.10 reserves for a checker that could not
-  run.
+  ALMOST, AND LESS SO EACH SLICE. Slice 2 adds the camera -- `BODY_CAMERA`,
+  off by default through slices 2 and 3 and ON by default since slice 4
+  (task 40 B.1: the shell is the robot's app, so the switches are the
+  configuration and `shell/config.py` carries the whole argument). `import
+  body.shell.camera` costs nothing and imports no GStreamer: the `gi` import
+  is inside a function in that module, so a box without it (gx10-1, every
+  developer machine) starts the shell, serves `/status` and `/healthz`, runs
+  its brain link, and reports `camera: unknown` -- the value contract 3.10
+  reserves for a checker that could not run.
 
-  -- and the neck, `BODY_MOTION=1`, off by default for the same reasons and
-  one more: with it on this app commands the servos.
+  -- and the neck, `BODY_MOTION`, off by default for the same reasons and one
+  more (with it on this app commands the servos), and on by default since
+  slice 4 for the camera's: a box with no SDK still starts, logs one ERROR
+  and runs no motion system at all.
 
-  -- and the eyes, `BODY_EYES`, which is ON by default and is the one switch
-  in this shell that is. They take no lock, no camera and no motor, and on a
-  box with no board the controller disables itself and the shell is
-  bit-identical to one built without it. `shell/config.py` carries the whole
-  argument; the short form is that window 5 asks Ryan to judge how NATURAL
-  the head looks, black eyes are the confound that judgement must not carry,
-  and a default of off would make that turn on a key being remembered.
+  -- and the eyes, `BODY_EYES`, ON by default, and through slices 2 and 3 the
+  one switch in this shell that was. They take no lock, no camera and no
+  motor, and on a box with no board the controller disables itself and the
+  shell is bit-identical to one built without it. `shell/config.py` carries
+  the whole argument; the short form is that window 5 asks Ryan to judge how
+  NATURAL the head looks, black eyes are the confound that judgement must not
+  carry, and a default of off would make that turn on a key being
+  remembered.
 
-  -- and, from slice 3, the ears and the voice: `BODY_AUDIO`, off by default,
-  and off by a wider margin than either of the other two, because with it on
-  this app OPENS THE MICROPHONE AND STREAMS THE ROOM to the gateway. Its one
-  seam is `sounddevice`, imported inside a function behind `try/except
-  ImportError` exactly as `gi`, `reachy_mini` and `serial` are, and on a box
-  without it the shell starts and reports `audio: unknown` -- the value
-  contract 3.10 reserves for a checker that could not run.
+  -- and, from slice 3, the ears and the voice: `BODY_AUDIO`, off by default
+  in that slice and off by a wider margin than either of the other two,
+  because with it on this app OPENS THE MICROPHONE AND STREAMS THE ROOM to
+  the gateway. Slice 4 turns it on by default too, and the margin it was off
+  by is what makes the microphone teardown step ONE. Its one seam is
+  `sounddevice`, imported inside a function behind `try/except ImportError`
+  exactly as `gi`, `reachy_mini` and `serial` are, and on a box without it
+  the shell starts and reports `audio: unknown` -- the value contract 3.10
+  reserves for a checker that could not run.
 
-  The consequence to say out loud, because it is the whole cost of the
+  The consequence to say out loud, because it was the whole cost of the
   window, and it CHANGED in slice 3. Through slice 2 the sentence was "while
   this app is the current app, the robot does not listen and does not speak";
   with `BODY_AUDIO=1` that is no longer true, and the honest version is:
@@ -74,9 +80,12 @@ WHAT IT DOES NOT TOUCH, ON PURPOSE
     name are the gateway's (Part E). The body streams audio up, plays audio
     down, reports where the SOUND is, and submits every final it is given.
 
-  Everything else the old app does is still off, which is what makes the
-  measurement clean, and it is why the slice ends with the old app running
-  again.
+  Everything else the old app does is still off, which is what made the
+  measurement clean, and it is why slice 3 ended with the old app running
+  again. Slice 4 does not: task 40 B.1 makes those four the shell's defaults
+  because the shell is the robot's app now, so the sentence above is what the
+  robot does between windows and not only inside one, and the old app is a
+  fallback that is started once to prove it still starts (task 40 B.5).
 """
 
 from __future__ import annotations

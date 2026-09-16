@@ -32,14 +32,20 @@ EVERY IMPORT AT MODULE SCOPE IN THIS PACKAGE IS THE STANDARD LIBRARY.
   anywhere in the package are EXACTLY the three on `SEAMS`, each in its own
   module, inside a function, behind `except ImportError`.
 
-WHAT IT DOES NOT DO
+WHAT IT DOES, AND WHAT IT USED NOT TO
 
   Slice 1 was a measurement window, not a switch (task 37 Part B.3), and
-  slice 2 widens it by exactly one thing: the camera, behind `BODY_CAMERA`,
-  off by default. Nothing here opens the SDK client, the motors or ALSA. The
-  daemon takes the robot lock before it spawns the app (`manager.py`
-  `start_app`), so the lock is held whether or not this app touches
-  hardware; with the camera off, it still does not.
+  slice 2 widened it by exactly one thing: the camera, behind `BODY_CAMERA`,
+  off by default. That paragraph is history as of slice 4: task 40 B.1 makes
+  `BODY_CAMERA`, `BODY_AUDIO` and `BODY_MOTION` default ON, because the shell
+  is the robot's app between windows now and not a window's, so the shell
+  opens the camera, the SDK client and ALSA unless a key says otherwise, and
+  `shell/config.py` carries the argument for each. The daemon takes the robot
+  lock before it spawns the app (`manager.py` `start_app`), so the lock is
+  held either way. On a box that has none of that hardware -- gx10-1 and
+  every developer machine -- the three seams are guarded imports inside
+  functions, so the shell still starts, still serves `/status` and
+  `/healthz`, and reports `unknown` for what it could not check.
 """
 
 __all__ = []

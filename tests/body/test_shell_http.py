@@ -41,6 +41,13 @@ def make_shell(tmp_path, *, frame_source="none", synced=False, spawn=None, manua
     Otherwise the poller and the test both call `store.poll()` and the
     sequence -- correctly -- counts both, which makes an assertion about
     `seq == 1` a race rather than a claim about the code.
+
+    `camera_enabled=False` is NAMED here and is not inherited from the
+    default, which task 40 B.1 turned on. These tests are about the
+    `BODY_FRAME_SOURCE` path, and with the camera on the camera IS the frame
+    source (`app.py`: `PushSource(JPEG_SINK)` wins and the log line says so),
+    so `source` reads `push:jpeg_sink` and every `frame_source` argument
+    below is ignored. A test that wants the poller says so.
     """
     fakes = FakeClocks()
     marker = tmp_path / "synchronized"
@@ -52,6 +59,7 @@ def make_shell(tmp_path, *, frame_source="none", synced=False, spawn=None, manua
         http_host="127.0.0.1",
         http_port=0,
         frame_source=frame_source,
+        camera_enabled=False,
         status_period_s=60.0,
         tick_s=0.02,
         daemon_base="http://127.0.0.1:65501",

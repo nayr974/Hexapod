@@ -166,17 +166,43 @@ JPEG_SINK = "jpeg_sink"
 #: The whole rule, in one tuple. `pipeline_description` refuses anything else.
 BRANCHES: tuple[str, ...] = (LORES_SINK, JPEG_SINK)
 
-#: The rates the deployed robot actually runs, read from its live `.env` and
-#: NOT from this code's ancestors' constructor defaults. `body/env/robot.env`
-#: on gx10-1 (results 37 B.1.8, pulled 2026-09-14T03:02:50Z, 12,934 bytes,
-#: sha256 63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31):
+#: The lores rate is the one the deployed robot actually runs, read from its
+#: live `.env` and NOT from this code's ancestors' constructor defaults.
+#: `body/env/robot.env` on gx10-1 (results 37 B.1.8, pulled
+#: 2026-09-14T03:02:50Z, 12,934 bytes, sha256
+#: 63cd6722486a217c2af74abd7f49137f981a9aa92ad05af00b8ac26537232f31):
 #: `RRROBOT_LORES_FPS` and `RRROBOT_JPEG_FPS` are ABSENT from the file, so the
-#: robot runs `main.py:405-407`'s code defaults, 15 and 8. Measured out at
+#: robot ran `main.py:405-407`'s code defaults, 15 and 8. Measured out at
 #: `jpeg_sink 7.8 Hz`, `lores_sink 14.6-16.7 Hz` (results 34, 2026-09-13).
-#: The RULE is "each branch >= its consumer, with margin"; these are the
-#: numbers that rule produced on the old app, carried as the starting point.
+#: The RULE is "each branch >= its consumer, with margin"; 15 is the number
+#: that rule produced on the old app, carried unchanged.
+#:
+#: THE JPEG RATE IS NO LONGER THE OLD APP'S, even though it is now the same
+#: number as the lores rate beside it. 8 was the old app's code default and
+#: this shell's starting point; task 40 B.1 makes it 15.0 -- what task 39's
+#: windows actually ran from the robot's `.env`, and therefore what every
+#: figure in results 38, 39 and 40 is a description of. A default that
+#: differs from the measured configuration would make three results files
+#: describe a shell nobody ships.
+#:
+#: THIS IS THE SINK RATE. It is NOT perception's `PERCEPTION_PULL_HZ`, which
+#: is 14, and the two sitting one apart in two files is deliberate: this is
+#: what the producer is asked to MAKE, that is how often the consumer
+#: FETCHES. Task 40 Part A's three rows (pulls at 8, 15 and 14 Hz capturing
+#: 7.32, 11.11 and 10.77 frames a second for 1, 58 and 7 overruns per ten
+#: minutes) were all measured with this sink pinned at 15 THROUGHOUT -- no
+#: row of that table measured a 14 fps sink. The encoder under full load ran
+#: 13.0 to 16.4 Hz over 10 s windows, median about 14.4 (results 38 window 4
+#: had 14.70 Hz on an idle shell), so asking for 15 asks for slightly more
+#: than it sustains and wastes nothing, while asking for 14 would deliver
+#: ~13.5 under a consumer polling at 14.
+#:
+#: `shell/config.py`'s `camera_jpeg_fps` carries the same 15.0 and the whole
+#: argument; `tests/body/test_shell_camera.py` asserts the two numbers are
+#: equal, because five places agreed on 8 with nothing holding them together
+#: and Part A paid for that once on 2026-09-16.
 DEFAULT_LORES_FPS = 15.0
-DEFAULT_JPEG_FPS = 8.0
+DEFAULT_JPEG_FPS = 15.0
 
 #: `identity drop-probability=<p>` goes BEFORE the convert/encode so dropped
 #: frames cost no ISP or encode work (`camera_pipeline.py:41-43`, `325`).
@@ -207,8 +233,11 @@ DMABUF_ENCODE = "output-io-mode=dmabuf-import"
 # ===========================================================================
 
 #: How long a branch may go without a frame before it is a fault. Sized from
-#: the slowest branch: at `DEFAULT_JPEG_FPS` 8 Hz a frame is due every 125 ms,
-#: so 3 s is ~24 frames of slack -- the same shape as the old app's
+#: the slowest branch, which was `DEFAULT_JPEG_FPS` at 8 Hz when this number
+#: was chosen: a frame due every 125 ms, so 3 s was ~24 frames of slack. At
+#: task 40 B.1's 15 Hz a frame is due every ~67 ms and the same 3 s is ~45
+#: frames, so the change only ever loosens this bound in frames and the
+#: number stands unchanged -- the same shape as the old app's
 #: `_JPEG_STALE_S 2.0` ("At ~6 fps a 2 s window tolerates transient hiccups",
 #: `jpeg_camera.py:72-76`) with margin for the rate caps being probabilistic.
 STALL_S = 3.0

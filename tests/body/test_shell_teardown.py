@@ -510,6 +510,14 @@ class _ShellApp:
             "BODY_CAMERA": "1" if self._backend is not None else "0",
             "BODY_EYES": "0",  # no pyserial on gx10-1; the step stays in the plan
             "BODY_MOTION": "0",  # no `reachy_mini` here; likewise
+            # NAMED, not inherited: task 40 B.1 turned this default on, and
+            # `main()` reads it from the environment like everything else. It
+            # is left ON here because that is what the robot runs and there is
+            # no `sounddevice` on this box, so the service is built, opens
+            # nothing, reports `audio: unknown` -- and the teardown's FIRST
+            # step therefore has an owner in this run, which is the production
+            # shape rather than the empty one.
+            "BODY_AUDIO": "1",
             "BODY_HTTP_HOST": "127.0.0.1",
             "BODY_HTTP_PORT": "0",  # a free port, so two runs cannot collide
             "BODY_BRAIN_URL": "",

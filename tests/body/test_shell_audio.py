@@ -1778,13 +1778,19 @@ def test_the_shell_wires_audio_into_the_teardown_and_the_status(tmp_path) -> Non
         shell.stop()
 
 
-def test_audio_off_leaves_the_shell_exactly_as_it_was(tmp_path) -> None:
-    """`BODY_AUDIO` is OFF by default, and that is the decision: with it on
-    this app opens the microphone and streams the room."""
+def test_audio_switched_off_leaves_the_shell_exactly_as_it_was(tmp_path) -> None:
+    """`BODY_AUDIO=0` must take the microphone out of the shell entirely.
+
+    The default is ON since task 40 B.1 (the shell is the robot's app, so a
+    robot that hears only when a key was remembered is results 38 F.28's
+    fault); the argument that used to make the default off is now what makes
+    this test the important one, because with it on this app opens the
+    microphone and streams the room.
+    """
     from body.shell import app as appmod
     from body.shell import config as configmod
 
-    cfg = configmod.Config()
+    cfg = configmod.Config(audio_enabled=False)
     assert cfg.audio_enabled is False
     shell = appmod.BodyShell(
         cfg,

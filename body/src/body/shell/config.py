@@ -188,17 +188,84 @@ class Config:
     camera_stale_s: float = 3.0
 
     # --- the camera (brief C.1) --------------------------------------------
-    #: `BODY_CAMERA`. OFF by default, and that is a decision, not caution:
-    #: gx10-1 has no camera and no `gi`, every test in this repo runs there,
-    #: and the shell owning the camera is a step on Ryan's robot that gets
-    #: announced with a way back. Window 1 turns it on.
-    camera_enabled: bool = False
-    #: The shell's own rates. Defaults from `docs/rules/body-camera.md`
-    #: section 11 -- see `OLD_APP_CAMERA_KEYS` for the provenance and the
-    #: digest. The RULE is "each branch >= its consumer, with margin"; these
-    #: are what that rule produced on the old app.
+    #: `BODY_CAMERA`. ON by default since task 40 B.1, and the reversal is as
+    #: much a decision as the OFF was. What the OFF said, and it was true for
+    #: as long as it held: gx10-1 has no camera and no `gi`, every test in
+    #: this repo runs there, and a shell that owns the camera is a step on
+    #: Ryan's robot that gets announced with a way back. Windows 1 to 5 and
+    #: task 39's each turned it on by hand, for one window at a time.
+    #:
+    #: WHAT CHANGED IS NOT THE RISK, IT IS WHAT THIS PROGRAM IS. On
+    #: 2026-09-15 Ryan's word made the shell the robot's app BETWEEN windows
+    #: rather than a window's (task 40's goal: "the shell stays as the
+    #: running app"), and an app that is the robot's app but starts blind is
+    #: not a cautious app -- it is one whose sight depends on somebody having
+    #: remembered a key. Results 38 F.28 names that fault in the eyes' words:
+    #: a board "shows whatever the last app left", so the rule is "set a
+    #: known state on start and leave a known state on stop". A camera that
+    #: is on unless something says otherwise is that rule applied to sight,
+    #: and it is the eyes' precedent B.1 cites.
+    #:
+    #: The off case did not disappear; it moved to the key, which is now the
+    #: direction that matters. `BODY_CAMERA=0` is the kill switch, read
+    #: through `pick` so the robot's `.env` can set it -- the mistake window
+    #: 1 lost an hour to (results 38 C.3) -- and a box with no camera still
+    #: starts: the `gi` import is inside a function in `shell/camera.py`, so
+    #: on gx10-1 the service reports `camera: unknown` (contract 3.10's value
+    #: for a checker that could not run) and opens nothing. Every test that
+    #: cares names the value it wants rather than leaning on this one.
+    camera_enabled: bool = True
+    #: The shell's own rates. They are now the SAME NUMBER for two DIFFERENT
+    #: reasons, which is worth saying because it looks like one fact and is
+    #: two.
+    #:
+    #: `camera_lores_fps` is still the old app's 15, from
+    #: `docs/rules/body-camera.md` section 11 -- see `OLD_APP_CAMERA_KEYS`
+    #: for the reading and the digest. The RULE is "each branch >= its
+    #: consumer, with margin", and 15 is what that rule produced on the old
+    #: app.
+    #:
+    #: `camera_jpeg_fps` is NOT that any more. 8.0 was the old app's code
+    #: default, carried as a starting point with its provenance written down;
+    #: task 40 B.1 makes it 15.0, which is what task 39's windows actually ran
+    #: (`BODY_CAMERA_JPEG_FPS=15` in the robot's `.env`, results 39 G.2's four
+    #: `BODY_` lines) and therefore what every figure in results 38, 39 and 40
+    #: describes. Setting the default to what the robot already runs is what
+    #: lets the key come out of the `.env` as a NO-OP rather than as a change
+    #: nobody measured.
+    #:
+    #: READ THIS BEFORE "FIXING" THE 14 NEXT DOOR. This number and
+    #: perception's `PERCEPTION_PULL_HZ` now sit ONE APART in two files, and
+    #: neither is a typo, because they are rates of two different things:
+    #:
+    #:   `BODY_CAMERA_JPEG_FPS` is what the PRODUCER is asked to make.
+    #:   `PERCEPTION_PULL_HZ` (14, live since 2026-09-16T06:05:10.353Z) is how
+    #:   often the CONSUMER fetches.
+    #:
+    #: Task 40 Part A's three rows -- 8, 15 and 14 Hz capturing 7.32, 11.11
+    #: and 10.77 frames a second (`fresh_hz`) for 1, 58 and 7 overruns per ten
+    #: minutes -- are PULL rates, measured over ten minutes each in one
+    #: session on one shell (`body` 0.5.1) with the sink pinned at 15
+    #: THROUGHOUT. NO ROW OF THAT TABLE MEASURED A 14 FPS SINK. 14 is the
+    #: pull because the gate is captured frames a second at overruns near
+    #: zero (never the fresh FRACTION, which rewards polling slowly -- results
+    #: 40 A.2/A.3), and 14 buys an eighth of 15's overruns for three percent
+    #: fewer frames. None of that is an argument about this number.
+    #:
+    #: WHY THE PRODUCER IS ASKED FOR MORE THAN IT CAN DO. Under full load the
+    #: sink was read at 13.0 to 16.4 Hz over 10 s windows, median about 14.4
+    #: (results 38 window 4 had 14.70 Hz on an idle shell). Asked for 15 it
+    #: delivers ~14.4 and wastes nothing; asked for 14 it would deliver ~13.5
+    #: and the consumer at 14 would be polling a source slower than itself,
+    #: which is the worst case Part A's own jitter argument names. Erring
+    #: above the sustained rate is the right side to err on.
+    #:
+    #: `shell/camera.py`'s `DEFAULT_JPEG_FPS` is the same 15.0 and
+    #: `tests/body/test_shell_camera.py` asserts the two are equal. Five
+    #: places agreed on 8 with nothing holding them together and Part A paid
+    #: for that once already on 2026-09-16.
     camera_lores_fps: float = 15.0
-    camera_jpeg_fps: float = 8.0
+    camera_jpeg_fps: float = 15.0
     camera_jpeg_quality: int = 65
     #: A branch silent for this long is a fault. See `camera.STALL_S`.
     camera_stall_s: float = 3.0
@@ -212,25 +279,52 @@ class Config:
     old_app_camera: dict[str, str] = field(default_factory=dict)
 
     # --- the neck (brief D) ------------------------------------------------
-    #: `BODY_MOTION`. OFF by default, for the camera's reasons and one more:
-    #: with it on this app COMMANDS THE SERVOS. gx10-1 has no robot, every
+    #: `BODY_MOTION`. ON by default since task 40 B.1. The OFF default said:
+    #: with it on this app COMMANDS THE SERVOS, gx10-1 has no robot, every
     #: test in this repo runs there, and turning it on is a step on Ryan's
-    #: robot inside an announced window with a way back. Window 3 turns it on.
+    #: robot inside an announced window with a way back. All of that is still
+    #: true of the STEP. None of it is still true of the PROGRAM: since
+    #: 2026-09-15, on Ryan's word, the shell is the robot's app between
+    #: windows and not a window's, and a robot's app whose neck moves only if
+    #: somebody remembered a key is exactly the fault results 38 F.28 names
+    #: -- the robot's state inherited from whatever ran last, which is what
+    #: made Ryan doubt a measurement, correctly. Results 39 F.1 is the same
+    #: finding from the other side: motion off leaves the head where the
+    #: daemon left it, and a freshly restarted daemon starts limp.
+    #:
+    #: THE BOX WITH NO ROBOT IS COVERED BY CONSTRUCTION, NOT BY THIS
+    #: DEFAULT. `main()` builds the SDK seam through `motion/sdk.py`'s
+    #: guarded import and nowhere else; with no seam the shell logs one
+    #: ERROR, starts no manager, no tick and no `pose` thread, and leaves
+    #: `status.motion` `unknown` (`main.main`'s "why a failed seam does not
+    #: exit"). On gx10-1 that is what `BODY_MOTION=1` has always done, and it
+    #: is what this default does there now.
+    #:
     #: Read through `pick`, so it can be set in the robot's `.env` -- the
-    #: mistake window 1 lost an hour to (results 38 C.3).
-    motion_enabled: bool = False
+    #: mistake window 1 lost an hour to (results 38 C.3) -- and the direction
+    #: that matters is now OFF: `BODY_MOTION=0` is the body-side kill switch
+    #: `docs/rules/body-motion.md` section 16 asks for on every brain-driven
+    #: behaviour.
+    motion_enabled: bool = True
     #: The `pose` frame's rate. Contract 3.5: 10 Hz AND every completion; the
     #: completion is not a rate and is not configurable.
     pose_period_s: float = 0.1
 
     # --- the eyes (task 38 window 5) ---------------------------------------
-    #: `BODY_EYES`. ON by default, and that is a decision against the camera's
-    #: and the neck's. Those two are off by default because they take
-    #: exclusive hardware and change what the robot DOES: the camera owns
-    #: v4l2, the neck commands the servos. The eyes take neither. They open a
-    #: CDC-ACM port nothing else on the robot uses, drive two LEDs, and on a
-    #: box with no board (gx10-1, every developer machine) the controller
-    #: disables itself and the shell is bit-identical to one built without it.
+    #: `BODY_EYES`. ON by default, and until task 40 B.1 it was the ONLY
+    #: switch in this shell that was -- a decision made against the camera's
+    #: and the neck's, on the grounds that those two take exclusive hardware
+    #: and change what the robot DOES (the camera owns v4l2, the neck
+    #: commands the servos) while the eyes take neither: a CDC-ACM port
+    #: nothing else on the robot uses, two LEDs, and on a box with no board
+    #: (gx10-1, every developer machine) a controller that disables itself so
+    #: the shell is bit-identical to one built without it.
+    #:
+    #: B.1 did not overturn that argument; it found the argument's other half
+    #: had become true of the camera, the neck and the ears as well, once the
+    #: shell stopped being a window and became the robot's app. So this is
+    #: the PRECEDENT the three now follow rather than the exception to them,
+    #: and the sentence below is the whole of it.
     #:
     #: The cost of the other default is the one window 1 already paid: a key
     #: that had to be set correctly, in the right file, for the window to
@@ -254,15 +348,36 @@ class Config:
     eyes_decay_s: float = 5.0
 
     # --- the ears and the voice (task 39 Part D) ---------------------------
-    #: `BODY_AUDIO`. OFF by default, with the camera's and the neck's reason
-    #: and one that is stronger than either: with it on this app OPENS THE
-    #: MICROPHONE AND STREAMS THE ROOM to the gateway. gx10-1 has no sound
-    #: card and no `sounddevice`, every test in this repo runs there, and
-    #: turning it on is a step on Ryan's robot inside an announced window.
-    #: Read through `pick` for `BODY_CAMERA`'s reason -- the daemon starts the
-    #: app with its own environment, so a key readable only from `os.environ`
-    #: could not be set on the robot at all (results 38 C.3).
-    audio_enabled: bool = False
+    #: `BODY_AUDIO`. ON by default since task 40 B.1, and of the three
+    #: switches this is the one whose OFF argument was strongest: with it on
+    #: this app OPENS THE MICROPHONE AND STREAMS THE ROOM to the gateway.
+    #: That is still exactly what it does. What changed is that it is now the
+    #: POINT: since 2026-09-15 the shell is the robot's app between windows,
+    #: the robot that hears and answers is the robot Ryan has been judging
+    #: since task 39 Part F, and an app that goes deaf unless somebody
+    #: remembered a key is results 38 F.28's fault wearing a third hat -- a
+    #: robot whose senses depend on what ran before it. `BODY_AUDIO` was the
+    #: key that had to be set correctly, in the right file, for a window to
+    #: measure anything (results 38 C.3); a default is what stops that being
+    #: true of every restart.
+    #:
+    #: TWO THINGS KEEP THIS FROM BEING A DEFAULT THAT HIDES. The microphone
+    #: is teardown step ONE, ahead of every frame and every socket, because
+    #: "the microphone is the most privacy-carrying thing this app owns and a
+    #: stop should close it at the first opportunity" (`app.TEARDOWN_BOUNDS_S`);
+    #: and `BODY_AUDIO=0` is the kill switch, read through `pick` for
+    #: `BODY_CAMERA`'s reason -- the daemon starts the app with its own
+    #: environment, so a key readable only from `os.environ` could not be set
+    #: on the robot at all (results 38 C.3). The console's mute is the other
+    #: half and is not this key: `MuteGate.send` honours the flag and
+    #: `silent_s` on the brain's `/health` is the discriminator between a
+    #: muted microphone and a quiet room (results 39 D.5).
+    #:
+    #: gx10-1 has no sound card and no `sounddevice`. There the service is
+    #: built, opens nothing and reports `audio: unknown` -- contract 3.10's
+    #: value for a checker that could not run -- which is the guarantee that
+    #: makes this default safe in the place every test in this repo runs.
+    audio_enabled: bool = True
     #: Where the gateway's duplex realtime socket is. The deployed app spells
     #: these two keys exactly this way (`RRRobot config.py:28-29`), so a robot
     #: whose `.env` already has them needs no edit.
@@ -413,16 +528,18 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     # `pick` again, and for the same reason: the daemon starts the app with
     # its OWN environment, so a BODY_* key read only from `os.environ` cannot
     # be set on the robot at all. This one defaults ON, so the key that must
-    # work is the OFF switch -- which is the direction that matters.
+    # work is the OFF switch -- which is the direction that matters. Since
+    # task 40 B.1 that is true of every switch in this function.
     cfg.eyes_enabled = _as_bool(pick("BODY_EYES"), cfg.eyes_enabled)
     cfg.eyes_port = pick("BODY_EYES_PORT") or cfg.eyes_port
     cfg.eyes_idle_rgb = pick("BODY_EYES_IDLE_RGB") or cfg.eyes_idle_rgb
     cfg.eyes_fade_in_s = _as_float(pick("BODY_EYES_FADE_IN_S"), cfg.eyes_fade_in_s)
     cfg.eyes_hold_s = _as_float(pick("BODY_EYES_HOLD_S"), cfg.eyes_hold_s)
     cfg.eyes_decay_s = _as_float(pick("BODY_EYES_DECAY_S"), cfg.eyes_decay_s)
-    # `pick` for `BODY_CAMERA`'s reason, and the direction that matters here
-    # is ON: the shell ships with audio off, so the key that must work on the
-    # robot is the one that turns it on.
+    # `pick` for `BODY_CAMERA`'s reason. The direction that matters here is
+    # now OFF: since task 40 B.1 the shell ships with audio ON, so the key
+    # that must work on the robot is `BODY_AUDIO=0`, the one that closes the
+    # microphone without a redeploy.
     cfg.audio_enabled = _as_bool(pick("BODY_AUDIO"), cfg.audio_enabled)
     # The deployed app's own spellings first, then a BODY_-prefixed override,
     # exactly as `REACHYD_URL` / `BODY_BRAIN_URL` pair above -- so a robot

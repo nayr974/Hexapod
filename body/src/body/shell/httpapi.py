@@ -371,8 +371,11 @@ def make_handler(app):
                         "29 s after an app switch (results 37 C.9), and 503 is "
                         "what perception reads as DARK until then"
                         if app.camera is not None
-                        else "the daemon runs --no-media and owns no camera tee; "
-                        "set BODY_CAMERA=1, or BODY_FRAME_SOURCE to point at one"
+                        else "this app has no camera service: BODY_CAMERA is "
+                        "ON by default since task 40 B.1, so something set "
+                        "BODY_CAMERA=0 -- unset it, or point BODY_FRAME_SOURCE "
+                        "at a directory. The daemon runs --no-media and owns "
+                        "no camera tee, so nothing else is serving one"
                     ),
                 }
                 if "camera_detail" in health:
