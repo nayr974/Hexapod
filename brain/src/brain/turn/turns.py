@@ -198,6 +198,19 @@ class Run:
     #: The store row's `turn_seq` for this run's user turn, echoed as
     #: `user_message.seq` (contract 4.2).
     user_seq: int | None = None
+    #: Task 40 gx10-1 Part B: who the model is told is speaking -- the bound
+    #: name for this turn's `<epoch>:<turn_seq>:<speaker_N>` when a
+    #: `speaker_bindings` row has one, else the raw diarizer tag, else None
+    #: (`RunEngine.label_for`, contract 4.2's `label`). Resolved ONCE per run,
+    #: in `_drive` after the bind and before the first request, for the same
+    #: reason `recall_block` is: every burst of a paced reply and every
+    #: post-tool continuation must carry the identical user line, and a
+    #: `chat.bind` landing mid-reply must not rename the speaker halfway
+    #: through the model's own turn. `""` means "resolved to nothing"; None
+    #: means "not resolved yet", which is how `_messages_for` can tell a run
+    #: that never went through `_drive` (the prefix warm, a test) from one
+    #: whose speaker really is anonymous.
+    speaker_label: str | None = None
     gate: str = ""
     #: Task 11 integration: the rendered recall block this turn's prompt
     #: carried, and the `brain.context.recall.RecallResult` that produced it

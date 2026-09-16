@@ -1109,6 +1109,7 @@ class RunEngine:
         (`binder.binding_key` returns None) and falls through to the tag,
         which is exactly what the contract says the column holds when nothing
         is bound.
+
         """
         if not speaker:
             return None
@@ -1122,6 +1123,36 @@ class RunEngine:
         if row and row.get("name"):
             return str(row["name"])
         return speaker
+
+    def _speaker_label(self, run: Run) -> str | None:
+        """Who this run is *said* to be from -- to the client and to the model.
+
+        Task 40 gx10-1 Part B. `label_for` has resolved the `user_message`
+        frame's `label` since task 32; the model was handed `run.turn.speaker`
+        raw, so on 2026-09-16 every one of Ryan's turns reached it as
+        `speaker_1: Hi Richie Robot` while `speaker_bindings` held a row per
+        turn naming him by face at 0.87-0.99. The brain resolved the identity
+        and then threw it away at the prompt boundary. This is the one
+        resolution both consumers now share, so they cannot disagree.
+
+        **One lookup per run, not one per burst.** `_messages_for` is called
+        again for every burst of a paced reply and for every post-tool
+        continuation; a fresh `store.get` there would let a `chat.bind` landing
+        mid-reply rename the speaker halfway through the model's own turn, and
+        the user line is part of the tail every burst rebuilds. Same rule, and
+        the same reason, as `run.recall_block`.
+
+        `""` is a resolved absence and is cached as one; the method still
+        answers None so `ContextAssembler.build` renders the bare text exactly
+        as it does for a turn nobody spoke. A run that never passed through
+        `_drive` -- the prefix warm, a unit test calling `_messages_for`
+        directly -- resolves here on first use instead, which for a turn with
+        no `turn_seq` is `binding_key -> None -> the tag`: today's behaviour.
+        """
+        if run.speaker_label is None:
+            run.speaker_label = self.label_for(
+                run.turn.speaker, run.turn.speaker_epoch, run.user_seq) or ""
+        return run.speaker_label or None
 
     # ------------------------------------------------- the face-speaker bind
 
@@ -1792,6 +1823,12 @@ class RunEngine:
             run.user_seq, user_turn_id = self._persist_user_turn(run)
             # `label_for` reads the binding this turn just wrote, on this
             # turn's key. Nothing else can read it, and it reads nothing else.
+            # Task 40 gx10-1 Part B: resolved HERE, once, and kept on the run
+            # -- the `user_message` frame below and every request
+            # `_messages_for` builds for this turn (first, each paced burst,
+            # each post-tool continuation) are then the same answer to "who is
+            # speaking", and the model stops being told `speaker_1`.
+            self._speaker_label(run)
             # The ack is pre-delta and synchronous (`engine.py:1028-1030`).
             self._emit(session, run, frames.user_message_ack(run.turn.client_msg_id, run.run_id))
             if run.turn.text:
@@ -1801,10 +1838,13 @@ class RunEngine:
                     frames.user_message(
                         run_id=run.run_id,
                         text=run.turn.text,
+                        # Contract 4.2/4.10: `speaker` is the RAW tag on the
+                        # wire and `label` is the resolved name beside it. The
+                        # frame was already right; it now reads the run's one
+                        # resolution rather than making a second lookup of its
+                        # own.
                         speaker=run.turn.speaker,
-                        label=self.label_for(run.turn.speaker,
-                                             run.turn.speaker_epoch,
-                                             run.user_seq),
+                        label=self._speaker_label(run),
                         seq=run.user_seq,
                         via=run.turn.via,
                         trigger=run.turn.trigger,
@@ -2945,7 +2985,15 @@ class RunEngine:
             built = self.assembler.build(
                 run.turn.text,
                 recall=run.recall_block,
-                speaker=run.turn.speaker,
+                # Task 40 gx10-1 Part B: the BOUND NAME, not the diarizer's
+                # tag. `assembly.py` renders `f"{speaker}: {text}"` and that
+                # render is right; what it was handed was wrong -- the raw
+                # `run.turn.speaker`, so a turn the brain had already resolved
+                # to Ryan by face reached the model as `speaker_1:` and the
+                # model reasoned about a voice id instead of a person. Unbound
+                # is unchanged and correct: an unattributable voice is still
+                # `speaker_2:`, because that is the true thing to say about it.
+                speaker=self._speaker_label(run),
                 session_id=run.session_id,
                 system_context=directive,
             )

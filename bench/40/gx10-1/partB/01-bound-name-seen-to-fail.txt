@@ -1,0 +1,346 @@
+gx10-1 Part B -- the diarizer's tag reaching the model, seen to fail
+====================================================================
+
+2026-09-16, worker gx10-1, against the tree as it stood BEFORE the fix.
+
+THE FAULT, measured live tonight. `speaker_bindings` carried one row per turn,
+every one of them resolved to Ryan by face at high confidence:
+
+    355 | 20d821c0:4757:speaker_1 | 2026-09-16T17:56:42.484Z | brain.turn | Ryan | 450ed9 | 0.959 | face | 4757
+    354 | 20d821c0:4755:speaker_1 | 2026-09-16T17:56:18.229Z | brain.turn | Ryan | 450ed9 | 0.989 | face | 4755
+    353 | 20d821c0:4753:speaker_1 | 2026-09-16T17:56:04.628Z | brain.turn | Ryan | 450ed9 | 0.870 | face | 4753
+
+and `brain/src/brain/turn/engine.py:2948` handed `ContextAssembler.build` the
+RAW `run.turn.speaker` anyway, so `assembly.py:613` rendered the tag. The brain
+resolved the identity and discarded it at the prompt boundary. The model then
+narrated the tag back at him, three times: "Ryan's voice confirmed from
+lipmotion match."
+
+FOUR TESTS, tests/rules/test_speaker_binder.py section 5. Two must fail now and
+pass after (the bound name); two must pass BOTH now and after (the unbound case
+is already correct and must not move).
+
+COMMAND
+
+    uv run pytest tests/rules/test_speaker_binder.py -k "model_is_handed or unbound_voice_keeps or unnamed_face_is_a_pid or stored_turn_row_keeps"
+
+OUTPUT, BEFORE THE FIX
+----------------------
+F..F                                                                     [100%]
+=================================== FAILURES ===================================
+_________ test_the_model_is_handed_the_bound_name_not_the_diarizer_tag _________
+
+store = <brain.store.store.Store object at 0xf559a7fcb320>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1302/test_the_model_is_handed_the_b0/faces.json')
+
+    async def test_the_model_is_handed_the_bound_name_not_the_diarizer_tag(store, feed):
+        """A bound turn reaches the model as `Ryan: ...`, never `speaker_1: ...`.
+    
+        The whole path: a real `faces.json` with a named face, the real binder,
+        the real `ContextAssembler` over the repo's own `prompts/`, and the real
+        `RunEngine` -- so the assertion is on the text the gateway was handed.
+        """
+        write_feed(feed, [face("p1", label="Ryan", status="known")])
+        gateway = Gateway(["mm."])
+        assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+        engine = engine_for(store, feed, gateway, assembler=assembler)
+        await engine.submit(Turn(text="Hi Richie Robot", speaker="speaker_1",
+                                 speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+        await engine.drain()
+    
+        assert bindings(store, "speaker_1")["name"] == "Ryan", "the binding is the premise"
+        context = gateway.context()
+>       assert "Ryan: Hi Richie Robot" in context
+E       AssertionError: assert 'Ryan: Hi Richie Robot' in '## AGENTS.md\n# AGENTS.md - Your Workspace\n\nThis folder is home. Treat it that way.\n\n## Session Startup\n\nUse ru... 2026 · 11:01 AM PDT\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nspeaker_1: Hi Richie Robot'
+
+tests/rules/test_speaker_binder.py:590: AssertionError
+_______ test_the_stored_turn_row_keeps_the_raw_tag_the_key_is_built_from _______
+
+store = <brain.store.store.Store object at 0xf559a7ebdf40>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1302/test_the_stored_turn_row_keeps0/faces.json')
+
+    async def test_the_stored_turn_row_keeps_the_raw_tag_the_key_is_built_from(store, feed):
+        """Only the PROMPT changes. `turns.speaker` is the key's third field.
+    
+        The binding key is `<epoch>:<turn_seq>:<speaker_N>` and `turns.speaker` is
+        where the third field comes from when a caller (`chat.bind`) has to find
+        it. Rewriting the column to `Ryan` would break that join and orphan every
+        binding row, so the column is asserted here beside the prompt that no
+        longer matches it.
+        """
+        write_feed(feed, [face("p1", label="Ryan", status="known")])
+        gateway = Gateway(["mm."])
+        assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+        engine = engine_for(store, feed, gateway, assembler=assembler)
+        await engine.submit(Turn(text="Hi Richie Robot", speaker="speaker_1",
+                                 speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+        await engine.drain()
+    
+        seq = last_user_seq(store)
+        row = store.query("turns", where={"session_id": "reachy", "role": "user"},
+                          order="turn_seq desc", limit=1)[0]
+        assert row["speaker"] == "speaker_1", "the stored column keeps the raw tag"
+        assert store.get("speaker_bindings", f"{EPOCH}:{seq}:speaker_1")["name"] == "Ryan"
+        # The wire keeps the tag too, with the name beside it in `label`
+        # (contract 4.2/4.10) -- the frame was already right and is not touched.
+>       assert "Ryan: Hi Richie Robot" in gateway.context()
+E       AssertionError: assert 'Ryan: Hi Richie Robot' in '## AGENTS.md\n# AGENTS.md - Your Workspace\n\nThis folder is home. Treat it that way.\n\n## Session Startup\n\nUse ru... 2026 · 11:01 AM PDT\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nspeaker_1: Hi Richie Robot'
+E        +  where '## AGENTS.md\n# AGENTS.md - Your Workspace\n\nThis folder is home. Treat it that way.\n\n## Session Startup\n\nUse ru... 2026 · 11:01 AM PDT\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nspeaker_1: Hi Richie Robot' = context()
+E        +    where context = <tests.rules.test_speaker_binder.Gateway object at 0xf559a80a7200>.context
+
+tests/rules/test_speaker_binder.py:661: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_speaker_binder.py::test_the_model_is_handed_the_bound_name_not_the_diarizer_tag
+FAILED tests/rules/test_speaker_binder.py::test_the_stored_turn_row_keeps_the_raw_tag_the_key_is_built_from
+2 failed, 2 passed, 19 deselected in 0.29s
+
+
+THE FIX
+-------
+
+`brain/src/brain/turn/engine.py`
+
+  * new `RunEngine._speaker_label(run)` beside `label_for`: the bound name for
+    this turn's key, else the raw tag, else None -- resolved ONCE per run and
+    kept on `Run.speaker_label` (new field, `brain/src/brain/turn/turns.py`),
+    for the same reason `run.recall_block` is built once: `_messages_for` runs
+    again for every paced burst and every post-tool continuation.
+  * `_drive` resolves it right after `_persist_user_turn`, where the binding
+    this turn just wrote is readable and `run.user_seq` is in hand.
+  * the `user_message` frame's `label=` now reads that one resolution instead
+    of making a second `label_for` call. Its `speaker=` is untouched: contract
+    4.2/4.10 put the RAW tag on the wire with the name beside it in `label`.
+  * `_messages_for` hands `ContextAssembler.build(speaker=...)` the resolved
+    label instead of `run.turn.speaker`. **This is the whole behaviour change.**
+
+The key `<epoch>:<turn_seq>:<speaker_N>` is still composed in exactly one
+place, `binder.binding_key`, which `label_for` already called. No new query, no
+second composition, no change to `assembly.py` -- the render was right.
+
+`turns.speaker` still stores the raw tag (`_persist_user_turn`), which is what
+the key's third field is taken from.
+
+OUTPUT, AFTER THE FIX
+---------------------
+....                                                                     [100%]
+4 passed, 19 deselected in 0.26s
+
+AND THE WHOLE FILE, plus the engine/context/gate files around it:
+
+    uv run pytest tests/rules/test_speaker_binder.py
+.......................                                                  [100%]
+23 passed in 0.45s
+
+
+====================================================================
+PART B, THE HISTORY HALF -- the same name on the turns above it
+====================================================================
+
+Ruled by the coordinator after the tail half landed: fixing only the tail
+produces a prompt in which the SAME PERSON appears under two names --
+
+    speaker_1: Hi Richie Robot
+    Reachy: ...
+    speaker_1: Oh, I have been here all morning.
+    Reachy: ...
+    Ryan: <the current turn>
+
+-- and a model handed that can reasonably conclude there are two people in the
+room. A worse failure than the one being fixed, and the same class of failure.
+
+WHERE HISTORY RESOLUTION HAPPENS, AND WHAT IT COSTS (checked, not assumed)
+-------------------------------------------------------------------------
+
+**History does NOT render per request and NOT per burst.** The reading, with
+the lines:
+
+  * `HistorySource.refresh` (history.py) queries only `id > last_row_id`, so a
+    row is ingested ONCE;
+  * `SessionHistory.append_rows` skips anything at or below `last_row_id` and
+    calls `_entry` once per new row;
+  * `_entry` freezes `f"{label}: {body}"` into a frozen `HistoryTurn`;
+  * every render joins those frozen strings (`lines_text`, cached in
+    `self._text`), and `seal()` joins them too -- it re-renders nothing.
+
+So the label lookup is **one `store.get` per NEW user row, once**, on the turn
+that row first appears. Not per burst, not per token. The only paths that
+render a past row a second time are a re-seal (below), a day boundary
+(`reset`) and a process restart, which re-reads at most `limit=400` rows.
+
+That is CHEAPER than the coordinator's estimate, and the cost argument stands
+rather than flips. But it has one consequence worth stating plainly, because
+the ruling depends on it: since a line is frozen at ingest, a late rename
+would NOT have taken effect by itself. `relabel()` is the machinery that makes
+"renders with the name from the next re-seal" true, and it is the thing whose
+cost is one `store.get` per replayed user row per re-seal -- exactly the
+"twenty-ish gets occasionally" the ruling budgeted for.
+
+THE STABILITY / CACHING ANSWER
+------------------------------
+
+Within one process a label cannot flicker: it is resolved once and frozen, and
+`relabel` reports a change only when the STORE changed. A late `chat.bind`
+renames the row at the next re-seal and the prefix misses once -- correct over
+cacheable, as ruled. No machinery freezes a stale label.
+
+`label_changed` on `/health.history` counts exactly those renames, and exists
+to test the claim the rule rests on: a binding is written per turn, by
+`brain.turn`, AT the turn (`_drive` binds BEFORE `_persist_user_turn`), so a
+row is almost never sealed before its binding exists. Near zero confirms it.
+
+FOUR MORE TESTS. Captured against the tree with the HISTORY half reverted
+(`git show HEAD:` for `context/history.py` and `context/assembly.py`) and the
+tail half of section 5 left in place, so what fails below is the history fault
+alone.
+
+COMMAND
+
+    uv run pytest tests/rules/test_speaker_binder.py -k "past_turn or names_no_speaker or byte_identical or late_bind"
+
+OUTPUT, BEFORE THE HISTORY FIX
+------------------------------
+F.FFF                                                                    [100%]
+=================================== FAILURES ===================================
+____________ test_a_bound_past_turn_replays_as_the_name_not_the_tag ____________
+
+store = <brain.store.store.Store object at 0xe45514ac35f0>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1311/test_a_bound_past_turn_replays0/faces.json')
+
+    async def test_a_bound_past_turn_replays_as_the_name_not_the_tag(store, feed):
+        """Turn 1 is above turn 2 in the prompt, and it says `Ryan:` there too."""
+        write_feed(feed, [face("p1", label="Ryan", status="known")])
+        gateway = Gateway(["mm.", "mm."])
+        engine, _ = history_engine(store, feed, gateway)
+        for text in ("Hi Richie Robot", "Oh, I have been here all morning."):
+            await engine.submit(Turn(text=text, speaker="speaker_1",
+                                     speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+            await engine.drain()
+    
+        context = gateway.context()
+>       assert "Ryan: Hi Richie Robot" in context, "the replayed turn carries the name"
+E       AssertionError: the replayed turn carries the name
+E       assert 'Ryan: Hi Richie Robot' in '## AGENTS.md\n# AGENTS.md - Your Workspace\n\nThis folder is home. Treat it that way.\n\n## Session Startup\n\nUse ru... AM PDT\n\n## Room model (live)\nBlind: no room model has been written yet.\n\nRyan: Oh, I have been here all morning.'
+
+tests/rules/test_speaker_binder.py:713: AssertionError
+________________ test_a_row_that_names_no_speaker_is_still_user ________________
+
+store = <brain.store.store.Store object at 0xe45514add760>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1311/test_a_row_that_names_no_speak0/faces.json')
+
+    async def test_a_row_that_names_no_speaker_is_still_user(store, feed):
+        """`compaction.py:_who`'s fallback, untouched: no speaker, no key, `user:`."""
+        region = SessionHistory("s", block=BLOCK_TOKENS, max_blocks=2,
+                                layout="spend_down",
+>                               label_for=HistorySource(store).label_for)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'HistorySource' object has no attribute 'label_for'
+
+tests/rules/test_speaker_binder.py:738: AttributeError
+_____________ test_two_renders_of_the_same_rows_are_byte_identical _____________
+
+store = <brain.store.store.Store object at 0xe45514af5970>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1311/test_two_renders_of_the_same_r0/faces.json')
+
+    async def test_two_renders_of_the_same_rows_are_byte_identical(store, feed):
+        """The caching worry, stated as bytes.
+    
+        The prefix's blocks are byte-compared, so a label that flickered between
+        renders would invalidate the region every time. It cannot: the line is
+        resolved once at ingest and frozen in its `HistoryTurn`, and `relabel`
+        only ever reports a change when the STORE changed.
+        """
+        write_feed(feed, [face("p1", label="Ryan", status="known")])
+        gateway = Gateway(["mm.", "mm."])
+        engine, assembler = history_engine(store, feed, gateway)
+        for text in ("Hi Richie Robot", "how are you"):
+            await engine.submit(Turn(text=text, speaker="speaker_1",
+                                     speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+            await engine.drain()
+    
+        region = assembler.refresh_history("reachy")
+        first = region.region_text()
+>       assert "Ryan: Hi Richie Robot" in first
+E       AssertionError: assert 'Ryan: Hi Richie Robot' in '\n\n## Conversation so far\n\nEarlier turns of this session, oldest first, one line each. They already happened; the ...s at the end of this turn, not here.\n\nspeaker_1: Hi Richie Robot\nreachy: mm.\nspeaker_1: how are you\nreachy: mm.\n'
+
+tests/rules/test_speaker_binder.py:764: AssertionError
+____________ test_a_late_bind_renames_a_sealed_row_once_and_says_so ____________
+
+store = <brain.store.store.Store object at 0xe45514af7e30>
+feed = PosixPath('/tmp/pytest-of-ryan/pytest-1311/test_a_late_bind_renames_a_sea0/faces.json')
+
+    async def test_a_late_bind_renames_a_sealed_row_once_and_says_so(store, feed):
+        """Correct over cacheable, and the instrument that checks the reasoning.
+    
+        Planning's ruling, 2026-09-16: a `chat.bind` that lands after a row has
+        been sealed renames that row at the next re-seal and the prefix misses
+        once, rather than the region freezing a stale label for the life of the
+        process. `label_changed` exists to test the claim that makes that
+        affordable -- that a late rename is rare, because a binding is written per
+        turn, at the turn, by `brain.turn`.
+        """
+        engine = engine_for(store, feed)
+        region = SessionHistory("reachy", block=BLOCK_TOKENS, max_blocks=4,
+                                layout="spend_down",
+>                               label_for=HistorySource(store).label_for)
+                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AttributeError: 'HistorySource' object has no attribute 'label_for'
+
+tests/rules/test_speaker_binder.py:787: AttributeError
+=========================== short test summary info ============================
+FAILED tests/rules/test_speaker_binder.py::test_a_bound_past_turn_replays_as_the_name_not_the_tag
+FAILED tests/rules/test_speaker_binder.py::test_a_row_that_names_no_speaker_is_still_user
+FAILED tests/rules/test_speaker_binder.py::test_two_renders_of_the_same_rows_are_byte_identical
+FAILED tests/rules/test_speaker_binder.py::test_a_late_bind_renames_a_sealed_row_once_and_says_so
+4 failed, 1 passed, 23 deselected in 0.34s
+
+Note the first failure's own context dump: the tail already reads
+`Ryan: Oh, I have been here all morning.` while the replayed turn above it
+still reads `speaker_1: Hi Richie Robot`. That IS the two-people prompt, in
+the bytes that reached the gateway.
+
+`test_an_unbound_past_turn_keeps_its_tag_in_the_history` PASSED here, before
+the fix, and passes after it. That is the requirement: the unbound case does
+not move.
+
+THE HISTORY FIX
+---------------
+
+`brain/src/brain/turn/binder.py`
+  * `bound_name(store, speaker, speaker_epoch, turn_seq)` -- `label_for`'s
+    body, lifted beside `binding_key` so the one key composer has one reader.
+
+`brain/src/brain/turn/engine.py`
+  * `RunEngine.label_for` is now a one-line delegation to it. Signature and
+    behaviour unchanged.
+
+`brain/src/brain/context/history.py`
+  * `HistorySource.label_for` -- the same accessor, same signature, bound to
+    this source's store (deferred import: `brain.turn`'s package init reaches
+    `brain.context.assembly`, so a module-scope import is a cycle).
+  * `SessionHistory(label_for=...)` takes the CALLABLE, not a store, so the
+    module keeps holding no store state of its own.
+  * `_entry` resolves a user row's label once, at ingest; `HistoryTurn` keeps
+    the row's three key columns so a re-resolve needs no second read of
+    `turns`.
+  * `relabel()` re-resolves at `seal()`, counts changes into `label_changed`,
+    and resets the seal when a change lands inside already-sealed bytes
+    (the same reset `drop_to_ceiling` does, for the same reason). That reset
+    IS the "misses once".
+  * `/health.history.label_changed`.
+
+`brain/src/brain/context/assembly.py`
+  * passes `self.history.label_for` down to each `SessionHistory`.
+
+No key is composed anywhere in this half; `SPEAKER_KEY_COLUMNS` names which
+`turns` columns feed the one composer's three arguments.
+
+OUTPUT, AFTER THE HISTORY FIX
+-----------------------------
+.....                                                                    [100%]
+5 passed, 23 deselected in 0.29s
+
+AND THE WHOLE FILE, both halves together:
+
+    uv run pytest tests/rules/test_speaker_binder.py
+............................                                             [100%]
+28 passed in 0.55s

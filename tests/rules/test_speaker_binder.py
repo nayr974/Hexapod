@@ -48,6 +48,11 @@ PROMPTS = REPO / "prompts"
 #: `test_speaker_binding_key.py` and `test_turn_scoped_binding.py`.
 EPOCH = "f3484d44"
 
+#: `tests/rules/test_history.py`'s stub, verbatim: words / 0.75. Section 6
+#: seals a region by hand and the arithmetic has to be checkable.
+def stub_tokens(text: str) -> int:
+    return int(round(len(text.split()) / 0.75))
+
 #: The sentence Part C.2 exists to delete, and the word it turned on.
 OLD_HEAD = "(0 known, 1 unidentified)."
 TALLY = "unidentified"
@@ -552,3 +557,112 @@ async def test_three_turns_from_a_stranger_never_re_ask_after_the_wake(store, fe
     assert survivor["face_person_id"] == "p1"
     assert survivor["enrolled_by"] == "conversation"
     assert retired["label"] is None and retired["merged_into"] == "id:Ryan"
+
+
+# --------------------------------------------------------------------------
+# 5. THE NAME REACHES THE MODEL, NOT THE DIARIZER'S TAG (task 40 gx10-1 Part B)
+# --------------------------------------------------------------------------
+#
+# Measured live 2026-09-16: every one of Ryan's turns reached the model as
+# `speaker_1: Hi Richie Robot`, while `speaker_bindings` carried one row per
+# turn resolving him by face at 0.87-0.99 confidence. The brain resolved the
+# identity and then discarded it at the prompt boundary, and the model
+# narrated the tag back at him ("Ryan's voice confirmed from lipmotion
+# match."). The binding was never the problem; the prompt's `speaker=` was.
+#
+# `ContextAssembler.build` renders `f"{speaker}: {user_text}"` and that render
+# is right. What it is handed is what these tests pin: the BOUND NAME when
+# this turn has a binding row, and the RAW TAG when it does not.
+
+
+async def test_the_model_is_handed_the_bound_name_not_the_diarizer_tag(store, feed):
+    """A bound turn reaches the model as `Ryan: ...`, never `speaker_1: ...`.
+
+    The whole path: a real `faces.json` with a named face, the real binder,
+    the real `ContextAssembler` over the repo's own `prompts/`, and the real
+    `RunEngine` -- so the assertion is on the text the gateway was handed.
+    """
+    write_feed(feed, [face("p1", label="Ryan", status="known")])
+    gateway = Gateway(["mm."])
+    assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+    engine = engine_for(store, feed, gateway, assembler=assembler)
+    await engine.submit(Turn(text="Hi Richie Robot", speaker="speaker_1",
+                             speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+    await engine.drain()
+
+    assert bindings(store, "speaker_1")["name"] == "Ryan", "the binding is the premise"
+    context = gateway.context()
+    assert "Ryan: Hi Richie Robot" in context
+    assert "speaker_1: Hi Richie Robot" not in context
+    assert "speaker_1" not in context, "the tag reaches the model nowhere"
+
+
+async def test_an_unbound_voice_keeps_its_label_in_the_prompt(store, feed):
+    """Nobody in frame, so nothing is bound -- and `speaker_2:` is CORRECT.
+
+    The fix is not "always show a name". An unknown voice the camera cannot
+    attribute renders exactly as it does today, because that is the true
+    thing to tell the model about it.
+    """
+    write_feed(feed, [])  # nobody attentive: the binder binds nothing
+    gateway = Gateway(["mm."])
+    assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+    engine = engine_for(store, feed, gateway, assembler=assembler)
+    await engine.submit(Turn(text="who is that", speaker="speaker_2",
+                             speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+    await engine.drain()
+
+    assert bindings(store, "speaker_2") is None, "nothing bound, as designed"
+    assert "speaker_2: who is that" in gateway.context()
+
+
+async def test_an_unnamed_face_is_a_pid_and_the_pid_is_never_a_name(store, feed):
+    """A bound row whose `name` column is empty still renders the tag.
+
+    `bind_speaker_to_face` writes `face_id` for a face nobody has named and
+    leaves `name` unwritten (`binder.py`, "what it binds"). The prompt must
+    not fall through to the pid: `p1: hello` would put a tracker id in front
+    of the model as a person's name.
+    """
+    write_feed(feed, [face("p1")])  # attentive, in frame, and unnamed
+    gateway = Gateway(["mm."])
+    assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+    engine = engine_for(store, feed, gateway, assembler=assembler)
+    await engine.submit(Turn(text="hello", speaker="speaker_1",
+                             speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+    await engine.drain()
+
+    row = bindings(store, "speaker_1")
+    assert row["face_id"] == "p1" and not row["name"]
+    context = gateway.context()
+    assert "speaker_1: hello" in context
+    assert "p1: hello" not in context
+
+
+async def test_the_stored_turn_row_keeps_the_raw_tag_the_key_is_built_from(store, feed):
+    """Only the PROMPT changes. `turns.speaker` is the key's third field.
+
+    The binding key is `<epoch>:<turn_seq>:<speaker_N>` and `turns.speaker` is
+    where the third field comes from when a caller (`chat.bind`) has to find
+    it. Rewriting the column to `Ryan` would break that join and orphan every
+    binding row, so the column is asserted here beside the prompt that no
+    longer matches it.
+    """
+    write_feed(feed, [face("p1", label="Ryan", status="known")])
+    gateway = Gateway(["mm."])
+    assembler = ContextAssembler(PROMPTS, live=LiveBlockSource(store))
+    engine = engine_for(store, feed, gateway, assembler=assembler)
+    await engine.submit(Turn(text="Hi Richie Robot", speaker="speaker_1",
+                             speaker_epoch=EPOCH, via=binder_mod.VIA_VOICE))
+    await engine.drain()
+
+    seq = last_user_seq(store)
+    row = store.query("turns", where={"session_id": "reachy", "role": "user"},
+                      order="turn_seq desc", limit=1)[0]
+    assert row["speaker"] == "speaker_1", "the stored column keeps the raw tag"
+    assert store.get("speaker_bindings", f"{EPOCH}:{seq}:speaker_1")["name"] == "Ryan"
+    # The wire keeps the tag too, with the name beside it in `label`
+    # (contract 4.2/4.10) -- the frame was already right and is not touched.
+    assert "Ryan: Hi Richie Robot" in gateway.context()
+
+
