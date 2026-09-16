@@ -42,6 +42,7 @@ from perception.ingest_head import (  # noqa: E402
     CAMERA_FROZEN,
     CAMERA_OK,
     DARK,
+    DEFAULT_PULL_HZ,
     FRESH,
     LEDGER_SOURCE,
     MAX_PULL_HZ,
@@ -600,13 +601,42 @@ def test_the_ring_percentiles():
 # ----------------------------------------------------------------- the rate cap
 
 
-def test_the_config_refuses_a_pull_rate_above_what_the_pi_was_measured_tolerating():
-    """Results 15 E.2: 15 fps moved the Pi's face inference 57.8 -> 62.8 ms."""
-    assert Config.from_env({}).pull_hz == 8.0
-    assert MAX_PULL_HZ == 8.0
+def test_the_config_refuses_a_pull_rate_above_what_the_encoder_was_measured_serving():
+    """The ceiling is 15.0 and it is the SHELL's encoder, not the old app's.
+
+    Results 38 window 4: the shell's `jpeg_sink` sustains 14.70 Hz at 1920x1080
+    with zero faults, and an 8 Hz pull against it took `fresh_hz` from 5.531 to
+    7.30 (~92 % of polls fresh). Task 40 Part A.1 raised both numbers from the
+    8.0 results 15 E.2 measured against the OLD app's encoder, which no longer
+    runs. The refusal itself is the thing under test: a rate above the ceiling
+    must RAISE, not be clamped to it, because a clamp is a rate nobody chose.
+    """
+    assert MAX_PULL_HZ == 15.0
+    assert DEFAULT_PULL_HZ == 15.0
+    assert Config.from_env({}).pull_hz == 15.0, "the default IS the ceiling"
     with pytest.raises(ValueError, match="MAX_PULL_HZ"):
-        Config.from_env({"PERCEPTION_PULL_HZ": "15"})
+        Config.from_env({"PERCEPTION_PULL_HZ": "20"})
+    with pytest.raises(ValueError, match="MAX_PULL_HZ"):
+        # the old ceiling's own refusal case, one step over the new one
+        Config.from_env({"PERCEPTION_PULL_HZ": "15.1"})
+    # exactly at the ceiling is allowed; it is a ceiling, not a fence
+    assert Config.from_env({"PERCEPTION_PULL_HZ": "15"}).pull_hz == 15.0
+    # and below it is still free -- 8, the old default, still runs
+    assert Config.from_env({"PERCEPTION_PULL_HZ": "8"}).pull_hz == 8.0
     assert Config.from_env({"PERCEPTION_PULL_HZ": "4"}).pull_hz == 4.0
+
+
+def test_the_committed_env_template_ships_the_ceiling_and_not_a_stale_number():
+    """One number in two files, and the second file is not importable from the
+    first. `deploy/perception.env.example` is what a new box copies; a template
+    still shipping 8 after the ceiling moved is this project's most-repeated
+    fault (a default changed in one place and left in another). Checked here
+    rather than in `tests/deploy/test_perception_unit.py` because that file is
+    deliberately import-free and this one already imports `perception`."""
+    repo_root = Path(__file__).resolve().parents[2]
+    env = (repo_root / "deploy" / "perception.env.example").read_text()
+    assert f"PERCEPTION_PULL_HZ={MAX_PULL_HZ:g}" in env
+    assert f"PERCEPTION_PULL_HZ={DEFAULT_PULL_HZ:g}" in env
 
 
 # ------------------------------------------------------------ the restart gate

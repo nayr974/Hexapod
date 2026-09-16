@@ -7,15 +7,53 @@ WHAT THE ROBOT SERVES. One HTTP GET, `http://192.168.88.2:8765/camera/latest.jpg
 off the Pi app's debug API: a hardware-encoded 1920x1080 JPEG at quality 65 from
 the GStreamer tee's `v4l2video31jpegenc` branch (rules 10, "What the robot
 serves"). There is no stream, no RTSP and no H.264; polling is the whole
-interface. `docs/results/15-head-link-direct.md` E.2 measured what the branch can
-actually give: **the fresh-frame rate saturates near 6.8 fps whatever the pull
-rate** -- 15 requests a second returned 15.01 responses a second and only 6.76
-distinct ETags -- so the default pull rate here is 8 Hz and `MAX_PULL_HZ` is 8.
-That ceiling is not a style preference: the same table shows the Pi's own face
-inference drifting 57.8 -> 62.8 ms per frame (+8.6 %) as the pull rate went to
-15, which is the only sign in the whole record that the pull is felt at all.
-`Config.from_env` refuses a higher rate rather than letting an env file quietly
-lean on Ryan's robot.
+interface.
+
+THE PULL RATE AND ITS CEILING BELONG TO AN ENCODER, NOT TO A PREFERENCE.
+`MAX_PULL_HZ` exists for one purpose: to refuse a rate **the thing on the other
+end cannot serve**. Asking for frames faster than they are made buys 304s and
+Pi CPU and nothing else. So the number is always a citation to a measurement of
+a specific encoder, and when the encoder is replaced the number is wrong until
+it is measured again. Twice now:
+
+    8.0  (2026-09-11 -> 2026-09-16) -- measured against THE OLD APP'S ENCODER.
+         `docs/results/15-head-link-direct.md` E.2: whatever the pull rate, the
+         old app's JPEG branch saturated near **6.8 fresh fps** -- 15 requests a
+         second returned 15.01 responses and only **6.76 distinct ETags** -- and
+         pulling at 15 moved the Pi's own face inference 57.8 -> 62.8 ms per
+         frame (+8.6 %), the only sign in that record that the pull was felt at
+         all. 8 was "a little above what that encoder could serve, and no more".
+
+    15.0 (from 2026-09-16, task 40 Part A.1) -- measured against THE SHELL'S
+         encoder, which replaced the old app's.
+         `docs/results/38-thin-body-app-slice-2.md` window 4: with the shell at
+         `BODY_CAMERA_JPEG_FPS=15` its `jpeg_sink` **sustains 14.70 Hz at
+         1920x1080, zero camera faults, about 3.45 MB/s** over this link; and at
+         an unchanged 8 Hz pull perception's `fresh_hz` rose **5.531 -> 7.30**,
+         a new frame on about **92 % of polls**. The old ceiling was by then
+         holding the pull below an encoder serving nearly twice it. Results 15's
+         6.8 fps saturation is a property of an encoder that no longer runs, and
+         its +8.6 % inference drift was measured on a Pi that was also running
+         the old app's own face pipeline, which the shell does not.
+
+HOW A READER TELLS WHETHER 15.0 IS STILL RIGHT, WITHOUT RE-DERIVING ANY OF IT.
+Read one `tick_summary` row and compare `fresh_hz` against `in_hz`:
+
+  * `fresh_hz` close to `in_hz` -- the encoder is keeping up with everything
+    asked of it and the CEILING is now the limit. Measure the sink itself (the
+    shell's camera counters, `jpeg_sink`) and raise this number to what it says.
+  * `fresh_hz` flattened well below `in_hz` -- the pull is already past what the
+    encoder makes, and the ceiling is at or above the right number. Lowering it
+    costs nothing but the poll.
+
+At 8 Hz against the old encoder that ratio was 5.531/7.997 = **0.69**; at 8 Hz
+against the shell at 15 fps it was 7.30/8.001 = **0.91**. The number here is
+paired with `BODY_CAMERA_JPEG_FPS` on the robot: changing that without coming
+back to this line leaves this file lying about what it was measured against.
+
+`Config.from_env` **refuses** a value above the ceiling rather than clamping it
+silently, so an env file cannot quietly lean on Ryan's robot; a raise is a code
+change with a results citation behind it.
 
 THE CONNECTION IS PER FRAME, AND IT WAS MEASURED, NOT ASSUMED.
 `bench/31/gx10-1/http_persistence_probe.py` asked the endpoint for HTTP/1.1
@@ -109,11 +147,17 @@ DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"
 DEFAULT_DAEMON_BASE = "http://192.168.88.2:8000"
 RESTART_ROUTE = "/api/apps/restart-current-app"
 
-#: Start at 8 Hz. Results 15 E.2: the fresh-frame rate saturates near 6.8 fps
-#: whatever the pull rate, and 15 fps moved the Pi's face inference +8.6 %.
-DEFAULT_PULL_HZ = 8.0
-#: The ceiling a config may not cross without a measurement saying it may.
-MAX_PULL_HZ = 8.0
+#: Start at the rate the encoder was measured sustaining. Results 38 window 4:
+#: the shell's `jpeg_sink` holds 14.70 Hz at 1920x1080 with zero faults, so 15
+#: is "a little above what it serves, and no more" -- the same rule that put the
+#: old number at 8 against the OLD app's encoder. The module docstring carries
+#: both derivations and the test for whether this one is still right.
+DEFAULT_PULL_HZ = 15.0
+#: The ceiling a config may not cross without a measurement saying it may. It is
+#: the same number for the same reason: it refuses a rate the encoder cannot
+#: serve, and it is not an expression of taste. Raising it means measuring the
+#: sink again (results 38's method), not editing an env file.
+MAX_PULL_HZ = 15.0
 
 #: Per-request timeout. Results 15 E.2 saw RTT p50 21 ms and one 1.04 s outlier
 #: in 1,800 requests on this link; 3 s is RRRobot's own figure (rules 10,
@@ -208,10 +252,11 @@ class Config:
         if hz > MAX_PULL_HZ:
             raise ValueError(
                 f"PERCEPTION_PULL_HZ={hz} exceeds MAX_PULL_HZ={MAX_PULL_HZ}. "
-                "The pull rate never goes above what docs/results/15-head-link-direct.md "
-                "E.2 measured the Pi tolerating (15 fps moved its face inference "
-                "57.8 -> 62.8 ms, +8.6 %), and the fresh-frame rate saturates near "
-                "6.8 fps anyway. Raise MAX_PULL_HZ only with a new measurement."
+                "The ceiling is the rate the encoder on the robot was MEASURED "
+                "sustaining, not a preference: docs/results/38-thin-body-app-slice-2.md "
+                "window 4 has the shell's jpeg_sink at 14.70 Hz at 1920x1080, zero "
+                "faults. Asking for more buys 304s and Pi CPU and no more frames. "
+                "Raise MAX_PULL_HZ only with a new measurement of the sink."
             )
         if hz <= 0:
             raise ValueError(f"PERCEPTION_PULL_HZ={hz} must be positive")

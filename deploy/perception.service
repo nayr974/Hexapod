@@ -225,10 +225,11 @@ WantedBy=default.target
 #   PERCEPTION_MODEL_DIR, outside the repo per CLAUDE.md's 5 MB rule) and
 #   TensorRT's 2 GiB workspace pool, beside Tier A's 85 GiB. It takes no
 #   reservation and makes no claim on the GPU it does not need.
-# * It does NOT raise the pull rate. `PERCEPTION_PULL_HZ` is capped at 8 in code
+# * It does NOT set the pull rate. `PERCEPTION_PULL_HZ` is capped at 15 in code
 #   (perception.ingest_head.MAX_PULL_HZ) and Config.from_env refuses a higher
-#   value, because results 15 E.2 measured the Pi's face inference drifting
-#   57.8 -> 62.8 ms/frame (+8.6 %) at 15 fps and its fresh-frame rate saturating
-#   near 6.8 fps whatever the pull rate. Raising it needs a new measurement,
-#   not an env file.
+#   value rather than clamping it. The ceiling is a measurement of the encoder
+#   on the robot, not a preference: results 38 window 4 has the shell's
+#   jpeg_sink sustaining 14.70 Hz at 1920x1080, zero faults (task 40 A.1 raised
+#   it from the 8 that results 15 E.2 measured against the OLD app's encoder).
+#   Raising it again needs a new measurement of the sink, not an env file.
 # =================================================================

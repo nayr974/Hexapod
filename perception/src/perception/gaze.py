@@ -40,9 +40,21 @@ THE RATE. THE CONTRACT SAYS 10 TO 15 Hz AND THIS BOX CANNOT PRODUCE IT.
 Contract 4.10: "Sent by perception at 10 to 15 Hz while a target exists."
 Measured on this box in window 2 of this slice (results 38 C.3, second window):
 perception's pull rate is **in_hz 7.997** and its FRESH-frame rate is
-**fresh_hz 5.531**. `PERCEPTION_PULL_HZ`'s ceiling is `MAX_PULL_HZ`, held there
-by results 15 E.2 (15 fps moved the Pi's own face inference 57.8 -> 62.8 ms),
-and the fresh rate saturates near 6.8 fps whatever we ask for.
+**fresh_hz 5.531**, against an old-app encoder saturating near 6.8 fresh fps
+whatever was asked of it (results 15 E.2), with `PERCEPTION_PULL_HZ` held at
+`MAX_PULL_HZ` = 8 by that same measurement.
+
+**BOTH HALVES OF THAT HAVE MOVED AND THIS PARAGRAPH IS THE OLD STATE OF THE
+WORLD, KEPT BECAUSE IT IS WHAT THE DEVIATION WAS ARGUED AGAINST.** The old app's
+encoder was replaced by the shell's, which sustains 14.70 Hz at 1080p (results
+38 window 4), and task 40 Part A.1 raised `MAX_PULL_HZ` and the default pull
+rate to **15.0** against that measurement. At an unchanged 8 Hz pull the shell's
+encoder already took `fresh_hz` to **7.30** -- about 92 % of polls fresh -- so
+the reachable emit rate is no longer 5.5 Hz and may now fall inside the
+contract's range. `MEASURED_FRESH_HZ` below is still 5.531 **deliberately**: it
+is a measurement, and it is re-measured in task 40 Part A.2 at the raised rate,
+not edited to match an expectation. The ARGUMENT here does not depend on the
+number -- one frame per new measurement, never a timer, whatever the rate.
 
 So there are two ways to read the contract and only one of them is honest:
 
@@ -191,7 +203,11 @@ TARGET_TTL_MS = 400
 HOLD_TTL_MS = 120_000
 
 #: The frame rate this stage was built against, for the record and for the
-#: deviation note above. Measured, results 38 C.3 second window.
+#: deviation note above. Measured, results 38 C.3 second window -- at an 8 Hz
+#: pull against the OLD app's encoder. Task 40 A.1 raised the pull ceiling to 15
+#: against the shell's encoder and A.2 re-measures this at that rate; it is left
+#: at the measured 5.531 until then, because a number here that no run produced
+#: would be worse than one that is merely old.
 MEASURED_FRESH_HZ = 5.531
 
 #: Contract 4.10's stated rate. Declared so the deviation is a comparison in

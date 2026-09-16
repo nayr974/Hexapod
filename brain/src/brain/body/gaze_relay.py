@@ -99,10 +99,14 @@ the attribute and fails if it ever appears.
 The sustained rate is the producer's, not the poll rate: the cursor means a
 `seq` is pushed once and never again, so a document that stops changing costs
 one failed comparison per poll and nothing else. The producer's ceiling is one
-frame per tick plus edges at `perception.ingest_head.MAX_PULL_HZ` = 8 Hz, held
-there by results 15 E.2 (15 fps moved the Pi's own face inference 57.8 ->
-62.8 ms). **So the worst case this relay can put on a robot queue is a 16-frame
-burst, 6.25 % of `ROBOT_QUEUE_MAX`, followed by about 8 frames a second.**
+frame per tick plus edges at `perception.ingest_head.MAX_PULL_HZ`, which task 40
+A.1 raised to 15 Hz on 2026-09-16 against the shell's own encoder (results 38
+window 4). It was 8 Hz, held there by results 15 E.2 (15 fps moved the Pi's own
+face inference 57.8 -> 62.8 ms) -- a measurement of an encoder that no longer
+runs, on a Pi that was also running the old app's face pipeline, which the
+shell does not. **So the worst case this relay can put on a robot queue is a
+16-frame burst, 6.25 % of `ROBOT_QUEUE_MAX`, followed by about 15 frames a
+second.**
 
 =========================================================================
 THE STALENESS HORIZON IS THE PRODUCER'S OWN NUMBER, READ OFF THE DOCUMENT
@@ -209,13 +213,30 @@ ENABLED_ENV = "BRAIN_GAZE_RELAY"
 #: asserted equal to it in the test file, where both packages import.
 DOCUMENT_FIELDS = ("ts", "seq", "frames")
 
-#: Twice `perception.ingest_head.MAX_PULL_HZ` (8.0). The producer emits at most
-#: one frame per tick plus edges and its ticks are bounded by that ceiling, so
+#: Twice `perception.ingest_head.MAX_PULL_HZ`. The producer emits at most one
+#: frame per tick plus edges and its ticks are bounded by that ceiling, so
 #: polling at twice it satisfies "at or above the emit rate" by construction
 #: rather than by matching a number that could move. The cost of the choice is
 #: one term of E.3's bias 1 -- the relay's poll period is added to the measured
 #: round trip -- bounded at `POLL_PERIOD_S`.
-PRODUCER_MAX_PULL_HZ = 8.0
+#:
+#: **This is a TRANSCRIPTION of a constant in another package, and on
+#: 2026-09-16 it was the drift it exists to prevent.** Task 40 A.1 raised
+#: `MAX_PULL_HZ` 8.0 -> 15.0 against the shell's encoder (results 38 window 4:
+#: a 14.70 Hz jpeg sink at 1080p, zero faults) and this line stayed at 8.0.
+#: `test_the_relay_polls_at_twice_the_producers_ceiling` asserts the two are
+#: EQUAL and went red the same minute, which is the whole reason it asserts
+#: equality rather than the weaker `POLL_HZ >= PRODUCER_MAX_PULL_HZ` that
+#: would still have passed at 16 against 15 and told nobody. The brain cannot
+#: import perception -- two packages, two venvs -- so the number is copied and
+#: the test is the only thing holding them together.
+#:
+#: Raised here deliberately: `POLL_HZ` becomes 30.0 and the poll period 33 ms.
+#: That is a tmpfs read of a small JSON document thirty times a second against
+#: sixteen, which is cheap, and the alternative -- leaving 8.0 with `POLL_HZ`
+#: 16.0 -- would satisfy "at or above" by only 1.07x against a 15 Hz producer
+#: and alias the frames this relay exists to carry.
+PRODUCER_MAX_PULL_HZ = 15.0
 POLL_HZ = 2.0 * PRODUCER_MAX_PULL_HZ
 POLL_PERIOD_S = 1.0 / POLL_HZ
 

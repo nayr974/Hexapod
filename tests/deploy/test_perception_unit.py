@@ -122,8 +122,13 @@ def test_the_committed_template_ships_the_restart_disarmed():
     env = ENV_EXAMPLE.read_text()
     assert "PERCEPTION_ALLOW_APP_RESTART=0" in env
     assert "PERCEPTION_ALLOW_APP_RESTART=1" not in env
-    assert "PERCEPTION_PULL_HZ=8" in env
-    assert "PERCEPTION_PULL_HZ=15" not in env
+    # The template ships the rate the encoder was measured sustaining (results
+    # 38 window 4: jpeg_sink 14.70 Hz at 1080p), raised from 8 by task 40 A.1.
+    assert "PERCEPTION_PULL_HZ=15" in env
+    assert "PERCEPTION_PULL_HZ=8" not in env
+    # The other half of "one number in two files" -- that this literal equals
+    # ingest_head.MAX_PULL_HZ -- is asserted in tests/rules/test_perception_ingest.py,
+    # which may import perception; this file deliberately imports nothing.
 
 
 def test_the_env_example_holds_no_secret():
