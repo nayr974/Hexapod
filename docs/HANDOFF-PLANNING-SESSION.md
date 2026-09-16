@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 16:00Z: B.1: the sink default is 15 and the pull 14, two rates of two things; my instruction conflated them
+
+gx10-1 overruled one word and said so: Part A's rows are pull rates
+measured with the sink pinned at 15, so a 14 fps sink was never run;
+the default BODY_CAMERA_JPEG_FPS is 15 (the key's removal is then the
+no-op G.2 assumed, the .env lands byte-identical to the pristine
+12,934 bytes, and the shipped shell stays the measured configuration)
+while PERCEPTION_PULL_HZ is 14. Brief corrected (this commit). The
+rest of B.1 done: the three switches default on with the reversal
+argued in each comment, thirteen assumptions swept including a second
+copy of the rate in shell/camera.py held to nothing (the two-literals
+fault again), six mutations seen to fail, 715 tests in tests/body/,
+the teardown 10.00 exact in both motion states. Wheel, install and
+the .env before and after next.
+
 ## 2026-09-16 15:35Z: Part A closed (78b86cf): 14 is the pull rate, nine hours soaked; gx10-1 stopped for nine hours and said so; Part B started
 
 Row three at 14 (06:05Z to 06:15Z): captured 10.77 frames a second

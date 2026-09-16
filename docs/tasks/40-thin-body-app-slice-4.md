@@ -135,7 +135,19 @@ table against the plan. Then Phase 5 closes.
    three; until Part A's measurement it is the one value a default
    cannot express. The `.env` before and after by key count and
    sha256, against results 39 G.2's close (four `BODY_` lines, 12,999
-   bytes, its sha256).
+   bytes, its sha256). Corrected 2026-09-16 16:00Z: the sink default is 15, not
+   Part A's 14. Part A's rows are pull rates measured with the sink at
+   15 throughout, so no row measured a 14 fps sink; `PERCEPTION_PULL_HZ`
+   is how often the consumer fetches and `BODY_CAMERA_JPEG_FPS` is what
+   the producer is asked to make, one apart in two files and neither a
+   typo. Three reasons for 15 (gx10-1's, accepted): removing the key
+   from the `.env` is then the no-op G.2's ruling assumed and the
+   after-read lands byte-identical to the pristine file; a producer
+   asked for 15 delivering about 14.4 wastes nothing, while one asked
+   for 14 would deliver about 13.5 under a consumer polling at 14, the
+   worst configuration Part A's jitter argument names; and the shipped
+   shell stays the configuration every number in results 38, 39 and
+   40 was measured on.
 2. Moved into task 39's Part G wheel on 2026-09-15 22:06Z (gx10-1's judgement: Part
    G's window runs with motion on and a head at rest with lit eyes
    would contaminate the pivot judgement; the wheel was being rebuilt
