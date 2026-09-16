@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-16 02:18Z: task 40 A.1 landed (2fd7127): the pull ceiling 15; a claim withdrawn; the asound citation corrected
+
+Withdrawn by gx10-1 and corrected here: "the encoder is serving nearly
+twice what the puller asks for, all evening" (in_hz 8.005 against
+fresh_hz 5.559) was a reading from 20:43Z during F.1, when the sink
+ran at 8 fps (the 15 key went in at G.1 step 6, 01:04Z); 5.559 is the
+8-fps-sink signature (results 38 C.3's 5.531), and results 38's 8 Hz
+pull against a 15 fps sink read 7.30. I repeated the claim to Ryan at
+02:0xZ and correct it in the same reply as this entry. A.1: MAX_PULL_HZ
+and DEFAULT_PULL_HZ 8.0 to 15.0 with the docstring carrying provenance
+(results 38 window 4's 14.70 Hz sink, zero faults) and the reader's
+own check (fresh_hz over in_hz, 0.69 old encoder, 0.91 shell at 15);
+the ValueError text's citation of results 15 E.2 (an encoder that no
+longer runs, a Pi also running the old app's face pipeline) removed;
+five places expressed the default and a new test holds them together;
+~/.config/hexapod/perception.env:42 still reads 8 and beats the
+default, the deliberate lever for A.2's baseline at 8 in the same
+session. gaze_relay's PRODUCER_MAX_PULL_HZ (a hand copy, its equality
+test went red at 8.0 == 15.0 as designed) raised to 15 with POLL_HZ 30
+by judgement (16 against 15 would alias). Stale but true: framesource
+20 > 15 at 1.33x, RING_TICKS 68.3 s against a 60 s window. Mine after
+A.2 measures: body-protocol-v2's frozen "MAX_PULL_HZ = 8.0" prose gets
+a CHANGE-LOG line, and 4.10's recorded deviation closes if the
+reachable gaze rate lands inside its 10 to 15 Hz. /etc/asound.conf
+does not exist on the robot; ~/.asoundrc has dmix and dsnoop at period
+1024, buffer 4096, 16 kHz, 256 ms exactly, so the figure was right and
+its citation was to a file that was never there; PipeWire drop-ins sit
+beside a pcm.!default at hw:0,0 that the shell never asks for.
+
 ## 2026-09-16 02:06Z: results 39 closed (f9ce32d, 4,734 lines); task 40 Part A started; two one-gesture asks of Ryan
 
 The close found nine contradictions in the file it summarised, fixed
