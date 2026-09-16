@@ -492,7 +492,9 @@ names it.
 past its first `except`, `build_doa`/`DoADevice` past theirs,
 `_set_realtime_priority`'s **success** path (no `CAP_SYS_NICE` here — only the
 `PermissionError` branch has run), the big-endian byteswaps, and whether the
-256 ms dmix patch is still on the robot's `/etc/asound.conf`.
+256 ms dmix patch is still on the robot's `/etc/asound.conf` (**read
+2026-09-16: that file does not exist; the config is `~/.asoundrc` and the 256 ms
+is confirmed — see the dated correction below**).
 
 **Discharged on the robot, 2026-09-15, written here 2026-09-16 so the list does
 not outlive it** (raw: `bench/39/gx10-1/partF1/01-window-reads.txt`). Three of
@@ -512,6 +514,27 @@ little-endian and nothing else is coming), `load_sounddevice` past its first
 `except` (it imported), `DoADevice` past its own (it did not raise), and
 `/etc/asound.conf` — **nobody has read it**, so the 256 ms dmix figure every
 buffer argument in Part D rests on is still an inherited number.
+
+**Dated correction, 2026-09-16, by this section's author — the number is right
+and the filename never existed.** Read on the robot at the start of task 40
+(read-only `ssh`, nothing touched): **`/etc/asound.conf` does not exist**
+(`ls: cannot access '/etc/asound.conf': No such file or directory`). The
+configuration is in **`~/.asoundrc`**, and it confirms the figure exactly —
+`reachymini_audio_sink` is `dmix` and `reachymini_audio_src` is `dsnoop`, both
+`period_size 1024`, `buffer_size 4096`, `rate 16000`, so **4096 ÷ 16000 = 256 ms**
+with a 64 ms period. Both are the shared-access plugins rather than `hw:0,0`
+direct, which is what lets the daemon and an app hold the device at once.
+
+**So every buffer argument in Part D stands, and its citation did not.** Had the
+number been wrong, the citation could never have caught it: the path it named has
+never existed on this robot. *An inherited number cited from a file that is not
+there is a reader with no writer wearing a filename* — this slice's own fault
+family, found one more time in this slice's own prose. Full reading in results 40.
+
+(Also read, and on no path the shell uses: this Pi carries PipeWire's ALSA
+drop-ins while `~/.asoundrc` points `pcm.!default` at `hw:0,0`. The shell names
+`reachymini_audio_src` and `reachymini_audio_sink` explicitly and never asks for
+`default`, so that disagreement waits for the first thing that does.)
 
 ### B.6 The STT reconnect backoff, exercised for the first time
 
