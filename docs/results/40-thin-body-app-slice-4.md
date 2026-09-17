@@ -3608,3 +3608,103 @@ ended ~38 s earlier and that run is concurrent with a 59,990 ms `reachy-iv` run.
 the probe's.**
 
 **Nothing was changed. The decision is planning's and Ryan's.**
+
+## "One second" is `thinking_token_budget: 21`, and the budget holds on tonight's engine
+
+Ryan: *"can we enable reasoning but time limit it to 1s or something to that effect?"*
+**Yes. The knob exists, it works on this engine, and the number is 21.**
+
+### The budget behaves exactly as the 2026-09-06 note said — re-verified, not quoted
+
+Thirteen budgeted requests across four budgets, against `qwen3.8-flash-next`:
+
+| budget | n | `reasoning_tokens` returned | `finish_reason` |
+|---|---|---|---|
+| 8 | 2 | **7** every run | stop, tool_calls |
+| 21 | 7 | **20** every run | stop, tool_calls |
+| 48 | 2 | **47** every run | stop, tool_calls |
+| 96 | 2 | **95** every run | stop, tool_calls |
+
+**`reasoning_tokens = budget − 1`, exactly, 13 out of 13. `finish_reason: "length"` never
+occurred at any budget**, and a real answer followed every run that was not a tool call.
+**Zero of 28 runs' `content` contains a literal `think>` in any form.** The budget closes
+`</think>` *for* the model rather than truncating the reply — **on tonight's engine, with
+tonight's parser**, so the eleven-day-old provenance is no longer the only evidence.
+
+### The rate, and why results 28's number is the wrong one
+
+**Results 28's 24.9 tok/s is a different model on a different serve config**, and that file
+qualifies it itself. Measured tonight instead, as `(completion − 1)/((total − ttft)/1000)`
+over six unbudgeted thinking runs: **p50 20.83 tok/s, range 20.72–21.18, spread 2.2 %.**
+
+**Corroborated independently by the wall clock**, which is the second source that makes it
+a measurement rather than a sample:
+
+| budget | reasoning s implied | TTF **content** measured | n |
+|---|---|---|---|
+| — (`thinking: false`, today) | 0 | **445.6 ms** median | 9 |
+| 8 | 0.34 s | 875.4 ms | 1 |
+| **21** | **0.96 s** | **1516.0 ms** median (1502–1541) | **5** |
+| 48 | 2.26 s | 2782.7 ms | 1 |
+| 96 | 4.57 s | 5926.3 ms | 1 |
+| none | — | 7788 / 8325 / 9487 / 16456 ms, **or never** | 7 |
+
+The slope is **~48–57 ms per reasoning token — 20.5 tok/s recovered from the clock**,
+independently of the usage counters. **So `thinking_token_budget: 21` buys 20 reasoning
+tokens ≈ 0.96 s, and costs +1.07 s to first speech.** Ryan's *"1 s or something to that
+effect"* lands almost exactly on the measured cost, and the five runs at 21 spread 2.6 %.
+
+Other translations: 0.5 s ≈ 10 · 1.5 s ≈ 31 · 2.0 s ≈ 42 · 5.0 s ≈ 104.
+
+**One caveat kept in front**: every rate sample is a single stream against a quiet engine.
+Under contention the seconds stretch — `reachy-iv`'s 59,990 ms run pushed one of Ryan's
+turns to an 8,336 ms TTFT with no help from the probe. **That argues for the budget rather
+than against it: the token count stays bounded when the seconds do not.**
+
+### It is a guillotine by ratio, and the replies do not suffer
+
+With thinking on and **no** budget, `reasoning_tokens` when the model closed on its own:
+**152, 161, 184, 197, 458** — median **184 ≈ 8.8 s** — plus two runs that hit the 512 cap
+still going. **So 20 tokens is 11 % of what it wants.** That should be said plainly rather
+than dressed as a light touch.
+
+**And it does not hurt.** Every reply to `"The."` at every budget from 8 upward was short,
+in voice, correctly `[EMOTION:]`-tagged, and varied run to run:
+
+    budget 21  "[EMOTION:thinking] One word, Ryan. I'll take that as a hello."
+               "[EMOTION:thinking] That's not a whole sentence, Ryan. I'm here."
+               "[EMOTION:thinking] The what, Ryan? That's the smallest sentence I've had all week."
+    budget 96  "[EMOTION:thinking] That's the second half of a sentence I didn't hear the start of."
+
+The unbudgeted replies are marginally richer — one reaches into the overheard block for a
+two-o'clock delivery — **but not by anything close to 8–25 s of silence**. And every
+budgeted reply is better than the `false` condition's flattest (*"Ryan."*, *"Hi there,
+Ryan!"*) while making the leak **structurally impossible**. **This is a reading of twenty
+strings, not a scored measurement, at n = 1–7 per cell**, and is labelled as such.
+
+### A cost nobody had priced
+
+**6 of 20 thinking-on runs ended `finish_reason: "tool_calls"`; 0 of 10 thinking-off runs
+did.** The one captured by name was `camera` — reasonable, given the Self block carries an
+unregistered-face notice and `"The."` is ambiguous. The brain's tool loop handles it, but
+it is **an execute-and-continue round trip before any speech at about 30 % of turns, and
+it is in none of the latency numbers above.** It wants measuring before this ships.
+
+### The options as they now stand
+
+| | leak risk | mute risk | TTF content | note |
+|---|---|---|---|---|
+| **(a)** thinking on, no budget | none, structural | **2 of 7 produced zero content** | 7.8–16.5 s, or never | not shippable |
+| **(a′)** thinking on + **budget 21** | none, structural | none seen (0/13 hit `length`) | **1516 ms** | **+1.07 s vs today** |
+| **(b)** a prompt instruction | unmeasured | unmeasured | unmeasured | not probed at all |
+| **(c)** leave it, gate the short turn | 1/9 here; **unknown on ordinary turns** | none | 445.6 ms | zero cost, unknown coverage |
+
+**The evidence supports (a′), and Ryan's instinct was right.** What is not measured and
+must travel with it: the tool-call round trip at ~30 % of turns; the prefix re-alignment,
+since `context/tokenizer.py:39` counts with `enable_thinking=False` and the +36-token
+preamble leaves the sealed 12,000-token prefix 36 tokens off its block boundary; and
+**budget 21 on ordinary turns, where n = 1.** None is a blocker; all three are work that
+ships with the change, not after it.
+
+**Nothing was implemented. Phase two, 21:12:20Z–21:15:32Z, overlapped none of Ryan's runs
+— his last finished 21:10:25.776Z.**
