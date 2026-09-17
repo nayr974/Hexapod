@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:03Z: Ryan: budget 21 is not acceptable, reasoning off was noticeably faster; the experiment deferred, thinking off again
+
+Ryan, verbatim: "I don't think the performance is acceptable,
+reasoning off was noticeably faster. Let's just defer that experiment
+for now." Ordered: thinking off by the env flag with the code and the
+budget staying behind it, the aligner and the warm following the
+flag, a restart on the direct read announced when taken, /health
+reading enabled false; his thinking-enabled turns read for the record
+(count, ttft, deliberation, tagged fraction) so the experiment closes
+with live numbers beside the sweep's; results 40 records it as
+deferred on his word with the thinking-off leak (3/10 on ordinary
+long prompts) as the accepted cost for now; the reasoning_tokens
+column still lands, since it costs nothing with thinking off and is
+the instrument the experiment needs when revisited. Phase 4 next-
+slice list: the deferred experiment with what would make it cheaper
+(a budget below 21 measured; the first spoken clause starting before
+reasoning ends if the engine can stream content past a capped think
+block). About 45 minutes of thinking-enabled use, 22:28Z to 23:1xZ.
+
 ## 2026-09-17 22:59Z: thinking on at budget 21 is live (7ad98be, cbb61f4; restart 22:27:56Z): the first reply clean and tagged at 1.83 s to first token; the reasoning-token instrument is missing
 
 Restarted on the direct read (15 runs in the hour, none
