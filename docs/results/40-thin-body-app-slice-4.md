@@ -949,3 +949,85 @@ exactly the case the shell can already report on itself.
 gate that is correct and still never passes would look identical from the source. That
 is a ledger read, it is not done, and until it is, "the gate works" is a claim about the
 query and not about the robot.
+
+## Part C.1's ledger read: the gate has passed, once — and the fire did not land
+
+Read from `~/.local/share/hexapod/hexapod.db` (read-only) at
+**2026-09-17T08:19:00Z**. The self-heal has considered acting **three times in its
+life**, and the ledger holds all three with their reasons:
+
+| ts (UTC) | event | why |
+|---|---|---|
+| 2026-09-12T18:31:47.825Z | suppressed | `robot not idle: a run is in flight (r591c451ab2e6)` |
+| 2026-09-14T05:25:10.694Z | suppressed | `blocked: PERCEPTION_ALLOW_APP_RESTART is set to '0'` |
+| 2026-09-14T17:59:54.085Z | **requested** | `camera dark >= 120 s; no run in flight, nothing speaking` |
+
+**So the answer to the open question is yes: the fixed gate has passed.** The third
+row's `why` ends in `no run in flight, nothing speaking`, which is `StoreIdleProbe.idle`
+returning True verbatim. It is not a gate that is correct on paper and never fires.
+
+**The second row is the task 37 window, seen from the other side.** Results 37 says the
+self-heal would really have fired mid-measurement; here is the row where it tried, at
+**05:25:10.694Z**, and the only thing between it and the robot was the switch we were
+holding by hand. The account and the ledger agree to the millisecond.
+
+### And the one time it fired, the POST did not land
+
+    event            app_restart_requested
+    url              http://192.168.88.2:8000/api/apps/restart-current-app
+    dark_s           123.013
+    status           None
+    error            TimeoutError: timed out
+    next_allowed_at  2026-09-14T18:59:54.085Z
+
+**`status: None`.** Not a 400, not a 500 — no answer at all, and then a one-hour
+cooldown. The self-heal's entire operational history is one attempt that timed out.
+
+**Whether it worked anyway is a question this system cannot answer, and that is the
+finding.** A client timeout says nothing about what the server did. The camera's own
+rows around it:
+
+    17:57:51.072Z  dark begins
+    17:59:54.085Z  the POST is logged, timed out
+    17:59:54.193Z  dark -> error        (it got worse, not better)
+    18:00:41.001Z  error -> healthy     (46.9 s after the request)
+
+46.9 s is *consistent* with a restart — results 37 C.9 puts the device reopen at ~29 s
+after an app switch — and it is **not evidence of one**. The Pi's own journal would
+settle it and no longer reaches: its oldest entry is 2026-09-15T17:23:01+01:00 =
+**16:23:01Z**, a day and a half after the event. **The record is gone and we get to keep
+the ambiguity.**
+
+**What the instrument records is the request's failure, not the action's outcome.** A
+self-heal that cannot tell whether it healed is the same fault family as a check that
+measures nothing — it produced a row, the row is true, and the row does not answer the
+question the mechanism exists to answer.
+
+### The state it is in right now
+
+Disarmed, and disarmed consistently — which is worth saying because "a restart is a
+publish" cuts both ways and a stale disk value beside a live armed process would be the
+worst of both:
+
+    perception.env:160          PERCEPTION_ALLOW_APP_RESTART=0   (file mtime 2026-09-16 06:05:10 UTC)
+    /proc/2859841/environ       PERCEPTION_ALLOW_APP_RESTART=0
+    perception.service          active (running), ExecMainStartTimestamp 2026-09-16 06:05:10 UTC
+
+The process started **at the file's own mtime**, so the running tick is the file. No
+divergence. (Same read: `PERCEPTION_PULL_HZ=14` live, which is the pull rate Part A's
+table measured and not the 15 fps sink — the distinction that cost a round trip
+earlier is visible here in one line.)
+
+### What this does to C.1's decision
+
+It strengthens retirement, and for a reason better than the ones already listed. The
+existing arguments are that the shell reports its own camera fault and that
+`restart-current-app` answers 400 for ever on a DONE app. **The ledger adds a third: the
+one time the condition arose for real, the actuator could not be delivered and left no
+way to find out if it had been.** An automatic action that fires once every several days,
+cannot confirm its own effect, and sits behind a switch we keep at 0 is not a safety net;
+it is a thing we would have to re-verify every time we trusted it.
+
+**NOT claimed**: that the timeout was caused by whatever darkened the camera. The camera
+is served by the app on 8765 and the restart goes to the daemon on 8000 — two servers on
+one Pi, and a shared cause is a guess. What is shown is only that the POST got no answer.
