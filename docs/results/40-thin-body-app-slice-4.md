@@ -3802,3 +3802,25 @@ automated judge would have under-counted. The two echoes may be an artefact of t
 reconstructed history region and cannot be separated from behaviour. Tool execution wall
 time is not measured. The prompt is still 14,761 tokens against the live 17,435, with no
 per-turn `system_context`.
+
+### Ryan struck the one-word gate, and he is right twice over
+
+I put "should a one- or two-word user turn open a turn at all" on the next-slice list as a
+gate question. **He struck it**, verbatim:
+
+> *"a single word should be allowed. "Yes.", "No." "Sometimes." "Maybe.", it's own name,
+> or a name in response to being asked my name, or any number of single word responses are
+> legitimate. This rule seems reactionary."*
+
+**He is right on the design**, and the word *reactionary* is the accurate one: the item
+existed because a one-word turn happened to be the trigger of a fault, and I generalised
+from the trigger to a rule about how he is allowed to talk. **A person answering "Yes." is
+not a degenerate input.**
+
+**And he is right on the evidence, which I had not yet measured when I wrote the item.**
+The sweep an hour later put the leak at **1/10 on the one-word prompt and 3/10 on an
+ordinary long one.** A word-count gate would have caught the turn that prompted the
+question and **none of the three worst cases of the night.**
+
+Item (14) is replaced on the list with his sentence as a rule: **a one-word user turn is a
+legitimate turn, and no gate keys on word count.**
