@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 16:07Z: 0.7.0 on the robot (482b9cb, ddfe686; window 16:02:37Z to 16:03:16Z, 39 s): the capture raise works on hardware, the LAN closed, D's three rows closed; the robot is muted at the shell since 07:53:54Z
+
+pip show read 0.7.0 while healthz still read 0.6.0 before the
+restart, the mirror hazard seen plainly. The capture set to 30
+through the daemon's route (field name from openapi.json) gave 18 of
+60 (-42 dB) on both instruments; after the start: found [18,18],
+below_floor true, raised true, the control named before it was
+judged, values [60,60], faults [], 0.067 s on a worker thread; the
+playback control read and left (values 60, raised false). The LAN:
+10.0.0.43:8765/healthz connection refused after answering 200 every
+hour of the slice; the head link 200 on 0.7.0, camera 200, both hosts
+bound, bind_errors [], config_fault null. The daemon's own port 8000
+still answers without a token, Ryan's nftables line. The daemon's
+route is a live read of the card (30 before, 100 after an amixer
+write); the dashboard slider's caching unread. Row 2 closed itself:
+samples_written 93,923 at factor 0.8 before the publish, because Ryan
+used the robot. Two field-name corrections in gx10-1's own rows
+(gains plural, http.config_fault). The shell's mute is on: mic.muted
+true, dropped_muted 794,039, sent 0, set from the console at
+07:53:54Z and re-sent by the brain on reconnect (the shell's default
+is unmuted, absolute state doing its job); Ryan told, since the day on
+0.7.0 cannot be judged while the robot cannot hear him. 0.7.0's own
+teardown reads at its next stop.
+
 ## 2026-09-17 16:01Z: Ryan installed body 0.7.0 on the Pi from his own shell; gx10-1 finishing the window
 
 After seven hours waiting (gx10-1 idle by its own account and
