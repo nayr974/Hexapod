@@ -872,3 +872,38 @@ and is labelled as one.**
 
 Capture reads 60/60 = 0.00 dB in the same call, so both directions are back at the
 saved state and the robot's ears and mouth are whole.
+
+## Found while preparing Part C: the shell's one state-changing route has no guard either
+
+Part C.3 asks for the brain's daemon-reaching routes to be *"verified by a request
+without the token answering 401, with the command."* Reading the source at
+**2026-09-17T08:14:52Z** before writing that check, the check cannot pass on the
+shell's side, because **there is nothing there to answer 401**.
+
+    body/src/body/shell/httpapi.py   grep -iE 'token|auth|401|bearer'  ->  no match
+    body/src/body/shell/config.py:172   http_host: str = "0.0.0.0"
+    body/src/body/shell/config.py:45    DEFAULT_HTTP_PORT = 8765
+
+`POST /app/restart-previous` (`httpapi.py:351`) is the shell's **only** route that
+changes anything, and it is unauthenticated on **all interfaces**. Anyone who can
+reach the Pi on either of its addresses can restart the robot's app.
+
+**The defence that is written down is a defence against accidents, not against an
+actor.** `httpapi.py:196` says it plainly: *"It is POST so that nothing which merely
+READS this server — a browser, a poller, a health check — can trip it."* That reasoning
+is sound and it is doing its job; it simply answers a different question from the one
+C.3 asks. **A route hardened against being tripped is not a route hardened against
+being called.**
+
+So this is the same finding as item 15's, one layer in: the daemon's app API is
+unauthenticated on both of the Pi's addresses, and **the shell we are replacing it with
+inherits the property rather than fixing it.** Worth saying because the shell is ours
+and the daemon is not — the thing we cannot fix and the thing we can had been carrying
+the same weakness, and only one of them had it written down.
+
+**What is NOT claimed here**: that the port is reachable from outside the two networks,
+or that no packet filter stands in front of it. I did not check, and on the Pi I cannot
+— nftables is behind sudo and sudo on the Pi is Ryan's. The claim is exactly what the
+three lines above show: **the application imposes no guard and binds every interface.**
+C.3's nftables item is where the network half belongs, and this is the reason it is not
+optional.
