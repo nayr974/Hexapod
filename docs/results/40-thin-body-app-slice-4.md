@@ -3004,3 +3004,82 @@ half of the instrument and read the same zeros:
 against `applied` on the body, with `dropped` and `unknown_tag` as the two ways it can go
 wrong and neither of them silent. **Nothing will move until Ryan unmutes**, which is the
 same gesture the day on 0.7.0 is waiting on.
+
+## Part F, the live half: the chain ran, and three counters disagree
+
+**2026-09-17, about 20:15:56Z to 20:17:28Z. Ryan unmuted for roughly twenty-one seconds
+and the robot's eyes changed colour for the first time in its life.**
+
+The watch fired at **20:16:49Z** (`state.mute=false`, `mic.muted=False`); he re-muted at
+**20:17:00.037Z**, writer `brain.console`. The mic carried **664 blocks / 679,936 bytes**
+in that window — about 21 s of audio at 32 ms a block, which is longer than the 11 s
+between the two stamps because the watch polls at 15 s and caught the unmute late.
+
+### What he said, and what the robot did with it
+
+    20:15:56.574Z  user       [camera-presence] Ryan just arrived. ~106 minutes since you last saw them.
+    20:15:58.774Z  assistant  [EMOTION:thinking] Hey, you're back.
+    20:16:42.485Z  user       How's my energy robot?
+    20:16:46.153Z  assistant  [EMOTION:thinking] Alive. Slower than I'd like ...
+    20:17:20.335Z  assistant  [EMOTION:happy] ... PROPOSE [greeting] ... [EMOTION:happy]
+    20:17:28.166Z  assistant  [EMOTION:affectionate] Good to have you in it again.
+
+**And the VAD fired**, which is its own first: `vad_per_turn` reads
+`{"events": 2, "turns": 1, "per_turn": 2.0, "reasons": {"silence": 1}}` — a
+`speech_start` and a `speech_end`, the turn ending on **`silence`** and not on
+`partial_stall`. **That is the microphone fault of 2026-09-15 shown to be gone, on the
+instrument built to show it, without anyone arranging a test.**
+
+### The tap, from the brain's side
+
+    body.emotion   sent 5 · mapped 0 · dropped 0 · capped 0
+                   runs_with_a_tag 4 · rows 4 · row_errors 0 · alpha 0.533
+
+Four ledger rows, one per run, and they explain the 5 against 4:
+
+    rf6558c6f9ff7  sent 1  ['thinking']
+    r025d2be80f6a  sent 1  ['thinking']
+    rab2b81e800f8  sent 2  ['happy', 'happy']     <- one turn, two tags
+    rf68a331daba3  sent 1  ['affectionate']
+
+**`mapped 0` and `dropped 0` mean every tag in the window was already one of the
+eleven** — the near-miss table and the unknown-value counter were not needed and are
+therefore untested in production, which is worth saying rather than claiming they work.
+
+### The body received it, and the eyes moved
+
+    motion.emotion  applied 3 · cleared 0 · last_tag "affectionate" · unknown_tag 0
+    eyes            counts.emotion 4 · unknown_emotion 1 · last_emotion "affectionate"
+                    writes 43 · last_rgb [0, 65, 170]   (back to idle: the bump decayed)
+
+`last_emotion "affectionate"` on **both** surfaces, matching the last tag the brain sent,
+at a timestamp that matches the reply. **The hop that did not exist this morning carried
+a real emotion to a real robot tonight**, and `affectionate` is `(255, 50, 150)` in the
+eyes' palette — pink.
+
+### AND THE THREE COUNTERS DO NOT AGREE, WHICH IS RECORDED BEFORE IT IS EXPLAINED
+
+    brain sent      5
+    body  applied   3
+    eyes  emotion   4    of which unknown_emotion 1
+
+**No two of those numbers match, and the eyes' fourth enqueue carried a name their own
+palette does not have** — while every tag the brain sent (`thinking`, `happy`,
+`affectionate`) **is** in that palette, and the body's `unknown_tag` is 0.
+
+Three things this could be, none of them established yet:
+
+* **the two `happy` frames never left the brain.** That run is an inner-voice/proposal
+  turn, not a spoken reply. If the tap counted a send that never reached the wire, then
+  **`sent` is a builder-with-no-sender in miniature and the counter is lying** — the
+  exact fault family this whole part was built to close.
+* **something other than the emotion hook drives the eyes**, with a name outside the
+  palette. `applied 3` against `emotion 4` says the eyes were lit once by something else.
+* **the counters are each correct and count different events**, in which case nothing is
+  broken and the **names** are misleading — which is still worth fixing, because three
+  numbers that cannot be compared are three numbers nobody will compare.
+
+**Written down now, unexplained, deliberately.** The counters keep moving, Ryan is in the
+room, and the full snapshot of all four surfaces at 20:21Z is saved off-tree. The
+explanation goes below this section when it is established, and if the leading
+hypothesis is wrong that will be said here in the same words it was proposed.
