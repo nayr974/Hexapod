@@ -3383,3 +3383,102 @@ client-cut branch below that return. So task 26's DeepSeek fault — a bare leak
 `</think>` — **would be spoken aloud on the shell today.** It has not happened, because
 no turn has ever carried the marker. **A reader with no writer, not a live bug**, and it
 belongs on the untested-rules list rather than in a fix.
+
+## The emotion animations do play, and the head tilts nineteen degrees
+
+Ryan: *"I also am not seeing the emotion animations play even though the tags appear in
+the transcription."*
+
+**They play. Measured on the robot, not modelled.** The shell's own 5 s diagnostic line
+carries commanded head roll in degrees beside the live emotion intensities, and it moved
+on every bump tonight. Read from the Pi journal (BST, one hour ahead), around the
+`thinking` tag at 20:38:25.947Z:
+
+    emotion={}                      head[roll= -0.0°]  gaze[roll=0.0°]
+    emotion={'thinking': 0.336}     head[roll= 17.5°]  gaze[roll=0.0°]
+    emotion={'thinking': 0.141}     head[roll= 13.4°]  gaze[roll=0.0°]
+    emotion={'thinking': 0.059}     head[roll=  8.8°]  gaze[roll=0.0°]
+    emotion={'thinking': 0.0247}    head[roll=  4.8°]  gaze[roll=0.0°]
+    emotion={} (pruned)             head[roll=  0.8°]  gaze[roll=0.0°]
+    emotion={'curious': 0.737}      head[roll= 10.3°]  gaze[roll=0.0°]
+
+**`gaze[roll=0.0°]` on every line.** The tilt is entirely the emotion's.
+
+Over the whole 1,953 diagnostic lines since the shell became the app, **commanded roll
+exceeded 1° on exactly 25 of them, and 23 are every line with an emotion active.** Max
+roll with no emotion, over 1,930 lines: **0.0°**. Peaks tonight: 18.6°, 18.6°, 6.1°
+(`affectionate`), 17.5°, 10.3° (`curious`), 18.8° — **seven tags, seven applications,
+roll moved on all of them.**
+
+### And my premise was wrong — roll is an emotion-only channel
+
+I told the investigation the head pulls would be "blended away" by gaze tracking holding
+the head on Ryan's face. **That is wrong for the one channel that carries this emotion.**
+`AttentionVoice` **never pulls roll** — it unpacks the target as `tx, ty, tz,
+_roll_discarded, pitch, yaw` (`voices.py:1310`), with the comment two lines above saying
+*"Roll is left to wobble / rest"*. And roll's only other bidder, `SpeechWobbleVoice`, is
+**inert on this app**: nothing calls `set_amplitude_source` outside
+`tests/body/motion/test_manager.py:257`, so it returns before its first pull —
+`wobble_amp=0.000` on every line tonight. **Head roll on 0.7.0 is uncontested.**
+
+Where I was right: pitch and yaw **are** cancelled. Gaze bids weight 1.10 against the
+emotion's 0.213, so *"chin down"* renders as **2.4°** and *"glance off-axis"* as
+**~0.5°** — the two components a person would most read as deliberate, cancelled by face
+tracking. Of `thinking`'s five static pulls, **one survives whole and two are erased.**
+
+### The window is fifteen seconds, not four
+
+Intensity halves at 4.0 s, but **the pose decays far more slowly than the intensity**
+because the integrator's `w/(w+0.04)` saturates: peak **18.7° at 2.5 s**, still at half
+until **14.4 s**, ~4.9° at 20 s, zero by ~25 s. **Ryan had roughly fifteen seconds of
+clearly-tilted head per tag**, which makes "not seeing it" harder to explain by timing
+than it first looked.
+
+### What the record does NOT carry, which is a finding of its own
+
+**Antennas are recorded nowhere.** The `pose` wire frame carries `yaw_deg`, `pitch_deg`
+and `moving` — so the brain's `body.pose` rows cannot show an antenna or a roll — and the
+5 s journal line adds roll but not the antennas. `manager.get_status()` has all nine
+channels but is a live snapshot, not a history. **Nothing on this robot records commanded
+antenna position over time, and nothing anywhere records *realized* position at all**:
+`sends_acknowledged 663,256 / attempted 663,256, faults 0` says only that the WebSocket
+call returned. `health.py`'s own wording already says acknowledged is not landed.
+
+So the antennas were established by **replaying the real code off-robot** — the real
+channels, integrator, `BreathingVoice`, `EmotionVoice` and `AttentionVoice` at 47 Hz —
+whose roll column **reproduces the robot's journal to 0.1°** (sim 17.5° against the Pi's
+17.5°; sim 13.5° against 13.4°). On that basis: left antenna peaks **+18.9°** against a
+breathing baseline of ±4.5°, visible; right antenna −3°, inside its own sway, effectively
+nothing.
+
+### Two faults found on the way, both derived and neither fixed
+
+**`thinking`'s antenna twitch does not exist mechanically, and it costs 4° of the pose it
+was raised to offset.** `OscillatingPull(CH_ANT_LEFT, 0.45, 2.8 Hz, 0.25)` drives a
+channel whose ωₙ is ~3.4 rad/s (~0.55 Hz). With the rule and without it, mean left
+antenna over the first 6 s is **13.6° against 17.7°** — the oscillation is filtered to
+nothing and all the rule does is dilute the static pull's weighted average.
+`emotion_specs.py:227`'s comment has the dilution right and the twitch wrong. **Any spec
+component above ~0.5 Hz is attenuated 20–30× by the channel** — worth checking `happy`'s
+wiggle and `excited` before tuning anything.
+
+**Antenna handedness is unresolved.** `manager.py:968` says *"Antenna ordering verified on
+hardware: the SDK's `set_target(antennas=(a, b))` accepts (left, right)"*; the installed
+SDK's own docstring (`reachy_mini/reachy_mini.py:500`) says `# [right_angle, left_angle]`.
+If the SDK is right, the perked "thinking finger" is on the other antenna. **A mirror,
+not an absence** — it changes nothing above — but it is a comment-against-code
+disagreement of the kind this project keeps finding.
+
+### So why might he not see it — hypotheses, and they are labelled as such
+
+**What is proved**: the commands are real, large, and on the wire. **What nothing on this
+robot can show is that the servos did it** — there is no position feedback anywhere in
+the stack, and if the head is not physically tilting the fault is below `_issue_command`
+and invisible to `body/`.
+
+If it *is* tilting, the likelier reading is that **it does not look like an animation**: a
+2.5 s ramp into a held lean that unwinds over twenty seconds, no impulse, no beat, and
+the two most legible components cancelled to 2.4° and 0.5° by tracking. **All three of
+tonight's tags — `thinking`, `curious`, `affectionate` — are held-pose specs.** The two
+that carry a transient, `surprised`'s impulse and `confused`'s shake, **never fired
+tonight.** And the tags were sparse: seven applications in two short bursts.
