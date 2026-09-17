@@ -4013,3 +4013,40 @@ The brief paraphrased results 28 as *"a `serve.sh` picking the newest non-`fp8hy
 That sentence is one row of a **precondition table** describing a fallback branch. Results
 28's headline is correct and matches the live argv. **The live engine serves the
 `-fp8hybrid` snapshot, not the base one**, and that must not propagate into task 41.
+
+## Deferred until after the phase close, and the state it is held in
+
+Ryan, 23:2xZ: *"let's defer until after phase 5. None of these seem like blockers or large
+concerns to me."* **Nothing starts on the checkpoint.** Task 41 is written after the close
+from the assessment above, with **the MXFP8 probe as its first step** — the one gate that
+is unknown rather than merely expensive — and the GLM deletion asked then rather than
+leaned on from a stale authorisation.
+
+**What remains in task 40 is his judgement (E.4) and planning's E.5.**
+
+State at **2026-09-17T23:30:04Z**, both boxes:
+
+    tree clean · nothing unpushed · head 40f3ffd
+    shell        healthz 200, body 0.7.0 · camera 200
+    LAN          10.0.0.43:8765 -> http=000        (closed since 16:03:41Z)
+    brain        thinking {"enabled": false, "budget": 21}
+                 vad_per_turn reset by the 23:09:18Z restart, turns 0, per_turn null
+    emotion tap  sent 0 since that restart
+
+**`per_turn: null` rather than `0.0` is the right reading of a brain nobody has spoken to
+yet**, which is the distinction that field was built for this morning and the third time
+tonight it has said something true about a quiet house rather than a broken one.
+
+### What the day's work leaves running that was not running this morning
+
+* `body` **0.7.0** on the robot, with the card's capture gain held at a floor it can
+  report and **the LAN port closed** — it answered 200 from the LAN every hour of this
+  slice until 16:03:41Z.
+* **The emotion frame has a sender.** 598 tags had accumulated with nowhere to go; tonight
+  the eyes went pink and the head tilted nineteen degrees.
+* **`voice.vad_per_turn`**, which turned Monday's silent deafness into a number, and read
+  `2.333` on six turns ending in `silence` while Ryan was talking.
+* **`reasoning_tokens`** on the gateway row, reading `0` until the deferred experiment
+  comes back.
+* And the self-heal's **actuator retired with its alarm kept**, on a ledger read rather
+  than an opinion.
