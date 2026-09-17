@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 09:38Z: D and E.1 to E.3 pushed (2cb02fe, 811b90a); task 40 complete except E.4, E.5 and the 0.7.0 window; four of results 39's 22 untested rows were stale
+
+E.3's re-read: row 2 (the volume frame) half-closed, since gain.changes
+reads 1 with level 80 and factor 0.8 and the Pi journal carries
+"speaker level 100 -> 80" at 07:45:20Z matching the console ledger to
+the second (Ryan's console check, done without a word; the shell's
+software gain now sits at 0.8, twenty percent under the mixer he just
+restored, and he is told); the audible half unrun, samples_written 0
+since. Row 5: the 15 s unstarted-run bound has fired twice in
+production (results 40 and 07:53:32Z clearing rfbe2f7029fe5), neither
+at a publish; the reconnect path still untested. Row 18: eight
+tool-calling turns with a tool sfx frame reaching the body at
+07:53:57Z; audibility not established because the audio leg logs
+nothing on success. Row 6: stale by 59 barges and 24 barge_in aborts,
+open only because a restart zeroed the counters. No E.3 row waits on
+0.7.0 (0873892 touches app, config, httpapi and the new mixer.py, not
+audio, motion or the eyes); D's three rows are the whole waiting set.
+D's gaze.json finding chased to a measurement: after the 09:01Z brain
+restart the relay read absent on 58,583 polls, but gaze.ticks rose
+exactly with frames_in while targets_built and sink writes sat
+unchanged, an empty room and not a broken path; the instrument fault
+recorded: absent reads the same for no person, file deleted by a
+restart, and perception down. E.5 (the plan's close, section 9 rows,
+the design summary, the Phase 7 list) is this session's after E.4.
+
 ## 2026-09-17 09:24Z: E.2 measured: the shell is 22,618 lines by wc -l (5.65x the plan's 4k), 8,951 of them code (2.24x); over-build is Ryan's call
 
 body/src by wc -l: 22,618 lines, of which code 8,951 (39.6 percent),
