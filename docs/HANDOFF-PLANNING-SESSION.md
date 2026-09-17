@@ -6,6 +6,39 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 08:54Z: six commits pushed to 9498a55 (C.1 decided, B2.1, the F.3 correction, the B3 build); the 0.7.0 redeploy ordered at the quiet gate with the capture raise exercised deliberately
+
+C.1: disarmed-with-the-reason was far smaller than removal (the POST
+has never been on by default: ARM_ENV must say yes, under_test refuses
+it, the deploy test binds =0; removal would touch 39 references in
+ingest_head.py, 20 in tick.py, the row keys, the console view and four
+test files), so the reason now sits in AppRestarter's docstring and
+the unit's arming comment; the alarm and the counterfactual row stay;
+47 tests. B3: the capture floor is 60 of 60 (0 dB), the only value
+proved sufficient (three silence turn ends at 60, seven hours silent
+at 0) and not a demonstrated minimum, and the constant says so; the
+ambient points (70 to 290 at 0 dB, 12 at -60) do not define a line
+because the bottom is the converter's noise floor; the playback floor
+0, read and reported, never raised, labelled judgement. Two root
+causes: a numid is an address not an identity (numid 10 on gx10-1 is
+'IEC958 Playback Default', card 0 there being HDMI; the name is
+checked before the value is judged), and the old app's config.py:241
+note that the card's mixer controls "are decorative", carried into
+body-audio.md section 2 as a hardware fact, is refuted by the 59.9 dB
+ratio and is why nothing of ours ever read the control; corrected in
+place. C.3: binding a named interface adds a failure the "fail the
+start on a refused bind" rule was never written for (eth1 down at
+boot would have left no app), so loopback is required and fatal and
+every other address best-effort with an ERROR and an http.bind_errors
+row; a head link down is a status fault. Pre-flight clean: the .env
+carries no BODY_ key and names neither 0.0.0.0 nor 10.0.0.43; the
+exposure still live on 0.6.0 (healthz 200 from the LAN at 08:38:57Z),
+closing at the redeploy. Ordered: the 0.7.0 redeploy at the quiet
+gate, the capture set to 30 through the daemon's route just before
+the restart so the raise runs against the real card (60 after on both
+instruments, the raise on /status), the LAN read refused and the head
+link answering, C.2 and C.4 built while the gate waits.
+
 ## 2026-09-17 08:24Z: B2.1 decided offline (shape 3, the stillness test stays at 8.0); Ryan's pivot complaint sized at one miss in seventeen and it is perception's; C.1's ledger read: the self-heal has fired once and could not tell whether it healed
 
 B2.1 (dd43869, held unpushed until B3's agent frees the tree): F.3's
