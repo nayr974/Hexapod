@@ -1306,3 +1306,231 @@ evidence, and it is evidence **the Pi does not keep** — when this was written 
 journal's oldest entry was 2026-09-15T17:23:01+01:00, about a day and a half of
 retention. The 2026-09-14 05:25:10.694Z row is exactly that: the task 37 window, proved
 from the ledger rather than from the account of it.
+
+## Part B3 steps 1 and 3: the card's gains read at start, and the ratio that makes the next drift a number
+
+Built 2026-09-17 on gx10-1, on top of `d42d695`. `body` 0.6.0 → **0.7.0**. **Published
+to the repo, not to the robot**: the shell runs from its own installed wheel on the Pi,
+so none of this is live until a redeploy at the gate.
+
+### The shape is a FLOOR, not a value, and the reason is a rule this project already has
+
+The brief said the shell *"asserts the known value (the eyes' rule: a known state on
+start, never inherited)"*. The eyes' rule is right and the obvious reading of it here is
+wrong, because of a second rule in the same file: **a restart is a publish**, and
+restarts are frequent. Ryan drives the playback control himself — `POST /api/volume/set`
+at 07:44:35Z, 07:44:51Z and 07:44:53Z — so a shell that slammed a hardcoded value would
+overwrite his dial on every publish, and the robot's volume would become a function of
+how recently something restarted.
+
+So what is asserted is a floor. Below it the control is raised and the shell reports what
+it found; at or above it **nothing is written**. That keeps his intent wherever he
+plausibly has one and still makes the silent-deafness fault impossible, **because the
+fault was the control at the bottom of its range, not at a value anyone chose.**
+
+### The floor values, and which are measured and which are judged
+
+Both controls are INTEGER 0..60 mapping linearly to −60.00 dB .. 0.00 dB, so each floor
+is a specific integer with a specific dB meaning.
+
+| control | floor | dB | basis |
+|---|---|---|---|
+| `numid=10 'Headset Capture Volume'` | **60** of 60 | 0.00 dB | **measurement** |
+| `numid=5 'PCM Playback Volume'` | **0** (never raises) | — | **judgement** |
+
+**Capture, from measurement — and the caveat is part of the choice.** The record holds
+exactly two operating points of this control and they are the endpoints. 60 works: three
+turns ending `silence:0.35` at 04:23:39–04:24:15Z on 2026-09-16, the first `silence:`
+ends in six and a half hours, taken minutes after the restore. 0 is silent for about
+seven hours while STT goes on transcribing. The old app ran pinned at max for its whole
+life and `asound.state` of 2026-09-09 saves 60/60. **Nothing between has ever been
+measured, so 60 is the only value proved *sufficient* and is not a demonstrated
+*minimum*, and the constant says so about itself.**
+
+**Why no lower floor with a margin could be justified.** The old app's audit puts
+quiet-room ambient peak RMS at 70–290 with the control at max; the probe during the
+fault measured 12 at −60 dB. Sixty decibels is a factor of a thousand and **70/1000 is
+0.07, not 12** — so the bottom of this control's range is dominated by the converter's
+own noise floor and the two ambient numbers **do not define a line to interpolate on**.
+Silero's 0.5 is a probability from a model, not a level, and nothing in this repo has
+measured that probability against this room at a known attenuation. **Any intermediate
+floor would be a round number wearing an argument.** The measurement that would let it
+come down is a sweep of `numid=10` against VAD events on one voice in this room; it is a
+window on the robot and **it has not been run.**
+
+**What the capture floor costs, said out loud:** the dashboard's microphone slider does
+not survive a restart below 100. Deliberate — nothing on the record shows Ryan ever
+lowering the microphone on purpose, and the only lowering there has ever been is the one
+he complained about — and it is `BODY_CAPTURE_GAIN_FLOOR`, an `.env` line, not a
+redeploy. Not a clipping risk: at 60, with him close and deliberate, **72 samples of
+1,920,000** were at or near full scale. 0.0037 %.
+
+**Playback, from judgement, and labelled as such.** There is no measurement saying a
+playback floor is unnecessary; there is an argument, and it is the asymmetry of the two
+fault shapes. **A capture gain at the bottom is silent** — the only instrument was a
+person asking "is it hearing me", and it ran seven hours. **A playback gain down is
+audible to anyone in the room**: Ryan noticed thirteen decibels himself and said so. A
+floor here would fight him on the one control he actually uses. Same mechanism, no
+special case, and `BODY_PLAYBACK_GAIN_FLOOR` is there if an evening ever costs what a
+night did.
+
+### `amixer`, not the daemon's route — and one reason settles it on its own
+
+1. **The route is a proxy and this is a direct read.** It answers 0–100: 47 of 60 reads
+   as 78, 60 reads as 100. It cannot express −13.00 dB, cannot say which of the card's
+   controls it touched, and it rounds. **The whole fault was invisible because nobody
+   read the decibels.**
+2. **A Python ALSA binding is not available and cannot be.** `body/pyproject.toml`
+   declares `dependencies = []` because the wheel installs on the robot with `--no-deps`
+   — the SD card is 91 % full — so a declared dependency is a promise the install path
+   cannot keep. `subprocess` is the standard library. **This one decides it without the
+   others.**
+3. **Every other device read in this shell is direct**: pyserial for the eyes, GStreamer
+   for the camera, PortAudio for the audio. The only daemon HTTP in the shell is
+   `wayback.py`, which is an *action*.
+4. It does not depend on the daemon being well. Either way the read is on its own thread
+   under a bounded `subprocess.run(timeout=2.0)`.
+
+**The one argument for the route, which is a real cost of this choice and is
+UNVERIFIED.** A write through the route leaves the daemon's state and ALSA agreeing
+afterwards; a write through `amixer` may leave the dashboard's slider showing the old
+number until the daemon next reads the card. Proving it either way needs a write to the
+live robot's mixer, which this task forbids. It is bounded by the fact that **a raise
+happens only from below the floor**, i.e. only in the fault case, and `/status` records
+the raise and the value it raised from.
+
+Cost measured, not assumed: `/usr/bin/amixer`, alsa-utils 1.2.14, already on the Pi;
+`pollen` is in group `audio` (both read 2026-09-17T07:54:05Z). Two `cget` calls once per
+start, on a worker thread, never per tick.
+
+### A NUMID IS AN ADDRESS, NOT AN IDENTITY — found on this box, not reasoned about
+
+    gx10-1, 2026-09-17:  amixer -c 0 cget numid=10
+      numid=10,iface=MIXER,name='IEC958 Playback Default',index=1
+
+Card 0 on gx10-1 is the HDMI audio. The call **exits 0** and returns a completely
+different control. A floor applied by numid alone, after a firmware update or a card
+renumbering on the Pi, would write to whatever now sits at that address. So the
+control's **name is checked against the spec before its value is judged and long before
+anything is set**, and a mismatch is a fault — the card's gains are then unknown, which
+is the state this service exists to make loud. Seen to fail: with the check removed, a
+control named `'Mic Boost'` at numid=10 is raised to 60 and the log says so.
+
+### And the old app's own note about these controls is wrong, which is the root cause
+
+`RRRobot/robot/src/rrrobot/config.py:241-250`, of `MIC_GAIN`: *"This is the only working
+mic-level control on this robot: the USB audio card's ALSA mixer controls are decorative
+and the daemon's PipeWire-based volume UI acts on an empty audio graph."*
+`docs/rules/body-audio.md` section 2 carried that forward as *"a hardware fact about this
+robot"*.
+
+**It is refuted by measurement** — results 40's before/after on Ryan's voice is a peak
+ratio of 992.9× = **59.9 dB** against a control that moved sixty. **That belief is why
+nothing in `brain/`, `body/` or `perception/` ever read the control**, and therefore why
+one instance cost six hours and the other sat unread for two days. Section 2's port note
+is corrected in place and points at section 21.2; **the quote stays**, because the old
+code really does say it and the next reader has to see both.
+
+### What is on the surface
+
+`/status` gains a `gains` block — **never `null`**; with `BODY_MIXER=0` it reads
+`disabled` with the reason, because *"nobody looked"* and *"looked and found nothing
+wrong"* must not be the same reading.
+
+Per control: `values`, `db`, `min`/`max`, `floor`, `floor_db`, `floor_basis`
+(`measurement` | `judgement` | `configured`), `floor_reason`, `below_floor`, `raised`,
+`found`/`found_db` (what it was before a raise), `error`, and **`source` — the exact
+argv that produced the reading**, so a reader can run it and get the same number.
+`state` uses `eyes.state`'s vocabulary: `unknown` while the worker is still looking
+(**never `ok`**), `disabled`, `fault` on any unreadable control **or a raise that was
+attempted and did not take**, `ok` otherwise.
+
+It is **local only** and deliberately not a field on the frozen v2 `status` frame.
+`health()`'s `audio` stays what it is: whether a **device opened**. **A card that opened
+at −60 dB is a healthy device at a useless level**, and collapsing those two into one
+word is how this stayed invisible for seven hours.
+
+**Nothing here can stop the shell starting or serving.** The reads, the parse and any
+raise are on the service's own daemon thread — `EyesController.start()`'s contract
+exactly. It takes no teardown step: **the plan is still eleven**, so the journal's
+teardown table keeps its shape on the robot.
+
+### C.3's shell half, and the bind hazard resolved rather than implemented
+
+`http_host = "0.0.0.0"` becomes `http_hosts = ("127.0.0.1", "192.168.88.2")`. A wildcard
+in `BODY_HTTP_HOST` is refused with the default kept and the reason on `/status`.
+
+**The hazard was that `httpapi.serve`'s "a refused bind is worth failing the start for"
+was written against a port conflict — the only way a `0.0.0.0` bind can fail — and
+binding a named interface introduces a second way the rule was never written for.** A
+robot whose eth1 is down at boot would have had no app at all, which is strictly worse
+than the exposure being fixed: an unreachable port is an inconvenience, a robot with no
+app is an outage.
+
+Resolved: **the first address (loopback) is required and its failure stays fatal** —
+loopback is up on any box that booted, so it can only fail the *original* way, which is
+what makes the old rule exactly right for it and wrong for the head link — and every
+other address is best-effort, logged at ERROR with an `http.bind_errors` row on
+`/status`. **A head link that is down is a status fault, not a dead robot.** One
+tightening beyond the leaning: if the required address fails, **every already-opened
+socket is closed before raising**, so a half-open surface nobody owns cannot survive
+`stop()`. The docstring now states both failure modes and which one the split is for.
+
+Also corrected: `brain/src/brain/tools/config.py`'s `DEFAULT_CAMERA_URL` moves off
+`10.0.0.43` to the head link, so **the default and the deployment agree** instead of the
+default being masked by an env override that someone could drop.
+
+### Step 3: the rule, and the ratio
+
+`docs/rules/body-audio.md` **section 21** carries the rule with its five-row symptom
+table (`partial_stall` and never `silence:N`; STT healthy; gates admitting; the mic path
+carrying bytes; the person reporting *intermittent* hearing), both dated instances with
+the daemon's own log lines, the floors with their basis, and the two things that **fit
+and are not shown** — the ambient numbers not defining a line, and F.2's close speech as
+the explanation of the 66-minute gap.
+
+`GET /health` → **`voice.vad_per_turn`**:
+
+    {"events": 14, "turns": 7, "per_turn": 2.0, "recent_turns": 7,
+     "recent_per_turn": 2.0, "pending": 0,
+     "kinds": {"speech_start": 7, "speech_end": 7},
+     "reasons": {"silence": 7}}
+
+Healthy is **about 2.0** — a `speech_start` and a `speech_end` per turn. The fault of
+2026-09-15 reads **0.0** with `turns` climbing and `reasons.partial_stall` taking every
+one. **`null` is not `0.0`**: a ratio with no denominator is not a measurement, and a
+fresh brain reports `null`.
+
+`recent_per_turn` over the last twenty turns is the field to read, and **that is the
+whole point rather than a refinement: the gain changed mid-session and the brain never
+restarted**, so by the time Ryan complained a lifetime mean carried hours of healthy
+turns. Staged in the tests: twenty healthy turns then ten deaf ones leaves the lifetime
+mean at **1.33** — a number nobody would blink at — while the recent window is already
+at 1.0, and ten more put it on the floor.
+
+The denominator is taken in `_emit` and **not** `_finalize`, because the commit watchdog
+can follow a `_finalize` that got no engine final, and a turn counted at both would be
+**one turn with two denominators** — a ratio drifting downward on a healthy session,
+read as this very fault.
+
+### Seen to fail
+
+Eight mutants, each reverted, each named with the tests that went red — the floor
+comparison, the raise, the `cset` read-back, the control-name check (where the log
+showed a stranger's control raised to 60), the `gains` block, `gains.start()`, the naive
+"any bind failure is fatal", and the wildcard check. Plus `note_event` and `note_turn`.
+**37 new tests, and every fault test has a partner run on the same counter with input
+that flips it**, so none can pass vacuously. Re-run here across the touched files: **128
+passed**.
+
+### Untested until the robot, and recorded as such
+
+* **The raise has never run against the card.** Every test drives an injected fake; the
+  robot's mixer was deliberately not written to. `pollen` being in group `audio` is not
+  proof a `cset` takes.
+* **Whether the daemon's dashboard slider follows an `amixer` write** is unknown, and
+  cannot be known without that write.
+* **The capture floor is not a demonstrated minimum**, only the value proved sufficient.
+* **The LAN exposure is still live.** Measured from gx10-1 at 2026-09-17T08:38:57Z:
+  `http://10.0.0.43:8765/healthz` answers **200** on the running `body 0.6.0`. It closes
+  at the redeploy, not at this commit.
