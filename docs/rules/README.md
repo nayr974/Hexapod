@@ -20,6 +20,14 @@ Perception (6.3) extracted 2026-09-11 into `perception.md` at Phase 4's start. T
 (6.6) is extracted across three files as Phase 5's slices open them: `body-camera.md` (task 37),
 `body-motion.md` (task 38) and `body-audio.md` (task 39).
 
+`pi-daemon.md` (task 40 Part C.2, 2026-09-17) is the one document here that is **not** an
+RRRobot extraction. Its source is `reachy_mini` 1.10.0 on the robot's Pi — code this project
+does not own, cannot change and cannot test against — and its paths are Pi paths, marked as
+such. It is here rather than in `body-motion.md` because nothing in it is retired with the old
+app: the `STOPPING` wedge, its `sudo` recovery and the daemon's unauthenticated API apply to
+every app this robot will ever run, and `body-motion.md`'s own provenance header binds it to
+`~/Repos/RRRobot` at `487a4db`.
+
 **`body-motion.md` section 19 and `body-audio.md` section 19 are `plumbing` sections and a
 different kind of table**: five columns — what / the exact call / file:line / why this form and
 not the obvious one / what breaks if you use the obvious one. They exist because a rule table

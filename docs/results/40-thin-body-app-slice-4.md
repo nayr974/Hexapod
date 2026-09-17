@@ -1652,3 +1652,391 @@ reports `max_line 8388608, refused 0, oversize 0` — the task 39 readline fix, 
 holding across a restart.
 
 **Still 0.6.0 on the robot.** The shell's half of this publish is waiting on the install.
+
+## Part C.2: the daemon wedge — the mechanism says neither app was involved
+
+Written 2026-09-17T09:17:08Z. The daemon's return-to-zero block was read once more, **read-only over
+ssh on the Pi**, and the question C.2 asks — *"whether the shell's own stop can avoid
+the bus glitch"* — has a clean answer that the two samples do not give: **no, and the
+reason is that the app is already dead when the dangerous code runs.**
+
+### Where it is, and it is not where the brief says
+
+The brief names *"pid 925, `/opt/reachy_overrides/daemon_main.py`"*. Both are off by one
+step and the correction matters for anyone following the instruction:
+
+* **pid 925 is gone.** The daemon is **pid 2298875**, started
+  **2026-09-15 20:10:27 +0100 = 19:10:27Z** — which is the `sudo` restart of results 39
+  F.1, so **the process serving the robot right now is the one Ryan pulled out of this
+  very wedge.** 925 is the pid in the oldest retained journal line
+  (2026-09-15T17:23:01+01:00 = 16:23:01Z), i.e. the daemon *before* that restart. Pid
+  **926** today is `shutdown_monitor.py`, a different service.
+* **`daemon_main.py` is a wrapper, not the daemon.** 1,052 lines of camera monkey-patch
+  that `runpy`s the real `app.main`. The stop path is in the installed package:
+  **`/venvs/mini_daemon/lib/python3.12/site-packages/reachy_mini/apps/manager.py`**,
+  `reachy_mini` **1.10.0**, sha256 `c4df2595…18876`. **All line numbers below are Pi
+  paths, not repo paths.**
+
+### The block, and the four unguarded bus writes
+
+`AppManager.stop_current_app` (`manager.py:301`) ends with `self.current_app = None` at
+**`:383`**, *after* a return-to-zero block at `:348-381`. Anything raising out of that
+block leaves `current_app` set at `STOPPING` for ever. `is_app_running()` (`:99-106`)
+counts `STOPPING` as running, so `start-app` answers *"An app is already running"*
+(`:144`); `stop_current_app` refuses a second stop in that state (`:305-307`) with *"No
+app is currently running"*. **Two 400s whose messages contradict each other, and no
+third call.**
+
+The exception lands on `backend.enable_motors()` at **`:362`**, which is **outside** the
+`try` that opens at `:364`. `enable_motors` (`robot/backend.py:352`) is four bus writes;
+the `goto_target` below it is one and is guarded. `/api/daemon/restart` does not clear
+it — the force-release its own `daemon.stop()` docstring asks for was never added.
+
+### What I went looking for, and found: the app is not in the window
+
+**The mechanism is worth more than the two samples and it says the difference between
+them is not a property of either app.**
+
+1. **On the wireless robot the daemon owns the serial bus.** `find_serial_port` has
+   exactly one caller in the daemon (`daemon.py:871`) and none in any app path; an app
+   reaches the motors only through the daemon's SDK websocket. **No app issues a bus
+   transaction, ever.**
+2. **By the time `:348` runs the app process is already dead** — SIGINT and a 20 s
+   `wait_for` at `:329`, or SIGKILL at `:336` — **and its monitor task is cancelled**
+   at `:342`. The bus traffic that can glitch is the daemon's own, issued after the app
+   no longer exists. **Nothing an app does at exit is inside that window.**
+
+### The one lever an app has, and the arithmetic that closes it
+
+`manager.py:354` forks on the head's distance from the sleep pose. Inside
+`SLEEP_POSE_MAGIC_DISTANCE = 10.0` magic-mm the daemon takes a limp branch — one bus
+write, and none at all when the mode is already `Disabled` (`robot/backend.py:614-615`).
+Outside it, `enable_motors()` plus a 1 s `goto_target`.
+
+**The shell cannot reach that branch and it is not close.** `ParkVoice`
+(`body/src/body/motion/voices.py:1573-1577`) pulls every channel to **zero**, the
+neutral pose `INIT_HEAD_POSE = np.eye(4)` (`reachy_mini/reachy_mini.py:54`, a Pi path).
+Against `SLEEP_HEAD_POSE` (`abstract.py:1214`):
+
+| | |
+|---|---|
+| translation | 48.76 mm |
+| rotation | 24.36° |
+| the daemon's own sum, 1° ≈ 1 mm (`interpolation.py:200-202`) | **73.12 magic-mm** |
+| the threshold | **10.0** |
+
+**Computed here from the two constants as read on the Pi, with the daemon's formula
+re-implemented — not run against the daemon.** 7.3× outside the radius; no rounding
+brings it in. And reaching it would mean every app exit leaves the robot slumped and
+detorqued instead of standing at neutral, to buy a *reduction* and not a fix:
+`set_motor_control_mode` at `:356` is also outside any `try`.
+
+**So the honest statement of the two samples is:** one stop of the old app wedged
+(2026-09-15 18:07:42Z), one stop of each app did not (2026-09-17 07:37:46Z and
+07:38:58Z). **One sample each, and the source gives no mechanism by which the app could
+be the variable.** What the shell can do is what it already does: stop inside the
+daemon's budget. `TEARDOWN_BUDGET_S = 10.0`, half of the daemon's 20.
+
+### Where it is written, and why a new file
+
+**New file: `docs/rules/pi-daemon.md`.** Both candidates were read first.
+`body-motion.md` opens with a provenance header binding every path in it to
+`~/Repos/RRRobot` at `487a4db`, verified byte-for-byte against the installed wheel —
+**Pi paths from a package this project does not own would break that contract on its
+first line.** And the deciding argument is the shelf life: `body-motion.md` documents an
+app being retired, while **nothing in this wedge retires.** Every app this robot ever
+runs stands on `stop_current_app`. `docs/rules/README.md` carries a paragraph saying
+this is the one non-RRRobot document here and why.
+
+It holds the provenance (versions, digests, the BST note), the block with its line
+numbers, the five-point symptom, the recovery, and section 4's answer to "can the app
+avoid it". **The symptom's cheap discriminator is the lock**, and it is the part that
+saves the hour:
+
+    GET /api/apps/current-app-status      ->  "state":"stopping",  never changes
+    GET /api/daemon/robot-app-lock-status ->  {"state":"free","holder_name":null}
+
+`monitor_process`'s `finally` (`manager.py:284-289`) releases the lock whenever the
+subprocess exits *"no matter how"*, and `:342` cancels that task **before** the
+return-to-zero block. **So a wedged stop reads `stopping` with the lock already free,
+while a genuinely slow stop still holds `local_app`.** The wait is bounded at about
+21 s: the 20 s of `:329` plus the 1.0 s `goto_target` of `:373`, and nothing legitimate
+sits past that.
+
+### The recovery line, written and NOT run
+
+    sudo systemctl restart reachy-mini-daemon.service
+
+**Not run: it needs `sudo` on the Pi and `sudo` on the Pi is Ryan's.** Its costs are in
+the rule file: it takes the camera, motors and audio down with it; the backend comes
+back **limp** (`motor_control_mode: disabled` at 19:10:46.071Z on 2026-09-15, results
+39 F.1); and **the app does not reliably come back by itself** — `startup-app` is set
+(`body`, read 2026-09-17T09:03:39Z) but the startup app is armed to an **antenna touch
+on an idle robot** (`startup_app.py:173-174`, `:220-229`), not to a daemon restart.
+Start it by hand and confirm.
+
+### One thing the record gains: a 400 from `stop-current-app` is ambiguous by construction
+
+The 2026-09-15 stop returned 400 with *"Motor communication error!"*. That is not the
+route rejecting the request — it is `apps.py`'s `except RuntimeError` (`:174`) catching
+**a motor-bus error raised out of the return-to-zero block** and rendering it in the
+shape of an ordinary refusal. The stop had already succeeded. Read the body, then read
+`current-app-status`.
+
+## Part C.3, the brain's half: 401 verified, and there is no brain route that reaches the daemon
+
+### The finding that comes before the check
+
+**No route in `brain/` reaches the Pi daemon at all.** Searched at
+**2026-09-17T08:58Z**: `grep -rn "api/apps\|restart-current-app\|current-app-status\|:8000"
+brain/src/brain/` returns only `127.0.0.1:8000`, which is **tier-A vLLM on this box**,
+not the Pi. The only brain reference to the robot's own HTTP is
+`brain/src/brain/tools/config.py:51`, `DEFAULT_CAMERA_URL` — a GET of a JPEG. The
+daemon-reaching process on this box is **perception**'s `AppRestarter`
+(`PERCEPTION_DAEMON_BASE=http://192.168.88.2:8000`), and Part C.1 retired its action.
+
+So what C.3 can actually verify is the console's **app-controlling** surface:
+`POST /api/robot/{action}` with `ROBOT_ACTIONS = ("start", "stop", "restart", "deploy",
+"volume", "mute", "unmute", "beep")` — systemd on this box for the first four, body v2
+frames to the running shell for the rest.
+
+### The command and its exact output
+
+The brain is **port 18800, not 8800** (`ss -ltnp`, 2026-09-17T08:58:43Z: three listeners,
+`127.0.0.1`, `10.0.0.44` and `192.168.88.1`, pid 3468645). The probe is deliberately
+`__not_an_action__`: `api.authorize(request)` is `console/api.py:1111` and the action
+check is `:1112`, so **an unknown action proves the ordering** — 401 means auth ran
+before dispatch — and it cannot act on the live robot even if the guard were broken.
+
+    $ curl -s -w '%{http_code}\n' -X POST http://127.0.0.1:18800/api/robot/__not_an_action__
+    {"error":{"code":401,"message":"a valid CONSOLE_TOKEN bearer token is required","detail":{"carriers":["Authorization: Bearer <token>","?token=<token>"]}}}
+    401
+
+Three more, same body, **2026-09-17T08:59:19Z** — including `beep`, the one action that
+would be audible if the guard had not held:
+
+    POST /api/robot/volume -> 401
+    POST /api/robot/beep   -> 401
+    GET  /api/health       -> 401
+
+And with a **wrong** bearer, on all three bound addresses, **2026-09-17T08:59:28Z**:
+
+    POST http://127.0.0.1:18800/api/robot/__not_an_action__    (bad bearer) -> 401
+    POST http://10.0.0.44:18800/api/robot/__not_an_action__    (bad bearer) -> 401
+    POST http://192.168.88.1:18800/api/robot/__not_an_action__ (bad bearer) -> 401
+
+**No token value was read, printed or needed** — a request *without* one is the test.
+`authorize` (`console/api.py:452-465`) compares with `hmac.compare_digest`, and a brain
+with no `CONSOLE_TOKEN` mounts **no console at all** (`app.py:1571`), so "open console"
+is not a mode this brain has.
+
+**What is proved:** the console's app-controlling routes answer 401 to an
+unauthenticated request on every address the brain listens on, and the guard runs before
+the action is looked at. **What is not proved:** anything about `/api/events` or the
+realtime socket, which were not probed.
+
+## Part C.3, the nftables half: written out, NOT run, and the brief's address list would break the robot's control
+
+### Checked, not assumed: the Pi has nftables and no iptables at all
+
+Read **2026-09-17T09:00Z** on the Pi, no `sudo`:
+
+    dpkg -l | grep nftables               ->  nftables 1.1.3-1
+    /usr/sbin/nft --version               ->  nftables v1.1.3 (Commodore Bullmoose #4)
+    ls /usr/sbin/iptables /sbin/iptables  ->  No such file or directory  (both)
+    systemctl list-unit-files             ->  nftables.service   disabled   enabled
+    /etc/nftables.conf                    ->  the stock Debian skeleton: flush ruleset and
+                                              three empty inet filter chains, no policy line
+    lsmod                                 ->  ip_tables (refcount 0), x_tables; nf_tables ABSENT
+
+**So nftables is the only option and, as far as can be seen without root, nothing is in
+force.** That last clause is an **inference** — `nft list ruleset` needs root — from
+`nf_tables` not being loaded and the service being disabled.
+
+### THE RULE AS BRIEFED WOULD CUT OFF RYAN'S ROBOT CONTROL, AND THIS IS MEASURED
+
+The brief says *"restricting the daemon's port to localhost and the head link
+(192.168.88.1)"*. **Every client IP in the daemon's retained journal**
+(2026-09-15T17:23:01+01:00 = 16:23:01Z to now), with the query that produced it:
+
+    journalctl -u reachy-mini-daemon --no-pager | grep -oE "INFO - [0-9.]+:[0-9]+" \
+      | sed 's/INFO - //; s/:[0-9]*$//' | sort | uniq -c | sort -rn
+
+| source | requests | who |
+|---|---|---|
+| **10.0.0.32** | **35,490** | Ryan's **Reachy Mini Control desktop app**, over Wi-Fi |
+| 192.168.88.1 | 149 | gx10-1 over the head link (perception's restarter, our probes) |
+| 127.0.0.1 | 8 | the app itself |
+| 10.0.0.44 | 6 | gx10-1 over the **LAN** |
+
+**99.5 % of the daemon's traffic is the address the brief's rule would drop**, and it is
+the only way Ryan drives the robot's volume and app list. The proof is his own actions —
+the same three writes results 40 Part B3 is built on, seen from the daemon's side:
+
+    Sep 17 08:44:35 +0100  10.0.0.32  "POST /api/volume/set HTTP/1.1" 200
+    Sep 17 08:44:51 +0100  10.0.0.32  "POST /api/volume/set HTTP/1.1" 200
+    Sep 17 08:44:53 +0100  10.0.0.32  "POST /api/volume/set HTTP/1.1" 200
+
+= **07:44:35Z / 07:44:51Z / 07:44:53Z**. And the web dashboard on `:8000/` answers *"Web
+Dashboard Deprecated … replaced by the Reachy Mini Control desktop app"*, so the desktop
+app is not one option among several; it is the only one.
+
+**It would also break our own redeploy**: `body/deploy/_common.py:57` defaults
+`ROBOT_HOST` to **10.0.0.43**, so `robot_deploy.py` stops and starts the app over the
+LAN unless `ROBOT_HOST=192.168.88.2` is set.
+
+So the line below carries **three** accepts, not two. Dropping the third is a decision
+about Ryan's own tooling and is his to take, not the brief's to assume.
+
+### The lines, for Ryan, NOT RUN
+
+    # One dedicated table, so the way back is one line and the stock ruleset is untouched.
+    sudo nft add table inet hexapod
+    sudo nft 'add chain inet hexapod input { type filter hook input priority 0 ; policy accept ; }'
+    sudo nft add rule inet hexapod input iif lo tcp dport 8000 accept
+    sudo nft add rule inet hexapod input ip saddr 192.168.88.1 tcp dport 8000 accept
+    sudo nft add rule inet hexapod input ip saddr 10.0.0.32 tcp dport 8000 accept
+    sudo nft add rule inet hexapod input tcp dport 8000 drop
+
+**The way back, one line, complete:**
+
+    sudo nft delete table inet hexapod
+
+That is the whole reason for a dedicated table rather than rules added to `inet filter`:
+the table did not exist before, so deleting it restores the prior state exactly and
+there is no rule handle to find. Check with `sudo nft list table inet hexapod`, and from
+gx10-1 with no `sudo` at all:
+
+    curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://10.0.0.43:8000/api/apps/current-app-status     # expect 000
+    curl -s -o /dev/null -w '%{http_code}\n' --max-time 5 http://192.168.88.2:8000/api/apps/current-app-status  # expect 200
+
+**To survive a reboot** it has to be in `/etc/nftables.conf` — which begins `flush
+ruleset`, so the block goes after the stock table — and `nftables.service` has to be
+**enabled**, which it currently is not:
+
+    table inet hexapod {
+        chain input {
+            type filter hook input priority 0; policy accept;
+            iif lo tcp dport 8000 accept
+            ip saddr 192.168.88.1 tcp dport 8000 accept
+            ip saddr 10.0.0.32 tcp dport 8000 accept
+            tcp dport 8000 drop
+        }
+    }
+
+    sudo systemctl enable --now nftables.service
+
+The way back from the persistent half is deleting that block and
+`sudo systemctl restart nftables.service`; `sudo systemctl disable --now nftables.service`
+returns the box to where it is today.
+
+### What about this rule I could NOT verify, said plainly
+
+* **Whether any ruleset is loaded now.** Inferred from `lsmod` and the disabled unit;
+  `nft list ruleset` needs root. If something else is already filtering, a second base
+  chain at the same priority is still safe (a `drop` anywhere is final), but "nothing is
+  in force" is not proved.
+* **Whether `10.0.0.32` is Ryan's only client.** It is the only non-gx10-1 address in
+  the journal, but the journal retains about two days. A phone or a second laptop that
+  has not connected since 2026-09-15 would not appear.
+* **`drop` versus `reject`.** `drop` makes a blocked client hang until its own timeout —
+  right against a scanner, confusing against a person. Chosen for the scanner; flagged
+  because the next person to debug it will see a hang, not a refusal.
+* **IPv6.** The daemon binds `0.0.0.0` (IPv4 only), so the `ip saddr` accepts cannot
+  match an IPv6 packet and it falls to the final `drop`. That is reasoning about the
+  ruleset, not a test of it.
+* **Nothing was run.** Not the rule, not the way back, not `nft list`. `sudo` on the Pi
+  is Ryan's.
+
+### And the exposure is still live, measured
+
+**2026-09-17T09:09:27Z**, from gx10-1 with no token:
+
+    http://10.0.0.43:8765/healthz                     -> 200   (the shell, body 0.6.0)
+    http://10.0.0.43:8000/api/apps/current-app-status  -> 200   (the daemon)
+
+The shell's live `/status` reads `version 0.6.0`, `http.port 8765`, `bound: true` —
+**the pre-B3 wheel, still binding `0.0.0.0`.** C.3's shell half closes at the redeploy,
+not at the commit; the daemon's half does not close at all without the line above.
+
+## Part C.4: closed by retirement — and the guard the brief cites is not the guard
+
+**Verdict: the item is closed, and the closure as the brief describes it was not sound.**
+Two things had to be fixed to make it true.
+
+### One: the AST walk does not cover this key, shown rather than argued
+
+`eca8169`'s walk (`tests/body/test_shell_wayback_and_config.py`,
+`test_every_body_key_is_read_through_pick_not_the_process_environment`) filters on
+`key.startswith("BODY_")`. Run **verbatim** over a `load` that reads
+`REACHY_CAMERA_MODE` straight out of `os.environ`:
+
+    task 38 walk, run verbatim over a load that reads REACHY_CAMERA_MODE from os.environ
+    offenders = []
+
+**It passes the exact wrong form.** It is the guard for the shell's own keys and for no
+others, and citing it for item 16 would have been a checker that reads a key the writer
+does not use — the fault this project has now found four times.
+
+The guard that does exist is structural, not asserted: `body/src/body/shell/config.py`
+reads the four `OLD_APP_CAMERA_KEYS` from **`file_values` alone** — *"Read, never
+obeyed"* — never through `pick` and never through `environ.get`. **Now asserted too**,
+two tests beside the task 38 walk:
+`test_the_old_apps_camera_keys_are_never_read_from_the_process_environment` and its
+seen-to-fail partner (which also asserts that the task 38 walk finds **nothing** to
+complain about in the same bad source, which is the whole point). **Seen to fail against
+the real file**: with `config.py`'s dict comprehension mutated to
+`environ.get("REACHY_CAMERA_MODE")` the test goes red naming the key; reverted,
+`git diff` clean. `tests/body/test_shell_wayback_and_config.py`: **21 passed** (19
+before).
+
+### Two: `REACHY_CAMERA_MODE` IS set on this robot, and `body-camera.md` said it was not
+
+The brief's note is right that the shell defines `ENV_CAMERA_MODE`. Chasing it found
+something better. Read on the Pi **2026-09-17T09:03Z**, read-only:
+
+    /etc/systemd/system/reachy-mini-daemon.service.d/override.conf   (root, dated 2026-05-19)
+      Environment="REACHY_CAMERA_MODE=R2304x1296at30fps"
+
+and the daemon copies its **whole environment** into every app it starts —
+`app_env = os.environ.copy()`, `reachy_mini/apps/manager.py:189` (a **Pi path**),
+scrubbing only eight `GST_*`/`XDG_*` keys, of which this is not one. The old app's own
+docstring says so out loud: *"set by the daemon's systemd drop-in, which child processes
+typically inherit"* (`RRRobot .../_camera_override.py:17-19`).
+
+**So `docs/rules/body-camera.md` section 11's row was wrong** — it read "commented out
+in `robot.env`" as "unset", and concluded *"mode discovery takes section 9's second path
+every boot"*. It takes the **first** path, every boot, and has since 2026-05-19.
+Corrected in place as **section 11.1**, with the original conclusion quoted, section 9's
+row pointed at it, and the lesson stated: a key can be set in three places on this robot
+and that file had read one.
+
+**It never was a fault**, because the drop-in and the daemon agree, so both paths return
+the same string. It is a reading, and the reading was wrong.
+
+**Not verified:** that the value is present in the *app's* environment by direct
+observation. `/proc/<pid>/environ` of the running shell is refused to an unrelated ssh
+session under Yama `ptrace_scope`, and reading it needs `sudo` on the Pi. The claim
+rests on the drop-in plus `manager.py:189` — source, not a live read — and is flagged
+here rather than stated as measured.
+
+### What this means for the closure
+
+| | |
+|---|---|
+| Does `REACHY_CAMERA_MODE` change the shell's behaviour? | **No.** The shell hardcodes `CAM_WIDTH = 2304` / `CAM_HEIGHT = 1296` in its own GStreamer pipeline (`body/src/body/shell/camera.py:132-133`) and reads no mode from anywhere. |
+| Does the shell read the key from the process environment? | **No, and now guarded.** File only, for reporting. |
+| Is item 16 closed by retirement? | **Yes** — the process-environment read was `_camera_override.py`'s, and `_camera_override.py` goes with the old app. |
+| Is the AST walk of `eca8169` the guard? | **No.** Two new tests are. |
+
+**One thing deliberately left open, because it is a behaviour change and this task does
+not publish one.** The shell's `/status` reports `old_app_camera` from the robot's `.env`
+only, so `REACHY_CAMERA_MODE` reads as **absent** there while it is in fact
+`R2304x1296at30fps` in the process every app inherits. The live shell's own config line
+shows it: `'old_app_camera': {'RRROBOT_OWN_CAMERA': '1'}` (Pi journal,
+2026-09-17 09:58:35 +0100 = **08:58:35Z**). That is *"nobody looked"* and *"looked and
+found nothing"* collapsed into one reading — the shape B3's `gains` block exists to
+avoid — in an instrument rather than in behaviour. **Recorded, not fixed**: reporting the
+inherited value means reading `os.environ` for these keys, which is the very form the new
+guard forbids, so it needs a second field with its own name rather than a one-line
+change.

@@ -323,6 +323,95 @@ def test_the_pick_rule_is_seen_to_fail() -> None:
     assert offenders == ["BODY_CAMERA_JPEG_FPS"], offenders
 
 
+def test_the_old_apps_camera_keys_are_never_read_from_the_process_environment() -> None:
+    """Task 40 C.4: the walk above does NOT cover these keys, and this one does.
+
+    C.4 closes Pi-side item 16 -- `REACHY_CAMERA_MODE` and the old app's other
+    process-environment reads -- "with the AST walk from task 38 (eca8169)
+    cited as the shell's guard". Run verbatim, that walk answers
+    `offenders == []` for a `load` that reads `REACHY_CAMERA_MODE` straight
+    out of `os.environ`, because its filter is `key.startswith("BODY_")`.
+    **It is the guard for the shell's own keys and for no others.**
+
+    The property that actually holds is stronger and is worth a check of its
+    own: the four `OLD_APP_CAMERA_KEYS` are read from `file_values` alone
+    (`config.py`, "Read, never obeyed"), never through `pick` and never
+    through `environ.get`. That is deliberate -- reading them from the
+    process environment would report the daemon's inherited value as though
+    the robot's `.env` had set it, and `REACHY_CAMERA_MODE` really is set in
+    the daemon's systemd drop-in (`Environment="REACHY_CAMERA_MODE=
+    R2304x1296at30fps"`, read on the Pi 2026-09-17) and really is copied into
+    every app the daemon starts (`manager.py:189`, `app_env =
+    os.environ.copy()`, a Pi path). So this is the key most likely to be
+    "helpfully" wired to `environ.get` by someone who notices it reads empty.
+    """
+    import ast
+    import inspect
+
+    source = inspect.getsource(configmod.load)
+    offenders = _environ_get_keys(ast.parse(textwrap.dedent(source)))
+    caught = sorted(set(offenders) & set(configmod.OLD_APP_CAMERA_KEYS))
+    assert caught == [], (
+        f"{caught} are read from the process environment. The old app's camera "
+        "keys are REPORTED, never obeyed, and they are reported from the "
+        "robot's .env file only: a value the daemon passed down is not a value "
+        "the robot's config set, and collapsing the two is the reading this "
+        "block exists to keep apart."
+    )
+
+
+def test_the_old_app_camera_key_rule_is_seen_to_fail() -> None:
+    """The same walk over a `load` that reads one of them the wrong way.
+
+    And the second assertion is the point of the whole test: the task 38 walk,
+    run on this same source, finds nothing to complain about.
+    """
+    import ast
+
+    bad = textwrap.dedent(
+        """
+        def load(environ=None):
+            cfg = Config()
+            cfg.old_app_camera = {"REACHY_CAMERA_MODE": environ.get("REACHY_CAMERA_MODE")}
+            return cfg
+        """
+    )
+    tree = ast.parse(bad)
+    keys = _environ_get_keys(tree)
+    assert sorted(set(keys) & set(configmod.OLD_APP_CAMERA_KEYS)) == [
+        "REACHY_CAMERA_MODE"
+    ], keys
+    body_offenders = [k for k in keys if k.startswith("BODY_") and k != "BODY_ENV_FILE"]
+    assert body_offenders == [], (
+        "the task 38 BODY_* walk passes this source, which is why it cannot be "
+        "the guard C.4 cites"
+    )
+
+
+def _environ_get_keys(tree) -> list[str]:
+    """Every constant key read as `environ.get("...")` anywhere in `tree`.
+
+    The same node shape as task 38's walk with the `BODY_` filter lifted out,
+    so the two tests above disagree about the filter and not about the walk.
+    """
+    import ast
+
+    keys: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr == "get"):
+            continue
+        if not (isinstance(func.value, ast.Name) and func.value.id == "environ"):
+            continue
+        if not node.args or not isinstance(node.args[0], ast.Constant):
+            continue
+        if isinstance(node.args[0].value, str):
+            keys.append(node.args[0].value)
+    return keys
+
+
 def test_a_rate_key_can_now_come_from_the_robots_env_file(tmp_path) -> None:
     """The exact key window 3 could not set, set the way the robot sets it.
 

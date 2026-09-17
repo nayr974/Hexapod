@@ -196,7 +196,7 @@ overshoot — is `docs/rules/body-motion.md`. Recorded here once, not twice.
 | Stated trade-off, still open | nominal lens HFOV, "±5-10%" per-unit lens tolerance | `_camera_override.py:153-156` | "For a tighter fit, run the SDK's `tools/camera_calibration/acquire.py` and bake the per-unit K into `camera_specs.K` — then remove this patch." | **re-derive: calibrate the hexapod's own lens.** The patch is explicitly a stand-in for a calibration nobody ran |
 | Patched in both directions | `camera_base.scale_intrinsics` **and** `camera_utils.scale_intrinsics` are both rebound | `_camera_override.py:206-207` | "both processes need the fix because the daemon and client each construct their own MediaManager / GStreamerCamera and each run scale_intrinsics in their own process." (`:158-162`) | **carry the finding** (two import sites for one function), **drop the patch** |
 | Import-time, unconditional | `_camera_override` runs its patches at module import; "Imported for side-effect at the top of `main.py` — must run before any `reachy_mini.media` import" | `_camera_override.py:24-25`, `214-224` | "K-matrix override is independent of the spec/default override above — it kicks in whenever a 16:9 full-FOV target is asked for, including the SDK's bare-default 1280x720 mode. So apply it unconditionally." (`:221-223`) | **carry the ordering constraint** if any SDK shim survives |
-| Mode discovery | `REACHY_CAMERA_MODE` env first, else `GET http://localhost:8000/api/camera/specs` with a `2.0 s` timeout; on failure "using SDK defaults" | `_camera_override.py:48`, `76-91` | "Fall back to querying the daemon's `/api/camera/specs` endpoint so we converge on whatever the daemon decided regardless of env inheritance." (`:20-22`) | **carry the converge-on-the-daemon rule.** The silent-caps-mismatch failure it prevents is worth quoting: "the client negotiates caps for the SDK's bare-default `R1280x720at30fps` while the daemon emits e.g. `R2304x1296at30fps`. Result: **a silent caps mismatch where `media.get_frame()` perpetually returns None** and no frame ever reaches camera_worker." (`:11-15`) |
+| Mode discovery (**which branch this robot takes: section 11.1**) | `REACHY_CAMERA_MODE` env first, else `GET http://localhost:8000/api/camera/specs` with a `2.0 s` timeout; on failure "using SDK defaults" | `_camera_override.py:48`, `76-91` | "Fall back to querying the daemon's `/api/camera/specs` endpoint so we converge on whatever the daemon decided regardless of env inheritance." (`:20-22`) | **carry the converge-on-the-daemon rule.** The silent-caps-mismatch failure it prevents is worth quoting: "the client negotiates caps for the SDK's bare-default `R1280x720at30fps` while the daemon emits e.g. `R2304x1296at30fps`. Result: **a silent caps mismatch where `media.get_frame()` perpetually returns None** and no frame ever reaches camera_worker." (`:11-15`) |
 | Native pixel dims when there is no full-res frame | parsed from `REACHY_CAMERA_MODE` by `r"R(\d+)x(\d+)"`, falling back to `(2304, 1296)` | `camera_worker.py:799-812`, set at `887` | "Used to fill `_native_frame_size` for look_at_image when the full-res capture loop is skipped (hardware-JPEG mode). Falls back to the daemon's default full-FOV mode 2304x1296 if the env is unset/unparseable." (`:801-805`) | **carry the rule.** The pixel coordinate frame `look_at_image` works in is the **2304x1296 sensor frame**, not the 320x180 lores frame or the 1920x1080 JPEG — three coordinate spaces, one loop. Consumer detail: **body-motion.md** |
 
 ## 10. Caveats: where the comment and the code disagree
@@ -258,9 +258,46 @@ recorded it as a gap rather than as a fact. It is now a fact, with a digest behi
 | key | live value | line | what it means |
 |---|---|---|---|
 | `RRROBOT_OWN_CAMERA` | **`1`** — set, on | `robot.env:102` | The deployed robot **does** own the camera in-process. Section 1's "carry the switch, drop the default" is confirmed against the live file and no longer rests only on `daemon_launcher.sh`'s comment |
-| `REACHY_CAMERA_MODE` | **commented out** (`#REACHY_CAMERA_MODE=`) | `robot.env:101` | Deliberately disabled, on the line directly above `RRROBOT_OWN_CAMERA`. So mode discovery takes section 9's second path every boot: `GET /api/camera/specs` with a 2.0 s timeout, converging on whatever the daemon decided. The fallback `(2304, 1296)` is reached only if that query fails |
+| `REACHY_CAMERA_MODE` | **commented out** in the file, and **set in the environment** | `robot.env:101` | Commented out on the line directly above `RRROBOT_OWN_CAMERA`. **The conclusion this row drew from that is wrong and is corrected below.** |
 | `RRROBOT_LORES_FPS` | **absent** → code default **15** | — | `main.py:405-407` |
 | `RRROBOT_JPEG_FPS` | **absent** → code default **8** | — | `main.py:405-407` |
+
+### 11.1 Correction, 2026-09-17 (task 40 C.4): the mode is set, just not in the file
+
+This row used to end *"So mode discovery takes section 9's second path every boot: `GET
+/api/camera/specs` with a 2.0 s timeout … The fallback `(2304, 1296)` is reached only if that
+query fails."* **It takes the FIRST path, every boot, and has since 2026-05-19.** Read on the
+Pi 2026-09-17T09:03Z, read-only:
+
+    /etc/systemd/system/reachy-mini-daemon.service.d/override.conf   (root, dated 2026-05-19)
+      Environment="REACHY_CAMERA_MODE=R2304x1296at30fps"
+      ExecStart=/opt/reachy_overrides/daemon_launcher.sh
+
+and the daemon hands its **whole environment** to every app it starts —
+`app_env = os.environ.copy()` at `reachy_mini/apps/manager.py:189` (a **Pi path**,
+`/venvs/mini_daemon/lib/python3.12/site-packages/…`, `reachy_mini` 1.10.0), scrubbing only the
+eight `GST_*`/`XDG_*` keys listed there. `REACHY_CAMERA_MODE` is not among them.
+
+**The old app's own docstring says so and this file did not read it**:
+*"Use `REACHY_CAMERA_MODE` env var if present (set by the daemon's systemd drop-in, which child
+processes typically inherit)"* (`_camera_override.py:17-19`). So `_discover_target_mode`
+(`:78-81`) returns `R2304x1296at30fps` from the environment and never reaches the HTTP
+fallback, and section 9's row about the two paths is right about the code while saying
+nothing about which branch this robot takes — which is what 11.1 adds.
+
+**Why it did not show up as a fault:** the drop-in and the daemon agree, so the first path and
+the second would have returned the same string. **The lesson is the reading, not the value** —
+"the key is commented out in `robot.env`" was read as "the key is unset", and a key can be set
+in three places on this robot (the app's `.env`, the daemon's drop-in, the daemon's inherited
+environment) of which this file had read one.
+
+**What it means for the shell**: nothing for behaviour — the shell's camera hardcodes
+`CAM_WIDTH = 2304` / `CAM_HEIGHT = 1296` in its own pipeline
+(`body/src/body/shell/camera.py:132-133`) and reads no mode from anywhere. It means one thing
+for the instrument: the shell's `/status` reports `old_app_camera` from the robot's `.env`
+**only** (`config.py`, "Read, never obeyed"), so `REACHY_CAMERA_MODE` reads as absent there
+while it is in fact set to `R2304x1296at30fps` in the process every app inherits. Recorded in
+`docs/results/40-thin-body-app-slice-4.md` Part C.4; the reporting gap is not closed here.
 
 Two neighbours read in the same pass, because they are the wedge-2 fix and this file's section 4
 asserts it:
