@@ -45,6 +45,7 @@ from typing import Protocol, runtime_checkable
 
 from ..turn.clock import Clock, LoopClock, TimerHandle
 from .vad import VadEvent, VadVote
+from .vadratio import VAD_TURNS
 
 log = logging.getLogger(__name__)
 
@@ -373,6 +374,11 @@ class TurnEndpointer:
     # ------------------------------------------------------------ VAD paths
 
     def _on_vad(self, event: VadEvent) -> None:
+        # FIRST STATEMENT, and for `ingest.on_binary`'s reason exactly: a
+        # counter one guard lower is a counter that reads zero both when the
+        # VAD is silent and when the endpointer decided not to act on it, and
+        # telling those two apart is the whole job (`vadratio.py`).
+        VAD_TURNS.note_event(event.kind)
         if event.kind == "speech_start":
             # Rules 1: reset `turn_buf` so the guard measures the voiced span.
             self._speech_start_at = self.audio_s
@@ -497,6 +503,12 @@ class TurnEndpointer:
         self._emit(self.latest_text, self.finalize_reason)
 
     def _emit(self, text: str, reason: str) -> None:
+        # THE DENOMINATOR, counted here and not in `_finalize`, because
+        # `_finalize` can be followed by the commit watchdog and a turn that
+        # is finalized twice would be one turn and two denominators. `_emit`
+        # runs exactly once per turn, whichever of the eight paths ran, and is
+        # the same place `_reset_turn` is called from.
+        VAD_TURNS.note_turn(reason)
         evidence = TurnEvidence(
             text=text,
             reason=reason,

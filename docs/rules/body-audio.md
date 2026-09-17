@@ -104,7 +104,7 @@ PortAudio — which is why every test in section 18 can run headless.
 | Speaker stream shape | `channels=1`, `dtype="float32"`, callback mode | `audio/io.py:314-321` | none at the call; the class contract is "`pcm` is float32 mono samples in [-1, 1]. The caller is responsible for the int16 → float32 conversion" (`io.py:349-351`) | **carry.** Note the asymmetry: mic is int16, speaker is float32; the conversion `pcm.astype(np.float32) / 32768.0` happens in the drain loop (`audio_subprocess.py:888`) |
 | Mic queue depth | `asyncio.Queue(maxsize=64)` = ~2.0 s at 32 ms | `audio_subprocess.py:1397` | reason not recorded; the overflow behaviour is "Backpressure: mic consumer (VAD) hasn't drained fast enough. Single dropped chunk is acceptable — VAD's hysteresis tolerates one missed 32 ms window." (`io.py:219-221`) | **carry the shape**; the depth is a Pi CM4 budget |
 | Mic start is **deferred**; speaker starts at once | `SpeakerStream.start()` in `run()` (`1458`); `MicStream.start()` only from `_start_mic_and_signal_ready` | `audio_subprocess.py:1433-1459`, `1578-1581` | "the greeting beep plays right after subprocess ready, before the EOU detector finishes loading… the cold EOU load takes ~12 s of GIL-bound onnxruntime graph optimisation, and previously caused ~12 PortAudio input-overflow events as the callback got starved" (`1436-1448`) | **re-derive.** The EOU detector is gone under cortex (section 6), so the *reason* is gone; the *ordering* (speaker before mic) is still right because the greeting is the first sound |
-| Mic software gain | `MIC_GAIN` default `1.0`, saturating multiply, applied at the single consumer | `config.py:251`; `audio_subprocess.py:3128-3131` | "This is the only working mic-level control on this robot: the USB audio card's ALSA mixer controls are decorative and the daemon's PipeWire-based volume UI acts on an empty audio graph. >1 boosts a quiet mic, <1 attenuates; keep it modest (~1.5-3) since large values just clip." (`config.py:241-250`) | **carry the finding, which is a hardware fact about this robot, not a value.** It is also the reason there is no other volume knob to look for |
+| Mic software gain | `MIC_GAIN` default `1.0`, saturating multiply, applied at the single consumer | `config.py:251`; `audio_subprocess.py:3128-3131` | "This is the only working mic-level control on this robot: the USB audio card's ALSA mixer controls are decorative and the daemon's PipeWire-based volume UI acts on an empty audio graph. >1 boosts a quiet mic, <1 attenuates; keep it modest (~1.5-3) since large values just clip." (`config.py:241-250`) | **carry the SOFTWARE GAIN; the finding quoted beside it is WRONG — see section 21.2.** The card's `numid=10 'Headset Capture Volume'` is not decorative: moving it 0 → 60 moved the measured peak on Ryan's voice by 59.9 dB (results 40, 2026-09-16). This quote is why nothing in `brain/`, `body/` or `perception/` ever read that control, and why a robot went half-deaf for seven hours with every other instrument reading healthy |
 | Per-callback diagnostics the mic keeps | `input_overflow` count (logged at **INFO**), other-status count, inter-callback gap histogram (<40 / 40-80 / 80-160 / 160-320 / >320 ms), max gap, and **ADC capture age** from `time_info` | `io.py:159-164`, `186-199`, `173-180` | overflow: "those samples are GONE at the ALSA layer, not just queued elsewhere… Log each overflow at INFO so they're visible in production without grep — these are the smoking gun for hardware-level audio loss" (`io.py:153-163`). ADC age: "This sits BEFORE our queue and consumer, so it is invisible to `chunks_emitted` and the callback-gap histogram — yet it shifts the entire VAD / transcript timeline" (`io.py:110-116`) | **carry all of it, and put it on the status frame.** This is the one place in the old audio path where a silent device-level loss is made visible, and it is the model for what the motion side did **not** have (`body-motion.md` 19.4, `set_target`) |
 
 ## 3. The ALSA layer under PortAudio — patched out of band
@@ -660,3 +660,154 @@ in practice a task with a scheduled callback is usually reachable from the loop'
 But this is a hazard the language documents, on nine call sites, three of which fail silently
 and totally — and it is precisely the class the motion extraction found (`body-motion.md` 19.6:
 "a healthy-looking system doing nothing").
+
+---
+
+## 21. The card's two gains: the VAD depends on an absolute level, and nothing read it
+
+Added **2026-09-17** (task 40 Part B3) from two live faults on one card, both
+provable from the record and one of them measured on Ryan's voice. This section is a
+**rule**, not plumbing: it is a value, the reason it has that value, and the symptom
+that appears when it does not.
+
+### 21.1 The card, read and not assumed
+
+`amixer` on the Pi, **2026-09-17T08:54:05+01:00 = 07:54:05Z** (the Pi runs BST; that is
+one hour ahead of every GX10 stamp beside it):
+
+    numid=5,iface=MIXER,name='PCM Playback Volume'
+      ; type=INTEGER,access=rw---R--,values=2,min=0,max=60,step=0
+      : values=60,60
+      | dBminmax-min=-60.00dB,max=0.00dB
+    numid=10,iface=MIXER,name='Headset Capture Volume'
+      ; type=INTEGER,access=rw---R--,values=2,min=0,max=60,step=0
+      : values=60,60
+      | dBminmax-min=-60.00dB,max=0.00dB
+
+    card 0: USB-Audio - Reachy Mini Audio (Pollen Robotics, usb-fe9c0000.xhci-1.1)
+
+**Two controls and no others.** `~/.asoundrc` is `default = type hw`, sink `dmix`,
+source `dsnoop`, and there is **no softvol and no `control` line** anywhere in it or in
+`/etc/asound.conf`. dmix and dsnoop mix and split; neither scales. So the only gain
+between the app and the air is the card's own USB Audio Class feature unit, one per
+direction, identical in kind and range — INTEGER 0..60 mapping linearly to −60.00 dB
+.. 0.00 dB, one decibel a step. It applies **in the device**, so it takes effect
+immediately on a stream that is already open, in both directions, and there is no
+open-time code path for a volume to be baked into.
+
+### 21.2 Section 2's row about these controls is wrong, and this is the correction
+
+`config.py:241-250` says of `MIC_GAIN`: *"This is the only working mic-level control on
+this robot: the USB audio card's ALSA mixer controls are decorative and the daemon's
+PipeWire-based volume UI acts on an empty audio graph."* Section 2 carried that forward
+as *"a hardware fact about this robot, not a value"*.
+
+**It is refuted by measurement.** Results 40, on Ryan's own voice in his own room, ten
+minutes before and two minutes after moving `numid=10` from 0 to 60:
+
+| | loudest 1 s window | peak of 32768 |
+|---|---|---|
+| capture at 0 (−60.00 dB) | rms 0.00024, **−72.6 dBFS** | **33** |
+| capture at 60 (0.00 dB) | rms 0.19975, **−14.0 dBFS** | 32768 |
+
+**Peak ratio 992.9× = 59.9 dB, against a control that moved sixty.** The controls are
+not decorative. The belief that they were is why no component in `brain/`, `body/` or
+`perception/` ever read one, and why the fault below was invisible for about seven
+hours; the quote stays in section 2 because the old code really does say it, and this
+row is what a reader must read next to it.
+
+### 21.3 THE RULE: a capture gain below the baseline silences the VAD and nothing else
+
+**Silero's threshold is absolute** (`VAD_THRESHOLD = 0.5` on the model's own
+probability, `gateway_voice/turn_end.py`, rules section 3) **while STT normalises.** Of
+the two consumers of one audio stream, only one degrades with level. So a capture gain
+at the bottom of its range produces this and only this:
+
+| what you see | what it means |
+|---|---|
+| turns end by **`partial_stall`** and never by **`silence:N`** | the VAD produced no `speech_end`; path 5 is catching the utterance from STT's partials alone |
+| STT keeps working — partials, finals, sensible text | it normalises, so it is blind to the level that blinded the VAD |
+| `speech_dropped` zero, every gate row `admit: 1` | nothing was heard and refused |
+| the mic path healthy: bytes rising, `blocks_dropped_full 0`, `muted false` | the stream is open and carrying audio, at the wrong level |
+| the person says **"it does not pick up my subsequent speech"**, intermittently | loud close speech can still cross 0.5 at −60 dB; ordinary speech across a room cannot |
+
+**The symptom is turns ending only by stall, and it is the whole signature.** Every
+other instrument on both sides reads healthy, which is why it took a person six hours
+to find and not a check.
+
+### 21.4 The two instances, dated and attributed
+
+The daemon's access log carries both, **two seconds apart, one dashboard session at
+`10.0.0.32`** — a machine on Ryan's LAN, not gx10-1, which appears in the same log as
+`192.168.88.1`:
+
+    2026-09-15T20:44:25Z  10.0.0.32  POST /api/volume/set              200   ← the speaker
+    2026-09-15T20:44:27Z  10.0.0.32  POST /api/volume/microphone/set   200   ← the microphone
+    2026-09-16T04:17:21Z  10.0.0.32  POST /api/volume/microphone/set   200   ← the restore
+    2026-09-17T07:44:35Z / 07:44:51Z / 07:44:53Z   POST /api/volume/set  200 ← Ryan's own restore
+
+* **Capture**, `numid=10` to 0 of 60 (−60.00 dB, the control's **floor**, not an
+  attenuation). The VAD produced no event after 2026-09-15T21:50:41Z; in the six hours
+  from 22:00 to 03:00 there were **0 `silence` ends and 43 `partial_stall`**. Ryan
+  reported the robot "deaf for tens of minutes". First `silence:` end after the
+  restore: **2026-09-16T04:23:39Z**, six and a half hours later.
+* **Playback**, `numid=5` to 47 of 60 (−13.00 dB). **It sat in the same two lines of
+  the same log, unread, for two days**, until Ryan said the robot sounded quieter. He
+  restored it himself.
+
+`/var/lib/alsa/asound.state` of 2026-09-09 saves **60/60, dbvalue 0** for both; the old
+app's hardware audit records *"ALSA capture pinned at max… Quiet-room ambient peak RMS
+≈ 70–290"* (`RRRobot/robot/docs/audio-hallucination-filtering.md:1673`, 2026-06-10),
+and the ambient probe taken during the fault measured **12**.
+
+*Two things that fit and are not shown, labelled as such.* (a) 70–290 at 0 dB and 12 at
+−60 dB is not a factor of a thousand, so the bottom of this control's range is
+dominated by the converter's own noise floor and **the two ambient numbers do not
+define a line to interpolate on**. (b) Why the VAD went on working for the 66 minutes
+between 20:44:27 and 21:50:41 is unproved: 21:49–21:50 was results 39 F.2, Ryan
+speaking close and deliberately to a script, and loud close speech can cross 0.5 at −60
+dB where ordinary speech across the room cannot. **Nothing measured the level in that
+hour.** An earlier reading — that the gain applied only to the next stream opened — is
+**refuted** by 21.1: these are controls on the card, not on the stream.
+
+### 21.5 The baseline, and why it is a floor and not a value
+
+The shell reads both controls at start through `amixer` and holds each at a **floor**:
+below it the control is raised and the shell reports what it found, at or above it the
+control is left alone (`body/src/body/shell/mixer.py`, `/status` → `gains`).
+
+| control | floor | in dB | basis | why |
+|---|---|---|---|---|
+| `numid=10 'Headset Capture Volume'` | **60** of 60 | 0.00 dB | **measurement** | The only two points on the record are the endpoints: 60 works (three `silence:0.35` ends at 04:23:39–04:24:15Z on 2026-09-16), 0 is silent for seven hours. The old app ran pinned at max for its whole life and `asound.state` saves 60. Nothing between has ever been measured, so **60 is the only value proved sufficient and is not a demonstrated minimum** |
+| `numid=5 'PCM Playback Volume'` | **0** of 60 | — | **judgement** | 0 is the control's own minimum, so this floor never raises anything: playback is read and reported, never asserted. A quiet robot is **audible** — Ryan noticed 13 dB himself — where a quiet microphone is silent and cost six hours; and he demonstrably drives this dial, so a floor would fight him on the one control he uses |
+
+**Why a floor at all rather than the eyes' known-state assert.** The eyes' rule
+(results 38 F.28) is *a known state on start, never inherited*, and its obvious reading
+here is "set both controls to a fixed value every start". That is wrong in this
+project, for a reason this project has already written down: **a restart is a publish**
+(CLAUDE.md), and restarts are frequent. A hardcoded value would overwrite Ryan's dial
+on every publish, and the robot's volume would become a function of how recently
+something restarted. A floor keeps his intent wherever he plausibly has one and still
+makes the silent-deafness fault impossible, because the fault was the control at the
+**bottom of its range**, not at a value anyone chose.
+
+Both floors are config keys — `BODY_CAPTURE_GAIN_FLOOR`, `BODY_PLAYBACK_GAIN_FLOOR` —
+so changing one is an `.env` line and not a redeploy. **What the capture floor costs,
+said out loud:** the dashboard's microphone slider does not survive a restart below
+100; the shell raises it back.
+
+**The measurement that would let the capture floor come down** is a sweep of `numid=10`
+against VAD events on one voice in one room. It is a window on the robot and it has not
+been run.
+
+### 21.6 The instrument, so the next drift is a number
+
+`GET /health` → `voice.vad_per_turn` on the brain carries **VAD events per turn**
+(`brain/src/brain/gateway_voice/vadratio.py`). Healthy is about **2.0** — a
+`speech_start` and a `speech_end` for each turn. The fault above reads **0.0** with
+`turns` still climbing and `reasons.partial_stall` taking every one of them. `null`
+means no turn has ended yet on this process, which is not the same as zero and is the
+reading a fresh brain gives.
+
+This exists because the only instrument that caught either instance was **a person
+asking "is it hearing me now"**, once after six hours and once after two days.

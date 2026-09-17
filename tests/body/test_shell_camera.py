@@ -647,7 +647,7 @@ def make_shell(tmp_path, *, camera_enabled, backend=None, clock=None):
     fake = clock or FakeClock()
     cfg = configmod.Config(
         brain_url="",
-        http_host="127.0.0.1",
+        http_hosts=("127.0.0.1",),
         http_port=0,
         status_period_s=60.0,
         tick_s=0.02,

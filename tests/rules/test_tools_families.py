@@ -157,7 +157,7 @@ def test_the_families_do_not_close_over_the_store_or_the_gateway():
 
 def test_the_defaults_are_the_documented_ones():
     cfg = ToolsConfig.from_env({})
-    assert cfg.camera_url == "http://10.0.0.43:8765/camera/latest.jpg"
+    assert cfg.camera_url == "http://192.168.88.2:8765/camera/latest.jpg"
     assert cfg.camera_max_px == 640
     assert cfg.camera_fetch_timeout_s == 4.0
     assert cfg.camera_max_bytes == 4_000_000
@@ -234,7 +234,7 @@ def test_every_knob_is_read_from_the_environment():
         ({"BRAIN_WEB_MAX_RESULTS": "500"}, "web_max_results", 20),
         ({"BRAIN_CAMERA_JPEG_QUALITY": "500"}, "camera_jpeg_quality", 95),
         ({"BRAIN_CAMERA_MAX_PX": "-4"}, "camera_max_px", 32),
-        ({"BRAIN_CAMERA_URL": ""}, "camera_url", "http://10.0.0.43:8765/camera/latest.jpg"),
+        ({"BRAIN_CAMERA_URL": ""}, "camera_url", "http://192.168.88.2:8765/camera/latest.jpg"),
         # `PERCEPTION_FACES_PATH` is the fallback name on purpose: both env
         # files already carry it and a box should pin the path once.
         ({"PERCEPTION_FACES_PATH": "/run/p/faces.json"},

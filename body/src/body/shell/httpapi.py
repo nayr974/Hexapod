@@ -422,26 +422,86 @@ def make_handler(app):
     return Handler
 
 
-def serve(app) -> tuple[BodyHTTPServer, threading.Thread]:
-    """Bind and serve in a daemon thread. Raises if the port is taken.
+def serve(app) -> tuple[list[BodyHTTPServer], list[dict]]:
+    """Bind each configured address and serve each in its own daemon thread.
 
-    A refused bind IS worth failing the start for, and only here: port 8765
-    is free the moment the old app stops (B.1.5), so a bind failure means the
-    old app is still running -- in which case the robot has an app, this one
-    should not pretend to be it, and the honest answer is to say so loudly.
-    The caller decides what to do about it; `main.py` logs it and carries on
-    with no local surface rather than exiting, because an app that exits is
-    not restarted.
+    ONE SOCKET PER ADDRESS, BECAUSE THE SURFACE NO LONGER BINDS A WILDCARD.
+    Through slice 4 this bound `0.0.0.0`, which put `/camera/latest.jpg` -- a
+    live picture of Ryan's room -- and `POST /app/restart-previous`, the route
+    that stops this app, on the Pi's LAN address with no authentication.
+    `config.DEFAULT_HTTP_HOSTS` is now loopback and the head link, and a
+    `ThreadingHTTPServer` binds one address, so there are two of them.
+
+    WHICH FAILURES ARE FATAL, AND WHY THE OLD REASON NO LONGER COVERS IT.
+    The rule this function used to state was: "port 8765 is free the moment
+    the old app stops (B.1.5), so a bind failure means the old app is still
+    running". That reasoning is about a PORT CONFLICT, which was the only way
+    a wildcard bind could fail. Binding a named interface address adds a
+    second failure the rule was never written for -- **the head link being
+    down when the shell starts** -- and under the old rule a robot with an
+    unplugged or unconfigured eth1 would have had no app at all. An
+    unreachable HTTP port is an inconvenience; a robot with no app is an
+    outage, and the exchange would have been strictly the wrong way round.
+
+    So the two failures are separated, and the split follows what each one
+    means:
+
+      * THE FIRST ADDRESS (`config.HTTP_LOOPBACK`) IS REQUIRED. Loopback is up
+        on any Linux box that booted, so its bind can only fail for the
+        original reason -- something already holds the port -- and that still
+        means the old app is running, this app should not pretend to be it,
+        and the honest answer is to say so loudly. `EADDRNOTAVAIL` on
+        loopback would mean a networking stack so broken that the brain link
+        is not going to work either.
+      * EVERY OTHER ADDRESS IS BEST-EFFORT. A refused head-link bind is
+        recorded, logged at ERROR and put on `/status` under
+        `http.bind_errors`, and the shell goes on serving on loopback. The
+        camera feed is then dark to perception and the brain, which is
+        visible on both sides within a poll -- and the robot still has an app,
+        still speaks, still moves, and still has its way back.
+
+    Raises `OSError` only for the first address. The caller (`app.start()`)
+    logs it and carries on with no local surface rather than exiting, because
+    an app that exits is not restarted.
     """
-    server = BodyHTTPServer((app.cfg.http_host, app.cfg.http_port), make_handler(app), app)
-    thread = threading.Thread(
-        target=server.serve_forever,
-        kwargs={"poll_interval": SHUTDOWN_POLL_S},
-        name="body-http",
-        daemon=True,
-    )
-    thread.start()
-    return server, thread
+    servers: list[BodyHTTPServer] = []
+    bound: list[dict] = []
+    handler_cls = make_handler(app)
+    for index, host in enumerate(app.cfg.http_hosts):
+        try:
+            server = BodyHTTPServer((host, app.cfg.http_port), handler_cls, app)
+        except OSError as exc:
+            if index == 0:
+                # Close whatever is already up: half a surface with no owner
+                # is worse than none, and `app.start()` is about to be told.
+                for opened in servers:
+                    opened.server_close()
+                raise
+            log.error(
+                "could not bind %s:%d (%s: %s) -- is the head link up? "
+                "Carrying on: the local surface is serving on %s and the "
+                "camera route is dark to perception and the brain until the "
+                "link comes back. /status carries it under http.bind_errors.",
+                host,
+                app.cfg.http_port,
+                type(exc).__name__,
+                exc,
+                ", ".join(row["host"] for row in bound),
+            )
+            bound.append(
+                {"host": host, "bound": False, "error": f"{type(exc).__name__}: {exc}"}
+            )
+            continue
+        thread = threading.Thread(
+            target=server.serve_forever,
+            kwargs={"poll_interval": SHUTDOWN_POLL_S},
+            name=f"body-http-{host}",
+            daemon=True,
+        )
+        thread.start()
+        servers.append(server)
+        bound.append({"host": host, "bound": True, "error": None})
+    return servers, bound
 
 
 DEFAULT_SPAWN = _default_spawn

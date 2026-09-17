@@ -56,7 +56,7 @@ def make_shell(tmp_path, *, frame_source="none", synced=False, spawn=None, manua
     clock = clockmod.Clock(mono=fakes.mono, wall=fakes.wall, marker_path=str(marker))
     cfg = configmod.Config(
         brain_url="",
-        http_host="127.0.0.1",
+        http_hosts=("127.0.0.1",),
         http_port=0,
         frame_source=frame_source,
         camera_enabled=False,
@@ -472,7 +472,7 @@ def test_the_connection_mode_is_the_old_apps_unless_asked(tmp_path) -> None:
 def test_keepalive_is_one_flag_away(tmp_path) -> None:
     fakes = FakeClocks()
     cfg = configmod.Config(
-        brain_url="", http_host="127.0.0.1", http_port=0, http_keepalive=True,
+        brain_url="", http_hosts=("127.0.0.1",), http_port=0, http_keepalive=True,
         status_period_s=60.0, tick_s=0.02,
     )
     clock = clockmod.Clock(
@@ -568,7 +568,7 @@ def test_a_taken_port_is_reported_and_does_not_exit(tmp_path) -> None:
     port = first.http_server.server_address[1]
     fakes = FakeClocks()
     cfg = configmod.Config(
-        brain_url="", http_host="127.0.0.1", http_port=port,
+        brain_url="", http_hosts=("127.0.0.1",), http_port=port,
         status_period_s=60.0, tick_s=0.02,
     )
     clock = clockmod.Clock(
@@ -598,3 +598,228 @@ def test_head_is_answered_without_a_body(tmp_path, path) -> None:
         assert "Content-Length" in headers
     finally:
         shell.stop()
+
+def a_free_port() -> int:
+    """One port free on EVERY loopback address, for the two-address tests.
+
+    `http_port=0` gives each server its OWN ephemeral port, so a shell bound
+    to two addresses on port 0 is listening on two different ports and
+    `http_server.server_address[1]` is only the first one's. On the robot the
+    port is 8765 for both. These tests pin one so the two sockets are the
+    same port on two addresses, which is the shape being tested.
+    """
+    import socket as _socket
+
+    sock = _socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    port = sock.getsockname()[1]
+    sock.close()
+    return port
+
+
+# ==========================================================================
+# Task 40 Part B3: the surface binds loopback and the head link, never the LAN
+#
+# Through slice 4 this bound `0.0.0.0`, which put `GET /camera/latest.jpg` -- a
+# live picture of Ryan's room -- and `POST /app/restart-previous`, the one
+# state-changing route and the one that stops this app, on the Pi's WiFi LAN
+# address with no authentication of any kind.
+#
+# The hazard the change introduces, and which these tests are mostly about: a
+# NAMED interface address can fail to bind for a second reason the old rule
+# never covered -- the head link being down -- and under the old "a refused
+# bind fails the start" rule that would have left the robot with NO APP over a
+# cable. An unreachable HTTP port is an inconvenience; a robot with no app is
+# an outage.
+# ==========================================================================
+
+
+def test_the_default_bind_is_loopback_and_the_head_link_and_not_a_wildcard() -> None:
+    cfg = configmod.Config()
+    assert cfg.http_hosts == ("127.0.0.1", "192.168.88.2")
+    assert configmod.HTTP_LOOPBACK == "127.0.0.1"
+    assert configmod.HTTP_HEAD_LINK == "192.168.88.2"
+    for host in cfg.http_hosts:
+        assert configmod.http_host_fault(host) is None
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::", "", "*"])
+def test_a_wildcard_bind_fails_the_config_check_with_its_reason(host) -> None:
+    fault = configmod.http_host_fault(host)
+    assert fault is not None
+    assert "wildcard" in fault
+    assert "no authentication" in fault
+
+
+def test_the_wildcard_check_is_seen_to_fail_on_the_addresses_we_do_bind() -> None:
+    """The same function over the two real addresses returns None for both.
+
+    Without this the check above would pass for a function that refused every
+    string it was given, which is a checker that cannot tell the two cases
+    apart -- CLAUDE.md's "a check is seen to fail before it is trusted".
+    """
+    for host in ("127.0.0.1", "192.168.88.2", "10.0.0.43"):
+        assert configmod.http_host_fault(host) is None
+
+
+def test_an_env_file_naming_the_wildcard_is_refused_and_the_default_kept(tmp_path) -> None:
+    """`BODY_HTTP_HOST=0.0.0.0` was the documented way to do this before
+    today, so a robot `.env` may well carry it. It must not reopen the LAN."""
+    path = tmp_path / "old.env"
+    path.write_text("BODY_HTTP_HOST=0.0.0.0\n")
+    cfg = configmod.load(environ={}, env_file=str(path))
+    assert cfg.http_hosts == configmod.DEFAULT_HTTP_HOSTS
+    assert "wildcard" in (cfg.http_hosts_fault or "")
+    # And it is on the surface, not only in a log line.
+    shell = BodyShell(cfg, version="0.1.0", install_logging=False)
+    assert shell.snapshot()["http"]["config_fault"] == cfg.http_hosts_fault
+
+
+def test_a_named_address_is_taken_from_the_env_file_and_reported(tmp_path) -> None:
+    path = tmp_path / "ok.env"
+    path.write_text("BODY_HTTP_HOST=127.0.0.1,192.168.88.2\n")
+    cfg = configmod.load(environ={}, env_file=str(path))
+    assert cfg.http_hosts == ("127.0.0.1", "192.168.88.2")
+    assert cfg.http_hosts_fault is None
+
+
+def test_a_head_link_that_is_down_is_a_status_fault_and_not_a_dead_robot(tmp_path) -> None:
+    """THE HAZARD, STAGED. An address this box cannot bind stands in for the
+    Pi's eth1 being down at start: `EADDRNOTAVAIL`, not a port conflict.
+
+    The shell must come up, serve on loopback, and say on `/status` which
+    address did not take. This is the test that would have caught the change
+    being made the naive way.
+    """
+    cfg = configmod.Config(
+        brain_url="",
+        # 192.0.2.1 is TEST-NET-1 (RFC 5737) and is not an address of this
+        # box, so `bind` answers EADDRNOTAVAIL exactly as an absent eth1 does.
+        http_hosts=("127.0.0.1", "192.0.2.1"),
+        http_port=0,
+        camera_enabled=False,
+        audio_enabled=False,
+        eyes_enabled=False,
+        mixer_enabled=False,
+        status_period_s=60.0,
+        tick_s=0.02,
+    )
+    shell = BodyShell(cfg, version="0.1.0", install_logging=False)
+    shell.start()
+    try:
+        # It is up, it bound the required address, and it answers.
+        assert shell.http_server is not None
+        assert shell._http_error is None
+        status, _, _ = get(shell, "/healthz")
+        assert status == 200
+        http_block = shell.snapshot()["http"]
+        assert [row["host"] for row in http_block["binds"]] == [
+            "127.0.0.1", "192.0.2.1",
+        ]
+        assert [row["bound"] for row in http_block["binds"]] == [True, False]
+        assert len(http_block["bind_errors"]) == 1
+        assert http_block["bind_errors"][0].startswith("192.0.2.1: ")
+        assert http_block["bound"] is True
+    finally:
+        shell.stop()
+
+
+def test_the_bind_error_is_seen_to_fail_when_both_addresses_are_bindable(tmp_path) -> None:
+    """The same shell over two addresses this box HAS. Both bind, no fault.
+
+    Without this the test above would pass for an implementation that
+    reported a bind error for every address, including the one it is serving
+    on.
+    """
+    port = a_free_port()
+    cfg = configmod.Config(
+        brain_url="",
+        http_hosts=("127.0.0.1", "127.0.0.2"),
+        http_port=port,
+        camera_enabled=False,
+        audio_enabled=False,
+        eyes_enabled=False,
+        mixer_enabled=False,
+        status_period_s=60.0,
+        tick_s=0.02,
+    )
+    shell = BodyShell(cfg, version="0.1.0", install_logging=False)
+    shell.start()
+    try:
+        http_block = shell.snapshot()["http"]
+        assert [row["bound"] for row in http_block["binds"]] == [True, True]
+        assert http_block["bind_errors"] == []
+        # Both sockets actually accept -- a bound row with no serve thread
+        # behind it would be a socket nobody answers on.
+        for host in ("127.0.0.1", "127.0.0.2"):
+            conn = http.client.HTTPConnection(
+                host, shell.http_server.server_address[1], timeout=5
+            )
+            conn.request("GET", "/healthz")
+            assert conn.getresponse().status == 200
+            conn.close()
+    finally:
+        shell.stop()
+
+
+def test_the_required_address_failing_is_still_fatal_to_the_surface(tmp_path) -> None:
+    """The ORIGINAL rule, unchanged for the address it was written about.
+
+    Loopback is up on any box that booted, so its bind can only fail because
+    something already holds the port -- which still means the old app is
+    running and this one should not pretend to be it. The shell says so and
+    keeps running, because an app that exits is not restarted.
+    """
+    first, _ = make_shell(tmp_path)
+    port = first.http_server.server_address[1]
+    cfg = configmod.Config(
+        brain_url="",
+        http_hosts=("127.0.0.1", "127.0.0.2"),
+        http_port=port,
+        camera_enabled=False,
+        audio_enabled=False,
+        eyes_enabled=False,
+        mixer_enabled=False,
+        status_period_s=60.0,
+        tick_s=0.02,
+    )
+    second = BodyShell(cfg, version="0.1.0", install_logging=False)
+    try:
+        second.start()
+        assert second.http_server is None
+        assert "Address already in use" in (second._http_error or "")
+        assert second.snapshot()["http"]["bound"] is False
+        # AND THE SECOND ADDRESS WAS NOT LEFT LISTENING. A half-open surface
+        # with no owner is worse than none: `stop()` would not close it.
+        assert second.http_servers == []
+        conn = http.client.HTTPConnection("127.0.0.2", port, timeout=2)
+        with pytest.raises(OSError):
+            conn.request("GET", "/healthz")
+            conn.getresponse()
+    finally:
+        second.stop()
+        first.stop()
+
+
+def test_the_stop_closes_every_bound_address(tmp_path) -> None:
+    port = a_free_port()
+    cfg = configmod.Config(
+        brain_url="",
+        http_hosts=("127.0.0.1", "127.0.0.2"),
+        http_port=port,
+        camera_enabled=False,
+        audio_enabled=False,
+        eyes_enabled=False,
+        mixer_enabled=False,
+        status_period_s=60.0,
+        tick_s=0.02,
+    )
+    shell = BodyShell(cfg, version="0.1.0", install_logging=False)
+    shell.start()
+    assert shell.http_server.server_address[1] == port
+    shell.stop()
+    for host in ("127.0.0.1", "127.0.0.2"):
+        conn = http.client.HTTPConnection(host, port, timeout=2)
+        with pytest.raises(OSError):
+            conn.request("GET", "/healthz")
+            conn.getresponse()

@@ -43,7 +43,7 @@ def test_the_body_comes_up_with_no_brain_and_stays_up(tmp_path) -> None:
     cfg = configmod.Config(
         brain_url=f"ws://127.0.0.1:{dead}/robot",
         token="t" * 43,
-        http_host="127.0.0.1",
+        http_hosts=("127.0.0.1",),
         http_port=0,
         status_period_s=0.2,
         tick_s=0.02,
@@ -58,7 +58,14 @@ def test_the_body_comes_up_with_no_brain_and_stays_up(tmp_path) -> None:
         assert shell.link.is_alive()
         assert shell.status.is_alive()
         alive = {t.name for t in threading.enumerate()}
-        assert {"body-brain-link", "body-status", "body-http"} <= alive
+        assert {"body-brain-link", "body-status"} <= alive
+        # ONE SERVE THREAD PER BOUND ADDRESS since task 40 B3 (the surface no
+        # longer binds a wildcard), so this counts them rather than naming
+        # one: a second address that bound with no thread behind it would be a
+        # socket nobody accepts on, which is exactly the shape a fixed name
+        # would have hidden.
+        serving = {name for name in alive if name.startswith("body-http-")}
+        assert serving == {f"body-http-{host}" for host in cfg.http_hosts}
 
         # 2. It tried, failed, and backed off on the schedule.
         assert shell.link.stats.attempts >= 4
@@ -104,7 +111,7 @@ def test_the_body_comes_up_with_no_brain_and_stays_up(tmp_path) -> None:
 def test_no_brain_url_at_all_is_not_a_reason_to_exit(tmp_path) -> None:
     """The `.env` could be missing REACHYD_URL. The robot still gets an app."""
     cfg = configmod.Config(
-        brain_url="", http_host="127.0.0.1", http_port=0, status_period_s=0.2, tick_s=0.02
+        brain_url="", http_hosts=("127.0.0.1",), http_port=0, status_period_s=0.2, tick_s=0.02
     )
     shell = BodyShell(cfg, version="0.1.0", install_logging=False)
     shell.start()

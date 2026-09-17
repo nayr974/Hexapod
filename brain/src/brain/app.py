@@ -100,6 +100,7 @@ from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
+from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
     DEFAULT_INTEGRATIONS_ENV,
     FIRST_PROBE_S,
@@ -3582,6 +3583,26 @@ class Brain:
                 # own status page (`gateway_voice/playback.py`).
                 "playback": (
                     VOICE_PLAYBACK.snapshot()
+                    if (self.config.voice and self.config.voice.enabled)
+                    else None
+                ),
+                # TASK 40 PART B3. **VAD EVENTS PER TURN, SO THE NEXT CAPTURE-
+                # GAIN DRIFT IS A NUMBER AND NOT A REPORT FROM RYAN.** Silero
+                # decides on an ABSOLUTE threshold while STT normalises, so a
+                # microphone 60 dB down leaves every other instrument on this
+                # page reading healthy -- bytes arriving, nothing dropped,
+                # nothing muted, the model loaded -- and only this ratio
+                # moves. On 2026-09-15/16 it would have read 0.0 for five
+                # hours with `turns` climbing and `reasons.partial_stall`
+                # taking every one (`docs/rules/body-audio.md` section 21).
+                #
+                # `null` HERE MEANS NO TURN HAS ENDED, the way `mic_ingest`'s
+                # `null` means no socket: a ratio with no denominator is not
+                # zero. Read `recent_per_turn`, not `per_turn` -- a lifetime
+                # mean over a twelve-hour process dilutes exactly the drift
+                # this exists to show.
+                "vad_per_turn": (
+                    VAD_TURNS.snapshot()
                     if (self.config.voice and self.config.voice.enabled)
                     else None
                 ),

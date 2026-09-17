@@ -111,6 +111,7 @@ from . import clock as clockmod
 from . import config as configmod
 from . import eyes as eyesmod
 from . import framesource, httpapi, journal, wsclient
+from . import mixer as mixermod
 from . import teardown as teardownmod
 from .link import BrainLink, StatusReporter
 
@@ -505,9 +506,42 @@ class BodyShell:
                 on_poll=self._tick_gaze,
                 period_s=self.cfg.pose_period_s,
             )
+        #: The sound card's own two gains (task 40 Part B3). Built whether or
+        #: not `BODY_AUDIO` is on, and deliberately NOT owned by the audio
+        #: service: the mixer controls are properties of the CARD, they apply
+        #: in the device to whatever is already open, and on 2026-09-15 the
+        #: microphone sat at -60 dB through a perfectly healthy PortAudio
+        #: stream. Tying the read to the stream would have tied the instrument
+        #: to the thing it exists to contradict.
+        #:
+        #: ALWAYS BUILT, even with `BODY_MIXER=0`, and that is deliberate
+        #: where the eyes and the audio service are `None` when switched off.
+        #: Those two report "nothing was built" through a detail object that
+        #: says so; this one has to report something stronger -- that the
+        #: card's gains are UNREAD and therefore UNKNOWN -- and a service that
+        #: exists and says `disabled` with the reason is how "nobody looked"
+        #: stays distinguishable from "looked and found nothing wrong". That
+        #: distinction is the entire subject of this part.
+        self.gains = mixermod.GainService(
+            mixermod.GainConfig(
+                enabled=self.cfg.mixer_enabled,
+                card=self.cfg.mixer_card,
+                amixer=self.cfg.mixer_amixer,
+                timeout_s=self.cfg.mixer_timeout_s,
+                capture_floor=self.cfg.capture_gain_floor,
+                playback_floor=self.cfg.playback_gain_floor,
+            )
+        )
         self.status = StatusReporter(self.cfg, self.health, self.link.send)
         self.robot_sink = getattr(self, "robot_sink", None)
-        self.http_server = None
+        #: EVERY bound server, one per address (`httpapi.serve`). A list and
+        #: not one object since task 40 B3's bind change: the surface binds
+        #: loopback and the head link, and the head link's absence must be a
+        #: fault on the surface rather than a missing attribute in the stop.
+        self.http_servers: list[httpapi.BodyHTTPServer] = []
+        #: One row per configured address: `{host, bound, error}`. The record
+        #: of which addresses answered, kept even for the ones that did not.
+        self.http_binds: list[dict] = []
         self._http_error: str | None = None
         #: The SDK-seam builder the START ASSERT may borrow a client from when
         #: `BODY_MOTION` is off (task 40 Part B.2: the pose is asserted
@@ -547,6 +581,19 @@ class BodyShell:
         self._clock_watch = threading.Thread(
             target=self._watch_clock, name="body-clock", daemon=True
         )
+
+    @property
+    def http_server(self):
+        """The REQUIRED bind (loopback), or `None` if nothing bound.
+
+        A derived view and not a second stored fact: the surface is a list of
+        servers since task 40 B3, and one quantity spelled twice is one
+        quantity that can disagree with itself. Kept because "is the local
+        surface up at all" is a question with one answer, and because
+        `/status`'s `http.bound` and every caller that asks for a port want
+        that answer and not the list.
+        """
+        return self.http_servers[0] if self.http_servers else None
 
     # -- the neck (task 38 Part D) ------------------------------------------
 
@@ -927,7 +974,34 @@ class BodyShell:
                 "bound": self.http_server is not None,
                 "error": self._http_error,
                 "routes": list(httpapi.ROUTES),
+                #: WHICH ADDRESSES THIS SURFACE IS ON, one row per configured
+                #: address, kept for the ones that did NOT bind. Since task 40
+                #: B3 the surface is loopback plus the head link and never a
+                #: wildcard: `POST /app/restart-previous` stops this app and
+                #: `/camera/latest.jpg` is a live picture of Ryan's room, and
+                #: both were on the LAN unauthenticated until this change.
+                "hosts": list(self.cfg.http_hosts),
+                "binds": [dict(row) for row in self.http_binds],
+                #: The best-effort binds that did not take. NON-EMPTY IS A
+                #: FAULT and it is almost always one fault: the head link is
+                #: down, so perception and the brain are fetching frames from
+                #: an address nothing is listening on. The shell is still
+                #: serving -- see `httpapi.serve` for why that exchange is the
+                #: right way round.
+                "bind_errors": [
+                    f"{row['host']}: {row['error']}"
+                    for row in self.http_binds
+                    if not row["bound"] and row.get("error")
+                ],
+                #: Why `BODY_HTTP_HOST` was ignored, when it named a wildcard.
+                "config_fault": self.cfg.http_hosts_fault,
             },
+            #: The sound card's two gains, their floors, and any raise that
+            #: happened (task 40 Part B3). Never `null`: with `BODY_MIXER=0`
+            #: it reports `disabled` with the reason, because "nobody looked"
+            #: and "looked and found nothing wrong" must not be the same
+            #: reading. That distinction is the whole of why this block exists.
+            "gains": self.gains.snapshot(),
             "motion": (
                 None if self.motion_frames is None else self.motion_frames.snapshot()
             ),
@@ -1252,22 +1326,37 @@ class BodyShell:
                 self.journal_writer.degraded_reason,
                 self.cfg.syslog_identifier,
             )
+        if self.cfg.http_hosts_fault:
+            # A `.env` that still names `0.0.0.0` does not get to reopen the
+            # LAN quietly. The default pair was kept and the reason is said
+            # here and carried on `/status` under `http.config_fault`.
+            log.error("BODY_HTTP_HOST refused: %s", self.cfg.http_hosts_fault)
         try:
-            self.http_server, _ = httpapi.serve(self)
+            self.http_servers, self.http_binds = httpapi.serve(self)
             log.info(
                 "local surface on %s:%d (%s)",
-                self.cfg.http_host,
+                ", ".join(row["host"] for row in self.http_binds if row["bound"]),
                 self.cfg.http_port,
                 ", ".join(httpapi.ROUTES),
             )
         except OSError as exc:
-            # Port 8765 taken means the old app is still up (B.1.5). Say so
-            # and keep running: an app that exits is not restarted.
+            # The REQUIRED address (loopback) was refused, which on a box that
+            # booted can only mean the port is taken -- the old app is still
+            # up (B.1.5). Say so and keep running: an app that exits is not
+            # restarted. A head-link bind that fails is NOT this path; it is a
+            # row in `http_binds` and the shell goes on serving on loopback.
             self._http_error = f"{type(exc).__name__}: {exc}"
+            self.http_binds = [
+                {
+                    "host": self.cfg.http_hosts[0] if self.cfg.http_hosts else None,
+                    "bound": False,
+                    "error": self._http_error,
+                }
+            ]
             log.error(
                 "could not bind %s:%d (%s) -- is the old app still running? "
                 "Carrying on with no local surface.",
-                self.cfg.http_host,
+                self.cfg.http_hosts[0] if self.cfg.http_hosts else "?",
                 self.cfg.http_port,
                 self._http_error,
             )
@@ -1317,6 +1406,16 @@ class BodyShell:
             self.eyes.start()
         if self.pose_out is not None:
             self.pose_out.start()
+        # NON-BLOCKING BY CONSTRUCTION, `eyes.start()`'s contract exactly: the
+        # `amixer` calls, the parse and any raise happen on the service's own
+        # worker, so a card that is slow, absent or wedged cannot delay the
+        # brain link or the first `/status`. It is started BEFORE the audio
+        # service so that a raise, when there is one, is in the device before
+        # the microphone stream opens -- which is a convenience and not a
+        # requirement: these are controls on the CARD and apply immediately to
+        # whatever is already open, in both directions (results 40,
+        # 2026-09-17). The outcome lands on `/status` under `gains`.
+        self.gains.start()
         self.poller.start()
         self._clock_watch.start()
         self.link.start()
@@ -1382,8 +1481,14 @@ class BodyShell:
         bounds = TEARDOWN_BOUNDS_S
 
         def _http_stop() -> None:
-            self.http_server.shutdown()
-            self.http_server.server_close()
+            # EVERY bound address, in one step and under one bound. The step
+            # count stays eleven (see this method's docstring): a surface on
+            # two sockets is still one surface, and splitting it would change
+            # the shape of the journal's teardown table on the robot for a
+            # reason that is not a component.
+            for server in self.http_servers:
+                server.shutdown()
+                server.server_close()
 
         def _sdk_close() -> None:
             # After `motion`, because the manager must stop sending to the sink
@@ -1411,7 +1516,10 @@ class BodyShell:
             _step("eyes", self.eyes, self.eyes.stop if self.eyes else None),
             _step("poller", self.poller, self.poller.stop),
             _step("camera", self.camera, self.camera.stop if self.camera else None),
-            _step("http", self.http_server, _http_stop),
+            # The owner is the LIST, so an empty list (nothing bound) runs the
+            # no-op and the step still exists -- which is what keeps the
+            # teardown table the same eleven rows on every box.
+            _step("http", self.http_servers or None, _http_stop),
             _step(
                 "journal",
                 self.journal_writer,

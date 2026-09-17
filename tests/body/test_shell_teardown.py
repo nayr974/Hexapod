@@ -290,7 +290,7 @@ class _WedgedOnStop(_Quiet):
 def make_shell(tmp_path, *, backend=None, camera_enabled=False, journal_writer=False):
     cfg = configmod.Config(
         brain_url="",
-        http_host="127.0.0.1",
+        http_hosts=("127.0.0.1",),
         http_port=0,
         status_period_s=60.0,
         tick_s=0.05,

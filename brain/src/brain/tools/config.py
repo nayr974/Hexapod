@@ -28,14 +28,27 @@ import os
 from collections.abc import Mapping
 from typing import Any
 
-#: The Reachy's debug API frame (`docs/rules/tools.md` section 3,
-#: `camera.py:1-11`, "which is 10.0.0.43:8765 -- the robot's LAN IP, not a
-#: separate camera server"). A knob because the transport is "whatever the
-#: deployed body serves" and body protocol v2 will move it.
+#: The Reachy's frame route, **over the head link**. A knob because the
+#: transport is "whatever the deployed body serves" and body protocol v2 will
+#: move it.
 #: Confirmed answering 2026-09-06: `bench/12/partC/00-camera-probe.txt`,
 #: HTTP 200 image/jpeg 1920x1080, ~200 KB, 30 ms. **GET only** -- HEAD is 501
 #: from that `BaseHTTP` server, so nothing here ever probes with HEAD.
-DEFAULT_CAMERA_URL = "http://10.0.0.43:8765/camera/latest.jpg"
+#:
+#: IT WAS THE LAN IP (`10.0.0.43:8765`) UNTIL TASK 40 B3, and `docs/rules/
+#: tools.md` section 3 still quotes the old app's comment for it ("which is
+#: 10.0.0.43:8765 -- the robot's LAN IP, not a separate camera server"). The
+#: shell's local surface no longer binds a wildcard: it binds loopback and
+#: the head link only, so the LAN address does not answer and this default
+#: would 404-by-connection-refused on any brain that lost its override.
+#:
+#: The deployment was never using it -- `BRAIN_CAMERA_URL` and
+#: `PERCEPTION_CAMERA_URL` are both `http://192.168.88.2:8765/camera/
+#: latest.jpg` in `~/.config/hexapod/*.env` on gx10-1 -- which is precisely
+#: the problem: a default that works only because something else overrides it
+#: is a trap for whoever drops the override. The default and the deployment
+#: now agree.
+DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"
 
 #: `DESIGN-SUMMARY.md:467`: "Camera frames on demand, downscaled to 640 px".
 DEFAULT_CAMERA_MAX_PX = 640

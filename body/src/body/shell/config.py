@@ -35,6 +35,8 @@ import os
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import mixer as mixermod
+
 #: results 37 B.1.3, verified on the Pi 2026-09-14: the live file, 12,934
 #: bytes, sha256 63cd6722...  Named, not derived (see the module docstring).
 DEFAULT_ENV_FILE = "/venvs/apps_venv/lib/python3.12/.env"
@@ -43,6 +45,54 @@ DEFAULT_ENV_FILE = "/venvs/apps_venv/lib/python3.12/.env"
 #: perception's `DEFAULT_CAMERA_URL` (`perception/ingest_head.py:105`,
 #: `http://192.168.88.2:8765/camera/latest.jpg`) needs no change.
 DEFAULT_HTTP_PORT = 8765
+
+#: THE TWO ADDRESSES THE LOCAL SURFACE MAY BIND, AND WHY IT IS NOT `0.0.0.0`.
+#:
+#: Through slice 4 the shell bound the wildcard, which put `GET /status`,
+#: `GET /camera/latest.jpg` -- a live picture of Ryan's room -- and
+#: `POST /app/restart-previous`, the one state-changing route and the one that
+#: stops this app, on every interface the Pi has, including its WiFi LAN
+#: address, with no authentication of any kind. The daemon's own API is
+#: unauthenticated too (results 37 B.1.1) and that is the daemon's choice;
+#: this is ours.
+#:
+#: Both live consumers already use the head link and neither is affected:
+#: `PERCEPTION_CAMERA_URL` and `BRAIN_CAMERA_URL` are both
+#: `http://192.168.88.2:8765/camera/latest.jpg` in `~/.config/hexapod/*.env`
+#: on gx10-1. The head link is a point-to-point cable, so it carries no
+#: bearer token: the brain's token is the brain's, and a second secret on a
+#: two-ended cable is a key nobody would rotate.
+HTTP_LOOPBACK = "127.0.0.1"
+#: The Pi's end of the head link (`DESIGN-SUMMARY.md`; it is the address
+#: perception and the brain already fetch frames from).
+HTTP_HEAD_LINK = "192.168.88.2"
+DEFAULT_HTTP_HOSTS = (HTTP_LOOPBACK, HTTP_HEAD_LINK)
+
+#: Refused, not accepted-with-a-warning. `""` is what `bind` treats as the
+#: wildcard, `0.0.0.0` is the IPv4 one and `::` the IPv6 one; all three put the
+#: camera route on the LAN. A `.env` on the robot that still names one -- and
+#: one will, because `BODY_HTTP_HOST=0.0.0.0` was the documented way to do
+#: this before today -- must not be able to reopen it silently.
+WILDCARD_HOSTS = ("", "0.0.0.0", "::", "0.0.0.0.0.0", "*")
+
+
+def http_host_fault(host: str) -> str | None:
+    """Why this address may not be bound, or `None` if it may be.
+
+    A function and not a set membership, because the REASON is what a
+    `/status` fault and a log line need, and because the check has to be
+    callable from a test without building a `Config`.
+    """
+    name = (host or "").strip()
+    if name.lower() in WILDCARD_HOSTS:
+        return (
+            f"{host!r} is a wildcard bind: it would put /camera/latest.jpg "
+            f"and POST /app/restart-previous on every interface this Pi has, "
+            f"including the LAN, with no authentication. The local surface "
+            f"binds {HTTP_LOOPBACK} and {HTTP_HEAD_LINK} only."
+        )
+    return None
+
 
 #: results 37 B.1.1: the daemon's own API, unauthenticated, one app at a time.
 DEFAULT_DAEMON_BASE = "http://127.0.0.1:8000"
@@ -169,7 +219,15 @@ class Config:
     hello_timeout_s: float = 5.0
 
     # --- the local surface -------------------------------------------------
-    http_host: str = "0.0.0.0"
+    #: EVERY address the surface binds, in the order it binds them, and NOT a
+    #: wildcard -- see `DEFAULT_HTTP_HOSTS`. The first entry is the one whose
+    #: bind failure is fatal (`httpapi.serve`); the rest are best-effort and
+    #: their absence is a `/status` fault, not a refusal to start.
+    http_hosts: tuple[str, ...] = DEFAULT_HTTP_HOSTS
+    #: Why the configured hosts were not used, when `BODY_HTTP_HOST` named a
+    #: wildcard and the default pair was kept instead. `None` on every healthy
+    #: start; on `/status` under `http.config_fault`.
+    http_hosts_fault: str | None = None
     http_port: int = DEFAULT_HTTP_PORT
     #: The deployed debug server is `BaseHTTPRequestHandler` at its default
     #: HTTP/1.0, so perception's `HeadFetcher` probes it and settles on
@@ -402,6 +460,28 @@ class Config:
     #: "recorded as absent if not" (Part D.7) needs the look to happen.
     doa_enabled: bool = True
 
+    # --- the sound card's own gains (task 40 Part B3) -----------------------
+    #: Whether to read -- and floor -- the card's two mixer controls at start.
+    #: ON by default, and the key that must work on the robot is therefore the
+    #: OFF switch, exactly as `BODY_AUDIO`'s is. `BODY_MIXER=0` leaves the
+    #: gains unread and says so on `/status` rather than reporting a zero.
+    #:
+    #: On gx10-1 there is no sound card and `amixer` may not exist at all;
+    #: there the service reports `state: "fault"` with the reason, which is
+    #: the honest reading -- nothing here can know what the robot's card is
+    #: set to -- and nothing about the shell's start or its surface changes.
+    mixer_enabled: bool = True
+    mixer_card: int = mixermod.CARD
+    mixer_amixer: str = mixermod.AMIXER
+    mixer_timeout_s: float = mixermod.CALL_TIMEOUT_S
+    #: The two floors. See `shell/mixer.py`'s `CAPTURE_FLOOR` (chosen from
+    #: measurement) and `PLAYBACK_FLOOR` (chosen from judgement); each carries
+    #: its whole argument at its own constant. They are config keys so that
+    #: changing a floor is an `.env` line and not a redeploy -- which is the
+    #: half of "a floor, not a value" that keeps Ryan's dial his.
+    capture_gain_floor: int = mixermod.CAPTURE_FLOOR
+    playback_gain_floor: int = mixermod.PLAYBACK_FLOOR
+
     # --- cadence -----------------------------------------------------------
     status_period_s: float = 5.0
     #: How long the link loop sleeps between polls of its inbound queue.
@@ -428,7 +508,9 @@ class Config:
             "brain_url": self.brain_url or None,
             "token_len": len(self.token),
             "brain_id_expected": self.brain_id,
-            "http": f"{self.http_host}:{self.http_port}",
+            "http": f"{','.join(self.http_hosts)}:{self.http_port}",
+            "http_hosts": list(self.http_hosts),
+            "http_hosts_fault": self.http_hosts_fault,
             "http_keepalive": self.http_keepalive,
             "frame_source": self.frame_source,
             "camera_enabled": self.camera_enabled,
@@ -442,6 +524,10 @@ class Config:
             "voice_token_len": len(self.voice_token),
             "mic_device": self.mic_device,
             "speaker_device": self.speaker_device,
+            "mixer_enabled": self.mixer_enabled,
+            "mixer_card": self.mixer_card,
+            "capture_gain_floor": self.capture_gain_floor,
+            "playback_gain_floor": self.playback_gain_floor,
             "eyes_port": self.eyes_port,
             "camera_lores_fps": self.camera_lores_fps,
             "camera_jpeg_fps": self.camera_jpeg_fps,
@@ -486,7 +572,21 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.brain_id = pick(ENV_BRAIN_ID) or pick("BODY_BRAIN_ID") or None
 
     cfg.hello_timeout_s = _as_float(pick("BODY_HELLO_TIMEOUT_S"), cfg.hello_timeout_s)
-    cfg.http_host = pick("BODY_HTTP_HOST") or cfg.http_host
+    # A COMMA-SEPARATED LIST, and a wildcard in it is REFUSED rather than
+    # bound. The key keeps its old name because a robot `.env` may already
+    # carry it, and the one value that `.env` is most likely to carry is
+    # exactly the one that must no longer work.
+    hosts = pick("BODY_HTTP_HOST")
+    if hosts:
+        wanted = tuple(part.strip() for part in hosts.split(",") if part.strip())
+        faults = [f for f in (http_host_fault(h) for h in wanted) if f]
+        if faults or not wanted:
+            cfg.http_hosts_fault = (
+                "; ".join(faults)
+                or f"BODY_HTTP_HOST={hosts!r} named no address"
+            ) + f" -- keeping the default {list(cfg.http_hosts)}"
+        else:
+            cfg.http_hosts = wanted
     cfg.http_port = _as_int(pick("BODY_HTTP_PORT"), cfg.http_port)
     cfg.http_keepalive = _as_bool(pick("BODY_HTTP_KEEPALIVE"), cfg.http_keepalive)
     cfg.frame_source = pick("BODY_FRAME_SOURCE") or cfg.frame_source
@@ -553,6 +653,21 @@ def load(environ: dict[str, str] | None = None, *, env_file: str | None = None) 
     cfg.speaker_rate = _as_int(pick("BODY_SPEAKER_RATE"), cfg.speaker_rate)
     cfg.audio_blocksize = _as_int(pick("BODY_AUDIO_BLOCKSIZE"), cfg.audio_blocksize)
     cfg.doa_enabled = _as_bool(pick("BODY_DOA"), cfg.doa_enabled)
+    # `pick` for `BODY_CAMERA`'s reason, and the direction that matters is
+    # OFF: this ships on, so the key that must work on the robot is
+    # `BODY_MIXER=0`.
+    cfg.mixer_enabled = _as_bool(pick("BODY_MIXER"), cfg.mixer_enabled)
+    cfg.mixer_card = _as_int(pick("BODY_MIXER_CARD"), cfg.mixer_card)
+    cfg.mixer_amixer = pick("BODY_AMIXER") or cfg.mixer_amixer
+    cfg.mixer_timeout_s = _as_float(
+        pick("BODY_MIXER_TIMEOUT_S"), cfg.mixer_timeout_s
+    )
+    cfg.capture_gain_floor = _as_int(
+        pick("BODY_CAPTURE_GAIN_FLOOR"), cfg.capture_gain_floor
+    )
+    cfg.playback_gain_floor = _as_int(
+        pick("BODY_PLAYBACK_GAIN_FLOOR"), cfg.playback_gain_floor
+    )
     cfg.status_period_s = _as_float(pick("BODY_STATUS_PERIOD_S"), cfg.status_period_s)
     cfg.tick_s = _as_float(pick("BODY_TICK_S"), cfg.tick_s)
     cfg.daemon_base = pick("BODY_DAEMON_BASE") or cfg.daemon_base
