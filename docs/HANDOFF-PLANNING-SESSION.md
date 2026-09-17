@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 20:57Z: Ryan hears the robot speak its thinking aloud and sees no emotion animations; the tags are delivered and the head is commanded to lean 19 degrees for fifteen seconds (631998a)
+
+Ryan: "the robot speaks aloud it's internal thinking", example a
+reply beginning 'Ryan's speaking directly to me with just "The." --
+possibly a partial utterance or a test. I should respond briefly...
+Given my stance (' (20:37:29Z, no emotion tag, answering a one-word
+partial); and "I also am not seeing the emotion animations play even
+though the tags appear in the transcription". Delivery read: since
+the 20:33:54Z unmute every tag reached the tap, the frame, the body
+and the eyes (sent 10, applied 7, the three missing the reachy-iv
+session's); the eyes went violet each time and fade to idle blue in
+about 3.5 s. Motion read from the shell's 5 s diagnostic line:
+commanded head roll 17.5 degrees on the thinking bump with gaze roll
+0.0 on every line (AttentionVoice discards roll, SpeechWobbleVoice is
+inert, roll uncontested; pitch and yaw are cancelled by gaze's 1.10
+against 0.213, so chin-down renders 2.4 degrees), peak 18.7 at 2.5 s,
+half until 14.4 s, gone by 25 s, seven tags and seven roll moves, 23
+of the 25 lines with roll over 1 degree since the switch being the
+emotion lines. Antennas and realized positions are recorded nowhere
+(the pose frame carries yaw, pitch, moving; sends_acknowledged says
+only that the websocket call returned), so a servo not moving is
+invisible to body/. Spec faults derived, not fixed: thinking's
+antenna twitch at 2.8 Hz against a 0.55 Hz channel does not exist
+mechanically (components above 0.5 Hz attenuated 20 to 30x; happy
+and excited want checking); antenna handedness a comment-against-
+docstring disagreement. All three tags tonight are held-pose specs;
+the transients (surprised, confused) never fired. Ryan asked: is the
+head visibly leaning and it does not read as an emote, or not
+leaning at all. The thinking-aloud turn's model row still being read.
+
 ## 2026-09-17 20:36Z: E.4's day is measured in interaction, not open-microphone hours (bae95d1); Ryan mutes for meetings
 
 Ryan: "I'll unmute it for now, but I need to mute it for work
