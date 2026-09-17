@@ -149,7 +149,8 @@ def _now_iso() -> str:
 class _Call:
     """Timing and usage for one call; writes exactly one ledger row."""
 
-    __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion", "finish")
+    __slots__ = ("method", "req", "t0", "ttft_s", "prompt", "cached", "completion",
+                 "reasoning", "finish")
 
     def __init__(self, method: str, req: Any) -> None:
         self.method = method
@@ -159,6 +160,7 @@ class _Call:
         self.prompt: int | None = None
         self.cached: int | None = None
         self.completion: int | None = None
+        self.reasoning: int | None = None
         self.finish: str | None = None
 
     def first_token(self) -> None:
@@ -173,6 +175,18 @@ class _Call:
         details = usage.get("prompt_tokens_details") or {}
         if isinstance(details, Mapping) and details.get("cached_tokens") is not None:
             self.cached = details["cached_tokens"]
+        # The reasoning count is NESTED, like `cached_tokens` and unlike every
+        # other count here: this engine puts it at
+        # `usage.completion_tokens_details.reasoning_tokens`, not at
+        # `usage.reasoning_tokens` (vLLM 0.1.dev20073+g8e685d198, verified on
+        # 84 real responses -- `bench/32/route2/00-thinking-off.txt` and the
+        # task 40 budget sweep, where the top-level key is absent on every
+        # one). Absent stays absent: a call the engine sent no
+        # `completion_tokens_details` for leaves this `None`, which is "not
+        # asked to think" and is not the `0` a thinking-off call reports.
+        c_details = usage.get("completion_tokens_details") or {}
+        if isinstance(c_details, Mapping) and c_details.get("reasoning_tokens") is not None:
+            self.reasoning = c_details["reasoning_tokens"]
 
     def usage(self) -> Usage:
         return Usage(
@@ -194,6 +208,7 @@ class _Call:
             prompt_tokens=self.prompt,
             cached_tokens=self.cached,
             completion_tokens=self.completion,
+            reasoning_tokens=self.reasoning,
             finish_reason=self.finish,
             error=None if error is None else type(error).__name__,
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
@@ -397,6 +412,7 @@ class _EmbedCall:
             prompt_tokens=self.tokens,
             cached_tokens=None,
             completion_tokens=self.n,
+            reasoning_tokens=None,
             finish_reason=self.finish,
             error=None if error is None else type(error).__name__,
             error_message=None if error is None else str(error)[:BODY_SNIPPET],

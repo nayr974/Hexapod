@@ -80,18 +80,35 @@ def finish_chunk(reason: str = "stop") -> dict[str, Any]:
     }
 
 
-def usage_chunk(prompt: int = 1600, cached: int = 1536, completion: int = 7) -> dict[str, Any]:
+def usage_chunk(
+    prompt: int = 1600,
+    cached: int = 1536,
+    completion: int = 7,
+    reasoning: int | None = None,
+) -> dict[str, Any]:
+    """The engine's usage block. `reasoning=None` omits the whole nested dict.
+
+    The default is the ABSENT case on purpose: an engine with no reasoning
+    parser sends no `completion_tokens_details`, and every other test in this
+    file then asserts the row's `reasoning_tokens` is `None` by way of
+    `LEDGER_FIELDS`. Pass an int for the shape this vLLM really sends -- the
+    count is nested under `completion_tokens_details`, never at the top level
+    of `usage` (verified on 84 live responses, task 40, 2026-09-17).
+    """
+    usage: dict[str, Any] = {
+        "prompt_tokens": prompt,
+        "completion_tokens": completion,
+        "total_tokens": prompt + completion,
+        "prompt_tokens_details": {"cached_tokens": cached, "multimodal_tokens": None},
+    }
+    if reasoning is not None:
+        usage["completion_tokens_details"] = {"reasoning_tokens": reasoning}
     return {
         "id": "chatcmpl-stub",
         "object": "chat.completion.chunk",
         "model": "stub",
         "choices": [],
-        "usage": {
-            "prompt_tokens": prompt,
-            "completion_tokens": completion,
-            "total_tokens": prompt + completion,
-            "prompt_tokens_details": {"cached_tokens": cached, "multimodal_tokens": None},
-        },
+        "usage": usage,
     }
 
 
@@ -930,6 +947,7 @@ LEDGER_FIELDS = {
     "prompt_tokens",
     "cached_tokens",
     "completion_tokens",
+    "reasoning_tokens",
     "finish_reason",
     "error",
     "error_message",
@@ -956,9 +974,90 @@ async def test_a_streamed_call_writes_one_ledger_row_with_every_contract_field(
     assert row["ttft_ms"] is not None and row["ttft_ms"] > 0
     assert row["total_ms"] >= row["ttft_ms"]
     assert (row["prompt_tokens"], row["cached_tokens"], row["completion_tokens"]) == (1600, 1536, 7)
+    # The default script's engine sends no `completion_tokens_details`: absent
+    # stays absent, and `None` is not `0`.
+    assert row["reasoning_tokens"] is None
     assert row["finish_reason"] == "stop"
     assert row["error"] is None
     assert row["tags"] == {"consumer": "turn"}
+
+
+@pytest.mark.asyncio
+async def test_the_ledger_row_carries_the_reasoning_count_from_completion_tokens_details(
+    stubs: Stubs,
+) -> None:
+    """Task 40, 2026-09-17: the instrument for `thinking_token_budget`.
+
+    The budget shipped at 22:27:58Z with nothing on the row that could show it
+    was honoured -- `/health` said what the process INTENDED to send, and the
+    ledger said nothing at all. The count is on the wire and always has been;
+    the row builder simply never asked for it.
+
+    **Where it is.** `usage.completion_tokens_details.reasoning_tokens` --
+    NESTED, like `cached_tokens` under `prompt_tokens_details` and unlike
+    every other count on this row. It is NOT `usage.reasoning_tokens`: that
+    key was absent on all 84 live responses read off this engine (vLLM
+    0.1.dev20073+g8e685d198) -- 30 in the evening's budget probe, 54 in the
+    budget sweep, and the two printed in full in
+    `bench/32/route2/00-thinking-off.txt`.
+    """
+    ledger = InMemoryLedger()
+    stubs.a.state.script = [
+        chunk(role="assistant", content=""),
+        chunk(reasoning="Ryan asked. Answer short."),  # `reasoning` on this box
+        chunk(content="Morning."),
+        finish_chunk("stop"),
+        usage_chunk(prompt=1600, cached=1536, completion=27, reasoning=20),
+    ]
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await drain(gw, turn(thinking=True, thinking_budget=21))
+    row = ledger.rows[0]
+    assert row["reasoning_tokens"] == 20
+    # and it is a part of the completion, not a second total
+    assert row["completion_tokens"] == 27
+
+
+@pytest.mark.asyncio
+async def test_a_non_streaming_call_carries_the_reasoning_count_too(stubs: Stubs) -> None:
+    """`complete` reads the same block off the response body."""
+    ledger = InMemoryLedger()
+    body = completion_body(text="Yes.", completion=31)
+    body["usage"]["completion_tokens_details"] = {"reasoning_tokens": 20}
+    stubs.a.state.completion = body
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await gw.complete(completion(thinking=True, thinking_budget=21))
+    assert ledger.rows[0]["reasoning_tokens"] == 20
+
+
+@pytest.mark.asyncio
+async def test_an_engine_that_sends_no_reasoning_count_leaves_the_row_none(
+    stubs: Stubs,
+) -> None:
+    """Absent is `None`, and `None` is not `0`.
+
+    `0` is "it was asked to think and thought nothing"; `None` is "it was not
+    asked", and a ratio with no denominator is not a measurement -- the
+    distinction `voice.vad_per_turn` already draws with its null. The two
+    cases are asserted side by side so neither can quietly become the other.
+    """
+    ledger = InMemoryLedger()
+    stubs.a.state.script = [
+        chunk(role="assistant", content=""),
+        chunk(content="Morning."),
+        finish_chunk("stop"),
+        usage_chunk(completion=7),           # no completion_tokens_details
+    ]
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await drain(gw, turn())
+    assert ledger.rows[0]["reasoning_tokens"] is None
+
+    stubs.a.state.script[-1] = usage_chunk(completion=7, reasoning=0)
+    ledger2 = InMemoryLedger()
+    async with make_gateway(stubs, ledger=ledger2) as gw:
+        await drain(gw, turn())
+    row = ledger2.rows[0]
+    assert row["reasoning_tokens"] == 0
+    assert row["reasoning_tokens"] is not None
 
 
 @pytest.mark.asyncio

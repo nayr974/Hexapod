@@ -2,7 +2,9 @@
 
 `docs/contracts/model-gateway.md`, "What the gateway records": one `ledger`
 row per call with tier, priority, prefix_id, deadline, TTFT, total time,
-prompt and cached and completion tokens, finish reason, error class if any,
+prompt and cached and completion tokens, the reasoning count inside the
+completion (task 40, 2026-09-17: a thinking budget shipped with nothing on
+the row that could show it was honoured), finish reason, error class if any,
 and the tags. That is the data the yield rule and the prefix budget are
 checked against, so a failed call writes a row exactly like a good one.
 
@@ -41,6 +43,14 @@ class LedgerRow:
     prompt_tokens: int | None
     cached_tokens: int | None
     completion_tokens: int | None
+    #: How many of `completion_tokens` were reasoning, from
+    #: `usage.completion_tokens_details.reasoning_tokens` (`gateway.py`
+    #: `_Call.take_usage`). `None` when the engine sent no reasoning count at
+    #: all -- which is NOT `0`: `0` is a call that was asked to think and
+    #: thought nothing, `None` is a call whose engine never said. A ratio
+    #: against a `None` has no denominator, the same distinction
+    #: `voice.vad_per_turn` draws with its null.
+    reasoning_tokens: int | None
     finish_reason: str | None
     error: str | None
     error_message: str | None
