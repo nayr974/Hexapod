@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 16:40Z: 0.7.0's teardown is clean under stop-current-app (9845b07): the stop path is the variable; three items for the next wheel
+
+Window 16:37:30Z to 16:38:09Z: all eleven steps, 10 in 3.419 s of
+10.00, one signal (SIGINT alone; the daemon restart delivered SIGTERM
+then SIGINT). Step 5 (motion) used 2.775 s of its 3.00 s bound
+against 0.6.0's 1.476 s, so it has 0.225 s of headroom on the good
+path and a daemon restart is the one event that removes its
+transport while it runs; the 118 1012 closes land inside the step
+least able to absorb them. 1.476 to 2.775 s is a number to watch,
+not a regression (one sample each, different uptimes). Way back
+confirmed: running 16:38:03Z, healthz 0.7.0, camera 200, raised [],
+bind_errors [], run None, LAN refused. Third item found as the first
+outside consumer of /status.gains: the capture and playback children
+are absent for about a second after start while the worker thread
+looks, so a consumer indexing them crashes instead of branching on a
+state; either present from the first read with values null or the
+contract says absent until finished. Next wheel: step 5 treating a
+1012 close as already stopped, a rate limit on motion.health's fault
+lines, the gains block's first second. The robot up on 0.7.0, still
+muted; Ryan's day starts at his unmute.
+
 ## 2026-09-17 16:38Z: B.4 run by Ryan (16:33:20Z): the daemon starts the shell by itself; 0.7.0's teardown under the daemon restart did not finish; one stop-current-app read ordered
 
 From the Pi's sudo log: the flag removed from daemon_launcher.sh:41,
