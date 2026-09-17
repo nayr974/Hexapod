@@ -3083,3 +3083,107 @@ Three things this could be, none of them established yet:
 room, and the full snapshot of all four surfaces at 20:21Z is saved off-tree. The
 explanation goes below this section when it is established, and if the leading
 hypothesis is wrong that will be said here in the same words it was proposed.
+
+### The three counters explained: two mechanisms, one defect, and a counter that lies
+
+Established by reading, and every term re-checked here rather than taken on the
+report. **The leading hypothesis was right about the outcome and wrong about the
+mechanism, and the mechanism is the part worth keeping.**
+
+#### Why 3 of 5 applied: the two `happy` frames were built, counted, and delivered to nobody
+
+**`rab2b81e800f8` ran on session `reachy-iv`, not `reachy`.**
+
+    SELECT DISTINCT run_id, session_id FROM runs WHERE ts >= '2026-09-17T20:15:00Z';
+      rf6558c6f9ff7  reachy        r025d2be80f6a  reachy
+      rab2b81e800f8  reachy-iv     rf68a331daba3  reachy
+
+That is the Inner Voice proposer's own session (`mind_loop/deliver.py:113`). `Hub.broadcast`
+(`body/hub.py:137-158`) iterates **only the clients registered under that exact session
+id**; the shell connects on a bare `/robot` and registers as `reachy`
+(`body/server.py:80,298`). **Nothing registers a robot client on `reachy-iv`**, so the
+broadcast looped over an empty list. 5 − 2 = 3, and the body's `unknown_tag 0` rules out
+a refusal at the far end.
+
+**And the proof is not arithmetic.** That run was the only one of the four that made tool
+calls — three of them — and the sfx tap sends a `tool`-bank frame per call:
+
+    brain  sfx  ack_sent 4 · tool_sent 3 · filler_sent 3
+    body   sfx  banks {"ack": 3, "ambient": 4}   <- no "tool" key exists at all
+
+**`ack` is short by exactly one run's worth; `tool` is short by all of it.** The shell
+counts sfx *unconditionally* before any gate (`motion/consumer.py:298-305`), so a
+missing bank means the frame never arrived. **Every frame of that run reached no one —
+this was never an emotion bug, it was the whole session.**
+
+**And it must be that way.** Had `reachy-iv` carried a robot client, the shell would also
+have received that run's `assistant_delta` and tried to **speak the proposal out loud**:
+*"He's asking directly. PROPOSE [greeting]: …"*. The isolation is load-bearing and the
+behaviour is right. **Only the accounting is wrong.** Worth one line in the contract,
+though: 4.13 makes the `inner_voice` and `iv_proposal` **frame types** web-only and says
+nothing about an IV run's ordinary frames — those stay off the robot **only because the
+session happens to have no robot client**, which is a reliance nothing writes down.
+
+#### The eyes' fourth enqueue: a literal that is not in the palette
+
+    body/src/body/shell/app.py:729
+        self.eyes.express("curious" if listening else "neutral")
+
+    EMOTION_RGB keys: angry excited confused happy focused curious thinking
+                      sad sleepy affectionate surprised      "neutral": NOT PRESENT
+
+So the worker takes `eyes.py:971-977` — `unknown_emotion += 1`, `continue`, eyes
+unchanged. The arithmetic closes exactly: `express` has two callers, the manager hook
+(`app.py:668`) and this line; `queue_emotion` has one caller in the whole body package,
+so the hook fired exactly `applied` = 3 times; `_set_listening` is edge-triggered and the
+window held one utterance, so one `True` and one `False`. **3 + `"curious"` = 4 enqueued;
+`"neutral"` = the 1 unknown.** `counts["idle"]` reads 0, which independently proves
+`set_idle()` has never been called in this app's life.
+
+**And the eyes' own comment says this is impossible.** `eyes.py:973-976`: *"Should be
+unreachable: `EMOTION_RGB`'s keys are asserted equal to the specs' keys, which are the
+wire's enum."* **It is reached on every single utterance**, because the eyes have a
+second driver that is not the wire and never passes through the enum. That is this
+slice's own fault family — **an assertion in prose about a path nobody checked** — and
+nothing in `tests/` exercises `app.py:729` against the palette.
+
+The visible cost is mild: the cyan holds 3.5 s and self-decays, so the eyes do return —
+just not on the user's last word, which `app.py:707` says was the intent.
+
+#### Which of these is a defect, plainly
+
+**`applied 3` against `emotion 4` is NOT a defect.** They count different events and both
+count them correctly: the body counts wire frames applied, the eyes count every
+emotion-shaped enqueue actually rendered, from either driver. **The eyes are the more
+honest number.**
+
+**`sent` is misnamed and its docstring is false, and that IS a defect.**
+`emotion.py:292-296` says *"`sent` is frames on the socket"* and `_write_row`'s field
+comment repeats it. For `rab2b81e800f8` that sentence is untrue: `sent: 2`, on the
+socket **0**. It counts frames handed to `downstream`, which for a session with no robot
+client means handed to nobody. **This is the builder-with-no-sender in miniature, in the
+very counter built to close that family** — and it is not confined to emotion:
+`sfx.ack_sent`, `tool_sent`, `filler_sent` and `look_at.sent` all carry the same claim.
+The ledger row at least carries `session_id` so a reader can tell; `/health`'s aggregate
+`sent: 5` cannot.
+
+**The `"neutral"` literal is a defect**, small and real.
+
+#### The fixes, described and not made
+
+**A.** `app.py:729` becomes `express("curious")` when listening and **`set_idle()`** when
+not — the documented "ease back to the idle colour", the same bounded non-raising
+enqueue, matching the author's stated intent. With a test asserting **every literal the
+shell passes to `express` is a key of `EMOTION_RGB`**, which is the assertion that would
+have caught this before the window.
+
+**B.** The counter, smallest first: **rename `sent` → `built`** in `emotion.py`, `sfx.py`
+and `look.py` and fix the two false docstrings — zero coupling, zero behaviour change,
+and the number stops claiming something it cannot know. Or make it knowable: pass the
+taps a `reaches_robot(session_id)` predicate off the hub and split `sent` from
+`no_robot`, so `/health` says *"two frames were built for a session the robot is not
+on"* in the counter itself. **The same predicate would stop the sfx tap arming a filler
+loop for a run nothing will hear**, which is the larger waste of the two.
+
+Neither is made here. **A needs an app restart and Ryan is in the room**; B needs a brain
+restart; and the day on 0.7.0 that E.4 depends on has just started.
