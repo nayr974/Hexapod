@@ -829,3 +829,46 @@ robot is still quieter than he remembers now that it is back at 0 dB, the remain
 difference is not a mixer value and the next place to look is the TTS engine's own
 output level on gx10-2 — which is a measurement, not a search of the old code, since
 the old code has already been searched and has no boost in it.
+
+#### The instrument, so it is shown and not merely argued
+
+I wrote the paragraph above from what ALSA *ought* to do, which is the habit this
+slice keeps catching. Read on the Pi at **2026-09-17T08:49:13+01:00 = 07:49:13Z**:
+
+    numid=5,iface=MIXER,name='PCM Playback Volume'
+      ; type=INTEGER,access=rw---R--,values=2,min=0,max=60,step=0
+      : values=60,60   | dBminmax-min=-60.00dB,max=0.00dB
+    numid=10,iface=MIXER,name='Headset Capture Volume'
+      ; type=INTEGER,access=rw---R--,values=2,min=0,max=60,step=0
+      : values=60,60   | dBminmax-min=-60.00dB,max=0.00dB
+
+    card 0: USB-Audio - Reachy Mini Audio (Pollen Robotics, usb-fe9c0000.xhci-1.1)
+    ~/.asoundrc: default = type hw; sink = dmix; src = dsnoop.  No softvol.
+                 No `control` line anywhere in ~/.asoundrc or /etc/asound.conf.
+
+**Three things fall out of that listing.**
+
+**One: there is no user-space volume in the chain at all.** dmix and dsnoop mix and
+split; neither scales. The only gain between the app and the air is the card's own.
+So a volume change cannot be something a stream picks up at open time — there is no
+open-time code path for it to be baked into.
+
+**Two: both controls are the same control.** `iface=MIXER`, `rw`, 0–60, −60.00 dB to
+0.00 dB — USB Audio Class feature units on the device, one per direction, identical in
+kind and range. **The asymmetry I recorded could never have been real**, because there
+is nothing structurally different about the two sides to carry it. That is the part I
+could have checked last night with one `amixer controls` and did not.
+
+**Three: −60 dB is the floor, not an attenuation.** `values=0` is min, the bottom of
+the control's range. The mic was not turned down; it was turned **off as far as the
+hardware goes**, and anything the VAD still heard at 21:50 got there on room
+loudness alone.
+
+**So the mechanism is refuted, not doubted.** The gain applied at 20:44:27 and my
+22:47 restart applied nothing. What is still unproved is the positive claim — that
+F.2's close, scripted speech is what carried the VAD through to 21:50:41 — because
+nothing measured the level in that hour. **That one stays an explanation that fits,
+and is labelled as one.**
+
+Capture reads 60/60 = 0.00 dB in the same call, so both directions are back at the
+saved state and the robot's ears and mouth are whole.
