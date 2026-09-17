@@ -1221,6 +1221,46 @@ class AppRestarter:
     (4) is deliberately last, so a blocked dev run still records "this is where
     a restart would have fired", which dates the fault the Pi's absent log
     cannot.
+
+    RETIRED AS AN ACTION FOR THE THIN SHELL -- task 40 C.1, decided
+    2026-09-17. The POST is not to be armed against the shell again without a
+    new decision, and these are the three reasons, recorded here because this
+    is where someone stands when they are about to turn it on:
+
+      * **The shell reports its own camera fault** (task 38) on `/status`, so
+        an outside observer is no longer the only witness that the camera is
+        dark.
+      * **`restart-current-app` answers 400 for ever once an app is DONE**
+        (results 37 B.1.7), so this POST can act only while the shell is
+        alive -- which is precisely the case the shell can already report on
+        itself. It cannot reach the failure it would be most wanted for.
+      * **The one time it fired, the instrument recorded the request's
+        failure and not the action's outcome.** Its entire operational
+        history is `app_restart_requested` at 2026-09-14T17:59:54.085Z, with
+        `status: None` and `error: TimeoutError: timed out`. The camera went
+        healthy 46.9 s later, which is consistent with results 37 C.9's ~29 s
+        device reopen and is not evidence of it; the Pi's own journal would
+        settle it and does not reach back that far. **A self-heal that cannot
+        tell whether it healed is not a safety net -- it is a thing that has
+        to be re-verified every time it is trusted.**
+
+    WHAT IS KEPT, AND IT IS THE HALF THAT HAS ALWAYS WORKED: the detection.
+    `CameraHealth` still goes DARK, `camera_fault` rows are still written
+    every `FAULT_REPORT_EVERY_S`, and the state still reaches `/health` and
+    the console. Retiring the actuator does not retire the alarm.
+
+    `consider()` also still runs and still records its suppressions, which is
+    deliberate and not an oversight: a row saying "this is where a restart
+    would have fired" is dated evidence, and it is evidence the Pi does not
+    keep -- when this was written the daemon journal's oldest entry was
+    2026-09-15T17:23:01+01:00, about a day and a half.
+
+    NOTHING IN THE CODE PATH CHANGES for this decision, because the POST has
+    never been on by default: `ARM_ENV` must say yes, `under_test()` refuses
+    it outright, and `tests/deploy/test_perception_unit.py` binds the deployed
+    env to `PERCEPTION_ALLOW_APP_RESTART=0`. Retirement is the reason being
+    written down next to the switch, so that the next person to reach for it
+    reads why it was left alone rather than rediscovering the timeout.
     """
 
     def __init__(

@@ -142,7 +142,13 @@
 # `-` so a missing file is not a failure: every setting has a default.
 #
 # ONE KEY IN THAT FILE ARMS THE ONLY REQUEST THIS PROCESS MAKES THAT CHANGES THE
-# ROBOT. `PERCEPTION_ALLOW_APP_RESTART=1` is what lets the tick POST
+# ROBOT, AND AS OF TASK 40 C.1 (2026-09-17) THAT REQUEST IS RETIRED FOR THE THIN
+# SHELL: leave it at 0. The three reasons are in `AppRestarter`'s docstring --
+# the shell reports its own camera fault, `restart-current-app` 400s for ever on
+# a DONE app so the POST can only act while the shell is alive, and the one time
+# it fired it timed out and left no way to learn whether it had worked. The
+# DETECTION is kept; only the actuator is retired.
+# `PERCEPTION_ALLOW_APP_RESTART=1` is what lets the tick POST
 # /api/apps/restart-current-app after 120 s of continuous 503 with the robot
 # idle. It is off in the .example and it is off unless this file turns it on,
 # which is what keeps the request out of every dev run; a test run cannot issue

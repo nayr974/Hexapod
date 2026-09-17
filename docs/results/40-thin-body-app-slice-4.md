@@ -1248,3 +1248,61 @@ predicted that identity churn would be what breaks the gate during stillness.
 It is not — **488 of the 493 failing still windows (99.0 %) are oscillatory**,
 and only 5 carry a step or an id change. The churn is real and it is what
 silenced hold 3; it is not what trips the jitter test.
+
+## Part C.1, decided: the actuator is retired, the alarm is kept
+
+**Decision taken 2026-09-17, on the ledger read above.** The self-heal's
+**restart action** is retired for the thin shell. Its **dark-camera detection** stays
+exactly as it is.
+
+**Three reasons, and the third is the one the ledger bought:**
+
+1. **The shell reports its own camera fault** (task 38) on `/status`, so an outside
+   observer is no longer the only witness that the camera is dark.
+2. **`restart-current-app` answers 400 for ever once an app is DONE** (results 37
+   B.1.7), so the POST can act **only while the shell is alive** — precisely the case
+   the shell can already report on itself. **It cannot reach the failure it would be
+   most wanted for.**
+3. **The one time it fired, the instrument recorded the request's failure and not the
+   action's outcome.** One attempt in the mechanism's life, `status: None`,
+   `TimeoutError`, and a camera that went healthy 46.9 s later for reasons we cannot
+   name. A self-heal that cannot tell whether it healed is not a safety net; it is a
+   thing that must be re-verified every time it is trusted.
+
+### What actually changed, which is less than it sounds
+
+**No code path was removed, because there was none to remove — the POST has never been
+on by default.** `ARM_ENV` must say yes, `under_test()` refuses it outright whatever the
+environment says, and `tests/deploy/test_perception_unit.py:123-124` already binds the
+deployed env to `PERCEPTION_ALLOW_APP_RESTART=0` and asserts `=1` is absent. Planning
+asked for "removed or left disarmed by default with the reason in its docstring,
+whichever is smaller", and **disarmed-with-the-reason is smaller by a wide margin**:
+removal would touch 39 references in `ingest_head.py`, 20 in `tick.py`, the `row_keys`
+events, the console's perception view and four test files, to delete a mechanism that is
+already off.
+
+So the change is the reason, written where someone stands when they are about to turn
+it on:
+
+    perception/src/perception/ingest_head.py   AppRestarter.__doc__  -- the decision, the three
+                                                                        reasons, and what is kept
+    deploy/perception.service                  the arming comment    -- "retired for the thin shell:
+                                                                        leave it at 0"
+
+`tests/deploy/test_perception_unit.py` and `tests/rules/test_perception_ingest.py`:
+**47 passed.** The guard that enforces the decision already existed; what it lacked was
+a statement of why it should never be lifted.
+
+### The two things deliberately left running
+
+**The alarm.** `CameraHealth` still goes DARK, `camera_fault` rows are still written
+every 10 s, and the state still reaches `/health` and the console. **Retiring the
+actuator does not retire the alarm** — the detection is the half that has always worked,
+and it is how this fault has actually been seen every time.
+
+**The counterfactual row.** `consider()` still runs and still records its suppressions.
+That is deliberate: a row saying *"this is where a restart would have fired"* is dated
+evidence, and it is evidence **the Pi does not keep** — when this was written the daemon
+journal's oldest entry was 2026-09-15T17:23:01+01:00, about a day and a half of
+retention. The 2026-09-14 05:25:10.694Z row is exactly that: the task 37 window, proved
+from the ledger rather than from the account of it.
