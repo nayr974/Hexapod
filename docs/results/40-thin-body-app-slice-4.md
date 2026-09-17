@@ -2718,3 +2718,18 @@ no rate limit, so a single cause — the daemon going away — wrote 118 lines i
 seconds. It is how the teardown's own lines got buried, and it is the reason the
 "steps 5–11 are missing" reading needed a deliberate grep rather than a scroll. Filed,
 not fixed.
+
+### A method fault of my own, because it generalises a rule we already have
+
+Watching for the daemon's restart, my first loop asked the Pi
+`pgrep -f "daemon_main.py --wireless"` — and **the pattern matched the ssh command
+carrying it**. It reported the daemon as having restarted, twice, one second apart, with
+two plausible-looking pids, while **pid 2298875 was alive the whole time**. Caught in ten
+seconds by asking `ps -p 2298875` instead, and the second watch tested the pid's
+existence rather than a string.
+
+**`CLAUDE.md`'s "kill by PID only, never `pkill -f`" turns out to be about finding a
+process, not only about killing one.** A pattern broad enough to find the target is
+usually broad enough to match the command that went looking — the same fault wearing a
+read instead of a write, and the read version is worse in one respect: it fails
+*silently and plausibly*, with a pid that looks like an answer.
