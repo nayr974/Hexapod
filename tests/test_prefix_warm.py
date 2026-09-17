@@ -122,7 +122,10 @@ async def test_the_warm_turn_is_one_short_ambient_turn_on_the_prefix():
     and up to 12.4 s, immune to both halves of the yield rule for the one
     reason that at priority 0 it is not ambient. Everything else about the
     request is untouched: same messages, same tools, same tiny `max_tokens`,
-    same tag, thinking off.
+    same tag, and the turn's own thinking flag -- which was `False` until task
+    40 turned reasoning on for the turn (2026-09-17) and is now whatever
+    `Config.thinking` is, because the warm's whole job is to cache the prompt
+    the turn sends.
     """
     gateway = WarmGateway()
     brain = brain_with(gateway)
@@ -131,7 +134,7 @@ async def test_the_warm_turn_is_one_short_ambient_turn_on_the_prefix():
     assert len(gateway.requests) == 1, "one synthetic turn, not a loop"
     req = gateway.requests[0]
     assert req.tier == "a" and req.priority == WARM_PRIORITY == 1
-    assert req.thinking is False
+    assert req.thinking is brain.config.thinking is True
     assert req.max_tokens == 8
     assert req.tags == {"consumer": "warm"}
     # the assembler's own messages, so the aligned prefix is what Tier A caches
@@ -693,3 +696,243 @@ async def test_an_aborted_warm_is_not_a_failed_one():
     assert result["aborted"] is True and "error" not in result
     assert result["ok"] is False and brain.ready is True
     assert brain.warm_deferrals()["pending"] == [], "nothing to retry"
+
+
+# --------------------------------------------------------------------------
+# task 40, 2026-09-17: the alignment counts the prompt the turn THINKS with
+# --------------------------------------------------------------------------
+
+#: The reasoning preamble this model's chat template renders at the HEAD of
+#: the system message when `enable_thinking` is true -- "Reasoning effort is
+#: set to xhigh. Please think carefully through the task, ..." -- measured on
+#: gx10-1 at 2026-09-17 22:17:54Z through Tier A's own `/tokenize`, constant
+#: over a 40-word and an 8,900-token system message. **38, not the 36 first
+#: reported**: 36 is the net shift of a generation-prompted turn, which also
+#: drops two tokens because `<think>\n\n</think>\n\n` becomes `<think>\n`.
+#: This is a shift and not a constant both counts carry -- with the flag off
+#: the line does not exist at all.
+PREAMBLE_TOKENS = 38
+
+#: The live block size, so the arithmetic in this test is the arithmetic on
+#: the box: 38 is not a multiple of 800, so a prefix aligned without the
+#: preamble lands 38 tokens inside a block and the seal buys nothing.
+BLOCK = 800
+
+
+def tokenize_stub(monkeypatch, bodies: list[dict]) -> None:
+    """A `/tokenize` that models the template: words, one token per tool, and
+    the reasoning preamble when the flag is on. It is the template fact and
+    nothing else -- the point of the test is that the counter's body decides
+    which of the two prompts is counted.
+
+    **This stub ACCEPTS the system-only form**, which is the counter's primary
+    path and the one every engine before task 28 took. Qwen3.8-Flash-Next does
+    not: it answers 400, the counter falls back to an empty user turn and a
+    calibrated overhead, and that overhead cancels the preamble exactly --
+    measured, and asserted below in
+    `test_this_engines_400_fallback_absorbs_the_preamble`.
+    """
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        count = len(str(body["messages"][0]["content"]).split())
+        count += len(body.get("tools") or [])
+        if body["chat_template_kwargs"]["enable_thinking"]:
+            count += PREAMBLE_TOKENS
+        return httpx.Response(200, json={"count": count})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda *a, **kw: real_client(*a, **{**kw, "transport": transport}),
+    )
+
+
+def thinking_brain(monkeypatch, bodies: list[dict], **cfg) -> Brain:
+    """A brain aligned through the REAL `tier_a_counter`, against that stub."""
+    tokenize_stub(monkeypatch, bodies)
+    brain = brain_with(WarmGateway(), **cfg)
+    brain.tools = registry_out_of_order()
+    brain.block_size = BlockSize(BLOCK, "env", "the live block, for the arithmetic")
+    brain.assembler = ContextAssembler(REPO / "prompts", block=BLOCK,
+                                       count_tokens=lambda t: len(t.split()))
+    return brain
+
+
+def _sent_count(brain: Brain, *, thinking: bool) -> int:
+    """The sealed prefix, counted the way the TURN will be sent."""
+    counter = tier_a_counter(brain.config.tier_a_url, brain.config.tier_a_model,
+                             tools=brain.warm_tool_specs(), enable_thinking=thinking)
+    return counter(brain.assembler.prefix)
+
+
+def test_the_alignment_counts_the_prompt_the_turn_thinks_with(monkeypatch):
+    """**The second edit that had to travel with the first** (task 40).
+
+    `enable_thinking` prepends a +38-token preamble at the head of the system
+    message, exactly where task 12 found the tool definitions. So a prefix
+    sealed on a count taken with the flag off, and then SENT with it on, is 38
+    tokens longer than the boundary it was padded to: all 12,000 aligned
+    prefix tokens shift and every cached block below the seal is missed.
+
+    **On an engine that answers the system-only form**, which this stub does
+    and gx10-1's does not -- see the next test for what actually happens
+    there, and say the difference rather than letting this test imply the
+    boundary moved on the box.
+
+    The assertion is deliberately not "the aligner was told the right thing"
+    -- it is the count of the prompt the engine will receive, taken through a
+    counter built independently of the one the alignment used.
+    """
+    bodies: list[dict] = []
+    brain = thinking_brain(monkeypatch, bodies)
+    assert brain.config.thinking is True, "reasoning is on by default since task 40"
+    brain._align()
+    aligned_bodies = list(bodies)
+
+    assert brain.aligned is not None, "the alignment ran"
+    assert aligned_bodies, "and it went through /tokenize"
+
+    # The assertion that matters, first: the prompt the engine will receive,
+    # counted through a counter this alignment never touched.
+    sent = _sent_count(brain, thinking=True)
+    assert sent % BLOCK == 0, (
+        f"the sealed prefix is {sent % BLOCK} tokens past its {BLOCK}-token "
+        f"block boundary as the turn sends it ({sent} tokens): the aligner "
+        f"counted a prompt the engine will not receive")
+    # ... and the shift is real, not a constant both counts happen to carry.
+    assert sent - _sent_count(brain, thinking=False) == PREAMBLE_TOKENS
+    assert brain.aligned.tokens_after == sent, "the seal is that same count"
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies} == {True}, (
+        "every count the alignment took was of the thinking prompt")
+
+
+def test_turning_thinking_off_puts_the_alignment_back_where_it_was(monkeypatch):
+    """The knob travels both ways: `BRAIN_THINKING=0` is the pre-task-40
+    brain, and its aligner counts the no-preamble prompt, because that is the
+    one its turns send."""
+    bodies: list[dict] = []
+    brain = thinking_brain(monkeypatch, bodies, thinking=False)
+    brain._align()
+    aligned_bodies = list(bodies)
+
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in aligned_bodies} == {False}
+    sent = _sent_count(brain, thinking=False)
+    assert sent % BLOCK == 0 and brain.aligned.tokens_after == sent
+
+
+def test_the_knob_defaults_on_and_the_budget_is_the_measured_one():
+    """`BRAIN_THINKING` / `BRAIN_THINKING_BUDGET`, read like every neighbour.
+
+    21 is 20 reasoning tokens at the 20.83 tok/s measured on 2026-09-17, which
+    is ~0.96 s -- Ryan's "1 s or something to that effect" -- and
+    `reasoning_tokens = budget - 1` held on every budgeted run.
+    """
+    from brain.turn.engine import DEFAULT_THINKING_BUDGET
+
+    assert Config.from_env({}).thinking is True
+    assert Config.from_env({}).thinking_budget == DEFAULT_THINKING_BUDGET == 21
+    assert Config.from_env({"BRAIN_THINKING": "0"}).thinking is False
+    assert Config.from_env({"BRAIN_THINKING": "false"}).thinking is False
+    assert Config.from_env({"BRAIN_THINKING_BUDGET": "42"}).thinking_budget == 42
+
+
+def test_the_warm_the_aligner_and_the_turn_send_one_prompt(monkeypatch):
+    """Three readers of one field (`Config.thinking`), asserted together
+    because the fault is any two of them disagreeing: a warm that caches a
+    prompt the turn does not send is task 12 Part E finding 2 (`cached 0`,
+    7,366 ms), and an aligner that pads a prompt the turn does not send is the
+    same fault one field over.
+    """
+    bodies: list[dict] = []
+    brain = thinking_brain(monkeypatch, bodies)
+    brain._align()
+    engine = RunEngine(store=None, gateway=brain.gateway,
+                       thinking=brain.config.thinking,
+                       thinking_budget=brain.config.thinking_budget)
+
+    asyncio.run(brain.warm_prefix())
+    warm = brain.gateway.requests[-1]
+
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in bodies} == {engine.thinking}
+    assert warm.thinking is engine.thinking is True
+    assert engine.thinking_budget == 21
+
+
+def test_health_reports_the_thinking_the_process_is_actually_sending(monkeypatch):
+    """A knob only a restart can move is read off the running process.
+
+    Same rule as `decode_pacing` (task 11's addendum: a flipped knob must be
+    readable from the process, not inferred from a turn), and it matters more
+    here because this one changes the templated prompt: "the tree says nothing
+    about the process" (`CLAUDE.md`, task 34). So the field is the ENGINE's
+    values where there is an engine, and the config's only before `start()`.
+    """
+    bodies: list[dict] = []
+    brain = thinking_brain(monkeypatch, bodies)
+    assert brain.health()["thinking"] == {"enabled": True, "budget": 21}
+
+    # A process built with the knob turned down reports what IT sends, even
+    # though this Config still says otherwise.
+    brain.engine = RunEngine(store=None, gateway=brain.gateway,
+                             thinking=False, thinking_budget=8)
+    assert brain.config.thinking is True
+    assert brain.health()["thinking"] == {"enabled": False, "budget": 8}, (
+        "the engine's values, not the config object's")
+
+
+def test_this_engines_400_fallback_absorbs_the_preamble(monkeypatch):
+    """**Measured on gx10-1, 2026-09-17 22:18:39Z, and it refutes the obvious
+    reading of the test above.**
+
+    Qwen3.8-Flash-Next answers 400 "No user query found in messages" to the
+    system-only form, so the live counter takes task 28's fallback: an empty
+    user turn, and a constant overhead calibrated against the plain `prompt`
+    form. That calibration goes through the SAME `enable_thinking`, so the
+    preamble is inside both terms and cancels:
+
+        thinking=False   chat(probe) 20, plain 10 -> overhead 10, count 10
+        thinking=True    chat(probe) 58, plain 10 -> overhead 48, count 10
+
+    So on this box the flag changes no count, moves no padding and re-seals
+    nothing; it is passed because it is the prompt the turn actually sends,
+    which is what makes the count right on an engine that does not 400. What
+    the flag does move here is the REAL prompt -- the prefix sits 38 tokens
+    further in, so the seal lands 48 tokens past a block boundary where it
+    used to land 10 past one. That is a bounded one-block cost the aligner
+    cannot see, and a separate piece of work.
+    """
+    bodies: list[dict] = []
+    wrapper = 10  # system wrapper + the empty user turn, as measured
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "prompt" in body:  # the plain form the calibration compares against
+            return httpx.Response(200, json={"count": len(str(body["prompt"]).split())})
+        messages = body["messages"]
+        if len(messages) == 1:  # system-only: what this engine refuses
+            return httpx.Response(400, json={"message": "No user query found in messages."})
+        count = len(str(messages[0]["content"]).split()) + wrapper
+        if body["chat_template_kwargs"]["enable_thinking"]:
+            count += PREAMBLE_TOKENS
+        return httpx.Response(200, json={"count": count})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client",
+        lambda *a, **kw: real_client(*a, **{**kw, "transport": transport}),
+    )
+
+    text = "one two three"
+    thinking = tier_a_counter("http://tier-a", "tier-a", enable_thinking=True)(text)
+    plain = tier_a_counter("http://tier-a", "tier-a", enable_thinking=False)(text)
+
+    assert {b["chat_template_kwargs"]["enable_thinking"] for b in bodies
+            if "messages" in b} == {True, False}, "both flags really went out"
+    assert thinking == plain == 3, (
+        "the fallback's calibrated overhead is measured through the same flag, "
+        "so the preamble is in both terms and cancels")

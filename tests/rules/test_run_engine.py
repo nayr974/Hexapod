@@ -1178,3 +1178,83 @@ async def test_the_first_request_of_a_turn_is_never_guarded(store, clock):
     await engine.submit(Turn(text="are you sure"))
     await settle(engine)
     assert sink.reply() == "Yes. Yes, really."
+
+
+# --------------------------------------------------------------------------
+# 12. thinking on, bounded: the flag, the budget, and where the words land
+#     (task 40, 2026-09-17, on Ryan's word)
+# --------------------------------------------------------------------------
+
+#: Turn 6316, 2026-09-17 20:37:29.225Z: what the robot SPOKE aloud for 12.88 s
+#: because `enable_thinking: false` pre-closes an empty `<think>` block and a
+#: reasoning-first model then deliberates in `content`. Reproduced verbatim
+#: off-line from a reconstructed prompt (`docs/results/40-thin-body-app-
+#: slice-4.md`, "The thinking probe"); the stored text of the live turn is the
+#: same first 161 characters. It is here as a string so the test asserts
+#: against the thing that happened rather than against a paraphrase.
+SPOKEN_DELIBERATION = (
+    "Ryan's speaking directly to me with just \"The.\" -- possibly a partial "
+    "utterance or a test. I should respond briefly and naturally, without "
+    "treating it as a wake. Given my stance (guarded, not volunteering "
+    "warmth), a short puzzled line fits."
+)
+
+#: One of the five replies budget 21 actually produced to the same prompt.
+BUDGETED_REPLY = "[EMOTION:thinking] One word, Ryan. I'll take that as a hello."
+
+
+async def test_every_turn_request_thinks_within_the_measured_budget(store, clock):
+    """The flag and the budget are on the turn path, not just available on it.
+
+    `DEFAULT_THINKING_BUDGET` is 21 because `reasoning_tokens = budget - 1`
+    held on every budgeted run and Tier A decoded at 20.83 tok/s on
+    2026-09-17, so 20 tokens is ~0.96 s -- Ryan's "1 s or something to that
+    effect". The gateway only sends `thinking_token_budget` when
+    `enable_thinking` is on (`gateway._body`), so the pair travels together or
+    not at all.
+    """
+    from brain.turn.engine import DEFAULT_THINKING_BUDGET
+
+    engine, _ = make_engine(store, ScriptedGateway(text("Hi.")), clock)
+    await engine.submit(Turn(text="hello"))
+    await settle(engine)
+
+    req = engine.gateway.requests[0]
+    assert req.thinking is True, "reasoning is on for the interactive turn"
+    assert req.thinking_budget == DEFAULT_THINKING_BUDGET == 21
+
+
+async def test_the_deliberation_the_robot_spoke_stays_in_reasoning(store, clock):
+    """**The fault this change exists for, in the shape the bench measured it.**
+
+    With the flag on, the same deliberation arrives as `reasoning` -- the
+    gateway maps `choices[].delta.reasoning` to `ReasoningDelta`
+    (`tests/contract/test_model_gateway.py`) -- and `content` carries only the
+    short tagged reply. Nothing of the deliberation reaches the robot socket
+    or the `turns` row, so the 12.88 s of turn 6316 is not spoken.
+
+    This is the bench prompt shape, not the live engine: no GPU, no Tier A,
+    one scripted stream. What it cannot prove is that the model puts the words
+    there -- that is measured, 0/30 leaks at budget 21 against 4/30 with
+    thinking off, and the budget SUPPRESSES the leak rather than precluding it
+    (1/45 across all budgets, at budget 32, where the reasoning was cut
+    mid-sentence and the model carried on in `content` for 1,603 characters).
+    """
+    gateway = ScriptedGateway([
+        ReasoningDelta(text=SPOKEN_DELIBERATION[:80]),
+        ReasoningDelta(text=SPOKEN_DELIBERATION[80:]),
+        TextDelta(text=BUDGETED_REPLY),
+        UsageDelta(prompt_tokens=17_435, cached_tokens=16_000, completion_tokens=41),
+    ])
+    engine, sink = make_engine(store, gateway, clock)
+    run_id, _ = await engine.submit(Turn(text="The."))
+    await settle(engine)
+
+    assert sink.reply() == BUDGETED_REPLY
+    assert "Ryan's speaking directly to me" not in sink.reply()
+    assert "possibly a partial utterance" not in sink.reply()
+    spoken = [r["text"] for r in store.query("turns") if r["role"] == "assistant"]
+    assert spoken == [BUDGETED_REPLY], "the turns row is the reply, not the thought"
+    assert sink.terminals() == [
+        {"type": "run_state", "run_id": run_id, "state": "final", "reason": ""}
+    ]

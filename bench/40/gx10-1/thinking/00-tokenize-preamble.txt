@@ -1,0 +1,32 @@
+Task 40, gx10-1: what `enable_thinking` does to the counted prefix.
+Written by the session that put thinking on the turn path, 2026-09-17.
+Zero decode: POST /tokenize only. No turn, no session, no run row.
+Tier A http://127.0.0.1:18300, model qwen3.8-flash-next.
+
+$ python3 tokenize-preamble.py
+utc 2026-09-17T22:21:12+00:00
+system-only, no user turn: {'error': 400}
+short: aligner-form false=21 true=59 delta=38
+long-2000w: aligner-form false=8911 true=8949 delta=38
+head (thinking=true): <|im_start|>systemĊReasoningĠeffortĠisĠsetĠtoĠxhigh.ĠPleaseĠthinkĠcarefullyĠthroughĠtheĠtask,ĠvalidateĠkeyĠassumptions,ĠconsiderĠplausibleĠalternatives,ĠandĠprioritizeĠcorrectness,Ġconsistency,ĠandĠclarityĠinĠtheĠfinalĠanswer.ĊĊYouĠareĠReachy,ĠaĠrobot.ĠAnswerĠbriefly.<|im_end|>Ċ<|im_start|>userĊ<|im_end|>Ċ
+head (thinking=false): <|im_start|>systemĊYouĠareĠReachy,ĠaĠrobot.ĠAnswerĠbriefly.<|im_end|>Ċ<|im_start|>userĊ<|im_end|>Ċ
+
+$ python3 tokenize-overhead.py
+utc 2026-09-17T22:21:12+00:00
+plain prompt form: 10
+thinking=False: chat(probe)=20 overhead=10 counter(text)=10
+thinking=True: chat(probe)=58 overhead=48 counter(text)=10
+
+READING
+  * The preamble is +38 tokens at the HEAD of the system message, constant
+    over a 40-word and an 8,900-token system message. The +36 in the first
+    write-up is the NET shift of a generation-prompted turn: +38 at the head,
+    -2 at the tail, because <think>\n\n</think>\n\n becomes <think>\n.
+  * This engine answers 400 to the system-only form, so brain.context.
+    tokenizer takes task 28's fallback. Its calibrated overhead is measured
+    THROUGH THE SAME FLAG (10 off, 48 on), so the preamble cancels and the
+    count for the same text is 10 either way. Turning the flag on therefore
+    moves NO padding on this box. It moves the real prompt: the prefix sits
+    38 tokens further in, so the seal lands 48 tokens past a block boundary
+    where it used to land 10 past one -- bounded, one block, unseen by the
+    aligner, and a separate piece of work.

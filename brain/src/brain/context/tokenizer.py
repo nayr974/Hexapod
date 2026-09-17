@@ -18,6 +18,36 @@ call" -- so the counter takes the registry's rendered specs and the alignment
 seals the boundary of the prompt the engine actually sends. A falsy value
 omits the field entirely, which is the no-tools prompt.
 
+**And `enable_thinking`, since task 40's 2026-09-17 measurement.** The same
+fault as `tools`, one field over: with the flag on, this model's template
+prepends `"Reasoning effort is set to xhigh. Please think carefully through
+the task, ..."` at the *head* of the system message, and with it off that line
+does not exist at all. Measured through this endpoint on gx10-1 at
+2026-09-17 22:17:54Z, and the number is **+38 tokens, not the +36 first
+reported**: 38 at the head, minus 2 at the tail, because the generation prompt
+is `<think>\n\n</think>\n\n` with the flag off and `<think>\n` with it on.
+36 is the NET shift of a turn (generation prompt included); 38 is what this
+counter's form (`add_generation_prompt=False`) sees, constant over a 40-word
+and an 8,900-token system message.
+
+**AND ON THIS ENGINE IT CANCELS, which is the thing to know before trusting
+this field to move a boundary.** Qwen3.8-Flash-Next answers 400 to the
+system-only form, so the task-28 fallback below is the live path: it appends
+an empty user turn and subtracts a calibrated overhead, and that overhead is
+measured THROUGH THE SAME FLAG. Measured 2026-09-17 22:18:39Z: overhead 10
+with thinking off, 48 with it on, and the count returned for the same text is
+10 either way. So passing the flag here is the correct prompt to count and
+changes no padding on gx10-1; on an engine that accepts the system-only form
+(every one before task 28) the +38 is real and uncancelled, which is the case
+this argument is for. What the flag DOES move on this box is the real prompt:
+the whole prefix sits 38 tokens further in, so the seal lands 48 tokens past a
+block boundary where it used to land 10 past one -- a bounded one-block cost
+that the aligner cannot see, and a separate piece of work from this one.
+
+The default stays `False`, which is what every caller that does not think
+sends; `Brain.prefix_token_counter` passes `config.thinking`, so the
+alignment, the prefix warm and the turn all count and send one prompt.
+
 Called once, at startup, before the event loop carries turns; a blocking
 client is the honest shape for that and keeps the aligner testable with a
 plain callable. It is also called off the event loop by the runtime realign
@@ -43,6 +73,13 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
 
     `base_url` is the server root (e.g. ``http://127.0.0.1:8000``), not the
     OpenAI ``/v1`` base.
+
+    `enable_thinking` is the turn's own `chat_template_kwargs.enable_thinking`
+    and must be the value the turn will actually be sent with: the template
+    renders a +38-token reasoning preamble at the head of the system message
+    when it is true, and on THIS engine the 400-fallback's calibrated overhead
+    cancels it exactly (module docstring, both measured 2026-09-17). `False` is
+    the default because it is what a brain with `BRAIN_THINKING=0` sends.
 
     `tools` is `ToolRegistry.specs()` -- the same list the warm and every
     interactive turn send. With it, the count is the whole templated system

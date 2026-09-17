@@ -481,6 +481,13 @@ HEALTH_SESSION_ID = "session_id"
 HEALTH_VOICE = "voice"
 HEALTH_MIND = "mind"
 HEALTH_DECODE_PACING = "decode_pacing"
+#: Task 40, 2026-09-17: `{"enabled": bool, "budget": int}` -- reasoning on the
+#: interactive turn and vLLM's `thinking_token_budget`, read off the ENGINE so
+#: it is what the process sends. NOT in `HEALTH_READS`: tonight's reader is a
+#: person running `curl .../health` after the restart to see whether the flag
+#: is live, and declaring a read nobody makes is what this module exists to
+#: stop.
+HEALTH_THINKING = "thinking"
 HEALTH_INTEGRATIONS = "integrations"
 HEALTH_TOOLS = "tools"
 HEALTH_GATES = "gates"
@@ -500,7 +507,8 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
-    "status", "store", "store_socket", "tools", "version", "views_dir", "voice",
+    "status", "store", "store_socket", "thinking", "tools", "version",
+    "views_dir", "voice",
     # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,
     # `clients`, `max_line`. NOT in `HEALTH_READS` yet: tonight's reader is a
     # person running `curl .../health` after the 2026-09-14 fault, and

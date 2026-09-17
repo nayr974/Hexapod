@@ -458,7 +458,14 @@ def _realign(app_state: Any, assembler: Any, log: logging.Logger) -> Any:
                 counter = build()
             else:
                 from .tokenizer import tier_a_counter
-                counter = tier_a_counter(config.tier_a_url, config.tier_a_model)
+                counter = tier_a_counter(
+                    config.tier_a_url, config.tier_a_model,
+                    # Task 40: the flag the turn sends, when the object has
+                    # one. This fallback already counts without `tools`, so
+                    # it is the wrong prompt either way; it is no reason to
+                    # make it wrong by a second field as well.
+                    enable_thinking=bool(getattr(config, "thinking", False)),
+                )
         except Exception as exc:  # noqa: BLE001
             log.warning("prelude: Tier A /tokenize is unreachable (%s); "
                         "aligning by word budget", exc)

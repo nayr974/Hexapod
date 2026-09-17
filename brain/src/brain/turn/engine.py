@@ -187,6 +187,61 @@ STALL_TIMEOUT_S = 120.0
 #: A spoken turn is not a nightly job; this is the interactive budget.
 DEFAULT_MAX_TOKENS = 512
 
+#: **Reasoning is ON for the interactive turn** (`chat_template_kwargs.
+#: enable_thinking`), on Ryan's word of 2026-09-17: *"Let me try with the 21
+#: budget to see how it works."* It is a knob (`BRAIN_THINKING`) and not a
+#: constant, because the whole case for it is a quality reading and quality
+#: readings are the ones that turn out wrong.
+#:
+#: **What it is for.** With thinking OFF this model's chat template pre-closes
+#: an empty `<think>` block, and a reasoning-first model with its scratchpad
+#: shut deliberates in `content` instead -- which the robot then SPEAKS. On
+#: 2026-09-17 at 20:37:29.225Z it said 12.88 s of its own deliberation aloud
+#: (turn 6316), and the generation was reproduced verbatim off-line from a
+#: reconstructed prompt. Measured over three prompt shapes, n=10 each
+#: (`docs/results/40-thin-body-app-slice-4.md`, "The sweep"): leak **4/30**
+#: with thinking off against **0/30** at this budget, clean-and-tagged
+#: **14/30** against **26/30**, plus two stubs and two verbatim echoes under
+#: `false` and neither shape at any budget.
+#:
+#: **Thinking on with no budget is worse than the fault**: 2 of 7 unbudgeted
+#: runs spent the whole 512-token reply cap on reasoning and produced ZERO
+#: content, 8-25 s of silence or no speech at all. The flag only ships with
+#: the budget below, which is why they are one knob's worth of decision and
+#: two fields.
+DEFAULT_THINKING = True
+
+#: `thinking_token_budget` on every interactive turn. **Twenty-one.**
+#:
+#: **The derivation.** vLLM cuts the reasoning at the budget and closes
+#: `</think>` *for* the model, so the answer still follows in `content`;
+#: `reasoning_tokens = budget - 1` held on every budgeted run (13/13 in the
+#: re-verification, and again on every run of the 45-request sweep), so 21
+#: buys **20 reasoning tokens**. Tier A's decode rate was measured at
+#: **20.83 tok/s** on 2026-09-17 (p50 over six unbudgeted thinking runs,
+#: range 20.72-21.18, spread 2.2 %), so 20 tokens is **~0.96 s** of thinking
+#: -- Ryan's *"1 s or something to that effect"*, almost exactly. The wall
+#: clock agrees independently of the usage counters: time to first SPOKEN
+#: word went 454 ms -> 1,513 ms median over three prompts at n=10 each, i.e.
+#: **+1.06 s**, and the slope across budgets 8/21/48/96 recovers 20.5 tok/s.
+#: Other translations, if this is ever retuned: 0.5 s ~ 10, 1.5 s ~ 31,
+#: 2.0 s ~ 42, 5.0 s ~ 104.
+#:
+#: **What it does NOT do.** It does not make the leak impossible, and the
+#: earlier claim that it does is struck. At budget 32 one run had its
+#: reasoning cut mid-sentence and carried on deliberating in `content` for
+#: 1,603 characters. 1/45 across all budgets, 0/30 at 21. **The budget
+#: suppresses the leak; it does not preclude it**, and the case for it rests
+#: on the tagging and the absent stubs and echoes rather than on the leak
+#: count, which 0/30 only bounds at roughly under 10 %.
+#:
+#: **It rides `DEFAULT_THINKING`**: with thinking off there is no reasoning to
+#: bound and the gateway omits the field (`gateway._body`).
+#: `BRAIN_THINKING_BUDGET`. All of the above is
+#: `docs/results/40-thin-body-app-slice-4.md`, "The thinking probe", "One
+#: second is thinking_token_budget 21" and "The sweep".
+DEFAULT_THINKING_BUDGET = 21
+
 #: `REWRITE-PLAN.md:431-432`: "Tool loop is always engine-driven (OpenAI-style
 #: function calling). Eight iterations max. Tool errors are results, never
 #: exceptions." RRRobot carries the same number as two independent literals
@@ -383,6 +438,8 @@ class RunEngine:
         tier: str = "a",
         priority: int = 0,
         max_tokens: int = DEFAULT_MAX_TOKENS,
+        thinking: bool = DEFAULT_THINKING,
+        thinking_budget: int = DEFAULT_THINKING_BUDGET,
         deadline_s: float | None = None,
         stall_timeout_s: float = STALL_TIMEOUT_S,
         queue_age_cap_s: float = QUEUE_AGE_CAP_S,
@@ -407,6 +464,14 @@ class RunEngine:
         self.tier = tier
         self.priority = priority
         self.max_tokens = max_tokens
+        #: On every request this engine makes, continuous, burst and the
+        #: tool loop's continuation alike. They must agree: `enable_thinking`
+        #: adds a +38-token preamble at the HEAD of the system message
+        #: (measured 2026-09-17), so a
+        #: burst that thought differently from its own first request would
+        #: share nothing with it in the prefix cache.
+        self.thinking = thinking
+        self.thinking_budget = thinking_budget
         self.deadline_s = deadline_s
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
@@ -2939,6 +3004,8 @@ class RunEngine:
             tier=self.tier,
             priority=self.priority,
             deadline_s=self.deadline_s,
+            thinking=self.thinking,
+            thinking_budget=self.thinking_budget,
             messages=messages,
             tools=run.tool_specs,
             max_tokens=max_tokens,
@@ -2964,6 +3031,8 @@ class RunEngine:
             tier=self.tier,
             priority=self.priority,
             deadline_s=self.deadline_s,
+            thinking=self.thinking,
+            thinking_budget=self.thinking_budget,
             messages=self._messages_for(run),
             tools=run.tool_specs,
             max_tokens=self.max_tokens,

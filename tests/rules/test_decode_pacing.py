@@ -3390,3 +3390,40 @@ def test_fd29951s_knob_is_read_in_exactly_one_place():
     for row in rows:
         print(row)
     assert [row.split(": ", 1)[1] for row in rows] == ["in _first_cut_min_chars"], rows
+
+
+# --------------------------------------------------------------------------
+# 12. every burst of one turn thinks the same way (task 40, 2026-09-17)
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_every_burst_carries_the_turns_own_thinking_flag_and_budget(store, clock):
+    """Task 40: reasoning is on for the interactive turn, bounded to 21.
+
+    The requests of one turn must agree on it, and the reason is the prefix
+    cache rather than tidiness. `enable_thinking` makes this model's template
+    render a +38-token "Reasoning effort is set to xhigh..." preamble at the
+    HEAD of the system message (measured on gx10-1, 2026-09-17), which is
+    where it also puts the tool definitions -- so a continuation issued with a
+    different flag from the request it continues diverges from it within the
+    first few tokens and reuses no block of the 12,000-token prefix. That is
+    task 12 Part E finding 2's `cached 0` again, mid-sentence, in the middle
+    of a spoken reply.
+    """
+    from brain.turn.engine import DEFAULT_THINKING_BUDGET
+
+    gateway = BurstGateway([("One word, Ryan. ", 8), ("I'll take that as a hello.", 7)])
+    progress = SpeechProgress()
+    engine, sink = make_engine(
+        store, gateway, clock, progress=progress, pacing=paced(burst_tokens=8)
+    )
+    await engine.submit(Turn(text="The."))
+    await settle(engine)
+
+    assert len(gateway.requests) == 2, "two bursts, so there is an agreement to check"
+    assert gateway.requests[1].continue_final_message is True, "burst 2 is a continuation"
+    assert {(r.thinking, r.thinking_budget) for r in gateway.requests} == {
+        (True, DEFAULT_THINKING_BUDGET)
+    }, "one flag and one budget across the whole turn"
+    assert sink.reply() == "One word, Ryan. I'll take that as a hello."

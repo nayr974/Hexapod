@@ -401,6 +401,68 @@ async def test_thinking_defaults_to_off(stubs: Stubs) -> None:
     assert stubs.a.state.last["body"]["chat_template_kwargs"] == {"enable_thinking": False}
 
 
+#: Turn 6316, 2026-09-17 20:37:29.225Z: 12.88 s of the robot's own
+#: deliberation, SPOKEN, because with `enable_thinking: false` this model's
+#: chat template pre-closes an empty `<think>` block and a reasoning-first
+#: model deliberates in `content` instead. Reproduced verbatim off-line from a
+#: reconstructed prompt (`docs/results/40-thin-body-app-slice-4.md`, "The
+#: thinking probe"); the live turn's stored text is the same first 161
+#: characters.
+LEAKED_DELIBERATION = (
+    "Ryan's speaking directly to me with just \"The.\" -- possibly a partial "
+    "utterance or a test. I should respond briefly and naturally, without "
+    "treating it as a wake."
+)
+
+
+@pytest.mark.asyncio
+async def test_a_budgeted_thinking_turn_puts_the_deliberation_in_reasoning(
+    stubs: Stubs,
+) -> None:
+    """Task 40, the turn engine's own request shape, on the bench prompt.
+
+    The engine now sends `thinking=True, thinking_budget=21` on every
+    interactive turn. On the wire that is `chat_template_kwargs.enable_thinking`
+    plus vLLM's `thinking_token_budget`, and the deliberation comes back in
+    `reasoning` -- the field name measured on this box, 2026-09-06 16:27:32Z,
+    80 chunks all `choices[0].delta.reasoning` and zero `reasoning_content`.
+
+    **What this proves and what it does not.** It proves the plumbing: the two
+    fields reach the wire together and a deliberation carried in `reasoning`
+    never enters the text the robot speaks. It does NOT prove the model puts
+    the words there -- that is measured, leak 0/30 at budget 21 against 4/30
+    with thinking off, and the budget suppresses the leak rather than
+    precluding it (1/45 overall, at budget 32).
+    """
+    from brain.turn.engine import DEFAULT_THINKING_BUDGET
+
+    stubs.a.state.script = [
+        chunk(role="assistant", content=""),
+        chunk(reasoning=LEAKED_DELIBERATION[:60]),
+        chunk(reasoning=LEAKED_DELIBERATION[60:]),
+        chunk(content="[EMOTION:thinking] One word, Ryan."),
+        chunk(content=" I'll take that as a hello."),
+        finish_chunk("stop"),
+        usage_chunk(),
+    ]
+    async with make_gateway(stubs) as gw:
+        deltas = await drain(
+            gw, turn(thinking=True, thinking_budget=DEFAULT_THINKING_BUDGET)
+        )
+
+    body = stubs.a.state.last["body"]
+    assert body["chat_template_kwargs"] == {"enable_thinking": True}
+    assert body["thinking_token_budget"] == DEFAULT_THINKING_BUDGET == 21
+
+    spoken = "".join(d.text for d in deltas if isinstance(d, TextDelta))
+    thought = "".join(d.text for d in deltas if isinstance(d, ReasoningDelta))
+    # The robot's mouth first: this is the assertion turn 6316 failed.
+    assert "Ryan's speaking directly to me" not in spoken, "the deliberation is spoken"
+    assert "partial utterance" not in spoken
+    assert spoken == "[EMOTION:thinking] One word, Ryan. I'll take that as a hello."
+    assert thought == LEAKED_DELIBERATION, "and it arrived as reasoning, in full"
+
+
 # --------------------------------------------------------------------------
 # "images are capped at four"
 # --------------------------------------------------------------------------

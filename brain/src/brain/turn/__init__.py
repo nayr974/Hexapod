@@ -35,6 +35,8 @@ from __future__ import annotations
 from .clock import Clock, LoopClock, ManualClock, TimerHandle
 from .engine import (
     COALESCE_MAX_CHARS,
+    DEFAULT_THINKING,
+    DEFAULT_THINKING_BUDGET,
     MAX_TOOL_ITERATIONS,
     QUEUE_AGE_CAP_S,
     STALL_TIMEOUT_S,
@@ -77,6 +79,8 @@ from .turns import Run, Turn, new_run_id
 
 __all__ = [
     "COALESCE_MAX_CHARS",
+    "DEFAULT_THINKING",
+    "DEFAULT_THINKING_BUDGET",
     "HEARD",
     "DEFAULT_PRIORITY",
     "FLOOR_CLASSIFY_DEADLINE_S",

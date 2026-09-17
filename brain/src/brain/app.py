@@ -109,7 +109,7 @@ from .integrations import (
     PROBE_TIMEOUT_S,
 )
 from .tools import DEFAULT_TOOL_TIMEOUT_S, ToolRegistry
-from .turn.engine import MAX_TOOL_ITERATIONS
+from .turn.engine import DEFAULT_THINKING, DEFAULT_THINKING_BUDGET, MAX_TOOL_ITERATIONS
 from .turn.gates import GateConfig
 from .turn.pacing import PROGRESS, PacingConfig
 
@@ -747,6 +747,31 @@ class Config:
     #: carries commented out.
     gaze_path: str | None = None
     max_tokens: int = 512
+    #: Task 40, 2026-09-17, on Ryan's word: reasoning ON for the interactive
+    #: turn, bounded to 20 reasoning tokens (~0.96 s at the 20.83 tok/s
+    #: measured that night). `BRAIN_THINKING=0` puts it back the way it was;
+    #: `BRAIN_THINKING_BUDGET` retunes the bound. The argument for both
+    #: numbers is on `turn.engine.DEFAULT_THINKING` and
+    #: `DEFAULT_THINKING_BUDGET`, and it is not repeated here.
+    #:
+    #: **It is three wires, not one**, because `enable_thinking` changes the
+    #: templated prompt: the turn (`RunEngine`), the prefix WARM
+    #: (`warm_prefix`, whose whole job is to send the turn's own prompt) and
+    #: the prefix ALIGNMENT (`prefix_token_counter`, which pads to a block
+    #: boundary of the prompt the turn sends) all read this one field. The
+    #: template puts a +38-token "Reasoning effort is set to xhigh..."
+    #: preamble at the HEAD of the system message (measured 2026-09-17
+    #: 22:17:54Z; the +36 first reported is the net shift of a turn, which
+    #: also drops two tokens at the generation prompt), so a warm that
+    #: disagreed with the turn would be caching a prompt that diverges from
+    #: it within the first few tokens -- task 12 Part E finding 2 again,
+    #: `cached 0` and a 7.4 s first turn. The ALIGNER's count is the same
+    #: either way on this engine, because the 400-fallback's calibrated
+    #: overhead absorbs the preamble (`context/tokenizer.py`, measured); it
+    #: is passed the flag because it is the prompt that is actually sent,
+    #: not because it moves a boundary here.
+    thinking: bool = DEFAULT_THINKING
+    thinking_budget: int = DEFAULT_THINKING_BUDGET
     log_level: str = "INFO"
     #: Task 36 Part A.2: the whole of SIGTERM-to-exit, in seconds. See
     #: `DEFAULT_SHUTDOWN_TIMEOUT_S` for the argument for the number.
@@ -950,6 +975,10 @@ class Config:
             gaze_relay=_flag(get("BRAIN_GAZE_RELAY"), True),
             gaze_path=get("PERCEPTION_GAZE_PATH") or None,
             max_tokens=int(get("BRAIN_MAX_TOKENS", "512")),
+            thinking=_flag(get("BRAIN_THINKING"), DEFAULT_THINKING),
+            thinking_budget=int(
+                get("BRAIN_THINKING_BUDGET", str(DEFAULT_THINKING_BUDGET))
+            ),
             log_level=get("BRAIN_LOG_LEVEL", "INFO"),
             shutdown_timeout_s=float(
                 get("BRAIN_SHUTDOWN_TIMEOUT_S", str(DEFAULT_SHUTDOWN_TIMEOUT_S))
@@ -1474,6 +1503,10 @@ class Brain:
             assembler=self.assembler,
             broadcast=self.emotion,
             max_tokens=cfg.max_tokens,
+            # Task 40: reasoning on, bounded. The warm and the aligner read
+            # the same two fields; see `Config.thinking`.
+            thinking=cfg.thinking,
+            thinking_budget=cfg.thinking_budget,
             clock=clock,
             gate=self.gates,
             silence=(
@@ -1502,6 +1535,16 @@ class Brain:
         )
         self.pacing = pacing
         log_decode_pacing(pacing)
+        # Task 40: the same rule as the line above -- a knob that only a
+        # restart can move is named at start-up, so `off` and `on` both leave
+        # a line and an absent line is not evidence of either.
+        log.info(
+            "turn: thinking %s, thinking_token_budget %d (~%.2f s of reasoning "
+            "at the 20.83 tok/s measured 2026-09-17)",
+            "on" if cfg.thinking else "off",
+            cfg.thinking_budget,
+            max(0, cfg.thinking_budget - 1) / 20.83 if cfg.thinking else 0.0,
+        )
         # Task 14 Part C: the mind. Built here -- it needs the store, the
         # gateway and the engine -- and started nowhere: `_lifespan` attaches
         # its ten jobs to the scheduler, and nothing it does happens off the
@@ -1869,9 +1912,11 @@ class Brain:
         The four fields that change the prompt Tier A templates are
         `messages`, `tools`, `thinking` (`chat_template_kwargs.enable_thinking`)
         and `continue_final_message`; `priority`, `deadline_s`, `max_tokens`
-        and `tags` do not. This request matches a turn's on all four:
-        `thinking=False` is what `RunEngine._request_for` leaves at the
-        `TurnRequest` default, and neither sets `continue_final_message`.
+        and `tags` do not. This request matches a turn's on all four: it sends
+        `config.thinking`, which is the same field `RunEngine` is built with
+        (task 40, 2026-09-17 -- until that night both were the `TurnRequest`
+        default `False`, and the sentence here said so), and neither sets
+        `continue_final_message`.
 
         A tier that is down must not leave the brain unready forever: the
         failure is logged, `ready` is set anyway, and the next real turn pays
@@ -1944,7 +1989,15 @@ class Brain:
                 tier="a",
                 priority=WARM_PRIORITY,
                 deadline_s=WARM_DEADLINE_S,
-                thinking=False,
+                # Task 40: the turn's flag, not `False`. This request exists
+                # to cache the prompt the next real turn sends, and
+                # `enable_thinking` is one of the four fields that change
+                # what the template renders -- see the docstring above, which
+                # named `thinking=False` as matching the engine and no longer
+                # does. `thinking_budget` is NOT sent: it is a sampling cap
+                # and changes no token of the prompt, and this request is
+                # eight tokens of nothing.
+                thinking=self.config.thinking,
                 messages=built.messages,
                 tools=specs,
                 max_tokens=self.config.prefix_warm_max_tokens,
@@ -2317,6 +2370,23 @@ class Brain:
             self.config.tier_a_url,
             self.config.tier_a_model,
             tools=self.warm_tool_specs() if specs is None else specs,
+            # Task 40: **with the turn's own thinking flag.** The template
+            # prepends "Reasoning effort is set to xhigh..." -- +38 tokens,
+            # measured on this box 2026-09-17 22:17:54Z -- at the HEAD of the
+            # system message when `enable_thinking` is true, exactly where it
+            # puts the tool definitions. Same fault as counting without
+            # `tools`, same fix: count the prompt that is actually sent.
+            #
+            # **It moves no boundary on gx10-1 and that is said here rather
+            # than discovered later**: this engine 400s the system-only form,
+            # so the counter runs task 28's fallback, whose calibrated
+            # overhead is measured through this same flag and absorbs the
+            # preamble exactly (10 vs 48, same count either way, measured
+            # 22:18:39Z). The flag is passed because it is the prompt the
+            # turn sends -- which is what makes the count right on an engine
+            # that does NOT take the fallback -- and not because the seal
+            # moves here.
+            enable_thinking=self.config.thinking,
         )
 
     def _align_now(self, specs: list[dict[str, Any]] | None) -> Any:
@@ -3521,6 +3591,22 @@ class Brain:
                 # reason the rest of this block is -- a flipped knob must be
                 # readable from the running process, not inferred from a turn.
                 "release": pacing.hold_release,
+            },
+            # Task 40, 2026-09-17, and here for that same reason: reasoning on
+            # the interactive turn is a knob, it changes the templated prompt,
+            # and a restart is the only way to move it. Read off the ENGINE
+            # where there is one, so this is what the process is sending and
+            # not what its config object was built with; before `start()` it
+            # falls back to the config, like `decode_pacing` above.
+            "thinking": {
+                "enabled": bool(
+                    self.engine.thinking if self.engine is not None
+                    else self.config.thinking
+                ),
+                "budget": int(
+                    self.engine.thinking_budget if self.engine is not None
+                    else self.config.thinking_budget
+                ),
             },
             # Task 11 Part C: recall, and WHICH embedder this box got.
             # `available: false` with `model: "hash"` means the snapshot is
