@@ -2610,3 +2610,111 @@ re-checked by the next person.
 whose rule is written out in Part C.3 with its three accepts and its one-line way back.
 `http://10.0.0.43:8000/api/apps/current-app-status` still answers **200** from the LAN
 with no token. **The shell no longer adds to that exposure; the daemon still is it.**
+
+## Part B.4 run, by Ryan, and 0.7.0's teardown did not finish
+
+**Ryan ran B.4's two lines himself at 16:33:20Z on 2026-09-17** — the `sed` removing
+`--no-wake-up-on-start` from `/opt/reachy_overrides/daemon_launcher.sh`, then
+`sudo systemctl restart reachy-mini-daemon`. Watched from gx10-1 with reads only. **The
+edit does what the results predicted, and the restart turned up something the results
+did not.**
+
+### The edit, and the auto-start
+
+    /opt/reachy_overrides/daemon_launcher.sh:41, before:
+      exec python -u .../daemon_main.py --wireless-version --no-wake-up-on-start --no-media
+    after:
+      exec python -u .../daemon_main.py --wireless-version --no-media
+
+    16:33:20Z  sudo systemctl restart reachy-mini-daemon   (the Pi's own sudo log)
+    16:33:46Z  daemon stopped, "Consumed 1d 10h 59min 3.218s CPU time"; new daemon pid 983464
+    16:34:03Z  current-app-status -> "body" running          (17 s after the daemon came up)
+    16:34:06Z  body.app: body 0.7.0 starting: pid=983551     (20 s after)
+
+**The daemon started the shell by itself.** `startup_app` was already `"body"` and the
+flag's removal is what lets the daemon act on it. No `start-app/body` was needed and
+none was sent.
+
+### The start read, on 0.7.0, after a daemon restart
+
+    healthz          {"app":"body","ok":true,"version":"0.7.0"}, pid 983551
+    camera           200, 178,923 bytes
+    gains            state ok, raised [], capture [60,60] 0.00 dB, below_floor FALSE
+                     playback [60,60] 0.00 dB, raised false
+    http.hosts       ["127.0.0.1","192.168.88.2"], bind_errors [], config_fault null
+    LAN              10.0.0.43:8765 -> http=000, still closed
+    run              None; orphans_cleared 0
+    link             connected, attempts 1
+    mic.muted        TRUE, sent 0, dropped_muted 248 and climbing
+
+**`raised: []` is the answer to a question worth asking**: a daemon restart does **not**
+reset the card. The capture control was found already at 60 and left alone, which is the
+floor doing the quiet half of its job — the half that never shows up in a log.
+
+The app's own start line carries the bind: *"local surface on 127.0.0.1,
+192.168.88.2:8765"*. Start pose asserted `ok in 2.011s (bound 4.00s)`; camera
+`2304x1296@30fps -> lores 320x180 @15.0fps, JPEG 1920x1080 (q65) @15.0fps`;
+`MovementManager started (vector motion @ 47.0 Hz)`, `SCHED_RR 40`; brain socket up on
+the first attempt.
+
+**`mic.muted` is still true.** Ryan has not unmuted at the console, and the day's
+judgement is not fair while the robot cannot hear him.
+
+### AND 0.7.0's TEARDOWN DID NOT FINISH
+
+This restart was supposed to give us 0.7.0's eleven-step table. **There is no table.**
+
+    17:33:20+01:00  body.main: signal SIGTERM received; stopping
+    17:33:20+01:00  body.app: body stopping (uptime 1806.0s)
+    17:33:20+01:00  teardown step 1/11 audio:    ok in 0.113s (bound 0.75s)
+    17:33:20+01:00  teardown step 2/11 status:   ok in 0.000s (bound 0.10s)
+    17:33:20+01:00  teardown step 3/11 link:     ok in 0.002s (bound 0.50s)
+    17:33:20+01:00  teardown step 4/11 pose_out: ok in 0.000s (bound 0.10s)
+    17:33:20+01:00  body.motion.manager: Stopping MovementManager...
+    17:33:20+01:00  body.main: signal SIGINT received; stopping        <- a SECOND signal
+    17:33:23+01:00  body.motion.manager: Movement loop stopped
+    17:33:23/24     body.camera: jpeg_sink ... / lores_sink ...        <- camera still running
+    17:33:34+01:00  body.camera: jpeg_sink 154 frames / 10.1s = 15.3 Hz   <- the last line it ever wrote
+                    (process gone by 17:33:46; pid 956712 no longer exists)
+
+**Steps 5 through 11 never logged, and the summary line never printed.** Searched the
+whole journal from 17:33:00 to 17:40:00 for any `teardown step 5..11` or any
+`teardown:` summary from pid 956712: **nothing**. The last thing it wrote was a camera
+statistic at **17:33:34 = 16:33:34Z, fourteen seconds after the teardown began and four
+seconds past `TEARDOWN_BUDGET_S = 10.0`**, with the camera threads still ticking — so
+step 9 had not run either.
+
+**What I will NOT claim: that this is 0.7.0's fault.** The two samples differ in **two
+variables at once**. The complete table earlier today — 10 steps in 2.027 s, every step
+completed — was **0.6.0 under `stop-current-app`**. This one is **0.7.0 under a daemon
+restart**. One sample each, two variables, and Part C.2 spent a morning on exactly why
+that does not license an attribution.
+
+**What the log does show is a mechanism, and it points at the stop path rather than the
+version.** A daemon restart takes the SDK websocket away from under the app *while it is
+tearing down*: **118 `motion fault` lines in three seconds**, `set_target:
+ConnectionClosedError: received 1012 (service restart)` becoming `ConnectionError: Lost
+connection with the server.` Step 5 is `motion`, bound 3.00 s. The movement loop stopped
+at +3 s — exactly its bound — and **step 5's own completion line never printed**, so it
+hung after the loop stopped rather than before. Under `stop-current-app` the daemon
+stays up, the SDK stays connected, and motion completed in 1.476 s.
+
+**And a second signal arrived mid-teardown**: SIGTERM at 17:33:20, SIGINT at 17:33:20,
+both logged by `body.main`. Whether the second re-enters the stop path is not something
+the log answers and I did not read the code for it here. It is named because two
+signals inside one second is the kind of thing that turns a bounded teardown into an
+unbounded one, and because **nothing in the eleven-step design was written against the
+case where the thing being torn down is also being removed.**
+
+**This is an open item, not a closed one.** What would settle it is one stop of 0.7.0
+through `stop-current-app` — the same path 0.6.0's good table came from — which
+separates the version from the stop path and costs one window. Recorded and **not run**,
+because the robot has just come up and Ryan's day on 0.7.0 starts now.
+
+### One instrument note from the same lines
+
+**118 journal lines for one event.** `body.motion.health` logs one line per fault with
+no rate limit, so a single cause — the daemon going away — wrote 118 lines in three
+seconds. It is how the teardown's own lines got buried, and it is the reason the
+"steps 5–11 are missing" reading needed a deliberate grep rather than a scroll. Filed,
+not fixed.
