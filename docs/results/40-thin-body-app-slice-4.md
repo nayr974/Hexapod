@@ -2474,3 +2474,110 @@ counter reads the same for *no person in view*, *the file deleted by a brain res
 and *perception is down*. Three states, one reading. Recorded, not fixed — it needs a
 second field, not a one-line change, which is the same shape as C.4's `old_app_camera`
 row.
+
+## 0.7.0 on the robot: the window, and the raise met the real card
+
+**Ryan ran the install from his own shell. Window 16:02:37Z → 16:03:16Z on 2026-09-17,
+thirty-nine seconds.** Verified here rather than taken on report: `pip show body` on the
+Pi read **0.7.0** while `healthz` still read **0.6.0** — installed and not yet running,
+which is the mirror state the "a restart is a publish" rule exists for, seen plainly for
+once.
+
+**The gate, direct read**: 1 run in the previous two hours, **zero non-terminal**;
+`audio_detail.run.ended` **true** read immediately before the stop. Last turn
+15:54:05.323Z — Ryan was back and had been talking to it, which is why the run field was
+read rather than the clock trusted.
+
+### Read before the publish, because the restart destroys the evidence
+
+The pre-state is saved whole; three counters in it settle open rows and would have been
+gone a minute later:
+
+    speaker.samples_written  93,923        with gain.factor 0.8, level 80, changes 1
+    mic.muted                true          dropped_muted 794,039, sent 0, bytes_sent 0
+    doa                      present true  reads 251,704, speech_reads 39,268
+
+**E.3 row 2 is now fully closed, and it closed on its own while we waited.** The row
+said the slider-to-speaker path had never run; the morning's re-read found the
+`set_level` half had run and the audible half had not (`samples_written 0`). **93,923
+samples have now been written with the factor at 0.8** — Ryan came back and talked to
+it. Nobody arranged that; the row closed because the robot was used.
+
+### The capture control set below its floor, on purpose
+
+`POST /api/volume/microphone/set {"volume": 30}` — field name read from the daemon's
+`openapi.json` first, not guessed, which is the habit the `startup-app` 200-that-wrote-
+nothing earned. Read back on both instruments at 16:03:01Z: the route **30**, the card
+**18/18 = −42.00 dB**.
+
+### The raise, on hardware, first time
+
+    "capture": { "name": "Headset Capture Volume", "numid": 10,
+                 "found": [18,18], "found_db": -42.0,
+                 "values": [60,60], "db": 0.0,
+                 "below_floor": true, "raised": true,
+                 "floor": 60, "floor_basis": "measurement",
+                 "source": "amixer -c 0 cget numid=10" }
+    "playback": { "name": "PCM Playback Volume", "numid": 5,
+                  "values": [60,60], "db": 0.0,
+                  "below_floor": false, "raised": false, "found": null,
+                  "floor": 0, "floor_basis": "judgement" }
+    "raised": ["capture"], "faults": [], "state": "ok", "finished": true,
+    "read_at": "2026-09-17T16:03:17.287Z", "elapsed_s": 0.067
+
+**Every test of this had driven an injected fake. It works on the card.** It found
+−42 dB, named the control it was looking at, raised it to the floor, and said what it
+raised from — 0.067 s on a worker thread, and the shell served `/healthz` throughout.
+**The playback control was read and left alone**, `found: null` because nothing was
+found to correct, which is the asymmetry the floors were designed around doing exactly
+what it was designed to do.
+
+Three witnesses at 16:03:26Z: `/status` as above, `amixer` reading **60,60 / 0.00 dB**
+on both controls, the daemon's routes reading **100** for both.
+
+**And that closes something B3 recorded as UNVERIFIED — partly.** B3 said a write
+through `amixer` might leave the daemon showing the old number until it next read the
+card. **The daemon's own route read 30 before the raise and 100 after, with only
+`amixer` having written**, so the route is a live read of the card and does not go
+stale. **What is still not shown is the dashboard's slider**, which is a client that may
+cache; I cannot see Ryan's screen and am not going to infer it from the route.
+
+### The LAN is closed
+
+    curl http://10.0.0.43:8765/healthz   ->  curl: (7) Connection refused   (http=000)
+    curl http://192.168.88.2:8765/healthz -> {"app":"body","ok":true,"version":"0.7.0"}
+    curl http://192.168.88.2:8765/camera/latest.jpg -> 200, 185,874 bytes
+
+    http.hosts        ["127.0.0.1", "192.168.88.2"]
+    http.binds        both bound: true, error: null
+    http.bind_errors  []
+    http.config_fault null
+
+**That port answered 200 from the LAN for every hour of this slice until 16:03:41Z.**
+
+`run: null` and `orphans_cleared: 0` — nothing orphaned by the stop.
+
+### The teardown, and whose it was
+
+    step 4/11 pose_out ok 0.000s (bound 0.10s)   step 8/11 poller ok 0.000s (bound 0.10s)
+    step 5/11 motion   ok 1.476s (bound 3.00s)   step 9/11 camera ok 0.082s (bound 3.00s)
+    step 6/11 sdk      ok 0.004s (bound 0.50s)   step 10/11 http  ok 0.044s (bound 0.25s)
+    step 7/11 eyes     ok 0.304s (bound 1.50s)   step 11/11 journal ok 0.000s (bound 0.20s)
+
+    "teardown: 10 steps in 2.027s (budget 10.00s); every step completed;
+     1 step(s) follow this line, where the journal closes"
+
+**This is 0.6.0's teardown, not 0.7.0's** — it is the stop that opened the window, and
+the app being stopped was the old one. 2.027 s of a 10 s budget, every step completed.
+**0.7.0's own teardown has not run yet** and will be read at the next stop; the plan is
+still eleven steps, which is what B3 promised and what this table confirms it did not
+change.
+
+### The mute survived the publish, and that is the contract working
+
+`mic.muted` read **true** after the restart. The shell's own default is
+`muted: bool = False` (`frames.py:504`), so it did not come up deaf on its own — **the
+brain re-sent the mute on reconnect**, which is what "2.1, absolute state" is for. A
+rule exercised in production rather than in a test, and worth saying because the
+alternative reading — a shell that comes up muted after every publish — would have been
+a serious fault and looks identical from the one field.
