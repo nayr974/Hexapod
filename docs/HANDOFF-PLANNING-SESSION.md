@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:38Z: Ryan's judgement for E.4: "The robot behaves as I would expect it now"; the thinking beep faster and louder than the old; he asks what the brain does
+
+Verbatim: "The robot behaves as I would expect it now. I don't like
+the "thinking" beep sequence as compared to the old one, which was
+slower and softer. What I'm not sure is how developed the brain
+functions are, is the VLM active, is the thinking active, and how
+that is interacting I'm not sure." The first sentence is E.4, recorded
+by gx10-1 with the turns and sessions of use since 16:03:16Z. Two
+reads ordered: the old app's filler cadence, fade and gain against
+the shell's rendering of the ambient bank (the smallest change for
+the next wheel with the old numbers carried); and a plain inventory
+of what the brain does now from the running process and the day's
+ledger (the turn engine and its tools, image attach, the gist, the
+inner voice, the arrival wake, presence and binding, the emotion tap,
+sfx, look_at, the console, and what is built but inactive), to hand
+to Ryan. E.5 (the plan's close) follows the inventory.
+
 ## 2026-09-17 23:34Z: Ryan: the head does visibly lean; the animation is looking good; nothing worth addressing today
 
 Verbatim: "the head does visibly lean, overall everything is looking
