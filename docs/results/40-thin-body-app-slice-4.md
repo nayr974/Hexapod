@@ -3876,3 +3876,66 @@ it works."* **A second interruption in five minutes to improve our own bookkeepi
 wrong trade against the thing he is in the middle of.** It goes on the list, and until it
 lands, any claim about production reasoning-token counts is a claim about `/health`'s
 configuration rather than about what the model did.
+
+## Deferred on Ryan's word, with the experiment's live numbers
+
+> *"I don't think the performance is acceptable, reasoning off was noticeably faster.
+> Let's just defer that experiment for now."* — 23:1xZ
+
+**Thinking off at 23:09:18Z → 23:09:20Z, two seconds.** `/health.thinking = {"enabled":
+false, "budget": 21}` — **the budget constant stays in the tree behind the flag**, so this
+is deferred and not deleted. Gate clean on both halves: 20 runs in the hour, **zero
+non-terminal**, last turn **424 s** earlier. Shell reconnected to `97cc9ea96ac8` by itself,
+`run.ended true`, `orphans_cleared 0`.
+
+### What the experiment measured in its forty-one minutes
+
+    interactive gateway requests   6
+    ttft median                    626.1 ms   (range 573.4 - 1829.8)
+    assistant turns                5
+    correctly [EMOTION:]-tagged    5/5
+    deliberation in content        0/5
+
+**The bench predicted a 1,513 ms median and production gave 626.** Only the first turn
+(1,829.8 ms) and one other (1,373.7 ms) were slow; the rest ran 573–648 ms, close to the
+morning's ~450 ms baseline. **And nothing on the record can say why**, because
+`reasoning_tokens` was not on the row at the time — whether those fast turns thought
+cheaply or did not think at all is precisely what the missing column would have answered.
+**The instrument gap bit on the first question anyone asked of the experiment**, which is
+the strongest argument for the column that could have been made.
+
+**His judgement stands on its own and is not overruled by a ttft column.** He reports the
+felt delay to first *spoken* word, which carries TTS and the clause cut as well as the
+token that reaches the brain — and the two slow turns are the ones a person remembers.
+**0/5 deliberation and 5/5 tagged also says the fault it was bought to fix did not recur
+in his sample**, which is a real result and far too small to weigh against the experience
+of using it.
+
+### The accepted cost, stated as a cost
+
+With thinking off, the deliberation leak returns at the sweep's measured rate: **1/10 on a
+one-word prompt, 3/10 on an ordinary long one.** **That is now a known and accepted price,
+not an open fault**, and it should read that way in the phase close. He may hear the robot
+think aloud again; when he does, it is this trade and not a regression.
+
+### The column landed anyway, and it is nested
+
+`reasoning_tokens` now reaches the `model_gateway` row (`gateway.py:187-189`). **It costs
+nothing with thinking off and it is the instrument the deferred experiment will need.**
+
+**The key is nested — `usage.completion_tokens_details.reasoning_tokens`, never
+`usage.reasoning_tokens`** — established from **84 real responses already on disk**, no
+live call: top level absent 84/84, nested present 84/84, plus two full responses printed in
+`bench/32/route2` on 2026-09-12. **Written against the obvious top-level key it would have
+shipped a column that is always null** — the second instrument measuring nothing, in the
+change made to stop the first.
+
+**And a correction to my own instruction.** I told the build that absent must stay `None`
+rather than `0`. **Thinking-off is not the absent case on this engine**: it sends the block
+with `reasoning_tokens: 0`, present, on all 30 thinking-off captures. So a thinking-off
+turn reads **0** — *asked nothing, thought nothing* — and only an engine sending no
+`completion_tokens_details` reads null. **My boundary was in the wrong place**; both cases
+are now asserted side by side so neither can quietly become the other.
+
+**So the column will read `0` on every turn until the experiment is revisited.** That is
+the instrument working, not idling.
