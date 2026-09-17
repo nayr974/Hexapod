@@ -1,0 +1,133 @@
+journal            bench/39/gx10-1/partG/gaze.jsonl
+lines              10404  (targets 10383, releases 21)
+span               1430.5s
+
+yaw-vs-xmid gain   -94.1 deg per unit x_mid (n=10302 same-track frame pairs)
+                   so the 0.03 still bound is worth 2.82 deg of demand, and the 0.1 moving bound 9.41 deg
+
+windows            10024  (still 5782, middle 3225, moving 1017)
+
+=== 1. THE TWO DISTRIBUTIONS, on the raw demand (F.3's signal) ===
+  still                      n= 5782  p05=  0.51 p25=  1.64 p50=  3.45 p75=  5.63 p90=  7.66 p95=  8.97 max=  15.28
+  middle                     n= 3225  p05=  5.47 p25=  7.86 p50= 10.46 p75= 13.44 p90= 15.83 p95= 17.64 max=  29.49
+  moving                     n= 1017  p05= 13.49 p25= 20.21 p50= 29.95 p75= 56.87 p90= 80.54 p95= 95.14 max=  98.43
+  ALL (cf. F.3's table)      n=10024  p05=  0.76 p25=  3.01 p50=  6.29 p75= 11.04 p90= 18.22 p95= 30.51 max=  98.43
+
+=== 2. SEPARATION: can any threshold pass >=80% still and <=20% moving? ===
+   thr   still pass   moving pass
+     4       56.5%         0.0%
+     6       78.3%         0.0%
+     8       91.5%         0.0%  <== meets the rule
+    10       97.3%         0.9%  <== meets the rule
+    12       98.7%         2.9%  <== meets the rule
+    14       99.8%         6.7%  <== meets the rule
+    16      100.0%        12.2%  <== meets the rule
+    20      100.0%        24.0%
+    25      100.0%        35.5%
+    30      100.0%        50.0%
+    40      100.0%        64.0%
+  values meeting the pre-committed rule: 6.5..19.0
+  the pre-committed number if shape 2 were chosen (STILL p95): 8.97 deg, at which 0.0% of MOVING windows also pass
+
+=== 3. THE FILTER TEST, same frames, same windows ===
+  signal                     STILL                                   MOVING
+  raw demand                 p50=  3.45 p95=  8.97 in8= 91.5%   | p50= 29.95 p95= 95.14 in8=  0.0%
+  median-5 (0.6s)            p50=  3.33 p95=  8.92 in8= 92.1%   | p50= 27.06 p95= 85.88 in8=  1.1%
+  median-over-hold (5s)      p50=  2.07 p95=  7.75 in8= 95.3%   | p50=  7.16 p95= 56.33 in8= 53.2%
+  commanded (spring, today)  p50=  3.05 p95=  8.51 in8= 93.6%   | p50= 24.64 p95= 78.26 in8=  1.9%
+
+=== 4. THE CAUSE TEST: why do STILL windows fail the 8 deg test? ===
+  STILL windows failing 8 deg   493 of 5782 (8.5%)
+    step-shaped                 5 (1.0%)   [one delta >= half the wander, or a track_id/label change inside]
+    of which carry id churn     5 (1.0%)
+    oscillatory                 488 (99.0%)
+
+=== 5. SENSITIVITY of the still bound ===
+  x_mid<= 0.02: n= 4475 p50=  2.70 p95=  7.54 in8= 96.3%
+  x_mid<= 0.03: n= 5782 p50=  3.45 p95=  8.97 in8= 91.5%
+  x_mid<= 0.04: n= 6686 p50=  4.05 p95= 10.54 in8= 85.6%
+  x_mid<= 0.05: n= 7538 p50=  4.74 p95= 12.06 in8= 79.5%
+
+=== 6. THE OFFLINE REPLAY (shipped BodyFollow, 47 Hz, whole journal) ===
+  CALIBRATION: today's constants on the simulated commanded yaw -> 104 fires
+               today's constants on the RAW demand           -> 98 fires
+               the real window recorded 98 inside this journal (101 at G.2 close, 3 at G.1 step 13)
+
+  variant                                       fires  in STILL
+  today                  hold 5.0 jitter  8.0     104        76
+  shape 2, STILL p95     hold 5.0 jitter  9.0     109        78
+  shape 2, jitter 12     hold 5.0 jitter 12.0     120        75
+  shape 2, jitter 16     hold 5.0 jitter 16.0     126        77
+  shape 2, hold 8.0      hold 8.0 jitter  8.0      77        58
+  shape 1, median-5      hold 5.0 jitter  8.0     103        77
+  shape 1, median-hold   hold 5.0 jitter  8.0      86        61
+
+=== 7. THE GATE'S OWN RULE vs the rolling-span proxy (thr 8.0) ===
+  F.3's statistic is the rolling SPAN (max-min). The gate compares each
+  sample to the window's ANCHOR, which is the weaker test of the two.
+  -- raw demand
+     still   n= 5782  span<=8  91.5%   anchor rule holds 5 s  92.8%
+     middle  n= 3225  span<=8  26.3%   anchor rule holds 5 s  43.7%
+     moving  n= 1017  span<=8   0.0%   anchor rule holds 5 s   2.2%
+     ALL     n=10024  span<=8  61.2%   anchor rule holds 5 s  67.8%
+  -- commanded (spring, today)
+     still   n= 5782  span<=8  93.6%   anchor rule holds 5 s  94.1%
+     middle  n= 3225  span<=8  46.5%   anchor rule holds 5 s  59.1%
+     moving  n= 1017  span<=8   1.9%   anchor rule holds 5 s   7.5%
+     ALL     n=10024  span<=8  69.1%   anchor rule holds 5 s  74.1%
+
+=== 8. HOLD 3, the window the whole finding was built on ===
+  journal lines in the hold        16  (targets 15, releases 1)
+  target yaw span                  3.86 deg       (F.3: 3.86)
+  x_mid                            0.480-0.508 span 0.028  (F.3: 0.480-0.508, 0.028)
+  track ids / labels               [5] / ['Ryan']   -- no churn inside the hold
+  max |raw demand - anchor|        3.86 deg       <-- INSIDE the 8.0 gate
+  max |commanded  - anchor|        1.92 deg
+  first target frame               +0.064s from the start stamp
+  last  target frame               +1.817s
+  TRACKED SPAN                     1.752s of 6.187s -- a RELEASE at +1.931s and no target after it
+  target frame rate in the hold    2.42 Hz against the journal's 7.26 Hz
+  worst 5 s span near the hold     8.82 deg -- F.3's 8.8, reproduced
+    anchored                       -4.935s from the start stamp, ending +0.064s
+    so                             4.935s of its 5.000s lies BEFORE the hold began
+  windows anchored INSIDE the hold 0  -- the tracker released him before another five seconds could close
+  => hold 3 could not have fired under ANY jitter or hold setting: for
+     4.37 of its 6.19 s there was no target, and `hold_window()` neither
+     advances the window nor clears it.
+
+=== 9. WHAT A PER-WINDOW PASS RATE HIDES: time to a consensus ===
+  contiguous STILL stretches       178, covering 1096s (union) of demonstrable stillness in 1431s of journal
+  of which long enough to fire     169 (>= 5s)
+  'time to consensus' is measured from the START of a stretch of
+  stillness to the first moment the gate's window has survived the hold.
+  The floor is 5.00 s. Anything above it is what the gate costs.
+
+  variant                             fired    /n     p50     p90  excess p50  resets p50
+  today          raw     @ 8.0          151   89%    5.12    5.13        0.12           0
+  today          cmd     @ 8.0          159   94%    5.12    5.13        0.12           0
+  shape 2 p95    cmd     @ 9.0          162   96%    5.12    5.13        0.12           0
+  shape 2        cmd     @12.0          166   98%    5.12    5.13        0.12           0
+  shape 2        cmd     @16.0          169  100%    5.12    5.13        0.12           0
+  shape 1 med-5  med5    @ 8.0          152   90%    5.12    5.13        0.12           0
+  shape 1 med-5  med5    @ 9.0          157   93%    5.12    5.13        0.12           0
+
+  THE STRETCHES TODAY'S GATE MISSES, one line each (cmd @ 8.0):
+    len  5.25s  resets 1  ids [1]  labels ['Ryan']  max gap 0.36s  raw span  11.8 deg  x_mid span 0.027
+    len  5.12s  resets 1  ids [5]  labels ['Ryan']  max gap 0.26s  raw span  15.3 deg  x_mid span 0.021
+    len  5.13s  resets 1  ids [5]  labels ['Ryan']  max gap 0.33s  raw span  13.3 deg  x_mid span 0.027
+    len  5.13s  resets 1  ids [5]  labels ['Ryan']  max gap 0.26s  raw span   9.0 deg  x_mid span 0.025
+    len  5.50s  resets 1  ids [5]  labels ['Ryan']  max gap 0.25s  raw span   9.0 deg  x_mid span 0.023
+    len  5.49s  resets 1  ids [5]  labels ['Ryan']  max gap 0.38s  raw span  12.1 deg  x_mid span 0.027
+    len  6.26s  resets 1  ids [8]  labels ['Ryan']  max gap 0.25s  raw span  14.4 deg  x_mid span 0.029
+    len  5.37s  resets 1  ids [8]  labels ['Ryan']  max gap 0.26s  raw span  13.4 deg  x_mid span 0.030
+    len  7.13s  resets 1  ids [8]  labels ['Ryan']  max gap 0.26s  raw span  13.7 deg  x_mid span 0.017
+    len  6.00s  resets 1  ids [8]  labels ['Ryan']  max gap 0.24s  raw span  11.7 deg  x_mid span 0.029
+    -- every one is 5-7 s long and dies on EXACTLY ONE reset: a stretch
+       barely longer than the hold cannot afford a single break. None
+       carries an id change; the demand swung 9-15 deg while the bbox
+       moved less than 0.03. That is the tracker's noise, and it is the
+       item's premise, confirmed -- at 10 stretches of 169, not at 53%.
+
+  READ IT AS: a stretch of stillness that should cost 5.00 s to a
+  consensus, and what it costs instead. The gap between the two is the
+  complaint -- not the per-window pass rate, which is already 91.5%.
