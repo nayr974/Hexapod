@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 21:30Z: the budget sweep (7153716, 54 requests, no overlap with Ryan's runs): the one-word gate is refuted, "structurally impossible" withdrawn, budget 21 recommended on quality
+
+Under thinking off, n 10 each: degenerate 1/10, ordinary-short 0/10,
+ordinary-long 3/10, so the leak is worse on an ordinary long turn
+than on the one-word one and a gate on short input would have caught
+turn 6316 and none of the three worst cases (one spoke the
+deliberation and then the reply); option (c) is dead and the one-word
+gate stays on the list as a turn-taking question only. Withdrawn: the
+budget makes the leak impossible; at budget 32 the model closed the
+think block at 31 tokens and carried the severed thought into content
+for 1,603 characters (1/45 budgeted runs, 0/30 at budget 21). The 30
+percent tool-call figure corrected to 4/30 at budget 21; a tool round
+trip adds 2.7 to 3.6 s of silence with a synthetic result. Budget 21:
+first spoken word 1,513 ms against 454 (n 10 x 3 prompts, spread under
+6 percent), leak 0/30 against 4/30, clean-and-tagged 26/30 against
+14/30, no stubs, no echoes, no length mutes; 48 and 96 cost 1.3 and 3.6
+s more for nothing measurable. The case rests on quality (tagging 8/10
+against 2/10 on the degenerate turn; the stub and echo shapes the leak
+count never counted), not on the leak bound, which at 0/30 is under
+about 10 percent and not obviously better than 1/10. All 75 contents
+read by hand; a regex missed two leaks. The decision put to Ryan:
+budget 21 at about one second more silence per reply, or live with it.
+
 ## 2026-09-17 21:14Z: the thinking leak reproduced verbatim on a bench session (6acbfb8): thinking off leaks 1 in 9 at 0.45 s to first speech; thinking on unbudgeted mutes the robot; a 96-token budget is clean at 5.5 s; the decision is Ryan's
 
 The probe reproduced turn 6316's first 161 characters as content with
