@@ -707,3 +707,77 @@ cost six hours and a live diagnosis; the playback side sat unnoticed for two day
 minute.** That is task 40 B3's item — the shell asserts or at least reports what it
 finds — and it now has two worked examples rather than one, on the same card, from
 the same two HTTP calls, two seconds apart.
+
+## Part B2 items 2–4: the clamp read rather than assumed, and two findings filed
+
+### B2.2 — 90° is the old app's number, and the hardware allows 160°
+
+G.2 reached `MAX_DEG` on both sides for the first time: `target_deg 90.0` against
+`head_deg 91.67` at the positive edge, and −94.1° median on the negative. At a person
+near 100° **the head cannot re-centre, because the body has run out of travel and the
+person is ten degrees beyond it.**
+
+The brief asked for the SDK's and the daemon's own limits **read, not assumed**:
+
+| | value | source, read on the robot |
+|---|---|---|
+| **the hardware joint** | **±160.0°** (±2.793 rad) | `descriptions/reachy_mini/urdf/robot.urdf`, joint `yaw_body`, `lower -2.793 upper 2.793` |
+| **the SDK's IK** | **160°** body, 65° head-to-body | `kinematics/analytical_kinematics.py:88-89`, `max_relative_yaw=deg2rad(65)`, `max_body_yaw=deg2rad(160)` |
+| **the shell** | **90.0°** | `motion/bodyfollow.py` `MAX_DEG` |
+
+**So 90 is not the hardware's number and it is not the SDK's — it is the old app's**,
+and results 38 §7 records where it came from: *"Raised 60° → 90° to match the body
+channel's wider soft limit… with the prior 60° clamp, a head sustaining 70–80° during
+face tracking left the body 10–20° behind."* It was raised once already, for exactly
+the reason G.2 hit again one step further out.
+
+**There is 70° of unused travel**, and the hardware and the SDK agree on it
+independently. The brief says *change nothing unless the hardware allows more and the
+results say so* — **the hardware allows more and this is the results saying so**. But
+raising a clamp moves the robot further, in a room with a person in it, and its effect
+is a thing Ryan sees rather than a number this side can check: **it is recorded here
+as licensed, not taken**, and it wants a window and his eye, not a wheel and an
+assertion.
+
+The measured case for it, in one line: at the positive edge the body stopped at 90.0°
+while the head held 91.67° and the person stood at ~99°; with the SDK's own 160° the
+body could have taken all of it and the head could have come back to centre, which is
+the whole point of "head leads, body absorbs, head re-centres".
+
+### B2.3 — the yaw soft limit's zero deltas, and the rule for every future table
+
+At the edge, **39 of the 45+ band's 159 completions sat at exactly ±91.673°** — the
+yaw soft limit — producing **36 zero deltas**. A zero delta correctly produces no
+reversal verdict, so that band's rate was computed on **124 verdicts, not 159**, and
+`reversals.py` says so in its own output rather than dividing by `n`.
+
+**The rule, for any future table**: at a joint's limit *"no reversal"* means **the
+joint cannot move**, not *"the head is settled"*. The two are indistinguishable in the
+delta and opposite in meaning, so completions pinned at the limit are excluded from
+the verdict count and **the exclusion is reported beside the rate**. A table that
+silently divided by `n` would read the clamp as good behaviour.
+
+### B2.4 — the perception findings, filed not fixed
+
+**The tracker's identity churn.** The shell's counters read **57 acquisitions and 21
+releases** across the two windows, for **one person, alone in one room** — worse at
+the edge, where a face at 45° is a harder detection than one at centre. The journal is
+the independent witness and it agrees on the shape while disagreeing on the number:
+**9 distinct `track_id`s and 10 id switches** in the same period. Both are true of
+different instruments — the shell counts acquisitions, the journal carries tracks —
+and quoting one against the other is how a future reader concludes one is broken.
+
+**And the journal rules out the room as the cause**: four of the five tracks swept
+0.35–0.85 of the frame width, and the only stationary one lasted **three frames,
+0.37 s**, at the right edge. Ryan's two wall-art faces would have been there for the
+whole four minutes at a constant x. It is one moving person re-identified, not
+competition.
+
+**A `head_gain` of 1.3195**, once, on a `reacquire` completion at 86.11° — **the first
+non-unity edge gain this instrument has ever seen**. One row decides nothing, but
+results 38 F.26's *"head_gain == 1.0 everywhere"* is no longer a blanket fact.
+
+Both are **perception findings, not motion ones**, and both go on the **Phase 4
+next-slice list**. The churn is also the same signal whose noise breaks the
+body-follow stillness test (B2.1), which is why it is worth fixing once rather than
+compensating for twice.
