@@ -3939,3 +3939,77 @@ are now asserted side by side so neither can quietly become the other.
 
 **So the column will read `0` on every turn until the experiment is revisited.** That is
 the instrument working, not idling.
+
+## Read for task 41: the proposed checkpoint, and Ryan is right about the memory
+
+Ryan asked whether `local-inference-lab/Qwen3.8-Flash-Next-NVFP4` can be dropped in, adding
+*"It should fit in memory with ngrams on disk, I'm not sure what the recipe we're using
+does."* **Read-only assessment, no weights pulled, the live container untouched
+(`RestartCount=0`, `Up 6 days`).**
+
+### What the recipe we are using does — his actual question
+
+**Only the routed experts of the 48 MoE layers are NVFP4.** Attention, QSA, GDN, mHC,
+shared experts, routers, embeddings and LM head are bf16 upstream; our local hybrid step
+then converts 300 of those to blockwise fp8.
+
+**And the n-gram tables are neither NVFP4 nor fp16 — they are fp8 e4m3, memory-mapped from
+disk.** `ple_embedding_dtype: "float8_e4m3fn"`, `*.ple.*` in the quantization `ignore`
+list, 128 shards × 2,500,012 × 160 B = **47.68 GiB on NVMe**, served through the page cache
+with `VLLM_PLE_MMAP=1` and 32 workers. The engine log says so live, and the patch's own
+header gives the reason: 47.7 GiB of table plus 78 GiB of model does not fit one 121 GiB
+pool, but a token touches only 16 rows.
+
+**So his mental model is exactly what is already running: weights on the card, n-grams on
+disk.** 71.67 GiB resident, 47.68 GiB mmapped, 84.36 GiB in use by the engine.
+
+### The proposed one, from metadata only
+
+| | current (RadixArk) | proposed (local-inference-lab) |
+|---|---|---|
+| size | **125.96 GiB**, 419 files | **98.62 GiB**, 50 files |
+| published | 2026-08-26 | **2026-09-16T20:03:45Z** |
+| `quant_algo` | `NVFP4` | **`MIXED_PRECISION`** |
+| n-gram tables | fp8 e4m3, one scalar scale | **NVFP4: `U8` packed + 128 per-shard `[n,10]` F8_E4M3 block scales** |
+| n-gram size | 47.68 GiB | **26.82 GiB** |
+| license | `other`, unnamed | `qwen-community-1.0`, pinned to the same Qwen terms |
+| serving example | SGLang | **none — prose only** |
+
+### THE OBSTACLE IS NOT MEMORY, AND THIS IS THE NUMBER THAT SAYS SO
+
+**The proposed checkpoint's non-PLE portion is 98.62 − 26.82 = 71.80 GiB, against today's
+71.67 GiB resident. Essentially identical. It would fit.** Ryan's instinct is right.
+
+**What blocks it is the code that puts the n-grams on disk.** `vllm_ple_mmap.py:542` raises
+`RuntimeError: PLE mmap: unsupported shard dtype` for anything outside
+`{F8_E4M3, F8_E5M2, BF16, F16}` — and the proposed shards are **`U8`**. A hard abort at
+boot, not a degradation. Past that, `_find_shards` expects **one** scalar
+`ngram_embedding.weight_scale`; the proposed checkpoint has **128 per-shard block-scale
+tensors**, so the gather would need 80 weight bytes *and* 10 scale bytes per row with an
+NVFP4 dequant on the CPU hot path. **New code, not a flag.**
+
+Two more gates: **`quant_algo=MIXED_PRECISION` is a new dispatch string**, and **MXFP8
+support in vLLM `0.1.dev20073` is unknown and probably absent** — the string appears
+nowhere in the image's ten patches, which address NVFP4 and *blockwise* fp8, never
+microscaling. **Probe before building**, which is task 32's lesson.
+
+### Disk, and the window
+
+    df /   59.79 GiB available   —  needs 98.62 GiB  —  SHORT BY 38.83 GiB
+
+The GLM leftover is **187 G** across three paths and results 28 records that Ryan
+authorised deleting it and it was never used. **Re-confirm rather than act on a stale
+authorisation.** Freeing it gives ~247 GiB.
+
+**A side-by-side bench is not possible — task 41 is an outage.** The GB10 has no separate
+VRAM: one **121.62 GiB** unified pool, of which the engine holds 84.36 and **21 GiB is
+free, 20 of it page cache holding hot PLE pages.** A second engine needs ~84 GiB.
+**Deficit ≈ 63 GiB**, and no `GPU_MEM` value helps because the weights alone are 3.4× what
+is free. Budget **15–25 minutes of no brain per arm**, plus the same to restore.
+
+### A correction to the brief, not to results 28
+
+The brief paraphrased results 28 as *"a `serve.sh` picking the newest non-`fp8hybrid`"*.
+That sentence is one row of a **precondition table** describing a fallback branch. Results
+28's headline is correct and matches the live argv. **The live engine serves the
+`-fp8hybrid` snapshot, not the base one**, and that must not propagate into task 41.
