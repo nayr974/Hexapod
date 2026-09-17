@@ -415,6 +415,44 @@ selector arming: the brain's, task 35 Part H, flag off).
    the fallback row), the design summary's section 8 paragraph, and
    the Phase 7 list from what is open.
 
+## Part F: the emotion frame's sender (added 2026-09-17 17:27Z from Ryan's question "where does recreating the emotes for emotion tags fit into the plan?")
+
+The body's half is built, wired and tested (motion/emotion.py, the
+specs, the voices, the eyes' express; 88 tests, one driving a wire
+frame to the eyes' queue) and the eleven tag names match in the
+prompt, the brain's EPISODE_TAGS, EMOTION_SPECS, EMOTION_RGB and the
+wire schema. The brain's builder for the v2 `emotion` frame
+(brain/body/v2.py:628, contract 4.12) has no caller, like build_sfx
+before task 39 Part G; the tag parser (context/emotion_tags.py:235)
+feeds the voice's EmotionSpan and the engine drops the tags from the
+text, so the tag shapes how the reply sounds and never moves the
+body. Since the shell became the app (Pi journal 2026-09-15
+19:10:52Z): 330 assistant turns, 265 with a tag, 598 tags (thinking
+232, angry 100, curious 83, focused 57, happy 54, sad 28, confused
+25, affectionate 15, surprised 3, and one `amused`, which is not in
+the eleven). A brain item, plumbing of a frozen frame, not behaviour:
+
+1. An `emotion_tap` beside `look_at_tap` and `sfx_tap` (app.py:1428,
+   :1444), accumulate-then-parse in look.py's shape so a tag split
+   across deltas is not lost; a test seen to fail for the split.
+2. Filter to the eleven before building: the prompt's own
+   amused-to-happy mapping applied, any other unknown value dropped
+   and counted on health, never sent (build_emotion validates nothing
+   and _validate_out runs only under BRAIN_DEBUG_FRAMES).
+3. Many per reply (the prompt asks for it, the manager's exclusive
+   policy is built for it), the count per run on the run row.
+4. Alpha from the old app's parser, the number it sent the voices
+   carried with its line and the arithmetic against the body's 1.5
+   multiplier.
+5. A quiet-gated restart with the run field read after; the next
+   tagged reply's frame reaching the body from the shell's counters;
+   the eyes changing colour is Ryan's to notice.
+
+Not in this change: contract 4.3's "plain text on the wire" is untrue
+of the live wire (look.py:1425 keeps the tag in the delta text for the
+deployed app's parser; build_assistant_delta has no caller); that is
+a Phase 4 next-slice item with its own change.
+
 ## Out of scope
 
 The base and the Teensy (Ryan, 2026-09-15); the console's remaining

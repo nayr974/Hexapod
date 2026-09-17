@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 17:27Z: Ryan asks where the emotes fit; the emotion frame has no sender (like build_sfx); task 40 Part F added and ordered
+
+The shell's half is built and tested end to end with the eleven tag
+names matching everywhere; the brain's build_emotion has no caller;
+the tags shape the voice through EmotionSpan and are dropped from
+the text; 598 tags in 265 of 330 assistant turns since 19:10:52Z on
+the 15th, none moved the robot, one `amused` outside the eleven. The
+tags are also still on the live wire (the engine emits deltas through
+the v1 builder for the deployed app's parser; build_assistant_delta
+has no caller), so contract 4.3's plain-text claim is untrue of the
+wire: Phase 4 next-slice list. Ordered as task 40 Part F (this
+commit): an emotion_tap, filter to the eleven with amused mapped to
+happy and unknowns counted, many per reply, alpha from the old
+parser's number, split-delta test, quiet-gated restart, the next
+tagged reply read. Results 40's 22:00Z boundary corrected to the
+journal's 19:10:52Z.
+
 ## 2026-09-17 16:40Z: 0.7.0's teardown is clean under stop-current-app (9845b07): the stop path is the variable; three items for the next wheel
 
 Window 16:37:30Z to 16:38:09Z: all eleven steps, 10 in 3.419 s of
