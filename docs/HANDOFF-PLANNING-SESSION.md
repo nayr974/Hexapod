@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 07:41Z: Part B closed (7dc9825, 3a22e2e): the fallback proved both ways; Ryan asks for an hourly check-in on gx10-1 and reports the robot quieter than the old app
+
+B.5 at the gate (last turn 982 s old): shell stopped 07:37:46Z, old
+app running 07:38:07Z with its camera 200 at 07:38:34Z and a person
+seen (Ryan) at 07:38:51Z, stopped 07:39:08Z, the shell back 07:39:19Z
+with camera 200 at 07:39:23Z on its defaults with no BODY_ key in the
+.env, a person seen again; 1 min 37 s, neither stop wedged the daemon.
+The old app takes about 32 s from running to camera 200 where the
+shell takes 4 to 8. B.3 and B.4 were in at 2c6fd97. Next B2, C, D, E.
+Ryan at 07:4xZ asked for an hourly timer on gx10-1 ("it seems to have
+a habit of standing down without notifying you"): a session cron at
+43 past the hour pulls origin, compares gx10-1's newest UTC commit to
+the clock and sends a one-line status request when it is over an hour
+old, reporting to Ryan only on change; saved in memory to re-create
+each session. Ryan at 07:5xZ: "I've noticed the robot is quieter than
+before. I think we had a 6db audio boost in the old version of the
+robot code, perhaps monkeypatching the SDK code. Or, the Cortex side
+had some sort of compression and normalization that is not
+reproduced." Reads ordered on the playback chain: the daemon's
+speaker volume now and what the 20:44:25Z POST /api/volume/set on
+the 15th set it to (two seconds before the mic was zeroed), ALSA's
+playback controls against asound.state, the old app and old cortex
+for a boost or normalisation with lines, our gateway's TTS PCM level,
+and dmix against the old app's device; any change waits for this
+session's word. Ryan's E.4 judgement and the volume check asked.
+
 ## 2026-09-17 07:25Z: the name fix confirmed (restart 18:17:48Z on ae8c0e8, 6f8b76f): six of Ryan's last ten turns reach the model as "Ryan:", the four others have no binding row and render the tag correctly
 
 The brain restarted on the direct read (zero non-terminal runs), the
