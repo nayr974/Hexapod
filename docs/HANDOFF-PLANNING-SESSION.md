@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 08:14Z: the weekly limit stopped both boxes at about 07:5xZ and rolled over; gx10-1 resumed at 08:13Z with a clean tree; one B2.1 finding lost before it reached a file
+
+Ryan at 08:12Z: his account hit the weekly limit, now rolled over;
+asked gx10-1 to confirm. gx10-1 at 08:13:38Z: both agents (B2.1 and
+the B3 build) died on the same 429; the tree clean, HEAD adc2cc7 on
+the remote, nothing mid-write. Lost: B2.1's agent had written
+bench/40/gx10-1/partB2/ (ARGUMENT.md stamped 07:47:10Z before the
+numbers, stillness.py, RESULTS.txt with six sections) and its last
+words were "the hold-3 finding is decisive", which is in no file; the
+agent is resumed to put it in one. What is written: separation
+exists (thresholds 6.5 to 19.0 pass 80 percent or more of STILL
+windows while passing 20 percent or less of MOVING), so the
+pre-committed rule says shape 2 with the STILL p95 as the number,
+8.97 degrees, at which 0.0 percent of MOVING windows pass; of 493
+STILL windows failing the 8 test, 5 are step-shaped and 488
+oscillatory, per-frame jitter not identity churn; a median-5 filter
+buys 91.5 to 92.1 percent, nothing, as the critically damped spring
+predicted. Not written up as the decision yet: 8.0 to 8.97 prices at
++5 fires in the replay and does not obviously account for Ryan's
+complaint, and the hold-3 check is the likely bridge. The hourly
+check-in cron stays armed.
+
 ## 2026-09-17 07:53Z: the card topology read (adc2cc7): the withdrawal is refuted, not probable; B3 asserts a floor per gain, not a value
 
 amixer controls on the Pi at 07:49Z: 'PCM Playback Volume' and
