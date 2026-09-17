@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 22:59Z: thinking on at budget 21 is live (7ad98be, cbb61f4; restart 22:27:56Z): the first reply clean and tagged at 1.83 s to first token; the reasoning-token instrument is missing
+
+Restarted on the direct read (15 runs in the hour, none
+non-terminal, last turn 92 s earlier; the carve-out because this was
+the fix Ryan asked for) on a clean tree; /health reads thinking
+enabled with budget 21; the shell reconnected within five seconds
+with a run in flight (Ryan was mid-sentence and lost nothing). First
+thinking-enabled turn at 22:28:04Z: "[EMOTION:thinking] Right. You.
+The one I keep misnaming.", ttft 1,829.765 ms against about 450 ms
+this morning, the +1.06 s the sweep priced. The commit also found the
+prefix shift was not +36 (twice over; the commit message carries it).
+The instrument gap: reasoning_tokens is on the wire and the brain's
+gateway row never reads it (only completion_tokens), so no production
+row can show the budget was honoured; three circumstantial witnesses
+(the config on /health, the latency moving by the predicted amount,
+clean replies) and no direct one. Not fixed tonight because it needs
+a second restart while Ryan is trying the budget; on the list. Found
+by the hourly check from the pushed file, not from a message: gx10-1
+did not announce the restart to this session.
+
 ## 2026-09-17 21:59Z: Ryan: try budget 21; the one-word gate struck as reactionary
 
 Ryan: "Let me try with the 21 budget to see how it works. That said a
