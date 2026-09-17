@@ -2849,6 +2849,25 @@ switch that would show it, `BRAIN_DEBUG_FRAMES`, also turns on
 `_validate_out`, so the instrument changes the behaviour it measures
 and was deliberately not used. The instrument wanted is a debug tap
 that records received frames without touching validation.
+(15, added 2026-09-17 23:46Z from Ryan's question) Temporal events from the
+camera with a novelty assessment: a series of frames over time sent
+to a VLM to name what happened ("a man sat down at a desk", "a man
+drinks from a cup", "a man is lifting weights"), scored for salience
+and checked against what the robot has seen before. The plan absorbs
+the old SEV detector into perception (section 3) and the design
+summary names it ("the SEV detector on motion") but no slice builds
+it: Phase 4 built faces, identity, gaze, the single-frame gist and
+objects, and the only surviving pieces are the consumer side
+(mind-faculties.md section 23: activity novelty from gist doings,
+canonicalise, confirm at two votes, novel and returning events,
+curiosity mints, warmups, caps) and the room renderer's Happening
+block, off by default. The detector's own rules (frame cadence,
+frames per call, the model and host, the prompt and output schema,
+salience, why the fusion ledger was removed 2026-06-24) are being
+extracted from RRRobot read-only; the slice that builds it is a
+perception slice on Tier A or B after the Phase 5 close, with
+Ryan's example phrases as its acceptance shape and the plan's
+single-box budget (results 28) as its constraint.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
