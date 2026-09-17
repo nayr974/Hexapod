@@ -2558,6 +2558,15 @@ hardcodes IDENTITY_TF "head_camera" onto every object_bearing answer
 without reading the row's frame column, so entities.yaw cannot move
 into the body frame until the route reads the column; two-sided, its
 own brain restart.
+(12, added 2026-09-17 from task 40's emotion-frame sender) The shell
+has no way to show what text it received: `shell/link.py` and
+`shell/app.py` keep no copy of a delta and `/status` carries only
+counters, so "the tag was on the wire" can be inferred from the tap's
+`sent` against the body's `applied` but never observed. The only
+switch that would show it, `BRAIN_DEBUG_FRAMES`, also turns on
+`_validate_out`, so the instrument changes the behaviour it measures
+and was deliberately not used. The instrument wanted is a debug tap
+that records received frames without touching validation.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
