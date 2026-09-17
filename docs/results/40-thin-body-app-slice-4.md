@@ -3482,3 +3482,27 @@ the two most legible components cancelled to 2.4° and 0.5° by tracking. **All 
 tonight's tags — `thinking`, `curious`, `affectionate` — are held-pose specs.** The two
 that carry a transient, `surprised`'s impulse and `confused`'s shake, **never fired
 tonight.** And the tags were sparse: seven applications in two short bursts.
+
+### Two rows earned tonight, for the lists
+
+**For the untested-rules list, as a 23rd row**: **the `driven` path — the one the robot
+uses — never calls `strip_reasoning_tags`.** `session.py:1407` returns early on
+`frame.get("driven")` and the driven enqueue at `:2666` passes the clause through
+untouched; the only strip site is `:1435`, on the client-cut branch below that return. So
+task 26's DeepSeek fault — a bare leaked `</think>` — **would be spoken aloud on the
+shell today.** It has not happened, because no turn has ever carried the marker (`SELECT
+COUNT(*) FROM turns WHERE text LIKE '%think>%'` → **0**, whole table, ever). **A reader
+with no writer, not a live bug**, and it stays on the list rather than becoming a fix.
+
+**For the Phase 4 next-slice list, placed as item (14)**: a one-word user turn opens a
+full turn. Counted since 0.7.0 went on at 16:03:16Z, excluding the synthetic
+`[camera-presence]` and `[inner-voice]` turns:
+
+    words:  1 → 2      4 → 1      5 → 1      6 → 1      14 → 1
+
+**Two of the six real user turns were a single word, and both opened a turn** — `The.` at
+20:37:25.634Z, which produced the 12.88 s of spoken deliberation, and `Erich` at
+20:39:14.193Z. **A third of what he said tonight was one word.** Whether a one- or
+two-word partial should reach the turn engine at all is a gate question, **separate from
+the thinking leak and not a fix for it**: a degenerate prompt is one trigger, not the
+mechanism.
