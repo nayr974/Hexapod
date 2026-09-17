@@ -598,3 +598,40 @@ binder's coverage, and it goes on the **Phase 4 next-slice list** with the singi
 turns as its worked example. The separable behaviour half — *an internal confirmation
 spoken aloud; no rule says an internal note is not the user's business* — stays on
 that list too, as a rule for the full stack.
+
+## Part B.5: the fallback proved, once
+
+The Phase 5 gate's fourth item is *"the old app can still be started as a fallback"*.
+It has been asserted since slice 1 and **never exercised since the shell became the
+running app**. Proved here once, both directions, each step confirmed before the next
+was taken (CLAUDE.md's way back), at the gate: **zero non-terminal runs, last turn
+982 s old.**
+
+| step | at (gx10-1 UTC) | read |
+|---|---|---|
+| stop the shell | 07:37:46.524Z | returned `null`; `current-app-status` **`null`** and lock **free** at 07:37:55.103Z |
+| start `rrrobot` | 07:38:02.618Z | `starting`, then **`rrrobot running`** at 07:38:07.735Z |
+| the old app's camera | — | 000, 000, 000, then **200 at 07:38:34.407Z** — about 32 s from start to serving |
+| **a person seen** | 07:38:51.219Z | `room_now`: `camera ok, people=1, names=["Ryan"]`, ts 07:38:50.155Z |
+| stop `rrrobot` | 07:38:58.958Z | returned `null`; `current-app-status` **`null`** at 07:39:08.297Z |
+| start `body` | 07:39:15.748Z | **`body running`** 07:39:19.879Z, **camera 200 at 07:39:23.902Z** |
+| the shell, after | 07:39:33.319Z | **0.6.0**, pid 377136, camera/audio/motion **all true**, jpeg 15.0, `run: None`, audio ok, mic unmuted, link connected, `may_speak` |
+| a person seen again | 07:39:40.781Z | `room_now`: `camera ok, people=1` |
+
+**The whole excursion cost 1 min 37 s**, 07:37:46 to 07:39:23, and the robot was
+without an app for two windows of about 16 s and 8 s inside it.
+
+**What it proves, precisely**: the old app starts from a stopped shell, serves its
+camera, and is seen by perception as a working robot with Ryan in the room — and the
+shell comes back the same way, on its **defaults**, with no `BODY_*` key in the
+`.env` at all (B.1 took the last four out). The fallback is not a claim any more.
+
+**Two readings worth keeping.** The old app took **~32 s** from `running` to camera
+200 where the shell takes **4–8 s** — the shell's own start is four to eight times
+faster, which is the practical form of the 3.50 % / 25.5 MB against 84.65 % / 220.9 MB
+that slice 1 measured. And **neither stop wedged the daemon**: both returned `null`
+cleanly, where the same call on this same old app deadlocked the manager in `STOPPING`
+on 2026-09-15 and cost a `sudo` restart. One sample each way; the wedge is a bus
+glitch during the daemon's own return-to-zero, not a property of the app.
+
+**The old app is not started again in this slice.** The shell is the robot's app.
