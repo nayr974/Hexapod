@@ -3270,3 +3270,116 @@ enqueues were `"neutral"` and none was `"curious"`, which the listening edge sho
 produce. **Recorded as not understood** rather than fitted — the `"neutral"` defect is
 already filed for the next shell wheel and this is the same surface, but the counts do
 not yet say one thing.
+
+## The robot speaking its thinking aloud: hypothesis two, with a mechanism
+
+Ryan, 20:4xZ: *"I notice that the robot speaks aloud it's internal thinking. I'm not sure
+if `<think>` tags are being ignored, or the model is returning thought as untagged
+speech."*
+
+**It is the second, and the tags are not being ignored because they were never emitted.**
+
+### The row that decides it
+
+**Turn 6316, 2026-09-17T20:37:29.225Z, run `r04278abfb974`, session `reachy`** — the
+robot's own, not the proposer's. The entire stored text:
+
+    Ryan's speaking directly to me with just "The." — possibly a partial utterance or a
+    test. I should respond briefly and naturally, without treating it as a wake.  Given
+    my stance (
+
+No `<think>` wrapper, no `[EMOTION:]` tag, cut mid-sentence. **And it was spoken**:
+`tts_trace` reads `4 clauses, 44 chunks, 618,240 bytes, audio_seconds 12.88,
+truncated false`. **Nearly thirteen seconds of deliberation out loud.** The user turn it
+answered, at 20:37:25.634Z, was the single word **`The.`**
+
+### Two facts that close the question together
+
+    SELECT COUNT(*) FROM turns WHERE text LIKE '%think>%';   ->  0     (the whole table, ever)
+
+    brain/src/brain/turn/engine.py:2720
+        elif isinstance(delta, ReasoningDelta):
+            # Reasoning never reaches the robot socket or TTS
+            pass
+
+**`<think>` has never appeared in a stored turn in the system's life, and the reasoning
+channel is hard-blocked from speech by code.** So had the model put this in `reasoning`,
+Ryan would have heard silence. It was spoken; therefore it arrived in `content`.
+
+### The mechanism, and it is a configuration doing exactly what it was told
+
+The separation **is** enabled — the live Tier A (`qwen3.8-flash-next` on `:18300`, not
+the inactive `tier-a-vllm.service`, which serves a different model) runs with
+`--reasoning-parser qwen3`. And the brain sends `enable_thinking: false`
+(`gateway/gateway.py:1013`). The live chat template then does this:
+
+    {%- if enable_thinking is defined and enable_thinking is false %}
+        {{- '<think>\n\n</think>\n\n' }}
+
+**With thinking off, the template pre-closes an empty think block in the prompt.** The
+model therefore begins generating **already outside** `<think>` and cannot tag its
+reasoning even if it wants to — and this model's own template default is
+`reasoning_effort: xhigh`. **A reasoning-first model denied its scratchpad does the
+deliberation in the open, in `content`, and nothing strips it because there is nothing
+to strip.**
+
+**Labelled honestly**: the configuration facts are proved; *that the pre-closed block is
+why the model deliberates in content* is a reading of the template against the model's
+default, **not a measurement**. The probe that would settle it is one non-live request
+with `enable_thinking: true` on a bench session, comparing where the deliberation lands.
+**Not run, because the robot is live and Ryan is using it.**
+
+### My own hypothesis was wrong, and the timeline refutes it
+
+I proposed that burst 1's `GeneratorExit` cut the stream mid-reasoning and burst 2
+resumed with the parser's state lost — the split-tag family again. **It is refuted by the
+clause timeline.** The leak is in **burst 1's first clause**, before any boundary exists:
+`decode_pacing` gives `first_clause_chars 50 / first_clause_tokens 19 / first_burst_tokens
+24`, and `tts_trace` clause index 0 is `"Ryan's speaking directly to me with just \"The.\","`
+cut and sent to the engine at **579.774 ms**, inside burst 1's first 24 tokens. The
+`GeneratorExit` **ended** burst 1 at that clause boundary; it did not corrupt anything,
+and there was no reasoning state to lose.
+
+And the related worry does not apply either: **the strip is not per-delta.**
+`session.py:1435` applies it to the accumulated hold buffer, `strip_reasoning_tags(self._hold
++ text)`, which is immune to a split marker.
+
+### It is chronic, not new, and he has been hearing it for a week
+
+| day | reachy | reachy-iv |
+|---|---|---|
+| 09-17 | 1 | 2 |
+| 09-16 | **4** | 1 |
+| 09-15 | 1 | 1 |
+| 09-13 | 1 | — |
+| 09-12 | 1 | 1 |
+| 09-11 | **5** | — |
+| 09-06 | **19** | — |
+
+**The four on 2026-09-16 were all spoken**, 3,560 ms each. Tonight's 12.88 s is the
+longest. The trigger looks like a degenerate prompt — a one-word user turn — which is a
+**gate question and deliberately kept separate from the leak**: whether `"The."` should
+have opened a turn at all.
+
+### And the isolation is whole, which was the thing worth checking
+
+**No `reachy-iv` text has ever reached TTS.** All **50** `reachy-iv` assistant turns ever
+written carry `speech_outcome` NULL and **0 ms** spoken, and there are **zero**
+`tts_trace` / `turn_marks` / `decode_pacing` rows on that session in the whole store.
+
+**And my framing of why was wrong in a way that helps.** I told the investigation that
+"the body link and the voice path are not the same path" and to watch for a hole between
+them. They *are* the same path: `gateway_voice/driven.py:143` is
+`self._client = self.hub.register(self.session_id, "voice")` — **the voice gateway is an
+ordinary hub client**, driven by the same `Hub.broadcast` Part F proved. There is one
+isolation mechanism, not two, and Part F's proof already covered voice.
+
+### One latent gap, recorded and not fixed
+
+**The `driven` path — the one the robot uses — never calls `strip_reasoning_tags`.**
+`session.py:1407` returns early on `frame.get("driven")`, and the driven enqueue at
+`:2666` passes the clause through untouched; the only strip site is `:1435`, on the
+client-cut branch below that return. So task 26's DeepSeek fault — a bare leaked
+`</think>` — **would be spoken aloud on the shell today.** It has not happened, because
+no turn has ever carried the marker. **A reader with no writer, not a live bug**, and it
+belongs on the untested-rules list rather than in a fix.
