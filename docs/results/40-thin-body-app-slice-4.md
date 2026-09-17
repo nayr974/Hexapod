@@ -2040,3 +2040,224 @@ avoid — in an instrument rather than in behaviour. **Recorded, not fixed**: re
 inherited value means reading `os.environ` for these keys, which is the very form the new
 guard forbids, so it needs a second field with its own name rather than a one-line
 change.
+
+---
+
+# Part D: the Pi-side list, closed item by item
+
+Written 2026-09-17, from gx10-1 (UTC). Every live read below was taken between
+**09:22:32Z and 09:32:15Z** against the running system: the shell is `body`
+**0.6.0**, started **2026-09-17 09:58:35 +0100 = 08:58:35Z** (`uptime_s 1436.6` at
+09:22:32Z); the brain started **09:01:57Z**; perception has been up since
+**2026-09-16 06:05:10Z**. **The Pi runs BST**, so every journal line quoted from it
+carries `+0100` and its UTC conversion.
+
+## The list, and its count
+
+**The canonical list is the handoff's**, `docs/HANDOFF-PLANNING-SESSION.md:3838`,
+*"The Pi-side list (consolidated 2026-09-13 01:05Z), the inputs to Phase 5's thin
+body app"*. It is **unambiguously sixteen**, numbered `(1)`…`(16)` in one paragraph
+by the handoff's own hand, with `(12)` appearing twice — once as the original item
+and once as *"(12, refined)"* — and no gaps. **The numbering below is that
+paragraph's, unchanged.** Nothing was renumbered and nothing was invented.
+
+**There is a seventeenth**, earned by this task and not yet on that list: the sound
+card's gains, which this file raised twice today (*"The Pi-side item this earns"*
+and *"The Pi-side item now has two instances"*). It is **not** numbered here,
+because inventing a sixteenth-plus-one into a consolidated list is the thing the
+brief warned against; it is written out below the table for planning to add.
+
+## The rule this table is built on
+
+**No row is closed by assertion.** Each closed row names the read: a store row with
+its query, a header dump, a journal line with its host and offset, a `/status` field
+with its value and the second it was read, or a `file:line`. Where I believe an item
+is closed and cannot produce such a read, the row says **"believed closed, no read
+found"** and names the read that would close it. Three verdicts only: **closed**,
+**open**, **believed closed, no read found** — plus **re-read after 0.7.0** for the
+rows whose closing read cannot be taken until the wheel that is built, committed and
+**not installed** goes on.
+
+## The sixteen
+
+| # | the item, in the list's own words (abridged) | verdict | the read that shows it |
+|---|---|---|---|
+| **1** | the object look breaks inside the app between `core_tools.look("shelf")` and the body turning; `wide_attention.py` treats a LOOK as a person while `core_tools` runs the object path first | **believed closed, no read found** | The named mechanism is `wide_attention.py`'s and **goes with the old app**. The shell has one branch instead: `body/src/body/motion/consumer.py:219-250`, object → `look_yaw_with_hold`, person → the gaze slot. The decision is results 38 D.4 (`38:1021`), made against the real motion code. **No read shows the shell turning on a look**: `motion.look_at` reads `{as_target: 0, open_loop: 0}` live at 09:22:43Z, and `grep -rn open_loop bench/39 bench/40` returns **0 hits** — the counter has never been captured with a value. See below. |
+| **2** | `chat.abort` carries no reason on any path, so every body abort is `body_abort` in the ledger | **CLOSED** | **The last `why=body_abort` row in the store is 2026-09-15T16:36:33.630Z**, and there are **205** of them from 2026-09-11T20:16:45.124Z. Since then **27** body aborts, every one carrying its reason: `why=barge_in, reason=barge_in, origin=body`, 2026-09-15T20:43:13.893Z → **2026-09-17T07:51:10.439Z**. Queries below. |
+| **3** | the Pi's disposition of each final it receives is never reported, so "Hey Rich" could not be attributed | **CLOSED** | The shell has no dispositions left to report — *"the body submits every final and judges nothing"* (`body/src/body/shell/audio.py:2293-2311`) — and the two counters that prove it were read equal on the robot: `"finals": 4, "finals_submitted": 4` in the F.1 snapshot, `bench/39/gx10-1/partF1/01-window-reads.txt:118-119`, header stamp **2026-09-15T19:29:04.715Z** (gx10-1 UTC). |
+| **4** | the Pi reopens its voice socket every 64 ms when the STT is down (47 reconnects in two bursts), with no backoff | **CLOSED** | **The body's own backoff ladder, read non-empty on the robot for the first time**: `audio_detail.voice` at 09:22:43Z reads `delays [0.25, 0.5, 1.0, 2.0]`, `backoff_s 2.0`, `attempts 5`, `connects 2`, `reconnects 1`, `last_error "connect: ConnectionRefusedError: [Errno 111] Connection refused"`. Floor 0.25 s (`body/src/body/frames.py:51-53`); 64 ms is unreachable by construction. The gateway half was exercised live in results 39 B.6 (`39:539`). |
+| **5** | no frame timestamp on `latest.jpg` (ETag is a counter, `Date` is one second), so perception's latency cannot be split from the link's | **CLOSED** | Header dump from gx10-1 at **09:23:03Z**: `X-Frame-Ts: 2026-09-17T09:23:03.680Z`, `X-Frame-Ts-Mono: 319579.399648`, `X-Frame-Age-Ms: 126.449`, `X-Frame-Intake-Ms: 0.072`, `X-Frame-Interval-Ms: 34.106`, `X-Frame-Seq: 21924`, `X-Clock-Synced: 1`. The split that nests is results 38 F.4 (`38:1284`): `intake < 0: 0`, `dwell < 0: 0`. Perception consumes it (`perception/ingest_head.py:536,560`) and the live room row carries the result: `state.room_now` at 09:31:41.279Z, `last_frame_ts` + `frame_age_s`. |
+| **6** | the head pans uncommanded and nothing can hold it, so no recorded sequence with a person is reproducible | **CLOSED** | results 38 D.2 (`38:1068`): the four `gaze.hold` properties as tests, the seen-to-fail reproducing **task 31 C.3's ruined take** exactly. Measured with a person on the robot in results 39 F.3 (`39:4066`), every fire line carrying `stable ≥ 5.0 s`, and re-argued frame by frame in this file's B2 item 1 (`40:1035`). Live at 09:22:43Z: `motion.gaze.body_follow {bound: true, hold_s: 5.0, anchor_deg 0.0}`. **One gap named, not papered over**: a brain-sent `gaze.hold` has never been counted on the robot — `motion.gaze.holds 0`, `hold_releases 0` at 09:22:43Z. |
+| **7** | the pushed `gaze` and `head_pose` frames, the camera-motion compensation and the two-viewpoint forgetting that depend on head pose | **CLOSED, with one mechanism found today** | Body → brain, live: shell `pose_out {frames_emitted 13271, frames_sent 13235}`, last frame `{"type":"pose","yaw_deg":0.0,"pitch_deg":-5.0,"moving":false,"ts":"2026-09-17T09:22:43.338Z"}`; the brain counting the other end at 09:24:32Z, `body.telemetry.poses 12326` since 09:01:57Z. Perception → body, live: `stage_counters` in the `tick_summary` written 09:23:42.566Z — `gaze {targets_built 516058, targets_sent 516058, targets_dropped 0}`, `gaze.sink_detail {writes 517079, errors 0}`. Loop closed end to end in results 38 F.10 (`38:1392`). **The mechanism found today is below and is not a fault.** |
+| **8** | the app writes no log at all, so none of the above can be traced from the Pi's side | **CLOSED** | `journalctl -t hexapod-body` answers on the Pi. Live shell surface at 09:22:43Z: `journal {identifier: "hexapod-body", socket: "/run/systemd/journal/socket", sent: 606, fell_back: 0, degraded: false}`. A line, quoted with its offset: `Sep 17 08:50:04 +0100` = **07:50:04Z**, `body.motion.manager: vector-motion: 217 poses committed in last 5s … head[roll=0.0° pitch=-7.6° yaw=-1.0°]`. results 37 (`37:303`) is where the requirement was stated — a hand-rolled datagram writer or nothing, because `manager.py` re-emits every child's stdout under the daemon's own identity. |
+| **9** | `camera_look` in the contract is an example, not a frame | **CLOSED by decision** | `docs/contracts/body-protocol-v2.md:1389-1394`: `tool_call`'s only body consumer was the floppy-seek sound, which 5.1/6.6 move to the brain as `sfx` (4.12), so *"the v2 body has no `tool_call` consumer by design, not by accident"* and the proposal's sentence is honoured verbatim. Evidence row: results 37 (`37:120`), `grep -rn 'frames\.tool_call(' brain/src/` → **1**, a sound cue. `camera_look` appears once in the whole v2 contract and nowhere in `body/`, `brain/`, `perception/`. |
+| **10** | direction of arrival for two-person speaker binding | **OPEN** — array half discharged, consumer half not built | Live at 09:22:43Z: `audio_detail.doa {present: true, reads: 14315, speech_reads: 1718, errors: 0}` — the array is read and working, discharging results 39 D.7's *undetermined from gx10-1*. **Nothing consumes the values.** And the field beside them still contradicts them: `absent_reason: "the array has not been probed yet"` next to `present: true` and 14,315 reads. **Home: the brain's two-person speaker binding (Phase 4 next-slice list) for the consumer; the `absent_reason` fix is a body change and rides a wheel.** |
+| **11** | the old app's camera pipeline dies silently about every two days while the app reports running; Phase 5's app must report a dead pipeline as a fault | **CLOSED** | results 38 C.5 (`38:615-624`): a real pipeline failure produced **130 faults in 62 seconds**, both branches marked `stalled: true`, `camera: "fault"`, `state: "fault"`, and the last fault's words on `/status` — *"On the old app this failure mode has no surface at all"*. The threshold is **seen to fail** (`38:555`): the shipped one reports a stalled appsink at **3.5 s**; raised to 60 s the same test fails with *"the stall was never reported"*. Live healthy read at 09:22:43Z: `camera_pipeline {state: "ok", faults: 0, last_fault: null}`, `jpeg_sink 14.47 Hz`, `lores_sink 15.76 Hz`, `stalled false` on both. |
+| **12** / **(12, refined)** | the app does not return on its own after a power cycle; the unit runs `--no-wake-up-on-start`, so a startup app fires only from a physical hook | **OPEN — Ryan's hand** | Everything this side can do is done and read back: `startup_app` = `body`, written and confirmed **2026-09-16T15:35:38.654Z** (Part B.3 above, including the 200 that accepted an unknown field and changed nothing), re-read **2026-09-17T09:03:39Z**. The blocker is `daemon_launcher.sh:41`'s `--no-wake-up-on-start`, read rather than assumed (B.3), and results 37 B.1.6 (`37:376-381`). The one-word sudo edit and its way back are written out in **Part B.4 and NOT run**. |
+| **13** | the Pi has no RTC and a volatile journal, so every stamp between boot and the NTP jump is hours early and prior boots are unrecoverable | **OPEN — hardware, not this rewrite's; the mitigation is live** | The flag exists and reads true: shell `clock {wall_clock_synced: true, clock_steps: 0, last_step_s: null}` at 09:22:43Z, and `X-Clock-Synced: 1` on the camera header at 09:23:03Z, which is what gates `X-Frame-Ts` being emitted at all. First recorded in results 37 C.8 (`37:759`). **The volatile-journal half is live and was hit twice in this task**: the daemon's journal retains ~2 days, so `10.0.0.32`'s 35,490 requests (Part C.3) and `pid 925` (Part C.2) are both bounded by retention, not by absence. **Home: Ryan's hand** (an RTC is hardware). |
+| **14** | `_handle_look` treats any `found: true` as one open-loop yaw with no lock; a `kind: person` answer must arm the selector instead | **OPEN by its flag — and the thing it was waiting for is built** | The brief expected this open, and it is; but the reason it was open has changed. **The Pi half exists**: `body/src/body/motion/consumer.py:231-238` sends a `kind: person` look to the gaze slot as a provisional target and **never** through `look_yaw_with_hold` — because `DirectedTurnVoice.GAZE_SUPPRESSION` is `0.0` (`voices.py:1502`), so the obvious implementation would silence the very mechanism the answer depends on (results 38 D.4, `38:1021-1043`). **Both halves of the switch are still off**: `brain/src/brain/body/look.py:103` `LOOK_AT_PERSONS = False`, and `PERCEPTION_OBJECT_BEARING_PERSONS` is **absent** from `~/.config/hexapod/brain.env` (grepped for that key alone; exit 1), default false at `brain/console/perception_views.py:1151-1152`. **Home: a brain slice — a flag flip and one live judgement, not a Pi change.** |
+| **15** | the daemon's app API answers unauthenticated on both of the Pi's addresses; Phase 5's body protocol must not leave the robot's app selection open to the LAN | **OPEN on the daemon (Ryan's hand) · the shell's own half: re-read after 0.7.0 · the wedge half closed** | **The exposure, measured 2026-09-17T09:30:07Z from gx10-1 with no token**: `http://10.0.0.43:8000/api/apps/current-app-status` → **200**, `http://10.0.0.43:8765/healthz` → **200**, `http://192.168.88.2:8765/healthz` → **200**. The nftables lines and their one-line way back are written out in Part C.3 and **NOT run** — `sudo` on the Pi is Ryan's, and the brief's own address list would have cut off 99.5 % of the daemon's traffic, which is Ryan's desktop app. **The wedge half is closed as a reading**: `docs/rules/pi-daemon.md` and Part C.2 — the app is already dead when the dangerous code runs, and the one lever an app has is **7.3× outside** its radius (73.12 magic-mm against 10.0). |
+| **16** | the old app's `_camera_override` reads `REACHY_CAMERA_MODE` from `os.environ` nineteen lines before `main.py` loads the `.env`, defended only by a comment | **CLOSED by retirement — and the guard the brief cited is not the guard** | Part C.4 above. The task 38 AST walk (`eca8169`) filters on `key.startswith("BODY_")` and **passes the exact wrong form** when run verbatim over a `load` that reads `REACHY_CAMERA_MODE` from `os.environ` — citing it would have been a checker that reads a key the writer does not use. Two new tests guard it instead, with a seen-to-fail against the real file: `tests/body/test_shell_wayback_and_config.py`, **21 passed** (19 before). And the key **is** set on this robot — `/etc/systemd/system/reachy-mini-daemon.service.d/override.conf`, read 2026-09-17T09:03Z — which corrected `docs/rules/body-camera.md` section 11 rather than the code. |
+
+## Item 2, closed: the queries, because the count is the claim
+
+Both over the live store, read-only, ISO cutoffs:
+
+    sqlite3 -readonly "file:$HOME/.local/share/hexapod/hexapod.db?mode=ro" \
+      "SELECT MIN(ts), MAX(ts), COUNT(*) FROM ledger
+        WHERE json_extract(json,'\$.why')='body_abort';"
+      ->  2026-09-11T20:16:45.124Z | 2026-09-15T16:36:33.630Z | 205
+
+    sqlite3 -readonly "…?mode=ro" \
+      "SELECT json_extract(json,'\$.why'), json_extract(json,'\$.reason'),
+              json_extract(json,'\$.origin'), COUNT(*), MIN(ts), MAX(ts)
+         FROM ledger
+        WHERE json_extract(json,'\$.event')='run_aborted'
+          AND ts >= '2026-09-15T03:20:00Z' GROUP BY 1,2,3 ORDER BY 4 DESC;"
+
+| `why` | `reason` | `origin` | n | first | last |
+|---|---|---|---|---|---|
+| `superseded` | `superseded-merge` | body | 154 | 2026-09-15T03:27:28.486Z | 2026-09-15T18:05:42.165Z |
+| **`barge_in`** | **`barge_in`** | **body** | **27** | **2026-09-15T20:43:13.893Z** | **2026-09-17T07:51:10.439Z** |
+| `body_abort` | `user` | body | 17 | 2026-09-15T07:46:43.391Z | 2026-09-15T16:36:33.630Z |
+| `shutdown` | `shutdown` | engine | 2 | 2026-09-15T19:59:12.707Z | 2026-09-15T20:58:11.789Z |
+
+`why=body_abort` is, verbatim, *"the body sent `chat.abort` and did not say which of
+its reasons it was"* (`brain/turn/why.py:164-181`), and the contract's prediction was
+that *"the count of those rows becomes a count of v1 bodies"*
+(`body-protocol-v2.md:346-356`). **That is what the store shows.**
+
+**And the seventeen `body_abort` rows that fall after the shell first ran are not
+the shell's, by construction rather than by timing.** Their reason is `user`, and
+`user` is not in the shell's closed set: `body/src/body/frames.py:63-70` defines
+`ABORT_REASONS = ("barge_in", "superseded", "superseded_merge", "stale_ack",
+"shutdown")` and `frames.chat_abort` **raises `ValueError`** on anything else
+(`frames.py:201-212`). A v2 shell cannot emit that row. I did not have to date the
+changeover to say so, which is the better argument; the dating merely agrees —
+`body 0.4.0 starting` in the Pi journal at `2026-09-15 20:10:53 +0100` =
+**19:10:53Z**, between the last `body_abort` and the first labelled barge.
+
+## Item 1: what is missing is one counter, and the object it was aimed at is at -0.1°
+
+**The model has been emitting object looks into the shell.** 32 turns carry a
+`[LOOK:` tag in the last three days, the most recent an **object**:
+
+    sqlite3 -readonly "…?mode=ro" \
+      "SELECT ts, substr(text, instr(text,'[LOOK:'), 40) FROM turns
+        WHERE text LIKE '%[LOOK:%'
+          AND ts >= strftime('%Y-%m-%dT%H:%M:%SZ','now','-3 days')
+        ORDER BY ts DESC LIMIT 12;"
+
+      2026-09-17T07:52:12.492Z | [LOOK:desk] I'm just here.
+      2026-09-17T07:21:12.648Z | [LOOK:ryan] I've been listening to how q…
+      2026-09-17T02:15:45.713Z | [LOOK:450ed9] Hey — I don't have your fa…
+
+**`[LOOK:desk]` at 07:52:12.492Z is the closing read, and it was thrown away by a
+restart 66 minutes later.** `motion.look_at.open_loop` is the only instrument —
+`_on_look_at` writes no log line (`consumer.py:219-250`) — and the shell restarted at
+08:58:35Z, so the counter reads 0 today. `grep -rn open_loop bench/39 bench/40` → **0
+hits**: it has never been captured with a value, because F.1's window ran with motion
+**off** by design (`39:1058`).
+
+**And the turn would have been invisible even with a camera on it.** `desk` sits at
+`bearing_deg -0.1` in the live room row (`state.room_now`, 09:31:41.279Z), so a
+correct open-loop look at it commands a tenth of a degree. **The counter is not a
+convenience here; it is the whole instrument.**
+
+**The read that closes item 1**, and it costs one turn: with motion on, any
+`[LOOK:<object>]` at a bearing worth seeing, then `/status` showing
+`motion.look_at.open_loop` **0 → 1** across the window, with the Pi journal's
+`vector-motion` head yaw beside it. **Home: the shell's next window** — not a slice's
+worth of work, one read somebody has to remember to take.
+
+## Item 7: a mechanism found today — the brain's restart deletes perception's gaze document
+
+Not a fault in effect, and recorded because the instrument it damages is the one
+anybody would reach for.
+
+At **09:25:19Z** `/run/user/1000/hexapod/` held `faces.json` and `store.sock` and
+**no `gaze.json`** — while perception's own sink counted **517,079 writes, 0
+errors**, and the running perception process really does carry
+`PERCEPTION_GAZE_PATH=/run/user/1000/hexapod/gaze.json` (read from
+`/proc/<pid>/environ`). The brain's relay agreed from the other side: `polls 38880 /
+absent 38880 / pushed 0`, `last_refusal "absent"`, at 09:24:32Z.
+
+    systemctl --user show brain      -p RuntimeDirectory -p RuntimeDirectoryPreserve
+      ->  RuntimeDirectory=hexapod      RuntimeDirectoryPreserve=no
+    systemctl --user show perception -p RuntimeDirectory
+      ->  RuntimeDirectory=            (empty)
+
+**`brain.service` owns that directory and systemd deletes it on every stop.** The
+brain restarted at **09:01:57Z**; perception has been running since 2026-09-16
+06:05:10Z and never noticed. `faces.json` came back within a tick because perception
+writes it unconditionally; `gaze.json` did not, because `perception/gaze.py:747`
+returns `None` when nobody is present, and the room has read `n_present 0` since
+`last_present_ts 2026-09-17T08:54:05.139Z`.
+
+**Why it is not a fault**: `GazeDocument._write` does `target.parent.mkdir(parents=
+True, exist_ok=True)`, so the first target after a brain restart recreates both the
+directory and the document. The path self-heals.
+
+**Why it is worth writing down anyway**: the relay's `absent` counter now means three
+different things — *not armed*, *nobody to look at*, and *the brain deleted the file
+out from under the writer* — and only the third is surprising. That is the
+"nobody looked" / "looked and found nothing" collapse this file has already named
+twice today, in a third place. **Not fixed here** (it is a unit-file question and a
+counter shape, neither of which this task publishes); recorded for the next
+perception or brain slice.
+
+**What I did NOT verify**: that `gaze.json` reappears when a person does. Nobody has
+been in the room since 08:54:05Z and I will not arrange one. The read that settles it
+is one person in frame plus `ls` on the path and the relay's `pushed` counter moving
+off zero.
+
+## The rows that must be re-read after 0.7.0
+
+`body` **0.7.0** is built and committed (`0873892`) and **not installed**; the robot
+runs 0.6.0 and the install is in front of Ryan. These rows are **not closed now and
+not left blank** — each names the read that will close it. I checked the 0.7.0 diff
+for any other row in the same position and found none: the commit touches
+`config.py`, `httpapi.py`, `app.py`, the new `mixer.py`, and a brain half that is
+already published separately.
+
+| row | what 0.7.0 changes | the read that closes it, after the redeploy |
+|---|---|---|
+| **item 15, the shell's own half** | `http_host "0.0.0.0"` becomes `http_hosts ("127.0.0.1", "192.168.88.2")`; a wildcard is refused with the default kept and the reason on `/status` (`config.py:226-230, 584-589`) | From gx10-1, no token: `curl -o /dev/null -w '%{http_code}' --max-time 5 http://10.0.0.43:8765/healthz` → **000**, and `http://192.168.88.2:8765/healthz` → **200**. Then `/status` `http.hosts == ["127.0.0.1", "192.168.88.2"]` with `http.bind_errors` **empty** and `config.http_hosts_fault` **null**. Today, 09:30:07Z, the first of those reads **200**. |
+| **the gain floors** (the seventeenth item, below) | the shell reads **both** card controls at start and raises only below a floor, reporting what it found (`mixer.py`, `/status` `gain`) | `/status` `gain` carrying both controls with their **dB**, the capture control at or above the floor, and `amixer -c 0 cget numid=10` on the Pi (read-only, second witness) agreeing with it. **The raise has never run against this card** — recorded untested in the B3 section above and still untested. |
+| **item 15's teardown half** | **nothing.** The 0.7.0 diff does not touch the teardown | Said here so the next reader does not wait for it: `TEARDOWN_BUDGET_S = 10.0` against the daemon's 20 is unchanged, and Part C.2's conclusion — that no app is inside the dangerous window at all — does not depend on the wheel. |
+
+## The seventeenth item, for planning to number
+
+**Nothing of ours reads or reports the sound card's mixer gains at start.** Two
+instances on one card in one week, both found by a person rather than by an
+instrument: the **capture** control at the bottom of its range cost six hours of a
+robot that answered only when shouted at (dated and attributed above), and the
+**playback** control sat 13 dB down for two days. 0.7.0 is the fix and it is not
+installed. **This is task 40's own item and it belongs on the Pi-side list as (17),
+added 2026-09-17** — written here rather than inserted into the handoff's paragraph,
+because renumbering a consolidated list from a results file is how a list stops being
+canonical.
+
+## What I could not verify, said plainly
+
+* **Item 1's live read** — the counter that would close it was reset by a restart
+  before anyone read it. Named above; not taken.
+* **Item 6's `gaze.hold` on the robot** — `holds 0` / `hold_releases 0` live. The
+  hold's four properties are tests and the body-follow hold is measured with a
+  person; a brain-sent `gaze.hold` frame has never been counted on hardware.
+* **Item 3's counters today** — `finals 0 / finals_submitted 0` at 09:22:43Z, because
+  Ryan muted the robot from the console at **2026-09-17T07:53:54.786Z** (`console` /
+  `robot_action` / `remote 10.0.0.32`) and `mic.muted` has been true for the shell's
+  whole life this boot (`dropped_muted 45139`, `blocks_in 45139`, `bytes_sent 0`).
+  The closing read is the one from 2026-09-15; today's cannot be taken and should not
+  be arranged.
+* **Whether `gaze.json` returns with a person** — above.
+* **Item 16's value in the app's own environment** — unchanged from Part C.4:
+  `/proc/<pid>/environ` of the shell is refused across ssh sessions under Yama, and
+  reading it needs `sudo`. The claim rests on the drop-in plus `manager.py:189`.
+* **Item 15's network half** — nothing was run: not the nftables rule, not the way
+  back, not `nft list ruleset`. And *"nothing is in force today"* remains an
+  inference from `lsmod` and a disabled unit, not a measurement.
+* **The daemon's journal retains about two days.** Every count taken from it in this
+  task — the client-address table, the pid history — is bounded by that and not by
+  absence.
