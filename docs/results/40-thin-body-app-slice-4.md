@@ -2979,3 +2979,28 @@ claim is right and the site is `turn/engine.py`; the line number came out of a s
 report and I relayed it into two messages without opening the file. **A file:line is a
 claim like any other**, and this one would have sent the next reader to a line that does
 not exist.
+
+### Published, and both ends are now instruments
+
+**Brain restarted 17:45:23Z → 17:45:26Z, about three seconds.** Gate on the direct read:
+1 run in two hours, **zero non-terminal**, last turn 15:54:05.323Z; `git status -- brain/`
+empty, so the restart published what was committed and nothing that was merely on disk.
+
+    GET /health   body.emotion = {"sent": 0, "mapped": 0, "dropped": 0, "capped": 0,
+                                  "runs_with_a_tag": 0, "unknown_values": {},
+                                  "rows": 0, "row_errors": 0, "live_runs": 0,
+                                  "alpha": 0.533}
+
+**`alpha` is on the surface rather than buried in the module**, so the number the old app
+bequeathed can be read off the running brain instead of trusted from a docstring.
+
+The shell reconnected to the new instance `a8f612b27e80` on its own; `run: None`,
+`orphans_cleared: 0`, still `0.7.0`, still muted. The receiving counters are the other
+half of the instrument and read the same zeros:
+
+    /status  motion.emotion = {"applied": 0, "cleared": 0, "last_tag": null, "unknown_tag": 0}
+
+**So the next tagged reply is now readable from both ends at once** — `sent` on the brain
+against `applied` on the body, with `dropped` and `unknown_tag` as the two ways it can go
+wrong and neither of them silent. **Nothing will move until Ryan unmutes**, which is the
+same gesture the day on 0.7.0 is waiting on.
