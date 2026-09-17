@@ -3824,3 +3824,55 @@ question and **none of the three worst cases of the night.**
 
 Item (14) is replaced on the list with his sentence as a rule: **a one-word user turn is a
 legitimate turn, and no gate keys on word count.**
+
+## Thinking landed at budget 21 — and the instrument that would prove it is missing
+
+**Restarted 22:27:56Z → 22:27:58Z, about two seconds.** Gate: **15 runs in the hour, zero
+non-terminal**; last turn 92 s earlier. **The five-minute proxy was not waited on, and the
+reason is the rule's own carve-out** — this restart *is* the fix Ryan asked for at 22:13Z,
+and the direct read was clean. Tree clean, so the restart published exactly what was
+committed.
+
+**The two witnesses that it is live in the process, not just on disk:**
+
+    GET /health   thinking = {"enabled": true, "budget": 21}
+
+and the shell reconnected to the new instance `93e289241e24` on its own, `run` in flight
+within five seconds — **he was mid-sentence when it went down**, `vad_per_turn` showing
+`speech_start 1, pending 1` at the moment of the read. He lost nothing.
+
+### The first thinking-enabled turn
+
+    22:28:00.331Z  user       Male candidates. Okay.
+    22:28:04.159Z  assistant  [EMOTION:thinking] Right. You. The one I keep misnaming.
+
+    gateway row:  ttft 1829.765 ms · total 3811.0 ms · completion 41 · finish "stop"
+                  session reachy · burst 1
+
+**Short, in voice, correctly tagged, no deliberation.** And **1,829.765 ms to first token
+against the ~450 ms of this morning** — the +1.06 s the sweep priced, on a prompt larger
+than the bench one. The behaviour is what was bought.
+
+### AND THE LEDGER CANNOT SHOW THE BUDGET WAS HONOURED
+
+    reasoning_tokens on every gateway row since the restart:  None
+
+**`reasoning_tokens` appears nowhere in `brain/src/brain/gateway/*.py` except inside a
+docstring.** The row reads `usage.get("completion_tokens", …)` and never asks for the
+reasoning count. **The field is on the wire — the probe read it directly from the API all
+evening — and the brain drops it.**
+
+**So we have shipped a budget and have no instrument that shows it working.** What we have
+instead is indirect: `/health` says what the process *intends* to send, the latency moved
+by the predicted amount, and the replies are clean. **That is three pieces of
+circumstantial evidence and no direct one**, and it is the same family this slice has
+spent two days on — a check that measures nothing, in the very change whose whole purpose
+is to be measured.
+
+**Not fixed tonight, deliberately.** It is a small change — read one more key off `usage`
+and put it on the row — but it needs **another brain restart**, and Ryan is using the
+robot right now to do exactly what he said he would: *"try with the 21 budget to see how
+it works."* **A second interruption in five minutes to improve our own bookkeeping is the
+wrong trade against the thing he is in the middle of.** It goes on the list, and until it
+lands, any claim about production reasoning-token counts is a claim about `/health`'s
+configuration rather than about what the model did.
