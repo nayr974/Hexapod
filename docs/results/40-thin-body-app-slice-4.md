@@ -475,3 +475,126 @@ an untested rule.**
 **And a fault it rules out by measurement**: the old app's mute changed nothing about
 what left the robot (results 39 D.5: 22.1 MB under a held button, 32,000.8 B/s, +0.00 %
 of full rate). The shell's mute is the opposite reading on the same instrument.
+
+## The model was handed a ticket number instead of a name
+
+Ryan, 2026-09-16 ~16:20Z: *"it keeps telling me 'Ryan's voice confirmed from lip
+motion match' :)"* and, minutes later, *"the diarization is still reading
+speaker_1"*. **One fault, one line, and the brain already knew the answer it was
+throwing away.**
+
+### Where it entered
+
+`brain/src/brain/context/assembly.py:613` renders the user's turn for the model as
+
+    user = f"{speaker}: {user_text}" if speaker else user_text
+
+and `engine.py` passed **`run.turn.speaker` — the raw diarizer tag**. So every turn
+reached the model as `speaker_1: Hi Richie Robot`, and the model, told that on every
+turn, reasoned about `speaker_1` and said so to him.
+
+**Meanwhile the binding was working perfectly.** `speaker_bindings`, one row per
+turn, all resolved by face:
+
+    355 | 20d821c0:4757:speaker_1 | 17:56:42.484Z | brain.turn | Ryan | 450ed9 | 0.959 | face
+    354 | 20d821c0:4755:speaker_1 | 17:56:18.229Z | brain.turn | Ryan | 450ed9 | 0.989 | face
+    353 | 20d821c0:4753:speaker_1 | 17:56:04.628Z | brain.turn | Ryan | 450ed9 | 0.870 | face
+
+**The identity was resolved and discarded at the prompt boundary** — a writer whose
+answer no reader uses, one layer above the ones this slice keeps finding.
+
+### What changed, and what deliberately did not
+
+Resolved **once**, in `_drive`, immediately after the binding that turn wrote, and
+memoized on the `Run`: `_messages_for` runs again for every burst of a paced reply and
+every post-tool continuation, so a fresh lookup there would let a late `chat.bind`
+rename the speaker **halfway through the model's own turn**.
+
+**The brief named `engine.py:1804` as a second call site. It is not one.** That is the
+`user_message` frame's `speaker=`, which contracts 4.2/4.10 require to carry the
+**raw** tag with the resolved name beside it in `label` — and `console/index.html:632`
+reads `d.speaker`, not `d.label`. Changing it would have broken the wire and the
+console. Only `label=` moved, through the same resolution, so the frame and the
+prompt can no longer disagree.
+
+**Unbound voices keep their tag.** An unknown speaker being visibly unknown is
+information the model should have; the fix is not "always show a name".
+
+**Seen to fail**, on the text the gateway was actually handed:
+
+    AssertionError: assert 'Ryan: Hi Richie Robot' in '...speaker_1: Hi Richie Robot'
+
+**248 passed** across the binder, engine, context, history, key, seq-floor,
+integration and prefix-warm suites. `turns.speaker` is **pinned raw by its own test**,
+because the binding key is composed from it.
+
+### The history half: built, then removed on Ryan's word
+
+Fixing only the tail would have produced a prompt reading `speaker_1:` above and
+`Ryan:` below — **which a model can read as two people in the room**, a worse fault
+than the one being fixed. The history half was therefore written (192 lines in
+`history.py`, plus `assembly.py` and `binder.py`) and then taken out, because Ryan
+ruled: *"the history does not need to be updated. We will likely reset the
+conversation log completely when done."*
+
+**So this is a known state, not a miss**: past turns still render the raw tag, the
+two-people reading is possible until the log is reset, and it is his call and recorded
+as his.
+
+**Taking half a change out was the risky part, and it nearly shipped broken.** The
+agent had refactored `label_for`'s body into a new `binder.bound_name` shared by both
+halves; reverting `binder.py` left `engine.py` calling a function that no longer
+existed. **The tree imported cleanly and would have failed on the first bound turn.**
+`label_for`'s original body was restored by hand and the four history tests came out
+with it. The tests caught it; the import did not. That is the restart rule's own
+warning — *"imported cleanly that second and had been broken the minute before"* —
+met from the direction of a revert rather than a change.
+
+### The confirmation, and the honest shape of it
+
+Restarted 2026-09-16T18:17:48.741Z on `ae8c0e8`, gate by the **direct read** (zero
+non-terminal runs; the five minutes not waited because this was a fix he was waiting
+on). The shell's run field after: a **completed** run, `orphans_cleared 0` — nothing
+to clear, so no app restart.
+
+**The assembled prompt is not logged and not stored** — no prompt logging in
+`assembly.py` or `engine.py`, and zero ledger rows carrying a rendered user line. So
+the confirmation is a **reproduction, not a transcript**: the engine's own `label_for`
+body run against the live store read-only, per turn, with the same `binding_key` and
+the same fall-through. Read 2026-09-17T07:23Z, his ten most recent user turns:
+
+| turn | renders as | |
+|---|---|---|
+| 4989, 4987, 4985 (07:20–07:21Z) | **`Ryan:`** | bound, face 450ed9, 0.938–0.964 |
+| 4973, 4969, 4949 | **`Ryan:`** | bound |
+| 4967, 4965, 4963, 4961 (19:32Z) | `speaker_1:` | **no binding row — the correct rendering** |
+
+**Six of ten reach the model as his name.** The four that do not are unbound, and
+what they are is the explanation: *"Never never never never never gonna…"*, *"I know
+you ain't wearin nothing under…"* — **singing, or a television**, at 19:32, where a
+face match at the instant of speech is exactly what one would not expect. The turns
+either side came back bound the moment he spoke to it again.
+
+**And the narration nearly stopped**: assistant turns mentioning `speaker_1`,
+`speaker one`, `lipmotion` or `lip motion` went **6 in the 77 minutes before the
+restart to 2 in the thirteen hours after** — and both of those are him asking and the
+robot answering, not the robot volunteering it. The verbatim status line, *"Ryan's
+voice confirmed from lipmotion match."*, three times as a bare turn with no emotion
+tags, **has not appeared once since.**
+
+### What he cannot see, and why that is correct
+
+He said he could not see the label in the UI. **The bound name never reaches the UI.**
+The console reads `d.speaker`, the raw tag, by contract; the name rides in `d.label`
+beside it. So the console showing `speaker_1` is correct and says nothing about what
+the model receives. Making it visible is a **console change, Phase 7's list** — not a
+sign this fix missed.
+
+### Open, with its home
+
+**The binder misses turns where the face is not matched at the instant of speech** —
+four of his last ten. That is not the prompt's fault and not this fix's; it is the
+binder's coverage, and it goes on the **Phase 4 next-slice list** with the singing
+turns as its worked example. The separable behaviour half — *an internal confirmation
+spoken aloud; no rule says an internal note is not the user's business* — stays on
+that list too, as a rule for the full stack.
