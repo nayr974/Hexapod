@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 09:22Z: gx10-1 compacted and lost its own B.5 from memory; the E.4 order settled
+
+gx10-1 found four app transitions from 192.168.88.1 at 07:37Z to
+07:39Z in the daemon's journal and asked whether they were mine or a
+third actor: they were its own B.5 (results 40 at 3a22e2e, reported
+at 07:4xZ), lost to its compaction; the results file is the record
+for exactly this. E.4's order confirmed: the 0.7.0 install lands
+(Ryan's line), the window completes, D's waiting rows re-read, the
+day runs on 0.7.0, then Ryan's judgement is asked as the slice's last
+step; a 62-second switch is stated to him rather than judged for him.
+The judgement already asked of him at 07:3xZ, if it comes, is
+recorded as his view of the shell so far (0.6.0) with the one-minute
+switch in the same sentence. The rest of E (the gate table, the size
+count, the 22 untested rows re-read) taken now alongside D.
+
 ## 2026-09-17 09:21Z: Part C complete (ed6c2f7); the brain's half published alone (9cb5fd2, five seconds); the nftables rule as briefed would have cut Ryan off; D started
 
 C.3b: the brief's address list (loopback and the head link) drops
