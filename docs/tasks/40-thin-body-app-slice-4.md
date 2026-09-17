@@ -288,7 +288,22 @@ before and after captured on the same voice. For this slice:
    (results 36 Part B) and is fixed or removed with the decision, not
    left. The self-heal is re-armed only if it is kept and points at
    the shell, and the re-arm is confirmed from a `tick_started` row
-   later than the restart (results 39 F.1 step 5's rule).
+   later than the restart (results 39 F.1 step 5's rule). Corrected
+   2026-09-17 08:18Z from gx10-1's source read (2735b44): the restarter names no
+   app (it POSTs an empty body to restart-current-app, which restarts
+   whatever is running), and its idle gate was fixed by task 36 Part
+   L four days ago (the broken query preserved in the comment with the
+   measurement that convicted it), so the first two clauses are
+   discharged. The one open question: whether an outside process
+   should restart the shell at all, given the shell reports its own
+   camera fault (task 38) and the daemon answers 400 for ever once an
+   app is DONE (results 37 B.1.7), so the restarter can act only while
+   the shell is alive, the case the shell already reports. A ledger
+   read first: whether the fixed gate has ever returned True since,
+   since a correct gate that never passes looks identical from the
+   source. The planning session's leaning: the restart action retired
+   for the shell, the dark-camera detection kept as a fault on
+   perception's health and the console.
 2. The daemon wedge, item 15's sharpest entry: the shell cannot fix
    the daemon, but it can refuse to be the app that wedges it. Read
    the daemon's return-to-zero block once more and record whether the
@@ -308,6 +323,20 @@ before and after captured on the same voice. For this slice:
    on the shell, the console's app controls if any) stay behind the
    console token, verified by a request without the token answering
    401, with the command. Recorded, the sudo half asked once.
+   Corrected 2026-09-17 08:18Z (5442a9b): the shell's own server has nothing to
+   answer 401; `POST /app/restart-previous`, its one state-changing
+   route, is unauthenticated on every interface because config binds
+   `http_host` to 0.0.0.0 (port 8765); the written defence, that it is
+   a POST so nothing that merely reads can trip it, hardens against
+   being tripped and not against being called. Ruled: the shell binds
+   to the head link and loopback only (192.168.88.2 and 127.0.0.1, the
+   addresses the brain and the Pi use), never 0.0.0.0, with the bind
+   address on `/status` and a config check that fails a bind to
+   0.0.0.0, seen to fail; no bearer on the shell, since the head link
+   is a point-to-point cable and the brain's token is the brain's. It
+   rides B3's wheel. The verification: from a LAN address the shell
+   answers nothing, from the head link it answers, both with the
+   command. The nftables line for the daemon's own port stays Ryan's.
 4. `REACHY_CAMERA_MODE` (item 16) and any other process-environment
    read the old app had are not the shell's problem once the old app
    is the fallback; recorded as closed by retirement, with the AST

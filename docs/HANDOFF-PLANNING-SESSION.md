@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 08:18Z: Part C corrected at the source (2735b44, 5442a9b): the restarter already restarts whatever runs and its gate was fixed in task 36 L; the shell's own restart route is open on 0.0.0.0
+
+C.1 shrinks to one question (should an outside process restart the
+shell at all), with a ledger read first on whether the fixed gate
+has ever returned True; leaning: the restart action retired for the
+shell, the dark-camera detection kept as a fault. C.3: the shell's
+POST /app/restart-previous is unauthenticated on every interface
+(http_host 0.0.0.0:8765, no token anywhere in httpapi.py), item 15's
+finding one layer in; ruled that the shell binds to the head link and
+loopback only with the bind on /status and a config check seen to
+fail, riding B3's wheel, verified from a LAN address and from the head
+link; the daemon's port stays Ryan's nftables line. Brief amended
+(this commit). B2.1 resumed for the hold-3 finding; B3 rebuilding
+with the floor design.
+
 ## 2026-09-17 08:14Z: the weekly limit stopped both boxes at about 07:5xZ and rolled over; gx10-1 resumed at 08:13Z with a clean tree; one B2.1 finding lost before it reached a file
 
 Ryan at 08:12Z: his account hit the weekly limit, now rolled over;
