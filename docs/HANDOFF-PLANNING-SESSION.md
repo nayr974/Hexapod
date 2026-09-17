@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 07:25Z: the name fix confirmed (restart 18:17:48Z on ae8c0e8, 6f8b76f): six of Ryan's last ten turns reach the model as "Ryan:", the four others have no binding row and render the tag correctly
+
+The brain restarted on the direct read (zero non-terminal runs), the
+shell's run field a completed run, no orphan, no app restart. The
+history half was removed, not left half-written: the agent had moved
+label_for's body into a new shared function, so reverting binder.py
+alone would have left engine.py calling a name that no longer existed
+(imports cleanly, fails on the first bound turn); gx10-1 restored the
+body by hand, 248 tests green. Confirmation, labelled a reproduction
+because the assembled prompt is neither logged nor stored (an
+instrument gap for the Phase 4 next-slice list): the engine's own
+label_for run read-only against the live store on his last ten turns
+renders "Ryan:" on six (bindings by face at 0.938 to 0.964) and the
+raw tag on four that have no binding row (19:32Z, singing or the
+television, no face match at that instant), which is the unbound
+case as designed; turns.speaker raw on every row; the wire untouched.
+Assistant turns mentioning speaker_1 or lipmotion went from six
+before the restart to two after, both answers to his own question;
+the bare status line has not appeared since. The console shows
+d.speaker, the raw tag by contract, and never the bound name, so the
+UI cannot show the fix: a console item for the Phase 7 list. Open
+half: the binder's miss rate on turns with no face match at the
+moment of speech, recorded.
+
 ## 2026-09-16 18:15Z: Ryan: the history half is not needed, the conversation log will likely be reset when done; the current-turn half ships now
 
 Ryan, verbatim: "the history does not need to be updated. We will
