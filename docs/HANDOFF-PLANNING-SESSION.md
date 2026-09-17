@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 16:38Z: B.4 run by Ryan (16:33:20Z): the daemon starts the shell by itself; 0.7.0's teardown under the daemon restart did not finish; one stop-current-app read ordered
+
+From the Pi's sudo log: the flag removed from daemon_launcher.sh:41,
+the daemon stopped 16:33:46Z (new pid 983464), body running 17 s
+after and body 0.7.0 starting 20 s after with no start-app sent,
+since startup_app was already body. Start read: healthz 0.7.0, camera
+200, both hosts bound, LAN still refused, run None, start pose ok in
+2.011 s, gains.raised [] (a daemon restart does not reset the card),
+mic.muted still true. The teardown under the daemon restart: SIGTERM
+then a second signal (SIGINT), steps 1 to 4 ok, "Movement loop
+stopped" at +3 s (step 5's whole bound), the camera still writing
+statistics fourteen seconds in, no steps 5 to 11 and no summary
+line, the process gone by +26 s; 118 motion fault lines in three
+seconds as the SDK websocket closed with 1012 mid-teardown. Not
+attributed to 0.7.0 (two variables: this morning's good table was
+0.6.0 under stop-current-app). Ordered now, before the day: one stop
+of 0.7.0 through stop-current-app at the gate, the eleven-step table,
+start-app/body, the start read; then two items for the next wheel
+(step 5 treating a closed SDK socket as already stopped; a rate limit
+on motion.health's fault lines). The read side of the PID rule added
+to CLAUDE.md (this commit): gx10-1's pgrep over ssh matched its own
+command line. Ryan's day on 0.7.0 starts at his unmute.
+
 ## 2026-09-17 16:07Z: 0.7.0 on the robot (482b9cb, ddfe686; window 16:02:37Z to 16:03:16Z, 39 s): the capture raise works on hardware, the LAN closed, D's three rows closed; the robot is muted at the shell since 07:53:54Z
 
 pip show read 0.7.0 while healthz still read 0.6.0 before the

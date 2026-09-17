@@ -76,7 +76,12 @@ other worker's box; a brief names the box it is for.
   itself, never the shell's `$!` for a `uv run` or other wrapper: killing
   the wrapper leaves the child running, and on 2026-09-12 a perception
   tick reported stopped kept writing the room row for three minutes
-  while the robot asked Ryan his name on every turn (task 31).
+  while the robot asked Ryan his name on every turn (task 31). The
+  read side is the same rule: a process is found by its PID or its
+  unit, never by a pattern that can match the searcher; on 2026-09-17
+  a `pgrep -f "daemon_main.py --wireless"` over ssh matched its own
+  command line and reported the daemon restarted twice in one second
+  while the old pid was still alive (task 40 B.4, 2026-09-17 16:38Z).
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
