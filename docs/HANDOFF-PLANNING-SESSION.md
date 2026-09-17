@@ -6,6 +6,15 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:29Z: Ryan defers the QAD checkpoint until after Phase 5: "None of these seem like blockers or large concerns to me"
+
+Deferred on his word; the blocking items (the U8 n-gram shards in the
+mmap loader, MXFP8 in this vLLM build, disk, the outage-shaped bench)
+are the shape of the task, not a reason against it. Task 41 is
+written after the phase close from results 40's assessment (40f3ffd),
+with the MXFP8 probe as its first step and the GLM leftover's
+deletion asked at that time. Nothing pulled, nothing changed.
+
 ## 2026-09-17 23:18Z: the QAD checkpoint assessed read-only (40f3ffd): it would fit, the n-gram loader would not load it, no side-by-side is possible, disk is short; the decision put to Ryan
 
 What runs today: routed experts NVFP4, the rest bf16 with 300 tensors
