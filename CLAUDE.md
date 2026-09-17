@@ -248,6 +248,14 @@ other worker's box; a brief names the box it is for.
   earlier; re-run over the true window every absence held and three
   counts rose. The window's start is read from the record that made
   it true, never assumed (task 40, 2026-09-17 17:29Z).
+- A commit message is read against `git show --stat` before the push,
+  because a message is a claim about work and a commit can carry a
+  message about work that did not happen: on 2026-09-17 an edit
+  raised on its end marker, the next command in the same shell still
+  ran, `git add` staged only the file that had changed, and 4fefceb
+  went up saying "item (14) replaced" with the handoff untouched
+  (task 40, 2026-09-17 22:01Z). The wrong commit stays in the log and the next
+  commit says what happened; a rewritten log is a worse record.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
