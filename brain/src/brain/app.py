@@ -1103,6 +1103,11 @@ class Brain:
         #: whole part exists because `sfx.played` read 0 for the life of
         #: the shell and nothing anywhere said so.
         self.sfx: Any = None
+        #: Task 40 Part F: the `emotion` tap. `None` before `start()`, like the
+        #: rest, and here for the same reason `sfx` is: `v2.build_emotion` has
+        #: had no caller since Part A.3, so 598 `[EMOTION:x]` tags in 265
+        #: replies since 2026-09-15 steered the VOICE and moved nothing.
+        self.emotion: Any = None
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
@@ -1227,6 +1232,7 @@ class Brain:
 
     async def start(self) -> Any:
         from .body import BodyTelemetry, BrainIdentity, ConvergeState, Hub, build_app
+        from .body import emotion as body_emotion
         from .body import look as body_look
         from .body import sfx as body_sfx
         from .body.gaze_relay import GazeRelay
@@ -1442,11 +1448,31 @@ class Brain:
         # here is the order the frames are decided in, and each wrapper sees
         # only what the one inside it emitted.
         self.sfx = body_sfx.sfx_tap(self.look_at)
+        # TASK 40 PART F: `[EMOTION:x]` -> one `emotion` frame per tag. The
+        # third watcher of the same broadcast and the last one out, so its
+        # frames reach the console's event bus like the other two, and so the
+        # order of the wrappers is still the order the frames are decided in.
+        #
+        # It differs from `look_at` in exactly one way and it is deliberate:
+        # MANY per reply, not one per run. `prompts/AGENTS.md` asks for the tag
+        # "very often -- multiple per reply, freely mid-sentence as mood
+        # shifts", and the body's bump is additive with decay. The per-run
+        # count goes on a `body.emotion` ledger row carrying `run_id`
+        # (`brain/body/emotion.py:_write_row` says why it is not a column on
+        # `runs`). The ledger sink is the telemetry one, so the expression and
+        # the pose it moved come back in one query.
+        def emotion_ledger(row: dict[str, Any]) -> Any:
+            return self.store.append(
+                "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                writer=TELEMETRY_WRITER,
+            )
+
+        self.emotion = body_emotion.emotion_tap(self.sfx, ledger=emotion_ledger)
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
             assembler=self.assembler,
-            broadcast=self.sfx,
+            broadcast=self.emotion,
             max_tokens=cfg.max_tokens,
             clock=clock,
             gate=self.gates,
@@ -3423,6 +3449,11 @@ class Brain:
                               if self.body_telemetry else None),
                 "look_at": self.look_at.snapshot() if self.look_at else None,
                 "sfx": self.sfx.snapshot() if self.sfx else None,
+                # Task 40 Part F: tags sent, tags the prompt's near-miss table
+                # mapped, and the values dropped for being outside the eleven
+                # -- with the words, because the fix for a dropped value is
+                # always a prompt change and a bare count cannot name it.
+                "emotion": self.emotion.snapshot() if self.emotion else None,
                 # Task 38 Part E.4. THE POINT OF THE COUNTERS IS THAT A RELAY
                 # PUSHING NOTHING IS VISIBLE: window 1's whole lesson was that
                 # a failure with no surface costs a window. `absent` climbing

@@ -162,6 +162,14 @@ REGISTRY: dict[str, Reg] = {
         "`body.touch`'s writer in `body/telemetry.py`. A reader joining the "
         "gesture to the edges it was recognised from selects on both names"),
 
+    "brain/src/brain/body/emotion.py": Reg(
+        BRAIN_KEYS, (),
+        "task 40 Part F: the WRITER of the `body.emotion` ledger row, the "
+        "per-run count of what a reply expressed. Registered for the event "
+        "name alone, like `gesture.py` and `gateway_voice/ingest.py`: its "
+        "payload keys are the tap's own counters and are not a declared "
+        "surface, because nothing outside this module builds one"),
+
     "brain/src/brain/console/health.py": Reg(
         BRAIN_KEYS, ("health",),
         "`GET /api/health` lifts twelve of `Brain.health()`'s keys to its own "

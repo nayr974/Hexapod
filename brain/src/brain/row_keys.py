@@ -55,6 +55,7 @@ __all__ = [
     "BODY_POSE_WRITES",
     "BODY_TOUCH_EVENT",
     "BODY_GESTURE_EVENT",
+    "BODY_EMOTION_EVENT",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -661,9 +662,18 @@ BODY_IMU_EVENT = "body.imu_event"
 #: gesture work" must not have to re-run the detector over the edges to find
 #: out, and a tap the warm-up suppressed leaves no other trace at all.
 BODY_GESTURE_EVENT = "body.gesture"
+#: TASK 40 PART F. One row per RUN that carried an `[EMOTION:x]` tag: how many
+#: frames went out, which tags, how many the prompt's near-miss table had to
+#: map, and how many were dropped for being outside the eleven. It carries
+#: `run_id`, so "what did this reply express" joins to `runs` on that column
+#: in one query -- which is where the count per run lives, `runs` having no
+#: column for it and `_append_run_row` being the engine's rather than the
+#: tap's (`brain/body/emotion.py:EmotionTap._write_row` has the argument).
+BODY_EMOTION_EVENT = "body.emotion"
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
+    BODY_EMOTION_EVENT,
 })
 
 # =====================================================================

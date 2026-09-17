@@ -2859,3 +2859,123 @@ fifteen per cent larger.
 **The rows are left as written and corrected here**, with their original queries intact,
 because a results file that silently rewrites its own numbers is worth less than one
 that shows where they moved.
+
+## The emotion frame's sender
+
+`v2.build_emotion` (`brain/body/v2.py:628`, contract 4.12, docstring *"What `[EMOTION:x]`
+in the delta text used to be"*) had **five hits in the tree: the definition, the `__all__`
+export, three test call sites. No caller.** `emotion` is in `V2_ONLY_ROBOT_FRAMES`, so
+there was no v1 fallback either. The tag has been parsed the whole time —
+`context/emotion_tags.py:235`, consumed at `gateway_voice/session.py:2613` to arm an
+`EmotionSpan` — so it has shaped how every reply **sounded** and moved nothing.
+
+How much nothing, from this box's own store at **2026-09-17 17:32Z**:
+
+    SELECT text FROM turns WHERE role='assistant'
+      AND ts >= '2026-09-15T19:10:52Z'
+      AND ts <  strftime('%Y-%m-%dT%H:%M:%SZ','now');   -- count /\[EMOTION:(\w+)\]/
+
+**330 assistant turns, 265 with a tag, 598 tags** — thinking 232, angry 100, curious 83,
+focused 57, happy 54, sad 28, confused 25, affectionate 15, surprised 3, **amused 1** —
+none of which reached the emotion stack. Per reply 0:65 1:74 2:99 3:46 4:42 5:4; **the
+most any one reply carried is five.** This is the brain's `turns` table, **a different
+instrument from the Pi-journal count**, and it returns the same numbers including the
+single out-of-set `amused`.
+
+`brain/body/emotion.py` is the missing hop, wired at `app.py:1470` outside `sfx_tap`,
+which is outside `look_at_tap`. It is `look.py`'s shape — the robot is served first, the
+watch never breaks the broadcast, and **it matches on the accumulated reply text rather
+than on each delta.** The fault that shape refuses is this tag's own: `rc6c907da4b13`,
+an `[EMOTION:` split across two deltas, matched neither strip and **was spoken aloud
+three times in one reply.** The grammar is not re-spelled — `parse_tags` is the one
+parser.
+
+### The four decisions, and what is proved about each
+
+**The eleven are applied before the frame is built.** `build_emotion` validates nothing —
+unlike `build_sfx` and `build_look_at`, which raise — and `_validate_out` runs only under
+`BRAIN_DEBUG_FRAMES`, so an out-of-set tag would reach the Pi and die in a `log.warning`
+invisible at INFO on the robot. The filter is **the prompt's own near-miss table**
+(`prompts/AGENTS.md:66`, all 27 pairs), and a test parses that paragraph and asserts the
+table equals it, so the two cannot drift. Anything unknown after mapping is dropped,
+counted and **named** — `health.body.emotion.unknown_values` carries the word, because
+the fix for a dropped value is always a prompt change and a bare count cannot name it.
+**Proved**: an unfiltered frame is refused by the wire schema and returns `False` from
+the body's router with `emotion.unknown_tag == 1`. **Merely fits**: that the eleven are
+the only values the model will emit in future — **one of 598 already was not.**
+
+**Many per reply, not one per run.** `LookAtTap` spends one look per run because 4.11 is
+a one-shot turn; this is deliberately the other way round — the prompt asks for the tag
+*"multiple per reply, freely mid-sentence"*, the body's `queue_emotion` is an additive
+bump with per-emotion decay, and **the old app fired one tool call per occurrence**
+(`audio_coordinator.py:1914` → `core_tools._handle_emotion`). A `spent` index over the
+re-parsed buffer stops a tag being sent twice. `MAX_FRAMES_PER_RUN = 16` is a bound
+around **the measured maximum of five**, counted as `capped`, not silent.
+
+**The alpha is the old app's own number, verified rather than adopted.**
+`RRRobot motion/manager.py:295` is `queue_emotion(self, emotion_name, delta: float = 0.8)`
+and `tools/core_tools.py:404` — the only caller on the tag path — **passes no delta**, so
+every `[EMOTION:x]` the robot has ever acted on was a raw bump of 0.8. `MAX_INTENSITY` is
+1.5 in both trees (`motion/emotion.py:31`; the body's is a lift of the same line).
+
+    wire alpha = 0.8 / 1.5 = 0.53333...  ->  0.533    (build_emotion rounds to 3, v2.py:637)
+    body raw   = 0.533 * 1.5          =      0.7995   (consumer.py:105, raw_intensity)
+    0.7995 against 0.8 = 0.0005 low = 0.06 %
+
+The rounding is the wire's, not a choice, and the only cut anywhere downstream
+(`PRUNE_THRESHOLD`) is two orders of magnitude away. A test asserts the round trip
+through **the body's own `raw_intensity`**, not against a retyped constant.
+
+**And the per-run count is a `body.emotion` ledger row, not a column on `runs` — which
+is a deviation from the brief, recorded here rather than left to be found.** `runs`
+(`store/schema.sql:75`) has no column for it and no free-form field; migration 0002's
+rule forbids a bare `ADD COLUMN`, and `_append_run_row` is the engine's while this tap is
+outside the engine **by construction**. The row carries `run_id`, so it joins to `runs`
+in one query, and it wears `source='gateway'` / `writer='brain.body'` beside `body.pose`,
+`body.touch` and `body.gesture`. **If the count belongs on `runs` itself it is a
+migration plus an engine-to-tap handle — a bigger change than the frame it records** —
+and that call is planning's, not mine.
+
+### Seen to fail, actually run
+
+**Removing the accumulation** (`run.text = delta` instead of `+=`) turned
+`test_a_tag_split_across_two_deltas_still_expresses` red at
+`assert [f["tag"] for f in down.of("emotion")] == ["confused"]` →
+`AssertionError: assert [] == ['confused']`, and the three-way split test the same way.
+**Nothing else in the file went red** — which is exactly why both split tests exist
+rather than one.
+
+**Removing the filter** turned three red, the first being
+`assert ['flabbergasted', 'happy'] == ['happy']`, then the prompt-mapping test at
+`assert ['amused'] == ['happy']`, then the ledger-row count at `assert (3 == 2)`.
+
+Both behaviours restored. **414 tests pass** across the new file, `test_body_look_at`,
+`test_body_sfx`, `test_row_keys`, `test_emotion_tags`, `test_shell_eyes`,
+`test_body_protocol_v2` and `test_frame_consumer`; the row-keys lint reports 19
+registered files clean.
+
+### What is NOT proved, and needs the robot
+
+**Nothing in this change has run against the real engine broadcast.** The premise it
+rests on — that the delta text on the wire still carries the tag — was established by
+**reading** `turn/engine.py:2668-2677` → `_emit_delta:3578` → `frames.assistant_delta`
+(the v1 builder; the text is touched only by the silence hold, which returns it unchanged
+after classification, and the echo filter). **Read, not observed live.** `/health` at
+17:38Z shows the sibling tap idle since the brain started at 09:01:57Z — `look_at: {asks:
+0, sent: 0}`, the shell muted since 07:53Z — so the accumulate-then-parse shape has no
+live evidence from today either. The first exercise of both is the quiet-gated restart
+with the run field read after; **the eyes changing colour is Ryan's to notice.**
+
+**Untested by design, recorded rather than silently absent**: the tap never sends
+contract 4.12's `tag: null` clear. The old app had no caller for it on the reply path
+either — bumps decay on their own half-life — so a clear at the terminal would be new
+behaviour that cuts an expression off mid-decay.
+
+### And a citation I passed on twice without checking
+
+I quoted **`look.py:1425`** to planning and to Ryan for *"the tag stays in the delta text
+for the deployed app's own parser"*. **`brain/src/brain/body/look.py` is 309 lines.** The
+claim is right and the site is `turn/engine.py`; the line number came out of a subagent's
+report and I relayed it into two messages without opening the file. **A file:line is a
+claim like any other**, and this one would have sent the next reader to a line that does
+not exist.
