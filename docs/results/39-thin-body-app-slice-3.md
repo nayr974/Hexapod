@@ -4201,6 +4201,43 @@ pass the 8° test.** And during hold 3, when he was genuinely still by two indep
 measures, the rolling wander still **reached 8.8°** (p50 5.7°) — over the threshold,
 with the subject motionless.
 
+> **CORRECTION, 2026-09-17T08:24:59Z, by this paragraph's author (task 40 B2 item 1).**
+> **That sentence attributes the 8.8° to the wrong five seconds.** The window
+> that reaches it is anchored at **01:08:36.661Z** and ends at
+> **01:08:41.660Z**; hold 3 begins at **01:08:41.596Z**. **4.935 of its five
+> seconds lie before the hold** — it measures the approach, while the head was
+> still converging and his bbox was still moving, and the arithmetic of a
+> rolling window carried the value forward onto a stamp it does not cover.
+>
+> **Inside the hold the demand wandered 3.86°**, less than half the gate, and
+> **1.92°** on `get_commanded_head_yaw`, which is the signal the gate actually
+> reads. Re-measured here from the same frozen journal: 16 lines, 15 targets,
+> yaw span **3.86°**, `x_mid` span **0.0277**, one `track_id` and one label.
+> **Every number in the paragraph above reproduces exactly** — 3.86, 5.7, 8.8,
+> 0.028 — so what is wrong is the *reading*, not the measurement, and the
+> table's own numbers stand.
+>
+> **Hold 3 also could not have fired under any setting of either constant**,
+> which is the part no one had looked at: the last target frame is at
+> **+1.816 s** of a 6.187 s hold, the tracker released him at +1.931 s, and for
+> the remaining **4.37 s** `BodyFollow` sat in `hold_window()`, which by
+> construction neither advances the window nor clears it. **There was nothing
+> to fire on.** The zero fires are credited above to `DEAD_ZONE_DEG`; that is
+> true and it is the smaller half of the answer.
+>
+> **What survives, and it is the important half**: the gate *is* tripped by the
+> tracker and not by Ryan. Sized properly in results 40, the cost is **10 missed
+> stretches in 169** — about one body-turn in seventeen — and in each of the ten
+> the demand swung **9–15°** while his bbox centre moved **≤ 0.030**. Still a
+> perception finding, still the same signal as G.2's identity churn; only the
+> magnitude and the exhibit change. `JITTER_DEG` stays at **8.0**: the
+> pre-committed procedure that went looking for the right threshold returned
+> **8.97°**.
+>
+> (One number I do not reproduce: the 8.82° is **8.66°** on the exact bounds
+> quoted here. The difference is which frame anchors the rolling window and it
+> changes nothing, but it is not worth leaving unsaid.)
+
 **The mechanism: the 8° test is applied to the head DEMAND, and the head demand
 carries the tracker's own noise.** So the stability window can be broken by detection
 jitter alone. His hypothesis is right that the gate is being tripped too easily; it is
