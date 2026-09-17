@@ -233,7 +233,15 @@ other worker's box; a brief names the box it is for.
   during a live run. A cutoff is built as an ISO string
   (`strftime('%%Y-%%m-%%dT%%H:%%M:%%SZ', ...)` or the probe's own
   `_iso()`), and a count that contradicts another read of the same
-  rows is the instrument, not a curiosity.
+  rows is the instrument, not a curiosity. The same family with the
+  opposite sign: an absence claim ("this never happened while X was
+  true") is only as strong as its window, and a cutoff later than X's
+  real start is weaker evidence, not safer. On 2026-09-17 results 40
+  read "never while the shell was the app" over a 22:00Z cutoff when
+  the Pi journal put the switch at 19:10:52Z, 2,010 ledger rows
+  earlier; re-run over the true window every absence held and three
+  counts rose. The window's start is read from the record that made
+  it true, never assumed (task 40, 2026-09-17 17:29Z).
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
