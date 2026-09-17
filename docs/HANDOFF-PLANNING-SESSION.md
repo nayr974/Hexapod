@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 21:59Z: Ryan: try budget 21; the one-word gate struck as reactionary
+
+Ryan: "Let me try with the 21 budget to see how it works. That said a
+single word should be allowed. "Yes.", "No." "Sometimes." "Maybe.",
+it's own name, or a name in response to being asked my name, or any
+number of single word responses are legitimate. This rule seems
+reactionary." Ordered: enable_thinking true with thinking_token_budget
+21, the prefix re-alignment travelling with it and asserted, a test
+that deliberation lands in reasoning, the quiet-gated restart, the
+first live replies read. Item (14) removed from the Phase 4 list as a
+gate question and replaced by his sentence as a rule: a one-word user
+turn is legitimate and no gate keys on word count.
+
 ## 2026-09-17 21:30Z: the budget sweep (7153716, 54 requests, no overlap with Ryan's runs): the one-word gate is refuted, "structurally impossible" withdrawn, budget 21 recommended on quality
 
 Under thinking off, n 10 each: degenerate 1/10, ordinary-short 0/10,
