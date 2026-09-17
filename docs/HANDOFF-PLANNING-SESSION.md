@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 21:14Z: the thinking leak reproduced verbatim on a bench session (6acbfb8): thinking off leaks 1 in 9 at 0.45 s to first speech; thinking on unbudgeted mutes the robot; a 96-token budget is clean at 5.5 s; the decision is Ryan's
+
+The probe reproduced turn 6316's first 161 characters as content with
+enable_thinking false from a reconstructed prompt; /tokenize shows
+false renders a pre-closed think block and true an open one; 3 of 3
+true runs put the deliberation in the reasoning field. Table: false
+(n 9) TTF content 445.6 ms median, 1 leak in 9; true unbudgeted (n 4)
+first content at 9.5 s, 16.5 s or never, 2 of 4 hitting max_tokens
+512 with zero content (a mute robot for 25 s, one on an ordinary
+prompt); true with thinking_token_budget 96 (n 2, the knob exists at
+gateway.py:1021) reasoning capped at 95, content clean and tagged,
+first content 5,926 ms. true also shifts the 12,000 aligned prefix
+tokens, a second edit that must travel with the first. gx10-1's
+correction: the template's reasoning_effort xhigh line is injected
+only when thinking is on, so its earlier sentence claimed a
+disposition active in the condition that removes it. Unmeasured: the
+ordinary-turn leak rate (the gate option's case rests on n 1), budgets
+of 32 to 48, a prompt instruction. Three of Ryan's runs overlapped the
+probe and were checked as not its. Ryan's question ("enable reasoning
+but time limit it to 1s") answered: the knob is tokens, about 25 a
+second on this box; the decision put to him with the numbers; nothing
+changed tonight.
+
 ## 2026-09-17 20:57Z: Ryan hears the robot speak its thinking aloud and sees no emotion animations; the tags are delivered and the head is commanded to lean 19 degrees for fifteen seconds (631998a)
 
 Ryan: "the robot speaks aloud it's internal thinking", example a
