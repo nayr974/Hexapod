@@ -1534,3 +1534,90 @@ passed**.
 * **The LAN exposure is still live.** Measured from gx10-1 at 2026-09-17T08:38:57Z:
   `http://10.0.0.43:8765/healthz` answers **200** on the running `body 0.6.0`. It closes
   at the redeploy, not at this commit.
+
+## The 0.7.0 window, opened and closed without the publish
+
+**08:56:17Z → 08:58:38Z on 2026-09-17. Two minutes twenty-one seconds of downtime, and
+the robot came back on the version it went down on.** The install was refused by this
+session's permission classifier, as it was on 2026-09-14, and the window was closed
+rather than worked around.
+
+### The gate, both halves, and the direct read is the one that passed it
+
+    26 runs in the previous two hours, ZERO with a non-terminal newest row
+    last turn 2026-09-17T07:54:07.125Z, one hour and two minutes before the stop
+
+The **direct read** is the gate — a run whose newest row is `PENDING` or `STREAMING`,
+counted per `run_id` the way task 36 Part L taught it — and it came back zero. The
+five-minute proxy was satisfied twelve times over and was not what the decision rested
+on.
+
+### The pre-flight, all of which survives the abort
+
+| | |
+|---|---|
+| wheel | `body-0.7.0-py3-none-any.whl`, **358,763 bytes** |
+| sha256 | `f65ded7359c5154646864030c8c934209d155291579de0671b1279afd6978ec1`, **matching on both boxes** |
+| contents | **44 files**, `Requires-Dist` **0**, `Requires-Python <3.13,>=3.12` |
+| way back | `/tmp/body-0.6.0-py3-none-any.whl` on the Pi; `body/env/wheels/body-0.6.0-py3-none-any.whl` here |
+| robot `.env` | `/venvs/apps_venv/lib/python3.12/.env` — **no `BODY_` keys at all**, and it names neither `0.0.0.0` nor `10.0.0.43` |
+| build line | `uv build body --wheel -o body/env/wheels` |
+
+Pre-state at 08:56:08Z: **LAN `healthz` 200** — the exposure, live — head link 200 on
+`body 0.6.0`, camera 200 at **161,644 bytes**, app `running` / `source_kind installed`,
+and both gains 60/60 = 0.00 dB on the daemon's routes and on `amixer`.
+
+### The order is what made the abort clean, and it was chosen for that
+
+Planning's instruction was to set the capture control to 30 immediately before the app
+restart, so the shell's raise would be exercised against the real card for the first
+time. **I sequenced it after the install — stop, install, set 30, start — rather than
+before**, precisely so that a refused install would leave nothing to unwind.
+
+It did. The refusal landed between the stop and the install, so **the microphone was
+never moved**: it read 60/60 = 0.00 dB at 08:58:38Z, unchanged from 08:56:08Z. Had the
+gain been set first, a refused install would have left the robot half-deaf with no
+publish to explain it — the exact shape of the fault this whole part exists to close.
+
+### The refusal, verbatim, and where it went
+
+    ssh pollen@10.0.0.43 '/venvs/apps_venv/bin/pip install --force-reinstall \
+        --no-deps /tmp/body-0.7.0-py3-none-any.whl'
+    -> Permission for this action was denied by the Claude Code auto mode classifier.
+
+**It was not routed to the planning session or to gx10-2.** A peer running what this
+session was refused launders the refusal, and that rule does not bend because the reason
+for a refusal looks arbitrary. It went to Ryan, as it did on 2026-09-14.
+
+### The way back, confirmed step by step
+
+    08:56:17Z  POST stop-current-app
+    08:56:21Z  current-app-status -> null          (stopped, and NOT error)
+    08:56:48Z  head-link healthz -> curl (7)       (confirmed down)
+    08:58:31Z  POST start-app/body -> "starting", then "running" in the same second
+    08:58:38Z  healthz {"app":"body","ok":true,"version":"0.6.0"}
+    08:58:38Z  camera 200, 159,274 bytes
+    08:58:38Z  amixer numid=10 -> 60,60 / 0.00 dB
+
+**No step was reported before its own confirmation returned.**
+
+### Two things found while the window was open, both mine
+
+**`make robot-build-wheel` builds the OLD APP's wheel, not the shell's.** Its help text
+says *"uv build the Pi wheel into body/env/wheels; robot untouched"*, and it does that
+for `rrrobot`, from **`~/Repos/RRRobot`** — Ryan's repo. I ran it before reading it. It
+wrote into that repo's **pre-existing untracked `robot/build/` directory** (created
+2026-09-07 21:19), leaving `robot/build/bdist.linux-aarch64` with today's mtime. **No
+tracked file changed.** The one modification `git status` reports there — `M
+robot/pyproject.toml`, version 0.2.556 → 0.2.566 — has mtime **2026-09-07 21:19:43 and
+is not mine**. Both are **left exactly as they are**: cleaning Ryan's repo is no more
+mine to do than modifying it. The shell's wheel is built with `uv build body --wheel -o
+body/env/wheels`, and that is now written down where the wrong target isn't.
+
+**A hung process of my own had been on the Pi for two days.** Pids 1461958/1461960, the
+`build_motion_seam()` pre-flight from **2026-09-15T00:07:46Z**, elapsed **2 d 8 h 49 m**
+when found. It held **no device fds** — checked before touching it — so it was not the
+cause of anything and it was not holding the motion bus. It was a leak I simply had not
+looked for. Killed by PID, both confirmed gone. **The pre-flight rule says run the
+production entry point before a window; it does not say anything about what to do with
+the process afterwards, and for two days nothing did.**
