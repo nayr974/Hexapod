@@ -3236,3 +3236,37 @@ The mute rows stay useful — they date the occasions and they closed the 21.257
 to the millisecond above — but they are **not the denominator**. I had the instrument
 right and the quantity wrong, and the correction took one sentence from the person whose
 judgement it is.
+
+### The reachy-iv explanation, confirmed live rather than read
+
+A second conversation at **20:38:25Z–20:39:17Z** produced four more tagged runs, and the
+arithmetic closes **exactly**:
+
+    rc372a6d85603  reachy     sent 1  ["thinking"]
+    r02c6bea118c4  reachy-iv  sent 1  ["thinking"]        <- no robot client on that session
+    r1543aa3e3ce4  reachy     sent 2  ["thinking","curious"]
+    rb2bb1e9773dc  reachy     sent 1  ["thinking"]
+
+    brain  sent 10   (5 + 5)
+    body   applied 7 (3 + 4)
+    10 - 7 = 3  =  the two `happy` on reachy-iv, plus this one `thinking` on reachy-iv
+
+**Five new sends, one on `reachy-iv`, four applied.** The gap is the session every time and
+nothing else, so tonight's explanation is no longer a reading of `hub.py:137-158` — **it
+predicted the next window's numbers before they happened and they came back exact.**
+
+`last_tag "thinking"` on the body and `last_emotion "thinking"` on the eyes: violet,
+`(175, 55, 255)`.
+
+**And the microphone is well.** `vad_per_turn` over six turns:
+`{"events": 14, "turns": 6, "per_turn": 2.333, "recent_per_turn": 2.333, "reasons":
+{"silence": 6}}` — **every one of six turns ended on `silence`, none on `partial_stall`.**
+Against 2026-09-15, where the ratio was 0.0 and every turn ended by stall, on the same
+instrument.
+
+**The eyes' arithmetic does not close as cleanly and is left open**: `emotion 12`,
+`unknown_emotion 5`, against `applied 7`. 7 + 5 = 12 fits only if all five non-hook
+enqueues were `"neutral"` and none was `"curious"`, which the listening edge should not
+produce. **Recorded as not understood** rather than fitted — the `"neutral"` defect is
+already filed for the next shell wheel and this is the same surface, but the counts do
+not yet say one thing.
