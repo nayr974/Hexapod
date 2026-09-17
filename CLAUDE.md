@@ -82,6 +82,12 @@ other worker's box; a brief names the box it is for.
   a `pgrep -f "daemon_main.py --wireless"` over ssh matched its own
   command line and reported the daemon restarted twice in one second
   while the old pid was still alive (task 40 B.4, 2026-09-17 16:38Z).
+  Knowing the fault does not stop it: the same worker did it again
+  four hours later with `pgrep -c -f "seq 1 2880"` inside a command
+  whose text contained that string. The fix is a different tool
+  (the PID from the unit or the process's own log line, a
+  harness-tracked task's exit, an output file), never a more careful
+  pattern (2026-09-17 19:01Z).
 - The robot's live session is Ryan's conversation, not a bench. No
   harness turn, replay or probe goes to it while the robot is live;
   benchmark turns use their own sessions, which the Pi does not speak.
