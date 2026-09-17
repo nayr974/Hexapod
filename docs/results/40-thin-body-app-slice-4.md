@@ -3218,3 +3218,21 @@ counter, two instruments on two boxes agreeing without being asked to. My watch 
 
 When E.4 is asked, the open hours are the sum of unmute→mute spans from those rows, and
 they are reported **beside** the wall hours rather than instead of them.
+
+#### Superseded twenty minutes later, by Ryan, and he is right
+
+*"Why does it need to be unmuted if I'm not interacting?"* — and the section above has no
+answer to that. **Open-microphone hours measure the robot's availability, not its use**,
+and E.4 asks for his judgement of *the robot as it runs*, which is a judgement about
+occasions of use. A robot sitting unmuted in an empty room for eight hours would have
+scored eight hours of a day that never happened.
+
+**So the measure is interaction, and mute is his normal state between uses.** When the
+judgement is asked, what gets reported beside the wall hours is **user turns and distinct
+sessions of use since 0.7.0 went on at 16:03:16Z**, from the same `turns` table the rest
+of this file counts from.
+
+The mute rows stay useful — they date the occasions and they closed the 21.257 s window
+to the millisecond above — but they are **not the denominator**. I had the instrument
+right and the quantity wrong, and the correction took one sentence from the person whose
+judgement it is.
