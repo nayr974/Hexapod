@@ -907,3 +907,45 @@ or that no packet filter stands in front of it. I did not check, and on the Pi I
 three lines above show: **the application imposes no guard and binds every interface.**
 C.3's nftables item is where the network half belongs, and this is the reason it is not
 optional.
+
+## Part C.1's premises, read before building on them — two are stale
+
+C.1 opens: *"The perception unit's `AppRestarter` names the old app… Its idle gate has
+never passed (results 36 Part B) and is fixed or removed with the decision, not left."*
+Read at the source at **2026-09-17T08:16Z**, **neither clause is true of the code that
+is there now**, and the decision C.1 asks for is narrower than it looks.
+
+**One: the restarter names no app at all.**
+
+    ingest_head.py:148   RESTART_ROUTE = "/api/apps/restart-current-app"
+    ingest_head.py:1296  req = urllib.request.Request(url, data=b"", method="POST")
+
+An **empty body**. No app name is sent, and `grep -E 'rrrobot|app_name|APP_NAME'` over
+the file returns nothing. `restart-current-app` *"reads the name off the process running
+RIGHT NOW"* (`body/src/body/shell/wayback.py:8`), so the restarter already restarts
+whatever is current — **which is option one of C.1's own two choices, already built.**
+With the shell as the app and the shell running, this route points at the shell today.
+
+**Two: the idle gate was fixed four days ago, by task 36 Part L.**
+
+`StoreIdleProbe.idle` (`ingest_head.py:1128`) now windows by `ts`, orders `id desc`,
+and takes the newest row **per `run_id`**. The broken version — newest PENDING-or-
+STREAMING row in an append-only table, which in that table means the newest such row
+*ever written* — is preserved in the comment above it together with the measurement
+that convicted it: **2503 runs, zero with a non-terminal newest row, and the old query
+still returned one.** "Has never passed" is the history of the bug, not the state of
+the code. **The brief's "is fixed or removed with the decision, not left" is already
+discharged.**
+
+**So what is actually open is one question, not three.** Not "retarget it" — it is
+targeted. Not "fix the gate" — the gate is fixed. The question is **whether an outside
+process should restart the shell at all**, given that the shell reports its own camera
+fault (task 38) and that `restart-current-app` answers 400 for ever once an app is DONE
+(results 37 B.1.7) — so the restarter can act only while the shell is alive, which is
+exactly the case the shell can already report on itself.
+
+**And one thing I have NOT established**: whether the fixed gate has ever returned
+`True` in the four days since. It is fixed in shape and proved against the old data; a
+gate that is correct and still never passes would look identical from the source. That
+is a ledger read, it is not done, and until it is, "the gate works" is a claim about the
+query and not about the robot.
