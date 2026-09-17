@@ -1621,3 +1621,34 @@ cause of anything and it was not holding the motion bus. It was a leak I simply 
 looked for. Killed by PID, both confirmed gone. **The pre-flight rule says run the
 production entry point before a window; it does not say anything about what to do with
 the process afterwards, and for two days nothing did.**
+
+### The brain's half published on its own, deliberately apart from the shell's
+
+**09:01:55Z → 09:02:00Z, five seconds.** The gate was re-read in the same minute and was
+still clean: **26 runs in two hours, zero non-terminal**, last turn 07:54:07.125Z, 67
+minutes earlier. `git status -- brain/` was empty, so the restart published exactly what
+was committed and nothing that was merely on disk.
+
+**Why separately, when planning's sequence had it inside the shell's window**: two
+changes in one publish is how a regression becomes unattributable. The brain's half —
+`voice.vad_per_turn`, the two counter calls in `turn_end.py`, and the camera-URL default
+— has nothing to do with the shell's wheel, so publishing them together would have
+bought one window and cost the ability to say which one broke anything. **Separating
+them costs five seconds.**
+
+Confirmed after:
+
+    voice.vad_per_turn = {"events":0,"turns":0,"per_turn":null,"recent_turns":0,
+                          "recent_per_turn":null,"pending":0,"kinds":{},"reasons":{}}
+
+**`per_turn` is `null`, not `0.0`, on a fresh process** — the distinction the field was
+built around, seen working on the first read rather than asserted in a test. A ratio
+with no denominator is not a measurement, and a brain that has answered nobody yet must
+not look like a brain that has gone deaf.
+
+The shell reconnected on its own: `link.attempts 5`, `brain_identity` naming the new
+instance `ff8ebf24f4f8`, session `reachy`, protocol `body/2`. `store_server` still
+reports `max_line 8388608, refused 0, oversize 0` — the task 39 readline fix, still
+holding across a restart.
+
+**Still 0.6.0 on the robot.** The shell's half of this publish is waiting on the install.
