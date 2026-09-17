@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:18Z: the QAD checkpoint assessed read-only (40f3ffd): it would fit, the n-gram loader would not load it, no side-by-side is possible, disk is short; the decision put to Ryan
+
+What runs today: routed experts NVFP4, the rest bf16 with 300 tensors
+converted to blockwise fp8 by our hybrid step (the live engine serves
+the -fp8hybrid snapshot; the "newest non-fp8hybrid" line is a fallback
+row and must not propagate into task 41); the n-gram tables fp8 e4m3,
+memory-mapped from NVMe (128 shards, 47.68 GiB) through the page cache
+with VLLM_PLE_MMAP=1; weights resident 71.67 GiB. The proposed
+checkpoint's non-PLE portion is 71.80 GiB, so it would fit. What
+blocks it: vllm_ple_mmap.py:542 aborts on U8 shards (the proposed
+n-gram tables are NVFP4 packed U8 with 128 per-shard block-scale
+tensors where the loader expects one scalar), so the loader needs an
+NVFP4 dequant on the CPU hot path, new code; quant_algo becomes
+MIXED_PRECISION; MXFP8 support in this vLLM build (0.1.dev20073) is
+unknown and probably absent. Disk short by 38.83 GiB (59.79 free
+against 98.62), the GLM leftover 187 GiB across three paths, deletion
+authorised in results 28 and never done, re-confirmed with Ryan
+rather than assumed. Memory: one 121.62 GiB unified pool, the engine
+holding 84.36, 21 free of which 20 is page cache for hot PLE pages;
+no second engine, so every bench arm is 15 to 25 minutes without a
+brain plus the same to restore (results 28's 517.6 s weight load).
+The card's quality numbers unverifiable from metadata; the proposed
+repo ships no eval files where the current ships three. Put to Ryan:
+defer until after the Phase 5 close with a cheap MXFP8 probe first,
+or write task 41 now as an outage-based bench with the loader work.
+
 ## 2026-09-17 23:10Z: thinking off again (brain restart 23:09:18Z, announced at the time); the reasoning_tokens column live (11f1198) under the nested key; Ryan proposes a QAD NVFP4 checkpoint
 
 /health.thinking enabled false, budget 21 kept behind the flag; the
