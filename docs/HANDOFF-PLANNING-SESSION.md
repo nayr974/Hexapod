@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:34Z: Ryan: the head does visibly lean; the animation is looking good; nothing worth addressing today
+
+Verbatim: "the head does visibly lean, overall everything is looking
+good with the animation. I may want to tweak things later but there
+is nothing obviously worth addressing today". The servo question
+closes: the commanded roll is realized; the emote spec questions (the
+antenna twitch above the channel's bandwidth, the handedness
+disagreement, held-pose emotes reading as a lean rather than an
+animation) stay listed as his later tweaks. Left in Phase 5: his
+judgement of the robot on the shell (E.4), then E.5.
+
 ## 2026-09-17 23:29Z: Ryan defers the QAD checkpoint until after Phase 5: "None of these seem like blockers or large concerns to me"
 
 Deferred on his word; the blocking items (the U8 n-gram shards in the
