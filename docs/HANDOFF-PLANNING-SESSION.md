@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 20:31Z: Part F's live half (ccd459f, 7ab5184): the eyes went pink and the VAD fired on silence; a counter that lies; Ryan re-muted after 21 seconds
+
+Ryan unmuted 20:15:56Z and re-muted 20:17:00Z (664 mic blocks). Four
+tagged replies (thinking, thinking, happy twice in one turn,
+affectionate); last_emotion affectionate on the body and the eyes,
+(255, 50, 150), pink; vad_per_turn events 2, turns 1, the turn ending
+on silence, Monday's fault shown gone on the instrument built for it.
+Three of five frames applied because rab2b81e800f8 ran on reachy-iv,
+the Inner Voice session, where no robot client registers, so
+Hub.broadcast looped over nobody; proved by the body's sfx banks
+carrying no tool key across that run's three tool calls. The
+isolation is right (a robot client there would speak the proposal
+aloud) and rests on nothing written; noted in body-protocol-v2 beside
+the web-only row with a change-log line (this commit). Two defects,
+neither fixed tonight so the day on 0.7.0 is not spent on restarts:
+the brain's sent counters (emotion, sfx, look_at) count frames handed
+to nobody on such a session, the builder-with-no-sender inside the
+counter built to close it, to the Phase 4 list as a rename to built
+plus a reaches_robot predicate that also stops the filler arming for
+a run nothing hears; and app.py:729 passes the literal "neutral",
+not a palette key, on every utterance, so the eyes' unknown_emotion
+counter climbs and set_idle has never run, to the next wheel. Ryan
+asked whether he means to stay muted.
+
 ## 2026-09-17 17:47Z: the emotion tap live (b782957, 31f229d; restart 17:45:23Z): alpha 0.533 is the old app's own 0.8 bump; the count on a ledger row; the live wire still unobserved
 
 queue_emotion's default delta 0.8 with no caller passing another,

@@ -37,6 +37,10 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-17 20:31Z — a note, not a change: an Inner Voice run's ordinary frames
+  reach no robot client** because none registers on the IV session; the
+  reliance is written beside the web-only row in section 8's table with
+  its read (results 40 Part F). No wire change.
 * **2026-09-15 — the `volume` frame added (section 4.14, new outbound frame).**
   Task 39 Part D.9, and it is an addition of a FRAME rather than a field, which
   this log has not carried before — so the reason is given in full. Ryan,
@@ -1526,3 +1530,17 @@ step and a publish, and is the orchestrator's.
 | `base_state` | brain to body | new | new | — (5.1) |
 | `user_message`, `tool_call`, `speaker_relabel`, `wake` | not on this socket | see section 8 | none | 4.2, 4.4, 4.10, 4.12 |
 | `inner_voice`, `iv_proposal` | web-only | `hub.broadcast_web` | never received | 4.13 |
+
+An Inner Voice run's ORDINARY frames (`assistant_delta`, `emotion`, `sfx`,
+`look_at`) are also never received by the body, and the reason is not this
+table: `Hub.broadcast` iterates the clients registered under the run's
+session id, the IV proposer runs on its own session (`reachy-iv`) and no
+robot client registers there, so the broadcast loops over an empty list.
+That isolation is load-bearing (a robot client on that session would speak
+the proposal aloud) and it rests on a registration that nothing asserts;
+a brain-side counter that reads "sent" for such a run counts frames handed
+to nobody (results 40 Part F, 2026-09-17: a `thinking` run on `reachy-iv`
+read `sent 2` with nothing on the socket, proved by the body's sfx banks
+carrying no `tool` key across three tool calls). Recorded 2026-09-17 20:31Z; the
+assertion and the counter's split into sent and no-robot are the Phase 4
+next-slice list's.
