@@ -2558,6 +2558,23 @@ hardcodes IDENTITY_TF "head_camera" onto every object_bearing answer
 without reading the row's frame column, so entities.yaw cannot move
 into the body frame until the route reads the column; two-sided, its
 own brain restart.
+(13, added 2026-09-17 from task 40 Part F's live half) The brain's
+`sent` counters claim frames on the socket and count frames handed to
+`Hub.broadcast`, which for a session with no robot client is nobody.
+Read from the first live emotion run: `rab2b81e800f8` on session
+`reachy-iv` (the Inner Voice proposer's own, `mind_loop/deliver.py:113`)
+gave `emotion.sent 2` with 0 on the wire, and the same run's three
+`tool_call` sfx frames left `tool_sent 3` against a body whose sfx banks
+carry no `tool` key at all, with `ack` short by exactly one run's worth.
+`hub.py:137-158` iterates only the clients of that exact session id and
+the shell registers as `reachy` (`server.py:80,298`). The behaviour is
+right -- a robot client on `reachy-iv` would have SPOKEN the proposal --
+so the fix is the accounting: rename `sent` to `built` in `emotion.py`,
+`sfx.py` and `look.py` with the two false docstrings corrected, and add
+a `reaches_robot(session_id)` predicate off the hub so the counter can
+split `built` from `no_robot`. The same predicate stops the sfx tap
+arming a filler loop for a run nothing will hear, which is the larger
+waste. One item, brain-side, one restart.
 (12, added 2026-09-17 from task 40's emotion-frame sender) The shell
 has no way to show what text it received: `shell/link.py` and
 `shell/app.py` keep no copy of a delta and `/status` carries only
