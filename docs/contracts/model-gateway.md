@@ -144,7 +144,13 @@ URL. Tier A accepts up to four per request (`--limit-mm-per-prompt
 
 Every call writes one `ledger` row (`REWRITE-PLAN.md` 5.5) with: tier,
 priority, prefix_id, deadline, TTFT, total time, prompt and cached and
-completion tokens, finish reason, error class if any, and the tags. This is
+completion tokens, the reasoning tokens inside the completion
+(`usage.completion_tokens_details.reasoning_tokens`, never the top-level
+key, which this engine does not send; 0 when thinking is off, since the
+engine still sends the block; null only when the engine sends no
+`completion_tokens_details` at all, which is not the same as zero; added
+2026-09-17 23:10Z from task 40, 11f1198, established from 84 captured responses),
+finish reason, error class if any, and the tags. This is
 the data the yield rule and the prefix budget are checked against.
 
 `embed` writes the same row with the same columns. Its `tier` is the literal

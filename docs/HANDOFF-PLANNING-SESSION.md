@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 23:10Z: thinking off again (brain restart 23:09:18Z, announced at the time); the reasoning_tokens column live (11f1198) under the nested key; Ryan proposes a QAD NVFP4 checkpoint
+
+/health.thinking enabled false, budget 21 kept behind the flag; the
+gate clean on both halves (20 runs, none non-terminal, last turn 424
+s earlier); the shell reconnected on its own. Ryan's 45 minutes on
+the budget: six requests, ttft median 626 ms (573 to 1,830), five
+replies all tagged, no deliberation; his felt judgement stands. The
+reasoning count lives at usage.completion_tokens_details
+.reasoning_tokens (84 captured responses, top level absent in all),
+and thinking-off sends the block with 0, so 0 means asked nothing and
+null means the engine sent no block; the model-gateway contract's
+row prose amended (this commit). Ryan at 23:2xZ proposes
+local-inference-lab/Qwen3.8-Flash-Next-NVFP4 (the card: QAD, routed
+experts and n-gram tables NVFP4, shared experts and attention MXFP8,
+about 98 GiB, GPQA Diamond 89.9, 9 percent fewer tokens than NVFP4
+PTQ, qwen-community-1.0) in place of RadixArk's NVFP4 at 7b719225;
+gx10-1 reading the running checkpoint's config and footprint, the
+proposed one's config and flags without pulling weights, disk and
+memory for a bench beside the live model; task 41 to be written from
+the read, with latency as Ryan's gate.
+
 ## 2026-09-17 23:03Z: Ryan: budget 21 is not acceptable, reasoning off was noticeably faster; the experiment deferred, thinking off again
 
 Ryan, verbatim: "I don't think the performance is acceptable,
