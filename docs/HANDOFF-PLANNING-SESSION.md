@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 08:24Z: B2.1 decided offline (shape 3, the stillness test stays at 8.0); Ryan's pivot complaint sized at one miss in seventeen and it is perception's; C.1's ledger read: the self-heal has fired once and could not tell whether it healed
+
+B2.1 (dd43869, held unpushed until B3's agent frees the tree): F.3's
+8.82-degree window is real and is not the hold; it is anchored at
+01:08:36.661Z with 4.935 of its five seconds before the hold began,
+a rolling window carried onto a stamp it does not cover; inside the
+hold the demand wandered 3.86 degrees and 1.92 on the signal the gate
+reads; and hold 3 could not have fired under any constant, since the
+tracker held him 1.752 s of 6.187 and released him at +1.931 s. The
+shipped BodyFollow replayed at 47 Hz over the journal reproduces 98
+fires against 98 recorded; widening 8 to 16 buys 22 fires of which
+one lands while he is still and 21 turn the body toward a moving
+person; a median over the hold passes 53.2 percent of moving windows.
+Ryan's complaint measured as 178 stretches of demonstrable stillness:
+159 of 169 reach a consensus, p50 5.12 s against the 5.00 floor,
+never late; ten clean misses, one body-turn in seventeen, all 5.1 to
+7.1 s, each dying on one reset with the demand swinging 9 to 15
+degrees while his bbox moved 0.030 or less: perception's, the same
+signal as the identity churn. The rule's own 8.97 is recorded as a
+finding that 8.0 is right; a 9.0 patch written out unapplied. C.1's
+read (9c7bcf6): three considerations in the self-heal's life, one
+suppressed by the broken gate (2026-09-12), one blocked by the switch
+in task 37's window (2026-09-14 05:25Z), one requested at 2026-09-14
+17:59:54Z with the fixed gate returning True; that POST timed out with
+no answer and the camera went healthy 46.9 s later, consistent with
+results 37 C.9's device reopen and not evidence of the restart; the
+Pi's journal no longer reaches. The instrument records the request's
+failure, not the action's outcome. Decided: the restart action
+retired for the shell on those three reasons, the dark-camera
+detection kept as a fault on health and the console. B3 building.
+
 ## 2026-09-17 08:18Z: Part C corrected at the source (2735b44, 5442a9b): the restarter already restarts whatever runs and its gate was fixed in task 36 L; the shell's own restart route is open on 0.0.0.0
 
 C.1 shrinks to one question (should an outside process restart the
