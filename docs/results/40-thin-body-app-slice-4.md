@@ -3187,3 +3187,34 @@ loop for a run nothing will hear**, which is the larger waste of the two.
 
 Neither is made here. **A needs an app restart and Ryan is in the room**; B needs a brain
 restart; and the day on 0.7.0 that E.4 depends on has just started.
+
+### The day on 0.7.0 is counted in open-mic hours, and the instrument records it
+
+Ryan, 20:3xZ: *"I'll unmute it for now, but I need to mute it for work meetings."* So the
+day E.4 rests on is **hours with the microphone open**, not wall hours, and a muted
+stretch is a meeting rather than a fault.
+
+**Checked before relying on it, because a measure nobody can reconstruct is not a
+measure.** Every transition is a `robot_action` ledger row — not a `state` row, which
+holds only the current value and would have made the day unrecoverable:
+
+    2026-09-17T07:20:07.270Z  unmute   remote 10.0.0.32  source console
+    2026-09-17T07:53:54.786Z  mute
+    2026-09-17T20:16:38.781Z  unmute
+    2026-09-17T20:17:00.038Z  mute
+    2026-09-17T20:33:54.790Z  unmute      <- the day's clock starts here
+
+**And it closes the earlier window to the millisecond.** 20:16:38.781Z → 20:17:00.038Z is
+**21.257 s** — against the 664 mic blocks at 32 ms that read **21.2 s** on the shell's own
+counter, two instruments on two boxes agreeing without being asked to. My watch saw it at
+20:16:49Z, ten seconds late, which is the 15 s poll and not a discrepancy.
+
+**The starting state, so the day has a beginning that can be differenced against:**
+
+    body 0.7.0 · gains.raised [] · capture 0.00 dB · http.bind_errors []
+    mic.muted false · sent 1616 and climbing · run ended
+    vad_per_turn  events 2 · turns 1 · per_turn 2.0 · reasons {"silence": 1}
+    body.emotion  sent 5 · mapped 0 · dropped 0 · rows 4 · alpha 0.533
+
+When E.4 is asked, the open hours are the sum of unmute→mute spans from those rows, and
+they are reported **beside** the wall hours rather than instead of them.
