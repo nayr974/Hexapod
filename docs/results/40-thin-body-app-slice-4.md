@@ -781,3 +781,51 @@ Both are **perception findings, not motion ones**, and both go on the **Phase 4
 next-slice list**. The churn is also the same signal whose noise breaks the
 body-follow stillness test (B2.1), which is why it is worth fixing once rather than
 compensating for twice.
+
+### The speaker restored, and a correction to the microphone's recorded mechanism
+
+Ryan set it himself. Read back **2026-09-17T07:45:55.485Z**, both instruments:
+
+    GET /api/volume/current   ->  {"volume": 100}
+    amixer -c 0 'PCM',0       ->  Front Left:  Playback 60 [100%] [0.00dB] [on]
+                                  Front Right: Playback 60 [100%] [0.00dB] [on]
+
+    daemon access log:  07:44:35Z, 07:44:51Z, 07:44:53Z  10.0.0.32  POST /api/volume/set  200
+
+Back to the saved state, by the same route and the same address that lowered it.
+
+**AND THE QUESTION THAT CAME WITH IT FORCES A CORRECTION TO WHAT I WROTE LAST NIGHT.**
+Asked whether the running stream takes the new playback value or needs a reopen, the
+answer is that **`PCM Playback Volume` and `Headset Capture Volume` are controls on the
+card, not on the stream** — ALSA applies them in the device, so they take effect
+immediately in both directions, on whatever is already playing or recording.
+
+Which means **the mechanism I recorded for the microphone is probably wrong.** Results
+40 says: *"the gain applied to the next stream, not the running one, and my restart is
+what applied it."* That was inferred from a 66-minute gap — the mic was zeroed at
+20:44:27 and the VAD went on working until 21:50:41 — and it is not the only
+explanation of that gap, nor now the likeliest.
+
+**The simpler one fits every row**: 21:49–21:50 was **F.2**, where Ryan stood in front
+of the robot speaking deliberately for a scripted window — *"Stop. What time is it?"*,
+*"Count from one to twenty."* **Loud, close speech at −60 dB can still cross Silero's
+0.5; normal speech across the room cannot.** After F.2 he went back to ordinary
+conversation at ordinary distance, and the VAD never fired again. No stream reopen is
+needed to explain it.
+
+**So the corrected reading is**: the attenuation applied at 20:44:27 and was
+immediate; what changed at 22:47 was not the gain but the *kind of speech* being
+offered to it. My 0.5.0 restart is doubly exonerated — the diff cleared it, and now
+the mechanism that made it look guilty turns out not to have been a mechanism at all.
+
+**The honest state of it**: neither reading is proved from the record, because nothing
+measured the level between 20:44 and 21:50. The card-control fact is solid; the
+inference built on top of it is what I am withdrawing. **A mechanism that fits is not
+a mechanism that is shown**, and last night I wrote the fitting one as though it were
+the shown one.
+
+**No app restart is therefore needed for the volume**, and none was taken. If the
+robot is still quieter than he remembers now that it is back at 0 dB, the remaining
+difference is not a mixer value and the next place to look is the TTS engine's own
+output level on gx10-2 — which is a measurement, not a search of the old code, since
+the old code has already been searched and has no boost in it.
