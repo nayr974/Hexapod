@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 07:49Z: the speaker restored by Ryan (route 100, amixer 60 at 0 dB, 07:44Z); the microphone's "next stream" mechanism withdrawn by gx10-1
+
+Read back 07:45:55Z: the daemon's route 100, 'PCM',0 at 60 of 60,
+0.00 dB; three POSTs from 10.0.0.32 at 07:44:35Z to 07:44:53Z, he
+adjusted and settled. The card's playback and capture controls apply
+in the device to an open stream, so no app restart is needed for a
+volume change in either direction; therefore the microphone
+mechanism recorded last night ("the gain applied to the next stream,
+and the 22:47Z restart applied it") is withdrawn (f7b26a4, both
+readings kept in the file): the simpler explanation is that 21:49Z to
+21:50Z was F.2, Ryan speaking loudly a metre from the robot, which
+crosses Silero's absolute 0.5 even 60 dB down, and ordinary speech
+across the room afterwards did not. Neither reading is proved, since
+nothing measured the level between 20:44Z and 21:50Z; the card-control
+fact is solid, the inference on it was written as shown when it was
+only fitting. CLAUDE.md's gate example corrected to match (this
+commit). If Ryan still finds the robot quieter at 0 dB, the next
+place is the TTS engine's own output level on gx10-2, a measurement.
+B2.1 running.
+
 ## 2026-09-17 07:42Z: the robot is quieter because the speaker sits 13 dB below its saved state, set from the same dashboard minute as the microphone; no boost existed in the old code
 
 amixer 'PCM',0 playback 47 of 60 (78 percent, -13.00 dB) against

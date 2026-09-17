@@ -210,9 +210,10 @@ other worker's box; a brief names the box it is for.
   turn" is its proxy for when the direct read is unavailable, and a
   restart that is itself the fix Ryan is waiting on does not wait on
   the proxy once the direct read is clean (task 40, 2026-09-16 04:25Z: the
-  microphone gain restore took effect only on a reopened stream, and
-  the app was restarted 25 s after his last turn with zero
-  non-terminal runs). The reason the gate exists at all is the other
+  app was restarted 25 s after his last turn with zero non-terminal
+  runs to apply a microphone gain restore; corrected 2026-09-17 07:49Z: the card's
+  mixer controls apply to an open stream immediately, so that restart
+  was not needed for the gain, but the gate rule it exercised stands). The reason the gate exists at all is the other
   half: a restart with a run in flight leaves the shell holding a
   reply it can never finish (task 39 F.1, 19:59Z), so the run field is
   read after every restart and an orphan is cleared or the app
