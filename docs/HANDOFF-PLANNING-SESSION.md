@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 09:21Z: Part C complete (ed6c2f7); the brain's half published alone (9cb5fd2, five seconds); the nftables rule as briefed would have cut Ryan off; D started
+
+C.3b: the brief's address list (loopback and the head link) drops
+10.0.0.32, Ryan's Reachy Mini Control desktop app, 35,490 of the
+daemon's retained requests (99.5 percent) including his 07:44Z
+volume writes; the rule now carries three accepts in table inet
+hexapod (brief corrected, this commit). C.3a: no route in brain/
+reaches the Pi daemon (the only :8000 is tier-A vLLM); the surface is
+POST /api/robot/{action}, proved 401 without a token on an unknown
+action so the probe cannot act on the robot. C.2: the daemon is pid
+2298875 (925 was the pre-recovery daemon); daemon_main.py wraps the
+real entry point; in the real stop path the app is already dead when
+enable_motors runs outside its try, and on the wireless robot apps
+reach motors only over the SDK websocket, so no app issues a bus
+transaction and the app was never the variable; the sleep-pose branch
+closed by arithmetic (73.12 against a threshold of 10.0); new
+docs/rules/pi-daemon.md; the discriminator is the lock (a wedge reads
+stopping with the app lock free, a slow stop still holds it). C.4:
+eca8169's AST walk filters on BODY_ and would print no offenders for
+a REACHY_CAMERA_MODE read, so citing it would have been a checker
+reading a key the writer does not use; the structural guard asserted
+by two tests with a mutant naming the key; REACHY_CAMERA_MODE is set
+in the daemon's drop-in copied into every app, so body-camera.md
+section 11's "unset" reading corrected as 11.1, never a fault. The
+brain's half (vad_per_turn, the turn_end counters, the camera-URL
+default) restarted alone 09:01:55Z to 09:02:00Z on a re-read gate so
+a later regression is attributable; per_turn null on a fresh process,
+the shell reconnected, store_server max_line holding. The robot still
+on 0.6.0 pending Ryan's install line. D ordered now with the
+0.7.0-dependent rows marked for re-read; E after.
+
 ## 2026-09-17 09:00Z: the 0.7.0 install refused by gx10-1's classifier (as in task 37); the robot back on 0.6.0 in 2 min 21 s; the install line with Ryan
 
 Window 08:56:17Z to 08:58:38Z: stop, then the pip install over ssh

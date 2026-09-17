@@ -318,7 +318,19 @@ before and after captured on the same voice. For this slice:
    addresses. What this side can do without sudo: nothing that binds
    the daemon. What needs sudo and is Ryan's: an nftables rule on the
    Pi restricting the daemon's port to localhost and the head link
-   (192.168.88.1), written out with its way back. What the brain can
+   (192.168.88.1), written out with its way back. Corrected 2026-09-17 09:21Z
+   from results 40 C.3b: that address list would have cut Ryan off
+   from his robot. The daemon's retained journal shows 35,490 requests
+   from 10.0.0.32, Ryan's Reachy Mini Control desktop app over Wi-Fi
+   (99.5 percent of all traffic, the only way he drives volume and
+   apps, since the web dashboard at :8000 is deprecated in favour of
+   that app), 149 from gx10-1 over the head link, 8 from the app on
+   loopback and 6 from gx10-1 over the LAN (the redeploy path,
+   ROBOT_HOST 10.0.0.43). The rule carries three accepts (loopback,
+   the head link, and Ryan's machine or his LAN) in a dedicated `table
+   inet hexapod` so the way back is one line; nftables 1.1.3 present,
+   no iptables, nftables.service disabled; whether a ruleset is loaded
+   now is unread because `nft list ruleset` needs root. What the brain can
    do now: the brain's own routes that reach the daemon (`/app/restart-previous`
    on the shell, the console's app controls if any) stay behind the
    console token, verified by a request without the token answering
