@@ -3506,3 +3506,105 @@ full turn. Counted since 0.7.0 went on at 16:03:16Z, excluding the synthetic
 two-word partial should reach the turn engine at all is a gate question, **separate from
 the thinking leak and not a fix for it**: a degenerate prompt is one trigger, not the
 mechanism.
+
+## The thinking probe: the diagnosis reproduced verbatim, and the obvious fix is worse
+
+**Run 21:00:24Z–21:10:23Z on gx10-1 against the live Tier A directly** (`:18300`,
+`qwen3.8-flash-next`, vLLM `0.1.dev20073+g8e685d198`). The turn engine, the brain process
+and both live sessions were never touched; the gate was read clean before every call and
+the requests went at **priority 1**, one step below an interactive turn, so Ryan's replies
+preempt the probe.
+
+### The diagnosis is confirmed, and the evidence is a verbatim reproduction
+
+Probe run D1, `enable_thinking: false`, returned as **`content`**:
+
+    Ryan's speaking directly to me with just "The." — possibly a partial utterance or a
+    test. I should respond briefly and naturally, without treating it as a wake. Given
+    my stance (guarded, not volunteering warmth), a short puzzled line fits.
+
+**Turn 6316's stored text is the same first 161 characters**, then cut. This is not a
+similar failure — **it is the same generation, reproduced off-line from a reconstructed
+prompt.**
+
+And flipping the flag moves the text: `enable_thinking: true`, three runs, deliberation
+landed in the **`reasoning`** field **3/3**, none of it in `content`, and every `content`
+that appeared was short, clean and correctly `[EMOTION:]`-tagged. The template mechanism
+was verified at **zero decode cost** through `POST /tokenize`:
+
+    enable_thinking false  ->  ...<|im_start|>assistant\n<think>\n\n</think>\n\n
+    enable_thinking true   ->  ...<|im_start|>assistant\n<think>\n
+
+**The leak is a tail event, not a certainty: 1 in 9** `false`/degenerate runs, which
+matches the 1–4 a day the table above counted.
+
+### A correction to what I wrote earlier tonight
+
+I wrote that *"this model's own template default is `reasoning_effort: xhigh`"* beside the
+pre-closed block. **Measured: that instruction is injected by the template only when
+`enable_thinking` is true.** Under `false` there is no such line at all. **The sentence
+joins two facts that do not co-occur** and is struck. The mechanism stands without it — a
+reasoning-first model with its scratchpad pre-closed deliberates in the open — but the
+phrasing claimed a disposition was active in the very condition that removes it.
+
+### The obvious fix is worse than the fault
+
+**`enable_thinking: true` on its own spends the whole reply budget on thinking and says
+nothing.** Runs D4 and O2 — one degenerate, **one perfectly ordinary** — both hit
+`max_tokens 512` with `finish_reason: length`, **512 reasoning tokens and zero content**:
+
+| condition | n | TTF **content** | total | outcome |
+|---|---|---|---|---|
+| `false` (today) | 9 | **445.6 ms** median (425–478) | 852 ms median | 1 leak in 9 |
+| `true`, unbudgeted | 4 | 9,487 / 16,456 ms, **or never** | 11.0–25.0 s | **2 of 4 silent** |
+| `true` + `thinking_token_budget 96` | 2 | **5,926 ms** | 7.2 s | clean, tagged, no leak |
+
+**Two of four `true` runs would have left the robot standing silent for twenty-five
+seconds and saying nothing at all.** That trades a rare embarrassment for a frequent mute,
+and the mute is worse.
+
+`true` also **invalidates the warmed prefix cache**: the `xhigh` preamble is +36 tokens at
+the **head** of the system message, so all 12,000 aligned prefix tokens shift. One-time
+per prefix — D2 cold took 6,964 ms to first token, D4/D6 warm took 455/478 ms — but the
+aligner counts with `enable_thinking=False` (`context/tokenizer.py:39`), so the sealed
+prefix would sit 36 tokens off its 800-token boundary until the alignment is recomputed
+with the flag on. **A second edit that has to travel with the first.**
+
+### Ryan's question answered: a budget works, and it already exists
+
+*"Can we enable reasoning but time limit it to 1s or something to that effect?"*
+`thinking_token_budget` is a real vLLM field already plumbed at `gateway.py:1021`, riding
+`enable_thinking`. At budget 96 the reasoning capped at 95 tokens both runs, **the content
+came out clean and tagged, and the leak is structurally impossible** because the reasoning
+never enters `content` at all.
+
+**The cost is about 5.5 s of silence before the first spoken clause, against today's
+0.45 s.** That is the number the decision turns on, and **n = 2** — too thin to ship on. A
+budget nearer 32–48 is the obvious next probe and **was not run**.
+
+### What is NOT measured, said plainly
+
+* **The ordinary-turn leak rate**, which is what option (c) — gate the degenerate turn —
+  actually rests on. **n = 1** under `false`, clean. The day-table's 1–4 leaks a day are
+  not obviously all one-word turns, so **a gate on `"The."`-shaped input would have caught
+  turn 6316 and it is unmeasured whether it catches the other twelve this week.**
+* **A prompt instruction (option b): not measured at all.** Worth noting against it that
+  the failure is the model doing what its disposition asks with nowhere to put it — an
+  instruction competes with that rather than giving it a home, and its failures would be
+  silent and intermittent exactly like today's.
+* **Whether the engine runs `--reasoning-parser qwen3`** was verified **behaviourally**
+  (reasoning arrived in a separate field, which requires an active parser) rather than
+  from the launch line, which was not located.
+* The reconstructed prompt was **14,761 tokens against the live run's 17,435** — the
+  history region has since folded — and carried **no per-turn `system_context`**, whose
+  size is unknown. Same shape, ~2,700 tokens shorter.
+* `session_id="reachy"` was used **as a read key** to get the real history region. Nothing
+  was written, no turn or run row created, no request sent to the brain — said plainly
+  rather than letting "bench only" imply a synthetic history.
+
+**Three of Ryan's runs overlapped the probe window and were checked**: `r3f9a84a5d973`
+returned TTFT **721 ms**, normal. `rdc214bcbcf95` shows 8,336 ms, but the last probe call
+ended ~38 s earlier and that run is concurrent with a 59,990 ms `reachy-iv` run. **Not
+the probe's.**
+
+**Nothing was changed. The decision is planning's and Ryan's.**
