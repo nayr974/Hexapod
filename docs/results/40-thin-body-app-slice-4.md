@@ -635,3 +635,75 @@ on 2026-09-15 and cost a `sudo` restart. One sample each way; the wedge is a bus
 glitch during the daemon's own return-to-zero, not a property of the app.
 
 **The old app is not started again in this slice.** The shell is the robot's app.
+
+## The second instance: the speaker is 13 dB down, and it was the same minute
+
+Ryan, 2026-09-17 ~07:50Z: *"I've noticed the robot is quieter than before. I think we
+had a 6db audio boost in the old version of the robot code, perhaps monkeypatching the
+SDK code."*
+
+**It is thirteen decibels, it is the card's own playback control, and it was set two
+seconds before the microphone was zeroed, by the same hand.**
+
+| | live, 2026-09-17T07:41Z | saved, `asound.state` 2026-09-09 |
+|---|---|---|
+| `'PCM',0` Front Left | `47 [78%] [-13.00dB]` | `value.0 60`, `dbvalue.0 0` |
+| `'PCM',0` Front Right | `47 [78%] [-13.00dB]` | `value.1 60`, `dbvalue.1 0` |
+| `'PCM',1` (mono) | `60 [100%] [0.00dB]` | 60 |
+| daemon `GET /api/volume/current` | `{"volume": 78}` | — |
+
+**And the setter was already in the log we read last night:**
+
+    2026-09-15T20:44:25Z  10.0.0.32  POST /api/volume/set              200   ← the speaker
+    2026-09-15T20:44:27Z  10.0.0.32  POST /api/volume/microphone/set   200   ← the microphone
+
+**Two seconds apart, one dashboard session.** The microphone cost six hours of
+diagnosis on the night; the speaker sat in the same two lines of the same log
+untouched until he mentioned it. `'PCM',1` is still at 0 dB exactly as `'Headset',1`
+was while the capture side sat at zero — **the same fault shape on the other direction
+of the same card.**
+
+### The 6 dB boost is not in the old code
+
+Searched rather than assumed. `grep -rniE "6 ?db|gain.*2\.0|SPEAKER_GAIN|TTS_GAIN|`
+`OUTPUT_GAIN|normali[sz]e|pyloudnorm|loudness|limiter|compress"` over
+`RRRobot/robot/src/rrrobot/` and `RRRobot/cortex/` returns **nothing on the playback
+path**: the `normalize` hits are text normalisation for echo comparison and TTS text,
+and the `volume` hits are the *input* volume gate. **No monkeypatch of the SDK's
+audio, no output-side normalisation, in either the old app or the old cortex.** His
+recollection is not reproducible from the code, and saying so is better than letting a
+hunt for a remembered boost displace the 13 dB that is measurably there.
+
+### And the path did not change between the apps
+
+The old app wrote to **`reachymini_audio_sink`** through `sounddevice`/PortAudio
+(`audio_subprocess.py:9`, `:19`, `:411`); the shell's `speaker_device` default is the
+**same string** (`config.py:392`). Same dmix plugin, same `~/.asoundrc`, same 256 ms
+buffer. **Nothing about the output path is different** — which is what makes the
+mixer value the whole of it.
+
+Our own chain is at unity and reads so live: `gain: {available true, changes 0,
+factor 1.0, level 100}`, with `audioop.mul` skipped entirely at level 100.
+
+### The restore, written and not run
+
+    # through the daemon's own route, so its state and ALSA agree afterwards:
+    POST /api/volume/set  ->  100          # the control that reports 78 today
+    # or the card directly:
+    amixer -c 0 sset 'PCM',0 60            # the saved 0.00 dB
+    amixer -c 0 sset 'PCM',0 47            # the way back, exactly as it is now
+
+**His ears, his call.** And worth saying when it is offered: restoring it will make
+the robot louder than he has heard it since Monday — and if that turns out to be *too*
+loud, then 78 % was a deliberate choice worth keeping rather than a fault to correct.
+
+### The Pi-side item now has two instances
+
+**Nothing of ours reads or reports the sound card's gains at start — capture or
+playback — so both drifts were invisible until a person noticed.** The capture side
+cost six hours and a live diagnosis; the playback side sat unnoticed for two days.
+
+**One `/status` block carrying both, read at start, would have caught each within a
+minute.** That is task 40 B3's item — the shell asserts or at least reports what it
+finds — and it now has two worked examples rather than one, on the same card, from
+the same two HTTP calls, two seconds apart.
