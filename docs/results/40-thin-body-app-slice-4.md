@@ -4142,3 +4142,90 @@ two implementations of the same bank**, so the difference is cadence and level, 
 sounds. That is a measurable thing with numbers on both sides, and it is being read as
 one — the old app's loop interval, fades and gain against the shell's, with the smallest
 change for the next wheel carried in the old app's own numbers.
+
+## The thinking beep: he is right, and it is one function
+
+**First, the thing that had to be checked before comparing loudness: the shell does play
+the bank.** The `motion.sfx` counters that read *"accepted and not played"* are a **second,
+silent leg**; the audio leg plays the same frames independently. Live at 23:40:58Z, shell
+up 7 h 02 m: `audio_detail.sfx.played 223` — **26 thinking loops, 193 ambient clips and 26
+intro clips actually written to the speaker.** The comparison is valid.
+
+**The trigger and the bank are a faithful carry and are not the difference**: 1.0 s hold
+both sides, same bank, same seeds (`0xA1B2`/16, `0xBEEF`/6, `0xC0DE`/12), same
+intro-then-loop, neither ducks under speech. **The whole difference is in how one clip is
+rendered**, computed from the two files' own constants:
+
+| | old (`_ambient_clip`) | new (`_blip_bank`) |
+|---|---|---|
+| clip length | **420.0 ms** fixed | **262.8 ms** mean |
+| tones per clip | **1**, +50 % chance of a second → 1.5 mean | **2, always** |
+| **duty cycle** | **26.8 %** | **58.6 %** |
+| **event rate** | **3.6 blips/s** | **7.3 blips/s** |
+| blip position | **random**, 40 ms margin | **fixed** — tone at sample 0, tone–gap–tone |
+| attack / decay | **8 / 20 ms** | **4 / 10 ms** |
+| intro | peak 0.21, 1 blip in 340 ms, 22 % duty | peak 0.112/0.080, 2 tones in 400 ms, **59.5 %** |
+
+Over one real wait — 7.4 clips ≈ 1.95 s plus a 0.40 s intro — **old ≈ 7 audible blips, new
+≈ 17**, and **+3.6 dB** mean-square before the gain. **"Slower and softer" is exactly
+right, and the old app's own comment says why it was built that way**: the random position
+*"reads as irregular data-processing chatter rather than a metronome"*
+(`filler_sounds.py:1094-1097`, RRRobot).
+
+**The gain is not the cause, and I checked because it was the obvious suspect.** Contract
+4.14's 0.8 **is** applied to the sfx bank — one `audioop.mul` on everything leaving the
+speaker buffer (`audio.py:2222`), with a test asserting by AST that there is exactly one
+multiply site in the package. The old app had **no software output gain at all**. So the
+0.8 makes the new bank 1.9 dB quieter than its own full scale, and **net of both effects
+the new ambient is still +1.7 dB louder than the old app.** The render change more than
+eats the gain.
+
+**The change for the next wheel is one function**, `_blip_bank`, carrying the old app's own
+numbers: fixed clip lengths (ambient 420 ms, intro 340, thinking 280), **one** tone of
+random duration at a **random offset** with a 40 ms margin, ambient 220–380 Hz, absolute
+peaks 0.040/0.21/0.10, attack/decay 8/20 ms for ambient and 3/8 for the others, and the
+ambient's 50 % second tone at 1.5× frequency summed at another random offset. Seeds,
+counts, `pick()`, the balance scales and the single `Gain` all stay. **If he wants it
+identical to the old app that is volume 100, not a second multiply in `sfx.py`.**
+
+**One thing found and not proposed**: the old app **cleared the speaker buffer** when the
+thinking loop stopped (up to ~1.4 s flushed); the shell deliberately does not, and nothing
+clears it at run start. With `SPEAKER_HIGH_WATER_S = 3.0`, **up to ~3 s of queued ambient
+could play in front of the first word.** Read from the code, **not measured** — it wants a
+`buffered_samples` sample at run start before anyone acts on it.
+
+## What the brain actually does, and the answer to "is the VLM active"
+
+He asked: *"how developed the brain functions are, is the VLM active, is the thinking
+active, and how that is interacting."* **Thinking is off — he turned it off himself.** The
+rest is below, and the honest half is the second list.
+
+**THE VLM IS ACTIVE, BUSY, ACCURATE — AND TALKING TO NOBODY.** Every 60 s it sends a full
+1920×1080 frame to the vision model and gets a sentence back: **1,420 times today, every
+one successful**, the latest *"A shirtless man with a long beard and headphones sits at a
+desk, typing on a keyboard while looking forward…"*. **The only thing that reads those
+sentences is the console web page.** The conversation prompt does not contain the word
+*gist* anywhere. **So the robot looks at the room every minute, describes it correctly,
+and none of that description is in front of the model when it speaks to him.** It knows
+*who* is there and *what objects* are there; it does not know *what the scene looks like*.
+**That is the single biggest gap in the inventory and it is the direct answer to his
+question.**
+
+A turn also **never** carries a picture to the conversation model: when it wants to look it
+calls the `camera` tool, which sends the frame to the *vision* model in a side call and
+hands the conversation back **only words**. That happened twice today.
+
+**Also wired and doing nothing**: the inner voice ticked 91 times and ran 8 full turns, of
+which **exactly one reached him**; `look_at` has **never fired** in its life; **all three
+conversation gates are in shadow** — they decide, write down a verdict, and the turn runs
+anyway; glances off; Home Assistant, Roon and the morning briefing have no credentials on
+the box, so **those tools are never offered to the model at all**.
+
+**And what does work**: 58 conversations today, 39 spoken, 8 minutes of speech; six of
+eight tools used; presence and object bearings continuous at 14 fps; **his voice bound to
+his face 26 times at 0.92–0.998**; 63 arrivals detected and **7 judged worth speaking
+first**; 24 emotion cues, all reaching the eyes.
+
+**Flagged, not filled**: 20 `unknown_emotion` events on the eyes beside their 24 good
+ones — most likely the motion library's own idle expressions on the same callback, **not
+proved, and not told to Ryan as fact**.
