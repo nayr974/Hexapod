@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 09:24Z: E.2 measured: the shell is 22,618 lines by wc -l (5.65x the plan's 4k), 8,951 of them code (2.24x); over-build is Ryan's call
+
+body/src by wc -l: 22,618 lines, of which code 8,951 (39.6 percent),
+docstring 7,229 (32.0), comment 3,520 (15.6), blank 2,918 (12.9);
+prose 10,749 (47.5 percent). tests/body 16,953 lines, 30 files, 756
+tests. Against the plan's 4k target: 5.65x by the count the brief
+asked for, 2.24x by code alone, and the difference is the provenance
+in docstrings that has caught several of this week's faults. Both
+numbers go to Ryan; whether it is over-build is his to judge, as
+Phase 4's close did. gx10-1 confirmed B.5 from its own results file
+by grep, the record doing its job after compaction. E.1 and E.3
+building to a scratch file while D's agent holds results 40.
+
 ## 2026-09-17 09:22Z: gx10-1 compacted and lost its own B.5 from memory; the E.4 order settled
 
 gx10-1 found four app transitions from 192.168.88.1 at 07:37Z to
