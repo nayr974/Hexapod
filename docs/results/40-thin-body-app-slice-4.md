@@ -2733,3 +2733,85 @@ process, not only about killing one.** A pattern broad enough to find the target
 usually broad enough to match the command that went looking — the same fault wearing a
 read instead of a write, and the read version is worse in one respect: it fails
 *silently and plausibly*, with a pid that looks like an answer.
+
+## The read that separates the version from the stop path
+
+**Taken at the start of the day rather than after it, because it costs forty seconds and
+the alternative is a day spent not knowing.** Gate: 1 run in two hours, **zero
+non-terminal**, `run: None` read immediately before, last turn 15:54:05.323Z, robot
+muted. Window **16:37:30Z → 16:38:09Z, thirty-nine seconds.**
+
+**0.7.0, stopped through `stop-current-app` — the same path 0.6.0's good table came
+from:**
+
+    17:37:30+01:00  body.main: signal SIGINT received; stopping      <- ONE signal
+    17:37:30+01:00  body.app: body stopping (uptime 204.3s)
+                    step 1/11 audio    ok 0.154s (bound 0.75s)
+                    step 2/11 status   ok 0.000s (bound 0.10s)
+                    step 3/11 link     ok 0.002s (bound 0.50s)
+                    step 4/11 pose_out ok 0.000s (bound 0.10s)
+    17:37:33+01:00  step 5/11 motion   ok 2.775s (bound 3.00s)
+                    step 6/11 sdk      ok 0.004s (bound 0.50s)
+                    step 7/11 eyes     ok 0.302s (bound 1.50s)
+                    step 8/11 poller   ok 0.001s (bound 0.10s)
+    17:37:34+01:00  step 9/11 camera   ok 0.109s (bound 3.00s)
+                    step 10/11 http    ok 0.070s (bound 0.25s)
+    17:37:34+01:00  "teardown: 10 steps in 3.419s (budget 10.00s); every step completed;
+                     1 step(s) follow this line, where the journal closes"
+
+**Eleven steps, every one completed, 3.419 s of a 10 s budget. The version is
+exonerated and the stop path is the variable.** 0.7.0's teardown is not broken; what
+broke was a teardown running while the daemon underneath it was being removed.
+
+### And the same table says why that path is the one that fails
+
+| | step 5, `motion` | of its 3.00 s bound |
+|---|---|---|
+| 0.6.0, `stop-current-app`, 16:02Z | **1.476 s** | 49 % |
+| **0.7.0, `stop-current-app`, 16:37Z** | **2.775 s** | **92.5 %** |
+| 0.7.0, daemon restart, 16:33Z | never completed | past it, and past the whole budget |
+
+**Step 5 has 0.225 s of headroom on the good path.** It is not that the daemon restart
+made motion hang from a standing start — it is that **motion is the step with almost no
+margin, and the daemon restart is the one event that takes its transport away while it
+runs.** The 118 `ConnectionClosedError: received 1012 (service restart)` lines are that
+transport dying, and they land inside the step least able to absorb it.
+
+**What I am NOT concluding: that 1.476 → 2.775 s is a 0.7.0 regression.** One sample
+each again, at different uptimes (0.6.0 had been up hours, 0.7.0 for 204.3 s) and with
+different in-flight motion. **It is a number to watch, not a finding**, and it is written
+down so the next teardown table has something to be compared against instead of being
+read alone.
+
+### The way back, confirmed
+
+    16:38:03Z  current-app-status -> running
+    16:38:09Z  healthz {"app":"body","ok":true,"version":"0.7.0"}
+    16:38:09Z  camera 200, 212,060 bytes
+    16:38:10Z  gains state ok, raised [], capture [60,60] 0.00 dB, playback [60,60] 0.00 dB
+               http.bind_errors [], config_fault null, run None, link connected
+    16:38:11Z  LAN 10.0.0.43:8765 -> http=000
+
+### One wrinkle found by being the first outside consumer of `/status.gains`
+
+My read at **16:38:09Z** got the `gains` block **without its `capture` and `playback`
+keys** and raised a `KeyError`; the read at 16:38:10.425Z had them. The block is
+documented as *never `null`* — and it isn't — but **its children are absent for about a
+second after start, while the worker thread is still looking.** `state` is `unknown`
+then, which is the design working; what is not designed is that a consumer indexing
+`gains["capture"]` crashes rather than seeing a state it can branch on.
+
+**Filed, for the next wheel**: either the two controls are present from the first read
+with `values: null`, or the contract says out loud that they are absent until
+`finished`. I hit it on my first attempt, which is a fair indication of how the next
+reader will meet it.
+
+### Two items for the next wheel, from the daemon-restart teardown
+
+1. **Step 5 should treat a closed SDK socket as already stopped and not spend its
+   bound.** A `1012 (service restart)` close arriving mid-teardown means the thing motion
+   is trying to stop is already gone; waiting 3 s for it, and then failing to move on, is
+   the whole failure.
+2. **`body.motion.health` needs a rate limit on its fault lines.** 118 journal lines for
+   one cause, which buried the teardown's own output and made the missing steps a
+   grep-only finding.
