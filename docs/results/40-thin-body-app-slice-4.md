@@ -2581,3 +2581,32 @@ brain re-sent the mute on reconnect**, which is what "2.1, absolute state" is fo
 rule exercised in production rather than in a test, and worth saying because the
 alternative reading — a shell that comes up muted after every publish — would have been
 a serious fault and looks identical from the one field.
+
+## The three rows re-read, after 0.7.0
+
+Taken at **16:03:26Z–16:03:41Z on 2026-09-17**, immediately after the window above. All
+three are answered; two close, one was already answered and stays answered.
+
+| row | verdict | the read |
+|---|---|---|
+| **item 15, the shell's own half** | **CLOSED** | `http://10.0.0.43:8765/healthz` → `curl: (7) Connection refused`, **http=000**. `http://192.168.88.2:8765/healthz` → **200**, `{"app":"body","ok":true,"version":"0.7.0"}`. `/status`: `http.hosts == ["127.0.0.1","192.168.88.2"]`, both `bound: true` with `error: null`, **`http.bind_errors == []`**, `http.config_fault == null`. The same first read returned **200** at 09:30:07Z this morning and at every hour before it. |
+| **the gain floors** (item 17) | **CLOSED, and the raise is no longer untested** | `/status.gains`: capture `found [18,18]` / `found_db −42.0` → `values [60,60]` / `db 0.0`, `below_floor true`, `raised true`, `name "Headset Capture Volume"`, `faults []`, `elapsed_s 0.067`. Second witness `amixer -c 0 cget numid=10` → **60,60 / 0.00 dB**. Third, the daemon's route → **100**. Playback read and **not** raised, `found null`. |
+| **item 15's teardown half** | **unchanged, as predicted** | 10 steps in **2.027 s** against the 10.00 s budget, every step completed, step 11 after the journal closes. Still eleven steps. Note it is **0.6.0's** teardown — the stop that opened the window — so 0.7.0's own runs at the next stop. |
+
+**Two corrections to the reads as they were written**, both mine to make because I wrote
+the rows and the field names turned out not to be what I had named:
+
+* the block on `/status` is **`gains`**, plural, not `gain`. `gain` exists and is a
+  different thing — `audio_detail.gain`, the shell's **software** level, which read
+  `level 80, factor 0.8` throughout and was not touched.
+* the wildcard-refusal field is **`http.config_fault`**, not `config.http_hosts_fault`.
+
+Neither changes a verdict. Both are the same small fault the slice keeps finding — **a
+reader naming a key the writer does not write** — and they are worth the two lines
+because a row whose closing read names the wrong field is a row that cannot be
+re-checked by the next person.
+
+**What is still open on item 15 is the daemon's own port**, which is Ryan's `sudo` and
+whose rule is written out in Part C.3 with its three accepts and its one-line way back.
+`http://10.0.0.43:8000/api/apps/current-app-status` still answers **200** from the LAN
+with no token. **The shell no longer adds to that exposure; the daemon still is it.**
