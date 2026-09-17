@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 09:00Z: the 0.7.0 install refused by gx10-1's classifier (as in task 37); the robot back on 0.6.0 in 2 min 21 s; the install line with Ryan
+
+Window 08:56:17Z to 08:58:38Z: stop, then the pip install over ssh
+refused ("Permission for this action was denied by the Claude Code
+auto mode classifier"), the shell restarted on 0.6.0; the capture
+control never touched because gx10-1 sequenced the set-to-30 after
+the install, so a refused install left nothing to unwind. Not routed
+through a peer (laundering). Pre-flight stands: wheel 0.7.0 (358,763
+bytes, sha256 f65ded73..., 44 files, Requires-Dist 0) on both boxes,
+0.6.0 kept on the Pi and in body/env/wheels as the way back, the .env
+with no BODY_ key, the quiet gate by direct read (26 runs in two
+hours, none non-terminal, last turn 07:54Z), pre-state LAN healthz
+200 (the exposure), both gains 60. Found: `make robot-build-wheel`
+builds the old app's wheel from ~/Repos/RRRobot and wrote into its
+untracked robot/build/ (no tracked file changed; the pyproject
+modification there is dated 2026-09-07 and is Ryan's); a hung
+pre-flight process of gx10-1's from 2026-09-15 00:07Z killed by PID.
+Ryan asked to run the install from his own shell; then gx10-1 finishes
+the window as written. C.2, C.3's remaining halves and C.4 building.
+
 ## 2026-09-17 08:54Z: six commits pushed to 9498a55 (C.1 decided, B2.1, the F.3 correction, the B3 build); the 0.7.0 redeploy ordered at the quiet gate with the capture raise exercised deliberately
 
 C.1: disarmed-with-the-reason was far smaller than removal (the POST
