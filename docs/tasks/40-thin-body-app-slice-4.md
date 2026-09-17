@@ -449,9 +449,19 @@ the eleven). A brain item, plumbing of a frozen frame, not behaviour:
    the eyes changing colour is Ryan's to notice.
 
 Not in this change: contract 4.3's "plain text on the wire" is untrue
-of the live wire (look.py:1425 keeps the tag in the delta text for the
-deployed app's parser; build_assistant_delta has no caller); that is
-a Phase 4 next-slice item with its own change.
+of the live wire (the engine keeps the tag in the delta text for the
+deployed app's parser, `turn/engine.py` around 2668 to 3578 via
+`_emit_delta`, not look.py:1425 as first cited, corrected 2026-09-17 17:47Z;
+build_assistant_delta has no caller); that is a Phase 4 next-slice
+item with its own change. Landed 2026-09-17 17:47Z (b782957, 31f229d; brain
+restarted 17:45:23Z): alpha 0.533 on /health, verified as the old
+app's own 0.8 bump over MAX_INTENSITY 1.5 through the body's
+raw_intensity; the per-run count on a body.emotion ledger row rather
+than the runs table (no column, migration rule, the tap outside the
+engine), accepted; seen to fail on the split and the filter; 414
+tests. Not yet proved live: that the wire still carries the tag was
+read, not observed; the next tagged reply reads sent on the brain
+against applied on the body.
 
 ## Out of scope
 

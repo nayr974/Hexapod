@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 17:47Z: the emotion tap live (b782957, 31f229d; restart 17:45:23Z): alpha 0.533 is the old app's own 0.8 bump; the count on a ledger row; the live wire still unobserved
+
+queue_emotion's default delta 0.8 with no caller passing another,
+MAX_INTENSITY 1.5 in both trees, so the wire alpha is 0.533 and the
+body's raw_intensity comes back 0.7995, asserted through the body's
+own arithmetic. The per-run count went on a body.emotion ledger row
+beside body.pose and body.gesture rather than the runs table (no
+column, migration 0002's rule against a bare ADD COLUMN, the tap
+outside the engine by construction), accepted. Seen to fail: removing
+the accumulation reddened only the two split-tag tests; removing the
+filter reddened three. A real instance behind the shape:
+rc6c907da4b13 was an [EMOTION: split across deltas spoken aloud three
+times. Not proved: nothing has run against the real broadcast, and
+the premise that the delta text still carries the tag was read, not
+observed; look_at's tap also reads asks 0 today. A citation gx10-1
+relayed unchecked (look.py:1425, a 309-line file) corrected to
+turn/engine.py in results 40 and the brief. The eyes change colour
+for the first time on the next tagged reply after Ryan unmutes.
+
 ## 2026-09-17 17:27Z: Ryan asks where the emotes fit; the emotion frame has no sender (like build_sfx); task 40 Part F added and ordered
 
 The shell's half is built and tested end to end with the eleven tag
