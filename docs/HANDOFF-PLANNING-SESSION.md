@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 20:36Z: E.4's day is measured in interaction, not open-microphone hours (bae95d1); Ryan mutes for meetings
+
+Ryan: "I'll unmute it for now, but I need to mute it for work
+meetings", then "why does it need to be unmuted? if I'm not
+interacting with it, what's the point?" He is right: open-mic hours
+measure availability, not use. When his judgement is asked, results
+40 reports user turns and distinct sessions of use since 0.7.0 went
+on (16:03:16Z) beside the wall hours; mute is his normal state
+between uses and not asked about. The mute rows date the occasions
+(the first unmute 21.257 s by the ledger against 21.2 s by the
+shell's block counter). gx10-1's watch for the next tagged reply is
+armed now (it had not been, corrected), polling body.emotion.sent;
+the next reply should land on reachy rather than reachy-iv and show
+sent and applied moving together. Robot unmuted since 20:33:54Z on
+0.7.0. Saved in memory: a daytime console mute is his meeting mute.
+
 ## 2026-09-17 20:31Z: Part F's live half (ccd459f, 7ab5184): the eyes went pink and the VAD fired on silence; a counter that lies; Ryan re-muted after 21 seconds
 
 Ryan unmuted 20:15:56Z and re-muted 20:17:00Z (664 mic blocks). Four
