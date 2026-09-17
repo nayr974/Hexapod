@@ -3708,3 +3708,97 @@ ships with the change, not after it.
 
 **Nothing was implemented. Phase two, 21:12:20Z–21:15:32Z, overlapped none of Ryan's runs
 — his last finished 21:10:25.776Z.**
+
+## The sweep: two of my own conclusions are wrong
+
+54 requests, 21:18:02Z–21:24:48Z, **zero of Ryan's runs overlapped** — `SELECT COUNT(*)
+FROM runs WHERE ts >= '2026-09-17T21:16:00Z'` → **0**, and his last run finished
+21:10:25.776Z before the first request. The gate never once held. **The briefed 120-request
+sweep was cut to 54** when the budget question turned out already answered; what was spent
+instead is below.
+
+### WRONG ONE: "gate the degenerate turn" is refuted, not merely unmeasured
+
+Under `enable_thinking: false`, n = 10 each:
+
+| prompt | leak |
+|---|---|
+| degenerate (`"The."`) | **1/10** |
+| ordinary-short ("How has your evening been so far?") | **0/10** |
+| **ordinary-long** ("In a few sentences, tell me about yourself…") | **3/10** |
+
+**The leak is three times worse on an ordinary long turn than on the one-word one.** A
+gate on `"The."`-shaped input would have caught turn 6316 and **would have caught none of
+tonight's three worst cases.** One of them spoke the deliberation *and then the reply* —
+*"Ryan's asking me to talk about myself… Guarded stance though, so keep it honest"* —
+followed by the actual tagged answer. **The robot would say both aloud.**
+
+So option (c) is **dead**, and the one-word gate stays on the list as its own question
+about turn-taking — **not as a fix for this.** If the budget is rejected the honest
+remaining option is **living with it**, and that should be said rather than implied.
+
+### WRONG TWO: I wrote "structurally impossible" twice, and a budget can leak
+
+`thinking_token_budget: 32`: reasoning stopped at 31 tokens **mid-sentence**, `</think>`
+closed — **and the model carried on deliberating in `content` for 1,603 characters**,
+opening with a literal continuation of the severed thought.
+
+**So "the reasoning never enters `content`, so the leak is structurally impossible" is
+false as written**, in the earlier sections and in what I said to planning and to Ryan.
+The measured rate across all budgeted runs is **1/45**; at budget 21 specifically it is
+**0/30**. **The budget suppresses the leak. It does not preclude it**, and the difference
+matters because I sold the stronger claim.
+
+### The table
+
+| prompt | condition | n | TTF content med | no content | tool_calls | **leak** | clean + tagged |
+|---|---|---|---|---|---|---|---|
+| degenerate | `false` | 10 | **447 ms** | 0 | 0 | **1/10** | **2/10** |
+| degenerate | **b21** | 10 | **1506 ms** | 2 | 2 | **0/10** | **8/10** |
+| degenerate | b32 | 1 | 1987 ms | 0 | 0 | **1/1** | 0/1 |
+| ordinary-short | `false` | 10 | **454 ms** | 0 | 0 | 0/10 | 7/10 |
+| ordinary-short | **b21** | 10 | **1524 ms** | 1 | 1 | **0/10** | **9/10** |
+| ordinary-long | `false` | 10 | **471 ms** | 0 | 0 | **3/10** | 5/10 |
+| ordinary-long | **b21** | 10 | **1513 ms** | 1 | 1 | **0/10** | **9/10** |
+
+**Aggregates: `false` n=30 — leak 4/30, clean+tagged 14/30. b21 n=30 — leak 0/30,
+clean+tagged 26/30.** `finish_reason: length` **0/45 across every budget**, confirming the
+re-verification. `reasoning_tokens = budget − 1` held on every budgeted run.
+
+**And `false` fails in ways the leak count does not capture**: two **stubs** that spoke
+filler and never answered (*"Let me think about that properly."*), and two **verbatim
+echoes** of the input (*"[EMOTION:thinking] How has your evening been so far?"*). **Neither
+shape occurred at any budget.** The degenerate turn is correctly tagged **2/10** under
+`false` against **8/10** at b21.
+
+### The tool-call cost, priced — and my 30 % was wrong too
+
+**At b21 the rate is 4/30 = 13 %, not ~30 %.** The earlier figure came from an
+all-degenerate, unbudgeted-heavy sample. Round trip, **n = 2**, measured by re-sending with
+a **synthetic** tool result — nothing executed, no camera, no Pi, no robot:
+
+    camera      leg 1 3,555 ms + leg 2 1,571 ms  =  5,125 ms to first spoken word
+    enrol_face  leg 1 2,727 ms + leg 2 1,507 ms  =  4,234 ms
+
+against **1,513 ms** with no tool call. So **+2.7 to +3.6 s of extra silence, plus the
+tool's own execution time, which is unmeasured.** At 13 % that is about +0.4 s on the mean.
+
+### Where this leaves it, with the caveat that weakens my own recommendation
+
+**Budget 21 is still what the numbers support** — +1.06 s to first spoken word (1,513
+against 454 ms, three prompts, n=10 each, spread under 6 %), leak 0/30 against 4/30,
+clean-and-tagged 26/30 against 14/30, no stubs, no echoes, no `length` mutes. 48 and 96
+cost 1.3 s and 3.6 s more for nothing measurable.
+
+**But the case rests on quality, not on the leak rate, and I had that the wrong way round.**
+**0/30 bounds the leak at roughly under 10 % with 95 % confidence — which is not obviously
+better than `false`'s degenerate 1/10.** What actually separates them is the tagging (26/30
+against 14/30), the absence of stubs and echoes, and the ordinary-long 3/10. **Those are
+the reasons to take it.** The "structurally impossible" argument I led with is gone.
+
+**Flags**: b32's leak is **n = 1** and was not re-run. Leak classification was **hand-made**
+— all 75 contents read in full — and **a first-pass regex missed two real leaks**, so an
+automated judge would have under-counted. The two echoes may be an artefact of the
+reconstructed history region and cannot be separated from behaviour. Tool execution wall
+time is not measured. The prompt is still 14,761 tokens against the live 17,435, with no
+per-turn `system_context`.
