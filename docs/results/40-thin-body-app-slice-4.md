@@ -2815,3 +2815,47 @@ reader will meet it.
 2. **`body.motion.health` needs a rate limit on its fault lines.** 118 journal lines for
    one cause, which buried the teardown's own output and made the missing steps a
    grep-only finding.
+
+## The boundary was wrong, and a later cutoff is weaker, not safer
+
+Part E.3's rows were queried from **`ts >= '2026-09-15T22:00:00Z'`**. **The shell actually
+became the running app at `2026-09-15T20:10:52+01:00` = `2026-09-15T19:10:52Z`**, read
+from the Pi's daemon journal — the first `Starting app body` / `start-app/body 200` pair
+that took, bracketed on the earlier side by the old app still logging at
+2026-09-15T16:35:53Z. So every one of those rows left **2 hours 49 minutes unexamined.**
+
+**And the instinct that a later cutoff is "conservative" is exactly backwards.** A later
+cutoff is a **narrower** window; finding zero in it establishes nothing about the hours
+it excludes. For a row whose whole content is *"this has never happened while the shell
+was the app"*, a cutoff after the boundary is **weaker evidence, not safer evidence** —
+it is the `datetime()` and `awk`-cutoff family again, wearing the opposite sign: not a
+cutoff that silently matches everything, but one that silently matches too little.
+
+**So I re-ran them over the true window.** The gap holds **2,010 ledger rows**, so it is
+a populated window and not a formality:
+
+    2026-09-15T19:10:52Z .. 22:00:00Z     touch 0 · gesture 0 · tts_failed 0
+                                          driven_unavailable 0 · wake_name_heard 0
+                                          "emotion" 0 · robot_action 0
+                                          speech_dropped 10
+
+**Every absence row survives**, and now rests on a window that was actually looked at.
+Row 19's is worth restating because it is this afternoon's subject: **zero rows carrying
+an `"emotion"` key since 19:10:52Z**, over the whole true span, cleanly quoted.
+
+**Three counts increase, and one row gets stronger:**
+
+| | as written | corrected |
+|---|---|---|
+| `speech_dropped` (barges) | 59 | **69** |
+| `run_aborted` with `reason: barge_in` | 24 | **27** |
+| row 9's `barge_echo` verdicts | 59, all `no_text_match` | **69, all `no_text_match`** |
+
+**Row 9 is the one that gains.** Its point was that `echo_position` has never fired
+despite the opportunity; the opportunity was **69** occasions, not 59, and every one of
+them took the text branch. The verdict is unchanged and the evidence behind it is
+fifteen per cent larger.
+
+**The rows are left as written and corrected here**, with their original queries intact,
+because a results file that silently rewrites its own numbers is worth less than one
+that shows where they moved.
