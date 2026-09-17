@@ -4085,3 +4085,60 @@ question is aesthetic and it is his. The two derived spec faults stay on the lis
 
 **Both are recorded with their arithmetic so that a later tweak starts from numbers rather
 than from taste.**
+
+## Part E.4: Ryan's judgement
+
+> *"The robot behaves as I would expect it now. I don't like the "thinking" beep sequence
+> as compared to the old one, which was slower and softer. What I'm not sure is how
+> developed the brain functions are, is the VLM active, is the thinking active, and how
+> that is interacting I'm not sure."*
+> — 2026-09-17, 23:4xZ
+
+**"The robot behaves as I would expect it now" is the gate item.** That is the judgement
+Part E.4 asked for, given in his words against the shell as it runs.
+
+### And the measure it rests on, stated so the sentence is not read as more than it is
+
+Counted since 0.7.0 went on at **16:03:16Z**, to 23:38:31Z:
+
+    wall time                                         7 h 35 min
+    real user turns (excluding synthetic [..] prompts)       27
+    assistant turns                                          35
+    distinct sessions of use (>10 min gap)                    6
+    time inside those sessions                          14 min
+
+| | |
+|---|---|
+| 20:16:42–20:17:26Z | 2 turns |
+| 20:37:25–20:39:14Z | 5 turns |
+| 21:08:43–21:10:05Z | 3 turns |
+| 22:13:12–22:13:20Z | 2 turns |
+| **22:24:09–22:33:22Z** | **13 turns, 9 min** |
+| 23:01:49–23:02:09Z | 2 turns |
+
+**Seven and a half hours of wall time and fourteen minutes of use.** This is exactly why
+the day's measure was corrected from open-microphone hours to interaction: **a robot
+sitting unmuted in an empty room would have scored a day that never happened.** His
+verdict is real and it is his to give — and it rests on **27 turns in six sittings**, most
+of them short, and that belongs beside it rather than in a footnote.
+
+**It also spans two different robots.** Sessions one to three ran with thinking off,
+session five largely with thinking on at budget 21, session six after it went off again.
+**No part of the day was a stable configuration for longer than about ninety minutes.**
+
+### The two things he is not sure about are ours to answer, not his to investigate
+
+He named them precisely: *"how developed the brain functions are, is the VLM active, is
+the thinking active, and how that is interacting."* **Thinking is off** — he turned it off
+himself at 23:09:18Z and that is recorded above. The rest is a question about what the
+brain actually does today, which nothing in this file answers in one place. **An inventory
+is being read from the running process and the last day's ledger**, one line each with a
+count, and it is owed to him rather than to the results file.
+
+### The beep, taken as a finding and not as taste
+
+*"the 'thinking' beep sequence … the old one … was slower and softer."* **He is comparing
+two implementations of the same bank**, so the difference is cadence and level, not the
+sounds. That is a measurable thing with numbers on both sides, and it is being read as
+one — the old app's loop interval, fades and gain against the shell's, with the smallest
+change for the next wheel carried in the old app's own numbers.
