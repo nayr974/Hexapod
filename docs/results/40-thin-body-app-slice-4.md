@@ -4050,3 +4050,38 @@ tonight it has said something true about a quiet house rather than a broken one.
   comes back.
 * And the self-heal's **actuator retired with its alarm kept**, on a ledger read rather
   than an opinion.
+
+### The servo question, closed by the only instrument that could close it
+
+Ryan, 23:3xZ: *"the head does visibly lean, overall everything is looking good with the
+animation. I may want to tweak things later but there is nothing obviously worth
+addressing today."*
+
+**That closes the half nothing on this robot could measure.** The section above could show
+the commanded roll — 17.5°, 18.6°, 18.8°, `gaze[roll=0.0°]` on every line, 23 of 25
+above-1° samples carrying an active emotion — and then had to stop, because **there is no
+position feedback anywhere in the stack**: `sends_acknowledged 663,256 / attempted 663,256`
+says only that the WebSocket call returned, and `health.py`'s own wording already warns
+that acknowledged is not landed. **If the head had not been moving, the fault would have
+been below `_issue_command` and invisible to every surface we have.**
+
+**It is moving.** The commanded roll is realized in hardware, and the instrument that
+established it was a person looking at his robot — which is the correct instrument for
+this question and the only one available.
+
+**What this does not close, and it is now his tweak rather than our fault:** whether a
+2.5 s ramp into a held lean *reads* as an animation. He says it looks good, so the
+question is aesthetic and it is his. The two derived spec faults stay on the list as
+**later tweaks, not fixes**:
+
+* **`thinking`'s antenna twitch does not exist mechanically** — `OscillatingPull(CH_ANT_LEFT,
+  0.45, 2.8 Hz, 0.25)` against a channel whose ωₙ is ~3.4 rad/s (~0.55 Hz). It is filtered
+  to nothing and costs **4°** of the static pull it was raised to offset (13.6° against
+  17.7° over the first 6 s). **Any spec component above ~0.5 Hz is attenuated 20–30×**, so
+  `happy`'s wiggle and `excited` want the same check before anything is tuned.
+* **Antenna handedness is unresolved** — `manager.py:968` says the SDK takes `(left, right)`;
+  the installed SDK's own docstring says `[right_angle, left_angle]`. A mirror rather than
+  an absence, and it would put the perked "thinking finger" on the other side.
+
+**Both are recorded with their arithmetic so that a later tweak starts from numbers rather
+than from taste.**
