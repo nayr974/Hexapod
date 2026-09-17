@@ -2687,24 +2687,19 @@ hardcodes IDENTITY_TF "head_camera" onto every object_bearing answer
 without reading the row's frame column, so entities.yaw cannot move
 into the body frame until the route reads the column; two-sided, its
 own brain restart.
-(14, added 2026-09-17 from task 40's thinking-aloud diagnosis) A
-one-word user turn opens a full turn. `The.` at 2026-09-17T20:37:25.634Z
-produced 12.88 s of spoken deliberation; `Erich` at 20:39:14.193Z
-produced a reply too. Counted since 0.7.0 went on at 16:03:16Z,
-excluding the synthetic `[camera-presence]` / `[inner-voice]` turns:
-**two of the six real user turns were a single word, and both opened a
-turn** --
-
-    SELECT (LENGTH(TRIM(text)) - LENGTH(REPLACE(TRIM(text),' ','')) + 1) AS words,
-           COUNT(*) FROM turns
-     WHERE role='user' AND ts>='2026-09-17T16:03:16Z'
-       AND TRIM(text) <> '' AND text NOT LIKE '[%'
-     GROUP BY words;      -- 1:2  4:1  5:1  6:1  14:1
-
-The gate question is whether a one- or two-word partial should reach the
-turn engine at all, or wait for more. It is separate from the thinking
-leak and does not fix it -- a degenerate prompt is one trigger, not the
-mechanism. Brain-side, a gateway change.
+(14, added 2026-09-17, REPLACED the same evening by Ryan's own rule)
+It was raised as a gate question -- should a one- or two-word user turn
+open a turn at all -- and he struck it, verbatim: **"a single word
+should be allowed. 'Yes.', 'No.' 'Sometimes.' 'Maybe.', it's own name,
+or a name in response to being asked my name, or any number of single
+word responses are legitimate. This rule seems reactionary."** So the
+rule is: **a one-word user turn is a legitimate turn, and no gate keys
+on word count.** The measurement agrees with him and the gate would not
+have worked anyway -- under `enable_thinking: false` the deliberation
+leak runs 1/10 on the one-word prompt against **3/10 on an ordinary
+long one** (n=10 each, 2026-09-17), so a word-count gate would have
+caught the turn that prompted the question and none of the three worst
+cases that night.
 (13, added 2026-09-17 from task 40 Part F's live half) The brain's
 `sent` counters claim frames on the socket and count frames handed to
 `Hub.broadcast`, which for a session with no robot client is nobody.
