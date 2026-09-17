@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 07:53Z: the card topology read (adc2cc7): the withdrawal is refuted, not probable; B3 asserts a floor per gain, not a value
+
+amixer controls on the Pi at 07:49Z: 'PCM Playback Volume' and
+'Headset Capture Volume' are the same kind of control, 0 to 60, -60 to
+0 dB, USB Audio Class feature units one per direction, both now 60;
+~/.asoundrc has no softvol and no control line, dmix and dsnoop scale
+nothing, so there is no user-space volume for a change to be baked
+into at open time, and -60 dB is the floor value 0: the microphone was
+off as far as the hardware goes, and whatever the VAD heard at 21:50Z
+got there on room loudness alone. The F.2 explanation stays labelled
+as fitting. B3's word "asserts" resolved to a documented floor per
+gain rather than a value (brief amended, this commit): a fixed value
+at every start would overwrite Ryan's dial on every publish. B3 steps
+1 and 3 building; B2.1 running.
+
 ## 2026-09-17 07:49Z: the speaker restored by Ryan (route 100, amixer 60 at 0 dB, 07:44Z); the microphone's "next stream" mechanism withdrawn by gx10-1
 
 Read back 07:45:55Z: the daemon's route 100, 'PCM',0 at 60 of 60,

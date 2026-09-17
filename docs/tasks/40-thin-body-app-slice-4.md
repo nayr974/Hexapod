@@ -252,6 +252,20 @@ before and after captured on the same voice. For this slice:
    `/status`, and a status fault when it cannot be read or set. The
    speaker's volume the same way, since the console's volume field
    acts on the shell's software gain and not on this control.
+   Corrected 2026-09-17 07:53Z (gx10-1's reading, accepted): a documented FLOOR
+   per gain, not a value. Ryan drives both controls himself from the
+   dashboard (the speaker at 07:44Z on the 17th), and a restart is a
+   frequent publish here, so a shell that sets a fixed value at every
+   start would overwrite his dial each time. Below the floor the shell
+   raises to the floor and reports what it found; above it his setting
+   is left alone; the current values, the floors, their source and
+   any raise go on `/status`, with a status fault when a control cannot
+   be read. Both controls are the same kind (USB Audio Class feature
+   units, 0 to 60, -60 to 0 dB, one per direction, `amixer controls`
+   read 07:49Z) and apply in the card to an open stream, so no reopen
+   is needed after a raise. The second instance: the speaker was found
+   at 47 of 60 (-13 dB) from the same dashboard minute as the
+   microphone (results 40).
 2. The change is dated from the daemon's journal and the console's
    ledger if the record allows, and the actor named or recorded as
    unknown; if the daemon or the dashboard moves it on its own (a
