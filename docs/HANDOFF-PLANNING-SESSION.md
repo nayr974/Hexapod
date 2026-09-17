@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 16:01Z: Ryan installed body 0.7.0 on the Pi from his own shell; gx10-1 finishing the window
+
+After seven hours waiting (gx10-1 idle by its own account and
+answering each hourly check-in), Ryan ran the pip install line at
+16:0xZ my clock ("Successfully uninstalled body-0.6.0 / Successfully
+installed body-0.7.0"). gx10-1 told to finish the window as written:
+pip show, the gate, stop, the capture set to 30 through the daemon's
+route, start, the raise to 60 on /status and both instruments, the
+LAN read refused and the head link answering, bind_errors 0, the
+playback control read and unraised, the start read, the teardown
+table, the run field, then D's three waiting rows re-read and pushed.
+The console's software speaker level (80 since 07:45Z) read and left.
+
 ## 2026-09-17 09:38Z: D and E.1 to E.3 pushed (2cb02fe, 811b90a); task 40 complete except E.4, E.5 and the 0.7.0 window; four of results 39's 22 untested rows were stale
 
 E.3's re-read: row 2 (the volume frame) half-closed, since gain.changes
