@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-17 07:42Z: the robot is quieter because the speaker sits 13 dB below its saved state, set from the same dashboard minute as the microphone; no boost existed in the old code
+
+amixer 'PCM',0 playback 47 of 60 (78 percent, -13.00 dB) against
+asound.state's saved 60 (0 dB, 2026-09-09); the daemon's route reads
+78, agreeing on the wrong number; 'PCM',1 mono still 60 at 0 dB, the
+same shape as the capture side. The setter: 10.0.0.32 POST
+/api/volume/set at 20:44:25Z on the 15th, two seconds before the
+microphone set, the same dashboard session. The old app and the old
+cortex carry no playback boost, normalisation, limiter or SDK
+monkeypatch (a grep over both with the terms listed; the only
+normalise hits are text, the only volume hits the input gate), both
+apps write to the same reachymini_audio_sink through the same dmix,
+and the shell's gain is unity at level 100 (changes 0, factor 1.0).
+Ryan's recollection of a 6 dB boost is not reproducible from the
+code. The fix is the daemon's route to 100 (or amixer 'PCM',0 60, way
+back 47); his ears, so his word, asked at this stamp. The Pi-side
+item gains its second instance: nothing of ours reads or reports the
+card's playback or capture gain at start (task 40 B3 already names
+both). B2 running.
+
 ## 2026-09-17 07:41Z: Part B closed (7dc9825, 3a22e2e): the fallback proved both ways; Ryan asks for an hourly check-in on gx10-1 and reports the robot quieter than the old app
 
 B.5 at the gate (last turn 982 s old): shell stopped 07:37:46Z, old
