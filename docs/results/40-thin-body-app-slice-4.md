@@ -2261,3 +2261,216 @@ canonical.
 * **The daemon's journal retains about two days.** Every count taken from it in this
   task — the client-address table, the pid history — is bounded by that and not by
   absence.
+
+## Part E.1: the Phase 5 gate, the four items, with the number
+
+`REWRITE-PLAN.md:1337-1339` states the gate in one sentence: *"Gate: motion tests
+pass, a scripted conversation with barge-in matches the recorded one, tracking feels
+no worse than today, and the old app can still be started as a fallback. Target 4k
+lines."* Four items. **"Target 4k lines" is not a fifth gate item** — it is a target
+with Ryan's judgement attached, and it is E.2's.
+
+Each row below carries the results section that meets it and **the number**, not a
+claim that it is met.
+
+| # | the item, as the plan writes it | the results section | the number |
+|---|---|---|---|
+| 1 | *"motion tests pass"* | **results 38 D.1.5**, with D.1.6 beside it | **160 of 163 passed unchanged on the first run** after the lift from `RRRobot@487a4db`. The other three were **already red against the unlifted source** — `test_manager_constructs_with_default_voices` asserts 6 voices where `_always_on` holds 9; `test_breathing_voice_oscillates_head_tz_and_antennas` samples a phase-integrated voice as `sin(2πft)`; `test_tick_calls_set_target` asserts antennas exactly `0.0` against breathing's `3.17e-05` sway — **each reproduced to the last digit against the original modules before a character was changed**. Four lifted modules (`bus.py`, `channels.py`, `integrator.py`, `emotion.py`) changed by **0 lines**. D.1.6 added **14 conformance tests** for `motion_detail`. Live witness at **2026-09-17T09:24:34Z**: `poses_committed 66,884`, `sends_attempted 66,884`, `sends_acknowledged 66,884`, `faults 0`, `tick_hz 46.97`, `send_hz 42.98`, `max_send_ms 8.1`, `slow_sends 5`, `rt SCHED_RR 40` |
+| 2 | *"a scripted conversation with barge-in matches the recorded one"* | **results 39 F.2, and no other read stands in for it** | Ran live **2026-09-15T21:49:03.129Z → 21:50:52.882Z**. The gate's own four sub-readings: turns match — **3 asks, 3 replies, 1 barge**; the barge cancels **and clears** — `barge_fired true`, `barge_audible_source playback`, `barge_position_source device`, `barge_gate onset_during_playback`, heard `"Stop"` on a **one-word partial 766.2 ms before the abort**, `speaking_audio_ms 11,240` against `speaking_elapsed_ms 8,921` (**2,319 ms sent and not yet heard**), `unspoken_chars 90`, `speech_outcome cut`, and the next reply **`spoken` on the same socket `d92d8569`**, `hold_s 0.517`, **17,920 ms**; echo never fires — **zero `speech_dropped` rows** across **13.2 s** of the robot counting to twenty into its own live microphone (the query is in F.2); first-clause floor held — `first_clause_spoken_chars` **12 / 67 / 47**, none below the floor. Part 1's reply **37,640 ms**, terminal `audio_end` 21:49:39.987Z, gate trace `presence:present rest:awake floor:solo` |
+| 3 | *"tracking feels no worse than today"* | **results 38 F.25** (window 5), with F.26 and its dated correction | Ryan's own words, after the app was verified four ways: **"right now it is perfectly acceptable, and slightly better than the old app."** The number beside the judgement, from F.26: measured target rate **7.98 Hz** (window 4: 7.30 Hz), **n=296** paired completions, **106 reversals (36 %)**, median \|delta\| **0.92°**, and **`head_gain == 1.0` on every one of them** — the edge boost was never applied, so the boost cannot be the mechanism. Corrected 2026-09-16 by the section's own author: at the window's stated bounds the sample is **n=325, 119 reversals (36.8 %), median 0.94°**; **the original numbers stand, their derivation does not** |
+| 4 | *"the old app can still be started as a fallback"* | **results 40 Part B.5** | Proved **once, in both directions**, 2026-09-17: shell stopped **07:37:46.524Z**, `rrrobot` **running 07:38:07.735Z**, its camera **200 at 07:38:34.407Z** (**~32 s** from running to serving), a person seen — `room_now camera ok, people=1, names=["Ryan"]` — **07:38:51.219Z**; stopped **07:38:58.958Z**, `body` **running 07:39:19.879Z**, camera **200 at 07:39:23.902Z** (**4–8 s**), `0.6.0` pid 377136 with camera/audio/motion all true and `run: None`. **1 min 37 s** end to end, the robot without an app for two windows of about **16 s** and **8 s**, and **neither stop wedged the daemon** |
+
+**Three things this table is careful about.**
+
+**The conversation gate is results 39 F.2 and nothing else.** Since the shell became
+the running app the store has recorded **59 `speech_dropped` rows, all 59 with
+`why: barge`**, and **24 `run_aborted` rows with `reason: barge_in`** —
+
+    sqlite3 -readonly "file:$HOME/.local/share/hexapod/hexapod.db?mode=ro" \
+      "select count(*) from ledger where json_extract(json,'\$.event')='speech_dropped'
+         and ts>='2026-09-15T22:00:00Z';"                                    -- 59
+
+— and **none of that is the gate**. A count of barges in ordinary use is not a
+scripted conversation compared against a recording; it does not test the turn shape,
+the first-clause floor, or the echo silence. The gate item asks for a *match*, and
+F.2 is the only read that took one.
+
+**Item 1's number is from the lift, not from today's suite.** The current suite is
+**756 tests across 30 files in `tests/body`** (E.2's count) and it is a much larger
+thing than the 163 motion tests the gate item names; it is context, not the gate.
+
+**Item 3 is a judgement and is recorded as one.** The number beside it is what the
+instrument read while he was judging; it does not make the judgement, and F.26's
+correction is quoted rather than hidden because a reader re-running that section
+over the window's stated bounds gets a different sample.
+
+---
+
+## Part E.3: the untested-rules list for the shell, re-read row by row
+
+Results 39's close (`f9ce32d`) carries this list as **22 rows** in its section 2,
+each with what would exercise it. **This is that list, in its original order and
+numbering, with what this slice did or did not do to each.** No row is merged, none
+is invented, none is dropped.
+
+### Four instrument warnings, so the numbers below are read correctly
+
+1. **The brain restarted at 2026-09-17T09:01:57Z** (`systemctl --user show
+   brain.service -p ActiveEnterTimestamp --value`, read 09:31:27Z). Every counter
+   under `/health`'s `body` key — `sfx.*`, `gesture.*`, `telemetry.touches` — is
+   therefore **thirty minutes old** and is evidence about the last half hour and
+   nothing else. Where a row needed a longer window I used the store's **ledger**,
+   which survives restarts, and the query is beside the count.
+2. **The shell restarted at 2026-09-17T08:58:36Z** (`uptime_s 1953.7` at
+   09:31:09.329Z). Every `/status` counter is that young. `orphans_cleared: 0` in
+   particular is **not** evidence that no orphan has ever been cleared — row 5.
+3. **The Pi runs BST (+0100)**; `date` on the Pi in the same call read
+   `2026-09-17T10:26:11+0100`. Every journal stamp below is **converted**, not
+   merely labelled: `Sep 17 08:45:20 +0100` is **07:45:20Z**. The Pi journal for
+   `hexapod-body` retains back to `2026-09-15T20:10:53+01:00` = **2026-09-15T19:10:53Z**;
+   anything earlier is out of retention, which is not the same as absent.
+4. Every ledger cutoff is an **ISO literal**, never `datetime('now', …)`.
+
+### The 22 rows
+
+| # | the row, as results 39 wrote it | what this slice did to it |
+|---|---|---|
+| **1** | **the shell's `mute` — the whole privacy fix** (F.1 steps 15 and 16 never ran; `dropped_muted 0`, counter-case measured on the old app and the case never) | **CLOSED, both edges, and then again.** results 40 "E.3 row 1 closed": the hold **2026-09-16T04:35:22.656Z → 17:54:34.762Z** (13 h 19 m) read `muted true`, `bytes_sent 0`, `dropped_muted 1,924 → 198,698`, and the gateway socket `c20e154d` **`bytes 0`, `rate_bps 0.0`, `quiet true`** — a different process on a different host counting independently. The release, read **58.6 s** later: `bytes_sent` **1,878,016** on the shell and **1,878,016** at the gateway, **byte-exact across two hosts**, `rate_bps 31,919.3`, and `dropped_muted` **frozen** at 198,698. A **second, unarranged instance** is live now: muted from the console at **2026-09-17T07:53:54.786Z** (ledger `robot_action` / `mute` / `source: console`); at **09:31:09.329Z** the shell reads `blocks_in 60,949`, `dropped_muted 60,949`, `bytes_sent 0`, `send_failures 0`, and the gateway socket `834d5a08` (armed 09:01:59.454Z) reads `bytes 0`, `silent_s 1,749.9`, `quiet true`. **F.1 steps 15 and 16 are both covered. Step 17 is not this row's and is not covered here — it is row 2** |
+| **2** | **the `volume` frame end to end** (F.1 step 17 never ran; `gain.changes 0`, `level 100`, `factor 1.0` for the life of the shell — "console slider → route → frame → wire → `apply` → speaker has never run") | **THE PREMISE IS STALE. The frame half has run on the robot; the speaker half has not.** At **09:31:09.329Z**: `gain.changes` **1**, `level` **80**, `factor` **0.8** — not 0, 100 and 1.0. The store carries **ten** `robot_action` / `volume` rows since 2026-09-15T22:00Z, the last at **2026-09-17T07:45:20.107Z** at `level 80`; and the Pi journal carries **`body.audio: speaker level 100 -> 80`** at `Sep 17 08:45:20 +0100` = **07:45:20Z** on pid **377136**, matching the console row to the second. That is the live slider drag landing on the running shell: **console slider → console route → `volume` frame → wire → `frames.apply` → `BodyState.volume` → `Gain.set_level`, exercised in production.** (The same line repeats at `09:58:38 +0100` = **08:58:38Z** on pid 462714 — the current process taking the level from the brain's state at hello, which is the reconnect path, not a drag.) **What has NOT run is the audible half**: `speaker.samples_written` is **0** on this process, so no reply has been scaled at 0.8 and no amplitude has been measured. `apply()` at a non-unity factor and "the next buffer's amplitude changes" remain unproved. **Half-closed, and the closed half is the half a fixture could never reach.** What closes the rest: one reply played at a level other than 100 with the amplitude read |
+| **3** | the **double tap** end to end — `gesture.py`, `mute.py`, `MuteSwitch.for_hub` | **UNTESTED, unchanged.** `body.gesture` at 09:31:09.329Z reads `detected 0, fired 0, toggles 0, errors 0` — but on a brain 29 minutes old, so that read proves nothing. The durable instrument does: **zero touch or gesture rows in the ledger since 2026-09-15T22:00:00Z** (the two `%touch%` hits are the word "touched" inside curated `episode` rows), and **every** `robot_action` mute/unmute row in that span carries `"source": "console"`. No double tap has reached the brain |
+| **4** | `TOUCH_WARMUP_S = 10.0` | **UNTESTED, unchanged.** Same read, same reason: `suppressed.warmup 0`, and nothing has bumped the head at all, inside ten seconds of a start or outside it |
+| **5** | **0.5.1's orphan-run clearing**, both paths — the reconnect `_cancel_run` and `UNSTARTED_RUN_DEADLINE_S = 15.0` ("the quiet gate … is precisely what prevents a run being in flight at a restart") | **SPLIT, AND THE ROW AND THE BRIEF ARE BOTH STALE ON ONE HALF.** **The 15 s bound has fired in production twice.** (a) 2026-09-16, already in results 40: `orphans_cleared: 1`, `why: "no audio within the unstarted bound"`. (b) **Again today**, Pi journal `2026-09-17T08:53:32+01:00` = **07:53:32Z**, pid 377136: *"run `rfbe2f7029fe5` has been attached for 15.0s with no audio.start and no audio at all (bound 15s); treating it as gone so the next reply can attach."* Cross-host confirmation from the brain's own ledger: `tool_loop` for **`rfbe2f7029fe5`** at **07:53:23.578Z** (`iterations 0, calls 0`) and **no `tts_trace` row for that run at all** — the brain opened a run, no audio ever came, and the body's own bound released it 15 s after attach. That is exactly the shape the constant exists for. **The brief's stated reason for keeping this row untested is not the reason**: "the quiet gate keeps it from ever firing at a publish" is true and beside the point — it did not fire at a publish, it fired inside Ryan's own conversation. The gate forecloses one cause, not the rule's exercise. `orphans_cleared` reads **0** now only because the process that counted it was replaced at 08:58:36Z. **The reconnect path is still untested**: no *"the brain link reconnected … while run … was in flight"* line anywhere in the Pi journal's full retention, and the one reconnect since (the brain's 09:01:57Z restart) found the shell holding `run: null` |
+| **6** | the **`ack` chirp's two suppressions** — `reply_was_audible`, and `CLOBBER_ABORT_REASONS` ("no TTS failure and no clobber has occurred since it landed") | **THE TRIGGER HAS FIRED REPEATEDLY; THE OUTCOME IS NOT READABLE.** "No clobber has occurred" is stale: **59 `speech_dropped` rows, all with `why: barge`**, and **24 `run_aborted` rows with `reason: "barge_in"`**, since 2026-09-15T22:00:00Z — and `barge_in` is the **first member of `CLOBBER_ABORT_REASONS`** (`brain/src/brain/body/sfx.py:223`). So the suppression's input has arrived dozens of times. **What I cannot read is whether the next ack went silent**: `ack_sent 0`, `ack_suppressed_speaking 0`, `ack_suppressed_clobbered 0` at 09:31:09.329Z, on a brain that started at **09:01:57Z**. Those are half-hour counters, not the slice's. **Not closed — and not for the reason results 39 gave.** What closes it: those three counters read at a stamp with a barge behind them **in the same brain process** |
+| **7** | `_tts_failed` per-reply, and the `_driven_unavailable` split | **UNTESTED, unchanged.** **Zero** ledger rows matching `tts_failed` or `driven_unavailable` since 2026-09-15T22:00:00Z, and the twelve `tts_trace` rows between **07:51:10.437Z** and **07:54:03.718Z** today all carry chunks (2 to 45) with `truncated: false` — the backend was working. The two journal lines *"no TTS audio for 10s; ending the run"* at **07:52:06Z** and **07:52:48Z** are the run-level `END_IDLE_GRACE_S` backstop, **not** a backend failure, and they do not touch this row (they do exercise a bound that is not on this list, which is worth someone's note) |
+| **8** | the playback-keyed gates' **`latency` position source** | **UNTESTED, and the read differs from results 39's in a way that is not a regression.** At 09:31:09.329Z: `position_source` **`"unread"`**, `position_device_reads` **60,948**, `position_fallbacks` **0**. Results 39 read `device` on every read. `DevicePosition.source` starts at `"unread"` and is written only when a position is actually computed (`audio.py:1180-1188`), and nothing has played on this process. **`latency` and `buffer` are still unreached code on this hardware**, and `position_fallbacks` has never been anything but 0 |
+| **9** | `echo_position` and `echo_refuted_by_position` | **UNTESTED — and the row is now stronger than results 39 could make it.** The string `echo_position` has **never appeared in the ledger at all** (`select count(*) … where json like '%echo_position%'` → **0**, over the whole table, no cutoff). And every one of the **59** barge rows since 2026-09-15T22:00:00Z reads **`barge_echo: no_text_match`**. So it is not that the position-first path had no opportunity: **59 opportunities all took the text branch.** What would exercise it is unchanged — a partial whose text matches what is being spoken |
+| **10** | `HALLUCINATION_TIERS`, carried **off** | **Unchanged, and still not merely untested**: the cascade is fully inert under cortex and three of four tiers need per-word logprobs and word timestamps `NeMo-Speech` does not emit. Nothing in this slice touched it. It closes by re-derivation against a different STT, not by being switched on |
+| **11** | the **crowd / name gate** (`faces >= 2 and not wake_name_heard`) | **UNTESTED, unchanged.** `wake_name_heard` has **never** appeared in the ledger; the ten rows matching `"faces"` since 2026-09-15T22:00:00Z are `speaker_bound` and `tick_started` rows — a **different consumer** of the same word. The room count still does not reach the gateway's barge input. Phase 4/6 work, explicitly not this slice's |
+| **12** | `TTS_SPEAKER_PREFILL_MS` (80 ms) and `SPEAKER_HIGH_WATER_S` (3.0 s) | **UNTESTED, unchanged.** The constants are on the surface and correct — at 09:31:09.329Z `prefill_samples` **1280** (= 80.0 ms at 16 kHz) and `high_water_samples` **48000** (= 3.00 s) — with `underruns 0`, `clears 0`, `samples_written 0`: nothing has been played against them on this process. **Results 39 F.1's `underruns 1` on one reply is still the only datum**, and nothing has been measured at or either side of 80 ms. `gates.CARRIED` still carries both at `exercised=False`, correctly |
+| **13** | `THINKING_SUPPRESSED_WHILE_TTS` | **UNTESTED and unreadable today.** `body.sfx` at 09:31:09.329Z: `filler_sent 0`, `filler_stopped 0`, `cancelled_before_sound 0`, `waiting 0` — on a brain 29 minutes old, so a zero that means nothing. `exercised=False` in `gates.CARRIED` at HEAD. Nothing in this slice arranged a second turn admitted while the robot was still speaking |
+| **14** | the **teardown's abandonment path**, and the `os._exit(0)` behind it | **UNTESTED, and results 39's sentence is confirmed rather than overturned.** The **only** abandonment in the Pi journal's whole retention is `2026-09-15T23:47:31+01:00` = **2026-09-15T22:47:31Z**, pid 2465844: *"start assert start_pose: OVERRAN its 4.00s bound and was ABANDONED on thread body-teardown-start_pose; the stop carries on without it"* — which is **0.5.0's start step**, exactly the different code path results 39 named. This slice took two stops (**07:37:46.524Z**, B.5; **08:56:17Z**, the 0.7.0 window) and neither had a hung step. B.3's honest limit stands: a thread in uninterruptible kernel sleep cannot be abandoned at all |
+| **15** | 0.5.1's `after_abandonment` list | **UNTESTED, correctly `[]`.** `[]` on all six starts visible in the journal (`2026-09-16 00:05:37 / 02:05:14 / 05:19:25 / 17:08:35 +0100`; `2026-09-17 08:39:22 / 09:58:38 +0100`) and on the live read at 09:31:09.329Z, beside `step: {bound_s 4.0, elapsed_s 2.012, outcome "ok"}`. Same event as row 14 |
+| **16** | the store's `LineTooLong` **reply** path, and `refused` / `oversize` | **UNTESTED, unchanged.** `store_server` at 09:31:09.329Z: `max_line 8,388,608`, **`refused 0`, `oversize 0`**, `clients 1`. The 8 MiB bound has not been approached. The `objects` fold that will eventually produce the line is out of this slice's scope by the brief's own "Out of scope" |
+| **17** | `classify_error` and the two-member `FATAL_ERROR_CODES` | **UNTESTED, unchanged.** `voice.errors_total 0`, `errors_by_code {}` at 09:31:09.329Z. **One thing worth stating so it is not misread**: `voice.last_error` shows `connect: ConnectionRefusedError: [Errno 111] Connection refused` with `refusals 3` — that is a **connect** failure at start-up, not an `error` **frame** on the duplex socket, so it never reaches `classify_error`. No `error` frame has arrived from the gateway in any window |
+| **18** | the `sfx` **tool chirp**, and the console's `beep` action (`tool_sent: 0`; "no tool call has run while the shell was the app") | **THE TOOL HALF'S PREMISE IS REFUTED; THE BEEP HALF STANDS; AND THE AUDIBLE HALF IS FLAGGED, NOT ASSERTED.** **Eight tool-calling turns** have run since the shell became the app — `tool_loop` rows with `calls > 0`, 2026-09-16T04:26:59.950Z through **2026-09-17T07:53:59.594Z** — and the Pi journal shows a **`tool` sfx frame reaching the body** two seconds earlier, at `08:53:57 +0100` = **07:53:57Z**. So "no tool call has run" is wrong. **What I could not establish is whether the chirp was audible**: that journal line is `body.motion.consumer` saying *"accepted and not played: audio is slice 3 (contract 4.12)"*, which is the **motion leg's deliberate no-op**; the audio leg (`AudioService._on_sfx`, which increments `sfx_played` and writes the clip) logs nothing when it succeeds, and `sfx.played 0` on the current process says only that nothing has played since 08:58:38Z. **The console `beep` is clean and untested**: the ledger holds **no** `robot_action` row with `action: "beep"` at any time — the only actions ever recorded are `mute` (3), `unmute` (4), `volume` (10). One press still closes it |
+| **19** | the eyes driven by the **`emotion` frame** | **UNTESTED, unchanged.** `eyes.counts.emotion 0`, `unknown_emotion 0`, `last_emotion null`; `motion.emotion` `applied 0 / cleared 0 / last_tag null / unknown_tag 0`; and **zero ledger rows carrying an `"emotion"` key** since 2026-09-15T22:00:00Z. The eyes have been lit from the controller's own queued wake throughout (`counts.wake 1`, `rest 2`). `set_on_emotion` still has a writer and no sender |
+| **20** | the big-endian byteswaps; `load_sounddevice` past its first `except`; whether the 256 ms dmix patch is still on `/etc/asound.conf` | **THE THIRD IS CLOSED — AND THE CITATION IT RESTED ON WAS WRONG.** results 40's "E.3 carried forward": **`/etc/asound.conf` does not exist on the robot**. The configuration is `/home/pollen/.asoundrc`, and **the number is right**: `reachymini_audio_sink` (dmix) and `reachymini_audio_src` (dsnoop) both `period_size 1024`, `buffer_size 4096`, `rate 16000` → 4096 ÷ 16000 = **256.0 ms exactly**, period 64 ms. So the inherited figure every buffer argument in results 39 Part D rests on is **confirmed**, and **its citation named a path that has never existed on this robot** — had the number been wrong, the citation could never have caught it. The live read agrees the shell names those two devices and not `default` (`mic_device reachymini_audio_src`, `speaker_device reachymini_audio_sink`, 09:31:09.329Z). **The other two thirds stay untested**: the big-endian byteswaps (no big-endian host is coming) and `load_sounddevice` past its first `except` |
+| **21** | **DoA on `sensors`** (the array discharged; what is untested is that the values go anywhere) | **RECORDED AS READ-AND-UNUSED, WITH THE CONSUMER NAMED — which is the disposition the row asked for, not an exercise.** The array is healthy and growing: at 09:31:09.329Z `present true`, **`reads 19,329`**, **`speech_reads 2,382`**, `errors 0`, `last_error null` (results 39 F.1's 10,777 / 581 / 0, later). **Nothing consumes the values**: no field of any frame the body sends carries a direction, and the named consumer — **the brain's two-person speaker binding** — is a later **brain** slice, not this one. So: present, read, unwired, with the consumer named and the wiring deliberately not done. **One cosmetic fault found while reading it**: `doa.absent_reason` still reads `"the array has not been probed yet"` beside `present: true` — a reason field left over from before the probe succeeded, the same reader-with-no-writer family this project keeps finding. Filed, not fixed |
+| **22** | `gates.CARRIED`'s own `exercised` flags | **UNTESTED, and the staleness results 39 named is still in the tree.** Read at HEAD (`brain/src/brain/gateway_voice/gates.py:610-658`): `THINKING_DELAY_S` is still `exercised=False` although it was exercised in production on 2026-09-15 at 22:55Z, and `ACK_CHIRP_GATE` is still `False` although the chirp shipped. **No test that fails when a flag disagrees with a counter has been added.** The flags are still hand-maintained and still wrong |
+
+### What this re-read changed, and it is four rows, not none
+
+The instruction was to re-read the list rather than mint a new one. Re-reading it
+found **four rows whose premise no longer holds**, and every one of them was a row
+the record believed it understood:
+
+1. **Row 2.** `gain.changes` does not read 0. It reads **1**, `level 80`, and the
+   frame path **ran live at 07:45:20Z** with the console row and the Pi journal line
+   agreeing to the second. The handoff's *"the shell's gain is unity at level 100
+   (changes 0, factor 1.0)"* was true at 07:42Z and was overtaken three minutes later.
+2. **Row 5.** The 15 s unstarted-run bound is **not** untested. It has fired **twice**
+   in production, once already in results 40 and once more today with a brain-side
+   run id to match. And the reason given for expecting it never to fire — the quiet
+   gate — forecloses only the publish case; both firings were ordinary conversation.
+3. **Row 18.** **Eight** tool-calling turns have run while the shell was the app, and
+   a `tool` sfx frame reached the body. Only the *audible* half is still open, and
+   the instrument that would settle it does not log.
+4. **Row 6.** *"No clobber has occurred since it landed"* is stale by **59 barges**.
+   The row is still open, but for a different reason than it says: the outcome
+   counters were zeroed by a brain restart, not never written.
+
+Row 9 also survives in a stronger form (59 chances, all taken by the text branch),
+and row 20's third is closed by a read whose main finding is that the **citation**
+was wrong rather than the number.
+
+### On 0.7.0: no row of the twenty-two is gated on it
+
+`body` **0.7.0** is built and committed (`0873892`) and **not installed** — the
+install was refused by this session's permission classifier and is with Ryan. The
+robot runs **0.6.0** (`/status` `version 0.6.0`, 09:31:09.329Z).
+
+**No row above is marked "re-read after 0.7.0", and that is a finding rather than an
+omission.** 0.7.0 touches `body/src/body/shell/app.py`, `shell/config.py`,
+`shell/httpapi.py` and the new `shell/mixer.py`, plus brain-side files. **It does not
+touch `shell/audio.py`, `motion/`, or the eyes** — which is where all twenty-two rows
+live. The two teardown test files it edits (`test_shell_teardown.py`,
+`test_shell_no_exit.py`) change by **2 and 13 lines** of test text, which is not a
+behaviour change to rows 14 or 15. What 0.7.0 does add — the card's capture and
+playback gains read at start and reported, and the LAN bind closed — are **new
+surfaces answering the Pi-side item this slice earned**, and they belong on the next
+slice's untested list, not on this one's.
+
+### What stays untested, in one line
+
+Rows **3, 4, 7, 8, 10, 11, 12, 13, 14, 15, 16, 17, 19, 22** stay untested, each with
+the read that would close it unchanged from results 39. Row **1** is closed. Rows
+**2**, **5** and **20** are **half-closed**, and each names the exact remaining read:
+one reply played at a level other than 100 with the amplitude measured (2); a brain
+restart or link drop taken deliberately **inside** a reply (5); a big-endian host and
+a `load_sounddevice` second `except` (20). Rows **6**, **9**, **18** and **21** are
+open with **corrected premises**, which is the more useful state than the tidy one
+they were in.
+
+## Part E.2: the size, with the two numbers it actually has
+
+Measured on gx10-1 at **2026-09-17T09:22:36Z**, with the command the brief asks for:
+
+    find body/src -name '*.py' -print0 | xargs -0 wc -l | tail -1
+      -> 22618 total
+
+| | lines | share |
+|---|---|---|
+| **`body/src` total, by `wc -l`** | **22,618** | — |
+| code | **8,951** | 39.6 % |
+| docstrings | 7,229 | 32.0 % |
+| comments | 3,520 | 15.6 % |
+| blank | 2,918 | 12.9 % |
+| **prose (docstring + comment)** | **10,749** | **47.5 %** |
+
+    tests/body: 16,953 lines, 30 files, 756 tests
+
+**Against the plan's 4k target that is 5.65× by the line count the brief names, and
+2.24× by code alone.** Both numbers are here because handing over only one of them
+would decide the question this section exists to put to Ryan.
+
+**The sentence beside the number.** Nearly half of `body/src` is prose, and in this
+project that is a policy rather than an accident: the docstrings are where provenance
+lives. It is not a neutral observation about style — **several of this week's findings
+came out of reading one.** The "decorative mixer controls" note that explained why
+nothing in three packages ever read the capture gain; the one-socket-per-reply contract
+that explained a shell that spoke once and never again; the `restart-current-app`
+comment that showed the restarter names no app; `httpapi.py:196`'s defence, which is
+sound and answers a different question from the one C.3 asks. **A 4k-line shell with
+the same behaviour and none of that prose would have shipped every one of those faults
+unexplained.**
+
+That is the case *for* the number, and it is not a defence of all of it. **Whether
+22,618 is over-build is Ryan's judgement**, as Phase 4's close was, and this section
+takes no position beyond making sure both numbers reach him.
+
+### The gaze relay's `absent`, resolved by measurement rather than left as a worry
+
+Part D records that `brain.service` declares `RuntimeDirectory=hexapod` with
+`Preserve=no`, so **every brain restart deletes `/run/user/1000/hexapod` including
+perception's `gaze.json`** — and after my 09:01:55Z restart the relay has read
+`absent` on every one of 58,583 polls. That is the exact shape of *a writer publishing
+where nobody reads*, so it was worth a read rather than a reassurance.
+
+**It is an empty room, not a broken path.** Two consecutive `tick_summary` rows one
+minute apart, 09:34:43.190Z and 09:35:43.200Z:
+
+    gaze.ticks              1,384,970 -> 1,385,810   (+840, exactly frames_in)
+    gaze.targets_built        516,058 ->   516,058   (unchanged)
+    gaze.sink_detail.writes   517,079 ->   517,079   (unchanged)
+
+**The stage is ticking and building nothing**, because there is nobody in view — and
+perception holds **no open fd on the deleted file** (`/proc/2859841/fd` carries none,
+deleted or otherwise), so it writes atomically and will recreate `gaze.json` the moment
+it has a target. `faces.json` in the same directory has an mtime of 09:35, which is the
+directory being written to normally after the restart.
+
+**What survives is the instrument fault, not a robot fault**: the relay's `absent`
+counter reads the same for *no person in view*, *the file deleted by a brain restart*,
+and *perception is down*. Three states, one reading. Recorded, not fixed — it needs a
+second field, not a one-line change, which is the same shape as C.4's `old_app_camera`
+row.
