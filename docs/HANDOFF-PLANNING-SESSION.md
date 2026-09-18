@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:02Z: the stuck-pose read: MoodVoice refuted (the mood frame carries intensity 0.0); the leading candidate a stale gaze lock (locked_track_id 7 with no target, head -15.96 against target 0); the distinguishing reads ordered
+
+state.mind.mood reads suggested_emotion thinking with intensity
+empty, mapped to 0.0, so MoodVoice holds nothing; but the periodic
+mood sender its docstring expects does not exist (list item 18). The
+body: emotion applied 44, cleared 0 (no clear frame has ever been
+sent, item 19), last_tag angry, eyes last_emotion angry; gaze
+locked_track_id 7 with target_track_id null, lock_drops 288,
+releases 1,469; body_follow head_deg -15.96 against target 0.0 and
+stable_for_s null; pose pitch moving (+4.59 to -11.69 in a minute),
+so the head is not frozen but returning to an offset. Leading
+candidate, not established: a lock held to a track producing no
+target. Ordered: the lock, target and head_deg three times over a
+minute, whether track 7 exists in perception, and the commanded roll
+column, since a gaze lock never pulls roll and the emotion voices are
+its only bidders; Ryan asked which way the head is tilted.
+
 ## 2026-09-18 15:59Z: Ryan: the emote pose does not decay, the head stuck tilted since the last utterance; the mood frame the first candidate
 
 Verbatim: "another observation, is that the emote poses don't seem
@@ -4104,6 +4121,18 @@ task that reliably exhausts its budget is either doing something
 large or failing to converge, and nothing distinguishes the two; with
 its wire priority now 1 it yields between calls but each call still
 holds the engine, so the loop's length is its own item.
+(18, added 2026-09-18 16:02Z from the stuck-pose read) The mood frame has no
+periodic sender: MoodVoice's docstring expects the brain to
+broadcast a mood frame on the mood engine's ~15-minute ticks and on
+connect, and the only caller of build_mood is the connect-time
+converge push (B.4's fix), so one value at reconnect would be held
+STALE_AFTER_S 40 min and faded over 10 with nothing refreshing it;
+today it carries intensity 0.0 because state.mind.mood's intensity
+is empty. (19) The emotion clear frame (tag null) has never been
+sent; the shell handles it at consumer.py:265-277 and it is the only
+caller of eyes.set_idle(), so the eyes stay on the last colour
+(last_emotion angry nineteen minutes after the last utterance) while
+the head's emotion pulls decay on their own.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
