@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:28Z: the brain half published 16:25:26Z; body 0.8.0 built, copied and verified on the Pi (sha256 d469f032..., 367,236 bytes); the roll re-latched at the reconnect at 13.2 degrees, so the gravity varies between reconnects; the install line handed to Ryan
+
+Brain restart on a clean gate (0 busy runs, tree clean, 23 minutes
+since his last turn), healthy, the shell reattached; within thirty
+seconds the roll re-latched at 13.2 degrees (gravity 0.332 against
+0.402 at 16.0), so the gravity is derived from something that varies
+per reconnect, not a constant, which narrows the clean-window read.
+The wheel: Requires-Python matches the Pi's 3.12.12, zero
+requirements, --no-deps justified; the line is
+`/venvs/apps_venv/bin/pip install --no-deps --force-reinstall
+/tmp/body-0.8.0-py3-none-any.whl` on the Pi from Ryan's shell; then
+gx10-1 restarts the app through the daemon's route at the gate with
+the reads. make robot-deploy found to build the old app's wheel
+(rrrobot-0.2.566) and restart the daemon, the wrong target under a
+name that reads as the Pi app; the body wheel is uv build in body/.
+
 ## 2026-09-18 16:25Z: the roll solved (2f75fcf): a constant gravity on the roll channel, equilibrium 0.402 / (0.04 x 36) = 0.2793 rad = 16.00 degrees, latched eight seconds after the 15:49:09Z brain restart at the shell's reconnect; the shell half of the wheel shipped
 
 bus.gravity_sum[CH_HEAD_ROLL] is a third accumulator the nine
