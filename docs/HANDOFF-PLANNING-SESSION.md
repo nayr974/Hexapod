@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:08Z: the anchor decline read (results 44 addendum, c385431): the worker's elimination reached "only `_speaks` remains" and stopped as a socket-ownership decision; the code says per-reply state; the instrument and the fix ordered, 22:45Z
+
+The worker refuted the falsy zero (`_offer_anchor` has no truthiness
+test), no sink (registry offered 3, unclaimed 3, one session), the
+attach ordering (attach 0.0 against first delta 0.06 ms) and a run
+mismatch on the rows (both rff3add1ae84a), and concluded by
+elimination that `not self._speaks` was the guard, which made it a
+question of which socket owns a session's one sink. Read here:
+`_speaks` is `driven or (drive and speak)` (session.py:768-775), so a
+driven socket passes it. What remains are per-reply flags read before
+the reply has begun on the socket: `_driven_done` set at both
+terminals (2239, 2317) and reset only by `_begin_reply()` (1624) on
+the shell's per-reply `tts driven:true` request (1622); `_tts_failed`
+the same; and `_speech_run_id()` falling back to `_audio_run_id`,
+set at audio start (2196) and never cleared at a terminal, so the
+next reply's first tag compares against the previous run. The tap
+sees the first delta before the shell's request for that reply
+arrives, so an offset-0 tag is declined on every reply after the
+first, and on the first the sink may not have been attached at all
+(attach at 1670 runs inside the request path); `unclaimed` counts
+"no sink" and "declined" as one, which is the instrument gap the
+worker named. Ordered: the journal order for the 20:02 reply quoted
+(refutes or confirms), a per-guard decline counter on health with an
+info line, then the fix with its shape ruled: the sink registered
+for the socket's life, the offer accepted for the observer's current
+run before the reply's request, `_driven_done` and `_tts_failed` no
+longer guarding it, pending anchors keyed by run surviving
+`_begin_reply` for their run, and anchors for a run that terminates
+unspoken emitted immediately at that terminal. Not Ryan's decision:
+his requirement is the tag's point in the audio, and this is the
+mechanism that meets it. Also from the addendum: 86 ms from audio
+sent to audio heard on the stamp (first_audio 1140.4, first_heard
+1226.2), the first such number.
+
 ## 2026-09-18 21:02Z: first live traffic across body 0.8.0: three arrival greetings (20:02, 20:17, 20:47), no speech yet; the flush is proven and large (3.11 s each, the buffer at its 3.0 s cap every time); the stamp reaches the brain; the anchored emotions did not engage (offer returned False, all immediate); the cause read ordered now, 21:45Z
 
 Ryan walked into frame three times and was greeted ("Hey Ryan. Back
