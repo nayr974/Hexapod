@@ -1422,7 +1422,33 @@ perception slices Phase 4 left and Phase 5 named are scheduled next in
 this order (2026-09-18 03:09Z): the SEV detector's port (task 42, section 6.3's
 new item, Ryan on the 18th: "I just wanted to ensure it's in the plan,
 since it seemed missing"), the bearing fill so the roster lines carry
-where things are, and the tracker's identity churn.
+where things are, and the tracker's identity churn. And one brain
+slice found the same day when Ryan asked where sleeping fits (2026-09-18 04:11Z,
+results 41's read): sleeping is half-built and does not run. The
+body's full doze consumer shipped in task 38 (the rest voice with its
+pose, the depth-scaled suppression of the attending voices, nod-off
+cycles, the 240 s antenna surrender, staleness failing awake at 300 s,
+the eyes fading with depth), but the brain has no periodic rest tick:
+the old app's 20 s rest watcher was never lifted, `RestScalar.tick`
+advances only inside a turn, and every surviving frame-taking site is
+preceded by a `wake()`, so `depth 0.0` is the only rest frame the
+brain can emit (a known gap at results 11:491, never picked up). The
+arrival wake was not lifted either (arrivals come as
+`trigger="presence"` and the early wake fires only for voice and web),
+`gate.rest` is in shadow as the old app shipped it, and there is no
+`body.rest` ledger row type. The old app slept by decay of wakefulness
+(tau 60 min, halved 23:00 to 08:00) and by a "take a nap" tool, never
+by the hour alone; it woke on its name, any admitted turn, or a person
+arriving; and while asleep a voice turn without its name earned only a
+stir. The task (43, brain-side, small since the body is done): the
+rest watcher, the arrival wake, `gate.rest` out of shadow or not, a
+`body.rest` row, and Ryan's decision on the speech gating while asleep.
+Two more of the family found on the way: `ConvergeState._mood_frame`
+reads `state.mood` where the mood loop writes `state.mind.mood`, so
+the converge mood frame is never built; and `build_mood` has no
+caller. Touch is a separate missing feature: the shell has no touch
+poller (the old app's `TouchSensor` toggled mute), so `body.touch` has
+never been written.
 
 **Phase 6, body perception and the base.** The depth camera on the GX10
 with its ROS 2 driver, body-side ingest, obstacles into the costmap,

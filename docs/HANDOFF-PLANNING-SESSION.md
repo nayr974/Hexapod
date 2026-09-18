@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:11Z: sleeping is half-built and does not run: the body's doze shipped in task 38, the brain has no rest tick; written into the plan as task 43
+
+Ryan: "where in the plan does the 'sleeping' behavior fit, or is this
+another oversight to the plan?" gx10-1's read: the chain from
+frames.rest() through two senders to the body's consumer, RestVoice
+(voices.py:552-790) and the eyes is whole and enabled; what is
+missing is the loop: the old app's 20 s rest watcher
+(RRRobot/brain/reachyd/main.py:121-137) was never lifted, rest.tick
+has one call site inside _decide, and every take_frame site follows a
+wake(), so depth 0.0 is the only frame the brain can emit; the
+arrival wake fires only for voice and web; gate.rest is in shadow
+(the old app shipped rest_enabled False, possibly deliberate); no
+body.rest row type; state.rest reads w 1.0 resting false, 3,131 gate
+rows with w 1.0 all time, the decisive evidence structural. The old
+app slept by decay of W (tau 60 min, halved 23:00 to 08:00) and the
+rest tool, woke on its name, an admitted turn or an arrival, and
+gated speech while asleep (a turn without its name earned a stir).
+Two more of the family: _mood_frame reads state.mood where the loop
+writes state.mind.mood; build_mood has no caller. Touch: no poller in
+the shell, body.touch never written, and touch toggled mute in the
+old app, not wake. Plan amended (this commit); task 43 after 41.
+Ryan asked whether he wants the speech gating while asleep and
+whether gate.rest leaves shadow.
+
 ## 2026-09-18 04:09Z: the decode drop bracketed (a0e38b5): perception's GPU share is a real contributor and not the whole gap; an unexplained second stop of perception left the robot blind 66 s
 
 Three phases, identical completion counts: count workload 23.23 with
