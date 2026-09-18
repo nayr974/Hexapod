@@ -631,15 +631,35 @@ def build_emotion(
     *,
     run_id: str | None = None,
     ts: str | None = None,
+    anchor_samples: int | None = None,
 ) -> Frame:
-    """Contract 4.12. What `[EMOTION:x]` in the delta text used to be."""
-    return {
+    """Contract 4.12. What `[EMOTION:x]` in the delta text used to be.
+
+    `anchor_samples` (task 44, contract 4.12 as amended 2026-09-18) is **when
+    in this run's audio the tag stood**: samples of this `run_id`'s stream from
+    `audio.start`, the identical axis `playback.samples_played` reports (3.8).
+    `None` is omitted from the frame entirely rather than sent as null, because
+    absent and null mean the same thing on the wire -- "apply immediately" --
+    and the shorter of two spellings of today's behaviour is the one that
+    cannot be read as a decision.
+
+    Negative is not a position. A caller that computes one has a bug, and
+    clamping it to 0 here would hide it; it is refused the same way
+    `build_sfx` refuses an unknown member.
+    """
+    frame: Frame = {
         "type": "emotion",
         "ts": ts or iso_ms(),
         "tag": tag,
         "intensity": round(float(intensity), 3),
         "run_id": run_id,
     }
+    if anchor_samples is not None:
+        anchor = int(anchor_samples)
+        if anchor < 0:
+            raise ValueError(f"anchor_samples must be >= 0: {anchor_samples!r}")
+        frame["anchor_samples"] = anchor
+    return frame
 
 
 def build_base_state(

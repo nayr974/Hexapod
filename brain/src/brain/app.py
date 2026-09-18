@@ -99,6 +99,7 @@ from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
 from .gateway_voice.ingest import INGEST
+from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
 from .gateway_voice.vadratio import VAD_TURNS
 from .integrations import (
@@ -1523,7 +1524,16 @@ class Brain:
                 writer=TELEMETRY_WRITER,
             )
 
-        self.emotion = body_emotion.emotion_tap(self.sfx, ledger=emotion_ledger)
+        # TASK 44: the tag no longer fires on the text. `ANCHORS` is the hop
+        # between this tap and the voice socket that owns the reply's sample
+        # counter, and `offer` returning False is the tap's old immediate path
+        # -- so a session with no voice socket (the inner voice, a console
+        # turn) behaves exactly as it did. `docs/rules/body-audio.md` 22;
+        # Ryan, 2026-09-18: "it's critical that the emotions play at the exact
+        # point in the audio where the tags appear".
+        self.emotion = body_emotion.emotion_tap(
+            self.sfx, ledger=emotion_ledger, anchor=VOICE_ANCHORS.offer
+        )
         self.engine = RunEngine(
             store=self.store,
             gateway=self.gateway,
@@ -3765,6 +3775,16 @@ class Brain:
                 # own status page (`gateway_voice/playback.py`).
                 "playback": (
                     VOICE_PLAYBACK.snapshot()
+                    if (self.config.voice and self.config.voice.enabled)
+                    else None
+                ),
+                # TASK 44: is the emotion anchor carrying traffic? `taken` is
+                # tags the speaking socket will date against its own audio;
+                # `unclaimed` is tags that went out at once, which is correct
+                # for every session with no voice socket and is the reading
+                # that would show the restoration silently not running.
+                "anchors": (
+                    VOICE_ANCHORS.snapshot()
                     if (self.config.voice and self.config.voice.enabled)
                     else None
                 ),

@@ -84,6 +84,11 @@ from typing import Any
 
 __all__ = [
     "DRAIN_GUARD_S",
+    "BUFFERED_AT_START",
+    "DEVICE_RATE",
+    "FIRST_SOUND_ARRIVAL",
+    "FIRST_SOUND_BODY",
+    "FIRST_SPEECH_SAMPLE",
     "FRESH_S",
     "PLAYBACK",
     "PLAYBACK_STATES",
@@ -93,6 +98,7 @@ __all__ = [
     "SOURCE_UNREAD",
     "TRUSTED_SOURCES",
     "Audible",
+    "FirstSound",
     "PlaybackRegistry",
     "PlaybackTracker",
     "PlaybackWindow",
@@ -154,6 +160,80 @@ class Audible:
 
     def __bool__(self) -> bool:
         return self.audible
+
+
+#: **The shell's first-speech stamp** (contract 3.8, task 44). How much audio
+#: of ANY kind the device played between this reply's `audio.start` and its
+#: first actual SPEECH sample -- the thinking filler queued ahead of the reply,
+#: in other words, which is the complaint's own size. `None` until speech is
+#: handed to the device, which is itself a reading: the reply has been received
+#: and not yet heard.
+#:
+#: It is read here because the number Ryan is complaining about --
+#: `docs/results/44-speech-latency.md`, "turn end -> first *audible* speech has
+#: no stamp anywhere" -- is not measurable from the brain alone: the gateway
+#: knows when it SENT the first chunk and nothing more.
+FIRST_SPEECH_SAMPLE = "first_speech_sample"
+
+#: What WAS queued when `audio.start` arrived, read before the flush, and the
+#: rate both of those are in. **`device_rate`, not `sample_rate`**: the two
+#: fields above are on the SPEAKER's axis (16 kHz on this robot) while
+#: `samples_played` is on the gateway's (24 kHz), and reading one against the
+#: other is silently wrong by 1.5x. The body says so in as many words
+#: (`body/src/body/frames.py:playback`), and this is the brain agreeing in
+#: writing rather than by coincidence.
+BUFFERED_AT_START = "buffered_samples_at_start"
+DEVICE_RATE = "device_rate"
+
+#: `FirstSound.source`: whose evidence put the stamp where it is.
+FIRST_SOUND_BODY = "body_stamp"
+FIRST_SOUND_ARRIVAL = "brain_arrival"
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class FirstSound:
+    """**When this run's first SPEECH sample was heard**, and who says so.
+
+    `at` is on the BRAIN's monotonic clock, so it can be subtracted from the
+    turn's marks -- and it is not the frame's arrival. It is the arrival walked
+    BACK by the position the frame itself reports: at that instant the listener
+    was `samples_played` samples into this reply's speech, so the first sample
+    was heard `samples_played / sample_rate` seconds earlier. That removes the
+    frame cadence (`POSITION_POLL_S`) from the reading and leaves only the link
+    hop, and it works identically whether or not the body sent a stamp.
+
+    `source` says which frame qualified: `body_stamp` when the body's own
+    `first_speech_sample` said speech had begun, `brain_arrival` when nothing
+    but a position past zero did. They are not the same claim, so it is a field
+    rather than an inference.
+
+    `first_speech_samples` and `buffered_at_start` are on `device_rate`, NOT on
+    `sample_rate`. See `DEVICE_RATE`.
+    """
+
+    run_id: str | None
+    at: float
+    source: str
+    arrived_at: float = 0.0
+    samples_played: int = 0
+    sample_rate: int = 0
+    first_speech_samples: int | None = None
+    buffered_at_start: int = 0
+    device_rate: int = 0
+
+    def _device_ms(self, samples: int | None) -> float | None:
+        if samples is None or self.device_rate <= 0:
+            return None
+        return round(samples * 1000.0 / self.device_rate, 3)
+
+    @property
+    def filler_ahead_ms(self) -> float | None:
+        """**The audio that played before the first word.** The complaint."""
+        return self._device_ms(self.first_speech_samples)
+
+    @property
+    def buffered_at_start_ms(self) -> float | None:
+        return self._device_ms(self.buffered_at_start)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -248,7 +328,8 @@ class PlaybackTracker:
     only thing a consumer may rely on is the newest frame and its age.
     """
 
-    __slots__ = ("session_id", "_frame", "_at", "_frames", "_last_run_id")
+    __slots__ = ("session_id", "_frame", "_at", "_frames", "_last_run_id",
+                 "_first_sound")
 
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
@@ -256,6 +337,10 @@ class PlaybackTracker:
         self._at: float | None = None
         self._frames = 0
         self._last_run_id: str | None = None
+        #: Task 44. The first frame of the CURRENT run that reported sound.
+        #: One per run, replaced when the run changes, because the turn row
+        #: that reads it is written once per reply.
+        self._first_sound: FirstSound | None = None
 
     def note(self, frame: dict[str, Any], *, now: float | None = None) -> None:
         """One inbound `playback` frame, as `body/v2.py:parse` returned it.
@@ -279,7 +364,70 @@ class PlaybackTracker:
         self._frame = dict(frame)
         self._at = time.monotonic() if now is None else float(now)
         self._frames += 1
-        self._last_run_id = frame.get("run_id")
+        run_id = frame.get("run_id")
+        if run_id != self._last_run_id:
+            # A new reply's position stream. The previous run's first sound
+            # belongs to the previous run and is not carried forward.
+            self._first_sound = None
+        self._last_run_id = run_id
+        self._note_first_sound(frame, run_id, self._at)
+
+    def _note_first_sound(
+        self, frame: dict[str, Any], run_id: Any, at: float
+    ) -> None:
+        """**The first evidence that this run's SPEECH was heard.** Task 44.
+
+        Two readings, preferred in this order and never mixed:
+
+        1. the body's own `first_speech_sample` (`FIRST_SPEECH_SAMPLE`), which
+           is not null exactly when the device has been handed a speech sample;
+        2. failing that, the first frame whose `samples_played` is past zero --
+           the same event as seen from here, with no filler reading attached,
+           and labelled `brain_arrival` so it is never read as the body's own.
+
+        **Degrading is the point.** A body older than task 44 sends neither
+        field and this still writes a row; a consumer that crashed on the
+        absent field would make the two halves a lock-step deploy, which
+        contract 2.1's additive rule exists to prevent.
+
+        `at` is walked back from the frame's own position, so a frame that
+        arrives mid-reply still dates the first sample rather than itself. It
+        is clamped to the arrival: a position that would put the start in the
+        future is a body bug, and reporting it as a negative span would put
+        that bug on someone else's row.
+        """
+        if self._first_sound is not None:
+            return
+        rate = int(frame.get("sample_rate") or 0)
+        played = int(frame.get("samples_played") or 0)
+        first_speech = frame.get(FIRST_SPEECH_SAMPLE)
+        speech_seen = first_speech is not None
+        if not speech_seen and not (
+            played > 0 and frame.get("state") in ("start", "position", "end")
+        ):
+            return
+        began = at - (played / float(rate) if rate > 0 else 0.0)
+        self._first_sound = FirstSound(
+            run_id=None if run_id is None else str(run_id),
+            at=min(at, began),
+            source=FIRST_SOUND_BODY if speech_seen else FIRST_SOUND_ARRIVAL,
+            arrived_at=at,
+            samples_played=played,
+            sample_rate=rate,
+            first_speech_samples=None if first_speech is None else int(first_speech),
+            buffered_at_start=int(frame.get(BUFFERED_AT_START) or 0),
+            device_rate=int(frame.get(DEVICE_RATE) or 0),
+        )
+
+    def first_sound(self, run_id: str | None = None) -> FirstSound | None:
+        """This run's first sound, or None. `run_id=None` asks for whatever
+        run the tracker is holding."""
+        found = self._first_sound
+        if found is None:
+            return None
+        if run_id and found.run_id and str(run_id) != found.run_id:
+            return None
+        return found
 
     def window(self, *, now: float | None = None) -> PlaybackWindow:
         frame = self._frame
@@ -340,6 +488,14 @@ class PlaybackRegistry:
         with self._lock:
             tracker = self._trackers.get(session_id)
         return PlaybackWindow() if tracker is None else tracker.window(now=now)
+
+    def first_sound(
+        self, session_id: str, run_id: str | None = None
+    ) -> FirstSound | None:
+        """Task 44. This session's current run's first sound, or None."""
+        with self._lock:
+            tracker = self._trackers.get(session_id)
+        return None if tracker is None else tracker.first_sound(run_id)
 
     def forget(self, session_id: str) -> None:
         with self._lock:

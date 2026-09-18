@@ -100,6 +100,29 @@ WHAT THIS DELIBERATELY DOES NOT DO
   * **It sends no frame for `[DANCE:x]`, `[STOP]` or `[FACE_TRACKING:x]`.**
     The old app mapped all four labels to tools; the other three have no v2
     frame and are not this part's.
+
+TASK 44: THE FRAME IS NO LONGER EMITTED WHERE IT IS DECIDED
+
+  `docs/rules/body-audio.md` section 22, and Ryan on 2026-09-18: *"it's
+  critical that the emotions play at the exact point in the audio where the
+  tags appear."* The old app made the tag a POSITIONED MARK and fired it when
+  playback reached its character offset
+  (`RRRobot/robot/src/rrrobot/audio_subprocess.py:669-713`); this tap fired on
+  the text, which arrives seconds before the sound. That is the regression he
+  heard as "the emotion animations play several seconds before audio".
+
+  So everything above this paragraph is unchanged -- the eleven, the near-miss
+  table, the cap, the counters, the row -- and exactly one thing moves: a tag
+  that survives `_decide` is now OFFERED to the voice socket together with its
+  spoken character offset (`context/emotion_tags.parse_marks`), and the socket
+  emits the frame with `anchor_samples` computed against its own PCM counter
+  at the clause boundary (`gateway_voice/anchors.py`, `gateway_voice/session.py`).
+
+  **The offer is never a dependency.** `anchor` returning False -- no voice
+  socket, a `?speak=0` socket, a reply nothing is speaking -- emits the frame
+  here and now with no anchor, which is this module's behaviour in every build
+  before task 44. An expression that arrives early is a worse robot; an
+  expression that never arrives is a broken one.
 """
 
 from __future__ import annotations
@@ -109,7 +132,7 @@ from collections import OrderedDict
 from collections.abc import Callable
 from typing import Any
 
-from ..context.emotion_tags import EPISODE_TAGS, parse_tags
+from ..context.emotion_tags import EPISODE_TAGS, TagMark, parse_marks
 from ..row_keys import BODY_EMOTION_EVENT, EVENT
 from . import v2
 
@@ -240,7 +263,7 @@ class _Run:
     """One live run's accumulated reply text and what it has already spent."""
 
     __slots__ = ("session_id", "text", "spent", "sent", "mapped", "dropped",
-                 "capped", "tags")
+                 "capped", "tags", "axis_lost", "anchored", "immediate")
 
     def __init__(self, session_id: str) -> None:
         self.session_id = session_id
@@ -255,6 +278,17 @@ class _Run:
         self.capped = 0
         #: The tags actually sent, in order, for the run's ledger row.
         self.tags: list[str] = []
+        #: Task 44. `text` is kept to `MAX_RUN_CHARS` by dropping its HEAD, and
+        #: a spoken offset is counted from the reply's head -- so the moment
+        #: the head goes, the axis goes with it. A run past the bound stops
+        #: anchoring and says so rather than reporting offsets into a text that
+        #: no longer starts where it says it does. A reply that long has
+        #: already passed `MAX_FRAMES_PER_RUN`, so this is a guard, not a path.
+        self.axis_lost = False
+        #: Of `sent`, how many the voice socket took and will date.
+        self.anchored = 0
+        #: Of `sent`, how many went out at once with no anchor (no socket).
+        self.immediate = 0
 
     @property
     def seen(self) -> int:
@@ -277,6 +311,7 @@ class EmotionTap:
         downstream: Callable[[str, Frame], None],
         *,
         ledger: Callable[[dict[str, Any]], Any] | None = None,
+        anchor: Callable[..., bool] | None = None,
         alpha: float = EMOTION_ALPHA,
         max_runs: int = MAX_LIVE_RUNS,
         max_chars: int = MAX_RUN_CHARS,
@@ -284,6 +319,12 @@ class EmotionTap:
     ) -> None:
         self.downstream = downstream
         self.ledger = ledger
+        #: Task 44. `(session_id, run_id, tag, spoken_offset, emit) -> took it`.
+        #: `gateway_voice.anchors.ANCHORS.offer` in the brain; `None` here and
+        #: in every test that does not care about timing, which is the same
+        #: thing the wire's absent `anchor_samples` means. See the module
+        #: docstring: the offer is never a dependency.
+        self.anchor = anchor
         self.alpha = float(alpha)
         self.max_runs = max_runs
         self.max_chars = max_chars
@@ -297,6 +338,13 @@ class EmotionTap:
         self.mapped = 0
         self.dropped = 0
         self.capped = 0
+        #: Of `sent`, how the frame's timing was decided. `anchored` is a tag
+        #: the voice socket took and will date against its own PCM counter;
+        #: `immediate` is the pre-task-44 path, which is correct behaviour and
+        #: not a fault -- but the two apart are the only way to see from
+        #: `/health` whether the restoration is carrying traffic.
+        self.anchored = 0
+        self.immediate = 0
         self.runs_with_a_tag = 0
         self.rows = 0
         self.row_errors = 0
@@ -323,6 +371,8 @@ class EmotionTap:
             "mapped": self.mapped,
             "dropped": self.dropped,
             "capped": self.capped,
+            "anchored": self.anchored,
+            "immediate": self.immediate,
             "runs_with_a_tag": self.runs_with_a_tag,
             "unknown_values": dict(self.unknown_values),
             "rows": self.rows,
@@ -362,10 +412,10 @@ class EmotionTap:
             self._write_row(dropped_id, dropped)
             log.info("emotion: dropped the buffer for run %s (bound)", dropped_id)
 
-        values = _emotion_values(run.text)
-        for value in values[run.spent:]:
+        marks = _emotion_marks(run.text)
+        for mark in marks[run.spent:]:
             run.spent += 1
-            self._decide(session_id, run_id, run, value)
+            self._decide(session_id, run_id, run, mark)
 
         if len(run.text) > self.max_chars:
             # Keep the tail, then RE-COUNT rather than subtracting: every
@@ -375,11 +425,21 @@ class EmotionTap:
             # truncation parses as nothing, which is the right answer -- it was
             # decided while it was whole.
             run.text = run.text[-self.max_chars:]
-            run.spent = len(_emotion_values(run.text))
+            run.spent = len(_emotion_marks(run.text))
+            # Task 44: the head is gone, so a spoken offset counted from the
+            # head is no longer countable. Say so once and fall back to the
+            # immediate path for the rest of this run, rather than reporting an
+            # offset into a text that no longer starts where it claims to.
+            if not run.axis_lost:
+                run.axis_lost = True
+                log.info("emotion: run %s passed the %d-char bound; the "
+                         "remaining tags go out unanchored", run_id,
+                         self.max_chars)
 
     def _decide(
-        self, session_id: str, run_id: str, run: _Run, value: str
+        self, session_id: str, run_id: str, run: _Run, mark: TagMark
     ) -> None:
+        value = mark.param
         if run.seen == 0:
             # The first tag of this run, whatever becomes of it. Counted
             # before the branches, so a run whose every tag was DROPPED is
@@ -414,10 +474,39 @@ class EmotionTap:
         run.sent += 1
         run.tags.append(tag)
         self.sent += 1
-        self.downstream(
-            session_id,
-            v2.build_emotion(tag, self.alpha, run_id=run_id),
-        )
+
+        def emit(anchor_samples: int | None) -> None:
+            """Build and broadcast this tag's frame. The ONE emit path.
+
+            Handed to the voice socket so that the frame is built with the
+            tap's own tag and alpha wherever it is finally sent from -- the
+            socket decides WHEN, never WHAT. Never raises past the tap's own
+            guard: `__call__` wraps `_observe`, and the socket's caller wraps
+            this (`anchors.AnchorRegistry.offer`, `session._flush_anchors`).
+            """
+            self.downstream(
+                session_id,
+                v2.build_emotion(
+                    tag, self.alpha, run_id=run_id, anchor_samples=anchor_samples
+                ),
+            )
+
+        # Task 44. The offer, and the fall-back that makes it an offer.
+        if self.anchor is not None and not run.axis_lost:
+            try:
+                took = bool(
+                    self.anchor(session_id, run_id, tag, mark.spoken_offset, emit)
+                )
+            except Exception:  # noqa: BLE001 - never break the broadcast
+                took = False
+                log.exception("emotion: offering run %s's anchor raised", run_id)
+            if took:
+                run.anchored += 1
+                self.anchored += 1
+                return
+        run.immediate += 1
+        self.immediate += 1
+        emit(None)
 
     # -- the record ---------------------------------------------------------
 
@@ -467,6 +556,13 @@ class EmotionTap:
                 "dropped": run.dropped,
                 #: Tags past `MAX_FRAMES_PER_RUN`. Expected to stay 0.
                 "capped": run.capped,
+                #: Task 44: of `sent`, how many carried an `anchor_samples`
+                #: and how many went out at once. The char offset and the
+                #: clause index stay OFF the wire and land on the voice
+                #: socket's own `turn_marks` row, so there is one source of
+                #: truth per fact (results 44, "one actionable field").
+                "anchored": run.anchored,
+                "immediate": run.immediate,
                 "alpha": self.alpha,
             })
             self.rows += 1
@@ -475,8 +571,8 @@ class EmotionTap:
             log.exception("emotion: the body.emotion row could not be written")
 
 
-def _emotion_values(text: str) -> list[str]:
-    """Every COMPLETE `[EMOTION:x]` in the accumulated reply, in order.
+def _emotion_marks(text: str) -> list[TagMark]:
+    """Every COMPLETE `[EMOTION:x]` in the accumulated reply, **with its offset**.
 
     Through `emotion_tags.parse_tags`, which is the one parser for this
     grammar. A half-arrived tag matches nothing there, which is what makes
@@ -488,10 +584,16 @@ def _emotion_values(text: str) -> list[str]:
     deferred because `console/perception_views.py` is the console's module on
     the socket path, and `context/emotion_tags.py` imports `re` and
     `dataclasses` and nothing else.
+
+    TASK 44: `parse_marks`, not `parse_tags`, so each tag carries where it
+    stood in the SPOKEN text -- the axis `gateway_voice/session.py` turns into
+    samples. `head=True` because `text` accumulates from the reply's first
+    delta, so its head IS the reply's head and a `SAY:` prefix is not spoken;
+    the session strips it on the same terms (`_at_head`), and an axis the two
+    ends count differently is not an axis.
     """
-    _, tags = parse_tags(text)
-    return [tag.param for tag in tags
-            if tag.label == EMOTION_LABEL and tag.param]
+    return [mark for mark in parse_marks(text, head=True)
+            if mark.label == EMOTION_LABEL and mark.param]
 
 
 def emotion_tap(

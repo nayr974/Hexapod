@@ -69,6 +69,7 @@ from ..turn import why
 from ..turn.clock import Clock
 from ..turn.heard import HEARD, Speaking
 from . import protocol
+from .anchors import ANCHORS
 from .config import VoiceConfig
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
@@ -187,6 +188,13 @@ DRIVEN_REPLY_STATE: dict[str, Any] = {
     #: Whether the "text arrived after this reply's terminal" line has been
     #: logged for this reply. One line per reply, not one per delta.
     "_late_text_logged": False,
+    #: TASK 44. The reply's spoken text as the cutter was fed it, and how far
+    #: into it the clauses already cut reach. Both are an AXIS, so both reset
+    #: together or an offset from the next reply would be read against this
+    #: one's clauses. `_pending_anchors` is emptied rather than replaced --
+    #: see `_begin_reply`, which assigns these values.
+    "_anchor_text": "",
+    "_anchor_cursor": 0,
 }
 
 
@@ -246,19 +254,80 @@ def _dropped(outcome: Any) -> bool:
 class _TtsItem:
     """One accepted `tts` clause on its way through the sequential queue."""
 
-    __slots__ = ("text", "instruct", "pause_ms", "emit_reason")
+    __slots__ = ("text", "instruct", "pause_ms", "emit_reason",
+                 "span_start", "span_end")
 
     def __init__(
-        self, text: str, instruct: str | None, pause_ms: int, emit_reason: str = EMIT_CLIENT
+        self,
+        text: str,
+        instruct: str | None,
+        pause_ms: int,
+        emit_reason: str = EMIT_CLIENT,
+        span: tuple[int, int] = (0, 0),
     ) -> None:
         self.text = text
         self.instruct = instruct
         self.pause_ms = pause_ms
+        #: TASK 44: where this clause sits on the reply's SPOKEN character
+        #: axis -- the axis `body/emotion.py` reports a tag's offset on. It
+        #: rides the queue for `emit_reason`'s reason and one of its own: the
+        #: span is known where the clause is cut, and the sample counter that
+        #: dates it is only correct where the clause is SPOKEN, which is
+        #: several awaits and, under the floor, seconds later.
+        self.span_start, self.span_end = span
         #: Task 31: which call of the cutter emitted this clause. It rides the
         #: queue because the queue is where the emit decision and the trace
         #: row are furthest apart: `_speak` opens the clause's trace entry,
         #: and by then the cut is several `await`s in the past.
         self.emit_reason = emit_reason
+
+
+class _Anchor:
+    """One `[EMOTION:x]` the tap handed over, waiting for its clause.
+
+    `offset` is the character of the reply's SPOKEN text the tag stood before
+    (`context/emotion_tags.parse_marks`); `emit` is the tap's own builder, so
+    the socket decides only WHEN the frame goes out and never WHAT is in it.
+    """
+
+    __slots__ = ("run_id", "tag", "offset", "emit")
+
+    def __init__(
+        self, run_id: str, tag: str, offset: int, emit: Callable[[int | None], None]
+    ) -> None:
+        self.run_id = run_id
+        self.tag = tag
+        self.offset = offset
+        self.emit = emit
+
+
+#: TASK 44. How far past a clause's first spoken character a tag may sit and
+#: still be called EXACTLY that clause's start.
+#:
+#: Two axes meet here and they are counted at different moments. The tap counts
+#: the tag's offset over the whole accumulated reply, in one parse; this socket
+#: counts the same axis one delta at a time. `parse_reply` collapses a run of
+#: blanks left by a removed tag, and a run that straddles a delta boundary is
+#: collapsed by one of those two readings and not the other -- so the two can
+#: differ, by a character or two, and only around whitespace.
+#:
+#: Whitespace is also exactly where a clause boundary falls, and the cutter
+#: STRIPS it (`ClauseCutter._cut`: `self.buffer[: index + 1].strip()`), so a
+#: tag written between two clauses lands in the gap rather than at the second
+#: clause's first character. Both cases want the same answer -- this tag
+#: belongs to the clause that is about to be spoken, at its exact start -- so
+#: they get one rule instead of two.
+#:
+#: Two characters is well under a word. A tag further into a clause than this
+#: is genuinely mid-clause and is interpolated, which is the approximation this
+#: work names.
+ANCHOR_START_SLACK = 2
+
+#: How many tags this socket will hold undated at once. Twice the tap's own
+#: `MAX_FRAMES_PER_RUN` (16), so reaching it means something other than a
+#: normal reply is happening; the offer is then declined and the tap emits at
+#: once, which is a held list that cannot grow rather than a list that can.
+MAX_PENDING_ANCHORS = 32
 
 
 class VoiceSession:
@@ -512,6 +581,21 @@ class VoiceSession:
         #: only exists with `BRAIN_TTS_TRACE=1` and the `run_aborted` row has
         #: to carry the index on every socket. -1 is "no clause has started".
         self._clause_index = -1
+        #: TASK 44, the audio anchor. `_anchor_text` is the reply's spoken text
+        #: exactly as the cutter was fed it, `_anchor_cursor` how far into it
+        #: the clauses already cut reach, `_pending_anchors` the tags the
+        #: emotion tap has handed over and this socket has not yet dated, and
+        #: `_anchor_log` what it dated them AT, for the turn's row. All four
+        #: are per REPLY and are taken or cleared with `marks`.
+        self._anchor_text = ""
+        self._anchor_cursor = 0
+        self._pending_anchors: list[_Anchor] = []
+        self._anchor_log: list[dict[str, Any]] = []
+        #: Held frames that went nowhere because the reply they belonged to was
+        #: cancelled. Per SOCKET, not per reply: it is a fault rate, and the
+        #: only reading that separates "the anchor path is quiet" from "the
+        #: anchor path keeps losing its frames to barges".
+        self.anchors_dropped = 0
         self._turn_text = ""  #: the transcript this turn submitted
         self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
         #: The run whose audio this socket opened, kept past `_finish_turn`
@@ -617,6 +701,11 @@ class VoiceSession:
         # detach is a no-op, so this cannot unhook the socket that replaced
         # this one as the session's speaker.
         HEARD.detach_speaker(self.session_id, self._speaking_snapshot)
+        # TASK 44, and `HEARD`'s rule above verbatim: a stale detach is a
+        # no-op, so a socket going away cannot unhook the one that replaced it.
+        # Before the cancel, so the cancel's own anchor drop is the last thing
+        # this socket does with a held frame.
+        ANCHORS.detach(self.session_id, self._offer_anchor)
         await self._cancel_tts(notify=False)
         if self._worker is not None:
             self._queue.put_nowait(None)
@@ -1440,7 +1529,11 @@ class VoiceSession:
         await self._enqueue(release, instruct, EMIT_CLIENT)
 
     async def _enqueue(
-        self, text: str, instruct: str | None, emit_reason: str = EMIT_CLIENT
+        self,
+        text: str,
+        instruct: str | None,
+        emit_reason: str = EMIT_CLIENT,
+        span: tuple[int, int] = (0, 0),
     ) -> None:
         pause = pause_ms_for(text)
         shaped = shape_text(text)
@@ -1462,7 +1555,7 @@ class VoiceSession:
             if not await self._open_tts():
                 return
             self._worker = self._spawn(self._run_queue(), "voice:tts")
-        self._queue.put_nowait(_TtsItem(shaped, instruct, pause, emit_reason))
+        self._queue.put_nowait(_TtsItem(shaped, instruct, pause, emit_reason, span))
 
     # ------------------------------------------------------ driven speech
 
@@ -1569,6 +1662,12 @@ class VoiceSession:
                 self.socket_id, self.session_id, admission.depth,
             )
         self.marks.setdefault("attach", now)
+        # TASK 44: from here this socket can date a tag against its own audio,
+        # so the emotion tap has somewhere to hand one. Registered at the
+        # ATTACH and not at the first PCM: the tap sees a delta before this
+        # socket does (`anchors.py`, "ordering"), and the reply's very first
+        # tag is often at offset 0.
+        ANCHORS.attach(self.session_id, self._offer_anchor)
         if self._worker is None:
             self._worker = self._spawn(self._run_queue(), "voice:tts")
         log.info(
@@ -1975,6 +2074,15 @@ class VoiceSession:
         # the first byte, because "clause 2 was in flight and produced no
         # audio" is a thing the abort row has to be able to say.
         self._clause_index += 1
+        # TASK 44, and the exact half of the restoration. Nothing else on this
+        # socket writes PCM -- the queue is sequential and this coroutine is
+        # its only consumer -- so `_pcm_bytes` here is byte-for-byte what it
+        # will be at this clause's first `send_bytes`, and `// 2` is therefore
+        # this clause's sample offset from the reply's one `audio.start`.
+        # Taken and spent BEFORE the first await, so the held frames go out
+        # ahead of the audio they mark rather than beside it.
+        base = self._pcm_bytes // 2
+        self._resolve_anchors_at_start(item, base)
         # Task 19 Part B. `trace` is `None` unless `BRAIN_TTS_TRACE=1`, and the
         # `current_trace` token scopes it to THIS clause's task: the engine's
         # async generator runs in the context of whoever resumes it, which is
@@ -1997,6 +2105,11 @@ class VoiceSession:
                     # what the gateway handed the socket, which is the point the
                     # Pi's own arrival is measured against.
                     trace.chunk_sent(mark)
+            # TASK 44: the clause's own bytes are final HERE -- the stream is
+            # exhausted and the trailing pause has not been sent -- so this is
+            # where a mid-clause tag can be interpolated. See
+            # `_resolve_anchors_in_clause`: it is the one approximate step.
+            self._resolve_anchors_in_clause(item, base, self._pcm_bytes // 2)
             if item.pause_ms and started and self._cancel_epoch == epoch:
                 await self._send_frames(self._silence(item.pause_ms))
         except asyncio.CancelledError:
@@ -2166,6 +2279,9 @@ class VoiceSession:
         self._hold = ""
         self._tag_carry = ""
         self._end_reason = reason
+        # TASK 44: the audio these expressions were waiting for is not going to
+        # be played. See `_flush_anchors`, "the barge case is the trap".
+        self._flush_anchors("drop")
         if self._queued:
             # Task 30 Part C: a socket that was still waiting its turn has sent
             # no PCM at all, so its outcome is `cancelled` and is NOT taken from
@@ -2627,6 +2743,12 @@ class VoiceSession:
             # socket's to speak, so nothing is cut and no `audio.*` is owed --
             # the row simply ends with `first_delta` and no `first_clause`.
             return
+        # TASK 44: the anchor axis. This is the text the cutter is fed, and it
+        # is the SAME text `body/emotion.py` measured the tag's offset against
+        # (`parse_marks`, same strip, same collapse, same `head`). Appended
+        # before the feed so a clause cut out of this very delta can be located
+        # in it. Per reply, and cleared with everything else in `_finish_turn`.
+        self._anchor_text += speech
         for clause in self._cutter.feed(speech):
             await self._speak_clause(clause)
 
@@ -2660,10 +2782,207 @@ class VoiceSession:
         """
         if self._tts_failed or self._driven_done:
             return
+        span = self._clause_span(clause)
         instruct = self._span.instruct()
         self._span.advance(clause)
         self.marks.setdefault("first_clause", time.monotonic())
-        await self._enqueue(clause, instruct, emit_reason_of(clause))
+        await self._enqueue(clause, instruct, emit_reason_of(clause), span)
+
+    # ------------------------------------------------------- the audio anchor
+
+    def _clause_span(self, clause: str) -> tuple[int, int]:
+        """Where this clause sits on the reply's spoken-character axis.
+
+        TASK 44. Every clause the cutter emits is a CONTIGUOUS slice of the
+        text it was fed -- `_cut` takes `buffer[: index + 1].strip()` and
+        `flush` takes `buffer.strip()`, and a strip removes ends and nothing
+        else -- so the clause can simply be found in `_anchor_text`, searching
+        forward from the end of the clause before it. The forward cursor is
+        what makes a reply that says the same three words twice map each
+        occurrence to its own clause.
+
+        `find` returning -1 cannot happen for a clause this session cut, and
+        the fall-back is the cursor rather than an exception for the reason
+        every other line on this path has one: **a reply is never lost over an
+        expression.** A span that is merely adjacent anchors the tag to the
+        next clause, which is a timing error of one clause; a raise here would
+        be silence.
+        """
+        text = str(clause)
+        start = self._anchor_text.find(text, self._anchor_cursor)
+        if start < 0:
+            start = self._anchor_cursor
+        end = start + len(text)
+        self._anchor_cursor = end
+        return start, end
+
+    def _offer_anchor(
+        self,
+        run_id: str,
+        tag: str,
+        spoken_offset: int,
+        emit: Callable[[int | None], None],
+    ) -> bool:
+        """`anchors.AnchorSink`: take one tag's position, or decline it.
+
+        Declining is not a failure -- the tap emits the frame at once with no
+        `anchor_samples`, which is the behaviour of every build before task 44
+        (`anchors.py`, "the handoff is an offer, never a command"). This
+        declines when there is nothing to anchor TO: a socket that is closing,
+        one that speaks nothing, one whose reply has already terminated or
+        failed, and a tag for a run that is not the one this socket is
+        speaking.
+
+        The run check matters because the tap watches the whole session
+        broadcast and this socket speaks one reply of it. `_speech_run_id`
+        falls back to the observer's run, which is set at the ack and so is
+        already correct when the first delta's tags arrive.
+        """
+        if self.closed or not self._speaks or self._driven_done or self._tts_failed:
+            return False
+        mine = self._speech_run_id()
+        if mine and run_id and str(run_id) != str(mine):
+            return False
+        if len(self._pending_anchors) >= MAX_PENDING_ANCHORS:
+            # The tap's own `MAX_FRAMES_PER_RUN` is 16 and this is twice it, so
+            # reaching this is the tap's bound having been raised or a second
+            # run's tags arriving on this socket. Declining hands the frame
+            # back to the immediate path rather than growing a list.
+            log.info("voice: %d anchors already pending; [EMOTION:%s] goes out "
+                     "unanchored", len(self._pending_anchors), tag)
+            return False
+        self._pending_anchors.append(
+            _Anchor(str(run_id or ""), str(tag), int(spoken_offset), emit)
+        )
+        return True
+
+    def _emit_anchor(self, anchor: _Anchor, samples: int, how: str) -> None:
+        """Send one held `emotion` frame, dated, and record what it was dated at.
+
+        Never raises: the tap's `emit` goes to the body broadcast, and a body
+        socket that is gone must not end the clause that was speaking when it
+        went.
+        """
+        at = max(0, int(samples))
+        try:
+            anchor.emit(at)
+        except Exception:  # noqa: BLE001 - an expression never breaks a reply
+            log.exception("voice: emitting [EMOTION:%s] at %d samples failed",
+                          anchor.tag, at)
+            return
+        self._anchor_log.append({
+            "tag": anchor.tag,
+            "run_id": anchor.run_id,
+            #: The tag's position in the spoken text, and the clause it fell
+            #: in. Results 44: "one actionable field on the wire; clause index
+            #: and char offset go on the brain's ledger row."
+            "char_offset": anchor.offset,
+            "clause": self._clause_index,
+            "anchor_samples": at,
+            #: `start` is exact, `interpolated` is the approximation, `flush`
+            #: is a tag past the last clause dated at the end of the reply.
+            "how": how,
+            "sent_at": time.monotonic(),
+        })
+
+    def _resolve_anchors_at_start(self, item: _TtsItem, base: int) -> None:
+        """Every tag at or before this clause's first spoken character.
+
+        **This is the exact half of the restoration.** `base` is
+        `_pcm_bytes // 2` at the instant this clause's first PCM goes out, and
+        in driven mode there is exactly one `audio.start` per reply
+        (`_begin_audio`), so it IS the clause's sample offset from
+        `audio.start` -- inter-clause pause silence included, because
+        `_silence` goes through `_send_frames` and the same counter.
+
+        `<=` and not `==`: see `ANCHOR_START_SLACK`. It also sweeps up a tag
+        left behind by a clause that synthesised to nothing (contract
+        ambiguity 10), which bought no audio and so moved no anchor.
+        """
+        limit = item.span_start + ANCHOR_START_SLACK
+        keep: list[_Anchor] = []
+        for anchor in self._pending_anchors:
+            if anchor.offset <= limit:
+                self._emit_anchor(anchor, base, "start")
+            else:
+                keep.append(anchor)
+        self._pending_anchors = keep
+
+    def _resolve_anchors_in_clause(
+        self, item: _TtsItem, base: int, end_samples: int
+    ) -> None:
+        """Every tag INSIDE this clause, interpolated. **The approximation.**
+
+        THIS IS THE ONE INEXACT PART OF THE WHOLE CHANGE, and it is named here
+        rather than discovered later. A clause is one TTS request: the gateway
+        learns how many samples it produced only when it has produced them, so
+        a tag standing between two of its words cannot be dated exactly by
+        anything short of splitting the clause and synthesising each half --
+        which the old app considered and rejected, in writing, because it
+        changes the prosody and adds a synthesis boundary at every tag
+        (`RRRobot/robot/src/rrrobot/audio_subprocess.py:557-565`).
+
+        So the tag is placed by CHARACTERS: `base + clause_samples *
+        chars_before / chars_total`. Characters are not uniform in duration --
+        a comma's pause and a long vowel are both one character -- so the
+        placement is wrong by however much this clause's speech deviates from
+        an even rate across it. The error is bounded by the clause: at
+        `LATER_CUT_MAX_CHARS` and ordinary speech a whole clause is a couple of
+        seconds, and a realistic worst case for a tag in the middle of one is
+        in the low hundreds of milliseconds -- against the SECONDS the
+        text-timed frame is out by today.
+
+        It is emitted at clause END, because that is when `clause_samples` is
+        final. The frame therefore still goes out ahead of the sound it marks,
+        for the same reason every other frame does: the gateway synthesises
+        faster than the robot plays, so by the time clause *k* has finished
+        sending, the speaker is still inside an earlier one.
+
+        `end_samples` is taken BEFORE the clause's trailing `pause_ms`
+        silence: the pause is not this clause's text and interpolating a
+        character position across it would push every mid-clause tag late.
+        The pause is still counted in the NEXT clause's `base`, which is the
+        `start` path's business and is exact there.
+        """
+        if not self._pending_anchors:
+            return
+        total = item.span_end - item.span_start
+        span = max(0, end_samples - base)
+        keep: list[_Anchor] = []
+        for anchor in self._pending_anchors:
+            if anchor.offset < item.span_end and total > 0:
+                before = max(0, anchor.offset - item.span_start)
+                self._emit_anchor(
+                    anchor, base + round(span * before / total), "interpolated"
+                )
+            else:
+                keep.append(anchor)
+        self._pending_anchors = keep
+
+    def _flush_anchors(self, how: str) -> None:
+        """Date whatever is left at the reply's own end, or drop it.
+
+        Two callers and they are not the same event. `_maybe_finish_turn` runs
+        when the queue has drained and the run is done: a tag that stood after
+        the last clause's text belongs at the end of the audio, which is
+        `_pcm_bytes // 2` right now. `_cancel_tts` runs when the audio those
+        tags were waiting for is never going to be played -- a barge, an abort,
+        a socket closing -- and then the frames are DROPPED, because the shell
+        applies an anchor against a device position that stops advancing on a
+        cancel, so a frame sent then would either hang for ever or fire against
+        the next reply's audio (results 44, "the barge case is the trap").
+        """
+        pending, self._pending_anchors = self._pending_anchors, []
+        if not pending:
+            return
+        if how == "drop":
+            self.anchors_dropped += len(pending)
+            log.info("voice: %d held emotion frame(s) dropped with the reply",
+                     len(pending))
+            return
+        at = self._pcm_bytes // 2
+        for anchor in pending:
+            self._emit_anchor(anchor, at, how)
 
     # -------------------------------------------------------- the record
 
@@ -2679,6 +2998,12 @@ class VoiceSession:
         """
         if not self._run_done or self._current is not None or not self._queue.empty():
             return
+        # TASK 44: the run is done, the queue is drained and no clause is in
+        # flight, so `_pcm_bytes` is this reply's whole audio -- which is where
+        # a tag that stood after the last clause's text belongs. Before
+        # `_end_audio`, so the frame is on the socket ahead of the `audio.end`
+        # that follows the sound it marks.
+        self._flush_anchors("flush")
         if self.driven:
             # Contract v1.1: the reply's one `audio.end`, after the run's
             # terminal and after the last clause's PCM -- and owed even when
@@ -2687,6 +3012,100 @@ class VoiceSession:
             if self._observer is not None:
                 self._observer.detach(self)
         self._finish_turn(reason)
+
+    def _heard_block(self, run_id: str | None) -> dict[str, Any] | None:
+        """**Turn end to first sound, and the tag-to-sound error.** Task 44.
+
+        The gateway has always known when it SENT the first chunk
+        (`first_audio`) and never when the listener HEARD anything -- results
+        44: "turn end -> first *audible* speech has no stamp anywhere", and the
+        `playback` frame that carries the answer "is read by the brain, but
+        only for the barge gate and the echo check; no ledger row is written."
+        This is the row.
+
+        Two things go on it:
+
+        * **`first_heard`**, added to `marks`, so the existing chain gives
+          `eos_to_first_heard_ms` -- the number Ryan described as "2 to 4
+          seconds" -- and `first_audio_to_first_heard_ms`, which is everything
+          downstream of `send_bytes` and is the segment nobody could see.
+        * **`lead_ms` per anchored `emotion` frame**: how far ahead of the
+          sound it marks the frame was put on the socket, from this reply's own
+          `anchor_samples` and the first-sound stamp. Positive is the claim
+          this work relies on -- the gateway runs faster than realtime, so the
+          shell holds every frame before its anchor arrives. **A negative one
+          refutes it for that reply**, and `lead_ms_min` is where a reader
+          looks.
+
+        Returns `None` when the body reported no position at all: the deployed
+        app, a `?speak=0` socket, every test double. Absent, never zero.
+
+        **Degrades rather than crashes.** The shell's `first_speech_sample` is
+        read if it is there and a position past zero is used if it is not;
+        `source` on the block says which, so the two are never confused and a
+        missing field is a labelled reading rather than an exception. Never
+        raises: the registry is a live gate and a record is never worth a turn.
+        """
+        try:
+            first = PLAYBACK.first_sound(self.session_id, run_id)
+        except Exception:  # noqa: BLE001 - the record never breaks a turn
+            log.exception("voice: reading the first-sound stamp failed")
+            return None
+        anchors = list(self._anchor_log)
+        if first is None:
+            # No evidence of sound. The anchors still go on the row -- what was
+            # sent and when it was aimed at is a record in its own right -- but
+            # nothing can be said about when it was heard.
+            if not anchors:
+                return None
+            return {
+                "source": None,
+                "anchors": [
+                    {k: v for k, v in a.items() if k != "sent_at"} for a in anchors
+                ],
+                "anchored": len(anchors),
+                "lead_ms_min": None,
+            }
+        self.marks.setdefault("first_heard", first.at)
+        rate = first.sample_rate or int(
+            getattr(self.tts_engine, "sample_rate", 24000) or 24000
+        )
+        rows: list[dict[str, Any]] = []
+        leads: list[float] = []
+        for entry in anchors:
+            row = {k: v for k, v in entry.items() if k != "sent_at"}
+            if rate > 0:
+                # When the anchor becomes audible, on the brain's own clock:
+                # the first sample was heard at `first.at`, and the anchor is
+                # that many samples further into the same stream.
+                audible_at = first.at + entry["anchor_samples"] / float(rate)
+                lead = round((audible_at - entry["sent_at"]) * 1000.0, 3)
+                row["lead_ms"] = lead
+                leads.append(lead)
+            rows.append(row)
+        return {
+            #: `body_stamp` is the shell's own `first_speech_sample` saying
+            #: speech reached the device; `brain_arrival` is the same event as
+            #: seen from here, from a position past zero and nothing else.
+            "source": first.source,
+            "sample_rate": rate,
+            "samples_at_stamp": first.samples_played,
+            #: **THE COMPLAINT'S OWN SIZE.** How much audio of any kind the
+            #: device played between `audio.start` and the first word -- the
+            #: thinking filler queued ahead of the reply. `None` from a body
+            #: that does not send it. On the DEVICE's rate, which is why the
+            #: brain converts to ms here rather than carrying raw samples that
+            #: a reader would divide by the wrong one (`playback.DEVICE_RATE`).
+            "filler_ahead_ms": first.filler_ahead_ms,
+            "buffered_at_start_ms": first.buffered_at_start_ms,
+            "device_rate": first.device_rate or None,
+            "anchors": rows,
+            "anchored": len(rows),
+            #: The worst lead of the reply. Negative means a frame reached the
+            #: shell after its own anchor had already played.
+            "lead_ms_min": min(leads) if leads else None,
+            "dropped": self.anchors_dropped,
+        }
 
     def _finish_turn(self, reason: str) -> None:
         """One `ledger` row, `source='gateway'`, event `turn_marks`, then reset
@@ -2697,9 +3116,20 @@ class VoiceSession:
         means nothing happened on this socket, and nothing is written.
         """
         reason, self._end_reason = self._end_reason or reason, None
+        # TASK 44. Read BEFORE `marks` is taken, because it adds one.
+        heard = self._heard_block(self._turn_run_id or self._audio_run_id)
         marks, self.marks = self.marks, {}
         pcm_bytes, self._pcm_bytes = self._pcm_bytes, 0
         self._clause_index = -1
+        # TASK 44: the anchor axis and its ledger are per REPLY, taken here
+        # with everything else. A held anchor at this point has already been
+        # flushed or dropped (`_maybe_finish_turn`, `_cancel_tts`); clearing
+        # the list is the belt to those braces, so an offset from the reply
+        # that just ended can never be dated against the next one's audio.
+        self._anchor_log = []
+        self._pending_anchors = []
+        self._anchor_text = ""
+        self._anchor_cursor = 0
         text, self._turn_text = self._turn_text, ""
         # TASK 39 PART E: the reply's text and the barge arm are per-turn, so
         # they are taken and cleared here with everything else. A reply's text
@@ -2747,6 +3177,11 @@ class VoiceSession:
                     now_monotonic=time.monotonic(),
                     now_wall=time.time(),
                     speaker=_speaker_block(speakers),
+                    #: TASK 44: what the LISTENER got. `None` on every socket
+                    #: and every reply the body reported no position for, which
+                    #: is the deployed app and every test double -- absent, not
+                    #: zero.
+                    heard=heard,
                     # TASK 39 PART E: the OTHER direction, on the same row.
                     # `pcm_bytes` above is what this socket SENT at 24 kHz;
                     # this is what arrived from the microphone at 16 kHz.

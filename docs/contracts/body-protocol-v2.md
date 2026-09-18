@@ -37,6 +37,58 @@ its test and its reason. Every entry here is optional on the wire, absent
 from frames that predate it, and lands in one change with its prose, its
 schema, its conformance test in both directions, and this line.
 
+* **2026-09-18 — `emotion.anchor_samples` added (optional, section 4.12), and
+  `playback.first_speech_sample`, `buffered_samples_at_start` and `device_rate`
+  (optional, section 3.8).** Task 44. Ryan,
+  2026-09-18: *"it's critical that the emotions play at the exact point in the
+  audio where the tags appear, no matter what other pipeline mechanics are
+  causing dynamic latency"* — and, separately, *"I also am seeing the emotion
+  animations play several seconds before audio is even first heard at all."*
+
+  **This RESTORES behaviour the rewrite dropped; it is not new.** The deployed
+  app made `[EMOTION:x]` a positioned mark and fired it when *playback* reached
+  its character offset — `RRRobot/robot/src/rrrobot/audio_subprocess.py:669-713`,
+  with `:557-565` rejecting split-and-resynthesize in favour of exactly this
+  offset timing — and `:911` driving it per drained chunk. The v2 emotion tap
+  (`brain/src/brain/body/emotion.py`, wired `brain/src/brain/app.py:1506`) fires
+  on the reply TEXT, which reaches the brain seconds before the sound reaches
+  the room. `docs/rules/body-audio.md` section 22 writes the rule down, because
+  an unwritten rule cannot be violated, only forgotten.
+
+  `anchor_samples` is **samples of this `run_id`'s audio stream from
+  `audio.start`** — the identical axis `playback.samples_played` reports (3.8),
+  which is why no new axis, rate or clock is introduced. **Null or absent means
+  apply immediately**, which is today's behaviour, so an old brain and a new
+  shell interoperate in both directions; `$defs/emotion` has
+  `"additionalProperties": true` (verified in the schema on this date) and the
+  body passes the dict through, so an old body ignores it harmlessly. A tag at
+  offset 0 fires at the first audible sample, so the early-emote symptom ends
+  by construction rather than by tuning a delay.
+
+  **The brain computes it exactly at a clause boundary and approximately
+  within one.** `VoiceSession._pcm_bytes // 2` at a clause's first PCM IS that
+  clause's offset from the reply's one `audio.start`, pause silence included; a
+  tag standing between two words of a clause is placed by characters
+  (`base + round(clause_samples × chars_before / chars_total)`) and emitted at
+  clause end, because that is when the clause's sample count is final. **That
+  interpolation is the one inexact part of the change and is named as such in
+  the code** (`gateway_voice/session.py:_resolve_anchors_in_clause`).
+
+  **`playback.first_speech_sample`, `buffered_samples_at_start` and
+  `device_rate` ride with it** because the result cannot otherwise be seen:
+  `docs/results/44-speech-latency.md` — *"turn end → first audible speech has
+  no stamp anywhere"*, and the `playback` frame was read by the brain for the
+  barge gate and the echo check while **no ledger row was written.** The brain
+  now writes one (`turn_marks.heard`, with a `first_heard` mark so the existing
+  chain carries `eos_to_first_heard_ms` and `first_audio_to_first_heard_ms` —
+  the segment downstream of `send_bytes` that nobody could measure). The three
+  new fields are on the **device's** rate and `samples_played` is on the
+  gateway's; the contract says so in 3.8 because reading one against the other
+  is wrong by 1.5× and silent. With none of them present the brain dates the
+  first sample from the first frame reporting a position past zero and labels
+  the reading `brain_arrival` rather than `body_stamp`, so the two halves of
+  this change deploy independently in either order.
+
 * **2026-09-17 20:31Z — a note, not a change: an Inner Voice run's ordinary frames
   reach no robot client** because none registers on the IV session; the
   reliance is written beside the web-only row in section 8's table with
@@ -451,7 +503,8 @@ nothing on the brain side reads a stream and a 100 Hz stream through a
 ```json
 {"type": "playback", "ts": "…", "run_id": "r3f9a1c2d4e5b", "state": "position",
  "samples_played": 91200, "sample_rate": 24000, "position_source": "device",
- "clauses_played": 2, "text_played": "Hi there. Good to see you."}
+ "clauses_played": 2, "text_played": "Hi there. Good to see you.",
+ "first_speech_sample": 0, "buffered_samples_at_start": 0, "device_rate": 16000}
 ```
 
 | field | meaning |
@@ -462,6 +515,24 @@ nothing on the brain side reads a stream and a 100 Hz stream through a
 | `position_source` | **optional, added 2026-09-15 (see CHANGE-LOG).** Which of the body's three answers produced `samples_played`: `device`, `latency`, `buffer`, or `unread` before any has. Absent is read as `unread`. A gate threshold may be computed only from `device` and `latency`; `buffer` is the deployed app's app-buffer depth and runs ~256 ms ahead of the sound |
 | `clauses_played` | how many whole clauses have been emitted |
 | `text_played` | the prefix the listener has actually heard, to the last completed clause |
+| `first_speech_sample` | **optional, added 2026-09-18 (see CHANGE-LOG).** How much audio of ANY kind the device played between this reply's `audio.start` and its first actual SPEECH sample — the thinking filler queued ahead of the reply, in other words. `null` until speech has been handed to the device, which is itself a reading: the reply has been received and not yet heard. **On `device_rate`, NOT on `sample_rate`** |
+| `buffered_samples_at_start` | **optional, added 2026-09-18.** What was already queued when `audio.start` arrived, read before the flush. On `device_rate` |
+| `device_rate` | **optional, added 2026-09-18.** The rate the two fields above are in — the SPEAKER's, 16000 on this robot, and not the gateway's 24000. Reading either against `sample_rate` is wrong by 1.5× and silently so, which is why the rate is on the frame rather than assumed |
+
+**The two axes on this frame, and the trap.** `samples_played` is the
+GATEWAY's stream at `sample_rate` (24000). `first_speech_sample` and
+`buffered_samples_at_start` are the DEVICE's output at `device_rate` (16000),
+because they count audio the gateway never sent — filler the body queued
+itself. A consumer that divides one by the other's rate is wrong by 1.5× with
+no symptom. `emotion.anchor_samples` (4.12) is on the **gateway's** axis,
+deliberately, so that the comparison the body actually makes —
+`samples_played >= anchor_samples` — is between two numbers in one unit.
+
+**Absent is not zero.** With none of the three the brain still writes its
+turn-end → first-heard row: it takes the first frame reporting a position past
+zero, walks back by that position to date the first sample, and records the
+reading as `brain_arrival` rather than `body_stamp`, so a degraded measurement
+is never mistaken for the body's own.
 
 **`state: "end"` is the LISTENER's end, and the voice socket's `audio.end` is
 not.** `audio.end` (voice protocol v1 5.5) means the gateway stopped sending;
@@ -923,7 +994,7 @@ and it is left *named*, so slice 2 does not have to rediscover why.
 
 ```json
 {"type": "emotion", "ts": "…", "tag": "curious", "intensity": 0.6,
- "run_id": "r3f9a1c2d4e5b"}
+ "run_id": "r3f9a1c2d4e5b", "anchor_samples": 72000}
 ```
 
 `sfx` is 5.1's "which filler bank to play and when" and 6.6's "the choice of
@@ -936,6 +1007,37 @@ terminal cancel a filler that has not started. Gated on `beeps` (4.7).
 closed `mood_tag` set `mood` uses, because that is the set the body's emotion
 specs are written against (6.6 keeps "voices and emotion specs" as code). A
 null `tag` returns the body to the ambient mood pose.
+
+**`anchor_samples`** (optional, integer >= 0, added 2026-09-18 — see the
+CHANGE-LOG for the whole reason and the restoration it is). **WHEN in this
+run's audio the tag stood**: samples of this `run_id`'s stream measured from
+`audio.start`, at the stream's own rate — the **identical axis**
+`playback.samples_played` reports (3.8), deliberately, so the body compares two
+numbers on one axis and needs no clock, no rate conversion and no second
+origin. Inter-clause pause silence is part of the stream and is therefore part
+of the count.
+
+**Null or absent means APPLY IMMEDIATELY**, which is the behaviour of every
+build before this field existed. That is what makes the two halves independent:
+a new body receiving no `anchor_samples` behaves exactly as it does today, and
+an old body receiving one ignores it (`$defs/emotion` is
+`"additionalProperties": true`). **Neither half waits for the other.**
+
+The body applies the frame when its own played position for that `run_id`
+reaches `anchor_samples`. `0` therefore fires at the first *audible* sample
+rather than on arrival, which is the whole point: the brain sends these frames
+ahead of the audio they mark, because the gateway synthesises faster than the
+robot plays.
+
+**A frame held against a `run_id` whose playback is cancelled is dropped, not
+deferred** — on a cancel the device position stops advancing, so a held frame
+would either never fire or fire against the next reply's audio. The brain drops
+its own held frames on the same event and counts them.
+
+**One field on the wire, and it is the only actionable one.** The tag's
+character offset in the reply and the clause it fell in are the brain's
+bookkeeping, and stay on the brain's `turn_marks` ledger row, so no fact has
+two sources of truth.
 
 ### 4.13 `base_state`
 

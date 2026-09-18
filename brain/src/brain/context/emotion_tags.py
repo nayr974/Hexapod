@@ -59,7 +59,9 @@ __all__ = [
     "TAG_INSTRUCTIONS",
     "ActionTag",
     "EmotionSpan",
+    "TagMark",
     "instruct_for",
+    "parse_marks",
     "parse_reply",
     "parse_tags",
     "spoken_len",
@@ -215,6 +217,13 @@ _STRIP_RE = re.compile(
     r"|(?P<cue>(?i:\[(?:" + "|".join(BARE_CUE_WORDS) + r")\]))"
 )
 
+#: The whitespace a removed tag leaves behind. `parse_reply` has collapsed runs
+#: of blanks since it was written ("a tag between two words leaves `a  b`"); it
+#: is a named constant now because `parse_marks` has to collapse the SAME way
+#: on a prefix, or the spoken offset it reports would not be an offset into the
+#: text `parse_reply` returns.
+_BLANK_RUN_RE = re.compile(r"[ \t]{2,}")
+
 #: Sentence step for `EmotionSpan`: `tts_instructions.py:62-87`, "steps on
 #: `[.!?](?=\s|$)` -- exactly where cortex cuts its frames".
 _SENTENCE_END_RE = re.compile(r"[.!?](?=\s|$)")
@@ -230,6 +239,95 @@ class ActionTag:
     @property
     def is_emotion(self) -> bool:
         return self.label == "EMOTION"
+
+
+@dataclasses.dataclass(frozen=True)
+class TagMark:
+    """One `[LABEL:param]` **and where in the spoken text it stood.**
+
+    Task 44. `ActionTag` says WHAT the model asked for; this says WHEN, on the
+    only axis the audio can be anchored to. `spoken_offset` is the number of
+    characters of `parse_reply`'s own output that precede the tag -- exactly
+    the boundary between the spoken characters before it and the spoken
+    characters after it, which is what `docs/rules/body-audio.md` section 22
+    means by "the tag becomes a positioned segment".
+
+    A tag buys no audio, so its offset is a POINT and not a span: two tags
+    with nothing spoken between them share one offset, which is right.
+    """
+
+    label: str
+    param: str
+    spoken_offset: int
+
+    @property
+    def is_emotion(self) -> bool:
+        return self.label == "EMOTION"
+
+
+def _scan(text: str, head: bool) -> tuple[list[str], list[ActionTag], list[str], list[int]]:
+    """The ONE walk over a chunk of reply text, shared by both readers.
+
+    Returns `(speech chunks, tags, cues, tag_at)`. `tag_at[i]` is how many
+    entries of the speech-chunk list precede tag *i* -- an INDEX, deliberately,
+    and not the spoken offset itself: the offset costs a join and a collapse
+    per tag and `parse_reply` is on the speech path of every delta, so only
+    `parse_marks` pays for it.
+    """
+    text = text or ""
+    cues: list[str] = []
+    if head:
+        prefix = SAY_PREFIX_RE.match(text)
+        if prefix is not None:
+            cues.append(prefix.group(1))
+            text = text[prefix.end() :]
+    tags: list[ActionTag] = []
+    out: list[str] = []
+    tag_at: list[int] = []
+    pos = 0
+    for match in _STRIP_RE.finditer(text):
+        out.append(text[pos : match.start()])
+        pos = match.end()
+        if match.group("cue"):
+            cues.append(match.group("cue"))
+        elif match.group("stop"):
+            tag_at.append(len(out))
+            tags.append(ActionTag("STOP"))
+        else:
+            tag_at.append(len(out))
+            tags.append(ActionTag(match.group("label"), match.group("param")))
+    out.append(text[pos:])
+    return out, tags, cues, tag_at
+
+
+def parse_marks(text: str, *, head: bool = False) -> list[TagMark]:
+    """Every action tag in `text`, **with its offset into the spoken text.**
+
+    Task 44, and the brain half of `docs/rules/body-audio.md` section 22. The
+    old app recorded a character-offset mark per tag and fired it when playback
+    reached that offset (`RRRobot/robot/src/rrrobot/audio_subprocess.py:669-713`);
+    this is the mark. `brain/body/emotion.py` takes the offset from here and
+    `gateway_voice/session.py` turns it into samples at the clause boundary.
+
+    The offset is measured on `parse_reply`'s OWN output -- same strip, same
+    blank-run collapse -- so it is an index into the text the cutter is fed and
+    not into the model's raw text, in which a tag is 18 characters of nothing.
+
+    Cost: one join and one collapse per tag, over the prefix. The caller holds
+    at most `MAX_RUN_CHARS` of text and the most any real reply has carried is
+    five tags (`brain/body/emotion.py`'s measurement), so this is bounded by
+    construction; `parse_reply` is unchanged and pays none of it.
+    """
+    out, tags, _cues, tag_at = _scan(text or "", head)
+    return [
+        TagMark(tag.label, tag.param, len(_collapse("".join(out[:index]))))
+        for tag, index in zip(tags, tag_at, strict=True)
+    ]
+
+
+def _collapse(text: str) -> str:
+    """A tag between two words leaves `a  b`; keep one blank, keep the ends."""
+    return _BLANK_RUN_RE.sub(" ", text)
 
 
 def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag], list[str]]:
@@ -263,30 +361,10 @@ def parse_reply(text: str, *, head: bool = False) -> tuple[str, list[ActionTag],
     brain's one table two. The record is what closes the loop -- the real fix
     is in the prompt that emitted it (task 09 Part C follow-ups).
     """
-    text = text or ""
-    cues: list[str] = []
-    if head:
-        prefix = SAY_PREFIX_RE.match(text)
-        if prefix is not None:
-            cues.append(prefix.group(1))
-            text = text[prefix.end() :]
-    tags: list[ActionTag] = []
-    out: list[str] = []
-    pos = 0
-    for match in _STRIP_RE.finditer(text):
-        out.append(text[pos : match.start()])
-        pos = match.end()
-        if match.group("cue"):
-            cues.append(match.group("cue"))
-        elif match.group("stop"):
-            tags.append(ActionTag("STOP"))
-        else:
-            tags.append(ActionTag(match.group("label"), match.group("param")))
-    out.append(text[pos:])
-    joined = "".join(out)
+    out, tags, cues, _ = _scan(text, head)
     # A tag between two words leaves "a  b"; a tag on its own line leaves the
     # newlines. Collapse runs of blanks but keep one, and keep the ends.
-    return re.sub(r"[ \t]{2,}", " ", joined), tags, cues
+    return _collapse("".join(out)), tags, cues
 
 
 def parse_tags(text: str, *, head: bool = False) -> tuple[str, list[ActionTag]]:

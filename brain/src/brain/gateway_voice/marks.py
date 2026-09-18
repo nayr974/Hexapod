@@ -98,6 +98,17 @@ MARK_NAMES = (
     "first_clause",
     "first_audio",
     "last_audio",
+    #: TASK 44. **The first sound the LISTENER actually got**, as the body's
+    #: `playback` frame reports it -- not the first chunk this gateway sent,
+    #: which is `first_audio` and is what every number before today measured.
+    #: Ryan, 2026-09-18: "each utterance seems to take 2-4 seconds to start
+    #: first audio", and `docs/results/44-speech-latency.md` had to answer
+    #: "turn end -> first *audible* speech has no stamp anywhere". This is the
+    #: stamp. On the BRAIN's monotonic clock in both cases -- see the `heard`
+    #: block's `source` for whose evidence produced it, and its `first_sound_ts`
+    #: for the body's own wall clock, which is a different host's and is
+    #: carried rather than converted.
+    "first_heard",
 )
 
 #: The anchor's preference order (see the docstring).
@@ -128,6 +139,12 @@ _CHAIN = (
     ("eos_to_first_clause_ms", "eos", "first_clause"),
     ("first_clause_to_first_audio_ms", "first_clause", "first_audio"),
     ("eos_to_first_audio_ms", "eos", "first_audio"),
+    # TASK 44, and the span the whole of results 44 is about: turn end to the
+    # first sound in the room. `first_audio_to_first_heard_ms` is the half
+    # nobody could see -- everything downstream of `send_bytes`, which is the
+    # body's queue, the unflushed filler ahead of it and the ALSA buffer.
+    ("eos_to_first_heard_ms", "eos", "first_heard"),
+    ("first_audio_to_first_heard_ms", "first_audio", "first_heard"),
     ("audio_ms", "first_audio", "last_audio"),
 )
 
@@ -161,6 +178,7 @@ def build_turn_marks_row(
     now_wall: float,
     speaker: Mapping[str, Any] | None = None,
     mic: Mapping[str, Any] | None = None,
+    heard: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The `json` payload of one `turn_marks` row. Pure, so the test is cheap.
 
@@ -210,6 +228,15 @@ def build_turn_marks_row(
         },
         "chain": {name: _ms(at.get(a), at.get(b)) for name, a, b in _CHAIN},
     }
+    if heard is not None:
+        # TASK 44: what the LISTENER got, on the row that already exists per
+        # turn. `first_heard` above is the instant; this is the evidence behind
+        # it and the tag-to-sound reading that goes with it -- for each
+        # `emotion` frame this reply anchored, how far AHEAD of the sound it
+        # marks the frame was put on the socket. A negative `lead_ms` is the
+        # only reading that says the restoration cannot work on this hardware:
+        # the frame arrived after its own anchor had already been played.
+        row["heard"] = dict(heard)
     if speaker is not None:
         # Task 34 D.2: the turn's speaker as the gateway resolved it, on the
         # row that already exists per turn. A SPLIT turn is recorded here and
