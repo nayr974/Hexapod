@@ -6,6 +6,16 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:31Z: Ryan installed body 0.8.0 on the Pi from his own shell; the app restart with the reads ordered
+
+"Successfully uninstalled body-0.7.0 / Successfully installed
+body-0.8.0". gx10-1 restarts the app through the daemon's route at
+the gate with the start read, the roll instrument and its latch
+value at this reconnect, the flush counters, the anchored queue and
+stamp fields, sev still absent, the rest cadence; then his next
+turns give turn-end to first-heard and tag-to-sound error on the
+turn row for the first time.
+
 ## 2026-09-18 16:28Z: the brain half published 16:25:26Z; body 0.8.0 built, copied and verified on the Pi (sha256 d469f032..., 367,236 bytes); the roll re-latched at the reconnect at 13.2 degrees, so the gravity varies between reconnects; the install line handed to Ryan
 
 Brain restart on a clean gate (0 busy runs, tree clean, 23 minutes
