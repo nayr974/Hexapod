@@ -1554,3 +1554,55 @@ unaccounted for.**
 "perception is a real contributor and not the whole of the gap" to the planning session at
 04:1xZ on the strength of A versus C. That statement was correct on the evidence I had and is
 too weak on the evidence I now have.
+
+---
+
+## Part D arm 2: a prediction recorded BEFORE the boot
+
+The outage began **2026-09-18T04:18:22Z**; the engine was stopped **04:18:53Z**, exit 0, no OOM,
+`RestartCount 0`. The pull started **04:19:29Z** and ran at ~111 MB/s. While it ran, the image
+was inspected — and the inspection makes a **falsifiable prediction about D.4's read 2**, written
+here before arm 2 boots so that the boot cannot be argued into agreeing with it afterwards.
+
+### The device
+
+    nvidia-smi --query-gpu=name,compute_cap     ->  NVIDIA GB10, 12.1      i.e. sm_121
+
+### What the overlay image actually contains
+
+`_qutlass_C.abi3.so` is the MXFP8 GEMM library. It **does** carry MXFP8 entry points —
+`matmul_host_mxf8_bf16_nn` and `..._tn` — so the earlier claim that "MXFP8 is probably absent"
+stays corrected. But the kernels behind them are CUTLASS
+`SM100_MMA_MXF8F6F4_2x1SM_SS` / `MainloopSm100TmaUmmaWarpSpecializedBlockScaled`, and:
+
+    cuobjdump --list-elf _qutlass_C.abi3.so | arch histogram   ->   6  sm_100
+    fatbin arch strings                                        ->   1  sm_100f
+    torch.cuda.get_arch_list()  -> ['sm_80','sm_90','sm_100','sm_110','sm_120']   (no sm_121)
+
+**Every embedded cubin for the MXFP8 GEMM is sm_100.** sm_100 is datacenter Blackwell; this box
+is sm_121. They are different families — the `2x1SM` / TMEM path those kernels use is an sm_100
+feature — so **an sm_121 device has no matching cubin for the qutlass MXFP8 kernels.** torch's
+own list stops at sm_120, which is the same *family* as sm_121 and is expected to run; qutlass's
+sm_100 is not.
+
+### The prediction
+
+**D.4's read 2 — "the MXFP8 GEMM runs on sm_121" — is predicted to FAIL**, and the checkpoint's
+`group_mxfp8_attention` / `group_mxfp8_shared_experts` layers are predicted to take a fallback
+path rather than the MXFP8 GEMM. Three outcomes are possible at boot and all three are informative:
+
+1. **the engine refuses to start** — clean failure, restore, and the checkpoint is not viable here;
+2. **it starts and logs a fallback** — read 2 fails as written; the model may still serve
+   correctly but the arm is no longer measuring what the brief meant by "the MXFP8 GEMM";
+3. **it starts and an MXFP8 kernel is genuinely selected** — the prediction is **wrong**, and the
+   reason has to be found (a JIT path, a different library, or family-compatible `sm_100f`),
+   because a claim that survives a test it could have failed is worth something and a claim
+   rescued after the fact is not.
+
+**Writing it down first is the point.** Read 2 was placed first in D.4 precisely so a fallback
+GEMM could not silently turn every later timing into a measurement of something else. That
+ordering now has a specific thing to catch.
+
+**This does not pre-empt the decision.** If the checkpoint boots and serves, the twelve prompts
+and the timings are still taken and still reported — a model that works by another path is a
+result, not a disappointment. What it may not do is pass read 2 by assertion.
