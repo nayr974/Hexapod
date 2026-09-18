@@ -225,7 +225,12 @@ other worker's box; a brief names the box it is for.
   the inner voice's cold start, `session_id` said so), and it was
   reported as Ryan's conversation missing the cache when his own
   prefix grows monotonically at 90 to 100 percent hits (results 44,
-  2026-09-18 15:33Z).
+  2026-09-18 15:33Z). The same day a third time: pooling his turns
+  with warms and twelve ambient consumers that cold-start by design
+  gave "one turn in six misses" when his turns miss never. When a
+  table has a column that separates the populations, grouping without
+  it is not a measurement; it is a different question with the same
+  units (2026-09-18 15:37Z).
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its

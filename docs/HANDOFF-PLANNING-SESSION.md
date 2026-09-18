@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:37Z: the third grouping correction: Ryan's turns never miss the cache; the warm he asked for already exists and fires on the four events; the ambient consumers cold-start by design, some at 15 to 19 s, and are not preempted
+
+By tags.consumer and session: his turns n 6, misses 0, ttft p50
+1,337 ms; reachy-iv 8 with 1 miss; the warm 7 with 1; the ambient
+consumers miss nearly every call (mind.preoccupation 16 of 16,
+episodic.curate one at 19.5 s, people.curate one at 15.9 s,
+curiosity.integrate 8.2 s, the appraiser 2 of 8). The "one in six"
+pooled his turns with those; CLAUDE.md's grouping rule sharpened
+(this commit). warm_prefix (app.py:2027-2065) fires at startup, after
+every history re-seal, after a summary fold and after a tool-registry
+change, gated against speaking, confirmed by rows at 15:18:32Z and
+15:19:03Z; the stable prefix is exactly 15 blocks of 800 and the
+volatile tail below it cannot be cached by any warm. The inner voice
+misses entirely because it offers 3 tool specs against reachy's 9 and
+the template opens with them, diverging at token 3; a warm for it is
+not worth a prefill. The hazard named and not claimed: priority
+orders the queue and does not preempt a request already running, so
+a 19 s ambient prefill in flight delays his turn; ordered into B.2's
+concurrent-turn TTFT read with a remedy list if it shows, a scheduling
+item beside perception's GPU share. The anchored-emote design is
+running; the three changes build against 18:00Z.
+
 ## 2026-09-18 15:34Z: Ryan: emotes must play at the exact audio point of their tags, whatever the latency; the anchored emotion frame ordered as the next wheel's first item
 
 Verbatim: "it's critical that the emotions play at the exact point
