@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:27Z: results 45's build section landed (72e370d, 35 min inside the clock); the boundary guard restated by mutation; the body version lives in four places (uv.lock, 8f90f33)
+
+Read in the file: the publish line (18:22:20Z tree clean and gate read
+in one line, restart 18:22:21Z, health 18:22:28Z, link 18:22:38Z, no
+units-install because no unit changed), the eight rules in file order,
+the derived wake set with its printed check, the six spot-check pairs,
+the mutation with its command, the counts, the row shape and sites,
+and an untested section that is the whole live half. The worker took
+the mutation itself: dropping the word boundary at fixups.py:130
+turns "Ricciardo" into "Reachyardo", a surname mangled into the
+robot's name. That corrects how the guard was described: the boundary
+does not protect real words (preachy and reachyness survive without
+it, since no key is reach or reachy); it protects words that contain
+a mishearing as a substring (Ricciardo, Richies, parachine: a surname,
+a plural, a noun). Found on the way out: the body version is in four
+places, not three, because uv regenerates `uv.lock` on the wheel
+build; the lock now records 0.8.0. Raw at `bench/45/gx10-1/
+verification.txt`. Still no turn since 16:32:57Z (113 minutes at the
+message); nothing running, nothing blocked, tree clean.
+
 ## 2026-09-18 18:24Z: the name fixups published (5b30e32, 18:22:21Z per gx10-1, two hours inside the clock); results 45 owes the build section, ordered against 19:00Z
 
 Eight files, 835 lines: `turn/fixups.py` (the mapping, all eight rows
