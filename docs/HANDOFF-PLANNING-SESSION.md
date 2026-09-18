@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:15Z: Ryan: the head was straight after the wake and stayed tilted after one exchange this morning; the sleep dating refuted, the emotion spec's own modulation the remaining source
+
+Verbatim: "it was not tilted this morning after it woke, it remained
+tilted after one of the exchanges this morning". So the stale
+multiplier, if that is the mechanism, came from an emotion and not
+from RestingVoice: results 39 G.1 recorded the thinking emotion spec
+(EmotionVoice, not ProcessingVoice) pulling HEAD_ROLL 0.40 at weight
+0.5 and modulating damping 0.3 on the six head channels with a 4.0 s
+half-life, so the read narrows to whether an emotion's damping or
+stiffness modulation on roll is restored when decay prunes it (the
+pull is cleared by bus.reset each tick; are the multipliers reset
+each tick or set once and left), with the test of applying the spec,
+letting it prune, and reading the multipliers after. Relayed to the
+shell agent under the same bound.
+
 ## 2026-09-18 16:12Z: the brain half of the wheel committed (9b727d9); the stale-pull hypothesis refuted (the bus resets every tick); the remaining guess is a stale stiffness multiplier on roll left by RestingVoice after the night's sleep
 
 Four eliminated: bus.reset (bus.py:63) zeroes every channel's pull
