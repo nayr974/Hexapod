@@ -30,7 +30,14 @@ first night of events is read.
 - **A sequence, always** (section 2): a clip of fewer than two frames is
   dropped before describe; every frame goes in one request; the model
   needs a container, not a frame list, to take its temporal path (an
-  engine fact, re-verified here against Tier A).
+  engine fact, re-verified here against Tier A). Re-verified 2026-09-18 08:01Z and
+  refuted on Tier A (results 42 A.1): a frame list answers two
+  falsifiable temporal claims (direction and growth on a synthetic
+  clip) correctly at 16, 8 and 2 images, the container as the positive
+  control. The container still wins, for cost: 16 source frames bill
+  3,615 tokens in 3.54 s as an mp4 against 14,173 tokens in 10.37 s as
+  image parts, 3.9x cheaper and 2.9x faster. So the clip is an mp4 at
+  the model's 2 fps, sized in seconds.
 - **Clip geometry** (section 2, re-derive): live was 16 frames 0.25 s
   apart at long edge 1280 and JPEG 65; the code default 6 at 0.4 s;
   measured-best for a replaced model 8 to 10 at 0.5 s. Ryan (2026-09-18):
@@ -78,17 +85,40 @@ first night of events is read.
    on a concurrent turn's TTFT on Tier A, since task 41 measured
    perception and the engine competing for the GPU with zero overlap
    between states and routing clips to Tier A puts that load on the
-   engine for the first time (added 2026-09-18 05:09Z); the Tier B bench requests
-   cost real money per clip, expected and counted.
+   engine for the first time (added 2026-09-18 05:09Z). Corrected 2026-09-18 08:01Z
+   (results 42 Part A): Tier B is a self-hosted vLLM at 192.168.200.2:8004
+   (root Qwen/Qwen3.5-4B, a stale text-only label for a model that takes
+   images), not a metered API; its cost is power. Two constraints from
+   the read: Tier B's max_model_len is 16,384, so it can only take the
+   container (a 16-image list is 14,173 tokens); and on Tier A cost is
+   duration, not frame count: prompt_tokens = 444 x sampled_frames + 63
+   with sampling at 2 fps whatever is sent (transformers class
+   defaults, not the checkpoint config, which carries no fps keys), a
+   1 s clip billing the min_frames floor of 4, and a 1-frame mp4 an
+   HTTP 400, not a soft drop, so `len < 2` is a hard guard.
 2. The frame source: perception pulls JPEGs at 14 Hz (results 40 A);
    whether a rolling window of the last N seconds of frames exists in
    the perception process (section 15.4 says the old design never grew
    one) and what owning one costs in memory at the pull's resolution;
    where the ego-compensation's inputs come from (the head pose the
-   gaze relay already carries).
+   gaze relay already carries). Read 2026-09-18 08:01Z: no window exists, and
+   `Frame` keeps the decoded image but discards the JPEG bytes; an 8 s
+   window costs 697 MiB decoded (refused), 27.6 MB as JPEG at the pull
+   rate, 3.8 MB as JPEG at the 2 fps ceiling, 1.7 MB as 160x90 grays
+   for the trigger, about 5.5 MB in all, which fixes the design: keep
+   the JPEG bytes at 2 fps and the grays at the pull rate. The head
+   pose exists as `body_pose.HeadPose`, but `HeadPoseMotion.shift()`
+   consumes its delta and `TrackManager` owns the only instance, so
+   the detector reads the pose ring and never calls shift().
 3. The decision of section 15.1, one activity-novelty organ or two,
    made with the read of what `mind-faculties.md` section 23's
-   consumer needs, and written before the code.
+   consumer needs, and written before the code. Decided 2026-09-18 08:01Z: one
+   organ. Section 23's durable ledger is re-pointed from the gist's
+   doing feed to the detector's current_doing, with per-clip novelty
+   demoted to a term inside salience rather than a verdict; two organs
+   is what A7's deferral shipped, and the two contradict each other on
+   an empty ring (1.0 against "blind is not novel"), settled fail-closed
+   under section 23.
 
 ## Part B: the detector in perception
 

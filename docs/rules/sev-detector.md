@@ -362,6 +362,16 @@ Nothing in this list is answered by the old app; each is a decision the brief mu
    noticing an empty block. A producer that emits nothing is indistinguishable from a quiet room
    unless something watches the *describe* rate rather than the *emit* rate.
 
+### 15.5, re-verified 2026-09-18 08:01Z (results 42 Part A)
+
+Refuted on Tier A: a frame list takes the temporal path (two
+falsifiable claims, direction and growth, answered correctly at 16, 8
+and 2 images with the container as the positive control). The
+container still wins on cost, 3.9x cheaper and 2.9x faster for the
+same 16 source frames, because the engine samples video at 2 fps and
+bills 444 tokens a sampled frame plus 63; a 1-frame mp4 is an HTTP
+400. Tier B (max_model_len 16,384) can only take the container.
+
 ## 16. Not established
 
 Flagged, not filled.

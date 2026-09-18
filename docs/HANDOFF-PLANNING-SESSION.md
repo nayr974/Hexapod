@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 08:01Z: task 42 Part A done (3165e32): Tier B is not metered, cost is duration not frame count, a frame list does take the temporal path on Tier A but the container is 3.9x cheaper, no rolling window exists and one costs 5.5 MB, one organ; the sleeping night reading itself
+
+Corrections: "Tier B costs real money" was invented from the tier's
+name and its secret key, and the model is a self-hosted 4B (a stale
+text-only label) whose cost is power; Tier B's 16,384 context takes
+only the container. Prompt tokens are 444 per sampled frame plus 63
+at 2 fps whatever is sent (transformers defaults, no fps keys in the
+checkpoint), so the clip is sized in seconds; a 1 s clip bills the
+min_frames floor of 4; a 1-frame mp4 is a 400. Section 15.5 refuted
+as the rules file asked, with the success case built before the
+negative was reported; the container wins on cost (3,615 tokens in
+3.54 s against 14,173 in 10.37 s). No rolling window in perception
+and Frame discards the JPEG bytes; an 8 s window is 697 MiB decoded
+(refused) or about 5.5 MB as JPEG at 2 fps plus grays; the head pose
+exists but HeadPoseMotion.shift() consumes its delta and TrackManager
+owns the only instance, so the detector reads the ring. One organ:
+section 23's ledger re-pointed to the detector's current_doing, novelty
+a salience term. The TTFT effect on a concurrent turn deferred to
+Part B rather than load the engine while the robot sleeps; the
+priority flag is live for B.2. Brief and rules file amended (this
+commit). The sleeping night: tau verified to better than 0.5 percent
+from body.rest rows (1794 to 1808 against 1800), the 08:00Z
+quiet-hours boundary being watched for tau_s doubling to 3600.
+
 ## 2026-09-18 07:51Z: withdrawn: the prefix cache works and results 28's 93.6 percent stands (9c08d3c); the test prompts were shorter than one 800-token block
 
 A shared prefix of about 4,785 tokens: TTFT 2.704 s cold, 0.429 and
