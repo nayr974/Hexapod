@@ -1,0 +1,21 @@
+NVFP4 dequant, 256 rows x 160 cols, group 16, E4M3 block scales
+  [PASS] fast_dequant_nvfp4 == scalar reference: arrays equal (expected equal)
+
+NVFP4 dequant with ue8m0/E8M0 block scales (the MX flavour), same bytes
+  [PASS] fast_dequant_nvfp4(E8M0) == scalar reference: arrays equal (expected equal)
+
+FP8 (current path) dequant, 256 rows x 160 cols, one scalar scale
+  [PASS] fast_dequant_fp8 == scalar reference: arrays equal (expected equal)
+
+NEGATIVE CONTROLS (each assertion seen to fail on input that must fail it)
+  [PASS] one flipped nibble is caught: arrays differ (expected differ)
+  [PASS] one wrong block scale is caught: arrays differ (expected differ)
+  [PASS] swapped nibble order is caught: arrays differ (expected differ)
+  [PASS] wrong group size (32) is caught: arrays differ (expected differ)
+  [PASS] E8M0 scales decoded as E4M3 is caught: arrays differ (expected differ)
+  [PASS] fp8 reference is not the nvfp4 reference: arrays differ (expected differ)
+
+value ranges: nvfp4 [-46.502, 46.502]  fp8 [-4.0768, 4.0768]
+distinct nvfp4 magnitudes per block: 8  (0, .5, 1, 1.5, 2, 3, 4, 6)
+
+RESULT: ALL CHECKS BEHAVED AS SPECIFIED

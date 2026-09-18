@@ -1,0 +1,15 @@
+fp8_gather_only        (what the CPU does today)           52.48 us/token  [  43.49,  350.36]  sd  79.74     304.9 krows/s
+fp8_gather_dequant     (like-for-like)                     50.17 us/token  [  49.83,  168.02]  sd  31.41     318.9 krows/s
+nvfp4_gather_only      (90 B/row, two regions)             84.94 us/token  [  84.07,  275.54]  sd  50.67     188.4 krows/s
+nvfp4_gather_dequant   (the proposed path)                 96.16 us/token  [  95.49,  106.77]  sd   2.91     166.4 krows/s
+nvfp4_fused_gather     (one shard loop, both regions)      71.09 us/token  [  70.26,   79.00]  sd   2.19     225.1 krows/s
+nvfp4_fused_dequant    (the proposed path, fused)          82.75 us/token  [  82.27,   88.90]  sd   1.70     193.4 krows/s
+nvfp4_dequant_e8m0     (MX scale variant)                  95.98 us/token  [  95.55,  101.04]  sd   1.40     166.7 krows/s
+
+RATIO proposed-dequant / fp8-dequant (like-for-like) = 1.917x
+RATIO proposed-dequant / fp8-gather-only (production CPU today) = 1.832x
+RATIO gather-only, packed / fp8 (bytes-moved effect alone) = 1.619x
+RATIO FUSED proposed / fp8-dequant (like-for-like) = 1.649x
+RATIO FUSED proposed / fp8-gather-only (production CPU today) = 1.577x
+2x STOP: like-for-like CLEARS; against today's CPU work CLEARS; fused CLEARS both
+{"argv": ["bench/41/gx10-1/partB/bench_gather.py", "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/shards", "--tokens", "10000", "--repeats", "14", "--out-dtype", "f16", "--json", "bench/41/gx10-1/partB/warm_128shards_f16.json"], "cold": "none", "nshards": 128, "rows_per_shard": 2500012, "rows_total": 320001536, "rows_per_token": 16, "tokens_per_repeat": 10000, "repeat

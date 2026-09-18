@@ -367,3 +367,127 @@ unambiguous:
 stops before Part C if the dequanting gather costs more than **twice** the current fp8
 path. **The pin is insurance, not a commitment** — if the number says stop, the base was
 free to record and the patch is never written.
+
+## Part B.2: the cost of the dequanting gather — it clears the 2× stop
+
+**Verdict: the packed NVFP4 gather with its dequant costs 1.94× the current fp8 path
+like-for-like (1.91–1.98 over five runs), and 1.66× if the gather is fused. The brief's
+stop is "more than twice"; it is not met. Part C is not blocked by this number.**
+
+Measured 2026-09-18 00:54–01:06Z on gx10-1, **off the GPU, off the engine**. Engine
+untouched — pid 1730946, up since 2026-09-11T15:53:54Z, `RestartCount 0`, same state
+after. `df -h /` 60G avail, unchanged. Nothing deleted, no weights, no docker.
+
+### The numbers (warm page cache, 128 shards, 16 rows per token)
+
+| path | µs/token | rows/s |
+|---|---|---|
+| fp8 gather only — *what the CPU does today* | 45.7 – 52.9 | 303–350 k |
+| fp8 gather + CPU dequant — *like-for-like* | 48.6 – 49.1 | 326–329 k |
+| NVFP4 gather + dequant, naive | 93.0 – 95.2 | 168–172 k |
+| **NVFP4 gather + dequant, fused** | **79.2 – 81.3** | 197–204 k |
+
+Five runs — two unpinned, one f16 output, one pinned to a Cortex-A725, one to an X925 —
+each 14 repeats of 8–10 k tokens. **Like-for-like ratios: 1.912, 1.935, 1.917, 1.978,
+1.938. Fused: 1.629, 1.658, 1.649, 1.698, 1.656.**
+
+**The one reading that touched 2.0 is the unfair comparison** — naive NVFP4 against fp8
+*gather-only* read **2.033×** once and 1.80–1.86× in the other four. That charges the
+packed path for a dequant the fp8 path **does not do on the CPU at all**: today's loader
+gathers `uint8` and the **GPU** reinterprets it, with the scale applied downstream. Both
+are reported; the like-for-like one answers the brief.
+
+### What it costs a turn
+
+**+30 to +45 µs per token.** Against results 40's 20.83 tok/s p50 (48.0 ms/token) that is
+**+0.09 % of a token**, +0.21 % pinned to a slow core. **Extrapolated** — measured µs over
+a measured rate, not an end-to-end reading.
+
+### Three findings for B.1's implementation
+
+**Fuse the gather.** Sixteen random ids land in ~16 different shards, so `_gather`'s
+per-shard loop runs 16 times; gathering weights and block scales separately pays it twice.
+One pass over both regions takes **1.94× → 1.66×, about 15 % off the proposed path.**
+
+**The dispatch loop dominates, not the dequant.** At one shard the fp8 gather is 9.22 µs
+and the fused NVFP4 22.44 µs; at 128 shards, 45.7 and 79.2. **~36 µs of every token is
+per-shard numpy dispatch that both paths already pay today.**
+
+**E4M3 and E8M0 block scales cost the same** — 92.75 against 92.95 µs, same LUT shape — so
+choose on correctness. **And my brief was wrong on which it is**: I told the measurement
+`ue8m0`/E8M0; the checkpoint's `[n,10]` tensor is **`F8_E4M3`, NVFP4 proper rather than the
+MX flavour.** Both are implemented and asserted.
+
+### Cold page cache — the case that could still bite, and mostly does not
+
+| | fp8 | NVFP4 | ratio |
+|---|---|---|---|
+| both regions evicted | 753 µs | 1220 µs | **1.62×** |
+| weights evicted, **scales warm** | 744 µs | 801 µs | **1.01–1.14×** |
+
+Eviction was `MADV_DONTNEED` then `posix_fadvise(DONTNEED)`, **only on this session's
+scratchpad files**, and it worked: 45 µs → 753 µs, a 16× jump, which is the check that the
+pages really left. Cold is I/O-bound at ~47 µs per fault and the dequant vanishes into it.
+The packed path's cold risk is **two faults per row** — weight page and a distant scale
+page — against fp8's one. **The second row is the likely steady state** (128 scale tensors
+≈ 3.2 GB against ~20 GiB of page cache), and there the packed path is free. **That
+residency is arithmetic, not an observation.**
+
+### The dequant is asserted, and every assertion was seen to fail
+
+**No reference dequant existed on this host** — no torch, no `ml_dtypes`, no safetensors
+outside the engine image, which Part B.2 does not enter — **so the reference was written
+from the format definitions**: E2M1 as 1 sign / 2 exponent (bias 1) / 1 mantissa
+finite-only, E4M3 as OCP `float8_e4m3fn`, E8M0 as `2^(b−127)`, as a scalar bitwise decoder.
+The vectorised path is **bit-exact** against it over 256 × 160, for E4M3 scales, E8M0
+scales and the fp8 row format.
+
+**Six negative controls, each seen to fail**: a flipped nibble, a wrong block scale,
+swapped nibble order, group size 32 instead of 16, E8M0 decoded as E4M3, and the fp8
+reference against the nvfp4 one. **One real fault was caught by them** — random E8M0 bytes
+span 2^±127, which overflow f32 on the first multiply; clamped to a realistic exponent
+range, exact.
+
+### A methodology fault, recorded because it nearly shipped
+
+The first two drafts measured `fp8_gather_only` as **slower** (54.59 µs) than the same
+gather **plus** a dequant (49.24 µs), **which cannot be true.** An isolated A/B found it:
+the first timed block after switching mappings pays ~11 µs of cache/TLB penalty — the same
+gather read 51.3 µs in its first block and 39.5–40.1 in the eight after — and with a fixed
+path order that penalty landed on the same path every repeat. Fixed by rotating which path
+runs first.
+
+**The impossible ordering is what exposed it.** Had the two paths differed by more than the
+penalty, the ratio would have been wrong by about 20 % with nothing on the surface to show
+for it.
+
+### What this prototype does not capture
+
+* **Page-cache behaviour at real size.** 128 shards are 128 mmap views over **one** 400 MB
+  file, so the resident footprint is 400 MB, not 47.68 GiB or 26.82 GiB. Per-row cost *is*
+  measured at full shard width; cross-shard pressure is not. **The packed table being
+  21 GiB smaller should cache better — an effect this prototype cannot show, running in
+  the packed path's favour.**
+* **NUMA is not a factor**: one node, one unified 121.62 GiB pool.
+* **The H2D copy is excluded**, and is not neutral: **160 B/row today against 90 B/row
+  packed**, again favouring the packed path.
+* **The GIL and the 32 workers are out by construction**: a decode token gathers 16 rows
+  and the pool engages only above 512. **This says nothing about prefill batches.**
+* **numpy 2.5.2 / CPython 3.12.14 in the Hexapod venv, not the image's interpreter.**
+  Absolute µs may shift; a ratio between two numpy paths should not.
+* **No production cross-check exists.** The loader logs `PLE mmap stats … ms/op` and **no
+  results file records it**, so the prototype's 45.7 µs has nothing real to be checked
+  against. **Arm 1 in Part D could capture it.**
+* **Heterogeneous cores**: unpinned runs float between X925 (3.9 GHz) and A725 (2.8 GHz) —
+  absolute µs differ by 2.2×, the ratio by 0.03.
+
+**A prototype's ratio is evidence about the dequant's cost, not a forecast of production
+latency.** Nothing here predicts TTFT or tok/s on the proposed checkpoint; that is Part D.
+
+### D.2's amendment, carried here
+
+**The FlashInfer MXFP8 GEMM on sm_121 is arm 2's first read after the engine starts on the
+checkpoint, before any measurement from that arm is trusted.** Part A established the
+registry, the dispatch and a compiled kernel; **that it builds and runs well on this chip
+is a benchmark, not a support question**, and it was deliberately not taken with no GPU
+touched.

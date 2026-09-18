@@ -1,0 +1,147 @@
+{
+ "argv": [
+  "bench/41/gx10-1/partB/bench_gather.py",
+  "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/shards",
+  "--tokens",
+  "400",
+  "--repeats",
+  "7",
+  "--cold",
+  "all",
+  "--json",
+  "bench/41/gx10-1/partB/cold_all_128shards.json"
+ ],
+ "cold": "all",
+ "nshards": 128,
+ "rows_per_shard": 2500012,
+ "rows_total": 320001536,
+ "rows_per_token": 16,
+ "tokens_per_repeat": 400,
+ "repeats": 7,
+ "out_dtype": "f32",
+ "numpy": "2.5.2",
+ "python": "3.12.14",
+ "madvise_random": true,
+ "utc": "2026-09-18T00:56:07Z",
+ "ratios": {
+  "like_for_like": 1.6173094131753174,
+  "vs_production_cpu": 1.6200102485597436,
+  "gather_only": 1.6469711562714473,
+  "fused_vs_production_cpu": 1.6699724355519308,
+  "fused_like_for_like": 1.6671883046188305
+ },
+ "results": {
+  "fp8_gather_only        (what the CPU does today)": {
+   "per_repeat_us": [
+    746.9912350643426,
+    868.1580875418149,
+    740.4050923651084,
+    776.1767850024626,
+    752.8023773920722,
+    860.2273400174454,
+    752.9330175020732
+   ],
+   "us_per_token_median": 752.9330175020732,
+   "us_per_token_min": 740.4050923651084,
+   "us_per_token_max": 868.1580875418149,
+   "us_per_token_stdev": 54.99936794273935,
+   "rows_per_s_median": 21250.230270258995
+  },
+  "fp8_gather_dequant     (like-for-like)": {
+   "per_repeat_us": [
+    747.301917290315,
+    811.0206350102089,
+    733.7690275744535,
+    757.4502751231194,
+    752.1967749926262,
+    889.2840475891717,
+    754.1903824312612
+   ],
+   "us_per_token_median": 754.1903824312612,
+   "us_per_token_min": 733.7690275744535,
+   "us_per_token_max": 889.2840475891717,
+   "us_per_token_stdev": 54.81508281233753,
+   "rows_per_s_median": 21214.802485840875
+  },
+  "nvfp4_gather_only      (90 B/row, two regions)": {
+   "per_repeat_us": [
+    1200.8510925807059,
+    1280.5082299746573,
+    1355.096832558047,
+    1259.7236325382255,
+    1240.0589624303393,
+    1212.9221399663948,
+    1199.8823322937824
+   ],
+   "us_per_token_median": 1240.0589624303393,
+   "us_per_token_min": 1199.8823322937824,
+   "us_per_token_max": 1355.096832558047,
+   "us_per_token_stdev": 55.484986279067144,
+   "rows_per_s_median": 12902.612282759745
+  },
+  "nvfp4_gather_dequant   (the proposed path)": {
+   "per_repeat_us": [
+    1219.127039948944,
+    1195.335314841941,
+    1245.2621798729524,
+    1224.665782356169,
+    1451.6908323275857,
+    1211.3617747672834,
+    1219.7592048323713
+   ],
+   "us_per_token_median": 1219.7592048323713,
+   "us_per_token_min": 1195.335314841941,
+   "us_per_token_max": 1451.6908323275857,
+   "us_per_token_stdev": 89.11600460016388,
+   "rows_per_s_median": 13117.3431088793
+  },
+  "nvfp4_fused_gather     (one shard loop, both regions)": {
+   "per_repeat_us": [
+    1169.0309725236148,
+    1273.596245155204,
+    1314.1410777461715,
+    1390.4100825311616,
+    1237.2866724035703,
+    1262.2577647562139,
+    1171.743904997129
+   ],
+   "us_per_token_median": 1262.2577647562139,
+   "us_per_token_min": 1169.0309725236148,
+   "us_per_token_max": 1390.4100825311616,
+   "us_per_token_stdev": 78.21771216224235,
+   "rows_per_s_median": 12675.699406840378
+  },
+  "nvfp4_fused_dequant    (the proposed path, fused)": {
+   "per_repeat_us": [
+    1353.590585058555,
+    1195.9427973488346,
+    1257.3773850454018,
+    1200.3351299790666,
+    1387.8413950442336,
+    1328.5033326246776,
+    1164.0511176665314
+   ],
+   "us_per_token_median": 1257.3773850454018,
+   "us_per_token_min": 1164.0511176665314,
+   "us_per_token_max": 1387.8413950442336,
+   "us_per_token_stdev": 87.57661902366334,
+   "rows_per_s_median": 12724.898817408162
+  },
+  "nvfp4_dequant_e8m0     (MX scale variant)": {
+   "per_repeat_us": [
+    1270.0526326079853,
+    1199.8388500069268,
+    1381.5747300395742,
+    1495.1514749554917,
+    1230.7491651154123,
+    1367.5683600013144,
+    1228.505157341715
+   ],
+   "us_per_token_median": 1270.0526326079853,
+   "us_per_token_min": 1199.8388500069268,
+   "us_per_token_max": 1495.1514749554917,
+   "us_per_token_stdev": 107.52504451893604,
+   "rows_per_s_median": 12597.903101972126
+  }
+ }
+}
