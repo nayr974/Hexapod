@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:02Z: the tilt released on its own between 16:33Z and 18:00Z (roll 0.0 on the instrument and the Pi's line); roll_still_s is suspect, counting from process start; no speech since 0.8.0 went live
+
+At 18:01Z roll_deg 0.0 with the Pi's diagnostic agreeing on three
+samples, so the gravity is not permanent and the clean-window read
+must also explain what releases it. roll_still_s read 5,293.9 s,
+which counts back to the app start at 16:32:59Z, while the 16:33:16Z
+read gave 13.25 degrees at 17.7 s still; both claim still-since-start
+across a value that changed, so the timer does not mean seconds
+since roll last changed; its missing test is "change the value and
+assert the timer resets", on the list with the clean-window roll
+work. Ryan has not spoken since 0.8.0 went live (89 minutes), so the
+first-heard, tag-to-sound and flush numbers are untaken, the new
+paths unexercised rather than proven; 0.8.0 healthy on idle (audio
+faults 0, orphans 0, one frame dropped). The mis-transcription read
+running, the decisive question first: does the model see "Ritchie"
+or "Reachy" today.
+
 ## 2026-09-18 17:59Z: Ryan asks to lift the old app's mis-transcription list and its replace-with-Reachy logic; the read ordered
 
 Verbatim: "The old app had a list of 'mis-translated' names to be
