@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:06Z: task 41 closed (ee91566); the two flags exist and are recorded on results 28's line (cec0483); tasks 42 (the SEV port) and 43 (sleeping) written and issued
+
+The flags verified against the image's own parser (not --help, which
+returned nothing and could not tell absence from malfunction):
+--scheduling-policy priority is legal (SchedulerPolicy Literal fcfs,
+priority) and --enable-prompt-tokens-details fills
+usage.prompt_tokens_details, the cached_tokens the gateway wants;
+both to be added at the next restart that happens anyway, the
+verbatim restore still the right call at the time. Task 41's close:
+the current model stays, no switch ever made, Part E moot, the
+re-export an external item with layer names and widths, the
+perception-against-decode scheduling item on the Phase 4 list, six
+untested rows including the task's own premise (whether a re-exported
+checkpoint would be faster here is unmeasured because nothing served).
+Disk at 80 percent with the 98.62 GiB QAD snapshot held as the
+re-export's input: Ryan decides whether it stays. Task 43
+(docs/tasks/43-sleeping.md): the 20 s rest watcher and the frame, a
+body.rest row, gate.rest out of shadow, the arrival wake, the name
+gate with stir, the nap tool, the mood-key fix and build_mood's
+caller, the touch poller named for the next wheel, one night read.
+Task 42 (docs/tasks/42-sev-port.md): the reads first (the model's
+video sampling rate and input shape per engine, the frame source and
+a rolling window, one organ or two), the detector in perception with
+the carried trigger, novelty, salience method re-run, keyframes, the
+silent-detector health rule, the consumers (the Happening block on
+with its token cost, activity novelty), one evening and one night.
+Both issued to gx10-1, task 43 first since it is smaller and
+brain-side.
+
 ## 2026-09-18 05:02Z: the restore confirmed 05:00:40Z (958ecb0); the outage 41 min 47 s; task 41's decision: the current model stays; a port-8080 correction
 
 One call: engine running, a bench turn finished, brain health 200,

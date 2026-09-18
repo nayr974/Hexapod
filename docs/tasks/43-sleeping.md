@@ -3,7 +3,8 @@
 **Box:** gx10-1 (the brain). No shell change except a touch poller, which
 rides the next shell wheel and is named here so the two land together.
 **Depends on:** results 41 closed. **Results:** `docs/results/43-sleeping.md`,
-raw under `bench/43/gx10-1/`. Written 2026-09-18 05:1xZ on Ryan's word of
+raw under `bench/43/gx10-1/`. Written
+2026-09-18 05:06Z on Ryan's word of
 2026-09-18: "I want feature parity."
 
 ## Goal
