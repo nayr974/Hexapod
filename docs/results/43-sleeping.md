@@ -472,3 +472,68 @@ made visible. Carried to the next-slice list as its own question.
 **`--scheduling-policy priority` is deployed and unmeasured.** It is in argv; **priorities taking
 effect is a different claim**, and nothing has created the contention that would show it. Task 42's
 yield rule depends on it and stays **untested**. The flag's presence is not its proof.
+
+---
+
+## CORRECTION, 07:50Z: the section above is WRONG. The prefix cache works.
+
+**Everything in "the second flag works — and the number it exposes is zero" is wrong except the
+observations. The conclusion drawn from them was mine and it was false.** It is left standing above,
+not deleted, because a retraction that erases what it retracts teaches nothing.
+
+### The decisive read
+
+A shared prefix of **~4,785 tokens**, three calls:
+
+    before   queries=5,411   hits=0.0
+    call 1   TTFT 2.704 s    (cold)
+    call 2   TTFT 0.429 s    <- 84 % drop
+    call 3   TTFT 0.421 s
+    after    queries=16,694  hits=6,400
+
+and non-streaming, the flag's own field:
+
+    prompt=3755  cached_tokens=3200  (85 %)     3200 = 4 x 800 exactly
+
+**The prefix cache hits, `cached_tokens` fills, and results 28's 93.6 % stands.**
+
+### What I actually did wrong
+
+**`/metrics` reports `block_size` 4. The true block size is 800** — results 28:1512 already records
+this, in a table of *"instruments that assert something false while the behaviour underneath is
+fine"*. **Prefix caching registers at block granularity**, so a prompt must share a **full 800-token
+block** before a single hit is possible.
+
+**My test prompts were 578 and ~730 tokens. Below one block.** Zero hits was the correct and
+inevitable answer **to the question I accidentally asked**, which was not the question I thought I
+was asking. `3200 = 4 × 800` in the read above confirms the 800 directly.
+
+### The trap, which is the part worth keeping
+
+I wrote: *"It is not an accounting gap. Three instruments agree."* — `cached_tokens`, the engine
+counters, and TTFT.
+
+**All three agreed because all three were fed the same too-short prompt.** They were not three
+independent confirmations; they were **one flawed input observed three ways**. The TTFT read, which
+I singled out as the one that "cannot lie about a prefill that was skipped", was true and
+irrelevant: no prefill *could* be skipped when nothing cacheable had been offered.
+
+> **Agreement among instruments that share a common input is not corroboration.** Independence has
+> to be in the *input*, not in the readout. Three readings of one mistake agree perfectly.
+
+That is a sharper form of the rule this project already had, and it cost a published conclusion
+that reached into two other results files to learn.
+
+### What was right, and what results 28 already knew
+
+* **Results 28 was right**: 93.6 % hit rate, and `cached_tokens` asserting 0 **because the flag was
+  absent** — which is exactly why it is listed there as a false instrument.
+* **The flag works**, and is now doing its job: `cached_tokens` 3200 of 3755.
+* **The "Mamba cache mode align" line is not new** — it is in the archived 2026-09-11 boot log, the
+  same instance results 28 measured. The architecture hypothesis was dead before the test.
+* **The brain's 800-token alignment (`BRAIN_PREFIX_BLOCK=800`) is correct and is buying exactly
+  what it was designed to buy.** My claim that it "buys nothing" was false.
+
+**Nothing in results 28, results 41 or the design summary needs re-reading on my account.** The
+reconciliation the planning session asked for is answered: **both records were right, and the new
+one was mismeasured.**
