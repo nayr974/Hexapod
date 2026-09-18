@@ -684,8 +684,26 @@ Unchanged from v1 4.9, plus `ts`. `reason` is still free text (ambiguity 8).
 
 **What `rest` does not do, stated because task 31 spent a session finding it
 out:** it suppresses sound-seeking turns and idle glances, it does **not**
-suppress face-following, and it parks no pose. That is `gaze.hold`'s job
-(4.10).
+suppress face-following — nor does it pin the head against the body's local
+face tracker. That pinning is `gaze.hold`'s job (4.10).
+
+**Amended 2026-09-18 (task 43 Part A).** This section previously ended "and it
+parks no pose", which **is no longer true of the v2 shell**. The frame still
+commands no pose — but the body *renders* a depth-scaled rest posture from it:
+`RestingVoice` asserts head pitch (`REST_PITCH_TARGET` −0.55 rad, up), a tz sink
+(−0.028 m) and outward antennas, every pull scaled by `depth`
+(`body/src/body/motion/voices.py:739-751`) through `ForceBus.pull`, which is an
+asserted target in a weighted average and **not** a suppression
+(`bus.py:94-102`). Suppression is a separate mechanism over a separate list that
+**excludes gaze and face-following** (`voices.py:588-591, 690-696`), so the
+face-following half of the sentence above still holds and is kept. The old app
+parked the same pose with the same constants
+(`RRRobot/robot/src/rrrobot/config.py:509-523`) — **parity, not drift**.
+
+**A reader of the old sentence would have concluded the robot does not visibly
+change posture at rest. It does.** The historical quotation at §4.10's note
+(task 31 C.3's proposal wording) is left as written, being a record of what was
+proposed then, not a claim about the shell now.
 
 ### 4.9 `session_reset`
 
