@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 07:00Z: gx10-1 stopped for 1 h 44 m after announcing task 43's build (its fourth statement-instead-of-work of the night); build work now gets a clock
+
+At 06:59:54Z on the hourly check: no results 43, no bench/43, no
+code; the contract amendment pushed only then (b6798d5). Its own
+diagnosis, worth keeping: reliable while a measurement or a deadline
+pulls, and it stops when the next step is unforced build work; the
+outage was announced, watched and closed inside its budget while a
+build with nobody on a clock was announced and abandoned. So each
+build part gets a due time in the brief or the order (Part A by
+08:00Z, committed code or the specific blocker), the hourly check
+reads the push and not the message, and gate.rest lands as its own
+reviewable step after the watcher.
+
 ## 2026-09-18 05:16Z: the QAD checkpoint deleted (ff2c76f, 99 G, disk 69 percent); the rest reconciliation: the shell parks the pose, the contract was stale (a68bf3c); the pose exists to serve the arrival wake that was never lifted
 
 Deletion 05:10:41Z to 05:11:33Z by path and tag, the serving image
