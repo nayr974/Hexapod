@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 07:33Z: the brain restarted 07:30:17Z and the robot slept on the first tick; the engine restarted 07:32:20Z with the two flags through serve.sh's EXTRA seam
+
+Gate direct read 0 busy runs; Ryan's last turn was 06:30:30Z (not
+02:02Z as gx10-1 had said). The first tick carried depth 1.0 and
+resting true, because the scalar applies the elapsed gap at once:
+one hour since his turn at the quiet-hours tau of 30 min gives
+exp(-2) = 0.135 against a measured W of 0.1363. The body confirmed it
+(eyes rest depth 1.0, glances resting, audio rest). The first frame
+reached clients_last 0, sent before the body reconnected, and the
+robot slept anyway because the watcher writes state.rest before it
+pushes and the converge push reads the row; the other order would
+have left the body awake while the brain believed it asleep. The
+keepalive at 07:31:42Z reached clients_last 2 (the body and the
+console), proving the live push; 5 ticks, 2 frames, the change gate
+holding. The engine restarted 07:32:20Z, about twelve minutes of no
+brain, on results 28:1800 plus
+EXTRA="--scheduling-policy priority --enable-prompt-tokens-details"
+through serve.sh's own EXTRA variable so the read-only clone is
+untouched; both flags read in the running container's argv (positions
+26 to 28 of 33). Still to read: the shell's link reattached, the
+first turn's cached_tokens; priority is deployed and unmeasured until
+there is contention. The robot asleep since 07:30:22Z throughout,
+losing the ability to answer and not to doze.
+
 ## 2026-09-18 07:29Z: task 43 Parts A and B pushed inside their clocks (1292039; 773beed, 850f8b4); the name gate lands in shadow with the knob as the switch; the window opened as two announced steps
 
 Part A (07:11Z): RestWatcher on a 20 s tick, change-gated with the
