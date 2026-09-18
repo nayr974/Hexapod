@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:16Z: the QAD checkpoint deleted (ff2c76f, 99 G, disk 69 percent); the rest reconciliation: the shell parks the pose, the contract was stale (a68bf3c); the pose exists to serve the arrival wake that was never lifted
+
+Deletion 05:10:41Z to 05:11:33Z by path and tag, the serving image
+read first (latest, not the overlay), the RadixArk model confirmed
+intact; a root-owned refs remnant from the container download removed
+through the cache's own container mechanism, not sudo, recorded. The
+reconciliation: RestingVoice asserts head pitch, a tz sink and
+outward antennas scaled by depth through ForceBus.pull (a target, not
+a suppression), and suppresses a separate list that excludes gaze and
+face-following, so v2 4.8 is amended to "both" with the
+face-following half kept; the old app parked the same pose with the
+same constants, parity exact; gaze.hold is a different job and out of
+task 43's scope. The finding: body-motion.md:316 records the -0.55
+rad pitch as "leaned back enough that the sunk camera still catches a
+person entering the frame", so the doze pose exists to keep the door
+in frame for the arrival wake, and the arrival wake was never lifted:
+Part B.1 completes Part A's posture. What Ryan will see tonight: the
+head sinks and tilts up, the antennas droop over four minutes, the
+movement goes heavy, glances and sound-seeking turns stop; it does
+not stop following a face in front of it. Logged not fixed:
+RestingVoice's constructor default pitch -0.20 against the live -0.55
+(body-motion.md:451 flags it). Part A's build started: the
+change-gated watcher with the 60 s keepalive, W logged on a cadence,
+the body.rest row, tests seen to fail, the publish at the quiet gate.
+
 ## 2026-09-18 05:13Z: Ryan: delete the QAD checkpoint; the robot may run unmuted for task 43's night
 
 "delete teh QAD checkpoint" at 05:1xZ: the local-inference-lab
