@@ -240,3 +240,25 @@ architectural claim, and the rows are the evidence for it.**
 
 `EGOMOTION_PX` 50 stays flagged in `describe()["egomotion"]["untested"]` — it belongs to a
 16-frame 0.25 s clip on a different head, and is **the night's first re-derivation.**
+
+### The authority for the activation line, settled before it is used
+
+The planning session proposed activating on Ryan's **2026-09-12 *"You can make the Pi change at
+your discretion"***, extended as *"the same principle for the brain box's env"*.
+
+**That extension is an inference, not his sentence.** He said it about **the Pi**. Nobody has
+recorded him saying it about `~/.config/hexapod/perception.env` — a file that carries a Tier B
+secret and whose edit **switches on a new consumer of his models**.
+
+Raised from this session and **accepted by the planning session**: *"the Pi delegation is his
+sentence about the Pi and my extension to perception.env is an inference, so it is not the
+authority… If he does not answer before the morning, activation waits, not the analogy."*
+
+**So activation now waits on two things, not one**: the morning read **and Ryan's word on this
+file.** Recorded here because the difference between *a fact* and *a fact's provenance* only
+survives being written down deliberately — the same distinction made for `gate.rest`, and the same
+reason.
+
+**A standing delegation is a real thing and is being honoured all night** — every one of Ryan's
+words in these tasks arrives relayed, and they are acted on. **What cannot be relayed is a
+permission he was never asked for.**
