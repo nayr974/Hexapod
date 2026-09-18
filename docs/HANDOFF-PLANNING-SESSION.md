@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:44Z: the three brain changes pushed 2 h 17 m inside their clock (4f71494); the restart held as a courtesy while Ryan is in conversation, Ryan asked
+
+Landed: the watcher compares against _row_resting so a wake made in
+the turn path is recorded, its test driving the flip from outside as
+_decide does and asserting the in-watcher flip still records; the
+inner voice at wire priority 1 (Turn.wire_priority through the engine
+to deliver.py), interactive turns verified untouched three ways and
+the delivery run that speaks to Ryan guarded at None; beeps/unbeep as
+a console action with the state row first, the frame, the ledger,
+and the converge push carrying beeps false so a reconnecting body
+does not re-enable the filler. 106 tests. gx10-1 held the restart
+because Ryan has been in bursts of conversation since 15:16Z and the
+quiet gate protects a measurement, not a person mid-thought; ruled a
+courtesy, not a rule: his word or a ten-minute lull, else the gate
+within an hour under his standing word that build downtime is
+expected. Ryan asked directly.
+
 ## 2026-09-18 15:43Z: the emote anchor is a restoration (920860e): the old app fired emotions on audio position and the frame tap regressed it; ruled: the flush, the anchor and the first-speech stamp ship together
 
 The old app made [EMOTION:x] an ActionSegment with no dispatch
