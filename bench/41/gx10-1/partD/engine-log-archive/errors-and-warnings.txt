@@ -1,0 +1,400 @@
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_MTP_DRAFT_VOCAB
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_FP8_PAD_M4
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_FP8_HYBRID
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_PLE_MMAP
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_PLE_MMAP_PREWARM
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_PLE_MMAP_MADVISE
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_PLE_MMAP_WORKERS
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_QSA_EXACT_TOPK
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_QSA_DET_LIB
+(APIServer pid=1) WARNING 09-11 15:54:01 [envs.py:2224] Unknown vLLM environment variable detected: VLLM_QSA_DET_TOPK
+(APIServer pid=1) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(APIServer pid=1) WARNING 09-11 15:54:12 [modelopt.py:1011] Detected ModelOpt NVFP4 checkpoint (quant_algo=NVFP4). Please note that the format is experimental and could change in future.
+(EngineCore pid=279) [ERROR] `min_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=279) [ERROR] `max_frames` is part of Qwen3VLVideoProcessorInitKwargs, but not documented. Make sure to add it to the docstring of the function in /usr/local/lib/python3.12/dist-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py.
+(EngineCore pid=279) /usr/local/lib/python3.12/dist-packages/triton/language/core.py:2284: UserWarning: tl.make_block_ptr is deprecated. Use TensorDescriptor or tl.make_tensor_descriptor instead.
+(APIServer pid=1) WARNING 09-11 16:05:02 [model.py:1713] Default vLLM sampling parameters have been overridden by the model's `generation_config.json`: `{'temperature': 1.0, 'top_k': 20, 'top_p': 0.95}`. If this is not intended, please relaunch vLLM instance with `--generation-config vllm`.
+(EngineCore pid=279) WARNING 09-11 16:05:03 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _fused_post_conv_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=279) WARNING 09-11 16:05:04 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _qsa_mqa_paged_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=279) WARNING 09-11 16:05:05 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _expand_qsa_indices_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=279) WARNING 09-11 16:05:05 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _qsa_sparse_paged_gqa_splitk_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(EngineCore pid=279) WARNING 09-11 16:05:05 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _qsa_merge_splitk_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:06:16 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(EngineCore pid=279) WARNING 09-11 16:06:18 [jit_monitor.py:141] Triton kernel JIT compilation during inference: _qsa_pre_indexer_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:15:09 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:15:22 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:15:24 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(EngineCore pid=279) WARNING 09-11 16:15:26 [jit_monitor.py:141] Triton kernel JIT compilation during inference: fused_sigmoid_gating_delta_rule_update_kernel. This causes a latency spike; consider extending warmup to cover this shape/config.
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:15:31 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:18:45 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:22:25 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:24:35 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:25:03 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:25:32 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:26:05 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:26:36 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:27:31 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797] An error occurred in `transformers` while applying chat template
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797] Traceback (most recent call last):
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/renderers/hf.py", line 789, in safe_apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     plain = tokenizer.apply_chat_template(
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/vllm/tokenizers/hf.py", line 62, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     return tok.apply_chat_template(*args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/tokenization_utils_base.py", line 3108, in apply_chat_template
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     rendered_chat, generation_indices = render_jinja_template(
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]                                         ^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 581, in render_jinja_template
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     rendered_chat = compiled_template.render(
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]                     ^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 1295, in render
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     self.environment.handle_exception()
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/environment.py", line 942, in handle_exception
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     raise rewrite_traceback_stack(source=source)
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "<template>", line 100, in top-level template code
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/jinja2/sandbox.py", line 401, in call
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     return __context.call(__obj, *args, **kwargs)
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]   File "/usr/local/lib/python3.12/dist-packages/transformers/utils/chat_template_utils.py", line 479, in raise_exception
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797]     raise jinja2.exceptions.TemplateError(message)
+(APIServer pid=1) ERROR 09-11 16:29:46 [hf.py:797] jinja2.exceptions.TemplateError: No user query found in messages.
+(APIServer pid=1) ERROR 09-11 16:31:29 [hf.py:797] An error occurred in `transformers` while applying chat template
