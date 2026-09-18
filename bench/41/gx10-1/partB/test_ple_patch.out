@@ -1,0 +1,71 @@
+### Task 41 Part B.1 -- test_ple_patch.py, gx10-1, 2026-09-18T01:27:25Z
+### clean run
+base verified: sha256 95a97c7333d1ca06e29bac82eac912f1abfec84daaa67202535eb7f01a2f4e90
+               HEAD   bd60fcb1b492ca920f74df7462f05da7b6d98f73
+patch applied to a copy: /home/ryan/Repos/Hexapod/deploy/qwen38-flash-ple-mmap-nvfp4.patch
+  PASS  unpatched_aborts
+  PASS  dequant_bit_exact
+  PASS  fused
+  PASS  narrowing
+  PASS  scalar_path
+  PASS  bf16_packing
+
+42 assertions run
+  unpatched_real_shape: RuntimeError: PLE mmap: shard width 80 != head_dim 160
+  unpatched_line_542: RuntimeError: PLE mmap: unsupported shard dtype U8
+  dequant_rows_checked: 1104
+  fused_shard_reads: 7 for 7 shards
+  narrowing: {'no_block_scales': 'RuntimeError: PLE mmap: packed NVFP4 (U8) shards with no per-shard ngram_embedding.shard_N.weight_scale block-scale tensor; U8 is admitted only with block scales', 'row_count_mismatch': 'RuntimeError: PLE mmap: shard 0 block scales have 3 rows, weight tensor has 2', 'one_shard_unscaled': 'RuntimeError: PLE mmap: packed NVFP4 shards [1] have no block-scale tensor (1 block-scale tensors for 2 weight shards)', 'wrong_scale_dtype': 'RuntimeError: PLE mmap: shard 0 block scales are F8_E5M2, expected F8_E4M3 (NVFP4 block scales; the MX/E8M0 flavour is a different format and is not decoded here)', 'wrong_group': 'RuntimeError: PLE mmap: shard 0 block scales are [2, 5], expected [2, 10] for 160 columns at group 16', 'orphan_scale': 'RuntimeError: PLE mmap: block-scale tensors [2] have no weight shard', 'i8_unchanged': 'RuntimeError: PLE mmap: unsupported shard dtype I8'}
+  scalar_path_rows: 16, 200, 900 ids over 8 shards
+  bf16_values_checked: 4101
+
+### --mutate nibble_order   (the assertion must go red)
+MUTATION 'nibble_order' applied; dequant_bit_exact must go red
+
+  RED   dequant_bit_exact
+        the two-row dequant is not bit-exact against the reference: 576 of 640 elements differ, max |delta| 39.8592
+MUTATION nibble_order: dequant_bit_exact went red, as it must.
+
+### --mutate e8m0_scales   (the assertion must go red)
+MUTATION 'e8m0_scales' applied; dequant_bit_exact must go red
+
+  RED   dequant_bit_exact
+        the two-row dequant is not bit-exact against the reference: 575 of 640 elements differ, max |delta| 4.41516e+36
+MUTATION e8m0_scales: dequant_bit_exact went red, as it must.
+
+### --mutate drop_gscale   (the assertion must go red)
+MUTATION 'drop_gscale' applied; dequant_bit_exact must go red
+
+  RED   dequant_bit_exact
+        the two-row dequant is not bit-exact against the reference: 575 of 640 elements differ, max |delta| 2264.14
+MUTATION drop_gscale: dequant_bit_exact went red, as it must.
+
+### --mutate admit_any_u8   (the assertion must go red)
+MUTATION 'admit_any_u8' applied; narrowing must go red
+
+  RED   narrowing
+        a U8 shard that must abort (no_block_scales) was admitted by the patched loader; the dtype gate got weaker, not narrower
+MUTATION admit_any_u8: narrowing went red, as it must.
+
+### --mutate unnarrow_dtype   (the assertion must go red)
+MUTATION 'unnarrow_dtype' applied; narrowing must go red
+
+  RED   narrowing
+        the dtype gate no longer refuses I8 the way upstream did: None
+MUTATION unnarrow_dtype: narrowing went red, as it must.
+
+### --mutate unfused   (the assertion must go red)
+MUTATION 'unfused' applied; fused must go red
+
+  RED   fused
+        the gather did not make exactly one per-shard pass: 0 shard reads for 7 distinct shards ([] vs [0, 1, 2, 3, 4, 5, 7]); weights and block scales are being gathered in separate passes, which measured 1.94x the fp8 path against 1.66x fused (results 41 Part B.2)
+MUTATION unfused: fused went red, as it must.
+
+### --mutate scalar_drift   (the assertion must go red)
+MUTATION 'scalar_drift' applied; scalar_path must go red
+
+  RED   dequant_bit_exact
+        the two-row dequant is not bit-exact against the reference: 320 of 640 elements differ, max |delta| 13.2864
+  RED   scalar_path
+        the scalar path's gather is not byte-identical at n=16: 2560 of 2560 bytes differ
+MUTATION scalar_drift: scalar_path went red, as it must.

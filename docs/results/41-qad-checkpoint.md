@@ -532,3 +532,110 @@ properly — and if the checkpoint is never adopted, it is never paid for.
 ever recorded it.** Arm 1 captures it, which gives the production gather rate a row for the
 first time and gives **B.2's 45.7 µs prototype figure something real to stand beside**. It
 is currently a number with no cross-check, which B.2 said of itself.
+
+## Part B.1: the loader learns packed NVFP4 — written, tested, not built
+
+**`deploy/qwen38-flash-ple-mmap-nvfp4.patch`** — 610 lines, sha256
+`2b9dbfa961829e2374db63a99c531853bee34c6fb89157bc2e84bc07f26bcb70`, **+338/−30**. **In
+this repo, not in the clone.** Written 2026-09-18 01:11–01:30Z. **No image built, no engine
+started, nothing deleted, nothing pulled.** Engine `Up 6 days`, disk 60 G before and after.
+
+**The base was verified before anything was written and again at the close**, and
+independently here at 01:32:06Z: clone `git status --porcelain` **0 lines**, sha256 still
+`95a97c73…`, and `git apply --check -p1` of the shipped patch against a fresh copy of the
+pinned file — **clean**. The patch records the base in its own header and **the test
+re-verifies both the sha256 and HEAD on every run and aborts if either moved.**
+
+### The brief named one abort. There are two.
+
+On the shard shape the checkpoint really has — `U8 [rows, 80]` — the stock loader aborts
+**one line earlier than :542**, because the width check runs first and the stock loader
+does not know packed NVFP4 stores two elements per byte:
+
+    :540   RuntimeError: PLE mmap: shard width 80 != head_dim 160
+    :542   RuntimeError: PLE mmap: unsupported shard dtype U8      (only reachable if the
+                                                                    stored width already
+                                                                    equals head_dim)
+
+**Both are asserted; the patch moves both.**
+
+### What changed
+
+`_find_shards` collects the per-shard `shard_N.weight_scale` block scales and the global
+`weight_scale_2`. `_check_block_scales` admits `U8` **only** as NVFP4 with one `F8_E4M3`
+`[rows, cols/16]` scale tensor per weight shard at group 16, and **refuses six ways**
+otherwise. `MmapPleTable` gained `src_row_bytes` (stored width) beside `row_bytes`
+(emitted). `_gather` gained `_buffers`/`_read`/`_finish` so **one** per-shard pass reads
+both regions and **the dequant runs once over the whole gather, not once per shard.**
+
+**The scalar-scale path is the same code it was** — proved, not asserted: same fixture
+through both modules, `gather()` **byte-identical at n = 16, 200 and 900 over 8 shards**,
+and `I8` still refused with **upstream's own wording**.
+
+**The rows leave the gather dequantised in the model's `params_dtype`**, so the pinned
+buffer, the H2D copy, `dev.view(torch_dtype)` and the stock `_dequantize_embeddings` see
+what a BF16 table gives them today. **No `_offload_weight_scale` is registered on the
+packed path** — registering one would apply the scale twice, and that is asserted.
+
+### 42 assertions, and seven mutations each seen to go red
+
+Re-run independently here at 01:32Z: **42 assertions, exit 0**, 1,104 rows bit-exact
+against B.2's reference across both gather branches, the six narrowing refusals each with
+its own message, the scalar path byte-identical, 4,101 bf16 round-trip values.
+
+| mutation | what went red |
+|---|---|
+| `nibble_order` | 576 of 640 elements differ, max \|Δ\| 39.86 |
+| `e8m0_scales` | 575 of 640, max \|Δ\| 4.4e+36 |
+| `drop_gscale` | 575 of 640, max \|Δ\| 2264 |
+| `admit_any_u8` | *"the dtype gate got weaker, not narrower"* |
+| `unnarrow_dtype` | *"no longer refuses I8 the way upstream did"* |
+| `unfused` | *"weights and block scales are being gathered in separate passes"* |
+| `scalar_drift` | *"not byte-identical at n=16: 8 of 2560 bytes differ"* |
+
+**Two of those proved nothing on their first draft and were fixed before the record was
+written**: `scalar_drift` flipped `dst[0,0]` on every shard pass, which over an even shard
+count **cancels itself** and left the case green. **A mutation that passes is not a test
+that passed.**
+
+### The shipped code's rate, a sanity check and not a B.2 re-run
+
+`rate_patched_gather.py`, the **real** patched `MmapPleTable` over B.2's 128-shard file, 9
+repeats × 3,000 tokens, rotating path order:
+
+    fp8 gather-only 42.66 µs · fp8+dequant 48.01 · NVFP4 fused 84.24
+    like-for-like 1.755×   ·   against gather-only 1.975×
+
+**Between B.2's naive 1.94× and fused 1.66×, under the 2× stop.** The ~5 µs over the
+prototype is **not attributed** — the candidates are `_read`'s method dispatch and the
+`_buffers`/`_finish` calls the prototype inlined, **not measured**, and chasing 0.06× of
+ratio by duplicating the shard read in two places was judged not worth it.
+
+### A correction to Part B.2, and it inverts one of its points
+
+**B.2 recorded the H2D copy as favouring the packed path — "160 B/row today against
+90 B/row packed". With the dequant on the CPU as briefed, that is backwards: the packed
+path emits 320 B/row in bf16, twice today's 160.** In absolute terms it is nothing —
+5,120 B against 2,560 B per decode token — but **the 90 B/row figure holds only if the
+dequant moves to the GPU, which is a different patch.** Corrected here so it is not quoted
+forward.
+
+### Untested rules and unverified claims
+
+* **The tensor names are assumed, not read.** `shard_N.weight_scale` and `weight_scale_2`
+  follow the ModelOpt convention; the checkpoint is not pulled. **A wrong name aborts
+  loudly rather than decoding garbage, which is the right failure — and Part C's first
+  five minutes settle it** by listing the layer's tensor names out of the index.
+  **This is the highest-risk assumption in the part.**
+* A missing `weight_scale_2` **defaults the global scale to 1.0 behind a warning** rather
+  than aborting. NVFP4 without a global scale is legitimate; **a wrong 1.0 is wrong
+  quietly**, and making it fatal is a two-line change if that is preferred.
+* **Nibble order** is B.2's stated assumption, untested against real data. A wrong order
+  is bit-exact against our own reference and garbage against the checkpoint — **Part D's
+  first coherent sentence is the real test.**
+* **`_MmapNgramEmbedding.forward` on the packed path was never executed** — no torch
+  outside the image. The pinned buffer, the H2D copy, `dev.view(bfloat16)` and the real
+  `Qwen3_8FlashNextPLELayer` are unexercised.
+* The thread-pool branch's post-join dequant is unmeasured (decode never reaches it).
+* **`PLE mmap stats … ms/op` still has no production reading**, so none of this has a real
+  number to be checked against. Arm 1.

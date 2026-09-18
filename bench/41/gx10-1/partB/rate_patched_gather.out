@@ -1,0 +1,7 @@
+### 2026-09-18T01:29:42Z  .venv/bin/python bench/41/gx10-1/partB/rate_patched_gather.py <workdir> <B.2 shards>
+fp8_only   median   42.66 us/token  min   41.66  max   78.76
+fp8_deq    median   48.01 us/token  min   47.23  max   49.92
+nvfp4      median   84.24 us/token  min   83.71  max  121.77
+
+like-for-like (nvfp4 / fp8+dequant): 1.755x
+against fp8 gather-only            : 1.975x

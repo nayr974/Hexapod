@@ -1,0 +1,610 @@
+Subject: [PATCH] vllm_ple_mmap: serve packed NVFP4 n-gram shards
+
+Hexapod task 41 Part B.1 (docs/tasks/41-qad-checkpoint.md, Part B item 1).
+Written 2026-09-18 on gx10-1. Owned by the Hexapod repo, NOT by the clone.
+
+WHY IT LIVES HERE
+    ~/Repos/qwen3.8-Flash-DGX is a read-only third-party clone: every commit in
+    it is upstream's and we have never committed to it (CLAUDE.md, "Third-party
+    clones under ~/Repos ... are read-only"; ruled 2026-09-18 and recorded in
+    docs/results/41-qad-checkpoint.md, "Part B's precondition"). A change we
+    need there lives in this repo as a patch applied at image build, so it is
+    versioned with our work and survives an upstream pull.
+
+BASE -- this patch applies to exactly this file and no other
+    upstream    https://github.com/blazux/qwen3.8-Flash-DGX.git
+    branch      main
+    HEAD        bd60fcb1b492ca920f74df7462f05da7b6d98f73   (2026-09-09T06:38:57-04:00)
+    file        src/vllm_ple_mmap.py
+    blob        2f355ecb86f545364c39394ef5e2009652115904
+    sha256      95a97c7333d1ca06e29bac82eac912f1abfec84daaa67202535eb7f01a2f4e90
+    lines       597
+
+    Verify before applying:
+        sha256sum ~/Repos/qwen3.8-Flash-DGX/src/vllm_ple_mmap.py
+
+HOW TO APPLY
+    From the clone root (never committed there -- use a copy or a build context):
+        git apply -p1 deploy/qwen38-flash-ple-mmap-nvfp4.patch
+    Against the file already inside the image at
+    /usr/local/lib/python3.12/dist-packages/vllm_ple_mmap.py:
+        patch -p2 -d ${SP} -i qwen38-flash-ple-mmap-nvfp4.patch
+
+WHAT IT DOES
+    The proposed checkpoint (local-inference-lab/Qwen3.8-Flash-Next-NVFP4)
+    stores the n-gram table as packed NVFP4: U8 rows of cols/2 bytes (two E2M1
+    elements per byte) plus a per-shard [rows, cols/16] F8_E4M3 block-scale
+    tensor, group 16. The stock loader aborts on it at src/vllm_ple_mmap.py:542
+    ("unsupported shard dtype U8") -- and, for the real [rows, 80] shape, one
+    line earlier at :540 on the halved stored width.
+
+    1. U8 is admitted, and ONLY as NVFP4 with block scales: one per weight
+       shard, row counts equal, dtype F8_E4M3, [rows, cols/16] at group 16.
+       Every other U8 shard still aborts. The dtype gate gets narrower here,
+       not weaker.
+    2. F8_E4M3 block scales, NVFP4 proper -- not the MX/E8M0 flavour. Both cost
+       the same to decode (92.75 vs 92.95 us, results 41 Part B.2), so this is a
+       correctness choice and the checkpoint's own tensor decides it.
+    3. The gather is fused: MmapPleTable._read() takes a shard's weight rows and
+       its block-scale rows in ONE per-shard pass, and _finish() dequantises the
+       whole gather in one NumPy call rather than one per shard. A decode
+       token's 16 ids land in ~16 different shards, so gathering the two regions
+       separately runs the dispatch loop twice: 1.94x the current fp8 path
+       against 1.66x fused (results 41 Part B.2).
+    4. The scalar-scale path is untouched. An F8_E4M3 table with one
+       ngram_embedding.weight_scale takes byte-identical bytes through
+       byte-identical code.
+
+    Rows leave the gather already dequantised in the model's params dtype, so
+    the pinned staging buffer, the H2D copy, dev.view(torch_dtype) and the stock
+    Qwen3_8FlashNextPLELayer._dequantize_embeddings all see what a BF16 table
+    gives them today and need no change.
+
+TESTED BY
+    bench/41/gx10-1/partB/test_ple_patch.py (off-GPU, off-engine, stub torch),
+    against the reference dequant in bench/41/gx10-1/partB/nvfp4_ref.py.
+
+--- a/src/vllm_ple_mmap.py
++++ b/src/vllm_ple_mmap.py
+@@ -25,6 +25,14 @@
+ Nothing else in vLLM changes: the n-gram hashing, the short-conv, the dequant path
+ are the stock ones.
+ 
++Packed NVFP4 tables (Hexapod task 41): a shard may also be ``U8`` rows of
++``cols/2`` bytes (two E2M1 elements per byte) with a per-shard ``[rows,
++cols/16]`` ``F8_E4M3`` block-scale tensor beside it. Those rows are dequantised
++on the CPU inside the gather, in the same per-shard pass that reads them, and
++handed on in the model's params dtype, so the rest of this file and all of vLLM
++see what a BF16 table gives them. ``U8`` is admitted only with matching block
++scales; the FP8 scalar-``weight_scale`` path is untouched.
++
+ Fast gather hot path (CPU dedup -> persistent pinned staging buffer -> async H2D ->
+ GPU-side inverse expansion, plus a no-threadpool fast path for decode-sized
+ batches), bf16/f16 table support, VLLM_PLE_MMAP_DIR and the periodic stats line
+@@ -76,6 +84,102 @@
+     "F16": torch.float16,
+ }
+ 
++# --------------------------------------------------------------------------- #
++# Packed NVFP4 shards.
++#
++# A quantization-aware-distilled checkpoint stores the n-gram table as NVFP4
++# instead of FP8: each row is ``U8`` of ``cols/2`` bytes holding two E2M1
++# elements per byte (LOW nibble = the even/earlier logical column), and each
++# shard carries a sibling ``shard_<N>.weight_scale`` tensor of ``F8_E4M3``
++# block scales, shape ``[rows, cols/16]`` -- one scale per group of 16 logical
++# columns. An optional scalar ``ngram_embedding.weight_scale_2`` is the global
++# (amax) scale; NVFP4 proper, not the MX/E8M0 flavour.
++#
++# ``U8`` is admitted ONLY with those block scales: one per weight shard, row
++# counts equal, ``F8_E4M3``, group 16. A ``U8`` shard without them is still a
++# hard error -- the dtype gate gets narrower here, not weaker.
++#
++# The rows are dequantised on the CPU inside the gather, in the SAME per-shard
++# pass that reads them (see ``MmapPleTable._rows``), and handed on in the
++# table's output dtype, so everything downstream -- the pinned staging buffer,
++# the H2D copy, ``dev.view(torch_dtype)``, and the stock
++# ``Qwen3_8FlashNextPLELayer._dequantize_embeddings`` -- sees exactly what a
++# BF16/F16 table gives it today and needs no change.
++# --------------------------------------------------------------------------- #
++_PACKED_DTYPE = "U8"
++_NVFP4_GROUP = 16
++_NVFP4_SCALE_DTYPE = "F8_E4M3"
++_OUT_ITEMSIZE = {torch.float32: 4, torch.float16: 2, torch.bfloat16: 2}
++
++
++def _e2m1_lut() -> np.ndarray:
++    """The 16 E2M1 codes: 1 sign, 2 exponent (bias 1), 1 mantissa, finite-only."""
++    out = np.zeros(16, dtype=np.float32)
++    for nib in range(16):
++        s, e, m = (nib >> 3) & 1, (nib >> 1) & 0b11, nib & 1
++        v = (m / 2.0) if e == 0 else (2.0 ** (e - 1)) * (1.0 + m / 2.0)
++        out[nib] = -v if s else v
++    return out
++
++
++def _e4m3_lut() -> np.ndarray:
++    """The 256 OCP ``float8_e4m3fn`` codes: 1/4/3, bias 7, one NaN, no inf."""
++    out = np.zeros(256, dtype=np.float32)
++    for byte in range(256):
++        s, e, m = (byte >> 7) & 1, (byte >> 3) & 0b1111, byte & 0b111
++        if e == 0:
++            v = (2.0 ** -6) * (m / 8.0)
++        elif e == 15 and m == 7:
++            out[byte] = np.float32("nan")
++            continue
++        else:
++            v = (2.0 ** (e - 7)) * (1.0 + m / 8.0)
++        out[byte] = -v if s else v
++    return out
++
++
++_E2M1_LUT = _e2m1_lut()
++_E4M3_LUT = _e4m3_lut()
++
++
++def dequant_nvfp4(
++    w_rows: np.ndarray,
++    s_rows: np.ndarray,
++    gscale: np.float32,
++    group: int = _NVFP4_GROUP,
++) -> np.ndarray:
++    """uint8[R, C/2] packed + uint8[R, C/group] E4M3 block scales -> f32[R, C]."""
++    rows, packed_cols = w_rows.shape
++    out = np.empty((rows, packed_cols * 2), dtype=np.float32)
++    out[:, 0::2] = _E2M1_LUT[w_rows & 0x0F]
++    out[:, 1::2] = _E2M1_LUT[w_rows >> 4]
++    sc = _E4M3_LUT[s_rows]
++    out.reshape(rows, -1, group)[:] *= sc[:, :, None]
++    out *= gscale
++    return out
++
++
++def _to_bf16(a: np.ndarray) -> np.ndarray:
++    """f32 -> bfloat16 bit patterns as uint16, round-to-nearest-even.
++
++    NumPy has no bfloat16, and the table's output dtype is the model's
++    ``params_dtype``; the bytes this produces are what ``dev.view(torch.bfloat16)``
++    reads on the GPU.
++    """
++    u = np.ascontiguousarray(a, dtype=np.float32).view(np.uint32)
++    return (((u + 0x7FFF) + ((u >> 16) & 1)) >> 16).astype(np.uint16)
++
++
++def _out_packer(torch_dtype: "torch.dtype"):
++    """f32 rows -> the table's output dtype, as an array whose bytes are the row."""
++    if torch_dtype is torch.float32:
++        return lambda a: a
++    if torch_dtype is torch.float16:
++        return lambda a: a.astype(np.float16)
++    if torch_dtype is torch.bfloat16:
++        return _to_bf16
++    raise RuntimeError(f"PLE mmap: no packed-NVFP4 output packer for {torch_dtype}")
++
+ 
+ def enabled() -> bool:
+     return os.environ.get(ENV_ENABLE, "0").lower() in ("1", "true", "yes")
+@@ -134,11 +238,20 @@
+         torch_dtype: torch.dtype,
+         workers: int = 32,
+         chunk: int = 2048,
++        scale_shards: dict[int, tuple[str, int, int, int]] | None = None,
++        dequant=None,
++        src_row_bytes: int | None = None,
+     ) -> None:
+         if not shards:
+             raise ValueError("no PLE shards")
+         self.shard_size = int(shard_size)
++        # row_bytes is what a gathered row is WIDE ON THE WAY OUT; src_row_bytes
++        # is what it occupies in the file. They differ only for a packed NVFP4
++        # table, whose 80 stored bytes leave the gather as 160 dequantised
++        # values. Everything downstream (the pinned buffer, the H2D copy,
++        # dev.view(torch_dtype)) sizes itself off row_bytes.
+         self.row_bytes = int(row_bytes)
++        self.src_row_bytes = int(row_bytes if src_row_bytes is None else src_row_bytes)
+         self.torch_dtype = torch_dtype
+         self.chunk = max(1, int(chunk))
+         self.paths: list[str | None] = [None] * (max(shards) + 1)
+@@ -148,7 +261,8 @@
+         for idx, (path, offset, rows) in shards.items():
+             self.paths[idx] = path
+             self.mm[idx] = np.memmap(
+-                path, dtype=np.uint8, mode="r", offset=offset, shape=(rows, row_bytes)
++                path, dtype=np.uint8, mode="r", offset=offset,
++                shape=(rows, self.src_row_bytes),
+             )
+             # Row lookups are 160-byte reads at hashed (random) addresses. Without
+             # MADV_RANDOM the kernel's mmap readahead pulls a window of pages around
+@@ -158,6 +272,27 @@
+             if advise in ("random", "1"):
+                 _madvise(self.mm[idx], "random")
+             self.rows_total += rows
++        # Packed NVFP4: a second mmap per shard over the [rows, cols/16] block
++        # scales. A separate tensor, so a row's scale bytes never share a page
++        # with its weight bytes -- MADV_RANDOM matters here for the same reason.
++        self.scale_mm: list[np.memmap | None] | None = None
++        self.scale_paths: list[str | None] = []
++        self.scale_row_bytes = 0
++        self.dequant = dequant
++        if scale_shards:
++            self.scale_mm = [None] * (max(scale_shards) + 1)
++            self.scale_paths = [None] * (max(scale_shards) + 1)
++            for idx, (path, offset, rows, scols) in scale_shards.items():
++                self.scale_paths[idx] = path
++                self.scale_mm[idx] = np.memmap(
++                    path, dtype=np.uint8, mode="r", offset=offset, shape=(rows, scols)
++                )
++                if advise in ("random", "1"):
++                    _madvise(self.scale_mm[idx], "random")
++                self.scale_row_bytes = int(scols)
++        # Bytes actually read from disk per row, which is not row_bytes once the
++        # rows are dequantised on the way out (80 + 10 read vs 320 emitted).
++        self.disk_row_bytes = self.src_row_bytes + self.scale_row_bytes
+         self.pool = ThreadPoolExecutor(max_workers=max(1, int(workers)))
+         self.fast_rows = _env_int("VLLM_PLE_MMAP_FAST_ROWS", 512)
+ 
+@@ -171,7 +306,47 @@
+         finally:
+             _STATS["gather_ms"] += (_time.perf_counter() - t0) * 1e3
+             _STATS["rows"] += int(np.asarray(ids).size)
+-            _STATS["bytes"] += int(np.asarray(ids).size) * self.row_bytes
++            _STATS["bytes"] += int(np.asarray(ids).size) * self.disk_row_bytes
++
++    # ----------------------------------------------------------------- #
++    # The gather, in three pieces so that both branches below stay the shape
++    # they were and a packed NVFP4 table costs ONE extra buffer rather than a
++    # second dispatch loop. A decode token's 16 ids land in ~16 different
++    # shards, so that loop is the cost, not the arithmetic: gathering the
++    # weight rows and the block-scale rows in separate passes measured 1.94x
++    # the current fp8 path, one pass 1.66x (Hexapod task 41 Part B.2,
++    # 2026-09-18). The dequant itself runs once over the whole gather, not
++    # once per shard, for the same reason -- 16 one-row NumPy calls would put
++    # the per-call overhead back that the fusion just removed.
++    # ----------------------------------------------------------------- #
++    def _buffers(self, n: int) -> tuple[np.ndarray, np.ndarray | None]:
++        """Destination for a gather: the rows, plus their block scales if packed."""
++        if self.scale_mm is None:
++            return np.empty((n, self.row_bytes), dtype=np.uint8), None
++        return (
++            np.empty((n, self.src_row_bytes), dtype=np.uint8),
++            np.empty((n, self.scale_row_bytes), dtype=np.uint8),
++        )
++
++    def _read(self, si: int, local_idx: np.ndarray, dst: np.ndarray,
++              sdst: np.ndarray | None, where) -> None:
++        """One pass over shard ``si``: its rows, and their block scales if packed."""
++        mm = self.mm[si]
++        if mm is None:
++            raise IndexError(f"PLE shard {si} missing")
++        dst[where] = mm[local_idx]
++        if sdst is None:
++            return
++        sm = self.scale_mm[si]
++        if sm is None:
++            raise IndexError(f"PLE shard {si} block scales missing")
++        sdst[where] = sm[local_idx]
++
++    def _finish(self, dst: np.ndarray, sdst: np.ndarray | None) -> np.ndarray:
++        """Dequantise the whole gather at once; a no-op for an unpacked table."""
++        if sdst is None:
++            return dst
++        return self.dequant(dst, sdst).view(np.uint8)
+ 
+     def _gather(self, ids: np.ndarray) -> np.ndarray:
+         ids = np.ascontiguousarray(ids, dtype=np.int64).reshape(-1)
+@@ -187,11 +362,11 @@
+                 )
+             shard = ids // self.shard_size
+             local = ids - shard * self.shard_size
+-            out = np.empty((ids.size, self.row_bytes), dtype=np.uint8)
++            out, scales = self._buffers(ids.size)
+             for si in np.unique(shard):
+                 mask = shard == si
+-                out[mask] = self.mm[si][local[mask]]
+-            return out
++                self._read(int(si), local[mask], out, scales, mask)
++            return self._finish(out, scales)
+         # Dedupe + sort: repeated n-grams are common, and sorted rows improve
+         # locality inside a shard.
+         uniq, inverse = np.unique(ids, return_inverse=True)
+@@ -202,7 +377,7 @@
+             )
+         shard = uniq // self.shard_size
+         local = uniq - shard * self.shard_size
+-        out = np.empty((uniq.size, self.row_bytes), dtype=np.uint8)
++        out, scales = self._buffers(uniq.size)
+ 
+         bounds = np.flatnonzero(np.diff(shard)) + 1
+         starts = np.concatenate(([0], bounds))
+@@ -215,24 +390,24 @@
+ 
+         def run(task: tuple[int, int, int]) -> None:
+             si, a, b = task
+-            mm = self.mm[si]
+-            if mm is None:
+-                raise IndexError(f"PLE shard {si} missing")
+             # Fancy indexing on a memmap: page faults do the I/O; NumPy releases
+             # the GIL for the copy, so tasks overlap across threads.
+-            out[a:b] = mm[local[a:b]]
++            self._read(si, local[a:b], out, scales, slice(a, b))
+ 
+         if len(tasks) == 1:
+             run(tasks[0])
+         else:
+             for _ in self.pool.map(run, tasks):
+                 pass
+-        return out[inverse]
++        return self._finish(out, scales)[inverse]
+ 
+     def prewarm(self) -> None:
+         """Stream every shard once so the page cache holds as much as it can."""
+         block = 64 << 20
+-        for path, mm in zip(self.paths, self.mm):
++        views: list[tuple[str | None, np.memmap | None]] = list(zip(self.paths, self.mm))
++        if self.scale_mm is not None:
++            views += list(zip(self.scale_paths, self.scale_mm))
++        for path, mm in views:
+             if path is None or mm is None:
+                 continue
+             start = mm.offset
+@@ -308,12 +483,27 @@
+ # --------------------------------------------------------------------------- #
+ def _find_shards(
+     model_path: str, layer_idx: int
+-) -> tuple[dict[int, tuple[str, int, int]], str | None, tuple[str, int, int, str] | None, int | None]:
++) -> tuple[
++    dict[int, tuple[str, int, int]],
++    str | None,
++    tuple[str, int, int, str] | None,
++    int | None,
++    dict[int, tuple[str, int, int, int, str]],
++    tuple[str, int, int, str] | None,
++]:
+     """Locate ``layers.<idx>.ple.ple_embedding.ngram_embedding.shard_N.weight``.
+ 
+-    Returns (shards, dtype_str, scale_entry, cols), where scale_entry is
+-    (path, abs_offset, nbytes, dtype_str) of ``ngram_embedding.weight_scale`` or
+-    None, and cols is the row width shared by all shards.
++    Returns (shards, dtype_str, scale_entry, cols, block_scales, gscale_entry):
++
++      scale_entry   (path, abs_offset, nbytes, dtype_str) of the scalar
++                    ``ngram_embedding.weight_scale``, or None -- the FP8 path.
++      cols          the stored row width shared by all shards (for packed NVFP4
++                    this is half the logical width).
++      block_scales  {shard_index: (path, abs_offset, rows, cols, dtype_str)} of
++                    the per-shard ``shard_N.weight_scale`` block scales -- the
++                    packed NVFP4 path; empty for an FP8 or 16-bit table.
++      gscale_entry  the scalar ``ngram_embedding.weight_scale_2`` (NVFP4's
++                    global amax scale), or None.
+     """
+     shard_re = re.compile(
+         rf"layers\.{layer_idx}\.ple\.ple_embedding\.ngram_embedding\.shard_(\d+)\.weight$"
+@@ -321,6 +511,12 @@
+     scale_re = re.compile(
+         rf"layers\.{layer_idx}\.ple\.ple_embedding\.ngram_embedding\.weight_scale$"
+     )
++    bscale_re = re.compile(
++        rf"layers\.{layer_idx}\.ple\.ple_embedding\.ngram_embedding\.shard_(\d+)\.weight_scale$"
++    )
++    gscale_re = re.compile(
++        rf"layers\.{layer_idx}\.ple\.ple_embedding\.ngram_embedding\.weight_scale_2$"
++    )
+     index_path = os.path.join(model_path, "model.safetensors.index.json")
+     if os.path.exists(index_path):
+         with open(index_path) as f:
+@@ -329,7 +525,10 @@
+             {
+                 os.path.join(model_path, fn)
+                 for name, fn in weight_map.items()
+-                if shard_re.search(name) or scale_re.search(name)
++                if shard_re.search(name)
++                or scale_re.search(name)
++                or bscale_re.search(name)
++                or gscale_re.search(name)
+             }
+         )
+     else:
+@@ -339,6 +538,8 @@
+     dtype_str: str | None = None
+     scale_entry: tuple[str, int, int, str] | None = None
+     cols: int | None = None
++    block_scales: dict[int, tuple[str, int, int, int, str]] = {}
++    gscale_entry: tuple[str, int, int, str] | None = None
+     for path in files:
+         header, data_start = parse_safetensors_header(path)
+         for name, meta in header.items():
+@@ -353,10 +554,81 @@
+                 if end - start != rows * cols * _itemsize(dtype_str):
+                     raise ValueError(f"PLE shard {name}: size/shape mismatch")
+                 shards[int(m.group(1))] = (path, data_start + start, rows)
+-            elif scale_re.search(name):
++                continue
++            bm = bscale_re.search(name)
++            if bm:
++                start, end = meta["data_offsets"]
++                if len(meta["shape"]) != 2:
++                    raise ValueError(
++                        f"PLE block scales {name}: shape {meta['shape']} is not [rows, cols]"
++                    )
++                srows, scols = meta["shape"]
++                if end - start != srows * scols * _itemsize(meta["dtype"]):
++                    raise ValueError(f"PLE block scales {name}: size/shape mismatch")
++                block_scales[int(bm.group(1))] = (
++                    path, data_start + start, srows, scols, meta["dtype"],
++                )
++                continue
++            if gscale_re.search(name):
++                start, end = meta["data_offsets"]
++                gscale_entry = (path, data_start + start, end - start, meta["dtype"])
++                continue
++            if scale_re.search(name):
+                 start, end = meta["data_offsets"]
+                 scale_entry = (path, data_start + start, end - start, meta["dtype"])
+-    return shards, dtype_str, scale_entry, cols
++    return shards, dtype_str, scale_entry, cols, block_scales, gscale_entry
++
++
++def _check_block_scales(
++    shards: dict[int, tuple[str, int, int]],
++    block_scales: dict[int, tuple[str, int, int, int, str]],
++    logical_cols: int,
++    group: int = _NVFP4_GROUP,
++) -> int:
++    """Admit ``U8`` shards only as packed NVFP4 with matching block scales.
++
++    Every condition here is a reason to abort that the stock loader also aborted
++    on (it rejected every ``U8`` shard outright at the dtype check). Returns the
++    block-scale column count.
++    """
++    if not block_scales:
++        raise RuntimeError(
++            "PLE mmap: packed NVFP4 (U8) shards with no per-shard "
++            "ngram_embedding.shard_N.weight_scale block-scale tensor; U8 is "
++            "admitted only with block scales"
++        )
++    missing = sorted(set(shards) - set(block_scales))
++    if missing:
++        raise RuntimeError(
++            f"PLE mmap: packed NVFP4 shards {missing[:8]} have no block-scale tensor "
++            f"({len(block_scales)} block-scale tensors for {len(shards)} weight shards)"
++        )
++    orphan = sorted(set(block_scales) - set(shards))
++    if orphan:
++        raise RuntimeError(
++            f"PLE mmap: block-scale tensors {orphan[:8]} have no weight shard"
++        )
++    want_cols = -(-logical_cols // group)
++    for idx in sorted(shards):
++        rows = shards[idx][2]
++        _sp, _so, srows, scols, sdtype = block_scales[idx]
++        if srows != rows:
++            raise RuntimeError(
++                f"PLE mmap: shard {idx} block scales have {srows} rows, "
++                f"weight tensor has {rows}"
++            )
++        if scols != want_cols:
++            raise RuntimeError(
++                f"PLE mmap: shard {idx} block scales are [{srows}, {scols}], "
++                f"expected [{rows}, {want_cols}] for {logical_cols} columns at group {group}"
++            )
++        if sdtype != _NVFP4_SCALE_DTYPE:
++            raise RuntimeError(
++                f"PLE mmap: shard {idx} block scales are {sdtype}, expected "
++                f"{_NVFP4_SCALE_DTYPE} (NVFP4 block scales; the MX/E8M0 flavour "
++                "is a different format and is not decoded here)"
++            )
++    return want_cols
+ 
+ 
+ def _itemsize(dtype_str: str) -> int:
+@@ -506,6 +778,12 @@
+             if name.startswith("ngram_embedding.shard_") and name.endswith(".weight"):
+                 loaded.add(name)  # served from disk, never materialised
+                 continue
++            if name.startswith("ngram_embedding.shard_") and name.endswith(".weight_scale"):
++                loaded.add(name)  # packed NVFP4 block scales: served from disk
++                continue
++            if name == "ngram_embedding.weight_scale_2":
++                loaded.add(name)  # NVFP4 global scale: read from the file below
++                continue
+             if name == "ngram_embedding.weight_scale":
+                 self.register_buffer(
+                     "_offload_weight_scale",
+@@ -534,12 +812,24 @@
+         if not m:
+             raise RuntimeError(f"PLE mmap: cannot find layer index in {self._ple_mmap_prefix!r}")
+         layer_idx = int(m.group(1))
+-        shards, dtype_str, scale_entry, cols = _find_shards(model_path, layer_idx)
++        shards, dtype_str, scale_entry, cols, block_scales, gscale_entry = _find_shards(
++            model_path, layer_idx
++        )
+         if not shards:
+             raise RuntimeError(f"PLE mmap: no shard tensors for layer {layer_idx} under {model_path}")
+-        if cols != self.head_dim:
+-            raise RuntimeError(f"PLE mmap: shard width {cols} != head_dim {self.head_dim}")
+-        if dtype_str not in _TABLE_DTYPES:
++        # Packed NVFP4 stores two E2M1 elements per byte, so the stored width is
++        # half the logical one; every other dtype stores one element per column.
++        packed = dtype_str == _PACKED_DTYPE
++        logical_cols = cols * 2 if (packed and cols is not None) else cols
++        if logical_cols != self.head_dim:
++            raise RuntimeError(f"PLE mmap: shard width {logical_cols} != head_dim {self.head_dim}")
++        scale_cols = None
++        if packed:
++            # U8 is admitted here and nowhere else, and only as NVFP4 with block
++            # scales that match the weight shards. Anything short of that still
++            # aborts, as it did when U8 was rejected outright.
++            scale_cols = _check_block_scales(shards, block_scales, logical_cols)
++        elif dtype_str not in _TABLE_DTYPES:
+             raise RuntimeError(f"PLE mmap: unsupported shard dtype {dtype_str}")
+         if dtype_str in _FP8_DTYPES and not hasattr(self, "_offload_weight_scale"):
+             if scale_entry is None:
+@@ -558,19 +848,61 @@
+                 raise RuntimeError(
+                     f"PLE mmap: shard {idx} has {rows} rows, expected {expected}"
+                 )
+-        table = MmapPleTable(
+-            shards, shard_size, cols * _itemsize(dtype_str), _TABLE_DTYPES[dtype_str],
+-            workers=_env_int("VLLM_PLE_MMAP_WORKERS", 32),
+-            chunk=_env_int("VLLM_PLE_MMAP_CHUNK", 2048),
+-        )
++        if packed:
++            # The rows leave the gather already dequantised, in the model's own
++            # params dtype, so downstream sees a plain 16-bit table: no
++            # _offload_weight_scale is registered and the stock
++            # _dequantize_embeddings is the no-op it already is for BF16/F16.
++            out_dtype = getattr(self.ngram_embedding, "_zeros_dtype", torch.bfloat16)
++            if out_dtype not in _OUT_ITEMSIZE:
++                raise RuntimeError(
++                    f"PLE mmap: packed NVFP4 cannot emit {out_dtype}"
++                )
++            gscale = np.float32(1.0)
++            if gscale_entry is not None:
++                gscale = np.float32(float(_read_scale(gscale_entry)))
++            else:
++                logger.warning(
++                    "PLE mmap: packed NVFP4 shards with no "
++                    "ngram_embedding.weight_scale_2; using a global scale of 1.0"
++                )
++            pack = _out_packer(out_dtype)
++
++            def _dequant(w, s, _g=gscale, _pack=pack):
++                return _pack(dequant_nvfp4(w, s, _g))
++
++            table = MmapPleTable(
++                shards, shard_size, logical_cols * _OUT_ITEMSIZE[out_dtype], out_dtype,
++                workers=_env_int("VLLM_PLE_MMAP_WORKERS", 32),
++                chunk=_env_int("VLLM_PLE_MMAP_CHUNK", 2048),
++                scale_shards={
++                    i: (sp, so, srows, scols)
++                    for i, (sp, so, srows, scols, _d) in block_scales.items()
++                },
++                dequant=_dequant,
++                src_row_bytes=cols,
++            )
++            logger.info(
++                "PLE mmap: packed NVFP4, %d B/row on disk (%d packed + %d block scales, "
++                "group %d, %s), global scale %g, emitting %s",
++                cols + scale_cols, cols, scale_cols, _NVFP4_GROUP,
++                _NVFP4_SCALE_DTYPE, float(gscale), out_dtype,
++            )
++        else:
++            table = MmapPleTable(
++                shards, shard_size, cols * _itemsize(dtype_str), _TABLE_DTYPES[dtype_str],
++                workers=_env_int("VLLM_PLE_MMAP_WORKERS", 32),
++                chunk=_env_int("VLLM_PLE_MMAP_CHUNK", 2048),
++            )
+         if _env_int("VLLM_PLE_MMAP_PREWARM", 0):
+             logger.info("PLE mmap: prewarming page cache (%.1f GiB)...", table.rows_total * table.row_bytes / 2**30)
+             table.prewarm()
+         self.ngram_embedding.table = table
+         logger.info(
+             "PLE mmap: layer %d, %d shards, %d rows x %d B (%.1f GiB on disk), dtype %s, %d workers",
+-            layer_idx, len(shards), table.rows_total, table.row_bytes,
+-            table.rows_total * table.row_bytes / 2**30, dtype_str, table.pool._max_workers,
++            layer_idx, len(shards), table.rows_total, table.disk_row_bytes,
++            table.rows_total * table.disk_row_bytes / 2**30, dtype_str,
++            table.pool._max_workers,
+         )
+ 
+     def forward_impl(self, hidden_states, input_ids, query_start_loc, ngram_context,
