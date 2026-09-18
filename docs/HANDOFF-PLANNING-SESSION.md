@@ -33,7 +33,12 @@ brain healthy 21:28:26Z, shell reattached; `sessions: []` until the
 Pi's next reply re-registers, which the hold covers. The proof is
 Ryan's next arrival: held 1, taken 1, no_sink 0, anchored 1; if the
 counters contradict the account the worker stops at the diagnosis.
-Results 44 holds none of this yet; the section is ordered.
+Results 44 holds none of this yet; the section is ordered. Landed at 21:30:16Z (49c63b9) with everything
+listed; the `_speaks` guard kept as a recorded departure and accepted
+here at 21:31Z (a socket without a sample counter cannot date a held
+frame; the counter will show it never hit). My commit 239a8dc's message
+claims a CLAUDE.md edit that its anchor missed; the rule landed in the
+next commit, and the log stands as it is.
 
 ## 2026-09-18 21:08Z: the anchor decline read (results 44 addendum, c385431): the worker's elimination reached "only `_speaks` remains" and stopped as a socket-ownership decision; the code says per-reply state; the instrument and the fix ordered, 22:45Z
 

@@ -187,7 +187,16 @@ other worker's box; a brief names the box it is for.
   printed "all >= 3.0 s" over an empty list and was reported as a pass
   twice. A new assertion is run once against input that must fail it,
   and the failure is in the results beside the pass; a reader and a
-  writer share the key as one constant, never as two strings.
+  writer share the key as one constant, never as two strings. The
+  same family with no key at all: a branch guarded by a comparison
+  that can never be true is a check that measures nothing, and it is
+  found the same way, by an input built to take the branch. On
+  2026-09-18 a registry's detach compared a bound method with `is`,
+  which a fresh bound-method object defeats on every access, so no
+  socket ever detached and a closed one went on being offered its
+  session's tags; the sibling registry two files away used `==`
+  (task 44, d7379d5). When two registries do one job, the second is
+  read against the first.
 - A tool that runs under an environment overlay is run with the
   overlay in the command, never assumed, and a run that could not do
   its work fails loudly instead of reporting zero. Task 35: two
