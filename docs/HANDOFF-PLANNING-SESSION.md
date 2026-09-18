@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:17Z: two protections on the eight rules from gx10-1, confirmed: the rule is the old file's spelling (Sydney to Sidney), Ryan's "Sideny" a typo quoted only in the comment; Sydney never joins the wake names
+
+gx10-1 read Ryan's quote against `RRRobot/cortex/config/stt_substitutions.json`:
+the file carries Sydney to Sidney, and "Sideny" in his message is a
+typo that must not become the constant, or the substitution table
+would introduce the error it exists to fix under his own words. The
+comment carries his reasoning and marks the rule as a different kind
+from the other seven (a person's name, not the robot's), so a later
+reader neither tidies it away nor feeds it to the wake set. When the
+three alias copies collapse into one constant, Sydney is excluded from
+`all_names` with its own test; I proposed the shape as a mapping from
+mishearing to replacement with the wake set taken from the keys whose
+value is Reachy, so the exclusion is a fact of the data. No flag for
+removing a rule (a decision already made). Tests: eight rewrite cases
+seen red, three must-not-match beside them, the gate waking on the
+rewritten text. Still no turn since 0.8.0 went live at 16:32:57Z
+(96 minutes at the message), so the three 0.8.0 measurements and the
+fixups' landing both wait on Ryan speaking. Clock 20:30Z stands.
+
 ## 2026-09-18 18:13Z: Ryan: all eight rules, Reggie included as a transcription error of "Reachy", and Sydney to Sidney carried as a preferred spelling of a person's name; the publish no longer waits on him
 
 Verbatim: "All of the examples were common transcription errors of
