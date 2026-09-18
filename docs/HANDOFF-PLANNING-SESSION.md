@@ -38,7 +38,21 @@ unspoken emitted immediately at that terminal. Not Ryan's decision:
 his requirement is the tag's point in the audio, and this is the
 mechanism that meets it. Also from the addendum: 86 ms from audio
 sent to audio heard on the stamp (first_audio 1140.4, first_heard
-1226.2), the first such number.
+1226.2), the first such number. Journal read at 21:11Z (gx10-1): all three
+replies on one socket (f573505f), each with its own "attached as
+driven speech (reply n on this socket)" line at 20:02:05, 20:17:59
+and 20:47:17, so the attach at 1670 is per reply and after the tag;
+replies 2 and 3 are the stale-run case, and reply 1 reached a
+registry with no sink at all (the no_sink branch, invisible in the
+merged counter). Nothing logs the offer or the guard, so the order
+cannot be quoted further; the instrument comes first. The fix
+extended: the registry holds pending offers per session and run
+while a voice socket that can become the speaker is open, hands them
+to the sink at attach, and emits them immediately at the run's
+terminal if unclaimed; the hold condition chosen after one read
+(whether any drive-false socket never becomes the speaker), with
+reply 1 after a restart a recorded hole if so. Worker's own added
+rule: if the counters contradict the account, stop at the diagnosis.
 
 ## 2026-09-18 21:02Z: first live traffic across body 0.8.0: three arrival greetings (20:02, 20:17, 20:47), no speech yet; the flush is proven and large (3.11 s each, the buffer at its 3.0 s cap every time); the stamp reaches the brain; the anchored emotions did not engage (offer returned False, all immediate); the cause read ordered now, 21:45Z
 
