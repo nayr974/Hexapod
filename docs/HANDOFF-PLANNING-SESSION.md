@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 08:43Z: the novelty gate published inert at 08:41:19Z (f6ad8d0, bd0c7de); the night unbroken across two perception restarts; nothing unreviewed on disk
+
+Two design points for the record: the gate is on the novelty term,
+never on the value, so the row still reports novelty 1.0 on an empty
+ring and a reader sees both what novelty said and that it was not
+counted; and the gated term is a zero contribution with its weight
+kept in the renormaliser, so the gate can only lower a salience,
+where dropping the weight would have renormalised the other terms
+upward and turned a fail-closed rule fail-open while looking like a
+working gate. Verified by setting NOVELTY_MIN_RING to 0, four tests
+red including the empty-ring emit at 0.3471 against the 0.3 bar, the
+pass case with three priors emitting at the same 0.3471; sev.py
+restored byte-identical. After the publish the sev block still reads
+attached false with its sentence; the body.rest cadence rows at
+08:25, 08:30, 08:35 and 08:40Z spaced to under a second across both
+restarts of the other unit. gx10-1's clock error recorded in results
+43 (the Pi's BST offset bound to Ryan): his 06:30:30Z turn was 23:30
+his time, a person going to bed, so the hour asleep is the night's
+beginning. Robot asleep 72 minutes, W 0.0259, no wake path fired.
+
 ## 2026-09-18 08:33Z: the empty-ring novelty fix is built and published inert now rather than left on disk overnight
 
 gx10-1 raised that building the fix for tomorrow's activation would
