@@ -1,0 +1,364 @@
+{
+ "utc": "2026-09-18T03:26:47.461Z",
+ "runs": [
+  {
+   "t_send": "2026-09-18T03:27:01.614Z",
+   "t_end": "2026-09-18T03:27:07.899Z",
+   "ttft_s": 0.4357149649877101,
+   "ttfc_s": 0.4357149649877101,
+   "total_s": 6.284625208936632,
+   "finish_reason": "stop",
+   "chunks": 123,
+   "usage": {
+    "prompt_tokens": 13180,
+    "total_tokens": 13304,
+    "completion_tokens": 124,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 124,
+   "prompt_tokens": 13180,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 19.73069131054531,
+   "rate_40_decode": 21.029558476684013,
+   "label": "tenturn-01",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:27:10.720Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:27:14.830Z",
+   "t_end": "2026-09-18T03:27:24.762Z",
+   "ttft_s": 0.4563965629786253,
+   "ttfc_s": 0.4563965629786253,
+   "total_s": 9.931759390980005,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13193,
+    "total_tokens": 13393,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13193,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 20.137418973484134,
+   "rate_40_decode": 21.00183429513851,
+   "label": "tenturn-02",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:27:30.721Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:27:34.004Z",
+   "t_end": "2026-09-18T03:27:43.900Z",
+   "ttft_s": 0.4462830809643492,
+   "ttfc_s": 0.4462830809643492,
+   "total_s": 9.895569198066369,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13184,
+    "total_tokens": 13384,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13184,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 20.211065780741624,
+   "rate_40_decode": 21.05979198151647,
+   "label": "tenturn-03",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:27:50.744Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:27:53.103Z",
+   "t_end": "2026-09-18T03:28:03.102Z",
+   "ttft_s": 0.4253763119922951,
+   "ttfc_s": 0.4253763119922951,
+   "total_s": 9.999169941991568,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13181,
+    "total_tokens": 13381,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13181,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 20.001660253827563,
+   "rate_40_decode": 20.785908668057964,
+   "label": "tenturn-04",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:28:03.687Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:28:07.708Z",
+   "t_end": "2026-09-18T03:28:17.598Z",
+   "ttft_s": 0.47243422793690115,
+   "ttfc_s": 0.47243422793690115,
+   "total_s": 9.890242547960952,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13187,
+    "total_tokens": 13387,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13187,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 20.221950981498782,
+   "rate_40_decode": 21.13018159191966,
+   "label": "tenturn-05",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:28:20.733Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:28:24.513Z",
+   "t_end": "2026-09-18T03:28:34.424Z",
+   "ttft_s": 0.423515024012886,
+   "ttfc_s": 0.423515024012886,
+   "total_s": 9.91117470501922,
+   "finish_reason": "stop",
+   "chunks": 197,
+   "usage": {
+    "prompt_tokens": 13182,
+    "total_tokens": 13380,
+    "completion_tokens": 198,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 198,
+   "prompt_tokens": 13182,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 19.97745029151073,
+   "rate_40_decode": 20.763813903905188,
+   "label": "tenturn-06",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:28:40.735Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:28:43.673Z",
+   "t_end": "2026-09-18T03:28:48.545Z",
+   "ttft_s": 0.41394396498799324,
+   "ttfc_s": 0.41394396498799324,
+   "total_s": 4.871336547075771,
+   "finish_reason": "stop",
+   "chunks": 96,
+   "usage": {
+    "prompt_tokens": 13178,
+    "total_tokens": 13275,
+    "completion_tokens": 97,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 97,
+   "prompt_tokens": 13178,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 19.912399618176334,
+   "rate_40_decode": 21.537254848446622,
+   "label": "tenturn-07",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:28:50.754Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:28:53.179Z",
+   "t_end": "2026-09-18T03:29:03.196Z",
+   "ttft_s": 0.4550298659596592,
+   "ttfc_s": 0.4550298659596592,
+   "total_s": 10.017235454986803,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13187,
+    "total_tokens": 13387,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13187,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 19.965588399984703,
+   "rate_40_decode": 20.81109825000596,
+   "label": "tenturn-08",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:29:10.743Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:29:14.707Z",
+   "t_end": "2026-09-18T03:29:24.575Z",
+   "ttft_s": 0.45751550898421556,
+   "ttfc_s": 0.45751550898421556,
+   "total_s": 9.867566901957616,
+   "finish_reason": "length",
+   "chunks": 200,
+   "usage": {
+    "prompt_tokens": 13198,
+    "total_tokens": 13398,
+    "completion_tokens": 200,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 200,
+   "prompt_tokens": 13198,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 20.268420978257794,
+   "rate_40_decode": 21.147599698402892,
+   "label": "tenturn-09",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:29:30.745Z"
+   }
+  },
+  {
+   "t_send": "2026-09-18T03:29:33.806Z",
+   "t_end": "2026-09-18T03:29:38.677Z",
+   "ttft_s": 0.41955870296806097,
+   "ttfc_s": 0.41955870296806097,
+   "total_s": 4.87174774101004,
+   "finish_reason": "stop",
+   "chunks": 96,
+   "usage": {
+    "prompt_tokens": 13191,
+    "total_tokens": 13288,
+    "completion_tokens": 97,
+    "completion_tokens_details": {
+     "reasoning_tokens": 0
+    }
+   },
+   "completion_tokens": 97,
+   "prompt_tokens": 13191,
+   "cached_tokens": null,
+   "reasoning_tokens": 0,
+   "rate_28_wall": 19.910718936339954,
+   "rate_40_decode": 21.56242674776893,
+   "label": "tenturn-10",
+   "thinking": false,
+   "contamination": {
+    "verdict": "clean",
+    "hits": [],
+    "open_span": false,
+    "log_last": "2026-09-18T03:29:40.748Z"
+   }
+  }
+ ],
+ "ttft_s": {
+  "cell": "tenturn",
+  "n_clean": 10,
+  "n_all": 10,
+  "p50": 0.44099902297602966,
+  "min": 0.41394396498799324,
+  "max": 0.47243422793690115,
+  "values": [
+   0.4357149649877101,
+   0.4563965629786253,
+   0.4462830809643492,
+   0.4253763119922951,
+   0.47243422793690115,
+   0.423515024012886,
+   0.41394396498799324,
+   0.4550298659596592,
+   0.45751550898421556,
+   0.41955870296806097
+  ]
+ },
+ "prompt_tokens": {
+  "cell": "tenturn",
+  "n_clean": 10,
+  "n_all": 10,
+  "p50": 13185.5,
+  "min": 13178,
+  "max": 13198,
+  "values": [
+   13180,
+   13193,
+   13184,
+   13181,
+   13187,
+   13182,
+   13178,
+   13187,
+   13198,
+   13191
+  ]
+ },
+ "cached_tokens": {
+  "cell": "tenturn",
+  "n_clean": 0,
+  "n_all": 10,
+  "p50": null,
+  "min": null,
+  "max": null,
+  "values": []
+ }
+}

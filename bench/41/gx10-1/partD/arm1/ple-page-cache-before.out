@@ -1,0 +1,18 @@
+# Transcribed from the stdout of `python3 ple_page_cache.py` run at 2026-09-18T03:10:53Z
+# (the first invocation crashed on a writable-buffer error and left an empty
+# ple-page-cache.out; the fixed run printed to the terminal and is copied here
+# verbatim rather than re-run, because re-running would read a different minute).
+utc 2026-09-18T03:10:53+00:00
+page size 4096
+model-plefp8-00000.safetensors      4.84 GiB  resident    0.33 GiB    6.8%
+model-plefp8-00001.safetensors      4.84 GiB  resident    0.34 GiB    7.1%
+model-plefp8-00002.safetensors      4.84 GiB  resident    0.30 GiB    6.2%
+model-plefp8-00003.safetensors      4.84 GiB  resident    0.23 GiB    4.7%
+model-plefp8-00004.safetensors      4.84 GiB  resident    0.22 GiB    4.6%
+model-plefp8-00005.safetensors      4.84 GiB  resident    0.23 GiB    4.7%
+model-plefp8-00006.safetensors      4.84 GiB  resident    0.25 GiB    5.2%
+model-plefp8-00007.safetensors      4.84 GiB  resident    0.36 GiB    7.4%
+model-plefp8-00008.safetensors      4.84 GiB  resident    0.36 GiB    7.4%
+model-plefp8-00009.safetensors      4.10 GiB  resident    0.30 GiB    7.3%
+TOTAL 47.68 GiB on disk, 2.91 GiB resident in page cache (6.1%)
+utc 2026-09-18T03:11:17+00:00

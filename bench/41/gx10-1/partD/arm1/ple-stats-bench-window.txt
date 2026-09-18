@@ -1,0 +1,9 @@
+(EngineCore pid=279) INFO 09-18 03:13:32 [vllm_ple_mmap.py:410] PLE mmap stats (last 2712s): 87 ops, op 3533 ms total (40.61 ms/op), gather 64 ms total (0.74 ms/op), 19424 rows, 3.0 MiB read
+(EngineCore pid=279) INFO 09-18 03:14:02 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 460 ops, op 16349 ms total (35.54 ms/op), gather 324 ms total (0.71 ms/op), 7816 rows, 1.2 MiB read
+(EngineCore pid=279) INFO 09-18 03:14:33 [vllm_ple_mmap.py:410] PLE mmap stats (last 32s): 419 ops, op 14896 ms total (35.55 ms/op), gather 43 ms total (0.10 ms/op), 7616 rows, 1.2 MiB read
+(EngineCore pid=279) INFO 09-18 03:15:03 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 570 ops, op 20385 ms total (35.76 ms/op), gather 57 ms total (0.10 ms/op), 9576 rows, 1.5 MiB read
+(EngineCore pid=279) INFO 09-18 03:15:34 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 290 ops, op 10494 ms total (36.19 ms/op), gather 291 ms total (1.00 ms/op), 6208 rows, 0.9 MiB read
+(EngineCore pid=279) INFO 09-18 03:16:04 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 422 ops, op 15151 ms total (35.90 ms/op), gather 49 ms total (0.12 ms/op), 7536 rows, 1.1 MiB read
+(EngineCore pid=279) INFO 09-18 03:16:34 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 328 ops, op 11816 ms total (36.02 ms/op), gather 45 ms total (0.14 ms/op), 6816 rows, 1.0 MiB read
+(EngineCore pid=279) INFO 09-18 03:17:04 [vllm_ple_mmap.py:410] PLE mmap stats (last 30s): 374 ops, op 13570 ms total (36.28 ms/op), gather 316 ms total (0.85 ms/op), 7424 rows, 1.1 MiB read
+(EngineCore pid=279) INFO 09-18 03:17:44 [vllm_ple_mmap.py:410] PLE mmap stats (last 40s): 376 ops, op 13495 ms total (35.89 ms/op), gather 55 ms total (0.15 ms/op), 7456 rows, 1.1 MiB read

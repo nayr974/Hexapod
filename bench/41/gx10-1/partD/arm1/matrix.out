@@ -1,0 +1,26 @@
+[2026-09-18T03:19:46.189Z] mode=matrix base=http://127.0.0.1:18300 model=qwen3.8-flash-next priority=1 temperature=0
+[2026-09-18T03:19:46.449Z] long prompt built: 12035 tokens via /tokenize (target 12000), 52500 chars of fixed filler, identical across runs
+[2026-09-18T03:19:46.449Z] cell short-thinkoff: thinking=False max_tokens=900 runs=3 (+1 discarded warm-up)
+[2026-09-18T03:20:02.821Z]   short-thinkoff-warmup: prompt=30 cached=None completion=292 reasoning=0 ttft=0.127s total=13.733s rate28=21.262 rate40=21.388 finish=stop verdict=clean
+[2026-09-18T03:20:21.472Z]   short-thinkoff-01: prompt=30 cached=None completion=292 reasoning=0 ttft=0.127s total=13.715s rate28=21.291 rate40=21.417 finish=stop verdict=clean
+[2026-09-18T03:20:42.324Z]   short-thinkoff-02: prompt=30 cached=None completion=292 reasoning=0 ttft=0.152s total=13.911s rate28=20.990 rate40=21.149 finish=stop verdict=clean
+[2026-09-18T03:21:00.609Z]   short-thinkoff-03: prompt=30 cached=None completion=292 reasoning=0 ttft=0.154s total=13.651s rate28=21.391 rate40=21.561 finish=stop verdict=clean
+[2026-09-18T03:21:02.610Z] cell short-thinkon: thinking=True max_tokens=1200 runs=3 (+1 discarded warm-up)
+[2026-09-18T03:21:22.113Z]   short-thinkon-warmup: prompt=70 cached=None completion=340 reasoning=46 ttft=2.271s total=14.577s rate28=23.324 rate40=27.548 finish=stop verdict=clean
+[2026-09-18T03:21:41.817Z]   short-thinkon-01: prompt=70 cached=None completion=340 reasoning=46 ttft=2.209s total=14.759s rate28=23.036 rate40=27.011 finish=stop verdict=clean
+[2026-09-18T03:22:02.550Z]   short-thinkon-02: prompt=70 cached=None completion=340 reasoning=46 ttft=2.481s total=16.095s rate28=21.124 rate40=24.900 finish=stop verdict=clean
+[2026-09-18T03:22:23.254Z]   short-thinkon-03: prompt=70 cached=None completion=340 reasoning=46 ttft=2.381s total=16.073s rate28=21.153 rate40=24.758 finish=stop verdict=clean
+[2026-09-18T03:22:25.255Z] cell long12k-thinkoff: thinking=False max_tokens=900 runs=3 (+1 discarded warm-up)
+[2026-09-18T03:22:51.896Z]   long12k-thinkoff-warmup: prompt=12035 cached=None completion=292 reasoning=0 ttft=5.593s total=19.386s rate28=15.062 rate40=21.098 finish=stop verdict=clean
+[2026-09-18T03:23:12.932Z]   long12k-thinkoff-01: prompt=12035 cached=None completion=292 reasoning=0 ttft=0.187s total=13.801s rate28=21.158 rate40=21.376 finish=stop verdict=clean
+[2026-09-18T03:23:31.314Z]   long12k-thinkoff-02: prompt=12035 cached=None completion=292 reasoning=0 ttft=0.180s total=13.751s rate28=21.234 rate40=21.442 finish=stop verdict=clean
+[2026-09-18T03:23:52.125Z]   long12k-thinkoff-03: prompt=12035 cached=None completion=292 reasoning=0 ttft=0.187s total=13.879s rate28=21.039 rate40=21.253 finish=stop verdict=clean
+[2026-09-18T03:23:54.125Z] cell long12k-thinkon: thinking=True max_tokens=1200 runs=6 (+1 discarded warm-up)
+[2026-09-18T03:24:21.430Z]   long12k-thinkon-warmup: prompt=12071 cached=None completion=357 reasoning=63 ttft=8.707s total=22.362s rate28=15.965 rate40=26.071 finish=stop verdict=clean
+[2026-09-18T03:24:41.068Z]   long12k-thinkon-01: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.339s total=17.007s rate28=20.991 rate40=26.045 finish=stop verdict=clean
+[2026-09-18T03:25:02.642Z]   long12k-thinkon-02: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.309s total=16.933s rate28=21.084 rate40=26.131 finish=stop verdict=clean
+[2026-09-18T03:25:31.161Z]   long12k-thinkon-03: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.300s total=16.954s rate28=21.057 rate40=26.072 finish=stop verdict=clean
+[2026-09-18T03:25:52.732Z]   long12k-thinkon-04: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.378s total=16.948s rate28=21.065 rate40=26.235 finish=stop verdict=clean
+[2026-09-18T03:26:21.072Z]   long12k-thinkon-05: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.171s total=16.812s rate28=21.234 rate40=26.097 finish=stop verdict=clean
+[2026-09-18T03:26:42.684Z]   long12k-thinkon-06: prompt=12071 cached=None completion=357 reasoning=63 ttft=3.339s total=16.983s rate28=21.022 rate40=26.093 finish=stop verdict=clean
+[2026-09-18T03:26:44.685Z] done

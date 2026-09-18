@@ -1,0 +1,14 @@
+utc 2026-09-18T03:36:17+00:00
+page size 4096
+model-plefp8-00000.safetensors      4.84 GiB  resident    0.34 GiB    7.1%
+model-plefp8-00001.safetensors      4.84 GiB  resident    0.35 GiB    7.3%
+model-plefp8-00002.safetensors      4.84 GiB  resident    0.31 GiB    6.4%
+model-plefp8-00003.safetensors      4.84 GiB  resident    0.24 GiB    4.9%
+model-plefp8-00004.safetensors      4.84 GiB  resident    0.23 GiB    4.8%
+model-plefp8-00005.safetensors      4.84 GiB  resident    0.23 GiB    4.8%
+model-plefp8-00006.safetensors      4.84 GiB  resident    0.26 GiB    5.4%
+model-plefp8-00007.safetensors      4.84 GiB  resident    0.37 GiB    7.7%
+model-plefp8-00008.safetensors      4.84 GiB  resident    0.37 GiB    7.7%
+model-plefp8-00009.safetensors      4.10 GiB  resident    0.31 GiB    7.5%
+TOTAL 47.68 GiB on disk, 3.02 GiB resident in page cache (6.3%)
+utc 2026-09-18T03:36:18+00:00

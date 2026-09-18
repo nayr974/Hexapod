@@ -1,0 +1,15 @@
+[2026-09-18T03:26:47.239Z] mode=tenturn base=http://127.0.0.1:18300 model=qwen3.8-flash-next priority=1 temperature=0
+[2026-09-18T03:26:47.239Z] ten-turn arm inputs: 10 from bench/10/inputs.tsv (the arm's own texts)
+[2026-09-18T03:26:47.461Z] prompt built: 13180 tokens for turn 1 via /tokenize (target 13,200 = results 26's p50)
+[2026-09-18T03:26:47.461Z] warm-up (discarded): seals the prefix in the engine's cache
+[2026-09-18T03:27:01.614Z]   tenturn-warmup: prompt=13180 cached=None completion=124 reasoning=0 ttft=0.976s total=6.901s rate28=17.968 rate40=20.759 finish=stop verdict=clean
+[2026-09-18T03:27:12.829Z]   tenturn-01: prompt=13180 cached=None completion=124 reasoning=0 ttft=0.436s total=6.285s rate28=19.731 rate40=21.030 finish=stop verdict=clean
+[2026-09-18T03:27:32.003Z]   tenturn-02: prompt=13193 cached=None completion=200 reasoning=0 ttft=0.456s total=9.932s rate28=20.137 rate40=21.002 finish=length verdict=clean
+[2026-09-18T03:27:51.102Z]   tenturn-03: prompt=13184 cached=None completion=200 reasoning=0 ttft=0.446s total=9.896s rate28=20.211 rate40=21.060 finish=length verdict=clean
+[2026-09-18T03:28:05.707Z]   tenturn-04: prompt=13181 cached=None completion=200 reasoning=0 ttft=0.425s total=9.999s rate28=20.002 rate40=20.786 finish=length verdict=clean
+[2026-09-18T03:28:22.513Z]   tenturn-05: prompt=13187 cached=None completion=200 reasoning=0 ttft=0.472s total=9.890s rate28=20.222 rate40=21.130 finish=length verdict=clean
+[2026-09-18T03:28:41.673Z]   tenturn-06: prompt=13182 cached=None completion=198 reasoning=0 ttft=0.424s total=9.911s rate28=19.977 rate40=20.764 finish=stop verdict=clean
+[2026-09-18T03:28:51.178Z]   tenturn-07: prompt=13178 cached=None completion=97 reasoning=0 ttft=0.414s total=4.871s rate28=19.912 rate40=21.537 finish=stop verdict=clean
+[2026-09-18T03:29:12.707Z]   tenturn-08: prompt=13187 cached=None completion=200 reasoning=0 ttft=0.455s total=10.017s rate28=19.966 rate40=20.811 finish=length verdict=clean
+[2026-09-18T03:29:31.805Z]   tenturn-09: prompt=13198 cached=None completion=200 reasoning=0 ttft=0.458s total=9.868s rate28=20.268 rate40=21.148 finish=length verdict=clean
+[2026-09-18T03:29:41.305Z]   tenturn-10: prompt=13191 cached=None completion=97 reasoning=0 ttft=0.420s total=4.872s rate28=19.911 rate40=21.562 finish=stop verdict=clean

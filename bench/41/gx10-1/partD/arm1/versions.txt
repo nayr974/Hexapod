@@ -1,0 +1,18 @@
+2026-09-18T03:30:56Z
+== kernel
+Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+== driver/cuda
+580.173.02, NVIDIA GB10
+== engine version (from its own log)
+v0.1.dev20073+g8e685d198
+== container
+b382dd599e4a95b549cf580d8991a46cac28a609779bbb9991b474db157430be started=2026-09-11T15:53:54.480575031Z restarts=0 image=qwen38-flash-dgx
+== model revision
+7b719225242aacd3dbd3f9407468c2ee9a9d2594
+== snapshot
+/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid
+== free
+               total        used        free      shared  buff/cache   available
+Mem:             121         101           3           0          18          20
+== df
+/dev/nvme0n1p2  916G  623G  247G  72% /

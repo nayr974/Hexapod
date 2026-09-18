@@ -4411,3 +4411,33 @@ no upgrade to scope. **What it does not change**: `config.json` confirms
 the n-gram loader is untouched by this — `vllm_ple_mmap.py:542` still aborts on `U8`, disk
 is still 38.83 GiB short, and a side-by-side bench is still impossible. **Three of the four
 gates stand.**
+
+### Corrected by task 41 arm 1: the prefix block is settled, and the page-cache figure is not what I wrote
+
+**Two numbers from the 2026-09-17 reads are corrected by a measurement taken at 03:09–03:11Z
+on 2026-09-18.**
+
+**The prefix discrepancy is settled, and it was neither of my guesses.** I wrote 12,000 on
+an 800-token boundary, corrected it to 14,112 = 1,568 × 9, then withdrew that when
+`/health` read 12,000 and left "which the aligner uses" as **not established**. It is
+established now, off the live surface:
+
+    /health   prefix_tokens 12000
+              prefix_block {"tokens": 800, "source": "env", "detail": "BRAIN_PREFIX_BLOCK"}
+
+**`BRAIN_PREFIX_BLOCK=800` is set in the running brain's environment**, and `align.py`'s
+`DEFAULT_BLOCK_TOKENS = 1568` is **the fallback branch, never reached when the override is
+set.** So 12,000 = 800 × 15 is the aligner doing exactly what it is configured to do —
+**and `/health` was reporting which branch won all along**, in a field I had not read.
+*Which* of 800 and 1,568 is right for this engine is a separate question and still open.
+
+**And "20 GiB of page cache holding hot n-gram pages" does not reproduce.** `mincore(2)`
+over all ten table files says the cache holds **2.91 GiB of 47.68 — 6.1 %** (twice, and
+3.02 GiB after a load), corroborated by the engine's own `RssFile: 3.21 GiB`. `free` does
+show ~18 GiB of buff/cache; **about a sixth of it is the table.**
+
+**That weakens an argument I recorded in B.2's favour.** I wrote that the packed table
+being 21 GiB smaller "should cache better, an effect this prototype cannot show, running in
+the packed path's favour". **At 6 % residency the cache holds about the same slice of
+either size**, so the advantage is much smaller than stated — and it explains why arm 1
+finds the *cold* gather to be the common case rather than the exception.
