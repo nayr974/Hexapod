@@ -87,7 +87,14 @@ if it comes, is not made in `~/Repos/qwen3.8-Flash-DGX`, which is a
 third-party clone we have never committed to, but lives in this repo
 as a patch under `deploy/` applied at image build, the image rebuilt
 into a new tag with the old tag kept as the way back and the live
-engine untouched until arm 2.
+engine untouched until arm 2. Ruled 2026-09-18 01:12Z: for the bench the new tag
+is an overlay, FROM the current tag plus the patched file as one
+layer, since the loader's COPY sits at Dockerfile line 30 of 150 and
+a source rebuild would redo the CUDA kernel compile at line 117 and
+most of a 20.7 GB image on the box serving the brain, against 60 GB
+free with 98.62 needed for the checkpoint; the full rebuild from
+sources belongs to adoption, if it comes, with the disk and the quiet
+to do it. The patch file is the same either way.
 
 1. `vllm_ple_mmap.py` learns the packed NVFP4 shard: U8 rows of 80 bytes
    plus the per-shard `[n,10]` block scales, dequantised on the gather

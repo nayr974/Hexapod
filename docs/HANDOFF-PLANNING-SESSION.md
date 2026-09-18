@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:12Z: the bench image is an overlay on the current tag, not a source rebuild
+
+gx10-1 held the rebuild: the loader's COPY is at Dockerfile line 30
+of 150, so a changed file invalidates every later layer including the
+CUDA kernel compile at line 117, most of a 20.7 GB image rebuilt on
+the brain's box; docker system df reads 123.1 GB of images, 76.7 GB
+reclaimable, 14.87 GB of build cache, against 60 GB free and 98.62
+needed for the checkpoint. Ruled: an overlay (FROM the current tag,
+the patched file over the installed path as one layer, seconds, the
+old tag the way back), the full rebuild reserved for adoption; brief
+amended (this commit). B.1's tests first, then the overlay, no engine
+started. Part C waits on Ryan.
+
 ## 2026-09-18 01:11Z: task 41 B.2 (1cfe551): the packed NVFP4 gather is 1.94x the fp8 path like-for-like and 1.66x fused, under the stop at twice; B.1 ordered as the deploy/ patch
 
 Five runs across pinned and unpinned cores: 48.6 to 49.1 us per token
