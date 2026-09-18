@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:24Z: the gist fold live (81ddfd2, caceebc; brain restart 00:22:57Z, announced): the model reads the scene for the first time
+
+Rendered through the production path before shipping: the Room model
+block carries "Scene (vlm, 6 s ago): Two mugs are on a wooden desk...",
+the line costing 42 of the block's 105 tokens. Over 6,543 real gists
+the mean is 336 chars and 99.0 percent exceed 140, so the clamp fires
+on nearly every turn, and a raw slice lands mid-word 61.7 percent of
+the time, so it cuts at the last space (blocks.py's own rule). A
+budget of 110 would have cost three roster rows, not one; 150 keeps
+all five with the control that the same roster without a gist keeps
+them at 110. The gist's age is re-derived from its own ts because
+fold withholds at publish and the row can be 360 s old when read.
+AGENTS.md:140 now names "## Room model (live)", two of three dead
+headings gone; PRESENCE.md left and named. Ordered: the first
+sentence when it fits in 140 (73.5 percent of gists), built now and
+published with the next brain restart taken for another reason.
+gx10-1's prefix figure: /health reads prefix_tokens 12000 at 00:23Z,
+800 x 15, not the 1,568 x 9 it gave as a correction; which the
+aligner uses is a read left open, and the room block is in the
+volatile tail either way. Untested: five long names with map pose
+phrases would cost 128 tokens with no Scene line and lose rows at
+150, impossible while x is null everywhere, re-measured the day x is
+written (tied to the bearing item).
+
 ## 2026-09-18 00:10Z: the gist was never wired and no decision exists (fe18e39); the smallest fold ordered; the roster is bearing-free
 
 render_room never reads the gist key (one reader of that key in the
