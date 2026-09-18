@@ -1758,3 +1758,73 @@ in thirty seconds. **Adding an unverified argument to the one launch line known 
 after a boot failure, is how a ten-minute restore becomes an hour.** The flags are an optimisation,
 not a fix; they ride a later planned restart once verified against the image's help output or its
 source. Deviation recorded here rather than left as a silent omission.
+
+## What it would take to run this checkpoint on gx10-1
+
+Diagnosed from the image alone, with the engine restoring — **no further outage was spent on it.**
+
+### The premise this whole part was carrying was wrong: it is the VISION tower
+
+The brief, my prediction and my message to planning all assumed the MXFP8 failure was in the
+language model's attention or shared experts. **It is not.** The GEMM that threw runs during
+`profile_encoder_cache`, in the vision blocks' MLP — `qwen3_vl.py:433`, `mlp.linear_fc1`. The
+traceback isolates it: `attn.qkv` and `attn.proj` in the *same block* ran fine (`qwen3_vl.py:497`
+precedes `:498`), so the layout clauses cannot be what failed — only `linear_fc1` threw.
+
+### The constraint, exactly
+
+`_is_problem_size_supported` = `common_check and req_checker` (`flashinfer/utils.py:1295-1311`).
+vLLM **hardcodes `backend="cutlass"`** (`vllm/model_executor/kernels/linear/mxfp8/flashinfer.py:88`),
+so the checker is `_cutlass_gemm_mxfp8_requirement` (`flashinfer/gemm/gemm_base.py:4557`), whose
+sm12x branch requires **K % 32 == 0 and N % 32 == 0**, over a universal `min_n = min_k = 128`
+floor (`gemm_base.py:4460-4466`).
+
+**And sm_121 is explicitly in its supported list** — `@supported_compute_capability([100,103,107,110,120,121])`.
+**So the architecture is supported and my pre-boot mechanism is refuted a second time, from the
+other direction**: not only was the guard a shape check, the capability gate would have *passed*.
+
+### The two offending layer families, from the safetensors headers
+
+    model.visual.blocks.*.mlp.linear_fc1   N=4304  K=1152   4304 % 32 = 16   REFUSED  (x27)
+    model.visual.blocks.*.attn.qkv         N=3456  K=1152   ok
+    model.visual.blocks.*.attn.proj        N=1152  K=1152   ok
+
+N = 4304 is `vision_config.intermediate_size`. **The exporter already knew 4304 was a problem** —
+`linear_fc2`, which has 4304 on the **K** side, was put in a separate `group_w4a16_nvfp4_vision_fc2`
+group. It caught 4304 as a K and missed it as an N.
+
+**A second, independent blocker sits in the language model**, so fixing the vision tower alone
+would not boot it: `linear_attn.in_proj_a`/`in_proj_b` (N=48, K=2560) are **fused** by vLLM into
+`in_proj_ba` at N=96 — under the universal 128 floor, for *every* backend. The repo's hybrid patch
+already special-cases exactly this (`vllm_fp8_hybrid_modelopt.py:98`, visible live as
+`NOT fp8: ...in_proj_ba`).
+
+### The routes, ranked
+
+| | route | verdict |
+|---|---|---|
+| **(c)** | **re-export both families out of MXFP8** — `visual.*.mlp.linear_fc1` to W4A16-NVFP4 as `linear_fc2` already is (or pad N 4304→4320), and `in_proj_a`/`in_proj_b` out of `group_mxfp8_attention` | **the only correct fix**; a re-quantise pass, **not a retrain**; owner is whoever produced the checkpoint |
+| (b) | `VLLM_DISABLED_KERNELS=FlashInferCutlassMxfp8LinearKernel,MarlinMxfp8LinearKernel` → the emulation kernel, which dequantises MXFP8→BF16 at load and is shape-agnostic | clears **both** blockers, zero image change — but ~15 GiB of MXFP8 becomes ~30 GiB BF16, likely over budget at `GPU_MEM=0.70`, and **every number after it is a BF16 number, not an MXFP8 one**. Diagnostic only |
+| (b′) | one-line `backend="cutlass"` → `"auto"` at `mxfp8/flashinfer.py:88`, routing fc1 to cuDNN (whose requirement carries **no N%32 clause**, `gemm_base.py:4636`) | **partial** — fixes the vision tower, does nothing for `in_proj_ba` |
+| (a) | bump flashinfer / vLLM | **reject**: the Dockerfile pins a *forked* base by digest and line-edits 8+ site-packages files; a bump breaks most of them, and **no upstream release relaxes N%32** |
+| (d) | do nothing | legitimate — arm 2 is answered |
+
+**Versions, verified in-image**: flashinfer **0.6.17**, vLLM **0.1.dev20073+g8e685d198**, torch
+2.13.0+cu130, cutlass-dsl 4.6.2. Upstream research (relayed, not independently verified): flashinfer
+issue #3170 documents this K/N%32 rule on sm_121 as **by design and not on the remediation list**;
+draft PR #5191 relaxes **K only, explicitly not N**.
+
+**Why the running model's trick cannot be borrowed**: `VLLM_FP8_HYBRID=1` routes dense layers to
+blockwise `Fp8LinearMethod` so `mm_mxfp8` is never reached — but it keys off `weight_scale_inv`
+sidecars that exist only in a **prepared** `-fp8hybrid` snapshot, and this checkpoint's dense layers
+arrive already MXFP8. Making it work means building that sibling snapshot — **option (c) wearing a
+different hat.**
+
+> **Running this checkpoint on gx10-1 requires re-exporting two layer families out of MXFP8 — the
+> 27 vision `mlp.linear_fc1` (N=4304, 16 mod 32, refused by FlashInfer's sm12x CUTLASS N%32 rule)
+> and the fused `linear_attn.in_proj_ba` (N=96, below the universal 128 floor) — since no shipped or
+> announced FlashInfer/vLLM version relaxes either constraint, and every in-image fallback that
+> accepts these shapes does so by dequantising to BF16.**
+
+**The QAD snapshot stays on disk** (98.62 GiB) unless Ryan says otherwise; it is the input a
+re-export would start from, and re-downloading it costs 16 minutes.
