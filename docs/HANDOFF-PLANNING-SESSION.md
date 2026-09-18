@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:24Z: the name fixups published (5b30e32, 18:22:21Z per gx10-1, two hours inside the clock); results 45 owes the build section, ordered against 19:00Z
+
+Eight files, 835 lines: `turn/fixups.py` (the mapping, all eight rows
+of the old `stt_substitutions.json` in file order; `MISHEARD_AS_REACHY`
+and `WAKE_NAMES` derived from the entries whose value is Reachy, so
+Sydney's exclusion is a fact of the data and a ninth rule cannot
+teach the robot a name), `gates.py` and `enrolment_wake.py` (the
+three copies collapsed), `body/server.py` and `gateway_voice/session
+.py` (applied once at ingest on the deployed path, never in the
+engine: typed console text is not a transcript), `turn/engine.py`
+and `turns.py` (the original as one ledger row `stt_name_fixup`
+carrying `text_raw` and `text` in the shape `_record_stripped_cues`
+uses; no column, no migration; one row per rewritten turn), and
+`tests/rules/test_fixups.py` (41 tests, every one seen red; a difflib
+swap reddens all six trap pairs including preachy and Ricciardo). The
+worker's own read of the wake set after the collapse matches this
+morning's tuples in order; Sidney and Sydney both False. Ryan's
+"Sideny" is in the comment only; the rule is the file's Sidney. The
+results file (last commit 1f5bdec, 18:03Z) ends at the read and holds
+none of this, so the section is ordered (the publish line, the check
+with its command, the mutation, the counts with the pytest command,
+the row shape and sites, the untested live half). Still no turn since
+16:32:57Z: the landing, the gate waking on rewritten text, no apology,
+and the three 0.8.0 audio reads all wait on Ryan speaking.
+
 ## 2026-09-18 18:17Z: two protections on the eight rules from gx10-1, confirmed: the rule is the old file's spelling (Sydney to Sidney), Ryan's "Sideny" a typo quoted only in the comment; Sydney never joins the wake names
 
 gx10-1 read Ryan's quote against `RRRobot/cortex/config/stt_substitutions.json`:
