@@ -173,6 +173,42 @@ announced restart, uncached tokens and first-call TTFT on his turns
 before and after, and his word on the first word. If the sweep stays
 flat, stop at (1).
 
+## Correction, 2026-09-18 22:50Z: the sweep and Part F are in; the cause is the fold, not a region rebuilt every turn
+
+The sweep, with uncached verified against the engine's own prefix
+cache counters on every call (35 of 35 clean, block 800 confirmed):
+TTFT = 220 + 0.586 × uncached tokens, r = 0.957, over 65 to 1,200
+uncached (flat and bimodal above), so uncached is the dominant term
+on a 230 ms floor and not the whole of the 1,463; the earlier 0.9 ms
+per token and the probe's "30 uncached" were both wrong (the probe
+carried 560 and sits on the fit). Part F, from cached_tokens as the
+recorded first differing token (the prompt is stored nowhere,
+turn/engine.py:3062, and one summary slot overwrites the earlier
+blocks, so it is not reconstructable): the first differing byte is
+in the history region on 12 of 12 first calls, never in the
+bootstrap, prelude or tool specs; the history region is NOT rebuilt
+every turn (cached reaches 20,800), and the brief above had that
+wrong; the fold is the re-render: six today, each dropping
+prompt_tokens 4,800 to 6,400 and resetting cached to 13,600, the
+next first call paying most (22:42:24Z, uncached 1,886, TTFT 2,118
+ms). The split: appending alone costs the open partial block, p50
+280 tokens, about 250 ms, irreducible; whole blocks re-prefilled
+after a fold average 1,067 tokens, about 960 ms, which is the prize
+and the 1,463 to 337 gap; continuations miss zero whole blocks on
+all 35. Held back as not established: cached_tokens below the
+preceding warm's floor on 6 of 12 first calls (warm-to-turn byte
+divergence or KV eviction under the live sweep; one instrument).
+Part G outstanding: whether the seal's 500-token overhang past a
+block boundary found on the bench prefix (app.py:2426, the tool block
+absorbed into `_calibrate()`'s overhead) is real on the live path.
+Part F (2), the design, waits on G and chooses among: (a) the warm
+firing on the fold with the assembler's byte-identical output so the
+fold's blocks are re-prefilled between turns (needs the divergence
+settled); (b) the fold landing on a block boundary with the folded
+summary sealed into the stable prefix at the next boundary; (c) the
+seal aligned if G finds the overhang live. Each with the number it
+is worth from the split.
+
 ## Part A: the read before the code
 
 1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer

@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:50Z: the sweep (TTFT = 220 + 0.586 × uncached, r 0.957, verified against the engine's cache counters) and Part F: the history region is cached to 20,800 and the fold is the re-render (cached reset to 13,600, the next first call 2,118 ms); the prize is about 960 ms of whole blocks per first call; Part G on the live seal's alignment before the design
+
+The brief's "rebuilt every turn" was wrong and is corrected; the
+probe's 558 sits on the fit at 560 uncached. Appending costs the open
+partial block only (280 tokens, 250 ms). Six folds today, four in
+the 21:46 to 22:30Z window. Held back: cached below the warm's floor
+on 6 of 12 (divergence or eviction, one instrument). The design
+chooses among the warm on fold (Ryan's own ask, needs byte identity
+between warm and turn), the fold on a boundary with the summary
+sealed, and the seal aligned if the 500-token overhang is live;
+each with its number. Clock 23:45Z for G and the design paragraph.
+
 ## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
 
 The worker corrected two of its own numbers (r = 0.005 was against
