@@ -27,7 +27,12 @@ what the next brief attacks. Reads and instruments only; no tuning.
 Ryan, on reading the 3.8 s: "that still does seem quite a bit slower
 than when we originally tested, I think we were getting <1.5s"; Part
 A.3 matches the earlier recorded medians to the span each measured
-and its hour's engine state, so the difference gets a cause.
+and its hour's engine state, so the difference gets a cause. Found at 22:06Z: results 28 Part E has
+eos to first audio 1.597 s aligned on the harness arm and 2.528 s on
+his own turns that hour; task 15, 2.863 s on his turns with TTFT
+0.609 s; tonight about 3.76 s with TTFT 951 ms. His memory is the
+harness figure; his own turns have grown about 1.2 s since task 28.
+Cited into A.3 with the engine-state columns.
 
 ## 2026-09-18 21:59Z: the eos scoping overturned by the data; turn-end to first-heard is measured at last, 3,837 ms median over 18 paired turns, and 2.4 s of it is upstream of any audio: better and not fixed; the mic row's poison fixed (committed, restart ordered at the gate); the decomposition ordered
 

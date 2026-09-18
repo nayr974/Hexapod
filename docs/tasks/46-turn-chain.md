@@ -48,7 +48,18 @@ instrument. Reads and instruments only; no tuning.
    state of its hour, and the same span from tonight's 18 turns, so
    Ryan's recollection of an earlier figure under 1.5 s is matched to
    the span it was and the difference is a number with a cause, not an
-   impression.
+   impression. The record's own figures (added 22:06Z): results
+   28 Part E, `eos -> first audio` p50 1.597 s aligned (p90 3.033) on the
+   ten-turn harness arm and 2.528 s on Ryan's own turns that hour
+   (results 28's table, [C]); results 21, 1.705 s harness; task 15 [A],
+   his own spoken turns 2.863 s p50 with TTFT 0.609 s; task 19 [B],
+   TTFT 0.866 s. Tonight about 3.76 s on his own turns (3,838 less the
+   79 ms link) with TTFT 951 ms. The like-for-like table is his own
+   turns then and now, harness then, TTFT then and now, each hour's
+   engine state beside it (perception's GPU share, results 41; the
+   twelve ambient consumers and their cold starts, results 44; the
+   scheduler flags; the prefix alignment), so the growth since task 28
+   gets its candidates ranked by the numbers.
 
 ## Part B: the chain as one row per turn
 
