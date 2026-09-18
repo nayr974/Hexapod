@@ -1,0 +1,67 @@
+
+=== 0. versions ===
+vllm       0.1.dev20073+g8e685d198
+torch      2.13.0+cu130 | torch.version.cuda 13.0
+flashinfer-python  0.6.17
+humming-kernels    0.1.12
+triton             3.7.1
+transformers       5.15.1
+
+=== 1. quantization registry: is MXFP8 / MIXED_PRECISION registered? ===
+W0918 00:37:04.355000 1 torch/utils/cpp_extension.py:178] No CUDA runtime is found, using CUDA_HOME='/usr/local/cuda'
+registered methods containing 'modelopt': ['modelopt', 'modelopt_fp4', 'modelopt_mxfp8', 'modelopt_mixed']
+WARNING 09-18 00:37:04 [interface.py:368] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 09-18 00:37:04 [interface.py:368] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+WARNING 09-18 00:37:04 [interface.py:368] Failed to import from vllm._C: ModuleNotFoundError("No module named 'vllm._C'")
+FP8M4PAD active: 0
+  modelopt_mxfp8   -> vllm.model_executor.layers.quantization.modelopt.ModelOptMxFp8Config  min_capability=80
+  modelopt_mixed   -> vllm.model_executor.layers.quantization.modelopt.ModelOptMixedPrecisionConfig  min_capability=75
+
+=== 2. QUANT_ALGOS table in modelopt.py ===
+['FP8', 'FP8_PER_CHANNEL_PER_TOKEN', 'FP8_PB_WO', 'NVFP4', 'W4A16_NVFP4', 'MXFP8', 'MIXED_PRECISION']
+MXFP8_VALUE_DTYPE torch.float8_e4m3fn | MXFP8_SCALE_DTYPE torch.uint8 | MXFP8_BLOCK_SIZE 32
+
+=== 3. dispatch: a synthetic MIXED_PRECISION hf_quant_config shaped like the proposed checkpoint (routed experts NVFP4, shared experts / attention / vision MXFP8) ===
+override_quantization_method(...) -> modelopt_mixed
+WARNING 09-18 00:37:05 [modelopt.py:378] Detected ModelOpt fp8 checkpoint (quant_algo=FP8). Please note that the format is experimental and could change.
+WARNING 09-18 00:37:05 [modelopt.py:1011] Detected ModelOpt NVFP4 checkpoint (quant_algo=NVFP4). Please note that the format is experimental and could change in future.
+WARNING 09-18 00:37:05 [modelopt.py:1011] Detected ModelOpt NVFP4 checkpoint (quant_algo=W4A16_NVFP4). Please note that the format is experimental and could change in future.
+WARNING 09-18 00:37:05 [modelopt.py:1675] Detected ModelOpt MXFP8 checkpoint. Please note that the format is experimental and could change in future.
+config built: ModelOptMixedPrecisionConfig | get_name() modelopt_mixed
+  .mxfp8_config -> ModelOptMxFp8Config | is_checkpoint_mxfp8_serialized = True
+  resolve('model.layers.0.self_attn.q_proj')      -> MXFP8
+  resolve('model.layers.0.mlp.shared_experts.gate_proj') -> MXFP8
+  resolve('visual.blocks.0.attn.qkv')            -> MXFP8
+  resolve('model.layers.0.mlp.experts')          -> NVFP4
+
+=== 4. kernel selection, with the platform reported as GB10 sm_121 ===
+real platform in this (CPU-only) container: UnspecifiedPlatform
+patched to: capability DeviceCapability(major=12, minor=1) | family(120)? True | family(100)? False
+
+candidate MXFP8 linear kernels on CUDA, in priority order:
+   FlashInferCutedslMxfp8LinearKernel   is_supported=False  requires sm_100/sm_103 (Blackwell)
+   FlashInferCutlassMxfp8LinearKernel   is_supported=True  
+   MarlinMxfp8LinearKernel              is_supported=True  
+   B12xMxfp8LinearKernel                is_supported=False  Install the B12X backend with `pip install vllm[b12x]`
+   EmulationMxfp8LinearKernel           is_supported=True  
+   HummingMxfp8LinearKernel             is_supported=True  
+SELECTED -> FlashInferCutlassMxfp8LinearKernel
+
+=== 5. a synthetic MXFP8 tensor through the real code path (CPU) ===
+quantized weight : (256, 512) torch.float8_e4m3fn
+block scales     : (256, 16) torch.uint8  (expect [256, 16] uint8 E8M0)
+distinct E8M0 exponents: 3 min 119 max 121
+dequant round-trip: max abs err 0.25000 | mean rel err 0.02250
+scales are powers of two by construction (E8M0): True
+
+=== 6. the same tensor through ModelOptMxFp8LinearMethod.create_weights / process_weights_after_loading / apply ===
+linear method built, kernel = EmulationMxfp8LinearKernel
+create_weights ok: weight (256, 512) torch.float8_e4m3fn | weight_scale (256, 16) torch.uint8
+process_weights_after_loading ok: weight now (256, 512) torch.bfloat16
+apply ok: out (4, 256) torch.bfloat16 | max abs diff vs reference dequant-linear 0.18732
+
+=== 7. negative control: the same probe with a bogus algo must NOT dispatch ===
+override_quantization_method(bogus) -> None (expect None)
+MxFp8 override on MIXED_PRECISION-only cfg -> None (expect None: 'MXFP8' not in 'MIXED_PRECISION')
+
+PROBE COMPLETE

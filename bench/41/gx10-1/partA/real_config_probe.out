@@ -1,0 +1,35 @@
+W0918 00:39:00.679000 1 torch/utils/cpp_extension.py:178] No CUDA runtime is found, using CUDA_HOME='/usr/local/cuda'
+quant_method = modelopt | quant_algo = MIXED_PRECISION | producer = {'name': 'modelopt', 'version': '0.39.0.dev290+gf9d9a71de.d20260407'}
+quantized_layers entries: 544 | config_groups: ['group_mxfp8_attention', 'group_mxfp8_shared_experts', 'group_mxfp8_vision', 'group_nvfp4_routed_experts', 'group_w4a16_nvfp4_mtp_routed_experts', 'group_w4a16_nvfp4_vision_fc2']
+declared algos: {'MXFP8': 467, 'NVFP4': 48, 'W4A16_NVFP4': 29}
+FP8M4PAD active: 0
+
+override_quantization_method(real config) -> modelopt_mixed
+from_config(real config) ->  ModelOptMixedPrecisionConfig | modelopt_mixed
+  sub-configs: ModelOptFp8Config ModelOptNvFp4Config ModelOptNvFp4Config ModelOptMxFp8Config
+  nvfp4 group_size resolved to 16
+
+resolving every one of the 544 declared layer prefixes through the engine's own _resolve_quant_algo:
+  resolved: {'MXFP8': 467, 'NVFP4': 48, 'W4A16_NVFP4': 29}
+  unresolved: 0 []
+
+unknown algo check: every declared algo is in QUANT_ALGOS?
+  QUANT_ALGOS = ['FP8', 'FP8_PER_CHANNEL_PER_TOKEN', 'FP8_PB_WO', 'NVFP4', 'W4A16_NVFP4', 'MXFP8', 'MIXED_PRECISION']
+  declared-but-unknown: [] (empty = every one dispatches)
+
+negative control: an algo the table does not carry
+  _resolve_quant_algo on the doctored entry -> MXFP6 -> get_quant_method would fall through to UnquantizedLinearMethod
+
+n-gram / PLE tables in this config?
+  quantized_layers entries naming ngram/ple: 0 []
+  config.json .text_config.ple_layer_ids = [2]
+  config.json .text_config.ple_embed_dim = 2560
+  config.json .text_config.ple_conv_kernel_size = 4
+  config.json .text_config.ple_embedding_dtype = "nvfp4"
+  config.json .text_config.ngram_size = 3
+  config.json .text_config.heads_per_ngram = 8
+  config.json .text_config.ngram_vocab_size_base = 20000000
+  config.json .text_config.make_ngram_vocab_size_divisible_by = 128
+  config.json .text_config.split_ngram_parts = 128
+
+DONE

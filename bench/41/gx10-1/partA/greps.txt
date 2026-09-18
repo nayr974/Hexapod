@@ -1,0 +1,113 @@
+# Task 41 Part A -- raw greps over the installed vLLM in image qwen38-flash-dgx
+# vLLM 0.1.dev20073+g8e685d198; package copied out of a never-started throwaway
+# container (docker create t41-probe-a; docker cp) -- the live qwen38-flash was not touched.
+# Host clock at capture: Fri Sep 18 12:39:42 AM UTC 2026
+
+=== 1. grep -rIl -iE 'mxfp8|mx_fp8|microscal' over the installed vllm package ===
+--- file count:
+92
+--- quantization-registry files only:
+./model_executor/kernels/linear/__init__.py
+./model_executor/kernels/linear/mxfp8/b12x.py
+./model_executor/kernels/linear/mxfp8/emulation.py
+./model_executor/kernels/linear/mxfp8/flashinfer.py
+./model_executor/kernels/linear/mxfp8/humming.py
+./model_executor/kernels/linear/mxfp8/__init__.py
+./model_executor/kernels/linear/mxfp8/marlin.py
+./model_executor/kernels/linear/mxfp8/Mxfp8LinearKernel.py
+./model_executor/kernels/linear/mxfp8/rocm_native.py
+./model_executor/kernels/linear/mxfp8/xpu.py
+./model_executor/layers/quantization/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe.py
+./model_executor/layers/quantization/compressed_tensors/compressed_tensors_moe/compressed_tensors_moe_w8a8_mxfp8.py
+./model_executor/layers/quantization/compressed_tensors/compressed_tensors.py
+./model_executor/layers/quantization/compressed_tensors/schemes/compressed_tensors_w8a8_mxfp8.py
+./model_executor/layers/quantization/compressed_tensors/schemes/__init__.py
+./model_executor/layers/quantization/inc/config_parser.py
+./model_executor/layers/quantization/inc/inc.py
+./model_executor/layers/quantization/inc/schemes/factory.py
+./model_executor/layers/quantization/inc/schemes/inc_mxfp8_linear.py
+./model_executor/layers/quantization/inc/schemes/inc_mxfp8_scheme.py
+./model_executor/layers/quantization/inc/schemes/__init__.py
+./model_executor/layers/quantization/__init__.py
+./model_executor/layers/quantization/modelopt.py
+./model_executor/layers/quantization/modelopt.py.orig
+./model_executor/layers/quantization/mxfp4.py
+./model_executor/layers/quantization/online/base.py
+./model_executor/layers/quantization/online/mxfp4.py
+./model_executor/layers/quantization/online/mxfp8.py
+./model_executor/layers/quantization/utils/flashinfer_utils.py
+./model_executor/layers/quantization/utils/fp8_utils.py
+./model_executor/layers/quantization/utils/humming_utils.py
+./model_executor/layers/quantization/utils/marlin_utils_fp8.py
+./model_executor/layers/quantization/utils/mxfp8_utils.py
+./model_executor/layers/quantization/utils/ocp_mx_utils.py
+./model_executor/layers/quantization/utils/quant_utils.py
+
+=== 2. grep -rIn 'MIXED_PRECISION' over the installed vllm package ===
+model_executor/layers/quantization/modelopt.py.orig:112:    # MIXED_PRECISION,
+model_executor/layers/quantization/modelopt.py.orig:113:    "MIXED_PRECISION",
+model_executor/layers/quantization/modelopt.py.orig:2144:    """Config class for ModelOpt MIXED_PRECISION.
+model_executor/layers/quantization/modelopt.py.orig:2193:        if algo is not None and algo == "MIXED_PRECISION":
+model_executor/layers/quantization/modelopt.py.orig:2217:                "MIXED_PRECISION quant_algo requires a non-empty "
+model_executor/layers/quantization/modelopt.py:112:    # MIXED_PRECISION,
+model_executor/layers/quantization/modelopt.py:113:    "MIXED_PRECISION",
+model_executor/layers/quantization/modelopt.py:2144:    """Config class for ModelOpt MIXED_PRECISION.
+model_executor/layers/quantization/modelopt.py:2193:        if algo is not None and algo == "MIXED_PRECISION":
+model_executor/layers/quantization/modelopt.py:2217:                "MIXED_PRECISION quant_algo requires a non-empty "
+
+=== 3. the quant_algo dispatch table (modelopt.py:104-114) ===
+    # FP8 per-block weight-only (ModelOpt may emit this as lowercase).
+    "FP8_PB_WO",
+    # NVFP4 W4A4 (4-bit float weights AND 4-bit float activations).
+    "NVFP4",
+    # W4A16 NVFP4 (4-bit float weights, fp16/bf16 activations).
+    "W4A16_NVFP4",
+    # MXFP8
+    "MXFP8",
+    # MIXED_PRECISION,
+    "MIXED_PRECISION",
+]
+
+=== 4. the MXFP8 branches of ModelOptMixedPrecisionConfig.get_quant_method ===
+67:    MXFP8_BLOCK_SIZE,
+68:    MXFP8_SCALE_DTYPE,
+69:    MXFP8_VALUE_DTYPE,
+110:    # MXFP8
+111:    "MXFP8",
+1658:    """Config class for ModelOpt MXFP8."""
+1671:                "MXFP8 quantization requires a serialized checkpoint. "
+1676:            "Detected ModelOpt MXFP8 checkpoint. Please note that "
+1690:        # Marlin kernel supports MXFP8 on SM80+
+1698:        if algo is not None and "MXFP8" in algo:
+1705:        # (same on-disk format as ModelOpt MXFP8); normalize to the ModelOpt
+1711:                    "quant_algo": "MXFP8",
+
+=== 5. compiled kernels: 'mxfp8' matches 0 in every .so, but 'mxf8' matches ===
+_C_stable_libtorch.abi3.so               mxfp8=0  mxf8=0
+cumem_allocator.abi3.so                  mxfp8=0  mxf8=0
+_flashkda_C.abi3.so                      mxfp8=0  mxf8=0
+_flashmla_C.abi3.so                      mxfp8=0  mxf8=0
+_flashmla_extension_C.abi3.so            mxfp8=0  mxf8=0
+fs_io_C.abi3.so                          mxfp8=0  mxf8=0
+_moe_C_stable_libtorch.abi3.so           mxfp8=0  mxf8=0
+_qutlass_C.abi3.so                       mxfp8=0  mxf8=38
+_rust_tool_parser.abi3.so                mxfp8=0  mxf8=0
+spinloop.abi3.so                         mxfp8=0  mxf8=0
+
+--- _qutlass_C.abi3.so MX entry points:
+fusedQuantizeMxAbsMax
+fusedQuantizeMxAbsMax(Tensor A, Tensor R, Tensor OUT, Tensor OUT_sf) -> (Tensor, Tensor)
+fusedQuantizeMxQuest
+fusedQuantizeMxQuest(Tensor A, Tensor R, Tensor OUT, Tensor OUT_sf) -> (Tensor, Tensor)
+matmul_mxf4_bf16_tn
+matmul_mxf4_bf16_tn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+matmul_mxf8_bf16_nn
+matmul_mxf8_bf16_nn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+matmul_mxf8_bf16_tn
+matmul_mxf8_bf16_tn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+matmul_nvf4_bf16_tn
+matmul_nvf4_bf16_tn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+
+=== 6. the negative that results 40 recorded, over the recipe's ten patches ===
+--- command: grep -rIn -iE 'mxfp8|mx_fp8|microscal|MIXED_PRECISION' ~/Repos/qwen3.8-Flash-DGX (excl .git)
+--- exit 1 (1 = no match, over 25 files)

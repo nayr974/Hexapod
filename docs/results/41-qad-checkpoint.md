@@ -1,0 +1,333 @@
+# Task 41 results: the QAD NVFP4 checkpoint of Qwen3.8-Flash-Next
+
+Brief: `docs/tasks/41-qad-checkpoint.md` at `10571de`. Raw under
+`bench/41/gx10-1/`. Started 2026-09-18T00:31:09Z (gx10-1 UTC). Box: gx10-1.
+
+**The robot at this part's start**: `qwen38-flash` serving on :18300,
+`Up 6 days`, `RestartCount=0`, started 2026-09-11T15:53:54Z, pid 1730946.
+Untouched by every step below and in the same state after them — no exec, no
+restart, no request to :18300, no weights pulled, nothing deleted.
+
+---
+
+## Part A: the MXFP8 probe
+
+### THE ANSWER IS YES, AND RESULTS 40 SAID PROBABLY NO
+
+**vLLM `0.1.dev20073+g8e685d198`, as installed in `qwen38-flash-dgx`, serves
+MXFP8.** It has the registry entry, the dispatch, the linear method, the MoE
+method, the OCP microscaling utilities, a compiled CUTLASS MX GEMM, and
+`MIXED_PRECISION` as a first-class `quant_algo` with an MXFP8 sub-config.
+**A synthetic MXFP8 tensor was loaded and multiplied through
+`ModelOptMxFp8LinearMethod` in this image**, and **the proposed checkpoint's own
+`hf_quant_config.json` was fed to this image's dispatch and resolved all 544 of
+its declared layers**, 467 of them to MXFP8.
+
+**Results 40's read was wrong, and it is worth saying exactly how it was wrong,
+because the method was right.** It reported *"MXFP8 support in vLLM
+`0.1.dev20073` is unknown and probably absent — the string appears nowhere in
+the image's ten patches"*. **The premise is true and was re-verified here; the
+inference from it was not.** The patches are a delta the recipe adds *on top of*
+the upstream image. Upstream already had MXFP8. **A grep over what we wrote says
+nothing about what we started from**, and the sentence "the string appears in
+none of the ten patches" was doing the work of "the engine cannot do it". That
+is the same shape as the `pcm_bytes` fault in CLAUDE.md: **asking the wrong tree
+for a key returns nothing, which is not the same as the key not existing.**
+
+### How this was read, without touching the live engine
+
+The brief's A.1 suggested loading a synthetic tensor "through the same code
+path". **The running container was not entered.** A throwaway was created from
+the image and *never started*:
+
+    docker create --name t41-probe-a qwen38-flash-dgx:latest /bin/true
+    e37ff0454dd4...                                   # status: Created
+    docker cp t41-probe-a:/usr/local/lib/python3.12/dist-packages/vllm ./img/vllm
+    real 0m1.868s        714M        df / unchanged at 60G avail
+
+Greps ran over that copy; the executable probes ran as
+`docker run --rm --entrypoint /bin/bash qwen38-flash-dgx:latest`, which starts
+no engine and loads no model. `docker rm t41-probe-a` removed only the
+container this session created; nothing pre-existing was removed. Disk before
+and after: **60G avail, unchanged** (`df -h /`). Raw in
+`bench/41/gx10-1/partA/greps.txt`.
+
+### A.1 The quantization registry — present, and named
+
+    $ python3 -c 'from vllm.model_executor.layers.quantization import QuantizationMethods; ...'
+    registered methods containing 'modelopt':
+      ['modelopt', 'modelopt_fp4', 'modelopt_mxfp8', 'modelopt_mixed']
+
+    modelopt_mxfp8 -> vllm...quantization.modelopt.ModelOptMxFp8Config           min_capability=80
+    modelopt_mixed -> vllm...quantization.modelopt.ModelOptMixedPrecisionConfig  min_capability=75
+
+`modelopt.py:104-114`, the dispatch table the brief asked for by name:
+
+    QUANT_ALGOS = ['FP8', 'FP8_PER_CHANNEL_PER_TOKEN', 'FP8_PB_WO',
+                   'NVFP4', 'W4A16_NVFP4', 'MXFP8', 'MIXED_PRECISION']
+
+| symbol | file | what it is |
+|---|---|---|
+| `ModelOptMxFp8Config` | `modelopt.py:1657` | `quant_algo: MXFP8`, `get_name() -> "modelopt_mxfp8"` |
+| `ModelOptMxFp8LinearMethod` | `modelopt.py:1750` | create_weights / load / apply for E4M3 + E8M0 |
+| `ModelOptMxFp8FusedMoE` | `modelopt.py:1861` | block-scale MoE (not needed by this checkpoint) |
+| `ModelOptMixedPrecisionConfig` | `modelopt.py:2143` | `quant_algo: MIXED_PRECISION`, per-layer algo |
+| `MXFP8_VALUE_DTYPE / _SCALE_DTYPE / _BLOCK_SIZE` | `utils/mxfp8_utils.py:9-11` | `float8_e4m3fn` / `uint8` / **32** |
+| `dequant_mxfp8_to_bf16` | `utils/mxfp8_utils.py:216` | `exp2(scale - 127)` — **E8M0, power-of-two, group 32** |
+| MXFP8 linear kernels | `model_executor/kernels/linear/mxfp8/` | 7 backends + `init_mxfp8_linear_kernel()` |
+
+`grep -rIl -iE 'mxfp8|mx_fp8|microscal'` over the installed package matches
+**87 files**. The constants are exactly the format the proposed checkpoint
+declares: **E4M3 values, uint8 E8M0 power-of-two scales, group 32.**
+
+`MIXED_PRECISION` appears in `modelopt.py` at lines 112, 113, 2144, 2193, 2217
+(and the same five in the `.orig` the hybrid patch keeps beside it) — and
+nowhere else in the tree.
+
+**The negative, shown over the right tree and over the wrong one.** Over the
+recipe's ten patches the string genuinely is absent, which is what results 40
+saw:
+
+    $ cd ~/Repos/qwen3.8-Flash-DGX
+    $ grep -rIn -iE 'mxfp8|mx_fp8|microscal|MIXED_PRECISION' . --exclude-dir=.git
+    $ echo $?
+    1                       # no match, over 25 files
+
+For contrast, the same tree's own vocabulary: `NVFP4` ×85, `fp8_e4m3` ×22,
+`nvfp4` ×20, `blockwise-fp8` ×17, `blockwise fp8` ×7. **The patches are about
+NVFP4 and blockwise fp8 because that is what they add, not because that is what
+the engine can do.**
+
+### A.2 The kernels — compiled, and a naming trap worth recording
+
+**`grep -ic 'mxfp8' over every `.so` in the package returns 0. That is not the
+answer; the symbols are spelled `mxf8`.**
+
+    _C_stable_libtorch.abi3.so      mxfp8=0  mxf8=0
+    _moe_C_stable_libtorch.abi3.so  mxfp8=0  mxf8=0
+    _qutlass_C.abi3.so              mxfp8=0  mxf8=38      <-- here
+    (seven others: 0, 0)
+
+    $ strings -a _qutlass_C.abi3.so | grep -E '^matmul_mxf8|^fusedQuantizeMx'
+    matmul_mxf8_bf16_nn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+    matmul_mxf8_bf16_tn(Tensor A, Tensor B, Tensor A_sf, Tensor B_sf, Tensor alpha) -> Tensor
+    fusedQuantizeMxAbsMax(Tensor A, Tensor R, Tensor OUT, Tensor OUT_sf) -> (Tensor, Tensor)
+    fusedQuantizeMxQuest(Tensor A, Tensor R, Tensor OUT, Tensor OUT_sf) -> (Tensor, Tensor)
+
+The CUTLASS template in that binary is
+`SM100_MMA_MXF8F6F4_2x1SM_SS<float_e4m3_t, float_e4m3_t, float, float_ue8m0_t>`
+— a real block-scaled MX tensor-core kernel with `ue8m0` scales, built from
+`qutlass/csrc/fused_quantize_mx*.cu`. **So an MXFP8 CUTLASS path is compiled
+into the image.** It is, however, **not the path the ModelOpt MXFP8 linear
+method uses**: `grep -rIn 'matmul_mxf8'` over the Python finds no caller, and
+`_custom_ops.py` binds only `matmul_mxf4_bf16_tn` and `fusedQuantizeMx*`
+(consumed by `fp_quant.py`). **Compiled and reachable are two different
+claims**, and only the first is proved for qutlass.
+
+**The path that would actually run.** `init_mxfp8_linear_kernel()` walks
+`_POSSIBLE_MXFP8_KERNELS[CUDA]` in priority order. Run in the throwaway with the
+platform reported as GB10 sm_121 (the host reads `compute_cap 12.1` from
+`nvidia-smi`):
+
+    FlashInferCutedslMxfp8LinearKernel   is_supported=False  requires sm_100/sm_103 (Blackwell)
+    FlashInferCutlassMxfp8LinearKernel   is_supported=True
+    MarlinMxfp8LinearKernel              is_supported=True
+    B12xMxfp8LinearKernel                is_supported=False  Install the B12X backend with `pip install vllm[b12x]`
+    EmulationMxfp8LinearKernel           is_supported=True
+    HummingMxfp8LinearKernel             is_supported=True
+    SELECTED -> FlashInferCutlassMxfp8LinearKernel
+
+`sm_121` is family 120 and **not** family 100 (`is_device_capability_family`
+divides by 10), which is why the CuTe-DSL kernel declines and the CUTLASS one,
+gated on `has_device_capability(100)`, does not.
+
+**FlashInfer is installed and declares sm_121.** `flashinfer-python 0.6.17`,
+`flashinfer-cubin 0.6.17`, `flashinfer-jit-cache 0.6.17+cu130`; its
+`mm_mxfp8` (the entry point `FlashInferCutlassMxfp8LinearKernel.apply_weights`
+calls) sits behind `@backend_requirement({cutlass, trtllm, cute-dsl, cudnn})`
+and the file's arch decorators enumerate **`[..., 100, 103, 110, 120, 121]`**
+throughout, with an explicit *"fall back to cudnn (e.g. on SM12x when CUTLASS
+scale-layout requirements are not met)"*. **Three named fallbacks below it
+(Marlin W8A16, Emulation dequant-at-load, Humming) all report supported on this
+box**, so a kernel exists at every level.
+
+**What is NOT proved: that the selected kernel runs correctly and fast on this
+GB10.** No GPU was touched, by design. Whether `mm_mxfp8`'s cutlass backend
+JIT-builds for sm_121, falls to cudnn, or is slower than the bf16 it replaces,
+is a measurement that needs the card. **That is a benchmark question, not a
+support question, and it is the first thing to measure if this checkpoint is
+pursued.**
+
+### A.3 Versions
+
+`bench/41/gx10-1/partA/versions.txt`, read out of the image at
+2026-09-18T00:39:57Z.
+
+| | |
+|---|---|
+| vLLM | **`0.1.dev20073+g8e685d198`** (the live one; no upgrade needed) |
+| torch | 2.13.0+cu130, `torch.version.cuda` 13.0 |
+| nvcc | CUDA 13.0, V13.0.88 |
+| cuBLAS | **`nvidia-cublas 13.1.1.3`** |
+| CUDA runtime / nvrtc / nvjitlink | 13.0.96 / 13.0.88 / 13.3.33 |
+| cutlass-dsl | 4.6.2 |
+| flashinfer | python/cubin 0.6.17, jit-cache 0.6.17+cu130 |
+| humming-kernels | 0.1.12 |
+| triton | 3.7.1 |
+| b12x | **not installed** |
+| host GPU | `NVIDIA GB10, driver 580.173.02, compute_cap 12.1` |
+| image env | `CUDA_VERSION=13.0.1`, `TORCH_CUDA_ARCH_LIST=8.0 8.7 8.9 9.0 10.0 11.0 12.0` |
+
+MXFP8 on Blackwell needs CUDA 12.8+ for the `ue8m0` block-scaled MMA and a
+CUTLASS 3.9+/4.x that knows the family archs. **CUDA 13.0 with CUTLASS-DSL
+4.6.2 and cuBLAS 13.1.1.3 clears that comfortably**, and the compiled
+`SM100_MMA_MXF8F6F4` template above is the direct evidence that this toolchain
+emitted such a kernel.
+
+**`TORCH_CUDA_ARCH_LIST` lists `12.0` and not `12.1`** — correct for CUDA 13's
+family semantics (sm_120 binaries run on sm_121), and the same list the live
+engine has been serving under for six days.
+
+**The brief's fourth question — which upstream vLLM release first carries MXFP8
+— is moot and, separately, unanswerable from this box.** Moot because the
+installed engine already carries it. Unanswerable because the image ships no
+changelog, no `NEWS`, no source tree and no git metadata: the `.dist-info`
+`RECORD` has **0** entries matching `changelog|news|release`, `_version.py` is a
+generated stub, and `/vllm-workspace` holds no checkout. The version string
+pins commit **`8e685d198`**; **which tagged release contains it is not
+established here and is not guessed.**
+
+### A.4 The synthetic MXFP8 tensor, through the real code path
+
+`bench/41/gx10-1/partA/mxfp8_probe.py`, output in `mxfp8_probe.out`, run
+2026-09-18T00:36:59Z as
+`docker run --rm --entrypoint /bin/bash qwen38-flash-dgx:latest -c 'python3 /probe/mxfp8_probe.py'`
+— **exit 0, no GPU, no model, no weights.**
+
+A 256×512 bf16 tensor quantized by vLLM's own `_mxfp8_e4m3_quantize_torch`:
+
+    quantized weight : (256, 512) torch.float8_e4m3fn
+    block scales     : (256, 16)  torch.uint8      # 512/32 = 16 blocks per row
+    distinct E8M0 exponents: 3  min 119  max 121
+    dequant round-trip: max abs err 0.25000 | mean rel err 0.02250
+
+and then the same bytes through the engine's own method:
+
+    linear method built, kernel = EmulationMxfp8LinearKernel
+    create_weights ok: weight (256, 512) torch.float8_e4m3fn | weight_scale (256, 16) torch.uint8
+    process_weights_after_loading ok: weight now (256, 512) torch.bfloat16
+    apply ok: out (4, 256) torch.bfloat16 | max abs diff vs reference dequant-linear 0.18732
+
+**The emulation backend was forced for this leg** (`VLLM_DISABLED_KERNELS`)
+because the GPU-selected FlashInfer kernel swizzles its scales with a Triton
+kernel and this container has no card. **So A.4 proves the config → method →
+create_weights → load → apply chain end to end, and does not prove the GB10
+GEMM.** The two claims are kept apart deliberately.
+
+**The check was seen to fail before it was trusted**, twice:
+
+* The first run of the probe returned `override_quantization_method(...) -> None`
+  and looked like a refusal. It was the probe's own synthetic config missing
+  `quant_method: "modelopt"`, which `_extract_modelopt_quant_algo` requires.
+  **A pass would have been reported if the fixture had been right by accident.**
+* Negative control in the same run: a config with `quant_algo:
+  "NOT_A_REAL_ALGO"` returns `None`, and `ModelOptMxFp8Config`'s own override on
+  a `MIXED_PRECISION` config also returns `None` (`"MXFP8" not in
+  "MIXED_PRECISION"`), so the dispatch is selective rather than permissive.
+
+### A.5 The proposed checkpoint's real config, through this image's dispatch
+
+Metadata only — **two JSON files, 209 KB, no weights**; the same kind of read
+results 40 made.
+
+    curl -sSL https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4/resolve/main/hf_quant_config.json
+      http=200  99,088 bytes  sha256 d60c54caa65317fd8f1338bdeb81b9014512ac8f21ec18da22541cb88c6784b7
+    curl -sSL .../resolve/main/config.json
+      http=200 109,919 bytes  sha256 b1ecb2697178111fb10b73354a681d10884c19ecd830af1073ea93d2a09a5358
+
+Both are kept under `bench/41/gx10-1/partA/`.
+
+    quant_method = modelopt | quant_algo = MIXED_PRECISION
+    producer = {'name': 'modelopt', 'version': '0.39.0.dev290+gf9d9a71de.d20260407'}
+    quantized_layers entries: 544
+    declared algos: {'MXFP8': 467, 'NVFP4': 48, 'W4A16_NVFP4': 29}
+
+| `config_groups` key | targets | weights | activations |
+|---|---|---|---|
+| `group_mxfp8_attention` | **240** | 8-bit float, group 32, block `[1,32]`, static | 8-bit float, group 32, **dynamic** |
+| `group_mxfp8_shared_experts` | **144** | same | same |
+| `group_mxfp8_vision` | **83** | same | same |
+| `group_nvfp4_routed_experts` | 48 | 4-bit float, group 16 | 4-bit float, group 16 |
+| `group_w4a16_nvfp4_mtp_routed_experts` | 2 | 4-bit float, group 16 | none (W4A16) |
+| `group_w4a16_nvfp4_vision_fc2` | 27 | 4-bit float, group 16 | none (W4A16) |
+| | **544** | | |
+
+**The file carries `config_groups` *and* a 544-entry `quantized_layers` map.**
+The first is compressed-tensors-shaped and informational; the second is exactly
+the schema `ModelOptMixedPrecisionConfig` requires, and `ignore` is empty.
+Fed to this image (`real_config_probe.py`, `real_config_probe.out`, exit 0):
+
+    override_quantization_method(real config) -> modelopt_mixed
+    from_config(real config) -> ModelOptMixedPrecisionConfig | modelopt_mixed
+      sub-configs: ModelOptFp8Config ModelOptNvFp4Config ModelOptNvFp4Config ModelOptMxFp8Config
+      nvfp4 group_size resolved to 16
+
+    resolving every one of the 544 declared layer prefixes:
+      resolved: {'MXFP8': 467, 'NVFP4': 48, 'W4A16_NVFP4': 29}
+      unresolved: 0 []
+    declared-but-unknown algos: []   (empty = every one dispatches)
+
+**544 of 544, none unresolved, and every declared algo is in the table.** The
+checkpoint's `model.language_model.layers.N…` naming is handled by
+`_quantized_layer_prefix_candidates`, which maps that form to
+`language_model.model.…` explicitly. The `.mlp.shared_expert.{gate,up,down}_proj`
+targets are plain linears, so the 144 shared-expert targets take the **linear**
+method, not the block-scale MoE one.
+
+Negative control on the same file: one entry doctored to `MXFP6` resolves to
+`MXFP6`, which `get_quant_method` does not match, so that layer would fall
+through to `UnquantizedLinearMethod` — **an unknown algo is silently left
+unquantized rather than refused**, which is worth knowing before a load is
+believed.
+
+## What this does not unblock, and it is most of the brief
+
+**Only gate 3 of results 40's four moved.** The other three stand, unchanged:
+
+1. **The n-gram loader still aborts.** `config.json` confirms
+   `text_config.ple_embedding_dtype = "nvfp4"` (against `"float8_e4m3fn"`
+   today), with `split_ngram_parts = 128`, `ngram_size = 3`,
+   `heads_per_ngram = 8`, `ngram_vocab_size_base = 20000000`. **The n-gram
+   tables are not in `quantized_layers` at all** (0 of 544 entries name
+   `ngram` or `ple`), so nothing in the MXFP8 finding touches them:
+   `vllm_ple_mmap.py:542` still raises on a `U8` shard, and `_find_shards`
+   still expects one scalar scale. **Part B is exactly as expensive as it
+   was.**
+2. **Disk is still short.** `df -h /` reads **60G avail** against 98.62 GiB
+   needed. Part C's question to Ryan about the GLM leftover is unchanged and
+   **nothing has been deleted.**
+3. **A side-by-side bench is still an outage**, for the memory reasons in
+   results 40.
+
+**And one new item, small.** Patch 6 (`vllm_fp8_hybrid_modelopt.py`,
+`VLLM_FP8_HYBRID=1` in the live container's env) patches
+`ModelOptNvFp4Config` — the very class `ModelOptMixedPrecisionConfig`
+instantiates **twice** (as `nvfp4_config` and `w4a16_nvfp4_config`). The QAD
+checkpoint carries its own side-layer quantization and does not need the
+hybrid, so it would be served with **`VLLM_FP8_HYBRID=0`**; that this makes the
+patch inert on the mixed path is **read from the code, not exercised**.
+
+## Untested rules and unproved claims from this part
+
+* **The GB10 MXFP8 GEMM has not been run.** Kernel *selection* is proved on a
+  patched platform object; kernel *execution* on sm_121 is not. Whether
+  FlashInfer's cutlass backend builds for sm_121, silently falls to cudnn, or
+  is slower than bf16 is unmeasured.
+* **`ModelOptMxFp8FusedMoE` is not exercised** and is not needed by this
+  checkpoint.
+* **Which upstream vLLM release first carries MXFP8 is not established.** The
+  image pins commit `8e685d198` and ships no changelog.
+* **The `VLLM_FP8_HYBRID=0` claim above is code-read, not run.**
+* **No end-to-end load was attempted**, so weight-name matching between the
+  checkpoint's 544 prefixes and the engine's *instantiated* module names is
+  proved only against the config's own keys, not against a built model.

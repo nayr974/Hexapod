@@ -4381,3 +4381,33 @@ is left as a read rather than guessed at.
 500-token volatile tail, not in the prefix, so **nothing reseals and no boundary moves**
 whichever number is right. But *"I corrected a figure I had measured, using one I had not"*
 is the shape worth recording — a live read beats a constant, and I had the live read first.
+
+### Corrected by task 41 Part A: MXFP8 is present, and the grep that missed it was mine
+
+**Results 40's read told Ryan that MXFP8 support in vLLM `0.1.dev20073` was "unknown and
+probably absent". It is present.** Task 41 Part A found the registry, the dispatch, a
+compiled MX CUTLASS kernel, and `MIXED_PRECISION` as a first-class `quant_algo` — and ran
+the **proposed checkpoint's own `hf_quant_config.json`** through the engine's resolver:
+**544 of 544 declared layers resolve, 467 of them to MXFP8, zero unresolved**, with a
+doctored `MXFP6` entry as a negative control falling through to `UnquantizedLinearMethod`
+so the pass is not vacuous.
+
+**The premise was true and the conclusion did not follow, which is worth more than the
+correction.** The evidence was *"MXFP8 appears nowhere in the image's ten patches"* — and
+that is still true, re-verified: the grep exits 1 over all 25 files in
+`~/Repos/qwen3.8-Flash-DGX`. **But the patches are a delta on top of an upstream image,
+and upstream already had it. A grep over what we wrote says nothing about what we started
+from.** I read our own diff and reported it as a property of the engine.
+
+**A second trap sat behind the first**: the compiled symbols are spelled **`mxf8`**, not
+`mxfp8`, so `grep -ic mxfp8` over every `.so` returns **0** while
+`matmul_mxf8_bf16_{tn,nn}` and a `SM100_MMA_MXF8F6F4…<e4m3,e4m3,float,ue8m0>` CUTLASS
+template are sitting there. **Two greps, both honest, both answering a question adjacent
+to the one asked.**
+
+**What it changes**: task 41 does **not** close as *blocked on the engine*, and there is
+no upgrade to scope. **What it does not change**: `config.json` confirms
+`ple_embedding_dtype: "nvfp4"` and **0 of the 544 quantized layers name ngram or ple**, so
+the n-gram loader is untouched by this — `vllm_ple_mmap.py:542` still aborts on `U8`, disk
+is still 38.83 GiB short, and a side-by-side bench is still impossible. **Three of the four
+gates stand.**

@@ -1,0 +1,54 @@
+# Task 41 Part A -- versions, read out of image qwen38-flash-dgx (id 92f31d96618b)
+# Host clock at capture: Fri Sep 18 12:39:57 AM UTC 2026
+
+vllm            0.1.dev20073+g8e685d198
+torch           2.13.0+cu130   torch.version.cuda=13.0
+nvcc            Cuda compilation tools, release 13.0, V13.0.88
+
+CUDA / cuBLAS wheels in the image:
+nvidia-cublas                            13.1.1.3
+nvidia-cuda-cccl                         13.3.3.4.1
+nvidia-cuda-crt                          13.3.73
+nvidia-cuda-cupti                        13.0.85
+nvidia-cuda-nvcc                         13.3.73
+nvidia-cuda-nvdisasm                     13.3.73
+nvidia-cuda-nvrtc                        13.0.88
+nvidia-cuda-runtime                      13.0.96
+nvidia-cudnn-cu13                        9.20.0.48
+nvidia-cudnn-frontend                    1.27.0
+nvidia-cufft                             12.0.0.61
+nvidia-cufile                            1.15.1.6
+nvidia-curand                            10.4.0.35
+nvidia-cusolver                          12.0.4.66
+nvidia-cusparse                          12.6.3.3
+nvidia-cusparselt-cu13                   0.8.1
+nvidia-cutlass-dsl                       4.6.2
+nvidia-cutlass-dsl-libs-base             4.6.2
+nvidia-cutlass-dsl-libs-core             4.6.2
+nvidia-cutlass-dsl-libs-cu12             4.6.2
+nvidia-cutlass-dsl-libs-cu13             4.6.2
+nvidia-ml-py                             13.610.43
+nvidia-nccl-cu13                         2.30.7
+nvidia-nvjitlink                         13.3.33
+nvidia-nvshmem-cu13                      3.4.5
+nvidia-nvtx                              13.0.85
+nvidia-nvvm                              13.3.73
+
+MXFP8-relevant third-party:
+flashinfer-cubin                         0.6.17
+flashinfer-jit-cache                     0.6.17+cu130
+flashinfer-python                        0.6.17
+humming-kernels                          0.1.12
+tokenspeed-triton                        3.8.10.post20260721
+triton                                   3.7.1
+(b12x: not installed)
+
+Host driver / device (nvidia-smi on gx10-1):
+name, driver_version, compute_cap
+NVIDIA GB10, 580.173.02, 12.1
+
+Image env of the live container (docker inspect, no exec):
+NV_CUDA_CUDART_VERSION=13.0.88-1
+CUDA_VERSION=13.0.1
+VLLM_ENABLE_CUDA_COMPATIBILITY=0
+TORCH_CUDA_ARCH_LIST=8.0 8.7 8.9 9.0 10.0 11.0 12.0
