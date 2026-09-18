@@ -1606,3 +1606,53 @@ ordering now has a specific thing to catch.
 **This does not pre-empt the decision.** If the checkpoint boots and serves, the twelve prompts
 and the timings are still taken and still reported — a model that works by another path is a
 result, not a disappointment. What it may not do is pass read 2 by assertion.
+
+### The conclusion, corrected a second time — and this time it is pinned to a number
+
+The test agent's full analysis closes the question more carefully than either of my two
+statements did. **Pooled by the perception state true in each run's own window:**
+
+    perception OFF   n=11   23.428 - 24.835   median 23.661
+    perception ON    n=43   20.059 - 23.239   median 21.159
+
+**Zero overlap. The slowest OFF run (23.428) is faster than the fastest ON run (23.239).**
+That separation, 11 runs against 43, is the strongest form the direction takes.
+
+**But stopping perception does NOT restore task 28's numbers, and it fails to per workload:**
+
+    vs task 28, with perception OFF:    count -1.7 %    code -5.0 %    prose -4.6 %
+
+**Only `count` comes back.** Code and prose keep a ~5 % residual that perception does not
+explain and this test does not name.
+
+**So both of my earlier statements were wrong, in opposite directions**, and the record should
+show the oscillation rather than only its endpoint:
+
+* at ~04:1xZ, on A-versus-C: *"a real contributor and not the whole of the gap"* — **too weak**;
+* at ~04:18Z, on phase E: *"the leading explanation of the whole gap"* — **too strong**;
+* **correct**: perception is the **dominant single factor**, with zero overlap between states;
+  it **accounts for `count` almost entirely** and leaves **~5 % on `code` and `prose`
+  unexplained**.
+
+**That I moved twice in an hour is itself a finding**: three runs per phase is thin, and each
+new phase was allowed to swing a conclusion further than three runs can carry. The pooled
+11-vs-43 split is the claim that should be quoted, because it is the one that did not move.
+
+### Phase A explained, as a hypothesis and labelled as one
+
+Phase A stopped being an anomaly. Perception's **GPU duty** differed across phases, and the
+phases order by it:
+
+    B  2.0 %  -> 23.661      A  3.4 %  -> 23.084
+    C  9.0 %  -> 20.968      E 13.0 %  -> 21.185
+
+**A had perception up but nearly idle, and behaved like OFF.** That is a dose-response at
+phase level from five points and 12 s samples taken before each phase — **a hypothesis about A,
+not a second proof**, and it is written that way deliberately.
+
+Two further honest negatives from the same analysis: arm 1's "GPU idle is flat, not a spike"
+**did not reproduce** — with perception up the figure bounces 0–7 % (A), 2–16 % (C), 0–21 % (E),
+and arm 1's 12 % sits inside that range without being a stable level. And **the ledger is not a
+proxy for perception's cost**: splitting the 43 ON runs at the median perception row count gives
+21.159 quiet against 21.184 busy — no difference, so the cost is the **steady tick**, not event
+publishing.
