@@ -549,3 +549,121 @@ read tonight that a second counter would have answered immediately.
 * **no apology for a mishearing**;
 * **turn-end → first-heard** (presence turns have no `eos`);
 * **tag-to-sound error against the 0.132 s bound** — uncomputable until something anchors.
+
+---
+
+# Why the anchors never engaged: one ordering fault at two levels, and a third bug
+
+**Published `d7379d5` at 2026-09-18T21:28:18Z.** Three real replies had produced `anchored 0 /
+immediate 3`, with the registry reading `offered 3, taken 0, unclaimed 3, errors 0`.
+
+## The journal order, which answers both levels
+
+    20:02:05,612  voice: socket f573505f attached as driven speech (reply 1 on this socket)
+    20:17:59,137  voice: socket f573505f attached as driven speech (reply 2 on this socket)
+    20:47:17,343  voice: socket f573505f attached as driven speech (reply 3 on this socket)
+
+**All three replies on ONE socket** — and the "reply 1" line lands **hours after that socket
+connected**, because **`ANCHORS.attach` lives inside the PER-REPLY request path**, not at socket
+open.
+
+### Replies 2 and 3 — `run_mismatch`
+
+`_speech_run_id()` falls back to **`_audio_run_id`**, which is set at audio start and **never
+cleared at a terminal** — the code says so in its own prose at `session.py:182` and `:880`
+(*"survives `_finish_turn`"*). So at reply *n+1*'s first tag, `mine` is still run *n*, the run check
+fails, and the offer is declined. **Structurally, on every reply after the first.**
+
+### Reply 1 — `no_sink`
+
+The sink is registered **per reply, after the tag has been offered**, so the session's first tag met
+an **empty `_sinks`**. **The merged `unclaimed` counter could not show it** — it counted "no sink"
+and "the sink declined" as one number, which is what cost four separate reads.
+
+## The third bug, found on the way: a comparison that could never be true
+
+`AnchorRegistry.detach` compared bound methods with **`is`**. **Python builds a fresh bound-method
+object on every attribute access**, so `attach(self._offer_anchor)` and `detach(self._offer_anchor)`
+were **never the same object** and the branch **could not be taken.**
+
+    c.m is c.m  ->  False        <- why detach never fired
+    c.m == c.m  ->  True
+
+**Every socket that ever attached stayed registered for the life of the process**, and a closed one
+went on being offered its session's tags. **The precedent was already in this codebase**:
+`HEARD.detach_speaker` (`turn/heard.py:266`) uses `==` and is correct. **Two sibling registries, one
+right, one not** — and this would have surfaced later as a phantom `closed` decline with no obvious
+cause.
+
+## The guard set as it now stands
+
+**Declines only on**: `closed`; a run that is neither `_turn_run_id` nor the observer's run; and the
+**cap**. **`_driven_done` and `_tts_failed` no longer guard, and `_audio_run_id` is not consulted.**
+
+**`_speaks` is KEPT, against the ruling, and the reason is recorded rather than the deviation
+hidden**: a socket with **no sample counter cannot date a held frame**. Removing it would have
+accepted offers nothing could ever anchor. It is counted as `not_speaks` and is **inert in service**.
+
+## The hold, and the three reads that chose its condition
+
+**The registry holds offers per session, keyed by `run_id`, while a drive-false voice socket is
+open; delivers them at the attach for their run; and emits them undated at the run's terminal if
+nothing claimed them** — so **nothing is ever lost**, which is the tap's own guarantee
+(`anchors.py:22-27`).
+
+The condition is *"a drive-false socket is open on this session"* rather than the weaker *"has had a
+driven attach once in this process's life"*, on three reads:
+
+1. **No production client opens a voice socket other than the Pi's** — grepping `brain/`,
+   `perception/` and `body/` for `/v1/realtime` finds only the **server** mounting it; the inner
+   voice opens none.
+2. **Live health listed exactly one voice session** — `reachy`, socket `f573505f`.
+3. **The `?speak=0` socket the module contemplates is the HARNESS's** (`driven.py:371`, *"when the
+   Pi is not there"*), not production.
+
+**The weaker condition would have made reply 1 after every brain restart a permanent hole** — and
+this brain restarted five times today. **A hole that reappears on every restart is not a hole; it is
+a feature that never works on first contact.**
+
+**The caveat stands**: absence from these trees is not absence in the world. If something outside
+them opens a `?speak=0` socket on `reachy`, the hold waits on it — **and the terminal-emit rule is
+what keeps that from being a fault, costing one run's delay and no lost frame.**
+
+## The instrument, which is the deliverable even if the fix were abandoned
+
+    voice.anchors: {sessions, offered, taken, unclaimed, errors, held, late, holding,
+                    declines: {closed, not_speaks, driven_done, tts_failed,
+                               run_mismatch, cap, no_sink}}
+
+**`no_sink` split out of `unclaimed`** — the two faults that were one number. Plus one `log.info`
+per decline naming the guard with `run_id`, `mine`, `driven`, `drive`, `speak`. **Four reads
+tonight become one line.**
+
+## Tests, each seen red
+
+    uv run --no-sync pytest tests/rules/test_emotion_anchor.py   -> 14/14
+    373 passed across the touched suites; 48 re-run by the orchestrator
+
+1. the next run's tag accepted between replies — red with the guards restored
+   (`declines['driven_done'] == 0` → `1 == 0`);
+2. cancel → the frame goes out **undated**, `anchors_released == 1` — red on HEAD
+   (`AttributeError: run_terminal`);
+3. **reply 1 end to end** — red with the hold disabled (`held == 1` → `0 == 1`);
+4. the registry unit: held, keyed by run, delivered at attach — red (`offer(...)` → `False`).
+
+## The publish
+
+    21:28:18Z  gate's direct read 0 busy AND tree clean, in the same call
+    21:28:18Z  systemctl --user restart brain
+    21:28:26Z  brain active, /health 200 · shell link connected
+
+## A caveat that must travel with the number
+
+**`anchored` now counts a HELD offer**, so it can **overrun** by however many the terminal releases
+undated. **`late` is the honest number and is the one to quote.**
+
+## Untested
+
+`sessions: []` is correct at rest — the Pi's socket re-registers on its next reply. **On his next
+arrival**: `held 1`, `taken 1`, `no_sink 0`, and **`anchored` finally 1**. **Tag-to-sound error
+against the published 0.132 s bound still needs a voice turn** — he has not spoken since 16:32:57Z.
