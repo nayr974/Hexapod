@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:22Z: Ryan reports 2 to 4 s to first audio since yesterday and emotes several seconds before speech; the chain read ordered, the speaker buffer the first candidate
+
+Verbatim: "since yesterday, I'm noticing a much more significant
+delay before speech is heard. Previously, speech first audio seemed
+almost instant, but now each utterance seems to take 2-4 seconds to
+start first audio. I also am seeing the emotion animations play
+several seconds before audio is even first heard at all." Ordered: a
+per-turn timeline for his turns since 22:00Z yesterday (turn end,
+ttft, first clause cut, audio.start, first TTS chunk, first speaker
+sample written, the emotion frame, filler_sent and filler_stopped),
+the felt number being turn end to first speaker sample. Candidates
+in order: the speaker buffer (results 40's read-not-measured finding
+that the shell does not flush queued filler when the thinking loop
+stops, up to 3.0 s of ambient before the first word; the filler
+landed 22:47Z yesterday; the emote firing on the reply text while
+the speaker drains filler is exactly the shape he describes), and the
+priority scheduler live since 07:32Z (the brain's priority values
+against vLLM's lower-is-first semantics). The thinking-on window of
+22:28Z to 23:09Z noted. If the buffer is it, the beeps knob as a
+diagnostic before a wheel carries the flush. His turns now are also
+the night's first wake.
+
 ## 2026-09-18 12:00Z: an emergent property of the carried constants (912fefd): the deeper the robot sleeps, the less a stir does
 
 W has no floor (clamped to [0, 1], halving toward zero all night;
