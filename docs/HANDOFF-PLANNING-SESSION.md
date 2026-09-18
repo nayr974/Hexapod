@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:28Z: candidate (3) quantified: a prefix miss costs about 5.5 s and one turn in six misses (n 3 of 18 measured turns); a false alarm of 81.5 percent caught before it left gx10-1
+
+The first pass counted cached_tokens None as a miss; None means the
+field did not exist before --enable-prompt-tokens-details went live
+at 07:32Z, so 63 of 81 turns since yesterday 22:00Z are unmeasured,
+not missed (CLAUDE.md's existing rule: a missing key is not an empty
+field), and "did it get worse yesterday" cannot be answered for
+those turns. Measured turns since 07:32Z: hits n 15 p50 971 ms (249
+to 3,470), misses n 3 p50 6,474 ms (4,754 to 7,582), rate 16.7
+percent. The shrink-then-miss events: a recurring drop of about 4,000
+tokens (22:14Z, 22:26Z, 23:09Z, 07:30Z with ttft 12,180 ms, 15:19Z
+with 6,474 ms) and occasional near-total drops to 815 or 1,646 (a
+session reset or fresh context); whether the 4,000 is a designed
+compaction or a re-cut is being read. The flag deployed this morning
+is what makes a miss distinguishable at all. Candidate (1), the
+speaker draining filler, remains the main line for the felt baseline
+since hits take about 1 s; (3) explains the outliers.
+
 ## 2026-09-18 15:27Z: the wake attributed (reconstructed): the arrival wake fired at 15:16:34Z on Ryan entering the frame, the voice 106 s later found the robot awake; the priority candidate refuted; a third latency candidate, prompt shrink causing a full re-prefill
 
 perception's wake_delivered row at 15:16:34.607Z (person.enter,
