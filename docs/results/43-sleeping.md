@@ -176,3 +176,52 @@ the distinction only survives if it is written down.
 **No live check against the running brain, and no restart taken.** The watcher is on disk and is
 **not running**. A restart is a publish; it waits for the quiet gate and will be announced when
 taken.
+
+---
+
+## The publish split, decided before Part B was finished
+
+Part B's `gate.rest` change is the one piece that **alters how the robot treats Ryan**: while
+resting it will not answer unless he says its name. He has consented to the behaviour. He was
+still being asked **when it should start**, and that answer had not returned when the window was
+being planned.
+
+The planning session proposed **holding that one commit's publish** until his answer came back.
+**That cannot work, and the reason is this project's first rule.**
+
+> **A restart is a publish — of the DISK, not of a commit.** The units run `uv run` from the
+> working tree. If the flipped default is on disk when the brain restarts, **it ships**, whether
+> or not it is committed and whether or not anyone has relayed an answer.
+
+Holding the commit would have produced **the appearance of holding the change while shipping it** —
+a report that disagrees with the running system, which is the fault family this project keeps
+finding, wearing yet another hat. The planning session's reply: *"My 'hold the commit' was wrong
+for the reason you gave."*
+
+### What was done instead
+
+**The switch is a knob, not a default.**
+
+* `GateConfig`'s rest mode **stays `MODE_SHADOW`**, with the reason and Ryan's words in a comment
+  beside it. The old app shipped `rest_enabled: False`
+  (`RRRobot/brain/reachyd/turn/rest.py:36`), recorded as what shipped there.
+* **Activation is `BRAIN_GATE_REST=enforce`** — the env var `GateConfig` already reads, so no new
+  mechanism was invented for it.
+* **The publish carries everything**, gate code included, **with the gate inert.** Ryan's answer
+  blocks nothing.
+* Flipping it is **a config line and a seconds-long brain restart, announced as its own step.**
+
+### What this makes untested, said plainly rather than implied
+
+B.2's tests construct the gate in enforce mode directly, so **the name-gate logic is proven**.
+**The live path is not**: the gate enforcing against a real turn, on the real robot, with the real
+STT's alias list. **That is untested until the knob is flipped**, and it is recorded here as
+untested rather than allowed to be inferred from "Part B passed".
+
+### Where the authority for the change rests
+
+Every one of Ryan's words in this task reached this session **through the planning session**, not
+from his keyboard. The standing instruction is to treat those as his, and that is how they were
+treated. But the record should say what it rests on: **the authority for taking `gate.rest` out of
+shadow will be a relayed sentence.** That is not a doubt about the relay — it is the difference
+between a fact and a fact's provenance, and only one of them survives being written down loosely.
