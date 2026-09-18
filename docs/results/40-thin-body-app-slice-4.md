@@ -4355,3 +4355,29 @@ family, and the answer decides whether this is a brain change or a perception on
 Phase 5 close and the Phase 7 list at 00:06Z, minutes before this, and two sessions editing
 one list is the conflict this project keeps avoiding on purpose. **They are theirs to
 lift.**
+
+### The fold published, and a number I corrected in the wrong direction
+
+**Brain restarted 00:22:57Z → 00:22:59Z, two seconds.** Gate clean: 17 runs in two hours,
+**zero non-terminal**, last turn 80 minutes earlier. Tree clean, so the restart published
+exactly what was committed. Shell reconnected to `83aec8da04dc` on its own; `run.ended
+true`, `orphans_cleared 0`, thinking still off.
+
+**And a correction to a correction.** An hour ago I wrote that my *"prefix sealed at
+12,000 tokens on an 800-token boundary"* was wrong on both numbers, and recorded the
+replacement as **14,112 = 1,568 × 9**. **The live surface disagrees with the replacement,
+not with the original:**
+
+    GET /health   prefix_tokens = 12000        (read 00:23:14Z)
+    align.py:61   DEFAULT_BLOCK_TOKENS = 1568
+
+**12,000 is not a multiple of 1,568** — 1,568 × 7 is 10,976 and × 8 is 12,544 — and 12,000
+**is** 800 × 15. So the number I originally gave was the live one, and I replaced it with a
+figure read from a constant and a commit rather than from the running process. **Which of
+the two the aligner is actually using, and why they disagree, is NOT ESTABLISHED here** and
+is left as a read rather than guessed at.
+
+**None of it changes the thing that mattered**: the room block is a `TailBlock` in the
+500-token volatile tail, not in the prefix, so **nothing reseals and no boundary moves**
+whichever number is right. But *"I corrected a figure I had measured, using one I had not"*
+is the shape worth recording — a live read beats a constant, and I had the live read first.
