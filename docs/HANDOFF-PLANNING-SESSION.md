@@ -21,7 +21,12 @@ outside any window Ryan has given; the production entry point was
 already run at 0.8.0's install. The reads on his next turn are in the
 order set (fixup row, gate verdict, apology check, then the three
 audio reads with the 0.132 s bound); the 0.7.0 wheel is the named way
-back if a fault shows.
+back if a fault shows. Verified at 20:01Z (gx10-1, one ssh): the
+0.7.0 wheel on the Pi at `/tmp/body-0.7.0-py3-none-any.whl` matches
+the local build byte for byte (sha256 f65ded73...), beside 0.5.0,
+0.5.1 and 0.6.0; the install line is Ryan's hand, then the stop and
+start through the daemon's route by the worker, the route 0.8.0 went
+in by. Named, not taken.
 
 ## 2026-09-18 18:27Z: results 45's build section landed (72e370d, 35 min inside the clock); the boundary guard restated by mutation; the body version lives in four places (uv.lock, 8f90f33)
 
