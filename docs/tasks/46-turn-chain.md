@@ -1,0 +1,107 @@
+# Task 46: the turn's latency chain as one row across both sockets; the dark 1,079 ms
+
+**Box:** gx10-1 (the brain's voice gateway). **Depends on:** results 44's
+decomposition (6662fb9, 2026-09-18 22:00Z). **Results:**
+`docs/results/46-turn-chain.md`, raw under `bench/46/gx10-1/`. Written
+2026-09-18 22:05Z from results 44 "What this says, in order of size".
+
+## Goal
+
+Ryan's first-word delay is measured at last (results 44, 18 paired turns
+21:43 to 21:56Z, 2026-09-18): turn-end to first-heard median 3,838 ms,
+of which 2,428 ms is before any audio exists and 1,079 ms, between the
+STT's final and the model's first token, is spanned by no mark pair.
+The chain (`gateway_voice/marks.py` `_CHAIN`) is computed per socket
+while a turn spans two sockets: the mic socket holds `eos` and `final`,
+the driven socket holds `attach`, `first_delta`, `queued`, `floor`,
+`first_clause` and `first_audio` (session.py:1681-1683, 1812, 1890),
+and `submit` has no writer anywhere, so `final_to_send_ms`,
+`send_to_first_delta_ms` and `queued_to_floor_ms` are n=0 on every mic
+row: fields that exist and report nothing, the family of `unclaimed`
+(results 44). The driven row's `eos` is synthesised from `attach`
+(marks.py:203), so that row's `eos_to_first_heard_ms` reads 1.2 to 1.8 s
+and must not be quoted; the model's TTFT (951 ms median, n=36) lives in
+`model_gateway`, a second table joined by hand. This task makes the
+chain one row per turn keyed by the run, with every segment written by
+a named writer, and re-reads the decomposition on Ryan's next turns so
+the next brief can be about the largest segment rather than about the
+instrument. Reads and instruments only; no tuning.
+
+## Part A: the read before the code
+
+1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer
+   (file:line) and which socket writes it, or "no writer"; the reader
+   for each; where the two rows are joined today (results 44 joined on
+   `anchor_ts`) and what key each row carries for the run.
+2. What the 1,079 ms is made of, as far as existing marks and logs
+   allow before any new mark: the ingest's final to the turn's
+   submission (the gate's admission, the fixups, the name gate, the
+   rest gate), submission to the engine's ack, the ack to the first
+   token (the gateway's `ttft_ms`, which includes the prefix warm and
+   the engine's queue), with the journal lines for two of the 18
+   turns quoted with stamps. Estimates are named as estimates.
+3. The earlier numbers, side by side: every end-to-end or partial
+   latency median recorded in `docs/results/` before tonight (results
+   09's "end of speech to first audio", task 12's, task 21's live
+   verification, task 26's ten-turn arm, task 28 Part F, task 34, task
+   39's audio window) with the span each measured, the engine and load
+   state of its hour, and the same span from tonight's 18 turns, so
+   Ryan's recollection of an earlier figure under 1.5 s is matched to
+   the span it was and the difference is a number with a cause, not an
+   impression.
+
+## Part B: the chain as one row per turn
+
+1. One record per turn keyed by `run_id`, assembled from both sockets:
+   `speech_end`/`commit`/`final` from the mic socket; `submit` written
+   at the point the turn is handed to the engine (a new writer, one
+   constant); `ack`; `first_token` carried from the model gateway's
+   own measurement into the turn's marks (one span, one table);
+   `first_delta`, `queued`, `floor`, `attach`, `first_clause`,
+   `first_audio`, `first_heard` from the driven socket. Every key one
+   constant shared by writer and reader; a reader whose key has no
+   writer is a test failure, not a null.
+2. The driven row's synthesised `eos` retired or renamed so nothing can
+   quote it as turn-end; the turn's `eos` is the mic socket's.
+3. The joined turn-end-to-first-heard computed in one place and put on
+   `/health` as the session's last value and a rolling median over the
+   last 20 turns, so the number Ryan feels is readable without a join.
+4. A `body.turn_chain` (or as `row_keys` decides) ledger row per turn
+   with every segment, replacing the hand join; the per-socket rows
+   stay as they are.
+
+## Part C: tests seen to fail
+
+A chain built from marks on two fake sockets yields the joined span and
+each segment; a key with no writer fails; the synthesised anchor is not
+reported under the `eos` name; the health median over a fixed list.
+
+## Part D: the read on Ryan's next turns
+
+1. Publish at the quiet gate as its own announced restart.
+2. Over his next 20 voice turns: results 44's table re-run with every
+   segment measured and its mark pair, the largest segment named, the
+   distribution of the former dark span split into its parts from B.1,
+   and a one-paragraph statement of what the next brief should attack
+   (the queue, the warm, the first clause, the TTS) with the number
+   that says so. The `eos_to_first_partial_ms` negative value stated as
+   correct where it appears.
+3. Ryan's one judgement, asked once, unchanged from tonight: does the
+   first word come sooner than yesterday.
+
+## Out of scope
+
+Any latency tuning; the mid-clause interpolation (results 44, 1 of 12,
+word timing from the TTS, a gx10-2 read for a later brief); the
+reasoning budget (deferred); the STT itself.
+
+## Rules
+
+CLAUDE.md's, all. A restart is a publish at the quiet gate with the
+tree read in the same call; every count with its query; every check
+seen to fail; a reader and a writer share the key as one constant;
+tests that share a harness are not coverage of the paths it does not
+drive (the two-socket chain is tested from two sockets); one line to
+the planning session per push meant for Ryan. Part A's clock: 23:00Z
+for the read committed, or the blocker; B to D at the quiet gate's
+pace with a line per part.

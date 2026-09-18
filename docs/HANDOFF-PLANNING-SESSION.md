@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:05Z: restart taken 21:59:05Z (caf6df5, brain healthy 21:59:13Z); the decomposition in results 44 (6662fb9): the largest segment of Ryan's wait, 1,079 ms between STT final and the model's first token, has no instrument; task 46 written; Ryan recalls an earlier figure under 1.5 s
+
+The segments over the 18 paired turns: eos to STT final 398 ms
+(measured); final to first token 1,079 ms (no mark pair spans it:
+final_to_send_ms, send_to_first_delta_ms and queued_to_floor_ms are
+n=0 on the mic rows, fields in `_CHAIN` whose marks are written on
+the other socket or never, `submit` having no writer); model TTFT
+951 ms (measured in model_gateway, another table, n=36); first_delta
+to first clause 738 ms; first clause to first audio 593 ms; first
+audio to heard 79 ms; total about 3,838 ms. Only 1,331 ms is after
+the first token, and that third is what tonight touched.
+eos_to_first_partial_ms −1,007 ms is correct (partials stream while
+he speaks), stated so it is not filed as a fault. Task 46 written
+from this: the chain as one row per turn keyed by run across both
+sockets, every key one constant with a named writer, the synthesised
+eos retired, TTFT carried into the turn's marks, the joined number on
+health, and the decomposition re-run on his next 20 turns to name
+what the next brief attacks. Reads and instruments only; no tuning.
+Ryan, on reading the 3.8 s: "that still does seem quite a bit slower
+than when we originally tested, I think we were getting <1.5s"; Part
+A.3 matches the earlier recorded medians to the span each measured
+and its hour's engine state, so the difference gets a cause.
+
 ## 2026-09-18 21:59Z: the eos scoping overturned by the data; turn-end to first-heard is measured at last, 3,837 ms median over 18 paired turns, and 2.4 s of it is upstream of any audio: better and not fixed; the mic row's poison fixed (committed, restart ordered at the gate); the decomposition ordered
 
 eos_to_first_heard_ms is populated on 26 of 27 rows since the 21:28
