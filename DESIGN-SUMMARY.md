@@ -684,6 +684,32 @@ measuring nothing in the closing week. Phase 5, the thin body app
 against body protocol v2, starts from the fourteen-item Pi-side list in
 the handoff and the draft brief for its first slice.
 
+Phase 5, the thin body app, closed 2026-09-18 (tasks 37 to 40, results 37
+to 40). The Pi runs one process, `body` 0.7.0, against body protocol v2:
+camera at 15 fps served as JPEG over the head link and pulled by
+perception at 14 (10.8 of about 14.9 frames a second captured, against
+7.3 at the old ceiling of 8), the neck driven by the lifted integrator
+from perception's gaze relay, the eyes with a known state on start and
+stop, one duplex audio socket with the playback position read from the
+device so the gateway's echo and barge gates key on what was heard
+rather than what was sent (2.3 s apart in a real room), body-follow on
+the old app's five-second consensus, the filler and the ack chirp, the
+emotion frame driving the eyes and the head. Cost on the Pi: about 43
+percent of one core and 155 MB in one process against the old app's
+84.65 percent and 216 MB in two (results 38, 40). The gate was met on
+all four items with Ryan's judgement "the robot behaves as I would expect
+it now", and the phase's characteristic finding was that the robot's
+ears depend on a mixer control nothing of ours had ever read: a
+dashboard write set the microphone to -60 dB and the robot answered only
+when the transcriber happened to stall, until the shell learned to read
+and floor both gains at start. The old app stays installed as the
+fallback. Two things the phase did not do: the H.264 push to the GX10
+(the poll captures enough, section 9's row) and the Coral tracker
+fallback (never needed). What the brain inventory at the close showed
+is the next work: the scene gist is described every minute and reaches
+nothing the model reads, and the old temporal-event detector is a port
+with no slice.
+
 Task 03 (`docs/results/03-layout-and-prefix-levers.md`) found the layout and
 the prompt shape that meet both budgets. Floor classifier alone on the
 second process, appraiser and gist on Tier A, stable prefix padded to the

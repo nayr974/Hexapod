@@ -1349,6 +1349,57 @@ daemon runs one app at a time, so the camera joins the neck in slice 2
 has no gaze to drive) and audio is slice 3; the H.264 stream to the GX10
 is a later measurement against section 9's wedge row.
 
+Closed 2026-09-18 (tasks 37 to 40, results 37 to 40). The gate's four items
+(results 40 E.1): motion tests pass (160 of 163 unchanged on the lift,
+the other three red against the unlifted source, results 38 D.1); the
+scripted conversation with barge-in ran live on the robot rather than
+as a replay, since a recording can only be injected at the gateway and
+would exercise none of the robot's own microphone, speaker and echo
+path (results 39 F.2, 2026-09-15: three asks, three replies, one barge
+that cancelled and cleared with the next reply spoken on the same
+socket, the echo gate silent while the robot counted to twenty into
+its own live microphone, the first-clause floor held; Ryan: "it felt
+natural"); tracking no worse than today (results 38 window 5, Ryan:
+"slightly better than the old app"; the edge hunting he described
+collapsed at proper sampling, the reversal rate flat at 24 to 30
+percent across four bands where window 4's "doubles beyond 30 degrees"
+rested on n 17 and 8, results 39 F.3); the old app startable as a
+fallback, proved once in both directions (results 40 B.5, 1 min 37 s,
+the old app taking about 32 s from running to camera where the shell
+takes 4 to 8). Size against the 4k target (results 40 E.2): 22,618
+lines in `body/src` by `wc -l`, 5.65 times the target, of which 8,951
+are code (2.24 times) and 10,749 are docstring and comment, where the
+provenance lives that found several of the phase's faults; 756 tests in
+16,953 lines. Ryan's judgement after 27 turns in six sittings on the
+shipped shell (results 40 E.4): "The robot behaves as I would expect it
+now." What ships: `body` 0.7.0 as the robot's running app since
+2026-09-15 with the old app installed as the fallback only, camera at
+15 fps with perception pulling at 14 (10.8 of about 14.9 frames a second
+captured against 7.3 at the old ceiling of 8, results 40 A), neck,
+eyes, one duplex audio socket with the playback frame from the device's
+position, body-follow on the old app's five-second consensus, the ack
+chirp and the filler, the emotion frame's sender, gain floors asserted
+at start after the microphone was found at -60 dB from a dashboard
+write (results 40 B3), the shell's HTTP bound to the head link, an
+eleven-step teardown inside 3.4 s of a 10 s budget, the daemon starting
+the shell at boot. Body protocol v2 gained the `volume` frame and the
+one-socket-many-replies amendment to the voice contract, both landed
+because the first audio window found the gateway speaking one reply per
+socket. Open at the close: the 22-row untested list (results 39 close,
+re-read in results 40 E.3), the Pi-side list closed by citation or
+moved with its home (results 40 D), the next shell wheel's items (the
+filler's rendering carried in the old app's numbers, the eyes' idle
+cue, teardown step 5 on a closed SDK socket, a rate limit on motion
+faults, the gains block's first second), and the two findings of the
+brain inventory that outrank them: the scene gist is described every
+minute and folded into nothing the model reads, and the old SEV
+detector's temporal events are a port with no slice (the handoff's
+next-slice items 15 and 16). The thinking experiment (a 21-token
+reasoning budget against a 3-in-10 spoken-deliberation leak on long
+turns) was tried for 45 minutes and deferred on Ryan's word for its
+latency (results 40). A QAD NVFP4 checkpoint of the same model is
+deferred until after this close (task 41 from results 40's read).
+
 **Phase 6, body perception and the base.** The depth camera on the GX10
 with its ROS 2 driver, body-side ingest, obstacles into the costmap,
 floor-level objects and people in the map, the fusion join. Firmware and the
@@ -1364,7 +1415,11 @@ slice; contracts may name the base's frames as placeholders.
 **Phase 7, full console and decommission.** The remaining console views
 (galleries, enrollment, voice clone, STT substitutions, robot control,
 integration status). Workstation, M2 mini and Windows gateway retired; the
-old repo archived.
+old repo archived. Moved here from Phase 5 (2026-09-18): the console shows
+the diarizer's raw tag where the bound name rides beside it in the frame
+(contract 4.2/4.10; results 40), and its health line still says no
+perception process exists (`console/health.py:372`); a play-beep control
+behind the token for testing the speaker path.
 
 Phases 2 through 4 can overlap because they are separate packages with the
 store and the contracts between them. Phase 5 waits for 2 and 4. Phase 6's
@@ -1397,8 +1452,8 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | The best TTS has no arm64 build | Measured in task 05: every candidate built. The real risk is different: the best-sounding engine, Fish s2-pro, runs at half real time on GB10 in its default recipe. Fallbacks in order: the vendor's fp16-codec recipe if it reaches real time; Qwen3-TTS on faster-qwen3-tts with per-voice seeding; Kokoro. The adapter stays backend-agnostic. |
 | ONNX Runtime CUDA EP unusable on sm_121 | Cleared in task 04: `onnxruntime-gpu` 1.29.0 has an aarch64 CUDA 13 wheel and its CUDA provider creates a session and runs on sm_121. TensorRT export is no longer forced. |
 | Streaming STT model conversion breaks on arm64 | Measured in task 04: nothing broke; NeMo, NeMo-Speech.cpp, ONNX Runtime and a patched CTranslate2 all run the candidates. sherpa-onnx has no usable CUDA build for GB10 but runs on the CPU at 15 ms finals, so it remains the fallback. |
-| Adding an H.264 branch wedges the Reachy's camera pipeline | MJPEG branch over the USB Ethernet link, which has the bandwidth; or the Pi keeps a lores tee for the Coral tracker and streams a lower rate to the GX10 for identity only. |
-| Gaze over the link is worse than the Pi's local loop | Coral tracker on the Pi behind the flag; the body voices accept either source. |
+| Adding an H.264 branch wedges the Reachy's camera pipeline | Closed by measurement, not by building the branch (2026-09-18, results 40 A.3): the shell's encoder holds about 14.9 frames a second at 1080p under full load, and a poll at 14 captures 10.8 of them; a push would deliver every frame, about 3.8 more a second, against a tracking gate met at 7.3 (results 38 window 5). The branch is not built in Phase 5 and stays a later item with that benefit and this row's risk written beside it. The original fallback (MJPEG over the head link, or a lores tee for the Coral tracker) stands if it is ever built. |
+| Gaze over the link is worse than the Pi's local loop | Measured and not worse (2026-09-18): the tracking gate was met over the link at 15 fps with Ryan's judgement "slightly better than the old app" (results 38 window 5), and the hunting he described at the edges collapsed at proper sampling (results 39 F.3, reversal rate 24 to 30 percent in every band). The Coral tracker was never needed and is not built; the flag and the fallback shape remain in the contract. |
 | NeMo will not build on arm64 for the diarizer | Cleared in task 04: `nemo_toolkit[asr]` 3.0.0 installs from wheels into a venv and runs on the GPU. The streaming Sortformer diarizer is also pinned in NeMo-Speech.cpp's model index, so there is a no-Python route too. Unmeasured. |
 | Two vLLM processes contend for memory or thermal headroom | Measured in tasks 01 to 03. All on Tier A: the floor classifier needs a 3 s deadline. Full split: the floor classifier passes 1 s, but a busy Tier B costs the interactive turn 1.6 s of TTFT because the two contexts time-slice. Resolved layout (task 03 r6): only the floor classifier on Tier B, appraiser and gist on Tier A, aligned prefix, 500-token tail: floor p95 0.38 s and interactive TTFT p50 2.2 s with the MTP drafter, 1.0 s without it. Memory and heat were never the problem; GPU time is. |
 | A constant measured once is quoted as a fact after it has drifted | Three in one day (task 26): the 1,568-token block size read by the prefix aligner from a dead engine's log with no warning; the 2 GiB watchdog floor carried from GLM onto a configuration that sits below it permanently; the 14,112-token prefix quoted twice in `app.py` from task 12 when the measured prefix is 11,520. Each was found by measuring, never by reading, and each had been quoted confidently meanwhile. Rule: any constant that depends on the engine, the model or the layout is read from the running thing (`/metrics`, `/tokenize`, the unit's env) or set explicitly in the env with its source; a comment that states a number states the date and the task it was measured in; a fallback that reads an old artefact warns loudly. |
@@ -1413,7 +1468,7 @@ waits for hardware and can run its firmware and sim tracks at any time.
 | A unit restart runs the cached definition | Task 34 (2026-09-12): the STT unit's ExecStart gained `--diar-model`, `systemctl --user restart` printed once that the unit file had changed on disk and to run `daemon-reload`, the worker read past it, systemd restarted its cached definition, and the service came back active, healthy and transcribing with the old arguments; 14 s of deafness bought nothing. `systemctl status` reads in sync once the restart has re-stat'd the file, so the warning appears exactly once. Rules: after any unit edit, `daemon-reload` before `restart`, checking first which other units the reload would re-read; readiness is a real completion and the running process's argv is compared with the file before anything is claimed; the engine's own start line is the proof that a flag took. Strengthened 2026-09-15 from task 39 (gx10-2's third STT restart): systemd's "unit file changed on disk, run daemon-reload" warning is mtime-based, not content-based; it fired on a file a `git pull` had rewritten with identical content three days earlier, and it clears after a restart, so it was absent when it mattered and present when nothing had changed. The warning is neither necessary nor sufficient. The check, always, is the running process's argv against the unit file flag for flag, with the engine's own start line as the second witness; a reload is done because the file's content changed, never because the warning appeared, and not skipped because it did not. |
 | A results file is not a source | Three times in two days a wrong sentence in a results or contract file propagated into briefs and code: `store.md`'s "next migration is 0009" (0009 and 0010 were taken) produced a wrong migration number in task 32's brief; prompt citations of `ROOM.md` headings outlived the block they named and sent the model to a section nobody renders; and results 30, 31 and 33 all said the Pi app writes no log, so three briefs planned around an absence, while the app's stdout sat in the daemon's journal under the launcher's PID and carried a per-branch frame counter that recorded every camera death. Rules: a claim that something does not exist is checked against the running system before a brief is written on it (the absence of a row in one journal is not the absence of a log); a results file's factual claims carry their command and date, and a later task that finds one wrong corrects it in place with the date rather than beside it; the "next" pointers in contracts are verified against the tree at brief-writing time; and the planning session's rule to quote only numbers from results files stands, with the corollary that the number's command is re-run when a decision rests on it. |
 | A worker session's load on the brain's box degrades speech while Ryan talks | Observed by Ryan on 2026-09-07: with the agents idle, no skips and no underruns; with them building or testing on gx10-1, cut-outs. The two-box layout (decision 19) removes the GPU contention; CPU and memory pressure from test suites and builds on the brain's box remain. The fallback is procedural, not code: heavy work runs on the other box or when the robot is not in use, and any audit of a spoken session lists the worker's processes beside the engines'. |
-| The body app silences the robot on its own camera | Happened 2026-09-07 (recorded in the handoff's 2026-09-07 entry, not in results 21 as this row once said; recurred 2026-09-11 with the camera dark about fourteen hours while the app reported running, restored by the daemon's restart-current-app route): the Pi app's camera pipeline died in the morning while the app kept reporting running, and its transcript gate, which requires a face, then dropped every utterance for ten hours; the brain transcribed everything and never received a turn, and the robot's own nightly digest had already said "my camera has been black". A deploy-path restart of the app restored it. Phase 5's body app must not gate speech on its own perception (the brain owns presence from Phase 4), must report a dead pipeline as a fault the daemon and the console can see, and the brain should raise a wake when the voice socket carries transcripts that never become turns. |
+| The body app silences the robot on its own camera | Happened 2026-09-07 (recorded in the handoff's 2026-09-07 entry, not in results 21 as this row once said; recurred 2026-09-11 with the camera dark about fourteen hours while the app reported running, restored by the daemon's restart-current-app route): the Pi app's camera pipeline died in the morning while the app kept reporting running, and its transcript gate, which requires a face, then dropped every utterance for ten hours; the brain transcribed everything and never received a turn, and the robot's own nightly digest had already said "my camera has been black". A deploy-path restart of the app restored it. Phase 5's body app must not gate speech on its own perception (the brain owns presence from Phase 4), must report a dead pipeline as a fault the daemon and the console can see, and the brain should raise a wake when the voice socket carries transcripts that never become turns. Phase 5 (2026-09-18): the shell gates nothing on its own perception and reports its camera as a fault on `/status` (task 38); the perception unit's self-heal restart was retired for the shell because its one production firing could not tell whether it had healed anything (results 40 C.1), and its dark-camera alarm stays; the shell's own stop is bounded at 10 s in eleven steps. The brain-side wake on transcripts that never become turns was not exercised in this phase and stays on the brain's list. |
 | Home LAN flaps while the robot roams | Integrations are probe-gated with backoff; nothing in the turn path awaits them. Tested as a path, not hoped. |
 | The rewrite drifts in behaviour | The rules tests are the gate: every extracted rule in `docs/rules/` has a table-driven test, and a behaviour Ryan dislikes is fixed by changing the rule doc and the test together. Drift from the old robot is not a defect; the old robot was not the target. |
 | A reader names a key the writer does not write, and the check passes for ever | Six times in one week of Phase 4 (tasks 34 to 36): `pcm_sec` against `pcm_seconds`; a replay rule reading `present_duration_s` where the row says `present_s` (a real key borrowed from the wrong surface one hop away), printing "all >= 3.0 s" over an empty list and reported as a pass twice; a detector that raised on every frame behind a stage that swallows errors by design, the run exiting 0 with a complete report of zeros; stage counters published into a `describe()` only a replay ever called; an instrument's `HEALTH_KEYS` naming five `/health` keys that never existed since task 19, trimmed quietly; a store idle probe reading the newest row of any state from an append-only table, never idle since its first run. Rules: a check is seen to fail before it is trusted; a reader and a writer share the key as one constant, enforced by a keys module per surface, a lint on literals and a round-trip fixture in `make test` (task 36 J); a tool under an environment overlay runs with the overlay in the command and fails loudly when it could not work; a report is read against its own log before it is believed; a counter that reads zero says whether the zero is correct or untested. |

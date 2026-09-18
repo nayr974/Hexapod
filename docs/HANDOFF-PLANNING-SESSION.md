@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:06Z: Phase 5 closed in the plan (E.5): section 7's close paragraph, three section 9 rows, the Phase 7 list, the design summary's section 8 paragraph
+
+Written from results 37 to 40: the gate table (E.1) with each item's
+number, the size (E.2, 22,618 lines, 8,951 code, 756 tests), Ryan's
+judgement (E.4, "The robot behaves as I would expect it now", 27
+turns in six sittings), what ships (body 0.7.0 with the old app as
+fallback, camera 15 pulled at 14, neck, eyes, one audio socket with
+the device position, body-follow, the chirp and filler, the emotion
+sender, the gain floors, the head-link bind, the bounded teardown,
+the daemon starting the shell), the contract changes (volume frame,
+one-socket-many-replies), what is open (the 22 untested rows, the
+Pi-side list by citation, the next wheel's items, next-slice items 15
+and 16), the deferred thinking experiment and checkpoint. Section 9:
+the wedge row closed by measurement with the push as a later item;
+the gaze-over-the-link row measured and not worse, the Coral fallback
+never needed; the body-app-silences row's Phase 5 half (no gating on
+own perception, the camera fault on /status, the self-heal restart
+retired, the transcripts-never-turns wake unexercised). Phase 7 gains
+the console items moved from Phase 5. Next: task 41 (the checkpoint,
+MXFP8 probe first), the gist fold and the SEV port as the perception
+and brain items, the next shell wheel. The hourly cron stays while
+gx10-1 has work.
+
 ## 2026-09-18 00:01Z: E.4 recorded (477b4ce); the beep difference is one render function (63a5764); the inventory: the VLM describes the room every minute and nothing the model reads carries it; the SEV detector's rules extracted (f2b33c8)
 
 The beep: the shell does play the bank (sfx.played 223 at 23:40Z: 26
