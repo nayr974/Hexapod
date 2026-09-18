@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:49Z: arm 2 refused to start ("Problem size is not supported for mm_mxfp8"); the restore launched 04:47:41Z verbatim; the loader patch works; the prediction right on the outcome and wrong on the mechanism
+
+The engine died in _initialize_kv_caches at its first GEMM, outcome
+1 of the three written before the boot. The guard is flashinfer's
+_is_problem_size_supported (utils.py:1403), a shape check and not an
+architecture check (an unsupported compute capability raises a
+different error on the adjacent branch), so the checkpoint's MXFP8
+layers have dimensions the kernel will not accept on this box;
+gx10-1's sm_100-cubin mechanism was not the reason and is recorded
+as wrong beside the right outcome. Established: the PLE mmap patch
+works (the boot line reads packed NVFP4, 90 B per row on disk, 128
+shards, 26.8 GiB, the global scale read not defaulted, one
+weight_scale_2 matching the manifest to the last digit), and 90
+against 320 B per row were both right about different quantities
+(read from disk against emitted after dequant); the checkpoint is
+lighter (71.71 GiB resident against 84.36, the n-gram table 26.8
+against 47.68 GiB); the pull ran 98.62 GiB in 932 s at 108 MiB/s,
+verified by the shards on disk since the wrapper's trailer was killed
+by the harness, the third time tonight. The restore launched
+verbatim without the two flags, because the check for them in the
+image returned an ambiguous empty result and an unverified argument
+on the one line known to boot is how a restore becomes an hour;
+accepted, the flags ride a later verified restart. Outage 29 minutes
+at the restore's launch, the brain expected back about 04:57Z. Then
+the shape diagnosis from the image alone (which shapes are rejected
+and why, whether a flashinfer or vLLM version accepts them on
+sm_121, the cheapest route), so task 41 closes with "what it would
+take" and Ryan decides. The QAD snapshot stays on disk.
+
 ## 2026-09-18 04:28Z: the two pull kills were the harness's guard, not the kernel: CLAUDE.md's memory bullet split into its two claims (dc3ece3's proposal, taken)
 
 At 04:26Z mid-pull the harness killed a background waiter loop that
