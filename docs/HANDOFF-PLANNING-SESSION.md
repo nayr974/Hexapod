@@ -52,7 +52,16 @@ to the sink at attach, and emits them immediately at the run's
 terminal if unclaimed; the hold condition chosen after one read
 (whether any drive-false socket never becomes the speaker), with
 reply 1 after a restart a recorded hole if so. Worker's own added
-rule: if the counters contradict the account, stop at the diagnosis.
+rule: if the counters contradict the account, stop at the diagnosis. Hold condition chosen at 21:12Z: option 1, a
+drive-false voice socket open on the session, on three reads (no
+production client but the Pi opens `/v1/realtime`, the inner voice
+runs plain RunEngine turns; live health lists one voice session,
+`reachy`, one socket; the only speak=0 socket in the code's prose is
+the harness's, driven.py:371), so reply 1 after a restart is not a
+hole; a harness socket that never becomes the speaker degrades by
+one run's delay through the terminal emit. Fourth test added: an
+offer before any attach on the session is held and delivered at the
+attach for that run.
 
 ## 2026-09-18 21:02Z: first live traffic across body 0.8.0: three arrival greetings (20:02, 20:17, 20:47), no speech yet; the flush is proven and large (3.11 s each, the buffer at its 3.0 s cap every time); the stamp reaches the brain; the anchored emotions did not engage (offer returned False, all immediate); the cause read ordered now, 21:45Z
 
