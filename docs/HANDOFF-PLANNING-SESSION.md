@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:29Z: Ryan asks for a proactive cache warm on every prompt change; the design ordered into the latency diagnosis
+
+Verbatim: "can we proactively keep the cache warm and updated with
+changes, so that actual speech never has a cache miss?" Ordered: what
+the existing prefix warm covers and when it fires, why the ~4,000-
+token shrinks still miss; a warm request (max_tokens 1, the exact
+bytes of the next turn, ambient priority so it yields) after every
+prompt-changing event (the history re-seal, a room-block boundary, a
+tool-list change), gated against a run in flight and once per change,
+with counters of warms issued and turns that still missed, its cost
+one prefill per change stated against the miss rate; the 800-token
+block arithmetic against the volatile tail. If it holds, the next
+brain item after the watcher's flip fix and the speaker flush.
+
 ## 2026-09-18 15:28Z: candidate (3) quantified: a prefix miss costs about 5.5 s and one turn in six misses (n 3 of 18 measured turns); a false alarm of 81.5 percent caught before it left gx10-1
 
 The first pass counted cached_tokens None as a miss; None means the
