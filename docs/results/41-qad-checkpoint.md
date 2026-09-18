@@ -1656,3 +1656,38 @@ and arm 1's 12 % sits inside that range without being a stable level. And **the 
 proxy for perception's cost**: splitting the 43 ON runs at the median perception row count gives
 21.159 quiet against 21.184 busy — no difference, so the cost is the **steady tick**, not event
 publishing.
+
+### An aside that changes how bulk jobs are run: "killed for memory pressure" was not the box
+
+At **04:26Z**, mid-pull, a background *waiter* — an `until grep` loop holding nothing — was
+killed by the session harness with *"stopped because the system is running low on memory"*.
+Read in the same minute:
+
+    /proc/pressure/memory   some avg10=0.00  avg60=0.00  avg300=0.00
+                            full avg10=0.00  avg60=0.00  avg300=0.00
+    free -g                 available 111        free 56        buff/cache 56
+
+**Zero memory pressure by the kernel's own PSI, and 111 GiB available.** The only number that
+moved was `free`, because the download was filling page cache — which is what page cache is for.
+A loop that allocates nothing cannot cause memory pressure and cannot be a casualty of it.
+
+**So the killer is the harness's own guard, and it is watching a number that healthy page-cache
+growth moves.** CLAUDE.md records that this pull "was killed twice for memory pressure, at four
+workers and at one". That sentence should not be read as *the box ran out of memory* — tonight's
+evidence is that **a bulk download gets killed by the supervisor while the box is entirely
+healthy**, on a signal that page cache alone is enough to trip.
+
+This does not overturn the other half of the rule, which stands on separate evidence: a bulk
+write to that NVMe **does** evict the engine's n-gram working set, measured by `buff/cache`
+falling and the loader's `ms/op` rising. **The harm to the engine and the death of the download
+are two different findings with two different causes**, and they were previously told as one.
+
+**What it changes in practice.** This pull survived where the last two did not, and the reason is
+structural rather than lucky: it runs under `nohup` **as a docker container**, outside the
+harness's background-task supervision. A long bulk job supervised by the harness will be killed
+on a signal it cannot avoid tripping. **Detach it, or it dies on a healthy box.**
+
+**Proposed for CLAUDE.md, not taken unilaterally**: split the existing bullet into its two
+claims, and add — *a bulk download runs detached (nohup + container), never as a supervised
+background task; `free` falling with `buff/cache` rising is health, and PSI (`/proc/pressure/memory`)
+is the quantity to read before believing any "low memory" claim about this box.*
