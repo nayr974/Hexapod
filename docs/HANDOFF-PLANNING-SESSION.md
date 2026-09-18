@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:34Z: contention refuted by the ledger (four idle first calls at a median 1,454 ms against the probe's 558); Part E's hold-window branch withdrawn; the 905 ms is family A (the engine on these calls) or family B (the live process observing late); the in-live-process discriminator ordered, 23:30Z
+
+The idle four: 21:44:31 1,445 ms, 21:47:42 822, 21:55:03 1,462,
+21:57:21 1,543. TTFT against context size r = 0.005 (n=22). The
+in-flight split is inferred (no concurrency column in the ledger,
+gateway/ledger.py:33-57), classes near 1,450 except appraiser with
+mind.intent at 1,937 (6 of 23), an outlier for its own later item.
+The yield window is verified unheld from eos to first token in code
+and journal, and no longer a lever. Ordered: the ledger's cache
+columns on the live first calls, the request body diff, then the
+same call inside the live brain process on a bench session through
+the live gateway (the probe's arm 2 ran in a fresh process), read
+from the live ledger; 0.55 s means family A, 1.4 s means family B
+with the HTTP-first-byte stamp and an event-loop lag instrument as
+its next read. Nothing restarted; nothing on the robot's session.
+
 ## 2026-09-18 22:29Z: task 46 B.0, the rank-2 probe, in at 22:29Z: the engine at tonight's real shape reads 558 ms first-call TTFT direct and 552 ms through the gateway's stream_turn (gateway code −6 ms); the engine's own metric 541 ms mean; live first calls 1,463 ms; about 905 ms unaccounted for by any measured component; contention stays a hypothesis under a ledger read
 
 Arm 1 at the real shape: the brain's ContextAssembler with the

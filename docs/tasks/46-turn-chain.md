@@ -82,6 +82,46 @@ restart, first-call TTFT before and after. If the probe reads near
 the lever, and the prompt shape (size, the tool specs, the alignment)
 is the next read. The numbers choose; the results say which.
 
+## Correction, 2026-09-18 22:34Z, from results 46 B.0 and the contention read
+
+B.0 chose the first branch: the engine at tonight's real shape reads
+558 ms first-call TTFT direct and 552 ms through the gateway's own
+stream_turn (gateway code −6 ms), the engine's own metric 541 ms.
+Then the ledger refuted contention: four first calls submitted with
+nothing else in flight read 1,445, 822, 1,462 and 1,543 ms (median
+1,454) against the probe's 558 at the same shape, and first-call TTFT
+against context size is r = 0.005 (n=22). The split by in-flight class
+(inferred from spans; the ledger has no concurrency column,
+gateway/ledger.py:33-57; `tags.burst` is a real column) puts nothing,
+recall.write and mind.intent all near 1,450 ms, and only appraiser
+concurrent with mind.intent higher (1,937 ms, 6 of 23), an outlier
+mechanism for its own later item. The yield window claim is true in
+code (the hold opens at the first non-empty assistant_delta,
+driven.py:345, app.py:1781, hold.py:137; closes at audio.end or a
+terminal; submission aborts only what is already out, engine.py:658)
+but with contention refuted, opening it earlier is not predicted to
+buy anything, so Part E's hold-window branch is withdrawn. Three
+explanations are eliminated by measurement: the engine's floor at
+this shape, the gateway's code, contention. About 905 ms lives where
+the probe did not reproduce and the ledger does not name.
+
+**Part E as it now stands:** two families that want opposite fixes:
+(A) inside the engine, these calls really take about 1.4 s and the
+probe differed somewhere that matters; (B) inside the brain's process,
+the engine is fast and the live process observes the first delta late,
+which a probe in a fresh process cannot see. In order: the ledger's
+free columns on tonight's first calls (cached_tokens over
+prompt_tokens, prefix_id, reasoning_tokens; a live first call missing
+its prefix would explain about 900 ms by itself at block 800, results
+41); the live-versus-probe request body diff; then the discriminator
+that needs no robot: the same call inside the live brain process on a
+bench session through the live gateway's own endpoint, ten calls, read
+from the live ledger's ttft_ms with burst 1. Near 0.55 s is family A;
+near 1.4 s is family B, whose next read is a stamp at the HTTP client's
+first byte beside the first assistant_delta delivered, and an
+event-loop lag instrument on health, published at the gate as its own
+item. The numbers choose; the results say which.
+
 ## Part A: the read before the code
 
 1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer
