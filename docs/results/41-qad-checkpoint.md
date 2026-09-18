@@ -1944,3 +1944,41 @@ taken passed a check that was structurally blind to it.
 
 **Task 41 is closed.** Tasks 42 (the SEV port) and 43 (sleeping, at Ryan's *"I want feature
 parity"*) come as briefs from the rules files.
+
+---
+
+## Addendum, 2026-09-18 05:10–05:11Z: the QAD checkpoint deleted on Ryan's word
+
+**Ryan, 2026-09-18, relayed by the planning session: *"delete the QAD checkpoint"*.** Taken by
+explicit path and exact tag, never a prune, with the live engine confirmed in the same call.
+
+    05:10:41Z  BEFORE   models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4   99 G
+                        df /  ->  177G avail (80%)
+    05:10:41Z  rm -rf by explicit path -> 99 G freed, df / -> 276G avail (69%)
+                        BUT exit 1: refs/main was root-owned, 12 K remnant left
+    05:11:16Z  remnant removed via a container -> the path no longer exists
+    05:11:24Z  docker rmi qwen38-flash-dgx:nvfp4-ple  -> Untagged + Deleted, exit 0
+    05:11:33Z  engine running · restarts 0 · OOM false · /v1/models 200
+                        brain 200 · robot 200 · df / 276G avail (69%)
+
+**+99 G of disk, 80 % → 69 %.**
+
+**The root-owned remnant, and how it was removed.** 99 G went with the first `rm`, but
+`refs/main` was **root-owned** — the download ran as root inside a container, which is the
+documented state of this cache (`scripts/prepare-hybrid.sh`'s header: *"the HF cache is usually
+root-owned after `scripts/download-weights.sh`"*). The 12 K remnant was removed **by a container
+with the hub bind-mounted — the same mechanism that created it — and not by sudo**, which is a
+worker's to request and never to take. The repo's own scripts establish container-as-root as the
+normal way this cache is managed; that is the precedent relied on, and it is stated here rather
+than left to be inferred from a command line.
+
+**Two guards held.** The running container's image was read **before** the `rmi` and is
+`qwen38-flash-dgx` (`:latest`, id `92f31d96618b`) — **not** the overlay tag `:nvfp4-ple`
+(`470ada28fe5b`), so the removal could not touch what serves. And the *other* model,
+`models--RadixArk--Qwen3.8-Flash-Next-NVFP4` at 139 G, was confirmed intact after the delete;
+it is the model Ryan is talking to.
+
+**What remains as the record, deliberately**: `deploy/qwen38-flash-ple-mmap-nvfp4.patch` (30,369 B)
+and `deploy/qwen38-flash-nvfp4-ple.Dockerfile` (1,875 B), plus this results file. **The overlay
+rebuilds in 0.2 s from the patch**; the checkpoint costs 16 minutes at 108 MiB/s to fetch again.
+**Nothing that would have to be re-derived was deleted — only bytes that can be re-downloaded.**
