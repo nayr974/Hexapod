@@ -1389,3 +1389,90 @@ point: he judges the engine that is actually answering him, not a candidate he
 would have to be switched onto afterwards.
 
 **The decision is the measurement's, and it is reported with the numbers.**
+
+---
+
+## Part D, step (1): does `perception-tick` explain the decode drop? — a bracketed test
+
+Arm 1 established that task 28's decode rate does not reproduce on this box and named one
+unproven candidate: `perception-tick`, holding GPU memory and a fraction of a core on a box
+where **perception did not exist when task 28 ran**. This tests it.
+
+**The procedure was bracketed on purpose — on, off, on.** Three runs with perception up,
+`systemctl --user stop perception`, three runs stopped, start, three runs up again. The
+third phase is the whole point: **it measures the return instead of assuming it.** A two-phase
+test cannot tell a cause from a drift.
+
+Driver and artefacts: `bench/41/gx10-1/partD/perception-test/`. Same container as arm 1
+(`b382dd599e4a`, started 2026-09-11T15:53:54Z, restarts 0), **the engine was never restarted
+or re-flagged** — so nothing about the engine differs between phases.
+
+    phase A  perception RUNNING   03:47:37Z .. 03:52:41Z
+    stop                          03:52:42Z
+    phase B  perception STOPPED   03:52:55Z .. 03:57:22Z
+    start                         03:57:22Z
+    phase C  perception RUNNING   03:57:45Z .. 04:02:22Z
+
+### The numbers
+
+Completion tokens are **identical in every phase** (292 / 241 / 187), so this is a rate
+comparison and not a length artefact.
+
+| workload | A on | **B off** | C on | B−A | B−C | task 28 | B vs 28 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| count | 23.233 | **24.807** | 20.081 | +6.8 % | +23.5 % | 24.941 | **−0.5 %** |
+| code  | 23.087 | **23.628** | 21.114 | +2.3 % | +11.9 % | 24.882 | −5.0 % |
+| prose | 20.957 | **23.527** | 21.008 | +12.3 % | +12.0 % | 24.660 | −4.6 % |
+
+**B is faster than BOTH of its neighbours, on all three workloads. A monotonic drift cannot
+produce that shape** — that is what the bracket buys, and it is why the third phase was not
+optional. With perception stopped, **count lands within 0.5 % of task 28's published figure**
+and the other two within 5 %.
+
+### The instrument agrees, and it rules out the mechanism I suspected first
+
+The loader's own `PLE mmap stats` line — the row arm 1 added, which no results file had ever
+carried — was read across all three phases:
+
+    gather ms/op   A 0.12-1.50   B 0.09-0.16   C 0.12-0.14     FLAT
+    op ms/op       A 31.5-36.4   B 29.6-30.4   C 35.3-36.0     tracks the phases
+
+**`gather` is flat, so there was no page-cache eviction.** I had a specific suspicion that
+my own filesystem-heavy sub-agent, running 03:56-04:04, had contaminated phase C by evicting
+the n-gram table — the exact mechanism that killed the checkpoint pull twice tonight. **The
+instrument refutes it.** That suspicion is recorded because it was tested and failed, not
+because it was right; had I only reasoned about it I would have reported a contamination that
+did not happen.
+
+`op_ms` is not a CPU cost — it absorbs the wait for GPU work queued ahead of it — and it is
+**low in exactly the phase perception was down**, including a second confirmation at 04:05:23
+and 04:05:53 (29.63, 27.48 ms/op) during an unplanned second perception outage, rising to
+36.02 within a minute of perception coming back.
+
+### The mechanism is GPU contention, not request contention
+
+The obvious guess — perception's VLM calls competing for the engine — **is wrong, and was
+checked rather than assumed.** Perception's vision calls go to `BRAIN_TIER_B_URL`, **off-box**;
+they never touch the local engine. What perception does share is the **GPU**: it holds
+**462 MiB** and runs its own CUDA/TensorRT work on the same device, out of the same unified
+121.62 GiB pool. GPU idle utilisation fell from **11 % to 2 %** the moment it stopped, and
+its CPU cost measured **23.7 % of one core** (`/proc/<pid>/stat` deltas, not `ps` — `ps`
+reports a lifetime average).
+
+**This also exposes a blind spot in the bench's own contamination rule.** Rule C discards a
+run that overlaps "brain requests to the engine". Perception's load is not requests to the
+engine at all, so **the strict rule is blind to precisely the traffic this test implicates** —
+a check that cannot see the thing it would need to see. One phase-A prose run was discarded by
+rule C; every other run passed a test that could not have caught this.
+
+### What is NOT established
+
+**C did not return to A.** C is 13 % below A pooled, and arm 1's own figures (count 21.159,
+code 21.237, prose 21.303, perception up) sit closer to C than to A. So a **slow-varying
+factor exists on top of the perception effect**, and this test does not name it. Perception
+had just restarted after a five-minute outage when C ran; whether a freshly started tick costs
+more than a settled one is **unverified**.
+
+**The honest statement: perception is a real contributor, demonstrated by the bracket, and it
+is not the whole of the gap.** Anyone quoting "perception explains the 15 %" from this file is
+quoting more than it says.
