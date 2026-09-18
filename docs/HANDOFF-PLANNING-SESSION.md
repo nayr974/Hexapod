@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:35Z: task 41 Part B done (bb3dc8e, 5f8f61f): the loader patch under deploy/ built into qwen38-flash-dgx:nvfp4-ple as an overlay in 0.2 s; two corrections; the schema is assumed until Part C reads the index
+
+The overlay shares every parent layer (both tags 20.7 GB, df 60G
+before and after); the base is guarded at build time by the pinned
+sha256 so a moved base fails the build; the patched file is 929 lines
+against 597 with nine block-scale symbols against none; the running
+engine untouched on the old image. Corrections: the stock loader
+aborts first at :540 on the shard width (80 against head_dim 160,
+packed NVFP4 storing two elements per byte) and :542 is reachable
+only after that, both asserted and moved; B.2's H2D note inverts,
+since with the dequant on the CPU the packed path emits 320 B per row
+in bf16 against today's 160 (nothing in absolute terms, 5,120 against
+2,560 per decode token), and the 90 B figure holds only with the
+dequant on the GPU, a different patch. 42 assertions, seven mutations
+seen red, two of which proved nothing on their first draft (a flip
+that cancelled over an even shard count) and were fixed before the
+record. The shipped code measures 1.755x like-for-like. Named as
+unverified: the tensor names are the ModelOpt convention assumed and
+never read from the checkpoint (a wrong name aborts loudly), the
+nibble order is B.2's assumption (Part D's first coherent sentence
+is the test), the packed forward was never executed outside the
+image. Ordered: the missing global scale made fatal rather than a
+quiet default of 1.0, and the checkpoint's safetensors index fetched
+as metadata now so the names, shapes and dtypes are checked before
+the pull. Part C waits on Ryan's GLM answer.
+
 ## 2026-09-18 01:12Z: the bench image is an overlay on the current tag, not a source rebuild
 
 gx10-1 held the rebuild: the loader's COPY is at Dockerfile line 30
