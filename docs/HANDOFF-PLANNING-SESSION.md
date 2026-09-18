@@ -28,7 +28,27 @@ levers are fewer folds (the fold as a re-seal at a boundary, its
 budget read: six today at about 20,800 against a 131k context) and a
 byte-identical warm on the fold; H's answer stands under every
 option that pre-pays. The design paragraph names which with the
-number from the split.
+number from the split. Part G at 22:52Z: (c) confirmed and measured.
+`context/tokenizer.py:151`: `_body()` attaches the rendered tools to
+every body it builds including the calibration probe while the
+comparand at :152 has none, so `_calibrate()` swallows the tool
+block and every count is 2,096 low (n=4 /tokenize calls: 2,106
+returned where the true wrapper cost is 10); the fallback is live
+(POST /tokenize 400 "No user query found" at startup and 20+ times
+since). The 11,200 and 12,000 are two seals (bootstrap sub-seal and
+full stable prefix), both counted low; the true live seal is 14,096,
+496 past the 13,600 boundary, so 496 of the 1,084 uncached p50 (46
+percent, about 291 ms a first call) is this defect; warm rows at
+1,570 to 1,615 uncached less 496 land on the first-call p50, a
+second instrument labelled as corroboration. The cut the other way:
+`count()` also feeds SessionHistory.seal (app.py:2148) and any fold
+or budget threshold, so the system believes every prompt 2,096
+tokens smaller than it is and folds later than configured; a
+one-line correction would make folds more frequent, each a 960 ms
+event, so (c) is one line plus a threshold audit with the fold
+budget re-based and then set on purpose. Residual: the counter's
+add_special_tokens and generation-prompt flags differ from the live
+turn by a handful of tokens. H still out.
 
 ## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
 
