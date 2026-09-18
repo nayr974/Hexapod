@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 20:00Z: check-in at 19:59Z: gx10-1 stopped correctly, everything queued behind Ryan's next utterance (3 h 27 m silent); a bench turn to exercise 0.8.0's paths refused
+
+The worker's counters at 19:59:40Z: turns since 0.8.0 zero,
+stt_name_fixup rows zero, emotes queued/fired/dropped zero, filler
+flushes zero, first_speech_out null, roll 0.0; brain, perception,
+engine and robot all green; tree clean at 8f90f33. It offered a bench
+session against the brain to move the shell's counters and flagged
+the risk that the flush, the anchored queue and the barge drop are
+unexercised in production. Ruled no: the shell speaks only the
+reachy session, so a bench session the Pi does not speak moves none
+of those counters, and one that does is speaking through the Pi
+outside any window Ryan has given; the production entry point was
+already run at 0.8.0's install. The reads on his next turn are in the
+order set (fixup row, gate verdict, apology check, then the three
+audio reads with the 0.132 s bound); the 0.7.0 wheel is the named way
+back if a fault shows.
+
 ## 2026-09-18 18:27Z: results 45's build section landed (72e370d, 35 min inside the clock); the boundary guard restated by mutation; the body version lives in four places (uv.lock, 8f90f33)
 
 Read in the file: the publish line (18:22:20Z tree clean and gate read
