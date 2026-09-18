@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:05Z: the gaze lock refuted too (three samples: lock 7 with no target, then lock 8 with a live target and the head swinging 24 degrees in fifty seconds); roll is unreadable from gx10-1's session; the tilt not yet located
+
+The null target was a gap between acquisitions, not a held lock;
+pitch and yaw move freely. Roll is not in /status and the 5 s
+diagnostic line lives in the Pi's journal, which gx10-1's ssh could
+not reach ("Host key verification failed"; which host and user is
+asked, since pollen@10.0.0.43 worked at 07:49Z today, and accepting a
+key is a config edit the worker must not make). The premise
+corrected: roll's direct bidders are ConfusedShakeVoice, LookVoice
+and SpeechWobbleVoice, with the emotion specs able to pull it
+through their generic channel field and RestingVoice only modulating
+its damping, so "roll implies emotion" is weaker than stated, LookVoice
+being gaze-adjacent. Roll on pose_out.last beside pitch and yaw goes
+on the wheel as an instrument (commanded and not reported, the
+first-speech stamp's shape). Ryan asked whether the head is still
+stuck and which way; if it has resolved, the item is "seen once,
+unreproduced" with the roll instrument as what catches it next.
+List items 18 and 19 stand. Recovered on this box at 16:02Z: a
+freshly staged blob corrupted before the commit, rewritten from the
+working tree with hash-object -w, fsck clean after.
+
 ## 2026-09-18 16:02Z: the stuck-pose read: MoodVoice refuted (the mood frame carries intensity 0.0); the leading candidate a stale gaze lock (locked_track_id 7 with no target, head -15.96 against target 0); the distinguishing reads ordered
 
 state.mind.mood reads suggested_emotion thinking with intensity
