@@ -755,3 +755,38 @@ of 1.0 and pointing at them — it goes red properly:
 **One note for whoever greps for it**: the message is split across source lines, so
 `grep "refusing rather than"` finds nothing and the code is there anyway. **I checked with
 that pattern first and briefly believed the build had failed.**
+
+## Part C.1: the GLM leftover deleted, on Ryan's word
+
+**"yes delete the GLM leftover"** — relayed 01:5xZ. Deleted **2026-09-18T01:53:07Z**, by
+explicit path, one at a time, **never by pattern**.
+
+    BEFORE   df /   total 982,819,848,192   used 869,334,675,456   avail 63,485,136,896
+
+    /var/tmp/glm-5.3-flash-nvfp4                197,898,146,392 B   185 G
+    /var/tmp/models/GLM-5.3-Flash-DFlash2         2,342,462,382 B   2.2 G
+    /var/tmp/glm-5.3-flash-nvfp4.partial-hub        213,302,847 B   204 M
+                                                ---------------
+                                                200,453,911,621 B = 186.7 GiB
+
+    AFTER    df /   916G total · 623G used · 246G avail · 72%   (was 94%)
+
+**246 GiB free against the 98.62 the checkpoint needs.** Part C.2 has ~147 GiB of margin.
+
+### Looked at before deleted, and it found something
+
+**A container mounts two of the three paths.** `vllm_glm53` has
+`/var/tmp/glm-5.3-flash-nvfp4` and `/var/tmp/models/GLM-5.3-Flash-DFlash2` as mount
+sources — so the check was not a formality. It is **exited**: `Exited (255) 7 days ago`,
+finished 2026-09-10T03:32:25Z, **restart policy `no`**, so it cannot come back on its own.
+Of the seven containers on the box **only `qwen38-flash` is running**, and it mounts
+`/var/tmp/hf-qwen28`, which is **not** a GLM path.
+
+**What the deletion leaves behind, said rather than discovered later**: `vllm_glm53` is now
+an exited container whose mount sources do not exist, so it can never be restarted. **It is
+a separate object from the trees Ryan authorised, and I have not removed it.** Removing
+containers I did not create is not in this task, and one `docker rm` is blocked in this
+session besides.
+
+**The live engine was confirmed unharmed in the same call**: `running`, `RestartCount 0`,
+and `GET :18300/v1/models` → **200**.
