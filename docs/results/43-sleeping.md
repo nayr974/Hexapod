@@ -396,3 +396,79 @@ tick, 300 s cadence), **never** by polling `/health` on an interval that is not 
 
 `"mode": "shadow"` in the row also confirms, from the running system, that **the name-gate is not
 enforcing** — as intended until Ryan's timing answer.
+
+---
+
+## Part D, step two: the two flags deployed — and what the second one revealed
+
+**Engine restarted 2026-09-18T07:32:20Z** on the gate's direct read (busy runs **0**), **serving
+07:43:49Z** — **11 min 29 s of no brain**, inside the ~12 announced. The robot **stayed asleep
+throughout**: the rest state lives in the brain and the body, not the engine, so what it lost was
+the ability to answer, not the ability to doze (`eyes.rest {"depth": 1.0, "resting": true}` before
+and after).
+
+### The launch line, and why the flags went where they did
+
+    HF_CACHE=/var/tmp/hf-qwen28 MODE=hybrid CTX=131072 YARN=0 MTP=0 SEQS=8 GPU_MEM=0.70 \
+    PREFIX_CACHE=1 DET_TOPK=1 EXACT_TOPK=0 PAD_M4=0 DRAFT_VOCAB=1 MADVISE=random \
+    EXTRA="--scheduling-policy priority --enable-prompt-tokens-details" \
+      ./scripts/serve.sh
+
+`~/Repos/qwen3.8-Flash-DGX` is a **read-only upstream clone**. Editing `serve.sh` to add the flags
+would have broken that rule *and* put our change where an upstream pull clobbers it. **`EXTRA` is
+the seam the script already provides** (`serve.sh:64`), so the line stays reproducible and nothing
+upstream was touched.
+
+**Verified in the RUNNING container's argv**, not in the command that was typed — because what was
+typed is not evidence of what is deployed:
+
+    argv[26] --scheduling-policy    argv[27] priority    argv[28] --enable-prompt-tokens-details
+
+Confirmed after: engine 200 · brain 200 · robot 200 · shell link reattached
+(`brain_id hexapod-a0f61bf09f7d`, connected).
+
+### The second flag works — and the number it exposes is zero
+
+`usage.prompt_tokens_details` **now appears**, where the gateway had never once seen it:
+
+    {"cached_tokens": 0, "created_cache_tokens": 0, "multimodal_tokens": null}
+
+**But `cached_tokens` is 0 on every call, including identical repeats.** That is not an accounting
+gap. Three instruments agree:
+
+| read | result |
+|---|---|
+| `cached_tokens` over 3 identical 578-token prompts | **0, 0, 0** |
+| `vllm:prefix_cache_queries_total` → `hits_total` | **5,411 queries, 0.0 hits** |
+| **TTFT**, cold unique vs 3 repeats of one ~730-token prompt | **0.493 / 0.443 / 0.453 / 0.429 s — flat** |
+
+**The latency read is the one that settles it.** A counter can be a metric that measures nothing;
+**time cannot lie about a prefill that was skipped.** If the cache were hitting, the second and
+third identical prompts would skip ~700 tokens of prefill and TTFT would fall visibly. **It does
+not move.** So the counter is truthful and the cache genuinely never hits.
+
+Prefix caching is not misconfigured: `--enable-prefix-caching` is in argv, and the engine logs
+*"Mamba cache mode is set to 'align' for Qwen4ExpForConditionalGeneration by default when prefix
+caching is enabled"* — enabled, acknowledged, no warning.
+
+**Cause: unproven.** The leading candidate is the architecture — this is a hybrid model whose
+linear-attention/GDN layers carry recurrent state that a block-level prefix cache cannot restore,
+so a "hit" is never admissible. **Stated as a candidate, not a conclusion.**
+
+### Why this matters beyond one zero
+
+**The brain aligns an 800-token prefix (`BRAIN_PREFIX_BLOCK=800`) to earn prefix-cache hits, and
+results 28 and 41 both reason about "the brain's warm prefix in the engine's prefix cache".** If
+the cache never hits on this model, **that alignment is buying nothing**, and every statement built
+on a warm prefix needs re-reading. This was invisible until tonight because **the field that would
+have shown it did not exist** — the flag was missing, so the quantity was unobservable, and an
+unobservable quantity gets assumed.
+
+**That is the flag's real yield**: not a number we wanted, but a number we were wrong about,
+made visible. Carried to the next-slice list as its own question.
+
+### What step two does NOT establish
+
+**`--scheduling-policy priority` is deployed and unmeasured.** It is in argv; **priorities taking
+effect is a different claim**, and nothing has created the contention that would show it. Task 42's
+yield rule depends on it and stays **untested**. The flag's presence is not its proof.
