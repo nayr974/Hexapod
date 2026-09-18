@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:14Z: Ryan: "I want feature parity" for sleeping
+
+Task 43's scope is the old app's sleeping whole: the wakefulness
+decay (tau 60 min, halved 23:00 to 08:00), the nap tool, gate.rest
+active, the wake on its name, an admitted turn or an arrival, the
+speech gating while asleep, a body.rest row, the mood-key fix and
+build_mood's caller; the touch poller (touch toggles mute) rides the
+next shell wheel. Plan amended (this commit). Saved in memory: parity
+with the old app is his standard for these behaviour gaps unless he
+says otherwise.
+
 ## 2026-09-18 04:11Z: sleeping is half-built and does not run: the body's doze shipped in task 38, the brain has no rest tick; written into the plan as task 43
 
 Ryan: "where in the plan does the 'sleeping' behavior fit, or is this

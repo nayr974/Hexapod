@@ -1443,6 +1443,13 @@ arriving; and while asleep a voice turn without its name earned only a
 stir. The task (43, brain-side, small since the body is done): the
 rest watcher, the arrival wake, `gate.rest` out of shadow or not, a
 `body.rest` row, and Ryan's decision on the speech gating while asleep.
+Ryan's decision (2026-09-18 04:14Z): "I want feature parity." So task 43 lifts the
+old app's sleeping whole: the decay of wakefulness with its night
+halving, the nap tool, the rest gate active, the wake on its name, on
+an admitted turn and on an arrival, and the speech gating while
+asleep (a turn without its name earns a stir), each as the rules
+carry them with the old values, plus the touch poller in the shell
+(the old app's touch toggled mute) as the next wheel's item.
 Two more of the family found on the way: `ConvergeState._mood_frame`
 reads `state.mood` where the mood loop writes `state.mind.mood`, so
 the converge mood frame is never built; and `build_mood` has no
