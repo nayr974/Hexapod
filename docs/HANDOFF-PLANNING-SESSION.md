@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:20Z: results 46 Part A (ffc7342): the dark segment dissolves (TTFT was nested, not disjoint), the 951 ms pooled first calls with continuations (first call 1,463 ms, the day's fourth grouping error), the three nulls had three causes; Ryan's first word on his own turns has grown 1,573 ms since task 28, two thirds of it the first call's TTFT; the brief corrected, the rank-2 probe ordered
+
+Corrections to my own notes: the 2.528 s I attached to task 28 was
+task 26's DeepSeek pair; his task 28 turns were 2.175 s (28:2125).
+His own first word on record, one span: 5.030, 2.863, 2.528, 2.175,
+3.748 tonight; never under 1.5 s; the 1.597 s he remembers was the
+harness arm. STT (+2 ms) and TTS (about 0) exonerated. Candidates
+inside the +1,050 ms TTFT, no winner: contention from perception and
+the twelve ambient consumers, none of which existed in task 28's hour,
+with the structural find that the ambient yield holds jobs only from
+the first token, leaving the whole eos-to-first-token window
+unprotected; and about 1.0 s between the gateway's call and the
+engine's decode, since the same engine read 0.441 s engine-side this
+morning on a warm prefix without tool specs (41:1041). Refuted: the
+scheduler policy (task 28 ran fcfs at 0.413 s), the container change
+(TTFT reproduced), and an in-flight ambient call at turn start (5 of
+18 aborted one, TTFT indistinguishable, one window). Task 46 gains a
+dated correction withdrawing the premise, B.0 (the engine-side probe
+at the real prompt shape, then through the gateway, no robot, 23:30Z),
+three amendments to B (`submit` written on the engine side for a
+drive=0 mic, the correct zero kept, ttft split first call against
+continuation) and Part E gated on B.0: the hold window opening at
+submission if the engine is not the floor, the prompt shape if it is.
+
 ## 2026-09-18 22:05Z: restart taken 21:59:05Z (caf6df5, brain healthy 21:59:13Z); the decomposition in results 44 (6662fb9): the largest segment of Ryan's wait, 1,079 ms between STT final and the model's first token, has no instrument; task 46 written; Ryan recalls an earlier figure under 1.5 s
 
 The segments over the 18 paired turns: eos to STT final 398 ms
@@ -32,7 +56,7 @@ eos to first audio 1.597 s aligned on the harness arm and 2.528 s on
 his own turns that hour; task 15, 2.863 s on his turns with TTFT
 0.609 s; tonight about 3.76 s with TTFT 951 ms. His memory is the
 harness figure; his own turns have grown about 1.2 s since task 28.
-Cited into A.3 with the engine-state columns.
+Cited into A.3 with the engine-state columns. (Corrected in the next entry: 2.528 s was task 26's; his task 28 turns were 2.175 s, so the growth is 1.57 s.)
 
 ## 2026-09-18 21:59Z: the eos scoping overturned by the data; turn-end to first-heard is measured at last, 3,837 ms median over 18 paired turns, and 2.4 s of it is upstream of any audio: better and not fixed; the mic row's poison fixed (committed, restart ordered at the gate); the decomposition ordered
 
