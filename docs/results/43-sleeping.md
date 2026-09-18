@@ -225,3 +225,96 @@ from his keyboard. The standing instruction is to treat those as his, and that i
 treated. But the record should say what it rests on: **the authority for taking `gate.rest` out of
 shadow will be a relayed sentence.** That is not a doubt about the relay — it is the difference
 between a fact and a fact's provenance, and only one of them survives being written down loosely.
+
+---
+
+## Part B: the wakes, the gate, the nap tool, the mood key — `773beed`, `850f8b4`
+
+### B.1 — the arrival wake, and why it belongs to Part A.0
+
+`_early_wake` fired only for `("voice", "web")`; it now fires for `("voice", "web", "presence")`
+(`gates.py:1370`). Arrivals had been reaching the brain as `trigger="presence"` all along
+(`mind_loop/presence.py:118`) and falling straight through.
+
+**This is the completion of A.0's finding, not a separate item.** The doze pose tilts the head
+**up** so the sunk camera still catches a person entering the frame
+(`docs/rules/body-motion.md:316`). **The posture existed to serve a wake path that did not exist.**
+The docstring carries the old app's ordering (`RRRobot/brain/reachyd/app.py:594-599`) so the awake
+frame precedes the greeting's speech.
+
+### B.2 — the brief was wrong, and the correction is the useful part
+
+**The name-gate was already built.** The gate logic, the stir-and-drop, the pushed stir frame and
+the `turn_null_run` row all exist and are **already tested in enforce mode**
+(`gates.py:1443-1453`, drop frame `:1340-1344`, tests `test_gates.py:452,465`). Nothing needed
+implementing.
+
+What was missing was **the reason beside the default** — now `gates.py:327-344`: the old app's
+`rest_enabled: False`, Ryan's *"I want feature parity"*, and that the switch is
+`BRAIN_GATE_REST=enforce` **and not the default**, because the unit runs the tree. **Comment only,
+no behaviour change** — which makes the separate-commit question moot.
+
+**The wake names are not what the brief said either.** `DEFAULT_WAKE_NAMES` is
+**`("Reggie", "Reachy")`** plus six seeded ASR aliases — Richie, Ritchie, Reachie, Rachine, Ricci,
+Richia (`gates.py:137-156`) — not a single `reachy`. **The robot answers to two names and six known
+mishearings.** Left exactly as shipped, and recorded because anyone telling Ryan "you must say
+Reachy" would be telling him something narrower than the truth.
+
+### B.3 — the nap tool needed a handshake, not a sink
+
+**A tool that pushed `W` down directly would be undone by its own reply.** The acknowledgement
+("all right, I'll nap") is a FINAL, and the terminal hook calls `wake("spoke")` — **the robot would
+wake itself up saying it was going to sleep.**
+
+So: `request_doze` / `consume_doze_intent` / `_apply_doze` (`gates.py:700,722,741`) with a TTL, and
+the terminal hook honours the intent **in place of** `wake("spoke")` (`gates.py:1688`). New
+`brain/src/brain/tools/rest.py`, the old note text carried verbatim; wired at `app.py:1444-1459`,
+where `gates.rest` first exists.
+
+### B.4 — worse than results 41 found: the right row with the wrong names
+
+Results 41 found the key mismatch — `_mood_frame` reading `state.mood`, the mood loop writing
+`state.mind.mood` (`mind/mood.py:56`). **It did not reach the second half: the field names were
+wrong too.** The consumer wanted `at` and `dominant`; the writer emits `updated_at` and
+`suggested_emotion`, with intensity off the episode.
+
+**Fixing the key alone would have built the frame out of three missing fields** — the right row
+with the wrong names, the same fault one level down, and **it would have looked fixed**. The second
+red proves it: against the key-only fix, `assert None == 'curious'` — **frame present, content
+empty.**
+
+`MOOD_STATE_KEY = "mind.mood"` (`row_keys.py:248`) is now the single source for both
+`server.py:265` and `self_block.MOOD_KEY` (`:88`), so they cannot drift apart again. And
+`build_mood` gains **its first caller** (`server.py:289`) — it had none anywhere in `brain/src`.
+
+### The reds, each seen before its green
+
+| test | the red |
+|---|---|
+| arrival wakes the resting robot | `assert 0.139… == 1.0` |
+| arrival wakes the body **before** the greeting speaks | `assert 4 < 2` — frames were `[ack, user_message, delta, delta, rest, run_state]`: **the only wake was the late one** |
+| the stir-drop writes its ledger row with the reason | `assert 'no wake name' in ''` |
+| the nap tool (8 tests) | `assert 1.0 < 0.15` |
+| the converge mood frame | `assert ['mute','beeps'] == ['mood','mute','beeps']`, then `assert None == 'curious'` |
+
+### What the orchestrator verified rather than accepted
+
+The builder edited the **live gate file**, so:
+
+* **`rest_mode` is still `MODE_SHADOW`** — at the dataclass (`gates.py:345`) **and** in `from_env`
+  (`:385`). Both read directly.
+* the stir reason string is back at `:1449`; `git diff` showed only intended hunks.
+* **B.1 re-proved by an independent mutation**: removing `presence` from the trigger tuple turns
+  both arrival tests red — one with *"the arrival produced no awake frame at all"* — and
+  `gates.py` was restored **byte-identical**, checked with `diff`.
+* every affected test run by the orchestrator, exit 0.
+
+### Untested, stated rather than implied
+
+* **The live rest gate.** Every rest-gate test forces `rest_mode=MODE_ENFORCE` in its own fixture.
+  **The shipped default is shadow, so on the real robot the name-gate still only logs.** Untested
+  until `BRAIN_GATE_REST=enforce` is set and the brain restarted.
+* **The arrival wake on a real arrival** — presence turns come from perception; only the synthetic
+  path is exercised.
+* **The `rest` tool being chosen by the model.** The executor and the handshake are tested; the
+  tool-loop call is not.
