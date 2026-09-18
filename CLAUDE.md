@@ -217,6 +217,15 @@ other worker's box; a brief names the box it is for.
   assigned and never read one line away (task 43, 2026-09-18 15:25Z). The
   sibling of the shared-input rule above: independence has to be in
   the harness as well as the input.
+- A set of rows is grouped by its identity column before it is read
+  as a series; a number that changes because the next row belongs to
+  a different thing is not a number that changed. On 2026-09-18 a
+  prompt that "shrank" from 16,818 to 13,390 tokens and then missed
+  the prefix cache was two sessions' prefixes read as one (the second
+  the inner voice's cold start, `session_id` said so), and it was
+  reported as Ryan's conversation missing the cache when his own
+  prefix grows monotonically at 90 to 100 percent hits (results 44,
+  2026-09-18 15:33Z).
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its

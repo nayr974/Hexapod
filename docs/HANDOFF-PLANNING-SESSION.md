@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:33Z: results 44 (the speech latency): the cause is the filler draining from the speaker (about 2.5 s, inferred, the flush a dropped carried item); the cache-miss finding was a grouping error (the inner voice's cold sessions, not Ryan's turns); no beeps route exists, so a beeps/unbeep action is built ahead of the flush
+
+Corrections: the 6,474 ms cached-0 call was the first call of a new
+reachy-iv session, so the "shrink" compared two sessions' prefixes;
+Ryan's own prefix grows monotonically in 800-token blocks (12,800,
+13,600, 14,400) at 90 to 100 percent hits, and his turns do not miss
+(CLAUDE.md gains the grouping rule, this commit). What survives: that
+cold start is a ~13k-token prefill at priority 0 beside his speech,
+which the inner-voice priority-1 line repairs (two namespaces sharing
+the word priority let a 40 read as important while the wire said 0).
+The cause, code verified and timing inferred because segment D has
+no stamp: the filler starts at ack plus 1.0 s and stops at the first
+delta, eos to attach about 2.2 s leaves about 1.2 s of blips queued,
+1.25 s sent plus 1.2 s drain is about 2.5 s, his 2 to 4; the emote
+fires on the reply text while the speaker drains, so it lands early;
+the old app flushed and the flush is a carried item that was dropped
+(body-audio.md:302). The gateway's eos-to-chunk median did not move
+(1,279 to 1,245 ms); only tool-call turns grew the tail. The beeps
+frame has one caller reading a store row nothing writes, so Ryan
+cannot A/B today; ruled: a beeps/unbeep console action mirroring
+mute/unmute, riding the watcher-flip restart with the inner-voice
+line, three changes on one quiet-gated restart, clock 18:00Z; the
+flush and the first-speech stamp on the next wheel; the cache warm
+Ryan asked for is not needed for his turns. SEV held.
+
 ## 2026-09-18 15:31Z: the priority map: candidate (2) refuted at the code level; the inner voice reaches the wire at priority 0 beside Ryan's voice; the felt segment has no stamp; three rulings
 
 Interactive turn priority 0 (engine.py:439), ambient 1 (the warm, the
