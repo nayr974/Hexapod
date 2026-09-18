@@ -27,6 +27,61 @@ a named writer, and re-reads the decomposition on Ryan's next turns so
 the next brief can be about the largest segment rather than about the
 instrument. Reads and instruments only; no tuning.
 
+## Correction, 2026-09-18 22:20Z, from results 46 Part A (ffc7342)
+
+The goal's premise is withdrawn. The "dark 1,079 ms" was a residual
+computed by subtracting a pooled TTFT from `final -> first token` as if
+the two were disjoint; TTFT is nested inside it. Measured from the
+rows, `final -> attach` is 1,838 ms = 44 ms + 1,463 ms TTFT (first call
+of the run, n=18) + about 303 ms. The 951 ms TTFT quoted above pooled
+the first call of each run (1,463 ms, the one that produces the first
+word) with continuations after audio started (337 ms), n=36, the day's
+fourth grouping error. `submit` has a writer (session.py:2657) that is
+unreachable on the deployed mic (`_emit_final` returns at :2578 when
+not drive; the mic is drive=0); `queued_to_floor_ms` at n=0 is the
+instrument correctly reporting zero overlap; the three nulls had three
+causes. Ryan's own first word, one span, every hour on record: 5.030,
+2.863, 2.528 (task 26's DeepSeek pair, not task 28), 2.175 (task 28,
+his turns), 3.748 tonight; never under 1.5 s, the 1.597 s being the
+harness arm. Growth on his turns since task 28: +1,573 ms, of which
++1,050 ms is the first call's TTFT (0.413 to 1.463 s); STT and TTS
+exonerated (+2 ms, about 0). Candidates inside the TTFT, ranked and
+unproved: contention from work absent in task 28's hour (perception,
+twelve ambient consumers; and the ambient yield holds jobs only from
+the first token, so the whole eos-to-first-token window is
+unprotected); and something between the gateway's call and the
+engine's decode (the same engine read 0.441 s engine-side at 03:26Z
+today on a warm 13.2 k prefix without tool specs, results 41). An
+in-flight ambient call at turn start was not found to matter in this
+window (5 of 18 aborted one; TTFT indistinguishable); the container
+change and the scheduler policy are refuted for TTFT.
+
+What changes below. Part A is closed. Part B stands with three
+amendments: `submit` is written where a drive=0 mic's final becomes a
+turn (the engine side, one constant; the site at :2657 retired or
+reached); `queued_to_floor_ms` stays as the correct zero; the
+gateway's `ttft_ms` becomes two fields, first call and continuation,
+so the pooling cannot recur. Part D's decomposition stands. Two parts
+added:
+
+**Part B.0, before B, no robot:** rank 2's probe: the engine-side call
+of results 41:1041 repeated at tonight's real shape (a prompt of the
+live size with the nine tool specs, the live prefix warm, priority 0,
+a bench session the Pi does not speak), ten calls, send to first delta
+p50 beside the gateway's 1,463 ms and the 0.441 s probe; then the same
+call through the gateway's path on the bench session, so the gateway's
+overhead is a subtraction with both terms measured; the engine's own
+TTFT from its metrics for the same calls if exposed. Clock 23:30Z.
+
+**Part E, gated on B.0:** if the probe at the real shape reads near
+0.44 s, the second is the gateway path and contention, and the fix to
+test is the yield's hold window opening at the turn's submission
+rather than at the first token, on Ryan's turns as its own announced
+restart, first-call TTFT before and after. If the probe reads near
+1.4 s, the engine at this shape is the floor, the hold window is not
+the lever, and the prompt shape (size, the tool specs, the alignment)
+is the next read. The numbers choose; the results say which.
+
 ## Part A: the read before the code
 
 1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer
