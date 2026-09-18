@@ -78,9 +78,7 @@ wrong quietly**, waiting for the first caller that omits the argument. Already f
 
 ---
 
-## Part A: the watcher and the frame
-
-*(in progress)*
+## Part A: the watcher and the frame — landed `1292039`
 
 ### The emit rule, carried from the contract rather than invented
 
@@ -102,3 +100,79 @@ until `W` falls below `rest_drowsy_at` 0.35** — roughly the **first 63 minutes
 (~31 min in quiet hours). A row written only on depth movement writes **nothing through the entire
 first hour of decay**, which is precisely the stretch that tests tau. So `W` is logged every 5
 minutes regardless (~200 rows a night), and the curve has its beginning.
+
+### What was built
+
+**`brain/src/brain/body/rest_watch.py`** (new) — `RestWatcher`, period **20.0 s**.
+`for_hub()` is `mute.py:135-143`'s closure in shape, honouring its stated reason rather than
+merely citing it: *"a hub that raises must not leave the state half-written."* So `tick()` runs
+
+    rest.tick(at)  ->  save the `state.rest` row  ->  take_frame  ->  push
+
+**in that order** — a raising hub leaves a *correct* row behind, which matters because the
+connect-time converge push builds its frame from that row (`body/server.py`'s
+`ConvergeState.frames()`). A watcher that only *sent* would leave the row stale and the next
+reconnect would push a depth from an hour ago. Four separate `except`s, each counted, so a fault
+in one step cannot kill the loop. It holds `gates.rest` — **the same scalar `_decide` ticks, not a
+copy**, which is the whole point.
+
+**`row_keys.py`** — `BODY_REST_EVENT = "body.rest"`, in `BODY_EVENTS` and `__all__`. The row
+carries `reason` (`cadence` | `resting` | `depth`), `w` (4dp), `depth`, `resting`, `sent`, `tau_s`,
+`mode`.
+
+**`app.py`** — built `:1632`, started on the lifespan `:1858`, torn down `:3834` (before `stop()`),
+and `/health.body.rest_watch` at `:3577` carrying `period_s`, `frames_sent` and `depth`.
+
+### The opening frame, and why it is dropped — a judgement, labelled as one
+
+**Found by a test going red against its own implementation**, which is the best kind of red.
+
+`RestScalar.take_frame`'s change gate has nothing to compare against until something has been sent
+(`gates.py:697`, `self._sent is not None`). So **a fresh process always emits on its first tick**
+— and on a brain that has just started, that frame reads `depth 0.0, resting false, event null`:
+**the one frame the emit rule forbids**, and a duplicate of the state the converge push has already
+sent to every connected body from the stored row. Left alone it would have opened a 20 s heartbeat
+the body never asked for.
+
+`_opening_awake` drops that frame **while still priming the gate** — `take_frame` has already
+recorded `(0.0, False)` as sent — so the next real change emits normally. Anything with an event,
+any depth, or `resting` goes out untouched.
+
+**This is a decision, not a rule carried from the old app**, and it is marked as one in the code
+and in the commit. It is the kind of thing that should be easy to find later if it turns out to be
+wrong.
+
+### The four tests, each seen red first
+
+| test | the red |
+|---|---|
+| (a) `W` decays, twice as fast in quiet hours | `assert 1.0 == 0.36787944117144233 ± 0.01` with the watcher's `rest.tick` mutated out — i.e. **the pre-Part-A brain**; then `assert 0.3678… == 0.1353… ± 0.01` with the quiet-hours branch forced False |
+| (b) depth ramps, `resting` flips with hysteresis | `AssertionError: a stir flapped 'resting': the band is not held`, by mutating the band out of `gates.py:679` |
+| (c) **a frame carries the depth the scalar holds, not 0.0** | `assert 0.0 != 0.0` with the push forced to build `frames.rest(0.0, …)` |
+| (d) the emit rule | `AssertionError: a fully awake watcher sent 1 frame(s); it must send none` — **red against its own implementation**, and what exposed the opening frame above |
+
+**Two of the four reds were the builder's own errors**, corrected and re-proved rather than
+explained away: (b)'s first red came from a wrong premise about stir magnitude against the
+hysteresis band (`rest_stir` 0.15 is far larger than the 0.06 band, so it legitimately exits), and
+(d)'s keepalive assertion wrongly assumed depth is frozen across 60 s. Both were re-proved by
+mutation afterwards. **Recorded because a red obtained for the wrong reason is not evidence**, and
+the distinction only survives if it is written down.
+
+### What the orchestrator verified rather than accepted
+
+* **`gates.py` is byte-identical to HEAD** (`git diff --quiet`) — the builder mutated it to prove
+  (b) and restored it. Checked, not asserted.
+* **`gate.rest` remains `MODE_SHADOW`**, `BRAIN_GATE_REST` still absent from `brain.env`.
+* **(c) re-proved independently**: forcing the frame's depth to 0.0 turns it red. **Precisely: it
+  failed on `"the scalar moved two thirds down the band and nothing was sent"` — a *different*
+  assertion than the primary one**, because zeroing the depth made `_opening_awake` drop the frame.
+  It detects the fault, which is the point, but it is not the assertion expected, and saying
+  "mutation caught" without that detail would have been tidier than the truth. File restored
+  byte-identical, verified by `diff`.
+* **292 tests run after the restore**, by the orchestrator, not taken on the builder's word.
+
+### Not done
+
+**No live check against the running brain, and no restart taken.** The watcher is on disk and is
+**not running**. A restart is a publish; it waits for the quiet gate and will be announced when
+taken.
