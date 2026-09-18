@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:23Z: the pull at 111 MB/s (ETA 04:35Z); perception is the dominant single factor, not the whole gap (11 against 43 runs, zero overlap); read 2 predicted to fail because the MXFP8 cubins are sm_100 and the box is sm_121 (6b81d9c)
+
+Pooled by the perception state true in each run's window: off n 11,
+23.43 to 24.84, median 23.66; on n 43, 20.06 to 23.24, median 21.16;
+the slowest off run faster than the fastest on run. Stopping
+perception restores count nearly whole (-1.7 percent against task
+28) and leaves about 5 percent on code and prose, so the correct
+sentence is "the dominant single factor" and neither of gx10-1's two
+earlier ones; its moving twice in an hour on three runs a phase is
+recorded as a reporting lesson. Phase A explained as a hypothesis by
+perception's GPU duty ordering the phases (2.0, 3.4, 9.0, 13.0
+percent against 23.66, 23.08, 20.97, 21.19); the ledger is not a
+proxy for perception's cost (quiet 21.16 against busy 21.18). Read 2:
+the overlay's _qutlass library carries the MXFP8 entry points but
+every embedded cubin is sm_100 (datacenter Blackwell) and the GB10 is
+sm_121, torch's arch list stopping at sm_120; three outcomes written
+before the boot (refuses; starts with a fallback logged, read 2 fails;
+an MXFP8 kernel selected, the prediction wrong and to be explained).
+A model that serves by another path is a result and its numbers are
+taken; it cannot pass read 2 by assertion. The pull runs at eight
+workers safely because the engine is down (available 111 GiB).
+
 ## 2026-09-18 04:19Z: the task 41 outage started 04:18:22Z (budget 60 to 90 min, back by 05:20 to 05:50Z); a fifth pre-flight finding: arm 2 runs MODE=nvfp4; perception is the leading explanation of the whole decode gap (1c8a73c)
 
 serve.sh:86-94 exits unless a prepared -fp8hybrid sibling snapshot
