@@ -1,0 +1,32 @@
+(APIServer pid=1) INFO 09-18 04:36:30 [api_utils.py:272] non-default args: {'model_tag': '/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8
+(APIServer pid=1) INFO 09-18 04:36:42 [vllm_ple_mmap.py:939] PLE mmap patch applied to vllm.models.qwen3_8_flash_next.nvidia.ple_layer.Qwen3_8FlashNextNGramEmbedding
+(EngineCore pid=278) INFO 09-18 04:36:55 [core.py:122] Initializing a V1 LLM engine (v0.1.dev20073+g8e685d198) with config: model='/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapsho
+(EngineCore pid=278) INFO 09-18 04:36:55 [vllm_ple_mmap.py:939] PLE mmap patch applied to vllm.models.qwen3_8_flash_next.nvidia.ple_layer.Qwen3_8FlashNextNGramEmbedding
+(EngineCore pid=278) INFO 09-18 04:36:56 [model_runner.py:385] Loading model from scratch...
+(EngineCore pid=278) INFO 09-18 04:36:56 [nvfp4.py:291] Using 'FLASHINFER_CUTLASS' NvFp4 MoE backend out of potential backends: ['FLASHINFER_TRTLLM', 'FLASHINFER_CUTEDSL', 'FLASHINFER_CUTEDSL_BATCHED'
+(EngineCore pid=278) INFO 09-18 04:36:57 [vllm_ple_mmap.py:769] PLE mmap: language_model.model.layers.1.ple.ple_embedding -> placeholder embedding (320001536 rows x 160), table will be mmapped
+(EngineCore pid=278) INFO 09-18 04:37:28 [vllm_ple_mmap.py:895] PLE mmap: packed NVFP4, 90 B/row on disk (80 packed + 10 block scales, group 16, F8_E4M3), global scale 3.32424e-05, emitting torch.bflo
+(EngineCore pid=278) INFO 09-18 04:37:28 [vllm_ple_mmap.py:911] PLE mmap: layer 1, 128 shards, 320001536 rows x 90 B (26.8 GiB on disk), dtype U8, 32 workers
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]     available_gpu_memory = self.model_executor.determine_available_memory()
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/executor/abstract.py", line 149, in determine_available_memory
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]     return self.collective_rpc("determine_available_memory")
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu_worker.py", line 634, in determine_available_memory
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]     output = vllm_flashinfer.mm_mxfp8(
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]   File "/usr/local/lib/python3.12/dist-packages/vllm/utils/flashinfer.py", line 744, in mm_mxfp8
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346]     return mm_mxfp8_(
+(EngineCore pid=278) ERROR 09-18 04:45:52 [core.py:1346] ValueError: Problem size is not supported for mm_mxfp8
+(EngineCore pid=278)     available_gpu_memory = self.model_executor.determine_available_memory()
+(EngineCore pid=278)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/executor/abstract.py", line 149, in determine_available_memory
+(EngineCore pid=278)     return self.collective_rpc("determine_available_memory")
+(EngineCore pid=278)   File "/usr/local/lib/python3.12/dist-packages/vllm/v1/worker/gpu_worker.py", line 634, in determine_available_memory
+(EngineCore pid=278)     output = vllm_flashinfer.mm_mxfp8(
+(EngineCore pid=278)   File "/usr/local/lib/python3.12/dist-packages/vllm/utils/flashinfer.py", line 744, in mm_mxfp8
+(EngineCore pid=278)     return mm_mxfp8_(
+(EngineCore pid=278) ValueError: Problem size is not supported for mm_mxfp8
+(APIServer pid=1) INFO 09-18 04:46:03 [api_utils.py:272] non-default args: {'model_tag': '/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapshots/7c4f1bc1a2d6847e0cbc01ac6b823f00251de8
+(APIServer pid=1) INFO 09-18 04:46:05 [vllm_ple_mmap.py:939] PLE mmap patch applied to vllm.models.qwen3_8_flash_next.nvidia.ple_layer.Qwen3_8FlashNextNGramEmbedding
+(EngineCore pid=176) INFO 09-18 04:46:17 [core.py:122] Initializing a V1 LLM engine (v0.1.dev20073+g8e685d198) with config: model='/hf/hub/models--local-inference-lab--Qwen3.8-Flash-Next-NVFP4/snapsho
+(EngineCore pid=176) INFO 09-18 04:46:17 [vllm_ple_mmap.py:939] PLE mmap patch applied to vllm.models.qwen3_8_flash_next.nvidia.ple_layer.Qwen3_8FlashNextNGramEmbedding
+(EngineCore pid=176) INFO 09-18 04:46:18 [model_runner.py:385] Loading model from scratch...
+(EngineCore pid=176) INFO 09-18 04:46:19 [nvfp4.py:291] Using 'FLASHINFER_CUTLASS' NvFp4 MoE backend out of potential backends: ['FLASHINFER_TRTLLM', 'FLASHINFER_CUTEDSL', 'FLASHINFER_CUTEDSL_BATCHED'
+(EngineCore pid=176) INFO 09-18 04:46:19 [vllm_ple_mmap.py:769] PLE mmap: language_model.model.layers.1.ple.ple_embedding -> placeholder embedding (320001536 rows x 160), table will be mmapped

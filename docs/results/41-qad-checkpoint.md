@@ -1691,3 +1691,70 @@ on a signal it cannot avoid tripping. **Detach it, or it dies on a healthy box.*
 claims, and add — *a bulk download runs detached (nohup + container), never as a supervised
 background task; `free` falling with `buff/cache` rising is health, and PSI (`/proc/pressure/memory`)
 is the quantity to read before believing any "low memory" claim about this box.*
+
+## Part D arm 2: the checkpoint will not run on this box — read 2 failed at the first GEMM
+
+**Booted 04:36:20Z on `qwen38-flash-dgx:nvfp4-ple`, `MODE=nvfp4`. Died 04:45:52Z.**
+
+    ValueError: Problem size is not supported for mm_mxfp8
+    RuntimeError: Engine core initialization failed. See root cause above.
+
+All 36 shards loaded. It died in `_initialize_kv_caches` → `determine_available_memory` — **the
+first time it actually ran a GEMM**, not while loading. That is **outcome 1** of the three
+enumerated before the boot: a clean refusal, nothing to interpret, no timings to misread.
+
+### The prediction: right outcome, wrong mechanism — and the wrong half stays in
+
+Recorded before the boot: *"read 2 is predicted to FAIL"*, on the grounds that every embedded
+cubin in `_qutlass_C.abi3.so` is `sm_100` while this box is `sm_121`.
+
+**Read 2 did fail. The reason was not mine.** The guard is in **flashinfer**, a different library:
+`flashinfer/utils.py:1403`, raised when `_is_problem_size_supported(...)` returns false. And it is
+a **shape** rejection, not an architecture one — provably, because the adjacent branch in the same
+decorator raises a *different* error (`does not support compute capability`) when the capability is
+the problem. The qutlass cubin analysis was sound about qutlass and **irrelevant to the failure**.
+
+**Both halves are recorded because the file already said they would be**: *"a claim that survives a
+test it could have failed is worth something and a claim rescued after the fact is not."* That
+applies to my own claim. The prediction is not upgraded to a hit because its conclusion matched;
+it named a mechanism, and the mechanism was wrong.
+
+### What the outage established anyway
+
+**The PLE mmap patch works, on a checkpoint it had never seen.** From the boot log:
+
+    PLE mmap: packed NVFP4, 90 B/row on disk (80 packed + 10 block scales, group 16, F8_E4M3),
+              global scale 3.…
+    PLE mmap: layer 1, 128 shards, 320001536 rows x 90 B (26.8 GiB on disk), dtype U8, 32 workers
+
+**The global scale was read, not defaulted** — the `RuntimeError` I built for the absent case
+stayed quiet because the tensor was there. Verified independently before the boot: exactly one
+`model.language_model.layers.1.ple.ple_embedding.ngram_embedding.weight_scale_2`, F32, shape [1],
+in shard 34 of 36, value **3.3242362405871972e-05** against the manifest's
+**3.324236240587197e-05**. The refusal path was never exercised; its *absence* of firing is the
+correct behaviour and is not evidence that it works.
+
+**It also resolves a contradiction of mine.** I reported "90 B/row favours the packed path", then
+"corrected" it to 320 B/row. **Both are right about different quantities**: 90 B/row is what is
+**read from disk**, 320 B/row is what is **emitted after dequantisation**. The correction answered
+a different question from the original claim, and calling it a correction was itself the error.
+
+**The checkpoint is the lighter model, which is why this is a loss and not a relief:**
+
+    resident weights   71.71 GiB   vs the running model's 84.36 GiB
+    PLE table          26.82 GiB   vs 47.68 GiB  -- 44 % smaller, better gather residency
+    total tensors      98.53 GiB in 36 shards, 301,730 tensors
+
+**The pull**: 98.62 GiB in 932 s = **108 MiB/s (~114 MB/s)**, 04:19:29Z → 04:35:01Z. Verified by
+**zero `.incomplete` files and 36 shards present**, *not* by the wrapper's own trailer — the
+wrapper was killed before writing it, the harness behaviour for the third time tonight.
+
+### The restore, and one deliberate deviation from the plan
+
+Launched **04:47:41Z**, results 28:1800's line **verbatim**. Step (3) says "plus the two missing
+flags". I checked whether `--scheduling-policy` and `--enable-prompt-tokens-details` exist in the
+image and got an **ambiguous empty result** — absent, or a failed help invocation, indistinguishable
+in thirty seconds. **Adding an unverified argument to the one launch line known to boot, minutes
+after a boot failure, is how a ten-minute restore becomes an hour.** The flags are an optimisation,
+not a fix; they ride a later planned restart once verified against the image's help output or its
+source. Deviation recorded here rather than left as a silent omission.
