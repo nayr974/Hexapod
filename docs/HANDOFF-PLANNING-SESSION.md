@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:09Z: Ryan identifies the tilt as the thinking pose, sideways; the arithmetic agrees; the release read routed to the shell-half agent with a stop-at-diagnosis bound
+
+Ryan: "the head is tilted sideways", "matching the 'thinking'
+pose". The thinking spec's HEAD_ROLL 0.40 at weight 0.5, scaled by
+the alpha's 0.7995 and blended against the 0.04 rest spring, is about
+0.30 rad against the channel's 0.279 (16 degrees), so the last puller
+is the thinking emotion and its pull outlived its 4.0 s decay
+(emotion state empty now). The read: whether decay's prune withdraws
+pulls from the bus or only zeroes intensity, bus.pull's release
+semantics, the roll anchor and rest weight, and what differs from
+G.1's window when roll returned to 0.8 degrees after fires (alpha,
+frame shape, 0.7.0 against 0.5.1). Routed to the agent that already
+holds body/ (a second agent in that tree would be two half-edits
+under a publish that reads the disk), as its fourth item after the
+flush, the queue and the stamp, with the bound: a one-line fix joins
+the wheel, anything larger ships as the diagnosis plus the roll
+instrument and waits for a clean window. Both wheel halves against
+21:00Z.
+
 ## 2026-09-18 16:08Z: the tilt located: commanded head roll pinned at 16.0 degrees with no active bidder, observed live; the ssh failure was the head-link address, not a re-key
 
 Two diagnostic lines from the Pi's journal (reached as pollen@
