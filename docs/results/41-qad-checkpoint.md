@@ -491,3 +491,44 @@ checkpoint, before any measurement from that arm is trusted.** Part A establishe
 registry, the dispatch and a compiled kernel; **that it builds and runs well on this chip
 is a benchmark, not a support question**, and it was deliberately not taken with no GPU
 touched.
+
+## Part B's build shape: an overlay, and the arithmetic that chose it
+
+**Decided 2026-09-18. The patched loader reaches the engine as a one-layer overlay** —
+`FROM qwen38-flash-dgx:latest`, the patched `vllm_ple_mmap.py` copied to the path the
+Dockerfile's own step 31 writes, into a **new tag with the old tag untouched as the way
+back**. The patch file under `deploy/` is the same either way, so nothing is wasted.
+
+**"Rebuild into a new tag" costs far more than the phrase suggests, and the reads say so:**
+
+    Dockerfile:30   COPY src/vllm_ple_mmap.py ${SP}/vllm_ple_mmap.py
+    Dockerfile:117  RUN cd /opt/llm/kernel-det/src && … python3 build_det.py
+
+**`COPY` of that file is at line 30 of 150, so changing it invalidates the layer cache for
+everything after — including a CUDA kernel compile at 117.** A rebuild is not a thin new
+layer; it is most of a **20.7 GB** image, with a kernel build, on the box serving Ryan's
+brain.
+
+**And the disk arithmetic is against it:**
+
+    docker system df   images 123.1 GB (76.7 GB reclaimable) · build cache 14.87 GB
+    df -h /            60 GB free
+    Part C needs       98.62 GB for the checkpoint
+
+**A full rebuild would spend the headroom Part C is waiting on, before Ryan has answered
+about the GLM tree at all.** The overlay is ~100 KB and seconds.
+
+**What the overlay gives up, stated rather than glossed**: it is `base image + our layer`,
+not `sources → image`, so it is not reproducible from the upstream Dockerfile alone. **That
+is a real property and it is the honest argument for the full rebuild.** The judgement:
+for a bench arm whose purpose is to *measure a checkpoint*, base-plus-layer is the right
+artefact and the rebuild is a cost paid for a property this arm does not use. **The full
+rebuild from sources is reserved for adoption**, with the disk and the quiet to do it
+properly — and if the checkpoint is never adopted, it is never paid for.
+
+### Added to arm 1's list
+
+**The loader logs its own gather rate — `PLE mmap stats … ms/op` — and no results file has
+ever recorded it.** Arm 1 captures it, which gives the production gather rate a row for the
+first time and gives **B.2's 45.7 µs prototype figure something real to stand beside**. It
+is currently a number with no cross-check, which B.2 said of itself.
