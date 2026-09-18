@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:28Z: the whole-sentence clamp committed to ride the next restart (deb3367); task 41 written and issued (Part A, the MXFP8 probe, no weights)
+
+deb3367: the first sentence when it fits in 140 chars (4,579 of 6,486
+clamped gists, 70.6 percent, re-measured; 47 of those under 60 chars,
+about seven turns in a thousand, spend less budget than available and
+the greedier rule is three more lines, not taken since perception.md
+section 9 states one sentence), the fallback the word-boundary cut,
+the test seen to fail against a copy on PYTHONPATH rather than the
+working tree the brain runs from; 175 tests. Task 41 (docs/tasks/41-
+qad-checkpoint.md): A the MXFP8 probe with no weights pulled, stopping
+as "blocked on the engine" if the build lacks it; B the n-gram mmap
+loader learning packed NVFP4 shards with block scales, its gather cost
+measured in isolation with a stop if over twice the fp8 path; C the
+GLM leftover's deletion on Ryan's answer, then the pull; D the bench
+in two outage arms with the task-28 measurements and the twelve
+prompts on a bench session, the restore before writing; E Ryan's
+sitting and judgement, the switch only if no worse on TTFT and tok/s
+and he prefers it. Issued for Part A now; the GLM deletion asked of
+Ryan.
+
 ## 2026-09-18 00:24Z: the gist fold live (81ddfd2, caceebc; brain restart 00:22:57Z, announced): the model reads the scene for the first time
 
 Rendered through the production path before shipping: the Room model
