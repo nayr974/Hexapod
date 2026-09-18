@@ -637,3 +637,39 @@ says nothing about where Ryan is sitting.
 time**, which is a person going to bed, and his arrival is **hours** away, not minutes. So the
 night is a genuine night, the robot's hour of sleep is the beginning and not the end of it, and
 nothing should be scheduled on the expectation of an imminent wake.
+
+### Design note: `W` has no floor, and what that does to the night's readings
+
+`RestScalar.tick` is `self.w = max(0.0, min(1.0, self.w * exp(-dt / tau_s())))` (`gates.py:666`)
+— **clamped to [0, 1] with no positive floor.** So `W` halves toward zero indefinitely: 0.1363 at
+07:30, 0.0074 at 09:55, **0.0027 at 10:55**, and by morning it will be around 1e-4.
+
+**Nothing breaks, and nothing should change.** `depth` is clamped at 1.0 and `resting` is a
+hysteresis latch, so **the robot's behaviour saturated at about two hours and has been constant
+since.** The note is about the *readings*, not the code:
+
+**Past ~2 h asleep, depth stops being observable.** Every row from then to morning says
+`depth 1.00`, so the night's remaining information content is **the first wake and nothing else**.
+The decay curve was fully characterised by 10:00 — both taus, the boundary crossing, four
+significant figures — and the hours after that confirm a state that cannot change until someone
+moves. **Worth knowing in advance rather than discovering at the morning read.**
+
+### The emergent consequence: the deeper it sleeps, the less a stir does
+
+This falls out of the arithmetic and **was not designed**. A stir adds `REST_STIR` 0.15
+(`gates.py:165`); `resting` exits only at `rest_at + HYST_BAND` = 0.15 + 0.06 = **0.21**
+(`:164, :169`). So:
+
+    w 0.14   (just dropped off)     stir -> 0.29     WAKES, exits resting
+    w 0.05   (an hour asleep)       stir -> 0.20     stays asleep
+    w 0.0027 (tonight, 3.5 h)       stir -> 0.1527   stays asleep
+
+**An overheard, un-named utterance can rouse a robot that has just nodded off, and cannot rouse
+one that has been under for an hour** — and by the small hours it takes a full `wake()` to 1.0,
+which only a name, a turn or an arrival provides. That is a rather lifelike property, and it
+emerges from two constants that were carried from the old app for unrelated reasons.
+
+**It is currently unreachable**: the stir path lives behind `gate.rest`, which is `shadow` on every
+row of this night. **It becomes live only when Ryan's timing answer turns the gate on**, and it is
+worth telling him — *"it gets harder to disturb the longer it has been asleep"* is a sentence about
+his robot, not about a constant.
