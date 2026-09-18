@@ -827,3 +827,30 @@ because the refusal now looks obviously fine.
 **Named, not acted on.** He authorised three trees and one container; **31.2 GB of image is
 a fourth thing and it is his call**, not an inference from "remove it as well". The disk
 does not need it today — 246 G free against 98.62 — so nothing is urgent about it.
+
+### C.1 closed: Ryan removed the container himself
+
+**"docker remove done"**, 03:1xZ. Read at **2026-09-18T03:02:23Z**, with **no arm-1 timing
+in flight** — arm 1 had not started.
+
+    docker ps -a   vllm_glm53 GONE
+                   remaining: qwen38-flash (running, Up 6 days) and five exited
+                   leftovers unrelated to this task
+    docker images  ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+                   31.2 GB, id 35c6f70ffcba — STILL PRESENT
+    df /           247G avail (was 246G)
+    engine         running · RestartCount 0 · started 2026-09-11T15:53:54Z
+                   GET :18300/v1/models -> 200
+
+**The container is gone and the image is not**, which is what removing a container does —
+and it is why the two were kept as separate questions. **He said "remove it as well" of the
+container and has not said anything about the image**, so the 31.2 GB stays until he does.
+
+**The disk moved by 1 GB, not 31**, which is the whole point: `docker system df` now reads
+**123.1 GB of images with 45.88 GB reclaimable** (was 76.7 GB reclaimable — the change is
+the GLM image becoming unreferenced rather than deleted).
+
+**Nothing else was touched, and five other exited containers remain** —
+`hexapod26-vllm-dspark-1`, `hexapod25-vllm-dspark-1`, `hexa16v3`, `hexa16c`, `hexa16`.
+**Named because they are visible in the same read, not proposed for removal**: they are
+nothing to do with task 41 and nobody has asked about them.
