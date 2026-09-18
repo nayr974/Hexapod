@@ -937,6 +937,20 @@ Re-derive, in two halves that share one room model:
   Coral tracker on the Pi is the fallback behind a flag.
 - Scene gist and enrichment on Tier B, as today, but from the decoded frame
   in memory rather than a JPEG fetched over HTTP.
+- The SEV detector, the old app's motion-triggered temporal events, as a
+  port (2026-09-18 03:09Z, `docs/rules/sev-detector.md`): a passive frame buffer,
+  an ego-compensated motion trigger, a short clip muxed as one video to
+  the VLM so the model takes its temporal path, one record per event
+  with what is going on, what changed, a composed salience and a
+  novelty score, keyframes, confirmation and a refractory period; the
+  events feed the activity-novelty job (mind-faculties section 23) and
+  the room model's happening block. Ryan's examples for its acceptance
+  shape: "a man sat down at a desk", "a man drinks from a cup", "a man
+  is lifting weights", with the novelty assessment. Absorbed into
+  perception in section 3 and never given a slice; it is the first
+  perception slice after Phase 5 (task 42), with the single-box budget
+  of results 28 and the clip cadence re-decided (the old knob file
+  read 16 frames at 4 fps; Ryan remembers 2 Hz).
 
 **Body perception** (from the depth camera on the base, wired to the GX10):
 
@@ -1398,7 +1412,12 @@ next-slice items 15 and 16). The thinking experiment (a 21-token
 reasoning budget against a 3-in-10 spoken-deliberation leak on long
 turns) was tried for 45 minutes and deferred on Ryan's word for its
 latency (results 40). A QAD NVFP4 checkpoint of the same model is
-deferred until after this close (task 41 from results 40's read).
+deferred until after this close (task 41 from results 40's read). The
+perception slices Phase 4 left and Phase 5 named are scheduled next in
+this order (2026-09-18 03:09Z): the SEV detector's port (task 42, section 6.3's
+new item, Ryan on the 18th: "I just wanted to ensure it's in the plan,
+since it seemed missing"), the bearing fill so the roster lines carry
+where things are, and the tracker's identity churn.
 
 **Phase 6, body perception and the base.** The depth camera on the GX10
 with its ROS 2 driver, body-side ingest, obstacles into the costmap,

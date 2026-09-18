@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:09Z: the SEV detector written into the plan itself (section 6.3 and the Phase 5 close), scheduled as task 42
+
+Ryan: "ealier you mentioned the VLM was active, and sending a frame
+every 60s. However, the original system also had a motion triggered
+system. It would passively capture frames, and then on a sufficient
+motion signal would send that as a 2hz video to the VLM to ask what's
+going on, to give temporal analysis." and "I just wanted to ensure
+it's in the plan, since it seemed missing and I didn't see your
+followup on it". It had been on the handoff's next-slice list (item
+15) and in docs/rules/sev-detector.md but not in REWRITE-PLAN.md
+itself; now section 6.3 carries it as a port with his example phrases
+and the Phase 5 close orders the perception slices: the SEV port (task
+42), the bearing fill, the identity churn. The cadence discrepancy
+(the knob file's 16 frames at 4 fps against his 2 Hz) is recorded for
+the slice to decide. Arm 1 of task 41 running; the rmi and the pull
+follow it.
+
 ## 2026-09-18 03:01Z: the pull was announced and never started (zero bytes at 03:00Z); arm 1 runs first, then the pull, because a 98 GiB write would poison the loader's ms/op and the page-cache figures
 
 gx10-1 at 03:00:20Z: no snapshot, no partial, no download process,
