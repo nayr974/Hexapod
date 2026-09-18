@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:25Z: the robot woke between 15:15:23Z and 15:20:23Z and the watcher built to record wakes did not record it; a one-line fix on its own restart; the cause reconstructed from other rows
+
+W 0.0 to 0.9971, depth 1.0 to 0.0, resting 1 to 0, caught only by a
+cadence row; no wake row. rest_watch.py:191 reads was_resting a line
+before its own tick and :209 compares against it, so a flip is seen
+only when the watcher's tick causes it, and every real wake happens
+in the turn path between ticks; _row_resting is assigned on every
+row and never read, the field that would have caught it. The four
+tests all drove the scalar through the watcher, the one path that
+cannot produce the bug, the sibling of this morning's shared-input
+error; CLAUDE.md gains the rule (this commit). Behaviour unaffected
+(the frame path is separate and the body woke), an observability
+defect that survived a night of green health. The fix (compare
+against _row_resting, a test driving a flip from outside the
+watcher seen to fail) rides its own quiet-gated restart, not the
+latency fix's. Ordered: the wake's cause reconstructed from the turns
+table, the gate rows, perception's arrival row and the body's rest
+frame, marked reconstructed; the name gate stayed shadow, so the wake
+proves the arrival or voice path and nothing about the gate. The
+latency timeline still being built.
+
 ## 2026-09-18 15:22Z: Ryan reports 2 to 4 s to first audio since yesterday and emotes several seconds before speech; the chain read ordered, the speaker buffer the first candidate
 
 Verbatim: "since yesterday, I'm noticing a much more significant

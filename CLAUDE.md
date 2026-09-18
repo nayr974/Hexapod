@@ -205,6 +205,18 @@ other worker's box; a brief names the box it is for.
   reports a block size of 4 where the true block is 800). A "never"
   read is checked against a case built to succeed before it is
   reported.
+- Tests that share a harness are not coverage of the paths the
+  harness does not drive; a state a component only observes is
+  changed from outside it in at least one test. On 2026-09-18 the
+  rest watcher's four tests all drove the wakefulness scalar through
+  the watcher's own tick, so `flipped` compared against a value read
+  a line before that tick and could only see flips the watcher caused;
+  every real wake happens in the turn path between ticks, and the
+  night's first wake left no row in the instrument built to record
+  it, while a `_row_resting` field that would have caught it sat
+  assigned and never read one line away (task 43, 2026-09-18 15:25Z). The
+  sibling of the shared-input rule above: independence has to be in
+  the harness as well as the input.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
