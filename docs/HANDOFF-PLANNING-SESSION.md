@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:08Z: the tilt located: commanded head roll pinned at 16.0 degrees with no active bidder, observed live; the ssh failure was the head-link address, not a re-key
+
+Two diagnostic lines from the Pi's journal (reached as pollen@
+10.0.0.43; gx10-1 had tried 192.168.88.2): head roll 16.0 in both
+while pitch and yaw move and the gaze asks for roll 0.0; the emotion
+state empty (angry decayed; last_tag a label), wobble 0.000,
+MoodVoice at intensity 0.0 (episode.intensity null, re-checked by
+the right route), rest depth 0.0, ConfusedShakeVoice and LookVoice
+not active; channels[CH_HEAD_ROLL].p at 0.279 rad with nothing
+pulling. The third of the original options: a pull removed without
+the channel relaxing, or a non-zero anchor. Ordered: bus.pull's
+release semantics, whether an emotion pruned by decay withdraws its
+pulls, the roll channel's anchor and rest weight, the last roll
+puller before it pinned, and the smallest fix seen to fail, joining
+the wheel as its fourth item if it is a line. The roll instrument on
+pose_out.last stays on the wheel; it would have shown this from
+gx10-1 without the ssh. Item recorded as "roll pinned at 16.0
+degrees, observed live, no bidder".
+
 ## 2026-09-18 16:05Z: the gaze lock refuted too (three samples: lock 7 with no target, then lock 8 with a live target and the head swinging 24 degrees in fifty seconds); roll is unreadable from gx10-1's session; the tilt not yet located
 
 The null target was a gap between acquisitions, not a held lock;
