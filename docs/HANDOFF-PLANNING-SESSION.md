@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:12Z: the brain half of the wheel committed (9b727d9); the stale-pull hypothesis refuted (the bus resets every tick); the remaining guess is a stale stiffness multiplier on roll left by RestingVoice after the night's sleep
+
+Four eliminated: bus.reset (bus.py:63) zeroes every channel's pull
+at the start of each tick so a voice that stops pulling releases by
+construction and decay rightly never touches the bus; MoodVoice
+returns at alpha below 0.01 with intensity 0.0; ProcessingVoice (the
+"thinking" pose) pulls yaw, pitch, tz and the antennas, never roll;
+the roll channel has rest 0.0, rest_weight 0.04, stiffness 36.0, a
+soft limit of 0.6 rad, and integrator.py:144 applies the rest spring
+unconditionally, a restoring force of about -0.40 at 0.279 rad. Four
+true statements that cannot all be true: nothing bids roll, the bus
+clears, the spring applies, the channel holds. gx10-1 stopped at
+that rather than pick one. The remaining guess, handed to the shell
+agent: stiffness_mul on roll driven near zero by a stale modulate,
+since RestingVoice is the only thing that modulates roll's stiffness
+(voices.py:729), the robot slept eight hours this morning at full
+depth, and G.1's window (roll back to 0.8 degrees after fires) was
+before the robot had ever slept; that would null the restoring force
+with every line reading correct, and it would date the fault to the
+night's sleep, not the emotion tap. Nothing restarts while the shell
+half is in flight in the tree.
+
 ## 2026-09-18 16:09Z: Ryan identifies the tilt as the thinking pose, sideways; the arithmetic agrees; the release read routed to the shell-half agent with a stop-at-diagnosis bound
 
 Ryan: "the head is tilted sideways", "matching the 'thinking'
