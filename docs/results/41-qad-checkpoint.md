@@ -790,3 +790,40 @@ session besides.
 
 **The live engine was confirmed unharmed in the same call**: `running`, `RestartCount 0`,
 and `GET :18300/v1/models` → **200**.
+
+### C.1 continued: the container is the one this session is blocked from removing
+
+Ryan, 02:0xZ: **"remove it as well"**. Recorded before anything was attempted:
+
+    name      vllm_glm53
+    id        e7b3e91389f36fe81981c4b5ffa9f376eedc34b39883a2fdcbbc6de3e9954f51
+    image     ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2
+    created   2026-09-08T07:16:15Z · exited 255 at 2026-09-10T03:32:25Z · policy no
+    mounts    /var/tmp/models/GLM-5.3-Flash-DFlash2  -> /models/dflash2-draft      (ro, DELETED)
+              /var/tmp/glm-5.3-flash-nvfp4           -> /models/glm-5.3-flash-nvfp4 (ro, DELETED)
+              /var/tmp/glm53-vllm-cache              -> /cache                      (rw, present)
+              /home/ryan/patches/sparse_attn_indexer_kpool.py -> …/sparse_attn_indexer_kpool.py (ro, present)
+
+**Its short id is `e7b3e91389f3` — the exact removal this session's classifier has blocked
+since before the compaction.** So **`docker rm vllm_glm53` was not attempted.** Ryan's
+authorisation is authorisation for the *action*; the block is this session's own and his
+word does not lift it. **It was not routed to the planning session or to gx10-2** — a peer
+running what this session is refused launders the refusal, and that rule does not bend
+because the refusal now looks obviously fine.
+
+**The line is with Ryan**, as the `pip install` was on 2026-09-14 and again last night:
+
+    docker rm vllm_glm53
+
+### Two more GLM leftovers found while recording it, neither deleted
+
+* **`ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2`, 31.2 GB** — the image the
+  container ran. It is **not** one of the three trees Ryan named and **it is still on
+  disk.** Removing the container does not remove it.
+* `/var/tmp/glm53-vllm-cache` (4.0K, the rw `/cache` mount) and
+  `/home/ryan/patches/sparse_attn_indexer_kpool.py` (48K) — small, and the second is under
+  his home rather than `/var/tmp`.
+
+**Named, not acted on.** He authorised three trees and one container; **31.2 GB of image is
+a fourth thing and it is his call**, not an inference from "remove it as well". The disk
+does not need it today — 246 G free against 98.62 — so nothing is urgent about it.
