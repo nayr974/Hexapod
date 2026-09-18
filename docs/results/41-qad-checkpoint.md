@@ -672,3 +672,39 @@ is present, probed the same way, hence `patch -p2`.
 **The 0.2 seconds is the whole argument for the overlay made concrete** — the alternative
 was most of a 20.7 GB rebuild with a CUDA kernel compile, against the 60 GB Part C is
 38.83 GiB short of.
+
+## The loader's assumed schema, checked against the real checkpoint before the pull
+
+**Part B.1's highest-risk assumption is confirmed, and it cost a metadata fetch.** The
+loader was written against the ModelOpt naming convention with the checkpoint never pulled;
+B.1 recorded that as *"the single highest-risk assumption"*. Checked at
+**2026-09-18 01:35–01:36Z** from the hub, **no weights**: the index (33 MB of JSON) and two
+**HTTP range reads** of safetensors headers — 2,600 and 641,360 bytes.
+
+    total tensors in the index                                        301,730
+    per PLE layer, under ...ple.ple_embedding.ngram_embedding :
+        128  shard_N.weight
+        128  shard_N.weight_scale
+          1  weight_scale_2
+
+**All three names the loader assumes exist, literally:**
+
+| what the loader expects | what the checkpoint has |
+|---|---|
+| `shard_N.weight`, U8, `[rows, 80]` | **`U8 [2500012, 80]`**, 200,000,960 B |
+| `shard_N.weight_scale`, F8_E4M3, `[rows, cols/16]` | **`F8_E4M3 [2500012, 10]`**, 25,000,120 B |
+| `weight_scale_2`, one global scale | **`F32 [1]`, 4 bytes** |
+
+**160 logical columns at group 16 gives 10 block scales per row, and the tensor is `[…, 10]`.
+The group is confirmed, not inferred.** The dtype is `F8_E4M3` — **NVFP4 proper, not the
+MX/E8M0 flavour** — which is what B.1 implemented after B.2 corrected my `ue8m0` brief.
+
+**One detail the check turned up that assumption would have missed**: **`weight_scale_2`
+lives in `model-00034-of-00036.safetensors` while the shards live in `model-00002`.** The
+global scale is in a **different shard file** from the weights it scales. `_find_shards`
+must reach across files for it, and **that is now a known requirement rather than a
+surprise at load time.**
+
+**So the loader is written against the schema the checkpoint actually has**, established
+**before** the pull rather than by a failed engine start twenty minutes into an outage.
+Part C's first five minutes, taken without Part C.
