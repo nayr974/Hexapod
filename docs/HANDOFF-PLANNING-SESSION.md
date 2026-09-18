@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:29Z: task 46 B.0, the rank-2 probe, in at 22:29Z: the engine at tonight's real shape reads 558 ms first-call TTFT direct and 552 ms through the gateway's stream_turn (gateway code −6 ms); the engine's own metric 541 ms mean; live first calls 1,463 ms; about 905 ms unaccounted for by any measured component; contention stays a hypothesis under a ledger read
+
+Arm 1 at the real shape: the brain's ContextAssembler with the
+bootstrap sealed at 11,200 tokens byte-identical to the live seal,
+17,608 total (inside tonight's 16,010 to 20,814), the nine real tool
+specs, `_burst_request`'s exact body (priority 0, thinking off,
+budget 21, max 512), ten different uncached tails; p50 558 ms (519 to
+580). Arm 2 through the gateway on a bench session the Pi does not
+speak: 552 ms (508 to 574). Arm 3, vllm:time_to_first_token_seconds
+for the same calls: 541 ms mean. Beside them: 41:1041's filler probe
+441 ms; Ryan's live first calls 1,463 ms. So the engine at this shape
+is not the floor, the prompt shape is not the next read, and the
+gateway joins STT and TTS among the exonerated. The worker dropped
+its agent's lifetime-histogram corroboration before publishing (the
+n moved by exactly the probe's 21 calls, the count above 1.0 s was
+128 of 271 not 113, and the series pools turn, ambient and nightly:
+the day's grouping shape). Running: the split of the 18 first calls
+by what was in flight at submit, the hunt for an idle counter-example
+(a turn with nothing in flight and still 1.4 s would end the
+hypothesis), and the code read with file:line of whether the ambient
+hold opens at the first token. Added from here: the prefix warm as a
+class in the split (it fires on four events, one was aborted at a
+turn start, and the probe had none in flight). Part E unbuilt until
+the read says. Nothing restarted; nothing on the robot's session.
+
 ## 2026-09-18 22:20Z: results 46 Part A (ffc7342): the dark segment dissolves (TTFT was nested, not disjoint), the 951 ms pooled first calls with continuations (first call 1,463 ms, the day's fourth grouping error), the three nulls had three causes; Ryan's first word on his own turns has grown 1,573 ms since task 28, two thirds of it the first call's TTFT; the brief corrected, the rank-2 probe ordered
 
 Corrections to my own notes: the 2.528 s I attached to task 28 was
