@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:51Z: the read of Ryan's turns (results 44 and 45): the name rewritten twice in four minutes, the first "Reachy" in the system's life; anchors 12 of 12 with every decline counter zero and the reply-1 hold exercised; eleven of twelve emotes ahead of their sound, one mid-clause interpolation 428 ms late; ten flushes, 31 s of filler removed, 0.0 ms ahead of speech; no faults; turn-end to first-heard still uncomputed because voice rows carry no `eos` mark
+
+The name: 21:43:19 "Hi Richie, how are you?" rewritten to Reachy,
+21:46:08 the same, both Richie (44 of the 58 alias turns in the
+eleven-day read), text_raw preserved on the ledger row; no assistant
+turn in the session mentions mishearing, misheard or "pick one"
+against 30 such turns before, the absence counted. Anchors: offered
+12, taken 12, unclaimed 0, held 1 (the offer before the first attach,
+delivered at the attach: reply 1's case on its first real use), late
+0, all seven guards zero; shell queued 12, fired 12, dropped 0,
+immediate 0, against anchored 0 / immediate 3 before the fix. Tag to
+sound: eleven frames arrived 642 to 2,720 ms ahead of their anchor
+and fired on the sample; the twelfth is the interpolated mid-clause
+case with lead −428 ms, the approximation the design named (1 of 12
+against a predicted 2.8 percent of tags mid-clause). Ryan's "landed
+better" and that one late frame sit side by side in results 44; the
+residual against his exact-point requirement is the mid-clause case,
+whose path is word timing from the TTS (a gx10-2 read, later brief,
+not ordered tonight). Flush: 10 flushes, 30.98 s removed,
+filler_ahead_ms 0.0 on every turn; audio sent to heard about 79 ms
+over seven replies. No ERROR or traceback in the brain journal
+21:40 to 21:50Z, shell audio faults 0. Not taken: eos_to_first_heard
+is None on voice turns because the `eos` mark is absent on those
+rows; the read and the one-constant fix ordered against 22:45Z. The
+worker's corrections: roll_still_s reads 7.5 s so it resets (likely
+time since roll last moved beyond a threshold; misleadingly named,
+not broken), and roll_deg lives on pose_out directly, not
+pose_out.snapshot (null), two None reads that nearly became a second
+regression report; both in results 44.
+
 ## 2026-09-18 21:48Z: Ryan's first voice turns since 0.8.0, the fixups and the anchor fix; his judgement, verbatim: "yes, the first word came sooner. Yes, the emotes landed better. Yes, the name is coming in right now"
 
 Asked for two judgements (whether the first word came sooner than
