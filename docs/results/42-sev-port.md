@@ -176,3 +176,67 @@ one semantic that must not stay ambiguous — an empty ring is novelty **1.0** f
 the detector and **not novel** for section 23's "blind != novel" gate — and
 merging under section 23 settles it fail-closed, which is the direction a
 curiosity mint that asks Ryan a question should always fall.
+
+---
+
+## Part B published, 08:30:01Z — deliberately, to close an involuntary window
+
+**The hazard that forced the timing.** `perception.service` carries **`Restart=on-failure`**. With
+2,001 lines of new code and four modified perception modules on disk while the old code ran, **any
+crash would have published the tree unannounced** — no quiet gate, no announcement, no confirming
+read. Every other publish tonight was ours to take; **that one would not have been.** The window
+was closed by taking the publish deliberately rather than by hoping.
+
+**Restart taken 08:30:01Z**, quiet gate's direct read in the same call (busy runs **0**),
+`PERCEPTION_SEV` deliberately **unconfigured**.
+
+### The detector came up as a RECORDED absence, which is the whole point of §15.9
+
+    "sev": {"attached": false,
+            "why": "no tier a url (PERCEPTION_SEV_URL / BRAIN_TIER_A_URL is unset)"}
+
+**Not silence — a sentence naming what is missing.** §15.9 exists because *a producer that emits
+nothing is indistinguishable from a quiet room*; this is that rule applied to the stage's own
+attachment, and it means the unconfigured state cannot be mistaken for a working detector in an
+uneventful room.
+
+### A correction to the expected stage count
+
+The publish was expected to add an **eighth** stage. It did not change the count at all: the live
+list is **ten** — `pose, detect, identify, assign, update, objects, gist, room, gaze, faces_feed` —
+and **`sev` is not among them, because an unattached stage does not join the list.** So task 33's
+stage-count concern is moot for this publish and becomes live only at activation.
+
+### Confirmed after, from the rows rather than from belief
+
+    perception   active, pid 1105664 · tick_started 08:30:03.695Z
+    rows in 90 s tick_started 1 · tick_summary 2 · gist_call 2 · objects.rehydrated 1
+    room_now     state key fresh at 08:31:07.720Z  (still writing)
+    brain        200 · both units active
+
+**And the sleeping night is undisturbed, said from the rows and not from the architecture:**
+
+    2026-09-18T08:20:20.040Z  cadence  w 0.0361  tau 3600
+    2026-09-18T08:25:20.074Z  cadence  w 0.0332  tau 3600
+    2026-09-18T08:30:20.101Z  cadence  w 0.0305  tau 3600
+
+**The 08:30:20 row lands 19 s after perception restarted and carries the same cadence and the same
+tau.** The brain's rest watcher is a different unit and was not touched — **but that is an
+architectural claim, and the rows are the evidence for it.**
+
+## Before activation — the three things that must be true first
+
+1. **The config line, named here before it is set** (planning's decision 2): the value is **the
+   model gateway's URL, not Tier A's directly**, because B.2 sends through the gateway with `tier`
+   and `priority`. **The exact key and value go in this file before anyone sets them.**
+2. **Activation waits for the sleeping night's morning read.** With the robot asleep in an empty
+   room, the **`low_fire` trigger would call the VLM every 25 s all night** and perturb the very
+   reads the night exists for. The activation restart comes **after** that read.
+3. **The empty-ring term must be fixed first.** A.3 settled *"blind is not novel"* fail-closed, but
+   the carried weights make the emit threshold **nearly vacuous after a restart**: empty ring →
+   novelty 1.0 → 0.25, and any motion clears 0.3. **The novelty term contributes 0 until the ring
+   holds three entries**, with a test seen to fail against the vacuous case, riding the activation
+   restart.
+
+`EGOMOTION_PX` 50 stays flagged in `describe()["egomotion"]["untested"]` — it belongs to a
+16-frame 0.25 s clip on a different head, and is **the night's first re-derivation.**
