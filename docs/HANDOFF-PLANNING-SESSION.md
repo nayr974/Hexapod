@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:04Z: results 45: the robot has never heard its own name; the old app rewrote the transcript upstream in the STT service and the port carried only the detect-only copy; the fixups ordered, the real-name question put to Ryan
+
+In 3,324 real user turns over eleven days "Reachy" appears zero
+times, Richie 44, Reggie 8, Ricci 7, and 30 assistant turns echo the
+mishearing ("I misheard you earlier, Rich for Reachy"): the robot
+apologised for a mistake it did not make, and the console showed
+Ryan the same text. The old app rewrote in cortex/app/substitutions
+.py at realtime.py:373, upstream of the brain and the console, its
+reason that parakeet.cpp is greedy-only with no biasing hook; eight
+word-boundary case-insensitive rules recorded verbatim; the old app
+also kept a detect-only copy labelled belt-and-suspenders, and that
+redundant copy is what the port carried (gates.py:137-156) while
+voice-gateway.md:100-116 had carried all eight with a port note.
+Size 60 to 90 lines, 58 of 3,324 turns (1.7 percent, steady). Trap A:
+no text_original column; trap B: Richie and Reggie are given names
+and Ricci a surname, so a blanket rewrite makes a guest of that name
+unnameable (reserved_names.py:196-198 already prices it). Ordered:
+build all eight as parity with one constant for the three copies,
+the original kept where no migration is needed if possible, tests
+seen to fail, clock 20:30Z, the publish waiting on Ryan's answer
+about guests, which decides the two real-name rules.
+
 ## 2026-09-18 18:02Z: the tilt released on its own between 16:33Z and 18:00Z (roll 0.0 on the instrument and the Pi's line); roll_still_s is suspect, counting from process start; no speech since 0.8.0 went live
 
 At 18:01Z roll_deg 0.0 with the Pi's diagnostic agreeing on three
