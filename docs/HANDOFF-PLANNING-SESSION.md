@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:45Z: task 41 Part A (7be31b8): MXFP8 is present in the installed engine; the task is not blocked; Part B started
+
+vLLM 0.1.dev20073+g8e685d198 carries modelopt_mxfp8 and modelopt_mixed
+in its registry, MXFP8 and MIXED_PRECISION first-class in QUANT_ALGOS,
+the MoE and linear methods, OCP microscaling utils and a compiled
+CUTLASS MX GEMM spelled mxf8 (so a grep for mxfp8 over the .so files
+returns 0); a synthetic MXFP8 tensor ran through the linear method
+with no GPU, and the checkpoint's own hf_quant_config resolved 544 of
+544 layers, 467 to MXFP8, with a doctored MXFP6 entry falling through
+as the negative control. gx10-1's earlier "probably absent" came from
+grepping our ten patches, a delta on an upstream that already had it;
+I repeated it to Ryan and correct it in this entry's reply. Unchanged:
+the n-gram tables (ple_embedding_dtype nvfp4, none of the 544 layers)
+still abort the mmap loader, disk short by 38.83 GiB, the bench an
+outage. Not proved and now arm 2's first read: FlashInfer's MXFP8 GEMM
+on sm_121. The live engine untouched throughout (a never-started
+throwaway container, no exec, no request, nothing deleted). Task 41
+amended (this commit); Part B ordered; Part C waits on Ryan's GLM
+answer.
+
 ## 2026-09-18 00:28Z: the whole-sentence clamp committed to ride the next restart (deb3367); task 41 written and issued (Part A, the MXFP8 probe, no weights)
 
 deb3367: the first sentence when it fits in 140 chars (4,579 of 6,486

@@ -38,7 +38,15 @@ and Ryan prefers it. Latency is his gate: on 2026-09-17 he deferred a
   where `_find_shards` expects one scalar `ngram_embedding.weight_scale`;
   `quant_algo` is `MIXED_PRECISION`, a new dispatch string; MXFP8 appears
   in none of the image's ten patches (vLLM `0.1.dev20073`), so its
-  support is unknown and probably absent.
+  support is unknown and probably absent. Corrected 2026-09-18 00:45Z by results
+   41 Part A: MXFP8 and MIXED_PRECISION are first-class in the installed
+   engine (the registry carries modelopt_mxfp8 and modelopt_mixed, the
+   CUTLASS MX GEMM is compiled under the spelling mxf8, and the
+   checkpoint's own hf_quant_config resolves 544 of 544 layers with a
+   negative control); the patches are a delta on an upstream that
+   already had it, and a grep over what we wrote said nothing about
+   what we started from. The n-gram loader, the disk and the outage
+   stand.
 - Disk: 59.79 GiB free against 98.62 needed, short by 38.83; the GLM
   leftover is 187 GiB across three paths, never used, its deletion
   authorised in results 28 and re-asked of Ryan now rather than assumed.
@@ -111,7 +119,12 @@ stays up and the gateway reports the outage as it does today).
    same flags (the reasoning parser, MTP off, the mmap), the same
    measurements, plus startup time to serving and the n-gram gather rate
    from Part B under load. Any flag the checkpoint's own serving example
-   adds is recorded as a deviation with its reason.
+   adds is recorded as a deviation with its reason. The first read after
+   the engine starts on the checkpoint, before any measurement is
+   trusted (added 2026-09-18 00:45Z from results 41 Part A): that FlashInfer's
+   cutlass MXFP8 GEMM builds and runs on sm_121, since Part A proved the
+   code path exists without touching a GPU and that is a support
+   question, not a benchmark.
 3. Quality, cheaply: the same twelve bench prompts task 28 used, through
    a bench session, never the live one; the replies kept side by side for
    Ryan; tokens per reply compared (the card's "9 percent fewer" claim
