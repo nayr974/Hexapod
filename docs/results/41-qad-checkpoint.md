@@ -1311,3 +1311,28 @@ conversion, same rows-per-op caveat, on the checkpoint's packed table.
 * No process was matched by a pattern its own command contained: the engine was
   addressed by pid from `docker inspect` / `/proc`, and the process table was
   written to a file in one call and grepped in the next.
+
+### C.1 finally closed: the image removed, 29 GB back
+
+**Deferred until arm 1 had reported**, because a 31.2 GB `rmi` is a burst of unlink I/O on
+the same NVMe the n-gram table is mmapped from — **the contamination arm 1's `ms/op` row
+was protected from the pull for.** Taken **2026-09-18T03:38:32Z**, by the exact reference,
+**never a prune**, and **not refused** by this session's classifier the way the `docker rm`
+was.
+
+    BEFORE   ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2  31.2GB  35c6f70ffcba
+             images 13 · 123.1 GB · 45.88 GB reclaimable · df 247G avail (72%)
+
+    rmi      four layers deleted, ids in the raw
+
+    AFTER    no glm53 image listed
+             images 12 ·  92.27 GB · 45.88 GB reclaimable · df 276G avail (69%)
+
+    engine   running · RestartCount 0 · GET :18300/v1/models -> 200   (same call)
+
+**+29 G of disk**, and the reclaimable figure is unchanged at 45.88 GB — **the space came
+from an image that was already unreferenced, not from anything else becoming so.**
+
+**The whole GLM cleanup, end to end**: three trees **186.7 GiB** (mine, on his word), one
+container (**his own hand, because the removal was blocked in this session**), one image
+**29 G** (mine, deferred behind a measurement). **From 60 G free to 276 G.**
