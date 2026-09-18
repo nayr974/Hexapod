@@ -1,0 +1,117 @@
+# Speech latency: why the first word is late (reads only, 2026-09-18)
+
+Ryan, ~15:0xZ: *"since yesterday, I'm noticing a much more significant delay before speech is
+heard. Previously, speech first audio seemed almost instant, but now each utterance seems to take
+2-4 seconds to start first audio. I also am seeing the emotion animations play several seconds
+before audio is even first heard at all."*
+
+---
+
+## The most important sentence: the number he is complaining about is not measurable today
+
+**Turn end → first *audible* speech has no stamp anywhere.** The ledger's last speech timestamp is
+the first TTS chunk **sent to the Pi**. On the shell side `_on_audio_start`
+(`body/src/body/shell/audio.py:2372-2386`) and `_on_pcm` (`:2388-2412`) contain **zero log calls**,
+and no `samples_written`, `buffered_samples`, `filler_sent` or `filler_stopped` string appears
+anywhere in `brain.log` or the ledger.
+
+**The data almost exists.** The shell emits `playback` frames carrying `samples_played`
+(`audio.py:2619-2672`) and the brain reads them — **but only for the barge gate and the echo
+check; no ledger row is written.** A consumer that reads a value and records nothing.
+
+**To measure it**: stamp the arrival of the first `playback` frame with `samples_played > 0`, and
+log `speaker.buffered_samples` at `audio.py:2386`. **Until then every answer about his experience
+is an inference**, including the one below.
+
+## The segment that grew is the one with no stamp
+
+Gateway-side, from `eos` to the first TTS chunk sent:
+
+    before 22:47Z   n=11   mean 1217 ms   median 1279 ms
+    after  22:47Z   n=14   mean 2881 ms   median 1245 ms
+
+**The median did not move.** Only the tail, and every tail turn is a tool-call turn.
+`clause → chunk` is 0.54–0.60 s throughout. `eos → attach` rose 1.40 → 2.22 s at the median.
+**So the gateway total did not grow at the median — the growth is in the segment nobody stamps.**
+
+## The cause: the shell never flushes queued filler — INFERRED, with the arithmetic
+
+Code **verified**, timing **unmeasurable**. `_on_sfx`'s stop branch is `event.set(); return` with
+**no flush** (`audio.py:2739-2743`), deliberate per its docstring (`:2774-2779`). The playback loop
+writes until it blocks at `SPEAKER_HIGH_WATER_S = 3.0` (`:171`, `:829`), and **speech appends
+behind it in the same FIFO** (`:2402`, `pull()` `:930-937`).
+
+    filler starts   ack + 1.0 s          (brain/src/brain/body/sfx.py:197, :483)
+    filler stops    first delta ~ attach (:413)
+    eos -> attach   ~2.2 s               => ~1.2 s of blips already queued
+    1.25 s sent + 1.2 s drain            => ~2.5 s before the first word
+
+**~2.5 s, which is his "2 to 4 seconds".** And it explains his second symptom exactly: **the
+emotion tap fires on the reply text while the speaker is still draining blips**, so the face moves
+seconds before a word is heard. The old app flushed; the flush is a **carried item that was
+dropped** (`docs/rules/body-audio.md:302`).
+
+## A CORRECTION: the cache misses are real, and they are NOT on his turns
+
+**This session reported to the planning session that his TTFT outliers tracked prefix-cache misses
+on his own conversation. That was wrong.**
+
+The 6,474 ms call with `cached_tokens: 0` is **the first call of a new `reachy-iv` inner-voice
+session** (`history_reseed` reason `first` at 15:20:12.914Z). **The 16,818 → 13,390 "shrink" was
+comparing two different sessions' prefixes** — not one prefix being re-cut.
+
+**Ryan's own prefix grows monotonically in 800-token blocks — 12,800 → 13,600 → 14,400 — at
+90–100 % hit.** His turns are not missing the cache.
+
+**The mistake was mine and it is the same one twice in a day**: I grouped rows by time and read
+them as one series, when the `session_id` column says they are two. **A number that changes because
+you are looking at a different thing is not a number that changed.**
+
+**What survives the correction, and it matters**: that cold start **burns a ~13 k-token prefill at
+priority 0 — the same priority as his speech** (below).
+
+## `reachy-iv` reaches the wire at priority 0, identical to his voice turn — VERIFIED
+
+`PROPOSER_SESSION = "reachy-iv"` (`brain/src/brain/mind_loop/deliver.py:113`) runs ordinary
+`RunEngine` turns, whose wire priority defaults to **0** (`turn/engine.py:439`; built with no
+`priority=` at `app.py:1527`). Its **40** (`mind_loop/loop.py:551`) is **admission** priority,
+higher-is-first, **never sent to vLLM** — two namespaces with the same word.
+
+**It was inert until 07:32Z** (the engine ran `fcfs`) and **is live now.** So the inner voice now
+competes with Ryan on equal footing, and its cold start pays a 13 k prefill in front of him.
+
+## He cannot hear the difference today: `beeps` is a builder with no writer
+
+`beeps` **does** gate the filler (`audio.py:2744-2746`, before the thinking dispatch at `:2755`)
+and **is live-changeable** (`body/src/body/frames.py:607-611`). But `frames.beeps`
+(`brain/src/brain/body/frames.py:110`) has **exactly one caller** — the connect-time converge push
+(`body/server.py:189`) — which reads `store.get("state","beeps")`, and **there is no
+`store.set("state","beeps", …)` anywhere in `brain/src/brain`.** No console action
+(`console/api.py:130-132` has `beep`, not `beeps`); `robot.beeps` is deliberately outside
+`APPLIERS` (`console/knobs.py:277-286`).
+
+**A builder with one caller, reading a row nothing writes.** The only lever today is to write the
+store row *and* force the body to reconnect — **which cuts him off mid-conversation.** The fix is a
+`beeps`/`unbeep` action mirroring `mute`/`unmute` (`console/api.py:1767-1784`).
+
+## What was refuted, and the reading that would have shown it
+
+**Candidate (2), the priority scheduler, is refuted at code level.** Interactive `turn` = 0; ambient
+= 1 (`warm`, `history_summary`, `appraiser`, `mind.*`, floor classifier); nightly = 2. Lower-is-first.
+**The reading that would have revealed an inversion**: these same `model_gateway` rows showing
+`priority: 1` on the calls that produce his speech and `0` on ambient work. They show the opposite.
+
+**The emotion and sfx taps make no model call at all** — frame taps on the body broadcast
+(`app.py:1506`, `:1526`), no row, no priority. **They cannot jump the queue**, which removes the
+last way (2) could have produced his symptom and strengthens the filler explanation.
+
+**The gist does not share Tier A** — it POSTs Tier B on gx10-2 (`perception/gist.py:476-489`) and
+yields while a run is speaking (`:517`). **SEV will share Tier A** at priority 1 with ~3.6 k-token
+clips (`sev.py:271`) — inert today, and **the first perception consumer that would ever contend
+with his speech.** Worth holding against activation.
+
+## Could not determine
+
+Filler duration per turn; `buffered_samples` at `audio.start`; whether filler played on the four
+runs with no VAD end (06:03–06:30). **The shell's own log was not read — it is on the Pi and the
+robot was left alone while he was using it.**
