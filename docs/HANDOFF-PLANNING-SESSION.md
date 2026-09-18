@@ -34,7 +34,20 @@ worker's corrections: roll_still_s reads 7.5 s so it resets (likely
 time since roll last moved beyond a threshold; misleadingly named,
 not broken), and roll_deg lives on pose_out directly, not
 pose_out.snapshot (null), two None reads that nearly became a second
-regression report; both in results 44.
+regression report; both in results 44. Scoping at 21:51Z (gx10-1, traced from
+the outside, not run): the whole eos-anchored family is null on the
+driven row (eos_to_first_partial, commit, final, first_heard), so
+this is a pre-existing hole that the stamp made visible, not a
+task 44 regression; `eos` is synthesised in marks.py (`_CHAIN`
+:125-146 reads at.get("eos"); at["eos"] = anchor at :196, the first
+of `_ANCHOR_ORDER` present); the driven row's anchor is "attach" and
+marks_ms carries first_heard 1226.239, so the end is present, the
+start synthesised, and the subtraction still null, which is the
+contradiction to resolve; row["heard"] is added after the row dict
+is built, the leading split-key candidate. Two bounds set by the
+worker: a fix larger than one shared constant stops at the
+diagnosis; a read that contradicts the scoping follows the read.
+Ryan's session quiet since 21:46Z.
 
 ## 2026-09-18 21:48Z: Ryan's first voice turns since 0.8.0, the fixups and the anchor fix; his judgement, verbatim: "yes, the first word came sooner. Yes, the emotes landed better. Yes, the name is coming in right now"
 
