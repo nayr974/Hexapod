@@ -70,7 +70,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from .. import SERVICE_RESTART_CLOSE_CODE
 from ..row_keys import MOOD_STATE_KEY
-from ..turn import why
+from ..turn import fixups, why
 from ..turn.turns import Turn
 from . import frames, v2
 from .hub import Hub, pump
@@ -508,19 +508,27 @@ async def dispatch(
         return
     kind = frame.get("type")
     if kind == "chat.send":
-        await engine.submit(
-            Turn(
-                text=frame.get("text") or "",
-                session_id=session_id,
-                speaker=frame.get("speaker"),
-                speaker_epoch=frame.get("speaker_epoch"),
-                client_msg_id=frame.get("client_msg_id"),
-                system_context=frame.get("system_context"),
-                supersedes_run_id=frame.get("supersedes_run_id"),
-                trigger="voice",
-                via="voice",
-            )
+        turn = Turn(
+            text=frame.get("text") or "",
+            session_id=session_id,
+            speaker=frame.get("speaker"),
+            speaker_epoch=frame.get("speaker_epoch"),
+            client_msg_id=frame.get("client_msg_id"),
+            system_context=frame.get("system_context"),
+            supersedes_run_id=frame.get("supersedes_run_id"),
+            trigger="voice",
+            via="voice",
         )
+        # TASK 45, AND THIS IS THE DEPLOYED PATH. The Pi submits over `/robot`
+        # and its microphone socket is `drive=0`, so every spoken turn on this
+        # box arrives as this frame -- which is why the name fixup is applied
+        # HERE, once, on the way in, and not per-consumer. Everything
+        # downstream (the gate stack, the model, `turns.text`, the console)
+        # then reads the same words, and the words are the robot's own name
+        # instead of eleven days of "Richie". `fix_turn` parks the original on
+        # `turn.text_raw`; the engine writes it to the ledger.
+        fixups.fix_turn(turn)
+        await engine.submit(turn)
     elif kind == "chat.abort":
         # `app.py:420-425`: a missing run id means the session's active run,
         # and the default reason is "user".
@@ -537,16 +545,19 @@ async def dispatch(
             origin=why.ORIGIN_BODY,
         )
     elif kind == "chat.overheard":
-        engine.overheard(
-            Turn(
-                text=frame.get("text") or "",
-                session_id=session_id,
-                speaker=frame.get("speaker"),
-                speaker_epoch=frame.get("speaker_epoch"),
-                trigger="voice",
-                via="voice",
-            )
+        overheard = Turn(
+            text=frame.get("text") or "",
+            session_id=session_id,
+            speaker=frame.get("speaker"),
+            speaker_epoch=frame.get("speaker_epoch"),
+            trigger="voice",
+            via="voice",
         )
+        # Task 45: cross-talk is transcript too, and it is the same
+        # microphone. A room that says "ask Richie" while the robot is not
+        # being addressed should still read back as "ask Reachy".
+        fixups.fix_turn(overheard)
+        engine.overheard(overheard)
     elif kind == "chat.bind":
         # `app.py:412-417`: both strings must be non-empty or the frame is
         # ignored; an unparseable confidence becomes 1.0.

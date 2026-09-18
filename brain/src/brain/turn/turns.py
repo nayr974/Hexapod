@@ -35,6 +35,20 @@ class Turn:
     supersedes_run_id: str | None = None
     trigger: str = "voice"
     via: str | None = "voice"
+    #: TASK 45. What the microphone actually said, when `text` is not it.
+    #: `brain.turn.fixups.fix_turn` rewrites this house's STT mishearings of
+    #: the robot's name ("Richie", "Ricci", ...) to "Reachy" at the voice
+    #: submitter, and when it does it parks the original here so the rewrite
+    #: is not a one-way door. None on every turn nothing was rewritten on,
+    #: which is 98.3% of them (`docs/results/45-name-fixups.md`).
+    #:
+    #: **It is kept in the LEDGER, not on the `turns` row** -- `turns` has no
+    #: `text_original` column and adding one is a full-table rebuild under
+    #: 0002's rule. `engine._record_name_fixup` writes one
+    #: `source='gateway'` ledger row per rewritten turn, which is exactly the
+    #: shape `_record_stripped_cues` and `_record_pacing` already use for
+    #: per-turn facts with no column of their own (`engine.py:3800-3805`).
+    text_raw: str | None = None
     #: Task 14 Part C. The inner-voice proposer runs on the Tier A model with a
     #: read-only tool family (`REWRITE-PLAN.md` 6.4, D3d): "the read-only tool
     #: family is a flag on the registry, not a separate registry". This is the

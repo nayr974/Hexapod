@@ -109,6 +109,7 @@ from typing import Any
 from ..gateway.types import JsonRequest
 from ..tools import reserved_names
 from ..tools.enrolment import MAX_NAME, NAME_RE, read_provisional
+from . import fixups
 
 log = logging.getLogger(__name__)
 
@@ -170,15 +171,45 @@ SYSTEM = (
 #: first statement WITH A SPOKEN REASON and takes the second from the same
 #: person -- see `extract` below and `REFUSED_SYSTEM_LINE`.
 #:
+def _squeeze(name: str) -> str:
+    """Spaces, hyphens and apostrophes out, casefolded.
+
+    The STT writes the same sound as "Vee gee", "Vee-gee" and "veegee" on
+    different turns, so the comparison happens on this form. Hoisted out of
+    `is_robot_name` in task 45 so the set below and the predicate are squeezed
+    by one expression and not two.
+    """
+    return re.sub(r"[\s'\-]+", "", name).casefold()
+
+
 #: Kept, and still pinned by a test, because it is the vocabulary `SYSTEM`
 #: above teaches the extraction and the set `reserved_names.ROBOT_NAMES` is
 #: asserted to be a superset of: the prompt still asks the model not to return
 #: these, and the tool still refuses them if it does. The comparison is on the
 #: squeezed, casefolded form, so "vee gee", "Vee Gee" and "veegee" are one
 #: entry and not three.
-ROBOT_NAMES = frozenset({
-    "reachy", "richie", "reggie", "vg", "veegee",
-})
+#:
+#: TASK 45: the name-shaped entries are no longer spelled here. They are
+#: derived from `brain.turn.fixups` -- the one home of the STT fixup list --
+#: intersected with `tools.reserved_names.ROBOT_NAMES`, which is the set this
+#: one is pinned as a SUBSET of (`tests/rules/test_tools_enrolment.py:1029`).
+#: The intersection is the point: it makes the subset relation structural
+#: rather than a thing two hand-typed lists happen to satisfy, so widening the
+#: fixup list can never silently start refusing enrolments nobody decided to
+#: refuse. `Vg`/`Vee gee` are this box's own and not the STT table's, so they
+#: are named here; they are in `reserved_names` too, so they survive the
+#: intersection. Same five strings as before this change.
+#:
+#: `fixups.PERSON_SPELLINGS` is deliberately NOT among the inputs: `Sidney` is
+#: a guest's name, not the robot's, and refusing it at enrolment is the exact
+#: harm this module exists to avoid.
+_RESERVED = frozenset(reserved_names.squeeze(entry.word)
+                      for entry in reserved_names.ROBOT_NAMES)
+ROBOT_NAMES = frozenset(
+    {_squeeze(name)
+     for name in (fixups.CANONICAL_NAME, *fixups.MISHEARD_AS_REACHY, "Vg", "Vee gee")}
+    & _RESERVED
+)
 
 
 def is_robot_name(name: str | None) -> bool:
@@ -196,8 +227,7 @@ def is_robot_name(name: str | None) -> bool:
     """
     if not isinstance(name, str):
         return False
-    squeezed = re.sub(r"[\s'\-]+", "", name).casefold()
-    return squeezed in ROBOT_NAMES
+    return _squeeze(name) in ROBOT_NAMES
 
 #: See the header's table. 64, and the observed maximum is 19.
 MAX_TOKENS = 64

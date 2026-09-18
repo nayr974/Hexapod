@@ -2602,7 +2602,7 @@ class VoiceSession:
         """
         if self.engine is None:
             return
-        from ..turn import Turn
+        from ..turn import Turn, fixups
 
         self._client_msg_id = secrets.token_hex(16)
         self._cutter = ClauseCutter(
@@ -2634,6 +2634,14 @@ class VoiceSession:
             # the `turn_marks` row id to join it to.
             records_null_run=True,
         )
+        # TASK 45: the other voice submitter. `body/server.py`'s `chat.send`
+        # is the deployed path today (the microphone is `drive=0`), but this
+        # socket is the one meant to replace it, so the name fixup is applied
+        # on both -- once each, never twice on one turn, because a turn takes
+        # exactly one of the two routes. `self._turn_text` above keeps the
+        # pre-fixup words on purpose: it is what the gateway's own marks and
+        # the barge-in record were measured against.
+        fixups.fix_turn(turn)
         outcome = await self.engine.submit(turn)
         if _dropped(outcome):
             # A gate said no. The engine acked with `run_id: null` and there

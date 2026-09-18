@@ -985,7 +985,7 @@ class RunEngine:
         if not text:
             return None
         try:
-            return self.store.append(
+            row_id = self.store.append(
                 "turns",
                 {
                     "session_id": turn.session_id,
@@ -1000,6 +1000,10 @@ class RunEngine:
         except Exception:
             log.exception("overheard row was not stored")
             return None
+        # Task 45: an overheard line has no run, so the ledger row carries the
+        # `turns` row id alone. Same event, same source, `run_id` null.
+        self._record_name_fixup(turn, row_id, run_id=None)
+        return row_id
 
     def _epoch_and_seq_for_speaker(
         self, session_id: str, speaker: str, epoch: str | None = None
@@ -1886,6 +1890,10 @@ class RunEngine:
             # loop's tick, the replay gate, and anything later.
             self._note_presence_wake(run)
             run.user_seq, user_turn_id = self._persist_user_turn(run)
+            # Task 45: if the submitter rewrote a mishearing of the robot's
+            # own name, the microphone's words go to the ledger now that the
+            # row they belong to has an id.
+            self._record_name_fixup(run.turn, user_turn_id, run_id=run.run_id)
             # `label_for` reads the binding this turn just wrote, on this
             # turn's key. Nothing else can read it, and it reads nothing else.
             # Task 40 gx10-1 Part B: resolved HERE, once, and kept on the run
@@ -3782,6 +3790,57 @@ class RunEngine:
 
         RECORDER.apply_pending(run.run_id, turn_id, store=self.store)
         return turn_id
+
+    def _record_name_fixup(
+        self, turn: Turn, turn_id: int, *, run_id: str | None
+    ) -> None:
+        """The microphone's own words, for a turn whose name was rewritten.
+
+        TASK 45. **WHERE THIS GOES, AND WHY THERE IS NO MIGRATION.** The
+        `turns` table has no `text_original` column and `docs/contracts/store.md`
+        gives it a fixed column list, so keeping the original *on the row*
+        means a new column -- and under migration 0002's rule that is a full
+        `turns` rebuild, `turns_fts` (an FTS5 external-content index over it)
+        dropped, its three triggers recreated and the index refilled, for a
+        field 1.7% of turns will ever set. The cheaper place already exists
+        and already has three tenants: `ledger`, `source='gateway'`, which is
+        this side of the process, exactly as `_record_stripped_cues` (the
+        reply's stripped cues), `_record_pacing` and `_record_recall` use it.
+        One row per rewritten turn, none for the other 98.3%::
+
+            {"event": "stt_name_fixup", "run_id": ..., "session_id": ...,
+             "turn_id": 81421, "text_raw": "Hey Richie, look.",
+             "text": "Hey Reachy, look."}
+
+        `turn_id` is the `turns` row's own id, so the original is recoverable
+        by a join and not by a timestamp guess, and `select json from ledger
+        where source='gateway'` answers "how often is the microphone still
+        mishearing it" the same way the cue row answers its question.
+
+        Never raises: a bookkeeping row must not cost the turn the person is
+        waiting on.
+        """
+        raw = getattr(turn, "text_raw", None)
+        if not raw:
+            return
+        try:
+            self.store.append(
+                "ledger",
+                {
+                    "source": "gateway",
+                    "json": {
+                        "event": "stt_name_fixup",
+                        "run_id": run_id,
+                        "session_id": turn.session_id,
+                        "turn_id": turn_id,
+                        "text_raw": raw,
+                        "text": turn.text,
+                    },
+                },
+                writer=self.writer,
+            )
+        except Exception:
+            log.exception("name fixup was applied but not recorded")
 
     def _record_stripped_cues(self, run: Run) -> None:
         """The cues this reply carried that never reach the speaker.

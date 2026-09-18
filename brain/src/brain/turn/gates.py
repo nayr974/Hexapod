@@ -100,6 +100,7 @@ from ..body import frames
 from ..gateway import GatewayError, JsonRequest
 from ..row_keys import ROOM_CAMERA_OK, ROOM_STATE_KEY, ROOM_UNKNOWNS
 from .clock import Clock, LoopClock
+from .fixups import MISHEARD_AS_REACHY
 from .gate import GateDecision
 from .states import RunState
 from .turns import Run, Turn
@@ -145,13 +146,17 @@ DEFAULT_WAKE_NAMES: tuple[str, ...] = ("Reggie", "Reachy")
 #: not the robot. Commit `cc0bd41` 2026-07-07 on why these are exact strings
 #: and not a fuzzy match: "edit-distance scores 'reach'/'preachy' above the
 #: real mishearings, so it would false-wake and miss".
-SEEDED_WAKE_ALIASES: tuple[str, ...] = (
-    "Richie",
-    "Ritchie",
-    "Reachie",
-    "Rachine",
-    "Ricci",
-    "Richia",
+#:
+#: TASK 45: **THIS LIST NO LONGER LIVES HERE.** It is
+#: `brain.turn.fixups.MISHEARD_AS_REACHY`, the one place the rules are written
+#: down, minus whatever is already a canonical wake name above (`Reggie`) so
+#: the two knobs keep the split they had. Same six strings, same set, and
+#: `all_names` deduped the overlap anyway; what changes is that adding or
+#: removing a mishearing is now one edit and not three. The third copy is
+#: `enrolment_wake.ROBOT_NAMES`, which reads the same module.
+SEEDED_WAKE_ALIASES: tuple[str, ...] = tuple(
+    name for name in MISHEARD_AS_REACHY
+    if name.strip().lower() not in {n.strip().lower() for n in DEFAULT_WAKE_NAMES}
 )
 
 #: Rules 6. `rest.py:36-43`. Discrepancy D5 records that these are knob
