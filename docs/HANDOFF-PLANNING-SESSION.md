@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:00Z: the container removal is the one gx10-1's classifier blocks (b6800f4); the line is with Ryan; a 31.2 GB GLM image is a fourth thing, his call
+
+Ryan at 02:0xZ: "remove it as well". vllm_glm53 (e7b3e91389f3, image
+ghcr.io/tonyd2wild/vllm-glm53-flash:sm121-v11-dflash2, exited 255 on
+2026-09-10, policy no, two of four mounts now deleted) is the exact
+removal gx10-1's session has been blocked from since before its
+compaction, so docker rm was not attempted and not routed to a peer.
+Ryan runs `docker rm vllm_glm53` on gx10-1 himself. Found while
+recording: the container's image, 31.2 GB, is still on disk and is
+not one of the three trees or the container he named; asked as a
+fourth thing. Two small leftovers (a 4 K cache dir, a 48 K patch
+under his home) named, not acted on. The pull's state asked at the
+hourly check.
+
 ## 2026-09-18 01:54Z: C.1 done (f565804): 186.7 GiB freed at 01:53:07Z, 246 G available; an exited container still names the deleted paths; the pull started
 
 Deleted by explicit path one at a time: /var/tmp/glm-5.3-flash-nvfp4
