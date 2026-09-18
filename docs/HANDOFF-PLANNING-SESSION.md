@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 08:30Z: task 42 Part B pushed (6ab54e8, 3.5 h inside its clock); the involuntary-publish hazard closed by a deliberate restart; activation after the sleeping night; the empty-ring term fixed first; tau doubled at 08:00Z (feb69c7)
+
+The hazard: perception.service carries Restart=on-failure and 2,001
+lines of new code sat on disk under the running old code, so a crash
+would have published the tree unannounced, the first involuntary
+publish of the week; closed by taking the restart deliberately at the
+quiet gate with PERCEPTION_SEV unconfigured (the detector a recorded
+absence). Activation is one line in perception.env (the model
+gateway's URL, named in results 42 first), on this session's word
+under Ryan's 2026-09-12 delegation of config changes, announced with
+the way back, and after the sleeping night's morning read, because
+the 25 s low-fire trigger in an empty room would call the VLM all
+night. Correction 1: an empty novelty ring gives 1.0, a quarter of the
+score, so any motion crosses the 0.3 emit threshold in the first
+minutes after a restart (the "blind is not novel" contradiction as a
+bill); the term contributes 0 until the ring holds three entries,
+riding the activation restart. Verified by gx10-1: shift() appears
+only in docstrings, the pose read through PoseReader.at(); no stage-
+count assertion; 192 tests, sev.py byte-identical after five
+mutations; the buffer 5,209,800 B for 8 s, tick 1.06 ms. Untested:
+the engine never called (the request shape, three-line compliance,
+per-clip cost, the priority yield), EGOMOTION_PX 50 carried from
+another head and the night's first re-derivation. The sleeping night:
+tau_s doubled 1800 to 3600 at the 08:00Z boundary, the straddling
+window 1,859 predicted against 1,864 measured; nothing has woken the
+robot and every wake path stays untested.
+
 ## 2026-09-18 08:01Z: task 42 Part A done (3165e32): Tier B is not metered, cost is duration not frame count, a frame list does take the temporal path on Tier A but the container is 3.9x cheaper, no rolling window exists and one costs 5.5 MB, one organ; the sleeping night reading itself
 
 Corrections: "Tier B costs real money" was invented from the tier's
