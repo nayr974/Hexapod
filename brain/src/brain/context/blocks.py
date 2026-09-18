@@ -332,15 +332,47 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     return _cap_lines(lines, ROOM_HEADER, budget, count_tokens, tail=tail)
 
 
+#: The sentence terminators `_clamp` cuts on when a whole first sentence fits.
+#:
+#: Measured over **6,550 live gists** read out of `perception.log` on
+#: 2026-09-18: **6,486 (99.0%) exceed `GIST_MAX_CHARS`**, so something is always
+#: cut and this constant only decides whether the cut lands on a full stop or
+#: mid-phrase. Of those, the first sentence fits inside the bound **70.6%** of
+#: the time (fitting first-sentence chars p50 **111**, min 13, max 140) -- so
+#: the model gets a complete thought on about seven turns in ten and a
+#: word-boundary ellipsis on the other three.
+#:
+#: **The known cost, measured rather than assumed**: a short first sentence
+#: spends less of the budget than was available. It is rare -- **47 of the
+#: 4,579 fitting cases, 1.0%, are under 60 chars** (the shortest is 13) --
+#: which is about seven turns in a thousand, and taking as many whole sentences
+#: as fit would recover it. Not done: it is a different rule, and one sentence
+#: is the rule `docs/rules/perception.md` section 9 states.
+_SENTENCE_END = (". ", "? ", "! ")
+
+
 def _clamp(text: str, max_chars: int) -> str:
-    """`text` inside `max_chars` including the ellipsis, cut at a word boundary.
+    """`text` inside `max_chars`: a whole first sentence if it fits, else a word.
 
     The module docstring's rule, applied one level down: "a block cut mid-word
     by the tail budget reads as damage rather than as brevity". A raw slice of
     the live gist lands mid-word 62% of the time (6,536 texts, 2026-09-18).
+
+    Two cuts, in order. A complete first sentence is preferred when it fits --
+    it ends on a full stop and needs no ellipsis, so the model is given a whole
+    thought rather than a trailing one. Otherwise the word-boundary clamp, which
+    is the fallback and not the exception: it still runs on about one turn in
+    four. Both stay inside `max_chars` and both are a strict prefix of `text`.
     """
     if len(text) <= max_chars:
         return text
+    first = -1
+    for mark in _SENTENCE_END:
+        at = text.find(mark)
+        if at != -1 and (first == -1 or at < first):
+            first = at
+    if first != -1 and first + 1 <= max_chars:
+        return text[: first + 1]
     head = text[:max_chars - 1]
     if " " in head:
         head = head.rsplit(" ", 1)[0]

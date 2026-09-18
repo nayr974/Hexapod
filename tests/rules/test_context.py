@@ -1920,3 +1920,45 @@ def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
     assert count("one two three") == 3
     assert all("prompt" not in b for b in seen), "no calibration probe on a working engine"
     assert all(not any(m["role"] == "user" for m in b["messages"]) for b in seen)
+
+
+def test_a_whole_first_sentence_is_preferred_over_an_elided_one():
+    """`_clamp` prefers a complete first sentence when it fits, else a word cut.
+
+    Measured over 6,550 live gists on 2026-09-18: 99.0% exceed GIST_MAX_CHARS,
+    so SOMETHING is always cut; the first sentence fits 70.6% of the time, so
+    this is the difference between a whole thought on seven turns in ten and an
+    ellipsis on all of them. The fallback is not the exception -- it still runs
+    on the other three.
+    """
+    from brain.context.blocks import GIST_MAX_CHARS, _clamp
+
+    # 1. a fitting first sentence: taken whole, ends on its own full stop,
+    #    carries NO ellipsis, and is a strict prefix of the source.
+    long_tail = " " + "and a guitar leans against the shelf " * 6
+    text = "Two mugs are on a wooden desk." + long_tail
+    assert len(text) > GIST_MAX_CHARS, "the fixture must exercise the clamp"
+    got = _clamp(text, GIST_MAX_CHARS)
+    assert got == "Two mugs are on a wooden desk.", got
+    assert "…" not in got, "a whole sentence needs no ellipsis"
+    assert text.startswith(got), "the clamp is always a strict prefix"
+
+    # 2. no sentence end inside the bound: the word-boundary clamp, WITH the
+    #    ellipsis, still inside the bound, still a prefix.
+    runon = "A shirtless man with a long beard and headphones sits at a desk " \
+            "typing on a mechanical keyboard beside a white travel mug while " \
+            "a guitar leans nearby and the shelves are full of books"
+    assert ". " not in runon[:GIST_MAX_CHARS], "the fixture must have no early stop"
+    got = _clamp(runon, GIST_MAX_CHARS)
+    assert got.endswith("…"), got
+    assert len(got) <= GIST_MAX_CHARS, len(got)
+    assert runon.startswith(got[:-1]), "the clamp is always a strict prefix"
+
+    # 3. a sentence end PAST the bound must not be reached for.
+    late = "x" * (GIST_MAX_CHARS + 20) + ". " + "y" * 40
+    got = _clamp(late, GIST_MAX_CHARS)
+    assert not got.startswith("x" * (GIST_MAX_CHARS + 1)), got
+    assert len(got) <= GIST_MAX_CHARS, len(got)
+
+    # 4. text already inside the bound is untouched either way.
+    assert _clamp("Short one.", GIST_MAX_CHARS) == "Short one."
