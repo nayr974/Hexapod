@@ -318,3 +318,81 @@ The builder edited the **live gate file**, so:
   path is exercised.
 * **The `rest` tool being chosen by the model.** The executor and the handshake are tested; the
   tool-loop call is not.
+
+---
+
+## Part D, step one: the publish, and the robot asleep within five seconds
+
+**Brain restarted 2026-09-18T07:30:17Z**, on the quiet gate's **direct** read taken in the same
+call — runs whose newest row is `PENDING`/`STREAMING`, joined on `MAX(id)` per `run_id`: **0**.
+Brain `active`, `health 200` five seconds later.
+
+### The first tick already carried a real depth — the one-hour prediction was moot
+
+    running true · period_s 20.0 · frames_sent 1 · depth 1.0 · resting true
+    w 0.1363 · ticks 1 · errors 0
+
+**Not `depth 0.0`.** The brief expected ~an hour of waiting because `W` starts at 1.0. But **the
+decay is computed from elapsed time, not accumulated by ticking**: Ryan's last turn was
+**06:30:30Z**, the restart **07:30:17Z**, one hour, and in quiet hours tau is halved to 1800 s, so
+`exp(-3600/1800) = 0.135` against the measured **0.1363**. The arithmetic lands. **The answer was
+there in five seconds.**
+
+### The ordering was vindicated within five seconds, by a case nobody wrote it for
+
+That first frame reached **`clients_last: 0` — nobody.** The watcher ticked before the body
+finished reconnecting (~2 s after a brain restart).
+
+**The robot slept anyway, because the ROW carried it.** The connect-time converge push builds its
+frame from `state.rest`, and the watcher writes the row **before** it pushes. Confirmed from the
+body's own side:
+
+    eyes.rest          {"depth": 1.0, "resting": true, "surfaced": false}
+    eyes.counts.rest   10
+    motion.glances.resting   true
+    audio_detail.rest  [1.0, true, null, ""]        (event null = the converge push)
+
+**Had the watcher only sent, the frame would have gone to zero clients, the row would have held a
+stale depth, and the body would have converged AWAKE while the brain believed it was asleep** —
+the exact divergence this project keeps finding. The ordering came from `mute.py`'s reason
+(*"a hub that raises must not leave the state half-written"*), written for a raising hub, and it
+caught a reconnect race instead.
+
+### The emit rule, confirmed live
+
+    07:31:42Z  frames_sent 2  clients_last 2  w 0.1303  ticks 5
+    07:32:07Z  frames_sent 2  clients_last 2  w 0.1289  ticks 6
+    07:32:32Z  frames_sent 3  clients_last 2  w 0.1275  ticks 7
+    07:32:57Z  frames_sent 3  clients_last 2  w 0.1261  ticks 8
+
+**8 ticks, 3 frames** — one per ~60 s, the keepalive, exactly as specified; the change-gate holds
+between them because depth is pinned at 1.0 and `resting` has not flipped. **`clients_last: 2`**
+(the body and the console) is the *live push path* proven, where the first frame had proven only
+the row. **Both halves of the watcher are now confirmed against the real robot.**
+
+### A measurement that aliased, and the non-bug it nearly produced
+
+Those four samples give an apparent decay constant of **~2290 s (38 min)** — matching **neither**
+the configured 3600 s nor the night-halved 1800 s. The naive conclusion is *"the night multiplier
+is not working"*.
+
+**It is working.** The `body.rest` row says so directly:
+
+    {"event":"body.rest","reason":"depth","w":0.1363,"depth":1.0,"resting":true,
+     "sent":true,"tau_s":1800.0,"mode":"shadow"}
+
+**The apparent rate is a sampling artefact.** `/health` reports a `w` that only advances on the
+**20 s tick**, and the samples were taken every **25 s**. Each sample reads a value up to 20 s
+stale, so 25 s of wall clock reports 20 s of decay, inflating apparent tau by exactly **25/20**:
+`1800 × 1.25 = 2250 s` against ~2290 measured, the remainder being rounding at four decimals.
+
+**Recorded because the wrong version of this is a bug report.** A reading taken at face value would
+have sent someone to hunt a working multiplier — *the instrument's own update period aliased the
+quantity it reports*, which is a member of the same family as a check that measures nothing, and
+the only defence is knowing the sampling rate of the thing you are reading.
+
+**For Part D's night**: read `W` from the **`body.rest` ledger rows** (written on the watcher's own
+tick, 300 s cadence), **never** by polling `/health` on an interval that is not a multiple of 20 s.
+
+`"mode": "shadow"` in the row also confirms, from the running system, that **the name-gate is not
+enforcing** — as intended until Ryan's timing answer.
