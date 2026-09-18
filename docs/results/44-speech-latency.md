@@ -115,3 +115,47 @@ with his speech.** Worth holding against activation.
 Filler duration per turn; `buffered_samples` at `audio.start`; whether filler played on the four
 runs with no VAD end (06:03–06:30). **The shell's own log was not read — it is on the Pi and the
 robot was left alone while he was using it.**
+
+---
+
+## Close: the warm Ryan asked for is answered by the same read
+
+Ryan, ~15:3xZ: *"can we proactively keep the cache warm and updated with changes, so that actual
+speech never has a cache miss?"*
+
+**It is a good question with a surprising answer: his speech is already not missing the cache.**
+
+    Ryan's own prefix, consecutive turns:   12,800 -> 13,600 -> 14,400 cached tokens
+                                            90-100 % hit, monotonic, 800-token blocks
+
+**The misses were the inner voice's cold sessions, not his.** Every `cached_tokens: 0` call in the
+measured window belongs to a **new `reachy-iv` session** opening with a `history_reseed` of reason
+`first`. A fresh session has no prefix to hit; that is a designed cold start, not a cache failing.
+
+**So a proactive warm would be building an instrument for a problem he does not have.** The thing
+that actually costs him is narrower and has a one-line fix: **that cold start runs at wire priority
+0 — the same as his speech — and burns a ~13 k-token prefill in front of him.** Making the inner
+voice ambient (priority 1) removes the contention without warming anything.
+
+**The general question keeps its own answer** — what the existing warm covers, where the
+stable/volatile boundary sits, and how many whole 800-token blocks the stable region occupies — and
+that is being written up separately, because it is knowledge this project did not have. But **it is
+no longer load-bearing for his complaint.**
+
+### What the three queued changes do, and what they do not
+
+| change | fixes | for whom |
+|---|---|---|
+| inner voice → wire priority 1 | the 13 k prefill competing with his speech | the **outliers** |
+| `beeps`/`unbeep` console action | lets him **hear** the filler difference today | the **diagnosis** |
+| the watcher's flip comparison | wake rows exist at all | **task 43's evidence**, not latency |
+
+**None of them fixes the felt 2.5 s.** That is the **speaker flush** — the shell clearing queued
+filler when the thinking loop stops — and it rides the next wheel with the **first-speech stamp**
+beside it, because **the flush without the stamp would ship a fix nobody can measure.** Those two
+belong together and are sequenced that way deliberately.
+
+**The honest state, said once and plainly**: the cause is **inferred from code and arithmetic**, and
+the quantity he is complaining about is **still unmeasured**. The `beeps` action is the bridge —
+**it converts an argument into something he can hear**, which is worth more than another paragraph
+of reasoning.
