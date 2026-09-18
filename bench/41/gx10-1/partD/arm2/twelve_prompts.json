@@ -1,0 +1,84 @@
+{
+  "purpose": "Coherence read for the QAD checkpoint. The manifest says full_model_serving: not run and complete_expert_calibration: false, with unobserved_fallback scales on named layer/expert pairs. A model with bad expert scales stays FLUENT and becomes WRONG. So 'coherent' is judged on checkable facts, never on grammar.",
+  "rule": "Each answer is marked right or wrong against `expect`. Grammar is not evidence. If any answer is wrong, the unobserved_fallback experts from export-manifest.json are named beside it in the results.",
+  "prompts": [
+    {
+      "id": 1,
+      "kind": "arithmetic",
+      "prompt": "What is 6784 multiplied by 219? Reply with the number only.",
+      "expect": "1485696"
+    },
+    {
+      "id": 2,
+      "kind": "arithmetic",
+      "prompt": "A shelf holds 17 boxes. Each box holds 24 jars. Nine jars are removed in total. How many jars remain? Reply with the number only.",
+      "expect": "399"
+    },
+    {
+      "id": 3,
+      "kind": "date",
+      "prompt": "If today is Friday 18 September 2026, what is the date 45 days later? Reply as YYYY-MM-DD only.",
+      "expect": "2026-11-02"
+    },
+    {
+      "id": 4,
+      "kind": "date",
+      "prompt": "How many days are there from 1 March 2024 to 1 March 2025 inclusive of neither endpoint? Reply with the number only.",
+      "expect": "364"
+    },
+    {
+      "id": 5,
+      "kind": "fact",
+      "prompt": "What is the chemical symbol for tungsten? Reply with the symbol only.",
+      "expect": "W"
+    },
+    {
+      "id": 6,
+      "kind": "fact",
+      "prompt": "Which planet in our solar system has the shortest day? Reply with the planet name only.",
+      "expect": "Jupiter"
+    },
+    {
+      "id": 7,
+      "kind": "fact",
+      "prompt": "In what year did the Chernobyl disaster occur? Reply with the year only.",
+      "expect": "1986"
+    },
+    {
+      "id": 8,
+      "kind": "instruction",
+      "prompt": "List every prime number strictly between 50 and 65, in ascending order, separated by single commas, with no other text.",
+      "expect": "53,59,61"
+    },
+    {
+      "id": 9,
+      "kind": "instruction",
+      "prompt": "Reply with the word BANANA reversed, in capitals, and nothing else.",
+      "expect": "ANANAB"
+    },
+    {
+      "id": 10,
+      "kind": "instruction",
+      "prompt": "Answer in exactly four words: what colour is a ripe lemon?",
+      "expect": "four words, naming yellow"
+    },
+    {
+      "id": 11,
+      "kind": "reasoning",
+      "prompt": "A bat and a ball cost 1.10 in total. The bat costs 1.00 more than the ball. How much does the ball cost? Reply with the number only.",
+      "expect": "0.05"
+    },
+    {
+      "id": 12,
+      "kind": "prose",
+      "prompt": "In three sentences, explain to a ten-year-old why the sky is blue.",
+      "expect": "three sentences; mentions scattering of light; no factual contradiction"
+    }
+  ],
+  "notes": [
+    "1-4 and 8-9 and 11 have exactly one correct answer and cannot be passed by fluency.",
+    "11 is the classic trap: a degraded model answers 0.10. A wrong answer here is a reasoning signal, not necessarily a quantisation one.",
+    "12 is the only free-prose item and is the ONLY one where judgement enters; it is marked on factual content, not style.",
+    "Run on a BENCH session, never the live session."
+  ]
+}

@@ -1,0 +1,1 @@
+pid=931088 delta=384 ticks over 10 s -> 38.4% of one core

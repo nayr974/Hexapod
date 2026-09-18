@@ -1,0 +1,56 @@
+[2026-09-18T04:04:39Z] ==== cycle 2 begins; perception: active
+[2026-09-18T04:04:39Z] STOPPING PERCEPTION NOW (cycle 2)
+[2026-09-18T04:04:39Z] perception is now: inactive
+3 %, 18.22 W, 2424 MHz
+0 %, 12.85 W, 2411 MHz
+0 %, 12.55 W, 2411 MHz
+0 %, 12.47 W, 2411 MHz
+0 %, 12.47 W, 2411 MHz
+0 %, 12.34 W, 2411 MHz
+0 %, 12.38 W, 2411 MHz
+0 %, 12.39 W, 2411 MHz
+0 %, 12.33 W, 2411 MHz
+0 %, 12.47 W, 2411 MHz
+0 %, 12.32 W, 2411 MHz
+2 %, 12.35 W, 2411 MHz
+pid, used_gpu_memory [MiB]
+399108, 462 MiB
+1731331, 86386 MiB
+[2026-09-18T04:04:53Z] PHASE D: bench starting
+[2026-09-18T04:09:31Z] PHASE D: bench exit 0
+workload   clean       p50       min       max  disc trunc
+count          3    23.554    20.471    24.082     0     0
+code           3    21.257    21.119    21.459     0     0
+prose          3    21.261      20.8    21.424     0     0
+
+[2026-09-18T04:09:31Z] STARTING PERCEPTION AGAIN (cycle 2)
+[2026-09-18T04:09:31Z] perception is now: active
+[2026-09-18T04:09:31Z] settling 150 s before phase E so the TensorRT warm-up is not what is measured
+[2026-09-18T04:12:01Z] settled; perception: active
+0 %, 19.12 W, 2424 MHz
+9 %, 19.19 W, 2424 MHz
+9 %, 17.98 W, 2424 MHz
+9 %, 18.29 W, 2424 MHz
+10 %, 18.37 W, 2424 MHz
+21 %, 16.46 W, 2418 MHz
+21 %, 18.56 W, 2424 MHz
+12 %, 18.51 W, 2418 MHz
+21 %, 19.12 W, 2424 MHz
+18 %, 18.32 W, 2424 MHz
+9 %, 16.44 W, 2424 MHz
+17 %, 18.76 W, 2431 MHz
+pid, used_gpu_memory [MiB]
+399108, 449 MiB
+1731331, 86386 MiB
+931088, 754 MiB
+pid=931088 delta=384 ticks over 10 s -> 38.4% of one core
+[2026-09-18T04:12:25Z] PHASE E: bench starting
+[2026-09-18T04:16:52Z] PHASE E: bench exit 0
+workload   clean       p50       min       max  disc trunc
+count          3    21.396    21.185    21.604     0     0
+code           3    21.256    20.981     21.39     0     0
+prose          3    20.951    20.924    21.041     0     0
+
+[2026-09-18T04:16:52Z] ==== cycle 2 done; perception: active
+[2026-09-18T04:16:52Z] TRAP: ensuring perception is running (exit 0)
+active

@@ -1,0 +1,5 @@
+>> downloading local-inference-lab/Qwen3.8-Flash-Next-NVFP4 into /var/tmp/hf-qwen28 (resumable)
+[90mHint: A new version of huggingface_hub (1.32.0) is available! You are using version 1.28.0.
+To update, run: hf update[0m
+[90mHint: The `hf-cli` skill is not installed. Run `hf skills add -g --claude` to teach your AI agents how to use the `hf` CLI.[0m
+Fetching 50 files:   0%|          | 0/50 [00:00<?, ?it/s]Fetching 50 files:  18%|█▊        | 9/50 [01:25<06:30,  9.52s/it]Fetching 50 files:  20%|██        | 10/50 [01:33<06:13,  9.33s/it]Fetching 50 files:  22%|██▏       | 11/50 [01:50<06:53, 10.59s/it]Fetching 50 files:  24%|██▍       | 12/50 [02:48<12:19, 19.46s/it]Fetching 50 files:  26%|██▌       | 13/50 [02:57<10:38, 17.27s/it]Fetching 50 files:  28%|██▊       | 14/50 [03:04<08:54, 14.86s/it]Fetching 50 files:  30%|███       | 15/50 [04:02<14:58, 25.67s/it]Fetching 50 files:  32%|███▏      | 16/50 [04:40<16:23, 28.92s/it]

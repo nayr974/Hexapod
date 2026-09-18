@@ -1,0 +1,18 @@
+2026-09-18T04:04:48Z
+== kernel
+Linux gx10-1 6.17.0-1032-nvidia #32-Ubuntu SMP PREEMPT_DYNAMIC Wed Aug 19 17:40:46 UTC 2026 aarch64 aarch64 aarch64 GNU/Linux
+== driver/cuda
+580.173.02, NVIDIA GB10
+== container (NOT restarted, NOT re-flagged by this test)
+b382dd599e4a95b549cf580d8991a46cac28a609779bbb9991b474db157430be qwen38-flash-dgx Up 6 days
+== engine argv (read only)
+VLLM::EngineCore                                                                                                                   
+== perception unit
+MainPID=0
+ExecStart={ path=/home/ryan/.local/bin/uv ; argv[]=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick ; ignore_errors=no ; start_time=[Fri 2026-09-18 03:57:22 UTC] ; stop_time=[Fri 2026-09-18 04:04:39 UTC] ; pid=929288 ; code=exited ; status=0 }
+ActiveState=inactive
+SubState=dead
+== free
+               total        used        free      shared  buff/cache   available
+Mem:             121         100          11           0          11          21
+Swap:             15           0          15

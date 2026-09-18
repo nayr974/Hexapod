@@ -1,0 +1,696 @@
+{
+ "generated_utc": "2026-09-18T04:18:04Z",
+ "perception_up_at": "2026-09-18T04:05:46Z",
+ "runs": [
+  {
+   "phase": "arm1",
+   "workload": "count",
+   "tps": 21.4105,
+   "t0": "2026-09-18T03:13:54.369Z",
+   "t1": "2026-09-18T03:14:08.007Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "count",
+   "tps": 21.1587,
+   "t0": "2026-09-18T03:14:14.321Z",
+   "t1": "2026-09-18T03:14:28.121Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "count",
+   "tps": 21.1576,
+   "t0": "2026-09-18T03:14:33.932Z",
+   "t1": "2026-09-18T03:14:47.733Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "code",
+   "tps": 21.093,
+   "t0": "2026-09-18T03:15:32.353Z",
+   "t1": "2026-09-18T03:15:43.779Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "code",
+   "tps": 21.2368,
+   "t0": "2026-09-18T03:15:54.096Z",
+   "t1": "2026-09-18T03:16:05.445Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "code",
+   "tps": 21.4383,
+   "t0": "2026-09-18T03:16:14.260Z",
+   "t1": "2026-09-18T03:16:25.502Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "prose",
+   "tps": 20.9413,
+   "t0": "2026-09-18T03:17:04.401Z",
+   "t1": "2026-09-18T03:17:13.330Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "prose",
+   "tps": 21.3026,
+   "t0": "2026-09-18T03:17:24.143Z",
+   "t1": "2026-09-18T03:17:32.921Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "arm1",
+   "workload": "prose",
+   "tps": 21.3056,
+   "t0": "2026-09-18T03:17:44.268Z",
+   "t1": "2026-09-18T03:17:53.045Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "count",
+   "tps": 23.2329,
+   "t0": "2026-09-18T03:48:02.357Z",
+   "t1": "2026-09-18T03:48:14.925Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "count",
+   "tps": 23.0843,
+   "t0": "2026-09-18T03:48:24.740Z",
+   "t1": "2026-09-18T03:48:37.389Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "count",
+   "tps": 23.2387,
+   "t0": "2026-09-18T03:48:44.704Z",
+   "t1": "2026-09-18T03:48:57.270Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "code",
+   "tps": 23.1914,
+   "t0": "2026-09-18T03:49:44.522Z",
+   "t1": "2026-09-18T03:49:54.914Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "code",
+   "tps": 23.0868,
+   "t0": "2026-09-18T03:50:03.228Z",
+   "t1": "2026-09-18T03:50:13.667Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "code",
+   "tps": 23.0752,
+   "t0": "2026-09-18T03:50:24.485Z",
+   "t1": "2026-09-18T03:50:34.929Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "prose",
+   "tps": 20.9573,
+   "t0": "2026-09-18T03:51:34.591Z",
+   "t1": "2026-09-18T03:51:43.514Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "prose",
+   "tps": 20.8419,
+   "t0": "2026-09-18T03:51:54.830Z",
+   "t1": "2026-09-18T03:52:03.802Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "A",
+   "workload": "prose",
+   "tps": 21.0821,
+   "t0": "2026-09-18T03:52:14.618Z",
+   "t1": "2026-09-18T03:52:23.488Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "B",
+   "workload": "count",
+   "tps": 24.835,
+   "t0": "2026-09-18T03:53:14.658Z",
+   "t1": "2026-09-18T03:53:26.416Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "count",
+   "tps": 24.8072,
+   "t0": "2026-09-18T03:53:34.231Z",
+   "t1": "2026-09-18T03:53:46.002Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "count",
+   "tps": 24.5093,
+   "t0": "2026-09-18T03:53:54.820Z",
+   "t1": "2026-09-18T03:54:06.733Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "code",
+   "tps": 23.6606,
+   "t0": "2026-09-18T03:54:54.614Z",
+   "t1": "2026-09-18T03:55:04.800Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "code",
+   "tps": 23.6208,
+   "t0": "2026-09-18T03:55:14.614Z",
+   "t1": "2026-09-18T03:55:24.817Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "code",
+   "tps": 23.628,
+   "t0": "2026-09-18T03:55:32.131Z",
+   "t1": "2026-09-18T03:55:42.330Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "prose",
+   "tps": 23.4278,
+   "t0": "2026-09-18T03:56:25.015Z",
+   "t1": "2026-09-18T03:56:32.997Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "prose",
+   "tps": 23.5266,
+   "t0": "2026-09-18T03:56:44.815Z",
+   "t1": "2026-09-18T03:56:52.764Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "B",
+   "workload": "prose",
+   "tps": 23.6735,
+   "t0": "2026-09-18T03:57:03.080Z",
+   "t1": "2026-09-18T03:57:10.979Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "C",
+   "workload": "count",
+   "tps": 20.1609,
+   "t0": "2026-09-18T03:58:05.059Z",
+   "t1": "2026-09-18T03:58:19.543Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "count",
+   "tps": 20.0815,
+   "t0": "2026-09-18T03:58:24.855Z",
+   "t1": "2026-09-18T03:58:39.396Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "count",
+   "tps": 20.0586,
+   "t0": "2026-09-18T03:58:44.708Z",
+   "t1": "2026-09-18T03:58:59.265Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "code",
+   "tps": 21.2104,
+   "t0": "2026-09-18T03:59:44.888Z",
+   "t1": "2026-09-18T03:59:56.251Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "code",
+   "tps": 21.1144,
+   "t0": "2026-09-18T04:00:03.064Z",
+   "t1": "2026-09-18T04:00:14.478Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "code",
+   "tps": 20.9678,
+   "t0": "2026-09-18T04:00:24.794Z",
+   "t1": "2026-09-18T04:00:36.288Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "prose",
+   "tps": 21.0081,
+   "t0": "2026-09-18T04:01:14.774Z",
+   "t1": "2026-09-18T04:01:23.676Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "prose",
+   "tps": 20.8538,
+   "t0": "2026-09-18T04:01:34.992Z",
+   "t1": "2026-09-18T04:01:43.959Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "C",
+   "workload": "prose",
+   "tps": 21.1502,
+   "t0": "2026-09-18T04:01:54.777Z",
+   "t1": "2026-09-18T04:02:03.618Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "count",
+   "tps": 24.0819,
+   "t0": "2026-09-18T04:05:15.038Z",
+   "t1": "2026-09-18T04:05:27.163Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "D",
+   "workload": "count",
+   "tps": 23.554,
+   "t0": "2026-09-18T04:05:32.476Z",
+   "t1": "2026-09-18T04:05:44.873Z",
+   "perception": "OFF"
+  },
+  {
+   "phase": "D",
+   "workload": "count",
+   "tps": 20.4713,
+   "t0": "2026-09-18T04:05:53.191Z",
+   "t1": "2026-09-18T04:06:07.454Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "code",
+   "tps": 21.2567,
+   "t0": "2026-09-18T04:06:54.901Z",
+   "t1": "2026-09-18T04:07:06.239Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "code",
+   "tps": 21.1189,
+   "t0": "2026-09-18T04:07:15.056Z",
+   "t1": "2026-09-18T04:07:26.468Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "code",
+   "tps": 21.459,
+   "t0": "2026-09-18T04:07:34.778Z",
+   "t1": "2026-09-18T04:07:46.009Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "prose",
+   "tps": 21.2609,
+   "t0": "2026-09-18T04:08:24.811Z",
+   "t1": "2026-09-18T04:08:33.607Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "prose",
+   "tps": 21.4242,
+   "t0": "2026-09-18T04:08:44.923Z",
+   "t1": "2026-09-18T04:08:53.652Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "D",
+   "workload": "prose",
+   "tps": 20.7998,
+   "t0": "2026-09-18T04:09:03.470Z",
+   "t1": "2026-09-18T04:09:12.460Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "count",
+   "tps": 21.6035,
+   "t0": "2026-09-18T04:12:45.027Z",
+   "t1": "2026-09-18T04:12:58.543Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "count",
+   "tps": 21.3961,
+   "t0": "2026-09-18T04:13:02.354Z",
+   "t1": "2026-09-18T04:13:16.001Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "count",
+   "tps": 21.1851,
+   "t0": "2026-09-18T04:13:25.320Z",
+   "t1": "2026-09-18T04:13:39.103Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "code",
+   "tps": 21.2561,
+   "t0": "2026-09-18T04:14:15.195Z",
+   "t1": "2026-09-18T04:14:26.533Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "code",
+   "tps": 20.9806,
+   "t0": "2026-09-18T04:14:35.348Z",
+   "t1": "2026-09-18T04:14:46.835Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "code",
+   "tps": 21.3903,
+   "t0": "2026-09-18T04:14:55.147Z",
+   "t1": "2026-09-18T04:15:06.414Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "prose",
+   "tps": 21.0414,
+   "t0": "2026-09-18T04:15:45.065Z",
+   "t1": "2026-09-18T04:15:53.952Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "prose",
+   "tps": 20.9513,
+   "t0": "2026-09-18T04:16:03.265Z",
+   "t1": "2026-09-18T04:16:12.191Z",
+   "perception": "ON"
+  },
+  {
+   "phase": "E",
+   "workload": "prose",
+   "tps": 20.9245,
+   "t0": "2026-09-18T04:16:25.034Z",
+   "t1": "2026-09-18T04:16:33.971Z",
+   "perception": "ON"
+  }
+ ],
+ "phases": [
+  {
+   "phase": "arm1",
+   "note": "arm 1, 03:13:31-03:18:11Z, perception up since 09-16 06:05Z",
+   "declared": "ON",
+   "workload": "count",
+   "p50": 21.159,
+   "min": 21.158,
+   "max": 21.41,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "arm1",
+   "note": "arm 1, 03:13:31-03:18:11Z, perception up since 09-16 06:05Z",
+   "declared": "ON",
+   "workload": "code",
+   "p50": 21.237,
+   "min": 21.093,
+   "max": 21.438,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "arm1",
+   "note": "arm 1, 03:13:31-03:18:11Z, perception up since 09-16 06:05Z",
+   "declared": "ON",
+   "workload": "prose",
+   "p50": 21.303,
+   "min": 20.941,
+   "max": 21.306,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "A",
+   "note": "03:47:37-03:52:41Z, perception up",
+   "declared": "ON",
+   "workload": "count",
+   "p50": 23.233,
+   "min": 23.084,
+   "max": 23.239,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "A",
+   "note": "03:47:37-03:52:41Z, perception up",
+   "declared": "ON",
+   "workload": "code",
+   "p50": 23.087,
+   "min": 23.075,
+   "max": 23.191,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "A",
+   "note": "03:47:37-03:52:41Z, perception up",
+   "declared": "ON",
+   "workload": "prose",
+   "p50": 20.957,
+   "min": 20.842,
+   "max": 21.082,
+   "n": 3,
+   "disc": 1
+  },
+  {
+   "phase": "B",
+   "note": "03:52:55-03:57:22Z, perception stopped 03:52:42Z",
+   "declared": "OFF",
+   "workload": "count",
+   "p50": 24.807,
+   "min": 24.509,
+   "max": 24.835,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "B",
+   "note": "03:52:55-03:57:22Z, perception stopped 03:52:42Z",
+   "declared": "OFF",
+   "workload": "code",
+   "p50": 23.628,
+   "min": 23.621,
+   "max": 23.661,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "B",
+   "note": "03:52:55-03:57:22Z, perception stopped 03:52:42Z",
+   "declared": "OFF",
+   "workload": "prose",
+   "p50": 23.527,
+   "min": 23.428,
+   "max": 23.674,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "C",
+   "note": "03:57:45-04:02:22Z, 23 s after restart -- includes its warm-up",
+   "declared": "ON",
+   "workload": "count",
+   "p50": 20.081,
+   "min": 20.059,
+   "max": 20.161,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "C",
+   "note": "03:57:45-04:02:22Z, 23 s after restart -- includes its warm-up",
+   "declared": "ON",
+   "workload": "code",
+   "p50": 21.114,
+   "min": 20.968,
+   "max": 21.21,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "C",
+   "note": "03:57:45-04:02:22Z, 23 s after restart -- includes its warm-up",
+   "declared": "ON",
+   "workload": "prose",
+   "p50": 21.008,
+   "min": 20.854,
+   "max": 21.15,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "D",
+   "note": "04:04:53-04:09:31Z, CONTAMINATED: perception restarted 04:05:46Z, 53 s in",
+   "declared": "SPLIT",
+   "workload": "count",
+   "p50": 23.554,
+   "min": 20.471,
+   "max": 24.082,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "D",
+   "note": "04:04:53-04:09:31Z, CONTAMINATED: perception restarted 04:05:46Z, 53 s in",
+   "declared": "SPLIT",
+   "workload": "code",
+   "p50": 21.257,
+   "min": 21.119,
+   "max": 21.459,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "D",
+   "note": "04:04:53-04:09:31Z, CONTAMINATED: perception restarted 04:05:46Z, 53 s in",
+   "declared": "SPLIT",
+   "workload": "prose",
+   "p50": 21.261,
+   "min": 20.8,
+   "max": 21.424,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "E",
+   "note": "04:12:25-04:16:52Z, perception up 6.6 min, settled",
+   "declared": "ON",
+   "workload": "count",
+   "p50": 21.396,
+   "min": 21.185,
+   "max": 21.604,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "E",
+   "note": "04:12:25-04:16:52Z, perception up 6.6 min, settled",
+   "declared": "ON",
+   "workload": "code",
+   "p50": 21.256,
+   "min": 20.981,
+   "max": 21.39,
+   "n": 3,
+   "disc": 0
+  },
+  {
+   "phase": "E",
+   "note": "04:12:25-04:16:52Z, perception up 6.6 min, settled",
+   "declared": "ON",
+   "workload": "prose",
+   "p50": 20.951,
+   "min": 20.924,
+   "max": 21.041,
+   "n": 3,
+   "disc": 0
+  }
+ ],
+ "off": [
+  23.4278,
+  23.5266,
+  23.554,
+  23.6208,
+  23.628,
+  23.6606,
+  23.6735,
+  24.0819,
+  24.5093,
+  24.8072,
+  24.835
+ ],
+ "on": [
+  20.0586,
+  20.0815,
+  20.1609,
+  20.4713,
+  20.7998,
+  20.8419,
+  20.8538,
+  20.9245,
+  20.9413,
+  20.9513,
+  20.9573,
+  20.9678,
+  20.9806,
+  21.0081,
+  21.0414,
+  21.0821,
+  21.093,
+  21.1144,
+  21.1189,
+  21.1502,
+  21.1576,
+  21.1587,
+  21.1851,
+  21.2104,
+  21.2368,
+  21.2561,
+  21.2567,
+  21.2609,
+  21.3026,
+  21.3056,
+  21.3903,
+  21.3961,
+  21.4105,
+  21.4242,
+  21.4383,
+  21.459,
+  21.6035,
+  23.0752,
+  23.0843,
+  23.0868,
+  23.1914,
+  23.2329,
+  23.2387
+ ]
+}

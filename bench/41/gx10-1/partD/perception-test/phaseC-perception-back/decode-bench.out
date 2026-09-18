@@ -1,0 +1,92 @@
+==============================================================================
+Task 28 Part C.3 -- standalone decode benchmark
+==============================================================================
+[2026-09-18T03:57:45.250Z] mode           : LIVE
+[2026-09-18T03:57:45.250Z] arm            : mtp-off   source: task 41 Part D perception test: same running container as arm 1 (b382dd599e4a, qwen38-flash, started 2026-09-11T15:53:54Z, restarts=0), engine not restarted or re-flagged
+[2026-09-18T03:57:45.250Z] engine         : http://127.0.0.1:18300  model=qwen3.8-flash-next  temperature=0
+[2026-09-18T03:57:45.250Z] thinking       : OFF via chat_template_kwargs.enable_thinking=false
+[2026-09-18T03:57:45.250Z] workloads      : count, code, prose (max_tokens 900, 700, 700)
+[2026-09-18T03:57:45.250Z] plan           : 1 discarded warm-up + 3 CLEAN runs per workload, single stream, strictly sequential, max 8 attempts each
+[2026-09-18T03:57:45.250Z] contamination  : rule=strict -- A first-token lines OR B overlapping turn spans OR C brain requests to the engine, all inside the window
+[2026-09-18T03:57:45.250Z] brain.log      : /home/ryan/.local/state/hexapod/log/brain.log (READ ONLY)
+[2026-09-18T03:57:45.250Z] measures       : single stream with an IDLE BRAIN RESIDENT, not a bare engine -- the brain is live and may not be stopped
+[2026-09-18T03:57:45.250Z] tz check       : local == UTC, so brain.log's naive stamps are UTC
+[2026-09-18T03:57:45.250Z] log scan range : from byte 399242273 of 407630881 (8388608 byte tail)
+[2026-09-18T03:57:45.565Z] log baseline   : 84828 timestamped lines, 2026-09-16T19:25:40.908Z .. 2026-09-18T03:57:41.260Z; 78 first-token lines, 109 turn spans, 1136 engine requests in range
+[2026-09-18T03:57:45.580Z] preflight      : /v1/models -> 200 ['qwen3.8-flash-next']
+------------------------------------------------------------------------------
+[2026-09-18T03:57:45.581Z] workload count: prompt = 'Count from 1 to 100, one number per line, nothing else.'  max_tokens=900
+[2026-09-18T03:57:45.581Z] count: WARM-UP run (discarded by design, the brief says "warm") ...
+[2026-09-18T03:58:02.059Z] count: warm-up done -- 292 tok in 14.6656 s, finish=stop, verdict=clean -- DISCARDED (warm-up)
+[2026-09-18T03:58:05.059Z] count: attempt 1/8 (clean so far 0/3) -- sending ...
+[2026-09-18T03:58:21.855Z] count: attempt 1 window 2026-09-18T03:58:05.059Z .. 2026-09-18T03:58:19.543Z  tok=292 prompt=30 wall=14.4835s tok/s=20.1609 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T03:58:21.348Z, 84860 lines)
+[2026-09-18T03:58:24.855Z] count: attempt 2/8 (clean so far 1/3) -- sending ...
+[2026-09-18T03:58:41.707Z] count: attempt 2 window 2026-09-18T03:58:24.855Z .. 2026-09-18T03:58:39.396Z  tok=292 prompt=30 wall=14.5407s tok/s=20.0815 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T03:58:41.362Z, 84874 lines)
+[2026-09-18T03:58:44.708Z] count: attempt 3/8 (clean so far 2/3) -- sending ...
+[2026-09-18T03:59:00.075Z] count: attempt 3 window 2026-09-18T03:58:44.708Z .. 2026-09-18T03:58:59.265Z  tok=292 prompt=30 wall=14.5574s tok/s=20.0586 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T03:58:59.591Z, 84882 lines)
+[2026-09-18T03:59:00.075Z] count: streaming pass for TTFT only (tokens/sec is NOT taken from it) ...
+[2026-09-18T03:59:21.810Z] count: TTFT = 0.16 s, chunks=294, usage_in_stream=True, verdict=clean
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T03:59:21.368Z, 84903 lines)
+------------------------------------------------------------------------------
+[2026-09-18T03:59:21.810Z] workload code: prompt = 'Write a Python function that merges two sorted lists of integers into '...  max_tokens=700
+[2026-09-18T03:59:21.810Z] code: WARM-UP run (discarded by design, the brief says "warm") ...
+[2026-09-18T03:59:41.888Z] code: warm-up done -- 241 tok in 11.7634 s, finish=stop, verdict=clean -- DISCARDED (warm-up)
+[2026-09-18T03:59:44.888Z] code: attempt 1/8 (clean so far 0/3) -- sending ...
+[2026-09-18T04:00:00.064Z] code: attempt 1 window 2026-09-18T03:59:44.888Z .. 2026-09-18T03:59:56.251Z  tok=241 prompt=50 wall=11.3624s tok/s=21.2104 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:00:00.001Z, 84927 lines)
+[2026-09-18T04:00:03.064Z] code: attempt 2/8 (clean so far 1/3) -- sending ...
+[2026-09-18T04:00:21.794Z] code: attempt 2 window 2026-09-18T04:00:03.064Z .. 2026-09-18T04:00:14.478Z  tok=241 prompt=50 wall=11.414s tok/s=21.1144 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:00:21.385Z, 84948 lines)
+[2026-09-18T04:00:24.794Z] code: attempt 3/8 (clean so far 2/3) -- sending ...
+[2026-09-18T04:00:42.104Z] code: attempt 3 window 2026-09-18T04:00:24.794Z .. 2026-09-18T04:00:36.288Z  tok=241 prompt=50 wall=11.4938s tok/s=20.9678 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:00:41.400Z, 84962 lines)
+[2026-09-18T04:00:42.104Z] code: streaming pass for TTFT only (tokens/sec is NOT taken from it) ...
+[2026-09-18T04:01:00.055Z] code: TTFT = 0.197 s, chunks=243, usage_in_stream=True, verdict=clean
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:00:59.597Z, 84971 lines)
+------------------------------------------------------------------------------
+[2026-09-18T04:01:00.056Z] workload prose: prompt = 'Write a single paragraph of exactly 150 words describing a workshop be'...  max_tokens=700
+[2026-09-18T04:01:00.056Z] prose: WARM-UP run (discarded by design, the brief says "warm") ...
+[2026-09-18T04:01:11.773Z] prose: warm-up done -- 187 tok in 8.9103 s, finish=stop, verdict=clean -- DISCARDED (warm-up)
+[2026-09-18T04:01:14.774Z] prose: attempt 1/8 (clean so far 0/3) -- sending ...
+[2026-09-18T04:01:31.992Z] prose: attempt 1 window 2026-09-18T04:01:14.774Z .. 2026-09-18T04:01:23.676Z  tok=187 prompt=47 wall=8.9013s tok/s=21.0081 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:01:31.398Z, 84997 lines)
+[2026-09-18T04:01:34.992Z] prose: attempt 2/8 (clean so far 1/3) -- sending ...
+[2026-09-18T04:01:51.776Z] prose: attempt 2 window 2026-09-18T04:01:34.992Z .. 2026-09-18T04:01:43.959Z  tok=187 prompt=47 wall=8.9672s tok/s=20.8538 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:01:51.405Z, 85010 lines)
+[2026-09-18T04:01:54.777Z] prose: attempt 3/8 (clean so far 2/3) -- sending ...
+[2026-09-18T04:02:11.962Z] prose: attempt 3 window 2026-09-18T04:01:54.777Z .. 2026-09-18T04:02:03.618Z  tok=187 prompt=47 wall=8.8415s tok/s=21.1502 finish=stop -> CLEAN
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:02:11.419Z, 85025 lines)
+[2026-09-18T04:02:11.962Z] prose: streaming pass for TTFT only (tokens/sec is NOT taken from it) ...
+[2026-09-18T04:02:22.187Z] prose: TTFT = 0.195 s, chunks=189, usage_in_stream=True, verdict=clean
+        no A/B/C rows in the window (scan covered 2026-09-16T19:25:40.908Z .. 2026-09-18T04:02:21.407Z, 85031 lines)
+==============================================================================
+[2026-09-18T04:02:22.188Z] SUMMARY
+workload   clean       p50       min       max  disc trunc
+count          3    20.081    20.059    20.161     0     0
+code           3    21.114    20.968     21.21     0     0
+prose          3    21.008    20.854     21.15     0     0
+
+[2026-09-18T04:02:22.188Z] statistics are computed over CLEAN runs only (clean = no contamination rows in the run's window, and the run is valid: no missing fields, no thinking leak, finish_reason != "length"); discarded runs are recorded in full and never averaged
+[2026-09-18T04:02:22.188Z] the figure is SINGLE STREAM WITH AN IDLE BRAIN RESIDENT, not a bare engine
+[2026-09-18T04:02:22.188Z] wrote /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/summary-mtp-off.json
+[2026-09-18T04:02:22.188Z] wrote /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/summary-mtp-off.md
+[2026-09-18T04:02:22.188Z] wrote per-run JSON under /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-code-a01.json (1988 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-code-a02.json (1987 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-code-a03.json (1988 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-code-ttft.json (929 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-code-warmup.json (1987 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-a01.json (1825 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-a02.json (1825 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-a03.json (1825 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-ttft.json (930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-warmup.json (1824 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a01.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a02.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a03.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-ttft.json (928 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-warmup.json (1928 bytes)
+[2026-09-18T04:02:22.188Z] total output 64391 bytes (0.061 MiB) -- the 5 MB bench/ limit is not approached

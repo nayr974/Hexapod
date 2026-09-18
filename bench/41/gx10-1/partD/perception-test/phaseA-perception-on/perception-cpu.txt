@@ -1,0 +1,1 @@
+pid=2859856 utime+stime delta=237 ticks over 10 s, CLK_TCK=100 -> 23.7% of one core

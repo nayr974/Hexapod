@@ -1,0 +1,177 @@
+[2026-09-18T03:47:14Z] ==== perception test begins; perception state now: active
+[2026-09-18T03:47:14Z] perception gpu pid candidate: 2859856 (cgroup: 2859841 2859856 )
+[2026-09-18T03:47:14Z] GPU idle sample -> /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/gpu-idle.txt
+3 %, 15.49 W, 2418 MHz
+4 %, 15.68 W, 2418 MHz
+0 %, 14.95 W, 2418 MHz
+3 %, 14.70 W, 2411 MHz
+3 %, 15.22 W, 2418 MHz
+3 %, 15.60 W, 2418 MHz
+3 %, 15.04 W, 2418 MHz
+3 %, 15.44 W, 2418 MHz
+7 %, 14.57 W, 2411 MHz
+5 %, 14.77 W, 2418 MHz
+4 %, 15.10 W, 2418 MHz
+3 %, 14.86 W, 2418 MHz
+pid, used_gpu_memory [MiB]
+399108, 462 MiB
+1731331, 86386 MiB
+2859856, 754 MiB
+pid=2859856 utime+stime delta=237 ticks over 10 s, CLK_TCK=100 -> 23.7% of one core
+[2026-09-18T03:47:37Z] PHASE A: bench starting, out-dir /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on
+[2026-09-18T03:52:41Z] PHASE A: bench exit 0
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-count-warmup.json (1824 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-a01.json (2175 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-a02.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-a03.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-a04.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-ttft.json (928 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseA-perception-on/runs-mtp-off/mtp-off-prose-warmup.json (1927 bytes)
+[2026-09-18T03:52:41.875Z] total output 69185 bytes (0.066 MiB) -- the 5 MB bench/ limit is not approached
+[2026-09-18T03:52:41Z] STOPPING PERCEPTION NOW
+[2026-09-18T03:52:42Z] perception is now: inactive
+○ perception.service - Hexapod perception: the head-camera tick, its fault line and its per-stage timing
+     Loaded: loaded (/home/ryan/.config/systemd/user/perception.service; enabled; preset: enabled)
+     Active: inactive (dead) since Fri 2026-09-18 03:52:42 UTC; 7ms ago
+   Duration: 1d 21h 47min 31.290s
+       Docs: file:///home/ryan/Repos/Hexapod/docs/tasks/31-head-perception-slice-1.md
+             file:///home/ryan/Repos/Hexapod/docs/rules/perception.md
+             file:///home/ryan/Repos/Hexapod/docs/contracts/store.md
+             file:///home/ryan/Repos/Hexapod/docs/results/15-head-link-direct.md
+    Process: 2859841 ExecStart=/home/ryan/.local/bin/uv run --with nvidia-nvimgcodec-cu13==0.9.0.20 --with opencv-python-headless==5.0.0.93 --with tensorrt==11.3.0.99 --with cuda-python==13.4.1 perception-tick (code=exited, status=0/SUCCESS)
+   Main PID: 2859841 (code=exited, status=0/SUCCESS)
+        CPU: 13h 20min 19.806s
+
+pid, used_gpu_memory [MiB]
+399108, 462 MiB
+1731331, 86386 MiB
+[2026-09-18T03:52:42Z] GPU idle sample -> /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/gpu-idle.txt
+11 %, 18.88 W, 2418 MHz
+2 %, 15.87 W, 2405 MHz
+2 %, 14.52 W, 2405 MHz
+2 %, 14.36 W, 2405 MHz
+2 %, 14.32 W, 2405 MHz
+2 %, 14.33 W, 2405 MHz
+2 %, 14.29 W, 2405 MHz
+2 %, 14.24 W, 2405 MHz
+2 %, 14.18 W, 2405 MHz
+2 %, 14.12 W, 2405 MHz
+2 %, 14.11 W, 2405 MHz
+2 %, 14.10 W, 2405 MHz
+pid, used_gpu_memory [MiB]
+399108, 462 MiB
+1731331, 86386 MiB
+[2026-09-18T03:52:55Z] PHASE B: bench starting, out-dir /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off
+[2026-09-18T03:57:22Z] PHASE B: bench exit 0
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-count-ttft.json (930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-count-warmup.json (2069 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-prose-a01.json (1929 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-prose-a02.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-prose-a03.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-prose-ttft.json (928 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseB-perception-off/runs-mtp-off/mtp-off-prose-warmup.json (1929 bytes)
+[2026-09-18T03:57:22.058Z] total output 64922 bytes (0.062 MiB) -- the 5 MB bench/ limit is not approached
+[2026-09-18T03:57:22Z] STARTING PERCEPTION AGAIN
+[2026-09-18T03:57:22Z] perception is now: active
+● perception.service - Hexapod perception: the head-camera tick, its fault line and its per-stage timing
+     Loaded: loaded (/home/ryan/.config/systemd/user/perception.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-09-18 03:57:22 UTC; 9ms ago
+       Docs: file:///home/ryan/Repos/Hexapod/docs/tasks/31-head-perception-slice-1.md
+             file:///home/ryan/Repos/Hexapod/docs/rules/perception.md
+             file:///home/ryan/Repos/Hexapod/docs/contracts/store.md
+             file:///home/ryan/Repos/Hexapod/docs/results/15-head-link-direct.md
+    Process: 929287 ExecStartPre=/bin/mkdir -p /home/ryan/.local/state/hexapod/log (code=exited, status=0/SUCCESS)
+   Main PID: 929288 (uv)
+      Tasks: 3 (limit: 153548)
+     Memory: 8.1M (peak: 8.3M)
+        CPU: 10ms
+[2026-09-18T03:57:22Z] perception gpu pid after restart: 
+[2026-09-18T03:57:22Z] GPU idle sample -> /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/gpu-idle.txt
+2 %, 15.07 W, 2405 MHz
+2 %, 15.27 W, 2405 MHz
+2 %, 15.39 W, 2405 MHz
+14 %, 16.68 W, 2418 MHz
+14 %, 20.28 W, 2405 MHz
+16 %, 19.56 W, 2418 MHz
+14 %, 19.60 W, 2411 MHz
+6 %, 18.67 W, 2411 MHz
+13 %, 21.40 W, 2418 MHz
+3 %, 21.24 W, 2418 MHz
+11 %, 21.18 W, 2418 MHz
+11 %, 20.31 W, 2411 MHz
+pid, used_gpu_memory [MiB]
+399108, 462 MiB
+1731331, 86386 MiB
+929326, 754 MiB
+./run_perception_test.sh: line 49: 0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1037075630
+0
+0
+0
+0
+0
+0: syntax error in expression (error token is "0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+0
+1037075630
+0
+0
+0
+0
+0
+0")
+./run_perception_test.sh: line 17: wait_for: No record of process 929415
+[2026-09-18T03:57:45Z] TRAP: ensuring perception is running (exit code 1)
+[2026-09-18T03:57:45Z] TRAP: perception is active
+active
+[2026-09-18T03:57:45Z] PHASE C: bench starting, out-dir /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back
+[2026-09-18T04:02:22Z] PHASE C: bench exit 0
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-ttft.json (930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-count-warmup.json (1824 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a01.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a02.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-a03.json (1930 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-ttft.json (928 bytes)
+    /home/ryan/Repos/Hexapod/bench/41/gx10-1/partD/perception-test/phaseC-perception-back/runs-mtp-off/mtp-off-prose-warmup.json (1928 bytes)
+[2026-09-18T04:02:22.188Z] total output 64391 bytes (0.061 MiB) -- the 5 MB bench/ limit is not approached
+[2026-09-18T04:02:22Z] ==== perception test done; perception: active
+[2026-09-18T04:02:22Z] TRAP: ensuring perception is running (exit code 0)
+[2026-09-18T04:02:22Z] TRAP: perception is active
+active
