@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 07:29Z: task 43 Parts A and B pushed inside their clocks (1292039; 773beed, 850f8b4); the name gate lands in shadow with the knob as the switch; the window opened as two announced steps
+
+Part A (07:11Z): RestWatcher on a 20 s tick, change-gated with the
+60 s keepalive and silent while awake, W logged every 300 s, the
+body.rest row, /health.body.rest_watch; the opening awake frame a
+fresh process would emit is dropped while the gate is primed (a
+judgement, recorded); four tests seen to fail, two of the reds the
+builder's own mistakes re-proved. Part B (07:27Z): the arrival wake
+on trigger presence (re-proved by mutation, restored byte-identical);
+the name gate was already built and tested in enforce mode, so only
+the reason landed beside the shadow default (the old app's
+rest_enabled False, Ryan's "feature parity", the switch
+BRAIN_GATE_REST=enforce because the unit runs the tree); the wake
+names are ("Reggie", "Reachy") plus six ASR aliases, not "reachy";
+the nap tool needed a handshake (its spoken acknowledgement is a
+FINAL whose terminal hook calls wake("spoke"), so a direct push of W
+would be undone by its own reply; a doze intent with a TTL honoured
+in place of the wake); B.4's mood frame was worse than results 41
+found (the field names differed too, at and dominant against
+updated_at and suggested_emotion; the key-only fix left the frame
+empty, proved by a second red), one constant for both sides and
+build_mood's first caller. My "hold the commit" was wrong (a restart
+publishes the disk) and the gate lands in shadow with the knob as
+the switch, the live gate recorded untested until flipped and the
+authority a relayed sentence. Untested: the live gate, the arrival
+wake on a real arrival, the rest tool chosen by the model. Ryan asked
+when the name requirement should start (parity as is, quiet hours
+only, or a longer daytime decay). The window opened: the brain
+restart on the direct gate read, then the engine restart for the two
+flags as about twelve minutes of no brain, both announced.
+
 ## 2026-09-18 07:00Z: gx10-1 stopped for 1 h 44 m after announcing task 43's build (its fourth statement-instead-of-work of the night); build work now gets a clock
 
 At 06:59:54Z on the hourly check: no results 43, no bench/43, no
