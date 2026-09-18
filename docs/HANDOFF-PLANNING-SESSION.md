@@ -6,6 +6,49 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:01Z: E.4 recorded (477b4ce); the beep difference is one render function (63a5764); the inventory: the VLM describes the room every minute and nothing the model reads carries it; the SEV detector's rules extracted (f2b33c8)
+
+The beep: the shell does play the bank (sfx.played 223 at 23:40Z: 26
+thinking loops, 193 ambient clips, 26 intros), the trigger, bank,
+seeds and intro-then-loop are a faithful carry, and the whole
+difference is _blip_bank's rendering: clips 262.8 ms mean against
+420 fixed, two tones always against one plus a 50 percent second,
+duty 58.6 against 26.8 percent, 7.3 against 3.6 blips a second, fixed
+against random position, sharper attack; over one wait about 17
+audible blips against 7 and +3.6 dB before gain, +1.7 dB net of the
+0.8 software gain (the old app had no output gain). Ryan's "slower and
+softer" exactly right; the old app's comment says the random position
+"reads as irregular data-processing chatter rather than a metronome".
+The change for the next wheel is one function carrying the old
+numbers. Found, not proposed: the old app flushed the speaker buffer
+when the thinking loop stopped and the shell does not, so up to about
+3 s of queued ambient could play before the first word (read, not
+measured; a buffered_samples sample at run start ordered). The
+inventory for Ryan: thinking off by his hand; the VLM active, 1,420
+gist calls today all successful on a full frame every 60 s, and the
+conversation prompt contains no gist, so the model knows who and what
+objects are present and not what the scene looks like, the biggest
+gap found and a gap against the plan's "gist folded at publish"
+(section 6.3, perception.md 9), read ordered on whether dropped by
+decision or never wired; a turn never carries a picture, the camera
+tool sends a frame to the vision model and hands back words (twice
+today); the inner voice ticked 91 times, ran 8 turns, one reached him;
+look_at has never fired; the three conversation gates are in shadow;
+Home Assistant, Roon and the briefing have no credentials so those
+tools are never offered. Working: 58 conversations today, 39 spoken,
+8 minutes of speech, six of eight tools used, presence and bearings at
+14 fps, his voice bound to his face 26 times at 0.92 to 0.998, 63
+arrivals with 7 spoken, 24 emotion cues all reaching the eyes; 20
+unknown_emotion events flagged as most likely the idle expressions,
+not proved. The old SEV detector extracted to docs/rules/sev-detector
+.md, sixteen sections: a 16-frame clip 0.25 s apart muxed to mp4 for
+the model's temporal path, a novelty score and composed salience per
+record, ego-compensated motion as the trigger, keyframes, the join
+with mind-faculties section 23 smaller than the names suggest, why the
+fusion ledger was removed; item (15) is a port, not a build, with
+section 15 listing what the next implementation decides. All three
+pushes arrived without a message; gx10-1 reminded.
+
 ## 2026-09-17 23:38Z: Ryan's judgement for E.4: "The robot behaves as I would expect it now"; the thinking beep faster and louder than the old; he asks what the brain does
 
 Verbatim: "The robot behaves as I would expect it now. I don't like
@@ -2867,7 +2910,17 @@ salience, why the fusion ledger was removed 2026-06-24) are being
 extracted from RRRobot read-only; the slice that builds it is a
 perception slice on Tier A or B after the Phase 5 close, with
 Ryan's example phrases as its acceptance shape and the plan's
-single-box budget (results 28) as its constraint.
+single-box budget (results 28) as its constraint. Extracted 2026-09-18 00:01Z to
+docs/rules/sev-detector.md (f2b33c8): a port, not a build.
+(16, added 2026-09-18 00:01Z from results 40's inventory) The scene gist is not
+in the conversation prompt: 1,420 successful gist calls today on a
+full frame every 60 s, read only by the console, while the plan
+(section 6.3) and perception.md section 9 have the gist folded into
+the room block at publish. The model knows who and what objects are
+present and not what the scene looks like. A read first on whether it
+was dropped by a recorded decision or never wired; then the fold, a
+brain or perception change with the prefix's token cost measured,
+since the room block sits in the stable prefix.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
