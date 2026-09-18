@@ -581,3 +581,43 @@ instrument was never wrong — the sampling was.**
 
 `"mode": "shadow"` on every row confirms from the running system that the name-gate is not
 enforcing, as intended until Ryan's timing answer.
+
+### The quiet-hours boundary, observed at the second
+
+**08:00Z came and `tau_s` doubled, live, in the robot's own rows:**
+
+    2026-09-18T07:55:19.815Z   cadence   w 0.0592   tau_s 1800
+    2026-09-18T08:00:19.839Z   cadence   w 0.0504   tau_s 3600      <- quiet hours ended
+
+**The wrap-aware 23→08 window (`gates.py:181`) is confirmed against the wall clock**, not against
+the config that declares it. Six decay pairs, five of them clean at 1794–1808 s against 1800.
+
+**And the sixth pair — the one the instrument flagged as a fault — is the strongest evidence in
+the set.** `07:55:19 → 08:00:19` measured tau **1864 s** against the **3600** its row carries:
+ratio **0.518**, which the script called `<-- OFF`.
+
+**It is not off. That window straddles the boundary**, so it decayed for 281 s at tau 1800 and
+19 s at tau 3600, while the row reports the tau in force at its *end*. Predicted against measured:
+
+    predicted w-ratio  0.85096     measured 0.85135
+    predicted tau      1859 s      measured 1864 s      agreement 99.72 %
+
+**A 99.7 % match on a window whose two halves ran at different rates.** The apparent anomaly is the
+multiplier *changing*, caught in the only five-minute window where it could be caught, and the
+arithmetic of the crossing reproduces to three figures.
+
+**`night_read.py` was taught the difference** rather than having its threshold widened: a window
+whose two rows carry **different** `tau_s` is labelled `BOUNDARY (expected)` and not counted as a
+fault; a window with the *same* tau either side that misses by >10 % is still `OFF`. **Widening the
+band would have hidden a real fault to silence a correct reading** — the distinction is in *why*
+the pair differs, not in how far.
+
+### What the night has established so far
+
+* **The watcher runs, ticks, writes and sends** — 7 rows, 0 errors, no gaps.
+* **tau is right to better than 0.5 %**, and **the night multiplier is right at the second.**
+* **The robot has been asleep since 07:30:22Z**, depth pinned at 1.0.
+* **`mode: shadow` on every row** — the name-gate is not enforcing, from the running system.
+* **Still untested**: every wake path. Nothing has woken it — no arrival, no voice, no name, no
+  nap tool. **Part D's real question is not whether it sleeps but whether it wakes**, and that
+  needs Ryan.
