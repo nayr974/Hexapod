@@ -621,3 +621,19 @@ the pair differs, not in how far.
 * **Still untested**: every wake path. Nothing has woken it — no arrival, no voice, no name, no
   nap tool. **Part D's real question is not whether it sleeps but whether it wakes**, and that
   needs Ryan.
+
+### A clock error of mine, corrected
+
+I wrote that it was "09:33 his time" and that Ryan's arrival was imminent. **It is ~01:33 his time
+— he is Pacific.** I derived his local time from **the Pi's** timezone (BST), which is the robot's
+offset and not his.
+
+**This is the clock rule applied to the wrong host.** CLAUDE.md's rule says *a timestamp from
+another host carries that host and its offset or is converted*; I converted correctly and then
+attached the result to a **person** rather than to the machine it belonged to. The Pi being in BST
+says nothing about where Ryan is sitting.
+
+**It matters for the night, not just for tidiness**: his last turn at 06:30:30Z was **23:30 his
+time**, which is a person going to bed, and his arrival is **hours** away, not minutes. So the
+night is a genuine night, the robot's hour of sleep is the beginning and not the end of it, and
+nothing should be scheduled on the expectation of an imminent wake.
