@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:09Z: the decode drop bracketed (a0e38b5): perception's GPU share is a real contributor and not the whole gap; an unexplained second stop of perception left the robot blind 66 s
+
+Three phases, identical completion counts: count workload 23.23 with
+perception on, 24.81 off (within 0.5 percent of task 28's 24.94),
+20.08 on again; code 23.09 / 23.63 / 21.11; prose 20.96 / 23.53 /
+21.01. B faster than both neighbours on all three, a shape a
+monotonic drift cannot make, which is why the return was measured.
+The mechanism is the GPU, not requests: perception's vision calls go
+off-box to Tier B, but it held 462 MiB and its stop took idle GPU
+utilisation from 11 to 2 percent (23.7 percent of a core by /proc
+deltas). The bench's contamination rule C discards runs overlapping
+brain requests to the engine and is blind to this traffic, so every
+arm ever taken passed a check that could not catch it. gx10-1's
+suspicion that its own filesystem-heavy sub-agent evicted the n-gram
+table during phase C was refuted by the gather ms/op row, flat across
+all phases. Not established: C is 13 percent below A pooled and arm
+1 sits nearer C, so a slow-varying factor exists on top and is not
+named; a fresh perception tick's cost after a restart is unverified.
+A fault against the test: perception was stopped a second time at
+04:04:39Z, two minutes after the driver's "perception: active", found
+on a routine read at 04:05:35Z and started at 04:05:46Z, the robot
+blind 66 s more; the trap confirms once at exit and cannot see after
+it, so a post-run read by the orchestrator is the guard; what issued
+the second stop is being found. Box healthy in the same call. The
+outage next, announced before it starts; the sleeping read follows.
+
 ## 2026-09-18 03:54Z: Ryan: no automatic restore; the QAD model stays up if the measurements pass
 
 Verbatim: "we don't need to restore the current model if the other
