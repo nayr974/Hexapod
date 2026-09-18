@@ -1,0 +1,2001 @@
+"""The SEV detector: an ego-compensated motion trigger, a clip, and one record.
+
+Task 42 Part B. The rules are `docs/rules/sev-detector.md` (sixteen sections,
+extracted from RRRobot at `487a4db`); the reads that fix the design are
+`docs/results/42-sev-port.md` Part A, measured on this box on 2026-09-18.
+**Every number below is either CARRIED from the rules file with its section, or
+RE-DERIVED from a Part A measurement that is cited.** Nothing is guessed, and
+the three values that could not be measured before the first night say so.
+
+WHAT PART A CHANGED, AND IT CHANGED THE SHAPE OF THE BUFFER.
+
+  1. **Cost is duration, not frame count.** The served Qwen3.8-Flash-Next
+     samples video at `fps=2`, `min_frames=4` (transformers class defaults --
+     the checkpoint's `video_preprocessor_config.json` carries no fps keys),
+     and `prompt_tokens = 444 x sampled_frames + 63`. The same 4 s scene at 8,
+     16 and 32 input frames all billed 3615 tokens. So the clip is BUILT at
+     2 fps and never above it: a frame above the sampling rate is discarded by
+     the processor and costs upload and nothing else. `SAMPLE_HZ` is that.
+  2. **A 1-frame mp4 is an HTTP 400**, not a soft drop
+     (`video_processing_qwen3_vl.py:84-85`, "t:1 must be larger than
+     temporal_factor:2"). Section 2's `len(jpegs) < 2` guard is therefore not a
+     policy, it is the thing standing between this stage and a 400 in
+     production. `MIN_CLIP_FRAMES`.
+  3. **The container wins on cost, not on capability.** Section 15.5's stated
+     reason -- that a frame list does not take the temporal path -- was
+     REFUTED on this engine: 16, 8 and even 2 JPEGs as separate `image_url`
+     parts answered a falsifiable direction-and-growth question correctly. The
+     mp4 is still the transport because it is 3.9x cheaper and 2.9x faster for
+     the identical content (3615 tokens / 3.54 s against 14173 / 10.37 s).
+     The rule is carried; its reason is not.
+  4. **Nothing in perception kept a frame.** `ingest_head` holds exactly one
+     `Frame` and dropped `result.payload` after decode. It now keeps the JPEG
+     bytes (`ingest_head.Frame.payload`), which is this stage's whole input.
+
+THE BUFFER'S SIZE IS THE DESIGN, AND IT IS ARITHMETIC, NOT TASTE. At the pull
+rate (14.7 Hz, ~235 KB per JPEG -- results 38 window 4, quoted in
+`ingest_head.py:27-29`) an 8 s window costs:
+
+    decoded RGB 1920x1080, 5.93 MiB x 14.7 Hz x 8 s   697 MiB   REFUSED
+    raw JPEG at the pull rate, 235 KB x 14.7 Hz x 8 s  27.6 MB   refused
+    raw JPEG at the model's 2 fps ceiling              3.8 MB    kept
+    160x90 gray at the pull rate, 14.4 KB x 14.7 Hz    1.7 MB    kept
+                                                       ------
+                                                       ~5.5 MB
+
+The two rates are different because the two consumers are: the model cannot
+see faster than 2 fps, and the motion signal wants every frame it can get.
+`ClipBuffer.bytes_held()` reports the real number rather than this table.
+
+WHAT THIS STAGE COSTS THE TICK. Almost nothing, on purpose, and for the same
+reason `GistStage` costs nothing: the tick pushes one 160x90 gray (a resize and
+a colour convert on a host array the face detector already built) and, twice a
+second, a reference to the JPEG bytes `ingest_head` already has. The decode,
+the mux, the HTTP call and the scoring are the worker thread's.
+
+IT NEVER ACTS AND NEVER RAISES (section 1, "Always runs and writes log-only").
+Every downstream gate in sections 10-13 assumes the producer is log-only, and
+every consumer this slice has is a row.
+
+THE ONE TRAP PART A LEFT A SIGN ON. `body_pose.HeadPoseMotion.shift()` returns
+the pose delta SINCE THE LAST CALL and consumes its state; `TrackManager` owns
+the only instance and a second caller would silently steal the face tracker's
+compensation. This stage reads the ring directly through `PoseReader.at()`,
+which is a pure read, and computes its own delta with the module-level
+`pose_shift_px`. **Nothing in this file calls `shift()`.**
+"""
+
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import math
+import os
+import re
+import secrets
+import threading
+import time
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+from .gist import SpeechProbe, _env
+from .ingest_head import FrameSlot, _iso, _split_url
+from .row_keys import (
+    SEV_DROPPED,
+    SEV_EVENT,
+    SEV_RECOVERED,
+    SEV_SILENT,
+)
+
+log = logging.getLogger(__name__)
+
+
+# =====================================================================
+# the constants, each with its section and its port note
+# =====================================================================
+
+#: RE-DERIVED, results 42 A.1. The model samples video at 2 fps whatever it is
+#: sent, so this is a CEILING and not a preference: the clip is built at it and
+#: frames above it are never encoded. Section 2's live 4 fps was measured
+#: against a different model and billed the same tokens as 2 fps does here.
+SAMPLE_HZ = 2.0
+
+#: Section 2, the buffered design (built, never deployed): `sev_preroll_s` 2.0,
+#: `sev_postroll_s` 2.5. CARRIED, and section 15.3's finding is the reason --
+#: a motion trigger fires AFTER the onset it names, so a post-trigger-only clip
+#: structurally misses the thing that fired it.
+PREROLL_S = 2.0
+POSTROLL_S = 2.5
+
+#: Section 2's clamp, CARRIED: the eviction span is never shorter than the clip
+#: it has to be able to cut, "so a live-edited `buffer_s` that's too small
+#: can't silently truncate the event ONSET pre-roll exists to capture". 8 s is
+#: the span Part A's memory table priced; the clamp is what makes the knob
+#: safe rather than the number.
+BUFFER_S = 8.0
+
+#: Section 8, CARRIED. `sev_motion_thresh` 8.0 (unrecorded in the source, and
+#: section 16 says so), `sev_lowmotion_interval_s` 25.0. The periodic trigger
+#: is what lets the detector see a person sitting still and what makes the
+#: sustained state a continuous stream rather than a motion-gated one.
+MOTION_THRESH = 8.0
+LOWMOTION_INTERVAL_S = 25.0
+
+#: Section 2's `sev_cooldown_s` 6.0, the refractory period. CARRIED.
+COOLDOWN_S = 6.0
+
+#: Section 8, CARRIED WITH A FLAG. `sev_egomotion_px` was 25.0 in code and
+#: **50 live**, because "25 dropped every head-tracking clip (25-48px confident
+#: pans, whole-clip max over 15 pairs)". The rules file's own port note is the
+#: warning: the number is a MAX OVER FRAME-PAIRS, so it scales with the clip's
+#: length and its spacing, and "50 px belongs to a 16-frame clip on that head
+#: at that resolution and to nothing else". This clip is ~9 frames 0.5 s apart
+#: instead of 16 frames 0.25 s apart -- half the pairs, each spanning twice the
+#: time -- so 50 is carried as the starting value and is **UNTESTED against
+#: this head**. It is the first thing the first night re-derives; a run that
+#: drops most clips for ego-motion is this number and not the world.
+EGOMOTION_PX = 50.0
+
+#: Section 8, CARRIED, and the rules file is emphatic about why: without the
+#: confidence floor the guard "systematically deletes the events the system
+#: exists to catch -- a filter whose false positives are correlated with the
+#: signal". A wave has no global translation, so `phaseCorrelate` emits a
+#: garbage 50-70 px shift at response ~0.03; counting those dropped exactly the
+#: action-rich clips.
+EGOMOTION_MIN_CONF = 0.15
+
+#: Section 8's metric: Sobel magnitude difference, mean absolute, over 160x90
+#: grays. The gray is small on purpose -- it is a motion signal, not a picture.
+MOTION_METRIC = "gradient"
+GRAY_W, GRAY_H = 160, 90
+
+#: Section 2's `sev_motion_window` 3: how many of the newest grays the GATE is
+#: scored over. The record's score is taken again over the assembled clip
+#: (section 8, "the clip is scored twice").
+MOTION_WINDOW = 3
+
+#: Section 8's crop, CARRIED: `min(20, max(|dx|, |dy|) + 2)` px off every edge
+#: after the warp, so the border the warp invented is never differenced.
+MARGIN_MAX_PX = 20
+
+#: Section 2, CARRIED as a hard guard rather than a policy: results 42 A.1
+#: measured a 1-frame mp4 as an HTTP 400 from the engine.
+MIN_CLIP_FRAMES = 2
+
+#: Results 42 A.1: `min_frames = 4`, so a clip shorter than 2 s bills four
+#: frames however few it carries. Recorded on the row as `billed_frames` so the
+#: token arithmetic in the results is checkable from the row.
+MIN_BILLED_FRAMES = 4
+
+#: Section 2's live values, RE-DERIVED against this engine's cost model: at
+#: 1280x720 a sampled frame bills 444 tokens (results 42 A.1), which is the
+#: measurement the clip's long edge is chosen against. Quality 65 is carried.
+CLIP_MAX_EDGE = 1280
+CLIP_JPEG_Q = 65
+
+#: Section 9, CARRIED: `sev_ring_size` 40, `sev_ring_decay_s` 1800 ("30 min
+#: default event memory"). Size is unrecorded in the source and section 16
+#: says so.
+RING_SIZE = 40
+RING_DECAY_S = 1800.0
+
+#: Section 9's dedup-on-write threshold, CARRIED: writing an event REWRITES the
+#: ring, collapsing any prior with Jaccard >= 0.6 into this fresh occurrence.
+#: "A size-capped recency ring over a bursty stream is not a memory of what
+#: happened; it is a memory of the last flood."
+DEDUP_JACCARD = 0.6
+
+#: Section 10's blend, CARRIED AS CARRIED AND DELIBERATELY NOT RE-RUN. The
+#: brief's own instruction is to re-run the METHOD -- drop the term, count the
+#: flipped emits, check the distribution -- **on the first fifty real clips**,
+#: and there are none: this stage has never run against a camera. Re-running
+#: the method on synthetic clips would produce a number with a measurement's
+#: shape and no measurement in it, which is the fault CLAUDE.md names. So the
+#: weights are the old app's, the composition is logged on every row with every
+#: term beside it (section 10, "EVERY term is returned and logged so the eval
+#: harness can re-measure each signal's AUC"), and the re-run is owed.
+W_NOVELTY, W_MOTION, W_VL = 0.25, 0.15, 0.60
+MOTION_REF = 100.0
+COMPOSE = "blend"
+
+#: Section 10, CARRIED WITH ITS ARGUMENT: 0.4 -> 0.3 was safe "because the
+#: consumer ranks and caps -- a producer threshold and a consumer cap are two
+#: knobs on the same quantity, and only one of them needs to be conservative".
+EMIT_THRESHOLD = 0.3
+
+#: Section 10, CARRIED AS TELEMETRY ONLY. `passed_floor` is computed and logged
+#: and is NOT a gate: "Novelty's job is to DEDUP repeats, not to be the sole
+#: gate for an intrinsically-salient action" -- the bug that made lifting
+#: weights at motion 111 unable to emit.
+NOVELTY_FLOOR = 0.35
+
+#: Section 11, CARRIED. A brief event confirms by PERSISTENCE (a token-similar
+#: event offered again within 8 s), never by recurrence -- "a quick drink never
+#: recurs". A sustained state confirms by RECURRENCE (>= 2 observations >= 120 s
+#: apart). They are different observations and cannot share a rule.
+PERSIST_WINDOW_S = 8.0
+CONFIRM_TTL_S = 240.0
+CONFIRM_JACCARD = 0.5
+CONFIRM_WINDOW_S = 120.0
+
+#: Section 12, CARRIED WITH ITS REASONING: retention is TIME, not count, "NOT a
+#: count cap, which evicts in ~2.4min under SEV-busy load, exactly when
+#: event-wakes fire". Pruned by file mtime on each write, and every part of the
+#: housekeeping swallows its own failures: a keyframe never breaks the emit.
+KEYFRAME_KEEP_S = 1800.0
+
+#: Section 4, CARRIED AS A STANDING HAZARD and not as a config line. The
+#: cortex-thinking-disable trap happened THREE TIMES in one repo: a reasoning
+#: model burns the budget narrating and never emits the keys, which looks like
+#: a dead feed rather than a parse error. Both halves, together, plus the
+#: defensive `</think>` strip at the parse site.
+MAX_TOKENS = 256
+TEMPERATURE = 0.2
+
+#: Section 4, CARRIED, non-negotiable: "a live resident turn (priority=0)
+#: preempts SEV vision under vLLM `--scheduling-policy priority`, so speech
+#: never queues behind a scene `describe()`". VERIFIED on this box 2026-09-18:
+#: the engine's running argv (pid 1059511) carries `--scheduling-policy
+#: priority`, so the number is honoured rather than ignored by an fcfs
+#: scheduler. `gateway.AMBIENT_PRIORITY` is 1 and this is the same 1.
+PRIORITY = 1
+
+#: Which tier the clip goes to. Tier A: results 42 A.1 measured 3615 prompt
+#: tokens in 3.54 s for a 4 s clip there, against 2.26 s on Tier B -- but Tier
+#: B's `max_model_len` is 16384 and it is the box that also serves the TTS,
+#: which results 33 A.3.6 measured the robot's mouth going below real time
+#: behind. Tier A is on this box, is the bigger model, and is what the brief
+#: routes clips to.
+TIER = "a"
+
+#: The engine's deadline. A clip is 3.5 s at p50 on Tier A (results 42 A.1) and
+#: this is the same 25 s the gist gives Tier B: long enough that a queued call
+#: behind a turn is waited for, short enough that a dead engine is a failure and
+#: not a hung worker.
+DEADLINE_S = 25.0
+
+#: SECTION 15.9, AND IT IS THE REASON THIS STAGE HAS A FAULT AT ALL. Twice the
+#: old detector's feed died without alerting -- the thinking trap and the 25 px
+#: ego guard -- and both were found by a person noticing an empty block. "A
+#: producer that emits nothing is indistinguishable from a quiet room unless
+#: something watches the DESCRIBE rate rather than the EMIT rate." So the two
+#: rates are separate numbers on `describe()` and on the minute row, and a
+#: describe rate of zero for longer than three trigger intervals is a FAULT.
+#: Three intervals and not one: the low-motion trigger is the floor under the
+#: describe rate, so one missed interval is a yielded slot and three in a row
+#: is a producer that has stopped.
+SILENT_AFTER_S = 3.0 * LOWMOTION_INTERVAL_S
+
+#: How often a standing silence is re-reported, so a fault that lasts all night
+#: is one row a minute and not one row a tick.
+SILENT_REPORT_EVERY_S = 60.0
+
+#: `docs/contracts/store.md`: "`writer` is the process or module name".
+SEV_WRITER = "perception.sev"
+
+#: The hand-off queue between the worker and the tick thread, the same bound
+#: and the same reason as `gist.ROWS_MAX`: the worker never touches the store
+#: socket, because `StoreSocketLedger` is one socket with no lock and a strict
+#: request/reply pairing.
+ROWS_MAX = 64
+
+#: Section 5's prompt, QUOTED WHOLE from `sev_detector.py:79-90`. It is carried
+#: verbatim, including the two clauses that pull against each other on purpose
+#: (name the specific object / never invent a detail): "dropping either changes
+#: the event vocabulary".
+#:
+#: NOT re-derived as a JSON schema, and the decision is section 15.6's own
+#: caveat turned around. CLAUDE.md records that `tool_choice` is not enforced,
+#: so a schema is a request and the parse must survive a prose reply anyway --
+#: which means the parse, not the schema, is the guarantee. A schema would also
+#: be an engine feature this slice cannot test: the robot is asleep and the
+#: engine is not to be loaded, so a guided-decoding request would ship
+#: unexercised in front of the one thing (a parseable reply) whose absence
+#: looks exactly like a dead feed. The three-line form is what the four-way
+#: permissive parse below is written against. RE-DECIDED, recorded, untested.
+PROMPT = (
+    "Short video clip. Reply with EXACTLY three lines, nothing else:\n"
+    "DOING: <the ongoing activity, <=16 words. Name the specific object/food/device "
+    "you clearly see ('typing on a laptop', 'drinking from a blue bottle'); stay "
+    "general only if you can't tell.>\n"
+    "EVENT: <what JUST CHANGED across the clip — a person's new action, named "
+    "concretely ('picks up a yellow bag of chips', 'puts on a jacket', 'stands up', "
+    "'hands a mug to someone'); or NONE if nothing really changed. NEVER invent a "
+    "detail (brand, color, kind) you can't actually see.>\n"
+    "SIGNIFICANCE: <0.0-1.0, be decisive: 0.8+ = change of activity, whole-body or "
+    "social event; ~0.5 = deliberate action on an object; <=0.2 = idle fidgeting or "
+    "no real change.>\n"
+    "Only what is visible. Ignore camera motion. Don't describe decor."
+)
+
+#: The two triggers, one constant each so a query and a row spell them alike.
+TRIGGER_MOTION = "motion"
+TRIGGER_LOWMOTION = "lowmotion"
+
+#: Why a clip never reached the engine. Each is a `sev_dropped` row's `reason`
+#: AND the suffix of a counter, so a reader grepping for one finds the other.
+DROP_SHORT = "too_few_frames"
+DROP_EGOMOTION = "egomotion"
+DROP_NO_CV = "no_cv2"
+DROP_MUX = "mux_failed"
+DROP_REASONS = (DROP_SHORT, DROP_EGOMOTION, DROP_NO_CV, DROP_MUX)
+
+
+# =====================================================================
+# section 8: the motion signal, ego-compensated
+# =====================================================================
+
+
+def _sobel_mag(gray: Any) -> Any:
+    import cv2
+
+    gx = cv2.Sobel(gray, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(gray, cv2.CV_32F, 0, 1, ksize=3)
+    return cv2.magnitude(gx, gy)
+
+
+def motion_and_shift(g0: Any, g1: Any, *, margin_max: int = MARGIN_MAX_PX
+                     ) -> tuple[float, float, float, float]:
+    """One frame pair: `(residual, dx, dy, response)`. Section 8, CARRIED.
+
+    **COMPENSATE, DO NOT GATE**, and the rules file's reason is the whole
+    design: "The camera is on a panning head that tracks faces, so it slews
+    CONSTANTLY -- gating on raw global shift dropped ~75% of clips AND ate every
+    locomotion event (you walk across the room -> the head pans to follow ->
+    huge global shift -> 'camera slew' -> dropped). So instead of GATING on the
+    camera motion, COMPENSATE for it." A pure pan leaves residual ~0; a person
+    walking while the camera pans to follow leaves a large residual.
+
+    The steps, in order, and each one is load-bearing:
+
+      1. `cv2.phaseCorrelate` estimates the global shift between the two grays
+         and returns a RESPONSE with it. The response is not decoration -- see
+         `EGOMOTION_MIN_CONF`.
+      2. The second frame is warped by `-(dx, dy)` to cancel that shift.
+      3. A margin of `min(20, max(|dx|, |dy|) + 2)` px is cropped off every
+         edge, so the border the warp invented is never differenced.
+      4. The residual is the mean absolute difference of the two SOBEL
+         MAGNITUDES, which is the illumination-robust form (section 8,
+         `sev_motion_metric = "gradient"`).
+
+    The shift is returned unswallowed because the caller needs it for the slew
+    guard, which is a decision about the CLIP and not about this pair.
+    """
+    import cv2
+    import numpy as np
+
+    a = np.asarray(g0, dtype=np.float32)
+    b = np.asarray(g1, dtype=np.float32)
+    (dx, dy), response = cv2.phaseCorrelate(a, b)
+    h, w = a.shape[:2]
+    matrix = np.float32([[1.0, 0.0, -dx], [0.0, 1.0, -dy]])
+    warped = cv2.warpAffine(b, matrix, (w, h), flags=cv2.INTER_LINEAR,
+                            borderMode=cv2.BORDER_REPLICATE)
+    margin = min(int(margin_max), int(max(abs(dx), abs(dy))) + 2)
+    margin = max(0, min(margin, min(h, w) // 2 - 1))
+    if margin:
+        a = a[margin:h - margin, margin:w - margin]
+        warped = warped[margin:h - margin, margin:w - margin]
+    residual = float(np.mean(np.abs(_sobel_mag(a) - _sobel_mag(warped))))
+    return residual, float(dx), float(dy), float(response)
+
+
+@dataclass
+class MotionScore:
+    """What a sequence of grays says, scored once. Section 8's "scored twice"
+    is two calls of this -- one on the sliding window for the gate, one on the
+    assembled clip for the record -- and never one number used for both."""
+
+    motion: float = 0.0
+    pairs: int = 0
+    #: The max CONFIDENT global shift over the pairs, in gray pixels. This is
+    #: the number the slew guard compares against `EGOMOTION_PX`.
+    shift_px: float = 0.0
+    #: The response `phaseCorrelate` gave the pair that set `shift_px`.
+    shift_conf: float = 0.0
+    #: The largest shift of ANY pair, confident or not. Logged beside the
+    #: confident one because the gap between them IS the confidence floor's
+    #: work, and a night where they are equal means the floor never bit.
+    shift_px_raw: float = 0.0
+    #: What the head pose says the content should have moved, over the same
+    #: pairs, in gray pixels. Section 8's "the pose is the confidence check on
+    #: the residual, not the gate".
+    pose_shift_px: float = 0.0
+    poses_used: int = 0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"motion": round(self.motion, 3), "pairs": self.pairs,
+                "shift_px": round(self.shift_px, 2),
+                "shift_conf": round(self.shift_conf, 4),
+                "shift_px_raw": round(self.shift_px_raw, 2),
+                "pose_shift_px": round(self.pose_shift_px, 2),
+                "poses_used": self.poses_used}
+
+
+def score_sequence(grays: list[tuple[float, Any]], *,
+                   pose_px: Callable[[float, float], float | None] | None = None,
+                   min_conf: float = EGOMOTION_MIN_CONF) -> MotionScore:
+    """Score a list of `(wall_ts, gray)` -- the gate's window or the clip.
+
+    The motion is the MEAN residual over the pairs (a clip is as active as its
+    pairs are, not as its single busiest pair is); the shift is the MAX over
+    them, because the slew guard asks "did the head slew at any point in this
+    clip", which is a question about the worst pair.
+
+    THE CONFIDENCE FLOOR, AND THE POSE AS THE SECOND WITNESS. A shift counts
+    toward `shift_px` when `phaseCorrelate`'s response clears `min_conf` --
+    carried verbatim from section 8, because counting the garbage large shifts
+    a wave produces at response ~0.03 "dropped exactly the action-rich clips".
+    The pose is the other direction: when the response is BELOW the floor but
+    the head demonstrably slewed (the pose-predicted shift for that pair is
+    itself past the guard), the shift is promoted and counted. That promotion
+    can only fire when the body says the head moved, so it cannot re-open the
+    failure the floor closed -- a wave has no head slew. It is **UNTESTED
+    against a real head**: no pose reaches this box while the robot is asleep.
+    """
+    score = MotionScore()
+    if len(grays) < 2:
+        return score
+    residuals: list[float] = []
+    for (t0, g0), (t1, g1) in zip(grays, grays[1:], strict=False):
+        residual, dx, dy, response = motion_and_shift(g0, g1)
+        residuals.append(residual)
+        shift = math.hypot(dx, dy)
+        score.shift_px_raw = max(score.shift_px_raw, shift)
+        predicted = None if pose_px is None else pose_px(t0, t1)
+        if predicted is not None:
+            score.poses_used += 1
+            score.pose_shift_px = max(score.pose_shift_px, abs(predicted))
+        confident = response >= min_conf or (
+            predicted is not None and abs(predicted) >= EGOMOTION_PX)
+        if confident and shift > score.shift_px:
+            score.shift_px, score.shift_conf = shift, response
+    score.pairs = len(residuals)
+    score.motion = float(sum(residuals) / len(residuals))
+    return score
+
+
+# =====================================================================
+# the rolling buffer -- section 15.4's missing organ
+# =====================================================================
+
+
+class ClipBuffer:
+    """The last `buffer_s` of the world, at two rates and in two forms.
+
+    JPEG BYTES AT `SAMPLE_HZ` AND GRAYS AT THE PULL RATE, and the asymmetry is
+    the point: the model cannot see faster than 2 fps (results 42 A.1) and the
+    motion signal wants every frame there is. Holding JPEGs at the pull rate
+    would be 27.6 MB for the same window and would buy the clip nothing;
+    holding decoded frames would be 697 MiB, which is why `Frame.image` is
+    never what lands here.
+
+    `bytes_held()` is the measurement, not the estimate: it adds the real
+    payload lengths and the real array sizes, so the number in the results is
+    the buffer's own accounting.
+
+    EVICTION IS BY TIME AND THE SPAN IS CLAMPED (section 2, CARRIED): the span
+    is never shorter than `preroll + postroll + one sample interval`, "so a
+    live-edited `buffer_s` that's too small can't silently truncate the event
+    ONSET pre-roll exists to capture". The clamp warns once and then holds.
+    """
+
+    def __init__(self, *, buffer_s: float = BUFFER_S, sample_hz: float = SAMPLE_HZ,
+                 preroll_s: float = PREROLL_S, postroll_s: float = POSTROLL_S) -> None:
+        self.sample_hz = float(sample_hz)
+        self.sample_iv = 1.0 / float(sample_hz)
+        need = float(preroll_s) + float(postroll_s) + self.sample_iv
+        self.buffer_s = max(float(buffer_s), need)
+        self.clamped = self.buffer_s > float(buffer_s)
+        if self.clamped:
+            log.warning("perception.sev: buffer_s %.1f is shorter than the clip it "
+                        "must cut (%.1f); held at %.1f", buffer_s, need, self.buffer_s)
+        self._jpegs: deque[tuple[float, bytes]] = deque()
+        self._grays: deque[tuple[float, Any]] = deque()
+        self._last_jpeg_at: float | None = None
+        self.jpegs_kept = 0
+        self.jpegs_skipped = 0
+        self.grays_kept = 0
+
+    # -- the tick's side -------------------------------------------------
+
+    def push_gray(self, ts: float, gray: Any) -> None:
+        self._grays.append((float(ts), gray))
+        self.grays_kept += 1
+        self._evict(ts)
+
+    def push_jpeg(self, ts: float, payload: bytes | None) -> bool:
+        """The 2 fps decimation, and it is a decision and not a coincidence.
+
+        Returns whether the payload was kept. A frame offered inside the sample
+        interval is dropped HERE rather than at encode time, which is what makes
+        the memory table true: the buffer holds 2 Hz of JPEGs however fast the
+        camera is pulled.
+        """
+        if payload is None:
+            return False
+        ts = float(ts)
+        if self._last_jpeg_at is not None and (ts - self._last_jpeg_at) < self.sample_iv:
+            self.jpegs_skipped += 1
+            return False
+        self._last_jpeg_at = ts
+        self._jpegs.append((ts, payload))
+        self.jpegs_kept += 1
+        self._evict(ts)
+        return True
+
+    def _evict(self, now: float) -> None:
+        cutoff = float(now) - self.buffer_s
+        while self._jpegs and self._jpegs[0][0] < cutoff:
+            self._jpegs.popleft()
+        while self._grays and self._grays[0][0] < cutoff:
+            self._grays.popleft()
+
+    # -- the worker's side -----------------------------------------------
+
+    def window(self, n: int = MOTION_WINDOW) -> list[tuple[float, Any]]:
+        """The newest `n` grays, for the GATE's score."""
+        if n <= 0 or not self._grays:
+            return []
+        return list(self._grays)[-n:]
+
+    def slice_jpegs(self, t0: float, t1: float) -> list[tuple[float, bytes]]:
+        return [(t, p) for t, p in self._jpegs if t0 <= t <= t1]
+
+    def slice_grays(self, t0: float, t1: float) -> list[tuple[float, Any]]:
+        return [(t, g) for t, g in self._grays if t0 <= t <= t1]
+
+    # -- the measurement -------------------------------------------------
+
+    def bytes_held(self) -> dict[str, int]:
+        """What this buffer costs RIGHT NOW, counted rather than estimated."""
+        jpeg = sum(len(p) for _, p in self._jpegs)
+        gray = 0
+        for _, g in self._grays:
+            nbytes = getattr(g, "nbytes", None)
+            gray += int(nbytes) if nbytes is not None else 0
+        return {"jpeg_bytes": jpeg, "jpeg_frames": len(self._jpegs),
+                "gray_bytes": gray, "gray_frames": len(self._grays),
+                "total_bytes": jpeg + gray}
+
+    def describe(self) -> dict[str, Any]:
+        return {"buffer_s": round(self.buffer_s, 3), "sample_hz": self.sample_hz,
+                "clamped": self.clamped, **self.bytes_held(),
+                "counters": {"jpegs_kept": self.jpegs_kept,
+                             "jpegs_skipped": self.jpegs_skipped,
+                             "grays_kept": self.grays_kept}}
+
+
+# =====================================================================
+# section 9: novelty -- a TERM, not a verdict
+# =====================================================================
+
+_WORD = re.compile(r"[a-z0-9']+")
+
+
+def tokens(text: str) -> frozenset[str]:
+    return frozenset(_WORD.findall((text or "").lower()))
+
+
+def jaccard(a: str, b: str) -> float:
+    ta, tb = tokens(a), tokens(b)
+    if not ta or not tb:
+        return 0.0
+    return len(ta & tb) / len(ta | tb)
+
+
+@dataclass
+class NoveltyResult:
+    novelty: float = 1.0
+    similarity: float = 0.0
+    prior: str | None = None
+    prior_ts: float | None = None
+    mode: str = "lexical"
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"novelty": round(self.novelty, 4),
+                "novelty_sim": round(self.similarity, 4),
+                "novelty_prior": self.prior,
+                "novelty_mode": self.mode}
+
+
+class NoveltyRing:
+    """Section 9, CARRIED, with one deliberate substitution and one flag.
+
+    `novelty(text) = 1 - max over ring( similarity(text, prior) x
+    0.5^((now - prior.ts) / decay) )`. "novelty 1.0 = nothing like it in recent
+    memory; 0.0 = an exact recent repeat."
+
+    THE SUBSTITUTION: the similarity is the LEXICAL Jaccard, which the old app
+    carried as the fallback for when fastembed was absent. It is the primary
+    here because `perception/pyproject.toml` declares `dependencies = []` on
+    purpose -- "a dependency added there is installed into the LIVE brain's
+    venv at its next start" -- and an ONNX embedder is not a thing this stage
+    may drag into that venv. The seam is open: `similarity=` takes any
+    `(a, b) -> float`, `mode` names which ran, and every row carries the mode,
+    so the day an embedder is available in a venv this process may use, the
+    swap is one argument and the rows say which scored which.
+
+    DEDUP ON WRITE, CARRIED WHOLE (section 9): writing an event REWRITES the
+    ring, collapsing any prior with Jaccard >= 0.6 into this fresh occurrence,
+    "instead of appending raw occurrences -- which let a flood of idle-fidget
+    repeats evict genuine events from the size-capped ring". A size-capped
+    recency ring over a bursty stream is a memory of the last flood, not of
+    what happened.
+
+    THE EMPTY RING IS 1.0, AND THE TWO ORGANS DISAGREE ABOUT IT. Section 9 says
+    an empty ring is maximally novel; `mind-faculties.md` section 23's gate
+    says "blind != novel". Results 42 A.3 settled the contradiction by making
+    section 23 the organ that mints and demoting this number to a TERM inside
+    salience -- so the fail-open 1.0 here can no longer, by itself, cause the
+    robot to ask Ryan a question. It is flagged on `describe()` all the same.
+    """
+
+    def __init__(self, *, size: int = RING_SIZE, decay_s: float = RING_DECAY_S,
+                 similarity: Callable[[str, str], float] | None = None,
+                 mode: str = "lexical") -> None:
+        self.size = int(size)
+        self.decay_s = float(decay_s)
+        self._similarity = similarity or jaccard
+        self.mode = mode
+        self._ring: list[tuple[float, str]] = []      # (ts, text), oldest first
+        self.scored = 0
+        self.written = 0
+        self.deduped = 0
+        self.empty_ring_scores = 0
+
+    def score(self, text: str, *, now: float,
+              override: float | None = None) -> NoveltyResult:
+        """The novelty of `text` against the ring, without writing it.
+
+        `override` is section 9's reproducibility hook, CARRIED: the eval
+        harness passes a precomputed novelty so a fixed corpus replays
+        identically. "A stateful scorer that cannot be replayed cannot be
+        tuned."
+        """
+        self.scored += 1
+        if override is not None:
+            return NoveltyResult(novelty=float(override), mode="override")
+        if not self._ring:
+            self.empty_ring_scores += 1
+            return NoveltyResult(novelty=1.0, mode=self.mode)
+        best = 0.0
+        best_prior: tuple[float, str] | None = None
+        for ts, prior in self._ring:
+            age = max(0.0, float(now) - ts)
+            decayed = self._similarity(text, prior) * (0.5 ** (age / self.decay_s))
+            if decayed > best:
+                best, best_prior = decayed, (ts, prior)
+        return NoveltyResult(novelty=max(0.0, 1.0 - best), similarity=best,
+                             prior=None if best_prior is None else best_prior[1],
+                             prior_ts=None if best_prior is None else best_prior[0],
+                             mode=self.mode)
+
+    def write(self, text: str, *, now: float) -> None:
+        kept = []
+        for ts, prior in self._ring:
+            if jaccard(text, prior) >= DEDUP_JACCARD:
+                self.deduped += 1
+                continue
+            kept.append((ts, prior))
+        kept.append((float(now), text))
+        self._ring = kept[-self.size:]
+        self.written += 1
+
+    def __len__(self) -> int:
+        return len(self._ring)
+
+    def describe(self) -> dict[str, Any]:
+        return {"size": self.size, "decay_s": self.decay_s, "mode": self.mode,
+                "held": len(self._ring),
+                "empty_ring_is": 1.0,
+                "flag": ("section 9's empty ring is novelty 1.0; "
+                         "mind-faculties section 23's gate says blind is not "
+                         "novel. Results 42 A.3: section 23 is the organ that "
+                         "mints, this number is a term in salience"),
+                "counters": {"scored": self.scored, "written": self.written,
+                             "deduped": self.deduped,
+                             "empty_ring_scores": self.empty_ring_scores}}
+
+
+# =====================================================================
+# section 10: salience -- the blend, with every term returned
+# =====================================================================
+
+
+def salience(*, novelty: float, motion: float, vl_score: float | None,
+             w_novelty: float = W_NOVELTY, w_motion: float = W_MOTION,
+             w_vl: float = W_VL, motion_ref: float = MOTION_REF,
+             threshold: float = EMIT_THRESHOLD) -> dict[str, Any]:
+    """Section 10's blend, CARRIED, with EVERY TERM RETURNED.
+
+    `0.25*novelty + 0.15*min(motion/100, 1) + 0.60*vl_score`, emit at 0.3.
+
+    Every component and the composition mode ride the answer because that is
+    what made the old app's one production measurement possible at all
+    (section 10: "EVERY term is returned and logged so the eval harness can
+    re-measure each signal's AUC against a gold set"). `passed_floor` is
+    computed and is NOT a gate -- section 10's bold sentence, carried: "Novelty's
+    job is to DEDUP repeats, not to be the sole gate for an intrinsically-salient
+    action", the bug that made lifting weights at motion 111 unable to emit.
+
+    WHEN THE MODEL GIVES NO SCORE the vl term is dropped and the two remaining
+    weights are renormalised, rather than substituting a zero or a half. A
+    missing score is missing information, and both substitutes are a claim: 0
+    says the model judged it trivial, 0.5 says it judged it average. The row
+    says `vl_score: null` and `compose: "blend_no_vl"`, so the re-run on the
+    first fifty clips can exclude them instead of averaging them in.
+    """
+    motion_norm = min(max(float(motion), 0.0) / float(motion_ref), 1.0)
+    if vl_score is None:
+        total_w = w_novelty + w_motion
+        value = (w_novelty * novelty + w_motion * motion_norm) / total_w
+        compose = "blend_no_vl"
+    else:
+        value = w_novelty * novelty + w_motion * motion_norm + w_vl * float(vl_score)
+        compose = COMPOSE
+    return {"salience": round(value, 4), "compose": compose,
+            "novelty": round(novelty, 4), "motion": round(float(motion), 1),
+            "motion_norm": round(motion_norm, 4),
+            "motion_metric": MOTION_METRIC,
+            "vl_score": (None if vl_score is None else round(float(vl_score), 4)),
+            "passed_floor": bool(novelty >= NOVELTY_FLOOR),
+            "emitted": bool(value >= threshold)}
+
+
+# =====================================================================
+# section 15.6: the parse, and section 7's four filters
+# =====================================================================
+
+_THINK = re.compile(r"<think>.*?</think>|</?think>", re.IGNORECASE | re.DOTALL)
+_DOING = re.compile(r"^\s*DOING\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
+_EVENT = re.compile(r"^\s*EVENT\s*[:\-]\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
+_SIG = re.compile(r"^\s*SIGNIFICANCE\s*[:\-]\s*([0-9]*\.?[0-9]+)", re.IGNORECASE | re.MULTILINE)
+#: The same three keys ANYWHERE in a line, for the reply that wrapped them in
+#: prose ("Here is my answer. DOING: ..."). Tried only after the line forms.
+_DOING_LOOSE = re.compile(r"DOING\s*[:\-]\s*(.+?)(?:\n|$)", re.IGNORECASE)
+_EVENT_LOOSE = re.compile(r"EVENT\s*[:\-]\s*(.+?)(?:\n|$)", re.IGNORECASE)
+_SIG_LOOSE = re.compile(r"SIGNIFICANCE\s*[:\-]?\s*([0-9]*\.?[0-9]+)", re.IGNORECASE)
+
+#: Section 7, filter 1. CARRY THE LESSON, NOT THE REGEX: "an open-vocabulary
+#: model will not say NONE the way you asked; the sentinel value has to be
+#: matched as language".
+_NON_EVENT = re.compile(
+    r"^\s*(none|n/a|nothing(\s+(changed|happened|really\s+\w+))?|"
+    r"no\s+(real\s+)?change|no\s+significant|no\s+notable|"
+    r"nothing\s+of\s+note)\b", re.IGNORECASE)
+
+#: Section 7, filter 2. The prompt already says "Ignore camera motion" and the
+#: model does it anyway -- the text backstop exists BECAUSE the instruction was
+#: not sufficient.
+_CAMERA_TALK = re.compile(
+    r"\b(camera|the view|the frame|viewpoint|pans?|panning|tilts?|tilting|"
+    r"zooms?|zooming|scrolls?|scrolling)\b", re.IGNORECASE)
+
+#: Section 7, filter 3, AND ITS SUBJECT/OBJECT DISTINCTION, which is the whole
+#: value of it: "a naive 'drop anything mentioning the robot' filter deletes
+#: the most interesting events the robot will ever see" -- hands the robot a
+#: mug, shows the robot a drawing. Only the robot (or "I") as the SUBJECT of a
+#: motion verb is dropped.
+_EGO_TALK = re.compile(
+    r"\b(the\s+)?(robot|i)\b('s)?\s+(is\s+|am\s+|are\s+|was\s+|were\s+)?"
+    r"(turn|mov|look|glanc|pan|tilt|rotat|shift|swivel|head|gaz)", re.IGNORECASE)
+
+FILTER_NON_EVENT = "non_event"
+FILTER_CAMERA = "camera_narration"
+FILTER_EGO = "ego_narration"
+FILTER_STATIC_ONSET = "static_onset"
+FILTERS = (FILTER_NON_EVENT, FILTER_CAMERA, FILTER_EGO, FILTER_STATIC_ONSET)
+
+_DONNING = re.compile(r"\b(puts?\s+on|putting\s+on|dons?)\b\s+(.+)$", re.IGNORECASE)
+
+
+@dataclass
+class Reply:
+    doing: str | None = None
+    event: str | None = None
+    vl_score: float | None = None
+    #: How the three were found: `lines` (the asked-for form), `loose` (the
+    #: keys inside prose), `prose` (no keys at all). On every row, because "the
+    #: model stopped answering in the requested shape" is a thing that must be
+    #: visible BEFORE the feed goes quiet -- the thinking trap's third
+    #: occurrence looked like a dead feed, not like a parse error.
+    form: str = "none"
+    raw_chars: int = 0
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"doing": self.doing, "event": self.event,
+                "vl_score": self.vl_score, "form": self.form,
+                "raw_chars": self.raw_chars}
+
+
+def parse_reply(text: str) -> Reply:
+    """Section 15.6, RE-DECIDED: three keys, parsed four ways down to prose.
+
+    The `</think>` strip is section 4's belt-and-braces and it is kept because
+    the belt failed twice: a reasoning model that ignores
+    `enable_thinking: false` emits its reasoning in band, and the three keys
+    are usually still in there after it.
+
+    The ladder, in order, and each rung is a real reply shape:
+
+      `lines`  the asked-for form -- the key at the start of a line.
+      `loose`  the keys present but wrapped ("Sure! DOING: typing.").
+      `prose`  no keys at all. The first sentence becomes `doing`, `event`
+               stays None, and `vl_score` stays None. A prose reply is a
+               sustained-state observation and nothing else; inventing an
+               EVENT out of a sentence that was never asked to name one is how
+               a narrator starts reporting the room's furniture as news.
+    """
+    raw = text or ""
+    body = _THINK.sub(" ", raw).strip()
+    doing = _DOING.search(body)
+    event = _EVENT.search(body)
+    sig = _SIG.search(body)
+    form = "lines"
+    if doing is None and event is None and sig is None:
+        doing, event, sig = (_DOING_LOOSE.search(body), _EVENT_LOOSE.search(body),
+                             _SIG_LOOSE.search(body))
+        form = "loose"
+    if doing is None and event is None and sig is None:
+        sentence = re.split(r"(?<=[.!?])\s+", body.strip(), maxsplit=1)[0].strip()
+        return Reply(doing=sentence or None, event=None, vl_score=None,
+                     form="prose" if sentence else "none", raw_chars=len(raw))
+    score: float | None = None
+    if sig is not None:
+        try:
+            score = min(max(float(sig.group(1)), 0.0), 1.0)
+        except ValueError:
+            score = None
+    return Reply(doing=(doing.group(1).strip() if doing else None),
+                 event=(event.group(1).strip() if event else None),
+                 vl_score=score, form=form, raw_chars=len(raw))
+
+
+def filter_event(event: str | None, doing: str | None) -> tuple[str | None, str | None]:
+    """Section 7's four filters on the EVENT line, in order. `(text, dropped_by)`.
+
+    The fourth is the one worth reading twice -- the static onset. "You cannot
+    put on what you're already wearing, so it's a static state mis-narrated as
+    a transition." It costs at most the single genuine put-on that lands in the
+    same clip as an already-on DOING, and section 7 accepts that cost in
+    writing. The generalisation is the reusable half: **cross-check the
+    transition against the state, since the same call produced both.**
+    """
+    if not event or not event.strip():
+        return None, FILTER_NON_EVENT
+    text = event.strip()
+    if _NON_EVENT.match(text):
+        return None, FILTER_NON_EVENT
+    if _CAMERA_TALK.search(text):
+        return None, FILTER_CAMERA
+    if _EGO_TALK.search(text):
+        return None, FILTER_EGO
+    donning = _DONNING.search(text)
+    if donning is not None and doing:
+        worn = tokens(donning.group(2))
+        if worn and worn <= tokens(doing):
+            return None, FILTER_STATIC_ONSET
+    return text, None
+
+
+# =====================================================================
+# section 11: confirmation -- a state and a change are not one observation
+# =====================================================================
+
+
+@dataclass
+class Confirmation:
+    confirmed: bool = False
+    via: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"confirmed": self.confirmed, "confirm_via": self.via}
+
+
+class Confirmer:
+    """Section 11, CARRIED, and the split is the point.
+
+    A BRIEF EVENT confirms by PERSISTENCE: a token-similar event (Jaccard >=
+    0.5) offered again within `PERSIST_WINDOW_S` confirms it. Not by
+    recurrence -- "**a quick drink never recurs**", and "a single
+    recurrence-confirm is a sustained-state detector that structurally never
+    confirms a one-shot event" (spike S4).
+
+    A SUSTAINED STATE confirms by RECURRENCE: two distinct observations at
+    least `CONFIRM_WINDOW_S` apart.
+
+    `confirmed` is not `emitted` (section 11): a confirmed-but-trivial fidget
+    and an emitted-but-unconfirmed event both exist, and both are on the row.
+
+    The window is a function of the cadence and moves with it: at a ~6 s
+    cooldown an 8 s window is "the next clip", which is exactly what section 11
+    says it has to mean.
+    """
+
+    def __init__(self, *, persist_window_s: float = PERSIST_WINDOW_S,
+                 ttl_s: float = CONFIRM_TTL_S,
+                 jaccard_min: float = CONFIRM_JACCARD,
+                 state_window_s: float = CONFIRM_WINDOW_S) -> None:
+        self.persist_window_s = float(persist_window_s)
+        self.ttl_s = float(ttl_s)
+        self.jaccard_min = float(jaccard_min)
+        self.state_window_s = float(state_window_s)
+        self._pending: list[tuple[float, str]] = []
+        self._states: dict[str, list[float]] = {}
+        self.events_confirmed = 0
+        self.states_confirmed = 0
+
+    def offer_event(self, text: str, *, now: float) -> Confirmation:
+        now = float(now)
+        self._pending = [(ts, t) for ts, t in self._pending if now - ts <= self.ttl_s]
+        for ts, prior in self._pending:
+            if now - ts <= self.persist_window_s and jaccard(text, prior) >= self.jaccard_min:
+                self.events_confirmed += 1
+                self._pending.append((now, text))
+                return Confirmation(confirmed=True, via="persistence")
+        self._pending.append((now, text))
+        return Confirmation()
+
+    def offer_state(self, text: str, *, now: float) -> Confirmation:
+        if not text:
+            return Confirmation()
+        now = float(now)
+        key = " ".join(sorted(tokens(text)))
+        seen = [t for t in self._states.get(key, []) if now - t <= self.ttl_s]
+        confirmed = any(now - t >= self.state_window_s for t in seen)
+        seen.append(now)
+        self._states[key] = seen[-8:]
+        if confirmed:
+            self.states_confirmed += 1
+            return Confirmation(confirmed=True, via="recurrence")
+        return Confirmation()
+
+    def describe(self) -> dict[str, Any]:
+        return {"persist_window_s": self.persist_window_s, "ttl_s": self.ttl_s,
+                "jaccard_min": self.jaccard_min,
+                "state_window_s": self.state_window_s,
+                "rule": ("a brief event confirms by PERSISTENCE (the same event "
+                         "offered again inside the window), a sustained state by "
+                         "RECURRENCE (two observations state_window_s apart); "
+                         "section 11, and they may not share a rule"),
+                "counters": {"events_confirmed": self.events_confirmed,
+                             "states_confirmed": self.states_confirmed,
+                             "pending": len(self._pending),
+                             "states_held": len(self._states)}}
+
+
+# =====================================================================
+# the clip: JPEG bytes in, one mp4 at 2 fps out
+# =====================================================================
+
+#: Where the mux's scratch file goes. **tmpfs, never the NVMe**, and this is
+#: not tidiness: CLAUDE.md records that a bulk write to this box's NVMe evicts
+#: the engine's n-gram table from the page cache while it serves ("seven GiB of
+#: cache in 43 s"). A clip is only ~200 KB, but one every six seconds all night
+#: is a steady write to the device the engine reads its table from, for a file
+#: whose whole life is the two hundred milliseconds between mux and read.
+def default_scratch_dir() -> str:
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return str(os.path.join(runtime, "hexapod"))
+    return "/dev/shm"
+
+
+def default_keyframe_dir() -> str:
+    """Section 12's keyframes, on tmpfs for the same reason, and it costs
+    nothing: retention is 1800 s, so a keyframe that does not survive a restart
+    was going to be pruned within the half hour anyway."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        return str(os.path.join(runtime, "hexapod", "sev-keyframes"))
+    return str(os.path.expanduser("~/.local/state/hexapod/sev-keyframes"))
+
+
+@dataclass
+class Clip:
+    """The assembled clip, before it is a request."""
+
+    frames: list[tuple[float, bytes]] = field(default_factory=list)
+    fps: float = SAMPLE_HZ
+    onset: float = 0.0
+    end: float = 0.0
+    mp4: bytes = b""
+    width: int = 0
+    height: int = 0
+    mux_ms: float = 0.0
+
+    @property
+    def duration_s(self) -> float:
+        return max(0.0, self.end - self.onset)
+
+    @property
+    def billed_frames(self) -> int:
+        """What the engine will actually bill, by results 42 A.1's model:
+        `int(duration * 2)` clamped up to `min_frames = 4`. On the row so the
+        token count in the results is checkable against the clip that produced
+        it rather than against an assumption."""
+        return max(MIN_BILLED_FRAMES, int(self.duration_s * SAMPLE_HZ))
+
+    def as_dict(self) -> dict[str, Any]:
+        return {"frames": len(self.frames), "fps": self.fps,
+                "duration_s": round(self.duration_s, 3),
+                "billed_frames": self.billed_frames,
+                "bytes": len(self.mp4), "wh": [self.width, self.height],
+                "mux_ms": round(self.mux_ms, 3)}
+
+
+def build_clip(frames: list[tuple[float, bytes]], *, fps: float = SAMPLE_HZ,
+               max_edge: int = CLIP_MAX_EDGE, scratch_dir: str | None = None) -> Clip:
+    """JPEG bytes -> one h264/mp4 at `fps`, through `cv2.VideoWriter`.
+
+    THE FRAMES ARE ALREADY DECIMATED (`ClipBuffer.push_jpeg` keeps 2 Hz), so
+    this does not sub-sample: sending faster than the model samples is upload
+    and prefill spent on frames the processor discards, and the decimation
+    belongs where the memory is spent, not here.
+
+    The downscale to `max_edge` is the only place the clip's token cost is
+    decided: results 42 A.1 measured 444 tokens per sampled frame at 1280x720.
+    Even dimensions are forced because h264 requires them.
+
+    A FILE, BRIEFLY, BECAUSE `cv2.VideoWriter` TAKES A PATH. It goes on tmpfs
+    (see `default_scratch_dir`) and is unlinked in a `finally`. `bench/42/gx10-1/
+    mkclip.py` built Part A's clips with exactly this fourcc, and those are the
+    clips the engine answered, so the container form is the measured one.
+    """
+    import cv2
+    import numpy as np
+
+    clip = Clip(frames=list(frames), fps=float(fps))
+    if not clip.frames:
+        return clip
+    clip.onset, clip.end = clip.frames[0][0], clip.frames[-1][0]
+    if len(clip.frames) < MIN_CLIP_FRAMES:
+        return clip
+    t0 = time.perf_counter()
+    decoded = []
+    for _, payload in clip.frames:
+        image = cv2.imdecode(np.frombuffer(payload, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if image is None:
+            continue
+        h, w = image.shape[:2]
+        longest = max(h, w)
+        if longest > max_edge:
+            scale = max_edge / float(longest)
+            image = cv2.resize(image, (max(2, round(w * scale)), max(2, round(h * scale))),
+                               interpolation=cv2.INTER_AREA)
+        h, w = image.shape[:2]
+        if w % 2 or h % 2:                      # h264 needs even dimensions
+            image = image[: h - (h % 2), : w - (w % 2)]
+        decoded.append(image)
+    if len(decoded) < MIN_CLIP_FRAMES:
+        clip.frames = clip.frames[: len(decoded)]
+        return clip
+    clip.height, clip.width = decoded[0].shape[:2]
+    directory = scratch_dir or default_scratch_dir()
+    os.makedirs(directory, exist_ok=True)
+    path = os.path.join(directory, f"sev-{secrets.token_hex(8)}.mp4")
+    try:
+        writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*"mp4v"),
+                                 float(fps), (clip.width, clip.height))
+        try:
+            for image in decoded:
+                writer.write(image)
+        finally:
+            writer.release()
+        with open(path, "rb") as handle:
+            clip.mp4 = handle.read()
+    finally:
+        try:
+            os.unlink(path)
+        except OSError:
+            pass
+    clip.mux_ms = (time.perf_counter() - t0) * 1000.0
+    return clip
+
+
+def clip_messages(mp4: bytes) -> list[dict[str, Any]]:
+    """One `video_url` data-URI part and the prompt, in one message.
+
+    The shape is `bench/42/gx10-1/probe.py:18`'s -- the request Part A actually
+    measured -- and the whole clip goes in ONE request (section 2: "every frame
+    goes in one message"). There is no system message: section 5's prompt is
+    self-contained and the 2026-07-02 rewrite's lesson was that a producer
+    prompt describing the robot's own situation spends tokens teaching the
+    model something it cannot verify, and then the model narrates it.
+    """
+    url = "data:video/mp4;base64," + base64.b64encode(mp4).decode("ascii")
+    return [{"role": "user", "content": [
+        {"type": "video_url", "video_url": {"url": url}},
+        {"type": "text", "text": PROMPT},
+    ]}]
+
+
+class TierAClient:
+    """One `POST /v1/chat/completions` with a video part. Stdlib only.
+
+    `gist.TierBClient`'s body with three differences, each a decision:
+    `temperature` 0.2 and `max_tokens` 256 are section 4's pair against the
+    thinking trap; the tier is A, which is this box's own engine, because
+    results 42 A.1 put Tier B at `max_model_len` 16384 on the box that also
+    serves the TTS that results 33 A.3.6 measured the robot's mouth failing
+    behind. `priority` is the same ambient 1 and is now honoured: the running
+    engine's argv carries `--scheduling-policy priority`.
+    """
+
+    def __init__(self, url: str = "", key: str = "", model: str = "",
+                 *, timeout_s: float = DEADLINE_S) -> None:
+        self.url = url or _env("PERCEPTION_SEV_URL", "BRAIN_TIER_A_URL")
+        self.key = key or _env("PERCEPTION_SEV_KEY", "BRAIN_TIER_A_KEY")
+        self.model = model or _env("PERCEPTION_SEV_MODEL", "BRAIN_TIER_A_MODEL",
+                                   default="tier-a")
+        self.timeout_s = float(timeout_s)
+
+    def complete(self, messages: list[dict[str, Any]]) -> tuple[str, dict[str, Any]]:
+        import http.client
+
+        host, port, _ = _split_url(self.url)
+        body = json.dumps({
+            "model": self.model,
+            "messages": messages,
+            "priority": PRIORITY,
+            "chat_template_kwargs": {"enable_thinking": False},
+            "max_tokens": MAX_TOKENS,
+            "temperature": TEMPERATURE,
+        }).encode("utf-8")
+        headers = {"Content-Type": "application/json", "Accept": "application/json"}
+        if self.key:
+            headers["Authorization"] = f"Bearer {self.key}"
+        conn = http.client.HTTPConnection(host, port, timeout=self.timeout_s)
+        try:
+            conn.request("POST", "/v1/chat/completions", body=body, headers=headers)
+            response = conn.getresponse()
+            payload = response.read()
+            if response.status != 200:
+                raise RuntimeError(f"tier {TIER} returned HTTP {response.status}: "
+                                   f"{payload[:200].decode('utf-8', 'replace')}")
+        finally:
+            conn.close()
+        data = json.loads(payload)
+        message = data["choices"][0]["message"]
+        text = (message.get("content") or "").strip()
+        if not text:
+            # The thinking trap's signature, third occurrence in one repo: the
+            # model reasoned in band and the content is empty. Keep the
+            # reasoning so the parse can still find the three keys in it, and
+            # so a dead feed reads as a parse problem rather than as silence.
+            text = (message.get("reasoning_content") or "").strip()
+        return text, dict(data.get("usage") or {})
+
+    def describe(self) -> dict[str, Any]:
+        return {"url": self.url, "model": self.model, "keyed": bool(self.key),
+                "tier": TIER, "priority": PRIORITY, "max_tokens": MAX_TOKENS,
+                "temperature": TEMPERATURE, "timeout_s": self.timeout_s}
+
+
+# =====================================================================
+# section 12: the keyframe
+# =====================================================================
+
+
+def write_keyframe(frames: list[tuple[float, bytes]], *, event_id: str,
+                   directory: str | None = None,
+                   keep_s: float = KEYFRAME_KEEP_S,
+                   now: float | None = None) -> str | None:
+    """The MID frame of an emitted event, atomically, then prune by mtime.
+
+    Section 12, CARRIED, including the part that is easy to drop: **retention is
+    TIME, not count** -- "NOT a count cap, which evicts in ~2.4min under
+    SEV-busy load, exactly when event-wakes fire". A count cap on a bursty
+    producer is a retention window that shrinks precisely when the system is
+    busiest, which is when the artefact is wanted.
+
+    It never raises. Section 12: "a keyframe write must never raise into the
+    emit path (the event still emits)". Both halves -- the write and the prune
+    -- swallow their own failures and the caller gets `None`.
+
+    The filename is the EVENT ID and not its `ts`. Section 6's own note says
+    the old app used the ts "so a consumer can reconstruct the path from the
+    record", and section 15.7 says the absent id is what forced that; with an
+    id the record carries, the path is derivable and the float-formatting
+    contract disappears.
+    """
+    if not frames:
+        return None
+    directory = directory or default_keyframe_dir()
+    when = time.time() if now is None else float(now)
+    path = os.path.join(directory, f"{event_id}.jpg")
+    try:
+        os.makedirs(directory, exist_ok=True)
+        tmp = path + ".tmp"
+        with open(tmp, "wb") as handle:
+            handle.write(frames[len(frames) // 2][1])
+        os.replace(tmp, path)
+    except OSError:
+        log.warning("perception.sev: keyframe write failed", exc_info=True)
+        return None
+    try:
+        for name in os.listdir(directory):
+            if not name.endswith(".jpg"):
+                continue
+            candidate = os.path.join(directory, name)
+            if when - os.path.getmtime(candidate) > keep_s:
+                os.unlink(candidate)
+    except OSError:
+        log.warning("perception.sev: keyframe prune failed", exc_info=True)
+    return path
+
+
+# =====================================================================
+# the record, and the stage that produces it
+# =====================================================================
+
+
+@dataclass
+class SevCounters:
+    ticks: int = 0
+    grays: int = 0
+    #: The two rates section 15.9 insists are SEPARATE numbers.
+    described: int = 0
+    emitted: int = 0
+    events: int = 0
+    calls_failed: int = 0
+    fires_motion: int = 0
+    fires_lowmotion: int = 0
+    clips_dropped: int = 0
+    skipped_stale: int = 0
+    skipped_cooldown: int = 0
+    skipped_inflight: int = 0
+    skipped_speech: int = 0
+    yield_checks: int = 0
+    yield_errors: int = 0
+    filtered: int = 0
+    silences: int = 0
+    rows_written: int = 0
+    rows_lost: int = 0
+    by_drop: dict[str, int] = field(default_factory=lambda: dict.fromkeys(DROP_REASONS, 0))
+    by_filter: dict[str, int] = field(default_factory=lambda: dict.fromkeys(FILTERS, 0))
+    call_ms: list[float] = field(default_factory=list)
+
+
+class SevStage:
+    """One `Stage`, named `sev`. The trigger on the tick, the clip on a worker.
+
+    THE TICK SIDE IS THREE THINGS: push a 160x90 gray, push the JPEG bytes at
+    2 Hz, and score the newest `MOTION_WINDOW` grays for the gate. Everything
+    with a decode, an encode, an HTTP call or a store write in it is either the
+    worker's or is done on the tick thread by the tick thread's own rule
+    (`gist.ROWS_MAX`: the worker never touches the store socket).
+
+    THE SHAPE OF ONE DETECTION, END TO END:
+
+      t          motion in the last 3 grays clears 8.0, or 25 s have passed
+      t + 2.5 s  the post-roll is in the buffer; the clip is cut from
+                 [t - 2.0, t + 2.5] and handed to the worker
+      worker     < 2 frames -> dropped (an HTTP 400 otherwise, results 42 A.1)
+                 confident shift >= 50 px -> dropped (section 8's slew guard)
+                 else mux one mp4 at 2 fps, one request, parse, filter, score
+      row        one `sev_event` per surviving EVENT, emitted or not
+
+    `emitted` IS A FIELD AND NOT A FILTER (section 6, carried): sub-threshold
+    events are written with `emitted: false`, because "a producer that writes
+    only what it surfaces cannot be re-tuned afterwards" -- and the re-run of
+    the salience method on the first fifty clips is owed against exactly these
+    rows.
+
+    IT NEVER ACTS. Section 1: "Always runs and writes log-only -- it never
+    wakes the agent or moves a value." Every consumer is a row or the fold.
+    """
+
+    name = "sev"
+
+    def __init__(self, faces: Any, *, client: TierAClient | None = None,
+                 pose: Any = None, persons: Any = None, store: Any = None,
+                 clock: Callable[[], float] = time.monotonic,
+                 wall: Callable[[], float] = time.time,
+                 buffer: ClipBuffer | None = None,
+                 ring: NoveltyRing | None = None,
+                 confirmer: Confirmer | None = None,
+                 motion_thresh: float = MOTION_THRESH,
+                 lowmotion_interval_s: float = LOWMOTION_INTERVAL_S,
+                 cooldown_s: float = COOLDOWN_S,
+                 egomotion_px: float = EGOMOTION_PX,
+                 preroll_s: float = PREROLL_S, postroll_s: float = POSTROLL_S,
+                 emit_threshold: float = EMIT_THRESHOLD,
+                 keyframe_dir: str | None = None,
+                 silent_after_s: float = SILENT_AFTER_S,
+                 speech: Any = None, yield_to_speech: bool = True,
+                 start: bool = True) -> None:
+        self.faces = faces
+        self.pose = pose
+        self.persons = persons
+        self.store = store
+        self.client = client if client is not None else TierAClient()
+        self._clock = clock
+        self._wall = wall
+        self.buffer = buffer if buffer is not None else ClipBuffer(
+            preroll_s=preroll_s, postroll_s=postroll_s)
+        self.ring = ring if ring is not None else NoveltyRing()
+        self.confirmer = confirmer if confirmer is not None else Confirmer()
+        self.motion_thresh = float(motion_thresh)
+        self.lowmotion_interval_s = float(lowmotion_interval_s)
+        self.cooldown_s = float(cooldown_s)
+        self.egomotion_px = float(egomotion_px)
+        self.preroll_s = float(preroll_s)
+        self.postroll_s = float(postroll_s)
+        self.emit_threshold = float(emit_threshold)
+        self.keyframe_dir = keyframe_dir or default_keyframe_dir()
+        self.silent_after_s = float(silent_after_s)
+        self.counters = SevCounters()
+        #: The sustained state, section 6's `sev_current_doing`, rewritten
+        #: every cycle that produced a DOING line. It is the fold onto
+        #: `state.room_now`, and results 42 A.3 makes it the feed that
+        #: `mind-faculties.md` section 23's ledger is re-pointed at.
+        self.doing: dict[str, Any] | None = None
+        self.last_event: dict[str, Any] | None = None
+        self.last_drop: dict[str, Any] | None = None
+        self.last_error: str | None = None
+        self._started_at = float(self._wall())
+        self._last_describe_at: float | None = None
+        self._last_emit_at: float | None = None
+        self._silent = False
+        self._silent_reported_at = 0.0
+        self._silent_since: float | None = None
+        self._cv2: bool | None = None
+        self._last_fire_at: float | None = None
+        self._armed: tuple[float, str, MotionScore] | None = None
+        # The yield, and it is `gist.SpeechProbe` itself rather than a second
+        # copy of the question: results 33's rule is one rule, and two
+        # spellings of "is a run speaking" is the fault CLAUDE.md names.
+        self._yield_off_why = ""
+        if not yield_to_speech:
+            self.speech, self._yield_off_why = None, "yield_to_speech=False"
+        elif speech is not None:
+            self.speech = speech
+        else:
+            query = getattr(store, "query", None)
+            if callable(query):
+                self.speech = SpeechProbe(query, now=wall)
+            else:
+                self.speech = None
+                self._yield_off_why = ("the ledger sink has no `query` leg "
+                                       "(no store socket)")
+        self._lock = threading.Lock()
+        self._pending: dict[str, Any] | None = None
+        self._in_flight = False
+        self._rows: deque[dict[str, Any]] = deque()
+        self._rows_lock = threading.Lock()
+        self._event = threading.Event()
+        self._stopping = False
+        self._thread: threading.Thread | None = None
+        if start:
+            self._thread = threading.Thread(target=self._run, name="perception-sev",
+                                            daemon=True)
+            self._thread.start()
+
+    # ---- the tick ------------------------------------------------------
+
+    def __call__(self, slot: FrameSlot) -> None:
+        c = self.counters
+        c.ticks += 1
+        self._drain_rows()
+        now = float(self._wall())
+        self._check_silence(now)
+        gray = self._gray(slot)
+        if gray is None:
+            c.skipped_stale += 1
+            return
+        c.grays += 1
+        self.buffer.push_gray(now, gray)
+        payload = getattr(slot.frame, "payload", None) if slot.frame is not None else None
+        self.buffer.push_jpeg(now, payload)
+        # The post-roll: a clip that has fired is waiting for the world to
+        # finish happening. Section 15.3's whole finding is that the trigger
+        # fires AFTER the onset, so the cut spans both sides of it.
+        if self._armed is not None:
+            fire_at, _, _ = self._armed
+            if now >= fire_at + self.postroll_s:
+                self._assemble(now)
+            return
+        if self._last_fire_at is not None and (now - self._last_fire_at) < self.cooldown_s:
+            c.skipped_cooldown += 1
+            return
+        window = self.buffer.window(MOTION_WINDOW)
+        gate = score_sequence(window, pose_px=self._pose_px)
+        if gate.motion >= self.motion_thresh:
+            trigger = TRIGGER_MOTION
+            c.fires_motion += 1
+        elif (self._last_fire_at is None
+              or (now - self._last_fire_at) >= self.lowmotion_interval_s):
+            trigger = TRIGGER_LOWMOTION
+            c.fires_lowmotion += 1
+        else:
+            return
+        self._armed = (now, trigger, gate)
+
+    def _gray(self, slot: FrameSlot) -> Any:
+        """The 160x90 gray the motion signal runs on, off the host BGR array
+        `FaceStage` already built -- the same reference `GistStage` takes, and
+        for the same reason: the decode is already paid."""
+        if self._cv2 is None:
+            try:
+                import cv2  # noqa: F401
+            except ImportError:
+                self._cv2 = False
+                log.warning("perception.sev: cv2 is absent; the detector will "
+                            "record %s and do nothing", DROP_NO_CV)
+            else:
+                self._cv2 = True
+        if not self._cv2:
+            return None
+        last = getattr(self.faces, "last", None)
+        frame = getattr(self.faces, "_frame", None)
+        if frame is None or not getattr(last, "fresh", False):
+            return None
+        import cv2
+
+        small = cv2.resize(frame, (GRAY_W, GRAY_H), interpolation=cv2.INTER_AREA)
+        if getattr(small, "ndim", 2) == 3:
+            small = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        return small
+
+    def _pose_px(self, t0: float, t1: float) -> float | None:
+        """What the head pose says the content moved between two frames, in
+        GRAY pixels.
+
+        `PoseReader.at()` and NOT `HeadPoseMotion.shift()`. `shift()` returns
+        the delta since the LAST CALL and consumes its state, `TrackManager`
+        owns the only instance, and a second caller would silently steal the
+        face tracker's camera-motion compensation (`body_pose.py:479`,
+        `:489-496`). `at()` is a pure read of the ring. **Nothing in this file
+        calls `shift()`.**
+        """
+        if self.pose is None:
+            return None
+        try:
+            p0 = self.pose.at(t0)
+            p1 = self.pose.at(t1)
+        except Exception:  # noqa: BLE001 -- a pose never costs a tick
+            return None
+        if p0 is None or p1 is None or p0.seq == p1.seq:
+            return None
+        from .body_pose import pose_shift_px
+        from .pixel_scale import DECODED_W
+
+        dx, dy = pose_shift_px(d_yaw_deg=p1.yaw_deg - p0.yaw_deg,
+                               d_pitch_deg=p1.pitch_deg - p0.pitch_deg)
+        return math.hypot(dx, dy) * (GRAY_W / float(DECODED_W))
+
+    def _assemble(self, now: float) -> None:
+        """The cut, on the tick thread, and the hand-off.
+
+        Section 8's "the clip is scored twice" is here and it is two calls, not
+        one number used twice: the gate scored the sliding window, and this
+        scores the assembled clip for the record and for the slew guard.
+        """
+        c = self.counters
+        fire_at, trigger, gate = self._armed
+        self._armed = None
+        self._last_fire_at = fire_at
+        t0, t1 = fire_at - self.preroll_s, fire_at + self.postroll_s
+        # THE YIELD, results 33's rule, and it is here rather than at the fire
+        # because this is the line a call becomes expensive at: the probe runs
+        # once per clip, not once per tick. A call already in flight is not
+        # cancelled -- the cost of a yield is at most one clip.
+        if self.speech is not None:
+            busy, reason, detail = self._speech_busy()
+            if busy:
+                c.skipped_speech += 1
+                self.last_drop = {"reason": f"speech:{reason}", "detail": detail}
+                return
+        with self._lock:
+            if self._pending is not None or self._in_flight:
+                c.skipped_inflight += 1
+                return
+            self._pending = {
+                "fire_at": fire_at, "trigger": trigger, "gate": gate,
+                "jpegs": self.buffer.slice_jpegs(t0, t1),
+                "clip_score": score_sequence(self.buffer.slice_grays(t0, t1),
+                                             pose_px=self._pose_px),
+                "at": _iso(now),
+            }
+        self._event.set()
+
+    def _speech_busy(self) -> tuple[bool, str, dict[str, Any]]:
+        c = self.counters
+        c.yield_checks += 1
+        try:
+            busy, reason, detail = self.speech.busy()
+        except Exception as exc:  # noqa: BLE001 -- a probe never kills a tick
+            c.yield_errors += 1
+            return True, "probe_error", {"error": f"{type(exc).__name__}: {exc}"}
+        if reason == "store_unreadable":
+            c.yield_errors += 1
+        return busy, reason, detail
+
+    # ---- section 15.9: the silent detector ------------------------------
+
+    def _check_silence(self, now: float) -> None:
+        """A DESCRIBE rate of zero for three trigger intervals is a FAULT.
+
+        Not the emit rate, and the distinction is the whole of section 15.9: a
+        quiet room produces describes with no events in them, and a dead
+        producer produces nothing. Watching emits cannot tell them apart, and
+        twice the old app's feed died and was found by a person noticing an
+        empty block.
+
+        The floor under the describe rate is the low-motion trigger, which
+        fires every 25 s regardless of the world -- so one missed interval is a
+        yielded slot, two is bad luck, and three in a row is a producer that
+        has stopped. The clock starts at construction, so a detector that never
+        described ONCE faults exactly like one that stopped.
+        """
+        since = now - (self._last_describe_at or self._started_at)
+        if since > self.silent_after_s:
+            if not self._silent or (now - self._silent_reported_at) >= SILENT_REPORT_EVERY_S:
+                self.counters.silences += 1
+                if not self._silent:
+                    self._silent_since = now
+                self._silent = True
+                self._silent_reported_at = now
+                self._append_row({
+                    "event": SEV_SILENT,
+                    "at": _iso(now),
+                    "silent_s": round(since, 3),
+                    "threshold_s": self.silent_after_s,
+                    "ever_described": self._last_describe_at is not None,
+                    "describes": self.counters.described,
+                    "emits": self.counters.emitted,
+                    "last_error": self.last_error,
+                    "why": ("the describe rate, not the emit rate: a producer "
+                            "that emits nothing is indistinguishable from a "
+                            "quiet room (sev-detector.md 15.9)"),
+                })
+        elif self._silent:
+            self._silent = False
+            self._silent_since = None
+            self._append_row({
+                "event": SEV_RECOVERED,
+                "at": _iso(now),
+                # The WHOLE silence, not the time since the last re-report: a
+                # recovery row whose duration was the report interval would say
+                # 60 s for a night-long outage.
+                "silent_s": round(now - (self._silent_since or now), 3),
+                "describes": self.counters.described,
+                "emits": self.counters.emitted,
+            })
+
+    def rates(self, *, now: float | None = None) -> dict[str, Any]:
+        """The two rates, SEPARATELY, and the fault. Section 15.9.
+
+        Per MINUTE and not per hour: the low-motion trigger is 25 s, so a
+        per-minute figure has two or three describes in it when the detector is
+        healthy and a visible zero when it is not.
+        """
+        when = float(self._wall() if now is None else now)
+        elapsed = max(1e-6, when - self._started_at)
+        minutes = elapsed / 60.0
+        since_describe = when - (self._last_describe_at or self._started_at)
+        return {
+            "uptime_s": round(elapsed, 3),
+            "describe_per_min": round(self.counters.described / minutes, 4),
+            "emit_per_min": round(self.counters.emitted / minutes, 4),
+            "event_per_min": round(self.counters.events / minutes, 4),
+            "since_describe_s": round(since_describe, 3),
+            "since_emit_s": (None if self._last_emit_at is None
+                             else round(when - self._last_emit_at, 3)),
+            "silent_after_s": self.silent_after_s,
+            "fault": bool(since_describe > self.silent_after_s),
+            "rule": ("a describe rate of zero for longer than three trigger "
+                     "intervals is a fault; the emit rate is reported beside it "
+                     "and is never the thing watched (sev-detector.md 15.9)"),
+        }
+
+    # ---- the worker -----------------------------------------------------
+
+    def _run(self) -> None:
+        while not self._stopping:
+            self._event.wait(timeout=0.5)
+            self._event.clear()
+            with self._lock:
+                job, self._pending = self._pending, None
+                self._in_flight = job is not None
+            if job is None:
+                continue
+            try:
+                self._do(job)
+            except Exception as exc:  # noqa: BLE001 -- section 1: never raises
+                self.last_error = f"{type(exc).__name__}: {exc}"
+                log.warning("perception.sev: %s", self.last_error, exc_info=True)
+            finally:
+                with self._lock:
+                    self._in_flight = False
+
+    def _do(self, job: dict[str, Any]) -> None:
+        c = self.counters
+        jpegs: list[tuple[float, bytes]] = job["jpegs"]
+        clip_score: MotionScore = job["clip_score"]
+        trigger: str = job["trigger"]
+        fire_at: float = job["fire_at"]
+
+        # 1. THE TWO-FRAME FLOOR, AND IT IS THE HARDEST RULE IN THE FILE.
+        #    Results 42 A.1: a 1-frame mp4 is an HTTP 400 from this engine
+        #    ("t:1 must be larger than temporal_factor:2"), not a soft drop.
+        #    Without this line the detector 400s in production.
+        if len(jpegs) < MIN_CLIP_FRAMES:
+            self._drop(DROP_SHORT, job, frames=len(jpegs), score=clip_score)
+            return
+        if self._cv2 is False:
+            self._drop(DROP_NO_CV, job, frames=len(jpegs), score=clip_score)
+            return
+        # 2. Section 8's slew guard, on the CONFIDENT max shift only.
+        if clip_score.shift_px >= self.egomotion_px:
+            self._drop(DROP_EGOMOTION, job, frames=len(jpegs), score=clip_score)
+            return
+        clip = build_clip(jpegs)
+        if len(clip.frames) < MIN_CLIP_FRAMES or not clip.mp4:
+            self._drop(DROP_MUX, job, frames=len(clip.frames), score=clip_score)
+            return
+
+        started = self._wall()
+        t0 = time.perf_counter()
+        usage: dict[str, Any] = {}
+        text = ""
+        error: str | None = None
+        try:
+            text, usage = self.client.complete(clip_messages(clip.mp4))
+        except Exception as exc:  # noqa: BLE001 -- a blind detector is a fact
+            error = f"{type(exc).__name__}: {exc}"
+            self.last_error = error
+            c.calls_failed += 1
+            log.warning("perception.sev: describe failed: %s", error)
+        call_ms = (time.perf_counter() - t0) * 1000.0
+        c.call_ms.append(call_ms)
+        if error is not None:
+            self._drop("call_failed", job, frames=len(clip.frames), score=clip_score,
+                       clip=clip, error=error)
+            return
+
+        # A DESCRIBE IS A DESCRIBE WHETHER OR NOT IT NAMED AN EVENT. This is
+        # the counter section 15.9's fault watches, and counting it here --
+        # after a reply came back, before any filter -- is what makes "the room
+        # is quiet" and "the producer is dead" different readings.
+        c.described += 1
+        self._last_describe_at = float(self._wall())
+        reply = parse_reply(text)
+
+        now = float(self._wall())
+        # 3. The sustained state, rewritten every cycle that produced a DOING.
+        if reply.doing:
+            state_confirm = self.confirmer.offer_state(reply.doing, now=now)
+            self.doing = {"text": reply.doing, "ts": _iso(now), "wall": now,
+                          "actor": self._actor(), "trigger": trigger,
+                          **state_confirm.as_dict()}
+        # 4. Section 7's four filters, on the EVENT line only, before novelty
+        #    or salience are computed.
+        event_text, dropped_by = filter_event(reply.event, reply.doing)
+        if event_text is None:
+            if dropped_by and dropped_by != FILTER_NON_EVENT:
+                c.filtered += 1
+            if dropped_by:
+                c.by_filter[dropped_by] = c.by_filter.get(dropped_by, 0) + 1
+            return
+        c.events += 1
+        novelty = self.ring.score(event_text, now=now)
+        scored = salience(novelty=novelty.novelty, motion=clip_score.motion,
+                          vl_score=reply.vl_score, threshold=self.emit_threshold)
+        confirm = self.confirmer.offer_event(event_text, now=now)
+        self.ring.write(event_text, now=now)
+        event_id = "sev_" + secrets.token_hex(6)
+        keyframe = None
+        if scored["emitted"]:
+            c.emitted += 1
+            self._last_emit_at = now
+            keyframe = write_keyframe(clip.frames, event_id=event_id,
+                                      directory=self.keyframe_dir, now=now)
+        row = self._event_row(
+            event_id=event_id, at=_iso(now), ts=_iso(now), text=event_text,
+            doing=reply.doing, trigger=trigger, scored=scored, novelty=novelty,
+            confirm=confirm, keyframe=keyframe, clip=clip, score=clip_score,
+            reply=reply, usage=usage, call_ms=call_ms, started=started,
+            fire_at=fire_at)
+        self.last_event = row
+        log.info("perception.sev: %s", json.dumps(row, default=str))
+        self._queue_row(row)
+
+    # ---- the rows -------------------------------------------------------
+
+    def _event_row(self, *, event_id: str, at: str, ts: str, text: str,
+                   doing: str | None, trigger: str, scored: dict[str, Any],
+                   novelty: NoveltyResult, confirm: Confirmation,
+                   keyframe: str | None, clip: Clip, score: MotionScore,
+                   reply: Reply, usage: dict[str, Any], call_ms: float,
+                   started: float, fire_at: float) -> dict[str, Any]:
+        """Section 6's record, plus section 15.7's three missing fields.
+
+        WHAT 15.7 ADDS AND WHY EACH ONE WAS WORKED AROUND DOWNSTREAM:
+
+          `id`        the old record had none -- "SEV events are keyed by `ts`
+                      everywhere downstream" -- and the workaround was riding
+                      the keyframe's absolute path on the row so consumers
+                      never had to reconstruct it. With an id the path is
+                      derivable and the float-formatting contract is gone.
+          `actor`     the old app had no actor column: a single known person's
+                      name was substituted INTO the text. That destroys the
+                      distinction between "the model saw a person" and
+                      "perception believes it is Ryan", and the consumers then
+                      re-extracted nouns from that same string. A field with a
+                      confidence is the right shape, and it fails closed.
+          `interval`  the record of a TEMPORAL event carried one timestamp --
+                      the moment the reply was parsed. With pre-roll the onset
+                      is in the clip and is knowable; nothing recorded it.
+
+        And section 6's own emphatic carry: EVERY TERM RIDES THE ROW, including
+        the composition mode and the terms that were not used, because that is
+        what made the one production ablation this design has possible.
+        """
+        return {
+            "event": SEV_EVENT,
+            "at": at,
+            "id": event_id,
+            "ts": ts,
+            "kind": "event",
+            "text": text,
+            "doing": doing,
+            "actor": self._actor(),
+            "interval": {"onset": _iso(clip.onset), "end": _iso(clip.end),
+                         "fired_at": _iso(fire_at),
+                         "clip_s": round(clip.duration_s, 3)},
+            "trigger": trigger,
+            "salience": scored["salience"],
+            "compose": scored["compose"],
+            "novelty": scored["novelty"],
+            "novelty_sim": novelty.as_dict()["novelty_sim"],
+            "novelty_prior": novelty.prior,
+            "novelty_mode": novelty.mode,
+            "motion": scored["motion"],
+            "motion_norm": scored["motion_norm"],
+            "motion_metric": scored["motion_metric"],
+            "vl_score": scored["vl_score"],
+            "passed_floor": scored["passed_floor"],
+            "emitted": scored["emitted"],
+            "confirmed": confirm.confirmed,
+            "confirm_via": confirm.via,
+            "keyframe": keyframe,
+            "tier": TIER,
+            "priority": PRIORITY,
+            "prompt_tokens": usage.get("prompt_tokens"),
+            "completion_tokens": usage.get("completion_tokens"),
+            "call_ms": round(call_ms, 3),
+            "started_at": _iso(started),
+            "clip": clip.as_dict(),
+            "egomotion": {**score.as_dict(), "guard_px": self.egomotion_px,
+                          "min_conf": EGOMOTION_MIN_CONF},
+            "form": reply.form,
+        }
+
+    def _drop(self, reason: str, job: dict[str, Any], *, frames: int,
+              score: MotionScore, clip: Clip | None = None,
+              error: str | None = None) -> None:
+        """A clip that never reached the engine is a ROW, not an absence.
+
+        The 25 px ego guard is one of section 15.9's two silent deaths: it
+        "dropped every head-tracking clip", "the feed went silent and *nothing
+        alerted* -- it was found by a human noticing the Happening block was
+        empty". A drop that leaves no trace is that failure with the reason
+        already known and thrown away.
+        """
+        c = self.counters
+        c.clips_dropped += 1
+        c.by_drop[reason] = c.by_drop.get(reason, 0) + 1
+        row = {
+            "event": SEV_DROPPED,
+            "at": _iso(self._wall()),
+            "reason": reason,
+            "trigger": job.get("trigger"),
+            "frames": frames,
+            "motion": round(score.motion, 3),
+            "egomotion": {**score.as_dict(), "guard_px": self.egomotion_px,
+                          "min_conf": EGOMOTION_MIN_CONF},
+            "clip": None if clip is None else clip.as_dict(),
+            "error": error,
+        }
+        self.last_drop = row
+        self._queue_row(row)
+
+    def _actor(self) -> dict[str, Any]:
+        """Who the event is about, FAIL-CLOSED. Results 42 A.3's rule, carried
+        from `mind-faculties.md` section 23's own gate: "someone" unless the
+        room holds exactly one known person and no unknowns. A name on a
+        two-person row is a claim nothing checked, and the consumers of this
+        field mint questions to ask Ryan."""
+        if self.persons is None:
+            return {"name": None, "confidence": 0.0, "source": "no_persons"}
+        try:
+            snapshot = self.persons.snapshot(self._clock())
+        except Exception:  # noqa: BLE001 -- an actor never costs a row
+            return {"name": None, "confidence": 0.0, "source": "unreadable"}
+        names = list(snapshot.get("names") or [])
+        unknowns = int(snapshot.get("unknowns") or 0)
+        if len(names) == 1 and unknowns == 0:
+            confidence = 0.0
+            for person in snapshot.get("people") or []:
+                if person.get("identity") == names[0]:
+                    confidence = float(person.get("confidence") or 0.0)
+                    break
+            return {"name": names[0], "confidence": round(confidence, 4),
+                    "source": "room_now"}
+        if not names and not unknowns:
+            return {"name": None, "confidence": 0.0, "source": "empty_room"}
+        return {"name": None, "confidence": 0.0, "source": "ambiguous"}
+
+    def _queue_row(self, row: dict[str, Any]) -> None:
+        """The WORKER's leg. `gist.ROWS_MAX`'s rule, and the reason is the
+        socket: `StoreSocketLedger` is one socket with no lock and a strict
+        request/reply pairing, so a second thread writing to it would
+        interleave two JSON lines and hand each caller the other's reply."""
+        if self.store is None:
+            return
+        with self._rows_lock:
+            while len(self._rows) >= ROWS_MAX:
+                self._rows.popleft()
+                self.counters.rows_lost += 1
+            self._rows.append(row)
+
+    def _append_row(self, row: dict[str, Any]) -> None:
+        if self.store is None:
+            return
+        try:
+            self.store.append(row, writer=SEV_WRITER)
+            self.counters.rows_written += 1
+        except Exception:  # noqa: BLE001 -- a row never costs a tick
+            self.counters.rows_lost += 1
+            log.warning("perception.sev: ledger append failed: %s",
+                        json.dumps(row, default=str), exc_info=True)
+
+    def _drain_rows(self) -> None:
+        if self.store is None:
+            return
+        while True:
+            with self._rows_lock:
+                if not self._rows:
+                    return
+                row = self._rows.popleft()
+            self._append_row(row)
+
+    # ---- what the publisher folds ---------------------------------------
+
+    def fold(self) -> dict[str, Any] | None:
+        """The sustained state for `state.room_now.doing`.
+
+        Returned rather than written, for rules 9's reason: the render is a
+        pure function and the disk I/O belongs to the publisher. Withheld past
+        `GIST_MAX_AGE_S`'s sibling -- three low-motion intervals, the same
+        number the silence fault uses -- because a "currently doing" older than
+        the detector's own liveness bound is not a current anything.
+        """
+        if self.doing is None:
+            return None
+        age = float(self._wall()) - float(self.doing.get("wall") or 0.0)
+        if age > self.silent_after_s:
+            return None
+        return {"text": self.doing["text"], "ts": self.doing["ts"],
+                "age_s": round(age, 3), "actor": self.doing["actor"],
+                "confirmed": self.doing.get("confirmed", False),
+                "confirm_via": self.doing.get("confirm_via")}
+
+    # ---- the record ------------------------------------------------------
+
+    def describe(self) -> dict[str, Any]:
+        c = self.counters
+        return {
+            "trigger": {"motion_thresh": self.motion_thresh,
+                        "lowmotion_interval_s": self.lowmotion_interval_s,
+                        "cooldown_s": self.cooldown_s,
+                        "metric": MOTION_METRIC, "window": MOTION_WINDOW,
+                        "gray": [GRAY_W, GRAY_H]},
+            "clip": {"sample_hz": SAMPLE_HZ, "preroll_s": self.preroll_s,
+                     "postroll_s": self.postroll_s, "max_edge": CLIP_MAX_EDGE,
+                     "min_frames": MIN_CLIP_FRAMES,
+                     "why_min_frames": ("results 42 A.1: a 1-frame mp4 is an "
+                                        "HTTP 400 from this engine, not a soft "
+                                        "drop")},
+            "egomotion": {"guard_px": self.egomotion_px,
+                          "min_conf": EGOMOTION_MIN_CONF,
+                          "pose": self.pose is not None,
+                          "shift_is_never_called": True,
+                          "untested": ("50 px is carried from a 16-frame 0.25 s "
+                                       "clip on another head; this clip is ~9 "
+                                       "frames 0.5 s apart and the number is "
+                                       "re-derived on the first night")},
+            "salience": {"w_novelty": W_NOVELTY, "w_motion": W_MOTION,
+                         "w_vl": W_VL, "motion_ref": MOTION_REF,
+                         "threshold": self.emit_threshold,
+                         "novelty_floor": NOVELTY_FLOOR,
+                         "floor_is_telemetry_only": True,
+                         "weights_rerun": ("owed: the brief re-runs the method "
+                                           "on the first fifty real clips, "
+                                           "which do not exist yet")},
+            "novelty": self.ring.describe(),
+            "confirm": self.confirmer.describe(),
+            "buffer": self.buffer.describe(),
+            "client": self.client.describe(),
+            "yield": self.yield_describe(),
+            "health": self.rates(),
+            "keyframes": {"dir": self.keyframe_dir, "keep_s": KEYFRAME_KEEP_S,
+                          "retention": "time, never a count (section 12)"},
+            "ledger": {"writer": SEV_WRITER,
+                       "events": [SEV_EVENT, SEV_DROPPED, SEV_SILENT,
+                                  SEV_RECOVERED]},
+            "last_event": self.last_event,
+            "last_drop": self.last_drop,
+            "last_error": self.last_error,
+            # SCALARS ONLY -- `tick.stage_counters` takes the numbers under a
+            # dict literally named `counters` and drops the rest. The two rates
+            # section 15.9 wants on health are here as well as in `health`,
+            # because `tick_summary` is the row a reader already has once a
+            # minute for the life of the unit.
+            "counters": {
+                "ticks": c.ticks, "grays": c.grays,
+                "described": c.described, "emitted": c.emitted,
+                "events": c.events, "calls_failed": c.calls_failed,
+                "fires_motion": c.fires_motion,
+                "fires_lowmotion": c.fires_lowmotion,
+                "clips_dropped": c.clips_dropped,
+                "skipped_stale": c.skipped_stale,
+                "skipped_cooldown": c.skipped_cooldown,
+                "skipped_inflight": c.skipped_inflight,
+                "skipped_speech": c.skipped_speech,
+                "yield_checks": c.yield_checks, "yield_errors": c.yield_errors,
+                "filtered": c.filtered, "silences": c.silences,
+                "rows_written": c.rows_written, "rows_lost": c.rows_lost,
+                "describe_per_min": self.rates()["describe_per_min"],
+                "emit_per_min": self.rates()["emit_per_min"],
+                "since_describe_s": self.rates()["since_describe_s"],
+                **{f"dropped_{reason}": c.by_drop.get(reason, 0)
+                   for reason in DROP_REASONS},
+                **{f"filtered_{name}": c.by_filter.get(name, 0)
+                   for name in FILTERS},
+            },
+        }
+
+    def yield_describe(self) -> dict[str, Any]:
+        if self.speech is None:
+            return {"enabled": False, "why": self._yield_off_why or "no probe"}
+        describe = getattr(self.speech, "describe", None)
+        if callable(describe):
+            return describe()
+        return {"enabled": True, "why": "a probe with no describe()"}
+
+    def close(self) -> None:
+        self._stopping = True
+        self._event.set()
+        thread = self._thread
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=2.0)
+        self._drain_rows()
+
+
+__all__ = [
+    "BUFFER_S", "CLIP_JPEG_Q", "CLIP_MAX_EDGE", "COMPOSE", "COOLDOWN_S",
+    "CONFIRM_JACCARD", "CONFIRM_TTL_S", "CONFIRM_WINDOW_S", "DEADLINE_S",
+    "DEDUP_JACCARD", "DROP_EGOMOTION", "DROP_MUX", "DROP_NO_CV",
+    "DROP_REASONS", "DROP_SHORT", "EGOMOTION_MIN_CONF", "EGOMOTION_PX",
+    "EMIT_THRESHOLD", "FILTERS", "FILTER_CAMERA", "FILTER_EGO",
+    "FILTER_NON_EVENT", "FILTER_STATIC_ONSET", "GRAY_H", "GRAY_W",
+    "KEYFRAME_KEEP_S", "LOWMOTION_INTERVAL_S", "MARGIN_MAX_PX", "MAX_TOKENS",
+    "MIN_BILLED_FRAMES", "MIN_CLIP_FRAMES", "MOTION_METRIC", "MOTION_REF",
+    "MOTION_THRESH", "MOTION_WINDOW", "NOVELTY_FLOOR", "POSTROLL_S",
+    "PREROLL_S", "PRIORITY", "PROMPT", "RING_DECAY_S", "RING_SIZE",
+    "ROWS_MAX", "SAMPLE_HZ", "SEV_WRITER", "SILENT_AFTER_S",
+    "SILENT_REPORT_EVERY_S", "TEMPERATURE", "TIER", "TRIGGER_LOWMOTION",
+    "TRIGGER_MOTION", "W_MOTION", "W_NOVELTY", "W_VL",
+    "Clip", "ClipBuffer", "Confirmation", "Confirmer", "MotionScore",
+    "NoveltyRing", "NoveltyResult", "Reply", "SevCounters", "SevStage",
+    "TierAClient", "build_clip", "clip_messages", "default_keyframe_dir",
+    "default_scratch_dir", "filter_event", "jaccard", "motion_and_shift",
+    "parse_reply", "salience", "score_sequence", "tokens", "write_keyframe",
+]

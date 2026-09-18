@@ -776,6 +776,22 @@ class Frame:
     #: such header (results 31 C.5.2: six headers, none a clock).
     frame_age_ms: float | None = None
     arrived_at: float = 0.0
+    #: TASK 42 PART B, AND IT IS THE ONE SEAM THE SEV DETECTOR NEEDED.
+    #: The JPEG exactly as the shell served it. Until now this object kept the
+    #: DECODED frame and threw the bytes away -- `bytes_len` was all that
+    #: survived of `FetchResult.payload` -- so "the last N seconds of frames"
+    #: was unanswerable inside this process (results 42 A.2; the old app's
+    #: dossier asked the same question of its own daemon and also answered
+    #: **no**). Keeping them costs ONE frame's worth of bytes here, about
+    #: 235 KB (results 38 window 4, quoted at the top of this file), because
+    #: there is exactly one `_last_frame`; the rolling window and its 2 Hz
+    #: decimation belong to `sev.ClipBuffer`, which is the consumer that knows
+    #: how long it needs them for. Holding the DECODED frame for the same
+    #: window would be 697 MiB, which is the arithmetic that made this the
+    #: field rather than a second decode buffer.
+    #:
+    #: NOT ON `as_dict()`: that goes into a log line and onto rows.
+    payload: bytes | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -1439,6 +1455,7 @@ class HeadIngest:
                     recv_ts=result.recv_ts, recv_monotonic=result.recv_monotonic,
                     fetch_ms=result.fetch_ms, decode_ms=decode_ms,
                     bytes_len=len(result.payload), image=image,
+                    payload=result.payload,
                     decoder=self._decoder.info.name,
                     frame_age_ms=result.frame_age_ms,
                     arrived_at=result.arrived_at,

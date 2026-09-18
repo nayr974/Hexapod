@@ -23,7 +23,7 @@ export RRROBOT_SSH_KEY ?= $(HOME)/.ssh/id_ed25519
 ROBOT_FLAGS := $(if $(DRY),--dry-run,) $(if $(YES),--yes,) $(ARGS)
 
 .DEFAULT_GOAL := help
-.PHONY: help test lint row-keys row-keys-list models-check models-check-full units-install \
+.PHONY: help test test-overlay lint row-keys row-keys-list models-check models-check-full units-install \
         robot-pull-env robot-deploy robot-rollback robot-build-wheel \
         speech-local speech-remote
 
@@ -39,9 +39,21 @@ help:  ## this list
 # such a reader passes every test it has. `make row-keys` runs it alone;
 # `make row-keys-list` prints the registry, the surfaces each file is checked
 # against, and the keys that are declared but deliberately NOT linted.
+#
+# AND WHAT `make test` DOES NOT RUN. The SEV detector's tests need `cv2`,
+# which is in the deployed unit's `uv run --with` overlay and deliberately NOT
+# in this workspace's venv (`deploy/perception.service:193`). Under plain
+# `make test` `tests/rules/test_perception_sev.py` SKIPS, naming the command it
+# needs -- so it is a green run that exercised none of it, which is the shape
+# of task 35's two replays that "passed" from the bare venv. `make test-overlay`
+# is that command; run it when perception changes.
 test:  ## the row-keys lint, then uv run pytest (the tests/ tree)
 	$(UV) run python tools/row_keys_lint.py
 	$(UV) run pytest
+
+test-overlay:  ## the tests that need perception's cv2 overlay (task 42 Part B)
+	$(UV) run --with opencv-python-headless==5.0.0.93 pytest \
+	    tests/rules/test_perception_sev.py
 
 row-keys:  ## the row-keys lint alone (task 36 Part J.2)
 	$(UV) run python tools/row_keys_lint.py

@@ -983,6 +983,14 @@ INGEST_ONLY = ("ingest", "a", "none", "off")
 OBJECTS_ENV = "PERCEPTION_OBJECTS"
 GIST_ENV = "PERCEPTION_GIST"
 
+#: TASK 42 PART B's stage, ON by default and built beside the other two. It is
+#: on rather than off because the brief's Part D is a night of its events and a
+#: stage that ships off produces none; it degrades to a recorded absence -- no
+#: Tier A URL, or no cv2 -- exactly as `gist` and `objects` do, so "on" never
+#: means "fails to start". `PERCEPTION_SEV=0` is the A/B cell and the box with
+#: no engine.
+SEV_ENV = "PERCEPTION_SEV"
+
 #: Task 33 Part C.3's stage, and the ONE switch in this file that is OFF by
 #: default. `FrameSnapshot` writes the console's thumbnail; nothing in the tick
 #: reads it back and no decision depends on it, and task 33 Part A gate (a) is
@@ -1082,6 +1090,7 @@ def build_stages(
     from .people import PersonsStage
     from .persons_store import LedgerStore
     from .room import RoomStage
+    from .sev import SevStage, TierAClient
     from .track import TrackManager
 
     # THE STORE'S READ LEG, THREADED IN. `FaceStage` used to call
@@ -1201,6 +1210,27 @@ def build_stages(
             gist_record = {"attached": False,
                            "why": "no tier b url (PERCEPTION_GIST_URL / "
                                   "BRAIN_TIER_B_URL is unset)"}
+    # TASK 42 PART B: THE SEV DETECTOR, AND IT IS BUILT LIKE THE OTHER TWO.
+    # Beside `objects` and `gist` in rules 10's phase order and BEFORE `room`,
+    # for the reason already written there: `room` folds what it produces, so
+    # it has to have run. Not attached when there is no Tier A URL -- "a stage
+    # that cannot reach its engine is a warning every 60 s and not a stage" --
+    # and `persons` is handed in for the fail-closed actor, `pose` for the
+    # ego-compensation's second witness. `pose` is READ here and never
+    # `shift()`-ed: `motion` owns the only `HeadPoseMotion` and a second caller
+    # of `shift()` would eat the tracker's delta (`body_pose.py:489-496`).
+    sev = None
+    sev_record: dict[str, Any] = {"attached": False, "why": f"{SEV_ENV}=off"}
+    if _env_on(SEV_ENV):
+        sev_client = TierAClient()
+        if sev_client.url:
+            sev = SevStage(faces, client=sev_client, pose=pose, persons=persons,
+                           store=sink, clock=clock, wall=wall)
+            sev_record = {"attached": True, **sev.describe()}
+        else:
+            sev_record = {"attached": False,
+                          "why": "no tier a url (PERCEPTION_SEV_URL / "
+                                 "BRAIN_TIER_A_URL is unset)"}
     if objects is not None:
         # rules 1: a viewpoint bump increments every object's
         # `head_positions_since_seen`. The model is the thing that holds them,
@@ -1209,7 +1239,7 @@ def build_stages(
         motion.objects = getattr(objects, "model", None) or getattr(
             objects, "objects", None)
     room = RoomStage(persons, faces=faces, store=sink, wall=wall, wakes=wakes,
-                     gist=gist, objects=objects, pose=pose)
+                     gist=gist, objects=objects, pose=pose, sev=sev)
     # TASK 38 PART E.1. AFTER `room` and BEFORE `faces_feed`, and the position
     # is the rule `build_stages` already states: `faces_feed` is last because
     # `tracker.detected()` is only this tick's `misses == 0` set after
@@ -1235,7 +1265,7 @@ def build_stages(
 
         snapshot = FrameSnapshot(faces, path=frame_path, clock=clock)
         snapshot_record = {"attached": True, **snapshot.describe()}
-    part_d: list[Stage] = [s for s in (objects, gist) if s is not None]
+    part_d: list[Stage] = [s for s in (objects, gist, sev) if s is not None]
     stages: list[Stage] = [s for s in (pose, *faces.stages(), *persons.stages(),
                                        *part_d, room, gaze, feed, snapshot)
                            if s is not None]
@@ -1267,6 +1297,7 @@ def build_stages(
         "identity_seed": seed_record,
         "objects": object_record,
         "gist": gist_record,
+        "sev": sev_record,
         "snapshot": snapshot_record,
         "mint_crops": crops_record,
         # TASK 38 PART E, ON THE `tick_started` ROW. Both halves say what they

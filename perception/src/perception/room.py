@@ -515,6 +515,7 @@ class RoomStage:
         gist: Any = None,
         objects: Any = None,
         pose: Any = None,
+        sev: Any = None,
     ) -> None:
         self.persons = persons
         self.faces = faces
@@ -534,6 +535,13 @@ class RoomStage:
         #: rows B.3 wrote, with these two keys absent.
         self.gist = gist
         self.objects = objects
+        #: TASK 42 PART B. `sev.SevStage`, or None. The SEV detector's
+        #: sustained state -- section 6's `sev_current_doing`, "rewritten every
+        #: cycle that produced a DOING line" -- folded at publish for the same
+        #: reason the gist is: rules 9's first row is that the render is a pure
+        #: function and the I/O belongs to the publisher. The gist says what the
+        #: room looks like; this says what is happening in it.
+        self.sev = sev
         self.wakes = wakes if wakes is not None else (
             LedgerWakeSink(store) if store is not None else None
         )
@@ -683,6 +691,7 @@ class RoomStage:
             #    attached. `gist` is None past SCENE_GIST_MAX_AGE_S (rules 9).
             "gist": self._gist_fold(),
             "objects": self._objects(),
+            "doing": self._sev_fold(),
             "writer": self.writer,
         }
 
@@ -694,6 +703,25 @@ class RoomStage:
             return self.gist.fold()
         except Exception:  # noqa: BLE001 -- a gist never costs the room row
             log.warning("perception.room: gist fold failed", exc_info=True)
+            return None
+
+    def _sev_fold(self) -> dict[str, Any] | None:
+        """Task 42 Part B: the SEV detector's sustained state, or None.
+
+        None both when the stage is not attached and when its last `DOING` is
+        older than the detector's own liveness bound -- the same 75 s the
+        silence fault uses, because a "currently doing" older than the number
+        that says the producer is alive is not a current anything. A fold never
+        costs the room row: `sev.SevStage.fold()` is a pure read, and a raise
+        here would take out `state.room_now`, which is the row the brain reads
+        to know whether it can see.
+        """
+        if self.sev is None:
+            return None
+        try:
+            return self.sev.fold()
+        except Exception:  # noqa: BLE001 -- a detector never costs the room row
+            log.warning("perception.room: sev fold failed", exc_info=True)
             return None
 
     def _objects(self) -> list[dict[str, Any]]:

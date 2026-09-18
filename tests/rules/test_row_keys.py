@@ -152,6 +152,50 @@ def speech_outcome_row() -> dict:
     return store.row
 
 
+def sev_event_row() -> dict:
+    """`sev_event`, from `perception/sev.py:SevStage._event_row`. TASK 42 B.
+
+    THE REAL WRITER, WITH NO ENGINE AND NO `cv2`. The row builder is a pure
+    function of what the worker already has, so it is called with a real
+    `Clip`, a real `MotionScore`, a real `Reply`, a real salience dict and a
+    real `NoveltyResult` -- the same objects the worker passes -- and nothing
+    here needs the overlay. `SevStage` is built with `start=False` so no worker
+    thread exists and with no store, so the row goes nowhere.
+
+    The equality this feeds is the one that matters for a row whose reader is
+    the NEXT slice (Part C): `SEV_EVENT_READS` is declared and unexercised
+    today, exactly as `BODY_POSE_READS` was between task 38's Part B and
+    Part E, and this is what holds the writer to it in the meantime.
+    """
+    from perception.sev import (
+        Clip,
+        Confirmation,
+        MotionScore,
+        NoveltyResult,
+        Reply,
+        SevStage,
+        salience,
+    )
+
+    stage = SevStage(faces=None, client=object(), start=False,
+                     yield_to_speech=False)
+    clip = Clip(frames=[(100.0, b"a"), (101.0, b"b")], onset=100.0, end=104.5,
+                width=1280, height=720, mp4=b"x" * 64, mux_ms=12.0)
+    scored = salience(novelty=0.8, motion=42.0, vl_score=0.7)
+    return stage._event_row(
+        event_id="sev_abc123", at="2026-09-18T09:00:00.000Z",
+        ts="2026-09-18T09:00:00.000Z", text="stands up",
+        doing="sitting at a desk", trigger="motion", scored=scored,
+        novelty=NoveltyResult(novelty=0.8, similarity=0.2, prior="sits down"),
+        confirm=Confirmation(confirmed=True, via="persistence"),
+        keyframe="/run/user/1000/hexapod/sev-keyframes/sev_abc123.jpg",
+        clip=clip, score=MotionScore(motion=42.0, pairs=8, shift_px=11.0),
+        reply=Reply(doing="sitting at a desk", event="stands up",
+                    vl_score=0.7, form="lines", raw_chars=64),
+        usage={"prompt_tokens": 3615, "completion_tokens": 21},
+        call_ms=3540.0, started=1_789_000_000.0, fire_at=102.0)
+
+
 def body_pose_state_row() -> dict:
     """`state.body_pose`, from its real writer (task 38 Part B.2).
 
@@ -172,6 +216,7 @@ FIXTURES = {
     "room_roster": lambda: room_now_row()[pk.ROOM_ROSTER][0],
     "room_objects": lambda: room_now_row()[pk.ROOM_OBJECTS][0],
     "tick_summary": tick_summary_row,
+    "sev_event": sev_event_row,
     "health": health_row,
     "turn_marks": turn_marks_row,
     "speech_outcome": lambda: {k: v for k, v in speech_outcome_row().items()

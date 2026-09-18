@@ -1,0 +1,543 @@
+"""Task 42 Part B: the SEV detector's four rules, each seen to fail first.
+
+WHAT IS ASSERTED HERE AND WHY EACH ONE IS A TEST AND NOT A COMMENT.
+
+  1. **The ego-compensation drops a head-turn clip and PASSES a person-moves
+     clip.** Both halves, in one file, deliberately: "it drops everything" is
+     what a broken guard looks like from the drop side alone, and
+     `docs/rules/sev-detector.md` section 8 records exactly that failure in
+     production -- `sev_egomotion_px` 25 "dropped every head-tracking clip",
+     the feed went silent, and nothing alerted. CLAUDE.md's rule for a "never"
+     result is the same shape: a claim is checked against a case built to
+     succeed before it is believed. So the pass case is not a courtesy, it is
+     the control that makes the drop case mean anything.
+  2. **A one-frame clip is dropped before the request.** Results 42 A.1
+     measured a 1-frame mp4 as an HTTP 400 from this engine, not a soft drop.
+     The control is the two-frame clip, which must reach the client.
+  3. **Novelty on an empty ring is 1.0** (section 9), with the control that a
+     written-then-repeated phrase scores below it -- otherwise "always 1.0"
+     passes the first assertion perfectly.
+  4. **The emit threshold** is 0.3 and `emitted` is a FIELD, not a filter
+     (section 6): the sub-threshold row is still written.
+
+Every test runs offline. `cv2` is the one overlay dependency and the file is
+run with it in the command, never assumed:
+
+    uv run --with opencv-python-headless==5.0.0.93 pytest \\
+        tests/rules/test_perception_sev.py
+"""
+
+from __future__ import annotations
+
+import json
+import time
+
+import numpy as np
+import pytest
+from perception.row_keys import SEV_DROPPED, SEV_EVENT, SEV_RECOVERED, SEV_SILENT
+from perception.sev import (
+    DROP_EGOMOTION,
+    DROP_SHORT,
+    EGOMOTION_PX,
+    EMIT_THRESHOLD,
+    GRAY_H,
+    GRAY_W,
+    MIN_CLIP_FRAMES,
+    MOTION_THRESH,
+    SAMPLE_HZ,
+    ClipBuffer,
+    MotionScore,
+    NoveltyRing,
+    SevStage,
+    build_clip,
+    filter_event,
+    parse_reply,
+    salience,
+    score_sequence,
+)
+
+cv2 = pytest.importorskip("cv2", reason="the detector's overlay: "
+                          "uv run --with opencv-python-headless==5.0.0.93")
+
+
+# =====================================================================
+# the synthetic world: two sequences that differ in ONE thing
+# =====================================================================
+
+
+def _canvas(w: int = 640, h: int = 200, seed: int = 7):
+    """Textured noise. A FLAT frame is not a control, it is a hole: phase
+    correlation on a flat image returns a garbage shift at a garbage response,
+    which is the very case section 8's confidence floor exists for."""
+    rng = np.random.default_rng(seed)
+    return rng.integers(0, 255, (h, w), dtype=np.uint8)
+
+
+def head_turn(n: int = 5, step: int = 60) -> list[tuple[float, object]]:
+    """THE CAMERA MOVES AND THE WORLD DOES NOT. A rigid pan: the same content,
+    translated `step` gray-pixels per 0.5 s frame. This is the head tracking a
+    face, and section 8's slew guard exists to drop it."""
+    canvas = _canvas()
+    out = []
+    for i in range(n):
+        x = 10 + i * step
+        out.append((i / SAMPLE_HZ, canvas[:GRAY_H, x:x + GRAY_W].copy()))
+    return out
+
+
+def person_moves(n: int = 5, step: int = 16) -> list[tuple[float, object]]:
+    """THE WORLD MOVES AND THE CAMERA DOES NOT. The identical background in
+    every frame, with one bright block walking across it. Section 8's whole
+    argument is that this must survive a guard that the pan above does not."""
+    background = _canvas()[:GRAY_H, :GRAY_W].copy()
+    out = []
+    for i in range(n):
+        frame = background.copy()
+        x = 8 + i * step
+        frame[25:75, x:x + 22] = 250
+        out.append((i / SAMPLE_HZ, frame))
+    return out
+
+
+def _jpegs(grays: list[tuple[float, object]], *, scale: int = 4) -> list[tuple[float, bytes]]:
+    """The same sequence as JPEG bytes, at a camera-ish size."""
+    out = []
+    for ts, gray in grays:
+        big = cv2.resize(gray, (GRAY_W * scale, GRAY_H * scale),
+                         interpolation=cv2.INTER_NEAREST)
+        bgr = cv2.cvtColor(big, cv2.COLOR_GRAY2BGR)
+        ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), 65])
+        assert ok
+        out.append((ts, bytes(buf)))
+    return out
+
+
+# =====================================================================
+# the doubles
+# =====================================================================
+
+
+class _Store:
+    def __init__(self) -> None:
+        self.appended: list[dict] = []
+
+    def append(self, value, *, writer=""):
+        self.appended.append(value)
+
+    def rows(self, event: str) -> list[dict]:
+        return [r for r in self.appended if r.get("event") == event]
+
+
+class _Client:
+    """The engine, scripted. `calls` is the assertion for the guards: a clip
+    that must be dropped must never reach it."""
+
+    def __init__(self, text: str = "DOING: sitting at a desk\n"
+                                   "EVENT: stands up\nSIGNIFICANCE: 0.9") -> None:
+        self.text = text
+        self.calls: list[list[dict]] = []
+
+    def complete(self, messages):
+        self.calls.append(messages)
+        return self.text, {"prompt_tokens": 3615, "completion_tokens": 21}
+
+    def describe(self):
+        return {"url": "http://127.0.0.1:18300", "model": "test"}
+
+
+class _Faces:
+    def __init__(self, frame=None, fresh: bool = True) -> None:
+        self._frame = frame
+        self.last = type("L", (), {"fresh": fresh, "etag": "e1",
+                                   "frame_wh": (1920, 1080)})()
+
+
+class _Pose:
+    """A `PoseReader` double whose `shift()` FAILS THE TEST IF CALLED.
+
+    `body_pose.HeadPoseMotion.shift()` consumes its delta and `TrackManager`
+    owns the only instance; a second caller silently steals the face tracker's
+    camera-motion compensation. The rule is easier to assert than to remember.
+    """
+
+    def __init__(self, poses=()) -> None:
+        self._poses = list(poses)
+        self.shift_calls = 0
+
+    def at(self, when):
+        if not self._poses:
+            return None
+        return min(self._poses, key=lambda p: abs(p.received_at - float(when)))
+
+    def shift(self, now):  # pragma: no cover -- calling this IS the failure
+        self.shift_calls += 1
+        raise AssertionError("sev must never call HeadPoseMotion.shift()")
+
+
+def _stage(tmp_path, *, client=None, store=None, pose=None, **kw) -> SevStage:
+    return SevStage(_Faces(), client=client or _Client(), store=store or _Store(),
+                    pose=pose, start=False, yield_to_speech=False,
+                    keyframe_dir=str(tmp_path / "kf"), **kw)
+
+
+def _job(grays, jpegs, *, trigger="motion", fire_at=1.0):
+    return {"fire_at": fire_at, "trigger": trigger,
+            "gate": MotionScore(), "jpegs": jpegs,
+            "clip_score": score_sequence(grays), "at": "2026-09-18T09:00:00.000Z"}
+
+
+# =====================================================================
+# 1. THE EGO-COMPENSATION: the drop AND the pass
+# =====================================================================
+
+
+def test_the_two_synthetic_sequences_differ_only_in_who_moved():
+    """The premise, asserted before anything is concluded from it.
+
+    If the pan and the walk both produced a large global shift the next two
+    tests would agree for the wrong reason -- which is the fault CLAUDE.md
+    records from 2026-09-18: three instruments agreeing on an input that made
+    the answer inevitable.
+    """
+    pan = score_sequence(head_turn())
+    walk = score_sequence(person_moves())
+    assert pan.shift_px >= EGOMOTION_PX, (
+        f"the synthetic pan is not a pan: confident shift {pan.shift_px:.1f} px")
+    assert walk.shift_px < EGOMOTION_PX, (
+        f"the synthetic walk translated the whole frame: {walk.shift_px:.1f} px")
+    # And the walk is a real motion signal, not merely a small shift: a clip
+    # that would never have fired is not a control for a clip that was dropped.
+    assert walk.motion >= MOTION_THRESH, (
+        f"the walk would not have fired the trigger: motion {walk.motion:.2f}")
+
+
+def test_a_head_turn_clip_is_dropped_and_never_reaches_the_engine(tmp_path):
+    grays = head_turn()
+    client, store = _Client(), _Store()
+    stage = _stage(tmp_path, client=client, store=store)
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    dropped = store.rows(SEV_DROPPED)
+    assert [r["reason"] for r in dropped] == [DROP_EGOMOTION]
+    assert dropped[0]["egomotion"]["shift_px"] >= EGOMOTION_PX
+    assert client.calls == [], "a slewed clip must not be paid for"
+    assert store.rows(SEV_EVENT) == []
+
+
+def test_a_person_moves_clip_survives_the_same_guard(tmp_path):
+    """THE CONTROL. Same stage, same guard, same code path -- one thing
+    different, which is whether the camera or the world moved."""
+    grays = person_moves()
+    client, store = _Client(), _Store()
+    stage = _stage(tmp_path, client=client, store=store)
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    assert store.rows(SEV_DROPPED) == []
+    assert len(client.calls) == 1
+    rows = store.rows(SEV_EVENT)
+    assert len(rows) == 1
+    assert rows[0]["text"] == "stands up"
+    assert rows[0]["egomotion"]["shift_px"] < EGOMOTION_PX
+
+
+def test_the_detector_never_calls_shift(tmp_path):
+    """`_Pose.shift` raises. The stage reads the ring through `at()`."""
+    grays = person_moves()
+    pose = _Pose()
+    stage = _stage(tmp_path, pose=pose)
+    stage._do(_job(grays, _jpegs(grays)))
+    assert pose.shift_calls == 0
+
+
+# =====================================================================
+# 2. THE TWO-FRAME FLOOR
+# =====================================================================
+
+
+def test_a_one_frame_clip_is_dropped_before_the_request(tmp_path):
+    """Results 42 A.1: a 1-frame mp4 is an HTTP 400, not a soft drop."""
+    grays = person_moves(n=2)
+    client, store = _Client(), _Store()
+    stage = _stage(tmp_path, client=client, store=store)
+    stage._do(_job(grays, _jpegs(grays)[:1]))
+    stage._drain_rows()
+    dropped = store.rows(SEV_DROPPED)
+    assert [r["reason"] for r in dropped] == [DROP_SHORT]
+    assert dropped[0]["frames"] == 1
+    assert client.calls == [], "the engine would have answered 400"
+
+
+def test_a_two_frame_clip_is_the_control_and_is_sent(tmp_path):
+    grays = person_moves(n=2)
+    client, store = _Client(), _Store()
+    stage = _stage(tmp_path, client=client, store=store)
+    stage._do(_job(grays, _jpegs(grays)))
+    assert len(client.calls) == 1
+    assert MIN_CLIP_FRAMES == 2
+
+
+def test_the_clip_is_one_mp4_at_two_fps():
+    grays = person_moves()
+    clip = build_clip(_jpegs(grays))
+    assert clip.mp4[:12].find(b"ftyp") > 0, "not an mp4 container"
+    assert clip.fps == SAMPLE_HZ
+    assert len(clip.frames) == len(grays)
+    # Results 42 A.1's cost model, on the clip that was actually built.
+    assert clip.billed_frames == max(4, int(clip.duration_s * SAMPLE_HZ))
+    parts = [p["type"] for p in __import__(
+        "perception.sev", fromlist=["x"]).clip_messages(clip.mp4)[0]["content"]]
+    assert parts == ["video_url", "text"]
+
+
+# =====================================================================
+# 3. NOVELTY
+# =====================================================================
+
+
+def test_novelty_on_an_empty_ring_is_one():
+    ring = NoveltyRing()
+    assert len(ring) == 0
+    assert ring.score("a man drinks from a cup", now=1000.0).novelty == 1.0
+
+
+def test_and_a_repeat_is_not_one_which_is_what_makes_that_mean_anything():
+    ring = NoveltyRing()
+    ring.write("a man drinks from a cup", now=1000.0)
+    again = ring.score("a man drinks from a cup", now=1001.0)
+    assert again.novelty < 1.0
+    assert again.prior == "a man drinks from a cup"
+    # and the decay brings it back up
+    later = ring.score("a man drinks from a cup", now=1000.0 + ring.decay_s * 4)
+    assert later.novelty > again.novelty
+
+
+def test_the_ring_dedups_on_write_rather_than_appending():
+    """Section 9: a flood of idle repeats must not evict genuine events."""
+    ring = NoveltyRing()
+    for i in range(10):
+        ring.write("a man fidgets with his hands", now=1000.0 + i)
+    assert len(ring) == 1
+
+
+# =====================================================================
+# 4. THE EMIT THRESHOLD
+# =====================================================================
+
+
+def test_the_emit_threshold_is_a_field_and_not_a_filter(tmp_path):
+    low = _Client("DOING: sitting still\nEVENT: shifts in the chair\n"
+                  "SIGNIFICANCE: 0.05")
+    store = _Store()
+    stage = _stage(tmp_path, client=low, store=store)
+    # A REPEAT, not a first sighting, and the distinction is section 9's
+    # flagged one: an EMPTY ring is novelty 1.0, which is 0.25 of salience on
+    # its own, so the first event after a restart clears 0.3 on almost any
+    # motion. A fidget that has already happened is what a sub-threshold row
+    # actually looks like in a running detector.
+    stage.ring.write("shifts in the chair", now=time.time())
+    grays = person_moves()
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    rows = store.rows(SEV_EVENT)
+    assert len(rows) == 1, "a sub-threshold event is still a row"
+    assert rows[0]["emitted"] is False
+    assert rows[0]["salience"] < EMIT_THRESHOLD
+    assert rows[0]["keyframe"] is None
+
+
+def test_the_same_clip_over_the_threshold_emits_and_keeps_a_keyframe(tmp_path):
+    store = _Store()
+    stage = _stage(tmp_path, store=store)
+    grays = person_moves()
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    row = store.rows(SEV_EVENT)[0]
+    assert row["emitted"] is True
+    assert row["salience"] >= EMIT_THRESHOLD
+    assert row["keyframe"] and row["keyframe"].endswith(f"{row['id']}.jpg")
+
+
+def test_the_threshold_is_the_only_thing_between_the_two():
+    """The arithmetic on its own, so the two stage tests above are not the only
+    witness. Every term rides the answer (section 10)."""
+    hot = salience(novelty=0.1, motion=10.0, vl_score=0.9)
+    cold = salience(novelty=0.1, motion=10.0, vl_score=0.0)
+    assert cold["salience"] == pytest.approx(0.25 * 0.1 + 0.15 * 0.1, abs=1e-6)
+    assert hot["emitted"] is True and cold["emitted"] is False
+    assert hot["salience"] - cold["salience"] == pytest.approx(0.6 * 0.9, abs=1e-6)
+    # SECTION 10'S BUG, ASSERTED: a low-novelty, high-motion, high-VL action --
+    # "lifting weights, motion 111" -- must be able to emit. The old rule gated
+    # every mode on novelty >= 0.35 and this row could never surface.
+    weights = salience(novelty=0.0, motion=111.0, vl_score=0.85)
+    assert weights["passed_floor"] is False
+    assert weights["emitted"] is True, "the floor is telemetry, never a gate"
+    # AND THE CONSEQUENCE OF AN EMPTY RING, MEASURED HERE RATHER THAN FOUND ON
+    # THE FIRST NIGHT: novelty 1.0 is 0.25 of the threshold's 0.3 by itself, so
+    # the first sighting of anything emits on almost any motion. That is what
+    # section 9's "the first event after a restart is maximally novel by
+    # construction" costs under these weights.
+    first = salience(novelty=1.0, motion=50.0, vl_score=0.0)
+    assert first["emitted"] is True
+    # a missing model score renormalises rather than substituting one
+    missing = salience(novelty=1.0, motion=50.0, vl_score=None)
+    assert missing["compose"] == "blend_no_vl"
+    assert missing["vl_score"] is None
+
+
+# =====================================================================
+# the buffer: the two rates, and what it actually costs
+# =====================================================================
+
+
+def test_the_buffer_holds_jpegs_at_two_hz_and_grays_at_the_pull_rate():
+    buf = ClipBuffer()
+    gray = np.zeros((GRAY_H, GRAY_W), dtype=np.uint8)
+    payload = b"x" * 235_000                      # results 38 window 4
+    pull_hz, seconds = 14.7, 8.0
+    ticks = int(pull_hz * seconds)
+    for i in range(ticks):
+        t = i / pull_hz
+        buf.push_gray(t, gray)
+        buf.push_jpeg(t, payload)
+    held = buf.bytes_held()
+    assert held["jpeg_frames"] == pytest.approx(buf.buffer_s * SAMPLE_HZ, abs=2)
+    assert held["gray_frames"] == pytest.approx(buf.buffer_s * pull_hz, abs=2)
+    # The number the results file quotes, from the buffer's own accounting.
+    assert held["total_bytes"] < 6_500_000, held
+    print("SEV BUFFER HELD:", json.dumps(held))
+
+
+def test_the_buffer_span_cannot_be_shrunk_below_the_clip_it_must_cut():
+    buf = ClipBuffer(buffer_s=1.0, preroll_s=2.0, postroll_s=2.5)
+    assert buf.clamped is True
+    assert buf.buffer_s == pytest.approx(2.0 + 2.5 + 1.0 / SAMPLE_HZ)
+
+
+# =====================================================================
+# the parse, and section 7's filters
+# =====================================================================
+
+
+def test_the_parse_survives_a_prose_reply():
+    lines = parse_reply("DOING: typing on a laptop\nEVENT: stands up\n"
+                        "SIGNIFICANCE: 0.7")
+    assert (lines.doing, lines.event, lines.vl_score, lines.form) == (
+        "typing on a laptop", "stands up", 0.7, "lines")
+    loose = parse_reply("Sure! DOING: typing on a laptop. EVENT: stands up. "
+                        "SIGNIFICANCE 0.4 -- hope that helps")
+    assert loose.form == "loose" and loose.vl_score == 0.4
+    prose = parse_reply("A man is sitting at a desk. He is typing.")
+    assert prose.form == "prose"
+    assert prose.doing == "A man is sitting at a desk."
+    assert prose.event is None, "prose must not invent a transition"
+    thinking = parse_reply("<think>The user wants three lines</think>\n"
+                           "DOING: eating\nEVENT: NONE\nSIGNIFICANCE: 0.1")
+    assert thinking.doing == "eating" and thinking.event == "NONE"
+
+
+def test_the_four_text_filters():
+    assert filter_event("NONE", None)[1] == "non_event"
+    assert filter_event("no real change", None)[1] == "non_event"
+    assert filter_event("the camera pans left", None)[1] == "camera_narration"
+    assert filter_event("the robot turns its head", None)[1] == "ego_narration"
+    # THE SUBJECT/OBJECT DISTINCTION: the robot as an OBJECT is a real event.
+    assert filter_event("hands the robot a mug", None)[0] == "hands the robot a mug"
+    # the static onset: you cannot put on what the state says you wear
+    assert filter_event("puts on headphones",
+                        "wearing headphones at a desk")[1] == "static_onset"
+    assert filter_event("puts on a jacket", "wearing headphones")[0] == "puts on a jacket"
+
+
+# =====================================================================
+# section 15.9: the silent detector
+# =====================================================================
+
+
+def test_a_describe_rate_of_zero_for_three_intervals_is_a_fault(tmp_path):
+    now = [1000.0]
+    store = _Store()
+    stage = _stage(tmp_path, store=store, wall=lambda: now[0])
+    assert stage.rates()["fault"] is False
+    now[0] += stage.silent_after_s + 1.0
+    stage._check_silence(now[0])
+    silent = store.rows(SEV_SILENT)
+    assert len(silent) == 1
+    assert silent[0]["ever_described"] is False
+    assert stage.rates()["fault"] is True
+    # and the two rates are separate numbers, which is the whole rule
+    rates = stage.rates()
+    assert "describe_per_min" in rates and "emit_per_min" in rates
+    # a describe clears it
+    stage._last_describe_at = now[0]
+    stage._check_silence(now[0])
+    assert len(store.rows(SEV_RECOVERED)) == 1
+    assert stage.rates()["fault"] is False
+
+
+def test_an_emitting_detector_and_a_quiet_room_are_different_readings(tmp_path):
+    """The control for the fault: a detector that describes and never emits is
+    HEALTHY -- that is a quiet room -- and must not fault."""
+    now = [1000.0]
+    store = _Store()
+    stage = _stage(tmp_path, store=store, wall=lambda: now[0])
+    for _ in range(4):
+        now[0] += stage.silent_after_s - 1.0
+        stage.counters.described += 1
+        stage._last_describe_at = now[0]
+        stage._check_silence(now[0])
+    assert store.rows(SEV_SILENT) == []
+    rates = stage.rates()
+    assert rates["describe_per_min"] > 0 and rates["emit_per_min"] == 0
+    assert rates["fault"] is False
+
+
+# =====================================================================
+# the row, against its declaration
+# =====================================================================
+
+
+def test_the_event_row_is_exactly_what_row_keys_declares(tmp_path):
+    from perception.row_keys import SEV_EVENT_READS, SEV_EVENT_WRITES
+
+    store = _Store()
+    stage = _stage(tmp_path, store=store)
+    grays = person_moves()
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    row = store.rows(SEV_EVENT)[0]
+    assert set(row) == set(SEV_EVENT_WRITES), (
+        f"undeclared {sorted(set(row) - SEV_EVENT_WRITES)}, "
+        f"declared-but-absent {sorted(SEV_EVENT_WRITES - set(row))}")
+    assert SEV_EVENT_READS <= set(row)
+    # section 15.7's three additions, on the row
+    assert row["id"].startswith("sev_")
+    assert set(row["actor"]) == {"name", "confidence", "source"}
+    assert set(row["interval"]) == {"onset", "end", "fired_at", "clip_s"}
+    # the actor fails closed with no persons stage attached
+    assert row["actor"]["name"] is None
+
+
+def test_the_tick_side_is_cheap_and_the_trigger_arms(tmp_path):
+    """The stage's own loop, with a real gray pushed per tick."""
+    now = [1000.0]
+    frames = person_moves(n=3)
+    # 1920x1080, the DECODED size, because the tick's cost is the resize off
+    # the real frame and a 640 px stand-in would under-report it.
+    faces = _Faces(cv2.cvtColor(cv2.resize(frames[0][1], (1920, 1080)),
+                                cv2.COLOR_GRAY2BGR))
+    store = _Store()
+    stage = SevStage(faces, client=_Client(), store=store, start=False,
+                     yield_to_speech=False, wall=lambda: now[0],
+                     keyframe_dir=str(tmp_path / "kf"))
+    slot = type("S", (), {"frame": type("F", (), {"payload": b"\xff\xd8jpeg"})()})()
+    t0 = time.perf_counter()
+    for _ in range(3):
+        stage(slot)
+        now[0] += 1.0 / 14.7
+    per_tick_ms = (time.perf_counter() - t0) * 1000.0 / 3
+    assert stage.counters.grays == 3
+    assert stage.buffer.bytes_held()["gray_frames"] == 3
+    # The first tick has no `_last_fire_at`, so the low-motion trigger arms it.
+    assert stage._armed is not None
+    assert per_tick_ms < 10.0, f"{per_tick_ms:.2f} ms on the tick thread"
+    print(f"SEV TICK MS: {per_tick_ms:.3f}")

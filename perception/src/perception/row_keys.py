@@ -79,6 +79,7 @@ __all__ = [
     "PERSON_REAPPEAR",
     "RETIRED_WRITE_SUMMARY",
     "ROOM_CAMERA_DARK_S",
+    "ROOM_DOING",
     "ROOM_CAMERA_FROZEN_S",
     "ROOM_CAMERA_OK",
     "ROOM_FRAME_AGE_S",
@@ -107,6 +108,44 @@ __all__ = [
     "ROSTER_READS",
     "ROSTER_WRITES",
     "SCENE_LIGHTING_CHANGE",
+    "SEV_ACTOR",
+    "SEV_CALL_MS",
+    "SEV_CLIP",
+    "SEV_COMPLETION_TOKENS",
+    "SEV_COMPOSE",
+    "SEV_CONFIRMED",
+    "SEV_CONFIRM_VIA",
+    "SEV_DOING",
+    "SEV_DROPPED",
+    "SEV_EGOMOTION",
+    "SEV_EMITTED",
+    "SEV_EVENT",
+    "SEV_EVENT_READS",
+    "SEV_EVENT_WRITES",
+    "SEV_FORM",
+    "SEV_ID",
+    "SEV_INTERVAL",
+    "SEV_KEYFRAME",
+    "SEV_KIND",
+    "SEV_MOTION",
+    "SEV_MOTION_METRIC",
+    "SEV_MOTION_NORM",
+    "SEV_NOVELTY",
+    "SEV_NOVELTY_MODE",
+    "SEV_NOVELTY_PRIOR",
+    "SEV_NOVELTY_SIM",
+    "SEV_PASSED_FLOOR",
+    "SEV_PRIORITY",
+    "SEV_PROMPT_TOKENS",
+    "SEV_RECOVERED",
+    "SEV_SALIENCE",
+    "SEV_SILENT",
+    "SEV_STARTED_AT",
+    "SEV_TEXT",
+    "SEV_TIER",
+    "SEV_TRIGGER",
+    "SEV_TS",
+    "SEV_VL_SCORE",
     "SNAPSHOT_PRESENT_DURATION_S",
     "SURFACES",
     "TICK_CONNECTION",
@@ -185,6 +224,22 @@ OBJECT_LEAVE = "object.leave"
 OBJECTS_REHYDRATED = "objects.rehydrated"
 SCENE_LIGHTING_CHANGE = "scene.lighting_change"
 
+#: TASK 42 PART B. The SEV detector's four ledger events (`perception/sev.py`).
+#: `sev_event` is one row per surviving EVENT -- **emitted or not**, because
+#: section 6's `emitted` is a field and not a filter and "a producer that
+#: writes only what it surfaces cannot be re-tuned afterwards". `sev_dropped`
+#: is a clip that never reached the engine and WHY, because the 25 px ego
+#: guard is one of the two silent deaths `sev-detector.md` 15.9 records: it
+#: dropped every head-tracking clip, nothing alerted, and it was found by a
+#: person noticing an empty block. `sev_silent`/`sev_recovered` are that rule's
+#: alarm -- a DESCRIBE rate of zero for three trigger intervals, never the emit
+#: rate, "since a producer that emits nothing is indistinguishable from a quiet
+#: room".
+SEV_EVENT = "sev_event"
+SEV_DROPPED = "sev_dropped"
+SEV_SILENT = "sev_silent"
+SEV_RECOVERED = "sev_recovered"
+
 #: Every event name above. The lint forbids any of these as a bare string in a
 #: registered file: an event name is the one key both sides key on, it is
 #: unique in the tree, and a typo in one is a query that returns nothing.
@@ -195,6 +250,7 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
     WAKE, RETIRED_WRITE_SUMMARY,
     PERSON_ENTER, PERSON_LEAVE, PERSON_REAPPEAR, PERSON_IDENTITY_RESOLVED,
     OBJECT_ENTER, OBJECT_LEAVE, OBJECTS_REHYDRATED, SCENE_LIGHTING_CHANGE,
+    SEV_EVENT, SEV_DROPPED, SEV_SILENT, SEV_RECOVERED,
 })
 
 
@@ -225,6 +281,12 @@ ROOM_ROSTER_FRAME = "roster_frame"
 ROOM_EVENTS = "events"
 ROOM_LIGHTING = "lighting"
 ROOM_GIST = "gist"
+#: TASK 42 PART B, AND IT IS THE GIST'S SIBLING, NOT ITS RIVAL. The scene
+#: gist is what the room LOOKS like once a minute; this is what is HAPPENING in
+#: it, folded from `sev.SevStage.fold()` the same way and withheld the same way
+#: when it is older than the detector's own liveness bound. `None` whenever the
+#: stage is not attached or has not described, exactly as `gist` is.
+ROOM_DOING = "doing"
 ROOM_OBJECTS = "objects"
 ROOM_WRITER = "writer"
 
@@ -233,7 +295,7 @@ ROOM_NOW_WRITES: frozenset[str] = frozenset({
     ROOM_GAZE, ROOM_NAMES, ROOM_CAMERA_DARK_S, ROOM_CAMERA, ROOM_CAMERA_FROZEN_S,
     ROOM_FRAME_AGE_S, ROOM_LAST_FRAME_TS, ROOM_N_PRESENT, ROOM_IDENTITY_STATES,
     ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS, ROOM_LIGHTING, ROOM_GIST,
-    ROOM_OBJECTS, ROOM_WRITER,
+    ROOM_OBJECTS, ROOM_WRITER, ROOM_DOING,
 })
 
 #: Who names what, so the list can be audited rather than trusted:
@@ -254,7 +316,7 @@ ROOM_NOW_READS: frozenset[str] = frozenset({
     ROOM_CAMERA, ROOM_CAMERA_DARK_S, ROOM_CAMERA_FROZEN_S, ROOM_FRAME_AGE_S,
     ROOM_LAST_FRAME_TS, ROOM_LAST_PRESENT_TS, ROOM_N_PRESENT,
     ROOM_IDENTITY_STATES, ROOM_ROSTER, ROOM_ROSTER_FRAME, ROOM_EVENTS,
-    ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS,
+    ROOM_LIGHTING, ROOM_GIST, ROOM_OBJECTS, ROOM_DOING,
 })
 
 
@@ -518,9 +580,108 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     # stay in `*_WRITES`/`*_READS`, so the round-trip test still catches a
     # writer that drops one.
     "yaw_deg", "pitch_deg", "moving",
+    # TASK 42 PART B. `sev_event` declares eighteen keys that are bare
+    # common words somewhere else in the tree: `id`, `kind`, `text`, `doing`,
+    # `actor`, `interval`, `form`, `clip`, `tier`, `priority`, `motion`,
+    # `salience`, `compose`, `novelty`, `emitted`, `confirmed`, `call_ms`,
+    # `started_at`, `prompt_tokens`, `completion_tokens` and `trigger`.
+    # `tier`, `priority`, `prompt_tokens`, `completion_tokens`, `started_at`
+    # and `call_ms` are every engine call's fields and `gist.py:769-786`
+    # already writes four of them on a different row; `text` is
+    # `room_now.gist.text`; `id` and `kind` are columns on four tables. Linting
+    # them would be the "fires on everything" failure this module's header
+    # warns about. They stay in `SEV_EVENT_WRITES`, so the round trip still
+    # catches a writer that drops one.
+    "id", "kind", "text", "doing", "actor", "interval", "form", "clip",
+    "tier", "priority", "motion", "salience", "compose", "novelty",
+    "emitted", "confirmed", "call_ms", "started_at", "prompt_tokens",
+    "completion_tokens", "trigger",
 })
 
 #: The surfaces, for the lint and the round-trip test.
+# =====================================================================
+# the `sev_event` ledger row -- `perception/sev.py:SevStage._event_row`
+# =====================================================================
+
+#: TASK 42 PART B, AND THREE OF THESE KEYS ARE THE POINT OF DECLARING IT.
+#: `docs/rules/sev-detector.md` section 6 is the old app's record and section
+#: 15.7 is what it was missing: an `id` (the old row had none, so "SEV events
+#: are keyed by `ts` everywhere downstream" and the keyframe's absolute path
+#: rode the row as the workaround), an `actor` with a confidence (the old app
+#: had no actor column and substituted a name INTO the text, destroying the
+#: difference between "the model saw a person" and "perception believes it is
+#: Ryan"), and an `interval` (the record of a TEMPORAL event carried one
+#: timestamp -- the moment the reply was parsed, not the onset that is already
+#: in the clip). All three were worked around downstream and the workarounds
+#: cost more than the fields.
+SEV_ID = "id"
+SEV_TS = "ts"
+SEV_KIND = "kind"
+SEV_TEXT = "text"
+#: The sustained state from the same call. Section 5: the reply is bimodal by
+#: construction -- `DOING` is a state and `EVENT` is a change, they are
+#: consumed by different machinery and confirmed differently, and carrying the
+#: distinction is "the single structural idea in the design".
+SEV_DOING = "doing"
+SEV_ACTOR = "actor"
+SEV_INTERVAL = "interval"
+SEV_TRIGGER = "trigger"
+#: Section 10, carried emphatically: EVERY term of the composition rides the
+#: row, and so does the mode, because that is what made the one production
+#: ablation this design has (2026-07-02, dropping `vl_score` flips 16% of
+#: emits) possible at all. `passed_floor` is telemetry and NOT a gate.
+SEV_SALIENCE = "salience"
+SEV_COMPOSE = "compose"
+SEV_NOVELTY = "novelty"
+SEV_NOVELTY_SIM = "novelty_sim"
+SEV_NOVELTY_PRIOR = "novelty_prior"
+SEV_NOVELTY_MODE = "novelty_mode"
+SEV_MOTION = "motion"
+SEV_MOTION_NORM = "motion_norm"
+SEV_MOTION_METRIC = "motion_metric"
+SEV_VL_SCORE = "vl_score"
+SEV_PASSED_FLOOR = "passed_floor"
+SEV_EMITTED = "emitted"
+SEV_CONFIRMED = "confirmed"
+SEV_CONFIRM_VIA = "confirm_via"
+SEV_KEYFRAME = "keyframe"
+SEV_TIER = "tier"
+SEV_PRIORITY = "priority"
+SEV_PROMPT_TOKENS = "prompt_tokens"
+SEV_COMPLETION_TOKENS = "completion_tokens"
+SEV_CALL_MS = "call_ms"
+SEV_STARTED_AT = "started_at"
+SEV_CLIP = "clip"
+SEV_EGOMOTION = "egomotion"
+#: WHICH PARSE RUNG ANSWERED -- `lines`, `loose` or `prose`. It is on the row
+#: because the thinking trap's three occurrences all looked like a dead feed
+#: rather than a parse error: "the model stopped answering in the requested
+#: shape" has to be visible BEFORE the describes stop.
+SEV_FORM = "form"
+
+SEV_EVENT_WRITES: frozenset[str] = frozenset({
+    EVENT, "at", SEV_ID, SEV_TS, SEV_KIND, SEV_TEXT, SEV_DOING, SEV_ACTOR,
+    SEV_INTERVAL, SEV_TRIGGER, SEV_SALIENCE, SEV_COMPOSE, SEV_NOVELTY,
+    SEV_NOVELTY_SIM, SEV_NOVELTY_PRIOR, SEV_NOVELTY_MODE, SEV_MOTION,
+    SEV_MOTION_NORM, SEV_MOTION_METRIC, SEV_VL_SCORE, SEV_PASSED_FLOOR,
+    SEV_EMITTED, SEV_CONFIRMED, SEV_CONFIRM_VIA, SEV_KEYFRAME, SEV_TIER,
+    SEV_PRIORITY, SEV_PROMPT_TOKENS, SEV_COMPLETION_TOKENS, SEV_CALL_MS,
+    SEV_STARTED_AT, SEV_CLIP, SEV_EGOMOTION, SEV_FORM,
+})
+
+#: DECLARED AND UNEXERCISED, and recorded as such rather than left to be
+#: inferred -- the same state `BODY_POSE_READS` was in between task 38 Part B
+#: and Part E. Task 42 Part C is the reader (the room block's "Happening"
+#: section and `mind-faculties.md` section 23's ledger); until it lands
+#: nothing outside `perception/sev.py` names these. CLAUDE.md's rule is that a
+#: reader and a writer share the key as one constant, and the only way to keep
+#: that across a slice boundary is to write the constant down with the writer.
+SEV_EVENT_READS: frozenset[str] = frozenset({
+    EVENT, SEV_ID, SEV_TS, SEV_TEXT, SEV_DOING, SEV_ACTOR, SEV_INTERVAL,
+    SEV_SALIENCE, SEV_NOVELTY, SEV_EMITTED, SEV_CONFIRMED, SEV_KEYFRAME,
+    SEV_TRIGGER,
+})
+
 SURFACES: dict[str, Surface] = {
     "room_now": Surface("room_now", "perception/room.py:RoomStage.payload",
                         ROOM_NOW_WRITES, ROOM_NOW_READS),
@@ -534,6 +695,9 @@ SURFACES: dict[str, Surface] = {
     "body_pose": Surface("state.body_pose",
                          "brain/body/telemetry.py:body_pose_row",
                          BODY_POSE_WRITES, BODY_POSE_READS),
+    "sev_event": Surface("sev_event",
+                         "perception/sev.py:SevStage._event_row",
+                         SEV_EVENT_WRITES, SEV_EVENT_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
