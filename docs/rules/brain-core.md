@@ -251,7 +251,9 @@ not move when the prelude is rebuilt at 04:00. The tail budget is unchanged at
 
 **Append-only, and padded by the layout.** `BRAIN_HISTORY_LAYOUT`, two shapes
 for the same region, both padding it to a whole number of engine blocks
-(1,568 on gx10-1, read from the engine's metrics). A reseal runs off the event
+(1,568 on gx10-1, read from the engine's metrics; 800 since 2026-09-11 on the
+Qwen engine, `BRAIN_PREFIX_BLOCK`, confirmed as the caching unit in results 46
+Part J). A reseal runs off the event
 loop, writes a `ledger` row, and re-warms **the session it sealed**; a failed
 reseal keeps the seal it has and is never a failed brain.
 
@@ -277,8 +279,22 @@ reseal keeps the seal it has and is never a failed brain.
   measured at any ceiling was the open block, and closing it is what removes it.
 
 **Ceiling: drop-oldest under `spend_down`, one summary block under
-`per_turn`.** `BRAIN_HISTORY_MAX_BLOCKS`, default **8**, which under `per_turn`
-is a count of *turns* (one terminal turn is one seal is one block).
+`per_turn`.** `BRAIN_HISTORY_MAX_BLOCKS`, default **16** since 2026-09-18
+(task 46; it was 8, sized as 8 × 1,568 = 12,544 tokens against a 65,536
+context, and stood while the block became 800 on 2026-09-11 and the
+engine's context 131,072, so the region folded at 6,400 tokens every
+eight turns; results 46 Parts I and J measured cached length as free to
+29,600 and the fold at 8 as 122 ms a turn amortised against 61 at 16),
+which under `per_turn` is a count of *turns* (one terminal turn is one
+seal is one block). The live value is set in `~/.config/hexapod/brain.env`
+on gx10-1, outside the repo, and was moved to 16 with the default.
+Note for every `prefix_tokens` figure logged, ledgered or shown on
+`/health` between task 28 (2026-09-11) and task 46's counter fix: it
+reads **2,096 low**, because the counter's calibration probe carried the
+tool block (`context/tokenizer.py:151`, results 46 Part G); the seals
+those counts placed landed 496 tokens past an 800 boundary. Results
+files quoting a prefix count from that span are low by that constant
+and are not rewritten.
 
 * `spend_down`: a reseal that would pass the ceiling drops the *oldest whole
   block* of turns and re-seals at it. No model is called — section 11's "one

@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 23:20Z: (1) and (2) built and tested (3 failed before, 108 passed after); the live budget lives in ~/.config/hexapod/brain.env:103, outside the repo; every prefix_tokens figure since task 28 reads 2,096 low; brain-core.md corrected; four live tests had been skipping on the old engine's port
+
+The fix: `_body(text, with_user, *, with_tools=True)` with the
+calibration probe alone passing with_tools=False, overhead 2,106 to
+10; neither side carries tools because the plain comparand has no
+tools field and the tool block is prefix content the alignment must
+land on, not wrapper. The budget: DEFAULT_MAX_BLOCKS 8 to 16 with the
+docstring rewritten to today's arithmetic, and BRAIN_HISTORY_MAX_BLOCKS
+8 to 16 in brain.env:103 on gx10-1, which git cannot see; stated in
+the results and the restart line. The audit: the only harm was
+align.py:285 and :311-317 (2,096 mod 800 = 496 on every seal), fixed
+by the counter itself; the fold threshold and assembly.py:487 exempt
+as difference-takers; assembly.py:461, app.py:2490-2493, 2622-2628,
+3557, history.py:1619-1620 and prelude.py:382-435 reporting-only, so
+every logged, ledgered and /health prefix_tokens since task 28 is
+2,096 low; noted in brain-core.md rather than rewritten in results.
+Side-findings: tests/rules/test_context.py's TIER_A_BASE still :8000,
+so four task-08/12 live tests had been skipping green (the new tests
+read BRAIN_TIER_A_URL); brain-core.md:280 said default 8, corrected
+here with the reason and the brain.env note, and its block-size line
+dated. Instruments still building; one commit and one restart for
+all four; 23:45Z holds.
+
 ## 2026-09-18 23:08Z: task 46's design (results 46 J, aee3b2c): three changes with their numbers; the word given for the counter fix and the fold budget 8 to 16 with two instruments in one restart at the gate; the quiet-interval warm follows on its own instrument; the honest target is a first call near 700 to 800 ms
 
 J measured what the fit extrapolated: a warm at 29,600 cached reads
