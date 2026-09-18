@@ -708,3 +708,50 @@ surprise at load time.**
 **So the loader is written against the schema the checkpoint actually has**, established
 **before** the pull rather than by a failed engine start twenty minutes into an outage.
 Part C's first five minutes, taken without Part C.
+
+### The missing global scale is now fatal — and my first mutation for it proved nothing
+
+**A missing `weight_scale_2` used to fall back to 1.0 behind a `logger.warning`. It now
+refuses.** Two lines of behaviour, `deploy/qwen38-flash-ple-mmap-nvfp4.patch` regenerated
+(620 lines), overlay rebuilt as `qwen38-flash-dgx:nvfp4-ple` image **`470ada28fe5b`**,
+0.2 s, **60 G free before and after**, parent tag untouched, engine `RestartCount 0`.
+
+    if gscale_entry is None:
+        raise RuntimeError(
+            "PLE mmap: packed NVFP4 shards with no "
+            "ngram_embedding.weight_scale_2 global scale; refusing "
+            "rather than defaulting to 1.0, which would decode every "
+            "row plausibly and wrongly")
+
+**The reason is the whole point**: NVFP4 without a global scale is legitimate in the
+abstract, but **a wrong 1.0 decodes plausibly** — the table loads, the engine serves, every
+n-gram row is silently mis-scaled, and nothing on any surface says so. **That is the fault
+family this week keeps finding, and it would have been shipped as a default.** The schema
+check above settles the abstract case too: the real checkpoint **carries** it as `F32 [1]`,
+so its absence means this is not the checkpoint the loader was written for.
+
+**AND MY FIRST MUTATION FOR IT PASSED WHEN IT SHOULD HAVE GONE RED.** `_find_shards`
+returns a **six**-tuple with `gscale_entry` **last**, as `(path, offset, length, dtype)`
+pointing into a real file. My mutation unpacked it as `shards, block_scales, gscale_entry,
+*rest` — **wrong positions, wrong shape** — so the real entry stayed `None`, the refusal
+still fired, and the run reported:
+
+    MUTATION 'default_gscale' applied; narrowing must go red
+      PASS  narrowing
+
+**A mutation that passes is not a test that passed**, and this is the second instance in
+this part — B.1's own `scalar_drift` cancelled itself over an even shard count and left its
+case green. **Both were caught by the harness insisting the named case go red**, which is
+the only reason either was noticed. Rewritten against the real tuple — writing four bytes
+of 1.0 and pointing at them — it goes red properly:
+
+    RED   narrowing
+          a U8 shard that must abort (no_global_scale) was admitted by the
+          patched loader; the dtype gate got weaker, not narrower
+
+**44 assertions green unmutated**, up from 42. Verified in the built image at 01:41:03Z,
+`vllm_ple_mmap.py` now 939 lines, the refusal at :871.
+
+**One note for whoever greps for it**: the message is split across source lines, so
+`grep "refusing rather than"` finds nothing and the code is there anyway. **I checked with
+that pattern first and briefly believed the build had failed.**

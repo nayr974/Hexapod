@@ -37,6 +37,7 @@ import argparse
 import os
 import struct
 import sys
+import tempfile
 import traceback
 
 import numpy as np
@@ -313,6 +314,14 @@ def case_narrowing(ctx):
     expect("orphan_scale",
            lambda d: write_packed(d, 2, 2, orphan_scale=True),
            "have no weight shard")
+    # The global scale is FATAL, not a default. A missing weight_scale_2 used
+    # to fall back to 1.0 behind a warning: the table loads, the engine serves,
+    # and every row is silently mis-scaled. The real checkpoint carries it as
+    # F32 [1] (read from the hub's index 2026-09-18), so its absence means this
+    # is not the checkpoint the loader was written for.
+    expect("no_global_scale",
+           lambda d: write_packed(d, 2, 2, with_gscale=False),
+           "weight_scale_2")
 
     # And a non-U8 unsupported dtype still gets upstream's own message.
     d = os.path.join(tmp, "narrow_i8")
@@ -435,6 +444,35 @@ def _mut_drop_gscale(mod):
     return orig
 
 
+def _mut_default_gscale(mod, _tmp=[]):
+    """Put back the 1.0 default for a missing global scale.
+
+    The mutation this project cares about most: it does not crash and it does
+    not warn loudly. It decodes every row PLAUSIBLY and wrongly.
+
+    `_find_shards` returns a SIX-tuple and `gscale_entry` is its LAST element,
+    a `(path, offset, length, dtype)` pointing into a real file -- so a faithful
+    mutation has to write four bytes of 1.0 somewhere and point at them. My
+    first attempt unpacked the tuple at the wrong positions, which left the real
+    gscale_entry None, left the refusal firing, and made the mutation PASS. It
+    proved nothing, exactly the way this file's own `scalar_drift` did.
+    """
+    orig = mod._find_shards
+    f = os.path.join(tempfile.mkdtemp(), "gscale.bin")
+    with open(f, "wb") as fh:
+        fh.write(struct.pack("<f", 1.0))
+    _tmp.append(f)
+
+    def lenient(*a, **k):
+        shards, dtype_str, scale_entry, cols, block_scales, gscale = orig(*a, **k)
+        if gscale is None:
+            gscale = (f, 0, 4, "F32")
+        return shards, dtype_str, scale_entry, cols, block_scales, gscale
+
+    mod._find_shards = lenient
+    return orig
+
+
 def _mut_admit_any_u8(mod):
     orig = mod._check_block_scales
     mod._check_block_scales = lambda shards, bs, cols, group=16: -(-cols // group)
@@ -490,6 +528,7 @@ MUTATIONS = {
     "nibble_order": (_mut_nibble_order, "dequant_bit_exact"),
     "e8m0_scales": (_mut_e8m0_scales, "dequant_bit_exact"),
     "drop_gscale": (_mut_drop_gscale, "dequant_bit_exact"),
+    "default_gscale": (_mut_default_gscale, "narrowing"),
     "admit_any_u8": (_mut_admit_any_u8, "narrowing"),
     "unnarrow_dtype": (_mut_unnarrow_dtype, "narrowing"),
     "unfused": (_mut_unfused, "fused"),
