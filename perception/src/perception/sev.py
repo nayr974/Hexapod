@@ -212,6 +212,24 @@ EMIT_THRESHOLD = 0.3
 #: weights at motion 111 unable to emit.
 NOVELTY_FLOOR = 0.35
 
+#: RESULTS 42 A.3, AND IT GATES THE TERM, NEVER THE VALUE. Section 9 says an
+#: empty novelty ring is novelty 1.0 -- "the first event after a restart is
+#: maximally novel by construction" -- and `mind-faculties.md` section 23's
+#: activity-novelty gate says the opposite, that **blind is not novel**. A.3
+#: settled it FAIL-CLOSED, and this is where that ruling is spent, because
+#: under these weights the fail-open reading leaves the emit bar nearly
+#: vacuous: 0.25 x 1.0 is five sixths of the 0.3 threshold bought with no
+#: evidence at all, so with an unpopulated ring any motion past ~33 clears it
+#: and the first clip after every restart emits on motion alone. The novelty
+#: TERM therefore contributes nothing until the ring holds at least this many
+#: entries, while `NoveltyRing.score()` still returns 1.0 and the row still
+#: records it: the gate is visible IN the data rather than hidden BY it.
+#: Three and not one because one or two priors is the same near-empty memory
+#: wearing evidence's clothes. A gated term is a ZERO CONTRIBUTION and not a
+#: dropped term -- the weight stays in the no-vl renormaliser -- so this can
+#: only ever lower a salience, never raise one.
+NOVELTY_MIN_RING = 3
+
 #: Section 11, CARRIED. A brief event confirms by PERSISTENCE (a token-similar
 #: event offered again within 8 s), never by recurrence -- "a quick drink never
 #: recurs". A sustained state confirms by RECURRENCE (>= 2 observations >= 120 s
@@ -707,6 +725,7 @@ class NoveltyRing:
 
 
 def salience(*, novelty: float, motion: float, vl_score: float | None,
+             ring_held: int = 0, min_ring: int = NOVELTY_MIN_RING,
              w_novelty: float = W_NOVELTY, w_motion: float = W_MOTION,
              w_vl: float = W_VL, motion_ref: float = MOTION_REF,
              threshold: float = EMIT_THRESHOLD) -> dict[str, Any]:
@@ -728,17 +747,33 @@ def salience(*, novelty: float, motion: float, vl_score: float | None,
     says the model judged it trivial, 0.5 says it judged it average. The row
     says `vl_score: null` and `compose: "blend_no_vl"`, so the re-run on the
     first fifty clips can exclude them instead of averaging them in.
+
+    AND `ring_held` IS WHAT KEEPS THE THRESHOLD FROM BEING VACUOUS AFTER A
+    RESTART (`NOVELTY_MIN_RING`, results 42 A.3). An unpopulated ring scores
+    everything 1.0, which is 0.25 of a 0.3 bar bought with no evidence at all;
+    below `min_ring` entries the novelty term contributes ZERO. The returned
+    `novelty` is UNCHANGED -- section 9's value, the one the row reports --
+    and `novelty_term`, `novelty_gated` and `novelty_ring_held` say what it
+    was worth, so the arithmetic on a row still adds up. The default is 0 on
+    purpose: a caller that does not say how full the ring is gets the
+    fail-closed answer, which is A.3's ruling.
     """
     motion_norm = min(max(float(motion), 0.0) / float(motion_ref), 1.0)
+    gated = int(ring_held) < int(min_ring)
+    novelty_term = 0.0 if gated else float(novelty)
     if vl_score is None:
         total_w = w_novelty + w_motion
-        value = (w_novelty * novelty + w_motion * motion_norm) / total_w
+        value = (w_novelty * novelty_term + w_motion * motion_norm) / total_w
         compose = "blend_no_vl"
     else:
-        value = w_novelty * novelty + w_motion * motion_norm + w_vl * float(vl_score)
+        value = (w_novelty * novelty_term + w_motion * motion_norm
+                 + w_vl * float(vl_score))
         compose = COMPOSE
     return {"salience": round(value, 4), "compose": compose,
             "novelty": round(novelty, 4), "motion": round(float(motion), 1),
+            "novelty_term": round(novelty_term, 4), "novelty_gated": gated,
+            "novelty_ring_held": int(ring_held),
+            "novelty_min_ring": int(min_ring),
             "motion_norm": round(motion_norm, 4),
             "motion_metric": MOTION_METRIC,
             "vl_score": (None if vl_score is None else round(float(vl_score), 4)),
@@ -1685,8 +1720,12 @@ class SevStage:
             return
         c.events += 1
         novelty = self.ring.score(event_text, now=now)
+        # `len(self.ring)` is read BEFORE `self.ring.write()` two lines down,
+        # so the count is the memory this score was taken against and not the
+        # one it is about to become (`NOVELTY_MIN_RING`).
         scored = salience(novelty=novelty.novelty, motion=clip_score.motion,
-                          vl_score=reply.vl_score, threshold=self.emit_threshold)
+                          vl_score=reply.vl_score, ring_held=len(self.ring),
+                          threshold=self.emit_threshold)
         confirm = self.confirmer.offer_event(event_text, now=now)
         self.ring.write(event_text, now=now)
         event_id = "sev_" + secrets.token_hex(6)

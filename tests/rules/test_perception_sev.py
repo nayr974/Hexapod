@@ -44,7 +44,10 @@ from perception.sev import (
     GRAY_W,
     MIN_CLIP_FRAMES,
     MOTION_THRESH,
+    NOVELTY_MIN_RING,
     SAMPLE_HZ,
+    W_MOTION,
+    W_NOVELTY,
     ClipBuffer,
     MotionScore,
     NoveltyRing,
@@ -360,28 +363,124 @@ def test_the_same_clip_over_the_threshold_emits_and_keeps_a_keyframe(tmp_path):
 def test_the_threshold_is_the_only_thing_between_the_two():
     """The arithmetic on its own, so the two stage tests above are not the only
     witness. Every term rides the answer (section 10)."""
-    hot = salience(novelty=0.1, motion=10.0, vl_score=0.9)
-    cold = salience(novelty=0.1, motion=10.0, vl_score=0.0)
+    # EVERY CALL HERE NAMES A POPULATED RING, and that is the change results
+    # 42 A.3 made to this test rather than to section 9: `ring_held` defaults
+    # to 0 and 0 is fail-closed, so the pure-arithmetic view of the blend has
+    # to say which memory it is scoring against (`NOVELTY_MIN_RING`).
+    full = NOVELTY_MIN_RING
+    hot = salience(novelty=0.1, motion=10.0, vl_score=0.9, ring_held=full)
+    cold = salience(novelty=0.1, motion=10.0, vl_score=0.0, ring_held=full)
     assert cold["salience"] == pytest.approx(0.25 * 0.1 + 0.15 * 0.1, abs=1e-6)
     assert hot["emitted"] is True and cold["emitted"] is False
     assert hot["salience"] - cold["salience"] == pytest.approx(0.6 * 0.9, abs=1e-6)
     # SECTION 10'S BUG, ASSERTED: a low-novelty, high-motion, high-VL action --
     # "lifting weights, motion 111" -- must be able to emit. The old rule gated
     # every mode on novelty >= 0.35 and this row could never surface.
-    weights = salience(novelty=0.0, motion=111.0, vl_score=0.85)
+    weights = salience(novelty=0.0, motion=111.0, vl_score=0.85, ring_held=full)
     assert weights["passed_floor"] is False
     assert weights["emitted"] is True, "the floor is telemetry, never a gate"
-    # AND THE CONSEQUENCE OF AN EMPTY RING, MEASURED HERE RATHER THAN FOUND ON
-    # THE FIRST NIGHT: novelty 1.0 is 0.25 of the threshold's 0.3 by itself, so
-    # the first sighting of anything emits on almost any motion. That is what
-    # section 9's "the first event after a restart is maximally novel by
-    # construction" costs under these weights.
-    first = salience(novelty=1.0, motion=50.0, vl_score=0.0)
-    assert first["emitted"] is True
+    # AND THE CONSEQUENCE OF AN EMPTY RING, WHICH THIS TEST USED TO ASSERT AS
+    # A COST AND NOW ASSERTS AS A FIX (results 42 A.3, decision 3). It read
+    # `first = salience(novelty=1.0, motion=50.0, vl_score=0.0)` /
+    # `assert first["emitted"] is True` -- novelty 1.0 is 0.25 of the 0.3 bar
+    # by itself, so the first sighting after a restart emitted on motion
+    # alone and the threshold was nearly vacuous. A.3 settled section 9's
+    # "an empty ring is maximally novel" against the activity gate's "blind
+    # is not novel" FAIL-CLOSED, so the same call is now the drop, and the
+    # premise the test asserted is the premise it now refutes.
+    first = salience(novelty=1.0, motion=50.0, vl_score=0.0, ring_held=0)
+    assert first["emitted"] is False, "an empty ring may not buy 0.25"
+    assert first["novelty"] == 1.0, "section 9's VALUE is untouched"
+    assert first["novelty_term"] == 0.0 and first["novelty_gated"] is True
     # a missing model score renormalises rather than substituting one
-    missing = salience(novelty=1.0, motion=50.0, vl_score=None)
+    missing = salience(novelty=1.0, motion=50.0, vl_score=None, ring_held=full)
     assert missing["compose"] == "blend_no_vl"
     assert missing["vl_score"] is None
+
+
+def test_an_empty_ring_cannot_clear_the_emit_bar_on_motion_alone(tmp_path):
+    """RESULTS 42 A.3, DECISION 3, AND IT IS THE RESTART CASE.
+
+    The weights make 0.25 x novelty five sixths of the 0.3 threshold, and
+    section 9 hands an EMPTY ring novelty 1.0 -- so before this gate every
+    first clip after a restart emitted on any motion past ~33, whatever the
+    model thought of it. Here the model says SIGNIFICANCE 0.0 and the clip
+    still carries real motion, which is the exact shape of the vacuous emit:
+    nothing but an unpopulated memory put it over the line.
+    """
+    silent = _Client("DOING: sitting at a desk\n"
+                     "EVENT: stands up\nSIGNIFICANCE: 0.0")
+    store = _Store()
+    stage = _stage(tmp_path, client=silent, store=store)
+    assert len(stage.ring) == 0, "the premise: this is a restart"
+    grays = person_moves()
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    row = store.rows(SEV_EVENT)[0]
+    assert row["motion"] >= MOTION_THRESH, "the premise: there IS motion"
+    assert row["vl_score"] == 0.0
+    assert row["salience"] < EMIT_THRESHOLD
+    assert row["emitted"] is False
+    # the row still reports what novelty SAID (section 9), so the gate is
+    # visible in the data rather than hidden by it
+    assert row["novelty"] == 1.0
+
+
+def test_and_the_same_clip_with_three_priors_in_the_ring_emits(tmp_path):
+    """THE PASS CASE, AND IT IS NOT A COURTESY.
+
+    CLAUDE.md's rule after 2026-09-18: a "never" result is checked against a
+    case built to succeed. The clip, the reply and the motion are identical to
+    the test above; the only difference is that the ring now holds
+    `NOVELTY_MIN_RING` priors, so the novelty term is worth its 0.25 again and
+    the behaviour above the gate is UNCHANGED.
+    """
+    silent = _Client("DOING: sitting at a desk\n"
+                     "EVENT: stands up\nSIGNIFICANCE: 0.0")
+    store = _Store()
+    stage = _stage(tmp_path, client=silent, store=store)
+    now = time.time()
+    for i, prior in enumerate(("a cat naps on the rug", "the kettle boils",
+                               "somebody plays guitar")):
+        stage.ring.write(prior, now=now - 10.0 + i)
+    assert len(stage.ring) == NOVELTY_MIN_RING
+    grays = person_moves()
+    stage._do(_job(grays, _jpegs(grays)))
+    stage._drain_rows()
+    row = store.rows(SEV_EVENT)[0]
+    assert row["novelty"] == 1.0, "none of the priors is this event"
+    assert row["salience"] == pytest.approx(
+        W_NOVELTY * 1.0 + W_MOTION * row["motion_norm"], abs=1e-3)
+    assert row["salience"] >= EMIT_THRESHOLD
+    assert row["emitted"] is True
+
+
+def test_the_gate_is_on_the_term_and_never_on_the_novelty_value():
+    """Section 9's number is NOT what changed, and this is what says so.
+
+    A.3 gated the TERM's contribution to salience; `NoveltyRing.score()` still
+    returns 1.0 on an empty ring and the salience dict still carries that 1.0
+    for the row. `novelty_term` is what it was actually worth. Both sides of
+    the boundary are asserted, because "it always drops" and "it drops below
+    three" are different rules and only one of them is this one.
+    """
+    assert NoveltyRing().score("stands up", now=1000.0).novelty == 1.0
+    empty = salience(novelty=1.0, motion=50.0, vl_score=0.0, ring_held=0)
+    assert empty["novelty"] == 1.0          # the record, section 9
+    assert empty["novelty_term"] == 0.0     # what it bought, A.3
+    assert empty["novelty_gated"] is True
+    assert empty["novelty_ring_held"] == 0
+    assert empty["salience"] == pytest.approx(W_MOTION * 0.5, abs=1e-6)
+    assert empty["emitted"] is False
+    below = salience(novelty=1.0, motion=50.0, vl_score=0.0,
+                     ring_held=NOVELTY_MIN_RING - 1)
+    assert below["novelty_gated"] is True and below["emitted"] is False
+    at = salience(novelty=1.0, motion=50.0, vl_score=0.0,
+                  ring_held=NOVELTY_MIN_RING)
+    assert at["novelty_gated"] is False
+    assert at["novelty_term"] == 1.0
+    assert at["salience"] == pytest.approx(W_NOVELTY + W_MOTION * 0.5, abs=1e-6)
+    assert at["emitted"] is True
 
 
 # =====================================================================
