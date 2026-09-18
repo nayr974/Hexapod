@@ -537,3 +537,47 @@ that reached into two other results files to learn.
 **Nothing in results 28, results 41 or the design summary needs re-reading on my account.** The
 reconciliation the planning session asked for is answered: **both records were right, and the new
 one was mismeasured.**
+
+---
+
+## Part D.2's instrument, and tau verified to sub-percent
+
+`bench/43/gx10-1/night_read.py` — reads the night from the **`body.rest` ledger rows**, never by
+polling. Its header carries the reason, so the next person cannot repeat the mistake:
+
+> the field advances only on the 20 s tick, so a poll on any interval that is not a multiple of
+> 20 s reads a value up to 20 s stale and inflates apparent tau by (poll / 20). On 2026-09-18 a
+> 25 s poll gave 2290 s against a true 1800 s and **nearly became a bug report against a working
+> night multiplier**.
+
+### The cadence rows do exactly what they were added for
+
+    ts                         reason         w  depth  rest   tau_s
+    2026-09-18T07:30:18.341Z   depth     0.1363   1.00  True    1800
+    2026-09-18T07:35:18.441Z   cadence   0.1153   1.00  True    1800
+    2026-09-18T07:40:19.722Z   cadence   0.0976   1.00  True    1800
+    2026-09-18T07:45:19.748Z   cadence   0.0826   1.00  True    1800
+    2026-09-18T07:50:19.761Z   cadence   0.0699   1.00  True    1800
+
+**Measured tau per consecutive pair, against the tau each row carries:**
+
+    07:30 -> 07:35   300 s   tau 1794   row 1800   ratio 0.996
+    07:35 -> 07:40   301 s   tau 1808   row 1800   ratio 1.004
+    07:40 -> 07:45   300 s   tau 1798   row 1800   ratio 0.999
+    07:45 -> 07:50   300 s   tau 1797   row 1800   ratio 0.998
+
+**The night multiplier is verified to better than 0.5 %.** `REST_TAU_S` 3600 halved by
+`REST_NIGHT_MULT` 2.0 during quiet hours (23→08, wrap-aware, `gates.py:181`) gives 1800, and the
+robot's own decay matches it four times over.
+
+**This is the measurement the brief's original row rule could not have produced.** Depth is pinned
+at 1.0 the whole time — a row written only when depth moves would have written **one** row, and the
+curve would not exist. The fixed 300 s cadence was added for exactly this and earned itself within
+twenty minutes.
+
+**It is also the aliasing-free version of the reading that fooled me.** Same quantity, same
+minutes, same robot: polled at 25 s it said 2290 s; read from the rows it says 1794–1808. **The
+instrument was never wrong — the sampling was.**
+
+`"mode": "shadow"` on every row confirms from the running system that the name-gate is not
+enforcing, as intended until Ryan's timing answer.
