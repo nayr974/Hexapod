@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:00Z: the restore in CUDA graph capture past the step where arm 2 died; the diagnosis: the blocker is the vision tower's N mod 32, with a second in the LM, and the route is a re-export
+
+At 04:59Z the restore had loaded all 206 shards and passed
+_initialize_kv_caches (KV cache 7.89 GiB, 315,936 tokens), serving
+expected 05:02 to 05:05Z, the confirmation to follow in one call.
+The closing section (71a0fd4, to be pushed with the confirmation):
+the GEMM that threw is visual.blocks.*.mlp.linear_fc1 during
+profile_encoder_cache, the vision tower not the LM (attn.qkv and
+attn.proj in the same block ran); flashinfer's rule is N mod 32 == 0
+(gemm_base.py:4557) and those 27 layers have N 4304 = 16 mod 32;
+sm_121 is in the kernel's supported list, so the pre-boot mechanism
+is refuted a second time. The exporter knew 4304 was a problem on
+the K side (linear_fc2 moved to its own w4a16 group) and missed it as
+an N. A second, independent blocker in the LM: linear_attn
+in_proj_a and in_proj_b fused at N 96 under the universal 128 floor.
+The route is (c) a re-export, a re-quantise pass by whoever produced
+the checkpoint; the emulation fallback dequantises to BF16 and is a
+diagnostic, not a route; a version bump is rejected (the Dockerfile
+pins a forked base by digest and line-edits eight site-packages
+files; issue 3170 calls N mod 32 by design, PR 5191 relaxes K only).
+The QAD snapshot stays on disk as what a re-export starts from.
+Outage 40 min 32 s at 04:59Z.
+
 ## 2026-09-18 04:49Z: arm 2 refused to start ("Problem size is not supported for mm_mxfp8"); the restore launched 04:47:41Z verbatim; the loader patch works; the prediction right on the outcome and wrong on the mechanism
 
 The engine died in _initialize_kv_caches at its first GEMM, outcome
