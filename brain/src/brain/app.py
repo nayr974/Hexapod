@@ -1437,6 +1437,26 @@ class Brain:
             gateway=self.gateway,
             clock=clock,
         )
+        # Task 43 Part B.3: the `rest` tool, registered HERE and not in
+        # `brain/tools/families.py`, because it is the one tool whose
+        # capability is not the store or the gateway but the gate stack's own
+        # `RestScalar` -- the object built two lines above and the same one
+        # the watcher turns. `register_core_families` ran before this line
+        # (the registry is built with the engine's config), so the family that
+        # needs this object is registered where the object first exists,
+        # exactly as `brain/integrations/` registers its own on its probe.
+        # Guarded for the same reason the core families are: a tree without
+        # this module must still start, with one tool fewer.
+        try:
+            from .tools.rest import build as build_rest_tools
+        except ImportError as exc:  # pragma: no cover - a tree without Part B
+            log.warning("tools: no rest family (%s)", exc)
+        else:
+            self.tools.register_family("rest", build_rest_tools(self.gates.rest))
+            self.tool_families = list(self.tool_families) + ["rest"]
+            log.info("tools: the rest family is registered (self-doze over the gate "
+                     "stack's own scalar)")
+
         gate_cfg = self.gates.config
         log.info(
             "gates: presence=%s rest=%s floor=%s (wake names: %s), silence hold %s",

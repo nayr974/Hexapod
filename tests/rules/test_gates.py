@@ -485,6 +485,55 @@ async def test_rest_shadow_records_the_stir_but_admits(store, clock, wall):
     assert [f["event"] for f in decision.frames] == ["wake"], "the admitted turn wakes it"
 
 
+async def test_an_arrival_wakes_the_resting_robot(store, clock, wall):
+    """TASK 43 PART B.1. An arrival reaches the brain as `trigger="presence"`
+    (`brain/mind_loop/presence.py:118`), and the old app woke on it EARLY --
+    `rest.wake("presence")` plus a broadcast, "so the awake frame precedes the
+    greet's speech" (`RRRobot/brain/reachyd/app.py:594-599`). Before this part
+    the early wake fired for `("voice", "web")` only, so a person walking in
+    was greeted by a robot still asleep.
+    """
+    stack = resting_stack(store, clock, wall, rest_mode=MODE_ENFORCE)
+    decision = await stack.decide(Turn(text="someone arrived", trigger="presence"))
+    assert decision.admit, "a presence turn is not voice-gated"
+    assert stack.rest.w == 1.0
+    assert stack.rest.resting is False
+    assert [f["event"] for f in decision.frames] == ["wake"]
+    assert decision.frames[0]["reason"] == "presence", "the frame names the arrival"
+
+
+async def test_a_presence_turn_does_not_wake_when_the_knob_is_off(store, clock, wall):
+    """The same guard the voice path has: `rest_mode=off` is "held awake" and
+    the gate does nothing at all (`rest.py:147-150`)."""
+    stack = resting_stack(store, clock, wall, rest_mode=MODE_OFF)
+    decision = await stack.decide(Turn(text="someone arrived", trigger="presence"))
+    assert decision.admit
+    assert decision.frames == ()
+
+
+async def test_the_stir_drop_writes_its_ledger_row_with_the_reason(store, clock, wall):
+    """TASK 43 PART B.2. A dropped turn has no `runs` row, so the
+    `turn_null_run` row is the whole record of it (task 30 Part B). For a
+    stir-drop that record has to carry WHY -- the gate's name and the reason
+    string with the `W` the gate read -- or a night of unanswered turns leaves
+    nothing to read.
+    """
+    stack = resting_stack(store, clock, wall, rest_mode=MODE_ENFORCE)
+    decision = await stack.decide(Turn(text="did you see the game", trigger="voice"))
+    assert decision.admit is False
+
+    rows = [
+        row["json"]
+        for row in store.query("ledger", where={"source": "gateway"}, order="id asc")
+        if row["json"].get("event") == "turn_null_run"
+    ]
+    assert len(rows) == 1, "one row per turn that got no run"
+    assert rows[0]["gate"] == "rest:stir"
+    assert "no wake name" in rows[0]["reason"], "the row says why it was dropped"
+    assert "W=" in rows[0]["reason"], "and what W was when it was"
+    assert rows[0]["trigger"] == "voice"
+
+
 async def test_rest_survives_a_restart_through_the_state_row(store, clock, wall):
     """`docs/contracts/store.md`, `state.rest`; `rest.py:257-282`, "survive a
     reachyd restart mid-doze"."""

@@ -30,6 +30,7 @@ import pytest
 from brain.context.recall import BLOCK_GUARD, MIN_QUERY_CHARS, recall_for_turn
 from brain.gateway import TextDelta, ToolCallDelta
 from brain.store import Store
+from brain.turn.gates import MODE_ENFORCE, MODE_OFF, GateConfig, GateStack
 from brain.turn import (
     QUEUE_AGE_CAP_S,
     Admission,
@@ -244,6 +245,52 @@ async def test_voice_tool_use_streams_preamble_then_followup(store, clock):
         turns_of(store)[1]["text"]
         == "Hold on, let me look that up. Here's what I found: 29 today."
     )
+
+
+# ==========================================================================
+# task 43 part B.1: the arrival wake, and its ORDER
+# ==========================================================================
+
+
+async def test_an_arrival_wakes_the_body_before_the_greeting_speaks(store, clock):
+    """TASK 43 PART B.1, the ordering half, end to end through the engine.
+
+    `RRRobot/brain/reachyd/app.py:594-599` woke the scalar and broadcast the
+    frame BEFORE handing the wake to the turn engine -- "A person appeared:
+    EARLY rest reset so the awake frame precedes the greet's speech". On this
+    side the gate stack appends the frame to the decision and
+    `RunEngine.submit` emits every `decision.frames` entry before the run is
+    started, so the same ordering falls out of the same place; this test is
+    what pins it, because nothing else asserts that the frame the body needs
+    to open its eyes reaches the socket ahead of the first spoken clause.
+    """
+    gates = GateStack(
+        config=GateConfig(presence_mode=MODE_OFF, rest_mode=MODE_ENFORCE, floor_mode=MODE_OFF),
+        store=store,
+        clock=clock,
+    )
+    gates.rest.tick(clock.now())
+    gates.rest.w = 0.05
+    gates.rest._recompute(clock.now())
+    assert gates.rest.resting, "the robot is asleep when the person walks in"
+
+    engine, sink, _ = make_engine(
+        store, clock, [[*text("Oh, hello", " there")]], gate=gates
+    )
+    await engine.submit(Turn(text="someone arrived", trigger="presence"))
+    await settle(engine)
+
+    types = sink.types()
+    awake = [
+        i for i, f in enumerate(sink.frames)
+        if f["type"] == "rest" and f.get("event") == "wake"
+    ]
+    assert awake, "the arrival produced no awake frame at all"
+    assert "assistant_delta" in types, "the greeting has to have spoken"
+    assert awake[0] < types.index("assistant_delta"), (
+        "the awake frame must precede the greeting's first clause"
+    )
+    assert sink.frames[awake[0]]["resting"] is False
 
 
 # ==========================================================================

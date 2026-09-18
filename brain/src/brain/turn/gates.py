@@ -169,6 +169,12 @@ REST_STIR = 0.15
 HYST_BAND = 0.06
 #: `rest.py:43`: broadcast on a depth change of at least this.
 FRAME_DEPTH_STEP = 0.05
+#: `rest.py:45`: "a self-doze intent older than this = a crashed turn's
+#: leftover -> ignore". Task 43 Part B.3; the same 120 s, and for the same
+#: reason -- the intent is armed by the `rest` tool and consumed by the
+#: terminal hook, so a run that died between the two must not put the robot to
+#: sleep the next time it speaks.
+DOZE_INTENT_TTL_S = 120.0
 #: `rest.py:238-240`: "the KEEPALIVE the robot's 5-min staleness fade counts
 #: on". Emitted by the caller's watch tick, not by a gate decision.
 FRAME_KEEPALIVE_S = 60.0
@@ -321,6 +327,21 @@ class GateConfig:
     presence_fresh_s: float = VOICE_PRESENCE_FRESH_S
     presence_grace_s: float = VOICE_PRESENCE_GRACE_S
 
+    #: **Why this stays `shadow` although the name-gate is finished and
+    #: tested** (task 43 Part B.2). The old app shipped its equivalent knob
+    #: off as well -- `rest_enabled: False`,
+    #: `RRRobot/brain/reachyd/turn/rest.py:36` -- and the reason to keep it
+    #: off here is not that the gate is unready. It is that enforcing it
+    #: changes how the robot treats its user at night: while resting, a voice
+    #: turn WITHOUT the robot's name earns a stir and no reply at all, so the
+    #: robot will not answer at midnight unless Ryan says its name. Ryan has
+    #: approved that behaviour ("I want feature parity"), having been told
+    #: exactly that; WHEN it starts is his to throw, as its own announced
+    #: restart. The switch is `BRAIN_GATE_REST=enforce` in
+    #: `~/.config/hexapod/brain.env` (read by `from_env` below), not this
+    #: default -- on this box the unit runs `uv run brain` from the working
+    #: tree, so a flipped default on disk ships at the next restart whatever
+    #: is committed and whoever asked for it.
     rest_mode: str = MODE_SHADOW
     wake_names: tuple[str, ...] = DEFAULT_WAKE_NAMES
     wake_aliases: tuple[str, ...] = SEEDED_WAKE_ALIASES
@@ -606,6 +627,9 @@ class RestScalar:
         self._sent_at = 0.0
         #: `self_block.py:228-252`: the 90 s groggy window after a wake-from-rest.
         self.woke_from_rest_at = 0.0
+        #: Task 43 Part B.3: ("doze"|"drowsy", armed_at) or None -- the one-shot
+        #: self-doze the `rest` tool arms and `GateStack.on_terminal` consumes.
+        self._doze_intent: tuple[str, float] | None = None
 
     # -- dynamics ---------------------------------------------------------
 
@@ -670,6 +694,68 @@ class RestScalar:
         """`rest.py:191-195`: the deliberation ended without speech."""
         if self.resting:
             self._event = ("settle", reason)
+
+    # -- the self-doze (task 43 Part B.3) ---------------------------------
+
+    def request_doze(self, variant: str = "doze", now: float | None = None) -> str:
+        """Arm the one-shot doze the terminal hook applies. `rest.py:67-78`.
+
+        WHY THIS IS AN INTENT AND NOT A SINK. The old app's tool docstring
+        states the catch it solves (`RRRobot/brain/reachyd/tools/rest.py:4-8`):
+        "a run that SPOKE triggers the LATE wake-reset in engine._finalize
+        (W->1) -- which would snap the body awake the instant 'okay, night
+        night' finished". This brain has that same late reset, in
+        `GateStack.on_terminal` (`wake("spoke")`), so a tool that lowered `W`
+        directly would be undone by its own acknowledgement. The intent is
+        armed here and honoured there, in place of that wake.
+
+        The old app kept the handshake in a FILE because the tool could run in
+        a stateless MCP subprocess. Here the executor runs in the brain's own
+        process, on the very `RestScalar` the gate stack ticks, so the intent
+        is an attribute -- and the TTL still applies, because the reason for it
+        (a run that died between the arm and the terminal) is unchanged.
+        """
+        variant = "drowsy" if str(variant).strip().lower() == "drowsy" else "doze"
+        self._doze_intent = (variant, self.clock.now() if now is None else float(now))
+        return variant
+
+    def consume_doze_intent(self, now: float | None = None) -> bool:
+        """Honour an armed doze, if it is fresh. `rest.py:233-254`.
+
+        "The intent is ALWAYS consumed (deleted); a stale one ... is dropped."
+        Returns whether a doze was applied, so the caller knows to skip its
+        own wake.
+        """
+        intent, self._doze_intent = self._doze_intent, None
+        if intent is None:
+            return False
+        variant, armed_at = intent
+        now = self.clock.now() if now is None else float(now)
+        if now - armed_at > DOZE_INTENT_TTL_S:
+            log.info("rest: a self-doze intent armed %.0f s ago is stale; ignored",
+                     now - armed_at)
+            return False
+        self._apply_doze(variant, now)
+        return True
+
+    def _apply_doze(self, variant: str, now: float) -> None:
+        """`rest.py:256-271`, verbatim in effect.
+
+        "'doze' -> into the resting band (depth 1, eyes off, name-gate on);
+        'drowsy' -> halfway down the ramp (visibly sleepy, still awake). Only
+        ever LOWERS W -- a sink never wakes -- and does NOT lock: normal
+        decay/name-gate/stir take over from here."
+        """
+        drowsy = self.config.rest_drowsy_at
+        rest_at = self.config.rest_rest_at
+        target = (drowsy + rest_at) / 2.0 if variant == "drowsy" else max(0.0, rest_at * 0.5)
+        self.w = max(0.0, min(self.w, target))
+        self.last_tick = now
+        self.last_reset_reason = f"self-doze:{variant}"
+        if variant != "drowsy":
+            # `rest.py:269`: "the deliberate lie-down sigh (not a startle)".
+            self._event = ("settle", "self-doze")
+        self._recompute(now)
 
     def _recompute(self, now: float) -> None:
         """`rest.py:197-205`: the hysteresis band, and only here."""
@@ -1256,10 +1342,32 @@ class GateStack:
         *,
         name: bool = False,
     ) -> GateDecision:
-        """Rules 6, "Reset tiers", EARLY: an admitted voice/web turn wakes
-        fully and "the awake frame precedes any speech" (`engine.py:765-768`).
+        """Rules 6, "Reset tiers", EARLY: an admitted voice/web/presence turn
+        wakes fully and "the awake frame precedes any speech"
+        (`engine.py:765-768`).
+
+        TASK 43 PART B.1: `presence` JOINS THE TUPLE. An arrival reaches this
+        brain as `trigger="presence"` (`brain/mind_loop/presence.py:118`), not
+        as `voice`, so until now a person walking in front of a resting robot
+        woke nothing: the greeting turn was admitted by `gates:not-voice` and
+        `W` stayed where the decay had left it, so the body kept its sleeping
+        pose and eyes through the whole greeting and only the LATE
+        `wake("spoke")` in `on_terminal` -- which fires AFTER the speech --
+        brought it up.
+
+        The old app did it here too, and in this order:
+        `RRRobot/brain/reachyd/app.py:594-599`, "A person appeared: EARLY rest
+        reset so the awake frame precedes the greet's speech" --
+        `st.engine.rest.wake("presence")` and then `_rest_broadcast()`. The
+        equivalent of that broadcast on this side is the frame appended to
+        `frames_out`: `RunEngine.submit` emits every `decision.frames` entry
+        before the run starts (`brain/turn/engine.py:653`), so the awake frame
+        is on the socket ahead of the first `assistant_delta` of the greeting.
+
+        `reason` is the trigger, so the `rest` frame says `presence` and the
+        ledger's own rest rows can be joined to the arrival that caused them.
         """
-        if turn.trigger in ("voice", "web") and self.config.rest_mode != MODE_OFF:
+        if turn.trigger in ("voice", "web", "presence") and self.config.rest_mode != MODE_OFF:
             self.rest.wake("name" if name else turn.trigger)
             frame = self.rest.take_frame()
             if frame is not None:
@@ -1573,7 +1681,12 @@ class GateStack:
             if state is RunState.FINAL:
                 self.floor.engaged(run.turn.speaker, now)
                 if self.config.rest_mode != MODE_OFF:
-                    self.rest.wake("spoke", now)
+                    # Task 43 Part B.3: the `rest` tool's armed doze takes the
+                    # place of this run's late wake, which is the whole point
+                    # of arming it -- `rest.py:233-254`, and the tool's own
+                    # "the doze takes hold AFTER the reply lands".
+                    if not self.rest.consume_doze_intent(now):
+                        self.rest.wake("spoke", now)
             elif self.config.rest_mode != MODE_OFF:
                 self.rest.settle(state.wire)
             if self.config.rest_mode != MODE_OFF:
@@ -1692,6 +1805,7 @@ class GateStack:
 
 __all__ = [
     "CONTAINS_SENTINEL_RE",
+    "DOZE_INTENT_TTL_S",
     "FLOOR_CLASSIFY_DEADLINE_S",
     "FLOOR_CLASSIFY_SCHEMA",
     "FLOOR_CLASSIFY_SYS",
