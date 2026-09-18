@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:02Z: the restore confirmed 05:00:40Z (958ecb0); the outage 41 min 47 s; task 41's decision: the current model stays; a port-8080 correction
+
+One call: engine running, a bench turn finished, brain health 200,
+perception active, the robot's link reattached on body 0.7.0. The
+timeline: engine stopped 04:18:53Z, pull 04:19:29Z to 04:35:01Z,
+arm 2 booted 04:36:20Z and died 04:45:52Z, restore launched
+04:47:41Z verbatim, serving about 05:00Z. Ryan asleep throughout,
+the robot muted. gx10-1's correction: its pre-outage state read had
+the robot unreachable because it used port 8080 where the shell
+serves 8765 (named in brain.env); the instrument pointed at nothing
+and its silence read as a fact, written into results 41 as a
+correction. Task 41: D.4's read 2 failed, so the current model stays
+and Part E is moot for this checkpoint; the re-export is an external
+item for Ryan with the layer names and widths; the two flags to be
+verified from the vllm source and added at the next restart that
+happens anyway; the perception-against-decode finding carried to
+the Phase 4 next-slice list as a scheduling item. Results 41's close
+ordered; then task 42 (the SEV port) and task 43 (sleeping) from the
+rules files.
+
 ## 2026-09-18 05:00Z: the restore in CUDA graph capture past the step where arm 2 died; the diagnosis: the blocker is the vision tower's N mod 32, with a second in the LM, and the route is a re-export
 
 At 04:59Z the restore had loaded all 206 shards and passed
