@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 08:33Z: the empty-ring novelty fix is built and published inert now rather than left on disk overnight
+
+gx10-1 raised that building the fix for tomorrow's activation would
+re-open the involuntary-publish window for about twenty hours; ruled
+option 2: build it, the test seen to fail against the vacuous case,
+publish at the gate announced with the recorded absence still
+recorded and the body.rest cadence unbroken, so nothing unreviewed
+sits on disk overnight and the night runs on the code that will be
+activated. The clock corrected: 08:3xZ is 01:3x Pacific, so Ryan's
+arrival, the likely first wake, is hours away.
+
 ## 2026-09-18 08:32Z: perception published 08:30:01Z with the detector a recorded absence (9428bb9); the night undisturbed by the rows; the perception.env authority put to Ryan
 
 The stage list is ten (pose, detect, identify, assign, update,
