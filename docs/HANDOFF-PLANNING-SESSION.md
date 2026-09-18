@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:30Z: the anchors' fix published (d7379d5, 21:28:18Z, 77 min inside the clock) with a per-guard instrument; a third bug found on the way: the registry's detach compared bound methods with `is` and could never fire; results 44 owes the section, 22:00Z
+
+Five files, 846 lines: `anchors.py` (the hold per session and run
+while a drive-false socket is open, delivery at the attach, undated
+emit at the run's terminal if unclaimed; `no_sink` split out of
+`unclaimed`; seven decline counters on health with one info line
+naming the guard and the flags), `session.py` (the offer declines
+only on closed, a foreign run and the cap; `_driven_done` and
+`_tts_failed` no longer guard; `_audio_run_id` not consulted; pending
+anchors keyed by run surviving `_begin_reply`), `emotion.py`,
+`app.py`, and `tests/rules/test_emotion_anchor.py` (four tests seen
+red, including the offer-before-any-attach case). Kept and reported
+as not ruled: `_speaks` still guards, since a socket with no sample
+counter cannot date a held frame; inert in service. Caveat: the
+brain's `anchored` count now includes held offers and can overrun by
+what the terminal releases undated, so `late` is the number to quote.
+The third bug: `AnchorRegistry.detach` compared the sink with `is`,
+and a bound method is a fresh object on every attribute access, so
+the branch could not be taken and every socket that ever attached
+stayed registered for the process's life; `HEARD.detach_speaker`
+(heard.py:266) uses `==` and is the precedent. A comparison that can
+never be true is a check that measures nothing, the family CLAUDE.md
+already names. Publish: gate 0 busy and tree clean in one call,
+brain healthy 21:28:26Z, shell reattached; `sessions: []` until the
+Pi's next reply re-registers, which the hold covers. The proof is
+Ryan's next arrival: held 1, taken 1, no_sink 0, anchored 1; if the
+counters contradict the account the worker stops at the diagnosis.
+Results 44 holds none of this yet; the section is ordered.
+
 ## 2026-09-18 21:08Z: the anchor decline read (results 44 addendum, c385431): the worker's elimination reached "only `_speaks` remains" and stopped as a socket-ownership decision; the code says per-reply state; the instrument and the fix ordered, 22:45Z
 
 The worker refuted the falsy zero (`_offer_anchor` has no truthiness
