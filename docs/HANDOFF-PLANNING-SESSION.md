@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 17:59Z: Ryan asks to lift the old app's mis-transcription list and its replace-with-Reachy logic; the read ordered
+
+Verbatim: "The old app had a list of 'mis-translated' names to be
+replaced with "Reachy", like "Ritchie", "Ricci", can we copy that
+list and logic?" The new brain seeds six aliases for the name gate
+(gates.py:137-156) and brain-core.md records the old rule as
+canonical union ASR fixup aliases refreshed from the STT service;
+what is unread is whether the old app rewrote the transcript so the
+model and the console saw "Reachy" and whether the new brain does.
+Ordered: the old list and logic verbatim with lines, the new brain's
+handling, whether gx10-2's STT still exposes its fixups; if the
+rewrite is missing, parity: the list carried, the rewrite once at
+ingest (word-boundary, exact aliases), the original kept on the row,
+the console's editor later (Phase 7), a test seen to fail.
+
 ## 2026-09-18 16:34Z: body 0.8.0 live (app stopped 16:32:19Z, running 16:32:57Z, about 58 s down); every new instrument reads; the roll re-latched at 13.25 degrees, so the gravity tracks something slowly varying
 
 The stop's status returned bare null (meaning no current app, not a
