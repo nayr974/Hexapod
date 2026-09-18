@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 10:00Z: the sleeping night at 2 h 29 m: both limbs of the decay verified against the wall clock; nothing has woken the robot
+
+At the 09:55:20Z row W 0.0074, depth 1.0, resting, tau 3600, mode
+shadow on every row; from the 08:00:19Z row (W 0.0504) over 6,901 s,
+exp(-6901/3600) x 0.0504 = 0.00741 against 0.0074 measured, so the
+daytime tau holds to four figures across two hours, beside the
+quiet-hours tau to 0.5 percent and the boundary doubling at 99.7
+percent. The watcher at 449 ticks, 150 frames, 30 rows, 0 errors, 2
+clients, all three cadences exact. Zero runs since 06:31Z, no wake
+row but the first depth row at 07:30:18Z; the sev block still
+attached false. gx10-1 idle by declared standby, not a stall. The
+night has proved the robot falls asleep and stays asleep with its
+arithmetic right and nothing about waking, which is the morning
+read's headline.
+
 ## 2026-09-18 08:43Z: the novelty gate published inert at 08:41:19Z (f6ad8d0, bd0c7de); the night unbroken across two perception restarts; nothing unreviewed on disk
 
 Two design points for the record: the gate is on the novelty term,
