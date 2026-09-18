@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 23:08Z: task 46's design (results 46 J, aee3b2c): three changes with their numbers; the word given for the counter fix and the fold budget 8 to 16 with two instruments in one restart at the gate; the quiet-interval warm follows on its own instrument; the honest target is a first call near 700 to 800 ms
+
+J measured what the fit extrapolated: a warm at 29,600 cached reads
+377 ms, below the 403 at 13,600 to 20,800, so cached length is free
+where a larger region would put it; cold prefill 0.448 ms a token at
+30k; KV not binding (0 preemptions, 0 waits, 15.3 h); a fold twice
+as large costs +1.4 s on a call half as frequent, 122 to 61 ms a
+turn amortised. Design: (1) tokenizer.py:151, 496 tokens a first
+call; (2) max blocks 16 (not 24: 3,700 tokens past the probe),
+halving the 960 ms event's frequency; (3) the warm on a cold prefix
+while a voice session is open, Ryan's ask, after its instrument.
+Ordered with (1) and (2): usage on burst 1 and the system-message
+hash on both paths, tests seen to fail, the absolute-reader audit,
+one announced restart at the gate, then his next 20 first calls read
+against 1,463 ms and 1,084 uncached. Clock 23:45Z for committed and
+tested. Not claimed: a first call as fast as a follow-up; the open
+partial block and the floor leave 700 to 800 ms.
+
 ## 2026-09-18 22:50Z: the sweep (TTFT = 220 + 0.586 × uncached, r 0.957, verified against the engine's cache counters) and Part F: the history region is cached to 20,800 and the fold is the re-render (cached reset to 13,600, the next first call 2,118 ms); the prize is about 960 ms of whole blocks per first call; Part G on the live seal's alignment before the design
 
 The brief's "rebuilt every turn" was wrong and is corrected; the
