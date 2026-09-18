@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:47Z: body-audio.md section 22 carries the offset-timing rule (b89a335); the wheel builds in two halves with the anchor field pinned identically; the deploy route is 0.7.0's
+
+The rule row: the tag is a mark not a dispatch, it fires when
+playback reaches its offset, split-and-resynthesize is rejected, with
+the dated regression, Ryan's words and the barge trap; the durable
+sentence, an unwritten rule cannot be violated, only forgotten. The
+brain half owns brain/ and the contract, the shell half body/, the
+field anchor_samples (integer or null, samples of the run's stream
+from audio.start, the axis playback.samples_played reports, absent
+meaning immediate) pinned in both briefs; the shell half carries the
+flush, the anchored queue with the run's queue dropped on a barge,
+and the first-speech stamp; the brain half's consumer degrades to
+absent so it can ship before the shell. The deploy route confirmed
+as 0.7.0's: gx10-1 builds, copies with the sha256 verified, pre-
+flights and restarts the app through the daemon; Ryan runs the one
+pip install line from his shell; the restart of the three brain
+changes still held for his word or a lull.
+
 ## 2026-09-18 15:44Z: the three brain changes pushed 2 h 17 m inside their clock (4f71494); the restart held as a courtesy while Ryan is in conversation, Ryan asked
 
 Landed: the watcher compares against _row_resting so a wake made in
