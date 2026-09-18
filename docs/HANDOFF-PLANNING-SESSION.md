@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:27Z: the wake attributed (reconstructed): the arrival wake fired at 15:16:34Z on Ryan entering the frame, the voice 106 s later found the robot awake; the priority candidate refuted; a third latency candidate, prompt shrink causing a full re-prefill
+
+perception's wake_delivered row at 15:16:34.607Z (person.enter,
+arrival:Ryan, spoke true, run rcf33787fa26e, admission run_now, gate
+not-voice); his first voice turn at 15:18:20.755Z with the gate
+reading rest:awake; no other presence event in the window. B.1,
+restored at 07:11Z, fired on its first real arrival, the posture
+serving the door it watched. Marked reconstructed from perception's
+row and the runs table, not read off the body.rest instrument built
+for it; the name gate stayed shadow, so nothing about it is proved.
+From the same rows: cached_tokens fills at 85 to 100 percent in
+production, confirming the morning's correction; interactive turns
+carry priority 0 and ambient 1 with vLLM serving the lower first, so
+the scheduler candidate is refuted. Candidate (3): TTFT outliers
+track prefix misses, one turn with 0 cached tokens taking 6,474 ms
+after its prompt shrank from 16,818 to 13,390 tokens; what shortens
+the prompt (the history re-seal on summary, the tool list, the room
+block, the aligner) and its rate and cost per miss ordered into the
+read. Typical TTFT is well under his 2 to 4 s, so the speaker
+draining filler stays the main line.
+
 ## 2026-09-18 15:25Z: the robot woke between 15:15:23Z and 15:20:23Z and the watcher built to record wakes did not record it; a one-line fix on its own restart; the cause reconstructed from other rows
 
 W 0.0 to 0.9971, depth 1.0 to 0.0, resting 1 to 0, caught only by a
