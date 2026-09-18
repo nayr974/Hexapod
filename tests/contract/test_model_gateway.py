@@ -179,6 +179,17 @@ class StubState:
     health_status: int = 200
     streams_completed: int = 0
     streams_aborted: int = 0
+    #: TASK 46 INSTRUMENT A. The engine at `:18300` answers
+    #: `stream_options.continuous_usage_stats` by putting a usage block on
+    #: EVERY chunk, starting with the role chunk -- and, measured on 8
+    #: sequential streams on 2026-09-18, WITHOUT `prompt_tokens_details`, which
+    #: it sends only on the terminal chunk. This stub does the same thing, and
+    #: only when the request asks for it, so a test can tell "the gateway asked"
+    #: from "the stub answered anyway". Off by default so that every test
+    #: written before it keeps the script it wrote -- a stub that volunteers
+    #: usage nobody asked for cannot test "the engine sent none".
+    continuous_usage: bool = False
+    continuous_prompt_tokens: int = 1600
 
     def reset(self) -> None:
         self.requests.clear()
@@ -191,6 +202,8 @@ class StubState:
         self.health_status = 200
         self.streams_completed = 0
         self.streams_aborted = 0
+        self.continuous_usage = False
+        self.continuous_prompt_tokens = 1600
 
     @property
     def last(self) -> dict[str, Any]:
@@ -215,12 +228,28 @@ def build_app(state: StubState) -> FastAPI:
         if not body.get("stream"):
             return JSONResponse(state.completion)
 
+        continuous = state.continuous_usage and bool(
+            (body.get("stream_options") or {}).get("continuous_usage_stats"))
+
         async def sse() -> Any:
             done = False
+            produced = 0
             try:
                 for item in state.script:
                     if state.chunk_delay_s:
                         await asyncio.sleep(state.chunk_delay_s)
+                    if continuous and "usage" not in item:
+                        # The engine's own shape: `prompt_tokens` and a running
+                        # `completion_tokens` on every chunk, and NO
+                        # `prompt_tokens_details` -- so `cached_tokens` is still
+                        # only on the terminal usage chunk. Measured, not
+                        # assumed (see `continuous_prompt_tokens`).
+                        item = dict(item, usage={
+                            "prompt_tokens": state.continuous_prompt_tokens,
+                            "completion_tokens": produced,
+                            "total_tokens": state.continuous_prompt_tokens + produced,
+                        })
+                        produced += 1
                     yield f"data: {json.dumps(item)}\n\n"
                 yield "data: [DONE]\n\n"
                 done = True
@@ -608,7 +637,12 @@ async def test_stream_turn_yields_one_final_usage_with_cached_tokens(stubs: Stub
         1536,
         7,
     )
-    assert stubs.a.state.last["body"]["stream_options"] == {"include_usage": True}
+    # TASK 46 INSTRUMENT A: `continuous_usage_stats` rides beside
+    # `include_usage`; the terminal block is unchanged and is still the only
+    # one carrying `prompt_tokens_details`.
+    assert stubs.a.state.last["body"]["stream_options"] == {
+        "include_usage": True, "continuous_usage_stats": True,
+    }
 
 
 @pytest.mark.asyncio
@@ -949,6 +983,7 @@ LEDGER_FIELDS = {
     "completion_tokens",
     "reasoning_tokens",
     "finish_reason",
+    "system_sha",
     "error",
     "error_message",
     "tags",
@@ -1501,3 +1536,93 @@ async def test_stream_json_does_not_leak_deltas_to_the_caller(stubs: Stubs) -> N
         out = await gw.stream_json(json_request())
     assert isinstance(out, dict)
     assert not hasattr(out, "__aiter__")
+
+
+# --------------------------------------------------------------------------
+# TASK 46 INSTRUMENT A: usage on the call that is cut at the first clause
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_a_call_cut_before_the_terminal_chunk_still_records_prompt_tokens(
+    stubs: Stubs,
+) -> None:
+    """**The defect this instrument closes.** `turn/engine.py:_one_request`
+    ends request 1 on the delta that completes the first clause by leaving the
+    `async for` and closing the stream, which disconnects the client and stops
+    vLLM. The usage block used to be the LAST chunk of the stream, so a request
+    that ended there never delivered one: `prompt_tokens` and `cached_tokens`
+    were NULL on 30 of 34 first calls (task 46), and the ledger was blind on
+    exactly the population that produces Ryan's first word.
+
+    With `stream_options.continuous_usage_stats` the count rides every chunk
+    from the role chunk onward, so the row the `finally` writes has it.
+
+    `cached_tokens` is asserted `None` HERE ON PURPOSE and it is not an
+    oversight: measured on this engine on 2026-09-18 (`:18300`, 8 sequential
+    streams), `prompt_tokens_details` is on the terminal usage chunk and on no
+    other, even when the prefix really was cached (`cached_tokens: 2400` on the
+    terminal chunk, absent from the 16 before it). An aborted request cannot
+    have it, from either candidate mechanism, and the row says so with a null
+    rather than with a number nobody measured.
+    """
+    ledger = InMemoryLedger()
+    stubs.a.state.continuous_usage = True
+    stubs.a.state.script = [
+        chunk(role="assistant", content=""),
+        chunk(content="Hello there, "),
+        chunk(content="and then some more."),
+        finish_chunk(),
+        usage_chunk(),
+    ]
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        stream = gw.stream_turn(turn(tags={"consumer": "turn", "burst": "1"}))
+        async for delta in stream:
+            if isinstance(delta, TextDelta):
+                break  # the first clause: exactly what `_one_request` does
+        await stream.aclose()
+
+    assert len(ledger) == 1
+    row = ledger.rows[0]
+    assert row["error"] == "GeneratorExit", "the row of a cut call, as before"
+    assert row["prompt_tokens"] == 1600, "the count the cut used to take with it"
+    assert row["completion_tokens"] is not None
+    assert row["cached_tokens"] is None, (
+        "the engine sends prompt_tokens_details on the terminal chunk only"
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_ledger_row_carries_the_rendered_system_messages_hash(
+    stubs: Stubs,
+) -> None:
+    """TASK 46 INSTRUMENT B, the writer's half: one key, one recipe, both paths.
+
+    The warm's request and the turn's bursts both come through this gateway, so
+    the row is where the two become comparable. The digest covers the `tools`
+    field as well as the system message, because this model's chat template
+    renders the tool definitions at the head of the system message: a warm sent
+    without them warmed a prompt that shared three tokens with the turn's (task
+    12 Part E, `cached 0`, TTFT 7,366 ms), and a digest that could not see that
+    would have called the two equal.
+    """
+    from brain.row_keys import SYSTEM_SHA_CHARS, system_sha
+
+    ledger = InMemoryLedger()
+    messages = [{"role": "system", "content": "you are a robot"},
+                {"role": "user", "content": "hello"}]
+    tools = [{"type": "function", "function": {"name": "camera"}}]
+    async with make_gateway(stubs, ledger=ledger) as gw:
+        await drain(gw, turn(messages=messages, tools=tools))
+        await drain(gw, turn(messages=messages, tools=tools))
+        await drain(gw, turn(messages=messages))
+        await drain(gw, turn())
+
+    rows = ledger.rows
+    assert len(rows[0]["system_sha"]) == SYSTEM_SHA_CHARS
+    assert rows[0]["system_sha"] == rows[1]["system_sha"], "same bytes, same hash"
+    assert rows[0]["system_sha"] != rows[2]["system_sha"], (
+        "the tool definitions are part of the rendered prompt head"
+    )
+    assert rows[3]["system_sha"] is None, "no system message is not an empty one"
+    assert rows[0]["system_sha"] == system_sha(messages, tools)

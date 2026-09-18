@@ -17,6 +17,7 @@ import datetime
 import http.server
 import json
 import logging
+import os
 import pathlib
 import random
 import threading
@@ -72,6 +73,13 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 PROMPTS = REPO / "prompts"
 TIER_A_BASE = "http://127.0.0.1:8000"
 TIER_A_MODEL = "tier-a"
+#: Task 46: where Tier A actually serves on gx10-1 since task 28
+#: (`~/.config/hexapod/brain.env`: `BRAIN_TIER_A_URL`, `BRAIN_TIER_A_MODEL`).
+#: The two constants above are task 08's and no longer name a live engine, so
+#: every test written against them skips; the counter tests below have to hit
+#: the real template to mean anything, so they read the env the brain reads.
+LIVE_TIER_A_BASE = os.environ.get("BRAIN_TIER_A_URL", "http://127.0.0.1:18300")
+LIVE_TIER_A_MODEL = os.environ.get("BRAIN_TIER_A_MODEL", "qwen3.8-flash-next")
 
 
 # -- the stub tokenizer ----------------------------------------------------
@@ -1920,6 +1928,160 @@ def test_token_counter_leaves_a_working_template_untouched(monkeypatch):
     assert count("one two three") == 3
     assert all("prompt" not in b for b in seen), "no calibration probe on a working engine"
     assert all(not any(m["role"] == "user" for m in b["messages"]) for b in seen)
+
+
+# ---------------------------------------------------------------------------
+# Task 46 item (1): the calibration probe is compared against a LIKE body
+# ---------------------------------------------------------------------------
+
+
+def test_the_calibration_probe_carries_no_tools_so_the_tool_block_is_not_subtracted(
+        monkeypatch):
+    """**The wrapper is the overhead; the tool block is the prompt.**
+
+    `_body` attached `tools` to every body it built, the calibration probe at
+    `tokenizer.py:151` included, while the plain `prompt` form it is
+    differenced against has no `tools` field to carry at all. So
+    `_calibrate()` returned "wrapper + the whole tool block" and `count()`
+    subtracted that from every real count.
+
+    Measured on gx10-1 through `:18300/tokenize` on 2026-09-18 (n=4 calls, the
+    probe text below, the live registry's specs): chat+empty-user+tools
+    **2,116**, the same body without tools **20**, the bare prompt **10**, and
+    the system-only form answers **400**. The old difference was 2,106 where
+    the wrapper costs 10, so every count ran **2,096 low** -- the size of the
+    tool block itself, which is exactly the text the block alignment exists to
+    land on (task 12: the template renders the tools at the HEAD of the system
+    message).
+
+    The stub below is that engine's arithmetic: one token a word, ``OVERHEAD``
+    for the chat wrapper plus the empty user turn, ``TOOLS`` for the rendered
+    specs, and a 400 for the system-only form.
+    """
+    import httpx
+    from brain.context.tokenizer import tier_a_counter
+
+    OVERHEAD, TOOLS = 10, 2_096
+    specs = [{"type": "function", "function": {"name": "remember", "parameters": {}}}]
+    seen: list[dict] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        seen.append(body)
+        if "prompt" in body:                      # the plain form: the bare text
+            return httpx.Response(200, json={"count": len(body["prompt"].split())})
+        messages = body["messages"]
+        if not any(m["role"] == "user" for m in messages):
+            return httpx.Response(
+                400, json={"error": {"message": "No user query found in messages."}}
+            )
+        count = len(messages[0]["content"].split()) + OVERHEAD
+        if body.get("tools"):
+            count += TOOLS
+        return httpx.Response(200, json={"count": count})
+
+    transport = httpx.MockTransport(handler)
+    real_client = httpx.Client
+    monkeypatch.setattr(
+        httpx, "Client", lambda *a, **k: real_client(*a, **{**k, "transport": transport})
+    )
+
+    count = tier_a_counter("http://stub:8000", "m", tools=specs)
+
+    # The tools stay IN the answer -- they are prefix content, not wrapper --
+    # and only the wrapper comes out. Before the fix this returned 3.
+    assert count("one two three") == 3 + TOOLS
+    assert count("a b c d e") == 5 + TOOLS
+
+    # Like with like: the probe and the comparand it is differenced against
+    # carry the same fields. The plain form cannot carry tools, so the probe
+    # must not either.
+    plain = [b for b in seen if "prompt" in b]
+    assert len(plain) == 1, "calibrated once"
+    probes = [b for b in seen if "messages" in b
+              and b["messages"][0]["content"] == plain[0]["prompt"]]
+    assert probes, "the chat probe counts the same text as the plain form"
+    assert all("tools" not in b for b in probes), (
+        "the probe and its comparand must be alike; a tools field on one side "
+        "of the difference is 2,096 tokens subtracted from every count")
+
+    # ... and every body that answers a `count()` still carries them.
+    answers = [b for b in seen if "messages" in b
+               and b["messages"][0]["content"] != plain[0]["prompt"]]
+    assert answers and all(b.get("tools") == specs for b in answers)
+
+
+def _live_tier_a_up() -> bool:
+    try:
+        with urllib.request.urlopen(LIVE_TIER_A_BASE + "/v1/models", timeout=3) as r:
+            return r.status == 200
+    except (urllib.error.URLError, OSError):
+        return False
+
+
+@pytest.mark.live
+def test_live_the_counter_reports_what_tokenize_reports_minus_the_wrapper_only():
+    """The same claim against the deployed template, not a stub.
+
+    Four `/tokenize` bodies, one known prompt, the live registry's specs:
+
+    * the counter's own answer;
+    * the body the counter sends (system + empty user + tools);
+    * that body without tools;
+    * the plain `prompt` form.
+
+    The wrapper is the difference of the last two, and the counter's answer
+    must be the tools-bearing body minus THAT and nothing else. Before the fix
+    the counter returned the bare text -- the tool block subtracted -- so the
+    last assertion failed by the size of the tool block.
+
+    The registry built here is the four CORE families, not the live brain's
+    whole registry, so the block it renders is its own number: measured
+    1,932 tokens against qwen3.8-flash-next on gx10-1 at 2026-09-18 23:16Z
+    (with_tools 1,952, without 20, bare 10, n=1), where the live brain's fuller
+    registry measured 2,096 the same day. The assertion is written against the
+    difference this run measures, never against either literal -- the defect is
+    that a tool block of ANY size was being subtracted.
+    """
+    if not _live_tier_a_up():
+        pytest.skip(f"Tier A is not answering at {LIVE_TIER_A_BASE}/v1/models")
+    from brain.tools import ToolRegistry, register_core_families
+
+    registry = ToolRegistry()
+    register_core_families(registry, store=object(), gateway=object(), config=None)
+    specs = registry.specs()
+    assert specs, "the core families render some tools"
+
+    text = "The quick brown fox jumps over the lazy dog."
+    got = tier_a_counter(LIVE_TIER_A_BASE, LIVE_TIER_A_MODEL, tools=specs)(text)
+
+    def ask(body: dict) -> int:
+        req = urllib.request.Request(
+            LIVE_TIER_A_BASE.rstrip("/") + "/tokenize",
+            data=json.dumps(body).encode(), method="POST",
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return int(json.load(r)["count"])
+
+    chat = {"model": LIVE_TIER_A_MODEL,
+            "messages": [{"role": "system", "content": text},
+                         {"role": "user", "content": ""}],
+            "add_generation_prompt": False, "add_special_tokens": False,
+            "chat_template_kwargs": {"enable_thinking": False}}
+    with_tools = ask({**chat, "tools": specs})
+    without_tools = ask(chat)
+    bare = ask({"model": LIVE_TIER_A_MODEL, "prompt": text,
+                "add_special_tokens": False})
+
+    wrapper = without_tools - bare
+    tool_block = with_tools - without_tools
+    assert 0 < wrapper < 100, f"the wrapper is a constant, not a prompt: {wrapper}"
+    assert tool_block > 1_000, f"the tool block is the thing at stake: {tool_block}"
+    assert got == with_tools - wrapper, (
+        f"the counter must subtract the wrapper ({wrapper}) and nothing else; "
+        f"it returned {got} against {with_tools} - {wrapper} = "
+        f"{with_tools - wrapper}, a gap of {with_tools - wrapper - got}")
+    assert got - bare == tool_block, "the tool block is kept, being prefix content"
 
 
 def test_a_whole_first_sentence_is_preferred_over_an_elided_one():

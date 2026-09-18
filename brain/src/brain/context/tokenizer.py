@@ -16,7 +16,11 @@ accepts `tools` -- `TokenizeChatRequest` on this box's `/openapi.json` carries
 it as `list[ChatCompletionToolsParam] | None`, "A list of tools the model may
 call" -- so the counter takes the registry's rendered specs and the alignment
 seals the boundary of the prompt the engine actually sends. A falsy value
-omits the field entirely, which is the no-tools prompt.
+omits the field entirely, which is the no-tools prompt. The 400-fallback's
+calibration probe is the one body that deliberately omits it even when the
+counter has tools -- it is measured against the plain `prompt` form, which
+cannot carry tools, and a difference taken across that mismatch subtracts the
+tool block from every count (`_calibrate`, task 46, 2026-09-18).
 
 **And `enable_thinking`, since task 40's 2026-09-17 measurement.** The same
 fault as `tools`, one field over: with the flag on, this model's template
@@ -109,7 +113,7 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     # original body keeps byte-identical behaviour and byte-identical counts.
     state: dict[str, Any] = {"needs_user": False, "overhead": 0}
 
-    def _body(text: str, with_user: bool) -> dict[str, Any]:
+    def _body(text: str, with_user: bool, *, with_tools: bool = True) -> dict[str, Any]:
         messages: list[dict[str, str]] = [{"role": "system", "content": text}]
         if with_user:
             messages.append({"role": "user", "content": ""})
@@ -120,9 +124,14 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
             "add_special_tokens": False,
             "chat_template_kwargs": {"enable_thinking": enable_thinking},
         }
-        if rendered:
+        if rendered and with_tools:
             # `gateway._body`'s own rule: a falsy `tools` is no field at all,
             # never `[]`.
+            #
+            # `with_tools=False` belongs to the calibration probe and to
+            # nothing else (`_calibrate`, and the reason is there). Every body
+            # that answers a `count()` carries the tools, which is the whole
+            # point of this counter.
             body["tools"] = rendered
         return body
 
@@ -133,10 +142,30 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
     def _calibrate() -> int:
         """Tokens the wrapper adds, measured on this engine, not assumed.
 
-        Takes one non-trivial probe two ways: through the chat form used above,
-        and through the plain `prompt` form, whose count is the bare text. The
-        difference is the whole constant overhead -- system wrapper plus the
-        empty user turn.
+        Takes one non-trivial probe two ways: through the chat form used above
+        but WITHOUT the tools, and through the plain `prompt` form, whose count
+        is the bare text. The difference is the whole constant overhead --
+        system wrapper plus the empty user turn -- and nothing else.
+
+        **LIKE WITH LIKE, AND THE COMPARAND DECIDES WHICH LIKE** (task 46,
+        2026-09-18). Until this fix the probe went through `_body`, which
+        attaches `tools` to every body it builds, while the plain `prompt`
+        form has no `tools` field to carry at all: the difference therefore
+        swallowed the whole tool block, and `count()` subtracted it from every
+        real count. Measured through this endpoint on gx10-1 with the live
+        registry's specs (n=4 `/tokenize` calls, this probe text):
+        chat+empty-user+tools **2,116**, chat+empty-user without tools **20**,
+        the bare prompt **10**, and the system-only form answers 400. So the
+        old difference was **2,106** where the wrapper costs **10**, and every
+        count ran **2,096 low** -- exactly the size of the tool block.
+
+        The tools come OFF the probe rather than onto the comparand because
+        the plain form cannot carry them, and, more to the point, because of
+        what the subtraction is for: the `count()` below DOES send the tools
+        and must keep them in its answer. They are the head of the templated
+        system message (module docstring, task 12), part of the prefix the
+        block alignment has to land on; only the system wrapper and the empty
+        user turn are the artefact of asking.
 
         A DIFFERENCE-OF-TWO-CHAT-PROBES METHOD WAS TRIED FIRST AND IS WRONG:
         it assumes tokens(t+t) == 2*tokens(t), and on this tokenizer "x" and
@@ -148,7 +177,7 @@ def tier_a_counter(base_url: str, model: str, *, api_key: str | None = None,
         which is better than a silently wrong calibration.
         """
         probe = "The quick brown fox jumps over the lazy dog."
-        chat = int(_post(_body(probe, True)).json()["count"])
+        chat = int(_post(_body(probe, True, with_tools=False)).json()["count"])
         body = {"model": model, "prompt": probe, "add_special_tokens": False}
         try:
             plain_response = _post(body)

@@ -52,6 +52,20 @@ class LedgerRow:
     #: `voice.vad_per_turn` draws with its null.
     reasoning_tokens: int | None
     finish_reason: str | None
+    #: TASK 46 INSTRUMENT B, and it is on EVERY call because both paths make
+    #: one: the warm's request (`app.py:warm_prefix`) and the turn's bursts
+    #: (`turn/engine.py:_burst_request`) come through this gateway, so one
+    #: writer puts the same fingerprint on both and
+    #:
+    #:     select json_extract(json,'$.tags.consumer'), system_sha ...
+    #:
+    #: answers "did the warm send the bytes the turn sent" directly. The key
+    #: and the digest recipe are ONE declaration, `row_keys.SYSTEM_SHA` and
+    #: `row_keys.system_sha`: two call sites each spelling their own hash would
+    #: produce two numbers that never match and never say why. `None` on a
+    #: request that carries no system message at all -- which is not a hash of
+    #: the empty string.
+    system_sha: str | None
     error: str | None
     error_message: str | None
     tags: Mapping[str, str] = field(default_factory=dict)

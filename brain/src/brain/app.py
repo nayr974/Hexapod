@@ -98,6 +98,7 @@ from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
+from .row_keys import SYSTEM_SHA, system_sha
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
@@ -2058,6 +2059,16 @@ class Brain:
             built = self.assembler.build(WARM_TEXT, session_id=session)
             result["history_turns"] = built.history_turns
             result["history_blocks"] = built.history_blocks
+            # TASK 46 INSTRUMENT B: the fingerprint of the system message THIS
+            # request renders, on the warm's own row (`/health.prefix_warm`),
+            # beside the `prompt_tokens`/`cached_tokens` the stream returns
+            # below. The turn's calls carry the same key from the same recipe
+            # (`gateway/ledger.py:LedgerRow.system_sha`), so "did the warm warm
+            # the prefix the turn sends" is one comparison of two hashes
+            # instead of six readings of `cached_tokens` on the turn after it.
+            # It is `None` only when the assembler rendered no system message
+            # at all, which on this path would itself be the finding.
+            result[SYSTEM_SHA] = system_sha(built.messages, specs)
             req = TurnRequest(
                 tier="a",
                 priority=WARM_PRIORITY,

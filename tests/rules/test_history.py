@@ -289,18 +289,69 @@ def test_the_ceiling_drops_the_oldest_whole_block_and_never_summarises(store):
     assert "answer 13" in system
 
 
-def test_the_ceiling_is_a_knob_and_the_default_is_eight():
-    # Eight until task 14 Part E, four after it (the ceiling was the latency
-    # knob under `spend_down`), and eight again after Part E.2: under
-    # `per_turn` a held block costs 45 ms and eight of them are 972 ms against
-    # `spend_down`'s 1,127 ms at TWO (`docs/results/14-mind-slice-1.md` E.2).
+def test_the_ceiling_is_a_knob_and_the_default_is_sixteen(store):
+    """**The ceiling is a count of blocks, so the region it buys moves when the
+    block moves** -- and the block moved (task 46, 2026-09-18).
+
+    Eight until task 14 Part E, four after it (the ceiling was the latency knob
+    under `spend_down`), eight again after Part E.2 (under `per_turn` a held
+    block costs 45 ms and eight of them are 972 ms against `spend_down`'s
+    1,127 ms at TWO, `docs/results/14-mind-slice-1.md` E.2) -- and **sixteen**
+    since task 46. Eight was sized as 8 x 1,568 = 12,544 tokens of region;
+    `BRAIN_PREFIX_BLOCK` has been 800 since 2026-09-11, which halved the same
+    eight to 6,400 tokens and said so nowhere. 16 x 800 = 12,800 restores it,
+    and `docs/results/46-turn-chain.md` Part J measures the prompt there at
+    26,896 tokens, 7.5 % of the pool, with task 14's 45 ms a held block gone at
+    the 800-token block.
+
+    The three readings that have to agree, because two of them disagreeing
+    silently for two weeks is the whole defect: the code default, the config
+    the brain reads, and the deployment record.
+    """
     from brain.app import Config
+    from brain.context.align import resolve_block_size
     from brain.context.history import DEFAULT_MAX_BLOCKS
 
-    assert DEFAULT_MAX_BLOCKS == 8
-    assert Config.from_env({}).history_max_blocks == DEFAULT_MAX_BLOCKS
+    # 1. the constant, read the way the brain reads it -- through Config, with
+    #    the live brain.env's own two lines.
+    live = {"BRAIN_HISTORY": "1", "BRAIN_PREFIX_BLOCK": "800"}
+    cfg = Config.from_env(live)
+    block = resolve_block_size(override=cfg.prefix_block).tokens
+    assert block == 800, "BRAIN_PREFIX_BLOCK wins over probe and default (align.py)"
+    assert DEFAULT_MAX_BLOCKS == 16
+    assert cfg.history_max_blocks == DEFAULT_MAX_BLOCKS
+    assert block * cfg.history_max_blocks == 12_800, (
+        "the region the constant's docstring claims, at the block now in force")
     assert Config.from_env({"BRAIN_HISTORY_MAX_BLOCKS": "3"}).history_max_blocks == 3
     assert Config.from_env({"BRAIN_HISTORY": "0"}).history is False
+
+    # 2. the deployment record says the same thing the default does.
+    example = (REPO / "deploy" / "brain.env.example").read_text(encoding="utf-8")
+    assert "\nBRAIN_HISTORY_MAX_BLOCKS=16\n" in example, (
+        "the example env and the code default drifting apart is the defect")
+
+    # 3. and sixteen of those blocks land the seal ON an 800 boundary: the
+    #    region is held at the ceiling and the sealed prefix is a whole number
+    #    of blocks, which is what the prefix cache charges by.
+    asm = aligned(assembler(store, block=block,
+                            history_max_blocks=cfg.history_max_blocks))
+    base_tokens = asm.aligned.tokens_after
+    assert base_tokens % block == 0, "the base prefix is sealed first"
+    reseed = None
+    for i in range(80):
+        say(store, SESSION, f"r{i}", f"question {i}", f"answer {i} " + "filler " * 400)
+        asm.build("x", session_id=SESSION)
+        if asm.histories[SESSION].needs_reseal:
+            reseed = asm.seal_history(SESSION, stub_tokens)
+
+    region = asm.histories[SESSION]
+    assert reseed is not None, "the fixture must reach a seal"
+    assert region.sealed_blocks == cfg.history_max_blocks == 16, (
+        f"the ceiling holds at sixteen, not {region.sealed_blocks}")
+    assert reseed.prefix_tokens_after % block == 0, (
+        f"the seal lands on an {block} boundary: {reseed.prefix_tokens_after}")
+    assert reseed.prefix_tokens_after - base_tokens == 16 * block == 12_800, (
+        "sixteen whole blocks of region above the base prefix")
 
 
 # -- the session boundary ---------------------------------------------------

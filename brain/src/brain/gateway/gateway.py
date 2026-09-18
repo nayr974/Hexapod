@@ -28,6 +28,7 @@ from typing import Any
 
 import httpx
 
+from ..row_keys import system_sha
 from .embed import EMBED_DIM, Embedder, default_embedder
 from .errors import (
     AmbientAborted,
@@ -210,6 +211,14 @@ class _Call:
             completion_tokens=self.completion,
             reasoning_tokens=self.reasoning,
             finish_reason=self.finish,
+            #: TASK 46 INSTRUMENT B. The fingerprint of the rendered system
+            #: message this call sent, so warm-versus-turn byte equality is a
+            #: comparison and not an inference from the next turn's
+            #: `cached_tokens`. Hashed HERE, at row time, and never before the
+            #: request goes out: the row is written in `stream_turn`'s
+            #: `finally`, so the digest costs the first token nothing.
+            system_sha=system_sha(getattr(self.req, "messages", None),
+                                  getattr(self.req, "tools", None)),
             error=None if error is None else type(error).__name__,
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
             tags=dict(self.req.tags),
@@ -1059,7 +1068,36 @@ def _body(cfg: TierConfig, req: Any, *, stream: bool) -> dict[str, Any]:
         }
     if stream:
         body["stream"] = True
-        body["stream_options"] = {"include_usage": True}
+        # TASK 46 INSTRUMENT A. `continuous_usage_stats` puts the usage block on
+        # EVERY chunk, starting with the role chunk that arrives before the
+        # first token of content -- so a request the turn engine aborts at the
+        # first clause (`turn/engine.py:_one_request`) still has its
+        # `prompt_tokens` on the ledger row the `finally` writes. Before it, the
+        # usage block was the last chunk of the stream and an aborted request
+        # never reached one: `prompt_tokens` and `cached_tokens` were NULL on 30
+        # of 34 first calls, which is the population Ryan's first word comes out
+        # of.
+        #
+        # MEASURED ON THIS ENGINE, not taken from the docs (2026-09-18 23:09Z,
+        # `:18300`, vllm-0.1.dev20073+g8e685d198, 8 sequential streams): with
+        # the flag, usage rides 8 of 8 chunks and chunk 0 carries
+        # `prompt_tokens`; without it, 1 of 8. The OTHER candidate --
+        # `prompt_tokens_details` on the first chunk under
+        # `--enable-prompt-tokens-details`, which this engine runs -- is NOT
+        # honoured: `prompt_tokens_details` appears on the terminal usage chunk
+        # and on no other, including on a call whose prefix really was cached
+        # (`cached_tokens: 2400` terminal, absent from all 16 chunks before it).
+        # So `cached_tokens` still cannot be had from an aborted request; the
+        # prompt count can, and that is what this flag buys.
+        #
+        # IT DOES NOT MOVE THE FIRST DELTA. No delta is added or reordered:
+        # `_deltas` already calls `take_usage` on every chunk (it is a no-op
+        # when `usage` is null) and yields deltas only for `content`,
+        # `reasoning` and tool fragments, and `stream_turn` yields its one
+        # `UsageDelta` after the loop, exactly once, as before. The only change
+        # on the wire is ~90 bytes of JSON inside chunks that were being sent
+        # anyway, on a loopback socket.
+        body["stream_options"] = {"include_usage": True, "continuous_usage_stats": True}
     return body
 
 

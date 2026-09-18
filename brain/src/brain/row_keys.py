@@ -43,7 +43,10 @@ of the layering and it is written down rather than worked around.
 
 from __future__ import annotations
 
-from typing import NamedTuple
+import hashlib
+import json
+from collections.abc import Mapping
+from typing import Any, NamedTuple
 
 __all__ = [
     "APP_RESTART_REQUESTED",
@@ -194,6 +197,9 @@ __all__ = [
     "SPEECH_OUTCOME_WRITES",
     "SPEECH_SPOKEN_MS",
     "SURFACES",
+    "SYSTEM_SHA",
+    "SYSTEM_SHA_CHARS",
+    "system_sha",
     "TICK_CONNECTION",
     "TICK_DECODER",
     "TICK_DECODER_DEVICE",
@@ -625,6 +631,88 @@ HEALTH_READS: frozenset[str] = frozenset({
     HEALTH_REWARM, HEALTH_PREFIX_TOKENS, HEALTH_PREFIX_BLOCK,
     HEALTH_PREFIX_TOOLS, HEALTH_PREFIX_WARM,
 })
+
+
+# =====================================================================
+# the rendered system message's fingerprint -- the warm and the turn
+# =====================================================================
+
+#: TASK 46 INSTRUMENT B. The key, on `/health.prefix_warm` (`app.py:
+#: warm_prefix`) and on every gateway `ledger` row (`gateway/ledger.py:
+#: LedgerRow`), and the ONE recipe both of them hash with.
+#:
+#: WHY THE RECIPE LIVES HERE AND NOT AT EITHER CALL SITE. The question this
+#: answers is "did the warm send the same bytes the turn sends", and it is
+#: answered by comparing two hashes. Two call sites that each spelled their own
+#: `hashlib` line -- a different truncation, a different encoding, `str()`
+#: around a list instead of the system message's own text -- would produce two
+#: numbers that never match and never say why, which is the `pcm_sec`/
+#: `pcm_seconds` fault with an extra step. CLAUDE.md's rule is "a reader and a
+#: writer share the key as one constant"; a digest is a key whose value is
+#: computed, so the computation is shared too.
+#:
+#: It answered six readings' worth of question at once: before this, byte
+#: equality between the warm's prompt and the turn's could only be INFERRED
+#: from `cached_tokens` on the next turn.
+SYSTEM_SHA = "system_sha"
+
+#: Hex characters kept off the front of the SHA-256. 16 hex characters is 64
+#: bits: at the handful of distinct prompts this brain renders in a day, a
+#: collision is not a thing that happens, and a short digest is a thing a
+#: person can compare by eye in two log lines.
+SYSTEM_SHA_CHARS = 16
+
+
+def system_sha(messages: Any, tools: Any = None) -> str | None:
+    """The fingerprint of the RENDERED system message in `messages`.
+
+    `messages` is the list `ContextAssembler.build` returns (`built.messages`),
+    on either path. The leading `system` message is the whole of what this
+    hashes -- the aligned prefix, the history region and the per-turn
+    directive, exactly as they go on the wire -- because that is the text whose
+    byte equality decides whether the turn hits the block the warm cached. The
+    `user` turn after it differs by construction and is not part of the
+    question.
+
+    `None` when there is no system message at all, which is not the same as a
+    hash of the empty string: a request that carries no system message did not
+    render one, and a reader must be able to tell that from one that rendered
+    nothing.
+
+    `tools` is the request's `tools` field and is part of the SAME digest,
+    because on this engine it is part of the same rendered text: Qwen3's chat
+    template puts the tool definitions at the HEAD of the system message,
+    before the merged system content (task 12 Part E -- the warm that omitted
+    `tools` shared three tokens with the turn's prompt and cost it
+    `prompt 15946, cached 0, TTFT 7366 ms`). A digest over the system message
+    alone would call that warm equal to its turn, which is the exact mistake
+    this instrument exists to make visible. `None`/empty tools contribute
+    nothing, so a request that sends no `tools` field hashes as it did.
+
+    Content parts (a message whose `content` is a list, the image shape) are
+    hashed through `json.dumps(sort_keys=True)`, so an image turn is stable
+    rather than unhashable.
+    """
+    content: Any = None
+    found = False
+    for message in messages or ():
+        role = message.get("role") if isinstance(message, Mapping) else getattr(message, "role", None)
+        if role == "system":
+            content = (message.get("content") if isinstance(message, Mapping)
+                       else getattr(message, "content", None))
+            found = True
+            break
+    if not found:
+        return None
+    if not isinstance(content, str):
+        content = json.dumps(content, sort_keys=True, ensure_ascii=False, default=str)
+    digest = hashlib.sha256()
+    if tools:
+        digest.update(json.dumps(list(tools), sort_keys=True, ensure_ascii=False,
+                                 default=str).encode("utf-8"))
+        digest.update(b"\x00")
+    digest.update(content.encode("utf-8"))
+    return digest.hexdigest()[:SYSTEM_SHA_CHARS]
 
 
 # =====================================================================

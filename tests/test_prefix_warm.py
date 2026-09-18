@@ -936,3 +936,68 @@ def test_this_engines_400_fallback_absorbs_the_preamble(monkeypatch):
     assert thinking == plain == 3, (
         "the fallback's calibrated overhead is measured through the same flag, "
         "so the preamble is in both terms and cancels")
+
+
+# --------------------------------------------------------------------------
+# TASK 46 INSTRUMENT B: the warm's prompt and the turn's, as one hash
+# --------------------------------------------------------------------------
+
+
+def read_only_tool(name: str, *, family: str = "core") -> Tool:
+    return Tool(name=name, description=f"{name} reads.", parameters={"type": "object",
+                "properties": {}}, executor=_noop, family=family, read_only=True)
+
+
+def test_the_warm_and_the_turn_hash_to_one_prompt_and_a_read_only_turn_does_not():
+    """**Task 46 instrument B, both writers against one recipe.**
+
+    "The warm caches the prompt the turn sends" has been asserted on this box
+    four times and MEASURED never: the evidence was always `cached_tokens` on
+    the turn after it, which is an inference through the engine's block
+    allocator and took six readings to answer once. A hash of the rendered
+    prompt head answers it in one comparison, so this test is the shape of that
+    comparison: the warm's own row (`app.py:warm_prefix`, `/health.prefix_warm`)
+    against the row the gateway writes for the turn's call
+    (`gateway/ledger.py:LedgerRow.system_sha`) -- two writers, ONE key and ONE
+    digest, both out of `brain/row_keys.py`.
+
+    **And the negative, which is the half that can fail loudly.** A
+    `Turn.read_only` turn (the inner voice's proposer, and nothing else) is
+    rendered the registry's read-only SUBSET, and this model's template puts
+    the tool definitions at the head of the system message -- so it genuinely
+    diverges at the top and MUST hash differently. A digest that could not see
+    that would call every warm equal to every turn and quietly certify task 12
+    Part E's fault (`cached 0`, TTFT 7,366 ms) as a match.
+    """
+    from brain.gateway.gateway import _Call
+    from brain.row_keys import SYSTEM_SHA
+    from brain.turn.turns import Run, Turn
+
+    registry = ToolRegistry()
+    registry.register_family("core", [tool("camera"), read_only_tool("recall")])
+    gateway = WarmGateway()
+    brain = brain_with(gateway)
+    brain.tools = registry
+
+    asyncio.run(brain.warm_prefix(session_id="s-hash"))
+    warm_sha = brain.warm[SYSTEM_SHA]
+    assert warm_sha is not None and brain.warm["ok"] is True
+
+    engine = RunEngine(store=None, gateway=gateway, assembler=brain.assembler,
+                       tools=registry)
+
+    def turn_sha(*, read_only: bool) -> str | None:
+        turn = Turn(text=WARM_TEXT, session_id="s-hash", read_only=read_only)
+        run = Run(run_id="r-hash", session_id="s-hash", turn=turn, generation=0,
+                  started_at=0.0)
+        run.tool_specs = engine._tool_specs(run)
+        # The production writer, on the request the engine really builds.
+        return _Call("stream_turn", engine._request_for(run)).row(None).system_sha
+
+    assert turn_sha(read_only=False) == warm_sha, (
+        "one assembler state, one prompt head: the warm cached what the turn sends"
+    )
+    assert turn_sha(read_only=True) != warm_sha, (
+        "a read_only turn is offered a subset of the tools and diverges at the top"
+    )
+    assert turn_sha(read_only=True) != turn_sha(read_only=False)

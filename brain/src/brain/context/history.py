@@ -446,24 +446,43 @@ SUMMARY_OUTPUT_CHARS = 4_000
 
 #: The ceiling. Under `per_turn` (the default) it is a count of **turns**,
 #: because one terminal turn is one seal is one block; under `spend_down` it is
-#: a count of blocks of transcript. 8 x 1,568 = 12,544 tokens of region, which
-#: with the 15,680-token prefix and the 500-token tail is a ~28,700-token
-#: prompt against Tier A's `max_model_len` of 65,536
-#: (`docs/results/11-addendum.md:46`). `BRAIN_HISTORY_MAX_BLOCKS`.
+#: a count of blocks of transcript. `BRAIN_HISTORY_MAX_BLOCKS`.
 #:
-#: **Eight, and the reason is that the ceiling stopped being the latency
-#: knob.** Task 14 Part E measured `spend_down` at two, four, six and eight
-#: blocks and set four, because first-token time grew 1,127 -> 2,331 ms across
-#: that range. Part E.2 then measured `per_turn` on the same ten inputs: 217 ms
-#: with no region, 831 ms at four blocks and **972 ms at eight** (two runs,
-#: agreeing within 15 ms at every point), with uncached tokens flat at ~217.
-#: The marginal cost of a held block is **45 ms** over blocks two to eight --
-#: Part E's own 15-50 ms -- so eight blocks costs 141 ms more than four and
-#: buys twice the verbatim memory. Eight is also where the summary trade is
-#: sized: at the ceiling the sealed blocks become one summary block, and eight
-#: turns is the smallest window that is worth summarising rather than simply
-#: forgetting.
-DEFAULT_MAX_BLOCKS = 8
+#: **THE ARITHMETIC IS WRITTEN OUT HERE BECAUSE A STALE COPY OF IT LET THIS
+#: DRIFT FOR TWO WEEKS** (task 46, 2026-09-18). What this constant is sized by
+#: is the region IN TOKENS, which is `max_blocks x the block size` -- so it
+#: moves when the block moves, and the block did. This note used to read
+#: "8 x 1,568 = 12,544 tokens of region": true while Tier A's block was 1,568,
+#: and `BRAIN_PREFIX_BLOCK` has been **800** since 2026-09-11, which quietly
+#: made the same eight **6,400 tokens**, half the region eight was chosen for,
+#: with nothing anywhere saying so. **16 x 800 = 12,800 tokens of region**,
+#: which is what the number always meant.
+#:
+#: Measured at sixteen (`docs/results/46-turn-chain.md` Part J, gx10-1,
+#: 2026-09-18, qwen3.8-flash-next on :18300): the whole prompt is **26,896
+#: tokens**, 7.5 % of the engine's 359,122-token KV pool and a fifth of its
+#: `max_model_len` of **131,072** -- not the 65,536 this note used to quote,
+#: which was the pre-task-28 engine (`docs/results/11-addendum.md:46`). Over
+#: 15.3 h and 239 requests that pool took 0 preemptions and 0 capacity waits.
+#:
+#: **The ceiling stopped being the latency knob, twice over.** Task 14 Part E
+#: measured `spend_down` at two to eight blocks and set four, because
+#: first-token time grew 1,127 -> 2,331 ms; Part E.2 measured `per_turn` on the
+#: same ten inputs at 217 ms with no region, 831 ms at four and 972 ms at
+#: eight, a marginal **45 ms a held block**, and set eight. Part J re-measured
+#: at the 800-token block and that 45 ms **does not reappear** -- which is why
+#: doubling is affordable. What it buys is not a cheaper turn but **half the
+#: folds**: 96 -> 48 a week, amortized fold cost **122 -> 61 ms a turn**, for
+#: +1.4 s on a summary call that fires half as often. Not 24: 19,200 of region
+#: is a 33,296-token prompt, 3,700 past the largest prompt anything on this box
+#: has been measured at (the 29,600-token warm probe).
+#:
+#: The live brain sets `BRAIN_HISTORY_MAX_BLOCKS=16` explicitly
+#: (`~/.config/hexapod/brain.env`, not in git; `deploy/brain.env.example`
+#: carries the same line), so this default is what a box without that line
+#: gets. The two are kept equal on purpose: the env line winning silently over
+#: a different default is the second half of the drift above.
+DEFAULT_MAX_BLOCKS = 16
 
 #: **The fold waits for silence** (task 18 Part E; the ruling recorded at the
 #: close of task 14, `docs/rules/brain-core.md` section 8). The summary call
