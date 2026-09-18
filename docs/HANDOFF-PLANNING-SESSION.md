@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:13Z: Ryan: all eight rules, Reggie included as a transcription error of "Reachy", and Sydney to Sidney carried as a preferred spelling of a person's name; the publish no longer waits on him
+
+Verbatim: "All of the examples were common transcription errors of
+the spoken "Reachy", so acceptable that "Reggie" is included.
+"Sydney" to "Sideny" was another preferred transcription change,
+although not the robot's name." So the build carries the old app's
+eight rules as they were, his wording in the constant's comment in
+place of the exclusion; the publish at the quiet gate as its own
+announced restart once committed and tested; his next turns read for
+the rewrite landing and the robot no longer apologising for a
+mishearing it did not make.
+
 ## 2026-09-18 18:05Z: the fixups build corrected to seven rules (Sydney to Sidney is a person's name, excluded with a comment); Reggie is the robot's first wake name, which sharpens Ryan's question
 
 Seven rules to Reachy plus the excluded Sydney; the three copies
