@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:48Z: Ryan's first voice turns since 0.8.0, the fixups and the anchor fix; his judgement, verbatim: "yes, the first word came sooner. Yes, the emotes landed better. Yes, the name is coming in right now"
+
+Asked for two judgements (whether the first word came sooner than
+yesterday's 2 to 4 s, whether the emotes landed on the audio) and
+one observation (the name in the console text, no apology); all
+three yes in the words above. "Landed better" is his word; the
+tag-to-sound error against the 0.132 s bound is the number, and the
+worker's read of the turns (ordered against 22:15Z: the turns with
+text and text_raw, the fixup rows, the gate's verdict, the assistant
+text checked for an apology, turn-end to first-heard, the flush at
+run start, the anchor counters with `late` beside `anchored`, the
+roll instrument, any fault line) is to sit beside it in results 44
+and 45, neither standing in for the other.
+
 ## 2026-09-18 21:30Z: the anchors' fix published (d7379d5, 21:28:18Z, 77 min inside the clock) with a per-guard instrument; a third bug found on the way: the registry's detach compared bound methods with `is` and could never fire; results 44 owes the section, 22:00Z
 
 Five files, 846 lines: `anchors.py` (the hold per session and run
