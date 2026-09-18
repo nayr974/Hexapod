@@ -673,3 +673,93 @@ turns**, not "seal it better".
   share one counter and one root cause.
 * **Eviction as established.** Part H's 1-in-6 rules out byte divergence; that the
   loss was eviction is INFERRED from its coincidence with the sweep window.
+
+# Part J — sizing the fold budget against capacity, not intuition
+
+**Free-cached-length survives past 20,800 as a measurement.** Four sequential
+calls on one 29,997-token prompt, `:18300`, 2026-09-18 23:03Z: cold 13,649 ms at
+0 cached; then **warm ×3 at 29,600 cached — 377.0 / 380.9 / 376.1 ms (n=3, span
+4.8 ms)**. That is **8,800 tokens above the fit's measured edge**, and the mean
+(378 ms) is *below* the 403 ms seen at 13,600–20,800. Cached length costs
+**−0.0028 ms/token** across the extension: still zero, still not positive. Task
+14 Part E's 45 ms per held block does **not** reappear at 800-token blocks.
+
+Two by-products. Cold prefill ran **0.448 ms/uncached token**, not 0.586 — **the
+fit over-predicts by 23 % at 30k, so every fold cost below is conservative.** And
+all three warm calls cached exactly **37 × 800**, so `BRAIN_PREFIX_BLOCK=800` is
+aligned to this engine's caching unit and each added block caches whole.
+
+| blocks | region | prompt | % pool | fold prefill (fit/meas) | folds/7d |
+|---|---|---|---|---|---|
+| 8 (today) | 6,400 | 20,496 | 5.7 % | 2.1 / 1.7 s | 96 |
+| **16** | **12,800** | **26,896** | **7.5 %** | 3.5 / 2.7 s | **48** |
+| 24 | 19,200 | 33,296 | 9.3 % | 5.4 / 4.2 s | 32 |
+| 32 | 25,600 | 39,696 | 11.1 % | 7.3 / 5.6 s | 24 |
+
+**KV capacity is not the binding constraint at any candidate.** Pool 359,122
+tokens; over 15.3 h / 239 requests, **0 preemptions, 0 capacity-waits**, 89.6 %
+prefix-hit. The pool figure is a **single instrument** —
+`kv_cache_max_concurrency` is 359,122/131,072, the same input, so it is not
+corroboration. Concurrent working set INFERRED at ~42k (12 %).
+
+**It stops being obviously safe at 24, and the reason is measurement coverage,
+not capacity**: 33,296 sits 3,700 tokens past the 29,600 probe; 32 is 34 % past.
+
+**A bigger fold is not a wash.** Output is invariant
+(`DEFAULT_SUMMARY_LINES=10`, `max_tokens=256`) and decode dominates the 7.3–11.7 s;
+only prefill scales. 8→16 adds **+1.4 s measured** to a call that runs half as
+often, so **amortized fold cost falls 122 → 61 ms per turn**.
+`summary_deadline_s` moves 65.2 → 66.6 s. `SUMMARY_INPUT_CHARS=60,000` does not
+bind.
+
+# Part K — the design
+
+Three changes, independent, in this order. Each names what it is worth from Part
+F's split.
+
+**(1) The counter fix — `context/tokenizer.py:151`.** The calibration probe must
+be compared against a like body: either drop the tools from the probe at `:151`
+or add them to the comparand at `:152`, so `_calibrate()` returns the true
+wrapper cost (**10**, measured) rather than 2,106. **Worth 496 tokens on every
+first call ≈ 291 ms** — the stable prefix currently stranded past the 13,600
+boundary. It carries an **audit of every absolute reader of `count()`**: the fold
+threshold is exempt (it reads a *difference*, so the offset cancels —
+`history.py:1572-1574`), but any consumer comparing a count against a fixed
+budget has been running 2,096 tokens loose and must be re-based. **This is the
+smallest, most certain change and it lands first.**
+
+**(2) The fold budget — `BRAIN_HISTORY_MAX_BLOCKS` 8 → 16.** Restores the
+**12,544 tokens the constant's own docstring says it meant**, at the block size
+now in force. Halves folds (96 → 48 per week), moves the prompt to 7.5 % of the
+pool, and costs +1.4 s on a summary call that fires half as often — **amortized
+fold cost 122 → 61 ms per turn**. It does not make a first call cheaper; it
+**halves how often a first call pays the ~960 ms**, and halves the frequency of
+the 2,118 ms tail. Config only, no code. **Not 24: it buys half again as much
+while moving the prompt past where cached-free is measured.**
+
+**(3) Durability — the warm on a cold prefix, not on a timer.** The fold's shape
+is already right: `app.py:3006-3010` re-seals to a boundary and re-warms. The
+loss is **retention** — at 58–101 s the next turn is nearly free, at 757 s it is
+not — and Part H rules out byte divergence (5 of 6 land exactly at the warm's
+region end; a divergence is deterministic and cannot be 1-in-6). The lever is
+therefore the warm firing **when the engine's own counters say the prefix has
+gone cold while a voice session is open**, rather than only on the fold. At the
+fit's floor that costs ~220 ms of engine time when nothing is uncached. **This is
+Ryan's own request** — *"proactively keep the cache warm and updated with
+changes, so that actual speech never has a cache miss"* — and it is the only one
+of the three that needs an instrument before it can be measured.
+
+**The two instruments (3) requires, which are worth having regardless:**
+* **A hash of the rendered system message logged on both paths.** It is the only
+  thing that settles byte equality *directly* rather than through
+  `cached_tokens`, and it would have answered Part H in one line instead of six
+  readings.
+* **Usage on burst 1.** **30 of 34 first calls report none** (`engine.py:2502-2512`
+  cuts request 1 before its usage chunk), so the ledger is blind on the
+  population Ryan actually feels. Every cache number in this task rests on the
+  minority of rows that happen to survive.
+
+**What the design does not claim.** (1) and (2) together do not make a first call
+equal to a continuation. The irreducible open partial block is **~280 tokens ≈
+250 ms**, and the ~230 ms floor is below that. The honest target is a first call
+near **700–800 ms**, not 337 ms.
