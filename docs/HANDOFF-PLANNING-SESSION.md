@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 18:05Z: the fixups build corrected to seven rules (Sydney to Sidney is a person's name, excluded with a comment); Reggie is the robot's first wake name, which sharpens Ryan's question
+
+Seven rules to Reachy plus the excluded Sydney; the three copies
+collapsed with a check that the name gate is unchanged; applied at
+ingest on the deployed path and the overheard and gateway paths if
+one site cannot serve both; the original's home to be a no-migration
+one or reported as a decision; tests paired, every must-not-match
+beside a must-match. Reggie is DEFAULT_WAKE_NAMES[0], a name the
+robot answers to, so rewriting it to Reachy is a different act from
+correcting Ritchie; put to Ryan with the guest question. Still no
+speech since 0.8.0 (95 minutes); the tilt gone; roll_still_s suspect.
+
 ## 2026-09-18 18:04Z: results 45: the robot has never heard its own name; the old app rewrote the transcript upstream in the STT service and the port carried only the detect-only copy; the fixups ordered, the real-name question put to Ryan
 
 In 3,324 real user turns over eleven days "Reachy" appears zero
