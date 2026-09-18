@@ -20,7 +20,17 @@ same call inside the live brain process on a bench session through
 the live gateway (the probe's arm 2 ran in a fresh process), read
 from the live ledger; 0.55 s means family A, 1.4 s means family B
 with the HTTP-first-byte stamp and an event-loop lag instrument as
-its next read. Nothing restarted; nothing on the robot's session.
+its next read. Nothing restarted; nothing on the robot's session. Route verdict at 22:47Z: outcome 3, no
+side-effect-free route into the live process exists (three mounts;
+28 console routes touching only health and four knob setters; both
+paths to the gateway go through RunEngine.submit with the gate stack
+and the process-wide ambient abort, and `state.rest` is one
+process-wide row, so a bench session id would not have isolated
+either); no endpoint built; the instruments are the path, built once
+the ledger-columns read lands. Path correction: the rest write is
+`turn/gates.py:817-824`, not `body/gates.py`. The live brain started
+21:59:06Z on caf6df5 and the tree's diff since is docs and bench
+only, so the source read is the deployed code. Recorded at 22:38Z.
 
 ## 2026-09-18 22:29Z: task 46 B.0, the rank-2 probe, in at 22:29Z: the engine at tonight's real shape reads 558 ms first-call TTFT direct and 552 ms through the gateway's stream_turn (gateway code −6 ms); the engine's own metric 541 ms mean; live first calls 1,463 ms; about 905 ms unaccounted for by any measured component; contention stays a hypothesis under a ledger read
 
