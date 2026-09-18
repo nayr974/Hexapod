@@ -6,6 +6,18 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:54Z: Ryan: no automatic restore; the QAD model stays up if the measurements pass
+
+Verbatim: "we don't need to restore the current model if the other
+works, let's decide based on the measurements but not assume we will
+only to switch back". Task 41 D.4 and E.1 amended (this commit): the
+checkpoint stays as the engine if it boots, the MXFP8 GEMM runs on
+sm_121, the twelve prompts read coherent and TTFT and tok/s are within
+arm 1's spread; the two flags go on whichever line is serving; the
+current line and image stay on disk as the way back; a failed read
+restores. Ryan's sitting runs on whatever is serving. The
+perception-stopped decode test running before the outage.
+
 ## 2026-09-18 03:43Z: the pull killed a second time at one worker with 19 GiB available: it evicts the page cache, not memory; the pull folds into arm 2's outage; the CLAUDE.md rule corrected
 
 Second kill 43 s in at 67 MB/s; free 4.4 to 10 Gi and buff/cache 17

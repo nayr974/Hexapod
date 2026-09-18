@@ -156,12 +156,23 @@ stays up and the gateway reports the outage as it does today).
        cd ~/Repos/qwen3.8-Flash-DGX &&        HF_CACHE=/var/tmp/hf-qwen28 MODE=hybrid CTX=131072 YARN=0 MTP=0 SEQS=8 GPU_MEM=0.70        PREFIX_CACHE=1 DET_TOPK=1 EXACT_TOPK=0 PAD_M4=0 DRAFT_VOCAB=1 MADVISE=random          ./scripts/serve.sh
 
    Arm 2's start carries the same variables explicitly with only the
-   model changed, and any further deviation named.
+   model changed, and any further deviation named. Corrected 2026-09-18 03:54Z on
+   Ryan's word ("we don't need to restore the current model if the
+   other works, let's decide based on the measurements but not assume
+   we will only to switch back"): the restore is not automatic. If the
+   checkpoint boots, the MXFP8 GEMM runs on sm_121, the twelve prompts
+   read coherent, and TTFT and tok/s are within arm 1's spread, the
+   QAD model stays up as the brain's engine and the two flags are
+   added to its launch line then; the current model's line and image
+   stay on disk as the way back, taken only if a read fails or Ryan's
+   sitting says so. If any read fails, restore as written above. The
+   decision is the measurement's, reported with the numbers.
 
 ## Part E: Ryan's judgement and the decision
 
-1. Ryan hears the robot on the proposed checkpoint for a sitting of his
-   choosing (the switch and the way back both announced), and gives his
+1. Ryan hears the robot on whatever is serving after Part D (the
+   checkpoint if it passed its reads, the current model if not) for a
+   sitting of his choosing, the way back announced, and gives his
    judgement in his words once.
 2. The switch stays only if TTFT and tok/s are no worse than arm 1's
    within their measured spread and he prefers it. Otherwise the current
