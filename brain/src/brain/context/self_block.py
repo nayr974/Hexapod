@@ -62,6 +62,7 @@ from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 from zoneinfo import ZoneInfo
 
+from ..row_keys import MOOD_STATE_KEY
 from .blocks import (
     DEFAULT_TZ,
     INTEGRATION_LINES,
@@ -78,7 +79,13 @@ _LOG = logging.getLogger(__name__)
 #: Part A's mapping table (`docs/results/14-mind-slice-1.md`): one `state` row
 #: per engine, all under `mind.`. Named here rather than imported so the
 #: context package keeps no dependency on the `mind` package.
-MOOD_KEY = "mind.mood"
+#:
+#: TASK 43 PART B.4: the string itself now comes from `brain/row_keys.py`,
+#: which is this repo's one place for a key a reader and a writer share -- the
+#: converge push read a `mood` row that has never existed while this one was
+#: right all along, and two right strings and one wrong one is exactly the
+#: shape that fault takes. The alias keeps this module's own name.
+MOOD_KEY = MOOD_STATE_KEY
 SOMA_KEY = "mind.soma"
 TASTE_KEY = "mind.taste"
 DURABLE_INTENT_KEY = "mind.route_intents_durable"

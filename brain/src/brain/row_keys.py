@@ -130,6 +130,7 @@ __all__ = [
     "ROOM_N_PRESENT",
     "ROOM_ROSTER",
     "ROOM_ROSTER_FRAME",
+    "MOOD_STATE_KEY",
     "ROOM_STATE_KEY",
     "ROOM_UNKNOWNS",
     "ROSTER_ATTENTIVE",
@@ -231,6 +232,20 @@ PERCEPTION_EVENTS: frozenset[str] = frozenset({
 })
 
 ROOM_STATE_KEY = "room_now"
+
+#: `state.mind.mood`, the row `mind/mood.py` writes on every mood tick
+#: (`STATE = "mind.mood"`, `mind/src/mind/mood.py:56`). TASK 43 PART B.4: the
+#: converge push read `state.mood` and the mood loop has only ever written
+#: `state.mind.mood`, so `ConvergeState._mood_frame` returned None on every
+#: connect since the mind landed -- the reader-with-no-writer fault this repo
+#: has now hit three times (task 34's `pcm_sec`, task 35's
+#: `present_duration_s`). The rule it breaks is CLAUDE.md's: "a reader and a
+#: writer share the key as one constant, never as two strings". This is that
+#: constant on the reading side; `tests/rules/test_body_mood_converge.py`
+#: pins it EQUAL to `mind.mood.STATE`, so the two can never drift again
+#: without a red test. `brain/context/self_block.py` reads the same row and
+#: now takes the key from here.
+MOOD_STATE_KEY = "mind.mood"
 
 ROOM_TS = "ts"
 ROOM_CAMERA_OK = "camera_ok"

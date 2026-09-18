@@ -69,6 +69,7 @@ from typing import Any
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from .. import SERVICE_RESTART_CLOSE_CODE
+from ..row_keys import MOOD_STATE_KEY
 from ..turn import why
 from ..turn.turns import Turn
 from . import frames, v2
@@ -123,6 +124,14 @@ def _validate_out(frame: dict[str, Any]) -> None:
         v2.validate_out(frame)
     else:
         frames.validate_out(frame)
+
+
+def _number(value: Any) -> float:
+    """`prosody.py:72-76`'s `_num`: a number, or 0.0 for anything else."""
+    try:
+        return float(value)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return 0.0
 
 
 class ConvergeState:
@@ -217,24 +226,67 @@ class ConvergeState:
             return v2.build_volume(v2.DEFAULT_VOLUME_LEVEL)
 
     def _mood_frame(self) -> frames.Frame | None:
+        """Contract 2.1 step 1, and TASK 43 PART B.4: the row it reads.
+
+        THE FAULT THIS CLOSES. This read `store.get("state", "mood")` while
+        the only writer of a mood row is the mind's mood tick, which writes
+        `state.mind.mood` (`mind/src/mind/mood.py:56`, `STATE`). The `state`
+        table holds `mind.mood` and has no `mood` row at all, so `isinstance(
+        mood, dict)` was False on every connect and the converge push has
+        never carried a mood frame. Reader and writer now share ONE constant
+        (`brain/row_keys.py`, `MOOD_STATE_KEY`), which is the rule CLAUDE.md
+        states after the same fault twice before.
+
+        THE FIELDS, which were wrong in the same way. The old app read
+        `state/mood.json` written by its own A1 loop; this brain's mood state
+        is a different shape and the names had been carried over from the
+        file:
+
+          * freshness is `updated_at` (`mood.py:1250`), not `at`. The old
+            app took it from the file's mtime (`prosody.py:38-40`); the row
+            carries its own stamp, so the row's stamp is what is used.
+          * the tag is `suggested_emotion`, rule 35's own name for
+            `mood.dominant(episodes)` (`mood.py:1226`), not `dominant`.
+          * `intensity` is not a top-level field at all: it is the intensity
+            of that episode (`mood.py:711`), which is exactly what
+            `prosody.py:64-71` picked out of `episodes` by hand.
+
+        `valence` and `arousal` were already right.
+
+        The frame is built by `v2.build_mood` -- contract 4.5, and the same
+        producer `volume_frame` below uses -- so the one mood frame the brain
+        emits is built in the one place the contract tests check
+        (`tests/contract/test_body_protocol_v2.py:441`). It carries the
+        section 5 `ts` a v1 body ignores (invariant 12; the v1 schema's mood
+        is `additionalProperties: true`).
+        """
         if not self.mood_push_enabled:
             return None  # `prosody.py:51-55`: REACHYD_MOODPUSH=0|false|off
-        mood = self._state("mood")
+        mood = self._state(MOOD_STATE_KEY)
         if not isinstance(mood, dict):
             return None
-        at = mood.get("at")
+        at = mood.get("updated_at")
         if at is not None:
             try:
                 if self.clock() - float(at) > self.mood_fresh_s:
                     return None  # `prosody.py:29`: older than 35 minutes
             except (TypeError, ValueError):
                 return None
-        dominant = mood.get("dominant")
-        return frames.mood(
-            str(dominant) if dominant else None,
-            float(mood.get("intensity") or 0.0),
-            float(mood.get("valence") or 0.0),
-            float(mood.get("arousal") or 0.0),
+        tag = mood.get("suggested_emotion") or None
+        intensity = 0.0
+        episodes = mood.get("episodes")
+        if tag is not None and isinstance(episodes, dict):
+            episode = episodes.get(str(tag))
+            if isinstance(episode, dict):
+                try:
+                    intensity = max(0.0, min(1.0, float(episode.get("intensity") or 0.0)))
+                except (TypeError, ValueError):
+                    intensity = 0.0
+        return v2.build_mood(
+            str(tag) if tag else None,
+            intensity,
+            _number(mood.get("valence")),
+            _number(mood.get("arousal")),
         )
 
 

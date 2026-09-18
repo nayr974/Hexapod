@@ -172,13 +172,18 @@ def test_converge_push_is_mute_and_beeps_on_an_empty_store(tmp_path):
 
 def test_converge_push_order_is_mood_mute_beeps_rest(tmp_path):
     """`app.py:349-373`, asserted at `tests/golden/test_ws.py:51-55`."""
+    # TASK 43 PART B.4: the row is `state.mind.mood` in the shape the mind's
+    # mood tick writes (`mind/src/mind/mood.py`), not the `state.mood` in the
+    # old app's `mood.json` shape this fixture used to invent. The reader had
+    # been reading that invented row all along, which is why this test passed
+    # over a converge push the live brain has never sent.
     harness = build(
         tmp_path,
         state={
-            "mood": {
-                "at": 1_000.0 - 60,
-                "dominant": "curious",
-                "intensity": 0.62,
+            "mind.mood": {
+                "updated_at": 1_000.0 - 60,
+                "suggested_emotion": "curious",
+                "episodes": {"curious": {"intensity": 0.62}},
                 "valence": 0.31,
                 "arousal": 0.44,
             },
@@ -190,7 +195,11 @@ def test_converge_push_order_is_mood_mute_beeps_rest(tmp_path):
     with harness.client() as client, client.websocket_connect("/robot?session=reachy") as ws:
         push = [check(ws.receive_json()) for _ in range(4)]
     assert [f["type"] for f in push] == list(CONVERGE_ORDER)
-    assert push[0] == {
+    # `ts` is contract v2 section 5, which a v1 body ignores (invariant 12;
+    # the v1 schema's `mood` is `additionalProperties: true`, and `check`
+    # above has just validated this frame against it). The v1 fields are
+    # asserted whole.
+    assert {k: v for k, v in push[0].items() if k != "ts"} == {
         "type": "mood",
         "dominant": "curious",
         "intensity": 0.62,
@@ -207,7 +216,9 @@ def test_a_stale_mood_file_is_not_pushed(tmp_path):
     """`prosody.py:29`: older than 35 minutes is not sent."""
     harness = build(
         tmp_path,
-        state={"mood": {"at": 1_000.0 - (36 * 60), "dominant": "happy", "intensity": 1.0}},
+        state={"mind.mood": {"updated_at": 1_000.0 - (36 * 60),
+                             "suggested_emotion": "happy",
+                             "episodes": {"happy": {"intensity": 1.0}}}},
     )
     with harness.client() as client, client.websocket_connect("/robot") as ws:
         push = drain_converge(ws)
@@ -217,7 +228,9 @@ def test_a_stale_mood_file_is_not_pushed(tmp_path):
 def test_mood_push_can_be_disabled(tmp_path):
     """`prosody.py:51-55`: `REACHYD_MOODPUSH=0|false|off` suppresses it."""
     store = Store.open(tmp_path / "hexapod.db")
-    store.set("state", "mood", {"json": {"dominant": "happy", "intensity": 0.5}}, writer="t")
+    store.set("state", "mind.mood",
+              {"json": {"suggested_emotion": "happy",
+                        "episodes": {"happy": {"intensity": 0.5}}}}, writer="t")
     converge = ConvergeState(store, mood_push_enabled=False)
     assert [f["type"] for f in converge.frames()] == ["mute", "beeps"]
 
