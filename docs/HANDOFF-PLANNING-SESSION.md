@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:02Z: first live traffic across body 0.8.0: three arrival greetings (20:02, 20:17, 20:47), no speech yet; the flush is proven and large (3.11 s each, the buffer at its 3.0 s cap every time); the stamp reaches the brain; the anchored emotions did not engage (offer returned False, all immediate); the cause read ordered now, 21:45Z
+
+Ryan walked into frame three times and was greeted ("Hey Ryan. Back
+already.") by the arrival wake, unprompted; he has not spoken since
+16:32:57Z, so the fixups have had no input (zero rows, untested not
+failed). Flush: filler_flushes 3, 149,492 samples, 9.34 s removed,
+3.11 s per turn against SPEAKER_HIGH_WATER_S 3.0, which is the "2 to
+4 seconds" he described, measured. The stamp: turn_marks rows carry
+heard with source body_stamp, filler_ahead_ms 0.0 and
+buffered_at_start_ms 0.0 on all three, two instruments on two boxes
+agreeing that nothing sat ahead of speech. Anchors: the brain's
+emotion log reads anchored 0, immediate 1 on each turn, the shell
+emotes queued/fired/dropped/immediate all 0, so the frames carried no
+anchor and the shell's router was never reached; the immediate
+fallback fired all three (applied 3). Cause not established; the
+worker named three candidates (a tag at offset 0 rejected as a zero
+anchor; the presence-reply path lacking the clause machinery; run
+context absent on a presence turn) and proposed the morning. Ordered
+now instead, since 21:00Z is 14:00 for Ryan and the anchoring is his
+hard requirement: the read with the zero-offset candidate first, a
+one-line fix published at the quiet gate if that is it, a stop with
+the read if it is the presence path; plus a results 44 addendum with
+tonight's numbers and queries. No fault in the new paths; 0.7.0 not
+indicated. Still waiting on a voice turn: the rewrite, the gate, the
+apology, turn-end to first-heard, tag-to-sound against 0.132 s.
+
 ## 2026-09-18 20:00Z: check-in at 19:59Z: gx10-1 stopped correctly, everything queued behind Ryan's next utterance (3 h 27 m silent); a bench turn to exercise 0.8.0's paths refused
 
 The worker's counters at 19:59:40Z: turns since 0.8.0 zero,
