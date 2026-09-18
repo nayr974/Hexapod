@@ -950,7 +950,12 @@ Re-derive, in two halves that share one room model:
   perception in section 3 and never given a slice; it is the first
   perception slice after Phase 5 (task 42), with the single-box budget
   of results 28 and the clip cadence re-decided (the old knob file
-  read 16 frames at 4 fps; Ryan remembers 2 Hz).
+  read 16 frames at 4 fps; Ryan remembers 2 Hz, and adds on the 18th
+  that Qwen3.8-Flash-Next samples video at 2 fps whatever the input
+  rate, so frames above that are muxed and never seen; task 42 reads
+  the model's video processor config for its sampling rate before
+  choosing the clip's, since a clip at the model's rate costs nothing
+  it does not use).
 
 **Body perception** (from the depth camera on the base, wired to the GX10):
 

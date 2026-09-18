@@ -6,6 +6,15 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:18Z: Ryan: the model samples video at 2 fps whatever the input rate; a task 42 constraint
+
+Ryan: "from what I can tell the qwen3.8-flash-next model samples at
+2fps no matter the video's input fps". Recorded in the plan's section
+6.3 SEV item: task 42 reads the model's video processor config for
+its sampling rate before choosing the clip's, since frames above it
+are muxed and never seen; the old 4 fps clip would have been half
+wasted if he is right.
+
 ## 2026-09-18 03:09Z: the SEV detector written into the plan itself (section 6.3 and the Phase 5 close), scheduled as task 42
 
 Ryan: "ealier you mentioned the VLM was active, and sending a frame
