@@ -365,3 +365,110 @@ not."*
 Reads only. The ledger was opened `mode=ro` with ISO cutoffs; the 411 MB
 `brain.log` was read with `tail -c` and `grep -a`; no turn was sent to `reachy` or
 `reachy-iv`; nothing was started, stopped or restarted; the Pi was not contacted.
+
+---
+
+# Part C — Rank 2's probe: the engine at tonight's real shape
+
+Written 2026-09-18 22:29Z (gx10-1, UTC). No robot: nothing was sent to `reachy`
+or `reachy-iv`, nothing was restarted, and the engine was shared with a live brain
+throughout, so all three arms ran ten calls sequentially and never concurrently.
+
+## The question
+
+Part A left **1,463 ms** as the live TTFT of the *first call of a turn* (n=18,
+`consumer=turn, session=reachy`, continuations at 337 ms held separate). Against it
+stood **441 ms** measured engine-side at `41:1041` — but that probe used a filler
+prompt, **no tool specs**, priority 1 and 13.2k tokens. The two numbers describe
+different calls, so the gap between them was not yet a finding. Either the real
+shape costs a second, or something outside the engine does.
+
+## The three arms
+
+| arm | n | population | p50 | span |
+|---|---|---|---|---|
+| 1 — engine direct on `:18300`, real shape, quiet | 10 | first call, priority 0 | **558 ms** | 519–580 |
+| 2 — the same call via `ModelGateway.stream_turn` | 10 | bench session `bench-46-gx10-1` | **552 ms** | 508–574 |
+| **gateway's own code** | — | both terms measured, not inferred | **−6 ms** | noise |
+| 3 — the engine's own TTFT | 10 | `vllm:time_to_first_token_seconds`, delta | 541 ms mean | all 10 in `(0.5, 0.75]` |
+| *beside:* live first call | 18 | Ryan's turns tonight | 1,463 ms | — |
+| *beside:* `41:1041` | 10 | filler, no tools, priority 1, 13.2k | 441 ms | 414–472 |
+
+Arm 3 is **exposed, not synthesised**. The count delta was exactly 10.0 on both
+arms, and `num_requests_running` went 1→0 with `waiting` 0→0, so no other request
+landed inside either window.
+
+## Arm 1 really was the live shape
+
+Built with the brain's own `ContextAssembler` at `block=800`. Bootstrap sealed at
+**11,200 tokens, byte-identical to the live seal** (`brain.log` 21:59:07,
+*"bootstrap sealed at 11200, the prelude owns the 800"*), stable region 17,608
+tokens — inside tonight's observed 16,010–20,814. The **nine real tool specs** came
+from the real registry (`brain/src/brain/tools/families.py:94`, with `rest` added at
+`brain/src/brain/app.py:1456`): `camera, deep_think, enrol_face, mark_moment,
+note_curiosity, remember_fact, rest, web_fetch, web_search`. The body is
+`gateway._body` (`brain/src/brain/gateway/gateway.py:1019-1064`) carrying
+`_burst_request`'s values (`brain/src/brain/turn/engine.py:3017-3040`): priority 0,
+`enable_thinking: false`, `thinking_token_budget: 21`, `max_tokens: 512`, no
+temperature, no `tool_choice`. Ten different tails, so the tail was uncached per
+call exactly as it is live.
+
+## What arm 1 does NOT reproduce
+
+Stated so that no one reads it as a full exoneration of the engine:
+
+1. **No contention.** The engine was idle. This is the whole of the residual.
+2. Tokens 11,200→17,608 are **synthetic** — the bootstrap matches live byte-for-byte,
+   the history above it does not.
+3. **Cold cost was 9.495 s** (arm 1's discarded warm-up, uncached 17.6k). A live turn
+   after a history reseal pays part of that; this population contains no such turn.
+4. Arm 2 is a **fresh `ModelGateway` in a fresh process** — not the brain's event
+   loop, GIL or httpx pool. Driving `/robot` was deliberately refused: `chat.send`
+   aborts in-flight Tier A work process-wide (`engine.py:728-741`) and writes
+   `state.rest` (`gates.py:817-824`), with Ryan present.
+5. No recall, gates, assembly or STT handoff (results 28 E.1: recall alone is 14–42 ms).
+6. **One prompt size** (17.65k), not the 16,010–20,814 span; no images; first call
+   only, no `continue_final_message`.
+7. The probe aborts at the first delta, so it adds no decode load of its own.
+
+## The verdict the numbers chose
+
+The branch was agreed before the measurement: near 0.44 → the gateway path and
+contention; near 1.4 → the engine at this shape is the floor.
+
+**It read 558 ms. The engine at tonight's real shape is not the floor, and prompt
+shape is not the next read.** And because arm 2 measured *both* terms, the gateway's
+own code is exonerated at **−6 ms** — it joins STT (+2 ms) and TTS (~0).
+
+**~905 ms of the 1,463 ms is now unattributed to any component that has been
+measured.** The standing hypothesis is contention.
+
+## A corroboration withdrawn before it was published
+
+The probe offered the engine's **lifetime** TTFT histogram as support ("n=271, mean
+1.221 s, 113 of 271 above 1.0 s"). Recomputed from the live read at 22:27Z: the
+histogram stands at n=292 / sum 342.12, and 292−271 is exactly the probe's own 21
+calls, so backing them out gives mean ≈**1.19 s** and **128**/271 above 1.0 s — not
+113.
+
+The arithmetic is the lesser problem. **That histogram pools `turn`, ambient and
+nightly into a single series**, which is the exact shape of the four grouping errors
+this task has already corrected. It cannot distinguish "the same shape under load"
+from "a different shape entirely," so it is not corroboration and does not appear in
+the table above.
+
+**Contention remains a hypothesis, not a finding.** Part D tests it against the
+ledger: the split by what was in flight at submit, the idle counter-example that
+would falsify it, and whether the ambient yield's hold really opens at the first
+token rather than at the turn's submission.
+
+## What must not be quoted from Part C
+
+* **558 ms as "the TTFT Ryan would get."** It is a quiet engine. The live number is
+  still 1,463 ms and nothing here has changed it.
+* **The −6 ms as "the gateway is fast."** It is the gateway's *code* on a bench
+  session in a fresh process; the brain's event loop is not in this measurement.
+* **The engine's lifetime histogram**, for the reason above.
+
+Raw and scripts: `bench/46/gx10-1/` (`make_prompt.py`, `probe.py`, `arm2.py`,
+`arm1.json`, `arm2.json`, `prompt.json`, `tools.json`), 272 KB total.
