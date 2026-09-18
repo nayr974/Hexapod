@@ -759,3 +759,61 @@ change-then-assert-reset test still deserves writing; that part stands.
 
 **Also mine**: I read `roll_deg` through `pose_out.snapshot`, which is `null`; the fields live on
 `pose_out` directly. Two reads returned `None` and I nearly called that a regression.
+
+---
+
+# The decomposition: where his 3.8 seconds actually is
+
+**Restart taken 21:59:05Z** (`caf6df5`), gate's direct read 0 busy **and tree clean in the same
+call**; brain healthy 21:59:13Z, shell reattached, `body 0.8.0`. **The `first_sound` guard is live**,
+so his next turns write clean mic rows.
+
+**No new code below.** Every number is from marks that already exist, over the **same 18 paired
+turns**, 21:43–21:56Z. **A segment with no mark pair is named as missing, never estimated.**
+
+## The segments, with their mark pair
+
+| segment | median | from | measured by |
+|---|---:|---|---|
+| **eos → STT final** | **398 ms** | mic row `chain.eos_to_final_ms` | ✅ measured |
+| **final → the model's first token** | **1,079 ms** | — | ❌ **NO MARK PAIR SPANS IT** |
+| **model TTFT** | **951 ms** | `model_gateway.ttft_ms`, `consumer=turn`, `session=reachy` (n=36) | ✅ measured, **in a different table** |
+| attach = first_delta | 0 ms | driven `marks_ms` | ✅ |
+| **first_delta → first clause** | **738 ms** | driven `marks_ms.first_clause` | ✅ |
+| **first clause → first audio** | **593 ms** | `first_audio − first_clause` | ✅ |
+| **first audio → heard** | **79 ms** | the body stamp | ✅ |
+| **total** | **~3,838 ms** | the two rows joined on `anchor_ts` | ✅ |
+
+## What this says, in order of size
+
+**1. The single largest segment is unmeasured — 1,079 ms between the STT's final and the model's
+first token.** `final_to_send_ms`, `send_to_first_delta_ms` and `queued_to_floor_ms` are **all
+`n=0`** on the mic rows: **the fields exist in `_CHAIN` and nothing writes their marks.** That is
+submission, queueing and admission — **more than a quarter of what he waits**, and **the next brief
+should start here**, because nothing else in the chain can be reasoned about while the biggest piece
+is dark.
+
+**2. The model's first token is 951 ms** and is already measured — **but in `model_gateway`, not in
+the turn's own marks.** Two tables, one span; the decomposition above had to join them by hand.
+
+**3. 1,331 ms of the 3,838 is after the first token** — 738 ms to the first clause boundary, 593 ms
+of TTS, 79 ms of link and device. **That third is the part tonight's work touched**, and the filler
+that used to sit on top of it is gone (`filler_ahead_ms 0.0` on every turn).
+
+**4. `eos_to_first_partial_ms` is −1,007 ms**, which is correct and worth stating so nobody reads it
+as a fault: **partials stream while he is still talking**, so the first one precedes the end of his
+speech by a second.
+
+## The honest statement
+
+**Better, he noticed, and not fixed.** **3,838 ms median; 2,428 ms of it before any audio exists;
+1,079 ms of that in a gap no instrument covers.** The flush removed what sat *ahead* of the first
+word and he heard that — **it was never the larger half.**
+
+## Recorded, not fixed tonight
+
+**The driven row's `eos` is synthesised from `attach`** (`marks.py:203`), so that row's
+`eos_to_first_heard_ms` of 1.2–1.8 s is **`attach → first_heard` wearing the name of
+turn-end → sound**. **A cross-socket EOS is larger than one shared constant** and was ruled out of
+tonight. **Until it is done, that field understates the felt delay by ~2.4 s and must not be quoted
+as the number** — the joined figure above is the one.
