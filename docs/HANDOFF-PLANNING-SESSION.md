@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:42Z: the pull killed for memory pressure at 03:40Z after 1.2 GB; nothing critical died; relaunched with one worker and a MemAvailable watchdog
+
+The harness killed gx10-1's background tasks protectively (four,
+the pull among them, three stale poll loops); the kernel's OOM killer
+never fired; brain, perception, engine (OOMKilled false), robot all
+up; 121 Gi total, 101 used, 19 available, no swap. gx10-1's own
+account: a reading fault, four workers on a box whose available
+memory sits near 19 GiB because the engine's 84 GiB reads as used;
+276 G of disk was never the headroom. Relaunched 03:41Z with one
+worker and a watchdog aborting below 8 GiB available; resume is free
+from the .incomplete files. B.2's synthetic shards had sat in the
+page cache the n-gram table competes for (595 MiB, dropped with
+fadvise), a measurement displacing the thing it measures, and a
+reason its warm numbers are not a forecast. CLAUDE.md gains the
+memory rule (this commit). The two follow-ups stand, both after the
+pull.
+
 ## 2026-09-18 03:41Z: task 41 arm 1 done (44a3ce2): the gather's first production row, task 28's decode rate does not reproduce, two flags the docstring claims are not live; the image deleted (60 G to 276 G free end to end); the pull running
 
 The loader's ms/op row exists at normal verbosity (1,665 windows):
