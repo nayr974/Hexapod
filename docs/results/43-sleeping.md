@@ -673,3 +673,71 @@ emerges from two constants that were carried from the old app for unrelated reas
 row of this night. **It becomes live only when Ryan's timing answer turns the gate on**, and it is
 worth telling him — *"it gets harder to disturb the longer it has been asleep"* is a sentence about
 his robot, not about a constant.
+
+---
+
+## Part D: THE ROBOT WOKE, AND THE INSTRUMENT BUILT TO RECORD IT DID NOT
+
+**The night's headline is a defect in the code this task shipped.**
+
+Ryan returned at ~15:16Z. The robot woke: `w` went from `0.0` to **0.9971**, `depth` 1.00 → **0.00**,
+`resting` 1 → **0**. **And no wake row was written.** The only non-`cadence` row in the entire
+night is still the very first one, at 07:30:18.
+
+    15:15:23.240Z   cadence   w 0.0      depth 1.00   resting 1
+    15:20:23.267Z   cadence   w 0.9971   depth 0.00   resting 0     <- a CADENCE row caught it
+
+The wake was recorded only because a five-minute cadence row happened to land afterwards. **Part
+A.2's rule — "written on every change of `resting`" — did not fire**, and Part D's central
+measurement (*"when `resting` flipped, the first wake of the morning and what caused it"*) has **no
+row naming a cause.**
+
+### The defect, exactly
+
+`rest_watch.py:191` reads `was_resting` **immediately before** calling `self.rest.tick(at)`, and
+`:209` computes `flipped = self.last_resting != was_resting`.
+
+**So `flipped` is true only when the watcher's OWN tick changes `resting`.** But a wake happens in
+the **turn path** — `GateStack._decide` calls `rest.wake()` — **between** watcher ticks. By the
+next tick the scalar is already awake, `was_resting` reads `False` too, and **the flip is
+invisible.**
+
+**The watcher can only detect flips it causes itself, and it never causes a wake.** It compares
+before-and-after *its own call* instead of against the last state it recorded.
+
+**And the field that would fix it already exists and is dead.** `self._row_resting` is initialised
+(`:137`), assigned on every row (`:270`), and **never read anywhere** — a writer with no reader,
+sitting one line away from the bug. The fix is to compare `self.last_resting` against
+`self._row_resting` rather than against a value read microseconds earlier in the same tick.
+
+### Why the tests did not catch it
+
+Every rest-watcher test drives the scalar **through the watcher**. None drives a flip from
+**outside** it — which is how every real wake happens. **The test suite exercised the only path
+that cannot produce the bug.**
+
+That is the same error as this morning's prefix-cache conclusion, one level up: **an input built
+so that the failure could not appear.** There, three instruments agreed because all three were fed
+a too-short prompt; here, four tests passed because all four moved the scalar the one way the
+watcher can see. **Agreement across tests that share a common harness is not coverage.**
+
+### What it cost, and what it did not
+
+**It cost Part D its primary evidence.** The wake happened, the robot came back, the behaviour was
+correct — and the record of *what caused it* does not exist. The morning read can say the robot
+woke between 15:15:23Z and 15:20:23Z and **cannot say why** from the rows this task built to say so.
+
+**It cost nothing behaviourally.** The frame path is separate and unaffected: the body received the
+wake and came up. **This is an observability defect, not a functional one** — which is precisely
+why it survived a night of green health fields.
+
+**Not fixed in this session.** Ryan is mid-conversation and a brain restart would cut him off; the
+one-line fix and its test — a flip driven from outside the watcher, seen to fail against
+`:191/:209` — ride the next publish at the quiet gate.
+
+### A reading note for the morning, recorded before anyone trips on it
+
+`w` displays **`0.0`** in rows from ~14:00Z. **That is four-decimal rounding, not a floor.** The
+predicted value at 14:55 was **3.679e-05**; `exp` never reaches zero and `tick` clamps only at
+`max(0.0, …)`. No behavioural consequence — `wake()` sets `w = 1.0` outright — but a reader seeing
+`w 0.0` could reasonably conclude the scalar had bottomed out or died.
