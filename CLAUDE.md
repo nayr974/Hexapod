@@ -69,19 +69,25 @@ other worker's box; a brief names the box it is for.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
 - Do not delete data, models, or caches you did not create in the task.
-- On gx10-1 memory is the constraint, never disk. The box is one
-  121 GiB unified pool with no separate VRAM; the engine holds about
-  84 GiB and `available` sits near 19 GiB at rest, so a bulk job
-  (a download, an image build, a bench prototype, a multi-worker
-  anything) runs with one worker and a watchdog that reads
-  MemAvailable and aborts below a named floor (8 GiB), and its page
-  cache is dropped when it is done (`posix_fadvise(DONTNEED)` on its
-  own files) because the brain's n-gram table is served from that
-  cache. On 2026-09-18 a four-worker pull of a 98 GiB checkpoint was
-  killed by the harness for memory pressure at 1.2 GB with 19 GiB
-  available, while the engine, the brain, perception and the robot
-  all survived; losing a download costs a retry, losing the engine
-  costs Ryan his robot (task 41, 2026-09-18 03:42Z).
+- On gx10-1 the engine's n-gram table lives in the page cache, and a
+  bulk write to that NVMe evicts it. The box is one 121 GiB unified
+  pool with no separate VRAM; the engine holds about 84 GiB and only
+  about 6 percent of the 47.68 GiB n-gram table is resident (results
+  41 arm 1), served from `buff/cache`. On 2026-09-18 a checkpoint pull
+  was killed twice for memory pressure, at four workers and at one,
+  with 19 GiB still `MemAvailable` both times: the download was not
+  exhausting memory, it was evicting seven GiB of cache in 43 seconds,
+  and `MemAvailable` counts reclaimable cache as available, so a guard
+  on it was the one number that could not see the problem; the
+  quantity that saw it is `buff/cache` falling and the loader's own
+  `ms/op` rising (cold gathers run 670 to 750 us a token against 88 to
+  121 warm, task 41). So a bulk write on that device (a checkpoint
+  pull, an image build, a large bench artefact) happens while the
+  engine is down, folded into an outage that was going to happen
+  anyway, never beside a running engine; a bench prototype that must
+  run beside it drops its own files with `posix_fadvise(DONTNEED)` when
+  done; losing a download costs a retry, losing the engine costs Ryan
+  his robot (2026-09-18 03:43Z).
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image

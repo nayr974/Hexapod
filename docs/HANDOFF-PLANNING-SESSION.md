@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:43Z: the pull killed a second time at one worker with 19 GiB available: it evicts the page cache, not memory; the pull folds into arm 2's outage; the CLAUDE.md rule corrected
+
+Second kill 43 s in at 67 MB/s; free 4.4 to 10 Gi and buff/cache 17
+to 10 Gi across it, MemAvailable unmoved at 19 GiB because
+reclaimable cache counts as available: the watchdog guarded the one
+number that could not see the problem. With 6.1 percent of the
+n-gram table resident, a 94 GiB write is several times the working
+set and the engine would gather off cold NVMe (670 to 750 us a token
+against 88 to 121) for the whole pull, the robot perceptibly slower.
+Ruled: the pull happens inside arm 2's outage with the engine down
+(no cache to protect), one announced window of 40 to 60 minutes; the
+perception-stopped decode test runs first while the engine is up;
+the restore carries the two flags. The fadvise janitor alternative
+noted and not taken. CLAUDE.md's memory rule rewritten to the
+quantity that saw it and to the shape (this commit).
+
 ## 2026-09-18 03:42Z: the pull killed for memory pressure at 03:40Z after 1.2 GB; nothing critical died; relaunched with one worker and a MemAvailable watchdog
 
 The harness killed gx10-1's background tasks protectively (four,
