@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 07:51Z: withdrawn: the prefix cache works and results 28's 93.6 percent stands (9c08d3c); the test prompts were shorter than one 800-token block
+
+A shared prefix of about 4,785 tokens: TTFT 2.704 s cold, 0.429 and
+0.421 on repeats (an 84 percent drop), the engine's hits 0 to 6,400,
+cached_tokens 3,200 of 3,755 (85 percent, 3,200 = 4 x 800 exactly).
+The earlier zero came from prompts of 578 and about 730 tokens,
+below one block, so all three "agreeing" instruments were one
+flawed input read three ways; /metrics reports block_size 4 where
+the true block is 800, which results 28:1512 already lists among the
+instruments that assert something false while the behaviour is
+fine. Nothing changed with the restart: the Mamba align line is in
+the 2026-09-11 boot log, the flags do not touch caching, the
+alignment buys exactly what it was designed to buy. The wrong
+section stays in results 43 with the correction beneath it. The
+rule added to CLAUDE.md (this commit).
+
 ## 2026-09-18 07:48Z: step two complete (1ffd58f, serving 07:43:49Z, 11 min 29 s of no brain); cached_tokens reads 0 on every call and the engine counters 0.0 hits of 5,411, contradicting results 28's 93.6 percent; reconciliation ordered before any rewrite
 
 Both flags in the running argv, the shell's link reattached, the

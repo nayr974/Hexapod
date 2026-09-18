@@ -193,6 +193,18 @@ other worker's box; a brief names the box it is for.
   the error sat in the logs. The replay now exits 2 with no report when
   the detector ran on none of the fresh frames, and names the overlay
   command. A report is read against its own log before it is believed.
+- Agreement among instruments that share an input is not
+  corroboration; independence has to be in the input, not the
+  readout. On 2026-09-18 a counter, a per-request field and a TTFT
+  comparison all read "the prefix cache never hits" and all three
+  had been fed prompts shorter than one 800-token cache block, so
+  zero hits was the inevitable answer to a question nobody meant to
+  ask; the claim reached into two results files before a prompt of
+  six blocks read 85 percent cached and an 84 percent TTFT drop (task
+  43, 2026-09-18 07:51Z; results 28:1512 had already recorded that /metrics
+  reports a block size of 4 where the true block is 800). A "never"
+  read is checked against a case built to succeed before it is
+  reported.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
