@@ -626,8 +626,16 @@ class MovementManager:
         Phase 0). Channel positions are the commanded spring targets in radians. Read without the
         lock — the same pattern movement_status() uses (a float read under the GIL is consistent
         enough for diagnostics, and the map only writes bearings on low-velocity frames anyway).
-        Camera azimuth = body_yaw + head_yaw; elevation = head_pitch."""
+        Camera azimuth = body_yaw + head_yaw; elevation = head_pitch.
+
+        `head_roll_rad` is here for an INSTRUMENT and not for the map (2026-09-18):
+        roll is on no wire frame, so a roll that stops moving is visible only in
+        the Pi's own 5 s diagnostic line. `PoseReporter` reads it from here and
+        publishes it on `/status`, which is the surface the other box can see.
+        A reader that does not know the key is unaffected -- this dict has only
+        ever been added to."""
         return {
+            "head_roll_rad": self.channels[CH_HEAD_ROLL].p,
             "head_yaw_rad": self.channels[CH_HEAD_YAW].p,
             "head_pitch_rad": self.channels[CH_HEAD_PITCH].p,
             "body_yaw_rad": self.channels[CH_BODY_YAW].p,

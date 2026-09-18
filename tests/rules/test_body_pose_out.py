@@ -357,3 +357,56 @@ def test_every_frame_the_reporter_emits_is_schema_conformant() -> None:
     for frame in rig.sent:
         VALIDATOR.validate(frame)
         assert [f for f in required if f not in frame] == []
+
+
+# ==========================================================================
+# The roll instrument -- 2026-09-18, the pinned head
+# ==========================================================================
+
+def test_roll_is_visible_on_the_status_surface_and_a_pin_is_counted() -> None:
+    """THE INSTRUMENT FOR A FAULT NOBODY COULD SEE FROM THE OTHER BOX.
+
+    Observed live 16:49-17:13Z: `channels[CH_HEAD_ROLL].p` sat at 16.0 deg for
+    over twenty minutes while pitch swung 31 deg and yaw 17 in the same
+    samples. Contract 3.5's `pose` frame carries yaw and pitch only -- roll is
+    not on the wire and is NOT being put on it -- so the only way to see this
+    was `journalctl` on the Pi, and the diagnostic that showed it prints once
+    every five seconds.
+
+    So roll goes on the LOCAL status surface, with the one derived number that
+    turns "it looks stuck" into a reading: how long it has been still. The
+    paired must-move half is the point -- an instrument that reported
+    `still_s` rising no matter what would have "detected" the fault on a
+    healthy robot too.
+    """
+    rig = Rig()
+
+    # THE MUST-MOVE HALF. A look drives roll nowhere (no always-on voice bids
+    # it), so drive the channel itself the way the integrator would and assert
+    # the stillness counter RESETS.
+    rig.tick(47 * 2)
+    snap = rig.reporter.snapshot()
+    assert "roll_deg" in snap, "roll is not on the status surface"
+    assert snap["roll_deg"] == pytest.approx(0.0, abs=0.5)
+    still_after_quiet = snap["roll_still_s"]
+    assert still_after_quiet >= 1.0, "a genuinely still roll was not counted as still"
+
+    from body.motion.channels import CH_HEAD_ROLL
+    rig.manager.channels[CH_HEAD_ROLL].p = 0.2793   # the pinned 16.0 deg
+    rig.reporter.poll(rig.t)
+    moved = rig.reporter.snapshot()
+    assert moved["roll_deg"] == pytest.approx(16.0, abs=0.1)
+    assert moved["roll_still_s"] == 0.0, "roll moved and the stillness did not reset"
+
+    # ... and now it is held there, which is the fault's own signature.
+    for _ in range(47 * 3):
+        rig.t += TICK_S
+        rig.manager.channels[CH_HEAD_ROLL].p = 0.2793
+        rig.reporter.poll(rig.t)
+    pinned = rig.reporter.snapshot()
+    assert pinned["roll_deg"] == pytest.approx(16.0, abs=0.1)
+    assert pinned["roll_still_s"] >= 2.9
+
+    # The wire is UNTOUCHED: contract 3.5 is two angles and stays two angles.
+    assert rig.sent
+    assert "roll_deg" not in rig.sent[-1]

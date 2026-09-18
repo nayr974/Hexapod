@@ -322,6 +322,61 @@ START_THREAD_PREFIX = "body-start-"
 START_CARRY_ON = "the start carries on without it"
 
 
+def route_emotion_anchor(frame, *, audio, motion_frames) -> bool:
+    """Contract v2 4.12's `anchor_samples`, at the one seam it can be honoured.
+
+    True means the AUDIO SERVICE has taken the frame and will fire
+    `motion_frames.handle` on it when the device has played to the anchor.
+    False means nobody took it and the caller must apply it now, which is what
+    this body has always done.
+
+    EVERY WAY OF NOT KNOWING RETURNS FALSE, and that is the design rather than
+    a defence: a frame with no anchor, a null anchor, an anchor that is not a
+    number, a body with no audio service, a body with no motion to express
+    with, an anchor naming a run this body is not playing, or a run that has
+    already ended. Contract 4.12's semantics say null-or-absent means apply
+    immediately, so an old brain and this shell interoperate by taking the
+    same branch a new brain takes when it does not anchor.
+
+    A MODULE FUNCTION AND NOT A METHOD, deliberately: the decision is the
+    whole of the interop story and it is worth being able to drive it with two
+    collaborators and no shell.
+    """
+    if not isinstance(frame, dict) or frame.get("type") != "emotion":
+        return False
+    if frame.get("anchor_samples") is None:
+        return False
+    if audio is None or motion_frames is None:
+        return False
+
+    def _apply() -> None:
+        # `handle`'s default, and the ONE frame kind that reaches here does
+        # not read it: `MotionFrames._on_emotion` takes no beeps gate, because
+        # 4.7's gate is on the sounds and an expression makes none. Passing
+        # the live state would be passing a value nothing downstream reads,
+        # and capturing it here would be capturing it up to three seconds
+        # before the frame is applied.
+        motion_frames.handle(frame)
+
+    try:
+        taken = bool(
+            audio.queue_anchored(frame.get("run_id"), frame.get("anchor_samples"), _apply)
+        )
+    except Exception:  # noqa: BLE001
+        log.exception("anchored emotion routing raised; applying immediately")
+        return False
+    if not taken:
+        # An anchor arrived and could not be honoured -- no run, the wrong
+        # run, or a run already over. Counted, because "the brain is anchoring
+        # and this body is applying every one of them immediately" is exactly
+        # the state that would otherwise look identical to an old brain.
+        try:
+            audio.emotes_immediate += 1
+        except Exception:  # noqa: BLE001 -- a stub audio in a test
+            pass
+    return taken
+
+
 def _nothing_to_stop() -> None:
     """The run for a step whose component is not there on this box.
 
@@ -698,9 +753,18 @@ class BodyShell:
         and a device fault must not take the neck down with it.
         """
         if self.motion_frames is not None:
-            self.motion_frames.handle(
-                frame, beeps_enabled=self.state.beeps_enabled
-            )
+            # Task 40 piece 2. An `emotion` carrying a non-null
+            # `anchor_samples` goes to the audio service to be applied when the
+            # device reaches that point in the reply; EVERYTHING ELSE,
+            # including every emotion without an anchor, takes the line below
+            # unchanged. `route_emotion_anchor` returning False is the
+            # fallback and it is the common case.
+            if not route_emotion_anchor(
+                frame, audio=self.audio, motion_frames=self.motion_frames
+            ):
+                self.motion_frames.handle(
+                    frame, beeps_enabled=self.state.beeps_enabled
+                )
         if self.audio is not None:
             try:
                 self.audio.handle(frame)

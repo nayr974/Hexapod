@@ -111,6 +111,7 @@ WHAT IS UNTESTED UNTIL THE ROBOT
 from __future__ import annotations
 
 import array
+import heapq
 import json
 import logging
 import os
@@ -830,7 +831,18 @@ class SpeakerBuffer:
         self.prefill_samples = int(rate * prefill_ms / 1000.0)
         self._reprime_after_cbs = max(1, int(rate * REPRIME_IDLE_S / blocksize))
         self._cond = threading.Condition()
-        self._pending: deque[tuple[bytes, int]] = deque()
+        #: `(chunk, offset, is_speech)`. THE THIRD FIELD IS THE WHOLE OF THE
+        #: FILLER FLUSH. `docs/rules/body-audio.md` section 14 carries the old
+        #: app's flush with its safety argument -- "on the running->stopped
+        #: transition the speaker buffer holds only thinking ambient, never
+        #: speech. Clearing it there is therefore safe" -- and its port note:
+        #: "separate them and this flush eats a reply". The port could not
+        #: prove that mutual exclusion on a socket the gateway drives, so the
+        #: flush was dropped and the queued blips came back
+        #: (`docs/rules/body-audio.md:302`). Tagging the chunk makes the proof
+        #: unnecessary rather than hard: `drop_filler` cannot reach a speech
+        #: chunk, so there is no exclusion left to violate.
+        self._pending: deque[tuple[bytes, int, bool]] = deque()
         self._buffered = 0
         self._priming = True
         self._silent_cbs = 0
@@ -840,12 +852,46 @@ class SpeakerBuffer:
         self.samples_written = 0
         self.underruns = 0
         self.clears = 0
+        #: A SECOND generation counter, for filler only. `clears` fails every
+        #: blocked `write()`, speech included, which is exactly what a barge
+        #: wants and exactly what a filler flush must not do. This one fails
+        #: only the filler writer that was parked on backpressure when the
+        #: flush happened -- which is the thinking loop, and failing its write
+        #: is how the loop learns to stop instead of enqueueing one more blip
+        #: into the gap the flush just made.
+        self.filler_clears = 0
+        self.filler_dropped_samples = 0
+        #: The device-axis index of the first NON-FILLER sample handed to the
+        #: device since `arm_first_speech`. `None` until it happens, which is
+        #: a reading and not a gap: it means the reply has been received and
+        #: not yet heard.
+        self.first_speech_out: int | None = None
+        self._stamp_armed = False
         self._closed = False
 
     # -- the producer side --------------------------------------------------
 
-    def write(self, pcm: bytes, *, timeout: float | None = None) -> bool:
+    def write(
+        self,
+        pcm: bytes,
+        *,
+        timeout: float | None = None,
+        speech: bool = False,
+        filler_gen: int | None = None,
+    ) -> bool:
         """Block above the high-water mark. False if the buffer was cleared.
+
+        `speech=True` marks the chunk as the reply's own audio: the one kind
+        `drop_filler` will not touch, and the kind the first-speech stamp is
+        taken on. Everything else -- the sfx banks, the thinking intro and its
+        loop -- is filler, and the DEFAULT is filler because a new call site
+        that forgets the flag should be flushable, not unflushable.
+
+        `filler_gen` closes the last race in the flush. The thinking loop
+        reads `filler_clears` BEFORE it decides to write; if a flush lands in
+        the window between that decision and this enqueue, the generation has
+        moved and the write is refused rather than dropping one more blip into
+        the gap the flush just opened.
 
         "the device's natural rate-of-consumption provides the real-time
         pacing for free" (`io.py:234-238`) -- which is also what makes the
@@ -857,10 +903,12 @@ class SpeakerBuffer:
         deadline = None if timeout is None else time.monotonic() + timeout
         with self._cond:
             generation = self.clears
+            filler_generation = self.filler_clears if filler_gen is None else filler_gen
             while (
                 not self._closed
                 and self._buffered >= self.high_water_samples
                 and self.clears == generation
+                and (speech or self.filler_clears == filler_generation)
             ):
                 remaining = None if deadline is None else deadline - time.monotonic()
                 if remaining is not None and remaining <= 0:
@@ -868,7 +916,9 @@ class SpeakerBuffer:
                 self._cond.wait(remaining if remaining is not None else 0.25)
             if self._closed or self.clears != generation:
                 return False
-            self._pending.append((pcm, 0))
+            if not speech and self.filler_clears != filler_generation:
+                return False
+            self._pending.append((pcm, 0, speech))
             self._buffered += len(pcm) // 2
             self.samples_written += len(pcm) // 2
             return True
@@ -892,7 +942,63 @@ class SpeakerBuffer:
             self._priming = True
             self._silent_cbs = 0
             self.clears += 1
+            # A clear takes the filler with it, so a filler writer parked on
+            # backpressure is released by the same generation move.
+            self.filler_clears += 1
+            self.first_speech_out = None
+            self._stamp_armed = False
             self._cond.notify_all()
+
+    def drop_filler(self) -> int:
+        """Drop every QUEUED FILLER sample. Returns how many. Never speech.
+
+        THE SEAM, AND WHY IT IS THIS ONE. Filler and speech share one FIFO
+        (`_on_pcm` and the sfx writers both call `write`), so the old app's
+        `speaker.clear()` is the wrong instrument here twice over: it drops
+        the reply's own queued audio, and it moves `clears`, which fails a
+        speech `write()` that was parked on backpressure -- the "audio cuts,
+        tiny gap, fragment plays, cuts again" symptom `clear`'s own docstring
+        describes. This walks the deque instead and keeps every speech chunk
+        in order, including a partially-drained one at the head, so it is
+        incapable of cutting a reply that is already legitimately queued.
+
+        THE GAP IT LEAVES, AND WHY THE BARGE LOGIC DOES NOT MISREAD IT.
+        `samples_out` is not touched: it counts what the CALLBACK took,
+        silence included, and the callback keeps taking blocks at the same
+        rate whether they hold blips or zeros. So `DevicePosition`, the
+        `playback` position and the gateway's barge gate see exactly what they
+        saw before -- the audio in the gap is silence rather than blips, which
+        is the point. What does change is the cushion: if the drop empties the
+        buffer, the prefill is re-armed (`clear`'s "re-cushion the next
+        utterance"), because the 80 ms lead is what stops the first speech
+        block skipping, and a buffer taken to zero has no lead left.
+        """
+        with self._cond:
+            kept: deque[tuple[bytes, int, bool]] = deque()
+            dropped = 0
+            for chunk, offset, is_speech in self._pending:
+                if is_speech:
+                    kept.append((chunk, offset, is_speech))
+                else:
+                    dropped += (len(chunk) - offset) // 2
+            if not dropped:
+                return 0
+            self._pending = kept
+            self._buffered -= dropped
+            if self._buffered <= 0:
+                self._buffered = 0
+                self._priming = True
+                self._silent_cbs = 0
+            self.filler_clears += 1
+            self.filler_dropped_samples += dropped
+            self._cond.notify_all()
+            return dropped
+
+    def arm_first_speech(self) -> None:
+        """Start a new utterance's first-speech stamp. See `first_speech_out`."""
+        with self._cond:
+            self.first_speech_out = None
+            self._stamp_armed = True
 
     def close(self) -> None:
         with self._cond:
@@ -920,13 +1026,28 @@ class SpeakerBuffer:
                     return b"\x00" * need
                 self._priming = False
             while self._pending and len(out) < need:
-                chunk, offset = self._pending[0]
+                chunk, offset, is_speech = self._pending[0]
                 take = min(need - len(out), len(chunk) - offset)
+                if (
+                    take
+                    and is_speech
+                    and self._stamp_armed
+                    and self.first_speech_out is None
+                ):
+                    # THE FIRST-SPEECH STAMP, and it is taken HERE because
+                    # here is the only place a sample stops being queued and
+                    # starts being handed to the device. `samples_out` is
+                    # still this block's FIRST index (it is advanced at the
+                    # bottom of this method), so adding what has already been
+                    # emitted into `out` gives the device-axis index of the
+                    # first non-filler sample exactly -- not the block it
+                    # landed in, and not the first sample of any kind.
+                    self.first_speech_out = self.samples_out + len(out) // 2
                 out += chunk[offset : offset + take]
                 if offset + take >= len(chunk):
                     self._pending.popleft()
                 else:
-                    self._pending[0] = (chunk, offset + take)
+                    self._pending[0] = (chunk, offset + take, is_speech)
                 self._buffered -= take // 2
             written = len(out)
             if 0 < written < need:
@@ -961,6 +1082,9 @@ class SpeakerBuffer:
                 "samples_out": self.samples_out,
                 "underruns": self.underruns,
                 "clears": self.clears,
+                "filler_clears": self.filler_clears,
+                "filler_dropped_samples": self.filler_dropped_samples,
+                "first_speech_out": self.first_speech_out,
                 "priming": self._priming,
                 "high_water_samples": self.high_water_samples,
                 "prefill_samples": self.prefill_samples,
@@ -1504,6 +1628,19 @@ class SpeechRun:
     #: has waited and a wall clock that steps would make it fire, or never
     #: fire, at the step (`shell/clock.py`).
     attached_at: float = 0.0
+    #: Task 40's anchored expressions: a MIN-HEAP of
+    #: `(anchor_samples, seq, apply)`, in the stream's own rate, drained by
+    #: the position loop. It is per-run BY CONSTRUCTION rather than by a
+    #: dictionary keyed on `run_id`, which is what makes "drop the run's whole
+    #: queue" a single `.clear()` at the one place the run dies, and what
+    #: makes a queue surviving into the next reply impossible rather than
+    #: guarded against. `seq` keeps two frames at the same anchor in arrival
+    #: order and keeps the heap from ever comparing the callables.
+    anchored: list[tuple[int, int, object]] = field(default_factory=list)
+    #: `speaker.buffered_samples` when `audio.start` arrived, device axis.
+    #: THE MEASUREMENT OF THE COMPLAINT: how much audio this reply was queued
+    #: behind before the flush took it away.
+    buffered_at_start: int = 0
 
 
 # ---------------------------------------------------------------------------
@@ -2034,6 +2171,23 @@ class AudioService:
         self.sfx_played = 0
         self.sfx_dropped_beeps = 0
         self.sfx_dropped_unknown = 0
+        #: Task 40. How many filler flushes this process has done and how many
+        #: samples went with them -- the counter that makes the user's felt
+        #: 2.5 s a number instead of a complaint.
+        self.filler_flushes = 0
+        self.filler_samples_flushed = 0
+        #: Task 40, the anchored emotion queue. FOUR counters, because three
+        #: of them can each be zero for a healthy reason and only the set of
+        #: four tells them apart: `queued` zero means no brain is anchoring;
+        #: `fired` zero with `queued` high means the drain is not running;
+        #: `dropped` rising with barges is the trap working; `immediate` is the
+        #: fallback path, and a body talking to an old brain lives there.
+        self.emotes_queued = 0
+        self.emotes_fired = 0
+        self.emotes_dropped = 0
+        self.emotes_immediate = 0
+        self.last_emote_drop: dict | None = None
+        self._anchor_seq = 0
         self._last_sensors: tuple[float | None, ...] | None = None
         self._last_sensors_mono = 0.0
         self.abort_sent: list[str] = []
@@ -2381,8 +2535,20 @@ class AudioService:
         run.src_rate = src
         run.resampler = LinearResampler(src, self.cfg.speaker_rate)
         run.origin_sample = self.speaker.samples_out
+        # Read BEFORE the flush: this is the number that says what the reply
+        # would have waited behind, and the flush is about to make it zero.
+        run.buffered_at_start = self.speaker.buffered_samples
         run.started = True
         run.last_audio_mono = self.clock.mono()
+        self.speaker.arm_first_speech()
+        # THE RUN-START FLUSH. `started` is set FIRST, on purpose: it is the
+        # predicate `_start_thinking_loop`'s loop breaks on, so the loop is
+        # already stopping by the time the queue is emptied, and `filler_gen`
+        # in `SpeakerBuffer.write` closes the window between its decision and
+        # its enqueue. Placed here rather than at `begin_speech` because at
+        # `begin_speech` the loop has no reason to stop yet and would refill
+        # the queue within one clip.
+        self._flush_filler("audio.start")
         self._emit_playback(run, "start")
 
     def _on_pcm(self, payload: bytes) -> None:
@@ -2398,7 +2564,7 @@ class AudioService:
         pcm = run.resampler.feed(payload)
         if not pcm:
             return
-        ok = self.speaker.write(pcm)
+        ok = self.speaker.write(pcm, speech=True)
         run.written_samples += len(pcm) // 2
         # 19.2, COPIED VERBATIM IN INTENT: "A barge-in interrupt can fire while
         # `write()` is blocked on backpressure ... Without this second check,
@@ -2500,6 +2666,12 @@ class AudioService:
                 return
             run.cancelled = True
             self._epoch += 1
+        # AT the `speaker.clear()`, because they are the same act: the queued
+        # audio and the expressions anchored to it go together or the second
+        # outlives the first. Every cancel path arrives here -- the barge,
+        # `audio.cancelled`, `run_state` aborted/error, the orphan clear and
+        # `session_reset` -- so none of them needs its own drop.
+        self._drop_anchored(run, "cancelled")
         self.speaker.clear()
         self.voice.send_json({"type": "tts_cancel"})
         self._emit_playback(run, "cancelled", force=True)
@@ -2515,6 +2687,125 @@ class AudioService:
             # coordinator is the gateway, so this body never raises them.
             self._send_frame(frames.chat_abort(run.run_id, reason))
             self.abort_sent.append(reason)
+
+    # -- the filler flush (task 40 piece 1) ---------------------------------
+
+    def _flush_filler(self, why: str) -> int:
+        """Drop the queued blips. Counted, and it can never reach speech.
+
+        See `SpeakerBuffer.drop_filler` for the seam and its argument. The two
+        call sites are the two transitions the old app flushed on: the reply
+        starting, and the thinking loop stopping.
+        """
+        dropped = self.speaker.drop_filler()
+        if not dropped:
+            return 0
+        self.filler_flushes += 1
+        self.filler_samples_flushed += dropped
+        log.info(
+            "flushed %d queued filler samples (%.2fs) on %s; speech no longer "
+            "waits behind them",
+            dropped, dropped / max(1, self.cfg.speaker_rate), why,
+        )
+        return dropped
+
+    # -- the anchored emotion queue (task 40 piece 2) -----------------------
+
+    def queue_anchored(self, run_id, anchor, apply) -> bool:
+        """Hold `apply` until the device has played to `anchor`. True if held.
+
+        Contract v2 4.12's `anchor_samples`: samples of THIS `run_id`'s audio
+        stream from `audio.start`, on the identical axis `playback
+        .samples_played` reports (3.8) -- the stream's own rate, not the
+        device's.
+
+        FALSE IS THE FALLBACK AND IT IS BY CONSTRUCTION. Every way of not
+        knowing exactly which audio the anchor names returns False, and the
+        caller then applies the frame immediately, which is today's behaviour:
+        no anchor, an anchor that is not a non-negative integer, no run, a run
+        whose id is not the frame's, a cancelled run, or a run that has ended
+        -- because `ended` means no more audio is coming and an anchor past
+        what arrived would wait for a position that will never be reached.
+        An anchor ALREADY PASSED is not one of these: it is queued and fires on
+        the next tick, which is late but never wrong, and never worse than
+        applying on arrival.
+        """
+        if anchor is None:
+            return False
+        if isinstance(anchor, bool) or not isinstance(anchor, int):
+            return False
+        if anchor < 0:
+            return False
+        with self._run_lock:
+            run = self._run
+            if run is None:
+                return False
+            if str(run.run_id or "") != str(run_id or ""):
+                return False
+            if run.cancelled or run.ended or run.end_reported:
+                return False
+            self._anchor_seq += 1
+            heapq.heappush(run.anchored, (anchor, self._anchor_seq, apply))
+            self.emotes_queued += 1
+        return True
+
+    def _drain_anchored(self, run: SpeechRun) -> int:
+        """Fire everything the device has played past. Called on every tick.
+
+        `max(1, anchor)` is the whole of the anchor-zero rule. `samples_played`
+        is a COUNT, so `>= 0` is true before a single sample has left the
+        device -- and an expression anchored to the head of the stream that
+        fires while the stream is still three seconds deep in a buffer is the
+        bug this feature exists to remove. One sample out is the earliest the
+        head of the stream has been heard.
+        """
+        if not run.anchored:
+            return 0
+        played = self.played_stream_samples(run)
+        ready: list[tuple[int, int, object]] = []
+        with self._run_lock:
+            while run.anchored and played >= max(1, run.anchored[0][0]):
+                ready.append(heapq.heappop(run.anchored))
+        # OUTSIDE the lock: `apply` runs the brain frame's normal handler,
+        # which reaches the motion manager, and holding an audio lock across
+        # another subsystem is how two subsystems come to share one deadlock.
+        for anchor, _seq, apply in ready:
+            self.emotes_fired += 1
+            try:
+                apply()
+            except Exception:  # noqa: BLE001
+                log.exception("anchored emotion at %d samples raised", anchor)
+        return len(ready)
+
+    def _drop_anchored(self, run: SpeechRun, why: str) -> int:
+        """THE TRAP, closed. Everything still queued for this run, gone.
+
+        Two ways a queued anchor outlives the audio it names, and both are
+        silent. `_cancel_run` clamps the position and it stops advancing, so
+        an anchor past the cut waits for a number that can never arrive --
+        for ever, on a heap that the next reply's frames pile onto. And while
+        filler is unflushed the shared FIFO keeps the device position moving,
+        so the anchor could instead fire against somebody else's audio. Both
+        end here, at the one place the run dies.
+        """
+        with self._run_lock:
+            pending = list(run.anchored)
+            run.anchored.clear()
+        if not pending:
+            return 0
+        self.emotes_dropped += len(pending)
+        self.last_emote_drop = {
+            "run_id": run.run_id,
+            "why": why,
+            "count": len(pending),
+            "anchors": [a for a, _s, _f in pending[:8]],
+        }
+        log.info(
+            "dropped %d anchored expression(s) for run %s (%s); their anchors "
+            "are past audio nobody will hear",
+            len(pending), run.run_id, why,
+        )
+        return len(pending)
 
     # -- the playback frame -------------------------------------------------
 
@@ -2566,6 +2857,11 @@ class AudioService:
             return
         if not run.started or run.cancelled:
             return
+        # BESIDE `_emit_playback`, and before every remaining return in this
+        # method: the drain has to run on the drain-out ticks too, which is
+        # where an anchor near the end of the reply is reached. A cancelled
+        # run returns above with an empty queue -- `_cancel_run` dropped it.
+        self._drain_anchored(run)
         if run.end_reported:
             return
         if run.ended:
@@ -2575,6 +2871,12 @@ class AudioService:
             if drained or timed_out:
                 run.end_reported = True
                 self._emit_playback(run, "end", force=True)
+                # The device has finished. Anything still queued is anchored
+                # past audio that has already been heard in full, so it can
+                # never be reached; dropping it is what stops the heap
+                # outliving the reply. `_drain_anchored` just above has
+                # already fired everything the position did reach.
+                self._drop_anchored(run, "end")
                 return
             self._emit_playback(run, "position")
             return
@@ -2624,6 +2926,18 @@ class AudioService:
         contract closes on, and `frames.playback` raises on anything else.
         """
         samples = self.played_stream_samples(run)
+        # THE FIRST-SPEECH STAMP, made relative to `audio.start`. Absolute it
+        # would be an index into a counter that only this process knows the
+        # origin of; relative it is the answer on its own -- how much audio of
+        # ANY kind the device played between this reply's `audio.start` and
+        # its first actual word. On the DEVICE axis, which is why
+        # `device_rate` goes on the frame beside it: `sample_rate` there is
+        # the stream's 24 kHz and two rates on one frame with one name is the
+        # class of bug this module writes its conversions out longhand to
+        # avoid.
+        first_speech = self.speaker.first_speech_out
+        if first_speech is not None:
+            first_speech = max(0, first_speech - run.origin_sample)
         text = self.state.run_text.get(str(run.run_id or ""), "")
         prefix = ""
         if text and run.written_samples:
@@ -2661,6 +2975,9 @@ class AudioService:
                 position_source=self.position.source,
                 clauses_played=run.clauses_reported,
                 text_played=prefix,
+                first_speech_sample=first_speech,
+                buffered_samples_at_start=run.buffered_at_start,
+                device_rate=self.cfg.speaker_rate,
             )
         )
 
@@ -2740,6 +3057,15 @@ class AudioService:
             event = self._sfx_stop.pop(bank, None)
             if event is not None:
                 event.set()
+                # THE RUNNING->STOPPED TRANSITION, which is the transition the
+                # old app flushed on and the one `docs/rules/body-audio.md`
+                # section 14 carries. Only when there WAS a loop: a `stop` for
+                # a bank nothing is looping is not a transition, and flushing
+                # on it would drop a one-shot cue from another bank that is
+                # legitimately queued. `_flush_filler` cannot reach speech, so
+                # the exclusion argument section 14 attaches to the old
+                # `speaker.clear()` is not needed here.
+                self._flush_filler(f"{bank} stop")
             return
         if not self.state.beeps_enabled:
             self.sfx_dropped_beeps += 1
@@ -2786,8 +3112,14 @@ class AudioService:
 
         def _loop() -> None:
             if intro:
-                self.speaker.write(intro, timeout=1.0)
+                self.speaker.write(intro, timeout=1.0, filler_gen=self.speaker.filler_clears)
             while not stop.is_set() and not self._stopping.is_set():
+                # Read BEFORE the decision below, and handed to `write`. A
+                # flush between the two refuses the write instead of letting
+                # this thread put one more blip in front of the reply that
+                # just started -- the one race the `run.started` check below
+                # cannot close on its own.
+                generation = self.speaker.filler_clears
                 run = self._current_run()
                 if run is not None and run.started and not run.ended:
                     break
@@ -2795,7 +3127,7 @@ class AudioService:
                 if not clip:
                     break
                 self.sfx_played += 1
-                if not self.speaker.write(clip, timeout=1.0):
+                if not self.speaker.write(clip, timeout=1.0, filler_gen=generation):
                     break
             self._sfx_stop.pop(bank, None)
 
@@ -2948,10 +3280,41 @@ class AudioService:
                 "ended": run.ended,
                 "cancelled": run.cancelled,
                 "clauses_played": run.clauses_reported,
+                "anchored_pending": len(run.anchored),
+                "buffered_at_start": run.buffered_at_start,
+                "first_speech_sample": (
+                    None
+                    if self.speaker.first_speech_out is None
+                    else max(0, self.speaker.first_speech_out - run.origin_sample)
+                ),
                 "attached_for_s": (
                     None
                     if not run.attached_at
                     else round(self.clock.mono() - run.attached_at, 2)
+                ),
+            },
+            #: Task 40 piece 1. The user's felt 2.5 s, as a number: how often
+            #: the queued blips were flushed and how much audio went with
+            #: them. A window that sees `filler_flushes` rise with
+            #: `filler_samples_flushed` near zero is watching a flush that has
+            #: nothing left to do, which is the healthy end state.
+            "filler_flushes": self.filler_flushes,
+            "filler_samples_flushed": self.filler_samples_flushed,
+            "filler_flushed_s": round(
+                self.filler_samples_flushed / max(1, self.cfg.speaker_rate), 2
+            ),
+            #: Task 40 pieces 2 and 3. See the four counters' note in
+            #: `__init__` for why it takes all four to read this.
+            "emotes": {
+                "queued": self.emotes_queued,
+                "fired": self.emotes_fired,
+                "dropped": self.emotes_dropped,
+                "immediate": self.emotes_immediate,
+                "pending": 0 if run is None else len(run.anchored),
+                "last_drop": self.last_emote_drop,
+                "accuracy_bound_s": round(
+                    POSITION_POLL_S + self.cfg.blocksize / max(1, self.cfg.speaker_rate),
+                    3,
                 ),
             },
             #: Task 39 item 2: how often an orphaned run has had to be

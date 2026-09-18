@@ -322,6 +322,9 @@ def playback(
     position_source: str = "unread",
     clauses_played: int = 0,
     text_played: str = "",
+    first_speech_sample: int | None = None,
+    buffered_samples_at_start: int = 0,
+    device_rate: int = 0,
     ts: str | None = None,
 ) -> Frame:
     """Contract 3.8. The position the gateway's echo check compares against.
@@ -341,6 +344,28 @@ def playback(
     failures. The default is `unread`, not `device`, for the reason Part D's
     pre-flight changed `DevicePosition.source`'s default: a field whose default
     is the trusted value is a field nobody can trust.
+
+    THE THREE NUMBERS ADDED 2026-09-18 (task 40), and the one thing to know
+    about them: they are on the DEVICE's axis, `device_rate`, and NOT on
+    `sample_rate`. `sample_rate` is the gateway's 24 kHz and describes
+    `samples_played`; these describe the speaker, which is 16 kHz, and they
+    would be silently wrong by 1.5x read against the wrong one.
+
+      * `first_speech_sample` -- how much audio of ANY kind the device played
+        between this reply's `audio.start` and its first actual SPEECH sample.
+        `None` until the first speech sample is handed over, which is a
+        reading: the reply has been received and not yet heard. With the
+        filler flush working this is ~0; before it, it was whatever was queued
+        ahead of the reply, up to the speaker's 3.0 s high-water mark. It is
+        what lets the brain write turn-end -> first-heard, and until it
+        existed the quantity the user complains about was not measurable
+        anywhere.
+      * `buffered_samples_at_start` -- what WAS queued when `audio.start`
+        arrived, read before the flush. The complaint's own size.
+      * `device_rate` -- the rate those two are in.
+
+    All three are additive and optional: a brain that has never heard of them
+    reads the frame exactly as it did before.
     """
     if state not in PLAYBACK_STATES:
         raise ValueError(f"playback state must be one of {PLAYBACK_STATES}: {state!r}")
@@ -358,6 +383,11 @@ def playback(
         "position_source": position_source,
         "clauses_played": int(clauses_played),
         "text_played": text_played,
+        "first_speech_sample": (
+            None if first_speech_sample is None else int(first_speech_sample)
+        ),
+        "buffered_samples_at_start": int(buffered_samples_at_start),
+        "device_rate": int(device_rate),
     }
 
 

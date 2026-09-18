@@ -91,6 +91,7 @@ UNTESTED UNTIL THE ROBOT
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from typing import Any
 
@@ -171,6 +172,18 @@ class PoseReporter(threading.Thread):
         self._due_mono = 0.0
 
         self.moving = False
+        #: THE ROLL INSTRUMENT (2026-09-18). Contract 3.5 carries yaw and
+        #: pitch; roll is deliberately NOT going on the wire for this. But a
+        #: head roll that stops moving is a fault the user can see and nobody
+        #: off the Pi could -- observed live sitting at 16.0 deg for twenty
+        #: minutes while pitch swung 31 -- so the commanded roll and how long
+        #: it has been still are published on `/status`. `roll_still_s` is the
+        #: reading, not `roll_deg`: a value alone cannot say whether it is
+        #: held or merely passing through.
+        self.roll_rad = 0.0
+        self._last_roll_rad: float | None = None
+        self._roll_still_s = 0.0
+        self._last_roll_mono: float | None = None
         self.frames_emitted = 0
         self.frames_sent = 0
         self.frames_dropped = 0
@@ -190,6 +203,10 @@ class PoseReporter(threading.Thread):
         app's body-follow check.
         """
         pose = self.manager.get_commanded_pose()
+        # `get`, not `[]`: roll is an instrument added after this reader, and a
+        # manager stand-in without the key must keep reporting the two angles
+        # the contract asks for rather than raising inside the poll loop.
+        self.roll_rad = float(pose.get("head_roll_rad") or 0.0)
         return float(pose["head_yaw_rad"]), float(pose["head_pitch_rad"])
 
     def frame(self, yaw_rad: float, pitch_rad: float) -> dict:
@@ -219,6 +236,7 @@ class PoseReporter(threading.Thread):
         if self._on_poll is not None:
             self._on_poll()
         yaw, pitch = self.sample()
+        self._note_roll(now_mono_s)
         previous, self._last = self._last, (yaw, pitch)
 
         edge = False
@@ -244,6 +262,27 @@ class PoseReporter(threading.Thread):
         elif now_mono_s < self._due_mono:
             return None
         return self._emit(yaw, pitch, now_mono_s)
+
+    def _note_roll(self, now_mono_s: float) -> None:
+        """How long the commanded roll has been still, on the poll clock.
+
+        MEASURED THE SAME WAY `moving` IS -- `MOVE_ATOL_RAD`, the integrator's
+        own quiet threshold -- so "still" here and "not moving" there mean one
+        thing. The counter is wall-time and not polls because the reading is
+        for a human: "roll has not moved for 1_400 s" is the sentence that
+        names the fault, and a poll count is that sentence in units nobody
+        holds in their head.
+        """
+        roll = self.roll_rad
+        previous, self._last_roll_rad = self._last_roll_rad, roll
+        last_mono, self._last_roll_mono = self._last_roll_mono, now_mono_s
+        if previous is None or last_mono is None:
+            self._roll_still_s = 0.0
+            return
+        if abs(roll - previous) >= MOVE_ATOL_RAD:
+            self._roll_still_s = 0.0
+            return
+        self._roll_still_s += max(0.0, now_mono_s - last_mono)
 
     def _emit(self, yaw: float, pitch: float, now_mono_s: float) -> dict:
         frame = self.frame(yaw, pitch)
@@ -273,6 +312,15 @@ class PoseReporter(threading.Thread):
             "completions": self.completions,
             "period_s": self.period_s,
             "last": self.last_frame,
+            #: The roll instrument. `roll_deg` is the commanded CHANNEL angle
+            #: in degrees -- no pitch-style offset, because roll has none --
+            #: and `roll_still_s` is how long it has not moved by
+            #: `MOVE_ATOL_RAD`. On a healthy body roll is bid by emotion,
+            #: wobble and the look gestures, so a `roll_still_s` in the
+            #: hundreds with the robot in conversation is the 2026-09-18
+            #: fault; a few seconds of it is just a calm robot.
+            "roll_deg": round(math.degrees(self.roll_rad), 2),
+            "roll_still_s": round(self._roll_still_s, 1),
         }
 
     # -- the thread ---------------------------------------------------------

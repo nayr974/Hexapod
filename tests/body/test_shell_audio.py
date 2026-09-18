@@ -1976,12 +1976,22 @@ def test_the_level_and_the_playback_frames_are_orthogonal() -> None:
     assert {k for f in loud_frames for k in f} == {
         "type", "ts", "run_id", "state", "samples_played", "sample_rate",
         "position_source", "clauses_played", "text_played",
+        # Task 40's three, and they belong under this assertion for the same
+        # reason the other six do: `first_speech_sample` is a device-axis
+        # sample INDEX, taken in `SpeakerBuffer.pull` from `samples_out`,
+        # which `Gain.apply` cannot move because it returns exactly as many
+        # samples as it was given. A gain that dropped samples would move it,
+        # and that is the fade this test exists to forbid.
+        "first_speech_sample", "buffered_samples_at_start", "device_rate",
     }, "a new playback field must be considered by this test, not skipped by it"
     for a, b in zip(loud_frames, quiet_frames, strict=True):
         assert a["samples_played"] == b["samples_played"]
         assert a["text_played"] == b["text_played"]
         assert a["clauses_played"] == b["clauses_played"]
         assert a["position_source"] == b["position_source"]
+        assert a["first_speech_sample"] == b["first_speech_sample"]
+        assert a["buffered_samples_at_start"] == b["buffered_samples_at_start"]
+        assert a["device_rate"] == b["device_rate"]
     assert any(f["text_played"] for f in loud_frames), "a silent run proves nothing"
 
     # ... and the ONE thing that does differ.
@@ -2505,3 +2515,307 @@ def test_the_status_carries_the_two_numbers_a_window_reads() -> None:
     assert snap["orphans_cleared"] == 1
     assert snap["last_orphan"]["started"] is False
     assert snap["last_orphan"]["waited_s"] == 20.0
+
+
+# ===========================================================================
+# S. The filler flush, the audio-anchored emotion queue and the first-speech
+#    stamp -- task 40, the shell half
+# ===========================================================================
+#
+# THE RULE THIS SECTION IS WRITTEN UNDER. Three false conclusions were
+# published on this project on 2026-09-18 by arranging an input so the effect
+# could not appear. So every "it drops everything" / "it never fires" check
+# below is PAIRED, in the same test, with the case that SHOULD fire: a queue
+# that drops everything unconditionally, or a drain that never runs at all,
+# would pass the negative half and fail the positive one.
+
+
+class FakeManager:
+    """`MovementManager`'s two emotion methods and nothing else."""
+
+    def __init__(self) -> None:
+        self.bumps: list[tuple[str, float]] = []
+        self.clears = 0
+
+    def queue_emotion(self, tag: str, intensity: float) -> None:
+        self.bumps.append((tag, intensity))
+
+    def queue_emotion_clear(self) -> None:
+        self.clears += 1
+
+
+def anchored_service(run_id: str = "r1", *, stream_samples: int = 24_000 * 8):
+    """A started run with `stream_samples` of audio written, and a position
+    the test drives by hand through `speaker.samples_out`.
+
+    `_latency = 0.0` with no `note_block` puts `DevicePosition` on its
+    `latency` source, where `played = handed_to_device` exactly -- which is
+    what makes `samples_out` the test's position dial.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech(run_id)
+    service._on_audio_start({"sample_rate": 24000})
+    service._on_pcm(silence(stream_samples))
+    service.backend = service.backend_fake
+    service.backend_fake._latency = 0.0
+    service.speaker.samples_out = 0
+    return service
+
+
+def at_stream_sample(service, stream_samples: int) -> None:
+    """Put the device at `stream_samples` of THIS stream, in the stream's rate.
+
+    The inverse of `played_stream_samples`' one conversion: the device axis is
+    16 kHz and the stream's is 24 kHz.
+    """
+    run = service._current_run()
+    device = stream_samples * service.cfg.speaker_rate // run.src_rate
+    service.speaker.samples_out = run.origin_sample + device
+
+
+def test_an_anchor_of_zero_waits_for_the_first_sample_to_reach_the_device() -> None:
+    """Anchor 0 is the head of the stream, and the head of the stream has not
+    been HEARD while the device is still at `origin_sample`.
+
+    This is the difference the whole feature exists for: applying on arrival
+    is applying while the audio is still in a buffer up to three seconds deep.
+    """
+    service = anchored_service()
+    fired: list[str] = []
+    assert service.queue_anchored("r1", 0, lambda: fired.append("zero")) is True
+
+    # Nothing has left the device yet.
+    service._tick_playback()
+    assert fired == [], "an anchor of 0 fired before any sample reached the device"
+
+    # One sample out, and it fires.
+    at_stream_sample(service, 2)
+    service._tick_playback()
+    assert fired == ["zero"]
+    assert service.emotes_fired == 1
+
+
+def test_an_anchor_fires_within_one_tick_of_the_position_and_not_before() -> None:
+    """`samples_played >= N`, on the axis contract 3.8 already reports."""
+    service = anchored_service()
+    fired: list[str] = []
+    service.queue_anchored("r1", 12_000, lambda: fired.append("half"))
+
+    at_stream_sample(service, 11_998)
+    service._tick_playback()
+    assert fired == [], "the anchor fired before the position reached it"
+
+    at_stream_sample(service, 12_000)
+    service._tick_playback()
+    assert fired == ["half"]
+
+
+def test_an_anchor_already_passed_fires_on_the_next_tick() -> None:
+    """Never worse than today: a late frame is applied, not lost."""
+    service = anchored_service()
+    at_stream_sample(service, 48_000)
+    fired: list[str] = []
+    service.queue_anchored("r1", 1_000, lambda: fired.append("late"))
+    service._tick_playback()
+    assert fired == ["late"]
+
+
+def test_a_barge_drops_the_queue_past_the_cut_and_keeps_the_one_before_it() -> None:
+    """THE TRAP, and its paired must-fire half.
+
+    On `_cancel_run` the position is clamped and stops advancing, so an emote
+    anchored past the cut would wait for a number that can never arrive. And
+    while filler is unflushed the shared FIFO keeps the device position
+    moving, so it could instead fire against somebody else's audio.
+
+    The negative half alone is passed by a queue that drops everything always;
+    the emote at 1 s firing at 2 s is what says the queue was ever alive.
+    """
+    service = anchored_service()
+    fired: list[str] = []
+    service.queue_anchored("r1", 24_000, lambda: fired.append("at_1s"))
+    service.queue_anchored("r1", 120_000, lambda: fired.append("at_5s"))
+    assert service.emotes_queued == 2
+
+    # 2 s in: the first anchor is behind the device, the second is not.
+    at_stream_sample(service, 48_000)
+    service._tick_playback()
+    assert fired == ["at_1s"], "the anchor before the cut never fired"
+
+    service._on_text(json.dumps({"type": "barge_in"}).encode())
+
+    run = service._current_run()
+    assert run.cancelled
+    assert run.anchored == []
+    assert service.emotes_dropped == 1
+    assert service.last_emote_drop["why"] == "cancelled"
+
+    # And no position, however far past the anchor, brings it back.
+    service.speaker.samples_out = 10_000_000
+    for _ in range(5):
+        service._tick_playback()
+    assert fired == ["at_1s"]
+
+
+def test_an_absent_or_null_anchor_is_applied_immediately() -> None:
+    """Old-brain interop: a brain that has never heard of `anchor_samples`
+    keeps today's behaviour, and so does a brain that sends it as null."""
+    from body.motion.consumer import MotionFrames
+    from body.shell.app import route_emotion_anchor
+
+    service = anchored_service()
+    manager = FakeManager()
+    motion = MotionFrames(manager=manager)
+
+    def route(frame: dict, *, audio=service) -> bool:
+        return route_emotion_anchor(frame, audio=audio, motion_frames=motion)
+
+    base = {"type": "emotion", "tag": "happy", "intensity": 0.5, "run_id": "r1"}
+    assert route(dict(base)) is False, "a frame with no anchor was taken by the queue"
+    assert route({**base, "anchor_samples": None}) is False
+    assert route({**base, "run_id": "someone-elses-run", "anchor_samples": 100}) is False
+    assert route({**base, "anchor_samples": 100}, audio=None) is False
+    assert route({**base, "anchor_samples": "not a number"}) is False
+    assert service.emotes_queued == 0
+
+    # THE PAIRED MUST-TAKE. A router that returned False for everything would
+    # pass every line above.
+    assert route({**base, "anchor_samples": 100}) is True
+    assert service.emotes_queued == 1
+
+    # And False means the caller applies now -- which is what the shell does.
+    motion.handle(dict(base))
+    assert [tag for tag, _ in manager.bumps] == ["happy"]
+
+
+def test_a_run_that_has_ended_takes_no_anchor() -> None:
+    """Fallback by construction: nothing may be queued onto a run whose
+    position will not advance again."""
+    service = anchored_service()
+    service._on_audio_end()
+    assert service.queue_anchored("r1", 100, lambda: None) is False
+    assert service.emotes_queued == 0
+
+
+def test_the_run_start_flush_drops_queued_filler_and_never_queued_speech() -> None:
+    """The user's felt 2.5 s: speech queued behind up to 3.0 s of blips.
+
+    The old app flushed on the thinking loop's running->stopped transition and
+    could only do it because filler and speech were mutually exclusive there
+    (`docs/rules/body-audio.md` section 14). This flush needs no such proof:
+    the FIFO carries which chunks are speech, and speech is never dropped.
+    """
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    service.begin_speech("r1")
+    service.speaker.write(silence(32_000))  # 2.0 s of filler
+    assert service.speaker.buffered_samples == 32_000
+
+    service._on_audio_start({"sample_rate": 24000})
+    assert service.speaker.buffered_samples == 0, "speech is still queued behind the filler"
+    assert service.filler_flushes == 1
+    assert service.filler_samples_flushed == 32_000
+
+    # THE PAIRED MUST-KEEP, in the same FIFO: a flush that dropped everything
+    # would pass the line above and eat the reply.
+    service.speaker.write(silence(1_600), speech=True)
+    service.speaker.write(silence(8_000))
+    assert service.speaker.drop_filler() == 8_000
+    assert service.speaker.buffered_samples == 1_600
+
+
+def test_a_filler_stop_flushes_what_the_loop_left_queued() -> None:
+    """`_on_sfx`'s stop branch: set the event AND drop the blips it queued."""
+    service = make_service()
+    stop = threading.Event()
+    service._sfx_stop["thinking"] = stop
+    service.speaker.write(silence(24_000))
+
+    service._on_sfx({"type": "sfx", "bank": "thinking", "stop": True})
+    assert stop.is_set()
+    assert service.speaker.buffered_samples == 0
+    assert service.filler_flushes == 1
+
+    # THE PAIRED MUST-KEEP: a stop for a bank with no loop running flushes
+    # nothing, because there is no running->stopped transition to flush on.
+    service.speaker.write(silence(24_000))
+    service._on_sfx({"type": "sfx", "bank": "ambient", "stop": True})
+    assert service.speaker.buffered_samples == 24_000
+    assert service.filler_flushes == 1
+
+
+def test_the_first_speech_stamp_is_the_first_non_filler_sample() -> None:
+    """The instrument. Today the quantity the user complains about -- how long
+    the speech waited behind the blips -- is not measurable at all.
+
+    1_000 filler samples then speech: the stamp is 1_000, not 0 and not 1_024.
+    A stamp taken at the first sample of any kind would read 0 and a stamp
+    taken at the first block boundary would read 1_024.
+    """
+    buf = audiomod.SpeakerBuffer(rate=16_000, prefill_ms=0.0)
+    buf.arm_first_speech()
+    buf.write(silence(1_000))
+    buf.write(silence(512), speech=True)
+
+    buf.pull(512)
+    assert buf.first_speech_out is None, "a filler-only block stamped the speech"
+    buf.pull(512)
+    assert buf.first_speech_out == 1_000
+
+
+def test_the_stamp_and_the_start_backlog_ride_the_playback_frame() -> None:
+    """What the brain reads to write turn-end -> first-heard."""
+    service = make_service()
+    attach_socket(service, FakeSocket())
+    attach_output(service)
+    service.begin_speech("r1")
+    service.speaker.write(silence(16_000))  # 1.0 s of blips, still queued
+    service._on_audio_start({"sample_rate": 24000})
+
+    start = [f for f in service.sent if f.get("state") == "start"][0]
+    assert start["buffered_samples_at_start"] == 16_000
+    assert start["device_rate"] == service.cfg.speaker_rate
+    assert start["first_speech_sample"] is None
+
+    service._on_pcm(silence(24_000))
+    for _ in range(4):
+        service.backend_fake.play(512, 0.0)
+    service.backend = service.backend_fake
+    service.backend_fake._latency = 0.0
+    service._emit_playback(service._current_run(), "position", force=True)
+    last = [f for f in service.sent if f["type"] == "playback"][-1]
+    assert last["first_speech_sample"] == 0, (
+        "the run-start flush left blips in front of the reply"
+    )
+
+
+def test_the_counters_a_window_reads_are_on_the_status_surface() -> None:
+    """ZERO IS A REAL READING on all of these, so the test drives each one off
+    zero rather than asserting the shape of an empty surface."""
+    # A SHORT reply on purpose: `SpeakerBuffer.write` blocks above the 3.0 s
+    # high-water mark, and a test that queues eight seconds and then writes
+    # again is a test that hangs rather than one that fails.
+    service = anchored_service(stream_samples=24_000)
+    snap = service.snapshot()
+    assert snap["filler_flushes"] == 0
+    assert snap["speaker"]["filler_clears"] == 0, "an empty flush counted as a flush"
+    assert snap["emotes"]["queued"] == 0
+
+    service.queue_anchored("r1", 10, lambda: None)
+    service.speaker.write(silence(8_000))
+    service._flush_filler("a test")
+    at_stream_sample(service, 24_000)
+    service._tick_playback()
+
+    snap = service.snapshot()
+    assert snap["emotes"]["queued"] == 1
+    assert snap["emotes"]["fired"] == 1
+    assert snap["emotes"]["dropped"] == 0
+    assert snap["emotes"]["pending"] == 0
+    assert snap["emotes"]["accuracy_bound_s"] == pytest.approx(0.132)
+    assert snap["filler_flushes"] == 1
+    assert snap["filler_samples_flushed"] == 8_000
+    assert snap["filler_flushed_s"] == 0.5
+    assert snap["speaker"]["filler_clears"] == 1
+    assert snap["run"]["buffered_at_start"] == 0
