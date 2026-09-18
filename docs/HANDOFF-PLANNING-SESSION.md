@@ -71,7 +71,24 @@ folding buys: the persisted session memory and its register. The
 paragraph ordered in three parts: the budget re-based in 800-blocks
 with the KV pool read; the counter fix with the audit; durability
 from H and the engine's cache metrics, with the quiet-interval warm
-as the lever if eviction (Ryan's ask in his words).
+as the lever if eviction (Ryan's ask in his words). At 23:02Z: c4979f9 puts B.0 (amended), B.1 the
+sweep, F, G, H and I into results 46, each with its must-not-quote
+list. Part H: the warm does not diverge; both paths call the same
+Assembler.build on one instance (assembly.py:569; app.py:2058;
+engine.py:3065) and every field that can differ lands in the tail
+after the warmed region (a read_only turn, rendering a tool subset,
+is the one exception). The "6 of 12" was a pooled population: 30 of
+34 first calls carry no usage (the paced path cuts request 1 before
+its usage chunk, engine.py:2502-2512) and the small values were
+burst-2 continuations; on true first calls with usage, n=6, 5 of 6
+land exactly at the preceding warm's sealed end and the one loss is
+inside the sweep window, so divergence is out and eviction is the
+working cause, inferred. The warm pre-pays about one block; its own
+tail (769 to 778 tokens) is wasted by design. Part J running: the
+engine's real KV pool and use (verifying 359,122), other occupants,
+headroom at max_blocks 8, 16, 24, 32, a bench read above 20,800
+cached so "free" is measured at the size a larger region reaches,
+and the summary's deadline and decode against fold frequency.
 
 ## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
 
