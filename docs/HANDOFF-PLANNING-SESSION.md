@@ -6,6 +6,28 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:19Z: the task 41 outage started 04:18:22Z (budget 60 to 90 min, back by 05:20 to 05:50Z); a fifth pre-flight finding: arm 2 runs MODE=nvfp4; perception is the leading explanation of the whole decode gap (1c8a73c)
+
+serve.sh:86-94 exits unless a prepared -fp8hybrid sibling snapshot
+exists, so results 28's MODE=hybrid line would have failed after the
+engine was stopped, the case results 28's own text warns about;
+found by reading serve.sh before the outage. The fix is not the
+hybrid prep: the QAD checkpoint ships the dense side layers already
+quantised (config declares group_mxfp8_attention and
+group_mxfp8_shared_experts beside group_nvfp4_routed_experts), so
+arm 2 launches MODE=nvfp4, a third change from the line beside model
+and image, the same destination by a shorter road, accepted. Step
+(1)'s phase E read 21.40 / 21.26 / 20.95, so three perception-on
+measurements agree at about 21 against 23.5 to 24.8 off and task
+28's 24.7 to 24.9 on a box without perception; phase A's 23.23 is the
+one disagreement, and phase D straddled an accidental perception
+start (24.08 and 23.55 down, 20.47 seven seconds after it came up, 21
+s apart), so no slow-varying factor survives that interval;
+perception is the leading explanation of the whole gap with one
+phase unaccounted for, recorded as an accident not a design. The
+robot muted, Ryan asleep; the brain is out until the pull, arm 2 and
+the decision.
+
 ## 2026-09-18 04:14Z: Ryan: "I want feature parity" for sleeping
 
 Task 43's scope is the old app's sleeping whole: the wakefulness
