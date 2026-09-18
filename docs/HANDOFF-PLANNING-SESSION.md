@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 12:00Z: an emergent property of the carried constants (912fefd): the deeper the robot sleeps, the less a stir does
+
+W has no floor (clamped to [0, 1], halving toward zero all night;
+0.0027 at 10:55Z, about 1e-4 by morning), so depth saturates at 1.0
+after about two hours and the night's later rows carry no
+information but the first wake. The consequence that was not
+designed: a stir adds REST_STIR 0.15 and resting exits only above
+rest_at plus the hysteresis band, 0.21, so an overheard un-named
+utterance wakes a robot that has just nodded off (0.14 + 0.15) and
+cannot wake one asleep an hour (0.05 + 0.15 = 0.20), and by the small
+hours only a name, a turn or an arrival (a full wake to 1.0) can.
+Lifelike, emergent from two constants carried for unrelated reasons,
+and currently unreachable because the stir path lives behind
+gate.rest in shadow; it becomes live with Ryan's timing answer, and
+he is told in those words: it gets harder to disturb the longer it
+has been asleep.
+
 ## 2026-09-18 10:00Z: the sleeping night at 2 h 29 m: both limbs of the decay verified against the wall clock; nothing has woken the robot
 
 At the 09:55:20Z row W 0.0074, depth 1.0, resting, tau 3600, mode
