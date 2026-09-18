@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:59Z: Ryan: the emote pose does not decay, the head stuck tilted since the last utterance; the mood frame the first candidate
+
+Verbatim: "another observation, is that the emote poses don't seem
+to decay? the robot has been stuck at a tiled head movement since
+the last utterance". Ordered as reads: the commanded roll and pitch
+over ten minutes, the active emotions and whether their half-lives
+are running, MoodVoice's targets and the last mood frame received
+(B.4's fix made the converge push send a mood frame for the first
+time ever, at the 15:49Z reconnect, and MoodVoice's pulls are
+sustained by design, so a stale mood pose is the first candidate),
+the last emotion frame and alpha, the rest depth, the eyes'
+last_emotion, and on the brain side what _mood_frame sent at the
+reconnect and whether the mood loop updates it. The answer decides
+between a sustained state with a stale value, a decay that stopped,
+and a frame missing its release.
+
 ## 2026-09-18 15:51Z: the brain restart taken 15:49:09Z on the gate with the tree read in the same call; the three fixes live; the filler A/B is on the console for Ryan
 
 Gate 0 busy runs, git status clean while both wheel agents were still
