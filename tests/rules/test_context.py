@@ -30,6 +30,8 @@ from brain.context import (
     DEFAULT_BLOCK_TOKENS,
     DEFAULT_TIER_A_LOG,
     ENTITY_SCAN,
+    GIST_MAX_AGE_S,
+    GIST_MAX_CHARS,
     PERSON_SCAN,
     PRELUDE_HEADER,
     PRELUDE_TOTAL_TOKENS,
@@ -716,11 +718,33 @@ def _iso(now: float, ago_s: float) -> str:
 
 
 def room_row(now: float = ROOM_NOW, *, age_s: float = 10.0, camera_ok: bool = True,
-             people: int = 1, unknowns: int = 0) -> dict:
-    """A `state.room_now` payload in the shape `docs/contracts/store.md` froze."""
+             people: int = 1, unknowns: int = 0, gist: dict | None = None) -> dict:
+    """A `state.room_now` payload in the shape `docs/contracts/store.md` froze.
+
+    ``gist`` is the fold `perception/room.py:_gist_fold` adds at publish. The
+    key is always present because the live row always carries it -- it is
+    `None` when the gist stage is not attached or the last good gist has aged
+    out -- and a test that omitted the key would not be testing the live shape.
+    """
     return {"ts": _iso(now, age_s), "camera_ok": camera_ok,
             "people": people, "unknowns": unknowns,
-            "last_present_ts": _iso(now, age_s), "names": ["Ryan"][:people]}
+            "last_present_ts": _iso(now, age_s), "names": ["Ryan"][:people],
+            "gist": gist}
+
+
+#: 140 characters of it exactly, so the clamp has something to bite on: this is
+#: the shape of the live text, which is prose at p50 333 chars, not a one-liner.
+GIST_TEXT = ("A shirtless man with a long beard and headphones sits at a desk, "
+             "typing on a mechanical keyboard beside a white travel mug, while "
+             "a guitar hangs on the wall behind him under a shelving unit "
+             "packed with records.")
+
+
+def gist_fold(now: float = ROOM_NOW, *, age_s: float = 57.0,
+              text: str = GIST_TEXT) -> dict:
+    """`state.room_now.gist` as `GistStage.fold()` returns it (`gist.py:855`)."""
+    return {"text": text, "ts": _iso(now, age_s), "age_s": round(age_s, 3),
+            "tier": "b", "etag": '"5c925f22-j407982"'}
 
 
 def entity_row(key: str, label: str, *, kind: str = "person", age_s: float = 5.0,
@@ -784,6 +808,158 @@ def test_room_block_says_empty_and_stays_inside_its_budget():
                         count_tokens=stub_tokens)
     assert stub_tokens(block) <= ROOM_BUDGET_TOKENS
     assert "more not listed" in block                   # cut by entities, not mid-word
+
+
+# -- task 40: the gist fold, `## Room model (live)`'s Scene line ------------
+#
+# `state.room_now.gist` has been written every 60 s since task 31 Part D --
+# 1,407 successful calls in the 24 h to 2026-09-18 -- and until now nothing in
+# the brain read it. `render_room` is the only function that turns
+# `state.room_now` into text for the model; a word-boundary grep found the key
+# read in exactly one other place in the whole brain
+# (`console/perception_views.py:562`, a JSON field the console fetches and does
+# not draw). No decision anywhere said it should not be rendered: results 31
+# B.4.3 deferred it to the perception half, which delivered the fold onto the
+# row and named a *different* omission as its not-done item.
+def test_the_scene_line_sits_under_the_head_and_costs_no_roster_row():
+    """A five-person roster plus a 140-char Scene line keeps every roster line.
+
+    This is the test that made `ROOM_BUDGET_TOKENS` 110 -> 150. `_cap_lines`
+    pays overflow by dropping whole lines from the BOTTOM, and the Scene line
+    is second, so at 110 the prose is paid for out of the roster -- silently,
+    and a roster row is a name the model can aim at (`ROOM_MAX_NAMES`'s note,
+    task 34). The second half of this test is that failure, run against the old
+    budget so it is seen rather than asserted.
+    """
+    roster = [entity_row(f"person:{i}", f"Person {i}", x=float(i + 1))
+              for i in range(5)]
+    block = render_room(room_row(people=5, gist=gist_fold()), roster,
+                        now=ROOM_NOW, count_tokens=stub_tokens)
+    header, summary, scene, *rows = block.splitlines()
+    assert header == "## Room model (live)"
+    # the Scene line is between the head sentence and the roster, and it names
+    # the instrument and the age the way `ago()` spells every other age here
+    assert summary.startswith("Seen 10 s ago.")
+    assert scene.startswith("Scene (vlm, 57 s ago): "), scene
+    assert "A shirtless man with a long beard" in scene
+    assert all(r.startswith("- Person ") for r in rows), rows
+    # every roster row survives, and the block is inside its raised budget
+    names = [line for line in block.splitlines() if line.startswith("- Person ")]
+    assert len(names) == 5, block
+    assert stub_tokens(block) <= ROOM_BUDGET_TOKENS
+    assert ROOM_BUDGET_TOKENS == 150
+    # WHERE THE CEILING ACTUALLY IS, measured rather than left for the next
+    # reader: this fixture is 141 of 150, and the live block is 107 (the probe
+    # of 2026-09-18 00:17:51Z). The Scene line costs 41 tokens at p50 and 49 at
+    # its worst over 6,543 real gists (`perception.log`), and a five-person
+    # live-shaped roster with the worst of them is 131 of 150.
+    #
+    # UNTESTED, AND NAMED BECAUSE IT CANNOT BE EXERCISED HERE: five LONG names
+    # each carrying a map pose phrase AND an `unsure (...)` suffix costs 128
+    # tokens with no Scene line at all, so that roster would lose rows even at
+    # 150. It cannot happen on gx10-1 today -- every `entities.x` is NULL
+    # (8,113 objects, 647 people, read 2026-09-18), so no roster row carries a
+    # pose phrase at all. The day `x` and `y` start being written is the day
+    # this budget is re-measured.
+    assert stub_tokens(block) == 141, (
+        "the fixture block moved; re-measure the budget's margin, do not "
+        "just update the number")
+
+    # THE FAILURE, SEEN: the old 110 drops roster rows to pay for the prose,
+    # which is the trade this change exists not to introduce.
+    tight = render_room(room_row(people=5, gist=gist_fold()), roster,
+                        now=ROOM_NOW, budget=110, count_tokens=stub_tokens)
+    assert "Scene (vlm," in tight
+    assert len([x for x in tight.splitlines() if x.startswith("- Person ")]) < 5
+    # and with no Scene line the old budget held all five, so the row that
+    # vanished above was bought by the prose and by nothing else
+    assert len([x for x in render_room(room_row(people=5), roster, now=ROOM_NOW,
+                                       budget=110, count_tokens=stub_tokens
+                                       ).splitlines()
+                if x.startswith("- Person ")]) == 5
+
+
+def test_a_row_with_no_gist_prints_no_scene_line():
+    """No fold, no line and no note. The live row carries `gist: None` whenever
+    the gist stage is not attached or its last good gist has aged out
+    (`perception/room.py:_gist_fold`), and an older row may not carry the key
+    at all -- neither says anything to the model."""
+    roster = [entity_row("person:ryan", "Ryan")]
+    none_row = render_room(room_row(people=1, gist=None), roster, now=ROOM_NOW)
+    absent = dict(room_row(people=1))
+    absent.pop("gist")
+    no_key = render_room(absent, roster, now=ROOM_NOW)
+    empty = render_room(room_row(people=1, gist=gist_fold(text="   ")), roster,
+                        now=ROOM_NOW)
+    for block in (none_row, no_key, empty):
+        assert "Scene" not in block, block
+        assert block.startswith("## Room model (live)")
+        assert "- Ryan (person)" in block          # the block is otherwise whole
+        assert len(block.splitlines()) == 3        # header + head + one roster row
+
+
+def test_a_gist_past_180_s_is_withheld_while_the_block_is_still_rendered():
+    """`GIST_MAX_AGE_S` 180 against the block's `ROOM_FRESH_S` 360, and the
+    asymmetry is the point: the room row stays fresh for twice as long as the
+    gist folded into it, so the Scene line can be absent while the block is
+    present and the roster is rendered. **That is the rule working, not a
+    missing render**, and it is what a later reader would otherwise chase.
+
+    `fold()` already withholds past 180 s at publish (`perception/gist.py:855`),
+    but the row it wrote can itself be up to 360 s old by the time a turn reads
+    it -- the fold's `age_s` is perception's age at publish, not the model's age
+    at render -- so the age is re-derived here from the gist's own `ts`.
+    """
+    assert GIST_MAX_AGE_S == 180.0
+    assert ROOM_FRESH_S == 360.0                   # the window this is NOT
+    roster = [entity_row("person:ryan", "Ryan")]
+
+    def block(age_s):
+        return render_room(room_row(people=1, gist=gist_fold(age_s=age_s)),
+                           roster, now=ROOM_NOW)
+
+    inside, outside = block(GIST_MAX_AGE_S - 1), block(GIST_MAX_AGE_S + 1)
+    assert "Scene (vlm, 3 min ago):" in inside
+    assert "Scene" not in outside, outside
+    # the block itself is untouched: still fresh, still rostered, one line short
+    assert outside.startswith("## Room model (live)\nSeen 10 s ago.")
+    assert "- Ryan (person)" in outside
+    assert len(inside.splitlines()) == len(outside.splitlines()) + 1
+
+    # A gist 300 s old on a room row 10 s old: past the gist's window, inside
+    # the block's. This is the case the two constants differ for.
+    assert "Scene" not in block(300.0)
+
+
+def test_the_scene_line_is_clamped_at_140_chars_on_a_word_boundary():
+    """`docs/rules/perception.md` section 9 bounds the scene one-liner at 140
+    chars. What the row actually holds is the describe call's prose -- p50 333
+    chars, 99% of it over 140 (6,536 gists in `perception.log`, 2026-09-18) --
+    so the clamp fires on essentially every turn, and a raw slice would land
+    mid-word 62% of the time. This module's own docstring rules that out: "a
+    block cut mid-word ... reads as damage rather than as brevity".
+    """
+    long_text = ("A wooden desk holds a white travel mug, a patterned coffee mug, "
+                 "a large stainless steel flask, and an open container filled with "
+                 "small green and white cubes. Behind them on the wall is a black "
+                 "shelving unit packed with records.")
+    assert len(long_text) > GIST_MAX_CHARS
+    line = [x for x in render_room(room_row(people=0, gist=gist_fold(text=long_text)),
+                                   [], now=ROOM_NOW).splitlines()
+            if x.startswith("Scene")][0]
+    body = line.split(": ", 1)[1]
+    assert len(body) <= GIST_MAX_CHARS
+    assert body.endswith("\u2026")
+    assert long_text.startswith(body[:-1])         # a prefix, never a paraphrase
+    # the cut is at a space in the source, so no word is halved
+    assert long_text[len(body) - 1] == " ", body
+
+    # short enough to print whole: no ellipsis, no clamp
+    short = "Nobody is at the desk."
+    whole = [x for x in render_room(room_row(people=0, gist=gist_fold(text=short)),
+                                    [], now=ROOM_NOW).splitlines()
+             if x.startswith("Scene")][0]
+    assert whole.endswith(short)
 
 
 # -- task 34: the roster is a vocabulary, and duplicates starve it ---------

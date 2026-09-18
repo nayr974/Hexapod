@@ -54,6 +54,8 @@ from .assembly import (
 )
 from .blocks import (
     DEFAULT_TZ,
+    GIST_MAX_AGE_S,
+    GIST_MAX_CHARS,
     ROOM_BUDGET_TOKENS,
     ROOM_FRESH_S,
     ROOM_MAX_NAMES,
@@ -152,6 +154,8 @@ __all__ = [
     "SUMMARY_MARKER",
     "SUMMARY_REGISTER",
     "SUMMARY_VERBATIM_NOTE",
+    "GIST_MAX_AGE_S",
+    "GIST_MAX_CHARS",
     "HISTORY_INTRO",
     "HISTORY_TURN_CHARS",
     "ORDER",

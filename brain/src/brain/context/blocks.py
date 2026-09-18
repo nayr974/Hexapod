@@ -45,7 +45,7 @@ from types import MappingProxyType
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from ..row_keys import ROOM_CAMERA_OK, ROOM_UNKNOWNS
+from ..row_keys import ROOM_CAMERA_OK, ROOM_GIST, ROOM_UNKNOWNS
 
 DEFAULT_TZ = "America/Vancouver"
 TAIL_BUDGET_TOKENS = 500
@@ -69,8 +69,53 @@ REALIGN_MAX_DAYS = 10
 #: alone and about 145 tokens of headroom; task 11 fills that headroom, so the
 #: two blocks that can grow without bound (the roster, the thirteen Self
 #: lines) are capped here and the tail budget is the backstop.
-ROOM_BUDGET_TOKENS = 110
+#:
+#: 110 -> 150 when the Scene line landed inside this block (the gist fold,
+#: task 40). `_cap_lines` pays overflow by dropping roster rows from the
+#: BOTTOM, so at 110 a five-person roster lost three of its rows to the prose
+#: -- silently, and a roster row is a name the model can aim at
+#: (`ROOM_MAX_NAMES`'s note). The tail has the room: `TAIL_BUDGET_TOKENS` is
+#: 500 and the ceilings here summed to 240 before this change.
+#:
+#: 150 is measured, not chosen: the Scene line costs 41 tokens at p50 and 49 at
+#: its worst over 6,543 real gists (`perception.log`, 2026-09-18), the live
+#: block with it is 107, and a five-person live-shaped roster carrying the
+#: worst of those lines is 131. **The margin has a named edge**: five long
+#: names each carrying a map pose phrase and an `unsure (...)` suffix cost 128
+#: tokens with no Scene line at all, so such a roster would lose rows even at
+#: 150. It cannot occur on gx10-1 today -- every `entities.x` is NULL (8,113
+#: objects, 647 people, read 2026-09-18), so no roster row carries a pose
+#: phrase -- and it is recorded as untested rather than guarded. The day `x`
+#: and `y` start being written is the day this budget is re-measured.
+ROOM_BUDGET_TOKENS = 150
 SELF_BUDGET_TOKENS = 130
+
+#: `docs/rules/perception.md` section 9, "Gist fold": the scene one-liner is
+#: ``<= 140 chars``. The bound is carried here because the brain clamps what it
+#: prints rather than trusting the row: what `state.room_now.gist.text` actually
+#: holds is the describe call's prose, p50 333 chars and 99% of it over 140
+#: (6,536 gists in `perception.log`, measured 2026-09-18), so the clamp fires on
+#: essentially every turn. It cuts on a word boundary -- this module's own
+#: reason, from the docstring above: "a block cut mid-word ... reads as damage
+#: rather than as brevity". A raw 140-char slice lands mid-word 62% of the time.
+GIST_MAX_CHARS = 140
+
+#: Same section: the fold is "withheld when `last_good.ts` older than `180 s`"
+#: -- the gist engine's own `SCENE_GIST_MAX_AGE_S`.
+#:
+#: **180 s here against this block's 360 s `ROOM_FRESH_S` blind window, and the
+#: asymmetry is the point.** The room row stays fresh for twice as long as the
+#: gist folded into it, so the Scene line can be absent while the block is
+#: present and the roster is rendered. That is the rule working, not a missing
+#: render, and it is the thing a later reader would otherwise chase.
+#:
+#: `fold()` already withholds at publish (`perception/gist.py:855-869`), but
+#: the row it wrote can itself be up to `ROOM_FRESH_S` old by the time a turn
+#: reads it: the fold's `age_s` is perception's age at publish, not the model's
+#: age at render. So the age is re-derived here from the gist's own `ts`
+#: against this turn's clock, and a `ts` that cannot be read withholds the
+#: line -- the same fail-closed direction as the blind block.
+GIST_MAX_AGE_S = 180.0
 
 #: The roster is cut by entities before it is cut by words: five is what a
 #: room the robot is standing in holds before the list stops being a room and
@@ -244,7 +289,8 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
 
     ``room`` is the `state.room_now` row's `json` -- the shape task 11 Part B
     froze in `docs/contracts/store.md` (`ts`, `camera_ok`, `people`,
-    `unknowns`, and the optional `last_present_ts`, `gaze`, `names`) -- and
+    `unknowns`, and the optional `last_present_ts`, `gaze`, `names`, plus the
+    `gist` fold perception adds at publish -- see `_gist_line`) -- and
     ``entities`` are `entities` rows, which the contract names as the roster's
     home ("the roster the `Room model` block renders comes from `entities`").
 
@@ -273,6 +319,9 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     head = f"Seen {ago(age)}. " + _room_sentence(
         room, ordered_all, now=now, provisional=provisional)
     lines = [head]
+    scene = _gist_line(room, now=now)
+    if scene:
+        lines.append(scene)
     collapsed = _collapse_objects(
         [e for e in ordered_all if _roster_admits(e, now=now, present_s=present_s)])
     ordered = collapsed[:max_entities]
@@ -281,6 +330,58 @@ def render_room(room: Mapping[str, Any] | None, entities: Sequence[Mapping[str, 
     dropped = max(0, len(collapsed) - len(ordered))
     tail = f"({dropped} more not listed.)" if dropped else ""
     return _cap_lines(lines, ROOM_HEADER, budget, count_tokens, tail=tail)
+
+
+def _clamp(text: str, max_chars: int) -> str:
+    """`text` inside `max_chars` including the ellipsis, cut at a word boundary.
+
+    The module docstring's rule, applied one level down: "a block cut mid-word
+    by the tail budget reads as damage rather than as brevity". A raw slice of
+    the live gist lands mid-word 62% of the time (6,536 texts, 2026-09-18).
+    """
+    if len(text) <= max_chars:
+        return text
+    head = text[:max_chars - 1]
+    if " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip(" ,;:.\u2014-") + "\u2026"
+
+
+def _gist_line(room: Mapping[str, Any], *, now: float,
+               max_age_s: float = GIST_MAX_AGE_S,
+               max_chars: int = GIST_MAX_CHARS) -> str:
+    """`docs/rules/perception.md` section 9's Scene line, or ``""``.
+
+    `state.room_now.gist` is what `perception/room.py:_gist_fold` puts on the
+    row -- ``{text, ts, age_s, tier, etag}`` -- from the describe call that has
+    run every 60 s since task 31 Part D. Until now nothing in the brain read it:
+    `render_room` is the only function that turns `state.room_now` into text for
+    the model, and the key appeared in exactly one other place in the whole
+    brain (`console/perception_views.py:562`, a JSON field the console fetches
+    and does not draw). A builder with no caller, at 1,407 successful calls a
+    day.
+
+    Withheld, with no line and no note, when there is no fold, when the text is
+    empty, when the `ts` cannot be read, or when the gist is older than
+    ``max_age_s`` -- see `GIST_MAX_AGE_S` for why that 180 s is not the block's
+    360 s, and why an absent Scene line under a present block is the rule
+    working rather than a fault.
+
+    ``vlm`` is rules 9's own marker for what the gist engine contributes
+    (`notable_objects` join the Objects line as ``<name> (vlm)``), so the model
+    is told which instrument spoke without being told a tier letter.
+    """
+    gist = room.get(ROOM_GIST)
+    if not isinstance(gist, Mapping):
+        return ""
+    text = _text(gist)
+    seen = as_epoch(gist.get("ts"))
+    if not text or seen is None:
+        return ""
+    age = max(0.0, now - seen)
+    if age > max_age_s:
+        return ""
+    return f"Scene (vlm, {ago(age)}): {_clamp(text, max_chars)}"
 
 
 def _count(value: Any) -> int:
@@ -312,13 +413,14 @@ def _count(value: Any) -> int:
 #: At most this many people are named in one sentence; the rest become "and N
 #: others". Four for `ROOM_MAX_ENTITIES`'s own reason -- past a handful a list
 #: of people stops being a room and starts being a database -- and because the
-#: head is charged to the same `ROOM_BUDGET_TOKENS` 110 as the roster under it:
+#: head is charged to the same `ROOM_BUDGET_TOKENS` (110 then, 150 now) as the
+#: roster under it:
 #: at six, a twenty-person room spent enough of the budget on names that the
 #: "(N more not listed.)" line no longer fitted (measured, not guessed).
 #:
 #: Task 34 made that line un-droppable (`_cap_lines`'s ``tail``), so the
 #: failure this constant was cut to 4 to avoid can no longer happen. It stays
-#: at 4 anyway: the head is still charged to the same 110 tokens as the roster
+#: at 4 anyway: the head is still charged to the same budget as the roster
 #: under it, so a six-name head now costs *roster rows* instead -- and a roster
 #: row is a name the model can aim at, which is what this whole task is about.
 ROOM_MAX_NAMES = 4
