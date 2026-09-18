@@ -1858,3 +1858,89 @@ and answers 200 on the right port. **A wrong port reported as an unreachable rob
 fault family as a reader naming a key no writer writes** — the instrument was pointed at nothing
 and its silence was read as a fact about the world. Nothing was done on the strength of it, but it
 went into a state read that was used to open an outage.
+
+---
+
+# Task 41 close
+
+## What each part landed
+
+| part | outcome | commit |
+|---|---|---|
+| **A** | upstream pinned; `qwen3.8-Flash-DGX` ruled read-only like RRRobot, our change lives as a patch under `deploy/` | — |
+| **B.1 / B.2** | the NVFP4 reference and the gather prototype; **90 B/row read from disk, 320 B/row emitted** | — |
+| **B.3** | `deploy/qwen38-flash-ple-mmap-nvfp4.patch`, +338/−30, header recording upstream/branch/HEAD/blob/sha256; **refuses rather than defaulting the global scale to 1.0** | — |
+| **B.4** | the overlay `qwen38-flash-nvfp4-ple.Dockerfile` — sha256-guarded, `patch -p2`, `ast.parse`; builds in 0.2 s, no disk | — |
+| **C.1** | GLM leftovers removed in authorised steps; **60 G free → 276 G** | `718f96d` |
+| **D arm 1** | task 28's decode rate **does not reproduce** (24.9 → 21.2); not the flags, not the n-gram path; the loader's `ms/op` row recorded for the first time | — |
+| **D step (1)** | the bracketed perception test; **perception is the dominant single factor** | `a0e38b5`, `1c8a73c`, `b9f0202` |
+| **D arm 2** | **the checkpoint will not run on this box**; read 2 failed at the first GEMM | `b79f836` |
+| **D "what it would take"** | the vision tower's `N % 32`, plus a second LM blocker | `71a0fd4` |
+| **outage** | 04:18:53Z → 05:00:40Z, **41 min 47 s**, inside budget; brain and robot confirmed back | `958ecb0` |
+| **the two flags** | verified against the parser, left for the next restart, written as a dated addendum to results 28 | `cec0483` |
+
+## The decision, by D.4's four reads
+
+1. boots on the overlay — **the engine refused to start**;
+2. **MXFP8 GEMM on sm_121 — FAILED**, `ValueError: Problem size is not supported for mm_mxfp8`;
+3. twelve prompts — **never reached**;
+4. TTFT and tok/s within arm 1's spread — **never reached**.
+
+**Read 2 failed, so by the rule written down before the boot, the current model stays.** It is
+what is serving, and no switch was ever made — which is the shape Ryan asked for: *"we don't need
+to restore the current model if the other works, let's decide based on the measurements but not
+assume we will only to switch back."* The measurement decided, and it decided against the
+candidate. **The twelve prompts and the marker survive unused** in `bench/41/gx10-1/partD/arm2/`,
+ready for the next checkpoint.
+
+## Part E — moot for this checkpoint
+
+**Ryan's sitting is not asked for.** Part E existed to let him judge a *new* engine by ear. The
+checkpoint never became something he could hear: it failed before serving a single token. **The
+current model is what he has been judging all along**, so a sitting would produce no comparison —
+only a second opinion on an engine already accepted.
+
+## For Ryan — an external item, not work this box can do
+
+Running the QAD checkpoint on gx10-1 needs **two layer families re-exported out of MXFP8**:
+
+    model.visual.blocks.{0..26}.mlp.linear_fc1     N=4304  K=1152   4304 % 32 = 16   (x27)
+          -> move to W4A16-NVFP4 as linear_fc2 already is, or pad N 4304 -> 4320
+    model.language_model.layers.*.linear_attn.in_proj_a / in_proj_b
+          N=48, K=2560, fused by vLLM to in_proj_ba at N=96 < the universal 128 floor
+          -> move out of group_mxfp8_attention
+
+**It is a re-quantise pass, not a retrain**, and it belongs to whoever produced the checkpoint.
+The 98.62 GiB snapshot **stays on disk** as its input; re-fetching costs 16 minutes at 108 MiB/s.
+The prize is real: **71.71 GiB resident against 84.36, and a PLE table 26.8 GiB against 47.68.**
+
+## Carried to the Phase 4 next-slice list — a scheduling item
+
+**Perception and the engine compete for the GPU, and nothing arbitrates between them.** Pooled
+over 54 runs: perception OFF median **23.661** tok/s (n=11, 23.428–24.835), ON median **21.159**
+(n=43, 20.059–23.239), **zero overlap**. Perception holds 462–754 MiB and 23.7–38.4 % of a core,
+and its cost is the **steady tick**, not event publishing. Candidate remedies, none tested:
+**affinity, priority, or a lower tick rate while a turn is in flight.** The last is the most
+promising and the most dangerous — a robot that sees less while it is talking is a different robot.
+
+**And the bench's contamination rule cannot see any of this**: rule C watches "brain requests to
+the engine", and perception's load is not a request to the engine at all. Every arm we have ever
+taken passed a check that was structurally blind to it.
+
+## What remains untested
+
+* **The ~5 % residual on `code` and `prose`.** Perception explains `count` almost entirely and
+  leaves those two short of task 28. Unnamed.
+* **Phase A's 23.233.** Explained only as a hypothesis — perception up but nearly idle, from five
+  phase-level GPU-duty points.
+* **The twelve prompts and the coherence marker** — written, mutation-tested (8 red), never run
+  against a model.
+* **The two flags in production** — verified in the parser, never yet on a live launch line, so
+  `cached_tokens` filling and priorities taking effect are both unobserved.
+* **The emulation fallback** — would clear both blockers by dequantising to BF16; never run,
+  and it would measure BF16 rather than MXFP8.
+* **Whether a re-exported checkpoint is actually faster here.** The whole premise of the task is
+  still unmeasured, because nothing ever served.
+
+**Task 41 is closed.** Tasks 42 (the SEV port) and 43 (sleeping, at Ryan's *"I want feature
+parity"*) come as briefs from the rules files.
