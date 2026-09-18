@@ -262,3 +262,46 @@ reason.
 **A standing delegation is a real thing and is being honoured all night** — every one of Ryan's
 words in these tasks arrives relayed, and they are acted on. **What cannot be relayed is a
 permission he was never asked for.**
+
+### The novelty gate, built and published the same hour — 08:41:19Z
+
+Decision (3) taken as its own publish rather than left to ride tomorrow's activation, **because
+`Restart=on-failure` means code on disk is code that can ship without anyone taking it.** Waiting
+would have left the fix unreviewed on disk for ~20 hours under exactly the hazard we had just
+closed.
+
+**The fix**: `NOVELTY_MIN_RING = 3` (`sev.py:231`); `salience()` contributes novelty only once the
+ring holds three entries (`:762-763`). Two design points worth keeping:
+
+**The gate is on the TERM, never on the VALUE.** The row still reports `novelty: 1.0` on an empty
+ring — so **the correction is visible IN the data rather than hidden BY it**, and a reader can see
+both what novelty said and that it was not counted.
+
+**The gated term is a ZERO CONTRIBUTION, not a dropped term.** `w_novelty` stays in the
+renormaliser, so the gate can only ever **lower** a salience. Had the weight been dropped instead,
+the remaining terms would renormalise upward and **a fail-closed rule would have become
+fail-open** — the failure mode is quiet and would have looked like a working gate.
+
+**Re-proved independently**: setting `NOVELTY_MIN_RING = 0` restores the old arithmetic exactly and
+turns **four** tests red, including `test_an_empty_ring_cannot_clear_the_emit_bar_on_motion_alone`
+(`assert 0.3471 < 0.3`). `sev.py` restored byte-identical, verified by `diff`. **The pass case is
+proved too** — with three priors the same clip emits at 0.3471 — so the fix cannot read as "it
+never emits". 24 tests, run by the orchestrator.
+
+### Confirmed after the publish
+
+    perception   active · tick_started 2026-09-18T08:41:21.804Z
+    stages.sev   {"attached": false, "why": "no tier a url (PERCEPTION_SEV_URL / BRAIN_TIER_A_URL is unset)"}
+    rows/60 s    tick_started 1 · tick_summary 2 · gist_call 2 · objects.rehydrated 1
+    brain        200
+
+**The recorded absence is still recorded** — the publish did not quietly attach anything.
+
+**And the sleeping night's cadence is unbroken across BOTH perception restarts** (08:30:01Z and
+08:41:19Z):
+
+    08:25:20.074Z  w 0.0332      08:35:20.114Z  w 0.0281
+    08:30:20.101Z  w 0.0305      08:40:20.215Z  w 0.0259
+
+Five-minute spacing held to under a second through two restarts of a different unit. **Nothing
+unreviewed is left on disk overnight.**
