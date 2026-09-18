@@ -305,3 +305,31 @@ never emits". 24 tests, run by the orchestrator.
 
 Five-minute spacing held to under a second through two restarts of a different unit. **Nothing
 unreviewed is left on disk overnight.**
+
+### B.2's concurrent-turn read, extended before it is taken
+
+The original B.2 read was *"the VLM's cost in tokens and seconds per clip and its effect on TTFT
+during a turn"*. **It is extended, on the strength of results 44's corrected table**, to include a
+second and arguably worse case:
+
+**A turn arriving while a LONG AMBIENT PREFILL is in flight.** The measured ambient consumers are
+not small: `episodic.curate` **19,479 ms**, `people.curate` **15,905 ms**, `curiosity.integrate`
+**8,220 ms**, `mind.preoccupation` **16 calls, 16 misses, 4,303 ms median** — all cold by
+construction, each its own short-lived session, so each re-prefills in full.
+
+**Priority orders the queue; it does not preempt a running request.** So `--scheduling-policy
+priority` — live since 07:32:20Z — **cannot help a turn that arrives after a 19-second prefill has
+already started.** That is a different failure from the one the flag fixes, and the flag's presence
+has been allowed to imply otherwise.
+
+**What to measure**: TTFT for a turn issued (i) idle, (ii) during a SEV clip at priority 1, and
+**(iii) during a `curate`-class ambient prefill**. The third is the one with the 19-second tail.
+
+**If the delay shows, the remedy list is already written**: gate the big curates to an **empty
+room** or to the **night**, or **chunk them below a bound** so no single ambient prefill can occupy
+the engine longer than a turn is willing to wait. **Not chosen here** — the measurement decides,
+and the measurement has not been taken.
+
+**On the Phase 4 next-slice list as a scheduling item, beside perception's GPU share** — the two are
+the same shape: *a background consumer competing with the robot's responsiveness, with nothing
+arbitrating between them.*
