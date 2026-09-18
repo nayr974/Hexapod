@@ -4311,3 +4311,47 @@ this read — though CLAUDE.md's own rule that *a result which exists only in ch
 exist* means such a thing would not be a decision. And `cached_tokens` is NULL on every
 `stream_turn` row in 24 h, so the fold could not be priced against this box's measured
 cache; the ~1 ms/token is task 03's, carried.
+
+## Two corrections to the inventory, dated, and two items for the lists
+
+### The corrections, in the inventory's own words
+
+**Dated 2026-09-18 00:08Z.** Two sentences in *"What the brain actually does"* above were
+too generous, and both make the picture worse rather than better:
+
+* *"The only thing that reads those sentences is the console web page."* → **The console
+  fetches the field and draws nothing.** `GET /api/perception/room` carries it;
+  `index.html:1247-1282` tiles `ts, n_present, people, unknowns, names, roster_frame` and
+  there is **no gist tile anywhere on the page**. The prose travels in a JSON body to a
+  renderer that ignores it. **The only place a human can read a gist today is
+  `perception.log`, which rotates.**
+* *"It knows what objects are placed by bearing."* → **Not in the prompt.** `_pose_phrase`
+  (`blocks.py:633-653`) requires `entities.x` **and** `.y` and returns `""` without them.
+  Live at 00:06:29Z: **object 8,113 of 8,113 null, person 647 of 647 null.** Every roster
+  line on this box is bearing-free — `- shelf (object), seen 12 s ago`.
+
+### Item for the Phase 7 console list
+
+**The console fetches the gist and draws nothing.** The field is on
+`GET /api/perception/room` and no tile renders it, so the one sentence the robot writes
+about its own room every sixty seconds — **1,407 of them a day** — is invisible on the
+surface built to show the room. A tile is a few lines of `index.html` beside the ones that
+already read that response.
+
+### Item for the Phase 4 next-slice list — perception
+
+**Every roster line the model sees is bearing-free, and the data exists.** `entities.x` and
+`.y` are **null on all 8,113 objects and all 647 persons**, so `_pose_phrase` returns `""`
+on every row; meanwhile `entities.yaw` **is** populated and **the console's
+`object_bearing` route consumes it** — it is what the Pi pulls for look-at. So the bearing
+is known, is served to one consumer, and is absent from the one that talks.
+
+**Two ways to close it, and the read comes first**: either `_pose_phrase` reads `yaw`, or
+perception fills `x` and `y`. **Which was intended is not established** — `x`/`y` are in
+the schema and nothing writes them, which is its own small instance of the week's fault
+family, and the answer decides whether this is a brain change or a perception one.
+
+**Both are written here rather than into the handoff** because planning committed the
+Phase 5 close and the Phase 7 list at 00:06Z, minutes before this, and two sessions editing
+one list is the conflict this project keeps avoiding on purpose. **They are theirs to
+lift.**
