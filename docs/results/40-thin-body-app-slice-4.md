@@ -4229,3 +4229,85 @@ first**; 24 emotion cues, all reaching the eyes.
 **Flagged, not filled**: 20 `unknown_emotion` events on the eyes beside their 24 good
 ones — most likely the motion library's own idle expressions on the same callback, **not
 proved, and not told to Ryan as fact**.
+
+## The gist fold: never wired, no decision exists — and two things I told Ryan were too generous
+
+**Verdict: never wired.** `render_room` (`context/blocks.py:223-283`) is the only function
+that turns `state.room_now` into text for the model, and **it never reads the `gist` key.**
+A word-boundary grep over `brain/ mind/ console/ tests/` finds that key read in **exactly
+one place in the whole brain**: `console/perception_views.py:562`.
+
+**And no decision says it should not be.** The fold was deferred from the brain half —
+results 31 B.4.3's gap table, whose last row is literally `| the gist fold | Part D's | — |
+— |` — to the perception half, **which delivered the fold onto the row and named a
+different omission as its not-done item.** Part D.7's *"What is NOT done, and is named
+rather than implied"* records the *structured three-field* shape as not done; **nothing
+anywhere — brief, results, handoff, commit message or docstring — says the brain's block
+should not render the prose.** `gist.py:762` asserts the opposite in passing: the row copy
+*"is the copy anything actually reads"*. **Nothing reads it.** 1,407 successful calls a day.
+
+**And the prompt already promises the block.** `prompts/AGENTS.md:140` tells the model it
+gets a camera block *"(sometimes `## Scene description`)"* — inherited verbatim from the
+old system, already counted among three dead prompt headings on 2026-09-13 and recorded
+then as *"counted, not fixed"*. **The model has been told a scene block sometimes arrives.
+It never has.**
+
+### Two corrections to what I told him, both making it worse
+
+**"The only thing that reads those sentences is the console web page" was one step too
+generous.** The console *fetches* the field — `GET /api/perception/room` carries it — and
+**nothing draws it**: `index.html:1247-1282` tiles `ts, n_present, people, unknowns, names,
+roster_frame` and there is **no gist tile anywhere on the page**. So the prose travels in a
+JSON body to a renderer that ignores it. **The only place a human can read a gist today is
+`perception.log`, which rotates.**
+
+**"It knows what objects are placed by bearing" is not true of the prompt.** `_entity_line`
+(`blocks.py:605-630`) gets its position phrase from `_pose_phrase` (`:633-653`), which
+requires `entities.x` **and** `.y` and returns `""` without them. Live at 00:06:29Z:
+
+    select kind, count(*), sum(x is null) from entities group by kind
+      object  8,113 / 8,113 null        person  647 / 647 null
+
+**Every roster line on this box is bearing-free** — `- shelf (object), seen 12 s ago`.
+Bearings do exist, on `room_now.objects[]` and `entities.yaw`, and they are consumed by the
+console's `object_bearing` route the Pi pulls for look-at. **Not by the model.**
+
+So the whole of the robot's rendered view of its own room is: a staleness header, one
+sentence of who is present, and up to five `- <label> (<kind>), seen <age> ago` lines.
+
+### The smallest honest fold, and a correction to my own premise
+
+One line in `render_room`, between the head sentence and the roster, reading
+`room.get("gist")` and printing `text` truncated to **the rules file's own 140 chars** with
+its age:
+
+    Scene (vlm, 57 s ago): A shirtless man with a long beard and headphones sits at a desk, typing…
+
+No gist engine, no schema, no new row, no perception change. `fold()` already withholds
+past 180 s, so absence is the rule working — **worth a line so the next reader does not
+chase it: the gist line can be missing while the block is present, because 180 s is not the
+block's 360 s blind window.**
+
+**I told the investigation the prefix was sealed at 12,000 tokens on an 800-token boundary.
+Both numbers were wrong and it does not matter, which is the useful part.** The room block
+is **`TailBlock("room", …)` inside the 500-token volatile tail**, not the prefix — nothing
+reseals and no boundary moves. (For the record the prefix block is **1,568** tokens, not
+800, and the live prefix is 14,112 = 1,568 × 9.)
+
+    clamped to 140 chars   ~40 tokens/turn   ~0.2 % of a 15,806-19,858-token prompt
+                                             ~40 ms of TTFT, ~4 % of a fast one
+    unclamped              p50 74, p95 105, max 220 tokens
+
+**Unclamped breaks `ROOM_BUDGET_TOKENS = 110`, and the overflow is paid by `_cap_lines`
+dropping roster lines from the bottom** — and the room block is the **first** block
+`fit_tail` trims. **Trading roster rows for scene prose, silently, is the exact shape this
+slice has spent three days unpicking. Clamp it.** Fitting 40 tokens wants
+`ROOM_BUDGET_TOKENS` 110 → ~150 (the tail has room: 240 of 500 in ceilings today) or the
+acceptance that a full five-person roster loses its last line — **a planning call, not a
+code detail.**
+
+**Could not establish**: a decision made in conversation and never written is invisible to
+this read — though CLAUDE.md's own rule that *a result which exists only in chat does not
+exist* means such a thing would not be a decision. And `cached_tokens` is NULL on every
+`stream_turn` row in 24 h, so the fold could not be priced against this box's measured
+cache; the ~1 ms/token is task 03's, carried.
