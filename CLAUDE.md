@@ -165,6 +165,12 @@ other worker's box; a brief names the box it is for.
   show` rather than the file; a reload happens because the content
   changed, never because the warning appeared, and is not skipped
   because it did not.
+- The quiet gate and `git status` are read in the same call as the
+  restart whenever an agent is live in the tree, because a restart
+  publishes the disk and an agent may write a line between the gate
+  read and the restart; on 2026-09-18 two wheel agents were editing
+  `brain/` and `body/` while a brain restart was taken, and the tree
+  was clean only because both were still reading (task 43, 2026-09-18 15:51Z).
 - A rule that cannot be exercised yet is recorded as untested, not as
   implemented. Two tonight-correct-looking pieces of code were found
   wrong on the first night they could run: the arrival wake (written

@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:51Z: the brain restart taken 15:49:09Z on the gate with the tree read in the same call; the three fixes live; the filler A/B is on the console for Ryan
+
+Gate 0 busy runs, git status clean while both wheel agents were still
+reading (CLAUDE.md gains the tree-beside-the-gate line, this commit);
+health 200 at 15:49:15Z, the shell reattached by 15:49:26Z; eyes rest
+depth 0.0 awake with Ryan there; the watcher ticking the live scalar
+(W 0.8782 and falling from his last turn). beeps and unbeep are in
+ROBOT_ACTIONS behind the console token at POST /api/robot/{action}
+(gx10-1's first "present: False" was an unauthenticated probe at the
+wrong path, corrected). To observe with traffic, not manufactured:
+the inner voice's next run at wire priority 1 and a yield if a turn
+of his overlaps. Item (17), the inner voice's cap_hit, added to the
+Phase 4 next-slice list. Both wheel halves building against 21:00Z.
+
 ## 2026-09-18 15:49Z: the inner voice caught holding the engine 65 s in nine calls at Ryan's priority while he talked; the courtesy hold lifted and the restart taken on the gate
 
 15:40:17Z to 15:41:22Z: tool_loop r7bc336c05330 on reachy-iv, eight
@@ -4067,6 +4081,13 @@ present and not what the scene looks like. A read first on whether it
 was dropped by a recorded decision or never wired; then the fold, a
 brain or perception change with the prefix's token cost measured,
 since the room block sits in the stable prefix.
+(17, added 2026-09-18 15:51Z from results 44) The inner voice's tool loop runs
+to its iteration cap (cap_hit 1 on r7bc336c05330, eight iterations,
+nine engine calls, 65 s at 15:40Z while Ryan talked); a background
+task that reliably exhausts its budget is either doing something
+large or failing to converge, and nothing distinguishes the two; with
+its wire priority now 1 it yields between calls but each call still
+holds the engine, so the loop's length is its own item.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
