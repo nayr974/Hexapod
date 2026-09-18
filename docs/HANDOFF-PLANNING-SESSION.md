@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:54Z: C.1 done (f565804): 186.7 GiB freed at 01:53:07Z, 246 G available; an exited container still names the deleted paths; the pull started
+
+Deleted by explicit path one at a time: /var/tmp/glm-5.3-flash-nvfp4
+(197.9 GB), /var/tmp/models/GLM-5.3-Flash-DFlash2 (2.3 GB), the
+.partial-hub (0.2 GB); df from 63 G to 246 G available. Looking at
+the target first found vllm_glm53, exited since 2026-09-10 with
+restart policy no, mounting two of the three paths; it cannot come
+back on its own and is left in place as a separate object Ryan did
+not name (a docker rm is blocked in gx10-1's session besides); it is
+now an exited container whose mount sources no longer exist. The
+live engine confirmed running in the same call. C.2 started: the
+snapshot lands in /var/tmp/hf-qwen28, the HF_CACHE the live container
+reads, not serve.sh's default; no contention to pace against with
+Ryan's last turn at 23:02Z.
+
 ## 2026-09-18 01:52Z: Ryan: "yes delete the GLM leftover"; task 41 Part C and the bench ordered to run through the night
 
 The three GLM paths (187 GiB, results 40) deleted by explicit path
