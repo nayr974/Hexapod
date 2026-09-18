@@ -53,6 +53,7 @@ matters and both numbers are written here.
 from __future__ import annotations
 
 import asyncio
+import time
 
 import pytest
 from brain.body import emotion as body_emotion
@@ -433,6 +434,50 @@ async def test_no_playback_frame_at_all_leaves_the_span_absent_not_zero():
 
     row = [r for r in h.rows if r.get("event") == TURN_MARKS_EVENT][0]
     assert "heard" not in row
+    assert row["chain"]["eos_to_first_heard_ms"] is None
+
+
+@asyncio_test
+async def test_a_turn_with_no_run_never_adopts_another_replys_first_sound():
+    """**A span of minus two minutes is not a degraded reading.** Task 44.
+
+    The `playback` tracker is keyed by SESSION; the session has two sockets. The
+    MICROPHONE socket is the one that holds the true `speech_end`, and its turn
+    ends with no run at all -- so it asked `first_sound(None)`, which handed back
+    whatever the tracker was holding: the PREVIOUS reply's first sound. Twelve
+    live rows, 2026-09-18 21:43-21:52Z:
+
+        sqlite3 ~/.local/share/hexapod/hexapod.db "
+          SELECT ts, json_extract(json,'$.anchor'),
+                 json_extract(json,'$.chain.eos_to_first_heard_ms')
+          FROM ledger WHERE source='gateway'
+            AND json_extract(json,'$.event')='turn_marks'
+            AND ts >= '2026-09-18T21:43:00' ORDER BY ts;"
+
+    Every `speech_end`-anchored row read between **-11,746 ms and -155,104 ms**:
+    the turn "heard" a sound the robot had made up to two and a half minutes
+    before the user stopped speaking. The row says nothing rather than that.
+    """
+    h = Harness()
+    try:
+        # A reply that really did make a sound, on the DRIVEN socket's run.
+        PLAYBACK.note(
+            h.session_id,
+            _playback("r-the-previous-reply", 480,
+                      first_speech_sample=DEVICE_RATE // 2),
+        )
+        # The MICROPHONE socket's turn ends AFTER it: true end of speech, and no
+        # run of its own. `first_heard` from the reply above would be negative.
+        h.session._turn_run_id = None
+        h.session._audio_run_id = None
+        h.session.marks["speech_end"] = time.monotonic()
+        h.session._finish_turn("audio_end")
+    finally:
+        h.close()
+
+    row = [r for r in h.rows if r.get("event") == TURN_MARKS_EVENT][0]
+    assert row["anchor"] == "speech_end"
+    assert "first_heard" not in row["marks_ms"]
     assert row["chain"]["eos_to_first_heard_ms"] is None
 
 

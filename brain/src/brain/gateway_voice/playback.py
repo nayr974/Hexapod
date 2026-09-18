@@ -420,12 +420,24 @@ class PlaybackTracker:
         )
 
     def first_sound(self, run_id: str | None = None) -> FirstSound | None:
-        """This run's first sound, or None. `run_id=None` asks for whatever
-        run the tracker is holding."""
+        """**This run's** first sound, or None. A caller that names no run gets
+        None, never the stamp the tracker happens to be holding.
+
+        TASK 44, 2026-09-18 21:43-21:52Z, twelve live rows. The tracker is keyed
+        by SESSION and the session has two sockets: the microphone socket, whose
+        turn ends with the true `speech_end` and **no run at all**, and the
+        driven socket, which carries the reply and its run. The mic socket's row
+        was written first, asked with `run_id=None`, and was handed the PREVIOUS
+        reply's stamp -- so `eos_to_first_heard_ms` read -11,746 ms on the best
+        of those rows and -155,103 ms on the worst: the robot heard on that turn
+        a sound it made two and a half minutes earlier. A span of minus
+        two minutes is not a degraded measurement, it is a different run's, and
+        the row must say nothing rather than that. Absent, never wrong.
+        """
         found = self._first_sound
-        if found is None:
+        if found is None or run_id is None:
             return None
-        if run_id and found.run_id and str(run_id) != found.run_id:
+        if found.run_id and str(run_id) != found.run_id:
             return None
         return found
 

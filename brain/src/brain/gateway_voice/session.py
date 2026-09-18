@@ -76,7 +76,7 @@ from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
 from .gates import BargeInput, decide_barge
 from .ingest import INGEST, build_mic_ingest_row
-from .marks import build_diarization_row, build_turn_marks_row
+from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
 from .playback import PLAYBACK
 from .stt import (
     DIAR_ACCEPTED,
@@ -3240,7 +3240,7 @@ class VoiceSession:
                 "anchored": len(anchors),
                 "lead_ms_min": None,
             }
-        self.marks.setdefault("first_heard", first.at)
+        self.marks.setdefault(FIRST_HEARD, first.at)
         rate = first.sample_rate or int(
             getattr(self.tts_engine, "sample_rate", 24000) or 24000
         )

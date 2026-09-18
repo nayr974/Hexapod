@@ -55,6 +55,7 @@ __all__ = [
     "DIARIZATION_EVENT",
     "LEDGER_SOURCE",
     "MARK_NAMES",
+    "FIRST_HEARD",
     "TURN_MARKS_EVENT",
     "WRITER",
     "build_diarization_row",
@@ -75,6 +76,12 @@ LEDGER_SOURCE = "gateway"
 
 #: The store's `writer` column: the module, as the contract's API asks.
 WRITER = "brain.gateway_voice"
+
+#: TASK 44, and CLAUDE.md's rule: "a reader and a writer share the key as one
+#: constant, never as two strings". The mark is WRITTEN in
+#: `gateway_voice/session.py:_heard_block` and READ here, in `MARK_NAMES` and
+#: in `_CHAIN`'s two spans; it was three string literals in two files.
+FIRST_HEARD = "first_heard"
 
 #: The marks, in the order the turn produces them. `speech_end` is the VAD
 #: anchor of the docstring; the other eight are `VoiceSession.marks` verbatim.
@@ -108,7 +115,7 @@ MARK_NAMES = (
     #: block's `source` for whose evidence produced it, and its `first_sound_ts`
     #: for the body's own wall clock, which is a different host's and is
     #: carried rather than converted.
-    "first_heard",
+    FIRST_HEARD,
 )
 
 #: The anchor's preference order (see the docstring).
@@ -143,8 +150,8 @@ _CHAIN = (
     # first sound in the room. `first_audio_to_first_heard_ms` is the half
     # nobody could see -- everything downstream of `send_bytes`, which is the
     # body's queue, the unflushed filler ahead of it and the ALSA buffer.
-    ("eos_to_first_heard_ms", "eos", "first_heard"),
-    ("first_audio_to_first_heard_ms", "first_audio", "first_heard"),
+    ("eos_to_first_heard_ms", "eos", FIRST_HEARD),
+    ("first_audio_to_first_heard_ms", "first_audio", FIRST_HEARD),
     ("audio_ms", "first_audio", "last_audio"),
 )
 
