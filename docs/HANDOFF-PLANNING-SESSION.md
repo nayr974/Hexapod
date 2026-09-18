@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:13Z: Ryan: delete the QAD checkpoint; the robot may run unmuted for task 43's night
+
+"delete teh QAD checkpoint" at 05:1xZ: the local-inference-lab
+snapshot under /var/tmp/hf-qwen28/hub deleted by path with df before
+and after, the overlay image by exact tag (the patch under deploy/
+and results 41 remain the record), the engine confirmed in the same
+call, recorded as a dated addendum to results 41's close; the
+re-export is not pursued. "sure" to the robot unmuted for the
+sleeping test night; the unmute is his gesture at the console when
+the night comes. Task 43 Part A started on gx10-1.
+
 ## 2026-09-18 05:09Z: six corrections to tasks 42 and 43 from gx10-1's read, applied; the name gate's consent is Ryan's "feature parity" answer
 
 Task 43: the rest frame is v2 4.8 (v1 4.9 plus ts), six fields, and
