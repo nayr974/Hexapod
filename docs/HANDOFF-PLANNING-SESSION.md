@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 08:32Z: perception published 08:30:01Z with the detector a recorded absence (9428bb9); the night undisturbed by the rows; the perception.env authority put to Ryan
+
+The stage list is ten (pose, detect, identify, assign, update,
+objects, gist, room, gaze, faces_feed) and sev is not in it because an
+unattached stage does not join; the sev block on health reads
+attached false with the sentence naming the missing key, section 15.9
+working. Confirmed from rows: tick_started 08:30:03Z, room_now fresh
+at 08:31:07Z, brain 200; the body.rest cadence rows at 08:20, 08:25
+and 08:30Z unchanged across the restart, tau 3600, W 0.0305 at 61
+minutes asleep. gx10-1's flag accepted: my citing Ryan's 2026-09-12
+Pi delegation for ~/.config/hexapod/perception.env was an inference
+from a statement about a different machine, not his word, so it is
+not the authority; Ryan asked for his word on that file, and
+activation waits on it and the morning read. No wake path exercised
+yet.
+
 ## 2026-09-18 08:30Z: task 42 Part B pushed (6ab54e8, 3.5 h inside its clock); the involuntary-publish hazard closed by a deliberate restart; activation after the sleeping night; the empty-ring term fixed first; tau doubled at 08:00Z (feb69c7)
 
 The hazard: perception.service carries Restart=on-failure and 2,001
