@@ -48,7 +48,30 @@ one-line correction would make folds more frequent, each a 960 ms
 event, so (c) is one line plus a threshold audit with the fold
 budget re-based and then set on purpose. Residual: the counter's
 add_special_tokens and generation-prompt flags differ from the live
-turn by a handful of tokens. H still out.
+turn by a handful of tokens. H still out. Part I at 23:00Z: the trap retracted, `seal()`
+reads a difference of two counts (history.py:1572-1574) so the
+offset cancels and the counter fix does not change fold frequency;
+the audit stays for absolute readers. The fold fires on a block
+count, `DEFAULT_MAX_BLOCKS = 8` (history.py:465, 1029-1030), one
+block per terminal turn, so every 8 turns (measured 7.9, n=95, 96
+folds in 7 days); its docstring sized it as 8 × 1,568 = 12,544
+tokens against a 65,536 context, but the block is 800 since
+2026-09-11 and the engine reports 131,072, so the region ceiling is
+6,400 tokens, 4.9 percent of the served context; the deploy unit
+file describes a different engine on port 8000. Costed: a fold is a
+7.3 to 11.7 s summary call plus a warm at 1,570 to 2,370 uncached
+plus a next first call up to 2,118 ms; not folding is free inside
+the measured range (ttft against cached tokens, slope −0.003 ms per
+token, CI −0.029 to +0.022, n=38; the same on warm n=49). The fold
+already coincides with the seal (app.py:3006-3010 installs the
+summary then reseals and warms); the loss is retention: the next
+turn is nearly free at 58 to 101 s and not at 757 s, eviction by the
+appraiser's 156 calls on another prefix the inferred candidate. What
+folding buys: the persisted session memory and its register. The
+paragraph ordered in three parts: the budget re-based in 800-blocks
+with the KV pool read; the counter fix with the audit; durability
+from H and the engine's cache metrics, with the quiet-interval warm
+as the lever if eviction (Ryan's ask in his words).
 
 ## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
 
