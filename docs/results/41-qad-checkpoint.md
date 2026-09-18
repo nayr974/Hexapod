@@ -1336,3 +1336,56 @@ from an image that was already unreferenced, not from anything else becoming so.
 **The whole GLM cleanup, end to end**: three trees **186.7 GiB** (mine, on his word), one
 container (**his own hand, because the removal was blocked in this session**), one image
 **29 G** (mine, deferred behind a measurement). **From 60 G free to 276 G.**
+
+---
+
+## Part D.4 amended, before arm 2 runs: the measurement decides, and there is no default switch-back
+
+**Ryan, 2026-09-18, relayed by the planning session (his words):**
+
+> *"we don't need to restore the current model if the other works, let's decide
+> based on the measurements but not assume we will only to switch back"*
+
+This is recorded **before arm 2 is taken**, deliberately. A decision rule written
+down after the numbers are in is not a rule; it is a preference wearing one. The
+reads below are fixed now so that arm 2 cannot be argued into or out of passing.
+
+### What D.4 said, and what it says now
+
+D.4 as briefed assumed a shape: measure the checkpoint, then restore the current
+model, then decide later. That assumption was never a finding — **it was the
+plan's own default, and it is the thing Ryan struck.** A restore taken because
+the plan said "restore" is a change made for no measured reason, and it costs a
+second outage to undo if the checkpoint turns out to be the better engine.
+
+**Amended rule.** After arm 2's measurements, **the QAD checkpoint stays up as the
+brain's engine** if all four reads pass:
+
+1. the checkpoint **boots** on `qwen38-flash-dgx:nvfp4-ple`;
+2. the **MXFP8 GEMM runs on sm_121** — read from the engine's own log, not inferred
+   from the image (this is arm 2's *first* read, before any timing, because a
+   fallback GEMM would make every number after it a measurement of something else);
+3. the **twelve prompts read coherent** on a bench session — never the live session;
+4. **TTFT and tok/s are within arm 1's spread** — arm 1's spread, not task 28's
+   published figures, because arm 1 established that task 28's decode rate does not
+   reproduce on this box (24.941/24.882/24.660 → 21.159/21.237/21.303).
+
+**If any read fails, restore as written** — results 28:1800's line, verbatim,
+plus the two missing flags.
+
+### The two flags are the deliberate change either way
+
+`--scheduling-policy priority` and `--enable-prompt-tokens-details` are added to
+the launch line of **whichever model ends up serving**. They were absent from the
+running engine and that absence was never a decision — it was a line copied
+forward. They go on the winner, not on the incumbent.
+
+### What remains on disk regardless
+
+The current model's launch line and its image stay on disk as **the way back**,
+taken only if something fails the reads above **or fails Ryan's sitting**. Part E
+— Ryan hearing the robot — then runs on **whatever is serving**, which is the
+point: he judges the engine that is actually answering him, not a candidate he
+would have to be switched onto afterwards.
+
+**The decision is the measurement's, and it is reported with the numbers.**
