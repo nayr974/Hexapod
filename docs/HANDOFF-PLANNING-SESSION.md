@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:41Z: task 41 arm 1 done (44a3ce2): the gather's first production row, task 28's decode rate does not reproduce, two flags the docstring claims are not live; the image deleted (60 G to 276 G free end to end); the pull running
+
+The loader's ms/op row exists at normal verbosity (1,665 windows):
+p50 111.8 us per token at 16 rows in a decode window, 99.3 at the
+probe window, 65.7 over six days, against B.2's prototype 45.7 to
+52.9; windows repeating one prompt read 88 to 121 and the ten-turn
+window walking ten prompts read 670 to 750, page-cache hits against
+NVMe faults at about 47 us a fault, so B.2's ratio stands and the
+base under it moves. Results 28's 24.9 tok/s does not reproduce:
+task 28's own script with identical completion counts reads 21.16,
+21.24, 21.30 (down 14 to 15 percent, n 3 of 3, 2.3 percent spread);
+results 40's 20.83 is the number that reproduces; prompt length and
+thinking do not change the wall rate; the cause named and unproved
+is a different container instance plus perception's 754 MiB and 29
+percent of a core, absent from the box on 2026-09-11. TTFT
+reproduces (p50 0.441 against 0.424 and 0.413), so a checkpoint can
+reach opposite verdicts on the two. Results 26's ten-turn arm could
+not be reproduced faithfully and what ran is named. Corrections
+carried into results 40: BRAIN_PREFIX_BLOCK=800 is set in the running
+brain and align.py's 1,568 is the unreached fallback, 12,000 = 800 x
+15, /health reporting which branch won all along; the "20 GiB of hot
+n-gram pages" reads 2.91 GiB of 47.68 by mincore (6.1 percent), which
+weakens B.2's residency argument. The gateway's docstring claims
+--scheduling-policy priority and --enable-prompt-tokens-details and
+neither is on the live argv, so every priority the brain sets on Tier
+A is inert and cached_tokens can never fill (1,144 of 1,144 null).
+The rmi taken at 03:38:32Z by exact reference, not refused: 247 to
+276 G. The pull launched 03:39Z into the recipe's cache at revision
+7c4f1bc1 with 4 workers. Ordered: after the pull and before arm 2,
+task 28's decode script with perception stopped and then started, to
+test the cause; the two flags added at the restore after arm 2 (not at
+arm 2's start), results 28's line given a dated addendum, the
+docstring corrected, the first hour read for cached_tokens and the
+priorities.
+
 ## 2026-09-18 03:18Z: Ryan: the model samples video at 2 fps whatever the input rate; a task 42 constraint
 
 Ryan: "from what I can tell the qwen3.8-flash-next model samples at
