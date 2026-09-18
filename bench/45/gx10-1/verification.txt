@@ -1,0 +1,38 @@
+# task 45 verification, captured 2026-09-18T18:23:55Z
+
+## the constant and the derived wake set
+$ .venv/bin/python -c "...gates + fixups..."
+FIXUPS (file order):
+  Richie    -> Reachy
+  Ritchie   -> Reachy
+  Reachie   -> Reachy
+  Rachine   -> Reachy
+  Ricci     -> Reachy
+  Sydney    -> Sidney
+  Reggie    -> Reachy
+  Richia    -> Reachy
+
+MISHEARD_AS_REACHY : ('Richie', 'Ritchie', 'Reachie', 'Rachine', 'Ricci', 'Reggie', 'Richia')
+SEEDED_WAKE_ALIASES: ('Richie', 'Ritchie', 'Reachie', 'Rachine', 'Ricci', 'Richia')
+DEFAULT_WAKE_NAMES : ('Reggie', 'Reachy')
+all_names          : ('reggie', 'reachy', 'richie', 'ritchie', 'reachie', 'rachine', 'ricci', 'richia')
+Sydney/Sidney in wake set: False
+
+## the spot check
+$ .venv/bin/python -c "from brain.turn.fixups import apply; ..."
+  'that sermon was preachy'              -> 'that sermon was preachy'
+  'reach for it'                         -> 'reach for it'
+  'Ricciardo drove well'                 -> 'Ricciardo drove well'
+  'a rich reachyness'                    -> 'a rich reachyness'
+  'Hey Richie, are you there?'           -> 'Hey Reachy, are you there?'
+  'tell Sydney about it'                 -> 'tell Sidney about it'
+
+## the mutation proof (mine): drop the word boundary
+$ edit fixups.py:130  r"\b(?:...)\b"  ->  r"(?:...)"
+$ .venv/bin/python -m pytest tests/rules/test_fixups.py -q
+FAILED ...[enriched Richies everywhere-enriched Richies, Richie]
+FAILED ...[Daniel Ricciardo won-Daniel Ricciardo won, Reggie]
+FAILED ...[the parachine is jammed-the parachine is jammed, Rachine]
+  'Ricciardo drove well'  -> 'Reachyardo drove well'     <- a person's name mangled into the robot's
+  'that sermon was preachy' -> unchanged  (no 'reach' key, so \b is not what saves it)
+$ restored, diff byte-identical
