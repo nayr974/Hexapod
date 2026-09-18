@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:11Z: task 41 B.2 (1cfe551): the packed NVFP4 gather is 1.94x the fp8 path like-for-like and 1.66x fused, under the stop at twice; B.1 ordered as the deploy/ patch
+
+Five runs across pinned and unpinned cores: 48.6 to 49.1 us per token
+on the fp8 gather with a CPU dequant, 93.0 to 95.2 naive packed
+(ratios 1.912 to 1.978), 79.2 to 81.3 fused (1.66x); the one reading
+at 2.033x charged the packed path for a dequant the fp8 path leaves
+to the GPU and is reported as unfair. In a turn, +30 to +45 us per
+token, 0.09 percent of a token at 20.83 tok/s. Findings for the
+implementation: fuse the gather (weights and scales in one pass over
+the ~16 shards); the numpy dispatch loop, not the dequant, dominates
+(~36 us both paths already pay); the block scales are F8_E4M3, NVFP4
+proper, not the E8M0 MX flavour gx10-1 had briefed. Cold: 1.62x with
+both regions evicted, 1.01 to 1.14x with the 3.2 GB of scales warm
+against ~20 GiB of page cache (arithmetic, not observed). A reference
+dequant written from the format definitions with six negative
+controls each seen to fail, one catching a real overflow. A
+methodology fault caught by an impossible ordering (gather-only slower
+than gather plus dequant): the first timed block after a mapping
+switch pays ~11 us of cache penalty and a fixed path order landed it
+on one path; fixed by rotating. No production row records the
+loader's ms/op; added to arm 1. B.1 ordered: the patch under deploy/
+against base bd60fcb (vllm_ple_mmap.py sha256 95a97c73...), fused,
+E4M3 scales, U8 admitted only with scales present, the synthetic shard
+seen to fail at :542, the image rebuilt into a new tag with the old
+tag the way back, no engine started. Part C waits on Ryan's GLM
+answer.
+
 ## 2026-09-18 00:47Z: the qwen3.8-Flash-DGX clone is upstream's, read-only; the loader change becomes a build-time patch in this repo; B.2 measured first
 
 gx10-1 stopped before editing vllm_ple_mmap.py: the clone tracks
