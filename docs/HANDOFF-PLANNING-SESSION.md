@@ -16,7 +16,19 @@ on 6 of 12 (divergence or eviction, one instrument). The design
 chooses among the warm on fold (Ryan's own ask, needs byte identity
 between warm and turn), the fold on a boundary with the summary
 sealed, and the seal aligned if the 500-token overhang is live;
-each with its number. Clock 23:45Z for G and the design paragraph.
+each with its number. Clock 23:45Z for G and the design paragraph. At 22:51Z: the worker commissioned Part H (the
+warm's rendered prompt against the turn's, field by field, app.py:
+2050-2080 against engine.py:3062; divergence or eviction settled or
+named as unsettleable; the warm's own remainder of 769 to 778 tokens
+means its top block is never cached) and stated an expectation of
+(b) with (c), (a) only if the warm is byte-identical. Sent back as a
+constraint: a fold shifts every byte above it to a new position, so
+the recent turns miss after any fold whatever its boundary; the two
+levers are fewer folds (the fold as a re-seal at a boundary, its
+budget read: six today at about 20,800 against a 131k context) and a
+byte-identical warm on the fold; H's answer stands under every
+option that pre-pays. The design paragraph names which with the
+number from the split.
 
 ## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
 
