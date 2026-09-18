@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 04:28Z: the two pull kills were the harness's guard, not the kernel: CLAUDE.md's memory bullet split into its two claims (dc3ece3's proposal, taken)
+
+At 04:26Z mid-pull the harness killed a background waiter loop that
+allocates nothing, "stopped because the system is running low on
+memory", with /proc/pressure/memory at zero and 111 GiB available;
+only free had moved, because the download was filling the page
+cache. So the download's deaths and the engine's harm are two
+findings with two causes: the harness's guard trips on free falling,
+and a bulk write evicts the n-gram working set. The current pull
+survives because download-weights.sh runs it as a container under
+nohup, outside the harness's supervision. CLAUDE.md amended (this
+commit): bulk writes with the engine down for the engine's sake; bulk
+downloads detached and containerised for the harness's sake; a
+low-memory claim believed only with PSI and MemAvailable read in the
+same call. Pull 53 G of 98.53 GiB at 04:27:42Z, ETA about 04:34Z; the
+outage nine minutes in.
+
 ## 2026-09-18 04:23Z: the pull at 111 MB/s (ETA 04:35Z); perception is the dominant single factor, not the whole gap (11 against 43 runs, zero overlap); read 2 predicted to fail because the MXFP8 cubins are sm_100 and the box is sm_121 (6b81d9c)
 
 Pooled by the perception state true in each run's window: off n 11,

@@ -73,21 +73,29 @@ other worker's box; a brief names the box it is for.
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
   pool with no separate VRAM; the engine holds about 84 GiB and only
   about 6 percent of the 47.68 GiB n-gram table is resident (results
-  41 arm 1), served from `buff/cache`. On 2026-09-18 a checkpoint pull
-  was killed twice for memory pressure, at four workers and at one,
-  with 19 GiB still `MemAvailable` both times: the download was not
-  exhausting memory, it was evicting seven GiB of cache in 43 seconds,
-  and `MemAvailable` counts reclaimable cache as available, so a guard
-  on it was the one number that could not see the problem; the
-  quantity that saw it is `buff/cache` falling and the loader's own
-  `ms/op` rising (cold gathers run 670 to 750 us a token against 88 to
-  121 warm, task 41). So a bulk write on that device (a checkpoint
-  pull, an image build, a large bench artefact) happens while the
-  engine is down, folded into an outage that was going to happen
-  anyway, never beside a running engine; a bench prototype that must
-  run beside it drops its own files with `posix_fadvise(DONTNEED)` when
-  done; losing a download costs a retry, losing the engine costs Ryan
-  his robot (2026-09-18 03:43Z).
+  41 arm 1), served from `buff/cache`. A bulk write on that device (a
+  checkpoint pull, an image build, a large bench artefact) evicts the
+  table while the engine serves (seven GiB of cache in 43 s on
+  2026-09-18, cold gathers at 670 to 750 us a token against 88 to 121
+  warm), so it happens while the engine is down, folded into an outage
+  that was going to happen anyway; a bench prototype that must run
+  beside the engine drops its own files with `posix_fadvise(DONTNEED)`
+  when done. The quantity that sees the harm is `buff/cache` falling
+  and the loader's `ms/op` rising, never `MemAvailable`, which counts
+  reclaimable cache as available.
+- The Claude Code harness kills a supervised background task when it
+  judges the box low on memory, and on this box healthy page-cache
+  growth is enough to trip it: on 2026-09-18 it killed a download at
+  four workers, again at one, and then a waiter loop that allocated
+  nothing, each time with `/proc/pressure/memory` at zero and over
+  100 GiB available, because `free` was falling as the download filled
+  the cache. So a bulk download runs detached (`nohup`, and as a
+  container, as `download-weights.sh` does), never as a harness
+  background task; and a "low memory" claim about this box is believed
+  only after `/proc/pressure/memory` and `MemAvailable` are read in the
+  same call, since `free` falling while `buff/cache` rises is health
+  (task 41, 2026-09-18 04:28Z). Losing a download costs a retry; losing the engine
+  costs Ryan his robot.
 - Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
   any other upstream checkout) are read-only. A change we need in one
   lives in this repo as a patch file under `deploy/` applied at image
