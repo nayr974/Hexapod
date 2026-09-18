@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:34Z: Ryan: emotes must play at the exact audio point of their tags, whatever the latency; the anchored emotion frame ordered as the next wheel's first item
+
+Verbatim: "it's critical that the emotions play at the exact point
+in the audio where the tags appear, no matter what other pipeline
+mechanics are causing dynamic latency". Ordered as a design read
+first: the gateway's text-to-audio mapping per utterance (clause
+spans and TTS bytes, so a tag's character offset maps to a sample
+offset from audio.start), the body's device playback position and a
+queue of anchored emotion frames applied when the position reaches
+each anchor (a tag at offset 0 firing at the first audible sample,
+which ends the early emote by construction), what the old app did,
+and the contract change (an additive anchor on the emotion frame,
+the tap computing it, the shell honouring it and falling back to
+immediate, a barge dropping the queued emotes past the cut). It goes
+ahead of the flush on the next wheel.
+
 ## 2026-09-18 15:33Z: results 44 (the speech latency): the cause is the filler draining from the speaker (about 2.5 s, inferred, the flush a dropped carried item); the cache-miss finding was a grouping error (the inner voice's cold sessions, not Ryan's turns); no beeps route exists, so a beeps/unbeep action is built ahead of the flush
 
 Corrections: the 6,474 ms cached-0 call was the first call of a new
