@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:10Z: the gist was never wired and no decision exists (fe18e39); the smallest fold ordered; the roster is bearing-free
+
+render_room never reads the gist key (one reader of that key in the
+whole brain, gist.py's own copy); results 31 B.4.3 deferred the fold
+from the brain half to the perception half, which delivered the fold
+onto the row and named a different omission as not done; AGENTS.md:140
+already promises the model a "Scene description" block (counted among
+three dead prompt headings on 2026-09-13, "counted, not fixed"), and
+it has never arrived. Two corrections to the inventory: the console
+fetches the gist and draws nothing (the only place a human can read
+it is perception.log, which rotates), and the roster lines carry no
+bearings because entities.x and .y are null on all 8,113 objects and
+647 persons while yaw exists and only the console's object_bearing
+route reads it. The room block sits in the 500-token volatile tail,
+not the prefix (the prefix block is 1,568 and the live prefix 14,112,
+correcting gx10-1's earlier 12,000 on 800), so the fold reseals
+nothing: about 40 tokens a turn clamped to 140 chars, about 40 ms of
+TTFT; unclamped, the p95 of 105 tokens breaks ROOM_BUDGET_TOKENS 110
+and _cap_lines drops roster lines from the bottom. Ordered: the one
+line in render_room under the promised heading, clamped, with age,
+withheld past 180 s (stated against the block's 360 s), the budget 110
+to 150, tests seen to fail, a quiet-gated restart announced, the next
+prompt reproduced through the renderer; the console's missing gist
+tile to Phase 7; the bearing-free roster to the Phase 4 next-slice
+list as a perception item with a read on which side was intended.
+
 ## 2026-09-18 00:06Z: Phase 5 closed in the plan (E.5): section 7's close paragraph, three section 9 rows, the Phase 7 list, the design summary's section 8 paragraph
 
 Written from results 37 to 40: the gate table (E.1) with each item's
