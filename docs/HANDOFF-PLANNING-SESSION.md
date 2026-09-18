@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:34Z: body 0.8.0 live (app stopped 16:32:19Z, running 16:32:57Z, about 58 s down); every new instrument reads; the roll re-latched at 13.25 degrees, so the gravity tracks something slowly varying
+
+The stop's status returned bare null (meaning no current app, not a
+confirmation), so the stop was confirmed against the shell's own
+port; then start-app/body through the daemon, pip show 0.8.0, the
+shell healthy and linked. The roll instrument on its first read:
+roll_deg 13.25, roll_still_s 17.7; with 16.0 for a long period and
+13.2 twice, the gravity is not per-reconnect random but tracks
+something slowly varying, and roll_still_s measures the pin
+directly. New fields present and correctly zero with no speech
+since the restart: emotes (accuracy_bound_s 0.132 published as a
+field, queued, fired, dropped, immediate, pending), filler flushes
+and samples flushed, first_speech_out null, buffered_samples 0; sev
+still a recorded absence; the rest cadence unbroken across both
+restarts (W 0.689 to 0.6206). Untested until Ryan speaks: turn-end to
+first-heard, tag-to-sound error, the flush at run start; no turn
+sent to his session to produce them.
+
 ## 2026-09-18 16:31Z: Ryan installed body 0.8.0 on the Pi from his own shell; the app restart with the reads ordered
 
 "Successfully uninstalled body-0.7.0 / Successfully installed
