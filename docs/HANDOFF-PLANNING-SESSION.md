@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:42Z: the checkpoint's n-gram schema confirmed from the index and two header range reads (c9a9074); the global scale fatal, overlay 470ada28 (f062aa2); Part C waits only on Ryan
+
+No weights: the 33 MB index and range reads of two safetensors
+headers. shard_N.weight U8 [2500012, 80], shard_N.weight_scale
+F8_E4M3 [2500012, 10] (group 16 confirmed, not inferred),
+weight_scale_2 F32 [1], all three names as the loader assumes; the
+global scale lives in model-00034 while the shards live in
+model-00002, so _find_shards reaches across files, known now rather
+than twenty minutes into an outage. A missing weight_scale_2 now
+refuses (a wrong 1.0 decodes plausibly with nothing on any surface).
+The first mutation for it passed when it should have gone red (the
+six-tuple unpacked in the wrong positions), the second such case in
+this part, both caught because the harness insists the named case go
+red; 44 assertions. Hand-editing hunk bodies corrupted the patch
+once (apply to a copy, edit, re-diff); a refusal message split across
+source lines defeated a grep and briefly read as a failed build.
+Engine untouched, 60 G free, nothing deleted. gx10-1 idle until
+Ryan's answer on the GLM tree.
+
 ## 2026-09-18 01:35Z: task 41 Part B done (bb3dc8e, 5f8f61f): the loader patch under deploy/ built into qwen38-flash-dgx:nvfp4-ple as an overlay in 0.2 s; two corrections; the schema is assumed until Part C reads the index
 
 The overlay shares every parent layer (both tags 20.7 GB, df 60G
