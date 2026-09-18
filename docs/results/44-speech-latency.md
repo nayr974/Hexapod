@@ -364,3 +364,71 @@ voice yields *between* calls — **but a nine-call loop still holds the engine t
 call**, and a turn arriving mid-call still waits for that call. **The fix converts "competes as an
 equal for a minute" into "yields nine times in a minute", which is much better and is not the same
 as "never delays him".** Said plainly so nobody reads the fix as a guarantee.
+
+---
+
+# The 16° roll: a diagnosis that did not close, recorded honestly
+
+**Ryan, 2026-09-18 ~15:5xZ**: *"the emote poses don't seem to decay? the robot has been stuck at a
+tilted head movement since the last utterance"*, and at ~16:1xZ: *"the head is tilted sideways"*,
+*"matching the 'thinking' pose"*, and **"it was not tilted this morning after it woke, it remained
+tilted after one of the exchanges this morning"** — which refutes the sleep dating and points at an
+exchange.
+
+## The observation
+
+**Commanded head roll is pinned at exactly 16.0° (0.279 rad) for over twenty minutes**, read from
+the shell's own 5 s diagnostic line (`manager.py:1243`, `head_roll = self.channels[CH_HEAD_ROLL].p`
+— the channel position itself, not a target and not a sent value):
+
+    16:05Z   roll=16.0°   pitch=-11.3°   yaw=  6.0°     gaze[roll=0.0°]
+    16:23Z   roll=16.0°   pitch=-24.8°   yaw=-12.9°     gaze[roll=0.0°]
+    16:23Z   roll=16.0°   pitch=  6.3°   yaw=  4.0°     gaze[roll=0.0°]
+
+**Pitch swings 31 degrees and yaw 17 across those samples. Roll does not move at all.**
+
+## Nine eliminations, each with its line
+
+| # | candidate | verdict |
+|---|---|---|
+| 1 | a pull that outlived its decay | **refuted** — `bus.reset()` (`bus.py:63`) zeroes `target_sum`/`weight_sum` **every tick**; a voice that stops pulling releases automatically |
+| 2 | `emotion_state.decay` not withdrawing pulls | **refuted and correct as written** — it deletes from `intensities`/`bump_times` only, which is right given (1) |
+| 3 | MoodVoice holding an ambient pose | **refuted twice** — `contribute` returns at `alpha < 0.01`, and `_intensity` is 0.0 because `episode.intensity` in `state.mind.mood` is **null** |
+| 4 | ProcessingVoice (the "thinking" voice) | **refuted** — it pulls yaw, pitch, tz, both antennas. **Not roll** |
+| 5 | a stale `damping_mul`/`stiffness_mul` from a spec's `modulate` | **refuted** — `bus.reset()` restores **all three multipliers to 1.0 every tick** |
+| 6 | the channel mis-parameterised | **refuted** — roll is `rest=0.0, rest_weight=0.04, stiffness_base=36.0`, soft limits **±0.6 rad**; 0.279 is nowhere near them |
+| 7 | the rest spring skipped when nothing pulls | **refuted** — `integrator.py:144` applies it **unconditionally**, even at `weight == 0`. At p=0.279 the restoring force is ≈ **−0.40** |
+| 8 | a channel excluded from integration | **refuted at the loop** — `step()` is a plain `for i in range(n)` (`:118`); and **nothing writes `ch.p`** except the soft clamps (`:171`, `:175`) |
+| 9 | a frozen integration behind a non-finite guard | **refuted** — **there is no `isfinite`/`isnan` guard in the integrator at all**, and a NaN in `v` or `accel` would propagate into `p`, which would print as `nan`, **not `16.0`** |
+
+## The contradiction, stated rather than resolved
+
+**All nine are true simultaneously and cannot be.** Nothing bids roll; pulls and multipliers are
+cleared every tick; the rest spring is applied unconditionally with a real restoring force; every
+channel is integrated; nothing writes `p`; there is no guard to skip the update — **and roll is
+pinned to a tenth of a degree for twenty minutes while its neighbours swing freely.**
+
+**One of those statements is false and this session could not find which, after an hour of reads.**
+It is recorded as a contradiction rather than resolved into the most plausible-sounding cause,
+because **this session read three tables wrongly today and each time the wrong reading was the
+plausible one.**
+
+## Why no fix shipped tonight
+
+**This is not a line, and it was bounded in advance.** A motion-bus change written at 16:25Z under
+a 21:00Z clock, riding a publish with three other changes, **on the robot Ryan is talking to**, is
+the trade this session told the planning session it would refuse. **The tilt is cosmetic and
+understood well enough to describe precisely; it will still be there tomorrow.**
+
+**What ships instead**: the **roll instrument** — `roll` (and `v`) on `pose_out.last` beside
+`pitch_deg` and `yaw_deg` — so the next occurrence is visible from the brain's box **without ssh to
+the Pi**, which is how this whole read had to be taken. **The quantity was commanded and never
+written down**, the same shape as the first-speech stamp.
+
+## The read for the clean window
+
+1. **`integrator.py`'s guards** and roll's **`v` and `accel` at the pin** — the instrument should
+   carry `v` beside `p` precisely so this is answerable from a row.
+2. **What the exchange this morning sent** — a zero weight sum, an alpha, a division.
+3. **Whether `step()` is reached with a sane `dt`** for this channel, since the loop being correct
+   and the channel being updated are **different claims** and only the first is established.
