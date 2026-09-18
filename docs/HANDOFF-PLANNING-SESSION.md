@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:18Z: the frozen-integration guard refuted too (no isfinite in integrator.py, and a NaN would print nan, not 16.0); the diagnosis written nine statements deep (8b03703, unpushed while the shell agent holds the tree)
+
+integrator.py has no isfinite or isnan check and its only continues
+are in the voice loops, so nothing skips a channel's update, and a
+non-finite v would propagate into p and print nan; the shape
+sentence (a channel pinned under a live restoring force is a frozen
+integration, not a force balance) stays in the diagnosis as the
+useful part, the mechanism absent from this code. The diagnosis
+carries nine eliminations with their lines, the twenty-minute pin,
+why no fix shipped, and the clean-window reads with v beside p in
+the instrument's spec. The push is held because the rebase refused
+under the shell agent's five held files, the guard working: two
+commits sit unpushed until the agent reports. Brain half tested
+(481 by the agent, 175 by gx10-1); shell half in flight; the roll
+fix not attempted; Ryan keeps the tilt tonight and knows why.
+
 ## 2026-09-18 16:17Z: the modulate hypothesis refuted (bus.reset clears the multipliers every tick); roll pinned at exactly 16.0 degrees for twenty minutes while pitch and yaw swing; the fix stopped at the diagnosis under the agreed bound; the roll instrument ships
 
 bus.reset (bus.py:63-90) sets mass_mul, damping_mul and stiffness_mul
