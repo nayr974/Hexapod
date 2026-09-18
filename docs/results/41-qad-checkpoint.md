@@ -331,3 +331,39 @@ patch inert on the mixed path is **read from the code, not exercised**.
 * **No end-to-end load was attempted**, so weight-name matching between the
   checkpoint's 544 prefixes and the engine's *instantiated* module names is
   proved only against the config's own keys, not against a built model.
+
+## Part B's precondition: the upstream base, pinned before anything pulls
+
+**Ruled 2026-09-18 by the planning session**: `~/Repos/qwen3.8-Flash-DGX` is **read-only
+like `~/Repos/RRRobot`**. It is a clone of a third-party public project —
+`https://github.com/blazux/qwen3.8-Flash-DGX.git`, tracking `main`, tree clean, and
+**every commit in it is upstream's** (Blazux, David Gunzinger, Jürgen Schmied, nick,
+Vincent B., wawimundo), with GitHub issue and PR references. **We have never committed to
+it, and the ten patches including `vllm_ple_mmap.py` are upstream's work.**
+
+**So our loader change lives in this repo** as a patch file under `deploy/`, applied at
+image build, with the upstream commit it applies to recorded. CLAUDE.md gains the line and
+that is planning's to write.
+
+**The base is pinned here, now, because a patch without its base is a patch that will one
+day not apply and nobody will know why:**
+
+    remote      https://github.com/blazux/qwen3.8-Flash-DGX.git
+    branch      main
+    HEAD        bd60fcb1b492ca920f74df7462f05da7b6d98f73   (2026-09-09T06:38:57-04:00)
+    tree        clean at 2026-09-18T00:46:29Z
+
+    src/vllm_ple_mmap.py    blob   2f355ecb86f545364c39394ef5e2009652115904
+                            sha256 95a97c7333d1ca06e29bac82eac912f1abfec84daaa67202535eb7f01a2f4e90
+                            597 lines
+
+**The abort the patch has to move**, quoted from that exact file so the patch's target is
+unambiguous:
+
+    if dtype_str not in _TABLE_DTYPES:
+        raise RuntimeError(f"PLE mmap: unsupported shard dtype {dtype_str}")
+
+**None of this is built yet.** B.2's measurement comes first and may end it: the brief
+stops before Part C if the dequanting gather costs more than **twice** the current fp8
+path. **The pin is insurance, not a commitment** — if the number says stop, the base was
+free to record and the patch is never written.
