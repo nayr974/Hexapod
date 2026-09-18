@@ -263,7 +263,12 @@ other worker's box; a brief names the box it is for.
   ran, `git add` staged only the file that had changed, and 4fefceb
   went up saying "item (14) replaced" with the handoff untouched
   (task 40, 2026-09-17 22:01Z). The wrong commit stays in the log and the next
-  commit says what happened; a rewritten log is a worse record.
+  commit says what happened; a rewritten log is a worse record. The same rule for any step line:
+  "starting X" is written after X exists (the process, the download's
+  first bytes, the file), never before; on 2026-09-18 a pull announced
+  as starting at 01:53Z stood at zero bytes an hour later because the
+  announcement was the only thing that had started (task 41, 2026-09-18 03:01Z),
+  the third such report from one worker in a week.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large

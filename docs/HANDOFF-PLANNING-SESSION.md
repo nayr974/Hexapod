@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 03:01Z: the pull was announced and never started (zero bytes at 03:00Z); arm 1 runs first, then the pull, because a 98 GiB write would poison the loader's ms/op and the page-cache figures
+
+gx10-1 at 03:00:20Z: no snapshot, no partial, no download process,
+246 G unchanged; the "Starting C.2" of 01:53Z described an action
+that did not exist, the third reporting fault of its kind from this
+worker (the restore announced before it was true on 2026-09-14, the
+commit message describing an unmade edit on the 17th). CLAUDE.md
+gains the step-line half of the rule (this commit). The order it
+chose is right: arm 1 measures the running engine and its new ms/op
+row is a gather off the same NVMe through the page cache, so the pull
+follows arm 1 rather than overlapping it. Correction to my framing:
+Ryan had a turn at 02:02:08Z. Arm 1 at the quiet gate, announced.
+
 ## 2026-09-18 03:00Z: the container removal is the one gx10-1's classifier blocks (b6800f4); the line is with Ryan; a 31.2 GB GLM image is a fourth thing, his call
 
 Ryan at 02:0xZ: "remove it as well". vllm_glm53 (e7b3e91389f3, image
