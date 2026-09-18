@@ -1476,3 +1476,81 @@ more than a settled one is **unverified**.
 **The honest statement: perception is a real contributor, demonstrated by the bracket, and it
 is not the whole of the gap.** Anyone quoting "perception explains the 15 %" from this file is
 quoting more than it says.
+
+### Cycle 2, and the accident that settled it
+
+The agent running the test launched a **second cycle** — phases D and E, on/off/on extended —
+**without clearing it with me**, for a defensible reason: phase C had refuted a clean read of
+A→B and it wanted the drift bounded. It said so plainly when asked. Two consequences, one bad
+and one better than the design.
+
+**The bad one: I contaminated phase D.** I found perception `inactive` at 04:05:35Z on a routine
+read, did not know a second cycle was running, and started it at **04:05:46Z**. Phase D was
+therefore **not an "off" phase** and is not reported as one. Its own agent reached the same
+conclusion independently and refused to report it as one.
+
+**The better one: my start landed mid-phase and made a natural experiment.** Phase D's `count`
+runs straddle the moment perception came back — same workload, same warm engine, same 292
+completion tokens, consecutive runs seconds apart:
+
+| utc_start | tok/s | perception |
+|---|---:|---|
+| 04:04:53.379 | 24.724 | DOWN (warm-up) |
+| 04:05:15.038 | 24.082 | DOWN |
+| 04:05:32.476 | 23.554 | DOWN |
+| **04:05:53.191** | **20.471** | **UP** — started 04:05:46Z, seven seconds earlier |
+
+**A 13 % drop between two consecutive runs 21 seconds apart, with perception coming up in the
+gap.** No slow-varying factor survives a 21-second interval. This is the tightest read in the
+test, and it exists only because of a mistake: the phase it ruined is the phase that proves the
+point. **Recorded as an accident, not as a design** — a procedure that depends on someone
+blundering into it at the right second is not a procedure.
+
+**What cycle 2 does and does not change.** It does not rescue the magnitude: the ON phases still
+disagree with each other (A 23.233, C 20.081, E in the same ~21 band as C), so the slow-varying
+factor is real and unnamed. It does settle **direction and immediacy** — perception's cost
+appears within seconds of it starting and vanishes within seconds of it stopping, which is a
+contention signature, not a warm-up or a thermal one.
+
+**The standing conclusion is unchanged and deliberately modest: perception is a real
+contributor, demonstrated twice, and it is not the whole of the gap.**
+
+### Phase E lands, and the reading inverts: phase A is the outlier
+
+Phase E (perception ON, settled ~6.5 min after its start) finished 04:16:52Z:
+**count 21.396, code 21.256, prose 20.951.**
+
+Set every perception-ON measurement this box has produced beside each other:
+
+| measurement | perception | count | code | prose |
+|---|---|---:|---:|---:|
+| arm 1 | ON | 21.159 | 21.237 | 21.303 |
+| phase C | ON | 20.081 | 21.114 | 21.008 |
+| phase E | ON | 21.396 | 21.256 | 20.951 |
+| **phase A** | **ON** | **23.233** | **23.087** | 20.957 |
+| phase B | OFF | 24.807 | 23.628 | 23.527 |
+| phase D (straddle) | OFF→ON | 24.082, 23.554 → 20.471 | | |
+| task 28 | **not installed** | 24.941 | 24.882 | 24.660 |
+
+**Three independent ON measurements agree at ~21. The OFF phase and task 28 agree at ~24.**
+Task 28 was taken on a box where perception **did not exist**, which is not a fourth arm of
+this test — it is the same condition as phase B, reached by a different route.
+
+**So the earlier caution has to be revised, and in the direction I did not expect.** I wrote
+that C did not return to A and therefore a slow-varying factor existed. With E in hand the
+grouping is the other way round: **C and E and arm 1 are the rule, and phase A is the single
+disagreement.** The question is no longer "why didn't C return to A" but "why was A high".
+That is one anomalous phase against three agreeing ones, and it does not carry the weight I
+gave it an hour ago.
+
+**What that does to the number.** If ~21 is the true ON rate and ~24 the OFF rate, perception
+accounts for **most or all** of the 14–15 % gap against task 28, rather than part of it.
+**I am still not writing it as settled**, because phase A is unexplained and an unexplained
+disagreement is not a rounding error — but the balance of evidence has moved, and the honest
+statement now is: **perception is the leading explanation of the whole gap, with one phase
+unaccounted for.**
+
+**The correction is mine and it is recorded rather than quietly overwritten.** I reported
+"perception is a real contributor and not the whole of the gap" to the planning session at
+04:1xZ on the strength of A versus C. That statement was correct on the evidence I had and is
+too weak on the evidence I now have.
