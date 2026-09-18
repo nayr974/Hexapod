@@ -1,0 +1,178 @@
+# Results 42: the SEV detector, ported — Part A (the reads before any code)
+
+Box gx10-1, 2026-09-18. No code written, no service touched, robot asleep.
+Bench scripts: `bench/42/gx10-1/mkclip.py`, `bench/42/gx10-1/probe.py`.
+Engine reached **direct at `http://127.0.0.1:18300`**, never through the brain,
+never on `reachy`/`reachy-iv`.
+
+## A.1 The model's video input
+
+### Sampling rate — VERIFIED, Ryan confirmed
+
+`video_preprocessor_config.json` in **both** served snapshots
+(`/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594{,-fp8hybrid}/`,
+byte-identical) carries **no `fps`, no `min_frames`, no `max_frames`** — only
+`patch_size 16`, `temporal_patch_size 2`, `merge_size 2`,
+`video_processor_type: Qwen3VLVideoProcessor`. The numbers therefore come from
+the **class defaults**: `fps = 2`, `min_frames = 4`, `max_frames = 768`,
+`do_sample_frames = True`
+(`/home/ryan/venvs/vllm/lib/python3.12/site-packages/transformers/models/qwen3_vl/video_processing_qwen3_vl.py:124-134`).
+Sampling is `int(total_num_frames / metadata.fps * 2)` clamped to
+`[min_frames, max_frames, total_num_frames]` (`:178-179`; vLLM's mirror at
+`vllm/model_executor/models/qwen3_vl.py:1053-1073`).
+
+**Measured, and the measurement is the proof** — same 4 s scene, three input
+rates, one token count:
+
+| clip | frames sent | src fps | duration | prompt_tokens | wall |
+|---|---|---|---|---|---|
+| `clip08_2fps` | 8 | 2 | 4 s | **3615** | 3.73 s |
+| `clip16_4fps` | 16 | 4 | 4 s | **3615** | 3.54 s |
+| `clip32_8fps` | 32 | 8 | 4 s | **3615** | 3.98 s |
+| `clip16_2fps` | 16 | 2 | 8 s | 7167 | 6.34 s |
+| `clip04_4fps` | 4 | 4 | 1 s | 1839 | 3.36 s |
+
+Cost is a function of **duration, not frame count**. At 1280x720 the arithmetic
+closes exactly: `prompt_tokens = 444 x sampled_frames + 63`
+(8→3615, 16→7167, 4→1839). The 1 s clip should sample 2 frames and bills 4 —
+the `min_frames = 4` floor, VERIFIED. **Frames above 2 fps are pure waste on the
+wire and in prefill.** Carry the old app's finding; it survives the model change.
+
+### Container vs frame list — the section-2 rule is **REFUTED on Tier A**
+
+The rules file says the model needs a container, not a frame list, to take its
+temporal path (`docs/rules/sev-detector.md:345-348` (15.5) names it an engine fact to
+re-verify). **It is not true of vLLM + Qwen3.8-Flash-Next.** 16, 8 and even 2
+JPEGs sent as separate `image_url` parts all answered the direction and the
+growth correctly ("moves across the screen from left to right while
+simultaneously increasing in height"). *Success-case built to break the
+negative:* the prompt forces a falsifiable temporal claim (DIR left-to-right /
+right-to-left, SIZE grow/shrink) that a pile of unordered stills cannot get
+right by chance; it was run at three frame counts, and the container form was
+run as the positive control. The frame list answers correctly.
+
+What the container buys is **cost**, not capability:
+
+| form (same 16 source frames) | prompt_tokens | wall |
+|---|---|---|
+| `video_url` mp4, 4 s @4fps | **3615** | 3.54 s |
+| 16 x `image_url` JPEG q65 | **14173** | 10.37 s |
+
+**3.9x cheaper and 2.9x faster** for the identical content — the container is
+still the right transport, for a different reason than the rules file gives.
+
+### The two-frame floor — VERIFIED, and it is harder than a policy
+
+A 1-frame mp4 is an **HTTP 400** from the engine, not a soft drop:
+`Failed to apply Qwen3VLProcessor ...`; the raise is
+`video_processing_qwen3_vl.py:84-85` (`t:1 must be larger than
+temporal_factor:2`). A 2-frame clip succeeds (951 tokens = 2x444+63). The
+`len(jpegs) < 2` guard must be carried: without it the detector 400s.
+
+### Tier B — 1 call, and it is not what the brief assumed
+
+`BRAIN_TIER_B_URL=http://192.168.200.2:8004` (grepped, key never read aloud).
+`/v1/models` reports `id: tier-b`, `owned_by: vllm`, `root: Qwen/Qwen3.5-4B`,
+**`max_model_len: 16384`**. This is a **self-hosted vLLM on the second box**
+(`tier-b-vllm`, the unit in results 02/11), not a metered vendor API — **no
+per-token price exists anywhere in this tree**, so the marginal cost of the call
+was power, not money. **Tier B calls made: 1.** It accepted the same
+`video_url` container, billed **3615 prompt + 25 completion** tokens and
+returned in **2.26 s** with the correct temporal answer. Two notes: the `root`
+string says a text-only 4B, which the behaviour contradicts — the served weights
+are a VL model under a stale root label, flag it; and **16384 ctx is the real
+constraint** — a 16-image frame list (14173) nearly fills it, an 8 s clip
+(7167) fits, so Tier B can only ever take the container form.
+
+### Cost of one 16-frame clip, with the exact command
+
+```
+/home/ryan/venvs/vllm/bin/python bench/42/gx10-1/mkclip.py
+/home/ryan/venvs/vllm/bin/python bench/42/gx10-1/probe.py v:clip16_4fps f:16
+```
+
+- **Tier A, container, 16 frames @0.25 s (4 s):** 3615 prompt tokens, ~3.5 s.
+- **Tier A, container, 16 frames @0.5 s (8 s):** 7167 prompt tokens, ~6.3 s.
+- **Tier A, frame list, 16 images:** 14173 prompt tokens, ~10.4 s.
+- **Tier B, container, 4 s:** 3615 prompt tokens, 2.26 s.
+
+**NOT MEASURED:** the clip's effect on a concurrent turn's TTFT. That needs a
+second load generator against the engine while the robot is asleep and task 43's
+rest watcher is live; it is deferred to Part B, where the running argv must be
+read anyway. The argv **already carries** `--scheduling-policy priority` and
+`--enable-prompt-tokens-details` (pid 1059511) — task 43's restart landed, so
+Part B's stated dependency is satisfied.
+
+## A.2 The frame source
+
+### Is there a rolling window? **No — VERIFIED, and I tried to find one**
+
+Frames are pulled by `perception/src/perception/ingest_head.py`
+(`DEFAULT_CAMERA_URL = "http://192.168.88.2:8765/camera/latest.jpg"`, `:143`;
+`DEFAULT_PULL_HZ = 15.0`, `:156`). The **only** frame retained anywhere is a
+single slot: `self._last_frame: Frame | None = None` (`:1376`), overwritten on
+every fresh decode (`:1437`) and handed out as `FrameSlot.frame` (`:1449`). The
+`Frame` dataclass (`:757-758`) holds the decoded `image` and `bytes_len` — it
+does **not keep `result.payload`**, so even the JPEG bytes are dropped after
+decode.
+
+*Search built to succeed, not to confirm:* I grepped every module in
+`perception/src/perception/` for `deque`, `ring`, `buffer`, `history`,
+`list[Frame]`, `frames: list`, `.append(frame`. Every hit is a ring of something
+else — head poses (`body_pose.py:271`), track votes/centres/deltas
+(`track.py:549-552`), stage timings (`tick.py:171`), gist rows
+(`gist.py:561`), people events (`people.py:381`), gaze metadata dicts
+(`gaze.py:532`). **Not one image buffer.** Section 15.4's claim holds on this
+tree as it did on the old one.
+
+### What owning one costs — the arithmetic
+
+Per-frame size is measured, not guessed: results 38 window 4, quoted in
+`ingest_head.py:27-29` — the shell's `jpeg_sink` sustains **14.70 Hz at
+1920x1080, about 3.45 MB/s**, i.e. **~235 KB per JPEG**.
+
+| what is buffered | per frame | x rate | x 8 s (2 s pre + 2.5 s post + margin) |
+|---|---|---|---|
+| decoded RGB 1920x1080 (what `Frame.image` is, on the **GPU** via nvimgcodec) | 5.93 MiB | 14.7 Hz | **697 MiB** — refuse |
+| raw JPEG as served, full pull rate | 235 KB | 14.7 Hz | **27.6 MB** |
+| **raw JPEG at the model's 2 fps ceiling** | 235 KB | 2 Hz | **3.8 MB** |
+| 160x90 gray for the motion signal | 14.4 KB | 14.7 Hz | **1.7 MB** |
+
+The design falls out of the table: **hold JPEG bytes at 2 Hz (3.8 MB) for the
+clip, and 160x90 grays at the full 14.7 Hz (1.7 MB) for the trigger** — about
+**5.5 MB** for an 8 s window, against 697 MiB for the naive decoded buffer. The
+seam is `ingest_head.poll`, which must start retaining `result.payload` it
+currently discards.
+
+### Ego-compensation inputs — they already exist
+
+`perception/src/perception/body_pose.py`. `HeadPose` (`:147`) carries
+**`yaw_deg`, `pitch_deg`, `moving`, `ts`, `received_at`, `seq`** (`:157`), read
+from `state.body_pose` once a tick into a ring (`:271`, `:335`). The consumer to
+copy is **`HeadPoseMotion`** (`:479`), already the `track.CameraMotion` seam —
+its `shift()` returns the pixel delta **since the last call** and *consumes* its
+state (`:489-496`), so the SEV detector **must not call it**; `TrackManager`
+owns the only instance. The detector reads the pose ring directly and computes
+its own delta. Note for Part B: the pose gives yaw/pitch (rotation) only — a
+hexapod also translates, so `phaseCorrelate`'s residual stays the primary
+signal and the pose is the confidence check on it, exactly as
+section 8's "compensate, do not gate" rule prescribes (`docs/rules/sev-detector.md:191`).
+
+## A.3 One activity-novelty organ or two — the decision
+
+**One organ: `mind-faculties.md` section 23's durable ledger, re-pointed from
+the gist `doing` feed to the detector's `current_doing` stream; the detector's
+section-9 per-clip novelty is demoted to what it already is — a term inside the
+salience formula, not a verdict.** Section 23's consumer needs things a 40-row
+30-minute ring structurally cannot give it: a canonicalised activity string, a
+fail-closed actor ("someone" unless room_now has exactly one known person), and
+**repetition across distinct observations** — pending count >=2, `confirm_new`'s
+two extra votes, warmups of 10 canonicals / 48 h, daily caps of 8 events and 4
+mints (`docs/rules/mind-faculties.md:623` ff.). Two organs is precisely what
+A7's "coexist" deferral shipped, and `sev-detector.md:250` ff. records the bill:
+by 2026-06-20 the detector had displaced section 23's engine, which was left
+"render-orphaned", with neither rewired. The two also contradict each other on
+one semantic that must not stay ambiguous — an empty ring is novelty **1.0** for
+the detector and **not novel** for section 23's "blind != novel" gate — and
+merging under section 23 settles it fail-closed, which is the direction a
+curiosity mint that asks Ryan a question should always fall.
