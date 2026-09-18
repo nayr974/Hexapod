@@ -312,6 +312,7 @@ class EmotionTap:
         *,
         ledger: Callable[[dict[str, Any]], Any] | None = None,
         anchor: Callable[..., bool] | None = None,
+        anchor_terminal: Callable[[str, str], None] | None = None,
         alpha: float = EMOTION_ALPHA,
         max_runs: int = MAX_LIVE_RUNS,
         max_chars: int = MAX_RUN_CHARS,
@@ -325,6 +326,14 @@ class EmotionTap:
         #: thing the wire's absent `anchor_samples` means. See the module
         #: docstring: the offer is never a dependency.
         self.anchor = anchor
+        #: Task 44 (2026-09-18). `(session_id, run_id) -> None`, called at the
+        #: run's terminal: `gateway_voice.anchors.ANCHORS.run_terminal` in the
+        #: brain. An offer the registry is HOLDING for a socket that never
+        #: asked to speak the run -- and one a socket took for a run it never
+        #: spoke -- goes out undated here. The hold is what makes a tag offered
+        #: before the reply's `tts` request datable at all; this is what bounds
+        #: it to one run, so nothing can be held for ever.
+        self.anchor_terminal = anchor_terminal
         self.alpha = float(alpha)
         self.max_runs = max_runs
         self.max_chars = max_chars
@@ -394,6 +403,11 @@ class EmotionTap:
             run = self._runs.pop(run_id, None)
             if run is not None:
                 self._write_row(run_id, run)
+            if self.anchor_terminal is not None and run_id:
+                # Task 44: and whatever is still HELD for this run goes out
+                # now, undated, rather than waiting for a reply that has
+                # ended. Never raises past the tap's own guard.
+                self.anchor_terminal(session_id, run_id)
             return
         if kind != "assistant_delta" or not run_id:
             return

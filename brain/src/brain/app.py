@@ -1532,7 +1532,14 @@ class Brain:
         # Ryan, 2026-09-18: "it's critical that the emotions play at the exact
         # point in the audio where the tags appear".
         self.emotion = body_emotion.emotion_tap(
-            self.sfx, ledger=emotion_ledger, anchor=VOICE_ANCHORS.offer
+            self.sfx,
+            ledger=emotion_ledger,
+            anchor=VOICE_ANCHORS.offer,
+            # 2026-09-18: the offer may now be HELD for a run whose driven
+            # `tts` request has not arrived (that is what made reply 1 fire
+            # early). This is the bound on the hold: at the run's terminal the
+            # registry releases anything still held, undated.
+            anchor_terminal=VOICE_ANCHORS.run_terminal,
         )
         self.engine = RunEngine(
             store=self.store,
@@ -3783,6 +3790,15 @@ class Brain:
                 # `unclaimed` is tags that went out at once, which is correct
                 # for every session with no voice socket and is the reading
                 # that would show the restoration silently not running.
+                #
+                # 2026-09-18: and `declines` says WHICH GUARD refused, one
+                # counter per guard, because `offered 3, taken 0, unclaimed 3`
+                # was the entire live record of the night the anchors never
+                # engaged -- "nothing was listening" and "the socket said no"
+                # summed into one number, and they had different fixes.
+                # `held`/`late` are the registry's hold: offers kept for a
+                # socket whose per-reply request had not arrived yet, and the
+                # ones a run's terminal had to release undated.
                 "anchors": (
                     VOICE_ANCHORS.snapshot()
                     if (self.config.voice and self.config.voice.enabled)

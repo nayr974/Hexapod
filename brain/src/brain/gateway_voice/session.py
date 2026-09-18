@@ -596,6 +596,11 @@ class VoiceSession:
         #: only reading that separates "the anchor path is quiet" from "the
         #: anchor path keeps losing its frames to barges".
         self.anchors_dropped = 0
+        #: TASK 44 (2026-09-18): frames handed back UNDATED at a run's
+        #: terminal because this socket was never asked to speak that
+        #: run. Not a loss and not an anchor -- the old immediate path,
+        #: one run late, which is the price of holding an offer at all.
+        self.anchors_released = 0
         self._turn_text = ""  #: the transcript this turn submitted
         self._turn_run_id: str | None = None  #: kept because `_run_id` is cleared
         #: The run whose audio this socket opened, kept past `_finish_turn`
@@ -670,6 +675,18 @@ class VoiceSession:
         than at accept, and a socket that only ever carries `tts` never learns
         the recognizer is down -- it does not need it.
         """
+        if not self.drive:
+            # TASK 44 (2026-09-18), THE REGISTRY HALF. A drive-false voice
+            # socket is the one that becomes its session's driven speaker (the
+            # Pi's; the harness's measurement socket is `drive=1&speak=0`,
+            # `driven.py:371`), and it connects hours before the per-reply
+            # `tts` request that registers the sink. From here the registry
+            # HOLDS a tag offered for a run whose request has not arrived,
+            # instead of answering "nobody is listening" -- which is what made
+            # reply 1's offset-0 tag fire seconds early, every session, since
+            # task 44 landed. The hold is bounded by one run: `run_terminal`
+            # releases whatever is still held, undated.
+            ANCHORS.open(self.session_id)
         if self.drive and self.hub is not None:
             self._hub_client = self.hub.register(self.session_id, "voice")
             self._pump = self._spawn(self._pump_brain(), "voice:pump")
@@ -706,6 +723,13 @@ class VoiceSession:
         # Before the cancel, so the cancel's own anchor drop is the last thing
         # this socket does with a held frame.
         ANCHORS.detach(self.session_id, self._offer_anchor)
+        # Whatever this socket was holding for a run it never spoke goes out
+        # undated now: the row above has already taken this reply's own, and
+        # nothing after this point can date anything. Before `_cancel_tts`,
+        # which drops the frames of the reply that was actually speaking.
+        self._release_anchors()
+        if not self.drive:
+            ANCHORS.close(self.session_id)
         await self._cancel_tts(notify=False)
         if self._worker is not None:
             self._queue.put_nowait(None)
@@ -1667,7 +1691,17 @@ class VoiceSession:
         # ATTACH and not at the first PCM: the tap sees a delta before this
         # socket does (`anchors.py`, "ordering"), and the reply's very first
         # tag is often at offset 0.
-        ANCHORS.attach(self.session_id, self._offer_anchor)
+        # The run this socket is about to speak is the session's current one
+        # (`_turn_run_id` is bound at its first text, which has not arrived
+        # yet), so the registry hands over everything it held for it: the tags
+        # offered BEFORE this request existed, which on 2026-09-18 was every
+        # tag of reply 1 and the offset-0 tag of every reply after it.
+        ANCHORS.attach(
+            self.session_id,
+            self._offer_anchor,
+            run_id=self._observer.run_id if self._observer is not None else None,
+            release=self._release_anchors,
+        )
         if self._worker is None:
             self._worker = self._spawn(self._run_queue(), "voice:tts")
         log.info(
@@ -2842,27 +2876,136 @@ class VoiceSession:
         speaking.
 
         The run check matters because the tap watches the whole session
-        broadcast and this socket speaks one reply of it. `_speech_run_id`
-        falls back to the observer's run, which is set at the ack and so is
-        already correct when the first delta's tags arrive.
+        broadcast and this socket speaks one reply of it. It accepts **this
+        socket's current reply OR the observer's current run**, and nothing
+        else: the offer for run *n+1* arrives while reply *n* is still
+        draining, which is the whole point.
+
+        **WHAT STOPPED GUARDING HERE, 2026-09-18, AND WHY.** `_driven_done`
+        and `_tts_failed` are PER-REPLY state, reset by `_begin_reply` -- and
+        `_begin_reply` runs inside the next reply's driven `tts` request,
+        which arrives AFTER the tap has already offered that reply's first
+        tag. So at run *n+1*'s offset-0 tag they still held reply *n*'s
+        ending, and the offer was declined for a reply that had not begun.
+        The same shape sank `_speech_run_id` here: it falls back to
+        `_audio_run_id`, which is set at audio start and deliberately never
+        cleared at a terminal (`:187`, `:904`), so `mine` was still run *n*.
+        Three live replies on one socket, `anchored 0, immediate 3`.
+
+        The rule now: **the anchor for the session's current run is accepted
+        before the reply's request arrives**, and what the reply's own end
+        does with a held anchor is the business of `_flush_anchors` and
+        `_release_anchors`, not of the offer.
+
+        `_speaks` still guards, and is NOT one of the three: a socket that
+        synthesises nothing has no sample counter to date against, so taking
+        an offer there would hold a frame that can never be dated. In service
+        it is never the decliner -- the sink is only registered from a driven
+        attach, where `driven` is already True (`:793-799`).
         """
-        if self.closed or not self._speaks or self._driven_done or self._tts_failed:
-            return False
+        if self.closed:
+            return self._decline("closed", run_id, None, tag)
+        if not self._speaks:
+            return self._decline("not_speaks", run_id, None, tag)
         mine = self._speech_run_id()
-        if mine and run_id and str(run_id) != str(mine):
-            return False
+        if not self._anchor_run_ok(run_id):
+            return self._decline("run_mismatch", run_id, mine, tag)
         if len(self._pending_anchors) >= MAX_PENDING_ANCHORS:
             # The tap's own `MAX_FRAMES_PER_RUN` is 16 and this is twice it, so
             # reaching this is the tap's bound having been raised or a second
             # run's tags arriving on this socket. Declining hands the frame
             # back to the immediate path rather than growing a list.
-            log.info("voice: %d anchors already pending; [EMOTION:%s] goes out "
-                     "unanchored", len(self._pending_anchors), tag)
-            return False
+            return self._decline("cap", run_id, mine, tag)
         self._pending_anchors.append(
             _Anchor(str(run_id or ""), str(tag), int(spoken_offset), emit)
         )
         return True
+
+    def _anchor_run_ok(self, run_id: str | None) -> bool:
+        """Is this tag's run one this socket can still date?
+
+        Two runs qualify and they are not the same one: the reply this socket
+        took (`_turn_run_id`, bound at its first text) and the run the session
+        is having now (`_observer.run_id`, bound at the ack). The second is the
+        one that makes the reply-1 and the reply-*n+1* cases work -- the tag is
+        offered before this socket has been asked to speak the run it belongs
+        to, so there is nothing but the observer to recognise it by.
+
+        **`_audio_run_id` is deliberately not consulted.** It survives a
+        terminal on purpose so a late cancel can name the reply that just
+        ended, and reading it here is exactly what declined replies 2 and 3.
+        """
+        if not run_id:
+            return True
+        if self._turn_run_id and str(run_id) == str(self._turn_run_id):
+            return True
+        current = self._observer.run_id if self._observer is not None else None
+        if current and str(run_id) == str(current):
+            return True
+        # Neither binding exists: a socket with no reply and no observer has
+        # nothing to contradict the offer with, and declining would be a guess.
+        return not (self._turn_run_id or current)
+
+    def _decline(
+        self, reason: str, run_id: str | None, mine: str | None, tag: str
+    ) -> bool:
+        """Count the guard that declined, name it in the journal, answer False.
+
+        **One line, and it carries every field the answer needs**, because the
+        night of 2026-09-18 spent four separate reads deciding between "no
+        socket was listening" and "the socket said no" -- and the answer was
+        both, at two different levels. The counter is on `/health`
+        (`anchors.declines`); this is its journal half, so the next decline is
+        answerable from one line.
+        """
+        ANCHORS.note_decline(reason)
+        log.info(
+            "voice: socket %s declined [EMOTION:%s] for run %s -- %s "
+            "(mine=%s driven=%s drive=%s speak=%s pending=%d)",
+            self.socket_id, tag, run_id or "?", reason, mine or "-",
+            self.driven, self.drive, self.speak, len(self._pending_anchors),
+        )
+        return False
+
+    def _release_anchors(self, run_id: str | None = None) -> None:
+        """A run ended and this socket is not speaking it: give its tags back.
+
+        TASK 44, the terminal half of the ruled fix. An anchor taken for a run
+        whose driven `tts` request never arrived -- a reply that failed, a
+        cancel, a barge that ended the run before the shell asked for it -- has
+        no audio coming to be dated against. It goes out UNDATED here, at the
+        instant that becomes known, which is the fall-back the tap would have
+        taken at the offer moved to the moment the answer is real. Nothing is
+        lost and nothing hangs.
+
+        The run this socket IS speaking is not touched: its held tags belong to
+        `_flush_anchors`, which dates them at the end of its audio. `run_id`
+        of None means "every run that is not this socket's own".
+        """
+        keep: list[_Anchor] = []
+        release: list[_Anchor] = []
+        speaking = str(self._turn_run_id or "")
+        for anchor in self._pending_anchors:
+            ends = run_id is None or anchor.run_id == str(run_id)
+            if ends and (not speaking or anchor.run_id != speaking):
+                release.append(anchor)
+            else:
+                keep.append(anchor)
+        self._pending_anchors = keep
+        if not release:
+            return
+        self.anchors_released += len(release)
+        for anchor in release:
+            try:
+                anchor.emit(None)
+            except Exception:  # noqa: BLE001 - an expression never breaks a reply
+                log.exception("voice: releasing [EMOTION:%s] undated failed",
+                              anchor.tag)
+        log.info(
+            "voice: socket %s released %d emotion frame(s) undated -- run %s "
+            "ended without this socket speaking it",
+            self.socket_id, len(release), run_id or "?",
+        )
 
     def _emit_anchor(self, anchor: _Anchor, samples: int, how: str) -> None:
         """Send one held `emotion` frame, dated, and record what it was dated at.
@@ -2910,7 +3053,12 @@ class VoiceSession:
         limit = item.span_start + ANCHOR_START_SLACK
         keep: list[_Anchor] = []
         for anchor in self._pending_anchors:
-            if anchor.offset <= limit:
+            if not self._anchor_is_this_reply(anchor):
+                # A tag for the NEXT run, taken before its request arrived.
+                # This reply's clause offsets are a different axis; it waits
+                # for `_begin_reply` to make its run the one being spoken.
+                keep.append(anchor)
+            elif anchor.offset <= limit:
                 self._emit_anchor(anchor, base, "start")
             else:
                 keep.append(anchor)
@@ -2958,7 +3106,9 @@ class VoiceSession:
         span = max(0, end_samples - base)
         keep: list[_Anchor] = []
         for anchor in self._pending_anchors:
-            if anchor.offset < item.span_end and total > 0:
+            if not self._anchor_is_this_reply(anchor):
+                keep.append(anchor)
+            elif anchor.offset < item.span_end and total > 0:
                 before = max(0, anchor.offset - item.span_start)
                 self._emit_anchor(
                     anchor, base + round(span * before / total), "interpolated"
@@ -2966,6 +3116,19 @@ class VoiceSession:
             else:
                 keep.append(anchor)
         self._pending_anchors = keep
+
+    def _anchor_is_this_reply(self, anchor: _Anchor) -> bool:
+        """Is this held tag part of the reply this socket is speaking now?
+
+        TASK 44 (2026-09-18): held anchors are keyed by `run_id` and OUTLIVE
+        `_begin_reply`, because the offer for run *n+1* lands while reply *n*
+        is still draining. Only the run being spoken may be dated against this
+        reply's clause offsets and flushed at its end; the next run's tags wait
+        for the attach that begins it, and `_release_anchors` catches them if
+        that attach never comes.
+        """
+        run = self._turn_run_id
+        return not anchor.run_id or not run or anchor.run_id == str(run)
 
     def _flush_anchors(self, how: str) -> None:
         """Date whatever is left at the reply's own end, or drop it.
@@ -2980,7 +3143,10 @@ class VoiceSession:
         cancel, so a frame sent then would either hang for ever or fire against
         the next reply's audio (results 44, "the barge case is the trap").
         """
-        pending, self._pending_anchors = self._pending_anchors, []
+        pending = [a for a in self._pending_anchors
+                   if self._anchor_is_this_reply(a)]
+        self._pending_anchors = [a for a in self._pending_anchors
+                                 if not self._anchor_is_this_reply(a)]
         if not pending:
             return
         if how == "drop":
@@ -3135,7 +3301,14 @@ class VoiceSession:
         # the list is the belt to those braces, so an offset from the reply
         # that just ended can never be dated against the next one's audio.
         self._anchor_log = []
-        self._pending_anchors = []
+        # TASK 44 (2026-09-18): NOT emptied. A tag for the run the shell has
+        # not asked for yet was offered while this reply drained, and this
+        # reply's end is not its end -- it is keyed by `run_id` and survives
+        # into the next `_begin_reply`. Only this reply's own are gone, taken
+        # by `_flush_anchors` above.
+        self._pending_anchors = [
+            a for a in self._pending_anchors if not self._anchor_is_this_reply(a)
+        ]
         self._anchor_text = ""
         self._anchor_cursor = 0
         text, self._turn_text = self._turn_text, ""

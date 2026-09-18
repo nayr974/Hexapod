@@ -434,3 +434,349 @@ async def test_no_playback_frame_at_all_leaves_the_span_absent_not_zero():
     row = [r for r in h.rows if r.get("event") == TURN_MARKS_EVENT][0]
     assert "heard" not in row
     assert row["chain"]["eos_to_first_heard_ms"] is None
+
+
+# --------------------------------------------------------------------------
+# 6. THE DECLINE INSTRUMENT, and the two-level ordering fault it found
+#
+# 2026-09-18, three live replies on ONE socket: brain `anchored 0, immediate
+# 3`; shell `emotes {queued 0, fired 0}`; registry `{offered 3, taken 0,
+# unclaimed 3, errors 0}`. That is the entire record, and it cannot say which
+# of seven guards refused -- `unclaimed` counted "nothing was listening" and
+# "the socket said no" as one number, and the answer was BOTH, at two
+# different levels:
+#
+#   * reply 1 -- `no_sink`. `ANCHORS.attach` runs inside the PER-REPLY driven
+#     `tts` request (`session.py:attach_driven`), hours after the socket
+#     connected, so the reply's offset-0 tag reached a registry with no sink
+#     for the session at all.
+#   * replies 2 and 3 -- per-reply state read before the reply had begun on
+#     this socket: `_driven_done` still held reply n's terminal and
+#     `_speech_run_id` still answered run n through `_audio_run_id`, which is
+#     set at audio start and never cleared at a terminal.
+#
+# Every test below fails on the build that produced those numbers.
+# --------------------------------------------------------------------------
+
+
+class FakeObserver:
+    """The run watcher, reduced to what this path touches.
+
+    `run_id` is the SESSION's current run, bound at the ack
+    (`driven.RunObserver._begin`) -- which is the binding that makes an offer
+    recognisable before the socket has been asked to speak the run it belongs
+    to. The rest are the calls the audio path makes on its way past.
+    """
+
+    def __init__(self, session_id: str = "reachy", run_id: str | None = None):
+        self.session_id = session_id
+        self.run_id = run_id
+        self.speaker = None
+        self.progress = None
+
+    def note_audio(self, *a, **kw) -> None:
+        pass
+
+    def claim(self, sink) -> None:
+        self.speaker = sink
+
+    def release(self, sink) -> None:
+        if self.speaker is sink:
+            self.speaker = None
+
+    def detach(self, sink) -> None:
+        self.release(sink)
+
+
+class Live(Harness):
+    """The session's REAL lifetimes, which `Harness` alone does not have.
+
+    One socket, open from connect; a run observer that learns the run at the
+    ack; and one driven `tts` request per REPLY, arriving after the tap has
+    already seen that reply's first tag. `request()` is the two lines of
+    `attach_driven` this work is about -- `_begin_reply` (`session.py:1648`)
+    and `ANCHORS.attach` (`:1699`) -- and `tag()`/`speak()` keep the order the
+    module docstring promises: the tap sees a delta synchronously inside
+    `broadcast`, the socket sees it later off a hub queue.
+    """
+
+    def __init__(self, session_id: str = "reachy"):
+        super().__init__(session_id=session_id, run_id="")
+        # Undo the base harness's "already the speaker" shortcut: this socket
+        # has connected and nothing has asked it to speak yet.
+        ANCHORS.detach(session_id, self.session._offer_anchor)
+        self.session.driven = False
+        self.session._turn_run_id = None
+        self.observer = FakeObserver(session_id)
+        self.session._observer = self.observer
+        self.tap = body_emotion.emotion_tap(
+            self._downstream,
+            anchor=ANCHORS.offer,
+            anchor_terminal=ANCHORS.run_terminal,
+        )
+        #: `session.start()`'s line for a drive-false socket.
+        ANCHORS.open(session_id)
+
+    def close(self) -> None:
+        super().close()
+        ANCHORS.close(self.session_id)
+
+    def ack(self, run_id: str) -> None:
+        """A turn was acked: the session's current run is this one."""
+        self.observer.run_id = run_id
+        self.run_id = run_id
+
+    def request(self, run_id: str | None = None) -> None:
+        """The shell's driven `tts` for the next reply (`attach_driven`)."""
+        self.session.driven = True
+        self.session._begin_reply()
+        ANCHORS.attach(
+            self.session_id,
+            self.session._offer_anchor,
+            run_id=run_id or self.observer.run_id,
+            release=self.session._release_anchors,
+        )
+
+    def tag(self, text: str) -> None:
+        """The engine publishes a delta. The socket has NOT seen it yet."""
+        self.tap(
+            self.session_id,
+            {"type": "assistant_delta", "run_id": self.run_id, "text": text},
+        )
+
+    async def speak(self, *deltas: str) -> None:
+        """...and now the socket does, and takes the run as its own."""
+        for text in deltas:
+            if self.session._turn_run_id is None:
+                self.session._turn_run_id = self.run_id  # `on_run_text`'s line
+            await self.session._on_delta(text)
+            await self.drain()
+
+    async def terminal(self, state: str = "final") -> None:
+        self.tap(
+            self.session_id,
+            {"type": "run_state", "run_id": self.run_id, "state": state},
+        )
+        await self.session._on_terminal(state)
+        await self.drain()
+        await self.session._maybe_finish_turn("audio_end")
+
+
+def test_every_guard_that_declines_is_counted_and_named_in_one_line(caplog):
+    """**The instrument.** Seven reasons, seven counters, one log line each.
+
+    Run against the live build this is the reading that was missing: the
+    journal said nothing at all when an offer was refused, so telling `no_sink`
+    from `run_mismatch` took four reads of four different records.
+    """
+    caplog.set_level("INFO")
+    h = Harness(run_id="r-mine")
+    try:
+        # `closed`
+        h.session.closed = True
+        assert h.session._offer_anchor("r-mine", "happy", 0, lambda _at: None) is False
+        h.session.closed = False
+        # `not_speaks`
+        h.session.driven = False
+        h.session.drive = False
+        assert h.session._offer_anchor("r-mine", "happy", 0, lambda _at: None) is False
+        h.session.driven = True
+        # `run_mismatch`: a run that is neither this reply's nor the session's
+        assert h.session._offer_anchor("r-other", "sad", 0, lambda _at: None) is False
+        # `cap`
+        for i in range(32):
+            assert h.session._offer_anchor("r-mine", "happy", i, lambda _at: None)
+        assert h.session._offer_anchor("r-mine", "happy", 99, lambda _at: None) is False
+    finally:
+        h.close()
+
+    declines = ANCHORS.snapshot()["declines"]
+    assert declines["closed"] == 1
+    assert declines["not_speaks"] == 1
+    assert declines["run_mismatch"] == 1
+    assert declines["cap"] == 1
+    # The guards the fix RETIRED are present as counters and never fire.
+    assert declines["driven_done"] == 0 and declines["tts_failed"] == 0
+    # One line per decline, naming the guard and carrying the four fields the
+    # answer needs. This is the line whose absence cost the night.
+    lines = [r.getMessage() for r in caplog.records
+             if "declined [EMOTION:" in r.getMessage()]
+    assert len(lines) == 4
+    assert "run_mismatch" in lines[2]
+    assert "mine=r-mine" in lines[2] and "driven=True" in lines[2]
+    assert "drive=" in lines[2] and "speak=" in lines[2]
+
+
+def test_no_sink_is_split_from_a_sink_that_declined():
+    """**The ambiguity that cost four reads.** Two faults, two numbers.
+
+    `unclaimed` counts both and always has; `declines.no_sink` is the half
+    that means "the registry had nobody to ask", which for reply 1 was the
+    whole answer and was indistinguishable from the other three.
+    """
+    sent: list[dict] = []
+    tap = body_emotion.emotion_tap(lambda _s, f: sent.append(f), anchor=ANCHORS.offer)
+    # Nobody listening at all.
+    tap("no-socket-here",
+        {"type": "assistant_delta", "run_id": "r1", "text": "[EMOTION:sad]Oh."})
+    assert ANCHORS.snapshot()["declines"]["no_sink"] == 1
+    assert ANCHORS.unclaimed == 1
+
+    # A socket that IS listening and says no: same `unclaimed`, different reason.
+    h = Harness(run_id="r-mine")
+    try:
+        tap(h.session_id,
+            {"type": "assistant_delta", "run_id": "r-elsewhere",
+             "text": "[EMOTION:sad]Oh."})
+    finally:
+        h.close()
+    snap = ANCHORS.snapshot()
+    assert snap["declines"]["no_sink"] == 1          # unchanged
+    assert snap["declines"]["run_mismatch"] == 1
+    assert snap["unclaimed"] == 2                    # the merged number: 2 == 2
+    assert len([f for f in sent if f.get("type") == "emotion"]) == 2
+
+
+# --------------------------------------------------------------------------
+# 7. THE FIX. The anchor for the session's current run is accepted BEFORE the
+#    reply's request arrives.
+# --------------------------------------------------------------------------
+
+
+@asyncio_test
+async def test_the_next_runs_tag_is_accepted_before_its_request_arrives():
+    """**Replies 2 and 3.** The offer lands between two replies and is kept.
+
+    Reply *n* has ended, so `_driven_done` is True and `_audio_run_id` still
+    names run *n* -- both of which declined this offer on the build of
+    2026-09-18. The tag is taken, survives `_begin_reply`, and is dated at the
+    sample its offset maps to: offset 0, so the first one.
+    """
+    h = Live()
+    try:
+        h.ack("r-one")
+        h.request()
+        h.tag("Hello.")
+        await h.speak("Hello.")
+        await h.terminal()
+        # Reply 1 is over on this socket, and it left its state behind.
+        assert h.session._driven_done is True
+        assert h.session._audio_run_id == "r-one"
+
+        # Run 2 is acked and its first tag is broadcast -- BEFORE the shell
+        # has asked this socket to speak it.
+        h.ack("r-two")
+        h.tag("[EMOTION:curious]Yes?")
+        assert ANCHORS.snapshot()["declines"]["driven_done"] == 0
+        assert len(h.session._pending_anchors) == 1
+
+        # ...and now the request arrives.
+        h.request()
+        assert len(h.session._pending_anchors) == 1, "it must survive _begin_reply"
+        spoken_before = h.sends.pcm_bytes
+        await h.speak("[EMOTION:curious]Yes?")
+        await h.terminal()
+    finally:
+        h.close()
+
+    assert h.anchors == [0], "the second reply's tag is dated, not immediate"
+    # Offset 0 of THIS reply: the frame was on the socket before reply 2 had
+    # sent a byte, and `anchor_samples` counts from this reply's `audio.start`.
+    assert h.emitted[-1][1] == spoken_before
+    assert h.tap.immediate == 0 and h.tap.anchored == 1
+
+
+@asyncio_test
+async def test_a_tag_for_a_run_that_is_cancelled_goes_out_undated_at_the_cancel():
+    """**Nothing is lost and nothing hangs.** The fall-back, moved.
+
+    The offer is taken for the session's current run, and then that run ends
+    without this socket ever being asked to speak it. The frame goes out at
+    the terminal with NO `anchor_samples` -- the tap's own pre-task-44
+    behaviour, one run late -- rather than waiting for audio that is never
+    coming.
+    """
+    h = Live()
+    try:
+        h.ack("r-one")
+        h.request()
+        h.tag("Hello.")
+        await h.speak("Hello.")
+        await h.terminal()
+
+        h.ack("r-two")
+        h.tag("[EMOTION:sad]I was going to say")
+        assert len(h.session._pending_anchors) == 1
+        assert not h.emitted[1:], "not emitted while it could still be dated"
+
+        # The reply is cancelled: no driven request ever arrives for r-two.
+        await h.terminal("aborted")
+    finally:
+        h.close()
+
+    assert len(h.emitted) == 1
+    frame, _ = h.emitted[0]
+    assert frame["tag"] == "sad"
+    assert "anchor_samples" not in frame, "undated, not dated at zero"
+    assert h.session.anchors_released == 1
+    assert not h.session._pending_anchors, "not left hanging either"
+
+
+@asyncio_test
+async def test_the_first_reply_after_the_socket_connects_anchors():
+    """**Reply 1**, the case the registry half exists for.
+
+    The sink is registered inside the per-reply request, so the session's very
+    first tag is offered to an EMPTY registry. It is held for the run, handed
+    to the sink at the attach that begins that run, and dated -- instead of
+    counting `no_sink` and firing seconds early, which is what every reply 1
+    has done since task 44 landed.
+    """
+    h = Live()
+    try:
+        h.ack("r-first")
+        h.tag("[EMOTION:happy]Hello there, Ryan.")
+        snap = ANCHORS.snapshot()
+        assert snap["held"] == 1 and snap["declines"]["no_sink"] == 0
+        assert not h.emitted, "held, not fired early"
+
+        h.request()
+        await h.speak("[EMOTION:happy]Hello there, Ryan.")
+        await h.terminal()
+    finally:
+        h.close()
+
+    assert h.anchors == [0]
+    assert h.emitted[0][1] == 0
+    assert ANCHORS.snapshot()["late"] == 0
+
+
+def test_an_offer_with_no_sink_yet_is_held_for_the_run_and_delivered_at_attach():
+    """The registry half on its own: held, keyed by run, handed over once.
+
+    A second run's offer stays held while the first is delivered -- the key is
+    the run id, so a socket that attaches for run *n* cannot be handed run
+    *n+1*'s tags and date them against the wrong audio.
+    """
+    h = Live()
+    took: list[tuple[str, str, int]] = []
+
+    def sink(run_id, tag, offset, _emit):
+        took.append((run_id, tag, offset))
+        return True
+
+    try:
+        h.ack("r-one")
+        assert ANCHORS.offer(h.session_id, "r-one", "happy", 0, lambda _a: None)
+        assert ANCHORS.offer(h.session_id, "r-two", "sad", 7, lambda _a: None)
+        snap = ANCHORS.snapshot()
+        assert snap["held"] == 2 and snap["holding"] == {h.session_id: 2}
+        assert snap["taken"] == 0 and snap["unclaimed"] == 0
+
+        ANCHORS.attach(h.session_id, sink, run_id="r-one")
+        assert took == [("r-one", "happy", 0)]
+        assert ANCHORS.snapshot()["holding"] == {h.session_id: 1}
+        assert ANCHORS.taken == 1
+    finally:
+        ANCHORS.detach(h.session_id, sink)
+        h.close()
