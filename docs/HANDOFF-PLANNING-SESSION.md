@@ -6,6 +6,17 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 01:52Z: Ryan: "yes delete the GLM leftover"; task 41 Part C and the bench ordered to run through the night
+
+The three GLM paths (187 GiB, results 40) deleted by explicit path
+with sizes before and df after; the checkpoint pulled into the
+recipe's cache with revision, sha256 manifest and licence recorded,
+paced against the brain's ttft; then Part D at the quiet gate, arm 1
+on the running engine with the loader's ms/op row, arm 2 on the
+overlay with the sm_121 MXFP8 GEMM as its first read, the restore by
+results 28's line, every outage announced, one line per push. Ryan's
+sitting and judgement (Part E) when he is next at the robot.
+
 ## 2026-09-18 01:42Z: the checkpoint's n-gram schema confirmed from the index and two header range reads (c9a9074); the global scale fatal, overlay 470ada28 (f062aa2); Part C waits only on Ryan
 
 No weights: the 33 MB index and range reads of two safetensors
