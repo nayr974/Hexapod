@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:25Z: the roll solved (2f75fcf): a constant gravity on the roll channel, equilibrium 0.402 / (0.04 x 36) = 0.2793 rad = 16.00 degrees, latched eight seconds after the 15:49:09Z brain restart at the shell's reconnect; the shell half of the wheel shipped
+
+bus.gravity_sum[CH_HEAD_ROLL] is a third accumulator the nine
+eliminations never checked; a constant gravity satisfies every one
+of the nine facts at once, the channel at equilibrium rather than
+frozen. gravity_sum is zeroed every tick (bus.py:86), so something
+applies it on every tick: Gravity.apply is a method (emotion.py:151)
+and anything holding a rule object keeps applying it outside the
+emotion-state checks. Dating: the agent's "16:49:17Z" was the Pi's
+BST hour; converted in the same call (pi local 17:23:35 against pi
+UTC 16:23:35), the latch is 15:49:17Z, at the reconnect after the
+brain restart; before it roll decayed 18 to 0 about twelve times in
+twelve hours, after it 314 samples without movement. The suspect,
+not proved: the converge push's first-ever mood frame (B.4);
+MoodVoice.contribute gates alpha below 0.01, so the gravity is
+applied outside that gate. The clean-window read is one question:
+what holds a Gravity rule across ticks and what handed it one at
+reconnect. The wheel's own publish reconnects the shell, so the tilt
+returns after it, expected. The shell half shipped: the flush tags
+the FIFO rather than clearing it so it cannot cut a queued reply
+(body-audio.md section 14's warning), the anchored queue, the barge
+drop, the first-speech stamp, the roll instrument with roll_deg and
+roll_still_s, accuracy bounded at 132 ms and published as a field.
+Deploy ruled as 0.7.0's route, not make robot-deploy (which restarts
+the daemon); the wheel to be built and copied, the pip line to Ryan.
+
 ## 2026-09-18 16:19Z: Ryan: "I can live with the tilt until a more opportune time to investigate further"
 
 The roll pin is his accepted state; the investigation waits for a
