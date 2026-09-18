@@ -432,3 +432,35 @@ written down**, the same shape as the first-speech stamp.
 2. **What the exchange this morning sent** — a zero weight sum, an alpha, a division.
 3. **Whether `step()` is reached with a sane `dt`** for this channel, since the loop being correct
    and the channel being updated are **different claims** and only the first is established.
+
+---
+
+## The roll instrument shipped with a fault, caught on its first day
+
+`roll_deg` is **correct** — it agrees with the Pi's own diagnostic line (`head[roll=0.0°]`, three
+consecutive samples). **`roll_still_s` is not.**
+
+    16:33:16Z   roll_deg 13.25   roll_still_s   17.7    -> implies "still since 16:32:58"
+    18:00:53Z   roll_deg  0.00   roll_still_s 5273.9    -> implies "still since 16:32:59"
+    18:05:17Z   roll_deg  0.00   roll_still_s 5538.6    -> implies "still since 16:32:58"
+
+**All three point back to the app's start at 16:32:57Z — while the value demonstrably changed from
+13.25° to 0.0° inside that window.** So `roll_still_s` **cannot** mean "seconds since roll last
+changed"; it appears to count from process start regardless.
+
+**Why this matters more than a wrong number.** The instrument was built *specifically* to date the
+next pin — the whole point was that `roll_still_s` would say **when** a tilt began, so nobody has to
+repeat this afternoon's hour of archaeology. **A timer that always reports "since boot" would date
+every future tilt to the last restart**, which is both plausible-looking and wrong, and would send
+the next reader at exactly the wrong window.
+
+**This is the fault family the project keeps cataloguing, in an instrument shipped tonight to catch
+that family.** Recorded on day one rather than discovered by someone trusting it.
+
+**The test it lacks, and it is one line of intent**: *change the value, assert the timer resets.*
+Every "is it still?" instrument needs its "and now it moved" case — the same pairing rule the
+anchored-emote tests were held to.
+
+**Not fixed here**: it rides the clean-window roll work, where it belongs, alongside the question of
+what applies and releases the gravity. **`roll_deg` alone is still worth having** — it is the
+quantity that was commanded and never written down, and it is correct.
