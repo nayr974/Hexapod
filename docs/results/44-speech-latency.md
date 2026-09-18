@@ -159,3 +159,52 @@ belong together and are sequenced that way deliberately.
 the quantity he is complaining about is **still unmeasured**. The `beeps` action is the bridge —
 **it converts an argument into something he can hear**, which is worth more than another paragraph
 of reasoning.
+
+---
+
+## CORRECTION 2: his turns never miss the cache. The "1 in 6" was a third grouping error.
+
+**Reported earlier by this session: "a miss costs ~5.5 s and roughly one turn in six misses."
+That was wrong.** Grouped by the `tags.consumer` and `tags.session_id` the rows actually carry:
+
+    consumer            session       n   miss   ttft p50
+    turn                reachy        6      0     1337 ms      <- RYAN'S TURNS
+    turn                reachy-iv     8      1      599 ms
+    warm                -             7      1     1425 ms
+    mind.preoccupation  -            16     16     4303 ms
+    appraiser           -             8      2     2997 ms
+    mind.predict        -             3      3     4531 ms
+    mind.intent         -             4      4      975 ms
+    episodic.curate     -             1      1    19479 ms
+    people.curate       -             1      1    15905 ms
+    curiosity.integrate -             1      1     8220 ms
+    becoming.comprehend -             1      1     4754 ms
+    becoming.mood       -             1      1     4550 ms
+    intents.reconcile   -             1      1     4188 ms
+
+**`turn` / `reachy` — his own turns — is n=6 with ZERO misses.** The "1 in 6" came from pooling his
+turns with **warms and a dozen ambient consumers**, every one of which cold-starts by design.
+
+**That is the third time in one day I have read an artefact of my own grouping as a finding** — the
+prefix cache this morning (input too short), the "shrink" (two sessions read as one series), and now
+this (one session pooled with twelve others). **The rows carried `tags.consumer` and
+`tags.session_id` the whole time.** The rule earned is narrower than "check your grouping":
+
+> **When a table has a column that separates the populations, grouping without it is not a
+> measurement — it is a different question with the same units.**
+
+### What the corrected table shows instead, and it is worth more than the error cost
+
+**The ambient consumers miss almost every call, and some are enormous**: `episodic.curate`
+**19,479 ms**, `people.curate` **15,905 ms**, `curiosity.integrate` **8,220 ms**, and
+`mind.preoccupation` **16 calls, 16 misses, 4,303 ms median**. These are cold by construction —
+each is its own short-lived session — so they re-prefill every time.
+
+**Before 07:32Z the engine ran `fcfs` and these competed with his speech directly.** They are
+priority 1 now, which orders the *queue* — **but a request already running is not preempted**, so a
+19-second ambient prefill in flight when he speaks still delays him. **That is a real remaining
+path to his symptom and it is not addressed by any of the three queued changes.**
+
+**Not a claim that it is happening on his turns** — his measured `turn`/`reachy` rows are clean at
+p50 1,337 ms. **It is a named, plausible, untested path**, recorded so that the next person does not
+have to rediscover that a dozen ambient consumers share his engine.
