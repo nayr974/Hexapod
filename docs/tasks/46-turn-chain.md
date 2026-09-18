@@ -209,6 +209,40 @@ summary sealed into the stable prefix at the next boundary; (c) the
 seal aligned if G finds the overhang live. Each with the number it
 is worth from the split.
 
+## The design, 2026-09-18 23:08Z, from results 46 Parts G to J (aee3b2c); the word given for (1) and (2)
+
+Part H: the warm does not diverge (one Assembler.build on one
+instance; every differing field lands in the tail; a read_only turn
+is the exception). Part I: the fold fires every 8 blocks of one turn
+each, a constant sized for a 1,568-token block and a 65,536 context
+where the block is 800 and the engine serves 131,072; cached length
+is free (slope −0.003 ms per token, n=38, and Part J's warm at
+29,600 cached reads 377 ms, below the 403 seen at 13,600 to 20,800;
+cold prefill 0.448 ms per token at 30k, so the fit's fold costs are
+conservative); the fold already reseals and warms; the loss is
+retention, eviction the inferred cause. Part J: KV is not binding
+(0 preemptions, 0 capacity waits over 15.3 h and 239 requests; one
+session at 16 blocks is 7.5 percent of the pool, a single instrument);
+a fold twice as large costs +1.4 s measured on a call that fires half
+as often, amortised 122 to 61 ms a turn. Three independent changes
+in order, each with its number: (1) tokenizer.py:151, the calibration
+probe against a like body so the wrapper cost reads 10 not 2,106,
+496 tokens or about 291 ms on every first call, with the audit of
+absolute readers of count(); (2) BRAIN_HISTORY_MAX_BLOCKS 8 to 16,
+config only, restoring the 12,544 tokens the docstring meant, 16 not
+24 because 24 is 3,700 tokens past the measured probe; it halves how
+often a first call pays the 960 ms and the 2,118 ms tail; (3) the
+warm fired when the engine's counters say the prefix is cold while a
+voice session is open, Ryan's request in his words, about 220 ms of
+engine time at the floor, after its instrument. Two instruments
+ordered with (1) and (2) in one restart: usage on burst 1 (30 of 34
+first calls report none) and a hash of the rendered system message
+on both paths. The honest target: a first call near 700 to 800 ms
+(the open partial block of about 280 tokens on a 230 ms floor), not
+a continuation's 337. The read after: uncached tokens and first-call
+TTFT on Ryan's next 20 first calls against 1,084 and 1,463, the fold
+count over the evening, and his word on the first word.
+
 ## Part A: the read before the code
 
 1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer

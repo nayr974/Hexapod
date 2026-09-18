@@ -6,6 +6,47 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 23:20Z: (1) and (2) built and tested (3 failed before, 108 passed after); the live budget lives in ~/.config/hexapod/brain.env:103, outside the repo; every prefix_tokens figure since task 28 reads 2,096 low; brain-core.md corrected; four live tests had been skipping on the old engine's port
+
+The fix: `_body(text, with_user, *, with_tools=True)` with the
+calibration probe alone passing with_tools=False, overhead 2,106 to
+10; neither side carries tools because the plain comparand has no
+tools field and the tool block is prefix content the alignment must
+land on, not wrapper. The budget: DEFAULT_MAX_BLOCKS 8 to 16 with the
+docstring rewritten to today's arithmetic, and BRAIN_HISTORY_MAX_BLOCKS
+8 to 16 in brain.env:103 on gx10-1, which git cannot see; stated in
+the results and the restart line. The audit: the only harm was
+align.py:285 and :311-317 (2,096 mod 800 = 496 on every seal), fixed
+by the counter itself; the fold threshold and assembly.py:487 exempt
+as difference-takers; assembly.py:461, app.py:2490-2493, 2622-2628,
+3557, history.py:1619-1620 and prelude.py:382-435 reporting-only, so
+every logged, ledgered and /health prefix_tokens since task 28 is
+2,096 low; noted in brain-core.md rather than rewritten in results.
+Side-findings: tests/rules/test_context.py's TIER_A_BASE still :8000,
+so four task-08/12 live tests had been skipping green (the new tests
+read BRAIN_TIER_A_URL); brain-core.md:280 said default 8, corrected
+here with the reason and the brain.env note, and its block-size line
+dated. Instruments still building; one commit and one restart for
+all four; 23:45Z holds.
+
+## 2026-09-18 23:08Z: task 46's design (results 46 J, aee3b2c): three changes with their numbers; the word given for the counter fix and the fold budget 8 to 16 with two instruments in one restart at the gate; the quiet-interval warm follows on its own instrument; the honest target is a first call near 700 to 800 ms
+
+J measured what the fit extrapolated: a warm at 29,600 cached reads
+377 ms, below the 403 at 13,600 to 20,800, so cached length is free
+where a larger region would put it; cold prefill 0.448 ms a token at
+30k; KV not binding (0 preemptions, 0 waits, 15.3 h); a fold twice
+as large costs +1.4 s on a call half as frequent, 122 to 61 ms a
+turn amortised. Design: (1) tokenizer.py:151, 496 tokens a first
+call; (2) max blocks 16 (not 24: 3,700 tokens past the probe),
+halving the 960 ms event's frequency; (3) the warm on a cold prefix
+while a voice session is open, Ryan's ask, after its instrument.
+Ordered with (1) and (2): usage on burst 1 and the system-message
+hash on both paths, tests seen to fail, the absolute-reader audit,
+one announced restart at the gate, then his next 20 first calls read
+against 1,463 ms and 1,084 uncached. Clock 23:45Z for committed and
+tested. Not claimed: a first call as fast as a follow-up; the open
+partial block and the floor leave 700 to 800 ms.
+
 ## 2026-09-18 22:50Z: the sweep (TTFT = 220 + 0.586 × uncached, r 0.957, verified against the engine's cache counters) and Part F: the history region is cached to 20,800 and the fold is the re-render (cached reset to 13,600, the next first call 2,118 ms); the prize is about 960 ms of whole blocks per first call; Part G on the live seal's alignment before the design
 
 The brief's "rebuilt every turn" was wrong and is corrected; the
