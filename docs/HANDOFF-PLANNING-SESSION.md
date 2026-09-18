@@ -6,6 +6,12 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:19Z: Ryan: "I can live with the tilt until a more opportune time to investigate further"
+
+The roll pin is his accepted state; the investigation waits for a
+clean window with the roll instrument (p and v) shipped first, and
+is not chased inside tonight's publish.
+
 ## 2026-09-18 16:18Z: the frozen-integration guard refuted too (no isfinite in integrator.py, and a NaN would print nan, not 16.0); the diagnosis written nine statements deep (8b03703, unpushed while the shell agent holds the tree)
 
 integrator.py has no isfinite or isnan check and its only continues
