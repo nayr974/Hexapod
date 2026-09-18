@@ -472,3 +472,204 @@ token rather than at the turn's submission.
 
 Raw and scripts: `bench/46/gx10-1/` (`make_prompt.py`, `probe.py`, `arm2.py`,
 `arm1.json`, `arm2.json`, `prompt.json`, `tools.json`), 272 KB total.
+
+---
+
+# Amendment to Part B.0: 558 ms was never a floor
+
+Written 2026-09-18 23:01Z. Part B.0 reported the probe at "≈30 uncached tokens"
+and treated 558 ms as the engine's floor at the real shape. **Both are wrong.**
+
+Re-measured on the same byte-identical 17,608-token prefix: `prompt 19,761,
+hits 19,200`, **uncached 560–562, TTFT 486–509 ms (n=4)**. The "≈30" was INFERRED
+from the prompt's construction and is wrong by ~19×. The sweep's fit puts 561
+uncached at ~536 ms, so **the probe sat on the same line as everything else** —
+it was never a floor and never a mystery. Part B.0's table stands as measured;
+its interpretation does not.
+
+# Part B.1 — the uncached sweep: what actually drives TTFT
+
+Fixed prefix held byte-identical across all 36 calls; volatile region novel from
+its first token every call; same nine tool specs, `_burst_request` body,
+priority 0, stream closed at the first delta, sequential with 1 s gaps. Seven
+rounds × five points, **point order reshuffled every round so drift could not
+masquerade as slope.**
+
+**Uncached was verified, not assumed**: `vllm:prefix_cache_queries_total` and
+`..._hits_total` snapshotted immediately before and after each call
+(`uncached = Δqueries − Δhits`), every row gated on `Δqueries == prompt_tokens`
+— **35/35 clean**, `num_requests_running/waiting` 0 at every snapshot — and
+cross-read once against `usage.prompt_tokens_details.cached_tokens` (both said
+14,400). **Block size 800 confirmed empirically**: cached only ever lands on
+13,600 / 14,400 / 19,200.
+
+| target | n | uncached achieved | median TTFT | span |
+|---|---|---|---|---|
+| 30 | 7 | 65–69 (30 unreachable) | **243 ms** | 226–247 |
+| 400 | 7 | 399–402 | **443 ms** | 418–451 |
+| 800 | 7 | 800–802 | **666 ms** | 618–1091 |
+| 1200 | 7 | 1199–1202 | **997 ms** | 963–1001 |
+| 1600 | 7 | 1599–1603 | **1023 ms** | 982–1336 |
+
+**Fit, all rows (n=35): `TTFT_ms = 220 + 0.586 × uncached`, r = 0.957.** Point
+medians: `230 + 0.546 × uncached`, r = 0.978.
+
+**The slope is 0.586, not the 0.9 previously quoted.** At 1,100 uncached that
+predicts ~830 ms, not ~1.4 s. **So uncached tokens are the dominant term on a
+~230 ms floor, not the whole of the 1,463 ms.** 1200→1600 is nearly flat
+(+26 ms/400 tok) with a bimodal span: the slope is honest over 65–1200 and is
+not extrapolated above it.
+
+# Part F — where the cache actually breaks
+
+**The prompt is stored nowhere.** It exists only in `TurnRequest.messages`
+(`turn/engine.py:3062`); no table holds it. It is also **not fully
+reconstructable**: `state.history.summary.reachy` keeps **one** summary, so every
+earlier turn's block is overwritten. What was used instead is `cached_tokens`,
+which **is the first differing token, recorded rather than inferred**.
+
+| region | behaviour |
+|---|---|
+| tool specs + bootstrap, sealed ≈12,000 | **unchanged**, cached 12/12 |
+| daily prelude | re-rendered once a day at 04:00; not in tonight's span |
+| history — transcript lines | **appended** (proved on real bytes: one region is a strict 10,496-byte prefix of the next) |
+| history — the fold/summary block | **re-rendered**; each fold resets `cached_tokens` to 13,600 |
+| tail (Now/Room/Self/recall/user) | re-rendered every turn by construction |
+
+**The first differing byte falls in the history region on 12 of 12 first calls** —
+never in the bootstrap, prelude or tool specs. **The history region is NOT
+rebuilt every turn**: `cached_tokens` reaches 20,800.
+
+Tokens after the first differing byte, first calls: 766 / 775 / 812 / 880 /
+1,081 / 1,086 / 1,612 / 1,621 / 1,769 / 1,879 / 1,886 / 1,944 — **n=12, p50
+1,349**. TTFT on those: n=11, p50 1,337 ms.
+
+**Control, never pooled:** continuations (burst ≥ 2), n=35, uncached 11–472,
+p50 149, **whole blocks missed = 0 on all 35**, TTFT p50 334 ms.
+
+**The split:**
+* **appending alone** — the open partial block, irreducible: n=12, **p50 280
+  tokens ≈ 250 ms**;
+* **whole blocks re-prefilled**: missed blocks `[0,0,1,1,1,1,2,2,2,2,2,2]`,
+  **mean 1,067 tokens ≈ 960 ms**.
+
+**~960 ms per first call is the prize, and it is the 1,463 → 337 ms gap.**
+
+# Part G — the alignment defect, confirmed on the live path
+
+**The wrong line is `brain/src/brain/context/tokenizer.py:151`.** `_body()`
+(`:113-126`) attaches rendered tools to **every** body it builds, including the
+calibration probe; the plain comparand at `:152` has none. `_calibrate()`'s
+difference (`:159`) therefore swallows the tool block, and `count()` (`:173`)
+subtracts it from every real count. `Brain.prefix_token_counter` (`app.py:2426`)
+is **correct**; the fault is one level below it.
+
+Measured, n=4 sequential `/tokenize` calls: system-only+tools **400**; chat+empty
+user+tools **2,116**; bare prompt **10**; chat+empty user without tools **20**.
+`_calibrate()` returns **2,106** where the true wrapper cost is **10**. **Every
+count is 2,096 low.**
+
+**The fallback is live, not theoretical**: `brain.log:6505571`, `POST /tokenize
+400` at 21:59:06,351 inside the startup alignment, 20+ since, reproduced
+directly (`400 {"message":"No user query found in messages."}`).
+
+**The 11,200 / 12,000 discrepancy resolves and is not the offset**: 11,200 is the
+bootstrap sub-seal, 12,000 the full stable prefix (11,200 + one 800 block the
+prelude owns). Both are counted numbers, so **both are 2,096 low**. True live
+seal **14,096**; `14,096 mod 800 = 496`. The seal lands **496 tokens past** the
+13,600 boundary.
+
+**Live cost: 496 of the 1,084 uncached p50 (45.8 %) is this defect** — stable
+prefix stranded in a partial block that can never repeat — **≈291 ms on every
+first call.** `SessionHistory.seal` uses the same counter (`app.py:2148`), so
+that seal carries the identical offset: one root cause, not two.
+
+Residual, ≤ a handful of tokens and not changing the verdict: the counter uses
+`add_special_tokens=False`/`add_generation_prompt=False`; the live turn does not.
+
+# Part H — the warm does not diverge; it is evicted
+
+Both paths call **the same `Assembler.build` on the same assembler instance**
+(`context/assembly.py:569`) — warm at `app.py:2058`, turn at
+`turn/engine.py:3065`. Every field that can differ lands in the **tail**
+(`now` is minute-granular, `recall`, `speaker`, `system_context` appended after
+the warmed region). **No field can differ inside the warmed region for a normal
+voice turn.** The one exception: a `read_only` turn renders a subset of tools
+and would diverge at the top.
+
+**Divergence versus eviction is settled as eviction.** The earlier "6 of 12" came
+from a pooled population: **30 of 34 first calls carry no usage at all** (the
+paced path cuts request 1 before its usage chunk, `engine.py:2502-2512`), and the
+small values elsewhere were burst-2 continuations, which cache off burst 1's own
+prefill and say nothing about the warm. True first calls with usage, n=6, against
+the preceding warm's sealed region end: **5 of 6 land exactly at region end**; the
+one loss (21:44:13) sits inside the 21:43–21:57Z sweep window. **A byte
+divergence is deterministic and cannot be 1-in-6.** INFERRED: eviction.
+
+**The warm does pre-pay — about one 800-token block**, not a full first call. Its
+own tail (769–778 tokens) is wasted by design.
+
+# Part I — the fold budget is an artefact
+
+**The trigger is a block count**: `at_ceiling = sealed_blocks >= max_blocks`
+(`context/history.py:1029-1030`). Under `per_turn` one terminal turn is one
+block, so it fires **every 8 terminal turns**. `DEFAULT_MAX_BLOCKS = 8`
+(`history.py:465`), and its docstring states the arithmetic it came from:
+*"8 × 1,568 = 12,544 tokens of region … against Tier A's max_model_len of
+65,536."*
+
+**Both of those numbers are now wrong.** `BRAIN_PREFIX_BLOCK` is **800** (since
+2026-09-11; it was 256 at task 28), and the engine reports **`max_model_len =
+131072`** — read from `:18300/v1/models`, not from config. The region ceiling is
+**8 × 800 = 6,400 tokens, 51 % of what the constant was meant to express, while
+the engine ceiling it was sized against doubled.** The sealed prompt at the
+ceiling is 18,400 = **14 % of the served context**. `deploy/tier-a-vllm.service`
+describes a *different* engine (port 8000, `--max-model-len 65536`); the live one
+is the container behind 18300, and reading the unit file gives the old ceiling.
+
+**The 2,096 under-report does NOT bias this threshold.** `seal()` computes
+`region_tokens = aligned.tokens_after − base_tokens` (`history.py:1572-1574`) — a
+**difference of two counts from the same counter**, so the offset cancels and
+`blocks = region_tokens // block` is unbiased. An earlier claim in this session
+that correcting the counter would make folds more frequent is **withdrawn**: it
+reasoned from "every count is low" to "every threshold is off" without checking
+whether the threshold reads a count or a difference.
+
+**Both sides costed:**
+* **Folding**: 1 fold per **7.9 terminal turns** (median 7, n=95, `reachy`,
+  09-12..18), 96 folds in 7 days; each followed by a next first call at up to
+  1,886 uncached / **2,118 ms**, plus the summary call itself — **7.3–11.7 s of
+  Tier A**, six times today.
+* **Not folding**: tier-A `turn` calls, n=38, uncached ≤400, cached
+  13,600–20,800: **`ttft = 403 − 0.0034 × cached`, 95 % CI [−0.029, +0.022]
+  ms/token, R² 0.002.** +1,000 cached tokens costs **−3 ms**, bounded above at
+  +22 ms. Same shape independently on `warm` (n=49). **Cached length is free
+  inside the measured range**; above 20,800 is INFERRED.
+* **What folding buys that is not latency**: the summary is the session's
+  persisted memory (`state.history.summary.<session>`, adopted at restart), it
+  carries the register that fixed the Part F.0 collapse, and its deadline and
+  decode scale with the fraction folded.
+
+**A fold already coincides with the seal.** `app.py:3006-3010` runs
+`install_summary` then `reseal_history(throttle=False)`, which pads to an 800
+boundary and re-warms. **The obstacle is retention, not shape**: at 58–101 s the
+next turn is nearly free (149–766 uncached); at 757 s it was not (1,886).
+
+## The structural fact that governs every option
+
+**Prefix caching is positional.** A fold replaces older turns with a shorter
+summary, so **every byte above the fold point moves to a new absolute address,
+and a block at a new address misses whatever its content.** That is why
+`cached_tokens` resets to 13,600 rather than to the summary's end. Sealing the
+summary at a boundary does not keep the recent turns cached — they shift too.
+The levers are therefore **fold less often** and **pre-pay the fold between
+turns**, not "seal it better".
+
+## What must not be quoted from Parts B.1 to I
+
+* **0.586 ms/token above 1,200 uncached.** The fit is honest over 65–1,200.
+* **"Cached length is free" outside 13,600–20,800 cached.** Above that is INFERRED.
+* **The 496-token overhang as two defects.** The prefix seal and the history seal
+  share one counter and one root cause.
+* **Eviction as established.** Part H's 1-in-6 rules out byte divergence; that the
+  loss was eviction is INFERRED from its coincidence with the sweep window.
