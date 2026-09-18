@@ -464,3 +464,88 @@ anchored-emote tests were held to.
 **Not fixed here**: it rides the clean-window roll work, where it belongs, alongside the question of
 what applies and releases the gravity. **`roll_deg` alone is still worth having** — it is the
 quantity that was commanded and never written down, and it is correct.
+
+---
+
+# Tonight's numbers: the flush works, the anchors did not engage
+
+**Three real replies crossed the new paths at 20:02, 20:18 and 20:47Z. They were
+camera-presence arrivals, not speech** — Ryan walked into frame; he has still not spoken since
+16:32:57Z.
+
+## The filler flush — working, and it is the complaint, measured
+
+    filler_flushes 3 · filler_samples_flushed 149,492 · filler_flushed_s 9.34
+
+**9.34 seconds of thinking-filler removed across three turns — 3.11 s each.**
+`SPEAKER_HIGH_WATER_S` is **3.0**, so **the buffer was at its cap every time.** That is Ryan's
+*"2 to 4 seconds"*, and it was being played ahead of every first word.
+
+**Confirmed from the other box.** The brain's `turn_marks` row now carries `heard`:
+
+    {"source":"body_stamp", "sample_rate":24000, "samples_at_stamp":6022,
+     "filler_ahead_ms":0.0, "buffered_at_start_ms":0.0, "device_rate":16000}
+
+**`filler_ahead_ms: 0.0` and `buffered_at_start_ms: 0.0` on all three** — nothing queued ahead of
+speech when audio started. **Two instruments on two machines, one saying "I removed 9.34 s" and the
+other "there was nothing in the way".**
+
+## The stamp gives the quantity that did not exist this morning
+
+    marks_ms: attach 0.0 · first_delta 0.06 · first_clause 597.6 · first_audio 1140.4
+              first_heard 1226.2 · last_audio 2594.6
+
+**`first_audio 1140.4` → `first_heard 1226.2` = 86 ms** from audio sent to audio heard. **That gap
+was unmeasurable before tonight.** (These are presence turns with no `eos`, so turn-end →
+first-heard still awaits a voice turn; `attach → first_heard = 1226 ms` is its proxy.)
+
+## The anchored emotions did NOT engage — and three candidates are refuted
+
+    brain:  {"tags":["happy"],"sent":1,"anchored":0,"immediate":1}   x3
+    shell:  emotes {queued 0, fired 0, dropped 0, immediate 0}
+    registry: {"sessions":["reachy"], "offered":3, "taken":0, "unclaimed":3, "errors":0}
+
+`motion.emotion.applied` is **3** — the emotes fired, by the immediate path. **The fallback works
+exactly as designed. The feature has not run once.**
+
+### Refuted, in order
+
+1. **A falsy zero** — the proposed cause, that a tag at offset 0 yields `anchor_samples 0` and a
+   truthiness test reads it as "no anchor". **`_offer_anchor` (`session.py:2827-2865`) has no
+   truthiness test on the offset**; past its guards it appends and returns `True` unconditionally.
+2. **No sink registered** — the registry reports `sessions: ["reachy"]`. **A sink was attached and
+   was called** (`offered 3`, `errors 0`).
+3. **Ordering — the tag arriving before the attach.** The code anticipates this and attaches early
+   (`session.py:1670`, *"the reply's very first tag is often at offset 0"*). **The marks prove it
+   worked**: `attach 0.0` against `first_delta 0.06` — **the sink is registered 0.06 ms before the
+   first delta.**
+4. **A run mismatch** — `turn_marks.run_id` and `body.emotion.run_id` are **both `rff3add1ae84a`.**
+   The guard at `:2852` passes.
+
+### What is left, by elimination — and it needs a decision, not a line
+
+Of `_offer_anchor`'s guards only **`not self._speaks`** remains (`closed` is false — the mic socket
+is open; `_driven_done` and `_tts_failed` cannot hold, the reply spoke; `MAX_PENDING_ANCHORS` is 32
+against one tag).
+
+**The socket carries `drive: false, driven: true`.** So the socket that attached the sink, produced
+128,640 PCM bytes and spoke the reply **appears to be one that `_speaks` reports False for** — and
+`_consume_delta`'s own comment says a `speak=0` socket forwards the transcript while *"the reply is
+the driven socket's to speak"*.
+
+**This is not a one-line fix.** It is *which socket owns the anchor sink for a session*, and the
+registry is keyed by **session**, one sink per session (`anchors.py:76-78`), so a second socket
+attaching **overwrites** the first. **Stopped here rather than changed, per the bound.**
+
+**A gap in the instrument, found on its first real use**: `unclaimed` counts **both** "no sink" and
+"the sink declined". Those are different faults and the counter cannot tell them apart — it cost a
+read tonight that a second counter would have answered immediately.
+
+## Untested, reduced to what still waits on a VOICE turn
+
+* the name rewrite landing (`stt_name_fixup` rows: **0** — no transcript has arrived; zero is
+  correct, not a failure);
+* the gate waking on rewritten text;
+* **no apology for a mishearing**;
+* **turn-end → first-heard** (presence turns have no `eos`);
+* **tag-to-sound error against the 0.132 s bound** — uncomputable until something anchors.
