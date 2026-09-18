@@ -1828,3 +1828,33 @@ different hat.**
 
 **The QAD snapshot stays on disk** (98.62 GiB) unless Ryan says otherwise; it is the input a
 re-export would start from, and re-downloading it costs 16 minutes.
+
+### The outage, closed
+
+    engine stopped        2026-09-18T04:18:53Z   exit 0, no OOM, RestartCount 0
+    pull                  04:19:29Z - 04:35:01Z  98.62 GiB, 108 MiB/s
+    arm 2 booted          04:36:20Z
+    arm 2 died            04:45:52Z              ValueError: Problem size ... mm_mxfp8
+    restore launched      04:47:41Z              results 28:1800 VERBATIM
+    engine serving        05:00:0xZ
+    confirmed             05:00:40Z
+
+**Total 41 min 47 s of no brain, inside the 60–90 minute budget announced at 04:18:22Z.**
+Ryan asleep throughout (last turn 02:02:08Z), robot muted.
+
+Confirmation, all in one call and none of it reported before its own read returned:
+
+    engine     running · restarts 0 · OOM false · /v1/models 200
+    bench turn "restore confirmed" · finish_reason stop · 3 completion tokens
+    brain      active · :18792/health 200
+    perception active · MainPID 931076
+    robot      body 0.7.0 · :8765/healthz 200 · link reattached,
+               brain_id hexapod-a0f61bf09f7d, protocol body/2, session reachy
+
+**One correction against my own pre-outage read.** At 04:15:18Z I recorded the robot as
+`healthz=000 / unreachable`, and repeated it. **It was reachable the whole time — I used port
+8080 when the body shell serves on 8765** (`BRAIN_CAMERA_URL` names it). The robot pings in 2.6 ms
+and answers 200 on the right port. **A wrong port reported as an unreachable robot is the same
+fault family as a reader naming a key no writer writes** — the instrument was pointed at nothing
+and its silence was read as a fact about the world. Nothing was done on the strength of it, but it
+went into a state read that was used to open an outage.
