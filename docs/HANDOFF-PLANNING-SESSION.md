@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 07:48Z: step two complete (1ffd58f, serving 07:43:49Z, 11 min 29 s of no brain); cached_tokens reads 0 on every call and the engine counters 0.0 hits of 5,411, contradicting results 28's 93.6 percent; reconciliation ordered before any rewrite
+
+Both flags in the running argv, the shell's link reattached, the
+robot asleep throughout. usage.prompt_tokens_details appears for the
+first time and cached_tokens is 0 on three identical 578-token
+prompts; prefix_cache hits_total 0.0 of 5,411 queries; TTFT flat on
+repeats of a 730-token prompt (0.493 cold, 0.443 / 0.453 / 0.429
+repeats), so a skipped prefill is not happening; --enable-prefix-
+caching is in argv and the engine logs the Mamba cache mode "align";
+gx10-1's candidate cause is the hybrid model's linear-attention
+recurrent state, unproved. But results 28:1512 recorded a 93.6
+percent hit rate from the engine counters on this model and results
+26:489 an 88.6 percent, both on this box, and the design summary
+(the table row "Prefix caching for hybrid Qwen: works, already in
+use"; 92.6 percent on agent workloads; "99 percent prefix hits") and
+the plan (F.8's 99 percent of the prompt from the cache) rest on
+them. Ordered: results 28's exact counter query re-run on the
+running engine and the archived logs, what changed with tonight's
+restart (the flags, the align mode line, the block size against the
+800-token alignment), whether a repeat ever hits, and which record is
+right or whether both were right about different engine instances,
+since results 28's numbers were taken on the instance that ran
+unrestarted from 2026-09-11 to 04:18Z today. Nothing rewritten until
+then. Priority is deployed and unmeasured (task 42's yield rule).
+
 ## 2026-09-18 07:33Z: the brain restarted 07:30:17Z and the robot slept on the first tick; the engine restarted 07:32:20Z with the two flags through serve.sh's EXTRA seam
 
 Gate direct read 0 busy runs; Ryan's last turn was 06:30:30Z (not
