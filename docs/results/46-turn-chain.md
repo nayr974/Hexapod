@@ -368,7 +368,7 @@ Reads only. The ledger was opened `mode=ro` with ISO cutoffs; the 411 MB
 
 ---
 
-# Part C — Rank 2's probe: the engine at tonight's real shape
+# Part B.0 — Rank 2's probe: the engine at tonight's real shape
 
 Written 2026-09-18 22:29Z (gx10-1, UTC). No robot: nothing was sent to `reachy`
 or `reachy-iv`, nothing was restarted, and the engine was shared with a live brain
@@ -457,12 +457,12 @@ this task has already corrected. It cannot distinguish "the same shape under loa
 from "a different shape entirely," so it is not corroboration and does not appear in
 the table above.
 
-**Contention remains a hypothesis, not a finding.** Part D tests it against the
-ledger: the split by what was in flight at submit, the idle counter-example that
+**Contention remains a hypothesis, not a finding.** Part E's first half tests it
+against the ledger: the split by what was in flight at submit, the idle counter-example that
 would falsify it, and whether the ambient yield's hold really opens at the first
 token rather than at the turn's submission.
 
-## What must not be quoted from Part C
+## What must not be quoted from Part B.0
 
 * **558 ms as "the TTFT Ryan would get."** It is a quiet engine. The live number is
   still 1,463 ms and nothing here has changed it.
