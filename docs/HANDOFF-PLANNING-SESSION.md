@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 21:59Z: the eos scoping overturned by the data; turn-end to first-heard is measured at last, 3,837 ms median over 18 paired turns, and 2.4 s of it is upstream of any audio: better and not fixed; the mic row's poison fixed (committed, restart ordered at the gate); the decomposition ordered
+
+eos_to_first_heard_ms is populated on 26 of 27 rows since the 21:28
+restart; the worker had generalised from the driven row's chain
+block, a socket that legitimately has no STT marks, and a turn
+writes two rows, one per socket. Two wrongs on two rows: the mic row
+was poisoned by the previous reply (first_sound with run_id None,
+playback.py:438 treating an unnamed run as whatever the tracker
+held, the driven socket's last reply under the same session key, so
+spans of −11,746 to −155,104 ms; fixed: first_sound returns None
+when the caller names no run, absent never another run's); and the
+driven row's eos is synthesised from the anchor present, attach
+(marks.py:203), so its 1.2 to 1.8 s is attach to first_heard wearing
+the wrong name; recorded, not fixed, a cross-socket eos being larger
+than one constant. first_heard was three identical literals across
+two files, collapsed. The number without new code, joining the two
+rows on anchor_ts: turn-end to first-heard min 2,913 ms, median
+3,837 ms over 18 paired turns 21:43 to 21:56Z, the worker and its
+agent agreeing to 32 ms; decomposed: eos to attach about 2,428 ms
+(STT final, model TTFT, the first clause), attach to first_audio
+1,331 ms, first_audio to heard 79 ms. The flush removed what sat
+ahead of speech and Ryan heard that; the 2.4 s is before any audio
+exists and nothing shipped tonight touches it. Ruled: the restart
+taken now at the gate (his standing rule; seconds of cost; clean
+rows tonight), and the 2,428 ms decomposed from existing marks
+(eos to STT final, final to ack, ack to first token, first token to
+first clause boundary, clause ready to the shell's tts request, attach
+to first_audio, first_audio to heard), each with its mark pair and
+query, missing marks named not estimated; the next brief is written
+from it. Clock 22:45Z.
+
 ## 2026-09-18 21:51Z: the read of Ryan's turns (results 44 and 45): the name rewritten twice in four minutes, the first "Reachy" in the system's life; anchors 12 of 12 with every decline counter zero and the reply-1 hold exercised; eleven of twelve emotes ahead of their sound, one mid-clause interpolation 428 ms late; ten flushes, 31 s of filler removed, 0.0 ms ahead of speech; no faults; turn-end to first-heard still uncomputed because voice rows carry no `eos` mark
 
 The name: 21:43:19 "Hi Richie, how are you?" rewritten to Reachy,
