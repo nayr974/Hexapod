@@ -248,3 +248,84 @@ two minutes of him sitting down, without anyone arranging it. The hazard is not 
 the night, chunk them below a bound, or accept the cost. **`--scheduling-policy priority` does not
 address it** — the appraiser was already running when his turn arrived, and priority orders the
 queue rather than preempting what is in flight.
+
+---
+
+# Design: audio-anchored emotion frames
+
+Ryan, 2026-09-18: *"it's critical that the emotions play at the exact point in the audio where the
+tags appear, no matter what other pipeline mechanics are causing dynamic latency."*
+
+## This is a RESTORATION, not a new capability — and that is the headline
+
+**VERIFIED in the old app.** `[EMOTION:x]` became an `ActionSegment` with **no dispatch**
+(`RRRobot/robot/src/rrrobot/audio_segments.py:76-79`); the audio subprocess recorded a
+**character-offset mark** (`audio_subprocess.py:669-677`) and fired it only when **playback reached
+it** — `played = max(0, self._pushed_samples - self._speaker.buffered_samples)`, gated in
+`_fire_ready_actions` (`:684-713`), driven per drained chunk (`:911`). Only then did it reach the
+motion manager.
+
+**`audio_subprocess.py:557-565` explicitly rejects split-and-resynthesize in favour of offset
+timing.** Someone solved this once, deliberately, and wrote down why.
+
+**So today's behaviour is a regression introduced by the frame tap, and what Ryan is seeing is
+exactly that.** He is not asking for something new; he is asking for something back.
+
+## Everything needed already exists
+
+**VERIFIED.** Down-path is **PCM16 mono @ 24,000 Hz** (`gateway_voice/protocol.py:59-61`):
+
+    samples = bytes // 2          seconds = bytes / 48000
+    1 sample = 41.67 us           48,000 B = 1.000 s
+
+The carrier already exists: `VoiceSession._pcm_bytes` (`session.py:509`), incremented per 20 ms
+frame (`:2153`), **reset per reply** (`:2701`). In driven mode there is **exactly one `audio.start`
+per reply** (`:2062-2100`), so at the instant clause *k*'s first PCM goes out, **`_pcm_bytes // 2`
+IS clause *k*'s sample offset from `audio.start`.** Inter-clause pauses are included — `_silence()`
+goes through the same counter.
+
+**What is genuinely missing is only sub-clause resolution**: clause `bytes` is final at
+`clause_end`, so a **mid-clause** tag needs `base + round(clause_samples × chars_before/chars_total)`
+and is emitted at clause end. **Named, not hidden.**
+
+## The contract change: `anchor_samples` on v2 §4.12
+
+Additive, and safe by construction — `$defs/emotion` already has `"additionalProperties": true`
+(**verified in the schema**), and the body passes the dict through (`body/frames.py:670`), **so an
+old body ignores it harmlessly.**
+
+    {"type":"emotion", "tag":"curious", "intensity":0.533,
+     "run_id":"r3f9a…", "anchor_samples":72000}
+
+**Samples of this `run_id`'s stream from `audio.start` — the identical axis `playback.samples_played`
+already reports (§3.8).** Null or absent = apply immediately, which is today's behaviour, so an old
+brain and a new shell interoperate. **One actionable field on the wire**; clause index and char
+offset go on the brain's ledger row, so there is one source of truth.
+
+**Offset 0 fires at the first audible sample** — `played_stream_samples` returns 0 until the device
+has actually advanced past `origin_sample`, stamped at `audio.start`. **The early-emote symptom dies
+by construction, not by tuning a delay.**
+
+**Accuracy: 30–50 ms** (poll is `POSITION_POLL_S = 0.1`; tightening the drain puts the bound at the
+device block, 512 frames @ 16 kHz = 32 ms) **against seconds today.**
+
+## The barge case is the trap, and it is worse than it looks
+
+On cancel, `played_stream_samples` is clamped and **stops advancing**, so queued emotes past the cut
+would **hang for ever**. Worse: **the shared FIFO keeps the device position moving** — because the
+filler is still not flushed — **so a queued emote could fire against the wrong audio.**
+
+**Two bugs interacting**: the unflushed filler (the cause of his 2.5 s) would also mis-time the fix
+for his emotes. **Drop the run's whole queue inside `_cancel_run` at the `speaker.clear()`**, and on
+aborted/error and orphan-clear. **Count the drops.**
+
+## What stays unmeasurable, said plainly
+
+**The brain cannot verify the result.** The voice socket is v1 and carries no played position back —
+`session.py:806-812` says so verbatim: *"What the Pi played is still not ours to know."* No ledger
+row is written from `playback` frames.
+
+**So end-to-end tag-to-sound error is measurable only on the robot, not from the store**, until the
+shell stamps each applied emote against the device position. **That is the same missing instrument
+as the felt 2.5 s** — one stamp closes both, which is why the first-speech stamp should ride with
+this work rather than after it.
