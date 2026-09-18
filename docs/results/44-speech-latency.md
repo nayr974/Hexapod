@@ -208,3 +208,43 @@ path to his symptom and it is not addressed by any of the three queued changes.*
 **Not a claim that it is happening on his turns** — his measured `turn`/`reachy` rows are clean at
 p50 1,337 ms. **It is a named, plausible, untested path**, recorded so that the next person does not
 have to rediscover that a dozen ambient consumers share his engine.
+
+---
+
+## The ambient hazard, observed once — no longer merely plausible
+
+An overlap check on his own turns (`consumer=turn`, `session=reachy`), asking for each: **was an
+ambient call in flight when his turn started?** Start times reconstructed as `ts − total_ms`.
+
+    15:16:34   ttft 3470 ms   <-- OVERLAPPED by appraiser (6,993 ms)
+    15:18:20   ttft 1362 ms   clear
+    15:18:24   ttft  249 ms   clear
+    15:18:41   ttft 1337 ms   clear
+    15:18:50   ttft  971 ms   clear
+    15:33:52   ttft 1440 ms   <-- OVERLAPPED by recall.write (27 ms, negligible)
+    15:33:59   ttft 2079 ms   clear
+    15:34:03   ttft  409 ms   clear
+
+**His clear turns run 249–2,079 ms. The one turn overlapped by a substantial ambient call took
+3,470 ms** — roughly 2.5 s above the clear median, which is the shape the mechanism predicts.
+
+**And it is not an incidental turn: 15:16:34 is the arrival-wake turn** — the first thing Ryan heard
+when he walked in this morning. **The robot's greeting was delayed behind its own appraiser.**
+
+### What this is, and what it is not
+
+**It is one observation, n=1.** That turn was also the first after a long idle. **It was not a cache
+miss** — 93 % of its prompt was cached — so the usual explanation does not cover it, which is what
+makes the overlap interesting rather than incidental.
+
+**It is not proof**, and the honest test is B.2's deliberate read: a turn issued while a
+`curate`-class prefill is knowingly in flight, against a turn issued idle. **A single coincidence
+that fits a predicted mechanism is a reason to run the experiment, not a reason to skip it.**
+
+**What it does settle** is that the overlap is **reachable in ordinary use** — it happened within
+two minutes of him sitting down, without anyone arranging it. The hazard is not theoretical.
+
+**Remedies remain unchosen** and the measurement decides: gate the big curates to an empty room or
+the night, chunk them below a bound, or accept the cost. **`--scheduling-policy priority` does not
+address it** — the appraiser was already running when his turn arrived, and priority orders the
+queue rather than preempting what is in flight.
