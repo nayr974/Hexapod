@@ -56,6 +56,7 @@ __all__ = [
     "BODY_TOUCH_EVENT",
     "BODY_GESTURE_EVENT",
     "BODY_EMOTION_EVENT",
+    "BODY_REST_EVENT",
     "POSE_MOVING",
     "POSE_PITCH_DEG",
     "POSE_RECEIVED_AT",
@@ -678,10 +679,22 @@ BODY_GESTURE_EVENT = "body.gesture"
 #: column for it and `_append_run_row` being the engine's rather than the
 #: tap's (`brain/body/emotion.py:EmotionTap._write_row` has the argument).
 BODY_EMOTION_EVENT = "body.emotion"
+#: TASK 43 PART A. The rest watcher's row (`brain/body/rest_watch.py`): one per
+#: change of `resting`, one per emitted frame whose depth moved by
+#: `FRAME_DEPTH_STEP` (0.05) or more, and one every `W_ROW_PERIOD_S` (5 min)
+#: REGARDLESS of either, carrying `w` and `depth`. The fixed cadence is the
+#: point and not a duplicate: `depth` is 0 until `W` falls below
+#: `rest_drowsy_at` (0.35), which at tau 60 min is about the first 63 minutes
+#: of a decay -- so a depth-triggered row writes NOTHING across the whole
+#: stretch that tests whether tau and the night multiplier are right. `reason`
+#: says which of the three fired, so the cadence rows are separable from the
+#: event rows in one query. It wears `gateway` and the `body.` prefix for the
+#: reason written above `BODY_POSE_EVENT`.
+BODY_REST_EVENT = "body.rest"
 
 BODY_EVENTS: frozenset[str] = frozenset({
     BODY_POSE_EVENT, BODY_TOUCH_EVENT, BODY_IMU_EVENT, BODY_GESTURE_EVENT,
-    BODY_EMOTION_EVENT,
+    BODY_EMOTION_EVENT, BODY_REST_EVENT,
 })
 
 # =====================================================================

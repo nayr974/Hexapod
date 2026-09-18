@@ -1140,6 +1140,11 @@ class Brain:
         #: Task 38 Part E.4: the gaze relay. `None` when `BRAIN_GAZE_RELAY` is
         #: off or before `start()`; `health()` must answer either way.
         self.gaze_relay: Any = None
+        #: Task 43 Part A: the rest watcher. `None` before `start()`, and
+        #: `health()` must answer either way. It is the ONLY thing that
+        #: advances `W` when no turn is arriving -- `self.gates.rest.tick` had
+        #: one call site, inside `GateStack._decide` (`turn/gates.py:1201`).
+        self.rest_watch: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -1265,6 +1270,8 @@ class Brain:
         from .body import look as body_look
         from .body import sfx as body_sfx
         from .body.gaze_relay import GazeRelay
+        from .body.rest_watch import WRITER as REST_WATCH_WRITER
+        from .body.rest_watch import RestWatcher
         from .body.gesture import GestureRecogniser
         from .body.mute import MuteSwitch
         from .body.telemetry import LEDGER_SOURCE as TELEMETRY_SOURCE
@@ -1601,6 +1608,31 @@ class Brain:
         else:
             log.info("gaze relay: off (BRAIN_GAZE_RELAY); no gaze frame will "
                      "reach /robot from perception's document")
+        # Task 43 Part A. The rest scalar's clock. BUILT here beside the hub
+        # and the store it needs, STARTED on the lifespan with the gaze relay
+        # and the scheduler, for the same reason: it is a timer task and
+        # nothing it does belongs on the startup path.
+        #
+        # It holds `self.gates.rest` -- the SAME object `GateStack._decide`
+        # ticks and wakes, not a second scalar -- so a turn's `wake` and this
+        # loop's decay are the same `W`, and the hysteresis cannot be split
+        # between two copies. It writes `state.rest` through the scalar's own
+        # `save`, which stays the sole writer of that row, and it pushes
+        # through `for_hub` for the reason `body/mute.py` gives at the same
+        # seam: a hub that raises must not leave the state half-written.
+        #
+        # `gate.rest` mode is untouched by this and stays at its default; the
+        # watcher turns the scalar, it does not enforce it.
+        def rest_ledger(row: dict[str, Any]) -> Any:
+            return self.store.append(
+                "ledger", {"source": TELEMETRY_SOURCE, "json": dict(row)},
+                writer=REST_WATCH_WRITER,
+            )
+
+        self.rest_watch = RestWatcher.for_hub(
+            self.gates.rest, self.hub, session_id=cfg.session_id,
+            store=self.store, ledger=rest_ledger,
+        )
         log.info(
             "body identity on hello: brain_id=%s instance_id=%s (%s)",
             self.identity.brain_id, self.identity.instance_id, self.identity.source,
@@ -1821,6 +1853,10 @@ class Brain:
         # turn -- see `_teardown`'s `gaze_relay` step and task 36 Part A.
         if self.gaze_relay is not None:
             self.gaze_relay.start()
+        # Task 43 Part A, here for the reason above it: a 20 s timer whose only
+        # await is a sleep, so the teardown's cancel is a loop turn.
+        if self.rest_watch is not None:
+            self.rest_watch.start()
         self.scheduler = build_brain_scheduler(self)
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
@@ -3539,6 +3575,15 @@ class Brain:
                 # nobody tapped, the warm-up suppressed it, and the gesture
                 # fired but the mute did not move.
                 "gesture": (self.gesture.snapshot() if self.gesture else None),
+                # Task 43 Part A. `period_s` says how often `W` advances at
+                # all, `frames_sent` how many rest frames this process has put
+                # on the socket, and `depth` what the scalar holds RIGHT NOW --
+                # which is the number the whole part exists to stop being a
+                # stale 0.0. `frames_sent` flat at 0 with `depth` 0.0 is the
+                # healthy awake reading (the emit rule sends nothing while
+                # fully awake), and it reads differently from `running: false`.
+                "rest_watch": (self.rest_watch.snapshot()
+                               if self.rest_watch else None),
             },
             # Task 11 Part D: what the stable prefix carries beyond the
             # bootstrap files, and when it was last rebuilt.
@@ -3786,6 +3831,12 @@ class Brain:
             # it is before `stop()` so the relay cannot push into a hub whose
             # clients are being closed underneath it.
             await self.gaze_relay.stop()
+        self._shutdown_step = "rest_watch"
+        if self.rest_watch is not None:
+            # Beside the relay and for its reason: a cancel into a sleep, and
+            # before `stop()` so it cannot push into a hub whose clients are
+            # being closed underneath it.
+            await self.rest_watch.stop()
         self._shutdown_step = "stop"
         await self.stop()
 
