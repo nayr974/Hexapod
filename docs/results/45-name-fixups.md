@@ -191,3 +191,41 @@ something nobody misheard.
   `first_speech_out null`.
 
 **All four wait on the same event: him speaking once.**
+
+---
+
+# It landed: his robot heard its own name
+
+**Ryan, 2026-09-18, verbatim:** *"…Yes, the name is coming in right now"*
+
+**The first two rewrites in the system's life, from the ledger:**
+
+    21:43:19  run rfcf5d04b93ec
+      text_raw : 'Hi Richie, how are you?'
+      text     : 'Hi Reachy, how are you?'
+
+    21:46:08  run r403be43a4c95
+      text_raw : "Oh, you're a weird one, Richie."
+      text     : "Oh, you're a weird one, Reachy."
+
+    select json from ledger where json_extract(json,'$.event')='stt_name_fixup'
+
+**The model, the console and the ledger's `turns.text` all read "Reachy". The mishearing is
+preserved in `text_raw` on the row** — so nothing is lost and the correction is auditable, which is
+what the no-migration route was chosen to give.
+
+**Both were `Richie`**, the most common of the eight and 44 of the 58 alias turns in the eleven-day
+read. **Two rewrites in four minutes of conversation** — against **zero** occurrences of "Reachy"
+in 3,324 prior turns.
+
+## The untested items his turns closed
+
+* **the rewrite landing on a real turn** — closed, twice, with `text_raw` beside each;
+* **no apology for a mishearing** — closed: **no assistant turn in this session mentions
+  mishearing, misheard, or "pick one"**, against **30 such turns in the eleven days before.**
+
+## Still open
+
+* **the gate waking on rewritten text** — his turns did not need a wake (the robot was already in
+  conversation), so `name_hit` was not the thing admitting them. **Untested, not failed.**
+* `Sydney → Sidney` has not fired; no person of that name has been spoken of.

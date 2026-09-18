@@ -667,3 +667,95 @@ undated. **`late` is the honest number and is the one to quote.**
 `sessions: []` is correct at rest — the Pi's socket re-registers on its next reply. **On his next
 arrival**: `held 1`, `taken 1`, `no_sink 0`, and **`anchored` finally 1**. **Tag-to-sound error
 against the published 0.132 s bound still needs a voice turn** — he has not spoken since 16:32:57Z.
+
+---
+
+# His turns, 21:43–21:46Z: all three land, measured — and his own words
+
+**Ryan, 2026-09-18, verbatim:**
+
+> *"yes, the first word came sooner. Yes, the emotes landed better. Yes, the name is coming in right now"*
+
+**His judgement and the numbers go side by side below. Neither stands in for the other** —
+*"landed better"* is what he heard; the tag-to-sound figures are what the instruments recorded.
+
+## The anchors engage — 12 of 12, zero declines
+
+    voice.anchors: offered 12 · taken 12 · unclaimed 0 · errors 0 · held 1 · late 0
+                   declines: closed 0 · not_speaks 0 · driven_done 0 · tts_failed 0
+                             run_mismatch 0 · cap 0 · no_sink 0
+    shell emotes:  queued 12 · fired 12 · dropped 0 · immediate 0 · accuracy_bound_s 0.132
+
+**Every offer taken. Every guard at zero. Not one emote took the immediate path.** Against
+`anchored 0 / immediate 3` before the fix.
+
+**`held: 1`** — the registry held one offer and delivered it at the attach: **the reply-1 case the
+registry half was built for, exercised on its first real use.**
+
+**`late: 0`** — nothing was released undated, so **`anchored` did not overrun** and the caveat did
+not bite on these turns.
+
+## Tag to sound, per anchor
+
+`lead_ms` is how far **ahead of its anchor** the frame reached the shell — the margin the design
+needs, since the shell must hold the frame before playback arrives at the sample.
+
+    21:43:32  happy        offset 0    clause 0  anchor 0       start          lead + 674.1 ms
+              thinking     offset 54   clause 2  anchor 146880  start          lead +1914.9 ms
+    21:44:03  thinking     offset 0    clause 0  anchor 0       start          lead + 649.7 ms
+              affectionate offset 63   clause 1  anchor 102720  start          lead +1611.2 ms
+    21:44:16  thinking     offset 0    clause 0  anchor 0       start          lead + 667.1 ms
+    21:44:40  thinking     offset 0    clause 0  anchor 0       start          lead + 642.4 ms
+    21:45:21  thinking     offset 0    clause 0  anchor 0       start          lead + 677.5 ms
+              confused     offset 142  clause 2  anchor 227520  start          lead +2720.2 ms
+    21:45:41  thinking     offset 0    clause 0  anchor 0       start          lead + 655.1 ms
+              happy        offset 103  clause 2  anchor 185280  start          lead +2400.6 ms
+    21:46:21  happy        offset 0    clause 0  anchor 0       start          lead + 672.6 ms
+              thinking     offset 32   clause 0  anchor 69627   INTERPOLATED   lead - 427.9 ms
+
+**Eleven of twelve arrived ahead of their anchor, by 642–2720 ms**, so they fired **on** the sample
+rather than late. **Every `how: "start"` anchor is exact** — the tag sat at a clause boundary and
+`anchor_samples` is the cumulative sample offset, `0` for a tag at the head of a reply.
+
+**The twelfth is the honest one: `lead −427.9 ms`, and it is the `interpolated` case.** A tag
+**mid-clause** (offset 32, inside clause 0) cannot be placed until the clause's byte count is final
+at clause end — **which is the one approximation this design named in advance.** Its frame arrived
+after its anchor had passed, so it fired immediately. **1 of 12, and it is the predicted 2.8 % of
+tags that sit mid-clause.**
+
+## The flush, and the stamp that proves it from the other side
+
+    filler_flushes 10 · filler_samples_flushed 495,703 · filler_flushed_s 30.98
+
+**Nearly 31 seconds of thinking-filler removed across the session.** And on **every** turn:
+
+    filler_ahead_ms 0.0
+
+**Nothing queued ahead of speech, on all of them.** *"The first word came sooner"* is his line;
+**0.0 ms of filler ahead of it** is the measurement.
+
+**First audio sent → first audio heard**, from the shell's stamp:
+
+    102.5 · 59.0 · 75.1 · 73.2 · 107.2 · 77.6 · 56.2 ms      (mean ~79 ms)
+
+**`eos_to_first_heard_ms` is still `None`** — the `eos` mark is absent on these rows, so
+**turn-end → first-heard remains uncomputed** even on voice turns. **That is the one measurement in
+this task still not taken**, and it is not for want of him speaking.
+
+## Faults
+
+**None.** No `ERROR`, traceback or decline line in the brain journal across 21:40–21:50Z; shell
+`audio faults 0`, `last_fault null`.
+
+## A correction to my own earlier reading of `roll_still_s`
+
+I reported it as broken — *"counts from process start regardless"* — on two samples that both dated
+to the app start while `roll_deg` had changed between them. **It now reads `roll_deg 14.31,
+roll_still_s 7.5`, so the timer plainly does reset.** The likely reconciliation is that it measures
+time since roll last **moved by more than its threshold**, and across 16:33→18:00 the value drifted
+below that threshold per tick while still changing overall. **So the instrument is probably correct
+and misleadingly named, not broken — and my "it always reports since boot" was wrong.** The
+change-then-assert-reset test still deserves writing; that part stands.
+
+**Also mine**: I read `roll_deg` through `pose_out.snapshot`, which is `null`; the fields live on
+`pose_out` directly. Two reads returned `None` and I nearly called that a regression.
