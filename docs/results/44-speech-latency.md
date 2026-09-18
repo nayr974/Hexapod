@@ -329,3 +329,38 @@ row is written from `playback` frames.
 shell stamps each applied emote against the device position. **That is the same missing instrument
 as the felt 2.5 s** — one stamp closes both, which is why the first-speech stamp should ride with
 this work rather than after it.
+
+---
+
+## The inner voice, caught running to its cap in the middle of his conversation
+
+**15:40:17 → 15:41:22Z, 65 seconds of wall clock**, observed live while Ryan was talking:
+
+    tool_loop  r7bc336c05330  session reachy-iv  iterations 8  tools_offered 3  cap_hit 1  ms 15522
+
+**Eight tool iterations, to the maximum, 15.5 s inside the loop**, and the chain of engine calls
+behind it: 6,477 / 3,542 / 9,630 / 3,171 / 3,980 / 2,684 / 3,532 / 2,823 / **12,941 ms**.
+
+**His own turns in the same minute ran ZERO iterations and finished in 886 and 1,606 ms**
+(`session reachy`, `tools_offered 9`, `cap_hit 0`).
+
+### Why this matters more than the cold-start case
+
+The priority fix was argued from **one cold start burning a ~13 k prefill**. This is larger by an
+order of magnitude: **the inner voice can occupy the engine for a minute**, in **nine separate
+calls**, **at wire priority 0 — Ryan's own** — and it did so **while he was mid-conversation**,
+unprompted and unobserved until now.
+
+**`cap_hit: 1` is its own small finding**: it did not finish, it **ran out of iterations**. A loop
+that exhausts its budget is either doing something genuinely large or failing to converge, and
+nothing today distinguishes those. Not chased here; named.
+
+**This is the strongest evidence yet for the change already committed at `4f71494`** — and it
+argues for taking that restart sooner rather than at the hour's end, because every minute it waits
+is a minute the inner voice can do this again at his priority.
+
+**It also sharpens the ambient hazard**: priority orders the queue, so once the fix lands the inner
+voice yields *between* calls — **but a nine-call loop still holds the engine through each individual
+call**, and a turn arriving mid-call still waits for that call. **The fix converts "competes as an
+equal for a minute" into "yields nine times in a minute", which is much better and is not the same
+as "never delays him".** Said plainly so nobody reads the fix as a guarantee.
