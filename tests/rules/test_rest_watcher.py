@@ -33,6 +33,7 @@ import pytest
 
 from brain.body.rest_watch import (
     ROW_CADENCE,
+    ROW_RESTING,
     W_ROW_PERIOD_S,
     RestWatcher,
 )
@@ -294,3 +295,61 @@ def test_emit_rule_is_change_gated_keepalive_while_down_silent_while_awake():
     early = [r for r in cadence if r["depth"] == 0.0]
     assert early, "no row was written during the stretch where depth is pinned at 0"
     assert all(0.0 <= r["w"] <= 1.0 for r in rows)
+
+
+# --------------------------------------------------------------------------
+# (e) a wake that happens OUTSIDE the watcher, which is every real wake
+# --------------------------------------------------------------------------
+
+
+def test_a_wake_between_ticks_is_recorded_as_a_resting_row():
+    """The flip the four tests above cannot see, and the brain's only kind.
+
+    `RestScalar.wake` has its live call sites in the TURN path --
+    `GateStack._decide` and `GateStack.on_terminal` (`turn/gates.py`) -- so a
+    real wake lands BETWEEN two watcher ticks, from a caller the watcher knows
+    nothing about. Every other test in this file moves the scalar through the
+    watcher's own `tick`, which is why all four passed while the robot woke on
+    2026-09-18 at ~15:16Z and no `body.rest` row with `reason: resting` was
+    ever written: the watcher compared `resting` against a value it had read
+    one line before its own tick, so it could only ever see a flip it caused
+    itself. The comparison is against `_row_resting` -- the last state actually
+    WRITTEN TO A ROW -- and this test drives the flip from outside.
+    """
+    clock = ManualClock(1_000.0)
+    rows: list[dict[str, Any]] = []
+    watcher, scalar, sent = build(clock, store=FakeStore(), ledger=rows.append)
+
+    watcher.tick()  # the opening tick: primes the gate, writes the first row
+
+    # ASLEEP, by the watcher's own tick. This is the one flip the old
+    # comparison could see, and it is asserted so the fix is not a swap of one
+    # blindness for another.
+    scalar.w = 0.10
+    clock.advance(watcher.period_s)
+    watcher.tick()
+    assert scalar.resting is True
+    assert rows[-1]["reason"] == ROW_RESTING, (
+        "the watcher's own flip into rest stopped being recorded"
+    )
+    assert rows[-1]["resting"] is True
+
+    # THE WAKE, IN THE TURN PATH, BETWEEN TICKS. Nothing about this call goes
+    # through the watcher; the next tick is the first the watcher hears of it.
+    before = len(rows)
+    clock.advance(5.0)
+    scalar.wake("spoke", now=clock.now())
+    assert scalar.resting is False and scalar.w == 1.0
+
+    clock.advance(watcher.period_s - 5.0)
+    watcher.tick()
+
+    woke = [r for r in rows[before:] if r["reason"] == ROW_RESTING]
+    assert woke, (
+        "the robot woke and the instrument built to record it wrote no "
+        f"`reason: resting` row; it wrote {[r['reason'] for r in rows[before:]]!r}"
+    )
+    assert woke[0]["resting"] is False
+    # The wake reset `W` to 1.0; the tick that noticed it decayed 15 s of an
+    # hour's tau off that, which is the whole of the difference.
+    assert woke[0]["w"] > 0.99

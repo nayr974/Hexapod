@@ -128,7 +128,15 @@ JOBS_SCAN_MAX = 50_000
 #: it looks at the action at all, so being in this tuple is the whole of the
 #: wiring and there is no second auth path to get wrong.
 ROBOT_ACTIONS = (
-    "start", "stop", "restart", "deploy", "volume", "mute", "unmute", "beep"
+    "start", "stop", "restart", "deploy", "volume", "mute", "unmute", "beep",
+    #: TASK 44. `beeps`/`unbeep` is the SETTING; `beep` above is the one-shot.
+    #: The body has gated its thinking-filler on `beeps` since it was written
+    #: and applies the frame live, and contract 2.1 makes `state.beeps` a row a
+    #: reconnecting body converges to -- but nothing in `brain/src/brain` ever
+    #: WROTE that row, so `frames.beeps` had one caller (the converge push)
+    #: reading a value with no writer, and `robot.beeps` is outside `APPLIERS`
+    #: on purpose, so the knob recorded an intent and sent nothing.
+    "beeps", "unbeep",
 )
 
 #: Which units `start`/`stop`/`restart` may name, by the short name the health
@@ -1781,6 +1789,55 @@ async def _robot_action(
             ledger=lambda act, payload: api.ledger(request, "robot_action", payload),
         ).set(action == "mute", source=mutemod.SOURCE_CONSOLE,
               session=body.get("session"))
+
+    if action in ("beeps", "unbeep"):
+        # TASK 44: THE FILLER, REACHABLE. Mirrors `mute`/`unmute` above in
+        # shape and in what the answer MEANS -- the store row is written
+        # first, the frame goes out second, and `clients` is the console
+        # broadcast's own count -- so "the robot heard it" is the same claim
+        # from either switch.
+        #
+        # THE ORDER IS `MuteSwitch.set`'s AND FOR ITS REASON: a body that
+        # reconnects a millisecond later converges (2.1 step 5) to the row, so
+        # a frame sent before the row is written would be undone by the next
+        # reconnect with nothing to see. The knob mirror sits between them and
+        # is suppressed: `knobs.robot.beeps` is the console's view of the
+        # state and not the state, and it is outside `APPLIERS`
+        # (`console/knobs.py:277-286`) because the ROUTE sends the frame.
+        #
+        # Not a `MuteSwitch`-style module: that module exists because the mute
+        # has TWO askers (the button and the robot's double tap) and four
+        # statements that must happen together. This has one asker, and a
+        # second one would be the moment to lift it out.
+        from ..body import frames as body_frames
+
+        enabled = action == "beeps"
+        api.store.set("state", "beeps", {"json": enabled}, writer=WRITER)
+        with contextlib.suppress(Exception):
+            api.store.set(
+                "knobs", "robot.beeps", {"value": 1 if enabled else 0}, writer=WRITER
+            )
+        frame = body_frames.beeps(enabled)
+        clients = api.broadcast(frame, body.get("session"))
+        api.ledger(
+            request,
+            "robot_action",
+            {"action": action, "enabled": enabled, "clients": clients},
+        )
+        log.info("beeps: %s by console (%d client%s took the frame)",
+                 "on" if enabled else "off", clients, "" if clients == 1 else "s")
+        return {
+            "action": action,
+            "enabled": enabled,
+            "frame": frame,
+            "clients": clients,
+            "note": (
+                "stored as state.beeps and knobs.robot.beeps and sent as the "
+                "body `beeps` frame (contract 4.8). The body applies it live "
+                "to the thinking-filler and converges to the stored row on "
+                "every reconnect; `clients` is how many bodies took this frame"
+            ),
+        }
 
     if action == "volume":
         # TASK 39 PART D.9: THIS ROUTE NOW SENDS A FRAME. Ryan, 2026-09-15:

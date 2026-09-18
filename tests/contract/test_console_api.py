@@ -765,6 +765,104 @@ def test_robot_mute_emits_a_frame_the_body_protocol_schema_validates(
     body_frames.validate_out(unmuted["frame"])
 
 
+def test_robot_beeps_and_unbeep_write_the_row_and_push_the_frame(
+    client, hub: Hub, seeded: Store
+) -> None:
+    """`beeps` was live-changeable and unreachable, in the same brain.
+
+    The body gates the thinking-filler on it (`body/shell/audio.py:2744-2746`)
+    and applies a `beeps` frame the moment it arrives (`body/frames.py:607-611`),
+    and contract 2.1 makes `state.beeps` one of the rows a reconnecting body
+    converges to (`brain/body/server.py:189`). Until this action, **nothing in
+    `brain/src/brain` ever wrote that row**: `frames.beeps` had exactly one
+    caller, the converge push, reading a row with no writer -- the
+    reader-with-no-writer fault, in the direction that leaves a knob nobody can
+    turn. `console/api.py` had `beep` (a one-shot sound) and no `beeps`, and
+    `robot.beeps` is deliberately outside `APPLIERS` (`console/knobs.py:277`),
+    so a knob write recorded an intent and sent nothing.
+
+    The shape is `mute`/`unmute`'s and so is the meaning of the answer: the row
+    first, then the frame, and `clients` counted the way `MuteSwitch` counts it,
+    so "the robot heard it" means the same thing whichever switch was thrown.
+    """
+    from brain.body import frames as body_frames
+    from brain.body.server import ConvergeState
+
+    hub_client = hub.register("reachy", "robot")
+
+    off = client.post("/api/robot/unbeep", headers=auth(), json={})
+    assert off.status_code == 200
+    frame = off.json()["frame"]
+    assert frame == {"type": "beeps", "enabled": False}
+    body_frames.validate_out(frame)  # the real schema, not a copy of it
+    assert off.json()["enabled"] is False
+    assert off.json()["clients"] == 1, "the frame must reach the connected body"
+    assert list(hub_client.queue)[-1] == frame
+    assert seeded.get("state", "beeps")["json"] is False
+    assert seeded.get("knobs", "robot.beeps")["value"] == 0
+
+    # AND THE ROW IS THE STATE. A body that reconnects now converges to beeps
+    # off rather than to the default, which is the half a knob write could
+    # never do.
+    converged = [f for f in ConvergeState(seeded).frames() if f["type"] == "beeps"]
+    assert converged == [{"type": "beeps", "enabled": False}]
+
+    on = client.post("/api/robot/beeps", headers=auth(), json={}).json()
+    assert on["frame"] == {"type": "beeps", "enabled": True}
+    body_frames.validate_out(on["frame"])
+    assert on["enabled"] is True and on["clients"] == 1
+    assert seeded.get("state", "beeps")["json"] is True
+    assert seeded.get("knobs", "robot.beeps")["value"] == 1
+    assert [f for f in ConvergeState(seeded).frames() if f["type"] == "beeps"] == [
+        {"type": "beeps", "enabled": True}
+    ]
+
+
+def test_robot_beeps_writes_the_state_row_before_it_sends_the_frame(
+    client, hub: Hub, seeded: Store
+) -> None:
+    """`MuteSwitch.set`'s ordering rule, on the third switch.
+
+    A body reconnecting a millisecond after the frame went out converges (2.1
+    step 5) to whatever `state.beeps` holds. Frame first and row second would
+    leave the console reading one thing and the robot doing the other, with
+    nothing to see. Read from inside the broadcast, the only moment the order
+    is observable.
+    """
+    seen: list[Any] = []
+    real = hub.broadcast
+
+    def watching(session, frame):
+        row = seeded.get("state", "beeps")
+        seen.append((frame, None if row is None else row["json"]))
+        return real(session, frame)
+
+    hub.register("reachy", "robot")
+    hub.broadcast = watching
+    try:
+        client.post("/api/robot/unbeep", headers=auth(), json={})
+    finally:
+        hub.broadcast = real
+    assert seen and seen[0][0] == {"type": "beeps", "enabled": False}
+    assert seen[0][1] is False, (
+        "the row must already say False when the frame goes out; it said "
+        f"{seen[0][1]!r}, so a body reconnecting in that window converges "
+        "back to beeps on and stays there"
+    )
+
+
+def test_robot_beeps_is_ledgered_like_every_other_robot_action(
+    client, hub: Hub, seeded: Store
+) -> None:
+    hub.register("reachy", "robot")
+    client.post("/api/robot/unbeep", headers=auth(), json={})
+    rows = seeded.query("ledger", where={"source": "console"}, order="id desc", limit=5)
+    lines = [r["json"] for r in rows if r["json"].get("action") == "unbeep"]
+    assert lines, "the action left no ledger row"
+    assert lines[0]["enabled"] is False
+    assert lines[0]["clients"] == 1
+
+
 def test_robot_unit_actions_go_to_systemctl_user_and_never_run_live(
     client, systemctl: StubSystemctl
 ) -> None:

@@ -2993,6 +2993,19 @@ class RunEngine:
             return None
         return waiter
 
+    def _wire_priority(self, run: Run) -> int:
+        """The priority vLLM is served with, for this run.
+
+        `self.priority` is the engine's default and is 0 on the one engine this
+        brain builds (`app.py:1527`, no `priority=`), which is what an
+        interactive turn must keep. A turn may name its own instead --
+        `Turn.wire_priority` -- and exactly one does: the inner voice's
+        proposer, at `AMBIENT_PRIORITY`. Read through `getattr` so a `Turn`
+        double in a test that predates the field still works.
+        """
+        named = getattr(run.turn, "wire_priority", None)
+        return self.priority if named is None else int(named)
+
     def _burst_request(
         self, run: Run, base: list[dict[str, Any]], text_so_far: str, max_tokens: int
     ) -> TurnRequest:
@@ -3002,7 +3015,7 @@ class RunEngine:
             messages.append({"role": "assistant", "content": text_so_far})
         return TurnRequest(
             tier=self.tier,
-            priority=self.priority,
+            priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,
@@ -3029,7 +3042,7 @@ class RunEngine:
         # Part A.1).
         return TurnRequest(
             tier=self.tier,
-            priority=self.priority,
+            priority=self._wire_priority(run),
             deadline_s=self.deadline_s,
             thinking=self.thinking,
             thinking_budget=self.thinking_budget,

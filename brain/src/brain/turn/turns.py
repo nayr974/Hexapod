@@ -51,6 +51,18 @@ class Turn:
     #: ritual delivery can be credited to a realization (`IV:938-948`). None on
     #: every ordinary turn.
     source_proposal_run: str | None = None
+    #: TASK 44: THE **WIRE** PRIORITY, WHICH IS NOT `Turn.priority` BELOW.
+    #: Two namespaces share the word. `priority` (the property) is the
+    #: ADMISSION priority, higher-is-first, derived from the trigger, and it
+    #: never leaves this process -- it decides what preempts what. This is the
+    #: number vLLM is handed on `TurnRequest.priority`, where LOWER is served
+    #: first. `None` means "whatever the engine was built with"
+    #: (`engine.py:439`, 0), which is every interactive turn and must stay 0:
+    #: lowering the engine's own default would demote Ryan's voice with it.
+    #: Set to `AMBIENT_PRIORITY` by `mind_loop/deliver.proposer_turn` alone, so
+    #: the inner voice queues in the same lane as `warm`, `history_summary` and
+    #: the appraiser rather than shoulder to shoulder with the man talking.
+    wire_priority: int | None = None
     #: Set by the engine when the turn lands in the depth-1 queue slot; the
     #: 30 s age cap is measured from here (`engine.py:741`, `1521`).
     enqueued_at: float = 0.0

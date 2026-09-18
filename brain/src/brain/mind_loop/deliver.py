@@ -627,6 +627,7 @@ def proposer_turn(
 ) -> Any:
     """The `iv_proposal` turn: the frame and the grounding block on
     `system_context`, the observation as the text (5.3's message layout)."""
+    from ..gateway import AMBIENT_PRIORITY
     from ..turn.turns import Turn
 
     parts = [p for p in (grounding_block(store, now, grounding_session),
@@ -641,6 +642,15 @@ def proposer_turn(
         via=None,
         system_context="\n\n".join(parts),
         read_only=True,
+        # TASK 44. The WIRE priority, not the admission one: this turn is
+        # submitted at admission 40 (`loop.py:551`, higher-is-first, never
+        # sent anywhere), and rode the engine's default of 0 to vLLM -- which
+        # serves lower-first, so the robot's daydream competed with Ryan's
+        # own voice on equal footing. 1 is the ambient lane `warm`,
+        # `history_summary`, the appraiser and the `mind.*` faculties already
+        # use. It is named HERE and not on the engine because the engine is
+        # shared: its default is what Ryan's turn rides.
+        wire_priority=AMBIENT_PRIORITY,
     )
 
 

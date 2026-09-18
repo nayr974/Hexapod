@@ -188,7 +188,6 @@ class RestWatcher:
             self._fault("clock")
             return None
         self.ticks += 1
-        was_resting = bool(getattr(self.rest, "resting", False))
 
         try:
             self.rest.tick(at)
@@ -206,7 +205,20 @@ class RestWatcher:
         except Exception:  # noqa: BLE001 - belt and braces; `save` never raises
             self._fault("save")
 
-        flipped = self.last_resting != was_resting
+        # THE FLIP IS MEASURED AGAINST THE LAST ROW, NOT AGAINST THIS TICK.
+        # Until 2026-09-18 this read `resting` one line before `self.rest.tick`
+        # and compared against that, so `flipped` was true only when the
+        # WATCHER'S OWN tick moved the boolean. Every real wake is a
+        # `RestScalar.wake` on the turn path (`turn/gates.py`, `GateStack.
+        # _decide` and `on_terminal`), which lands BETWEEN two ticks: by the
+        # next tick the pre-tick read already said False, the flip was
+        # invisible, and the robot's first wake of the night left no
+        # `reason: resting` row in the instrument built to record it.
+        # `_row_resting` is the last state actually WRITTEN TO A ROW, so a
+        # change made by anyone, at any time between two rows, is seen exactly
+        # once. `tests/rules/test_rest_watcher.py` drives the flip from
+        # outside the watcher, which is the only kind the brain has.
+        flipped = self.last_resting != self._row_resting
 
         frame: frames.Frame | None = None
         try:

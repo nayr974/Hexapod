@@ -291,6 +291,21 @@ Full detail, with the evidence for each, in
    ways it can fail quietly. The brain does not check `beeps`: contract 4.7
    puts that gate on the body on purpose.
 
+3c. **`POST /api/robot/{action}` also accepts `beeps` and `unbeep`. — ADDED
+   2026-09-18 (task 44).** No new route and no new auth path, for the reason 3b
+   gives. This is the SETTING, where `beep` above is the one-shot: it writes
+   `state.beeps`, mirrors `knobs.robot.beeps`, and pushes the body `beeps`
+   frame (body protocol 4.8) — the row FIRST and the frame second, which is
+   `MuteSwitch.set`'s ordering rule and for its reason (a body reconnecting a
+   millisecond later converges to the row, 2.1 step 5). `clients` is counted
+   the way `mute` counts it, so "the robot heard it" means the same thing from
+   either switch. It exists because the flag was live-changeable and
+   unreachable at the same time: the body has gated its thinking-filler on
+   `beeps` since it was written, `ConvergeState` re-pushes `state.beeps` on
+   every connect, and nothing in `brain/src/brain` ever wrote that row, so the
+   converge push read a value with no writer and `robot.beeps` — outside
+   `APPLIERS` on purpose — recorded an intent that reached nothing.
+
 4. **`PUT /api/stt/substitutions` stores and does not apply.** The table is
    written to `state.stt_substitutions`; this brain has no STT substitution
    service, and the wake-name aliases the gates use are the seeded constant
