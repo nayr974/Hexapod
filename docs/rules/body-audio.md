@@ -811,3 +811,43 @@ reading a fresh brain gives.
 
 This exists because the only instrument that caught either instance was **a person
 asking "is it hearing me now"**, once after six hours and once after two days.
+
+---
+
+## 22. Emotion tags fire on the AUDIO position, never on the text — 2026-09-18
+
+**Carried from the old app, which the v2 tap regressed because this rule was never written down.**
+
+| rule | value | source | why |
+|---|---|---|---|
+| an `[EMOTION:x]` tag is a **mark**, not a dispatch | the tag becomes a positioned segment and does **nothing** on arrival | `RRRobot/robot/src/rrrobot/audio_segments.py:76-79` | the text arrives seconds before the sound; dispatching on arrival plays the face against silence |
+| it fires when **playback reaches its offset** | `played = max(0, pushed_samples − speaker.buffered_samples)`, checked per drained chunk | `audio_subprocess.py:669-677`, gate `:684-713`, driver `:911` | the only quantity that tracks what a person actually hears; it survives any latency upstream of the speaker |
+| **do not** split the utterance and resynthesize per tag | rejected explicitly, in favour of offset timing | `audio_subprocess.py:557-565` | splitting changes the prosody and adds a synthesis boundary at every tag; the offset costs nothing |
+
+### The regression, dated
+
+**Ryan, 2026-09-18**: *"it's critical that the emotions play at the exact point in the audio where
+the tags appear, no matter what other pipeline mechanics are causing dynamic latency"* — and
+separately, *"I also am seeing the emotion animations play several seconds before audio is even
+first heard at all."*
+
+**He was describing a regression, and he identified it from the symptom alone.** The v2 emotion tap
+(`brain/src/brain/body/emotion.py`, wired `brain/src/brain/app.py:1506`) fires on the **reply text**.
+With the thinking-filler unflushed ahead of speech in the same FIFO, the face moves while the
+speaker is still draining blips.
+
+**Why nothing caught it**: this rule existed only in the old app's code. **An unwritten rule cannot
+be violated, only forgotten** — the port carried the tag syntax, the emotion specs and the
+intensity, and dropped the one thing that made them land in the right place. It is written here so
+the next port cannot drop it silently.
+
+**The restoration** is designed at `docs/results/44-speech-latency.md`: an additive
+`anchor_samples` field on the `emotion` frame (contract v2 §4.12), computed by the tap from
+`VoiceSession._pcm_bytes` at each clause's first PCM, and applied by the shell against the device
+position it already publishes. **A tag at offset 0 then fires at the first audible sample, so the
+early-emote symptom ends by construction rather than by tuning a delay.**
+
+**The trap to carry with it**: on a barge-cancel the device position stops advancing, so queued
+emotes past the cut hang for ever — **and while the filler remains unflushed the shared FIFO keeps
+the position moving, so a queued emote can fire against the wrong audio.** The run's queue is
+dropped in `_cancel_run` and the drops are counted.
