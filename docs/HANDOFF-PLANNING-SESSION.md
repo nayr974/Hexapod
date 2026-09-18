@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
+
+The worker corrected two of its own numbers (r = 0.005 was against
+the wrong column; 558 ms is not a floor, the probe carrying 30
+uncached tokens and reading slower than live continuations at 149).
+Live first calls carry 766 to 1,612 uncached tokens (p50 1,084)
+above the 12,000 seal because the history region is rebuilt every
+turn; 0.9 ms per uncached token from two disjoint populations; the
+cache is present at 0.90 to 0.96 of the prompt, not missing. The
+ledger is blind on 32 of 37 first-call rows tonight (usage forestalled
+by the first-clause abort), its own item. The family B instruments
+are withheld. Sweep in flight with its prediction fixed; then Part F:
+the byte diff of two consecutive prompts classing each region as
+appended or re-rendered, the fix designed from it (stable prefix,
+append-only block-padded history, volatile tail last), the usage
+blindness closed first, the fix published at the gate with before and
+after on his turns. Clocks: sweep and the diff 23:45Z; the rest at
+the gate's pace.
+
 ## 2026-09-18 22:34Z: contention refuted by the ledger (four idle first calls at a median 1,454 ms against the probe's 558); Part E's hold-window branch withdrawn; the 905 ms is family A (the engine on these calls) or family B (the live process observing late); the in-live-process discriminator ordered, 23:30Z
 
 The idle four: 21:44:31 1,445 ms, 21:47:42 822, 21:55:03 1,462,

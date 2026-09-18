@@ -122,6 +122,57 @@ first byte beside the first assistant_delta delivered, and an
 event-loop lag instrument on health, published at the gate as its own
 item. The numbers choose; the results say which.
 
+## Correction, 2026-09-18 22:40Z: family A, by the ledger's own pairing; the mechanism is uncached tokens in the region rebuilt every turn
+
+The discriminator was already in the ledger: `run_id` pairs a turn's
+burst 1 and burst 2 seconds apart in one process, loop and audio
+path; n=41 paired turns, burst 1 p50 1,445 ms, burst 2 p50 337 ms,
+paired delta 1,107 ms. A process-side stall would land on both; it
+lands on one. The family B instruments are withheld. Two of the
+worker's earlier numbers corrected by it: TTFT against context size
+(r = 0.005) was the wrong column, TTFT against uncached tokens
+(prompt_tokens − cached_tokens) is r = 0.795 over n=158 first calls
+since 2026-09-06 (against 0.309 for prompt_tokens); and B.0's 558 ms
+is not the engine's floor, the probe carrying about 30 uncached
+tokens and reading 221 ms slower than live continuations at 149. The
+mechanism: the aligned bootstrap is sealed at 12,000 tokens but the
+history region above it is rebuilt every turn, so a live first call
+carries 766 to 1,612 uncached tokens (p50 1,084) where the probe
+carried 30; two disjoint populations give the same slope (burst 1
+0.975 ms per token, n=10; burst 2 0.888, n=35), and about 1,050 extra
+uncached tokens at 0.9 ms is the gap. The cache is present
+(cached over prompt 0.904 to 0.956), not missing; reasoning_tokens 0
+on every row. Instrument defect for its own item: the abort at the
+first clause (turn/engine.py:2524) forestalls the usage delta, so
+prompt_tokens and cached_tokens are NULL on 32 of 37 first-call rows
+tonight, the ledger blind on 86 percent of the population Ryan feels.
+A confirming sweep runs with no restart and no live turn: the 12,000
+prefix byte-identical, uncached in {30, 400, 800, 1200, 1600}, 6 to 8
+calls a point, prediction fixed in advance at about 0.9 ms per
+uncached token reaching about 1.4 s near 1,100; flat near 560 means
+the slope is a confound and family A is not established.
+
+**Part E's outcome, and Part F added.** If the sweep confirms, the fix
+is context assembly, not the event loop, and it is what Ryan asked for
+on 2026-09-18 ("can we proactively keep the cache warm and updated
+with changes, so that actual speech never has a cache miss?"): not
+warming harder, aligning what gets rebuilt. Part F, in order: (1) two
+consecutive first-call prompts of his turns diffed byte for byte, each
+region above the seal classed as appended or re-rendered, the first
+differing byte located, the uncached cost of appending alone against
+re-rendering; (2) the fix designed in one paragraph from that read:
+stable prefix, then append-only history byte-stable between turns
+and padded to 800-token blocks, then the volatile tail last, named as
+a change to context assembly and the prefix aligner with any effect
+on the model gateway contract; (3) the ledger's usage blindness fixed
+first (continuous usage in the stream, or the first chunk's
+prompt_tokens_details under the flag already on the launch line,
+whichever the engine honours), so the fix can be measured on the
+population that matters; (4) the fix published at the gate as its own
+announced restart, uncached tokens and first-call TTFT on his turns
+before and after, and his word on the first word. If the sweep stays
+flat, stop at (1).
+
 ## Part A: the read before the code
 
 1. A table of every mark in `_ANCHOR_ORDER` and `_CHAIN`: its writer
