@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:49Z: the inner voice caught holding the engine 65 s in nine calls at Ryan's priority while he talked; the courtesy hold lifted and the restart taken on the gate
+
+15:40:17Z to 15:41:22Z: tool_loop r7bc336c05330 on reachy-iv, eight
+iterations to the cap (cap_hit 1), nine engine calls of 6,477 /
+3,542 / 9,630 / 3,171 / 3,980 / 2,684 / 3,532 / 2,823 / 12,941 ms, all
+at wire priority 0, while Ryan's own turns in the same minute ran
+zero iterations in 886 and 1,606 ms. The priority fix was argued from
+one cold start; this is the occupation the argument understated.
+Ruled: the 4f71494 restart taken now on the direct gate read under
+Ryan's standing word, the courtesy hold lifted. The caveat for
+results 44: priority orders the queue and does not preempt a call in
+flight, so the fix turns a minute of equal competition into nine
+yields, not into never. cap_hit on the inner voice's loop (exhausting
+its budget, doing something large or failing to converge, nothing
+distinguishing the two) to the Phase 4 next-slice list.
+
 ## 2026-09-18 15:47Z: body-audio.md section 22 carries the offset-timing rule (b89a335); the wheel builds in two halves with the anchor field pinned identically; the deploy route is 0.7.0's
 
 The rule row: the tag is a mark not a dispatch, it fires when
