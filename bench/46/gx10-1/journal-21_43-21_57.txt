@@ -1,0 +1,215 @@
+2026-09-18 21:43:19,726 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 4.160 s (end of speech 3.808 s, 1.54 s voiced)
+2026-09-18 21:43:19,860 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Hi Richie, how are you?'
+2026-09-18 21:43:20,927 INFO    brain.scheduler: yield: ambient jobs held (first token of rfcf5d04b93ec)
+2026-09-18 21:43:20,968 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 1 on this socket)
+2026-09-18 21:43:24,132 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:43:32,017 INFO    brain.scheduler: yield: ambient jobs resumed after 11.09s (audio.end)
+2026-09-18 21:43:32,019 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:43:33,200 INFO    brain.app: context: prefix warm 1180 ms for session reachy (prompt 16010, cached 14400, 3 completion token(s), 9 tool spec(s) on the request, history 24 turn(s) / 2 block(s))
+2026-09-18 21:43:45,472 INFO    brain.app: context: prefix warm 2058 ms for session reachy-iv (prompt 15217, cached 13600, 3 completion token(s), 9 tool spec(s) on the request, history 4 turn(s) / 1 block(s))
+2026-09-18 21:43:48,716 INFO    brain.app: context: prefix warm 1971 ms for session reachy-iv (prompt 16017, cached 13600, 8 completion token(s), 9 tool spec(s) on the request, history 6 turn(s) / 2 block(s))
+2026-09-18 21:43:54,669 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 39.104 s (end of speech 38.752 s, 1.44 s voiced)
+2026-09-18 21:43:54,716 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'What are you looking forward to?'
+2026-09-18 21:43:56,550 INFO    brain.scheduler: yield: ambient jobs held (first token of rc91385cf1b04)
+2026-09-18 21:43:56,557 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 2 on this socket)
+2026-09-18 21:43:59,381 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:44:03,771 INFO    brain.scheduler: yield: ambient jobs resumed after 7.22s (audio.end)
+2026-09-18 21:44:03,773 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:44:04,995 INFO    brain.app: context: prefix warm 1222 ms for session reachy (prompt 16818, cached 15200, 3 completion token(s), 9 tool spec(s) on the request, history 26 turn(s) / 3 block(s))
+2026-09-18 21:44:09,900 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 54.336 s (end of speech 53.984 s, 0.83 s voiced)
+2026-09-18 21:44:09,943 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Exactly.'
+2026-09-18 21:44:12,516 INFO    brain.scheduler: yield: ambient jobs held (first token of r0458c3caebcb)
+2026-09-18 21:44:12,524 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 3 on this socket)
+2026-09-18 21:44:13,322 INFO    brain.scheduler: yield: ambient jobs resumed after 0.81s (terminal final)
+2026-09-18 21:44:13,856 INFO    brain.scheduler: yield: ambient jobs held (audio.start)
+2026-09-18 21:44:14,884 INFO    brain.app: context: prefix warm 1302 ms for session reachy (prompt 17620, cached 16000, 2 completion token(s), 9 tool spec(s) on the request, history 28 turn(s) / 4 block(s))
+2026-09-18 21:44:16,936 INFO    brain.scheduler: yield: ambient jobs resumed after 3.08s (audio.end)
+2026-09-18 21:44:31,851 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 76.256 s (end of speech 75.904 s, 1.31 s voiced)
+2026-09-18 21:44:31,894 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'What are you talking about?'
+2026-09-18 21:44:33,673 INFO    brain.scheduler: yield: ambient jobs held (first token of rbec3da783065)
+2026-09-18 21:44:33,691 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 4 on this socket)
+2026-09-18 21:44:36,080 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:44:40,708 INFO    brain.scheduler: yield: ambient jobs resumed after 7.04s (audio.end)
+2026-09-18 21:44:40,709 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:44:41,842 INFO    brain.app: context: prefix warm 1133 ms for session reachy (prompt 18409, cached 16800, 3 completion token(s), 9 tool spec(s) on the request, history 30 turn(s) / 5 block(s))
+2026-09-18 21:45:05,899 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 110.304 s (end of speech 109.952 s, 4.06 s voiced)
+2026-09-18 21:45:05,943 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "But we weren't talking about that. Where's the kitchen light and the delivery?"
+2026-09-18 21:45:07,754 INFO    brain.scheduler: yield: ambient jobs held (first token of r838c1838c286)
+2026-09-18 21:45:07,762 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 5 on this socket)
+2026-09-18 21:45:11,612 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:45:21,886 INFO    brain.scheduler: yield: ambient jobs resumed after 14.13s (audio.end)
+2026-09-18 21:45:21,887 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:45:23,012 INFO    brain.app: context: prefix warm 1125 ms for session reachy (prompt 19208, cached 17600, 2 completion token(s), 9 tool spec(s) on the request, history 32 turn(s) / 6 block(s))
+2026-09-18 21:45:30,516 INFO    brain.gateway_voice.session: voice: turn ended (partial_stall): 'Yeah, I would like.'
+2026-09-18 21:45:30,519 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser)
+2026-09-18 21:45:32,488 INFO    brain.scheduler: yield: ambient jobs held (first token of rc6128c0cf3e5)
+2026-09-18 21:45:32,496 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 6 on this socket)
+2026-09-18 21:45:35,084 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:45:41,802 INFO    brain.scheduler: yield: ambient jobs resumed after 9.31s (audio.end)
+2026-09-18 21:45:41,804 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:45:42,919 INFO    brain.app: context: prefix warm 1114 ms for session reachy (prompt 20010, cached 18400, 2 completion token(s), 9 tool spec(s) on the request, history 34 turn(s) / 7 block(s))
+2026-09-18 21:46:08,874 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 173.280 s (end of speech 172.928 s, 2.18 s voiced)
+2026-09-18 21:46:08,988 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "Oh, you're a weird one, Richie."
+2026-09-18 21:46:10,886 INFO    brain.scheduler: yield: ambient jobs held (first token of r403be43a4c95)
+2026-09-18 21:46:10,903 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 7 on this socket)
+2026-09-18 21:46:13,908 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:46:21,124 INFO    brain.scheduler: yield: ambient jobs resumed after 10.24s (audio.end)
+2026-09-18 21:46:21,125 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:46:22,410 INFO    brain.app: context: prefix warm 1285 ms for session reachy (prompt 20769, cached 19200, 3 completion token(s), 9 tool spec(s) on the request, history 36 turn(s) / 8 block(s))
+2026-09-18 21:46:44,180 INFO    brain.app: context: prefix warm 1527 ms for session reachy (prompt 15169, cached 13600, 8 completion token(s), 9 tool spec(s) on the request, history 8 turn(s) / 1 block(s))
+2026-09-18 21:47:42,057 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 266.496 s (end of speech 266.144 s, 1.73 s voiced)
+2026-09-18 21:47:42,104 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "I think your name's Richie, right?"
+2026-09-18 21:47:43,105 INFO    brain.scheduler: yield: ambient jobs held (first token of rb3218c91e690)
+2026-09-18 21:47:43,112 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 8 on this socket)
+2026-09-18 21:47:47,571 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:47:53,466 INFO    brain.scheduler: yield: ambient jobs resumed after 10.36s (audio.end)
+2026-09-18 21:47:53,468 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:47:54,875 INFO    brain.app: context: prefix warm 1407 ms for session reachy (prompt 16013, cached 14400, 8 completion token(s), 9 tool spec(s) on the request, history 10 turn(s) / 2 block(s))
+2026-09-18 21:48:02,984 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 287.392 s (end of speech 287.040 s, 2.62 s voiced)
+2026-09-18 21:48:03,026 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'We finally figured out the transcriber Rici.'
+2026-09-18 21:48:03,031 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser)
+2026-09-18 21:48:04,812 INFO    brain.scheduler: yield: ambient jobs held (first token of r67627a683a90)
+2026-09-18 21:48:04,864 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 9 on this socket)
+2026-09-18 21:48:08,196 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:48:14,568 INFO    brain.scheduler: yield: ambient jobs resumed after 9.76s (audio.end)
+2026-09-18 21:48:14,572 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:48:15,676 INFO    brain.app: context: prefix warm 1103 ms for session reachy (prompt 16804, cached 15200, 3 completion token(s), 9 tool spec(s) on the request, history 12 turn(s) / 3 block(s))
+2026-09-18 21:48:21,992 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 306.400 s (end of speech 306.048 s, 2.18 s voiced)
+2026-09-18 21:48:22,121 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Not you little buddy my energy robot.'
+2026-09-18 21:48:22,125 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser)
+2026-09-18 21:48:24,017 INFO    brain.scheduler: yield: ambient jobs held (first token of r7da66fbd0658)
+2026-09-18 21:48:24,024 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 10 on this socket)
+2026-09-18 21:48:26,974 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:48:32,884 INFO    brain.scheduler: yield: ambient jobs resumed after 8.87s (audio.end)
+2026-09-18 21:48:32,886 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:48:34,036 INFO    brain.app: context: prefix warm 1150 ms for session reachy (prompt 17612, cached 16000, 3 completion token(s), 9 tool spec(s) on the request, history 14 turn(s) / 4 block(s))
+2026-09-18 21:48:39,911 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 324.352 s (end of speech 324.000 s, 1.82 s voiced)
+2026-09-18 21:48:39,954 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Fuzzy name for a fuzzy brain.'
+2026-09-18 21:48:42,251 INFO    brain.scheduler: yield: ambient jobs held (first token of rb39304fe87de)
+2026-09-18 21:48:42,257 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 11 on this socket)
+2026-09-18 21:48:46,093 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:48:51,098 INFO    brain.scheduler: yield: ambient jobs resumed after 8.85s (audio.end)
+2026-09-18 21:48:51,100 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:48:52,247 INFO    brain.app: context: prefix warm 1146 ms for session reachy (prompt 18403, cached 16800, 3 completion token(s), 9 tool spec(s) on the request, history 16 turn(s) / 5 block(s))
+2026-09-18 21:49:08,479 INFO    brain.app: context: prefix warm 1695 ms for session reachy-iv (prompt 16804, cached 14400, 3 completion token(s), 9 tool spec(s) on the request, history 8 turn(s) / 3 block(s))
+2026-09-18 21:51:19,268 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 483.712 s (end of speech 483.360 s, 2.27 s voiced)
+2026-09-18 21:51:19,314 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Was it a car or a cat I saw?'
+2026-09-18 21:51:21,173 INFO    brain.scheduler: yield: ambient jobs held (first token of r40e291539343)
+2026-09-18 21:51:21,181 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 12 on this socket)
+2026-09-18 21:51:24,207 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:51:31,354 INFO    brain.scheduler: yield: ambient jobs resumed after 10.18s (audio.end)
+2026-09-18 21:51:31,356 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:51:32,524 INFO    brain.app: context: prefix warm 1168 ms for session reachy (prompt 19209, cached 17600, 3 completion token(s), 9 tool spec(s) on the request, history 18 turn(s) / 6 block(s))
+2026-09-18 21:51:57,411 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 521.856 s (end of speech 521.504 s, 1.31 s voiced)
+2026-09-18 21:51:57,459 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Are you a taco cat?'
+2026-09-18 21:51:59,078 INFO    brain.scheduler: yield: ambient jobs held (first token of re7d9c9b33109)
+2026-09-18 21:51:59,084 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 13 on this socket)
+2026-09-18 21:52:02,122 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:52:08,243 INFO    brain.scheduler: yield: ambient jobs resumed after 9.16s (audio.end)
+2026-09-18 21:52:08,245 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:52:09,473 INFO    brain.app: context: prefix warm 1228 ms for session reachy (prompt 20017, cached 18400, 3 completion token(s), 9 tool spec(s) on the request, history 20 turn(s) / 7 block(s))
+2026-09-18 21:53:37,633 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 622.048 s (end of speech 621.696 s, 1.47 s voiced)
+2026-09-18 21:53:37,681 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'If I were a rich man'
+2026-09-18 21:53:39,378 INFO    brain.scheduler: yield: ambient jobs held (first token of r91e5508d40b6)
+2026-09-18 21:53:39,384 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 14 on this socket)
+2026-09-18 21:53:42,519 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:53:50,043 INFO    brain.scheduler: yield: ambient jobs resumed after 10.66s (audio.end)
+2026-09-18 21:53:50,045 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:53:52,298 INFO    brain.app: context: prefix warm 2253 ms for session reachy (prompt 20814, cached 19200, 8 completion token(s), 9 tool spec(s) on the request, history 22 turn(s) / 8 block(s))
+2026-09-18 21:54:10,583 INFO    brain.app: context: prefix warm 1193 ms for session reachy (prompt 15213, cached 13600, 3 completion token(s), 9 tool spec(s) on the request, history 8 turn(s) / 1 block(s))
+2026-09-18 21:55:02,945 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 707.200 s (end of speech 706.848 s, 2.46 s voiced)
+2026-09-18 21:55:02,988 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'All day long I bitty bitty bum.'
+2026-09-18 21:55:02,991 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser)
+2026-09-18 21:55:04,798 INFO    brain.scheduler: yield: ambient jobs held (first token of r886c9c19f900)
+2026-09-18 21:55:04,807 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 15 on this socket)
+2026-09-18 21:55:07,623 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:55:11,805 INFO    brain.scheduler: yield: ambient jobs resumed after 7.01s (audio.end)
+2026-09-18 21:55:11,806 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:55:13,229 INFO    brain.app: context: prefix warm 1423 ms for session reachy (prompt 16030, cached 14400, 8 completion token(s), 9 tool spec(s) on the request, history 10 turn(s) / 2 block(s))
+2026-09-18 21:55:19,263 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 723.520 s (end of speech 723.168 s, 2.34 s voiced)
+2026-09-18 21:55:19,305 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'If I were a wealthy man.'
+2026-09-18 21:55:21,771 INFO    brain.scheduler: yield: ambient jobs held (first token of r0d6e065536a8)
+2026-09-18 21:55:21,779 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 16 on this socket)
+2026-09-18 21:55:32,278 INFO    brain.scheduler: yield: ambient jobs resumed after 10.51s (audio.end)
+2026-09-18 21:55:33,930 INFO    brain.app: context: prefix warm 1417 ms for session reachy (prompt 16811, cached 15200, 8 completion token(s), 9 tool spec(s) on the request, history 12 turn(s) / 3 block(s))
+2026-09-18 21:55:46,334 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 750.592 s (end of speech 750.240 s, 1.18 s voiced)
+2026-09-18 21:55:46,385 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "What's heavy?"
+2026-09-18 21:55:47,905 INFO    brain.scheduler: yield: ambient jobs held (first token of ra7a8d68fee0d)
+2026-09-18 21:55:47,912 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 17 on this socket)
+2026-09-18 21:55:50,639 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:55:58,901 INFO    brain.scheduler: yield: ambient jobs resumed after 11.00s (audio.end)
+2026-09-18 21:55:58,903 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:55:59,902 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 764.128 s (end of speech 763.776 s, 0.83 s voiced)
+2026-09-18 21:55:59,967 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Heavy'
+2026-09-18 21:55:59,970 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (warm)
+2026-09-18 21:55:59,987 INFO    brain.app: context: the prefix warm for session reachy was aborted_for_voice (tier a: warm is ambient (priority 1) and was aborted_for_voice (voice:reachy) after 1.065s)
+2026-09-18 21:56:02,269 INFO    brain.scheduler: yield: ambient jobs held (first token of r62e0bcb1666f)
+2026-09-18 21:56:02,275 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 18 on this socket)
+2026-09-18 21:56:05,338 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:56:12,149 INFO    brain.scheduler: yield: ambient jobs resumed after 9.88s (audio.end)
+2026-09-18 21:56:12,151 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:56:13,327 INFO    brain.app: context: prefix warm 1176 ms for session reachy (prompt 18411, cached 16800, 3 completion token(s), 9 tool spec(s) on the request, history 16 turn(s) / 5 block(s))
+2026-09-18 21:56:59,869 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 824.128 s (end of speech 823.776 s, 8.26 s voiced)
+2026-09-18 21:56:59,912 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "I was trying to ask you about TV, but I don't think the transcriber is gonna get it again the milkman."
+2026-09-18 21:57:01,874 INFO    brain.scheduler: yield: ambient jobs held (first token of raef66efa7b76)
+2026-09-18 21:57:01,884 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 19 on this socket)
+2026-09-18 21:57:05,197 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:57:13,498 INFO    brain.scheduler: yield: ambient jobs resumed after 11.62s (audio.end)
+2026-09-18 21:57:13,500 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:57:14,637 INFO    brain.app: context: prefix warm 1137 ms for session reachy (prompt 19209, cached 17600, 3 completion token(s), 9 tool spec(s) on the request, history 18 turn(s) / 6 block(s))
+2026-09-18 21:57:21,693 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 845.920 s (end of speech 845.568 s, 2.46 s voiced)
+2026-09-18 21:57:21,742 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Was trying to repeat the name that you said'
+2026-09-18 21:57:21,746 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (appraiser)
+2026-09-18 21:57:23,721 INFO    brain.scheduler: yield: ambient jobs held (first token of r081b2c18e184)
+2026-09-18 21:57:23,727 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 20 on this socket)
+2026-09-18 21:57:27,778 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:57:35,693 INFO    brain.scheduler: yield: ambient jobs resumed after 11.97s (audio.end)
+2026-09-18 21:57:35,695 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:57:37,029 INFO    brain.app: context: prefix warm 1333 ms for session reachy (prompt 20018, cached 18400, 2 completion token(s), 9 tool spec(s) on the request, history 20 turn(s) / 7 block(s))
+2026-09-18 21:57:44,540 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 868.768 s (end of speech 868.416 s, 4.03 s voiced)
+2026-09-18 21:57:44,584 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "You said they're going to the bird song register again."
+2026-09-18 21:57:46,380 INFO    brain.scheduler: yield: ambient jobs held (first token of ra143dd47f764)
+2026-09-18 21:57:46,387 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 21 on this socket)
+2026-09-18 21:57:49,509 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:57:56,046 INFO    brain.scheduler: yield: ambient jobs resumed after 9.67s (audio.end)
+2026-09-18 21:57:56,047 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:57:57,085 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 881.344 s (end of speech 880.992 s, 1.28 s voiced)
+2026-09-18 21:57:57,128 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): "Can't you see the log?"
+2026-09-18 21:57:57,144 INFO    brain.turn.engine: yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy (warm)
+2026-09-18 21:57:57,162 INFO    brain.app: context: the prefix warm for session reachy was aborted_for_voice (tier a: warm is ambient (priority 1) and was aborted_for_voice (voice:reachy) after 1.105s)
+2026-09-18 21:57:58,403 INFO    brain.scheduler: yield: ambient jobs held (first token of rd4ae15840713)
+2026-09-18 21:57:58,409 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 22 on this socket)
+2026-09-18 21:58:01,116 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 885.376 s (end of speech 885.024 s, 0.38 s voiced)
+2026-09-18 21:58:02,465 INFO    brain.scheduler: yield: ambient jobs resumed after 4.06s (barge)
+2026-09-18 21:58:03,547 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 887.808 s (end of speech 887.456 s, 1.54 s voiced)
+2026-09-18 21:58:03,607 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'The conversation log'
+2026-09-18 21:58:04,834 INFO    brain.scheduler: yield: ambient jobs held (first token of r484abc025759)
+2026-09-18 21:58:04,840 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 23 on this socket)
+2026-09-18 21:58:25,632 INFO    brain.scheduler: yield: ambient jobs resumed after 20.80s (audio.end)
+2026-09-18 21:58:34,749 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 918.944 s (end of speech 918.592 s, 1.89 s voiced)
+2026-09-18 21:58:34,839 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Yeah, the name you just said.'
+2026-09-18 21:58:34,842 INFO    brain.turn.engine: yield: 2 in-flight ambient call(s) aborted for a voice turn on session reachy (history_summary, turn)
+2026-09-18 21:58:37,954 INFO    brain.app: context: prefix warm 2752 ms for session reachy-iv (prompt 17601, cached 15200, 3 completion token(s), 9 tool spec(s) on the request, history 10 turn(s) / 4 block(s))
+2026-09-18 21:58:38,104 INFO    brain.scheduler: yield: ambient jobs held (first token of rb025dc1602ce)
+2026-09-18 21:58:38,113 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 24 on this socket)
+2026-09-18 21:58:51,632 INFO    brain.scheduler: yield: ambient jobs resumed after 13.53s (audio.end)
+2026-09-18 21:58:57,435 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 941.696 s (end of speech 941.344 s, 3.58 s voiced)
+2026-09-18 21:58:57,477 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'You started right before the Palindrone around.'
+2026-09-18 21:58:58,902 INFO    brain.scheduler: yield: ambient jobs held (first token of r125ab4e5cddd)
+2026-09-18 21:58:58,910 INFO    brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 25 on this socket)
+2026-09-18 21:59:03,580 INFO    brain.scheduler: yield: ambient jobs resumed after 4.68s (tts_cancel)
+2026-09-18 21:59:09,341 INFO    brain.app: context: prefix warm 2564 ms for session reachy (prompt 16001, cached 14400, 3 completion token(s), 9 tool spec(s) on the request, history 30 turn(s) / 2 block(s))
+2026-09-18 21:59:09,444 INFO    brain.app: context: prefix warm 2174 ms for session reachy (prompt 16002, cached 14400, 3 completion token(s), 9 tool spec(s) on the request, history 30 turn(s) / 2 block(s))
+2026-09-18 21:59:29,756 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 22.464 s (end of speech 22.112 s, 3.33 s voiced)
+2026-09-18 21:59:29,818 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'You been saying the name of the character from Fiddler on the Roof?'
+2026-09-18 21:59:31,023 INFO    brain.scheduler: yield: ambient jobs held (first token of r106a7898b7dc)
+2026-09-18 21:59:31,037 INFO    brain.gateway_voice.session: voice: socket 850b1d45 attached as driven speech (reply 1 on this socket)
+2026-09-18 21:59:34,574 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk
+2026-09-18 21:59:43,466 INFO    brain.scheduler: yield: ambient jobs resumed after 12.44s (audio.end)
+2026-09-18 21:59:43,470 INFO    brain.app: context: the deferred prefix warm for session reachy runs now (audio.end)
+2026-09-18 21:59:45,032 INFO    brain.app: context: prefix warm 1562 ms for session reachy (prompt 16778, cached 15200, 8 completion token(s), 9 tool spec(s) on the request, history 32 turn(s) / 3 block(s))
+2026-09-18 21:59:51,066 INFO    brain.gateway_voice.turn_end: voice: VAD speech_end at audio 43.776 s (end of speech 43.424 s, 3.39 s voiced)
+2026-09-18 21:59:51,108 INFO    brain.gateway_voice.session: voice: turn ended (silence:0.35): 'No, it keeps transcribing that as TV'
+2026-09-18 21:59:52,401 INFO    brain.scheduler: yield: ambient jobs held (first token of raf2a71b48923)
+2026-09-18 21:59:52,408 INFO    brain.gateway_voice.session: voice: socket 850b1d45 attached as driven speech (reply 2 on this socket)
+2026-09-18 21:59:56,807 INFO    brain.app: context: the prefix warm for session reachy waits for the last audio chunk

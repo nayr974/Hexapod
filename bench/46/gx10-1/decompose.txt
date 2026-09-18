@@ -1,0 +1,28 @@
+gate ms values: [0.1, 0.2, 0.2, 0.2, 0.2, 0.2, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4, 0.4, 0.4, 0.5, 0.5, 0.5, 6.9, 11.2]
+21:43:19.374 rfcf5d04b93ec eos>fin    485 final>att  1107.6 final>start    22.1 ttft   777.1 start+ttft-att  -308.5 fd>fc  645.7 fc>fa  571.6 fa>fh  102.5 tot  2913.0 n=2 p=None c=None
+21:43:54.317 rc91385cf1b04 eos>fin    399 final>att  1840.6 final>start    34.8 ttft  1506.4 start+ttft-att  -299.4 fd>fc  594.8 fc>fa  590.9 fa>fh   59.0 tot  3484.9 n=2 p=None c=None
+21:44:09.548 r0458c3caebcb eos>fin    395 final>att  2580.9 final>start    12.0 ttft  2232.5 start+ttft-att  -336.4 fd>fc  739.4 fc>fa  592.4 fa>fh   75.1 tot  4383.0 n=1 p=16812 c=15200
+21:44:31.499 rbec3da783065 eos>fin    394 final>att  1797.6 final>start    48.8 ttft  1445.3 start+ttft-att  -303.5 fd>fc  778.9 fc>fa  569.6 fa>fh   73.2 tot  3613.8 n=2 p=None c=None
+21:45:05.547 r838c1838c286 eos>fin    395 final>att  1819.7 final>start    49.6 ttft  1488.0 start+ttft-att  -282.2 fd>fc  464.6 fc>fa  570.6 fa>fh  107.2 tot  3357.5 n=2 p=None c=None
+21:46:08.522 r403be43a4c95 eos>fin    466 final>att  1914.9 final>start   145.6 ttft  1463.0 start+ttft-att  -306.4 fd>fc  815.7 fc>fa  616.6 fa>fh   56.2 tot  3869.5 n=2 p=None c=None
+21:47:41.705 rb3218c91e690 eos>fin    399 final>att  1008.0 final>start   178.2 ttft   822.4 start+ttft-att    -7.5 fd>fc 3096.0 fc>fa  591.3 fa>fh   53.5 tot  5147.8 n=2 p=15280 c=14400
+21:48:02.632 r67627a683a90 eos>fin    394 final>att  1837.7 final>start    49.5 ttft  1466.0 start+ttft-att  -322.2 fd>fc  920.1 fc>fa  596.2 fa>fh   56.8 tot  3805.1 n=2 p=None c=None
+21:48:21.640 r7da66fbd0658 eos>fin    481 final>att  1903.4 final>start    59.6 ttft  1463.6 start+ttft-att  -380.2 fd>fc  683.1 fc>fa  585.7 fa>fh   87.0 tot  3739.9 n=2 p=None c=None
+21:48:39.559 rb39304fe87de eos>fin    395 final>att  2302.7 final>start    44.3 ttft  1971.3 start+ttft-att  -287.1 fd>fc  883.6 fc>fa  584.3 fa>fh   87.1 tot  4253.1 n=2 p=None c=None
+21:51:18.916 r40e291539343 eos>fin    398 final>att  1867.4 final>start   154.0 ttft  1426.5 start+ttft-att  -286.9 fd>fc 1049.1 fc>fa  580.1 fa>fh  103.2 tot  3997.5 n=2 p=None c=None
+21:51:57.059 re7d9c9b33109 eos>fin    400 final>att  1625.3 final>start    14.3 ttft  1334.5 start+ttft-att  -276.5 fd>fc 1163.1 fc>fa  608.8 fa>fh   72.1 tot  3869.0 n=2 p=None c=None
+21:53:37.281 r91e5508d40b6 eos>fin    400 final>att  1703.5 final>start    22.1 ttft  1379.2 start+ttft-att  -302.2 fd>fc  736.5 fc>fa  592.8 fa>fh   81.7 tot  3514.1 n=2 p=None c=None
+21:55:02.593 r886c9c19f900 eos>fin    395 final>att  1819.4 final>start    51.3 ttft  1461.7 start+ttft-att  -306.4 fd>fc  492.0 fc>fa  598.7 fa>fh   51.6 tot  3356.4 n=2 p=None c=None
+21:55:18.911 r0d6e065536a8 eos>fin    394 final>att  2474.0 final>start    35.7 ttft  2035.4 start+ttft-att  -402.8 fd>fc  775.0 fc>fa  570.9 fa>fh  102.7 tot  4316.8 n=3 p=None c=None
+21:55:45.982 ra7a8d68fee0d eos>fin    402 final>att  1527.5 final>start    13.7 ttft  1234.8 start+ttft-att  -279.0 fd>fc  641.5 fc>fa  597.9 fa>fh   68.3 tot  3237.9 n=2 p=None c=None
+21:55:59.550 r62e0bcb1666f eos>fin    416 final>att  2308.9 final>start    19.3 ttft  1902.0 start+ttft-att  -387.6 fd>fc  635.4 fc>fa  615.1 fa>fh   87.1 tot  4062.5 n=2 p=None c=None
+
+eos_final    median 399.0 (n=17)
+final_att    median 1837.7 (n=17)
+final_start  median 44.3 (n=17)
+ttft         median 1463.0 (n=17)
+start_tok    median -303.5 (n=17)
+fd_fc        median 739.4 (n=17)
+fc_fa        median 591.3 (n=17)
+fa_fh        median 75.1 (n=17)
+total        median 3805.1 (n=17)

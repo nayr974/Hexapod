@@ -817,3 +817,55 @@ word and he heard that — **it was never the larger half.**
 turn-end → sound**. **A cross-socket EOS is larger than one shared constant** and was ruled out of
 tonight. **Until it is done, that field understates the felt delay by ~2.4 s and must not be quoted
 as the number** — the joined figure above is the one.
+
+---
+
+## CORRECTION 3: the 1,079 ms was never dark, and the 951 ms was two populations
+
+**Task 46 Part A overturns two things this file asserted.** Both are mine.
+
+### The "dark 1,079 ms" does not exist
+
+It was a **residual** — `3,838 − 398 − 951 − 738 − 593 − 79` — **computed as if TTFT were disjoint
+from `final → first token`. It is nested inside it.** Measured from the rows rather than subtracted:
+
+    final -> attach  =  1,838 ms  =  44 ms (final -> call sent)  +  1,463 ms (TTFT)
+                                     +  ~303 ms (first token -> attach)
+
+**There is no unaccounted segment.** I built a decomposition by subtraction, did not check that the
+parts were disjoint, and named the arithmetic leftover as a hole in the instrument. **The instrument
+was fine; the subtraction was not.**
+
+### The 951 ms pooled two populations — the FOURTH grouping error today
+
+`n=36` is **18 runs × 2 calls.** Split by run:
+
+    first call of each run : median 1,463 ms   (n=18)   <- what he waits for
+    continuations          : median   337 ms   (n=18)   <- after audio has started
+    pooled (what I quoted) : median   951 ms   (n=36)
+
+**The first call is the one that decides when he hears a word.** Continuations happen while he is
+already listening. **Pooling them understated the number that matters by 512 ms.**
+
+**Four times today, the same shape**: the prefix cache (an input too small to hit); the "shrink"
+(two sessions read as one series); the miss rate (his turns pooled with warms and twelve ambient
+consumers); and now TTFT (first calls pooled with continuations). **Every one was a column the data
+already carried.** The rule earned this morning — *grouping without the separating column is a
+different question with the same units* — **was violated three more times after being written down.**
+
+### And one correction in the other direction, to this file's own claim
+
+Results 44 said of `final_to_send_ms`, `send_to_first_delta_ms` and `queued_to_floor_ms`:
+*"the fields exist in `_CHAIN` and nothing writes their marks."* **That is wrong for one of the
+three.** They are `n=0` for **three different reasons**:
+
+* `final_to_send_ms` — **dead path**: `submit` *does* have a writer (`session.py:2657`, inside
+  `submit_turn`), but `_emit_final` returns at `:2578` when `not self.drive`, and the deployed mic is
+  `drive=0`. **Unreachable, not absent.**
+* `send_to_first_delta_ms` — dead path **and** cross-socket.
+* **`queued_to_floor_ms` — neither.** Both writers are live on the driven socket
+  (`session.py:1681`, `:1683`, `:1890`); the `queued` branch is taken **only when a second reply
+  arrives mid-speech**. **Its `n=0` is the instrument correctly reporting zero overlap** — a true
+  zero, not a silent one.
+
+**I read three nulls and wrote one cause for all three.**

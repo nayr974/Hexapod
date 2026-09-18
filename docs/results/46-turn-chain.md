@@ -1,0 +1,367 @@
+# Task 46 Part A: the turn's chain, the dark 1,079 ms, and the like-for-like table
+
+**Box:** gx10-1. **Reads only** — no code, no edits to source, nothing restarted, no
+turn sent to the live session. Raw under `bench/46/gx10-1/`. Written 2026-09-18
+22:0x–22:5xZ against `docs/tasks/46-turn-chain.md` Part A and
+`docs/results/44-speech-latency.md`'s decomposition.
+
+**Population, stated once and carried on every row below:** *his turns* means Ryan's
+own spoken turns; *harness* means a scripted ten-turn arm. They are never put in the
+same column. Every figure is marked **VERIFIED** (read from a row or a line),
+**INFERRED** (derived from two verified quantities), or **ESTIMATE**.
+
+---
+
+## The headline, before the detail
+
+**Two of results 44's three headline claims about the dark span do not survive
+re-reading the rows, and the correction makes the answer to Ryan smaller and
+cleaner.**
+
+1. **`submit` has a writer** — `session.py:2657` — and it is *dead code on the
+   deployed topology*, not missing. VERIFIED.
+2. **The 1,079 ms "spanned by no mark pair" was a residual**, computed as
+   `3,838 − 398 − 951 − 738 − 593 − 79`, on the assumption that the model's
+   TTFT is *disjoint* from `final → first token`. **It is nested inside it.**
+   Measured directly from the rows, `final → attach` is **1,838 ms** median
+   (n=17), and it decomposes with **no** dark residual. VERIFIED.
+3. **The 951 ms TTFT pooled two populations.** `consumer=turn, session=reachy`
+   over the window is n=36, but that is **18 runs × 2 calls**. The *first* call of
+   each run — the only one that can produce the first word — has TTFT **1,463 ms**
+   (n=18); the continuation calls have **337 ms** (n=18). 951 ms is the median of
+   the two pooled. VERIFIED.
+
+**That is a fourth instance today of the rule this project earned tonight**: a table
+with a column that separates the populations (`tags.run_id`, here: first call vs
+continuation) was grouped without it.
+
+---
+
+## A.1 — the mark table
+
+Source: `brain/src/brain/gateway_voice/marks.py`, `brain/src/brain/gateway_voice/session.py`.
+
+### `_ANCHOR_ORDER` (`marks.py:122-130`) and `_CHAIN` (`marks.py:133-156`)
+
+`_ANCHOR_ORDER` is `speech_end, commit, final, submit, attach, first_clause,
+first_audio` — seven names. `MARK_NAMES` (`marks.py:95-119`) is the superset of
+thirteen; `queued`, `floor`, `first_delta`, `last_audio`, `first_heard` are marks but
+**not anchor candidates**. `_CHAIN` is fifteen segments.
+
+### Writers, sockets, readers
+
+| mark | writer (file:line) | socket | read by |
+|---|---|---|---|
+| `speech_end` | `session.py:1281` | **mic** | anchor #1; every `eos_*` |
+| `first_partial` | `session.py:1461` | **mic** | `eos_to_first_partial_ms` |
+| `commit` | `session.py:2514` | **mic** | anchor #2; `eos_to_commit_ms` |
+| `final` | `session.py:2538` | **mic** | anchor #3; `eos_to_final_ms`, `final_to_send_ms` |
+| `submit` | **`session.py:2657`** — a writer **exists** | **mic, and only when `drive=1`** | anchor #4; `final_to_send_ms`, `send_to_first_delta_ms` |
+| `attach` | `session.py:1688` | **driven** | anchor #5; `attach_to_first_clause_ms`, `attach_to_first_audio_ms` |
+| `queued` | `session.py:1683` | **driven** | `queued_to_floor_ms` |
+| `floor` | `session.py:1681` **and** `:1890` | **driven** | `queued_to_floor_ms` |
+| `first_delta` | `session.py:1812` (driven) **and** `:2714` (drive=1 only) | **driven** / drive | `send_to_first_delta_ms`, `first_delta_to_first_clause_ms` |
+| `first_clause` | `session.py:2830` | **speaking** (driven) | anchor #6; four segments |
+| `first_audio` | `session.py:2231` | **speaking** | anchor #7; five segments |
+| `last_audio` | `session.py:2164` | **speaking** | `audio_ms` |
+| `first_heard` | `session.py:3243` | **speaking only** | `eos_to_first_heard_ms`, `first_audio_to_first_heard_ms` |
+
+**No mark has "no writer".** The brief's premise — *"`submit` has no writer
+anywhere"* — is corrected: `session.py:2657` stamps it inside `submit_turn`, but
+`_emit_final` returns at `session.py:2578` when `not self.drive`, and **the deployed
+microphone is `drive=0`** (`session.py:381`, docstring `session.py:2626`). The mark
+is unreachable, not absent. VERIFIED.
+
+### Why the three segments are n=0 — and they are n=0 for **three different reasons**
+
+| segment | why | class |
+|---|---|---|
+| `final_to_send_ms` | both marks are on the **same** (mic) socket; `submit`'s writer is fenced off by `if not self.drive … return` (`session.py:2578`) | **writer present, dead path** |
+| `send_to_first_delta_ms` | (a) `submit` never stamped, as above; (b) even given it, the only reachable `first_delta` writer on a `drive=0` session is `session.py:1812`, on the **driven** socket — a different `self.marks` dict, a different row | **dead path + cross-socket** |
+| `queued_to_floor_ms` | **neither.** Both writers are live on the driven socket. `queued` is written only in the `else:` of `if not self._queued:` (`session.py:1670/1682`), and `self._queued` is true only when a second reply arrives while one is still speaking. **A single speaker never contends, so the branch is never taken and `_ms` returns `None` (`marks.py:159-162`).** | **n=0 means zero overlap** |
+
+**Results 44:790-791 says all three are n=0 because *"nothing writes their marks"*.
+That is wrong for `queued_to_floor_ms`** — its n=0 is the instrument reporting the
+absence of contention, which is what `marks.py:90-94` says it is there to prove.
+
+### The synthesised `eos` — confirmed, and it must not be quoted
+
+`marks.py:196-203`: `eos` is **not a mark**. It is an alias installed into the lookup
+dict, pointing at whichever `_ANCHOR_ORDER` name won. On a driven row no mic mark
+exists, so `attach` (`marks.py:127`) wins and **every `eos_*` column on that row is
+measured from attach**. VERIFIED, and visible in the raw: the driven row at
+21:43:32.018Z carries `eos_to_first_heard_ms: 1320.01` where the true
+eos→first-heard for that turn is **2,913 ms**.
+
+### The key each row carries, and the join
+
+| | mic row | driven row | `model_gateway` row |
+|---|---|---|---|
+| `run_id` | **`null`** | `rfcf5d04b93ec` | `tags.run_id` |
+| `session_id` | `reachy` | `reachy` | `tags.session` |
+| `socket_id` | `ee7fa02a` | `ee7fa02a` | — |
+| `anchor` / `anchor_ts` | `speech_end` / eos | `attach` / attach | `ts` = **completion**, start = `ts − total_ms` |
+
+**The mic row's `run_id` is null** (`session.py:3350` passes `self._turn_run_id`,
+never assigned on a `drive=0` socket), so the two rows share **only `session_id` and
+a timestamp**. VERIFIED from the raw rows in
+`bench/46/gx10-1/turn_marks-21_43-21_57.jsonl`.
+
+**No production code joins them.** `turn/why.py:459-504` is the nearest thing and is
+deliberately not a join — it *requires* `run_id is None` (`:496-497`) so it only ever
+selects the mic row. The join is bench-script only and by nearest timestamp:
+`bench/15/partD/20-ryan_turns.py:103-123` and `bench/26/gx10-1/partE/20-ryan_turns.py:118-119`.
+`bench/10/pi_summary.py:249` groups by `run_id` and therefore **silently drops every
+deployed mic row**. Results 44:785's "joined on `anchor_ts`" is accurate as a
+description of the analysis, not of the code.
+
+**The one key that would join all three tables already exists and is already
+written**: `run_id`, on the driven row and on `tags.run_id` of the `model_gateway`
+row. Only the mic row lacks it.
+
+---
+
+## A.2 — what the 1,079 ms is made of: it dissolves
+
+**Method.** The 18 mic rows and 18 driven rows of 21:43–21:56Z, paired by taking the
+earliest driven `attach_ts` after each mic row's `final`; then each driven row's
+`run_id` matched to its `model_gateway` rows on `tags.run_id`. 17 of 18 paired (one
+mic row at 21:45:30 has no driven partner inside the window boundary). Script and
+output: `bench/46/gx10-1/decompose.py`, `decompose.txt`.
+
+### The chain as the rows actually give it, his turns, n=17
+
+| segment | median | how |
+|---|---:|---|
+| eos → STT final | **399 ms** | mic `marks_ms.final` — **VERIFIED** |
+| final → engine call sent | **44 ms** | `(mg.ts − mg.total_ms) − final` — **INFERRED** (start reconstructed) |
+| engine call sent → model's first token | **1,463 ms** | `ttft_ms`, **first call of the run only**, n=18 — **VERIFIED** |
+| model's first token → driven `attach`/`first_delta` | **≈303 ms** | residual, tight across turns (−277 to −403) — **INFERRED** |
+| first_delta → first clause | **739 ms** | driven `marks_ms` — **VERIFIED** |
+| first clause → first audio | **591 ms** | driven `marks_ms` — **VERIFIED** |
+| first audio → heard | **75 ms** | body stamp — **VERIFIED** |
+| **eos → first audio (sent)** | **3,748 ms** | joined — **VERIFIED** |
+| **eos → first heard** | **3,805 ms** | joined — **VERIFIED** |
+
+`final → attach` measured end to end is **1,838 ms** median. `44 + 1,463 + 303 =
+1,810`. **There is no dark residual left.** The 1,079 ms was the arithmetic
+consequence of treating a nested TTFT as an additive segment.
+
+### The three sub-segments the brief asked for
+
+**1. The ingest's final → the turn's submission — bounded at ~44 ms, and the gate is
+0.1–0.5 ms.** The `brain.turn.gates` ledger row carries its own cost:
+
+    2026-09-18T21:43:19.863Z  {"kind":"gate","session_id":"reachy","speaker":"speaker_1",
+      "trigger":"voice","admit":true,"gate":"presence:present rest:awake floor:name",
+      "trace":["presence:present","rest:awake","floor:solo"],"ms":0.4}
+
+Nineteen gate rows in the window: `ms` ∈ {0.1 ×1, 0.2 ×5, 0.3 ×3, 0.4 ×5, 0.5 ×3,
+6.9, 11.2}. **The presence gate, the rest gate and the name/floor gate together cost
+under 1 ms on 17 of 19 admissions.** VERIFIED. The fixups are inside the same 44 ms
+and are **not separately bounded** — there is no per-fixup stamp, and I am not
+apportioning the 44 ms between them.
+
+**2. Submission → the engine's ack — CANNOT BE BOUNDED.** There is no ack mark and no
+ack log line. `ttft_ms` is measured by the gateway around its own call, so ack is
+inside it and invisible. **Said rather than apportioned.**
+
+**3. Ack → first token — 1,463 ms, first call only.** This is the segment that
+carries the weight, and §A.3 ranks what is in it.
+
+### The journal, two turns, with stamps
+
+**Turn 1 — `rfcf5d04b93ec`, eos 21:43:19.374Z**
+
+    21:43:19,726  brain.gateway_voice.turn_end: voice: VAD speech_end at audio 4.160 s
+                  (end of speech 3.808 s, 1.54 s voiced)
+    21:43:19,860  brain.gateway_voice.session: voice: turn ended (silence:0.35): 'Hi Richie, how are you?'
+    21:43:19,863  brain.turn.gates ledger: admit true, gate "presence:present rest:awake floor:name", ms 0.4
+    21:43:20,927  brain.scheduler: yield: ambient jobs held (first token of rfcf5d04b93ec)
+    21:43:20,968  brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 1 on this socket)
+    21:43:32,017  brain.scheduler: yield: ambient jobs resumed after 11.09s (audio.end)
+
+    ledger model_gateway  ts 21:43:21.613Z  ttft_ms 777.06  total_ms 1731.54  priority 0  method stream_turn
+      -> call sent 21:43:19.881Z (final + 22.1 ms);  first token 21:43:20.658Z;  attach + 309 ms
+
+**Turn 2 — `rc91385cf1b04`, eos 21:43:54.317Z**
+
+    21:43:54,669  brain.gateway_voice.turn_end: voice: VAD speech_end at audio 39.104 s
+                  (end of speech 38.752 s, 1.44 s voiced)
+    21:43:54,716  brain.gateway_voice.session: voice: turn ended (silence:0.35): 'What are you looking forward to?'
+    21:43:54,722  brain.turn.gates ledger: admit true, gate "presence:present rest:awake floor:solo", ms 0.4
+    21:43:54,724  brain.turn.engine: speaker binder: speaker_1 is face 450ed9 -- Ryan on turn 5147 (confidence 0.98)
+    21:43:56,550  brain.scheduler: yield: ambient jobs held (first token of rc91385cf1b04)
+    21:43:56,557  brain.gateway_voice.session: voice: socket ee7fa02a attached as driven speech (reply 2 on this socket)
+
+    ledger model_gateway  ts 21:43:57.192Z  ttft_ms 1506.38  total_ms 2440.78  priority 0  method stream_turn
+      -> call sent 21:43:54.751Z (final + 34.8 ms);  first token 21:43:56.258Z;  attach + 299 ms
+
+### One structural finding that falls straight out of the journal
+
+**The ambient yield closes at the first token, not at the turn's start.** Every hold
+line in the window reads `yield: ambient jobs held (first token of r…)` — 21:43:20,927;
+21:43:56,550; 21:44:12,516; and so on for all 18 runs (`bench/46/gx10-1/journal-21_43-21_57.txt`).
+**So the entire eos → first-token window — 1,906 ms of his 3,748 — is the one stretch
+of the turn during which ambient jobs are *not* held.** VERIFIED from the lines.
+
+`brain.turn.engine` does abort what is already in flight at turn start:
+`yield: 1 in-flight ambient call(s) aborted for a voice turn on session reachy
+(appraiser)` at 21:45:30,519 · 21:48:03,031 · 21:48:22,125 · 21:55:02,991 and
+`(warm)` at 21:55:59,970 — **5 of 18 turns, 28 %**. Their first-call TTFT
+(1,462/1,464/1,462/1,902 ms) is **indistinguishable from the 13 clear turns'
+(median 1,445 ms)**. So on this window, an in-flight ambient call at turn start does
+**not** explain the TTFT. n=17, one window; not a refutation of the hazard, a
+measurement that fails to find it here.
+
+---
+
+## A.3 — the like-for-like table
+
+### First, the figure Ryan is remembering, and whose it was
+
+> *"that still does seem quite a bit slower than when we originally tested, I think we
+> were getting <1.5s"*
+
+**The only sub-1.6 s `eos → first audio` figure in the record is 1.597 s, and it is a
+harness figure, not his.** `docs/results/28-qwen-single-box.md:2082` — Part E.3, the
+**ten-turn harness arm** on an aligned prefix, p50 1.597 s, p90 3.033 s; cross-cited
+at `:1963` and `:1975` as `[E]`.
+
+**His own turns that same hour were 2.175 s** — `docs/results/28-qwen-single-box.md:2125`,
+Part E.4, **nine of his spoken turns**, 04:34:30–04:43:00Z on 2026-09-11. And the
+2.528 s that planning attached to task 28 is **task 26's**, not task 28's:
+`docs/results/28-qwen-single-box.md:1975` marks `[C]` as *"Task 26 … Ryan's own turns
+n=6 first audio p50 2.528 s"*, on the **DeepSeek pair**, a different brain.
+
+**So there is no hour on record in which Ryan's own first word arrived in under
+1.5 s.** The closest his turns ever came is 2.175 s. Comparing tonight to 1.597 s
+would overstate the regression by 578 ms and would compare a scripted arm to a man
+talking.
+
+### The table — population and span on every row
+
+| # | population | span | figure | when | engine and load state |
+|---|---|---|---:|---|---|
+| 0a | **his turns**, n=6 warm-cache (of 9 spoken) | eos → first audio **PLAYED** | **5.030 s** p50 (p95 6.432) | 2026-09-06 07:14–07:17Z | 27B, single box, all five engines co-resident; no perception; Pi ran its own clobber gate. `09:1935`, `:2090`. **A different anchor — played, not sent** (`10:2028`) |
+| 0b | harness, LibriSpeech ×10 | eos → first audio **sent** | **5.463 s** p50 (p95 6.619) | 2026-09-06 09:52–09:59Z | same box; *"no human turn landed in any window"* (`10:2777`). `10:2020` |
+| 0c | harness, **n=1 — a single utterance** | eos → first audio sent | **1.705 s** | 2026-09-08 02:23Z | 27B, two-box on the new /30 fabric (RTT 0.3 ms). `21:1816`, `:1805`. **NOT a median — one turn, one clause, 1.2 s of audio. Do not put it in a p50 column** |
+| 1 | **his turns**, n=21 (15 FINAL) | eos → first audio | **2.863 s** p50 (p90 7.639) | 2026-09-07 02:59–03:05Z | Gemma 27B, **single box** — task 15 predates the speech move (`28:2029`); room quiet, replies short (`15:961`); no perception. `28:1973` `[A]` |
+| 2 | **his turns**, n=21 | send → first delta (TTFT) | **0.609 s** p50 | same | same. `28:1973` `[A]` |
+| 3 | harness, 10/pass ×2 | eos → first audio | **2.210 s** p50 | task 19 | two-box speech, remote (B1+B2). `28:1974` `[B]` |
+| 4 | harness | TTFT | **0.866 s** | task 19 | same. `28:1974` `[B]` |
+| 5 | **his turns**, n=6 | eos → first audio | **2.528 s** p50 | task 26 | **DeepSeek pair**, prompt 13.0–14.0 k. `28:1975` `[C]` |
+| 6 | **his turns**, n=6 | TTFT | **0.550 s** p50 (max 3.737) | task 26 | same. `28:1975` `[C]` |
+| 7 | harness, 10/10 | eos → first audio | **2.391 s** p50 | task 26 | DeepSeek pair, ten-turn arm. `28:1975` `[C]`, `28:2148` |
+| 8 | harness, 10/10 | TTFT | **0.792 s** p50 | task 26 | same. `28:2148` |
+| 9 | harness, 9 clean of 10 | eos → first audio | **2.146 s** p50 (p90 3.718) | 2026-09-11 | Qwen3.8-Flash-Next one box, **unaligned** prefix. `28:2082` E.1 |
+| 10 | harness, 9 clean | TTFT | **0.789 s** p50 | same | same. `28:2079` E.1 |
+| 11 | harness, 7 clean of 10 | eos → first audio | **1.597 s** p50 (p90 3.033) | same | Qwen one box, **aligned** prefix. `28:2082` E.3 — **this is the ≤1.5 s he remembers, and it is not his** |
+| 12 | harness, 7 clean | TTFT | **0.424 s** p50 | same | same. `28:2079` E.3 |
+| 13 | **his turns, n=9** | **eos → first audio** | **2.175 s** p50 (p90 2.338) | **2026-09-11 04:34–04:43Z** | **Qwen one box; prompt p50 16,383 tok; container `d2f6b61d`; NO perception anywhere on the box (`28:1662`, `:1690`); NO ambient speech — *"Ryan was talking to his robot"* (`28:1295`); engine at vLLM's default `fcfs` — `--scheduling-policy` was ABSENT from the launch line (`28:1806`, `:1824`)** (`28:2124-2126`) |
+| 14 | **his turns, n=9** | **TTFT** | **0.413 s** p50 | same | same. `28:2124` |
+| 15 | **his turns, n=9** | eos → final | **0.397 s** p50 | same | same. `28:2123` |
+| 16 | synthesis only | clause → first audio chunk | **562–595 ms** across five arms | 2026-09-11 | `28:1043`; E.2 cells 574.8 / 563.5 / 586.5 ms (`28:1980`) |
+| 17 | engine-side probe, n=10 | send → first delta | **0.441 s** p50 | **2026-09-18 03:26Z** | **tonight's engine**, container `b382dd59`, 13.2 k warm prefix, priority 1, no tool specs, filler prompt. `41:1041-1046` |
+| — | | | | | |
+| 18 | **his turns, n=17** | **eos → final** | **0.399 s** | **2026-09-18 21:43–21:56Z** | tonight (below) |
+| 19 | **his turns, n=18** | **TTFT, first call of the run** | **1.463 s** | tonight | tonight |
+| 20 | **his turns, n=17** | **first clause → first audio** | **0.591 s** | tonight | tonight |
+| 21 | **his turns, n=17** | **eos → first audio** | **3.748 s** | tonight | tonight |
+| 22 | **his turns, n=17** | **eos → first heard** | **3.805 s** | tonight | tonight |
+
+**Tonight's engine and load state** (rows 18–22): Qwen3.8-Flash-Next one box,
+container `b382dd59` (the MTP-0 return launch of 2026-09-11T15:53:54Z, `41:975`);
+**perception enabled on this box since task 33, 2026-09-13** — it existed nowhere in
+any measurement of tasks 09–29 (`28:1662`, `:1690`), and results 41 measures its cost
+directly: decode **23.661 tok/s with perception OFF (n=11) against 21.159 ON (n=43),
+zero overlap between the two states** (`41:1615-1617`), *"the dominant single factor"*
+(`41:1630`). Its GPU duty is **not** a flat level — 0–7 %, 2–16 %, 0–21 % by phase
+(`41:1651`), which walks back arm 1's "flat 12 %"; **twelve ambient consumers** sharing Tier A, most of them
+cold on every call (`44:196-201`); **`--scheduling-policy priority` live only since
+07:32Z today** (`44:206`), which orders the queue and does not preempt
+(`44:206-208`); prefix **aligned and hitting** — the journal shows
+`prefix alignment: 12870 → 13600 … 20014 → 20800 tokens` with `cached 14,400–19,200`
+against `prompt 16,010–20,814`, 9 tool specs on every request.
+
+### His own first word, every hour it was ever measured, one span
+
+    eos -> first audio, HIS OWN SPOKEN TURNS only:
+
+      2026-09-06  5.030 s  (n=6, PLAYED -- the only played figure; 09:1935)
+      2026-09-07  2.863 s  (n=17, 27B, single box; 28:1973 [A])
+      2026-09-10  2.528 s  (n=6, DeepSeek pair; 26:361)
+      2026-09-11  2.175 s  (n=9, Qwen one box, fcfs, no perception; 28:2126)
+      2026-09-18  3.748 s  (n=17, tonight)         eos -> first HEARD: 3.805 s
+
+**His best hour on record is 2.175 s and it has never been under 1.5 s.** Tonight is
+1.573 s above his best, and still 1.2 s below the first hour anyone measured.
+
+### The growth on HIS turns, ranked by the numbers
+
+Row 13 → row 21, **the same population and the same span**:
+
+    eos -> first audio, his own turns:   2.175 s (2026-09-11)  ->  3.748 s (tonight)
+                                                       growth  =  +1.573 s
+
+| rank | where the growth sits | then → now | share of +1,573 ms | class |
+|---:|---|---|---:|---|
+| **1** | **TTFT, first call of the run** | 0.413 s → **1.463 s** | **+1,050 ms — 67 %** | VERIFIED both sides, same population |
+| **2** | everything else, pooled | 1.762 s → 2.285 s | +523 ms — 33 % | INFERRED by subtraction |
+| **3** | eos → STT final | 0.397 s → 0.399 s | **+2 ms — 0 %** | VERIFIED. **The STT is exonerated** |
+| **4** | clause → first audio (TTS synthesis) | 0.562–0.595 s → 0.591 s | **≈0 ms** | VERIFIED. **The TTS is exonerated** |
+
+**The +523 ms of rank 2 cannot be split further**, because `first_delta → first_clause`
+(739 ms tonight) and `first token → attach` (≈303 ms tonight) **had no mark pair on
+2026-09-11 either**. Named, not apportioned.
+
+### Ranking the candidates inside the +1,050 ms of TTFT
+
+| rank | candidate | the number that says so | verdict |
+|---:|---|---|---|
+| 1 | **Contention for Tier A from work that did not exist in September 11's hour** | perception costs **10.6 % of decode with zero overlap between ON and OFF** (`41:1615-1617`), and there was **no perception daemon and no ambient speech at all** in task 28's hour (`28:1662`, `:1690`, `:1295`); **twelve** ambient consumers, most missing the cache on every call, `episodic.curate` 19,479 ms, `mind.preoccupation` 16/16 missed at 4,303 ms (`44:196-201`); and **ambient jobs are held only from the first token onward** — the whole 1,906 ms eos→first-token window is unprotected (journal, all 18 runs) | **Leading, UNPROVED.** Cannot be bounded without stopping perception |
+| 2 | **Something between the gateway's call and the engine's decode** | the same engine measured **0.441 s** engine-side TTFT on a 13.2 k warm prefix at 03:26Z **today** (`41:1041-1046`) against **1.463 s** through the gateway tonight. **~1.0 s of tonight's TTFT is not the engine's floor.** But the probe carried **no tool specs, a filler prompt, priority 1** | **Strong, and the cheapest next read** |
+| 3 | **Prompt size and the 9 tool specs** | prompt p50 **16,383 tok** on 2026-09-11 (`28:2126`) vs **16,010–20,814** tonight (journal). Comparable at the low end, ~25 % larger at the top. Cache hit 90–100 %, monotonic (`44:107-110`) | **Weak alone**; cannot explain 3.5× |
+| 4 | **An ambient call in flight at his turn's start** | 5 of 18 turns aborted one (`appraiser` ×4, `warm` ×1). Their TTFT median **1,464 ms** vs the 13 clear turns' **1,445 ms** | **Not found in this window.** n=17 |
+| 5 | **The engine container change** | `d2f6b61d` (E.4's hour) → `b382dd59` (tonight); decode 15 % down (`41:975`) — **but TTFT reproduced** at 0.441 s (`41:1041`) | **Refuted for TTFT** |
+| 6 | **The scheduler policy** | **The opposite of a cause.** Task 28's engine ran vLLM's default **`fcfs`** (`28:1806`, `:1824`) and still returned 0.413 s; `priority` is live only since 07:32Z today (`44:206`) and orders the queue without preempting (`44:206-208`) | **Refuted as a cause.** It can only have helped |
+
+**No winner is named.** Rank 1 and rank 2 are the two that survive, they are not
+exclusive, and **rank 2 is a probe that can be run without touching the robot**: the
+same engine-side call at tonight's real prompt size, with the 9 tool specs, at
+priority 0.
+
+---
+
+### Three different anchors are all called "first audio"
+
+The in-tree statement of the split is `docs/results/28-qwen-single-box.md:1994-1997`.
+They are three columns, never one:
+
+1. **eos → first audio PLAYED** on the robot — results 09 only (`09:1934`), and it
+   carries ≤500 ms of the Pi sampler's slack (`10:2028`).
+2. **eos → first audio SENT** — results 10, 11, 12, 13, 14, 15, 19, 21, 26, 28 Part E,
+   and tonight's rows 18–22. **This is the comparison column.**
+3. **Synthesis-side `send → first chunk`** — the 560–600 ms family (`28:1043`,
+   `28:1980`, `29:330`). It is a TTS measurement, not a turn measurement.
+
+`docs/results/28-qwen-single-box.md:1957`: *"Read the anchor before reading the
+number. Two rows here look like the same measurement across three brains and are
+not."*
+
+## What must not be quoted from this file
+
+* Results 21's **1.705 s** as a median (`21:1805`: one utterance, one clause, 1.2 s of
+  audio — n=1).
+* The driven row's `eos_to_first_heard_ms` (1.2–1.8 s). It is `attach → first_heard`
+  wearing the wrong name (`marks.py:196-203`).
+* `model_gateway.ttft_ms` pooled over `consumer=turn, session=reachy` without
+  splitting the run's first call from its continuations. That pooling is what makes
+  951 ms out of 1,463 ms.
+* Row 11's **1.597 s** as anything Ryan ever experienced. It is a ten-turn harness.
+
+## Nothing was committed, changed, restarted, or spoken to
+
+Reads only. The ledger was opened `mode=ro` with ISO cutoffs; the 411 MB
+`brain.log` was read with `tail -c` and `grep -a`; no turn was sent to `reachy` or
+`reachy-iv`; nothing was started, stopped or restarted; the Pi was not contacted.
