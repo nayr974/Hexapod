@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 16:17Z: the modulate hypothesis refuted (bus.reset clears the multipliers every tick); roll pinned at exactly 16.0 degrees for twenty minutes while pitch and yaw swing; the fix stopped at the diagnosis under the agreed bound; the roll instrument ships
+
+bus.reset (bus.py:63-90) sets mass_mul, damping_mul and stiffness_mul
+to 1.0 with the pulls each tick, so no modulation outlives its tick
+and a prune has nothing to restore; gx10-1 had that read before its
+first eliminations and says so. Eight true statements that cannot
+all be true: nothing bids roll, pulls and multipliers cleared each
+tick, the rest spring applied unconditionally, every channel
+integrated, no direct write to p but the far soft clamps, no pose
+read-back, and roll at 16.0 to a tenth of a degree from 16:05Z to
+16:23Z while pitch swung 31 degrees and yaw 17. A spring under a
+-0.40 restoring force cannot sit still, so the value is being set or
+the channel is not integrated. The bound invoked: the shell agent
+ships the flush, the anchored queue, the first-speech stamp and the
+roll instrument (roll on pose_out.last, the line worth shipping,
+visible from gx10-1 without ssh), plus the written diagnosis, and
+does not write a motion-bus fix at 16:25Z under a 21:00Z clock on the
+robot Ryan is using. One candidate recorded for the clean window: a
+frozen integration, a non-finite v or accel from one exchange held
+by an isfinite guard that skips the update, the eighth statement
+true of the loop and false of the channel; the instrument to carry v
+beside p. Ryan keeps the tilt tonight and is told why.
+
 ## 2026-09-18 16:15Z: Ryan: the head was straight after the wake and stayed tilted after one exchange this morning; the sleep dating refuted, the emotion spec's own modulation the remaining source
 
 Verbatim: "it was not tilted this morning after it woke, it remained
