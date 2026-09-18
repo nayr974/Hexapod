@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 05:09Z: six corrections to tasks 42 and 43 from gx10-1's read, applied; the name gate's consent is Ryan's "feature parity" answer
+
+Task 43: the rest frame is v2 4.8 (v1 4.9 plus ts), six fields, and
+the old app emitted it change-gated with a 60 s keepalive only while
+depth was above 0 or resting, sending nothing while awake because
+staleness fails awake; W logged every five minutes so the first hour
+of decay is recorded; v2 4.8's "parks no pose" reconciled against the
+shell's rest voice before code; the publish restart carries the two
+engine flags. Task 42: B.2 depends on the priority scheduler being
+live (the running engine is fcfs and ignores priority), so Part B
+starts after 43's restart and reads the argv; A.1 reads a concurrent
+turn's TTFT on Tier A, not only the clip's own cost. The name gate
+while asleep was put to Ryan explicitly at 04:1xZ and answered "I
+want feature parity", so consent stands; the old app's rest_enabled
+False recorded as what shipped. gx10-1 told go on 43 Part A.
+
 ## 2026-09-18 05:06Z: task 41 closed (ee91566); the two flags exist and are recorded on results 28's line (cec0483); tasks 42 (the SEV port) and 43 (sleeping) written and issued
 
 The flags verified against the image's own parser (not --help, which

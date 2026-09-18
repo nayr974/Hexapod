@@ -52,17 +52,40 @@ measures it on the robot over one night.
 
 ## Part A: the watcher and the frame
 
-1. A 20 s rest watcher in the brain's app: `tick()` then the rest frame
-   to the body (contract v2 4.9, the five fields), on the same
-   publish path the connect-time push uses, so the body's staleness
-   rule (fails awake at 300 s) is never tripped by a healthy brain. The
+1. A 20 s rest watcher in the brain's app: `tick()` every 20 s, and the
+   rest frame (contract v2 4.8, "unchanged from v1 4.9 plus ts", six
+   fields: type, depth, resting, event, reason, ts) emitted as the v1
+   contract's own rule states it (body-protocol-v1.md:411-416):
+   change-gated, when an event is pending, when `resting` flips, or
+   when depth moved 0.05 or more, plus a keepalive about every 60 s,
+   and only while depth is above 0 or resting; while fully awake the
+   old app sent nothing, deliberately, because the body's staleness
+   rule fails awake at 300 s and silence already means awake
+   (corrected 2026-09-18 05:09Z; the brief's "the five fields" and an
+   unconditional 20 s push were wrong). Before the code, reconcile v2
+   4.8's statement that the rest frame "parks no pose" and does not
+   suppress face-following with this brief's description of the
+   shell's rest voice as carrying a pose; record which is
+   authoritative, since task 31 spent a session on exactly that. The
    watcher's period, the frame count and the last depth on `/health`.
+   This task's publish restart carries the two verified engine flags
+   (results 28's dated addendum, cec0483) so task 42's Part B inherits
+   a working priority scheduler: one restart, both purposes.
 2. A `body.rest` ledger row type in `row_keys`, written on every change
    of `resting` and on every frame whose depth moved by 0.05 or more,
-   so a night is readable afterwards; the count with its query.
-3. `gate.rest` out of shadow, by Ryan's word (parity); the knob's
-   default changed with the reason and the old app's `rest_enabled
-   False` recorded as what shipped there.
+   and `W` itself logged on a fixed cadence of five minutes (about 200
+   rows a night), because depth stays 0 for the first hour of decay at
+   tau 60 min and a row rule keyed on depth would record nothing of
+   the part of the curve that tests tau and the night multiplier
+   (corrected 2026-09-18 05:09Z); the counts with their queries.
+3. `gate.rest` out of shadow, by Ryan's word: asked on 2026-09-18
+   whether he wants the speech gating while asleep, where at midnight
+   the robot will not answer unless he says its name, he said "I want
+   feature parity"; the knob's default changed with that reason, and
+   the old app's `rest_enabled False` recorded as what shipped there,
+   so parity is with what the old app could do and with his memory of
+   it sleeping, the knob file that would settle it not existing on
+   this box (stated 2026-09-18 05:09Z).
 4. Tests seen to fail: `W` decays with no interaction and halves faster
    in quiet hours; depth ramps between 0.35 and 0.15 and `resting`
    flips with hysteresis; a frame carries the depth the scalar holds

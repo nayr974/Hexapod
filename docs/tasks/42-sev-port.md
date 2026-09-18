@@ -74,7 +74,12 @@ first night of events is read.
    a video is presented to each engine's chat API (a container, a frame
    list, or both), verified with one bench request per engine on a
    bench session, never the live one; the cost of one 16-frame clip in
-   prompt tokens and in time on each, with the command.
+   prompt tokens and in time on each, with the command, and its effect
+   on a concurrent turn's TTFT on Tier A, since task 41 measured
+   perception and the engine competing for the GPU with zero overlap
+   between states and routing clips to Tier A puts that load on the
+   engine for the first time (added 2026-09-18 05:09Z); the Tier B bench requests
+   cost real money per clip, expected and counted.
 2. The frame source: perception pulls JPEGs at 14 Hz (results 40 A);
    whether a rolling window of the last N seconds of frames exists in
    the perception process (section 15.4 says the old design never grew
@@ -94,6 +99,12 @@ first night of events is read.
    VLM chosen in A, through the model gateway with `tier` and
    `priority` set so it yields to speech (the gist's rule, results 33);
    the reply parsed as section 15.6 decides, surviving a prose reply.
+   Dependency (2026-09-18 05:09Z): the live engine runs the default fcfs scheduler
+   and ignores priority until `--scheduling-policy priority` is on its
+   launch line; task 43's publish restart carries that flag and
+   `--enable-prompt-tokens-details`, so this part starts after that
+   restart and reads the scheduler's policy from the running argv
+   before trusting any yield number.
 3. The record with its fields, written to the store as an event row
    type (`perception.event` or as `row_keys` decides), the keyframe
    kept, the sustained state on the room row.
