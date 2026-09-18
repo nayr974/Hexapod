@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:31Z: the priority map: candidate (2) refuted at the code level; the inner voice reaches the wire at priority 0 beside Ryan's voice; the felt segment has no stamp; three rulings
+
+Interactive turn priority 0 (engine.py:439), ambient 1 (the warm, the
+history summary, the appraiser, mind.*, the floor classifier),
+nightly 2, lower served first, so the ordering is right; the emotion
+and sfx taps make no model call, so the early emote is not a
+scheduling artefact and candidate (1) strengthens; the gist posts to
+Tier B on gx10-2 and yields while a run speaks; SEV will share Tier A
+at priority 1 with 3.6k-token clips, inert today. The live concern:
+the inner voice reaches the wire at priority 0, equal to Ryan's turn
+(deliver.py:113), its "40" an admission priority in another namespace
+that never reaches vLLM, and since 07:32Z that equality is load-
+bearing. Segment D, turn end to first audible speech, has no stamp in
+any row, so the quantity Ryan feels is unmeasured today and candidate
+(1) stays inferred. The beeps knob gates the filler and is live-
+changeable but the frame's sender is being checked (a console route
+counts). Rulings: the inner voice to wire priority 1 once confirmed
+against the running system, riding the watcher-flip restart; the
+shell stamps the first non-filler speech sample per utterance on the
+playback frame so the gateway can write turn-end to first-heard, a
+wheel item with the flush, the section stating the felt quantity is
+unmeasured until then; SEV's activation held until the map is settled
+and B.2's concurrent-turn TTFT read is taken.
+
 ## 2026-09-18 15:29Z: Ryan asks for a proactive cache warm on every prompt change; the design ordered into the latency diagnosis
 
 Verbatim: "can we proactively keep the cache warm and updated with
