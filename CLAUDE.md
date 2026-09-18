@@ -69,6 +69,14 @@ other worker's box; a brief names the box it is for.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
 - Do not delete data, models, or caches you did not create in the task.
+- Third-party clones under `~/Repos` (`RRRobot`, `qwen3.8-Flash-DGX`,
+  any other upstream checkout) are read-only. A change we need in one
+  lives in this repo as a patch file under `deploy/` applied at image
+  or install time, with the upstream commit it applies to recorded, so
+  it is versioned with our work and survives an upstream pull (task
+  41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
+  have never committed to).
+
 - Stop processes by PID, never by pattern. `pkill -f` on this box has
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the

@@ -78,6 +78,17 @@ and Ryan prefers it. Latency is his gate: on 2026-09-17 he deferred a
 
 ## Part B: the n-gram loader
 
+The order and the place, ruled 2026-09-18 00:47Z: B.2's measurement runs first as
+two self-contained prototypes under `bench/41/gx10-1/partB/` (a packed
+NVFP4 gather with block scales against an fp8 gather of the same
+shape, the dequant asserted against a reference), since a rate over
+twice the current path ends the part before any edit; and the edit,
+if it comes, is not made in `~/Repos/qwen3.8-Flash-DGX`, which is a
+third-party clone we have never committed to, but lives in this repo
+as a patch under `deploy/` applied at image build, the image rebuilt
+into a new tag with the old tag kept as the way back and the live
+engine untouched until arm 2.
+
 1. `vllm_ple_mmap.py` learns the packed NVFP4 shard: U8 rows of 80 bytes
    plus the per-shard `[n,10]` block scales, dequantised on the gather
    path; the dtype check admits `U8` only when the block-scale tensor is

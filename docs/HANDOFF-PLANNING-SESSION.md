@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 00:47Z: the qwen3.8-Flash-DGX clone is upstream's, read-only; the loader change becomes a build-time patch in this repo; B.2 measured first
+
+gx10-1 stopped before editing vllm_ple_mmap.py: the clone tracks
+github.com/blazux/qwen3.8-Flash-DGX and every commit is upstream's,
+the "ten patches" included; a change there is lost on a pull and
+outside our history. Ruled: read-only like RRRobot (CLAUDE.md, this
+commit); our change lives under deploy/ as a patch applied at image
+build with the upstream commit recorded, the image rebuilt into a new
+tag, the old tag the way back. B.2's gather-rate measurement runs
+first as prototypes under bench/41 with the stop at twice the fp8
+path, before any edit, the order results 38 window 5 earned. Nothing
+on disk while Ryan's GLM answer is pending.
+
 ## 2026-09-18 00:45Z: task 41 Part A (7be31b8): MXFP8 is present in the installed engine; the task is not blocked; Part B started
 
 vLLM 0.1.dev20073+g8e685d198 carries modelopt_mxfp8 and modelopt_mixed
