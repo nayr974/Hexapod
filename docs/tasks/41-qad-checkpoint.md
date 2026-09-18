@@ -53,11 +53,14 @@ and Ryan prefers it. Latency is his gate: on 2026-09-17 he deferred a
    quantization registry and the kernels in the image (grep the installed
    vllm for `mxfp8`, `MXFP8`, `mx_fp8`, the `quant_algo` dispatch, and
    `MIXED_PRECISION`), the CUDA and cuBLAS versions against what MXFP8
-   needs on GB10, and upstream vLLM's first release carrying it. A
-   ten-line synthetic MXFP8 tensor loaded through the same code path
-   settles it in minutes if the registry has it; if the registry does not
-   have it, the answer is no and the checkpoint needs an engine upgrade
-   before anything else in this brief.
+   needs on GB10, and upstream vLLM's first release carrying it. Read
+   the image, not the running container (corrected 2026-09-18 00:31Z): a throwaway
+   container created from the image and never started, the installed
+   vllm read out of it, then destroyed, so the live engine spends
+   nothing; a ten-line synthetic MXFP8 tensor is loaded in that same
+   throwaway only if the registry has the symbols. If the registry does
+   not have it, the answer is no and the checkpoint needs an engine
+   upgrade before anything else in this brief.
 2. If no: record the engine version that would carry it, what else that
    upgrade would move (the ten patches, the n-gram mmap module, the
    reasoning parser, the prefix aligner's assumptions), and stop; the task
@@ -99,7 +102,11 @@ stays up and the gateway reports the outage as it does today).
    running engine as the baseline of the same hour (standalone decode
    tok/s, TTFT on the ten-turn arm from results 26, the prefix warm and
    its alignment, memory resident and mapped), so the comparison is
-   within one session.
+   within one session. The baseline of record is not results 28's 24.9
+   tok/s but the rate arm 1 reads that hour; results 40's probe read
+   20.83 tok/s p50 over six runs (range 20.72 to 21.18) under that
+   night's load, so arm 1 reconciles with that and says why they differ
+   (corrected 2026-09-18 00:31Z).
 2. Arm 2, the proposed checkpoint: the engine restarted on it with the
    same flags (the reasoning parser, MTP off, the mmap), the same
    measurements, plus startup time to serving and the n-gram gather rate
@@ -111,7 +118,14 @@ stays up and the gateway reports the outage as it does today).
    gets a number).
 4. Restore: the current model back, confirmed serving, the brain's health
    ok, one bench turn, before the results are written. The way back is
-   `serve.sh` as it stands.
+   results 28's launch line verbatim, never `serve.sh` as it stands
+   (corrected 2026-09-18 00:31Z: the script's defaults are the base snapshot, MTP 2,
+   CTX 262144, GPU_MEM 0.80 and the wrong HF cache, a different engine):
+
+       cd ~/Repos/qwen3.8-Flash-DGX &&        HF_CACHE=/var/tmp/hf-qwen28 MODE=hybrid CTX=131072 YARN=0 MTP=0 SEQS=8 GPU_MEM=0.70        PREFIX_CACHE=1 DET_TOPK=1 EXACT_TOPK=0 PAD_M4=0 DRAFT_VOCAB=1 MADVISE=random          ./scripts/serve.sh
+
+   Arm 2's start carries the same variables explicitly with only the
+   model changed, and any further deviation named.
 
 ## Part E: Ryan's judgement and the decision
 
