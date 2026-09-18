@@ -1802,6 +1802,33 @@ PREFIX_CACHE=1 DET_TOPK=1 EXACT_TOPK=0 PAD_M4=0 DRAFT_VOCAB=1 MADVISE=random \
   ./scripts/serve.sh
 ```
 
+> **Addendum, 2026-09-18 (task 41 Part D).** This line is still the line of record and is what
+> gx10-1 is serving as of 05:00:40Z. **Two flags are missing from it and should be added to the
+> next restart that happens anyway** — they are not worth a window of their own:
+>
+> ```
+>   --scheduling-policy priority        --enable-prompt-tokens-details
+> ```
+>
+> **Both were verified against the image's own argument parser on 2026-09-18, not against
+> `--help`** (a `--help` probe returned an ambiguous empty result and is what caused them to be
+> left off the 04:47:41Z restore). Built `make_arg_parser(FlexibleArgumentParser())` from
+> `vllm/entrypoints/openai/cli_args.py` inside `qwen38-flash-dgx:latest` and asked it directly:
+>
+> ```
+>   --scheduling-policy                registered=True   parses to 'priority'
+>   --enable-prompt-tokens-details     registered=True   parses to True
+> ```
+>
+> Declarations: `scheduling_policy` at `vllm/engine/arg_utils.py:670`, registered `:1534`,
+> default `fcfs`, and **`SchedulerPolicy = Literal["fcfs", "priority"]`** (`vllm/config/scheduler.py:22`)
+> — so `priority` is a legal value, checked rather than assumed. `enable_prompt_tokens_details`
+> at `vllm/entrypoints/openai/cli_args.py:132`, consumed at
+> `vllm/entrypoints/generate/api_router.py:144`; it is what fills `usage.prompt_tokens_details`,
+> i.e. **`cached_tokens`**, which the gateway wants and currently never sees.
+>
+> **Add them; do not rediscover them.**
+
 `MTP=2` is the only change for the drafter arm; everything else is identical.
 Note `MTP="${MTP:-2}"` in `serve.sh` — **the recipe's default is 2, so MTP=0 is
 the deviation and must be passed explicitly.**
