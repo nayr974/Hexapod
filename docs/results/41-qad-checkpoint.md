@@ -639,3 +639,36 @@ forward.
 * The thread-pool branch's post-join dequant is unmeasured (decode never reaches it).
 * **`PLE mmap stats … ms/op` still has no production reading**, so none of this has a real
   number to be checked against. Arm 1.
+
+### The overlay, built — 0.2 seconds and no disk
+
+**Built 2026-09-18 01:33:46Z. `qwen38-flash-dgx:nvfp4-ple`, image `98c898793513`.** The
+parent `qwen38-flash-dgx:latest` (`92f31d96618b`) is **untouched and is the way back.**
+
+    docker build -f deploy/qwen38-flash-nvfp4-ple.Dockerfile \
+                 -t qwen38-flash-dgx:nvfp4-ple deploy/
+      #7 0.211 PLE patch: parses OK
+      #8 exporting layers 0.0s done
+
+    df -h /   60G avail before, 60G after
+    both tags report 20.7 GB — they share every parent layer
+
+**The base is guarded at build time, not assumed.** The image was probed the Part A way —
+a throwaway container **created and never started** — and the file inside it carries
+**exactly the pinned sha256, `95a97c73…`**. The `RUN` re-checks it and **a base that moved
+fails the build rather than applying fuzzily.** `git` is absent from the image and `patch`
+is present, probed the same way, hence `patch -p2`.
+
+**Verified after, from both tags:**
+
+    latest      sha256 95a97c7333d1ca06e29bac82   597 lines    (the pinned base, untouched)
+    nvfp4-ple   sha256 fadee3921e68dc52354c6a9f   929 lines    (the patch applied)
+
+    block-scale symbols:  nvfp4-ple 9   ·   latest 0
+
+**And the running engine is still on the old image**: `qwen38-flash` running,
+`RestartCount 0`, `image sha256:92f31d96618b…`. **No engine was started on the new tag.**
+
+**The 0.2 seconds is the whole argument for the overlay made concrete** — the alternative
+was most of a 20.7 GB rebuild with a CUDA kernel compile, against the 60 GB Part C is
+38.83 GiB short of.
