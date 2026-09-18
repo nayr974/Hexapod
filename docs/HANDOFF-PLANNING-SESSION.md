@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 15:43Z: the emote anchor is a restoration (920860e): the old app fired emotions on audio position and the frame tap regressed it; ruled: the flush, the anchor and the first-speech stamp ship together
+
+The old app made [EMOTION:x] an ActionSegment with no dispatch
+(audio_segments.py:76-79), recorded a character-offset mark and fired
+it when playback reached it (audio_subprocess.py:669-713), and
+explicitly rejected split-and-resynthesize for offset timing
+(:557-565); today's tap firing on the reply text is a regression of
+a rule the rules file did not carry, and Ryan identified it from the
+symptom. Everything needed exists: PCM16 mono at 24 kHz, _pcm_bytes
+the per-reply counter reset per reply with one audio.start per
+reply, so a clause's first PCM gives its sample offset, sub-clause
+resolution by interpolation; the emotion schema already allows
+additional properties so an old body ignores anchor_samples and
+absent means immediate; offset 0 fires at the first audible sample,
+30 to 50 ms accuracy against seconds today. The two bugs interact: on
+a barge the played position stops and queued emotes past the cut
+hang, and the unflushed filler keeps the FIFO moving so a queued
+emote can fire against the wrong audio; the brain cannot verify the
+result because the v1 voice socket carries no played position back
+("what the Pi played is still not ours to know", session.py:806).
+Ruled: one wheel carrying the flush, the anchored queue with the
+run's queue dropped and counted on a barge, and the first-speech
+stamp, with the brain half (the tap's anchor, the gateway writing
+turn-end to first-heard and tag-to-sound error on the turn row, the
+contract's anchor field) in the same window, two announced steps
+after the 18:00Z restart; code by 21:00Z. The offset-timing rule to be
+added to body-audio.md with its lines.
+
 ## 2026-09-18 15:37Z: the third grouping correction: Ryan's turns never miss the cache; the warm he asked for already exists and fires on the four events; the ambient consumers cold-start by design, some at 15 to 19 s, and are not preempted
 
 By tags.consumer and session: his turns n 6, misses 0, ttft p50
