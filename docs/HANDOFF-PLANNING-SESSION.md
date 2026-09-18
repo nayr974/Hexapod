@@ -6,6 +6,118 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 22:50Z: the sweep (TTFT = 220 + 0.586 × uncached, r 0.957, verified against the engine's cache counters) and Part F: the history region is cached to 20,800 and the fold is the re-render (cached reset to 13,600, the next first call 2,118 ms); the prize is about 960 ms of whole blocks per first call; Part G on the live seal's alignment before the design
+
+The brief's "rebuilt every turn" was wrong and is corrected; the
+probe's 558 sits on the fit at 560 uncached. Appending costs the open
+partial block only (280 tokens, 250 ms). Six folds today, four in
+the 21:46 to 22:30Z window. Held back: cached below the warm's floor
+on 6 of 12 (divergence or eviction, one instrument). The design
+chooses among the warm on fold (Ryan's own ask, needs byte identity
+between warm and turn), the fold on a boundary with the summary
+sealed, and the seal aligned if the 500-token overhang is live;
+each with its number. Clock 23:45Z for G and the design paragraph. At 22:51Z: the worker commissioned Part H (the
+warm's rendered prompt against the turn's, field by field, app.py:
+2050-2080 against engine.py:3062; divergence or eviction settled or
+named as unsettleable; the warm's own remainder of 769 to 778 tokens
+means its top block is never cached) and stated an expectation of
+(b) with (c), (a) only if the warm is byte-identical. Sent back as a
+constraint: a fold shifts every byte above it to a new position, so
+the recent turns miss after any fold whatever its boundary; the two
+levers are fewer folds (the fold as a re-seal at a boundary, its
+budget read: six today at about 20,800 against a 131k context) and a
+byte-identical warm on the fold; H's answer stands under every
+option that pre-pays. The design paragraph names which with the
+number from the split. Part G at 22:52Z: (c) confirmed and measured.
+`context/tokenizer.py:151`: `_body()` attaches the rendered tools to
+every body it builds including the calibration probe while the
+comparand at :152 has none, so `_calibrate()` swallows the tool
+block and every count is 2,096 low (n=4 /tokenize calls: 2,106
+returned where the true wrapper cost is 10); the fallback is live
+(POST /tokenize 400 "No user query found" at startup and 20+ times
+since). The 11,200 and 12,000 are two seals (bootstrap sub-seal and
+full stable prefix), both counted low; the true live seal is 14,096,
+496 past the 13,600 boundary, so 496 of the 1,084 uncached p50 (46
+percent, about 291 ms a first call) is this defect; warm rows at
+1,570 to 1,615 uncached less 496 land on the first-call p50, a
+second instrument labelled as corroboration. The cut the other way:
+`count()` also feeds SessionHistory.seal (app.py:2148) and any fold
+or budget threshold, so the system believes every prompt 2,096
+tokens smaller than it is and folds later than configured; a
+one-line correction would make folds more frequent, each a 960 ms
+event, so (c) is one line plus a threshold audit with the fold
+budget re-based and then set on purpose. Residual: the counter's
+add_special_tokens and generation-prompt flags differ from the live
+turn by a handful of tokens. H still out. Part I at 23:00Z: the trap retracted, `seal()`
+reads a difference of two counts (history.py:1572-1574) so the
+offset cancels and the counter fix does not change fold frequency;
+the audit stays for absolute readers. The fold fires on a block
+count, `DEFAULT_MAX_BLOCKS = 8` (history.py:465, 1029-1030), one
+block per terminal turn, so every 8 turns (measured 7.9, n=95, 96
+folds in 7 days); its docstring sized it as 8 × 1,568 = 12,544
+tokens against a 65,536 context, but the block is 800 since
+2026-09-11 and the engine reports 131,072, so the region ceiling is
+6,400 tokens, 4.9 percent of the served context; the deploy unit
+file describes a different engine on port 8000. Costed: a fold is a
+7.3 to 11.7 s summary call plus a warm at 1,570 to 2,370 uncached
+plus a next first call up to 2,118 ms; not folding is free inside
+the measured range (ttft against cached tokens, slope −0.003 ms per
+token, CI −0.029 to +0.022, n=38; the same on warm n=49). The fold
+already coincides with the seal (app.py:3006-3010 installs the
+summary then reseals and warms); the loss is retention: the next
+turn is nearly free at 58 to 101 s and not at 757 s, eviction by the
+appraiser's 156 calls on another prefix the inferred candidate. What
+folding buys: the persisted session memory and its register. The
+paragraph ordered in three parts: the budget re-based in 800-blocks
+with the KV pool read; the counter fix with the audit; durability
+from H and the engine's cache metrics, with the quiet-interval warm
+as the lever if eviction (Ryan's ask in his words).
+
+## 2026-09-18 22:40Z: the 905 ms is family A, uncached tokens in the history region rebuilt every turn (burst 1 against burst 2 paired in one process: 1,445 against 337 ms, delta 1,107, n=41); TTFT against uncached tokens r = 0.795; the fix is context assembly, which is what Ryan asked for; sweep running, Part F written
+
+The worker corrected two of its own numbers (r = 0.005 was against
+the wrong column; 558 ms is not a floor, the probe carrying 30
+uncached tokens and reading slower than live continuations at 149).
+Live first calls carry 766 to 1,612 uncached tokens (p50 1,084)
+above the 12,000 seal because the history region is rebuilt every
+turn; 0.9 ms per uncached token from two disjoint populations; the
+cache is present at 0.90 to 0.96 of the prompt, not missing. The
+ledger is blind on 32 of 37 first-call rows tonight (usage forestalled
+by the first-clause abort), its own item. The family B instruments
+are withheld. Sweep in flight with its prediction fixed; then Part F:
+the byte diff of two consecutive prompts classing each region as
+appended or re-rendered, the fix designed from it (stable prefix,
+append-only block-padded history, volatile tail last), the usage
+blindness closed first, the fix published at the gate with before and
+after on his turns. Clocks: sweep and the diff 23:45Z; the rest at
+the gate's pace.
+
+## 2026-09-18 22:34Z: contention refuted by the ledger (four idle first calls at a median 1,454 ms against the probe's 558); Part E's hold-window branch withdrawn; the 905 ms is family A (the engine on these calls) or family B (the live process observing late); the in-live-process discriminator ordered, 23:30Z
+
+The idle four: 21:44:31 1,445 ms, 21:47:42 822, 21:55:03 1,462,
+21:57:21 1,543. TTFT against context size r = 0.005 (n=22). The
+in-flight split is inferred (no concurrency column in the ledger,
+gateway/ledger.py:33-57), classes near 1,450 except appraiser with
+mind.intent at 1,937 (6 of 23), an outlier for its own later item.
+The yield window is verified unheld from eos to first token in code
+and journal, and no longer a lever. Ordered: the ledger's cache
+columns on the live first calls, the request body diff, then the
+same call inside the live brain process on a bench session through
+the live gateway (the probe's arm 2 ran in a fresh process), read
+from the live ledger; 0.55 s means family A, 1.4 s means family B
+with the HTTP-first-byte stamp and an event-loop lag instrument as
+its next read. Nothing restarted; nothing on the robot's session. Route verdict at 22:47Z: outcome 3, no
+side-effect-free route into the live process exists (three mounts;
+28 console routes touching only health and four knob setters; both
+paths to the gateway go through RunEngine.submit with the gate stack
+and the process-wide ambient abort, and `state.rest` is one
+process-wide row, so a bench session id would not have isolated
+either); no endpoint built; the instruments are the path, built once
+the ledger-columns read lands. Path correction: the rest write is
+`turn/gates.py:817-824`, not `body/gates.py`. The live brain started
+21:59:06Z on caf6df5 and the tree's diff since is docs and bench
+only, so the source read is the deployed code. Recorded at 22:38Z.
+
 ## 2026-09-18 22:29Z: task 46 B.0, the rank-2 probe, in at 22:29Z: the engine at tonight's real shape reads 558 ms first-call TTFT direct and 552 ms through the gateway's stream_turn (gateway code −6 ms); the engine's own metric 541 ms mean; live first calls 1,463 ms; about 905 ms unaccounted for by any measured component; contention stays a hypothesis under a ledger read
 
 Arm 1 at the real shape: the brain's ContextAssembler with the
