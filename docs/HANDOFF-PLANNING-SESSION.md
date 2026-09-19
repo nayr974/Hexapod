@@ -29,7 +29,23 @@ with the render's admission, the engine's TTFT, the memory, Part D's
 probe on Tier A during the render's work (zero collision by
 construction, shown) and the description against the direct path's;
 then the paragraph beside Tier B's with the fail-safe and the deploy
-shape.
+shape. Boundary agreed at 22:33Z: H(1) and (2) are reads;
+H(3) starts a second long-running container on the robot's box (a
+tokenizer, an HF multimodal processor, a sender cache with a 4 GiB
+default bound on metadata, not a resident size), so it is treated as a
+restart is: gated on the direct read, announced at the time, the way
+back the container's removal when the bench is done, the engine
+container untouched, not run until (1) says what it loads, and read
+against buff/cache and the loader's ms/op rather than free, as a
+container never a harness task. The trap in (2): factories.py
+registers the render router unconditionally, so the live engine may
+already expose /v1/chat/completions/render on 18300, which is the
+same process and executor and solves nothing; recorded in the same
+breath. The probe is gated on no reachy turn in five minutes and its
+request shape proved against a known route so a 404 is a finding. The
+image read: docker create from qwen38-flash-dgx:latest, docker cp of
+vllm/entrypoints, docker rm, never started, gone from docker ps -a;
+docker exec neither attempted nor routed.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
