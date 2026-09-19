@@ -6,6 +6,73 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 04:55Z: task 47's instrument built (208 tests, the perturbation measured at +3.95 µs a frame, 0.012 percent of a 32 ms frame, n=1000 per arm against the real model); a trap found in the build: on the deployed drive=0 mic `_finish_turn` runs a few hundred ms after the commit, so a window taken there would have carried about 0.1 s of post-commit audio on every turn and read as evidence that nothing follows the commit; full-tree run in progress, publish at the gate after
+
+The tap sits inside SileroVad.feed's window loop on a frame the ONNX
+session has already run: one deque append, one compare, that frame's
+RMS over the same 512 floats. At the commit, five assignments after
+the commit is scheduled, with an ast test asserting mark_commit is
+the last statement. The row is written by a spawned task that waits
+for the tap to close the window (the closing socket writes inline
+because aclose cancels spawned tasks). Short windows record
+pre_have_s, post_have_s, complete and a short list, never padding,
+with a seen-to-fail test showing zero-padding inverts the answer
+(a zero in the RMS series claims the mic went silent). The
+discriminator works on synthetic input: two arms, same commit and
+trail, post-commit RMS 0.244 in one and 0.0012 in the other. A
+sibling row joined by ledger.id with source gateway, which
+recall.py's LEDGER_SOURCES excludes, so a retained partial never
+reaches the model; 1,300 bytes a turn, 452 kB over results 47's 356
+turns; turn_marks not widened because turn/why.py and three bench
+scripts read it. The agent's test count came off progress dots under
+-q, so the worker is re-running with an explicit summary line before
+the publish. Then (2) waits on about thirty of Ryan's turns carrying
+the row.
+
+## 2026-09-19 04:17Z: results 47 (56d54f8): Ryan is right and the cut is the gateway's; 60 of 66 turns since 16:32Z end on the silence:0.35 path with eos-to-commit 352 ms on 51 of 52, so the commit goes out while the mic socket is still delivering audio and the STT still emitting words; live VAD values are the defaults (VAD_MIN_SILENCE_S 0.35, VAD_THRESHOLD 0.5, no override in /proc/pid/environ); one example is "Rich", the name truncated mid-word; not a 0.8.0 regression; no fix yet; the instrument and an offline evaluation ordered
+
+The measurement and its control: turn_marks.speaker.turn[1] is the
+STT's own end-of-last-word stamp; on the VAD path across 356 turns
+none shows a second of trailing silence (median trail +0.048 s post,
+−0.048 pre, 0 percent over 1.0 s), while the commit-anchored stall
+path reads 14 percent over 1.0 s with p90 +2.05 s, so word-end stamps
+are not snapped to the commit and the STT is still emitting at the
+instant the gateway commits. Nothing is dropped (zero dropped frames
+and bytes; no post-commit gate exists). The mechanism: soft trailing
+syllables fall under the 0.5 threshold and count as silence. Examples
+in the file with run ids: rb16a170893f1 final "Rich", trail +0.912 s;
+mostly a short trailing word or the closing punctuation; 20 percent
+of post finals have no terminal punctuation. Candidate 4 (the shell)
+unsupported: the trailing distribution does not degrade across 16:32Z
+(pre 79 percent under 0.1 s, post 61); constrained, not excluded,
+since the rows cannot tell Silero calling silence early from the shell
+stopping voiced audio early. The cut itself has never been counted:
+partials are retained nowhere (turn_end.py:313-330 keeps latest_text
+and a word count, cleared per turn). "0.35 s is too short" leads the
+must-not-quote list: it is too short against his pauses and soft
+syllables, and the 100 percent at the edge is the finding. Ordered:
+(1) the instrument as its own item at the gate (the last partial
+retained; per-frame VAD probability across 1.0 s before to 0.5 s
+after the commit; the window's PCM RMS; the word-end stamp beside the
+commit; one constant per key; readback tested), 05:30Z committed;
+(2) offline, no restart, once about thirty of his turns carry it, the
+recorded series replayed against candidate threshold and min-silence
+pairs and a hysteresis variant, the cut rate against the added wait
+per turn, with the old app's values from docs/rules/voice-gateway.md
+as a candidate; (3) the dominating pairs to Ryan, who chooses the
+point; nothing changes on the robot until he does. The shell question
+stays open until the RMS column can show voiced energy after the
+commit. Embeds proven live at 04:18Z: Ryan spoke 04:05 to
+04:11Z; since the 03:34:08Z restart 34 turns, 48 embed ledger rows
+all error None, zero failures, zero non-blank turns without an
+embedding; the outage window still reads 34 unembedded, the boundary
+intact for the daylight backfill. Practical note for that backfill:
+plain sqlite3 cannot read the embeddings table (no such module:
+vec0); it needs .venv/bin/python with sqlite_vec.load(), and Part
+S.1's count query carries the same caveat. Recorded 04:18Z. Open
+tonight: (2)'s verdict across a fold; item 21 (the 169 and the job);
+item 20 (a second session's cold start); task 47's instrument, 05:25Z.
+
 ## 2026-09-19 04:07Z: Ryan: "I think the transcriber is cutting off the last half second or second of audio sometimes"; the read ordered, no change
 
 Ordered from gx10-1 against 05:00Z, nothing on the robot's session:
