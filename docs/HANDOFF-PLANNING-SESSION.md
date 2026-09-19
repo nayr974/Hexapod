@@ -24,7 +24,38 @@ the read that could name it. The levers now have a number: an
 directly (a Tier A engine restart, 15 to 25 minutes without a brain by
 results 41); the clip's preprocessing moved off the turn's path
 addresses the same 2.4 s from the other end. Neither proposed; both
-go to Ryan with the presence gate.
+go to Ryan with the presence gate. Part C at 18:35Z: gateway send to the engine's
+response-start is 28 to 60 ms (n=4, 15k to 18.4k-token prompts), so
+before-receipt (the brain's process, the loopback, render and
+tokenization together) is bounded at 60 ms and dead, and Part A's
+"single loop rendering 18k prompts" reading dies with it; the time is
+between response-start and first token, 4,843 ms (turn) and 4,883
+(warm), past the renderer; the /tokenize storms are 283 and 204 ms.
+Instruments: /metrics was scraped six times inside the window, two
+bracketing the iv warm's whole TTFT, and align.py:177-178 discards
+the body after matching two counter names (the cheapest fix); the
+container's uvicorn access lines stamp response-start after render
+and before the first token for streaming calls, validated on 9 rows,
+and place the SEV describe at 16:21:55.2061 to the millisecond. The
+open lead: the stall row alone reads prefix-cache queries 51,922 and
+hits 36,000 (uncached_clean false), 36,705 excess queries and 15,105
+excess computed tokens in 5.744 s, while the throughput line accounts
+for at most 6,703; two engine instruments disagree by about 15,000
+tokens across exactly the stall, and Part B's zero-closing rests on
+the one showing less. Sent from here at 18:36Z: the incident's idle
+reading is two samples ten seconds apart and cannot exclude a 5 s
+prefill between them (the bench's was 15 ms sampling); 15,105 tokens
+in 5.744 s is 2,630 a second, the sweep's cold prefill rate, so the
+counters describe a roughly 15k-token cold prefill during the stall;
+the candidate is the iv warm's prefix not resident (the dropped
+baseline probe at 4,344 uncached shows eviction that hour), its real
+uncached the whole 15,217, about 6 s cold, with the turn and the
+appraiser sharing the budget behind its chunks: item 20's failure
+mode with a mechanism. The read ordered: the engine's stats lines at
+10 s granularity across the window beside the uvicorn stamps, and
+where the warm row's cached_tokens comes from. If it holds, the iv's
+cold build deferred out of his turn window fixes the incident and the
+front-end lever fixes the clip case, two items.
 
 ## 2026-09-19 18:15Z: results 49 Part A: the engine's own gauge read Running 0, Waiting 0, KV 0 percent at 16:21:58 and 16:22:08 while the turn and the iv warm were mid-TTFT, so the requests were not in the scheduler; the inferred site is the single API-server process rendering and tokenizing 15 to 18k-token prompts on one asyncio loop, which priority cannot touch; the n-gram candidate refuted by the loader's own log (continuous, 1.42 µs a row at 16:22, 200 ms of gather in the window); the visible describe explains the appraiser's 5,006 ms and not the turn; chunk contention ruled out (every request under 1,011 uncached, all in one 8,192-token step); the scheduler schedules running first by list index and priority orders the waiting queue only; the clip's front-end preprocessing added as the candidate; the instruments to build named
 
