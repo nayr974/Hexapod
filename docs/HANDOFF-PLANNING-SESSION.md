@@ -38,7 +38,31 @@ lead for arm (7) is taken from a cold estimate with its rows named,
 or from arm (7)'s own first timing, not from the cache-warmed 2,369
 ms. gx10-1 declines to hand gx10-2 a call_ms for arm (6)'s clips,
 since the only elapsed figure is its own 300 ms abort instant. No new
-minute until the fresh clips are built.
+minute until the fresh clips are built. Arm (7) planned for 21:30Z (forwarded 21:25Z):
+three leading clear requests after the 60 s margin, then ten synthesis
+requests each with one cache-cold clip started 1.0 s before the send
+and shut down at the send. The clips are byte-novel by construction
+(fresh windows at offsets 2, 10 to 74 s, disjoint from the 0, 8 to 72 s
+set every earlier arm reused; each mp4's sha256 refused on collision
+with anything sent tonight; the check seen to refuse a sent clip). The
+lead is 1.0 s not 1.5, from arm 1's own rows (the first-ever send of
+the earlier set, cold by construction: call_ms p50 1,843.5, min
+1,496.3, max 2,584.9; send to first delta p50 617 ms), so the abort
+lands about 54 percent through a cold call and about 380 ms into
+decode and below the fastest cold call observed; the load arm's chain
+does not warm monotonically (2,494, 2,404, 2,638 over first, middle and
+last ten), so no warming curve can be read from it. Arm 1's 1,843.5 ms
+also answers gx10-2's question: arm (6)'s clips were cheap because they
+had been served before. gx10-2's prefix and MM hit rates across arm
+(7) are its first-class result, since novelty of bytes is verifiable
+from gx10-1 and coldness of cache only from gx10-2; if the hit rate
+does not fall, the arm has not established what it set out to. Caution
+recorded beside the clear band wherever quoted: it is a repeated-input
+baseline (one sentence ten times, the synthesis path's own warm state),
+valid as the comparator because the loaded arm repeated the same
+sentence. The one brain restart (align.py, the cutter at 446b851, the
+console) is held until after arm (7), since a restart puts the gist's
+traffic on :8004, the engine the arm measures.
 
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
