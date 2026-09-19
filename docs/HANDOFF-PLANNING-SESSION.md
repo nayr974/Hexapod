@@ -28,7 +28,28 @@ saturates it; results 33 A.3.6) unless speech moves too, the brain to
 engine hop across the direct link (task 19's remote arms), the n-gram
 table's page cache on a new box, the 15 to 25 minute outage to move
 the engine, and gx10-1 then carrying perception, speech, Tier B and
-the depth and lidar work on one GPU.
+the depth and lidar work on one GPU. Part G split at gx10-1 into two independent
+reads: A, whether a client can address a specific frontend (what
+--api-server-count spawns, the distribution granularity per connection
+or per request, since a pooled long-lived connection pins a client to
+one frontend for its lifetime, a form of determinism worth naming; a
+headless engine with separately bound API servers; N's memory cost
+from the tokenizer and processor construction sites; the live engine
+verified as one API server); B, the onset abort's plumbing (the VAD
+onset call site, the channel to the stage, the latency bounded from the
+code against 2.6 s), the worst case at 5 frames and 960, and the event
+loss per hour on Parts E and F's definitions. Correction sent at 22:21Z
+before the read could declare its central number missing: the apply's
+duration is on the record from this engine's own front end (Part A's
+3,011 ms admission at 720p with decode 11.7 ms, so admission is the
+apply; Part B's 1,945 ms at 960; Part C's fit of 835 ms fixed plus 108
+a frame, about 1,375 ms at five frames), and it is the worst-case
+residual under a forceful abort, up to about 1.5 s at eight frames or
+1.2 s at five; Tier B's +70 ms is a different engine and not carried
+across. Also flagged: the message reporting Part G carried "Clock
+22:07Z" while replying to an order sent about 22:19Z, a typed stamp,
+the third tonight; the stamps in results 50 since 22:04Z to be checked
+against commit times.
 
 ## 2026-09-19 22:06Z: task 50's design paragraph pushed (4314e03), choosing nothing: an aborted clip on Tier B costs the voice tens of milliseconds (arm (7) +65.1 ms by the 4 KB stamp, +75.5 by the fill-backed-out method; arm (8) unaborted +699.5 and +698.4, two conversions agreeing to 1.1 ms) where Tier A costs about 1.6 s on 8.9 to 25.3 percent of Ryan's turns; the numbers do not say Tier B's description quality is acceptable, and that is the one question for him
 
