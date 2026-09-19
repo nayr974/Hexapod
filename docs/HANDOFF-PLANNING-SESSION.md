@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 11:01Z: results 48 gains its publish section (dd0aeb1); the route unexercised (no turn since 09:10:09Z); the SEV stage's night at 10:59Z: 1,515 describes, 234 emits, 1,190 filtered (78.5 percent), 279 describes and 43 emits an hour, 33.8 percent engine duty, zero failures, zero drops, the ego-motion guard still never fired
+
+The emit rate halved from the first 85 minutes (81 to 43 an hour) and
+the filter's share rose from 66 to 78.5 percent as Ryan settled: the
+stage describing a still room and discarding almost all of it. So the
+40.5 percent was the busy end and the night's average is 33.8;
+occupancy is activity-dependent and no single figure characterises
+it. Task 48's file now carries Part A, C.0, A.2, C.1 and the publish
+(restart 09:29:31Z announced before taken, brain up 09:29:34Z on
+f5f0250, shell reattached 1.7 s later, 101 lines since startup with
+zero ERROR or Traceback), with the sentence that the build has never
+run against a live microphone. dropped_egomotion 0 after 1,515 clips.
+Nothing restarted since 09:29:31Z; tree clean.
+
 ## 2026-09-19 09:59Z: task 48's route, merge and barge announced for publish at 09:29Z on f5f0250 (whole tree 5,657 passed, 12 skipped, 1 xfailed; gate 19 min clear, tree clean); C.0 scored point by point (four met, six aborts not seven because the prediction had counted the empty final against its own rule, "one turn not eight" partial because turns is append-only and the seven rows remain, a store-contract item); no confirmation line by 09:59Z, asked for at the check-in
 
 The build: 900 insertions across the turn path; the route with the
