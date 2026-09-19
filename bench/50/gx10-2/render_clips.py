@@ -17,7 +17,7 @@ TIMING: wall time is send -> last byte of the response, on this box's clock.
 The TTS comparison is run separately (tts_probe.py) so a synthesis is never
 inside a render's own timing.
 """
-import argparse, base64, hashlib, json, os, sys, time, datetime, subprocess
+import argparse, base64, hashlib, json, os, re, sys, time, datetime, subprocess
 import urllib.request
 
 def now(): return datetime.datetime.now(datetime.timezone.utc)
@@ -40,6 +40,10 @@ def container_rss_mb(name):
 ap = argparse.ArgumentParser()
 ap.add_argument("--url", required=True)
 ap.add_argument("--model", required=True)
+ap.add_argument("--bodies", help="directory of READY request bodies (*.json), each "
+                "complete with its clip's base64 already embedded. Each is POSTed "
+                "BYTE FOR BYTE with nothing substituted and nothing re-encoded. "
+                "This is the production path; --set and --clips are not used with it.")
 ap.add_argument("--clips", help="directory of .mp4 clips (used with --frames)")
 ap.add_argument("--set", action="append", default=[], metavar="FRAMES=DIR",
                 help="a directory of clips ALREADY MUXED at that frame count, e.g. "
@@ -68,7 +72,13 @@ os.makedirs(a.out, exist_ok=True)
 # empty run, because a silent zero here would read as "rendered nothing" rather
 # than "found nothing".
 work = []
-if a.set:
+BODIES = []
+if a.bodies:
+    if a.set or a.clips: sys.exit("--bodies is exclusive with --set/--clips")
+    BODIES = sorted(f for f in os.listdir(a.bodies) if f.lower().endswith(".json"))
+    if not BODIES: sys.exit("no *.json bodies in %s" % a.bodies)
+    print("# %d ready bodies queued, sent verbatim" % len(BODIES), file=sys.stderr)
+elif a.set:
     if a.clips: sys.exit("use --set OR --clips, not both")
     for spec in a.set:
         k, _, d = spec.partition("=")
@@ -83,7 +93,7 @@ elif a.clips:
         for f in fs: work.append((os.path.join(a.clips, f), f, n))
 else:
     sys.exit("need --set or --clips")
-print("# %d renders queued: %s" % (len(work),
+if not BODIES: print("# %d renders queued: %s" % (len(work),
       ", ".join("%dx%df" % (sum(1 for w in work if w[2] == n), n)
                 for n in sorted({w[2] for w in work}))), file=sys.stderr)
 
@@ -104,10 +114,19 @@ def inject(node, uri, counter):
     elif isinstance(node, list):
         for v in node: inject(v, uri, counter)
 
-print("utc\tclip\tframes\tstatus\twall_s\tpayload_bytes\trss_mb_before\trss_mb_after\tsha256\tfile",
-      flush=True)
-for path, clip, n in work:
-    if True:
+print("utc\tclip\tframes\tstatus\twall_s\treq_bytes\treq_sha256\tpayload_bytes\t"
+      "rss_mb_before\trss_mb_after\tsha256\tfile", flush=True)
+for path, clip, n in (
+        [(os.path.join(a.bodies, f), f,
+          int(m.group(1)) if (m := re.search(r"[._-](\d+)f\b", f)) else -1)
+         for f in BODIES] if BODIES else work):
+    if BODIES:
+        # VERBATIM: the bytes on disk are the bytes on the wire. No parse, no
+        # re-serialise, no substitution -- re-serialising JSON can reorder keys
+        # and change whitespace, and then "byte for byte" would be a claim
+        # rather than a fact.
+        data = open(path, "rb").read()
+    else:
         raw = open(path, "rb").read()
         b64 = base64.b64encode(raw).decode()
         uri = "data:video/mp4;base64," + b64
@@ -131,6 +150,7 @@ for path, clip, n in work:
             else:
                 body["mm_processor_kwargs"] = {"num_frames": n}
         data = json.dumps(body).encode()
+    if True:
         rss0 = container_rss_mb(a.container)
         req = urllib.request.Request(a.url, data=data,
                                      headers={"Content-Type": "application/json"})
@@ -145,7 +165,8 @@ for path, clip, n in work:
         t1 = now()
         rss1 = container_rss_mb(a.container)
         h = hashlib.sha256(payload).hexdigest()
-        fn = "%s.f%d.json" % (os.path.splitext(clip)[0], n)
+        fn = ("%s.payload.json" % os.path.splitext(clip)[0]) if BODIES \
+             else ("%s.f%d.json" % (os.path.splitext(clip)[0], n))
         # Only a 200 produces a payload file. A failed render used to write a
         # 0-byte file whose sha256 is the empty-string hash
         # (e3b0c44298fc1c14...), which would be served to gx10-1 looking exactly
@@ -156,7 +177,8 @@ for path, clip, n in work:
             fn = "(no file: status %s, %d bytes)" % (status, len(payload))
             if payload:
                 open(os.path.join(a.out, fn.replace("/", "_") + ".error"), "wb").write(payload)
-        print("%s\t%s\t%d\t%s\t%.3f\t%d\t%s\t%s\t%s\t%s" % (
-            ts(t0), clip, n, status, (t1 - t0).total_seconds(), len(payload),
+        print("%s\t%s\t%s\t%s\t%.3f\t%d\t%s\t%d\t%s\t%s\t%s\t%s" % (
+            ts(t0), clip, ("" if n < 0 else n), status, (t1 - t0).total_seconds(),
+            len(data), hashlib.sha256(data).hexdigest(), len(payload),
             "" if rss0 is None else "%.1f" % rss0,
             "" if rss1 is None else "%.1f" % rss1, h, fn), flush=True)
