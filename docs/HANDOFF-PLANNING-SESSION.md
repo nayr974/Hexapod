@@ -6,6 +6,37 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:02Z: the transfer verified on gx10-2 (34 of 34 against the committed manifest, 22:58:47Z) and gx10-1's server closed (22:59:57Z, 35 requests, 34 from the peer); gx10-2 stopped on the run script's port publish (no host address, so 0.0.0.0 on its house-LAN interfaces) and gx10-1 amended it (70f48d5, `-p ${BIND_ADDR}:${HOST_PORT}:8000`, BIND_ADDR 192.168.200.2); the f8 clips are arm 7's, not arms 7 and 8's, by gx10-2's own wire record; step 2 running
+
+The stop: `render-run-gx10-2.sh:115` read `-p "${HOST_PORT}":8000`,
+which docker publishes on every interface, and the render server
+carries no api key, takes arbitrary bodies and decodes mp4s; gx10-2
+read the script in full before running it, checked the absence block
+by grep (each forbidden flag only inside comments), found one
+read-only mount and one 64 MB tmpfs, and held on the one flag rather
+than substitute, so the committed file is the one that ran. gx10-1's
+own words: the rule is not "bind our servers", it is "bind servers",
+and a script for someone else's box is still a server. Added to
+CLAUDE.md. The two values gx10-2 sets are the script's expected
+inputs and confirmed by gx10-1: IMAGE fc120ece0a38 (the unpatched
+base build; the render path needs the vLLM, not the patch layers,
+and R3's token_ids equality is the test of exactly that) and
+MODEL_DIR /var/tmp/t50-render/config (ten dereferenced files, zero
+symlinks, 22 MB).
+
+The provenance correction: gx10-2's 5 Hz per-socket rx counters from
+21:30Z (an instrument sharing no code with the clip builder) match
+all six f8 bodies to six of arm 7's ten request sizes at a constant
++227 bytes (the header block); against arm 8's ten there is no match
+(one near-size at +1191). cold_clips.json gave the arms different
+offsets (2,10,…74 against 6,…78), so the recovered clips are arm 7's;
+gx10-1 is told to write arm 7 and to say whether the 2,296
+prompt_tokens cross-check was recorded on arm 7's rows. gx10-2 also
+verified the bodies independently: six keys identical across all
+twelve, no stream field, f8 and f5 identical per scene once the
+base64 is stripped, base64 lengths 188,046 to 440,314 (f5) against
+288,794 to 765,126 (f8).
+
 ## 2026-09-19 22:58Z: H(3) step 1 landed (gx10-1 1d2621b, serving on the link at 192.168.200.1:18805, 22:57Z); the f8 clips are byte-identical to arms 7 and 8's (sha256 matched 6 of 12 against cold_clips.json), the f5 clips new; twelve ready bodies, no substitution; gx10-2 fetching (its harness at 1261c51/a52bb37)
 
 The body form settled after two crossed rounds: twelve mp4s (six
