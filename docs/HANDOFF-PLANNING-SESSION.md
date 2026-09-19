@@ -6,6 +6,66 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:26Z: THE LIVE ENGINE CRASHED at 23:21:06Z on H(3)'s first real R1 row and is reloading under docker's restart policy (about seven minutes from 23:23Z; the brain untouched, MainPID 3111318; zero turns of Ryan's since 20:43:32.682Z, none in flight); the cause refutes the render-on-gx10-2 design as tested: /inference/v1/generate drops Qwen-VL's sparse is_embed placeholder mask, so a video payload is fatal to the engine, not slow; bench stopped, gx10-2 told to hold, R3 alone approved once the engine is idle
+
+The traceback: `vllm/model_executor/models/utils.py:657
+_merge_multimodal_embeddings`, `inputs_embeds[is_multimodal] =
+mm_embeds_flat.to(dtype=input_dtype)`, RuntimeError shape mismatch
+[444, 2560] against [476, 2560]. The protocol's own TODO
+(token_in_token_out/protocol.py): "add `is_embed: list[bool] | None`
+once the /generate side consumes features — some models (e.g.
+Qwen-VL) use sparse placeholder masks that cannot be recomputed from
+offset+length alone." `PlaceholderRangeInfo` carries offset and
+length only; `serving.py:167-176` rebuilds `PlaceholderRange` with no
+`is_embed`. The f8 payload declares offset 4, length 2,072, against
+2,040 embedding rows (the 32 are the non-embed separators inside the
+span); the deficit lands in the final prefill chunk. The co-scheduled
+voice probe (`chatcmpl-a886eaaf8228518b`, mid-prefill at 19,200 of
+19,769 tokens) died in the same step: both requests got a 199-byte
+terminal chunk and no usage at +903 and +889 ms. So a clip describe on
+this route does not delay a voice turn; it kills it and the engine
+under it. The design's premise (the front-end work leaves the box,
+the engine consumes rendered features) cannot hold for this model in
+this build (0.1.dev20073+g8e685d198, both boxes); it could only hold
+with `is_embed` carried on the wire, a change to the render side, the
+protocol and `serving.py`, and a test of it needs an engine that is
+not the robot's.
+
+Why the dry run did not catch it: the dry payload was a 32x32 PNG,
+whose placeholder is dense (64 positions, 64 rows), so it exercised
+the same route with a different modality, the one shape that could
+not fail this way. gx10-1's words: a check that could not have failed
+in the way that mattered. Rule added to CLAUDE.md. What was banked
+before the crash: R3's input is provably the served request
+(`scene-1-f8.mp4` rebuilt on gx10-1 reproduces sha b827cc97…,
+matching the transfer manifest and cold_clips.json offset 2.0, the
+body byte for byte); every f8 and f5 payload carries the right token
+count; gx10-2's render server is GPU-less and cheap and its box's
+speech unaffected. Decisions: all 46 remaining rows would reproduce
+the crash, so the bench is stopped and no f8 or f5 payload goes to
+this engine again; gx10-2 holds its container and payload server
+(the payloads are not at fault); R3 alone (a front-end render plus
+two local digests, no generate call) runs once the engine is serving
+and idle, announced. Ordered from gx10-1: the return time with the
+engine's start line, the brain's health and first warm, the run field
+read for an orphan; the post-restart cold cost as results 41 read it;
+the crash written into results 50 Part H step 3 before R3 with the
+"no turn lost" query; the address :18300 is published on (a fatal
+route any client can reach is its own finding; read, change nothing);
+the dry-run gap in its words; the mm_cache note after R3; the
+/dev/shm payloads dropped after R3 with buff/cache read.
+
+Ryan's decision changes shape. The clip path's options are now: stay
+on Tier B (measured in Parts A to G: turn cost zero, abort removes
+about seven eighths of the collision, the description quality of a
+4B model); or carry `is_embed` over the wire as a `deploy/` patch on
+the pinned commit and test it on an engine that is not the robot's
+before it goes near gx10-1, which is a brief of its own with an
+outage window at the end; or the forceful-abort variant on Tier A's
+own front end, which Part F measured at removing a fifth to a quarter.
+The one ruled out tonight is the rendered-input route as the image
+ships it.
+
 ## 2026-09-19 23:18Z: gx10-1's dry run and deliberate failures on disk (R3 FAIL on blob_sha256 for one altered byte; the prompt_tokens assert fired on the 32x32 dry payload; the keep rule rejected a row on K4; buff/cache +4 kB); a keep-rule clause found inert since Part B (`startswith('vllm:mm_cache_hits')` also matched the `_created` series, delta identically zero, so the "mm cache delta == 0" clause of Parts B, C, D and G rejected no row); a wrong-box gate read not relayed; the window opened 23:17Z with the engine idle
 
 The inert clause: vLLM emits `vllm:mm_cache_hits_total` and

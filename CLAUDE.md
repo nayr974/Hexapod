@@ -93,6 +93,24 @@ other worker's box; a brief names the box it is for.
   prints the assembled argv (ed8896c, task 50 Part H, 23:05Z). The
   committed file is the one that runs; a local patch on the executing
   box is a deviation, recorded if ever taken, never the default.
+- A dry run exercises the same modality as the real payload, not
+  merely the same endpoint, and a route on the live engine is
+  exercised first with the exact shape production would send, never
+  with a stand-in that cannot fail the way the real one can. On
+  2026-09-19 the token-in-token-out route was dry-run with a 32x32
+  PNG (a dense placeholder, 64 positions and 64 rows) and generated
+  cleanly; the first real video payload hit the live engine and killed
+  it, because the wire protocol carries placeholder offset and length
+  only and drops Qwen-VL's sparse `is_embed` mask (its own protocol.py
+  TODO says so), so 2,072 marked positions met 2,040 embedding rows in
+  `_merge_multimodal_embeddings` and the engine, the clip request and
+  the co-scheduled voice probe all died together; docker's restart
+  policy brought the engine back in about nine minutes and no turn of
+  Ryan's was in flight, which was timing and not design (task 50 Part
+  H, 23:21:06Z). A route whose failure mode is the engine's death is
+  not benched beside the robot's engine until a stand-in engine has
+  taken the real shape first, or the outage is planned and announced
+  as one.
 - Do not delete data, models, or caches you did not create in the task.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
