@@ -21,7 +21,18 @@ examples with run ids; then the candidates ranked by the rows (an
 endpoint firing on a within-utterance pause; a final taken before the
 STT's last chunk; audio after eos dropped at the gateway; the shell's
 capture). Ryan asked for an example utterance when he next notices
-it: what he said against what the console showed.
+it: what he said against what the console showed. At 04:08Z: gx10-1 made it results 47 (an STT
+and turn-end question, not the latency chain) and handed back the
+gx10-2 half, since no worker touches the other box; routed to
+gx10-2's own session (gx10-2-composed-quokka, reachable and idle)
+read-only: the STT's endpointing and trailing-silence values as the
+running process has them with each value's source, the model and
+revision, the service version, appended as its own section to
+results 47 under the name gx10-1 gives the file. Documentation values
+gx10-1 cites stay labelled as documentation until that section
+lands. Two cautions carried: never pool reachy with reachy-iv or
+pre-16:32Z with post; a cut attributed to a stage shows that stage's
+own row.
 
 ## 2026-09-19 03:53Z: the two red tests closed (74ad730, test-only, no restart): the secret scan matches an assignment and was blind to BRAIN_TOKEN all along; the converge test's fixture was stale from task 43 B.4, contract and code agree; 3,961 passed, 11 skipped; gx10-1 standing down
 
