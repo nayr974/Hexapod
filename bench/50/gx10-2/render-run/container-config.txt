@@ -1,0 +1,1 @@
+fc120ece0a38 map[8000/tcp:[{192.168.200.2 18310}]] [/var/tmp/t50-render/config:/model:ro] false bridge

@@ -1,0 +1,22 @@
+INFO 09-19 23:06:26 [api_utils.py:272] non-default args: {'model_tag': '/model', 'enable_auto_tool_choice': True, 'tool_call_parser': 'qwen3_coder', 'host': '0.0.0.0', 'model': '/model', 'max_model_len': 131072, 'served_model_name': ['qwen3.8-flash-next'], 'reasoning_parser': 'qwen3', 'mm_processor_cache_gb': 0.0}
+INFO 09-19 23:06:47 [base.py:235] Multi-modal warmup completed in 12.077s
+INFO 09-19 23:06:47 [api_server.py:702] Starting vLLM server on http://0.0.0.0:8000
+INFO 09-19 23:06:47 [launcher.py:60] Route: /openapi.json, Methods: HEAD, GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /docs, Methods: HEAD, GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /docs/oauth2-redirect, Methods: HEAD, GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /redoc, Methods: HEAD, GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /load, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /version, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /health, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /metrics, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /tokenize, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /detokenize, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /v1/models, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /ping, Methods: GET
+INFO 09-19 23:06:47 [launcher.py:60] Route: /ping, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /invocations, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /v1/chat/completions/render, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /v1/completions/render, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /v1/chat/completions/derender, Methods: POST
+INFO 09-19 23:06:47 [launcher.py:60] Route: /v1/completions/derender, Methods: POST
+INFO:     Application startup complete.

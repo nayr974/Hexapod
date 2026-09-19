@@ -1,0 +1,20 @@
+Can the per-render wall be split into decode vs processor apply?  NO.
+
+The render server logged NOTHING during the twelve renders -- no access
+lines, no per-stage timing, nothing between 23:07:30 and 23:08:25.  Its
+only informative line is the startup args.  So the split is not available
+from the server, and this box does not have it.
+
+What the wall IS, stated so nobody reads it as preprocessing time:
+  measured client-side, send -> last byte of the response, so it contains
+  the upload of a 0.19-0.77 MB body, the mp4 decode, the processor apply,
+  the serialisation of a 25-33 MB JSON payload, and its transfer back.
+
+  f8 fastest    33439908 B in 0.217 s ->  154.1 MB/s of response alone
+  f8 slowest    33439908 B in 0.335 s ->   99.8 MB/s of response alone
+  f5 fastest    25080452 B in 0.162 s ->  154.8 MB/s of response alone
+  f5 slowest    25080452 B in 0.242 s ->  103.6 MB/s of response alone
+
+A 25-33 MB response inside a 0.16-0.34 s wall means a substantial and
+unknown share of that wall is serialisation and transfer, NOT preprocessing.
+The wall is an upper bound on decode+apply and nothing tighter.

@@ -1,0 +1,2 @@
+{"label": "during-render", "send_utc": "2026-09-19T23:09:37.368Z", "headers_s": 0.015, "first_byte_s": 0.5607, "first_4096_s": 0.5607, "produce_s": 3.3237, "pcm_bytes": 207360, "audio_s": 4.32}
+{"label": "during-render", "send_utc": "2026-09-19T23:09:40.738Z", "headers_s": 0.0159, "first_byte_s": 0.5613, "first_4096_s": 0.5613, "produce_s": 3.325, "pcm_bytes": 207360, "audio_s": 4.32}

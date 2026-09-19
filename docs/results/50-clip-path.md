@@ -2085,3 +2085,173 @@ has not been tested here. **Nothing is chosen.**
   generation as well.
 * **"The render server fixes it."** It is **read, not tested.** No arm here ran
   against it, and it is a deployment change with its own risks.
+
+---
+
+# Part H — the render server, run on gx10-2
+
+**Box:** gx10-2. **Raw:** `bench/50/gx10-2/` (`xfer-verify/`, `render-run/`).
+**Run** 2026-09-19 22:58–23:12Z, this box's own `date -u`. **All three speech
+engines served throughout**; the gate below was read before the start, between
+steps and after the last render.
+
+## What was run, and what was checked before running it
+
+`bench/50/gx10-1/render-run-gx10-2.sh` at **`ed8896c`**, verified by hash
+(`3ee6a0b73eb82ec946546c41779b971d96e96097bfd280bf8fa0492dc24811fa`) before
+execution. Two inputs, both the script's own expected settings:
+`IMAGE=fc120ece0a38` (`vllm/vllm-openai:qwen38-flash-next`, whose
+`vllm/_version.py` reads **`0.1.dev20073+g8e685d198`**, the same commit gx10-1's
+engine runs) and `MODEL_DIR=/var/tmp/t50-render/config`.
+
+**The render path here runs the UNPATCHED base build while gx10-1's engine runs
+the patched one** — which is what R3's token_ids equality exists to test.
+
+**The payload was verified against the committed manifest, not against a
+message**: all 34 served files pass `sha256sum -c` against
+`bench/50/gx10-1/render-xfer-MANIFEST.sha256`, 34 OK and 0 failed.
+
+**gx10-1's account of the bodies was tested rather than taken.** All twelve
+carry an identical six-key set (`chat_template_kwargs`, `max_tokens`,
+`messages`, `model`, `priority`, `temperature`), no `stream` field, two content
+parts `video_url` then `text`. For each scene the base64 was stripped from both
+bodies and the remainder compared: **identical in all six**, so "f8 and f5
+differ only in the base64" is confirmed here, not asserted.
+
+### Two stops before the run, both raised rather than worked around
+
+**The publish would have put the server on the house LAN.** The script's `-p`
+carried no host address, and docker publishes to `0.0.0.0` without one, so the
+render server — no API key, arbitrary bodies, attacker-supplied mp4 decoding —
+would have been reachable on 10.0.0.45 and 10.0.0.46. gx10-1 amended it to
+`-p 192.168.200.2:${HOST_PORT}:8000`. **Verified empirically after the start:
+`10.0.0.45:18310` refused, `192.168.200.2:18310` answered 200.**
+
+**The first corrected script did not run at all.** Four comment lines carried
+backticks nested inside the `` `# …` `` substitution idiom; the inner backtick
+closes the substitution early, so `launch`, `serve`, `vllm` and `tools` became
+commands and docker was handed the image name `launchserve:latest`. **`bash -n`
+passes on that** — it is valid substitution, merely not what was meant — so a
+syntax check cannot catch it and only assembling the argv can. Nothing was
+created: containers, images and port all back at baseline. The file's own header
+said *"NOT RUN BY ITS AUTHOR"*, which is exactly the condition that let it
+through; it now carries a `DRY_RUN=1` argv printer.
+
+## GPU: the stop condition never tripped
+
+The render server **never appeared in `nvidia-smi`'s process list** — the set
+stayed `395003:439, 765451:5953, 1022615:22038, 1440173:1333` MiB from before
+the start through the last render. **GPU-less is confirmed by measurement here,
+not inferred from the absent flag.** That mattered: this box's 121.6 GB is
+unified and shared with Ryan's live speech path, and Tier B alone holds
+22,038 MiB.
+
+Startup witness, 23:06:47Z: `Multi-modal warmup completed in 12.077s`,
+`Starting vLLM server on http://0.0.0.0:8000`, `Application startup complete`,
+`/health` 200, `/v1/models` → `qwen3.8-flash-next`.
+
+**Its route table confirms the earlier code read exactly:**
+`/v1/chat/completions/render`, `/v1/completions/render` and both derender routes
+are mounted, and **`/inference/v1/generate` is absent** — the one conditional
+route, gated on `"generate" in supported_tasks`, and a render server has no
+generate task.
+
+## Twelve renders, twelve 200s
+
+Wall **0.162–0.335 s**, median ≈0.22 s. Every body sent **byte for byte** — the
+bytes on disk were the bytes on the wire, with no parse and no re-serialise, and
+each row records `req_sha256` so the claim is checkable against gx10-1's
+manifest rather than taken on trust.
+
+### The payload depends only on frame count, and the dependence is quantised
+
+Every f5 payload is **exactly 25,080,452 bytes** and every f8 **exactly
+33,439,908** — identical across all six scenes. The model fits **to the byte**:
+
+    payload = 2,084 + 8,359,456 × ceil(N / 2)
+
+resting on **`temporal_patch_size: 2`**, read from the payload's own
+`video_preprocessor_config.json`. Five frames and eight frames are three and
+four temporal patches.
+
+**So the saving is at the patch boundary, not per frame: 5 and 6 frames cost the
+same, 8 → 6 saves one temporal patch, and 6 → 5 saves nothing.**
+
+### What it costs the wire — the trade this design actually makes
+
+| | clip bytes | payload bytes | ratio |
+|---|---|---|---|
+| smallest f5 | 141,016 | 25,080,452 | **178×** |
+| largest f8 | 573,826 | 33,439,908 | **58×** |
+| twelve total | 3.7 MB | **335 MiB** | — |
+
+Whatever moving preprocessing here saves gx10-1 in CPU, it pays for in
+transfer. That is now a measured number rather than an assumption.
+
+### gx10-1's R1 cross-check, answered from this box
+
+All six f8 payloads carry **exactly 2,296 `token_ids`** — the `prompt_tokens`
+gx10-1 recorded for those clips in task 50's arms — and all six f5 carry
+**exactly 1,778**, identical within each frame count across all scenes. The
+unpatched base build here agrees with the patched engine's recorded count. Full
+`token_ids` equality remains gx10-1's to check against the actual ids.
+
+### What the per-render wall does NOT tell you
+
+**The server logged nothing during the twelve renders** — no access lines, no
+per-stage timing, nothing at all between 23:07:30 and 23:08:25. **So the wall
+cannot be split into video decode versus processor apply, and this box does not
+have that split.**
+
+The wall is client-side, send → last byte, so it contains the body upload, the
+mp4 decode, the processor apply, the serialisation of a 25–33 MB JSON payload
+*and* its transfer back. Treating the response alone as the whole wall gives
+100–155 MB/s, so **a substantial and unknown share of it is serialisation and
+transfer rather than preprocessing.** The wall is an upper bound on decode+apply
+and nothing tighter.
+
+## The voice paid nothing measurable
+
+| | first byte | produce |
+|---|---|---|
+| beside none | 0.5714, 0.5787 → **0.5751** | 3.2863, 3.3003 → **3.2933** |
+| during render | 0.5607, 0.5613 → **0.5610** | 3.3237, 3.3250 → **3.3243** |
+
+First byte is **14 ms faster** under load, which is noise rather than an effect;
+produce is **31 ms** slower, under 1 %.
+
+**The comparison is continuous renders against idle, not one render against
+idle** — a single 0.22 s render cannot overlap a 3.3 s synthesis, so renders
+were driven in a loop for the duration. That changes what the comparison means
+and is stated rather than buried.
+
+Both columns are recorded as **true first byte** (`read1`) and **first 4096
+bytes**, labelled. For this stream they coincide, because the TTS's first chunk
+already exceeds 4096 — so the `read(4096)` convention was close to true TTFB all
+along, and it was specifically the **65536** buffer that manufactured the extra
+second.
+
+## One number for the open CPU question
+
+Under sustained render load the container ran at **118.11 % CPU** — more than
+one core. That is the first direct evidence on this box that the preprocessing
+is **multi-threaded enough to exceed a single core**, which was one of the two
+mechanisms named earlier as able to make CPU contention real. Container RSS
+moved only **2.49 → 2.68 GiB** across all twelve renders, with no growth trend.
+
+## Provenance, as gx10-1's account — with one correction from this box
+
+gx10-1 states the six f8 clips are byte-identical to the mp4s task 50's arms
+**7 and 8** sent, re-muxed by the same builder on the same source frames, sha256
+matched against `cold_clips.json` 6 of 12; and that the six f5 clips are new,
+with no continuity claimed.
+
+**This box can test the f8 half without trusting it**, because its own 5 Hz
+per-socket counters recorded every clip request arriving on `:8004` during those
+arms, hours earlier, on an instrument sharing no code with the clip builder.
+**All six f8 bodies match arm 7's observed rx at a constant +227 byte offset —
+the HTTP header block — six of six.** Against arm 8 the same test yields one
+apparent hit at delta 1191, a coincidental near-size and not a match.
+
+**So the claim is corroborated for arm 7 and not for arm 8, and this section
+says arm 7.**
