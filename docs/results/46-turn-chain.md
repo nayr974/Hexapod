@@ -763,3 +763,73 @@ of the three that needs an instrument before it can be measured.
 equal to a continuation. The irreducible open partial block is **~280 tokens ≈
 250 ms**, and the ~230 ms floor is below that. The honest target is a first call
 near **700–800 ms**, not 337 ms.
+
+# Part L — the build, the restart, and the first call after it
+
+**Restart taken 2026-09-18 23:29:37Z**, announced to planning before it was taken.
+`brain.service`, commit `ed7a144` (pushed as `b0d910b`). Gate read in one call
+with the tree: last reply's first token 22:42:20Z, 46 minutes clear, tree clean.
+
+## The counter fix verified on its own output
+
+Old startup line: `prefix 10923 -> 12000 tokens (+1077 padding); bootstrap sealed
+at 11200`. New: **`prefix 13019 -> 14400 tokens (+1381 padding); bootstrap sealed
+at 13600`**. **10,923 + 2,096 = 13,019 exactly** — the same bootstrap content,
+counted with the tool block no longer subtracted.
+
+**The seal has moved onto a boundary**: a true 14,096 (496 past 13,600) became
+**14,400, and 14,400 mod 800 = 0.** `/health` now reports `prefix_tokens 14400`,
+truthful for the first time since task 28; `max_blocks 16` from the live env.
+
+## Both instruments are writing
+
+`prefix_warm.system_sha` appears on `/health`, and the ledger's `system_sha` is
+on every gateway row. **Instrument A works as designed and as bounded**: the
+00:39:45Z first call carries `prompt_tokens 16300` where every aborted first call
+before tonight carried NULL — and `cached_tokens` is **null**, exactly as
+predicted, because `prompt_tokens_details` is not honoured before the terminal
+chunk and the paced path cuts request 1 first.
+
+A turn's first and second call share one `system_sha` (`b1b5425ea4cfb602`),
+which is the invariant the instrument exists to assert.
+
+## The first call after the restart — and it is worse
+
+**n=1. One turn, 00:39:45Z, 70 minutes after the restart and after 70 minutes of
+silence.**
+
+| row | ttft | prompt | cached | uncached |
+|---|---|---|---|---|
+| **burst 1 (first call)** | **2,813 ms** | 16,300 | null | not computable |
+| burst 2 (continuation) | 501 ms | 16,320 | 16,000 | 320 |
+
+**2,813 ms against tonight's 1,463 ms baseline. This is not an improvement, and
+n=1 does not let it be explained away.** Two ambient calls overlapped it —
+`mind.predict` at 00:39:45 and `appraiser` at 00:39:46 — which Part I costed at
+450–550 ms, and that does not close a 1,350 ms gap.
+
+**The mechanism this exposes, which Part J did not test and Part K did not
+state.** Part J measured that *cached* length is free. It did **not** measure what
+a larger region costs when it is **not** cached. After 70 minutes idle the history
+region is evicted (Part I already saw the warm's gain decay by 757 s), and
+**a larger `max_blocks` means more region to re-prefill when that happens.**
+Reconstructing: at 0.586 ms/token, 2,813 ms implies roughly 3,500 uncached
+tokens, against the ~12,800 the seal now holds — consistent with a largely cold
+history region and not with contention alone.
+
+**So change (2) is directional, not uniformly good: it reduces fold frequency
+when the session is warm, and raises the cost of the first call after a long
+silence.** Ryan's pattern contains both. That trade was not costed before the
+change was made, and it should have been.
+
+**What is not yet known**, and what the next turns decide: whether a warm session
+(turns minutes apart, not 70) now reads at or below 1,463 ms. **The single cold
+call cannot answer that, and it is not evidence that the change failed** — it is
+evidence that the change has a second edge nobody measured.
+
+## What must not be quoted from Part L
+
+* **2,813 ms as "the fix made it worse."** n=1, cold, contended.
+* **2,813 ms as "an outlier."** It is one observation and the only one there is.
+* **The reconstructed ~3,500 uncached** — INFERRED from the slope, not measured;
+  `cached_tokens` is null on that row by design.
