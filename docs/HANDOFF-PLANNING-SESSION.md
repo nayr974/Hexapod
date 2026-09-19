@@ -42,7 +42,31 @@ defeat the merge and only a confirmed different label (a differing
 bound name, or a differing cluster with the room count above one)
 refuses it; Part A tests that against the eight fragments; 12.0 and
 800 carried as the old app's values, unsourced, if no derivation
-exists. Part A 09:15Z, the build 10:30Z.
+exists. Part A 09:15Z, the build 10:30Z. Part A.2 at 08:49Z, recorded 08:50Z: the old
+app's test was positive identity (same_speaker only when both labels
+present and equal), so an absent label fell through to SUPERSEDE and
+the old route would have failed the mid-sentence pause too whenever
+the diarizer went quiet or renumbered; the veto inversion is a
+correction of the old app, not a port, and the build says so at the
+line. Against the rows: the eight fragments are all speaker_1, four
+of five turns face-bound to Ryan at 0.94 to 0.98, 7 of 7 boundaries
+permitted; the 35 pairs: 19 permit on a matching label, 12 with no
+usable label, 2 permit where the cluster differs but the bound name
+is the same (at 08:16:01Z the cluster flipped mid-conversation while
+the person did not, bound Ryan at 0.916), 2 refuse on a cluster
+difference with neither side name-bound, zero refuse on a name; at
+most 1 of 35 refuses and that one rests on an inferred presence
+count, since n_present is recorded nowhere after 01:57Z (16 rows in
+the store) and is computed live from state.room_now; n_present on
+the row added to the build's instruments. Both constants unsourced,
+confirmed (12.0 has no derivation; 800 mirrors a constant whose
+comment is a rationale, this repo's 800 citing it circularly),
+carried as the old app's values marked unsourced and settable. The
+four cases sorted on veto against decide: NEW and MERGE liftable;
+SUPERSEDE as the fallback with its speaker sense untested; OVERHEAR
+not built, untested, its identity half missing (both sides name-
+bound in 2 of 35 pairs). Build due 10:20Z, C.0's replay scored point
+by point against the published prediction.
 
 ## 2026-09-19 08:34Z: Ryan, for later: the robot does not look around enough; idle glances even with a face in frame, fewer under direct gaze and more when nobody is attending; it never looked at a second person standing beside him; recorded as next-slice item 22 with its pointers
 
