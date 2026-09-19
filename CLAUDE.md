@@ -68,6 +68,18 @@ other worker's box; a brief names the box it is for.
   Ryan. The brief marks them. Record what the box reports before and after.
 - Secrets go in `.env` files that are gitignored. Never commit a token, an
   API key, or a private URL. Check `git status` before every push.
+- A server a bench or a task brings up binds to the one address its
+  consumer is on, never `0.0.0.0`, and a script written for the other
+  box is still a server: on 2026-09-19 gx10-1 bound its own payload
+  server to the point-to-point link explicitly, wrote out why a
+  `0.0.0.0` convenience is invisible until it is not, and then wrote
+  a `docker run` for gx10-2 with `-p PORT:8000` and no host address,
+  which docker publishes on every interface; gx10-2 read the script
+  before running it and stopped on the flag rather than substitute,
+  and the committed script was amended (70f48d5) so the file that ran
+  was the file in the repo (task 50 Part H, 23:00Z). A publish flag is
+  reviewed for its address, and a reviewer who stops on one is not
+  slowing the window; it is the window.
 - Do not delete data, models, or caches you did not create in the task.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified

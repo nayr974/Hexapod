@@ -1,0 +1,24 @@
+gx10-1 states the six f8 clips are byte-identical to mp4s task 50's arms 7 and 8 sent.
+This box can test that WITHOUT trusting the statement, because its own 5 Hz
+per-socket byte counters recorded every clip request arriving on :8004 during
+those arms, hours earlier, on an instrument sharing no code with the clip builder.
+
+f8 request-body sizes now : [289924, 449888, 494380, 501920, 589808, 766256]
+arm 7 rx bytes observed   : [290151, 298227, 349755, 356427, 450115, 476779, 494607, 502147, 590035, 766483]
+arm 8 rx bytes observed   : [284163, 304299, 334835, 360383, 463463, 479091, 495571, 605051, 666735, 696051]
+
+  f8  289924 <-> arm7 rx  290151   delta +227
+  f8  449888 <-> arm7 rx  450115   delta +227
+  f8  494380 <-> arm7 rx  494607   delta +227
+  f8  501920 <-> arm7 rx  502147   delta +227
+  f8  589808 <-> arm7 rx  590035   delta +227
+  f8  766256 <-> arm7 rx  766483   delta +227
+
+matches 6 of 6, deltas [227], constant: True
+The constant 227 is the HTTP request header block.
+
+Against arm 8: 1 apparent hits [(494380, 495571, 1191)] -- the single one is at delta 1191, not 227,
+so it is a coincidental near-size, NOT a match.
+
+CONCLUSION: the six f8 clips are corroborated as arm 7's. They are NOT arm 8's.
+Unmatched arm 7 values [298227, 349755, 356427, 476779] are the other four of that arm's ten.
