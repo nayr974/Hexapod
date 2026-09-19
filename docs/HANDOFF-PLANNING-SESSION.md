@@ -62,7 +62,26 @@ baseline (one sentence ten times, the synthesis path's own warm state),
 valid as the comparator because the loaded arm repeated the same
 sentence. The one brain restart (align.py, the cutter at 446b851, the
 console) is held until after arm (7), since a restart puts the gist's
-traffic on :8004, the engine the arm measures.
+traffic on :8004, the engine the arm measures. gx10-2 armed at 21:24:48.228Z (label
+t50-arm7-cold, the peer port now captured so the join is on the clip
+port; baseline prefix 38.7 and MM 9.1 percent at 21:24:44Z), with two
+instrument findings recorded 21:26Z: the engine's hit rates are
+cumulative over a nine-day lifetime, move by fractions of a point per
+ten requests and rose even on the first-ever send of a set because one
+video is many MM items, so they cannot carry the conclusion and are
+reported with before and after only; the per-clip cold detector is
+send-to-first-response-byte on the clip's socket at 5 Hz (under 300 ms
+served, around 1.8 s cold), the measurement that made arm (6) moot,
+and it leads the section. First-party on its own clock: a timed
+synthesis (send 21:24:24.951, headers +15 ms, first PCM +1.556 s,
+complete +3.271 s) against the access-log line at +15 ms establishes
+the line is stamped when the response begins, arrival not completion,
+with no cross-box arithmetic; RTF 0.757 on that request against the
+clear arm's 0.74. Its dated corrections are in results 28 and 50,
+cadence.py's docstring and the rerun README; its earlier claim that
+the naming mattered for task 47 was withdrawn on checking the file
+(47 and 34 never use the TTS log). A scripted insert that left
+cadence.py unparseable was caught by an ast.parse in the same command.
 
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
