@@ -776,6 +776,21 @@ log-backed series tolerates late arming and a sampled series never does.
 > *The original wording is left as it was written, per the standing rule that a
 > dated correction beside the words beats a rewrite of them.*
 
+> **CORRECTION 2026-09-19T21:52Z — `+1.556 s` is NOT the first PCM byte.**
+> My verification script read `r.read(65536)` and stamped the clock when that
+> call returned, so the figure is **time to the first 64 KB**, not time to the
+> first byte. Measured directly with `read1(1)`, same text, same body:
+> **true first byte `+0.551 s`**, first 64 KB `+1.552 s`, produce end
+> `+3.268 s` — a gap of 1.001 s that 65,536 B ÷ 63,448 B/s = 1.033 s accounts
+> for. gx10-1 found the identical defect in its own bench (`read(65536)` through
+> arm (6), `read(4096)` from arm (7)), which is why my number agreed with its
+> arm (6) figure: **two instruments sharing one bug, not two instruments
+> agreeing.** I had offered it as independent corroboration; it was not.
+> **Nothing about the arrival-vs-completion finding changes** — that rests on
+> the log line at `21:24:24.9657` against the send at `21:24:24.951` and the
+> completion at `+3.271 s`, and both of those are unaffected.
+
+
 **Inter-clause cadence — the degradation is discrete, not smeared.** Medians of
 the intervals between my four synthesis completions, per cell:
 

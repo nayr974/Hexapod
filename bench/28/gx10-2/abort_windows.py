@@ -18,9 +18,15 @@ is true by construction. It is how much work REMAINED at the abort:
     200 ms samples, with `lastsnd` climbing to prove nothing is being sent,
     before the body starts. Counting the header put arm (7)'s ten clips at a
     median of 0.180 s, "cache-served", when their real first delta was
-    0.671 s, cold, matching gx10-1's 0.617 s. The same box had already shown
-    the mechanism 8 minutes earlier: a TTS synthesis whose headers landed at
-    +0.015 s and whose first PCM byte landed at +1.556 s.
+    0.671 s, cold, matching gx10-1's 0.617 s.
+
+    The trap has a second face, found the same evening: the TTS probe that was
+    supposed to demonstrate the mechanism had it too. It read r.read(65536) and
+    stamped the clock when that returned, so its "+1.556 s first PCM byte" was
+    time to the first 64 KB. Measured with read1(1) the true first byte is
+    +0.551 s. gx10-1's bench carried the identical defect at the identical
+    buffer size, which is why the two agreed -- two instruments sharing one bug,
+    not two instruments corroborating. Stamp on read1, never on read(n).
 
     So the first delta is the first sample whose bytes_sent EXCEEDS the
     header plateau -- computed as the first observed nonzero value, not
