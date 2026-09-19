@@ -55,7 +55,34 @@ mode with a mechanism. The read ordered: the engine's stats lines at
 10 s granularity across the window beside the uvicorn stamps, and
 where the warm row's cached_tokens comes from. If it holds, the iv's
 cold build deferred out of his turn window fixes the incident and the
-front-end lever fixes the clip case, two items.
+front-end lever fixes the clip case, two items. Part E at 18:44Z refutes it and corrects me: Running
+0 / Waiting 0 / KV 0.0 appears on twelve consecutive lines from
+16:20:48 to 16:22:38, not two, so there is no hole for a prefill; I
+argued from two samples I had not counted, the fault I had just named
+in Part A, and the worker accepted it inside one message because the
+new account fitted, which it records as the mirror of the task's
+opening error. The 15k prefill cannot be placed: six 10 s buckets
+across 16:21:40 to 16:22:30 total 8,583 tokens all attributed, no
+bucket in 16:10 to 16:30 exceeds 9,718, and no chat request arrived
+between 16:21:56.113 and 16:22:02.929; the 02:06 stall row shows the
+same disagreement. Eviction refuted by the counters themselves
+(38,220 queries against 36,000 hits, no 14,400 shortfall; hit rate
+rising across the stall). cached_tokens is the usage block
+(gateway.py:177-179), evidence not artefact; the counters are a
+different instrument whose uncached_clean false flag was saying so.
+The calibration lead: across 579 warm rows the excess uncached is
+exactly 3,776 on 47 rows and exactly 4,664 on 10, the clip's two
+token counts, so the excess is other requests' tokens in a shared
+counter window (inferred). Blocked and named: settling it in vLLM's
+source needs docker exec, refused here and not routed to a peer; sent
+back at 18:45Z: task 41's method (a throwaway container created and
+never started, the files copied out) reads the image without exec.
+Task 49's incident read closes: the place established, three
+mechanisms refuted, the occupant unnamed, no fourth without a row;
+the build is the instrument that catches the next one (send-to-first-
+byte, per-request queue time from vLLM's stamps, the histogram bodies
+kept, a model_gateway row for SEV describes, a frontend-side witness
+for a stall that scales with neither tokens nor requests).
 
 ## 2026-09-19 18:15Z: results 49 Part A: the engine's own gauge read Running 0, Waiting 0, KV 0 percent at 16:21:58 and 16:22:08 while the turn and the iv warm were mid-TTFT, so the requests were not in the scheduler; the inferred site is the single API-server process rendering and tokenizing 15 to 18k-token prompts on one asyncio loop, which priority cannot touch; the n-gram candidate refuted by the loader's own log (continuous, 1.42 µs a row at 16:22, 200 ms of gather in the window); the visible describe explains the appraiser's 5,006 ms and not the turn; chunk contention ruled out (every request under 1,011 uncached, all in one 8,192-token step); the scheduler schedules running first by list index and priority orders the waiting queue only; the clip's front-end preprocessing added as the candidate; the instruments to build named
 
