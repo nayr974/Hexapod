@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:02Z: question 1 answered at 22:00Z: no, the production path does not have the read-buffer defect. tts.py:1328 streams the TTS through httpx aiter_bytes with no chunk size, a pass-through of every raw network read (httpx 0.28.1 _decoders.py:237-239); tonight's tts_trace first-byte reads 543 to 625 ms on twelve rows, matching gx10-2's direct 0.551 s plus the hop, never near 1,550; first chunks of 30,720 and 14,474 bytes, variable, which a fixed read cannot produce; the first audio leaves the brain toward the robot 0.23 to 0.38 ms after it arrives; tts.py unchanged since 3a9e2a7 (2026-09-11). No second in production; the alarm withdrawn; no fix or restart
+
+The 4 KB bench reader is the right proxy and about 65 ms late (the
+engine delivers its first burst whole, 14 to 31 KB in one yield, which
+httpx hands over at once while read(4096) waits to fill); the 64 KB
+reader is a proxy for nothing on the production path. The shell is
+confirmed not to hide a second: brain first_audio to shell first_heard
+64 to 111 ms on tonight's rows, PREFILL_MS 80 not paid after filler,
+filler_ahead_ms 0.0 on every body_stamp; the one unmeasured span is
+after samples_out (PortAudio's ring plus the 256 ms ALSA dmix buffer),
+already flagged in body-audio.md:138. Two corrections by gx10-1 to
+figures it asserted: arm (6)'s +76.9 ms was cross-arm within a
+generation, not within-arm, and the only 64 KB entry in a list
+described as 4 KB; arm (7)'s +89.8 rested on the fastest of three
+baseline rows and is +65 ms against the baseline p50; arm (8)'s +698.6
+applies a stated discard policy and stands. The residuals survive the
+instrument change, recomputed in both quantities from the same chunk
+lists (arm (7) +65.1 at 4 KB against +64.9 at 64 KB; arm (8) +698.6
+against +707.2). Three more Part D defects being fixed (a 64 KB delta
+offered as corroboration for 4 KB numbers; 4 KB figures called first
+byte; the 3.20x TTFB ratio a ratio of two differently inflated
+quantities, flagged beside the clean 2.506x RTF); the load arm's
+4,948.9 ms TTFB marked unconvertible (no chunk list, no cadence). The
+design paragraph unblocked, 22:45Z.
+
 ## 2026-09-19 21:56Z: the read-buffer finding becomes a possible production defect: the audio leaves the TTS at about 0.55 s (gx10-2's read1(1) measurement) and a reader waiting for 64 KB sees it at about 1.55 s, so if the brain's own TTS client reads the stream in large fixed chunks and forwards only on a complete chunk, Ryan waits a real extra second for his first word on every utterance; the correspondence read redirected to that question first, with the line, and the design paragraph held behind it
 
 Part D with arm (8) is on origin (a71f1e1) with p8_control.json,
