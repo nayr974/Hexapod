@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:29Z: the crash diagnosis confirmed from the artefact by gx10-2 (payloads read on disk: mm_placeholders.video is one dict with offset and length only, is_embed absent; grid_thw f8 (4,34,60) → 2,040 rows against length 2,072, f5 (3,34,60) → 1,530 against 1,554; the gap is 8 per temporal patch, not a constant); :18300 is published on 0.0.0.0 and [::] through docker-proxy, so the engine's log sees only 172.17.0.1 (930 of 930) and no reading available can say whether an off-box client has ever reached it; the question put to Ryan; engine still reloading at 23:27Z
+
+The per-patch gap means the dropped mask marks eight non-embed
+positions inside the placeholder span per temporal group (the
+timestamp text the processor interleaves per group), so an `is_embed`
+fix must reproduce that structure; a constant-offset fix would pass
+one frame count and fail the other. T=4 and T=3 agree with ceil(N/2)
+from the byte-size model, two unrelated fields. Limit: the grid was
+read from the msgpack prefix, the tensor's first dimension not
+decoded; ruled enough. On the exposure: two docker-proxy processes
+hold 18300 on 0.0.0.0 and ::, forwarding to 172.17.0.2:8000; the
+proxy terminates the caller and opens its own connection, so the
+access log records the bridge gateway for every request and a
+loopback call from the brain is indistinguishable from one from the
+house LAN; `ss` shows only the listeners (the engine is down);
+conntrack is unavailable without sudo. gx10-1 will sample `ss -tn`
+established peers once the engine serves, with the limitation stated
+(a sampler that saw nothing did not establish that nothing happened).
+The question to Ryan, put at 23:28Z: does he point anything at
+10.0.0.44:18300 from his Windows box or elsewhere; if not, the bind
+goes to 127.0.0.1 in `scripts/serve.sh` with a restart, his call, and
+`BRAIN_TIER_A_URL` and `PERCEPTION_SEV_URL` already use loopback.
+gx10-2 holds its container and payload server and pushes its payload
+read as a dated paragraph in its Part H section.
+
 ## 2026-09-19 23:26Z: THE LIVE ENGINE CRASHED at 23:21:06Z on H(3)'s first real R1 row and is reloading under docker's restart policy (about seven minutes from 23:23Z; the brain untouched, MainPID 3111318; zero turns of Ryan's since 20:43:32.682Z, none in flight); the cause refutes the render-on-gx10-2 design as tested: /inference/v1/generate drops Qwen-VL's sparse is_embed placeholder mask, so a video payload is fatal to the engine, not slow; bench stopped, gx10-2 told to hold, R3 alone approved once the engine is idle
 
 The traceback: `vllm/model_executor/models/utils.py:657
