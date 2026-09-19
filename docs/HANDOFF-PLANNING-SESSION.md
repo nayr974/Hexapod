@@ -47,7 +47,42 @@ Ryan's first word" line leaves Part D for an instrument change dated
 to the rebuild, and the question becomes which reader corresponds to
 the gateway's tts_trace. gx10-2's produce total is a shorter sentence
 and not comparable, only self-consistent. The stall landed at index 1
-again in arm (8) (7.166 s), five of six arms, k8 the lone counterexample.
+again in arm (8) (7.166 s), five of six arms, k8 the lone counterexample. Closed by gx10-1 at 21:51Z at the line: p6_abort.py:125
+read(65536) against p7_abort_mid.py:146 read(4096), the stopwatch
+stamped when read(n) returns, so arms to (6) measured time to the
+first 64 KB (about 1.37 s of audio at the stream's 74,762 B/s, 0.877 s
+to fill) and arm (7) on time to the first 4 KB (0.055 s), 0.822 of the
+0.996 s, the stream's slower opening the rest; total bytes 284,160 in
+both. The drift line leaves Part D for an instrument change dated to
+the rebuild; the within-arm residuals stand (+76.9, +89.8, +699.6);
+cross-arm TTFB is instrument-relative. No re-run of the old shape.
+Ordered against 22:45Z with the design paragraph: which reader
+corresponds to what the gateway's tts_trace stamps as first audio and
+to the shell's first_speech_out, and every first-word figure quoted
+tonight restated in that quantity. The rule added to CLAUDE.md (the
+commit before this one carried the rule alone; its message overclaims
+the handoff, which lands here): a stopwatch is named by what it stops
+on. gx10-2 at 21:5xZ: (a) a withdrawal that is a positive result: its
+GPU power gauge does separate cold-clip arms from warm ones on the
+tail, not the median (p99 and max: clear 36.2 and 36.4 W; load 37.5
+and 38.4; warm-abort 36.4 and 36.6; cold-abort (7) 53.3 and 57.3;
+cold-complete (8) 52.0 and 54.5; zero samples above 40 W in any warm
+arm, seven in (7) and nine in (8), one excursion per trial on the
+cadence, 0.55 to 1.45 s after each clip send, the vision prefill
+window), a fourth independent coldness attestation; any sentence
+resting on "the GPU could not separate the arms" gains "on util and
+median power"; (b) its arm (8) per-clip join on the ports: first
+content delta median 0.667 s (0.615 to 0.767), cold on ten of ten; its
+last socket sample within −0.191 to +0.007 s of gx10-1's clip_end on
+all ten; final responses 6,108 to 10,655 bytes against the aborted
+arm's 1,580 to 3,678, so aborted responses carried about 35 percent of
+a complete one, "the abort did the work" from its side; the clip
+socket outlived its synthesis send by +0.391 to +1.125 s as designed;
+k5's anomaly TTS-side (its clip ordinary), the second clean instance
+of the stall separating from the clip path; (c) no restarts on any of
+its three units in the bracket (tts 2026-09-10T19:22:55Z, tier-b
+21:24:15Z, stt 2026-09-15T06:11:18Z, NRestarts 0), consistent with the
+client-side cause. Recorded 21:53Z.
 
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
