@@ -219,7 +219,18 @@ other worker's box; a brief names the box it is for.
   43, 2026-09-18 07:51Z; results 28:1512 had already recorded that /metrics
   reports a block size of 4 where the true block is 800). A "never"
   read is checked against a case built to succeed before it is
-  reported.
+  reported. Its cross-box form: an instrument cannot establish
+  the quiet of a machine it cannot observe, and two arms that share a
+  window are one arm. On 2026-09-19 a bench on gx10-1 verified its
+  own idleness, sent its clips to Tier B on gx10-2 four times over,
+  and ran its "clear air" synthesis arm inside the fourth run five
+  seconds ahead of its "loaded" arm; the comparison was published as
+  load against clear air until gx10-2's own 1 Hz record, kept as an
+  independent instrument, showed both arms under a GPU at 96 percent
+  (task 50 Part D, 20:38Z). A load placed on another box is read from
+  that box's own record before the arms are compared, and the other
+  box is told the first request's stamp before the run, since its
+  counters cannot be backfilled.
 - Tests that share a harness are not coverage of the paths the
   harness does not drive; a state a component only observes is
   changed from outside it in at least one test. On 2026-09-18 the

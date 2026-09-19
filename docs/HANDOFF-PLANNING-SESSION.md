@@ -37,7 +37,32 @@ So Part D's TTS table is withdrawn as a comparison (the direction may
 hold, RTF 0.801 having been read under load, but the numbers are not
 what they say), the re-run ordered at 20:39Z with the arms separated in
 time and the four runs explained, 22:30Z. The independent instrument on
-the other box is what caught it.
+the other box is what caught it. Withdrawn in results 50 with the reason at
+20:40Z; what survives: arm (2)'s zero cost (probe against probe on
+gx10-1 with its own idle verification) and arm (1)'s description
+findings (content, not timing). The console fix is in (a1f6fd5): the
+user_message frame no longer drawn in the transcript (the row draws it
+with the id the dedupe keys on), and an assistant row replaces its
+streaming node in the turn handler rather than run_state, since a
+superseded-merge abort writes no assistant row and clearing on
+run_state would erase a partial reply he had heard; checked by the
+page's own script under quickjs fed by the real taps, reproducing his
+report on the pre-fix bundle and passing after, the same text said
+twice still drawing two bubbles. gx10-2's section (da4dba0, capture
+closed at e699911): the arm split labelled an inference (Connection:
+close gives a fresh port per request, so the stamped ports identify
+one request each; alternating the twenty gives ten and ten with both
+stamped firsts in place); fifteen live requests before the bench and
+none inside it; Tier B's weights confirmed as the unit says, Qwen/
+Qwen3.5-4B at revision 851bf6e8 (cmdline, /v1/models and the unit
+agree; gpu-memory-utilization 0.20, max-num-seqs 8, prefix caching,
+priority scheduling); one flag for gx10-1: the process carries
+--limit-mm-per-prompt image 4 against eight-frame clips, no 4xx and
+459 to 490 prompt tokens a second through the heavy runs, so the
+clips were served and the reconciliation (one video part, not four
+images) is gx10-1's to state. gx10-2 wants the re-run's first stamp
+announced before the run, since GPU and byte counters cannot be
+backfilled. The cross-box rule added to CLAUDE.md at 20:42Z.
 
 ## 2026-09-19 20:29Z: results 51: the transcript duplicates have three sources and task 48's is the smallest (the console's user_message frame carries no id at index.html:632 so the dedupe at :538 never fires and every utterance draws twice with two stamps, predating task 48; _finalize persists the assistant row before the terminal frame, engine.py:3944 against :3963, so the live streaming node is never removed and every reply draws twice; the four fragment rows are legitimate events); superseded assistant rows do not persist (engine.py:3941-3943 skips them; all eight merge aborts wrote zero), the persisted ones are barge_in replies Ryan spoke over; the tool gap measured: first_audio +7,988 ms from the first delta on the tool turn against 989 to 1,639 across ten non-tool turns, the afternoon's tool turn 7,705; the brain does not hold pre-tool text (RRRobot's flush-the-head rule ported and working); the delay is the clause cutter's release, the boundary after "Looking." never taken and the clause forced out at the 70-char ceiling after the tool returned; head_end unreachable on a tool turn because its trigger sits inside the decode-hold loop that never arms when request 1 ends in tool_calls; why the boundary was missed not established; the probe, the fix, the console fixes and one brain restart ordered
 
