@@ -1,0 +1,26 @@
+# task 42 partD contention  start 2026-09-19T07:05:12.714Z
+warm-up 0 (discarded) ttft=12.447s
+warm-up 1 (discarded) ttft=0.582s
+  B n=0.0 ttft=0.545s q=19761 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.533s q=19760 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.554s q=19762 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.530s q=19761 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.576s q=19762 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.521s q=19759 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.546s q=19761 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.515s q=19762 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=3.067s q=24424 h=19200 (running==0 on 3 polls before send)
+  B n=0.0 ttft=0.549s q=19761 h=19200 (running==0 on 3 polls before send)
+  A n=1.0 ttft=0.601s q=19761 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.723s q=19760 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.704s q=19762 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.613s q=19761 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.613s q=19762 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.553s q=19759 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.609s q=19761 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.664s q=19762 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.616s q=19760 h=19200 (running>=1 at poll before send)
+  A n=1.0 ttft=0.630s q=19761 h=19200 (running>=1 at poll before send)
+arm A: n=10 p50=614 ms span 553-723 ms
+arm B: n=10 p50=546 ms span 515-3067 ms
+wrote runs.json

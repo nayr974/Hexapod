@@ -1,0 +1,88 @@
+n=156 span 2026-09-19T05:34:23.526Z -> 2026-09-19T07:00:07.574Z
+trigger Counter({'motion': 148, 'lowmotion': 8}) compose Counter({'blend': 156})
+novelty gated (term=0) rows: 3
+base emits 115 recomputed 115
+
+DROP-OUT  (n=156)   no-renorm            renormalised
+term      emit->no  no->emit | emit->no  no->emit
+novelty         55         0 |       44         0
+motion           8         0 |        0        12
+vl             115         0 |       18        19
+
+salience    n=156 min 0.0687 p10 0.2374 p25 0.2957 med 0.3455 p75 0.4604 p90 0.5501 max 0.7094 mean 0.3732 sd 0.1240
+novelty(raw) n=156 min 0.0052 p10 0.2527 p25 0.4468 med 0.6025 p75 0.7204 p90 0.8347 max 1.0000 mean 0.5634 sd 0.2290
+novelty_term n=156 min 0.0000 p10 0.2138 p25 0.4268 med 0.5956 p75 0.7170 p90 0.8278 max 1.0000 mean 0.5480 sd 0.2382
+motion_norm n=156 min 0.0358 p10 0.0511 p25 0.0564 med 0.0646 p75 0.0819 p90 0.1025 max 0.1949 mean 0.0724 sd 0.0257
+motion(raw) n=156 min 3.6000 p10 5.1000 p25 5.6000 med 6.5000 p75 8.2000 p90 10.2000 max 19.5000 mean 7.2404 sd 2.5676
+vl_score    n=156 min 0.1000 p10 0.2000 p25 0.2000 med 0.3000 p75 0.5000 p90 0.6000 max 0.8000 mean 0.3756 sd 0.1711
+vl_score histogram: [(0.1, 9), (0.2, 35), (0.3, 41), (0.4, 11), (0.5, 28), (0.6, 28), (0.8, 4)]
+contribution to salience: novelty 0.1370  motion 0.0109  vl 0.2254 (mean weighted term)
+share of mean salience: nov 36.7% mot 2.9% vl 60.4%
+motion_norm>=1.0 (clipped): 0   motion_norm>=0.30: 0
+passed_floor True: 129
+confirmed: Counter({(False, None): 153, (True, 'persistence'): 3})
+
+=== TEN HIGHEST SALIENCE ===
+  05:44:46.426  sal 0.7094  nov 0.8054  mnorm 0.1872 (motion 18.7)  vl 0.80  EMIT  trig=motion  conf=None
+     text : 'The man sits down in a chair at the desk.'
+     doing: 'A shirtless man sits down at a desk with a keyboard and coffee mug.'
+  05:43:41.334  sal 0.6825  nov 0.6930  mnorm 0.1949 (motion 19.5)  vl 0.80  EMIT  trig=motion  conf=None
+     text : 'stands up and walks away from the desk'
+     doing: 'sitting at a desk with a keyboard and mugs'
+  06:55:31.807  sal 0.6626  nov 0.6998  mnorm 0.0511 (motion 5.1)  vl 0.80  EMIT  trig=motion  conf=None
+     text : 'Raises right arm and opens mouth wide in a dramatic gesture.'
+     doing: 'Sitting shirtless in a room, holding a silver travel mug.'
+  05:44:31.287  sal 0.6430  nov 0.5640  mnorm 0.1463 (motion 14.6)  vl 0.80  EMIT  trig=motion  conf=None
+     text : 'stands up from the chair'
+     doing: 'standing near a desk with a keyboard and bottles'
+  05:38:33.050  sal 0.6052  nov 0.9291  mnorm 0.0862 (motion 8.6)  vl 0.60  EMIT  trig=motion  conf=None
+     text : 'Crosses his right arm over his chest.'
+     doing: 'Using a computer mouse while looking at a screen.'
+  06:00:06.605  sal 0.5892  nov 0.8652  mnorm 0.0859 (motion 8.6)  vl 0.60  EMIT  trig=motion  conf=None
+     text : 'room lights dim and shift to a red hue.'
+     doing: 'sitting shirtless at a desk, using a computer mouse.'
+  06:08:33.585  sal 0.5890  nov 0.8586  mnorm 0.0956 (motion 9.6)  vl 0.60  EMIT  trig=motion  conf=None
+     text : 'raises both arms outward in a shrugging motion'
+     doing: 'sitting shirtless in a room, gesturing with arms'
+  06:30:29.026  sal 0.5887  nov 0.8904  mnorm 0.0405 (motion 4.0)  vl 0.60  EMIT  trig=lowmotion  conf=None
+     text : 'raises a finger while talking'
+     doing: 'talking while gesturing with a finger'
+  06:48:35.217  sal 0.5862  nov 0.8714  mnorm 0.0556 (motion 5.6)  vl 0.60  EMIT  trig=motion  conf=None
+     text : 'Raises right arm and points toward the wall.'
+     doing: 'Sitting shirtless in a room, holding a silver travel mug.'
+  06:38:24.043  sal 0.5837  nov 0.8631  mnorm 0.0528 (motion 5.3)  vl 0.60  EMIT  trig=motion  conf=None
+     text : 'Spreads arms wide in a gesture.'
+     doing: 'Talking into a microphone while sitting at a desk.'
+
+=== FIVE NEAREST ABOVE 0.30 ===
+  06:13:29.525  sal 0.3019  nov 0.6938  mnorm 0.0562 (motion 5.6)  vl 0.20  EMIT  trig=motion  conf=None
+     text : 'Scratches his head with his right hand.'
+     doing: 'Sitting shirtless at a desk, looking at a computer screen.'
+  06:25:24.791  sal 0.3021  nov 0.4577  mnorm 0.0511 (motion 5.1)  vl 0.30  EMIT  trig=lowmotion  conf=None
+     text : 'Scratches his head with his left hand.'
+     doing: 'Sitting shirtless at a desk, looking at a screen.'
+  06:55:44.176  sal 0.3022  nov 0.6921  mnorm 0.0614 (motion 6.1)  vl 0.20  EMIT  trig=motion  conf=None
+     text : 'Scratches behind his ear with his right hand.'
+     doing: 'Sitting shirtless in a room, looking to the left.'
+  06:01:51.483  sal 0.3030  nov 0.4606  mnorm 0.0520 (motion 5.2)  vl 0.30  EMIT  trig=motion  conf=None
+     text : 'Turns head to the left.'
+     doing: 'Using a computer mouse with right hand.'
+  06:36:39.527  sal 0.3046  nov 0.6984  mnorm 0.0670 (motion 6.7)  vl 0.20  EMIT  trig=motion  conf=None
+     text : 'moves hand from forehead to beard'
+     doing: 'sitting shirtless in a room, touching face and beard'
+=== FIVE NEAREST BELOW 0.30 ===
+  06:32:20.086  sal 0.2961  nov 0.4263  mnorm 0.0637 (motion 6.4)  vl 0.30  no    trig=motion  conf=None
+     text : 'moves hand away from desk surface'
+     doing: 'sitting shirtless at a desk with a microphone arm nearby'
+  06:04:43.182  sal 0.2957  nov 0.6663  mnorm 0.0605 (motion 6.0)  vl 0.20  no    trig=motion  conf=None
+     text : 'Touches nose with right hand'
+     doing: 'Looking at a smartphone held in both hands'
+  06:10:23.142  sal 0.2937  nov 0.6466  mnorm 0.0801 (motion 8.0)  vl 0.20  no    trig=motion  conf=None
+     text : 'Scratches nose and then moves hand to rest on the desk.'
+     doing: 'Sitting shirtless in a room, looking at a screen.'
+  06:28:52.684  sal 0.2894  nov 0.6416  mnorm 0.0596 (motion 6.0)  vl 0.20  no    trig=motion  conf=None
+     text : 'lowers his right hand'
+     doing: 'talking and gesturing with his right hand'
+  06:21:25.429  sal 0.2890  nov 0.3951  mnorm 0.0684 (motion 6.8)  vl 0.30  no    trig=motion  conf=None
+     text : 'Touches his chest with his left hand.'
+     doing: 'Sitting shirtless at a desk, using a computer mouse.'

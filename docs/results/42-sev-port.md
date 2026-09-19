@@ -597,3 +597,94 @@ path**; the old floor was ~7.0 s by construction.
 * **The non-event filter's cost**: 326 of 497 calls, **two-thirds**, paid before
   the filter runs because the filter reads the description. A cheaper pre-filter
   on the trigger side is a design question, not a knob.
+
+## The cost a turn arrives into — measured, 07:05:12–07:10:33Z
+
+**Does a SEV clip in flight delay a priority-0 turn? Yes, by 70 ms — not by the
+clip's remainder.**
+
+Task 46's arm 1 reused: engine-direct `:18300`, the live turn shape, priority 0,
+send → first delta, aborted at the first delta.
+
+| arm | n | p50 | span |
+|---|---|---|---|
+| **A — clip in flight** | 9 | **616 ms** | 553–723 |
+| **B — clear air** | 9 | **545 ms** | 515–576 |
+
+**Difference +70 ms p50 (+13 %); means +92 ms.** The spans touch (A min 553 < B
+max 576). **Arm B reproduces task 46 arm 1's 558 ms**, so the probe is the same
+instrument and the two tasks' numbers are comparable.
+
+Ten fired per arm; **one excluded from each, both by an instrument rather than by
+judgement**: an arm-A probe overlapped a *brain prefix warm* (a third caller,
+found in `brain.log`), and an arm-B probe read 3,067 ms with a prefix-cache
+queried delta of 24,424 against a clean 19,761 — a describe's prefill inside the
+window.
+
+### How "in flight" was established — three ways, none from `sev_event` rows
+
+1. **Live, per call**: `vllm:num_requests_running` polled at **4 Hz**. Arm A
+   required ≥1 at the poll immediately before send; arm B required **0 on three
+   preceding polls** (~1 s of verified idle). Independent of whether a row is
+   ever written.
+2. **Per-call foreign-prefill detector**: the prefix-cache queried delta across
+   each probe's own window — **catches a filtered describe exactly as it catches
+   a row-writing one.**
+3. **Post hoc where a row exists**: `started_at` + `call_ms`.
+
+**That third reading carries the result.** A named clip sat under **3 of 10**
+arm-A probes with **1,615 / 1,879 / 2,224 ms of clip still to run** — and those
+probes returned first tokens in **609 / 613 / 553 ms**. **A turn arriving on top
+of two seconds of remaining decode still got its first token in about 600 ms.**
+The other seven overlapped describes that wrote no row, exactly as the filtered
+population predicts.
+
+### The mechanism, and why it is not the clip's remainder
+
+`--scheduling-policy priority --max-num-seqs 8`: **a priority-0 arrival joins the
+running batch rather than waiting behind it.** `sev.py:256`'s claim that speech
+"never queues behind a describe" **holds in effect — by batching, not by
+preemption.** The 70 ms is the cost of sharing a batch, not of waiting for a slot.
+
+### The clip side, size-controlled
+
+The confound is real and would have manufactured an effect: 4,664-token clips run
+p50 **4,913 ms** (n=25) against 3,776-token at **4,321 ms** (n=141). Restricted to
+3,776: overlapped-by-a-probe **n=2** (4,874, 4,680 ms) against not-overlapped
+n=3, p50 4,278. **About +500 ms on the clip — n=2, INDICATIVE, not established.**
+
+### The probe's actual shape, stated
+
+**19,797 prompt tokens**; per call the engine queried **19,761** and hit
+**19,200** → **561 uncached** (24 × 800). Across all 20 calls: queried
+19,759–19,762, hit 19,200 every time. **Both arms identical.** (Tonight's earlier
+lesson: 558 ms was once published as a floor on a probe whose uncached count was
+*inferred* and wrong by 19×.)
+
+### One caveat the measurement raised against itself
+
+Over a probe-free window (07:10:40–07:14:14Z, 214 s) the engine ran ≥1 request on
+**65 of 799 samples = 8.1 %**, and the four `sev_event` rows there sum to 17.0 s
+= 7.9 % — **so filtered describes were near-absent during the measurement, and the
+lifetime 40.5 % did not hold across it.** Arm B was not scarce: all ten arm-B
+calls fitted in 81 s.
+
+**So the describe rate is strongly activity-dependent** — it was high while Ryan
+was up and moving, low once he settled. **The +70 ms is the effect's size; the
+40.5 % is a lifetime average and not the odds of meeting it at any given moment.**
+
+### The ruling
+
+**70 ms is below the 300 ms threshold and far below the 2 s one.** Under the
+amended stop rule: **the number is recorded, the stage stays running, and the
+choice goes to Ryan in the morning with the cost measured.** **No `sev.py` edit
+and no env revert was made tonight.**
+
+## What must not be quoted from this measurement
+
+* **"A clip costs a turn 70 ms" as a general figure.** n=9 per arm, one 5-minute
+  window, at 8.1 % occupancy rather than the lifetime 40.5 %.
+* **The +500 ms clip-side cost.** n=2.
+* **"Speech never queues behind a describe" as proven.** It holds *by batching*,
+  at `--max-num-seqs 8`. A batch that is full would not behave this way, and that
+  case was not measured.
