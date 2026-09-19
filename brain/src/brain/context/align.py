@@ -169,6 +169,62 @@ def block_size_from_metrics(base_url: str, *, timeout: float = 2.0) -> tuple[int
     return None
 
 
+#: TASK 46 ITEM 3. The two engine counters the periodic warm reads around its
+#: own call, so `uncached` on the warm's row is MEASURED and not inferred from
+#: `cached_tokens`. Spelled once here because two spellings of a metric name
+#: are two readers with no writer, which is `row_keys.py`'s whole subject --
+#: `bench/46/gx10-1/sweep.py` matches the same two names by the same prefix.
+PREFIX_CACHE_QUERIES = "vllm:prefix_cache_queries_total"
+PREFIX_CACHE_HITS = "vllm:prefix_cache_hits_total"
+
+
+def prefix_cache_totals(base_url: str, *, timeout: float = 2.0
+                        ) -> tuple[float, float] | None:
+    """`(queries_total, hits_total)` from `GET {root}/metrics`. Never raises.
+
+    The same URL derivation and the same "an engine that is down is not an
+    error here" contract as `block_size_from_metrics` above; this is the other
+    pair of numbers on the same page.
+
+    `None` when the engine did not answer OR when either counter is absent --
+    never a zero, because a zero is a reading and an absence is not.
+
+    The name is matched EXACTLY on the metric, not by `startswith`, so the
+    per-device `vllm:gpu_prefix_cache_*` gauges some builds also publish
+    cannot be read as these. Labelled series (`name{...} value`) are accepted:
+    this engine publishes these two bare today, and a build that starts
+    labelling them should not silently stop being measurable.
+    """
+    import httpx
+
+    url = base_url.rstrip("/").removesuffix("/v1") + "/metrics"
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.get(url)
+        response.raise_for_status()
+        body = response.text
+    except Exception as exc:  # noqa: BLE001 - an engine that is down is not an error here
+        _LOG.debug("prefix cache: %s did not answer (%s)", url, exc)
+        return None
+    queries = hits = None
+    for line in body.splitlines():
+        if not line or line.startswith("#") or " " not in line:
+            continue
+        name, _, value = line.rpartition(" ")
+        name = name.split("{", 1)[0].strip()
+        try:
+            number = float(value)
+        except ValueError:
+            continue
+        if name == PREFIX_CACHE_QUERIES:
+            queries = number
+        elif name == PREFIX_CACHE_HITS:
+            hits = number
+    if queries is None or hits is None:
+        return None
+    return queries, hits
+
+
 def block_size_from_log(path: str | pathlib.Path) -> tuple[int, str] | None:
     """The **last** "Setting attention block size to N tokens" in the unit log.
 

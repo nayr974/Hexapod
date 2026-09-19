@@ -362,6 +362,29 @@ class IngestRegistry:
             if counter.bytes_:
                 self._closed_mic_sockets += 1
 
+    def open_mics(self) -> int:
+        """Open counters that have taken at least one byte. **The in-process
+        "a voice session is open" signal.**
+
+        TASK 46 ITEM 3, for `context/warm_loop.py:PeriodicWarm.open_mics`. The
+        periodic prefix warm may only fire while a voice session is open, and
+        the authority for that is this registry rather than the `/health` dict
+        rendered from it: the counter is armed in `VoiceSession.__init__` when
+        the socket opens and closed in the session's teardown, so it cannot
+        outlive a socket, and a reader inside the process has it without an
+        HTTP round trip.
+
+        **Not `len(self._open)`.** The Pi opens one socket per REPLY as well as
+        the microphone's, and those never receive a byte (see `MAX_LISTED`
+        above and `snapshot`'s `mic_sockets`). A socket with bytes on it is a
+        microphone; a socket with none is not yet evidence of one.
+
+        Locked like every other read here: the writer is the gateway's task
+        and this reader is the warm loop's.
+        """
+        with self._lock:
+            return sum(1 for counter in self._open if counter.bytes_)
+
     def clear(self) -> None:
         """A test's reset. The process never calls it."""
         with self._lock:

@@ -1,0 +1,790 @@
+{
+ "started": "2026-09-18T22:44:50.858991+00:00",
+ "rows": [
+  {
+   "i": 0,
+   "round": 0,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.41762428800575435,
+   "headers_s": 0.023815209977328777,
+   "prompt_tokens": 14802,
+   "queries_d": 14802.0,
+   "hits_d": 14400.0,
+   "uncached": 402,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:44:55.091405+00:00"
+  },
+  {
+   "i": 1,
+   "round": 0,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6534312539733946,
+   "headers_s": 0.025080927996896207,
+   "prompt_tokens": 15201,
+   "queries_d": 15201.0,
+   "hits_d": 14400.0,
+   "uncached": 801,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:44:56.765389+00:00"
+  },
+  {
+   "i": 2,
+   "round": 0,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9974989560432732,
+   "headers_s": 0.024402940063737333,
+   "prompt_tokens": 15601,
+   "queries_d": 15601.0,
+   "hits_d": 14400.0,
+   "uncached": 1201,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:44:58.784895+00:00"
+  },
+  {
+   "i": 3,
+   "round": 0,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.184050151030533,
+   "headers_s": 0.02498255902901292,
+   "prompt_tokens": 15999,
+   "queries_d": 15999.0,
+   "hits_d": 14400.0,
+   "uncached": 1599,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:00.992135+00:00"
+  },
+  {
+   "i": 4,
+   "round": 0,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.24653038894757628,
+   "headers_s": 0.023766072932630777,
+   "prompt_tokens": 14469,
+   "queries_d": 14469.0,
+   "hits_d": 14400.0,
+   "uncached": 69,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:02.251917+00:00"
+  },
+  {
+   "i": 5,
+   "round": 1,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.2264744919957593,
+   "headers_s": 0.02364695305004716,
+   "prompt_tokens": 14465,
+   "queries_d": 14465.0,
+   "hits_d": 14400.0,
+   "uncached": 65,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:03.488798+00:00"
+  },
+  {
+   "i": 6,
+   "round": 1,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9625943950377405,
+   "headers_s": 0.02345271105878055,
+   "prompt_tokens": 15600,
+   "queries_d": 15600.0,
+   "hits_d": 14400.0,
+   "uncached": 1200,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:05.472534+00:00"
+  },
+  {
+   "i": 7,
+   "round": 1,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.0232490620110184,
+   "headers_s": 0.025244239950552583,
+   "prompt_tokens": 16003,
+   "queries_d": 16003.0,
+   "hits_d": 14400.0,
+   "uncached": 1603,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:07.517431+00:00"
+  },
+  {
+   "i": 8,
+   "round": 1,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.44846203504130244,
+   "headers_s": 0.02445119700860232,
+   "prompt_tokens": 14800,
+   "queries_d": 14800.0,
+   "hits_d": 14400.0,
+   "uncached": 400,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:08.981033+00:00"
+  },
+  {
+   "i": 9,
+   "round": 1,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6664194149198011,
+   "headers_s": 0.022881221026182175,
+   "prompt_tokens": 15201,
+   "queries_d": 15201.0,
+   "hits_d": 14400.0,
+   "uncached": 801,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:10.665328+00:00"
+  },
+  {
+   "i": 10,
+   "round": 2,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.24538769503124058,
+   "headers_s": 0.02336400793865323,
+   "prompt_tokens": 14468,
+   "queries_d": 14468.0,
+   "hits_d": 14400.0,
+   "uncached": 68,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:11.923874+00:00"
+  },
+  {
+   "i": 11,
+   "round": 2,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6298675389261916,
+   "headers_s": 0.02412845892831683,
+   "prompt_tokens": 15200,
+   "queries_d": 15200.0,
+   "hits_d": 14400.0,
+   "uncached": 800,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:13.572191+00:00"
+  },
+  {
+   "i": 12,
+   "round": 2,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 0.9821185850305483,
+   "headers_s": 0.024832654045894742,
+   "prompt_tokens": 16003,
+   "queries_d": 16003.0,
+   "hits_d": 14400.0,
+   "uncached": 1603,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:15.578941+00:00"
+  },
+  {
+   "i": 13,
+   "round": 2,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9928935579955578,
+   "headers_s": 0.024534011958166957,
+   "prompt_tokens": 15599,
+   "queries_d": 15599.0,
+   "hits_d": 14400.0,
+   "uncached": 1199,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:17.595108+00:00"
+  },
+  {
+   "i": 14,
+   "round": 2,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.4508995290379971,
+   "headers_s": 0.025301696034148335,
+   "prompt_tokens": 14801,
+   "queries_d": 14801.0,
+   "hits_d": 14400.0,
+   "uncached": 401,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:19.062910+00:00"
+  },
+  {
+   "i": 15,
+   "round": 3,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.1629870909964666,
+   "headers_s": 0.025006863055750728,
+   "prompt_tokens": 15999,
+   "queries_d": 15999.0,
+   "hits_d": 14400.0,
+   "uncached": 1599,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:21.247742+00:00"
+  },
+  {
+   "i": 16,
+   "round": 3,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.2366984699619934,
+   "headers_s": 0.025326031958684325,
+   "prompt_tokens": 14468,
+   "queries_d": 14468.0,
+   "hits_d": 14400.0,
+   "uncached": 68,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:22.496828+00:00"
+  },
+  {
+   "i": 17,
+   "round": 3,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 1.0913575870217755,
+   "headers_s": 0.023904921021312475,
+   "prompt_tokens": 15202,
+   "queries_d": 15202.0,
+   "hits_d": 14400.0,
+   "uncached": 802,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:24.607491+00:00"
+  },
+  {
+   "i": 18,
+   "round": 3,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9971793929580599,
+   "headers_s": 0.02402256999630481,
+   "prompt_tokens": 15600,
+   "queries_d": 15600.0,
+   "hits_d": 14400.0,
+   "uncached": 1200,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:26.627715+00:00"
+  },
+  {
+   "i": 19,
+   "round": 3,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.44273065694142133,
+   "headers_s": 0.023305493989028037,
+   "prompt_tokens": 14802,
+   "queries_d": 14802.0,
+   "hits_d": 14400.0,
+   "uncached": 402,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:28.090866+00:00"
+  },
+  {
+   "i": 20,
+   "round": 4,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6927872149972245,
+   "headers_s": 0.023618440027348697,
+   "prompt_tokens": 15202,
+   "queries_d": 15202.0,
+   "hits_d": 14400.0,
+   "uncached": 802,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:29.804808+00:00"
+  },
+  {
+   "i": 21,
+   "round": 4,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.24300427199341357,
+   "headers_s": 0.024914766079746187,
+   "prompt_tokens": 14466,
+   "queries_d": 14466.0,
+   "hits_d": 14400.0,
+   "uncached": 66,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:31.059346+00:00"
+  },
+  {
+   "i": 22,
+   "round": 4,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.3361222250387073,
+   "headers_s": 0.023734936024993658,
+   "prompt_tokens": 16003,
+   "queries_d": 16003.0,
+   "hits_d": 14400.0,
+   "uncached": 1603,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:33.418694+00:00"
+  },
+  {
+   "i": 23,
+   "round": 4,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 1.001101803034544,
+   "headers_s": 0.025276768021285534,
+   "prompt_tokens": 15601,
+   "queries_d": 15601.0,
+   "hits_d": 14400.0,
+   "uncached": 1201,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:35.443258+00:00"
+  },
+  {
+   "i": 24,
+   "round": 4,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.4421603799564764,
+   "headers_s": 0.026031538960523903,
+   "prompt_tokens": 14802,
+   "queries_d": 14802.0,
+   "hits_d": 14400.0,
+   "uncached": 402,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:36.902696+00:00"
+  },
+  {
+   "i": 25,
+   "round": 5,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.4233503439463675,
+   "headers_s": 0.024335562950000167,
+   "prompt_tokens": 14799,
+   "queries_d": 14799.0,
+   "hits_d": 14400.0,
+   "uncached": 399,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:38.343776+00:00"
+  },
+  {
+   "i": 26,
+   "round": 5,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9625302519416437,
+   "headers_s": 0.024676988017745316,
+   "prompt_tokens": 15599,
+   "queries_d": 15599.0,
+   "hits_d": 14400.0,
+   "uncached": 1199,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:40.328949+00:00"
+  },
+  {
+   "i": 27,
+   "round": 5,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.24093635601457208,
+   "headers_s": 0.024450507014989853,
+   "prompt_tokens": 14469,
+   "queries_d": 14469.0,
+   "hits_d": 14400.0,
+   "uncached": 69,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:41.582503+00:00"
+  },
+  {
+   "i": 28,
+   "round": 5,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.001490229042247,
+   "headers_s": 0.026459941058419645,
+   "prompt_tokens": 16001,
+   "queries_d": 16001.0,
+   "hits_d": 14400.0,
+   "uncached": 1601,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:43.607073+00:00"
+  },
+  {
+   "i": 29,
+   "round": 5,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6788406970445067,
+   "headers_s": 0.023027140996418893,
+   "prompt_tokens": 15202,
+   "queries_d": 15202.0,
+   "hits_d": 14400.0,
+   "uncached": 802,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:45.309404+00:00"
+  },
+  {
+   "i": 30,
+   "round": 6,
+   "target": 400,
+   "hist_tokens": 333,
+   "ttft_s": 0.4483047230169177,
+   "headers_s": 0.02284606802277267,
+   "prompt_tokens": 14802,
+   "queries_d": 14802.0,
+   "hits_d": 14400.0,
+   "uncached": 402,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:46.779883+00:00"
+  },
+  {
+   "i": 31,
+   "round": 6,
+   "target": 800,
+   "hist_tokens": 733,
+   "ttft_s": 0.6181573240319267,
+   "headers_s": 0.02180200000293553,
+   "prompt_tokens": 15200,
+   "queries_d": 15200.0,
+   "hits_d": 14400.0,
+   "uncached": 800,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:48.418088+00:00"
+  },
+  {
+   "i": 32,
+   "round": 6,
+   "target": 30,
+   "hist_tokens": 0,
+   "ttft_s": 0.24537632591091096,
+   "headers_s": 0.022271809983067214,
+   "prompt_tokens": 14466,
+   "queries_d": 14466.0,
+   "hits_d": 14400.0,
+   "uncached": 66,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:49.674976+00:00"
+  },
+  {
+   "i": 33,
+   "round": 6,
+   "target": 1200,
+   "hist_tokens": 1133,
+   "ttft_s": 0.9986011369619519,
+   "headers_s": 0.02577686496078968,
+   "prompt_tokens": 15602,
+   "queries_d": 15602.0,
+   "hits_d": 14400.0,
+   "uncached": 1202,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:51.691716+00:00"
+  },
+  {
+   "i": 34,
+   "round": 6,
+   "target": 1600,
+   "hist_tokens": 1533,
+   "ttft_s": 1.0160227000014856,
+   "headers_s": 0.024448140058666468,
+   "prompt_tokens": 16003,
+   "queries_d": 16003.0,
+   "hits_d": 14400.0,
+   "uncached": 1603,
+   "clean": true,
+   "running": [
+    0.0,
+    1.0
+   ],
+   "waiting": [
+    0.0,
+    0.0
+   ],
+   "t": "2026-09-18T22:45:53.730484+00:00"
+  }
+ ],
+ "prefix_bare_tokens": 12306,
+ "pad_bare_tokens": 292,
+ "warmup": {
+  "ttft_s": 0.2433216900099069,
+  "prompt_tokens": 14466,
+  "queries_d": 14466.0,
+  "hits_d": 14400.0,
+  "uncached": 66.0
+ },
+ "crosscheck": {
+  "usage_cached": 14400,
+  "metrics_hits_d": 14400.0,
+  "prompt_tokens": 14467,
+  "ttft_s": 0.23157040495425463
+ }
+}

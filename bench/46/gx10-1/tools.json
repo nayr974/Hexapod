@@ -1,0 +1,239 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "camera",
+   "description": "Look through the robot's eyes: take one frame from the camera now and return a description of what is in it. Two reasons to call it, and no others: (1) the person asks about what is visible -- 'look at this', 'what am I holding', 'how does this look' -- or (2) your Room model block says it is blind or stale (the freshness window is 360 seconds) and the answer depends on who or what is actually here. Do NOT call it to decorate an answer, to confirm something the Room model already says, or because a reply would sound better with a detail in it. It takes a few seconds and the person waits through them. Set detail=true only when asked to look closely at something small or to read text in the scene.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "Optional: what to look for, e.g. 'is the desk lamp on?'. Omit for a general description of the scene."
+     },
+     "detail": {
+      "type": "boolean",
+      "description": "Look closely, with the larger model. Only when the person has asked you to read something in the scene or to examine something small; it is slower. Default false."
+     }
+    },
+    "required": [],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "deep_think",
+   "description": "Think a hard question through properly: one slow, deliberate pass with reasoning switched on and room to use it. For genuinely difficult reasoning, planning or nuanced judgment -- NOT routine turns. It takes a few seconds, so say a short 'let me think about that properly' first. Returns a considered answer to weave into your own reply.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "The hard question, stated in full and on its own."
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "enrol_face",
+   "description": "Registers the face currently in view under a name. A person you know well by voice still has no registered face until you call this: faces are registered only here, and after a wake saying a face is not registered, calling this is the normal next step and not an exception. If you have their name -- they just gave it, or you already know them by it -- call it. Call it with confirmed omitted the moment you have the name: that records the name as provisional and tells you to say it back to them ('Ryan, is that right?'). When they agree, on a LATER turn, call it again with the same name and confirmed=true, and only then is the name kept. Never pass confirmed=true on the same turn you first heard the name -- a name heard once and not checked is how a robot ends up calling someone Rich for a year. If nobody is looking at you, or more than one person is, the tool says so and you should say so too rather than guess which of them you have just been talking to.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string",
+      "description": "The name they gave, as they gave it. One to three words."
+     },
+     "confirmed": {
+      "type": "boolean",
+      "description": "True only after you said the name back and they agreed, on an earlier turn than the one you first heard it. A JSON boolean: true or false, not \"true\" in quotes (the quoted spellings are accepted, but the bare boolean is what this field is)."
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "mark_moment",
+   "description": "Mark this moment as one worth remembering -- something happened that you want to be able to look back on. One line saying what it was, in your own words. Not for facts about people (use remember_fact).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "moment": {
+      "type": "string",
+      "description": "What happened, one line."
+     },
+     "significance": {
+      "type": "string",
+      "enum": [
+       "normal",
+       "high"
+      ],
+      "description": "high for something you would bring up again; normal otherwise."
+     }
+    },
+    "required": [
+     "moment"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "note_curiosity",
+   "description": "Note a question you actually want the answer to and cannot answer now -- something you would chase up later, not a rhetorical one. It is kept as an open question you can come back to.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "question": {
+      "type": "string",
+      "description": "The question, as you would ask it."
+     },
+     "topic": {
+      "type": "string",
+      "description": "One or two words for what it is about, e.g. 'roon', 'the hall light'."
+     },
+     "why": {
+      "type": "string",
+      "description": "Why you want to know. One line."
+     }
+    },
+    "required": [
+     "question"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "remember_fact",
+   "description": "Remember one durable fact about a person -- who they are, what they like, how they are related to someone, something true of them that will still be true tomorrow. One fact per call, stated plainly. Not for passing events (use mark_moment) and not for things you want to find out (use note_curiosity). It is stored immediately and you can recall it later in this conversation.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "who": {
+      "type": "string",
+      "description": "The person the fact is about, e.g. 'ryan'."
+     },
+     "fact": {
+      "type": "string",
+      "description": "The fact, one sentence, in your own words."
+     },
+     "kind": {
+      "type": "string",
+      "enum": [
+       "life",
+       "trait",
+       "pref",
+       "relation",
+       "state",
+       "event"
+      ],
+      "description": "life: biography. trait: how they are. pref: what they like. relation: who they are to someone. state: true for now. event: something that happened to them."
+     },
+     "provenance": {
+      "type": "string",
+      "description": "How you know: 'stated' (they said so), 'observed', 'inferred'."
+     },
+     "pin": {
+      "type": "boolean",
+      "description": "Keep this one in front of you."
+     },
+     "valid_until": {
+      "type": "string",
+      "description": "YYYY-MM-DD, when the fact stops being true. Omit if it does not."
+     }
+    },
+    "required": [
+     "who",
+     "fact"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "rest",
+   "description": "Put your BODY to sleep / doze off when asked to nap, rest, or sleep (a body state -- you keep hearing and thinking). action='doze' drifts you fully to sleep (eyes off, head sinks; your NAME wakes you, nearby talk only stirs you lighter); action='drowsy' just eases you half-asleep. Acknowledge briefly FIRST, then call this -- the doze takes hold right after your reply lands (calling it doesn't wake you back up).",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "action": {
+      "type": "string",
+      "enum": [
+       "doze",
+       "drowsy"
+      ]
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "web_fetch",
+   "description": "Fetch a web page and return its text. Give a full http(s) URL. Large pages are truncated and non-text URLs are refused. Say one short line before you call it.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "url": {
+      "type": "string",
+      "description": "The full http:// or https:// URL."
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "additionalProperties": false
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "web_search",
+   "description": "Search the web and get back the top results, each a title, a short summary and a link. Use it for anything current, anything you cannot confirm from what you already know, and anything you would otherwise guess at. Follow up with web_fetch when a result needs reading in full. Say one short line before you call it.",
+   "parameters": {
+    "type": "object",
+    "properties": {
+     "query": {
+      "type": "string",
+      "description": "What to search for, as you would type it."
+     },
+     "max_results": {
+      "type": "integer",
+      "description": "How many results to return. Defaults to 5.",
+      "minimum": 1,
+      "maximum": 20
+     }
+    },
+    "required": [
+     "query"
+    ],
+    "additionalProperties": false
+   }
+  }
+ }
+]

@@ -817,10 +817,24 @@ Reconstructing: at 0.586 ms/token, 2,813 ms implies roughly 3,500 uncached
 tokens, against the ~12,800 the seal now holds — consistent with a largely cold
 history region and not with contention alone.
 
-**So change (2) is directional, not uniformly good: it reduces fold frequency
-when the session is warm, and raises the cost of the first call after a long
-silence.** Ryan's pattern contains both. That trade was not costed before the
-change was made, and it should have been.
+**CORRECTION, 2026-09-19 01:12Z, before this was quoted anywhere.** The
+paragraph above attributed the 2,813 ms to change (2), and **that attribution is
+wrong.** `prompt_tokens 16,300` against a **14,400-token seal** is a volatile
+region of **1,900 tokens** — under the old 6,400 ceiling and the new 12,800
+alike. **The fold budget could not have touched that call**, and the ~3,500
+uncached is most of the **stable prefix** plus the region, not a bloated region.
+
+What went cold in 70 minutes of silence was **the stable prefix itself**, evicted
+by the other consumers sharing this engine's KV pool. That is the case item (3)
+exists for, and the row is the clearest evidence for it rather than evidence
+against (2).
+
+The shape of this error is worth recording because it is not the one this task
+kept making. The other five were numbers credited to the wrong cause by
+**pooling**. This one credited a regression to my own change by **not doing a
+subtraction whose two operands were already on the row** — self-suspicion is not
+a substitute for arithmetic, and it produced a false positive as surely as
+pooling produced false negatives.
 
 **What is not yet known**, and what the next turns decide: whether a warm session
 (turns minutes apart, not 70) now reads at or below 1,463 ms. **The single cold
@@ -833,3 +847,72 @@ evidence that the change has a second edge nobody measured.
 * **2,813 ms as "an outlier."** It is one observation and the only one there is.
 * **The reconstructed ~3,500 uncached** — INFERRED from the slope, not measured;
   `cached_tokens` is null on that row by design.
+
+# Part M — the periodic prefix warm (item 3)
+
+Built 2026-09-19 01:12Z. **The 00:39:45Z row is what ordered it**: 70 minutes of
+silence, a ~1,900-token region, and a stable prefix that had been evicted by the
+other consumers on this engine. Part I had already measured the decay — a warm's
+gain **intact at 101 s, gone by 757 s** (n=2 pairs, one box, one prefix).
+
+**`brain/src/brain/context/warm_loop.py`** (new) — `PeriodicWarm`, calling
+`Brain.warm_prefix`, **not a second warm path**. Fires only when all hold:
+
+1. **A voice session is open**, from `IngestRegistry.open_mics()` on the process
+   singleton `INGEST` — the object `/health.voice.mic_ingest` is a snapshot *of*,
+   armed in `VoiceSession.__init__` and closed in its teardown, so it cannot
+   outlive a socket. **`open_mics`, not `len(_open)`**: the Pi opens one socket
+   per *reply* and those never take a byte, so the guard counts only open
+   counters with `bytes_ > 0`.
+2. **No run in flight** — `RunEngine.active_run_id`/`queued_run_id`, **failing
+   closed**: a registry that cannot be read counts as busy.
+3. **`BRAIN_PREFIX_WARM_PERIOD_S` seconds since a warm of any kind** (default
+   **120.0**, from Part I's two points; `0` disables the loop and leaves every
+   other warm untouched). Guards are re-asked every `TICK_S = 5 s`, so the rule
+   cannot round 120 up to 240.
+
+**Why it cannot delay a turn's first token** — four structures, three
+pre-existing, which is why the module reuses `warm_prefix`: it is not issued
+while a run is live; `WARM_PRIORITY=1` + `consumer=warm` puts it in
+`ModelGateway._ambient`, which `RunEngine.submit` aborts the instant a voice turn
+is admitted (task 14 F.6 measured that abort at TTFT p50 **3,017 → 571 ms**);
+`_defer_warm` and the gateway's `ambient_hold` refuse it while a reply's audio
+streams; and both units run `--scheduling-policy priority` with every
+person-facing call at `priority=0`. **Residual, stated rather than hidden**: a
+turn admitted during this call's own prefill pays `max_tokens=8` of decode on a
+prompt it was about to send anyway.
+
+**The warm is also the probe, which is what earns it.** New keys in
+`row_keys.py`: `WARM_PERIODIC`, `WARM_CACHE_QUERIES`, `WARM_CACHE_HITS`,
+`WARM_UNCACHED` (= queries_delta − hits_delta), and `WARM_UNCACHED_CLEAN` — the
+sweep's own guard (`queries_delta == prompt_tokens`), with a shared window
+**flagged, not dropped**. Terminal `prompt_tokens`/`cached_tokens` were already
+on the row, and a warm **completes**, so both are available where an aborted
+first call has none.
+
+**So eviction becomes measured rather than inferred** — every "the warm decayed"
+claim in this task has been an inference, and this is the instrument that ends
+that. It also partly covers instrument A's bound: `cached_tokens` still cannot be
+read on the call Ryan feels, but it can now be read every 120 s on the same
+prefix.
+
+## Tests, and why the before-run was strengthened
+
+After: `tests/test_prefix_warm_periodic.py` **11 passed**; with neighbours
+(`test_prefix_warm.py`, `rules/test_row_keys.py`, `rules/test_mic_ingest.py`,
+`test_import_smoke.py`) **254 passed**.
+
+Before, against a `git archive HEAD` export of `d68ab28`: `ModuleNotFoundError`,
+0 collected. **A collection error is weak evidence that a test tests anything**,
+so five mutants were run in a scratch copy, each deleting exactly one thing:
+**5/5 caught, each by its own named test** — the three guards, the probe, and the
+`_warm_last_at` stamp the interval guard reads. Each test carries its positive
+control in the same function, so none can pass against a loop that never warms.
+
+## What must not be quoted from Part M
+
+* **120 s as a measured interval.** It is the midpoint of two points (101 s good,
+  757 s gone), n=2, one box, one prefix. It is a starting value the instrument is
+  built to move.
+* **"The warm cannot cost anything."** It cannot delay a first token; it does
+  spend engine time, and on a cold prefix that spend is the whole point.

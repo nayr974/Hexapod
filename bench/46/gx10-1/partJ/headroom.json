@@ -1,0 +1,46 @@
+[
+ {
+  "n": 8,
+  "region": 6400,
+  "prompt": 20496,
+  "pct": 5.71,
+  "fold_in": 3200,
+  "prefill_fit_ms": 2095,
+  "prefill_meas_ms": 1654,
+  "deadline_s": 65.2,
+  "folds7d": 96
+ },
+ {
+  "n": 16,
+  "region": 12800,
+  "prompt": 26896,
+  "pct": 7.49,
+  "fold_in": 5600,
+  "prefill_fit_ms": 3502,
+  "prefill_meas_ms": 2729,
+  "deadline_s": 66.6,
+  "folds7d": 48
+ },
+ {
+  "n": 24,
+  "region": 19200,
+  "prompt": 33296,
+  "pct": 9.27,
+  "fold_in": 8800,
+  "prefill_fit_ms": 5377,
+  "prefill_meas_ms": 4162,
+  "deadline_s": 68.6,
+  "folds7d": 32
+ },
+ {
+  "n": 32,
+  "region": 25600,
+  "prompt": 39696,
+  "pct": 11.05,
+  "fold_in": 12000,
+  "prefill_fit_ms": 7252,
+  "prefill_meas_ms": 5596,
+  "deadline_s": 70.5,
+  "folds7d": 24
+ }
+]

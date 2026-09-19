@@ -1,0 +1,19 @@
+# task 46 arm 1  started 2026-09-18T22:24:40.172Z
+# stable region 17608 tokens, 9 tool specs, priority 0, thinking off, max_tokens 512, stream closed at first delta
+warm-up (discarded) ...
+  warm-up ttft=9.495s (cold side of the stable region)
+  run 0: ttft=0.553s headers=0.037s
+  run 1: ttft=0.558s headers=0.029s
+  run 2: ttft=0.541s headers=0.026s
+  run 3: ttft=0.562s headers=0.030s
+  run 4: ttft=0.557s headers=0.028s
+  run 5: ttft=0.519s headers=0.032s
+  run 6: ttft=0.562s headers=0.028s
+  run 7: ttft=0.568s headers=0.029s
+  run 8: ttft=0.554s headers=0.029s
+  run 9: ttft=0.580s headers=0.031s
+
+arm 1: n=10  p50=558 ms  p90=580  min=519  max=580
+engine histogram delta: n=10.0 mean=0.541 s buckets={'0.75': 10.0}
+engine queue at snapshots: running 1.0->0.0, waiting 0.0->0.0
+brain first-token lines inside the window: 0

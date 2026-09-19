@@ -82,6 +82,7 @@ __all__ = [
     "HEALTH_REALIGN",
     "HEALTH_PRELUDE",
     "HEALTH_PREFIX_WARM",
+    "HEALTH_PREFIX_WARM_PERIODIC",
     "HEALTH_PREFIX_TOOLS",
     "HEALTH_PREFIX_TOKENS",
     "HEALTH_PREFIX_BLOCK",
@@ -198,6 +199,11 @@ __all__ = [
     "SPEECH_SPOKEN_MS",
     "SURFACES",
     "SYSTEM_SHA",
+    "WARM_CACHE_HITS",
+    "WARM_CACHE_QUERIES",
+    "WARM_PERIODIC",
+    "WARM_UNCACHED",
+    "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
     "system_sha",
     "TICK_CONNECTION",
@@ -583,6 +589,8 @@ HEALTH_PREFIX_TOKENS = "prefix_tokens"
 HEALTH_PREFIX_BLOCK = "prefix_block"
 HEALTH_PREFIX_TOOLS = "prefix_tools"
 HEALTH_PREFIX_WARM = "prefix_warm"
+#: TASK 46 ITEM 3: the periodic warm's own loop counters.
+HEALTH_PREFIX_WARM_PERIODIC = "prefix_warm_periodic"
 
 #: Every key `Brain.health()` returns, asserted equal to the real thing by
 #: `tests/rules/test_row_keys.py`.
@@ -591,6 +599,11 @@ HEALTH_WRITES: frozenset[str] = frozenset({
     "history_summary", "integrations", "mind", "nightly", "prefix_block",
     "prefix_tokens", "prefix_tools", "prefix_warm", "prefix_warm_deferrals",
     "prelude", "realign", "recall", "rewarm", "schema_version", "session_id",
+    # Task 46 item 3: the periodic warm's loop -- `ticks`, `warms`, `held` by
+    # reason, and the last row's measured `uncached`. NOT in `HEALTH_READS`:
+    # tonight's reader is a person running `curl .../health`, and declaring a
+    # read nobody makes is the mistake this module exists to stop.
+    HEALTH_PREFIX_WARM_PERIODIC,
     "status", "store", "store_socket", "thinking", "tools", "version",
     "views_dir", "voice",
     # Task 39 Part F.1: the store socket's counters -- `refused`, `oversize`,
@@ -713,6 +726,45 @@ def system_sha(messages: Any, tools: Any = None) -> str | None:
         digest.update(b"\x00")
     digest.update(content.encode("utf-8"))
     return digest.hexdigest()[:SYSTEM_SHA_CHARS]
+
+
+# =====================================================================
+# the periodic prefix warm -- `context/warm_loop.py`, task 46 item 3
+# =====================================================================
+
+#: TASK 46 ITEM 3. The four keys the PERIODIC warm adds to the warm's own row
+#: (`/health.prefix_warm`, `app.py:Brain.warm_prefix`'s result dict) on top of
+#: the `prompt_tokens`/`cached_tokens`/`system_sha` every warm already writes.
+#:
+#: THEY ARE HERE FOR THIS MODULE'S ONE REASON. The writer is
+#: `context/warm_loop.py:PeriodicWarm._annotate`; the readers are `/health`, a
+#: person running `curl .../health | jq .prefix_warm`, and whatever measures
+#: the eviction rate next -- which is precisely the shape of reader that has
+#: five times this week asked for a key nobody wrote.
+
+#: `true` on a warm the periodic loop issued, absent on every other warm
+#: (startup, the fold's re-warm, a tools realign). One field separates "this
+#: prefix was kept resident on a timer" from "something else warmed it".
+WARM_PERIODIC = "periodic"
+
+#: `vllm:prefix_cache_queries_total` across the call, and the hits with it.
+#: Both deltas, not totals: the totals are process-wide and meaningless on a
+#: row about one request.
+WARM_CACHE_QUERIES = "prefix_cache_queries"
+WARM_CACHE_HITS = "prefix_cache_hits"
+
+#: `queries_delta - hits_delta`: the tokens this request had to prefill,
+#: READ from the engine rather than inferred from `cached_tokens`. On a
+#: periodic warm of an idle session this is the eviction that happened in the
+#: last interval, which is the measurement task 46 has been short of.
+WARM_UNCACHED = "uncached"
+
+#: Was the window clean? `bench/46/gx10-1/sweep.py`'s own guard: the counters
+#: are process-wide, so `queries_delta == prompt_tokens` is what says no other
+#: consumer's request landed between the two scrapes. `false` keeps the row
+#: and flags it; `null` means there was no terminal `prompt_tokens` to test
+#: against.
+WARM_UNCACHED_CLEAN = "uncached_clean"
 
 
 # =====================================================================

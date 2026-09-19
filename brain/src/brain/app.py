@@ -88,6 +88,7 @@ from .context.align import DEFAULT_TIER_A_LOG
 from .context.history import DEFAULT_FOLD_BACKSTOP_BLOCKS as HISTORY_FOLD_BACKSTOP_BLOCKS
 from .context.history import DEFAULT_FOLD_SILENCE_S as HISTORY_FOLD_SILENCE_S
 from .context.history import DEFAULT_LAYOUT as HISTORY_LAYOUT
+from .context.warm_loop import PREFIX_WARM_PERIOD_S, PeriodicWarm
 from .context.history import DEFAULT_MAX_BLOCKS as HISTORY_MAX_BLOCKS
 from .context.history import DEFAULT_ROBOT_LABEL as HISTORY_ROBOT_LABEL
 from .context.history import DEFAULT_SUMMARY_DEADLINE_S as HISTORY_SUMMARY_DEADLINE_S
@@ -723,6 +724,13 @@ class Config:
     #: `/health` reports ready. `BRAIN_PREFIX_WARM=0` turns it off.
     prefix_warm: bool = True
     prefix_warm_max_tokens: int = 8
+    #: TASK 46 ITEM 3: seconds between PERIODIC warms while a voice session is
+    #: open, and equally the minimum gap since a warm of any kind.
+    #: `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns the loop off and leaves every
+    #: other warm exactly as it was. The default comes from Part I's decay
+    #: curve (the warm's gain intact at 101 s, gone by 757 s; n=2 pairs, one
+    #: box, one prefix) and is expected to move when that is measured better.
+    prefix_warm_period_s: float = PREFIX_WARM_PERIOD_S
     #: Task 11 Part D.3: where `SELF.md` and `ROOM.md` are rendered.
     #: `BRAIN_VIEWS_DIR`; the default is `views/` beside the store file, in
     #: the state directory and never in the repo. Empty turns them off.
@@ -969,6 +977,10 @@ class Config:
             tier_a_log=get("BRAIN_TIER_A_LOG", DEFAULT_TIER_A_LOG),
             prefix_warm=_flag(get("BRAIN_PREFIX_WARM"), True),
             prefix_warm_max_tokens=int(get("BRAIN_PREFIX_WARM_MAX_TOKENS", "8")),
+            prefix_warm_period_s=max(
+                0.0, float(get("BRAIN_PREFIX_WARM_PERIOD_S",
+                               str(PREFIX_WARM_PERIOD_S)))
+            ),
             views_dir=get("BRAIN_VIEWS_DIR") or None,
             views=_flag(get("BRAIN_VIEWS"), True),
             memory_dir=get("BRAIN_MEMORY_DIR") or None,
@@ -1147,6 +1159,9 @@ class Brain:
         #: advances `W` when no turn is arriving -- `self.gates.rest.tick` had
         #: one call site, inside `GateStack._decide` (`turn/gates.py:1201`).
         self.rest_watch: Any = None
+        #: TASK 46 ITEM 3: the periodic prefix warm's loop. `None` before
+        #: `start()`, and `health()` must answer either way.
+        self.periodic_warm: Any = None
         self.gateway: Any = None
         self.assembler: Any = None
         self.engine: Any = None
@@ -1243,6 +1258,14 @@ class Brain:
         self.ready = not config.prefix_warm
         self.warm: dict[str, Any] | None = None
         self._warm_task: Any = None
+        #: TASK 46 ITEM 3. `time.monotonic()` at the end of the last warm of
+        #: ANY kind -- startup, a reseal's re-warm, the 04:00 rebuild, a tools
+        #: realign, or the periodic loop's own -- because every one of them is
+        #: this method. `PeriodicWarm.hold` measures its interval from here, so
+        #: the loop can never pile onto a warm another caller just paid for.
+        #: `None` until the first warm is ISSUED (a deferred warm sends
+        #: nothing and does not stamp it).
+        self._warm_last_at: float | None = None
         #: Task 18, the 2026-09-07 ruling on the per-turn seal's warm. One
         #: pending warm per session, latest wins: a session that seals ten
         #: times while the robot is talking owes one warm when the audio
@@ -1895,6 +1918,13 @@ class Brain:
         # await is a sleep, so the teardown's cancel is a loop turn.
         if self.rest_watch is not None:
             self.rest_watch.start()
+        # TASK 46 ITEM 3, here for the reason the two above are: nothing it
+        # does belongs on the startup path, and its guards refuse to fire
+        # until the startup warm has landed (`PeriodicWarm.hold`, `ready`).
+        if self.config.prefix_warm and self.config.prefix_warm_period_s > 0:
+            self.periodic_warm = PeriodicWarm(
+                self, period_s=self.config.prefix_warm_period_s)
+            self.periodic_warm.start()
         self.scheduler = build_brain_scheduler(self)
         # Task 14 Part D.10: `REWRITE-PLAN.md` 6.1's yield rule in its final
         # form. The scheduler holds the jobs it fires; the gateway holds every
@@ -2118,6 +2148,11 @@ class Brain:
             result["ms"] = int((time.monotonic() - t0) * 1000)
             self.warm = result
             self.ready = True
+            # TASK 46 ITEM 3: the interval the periodic loop measures from.
+            # In the `finally`, so an aborted or failed warm counts too: the
+            # request went out either way, and the point of the gap is to keep
+            # this loop off an engine another warm has just used.
+            self._warm_last_at = time.monotonic()
         if result["ok"]:
             log.info(
                 "context: prefix warm %d ms for session %s (prompt %s, cached %s, "
@@ -3561,6 +3596,13 @@ class Brain:
             # priority and the speech hold defers it, so how often that
             # happened is part of the warm's record.
             "prefix_warm_deferrals": self.warm_deferrals(),
+            # TASK 46 ITEM 3: the periodic warm's loop. `held` by reason is
+            # what answers "why has it never fired" without a log dive, and
+            # `last.uncached` is the eviction this box actually measured
+            # across the last interval rather than one inferred from
+            # `cached_tokens`.
+            "prefix_warm_periodic": (self.periodic_warm.snapshot()
+                                     if self.periodic_warm else None),
             "version": __version__,
             "session_id": self.store.current_session_id() if self.store else None,
             "store": str(self.store.path) if self.store else None,
@@ -3882,6 +3924,12 @@ class Brain:
         if self.scheduler is not None:
             await self.scheduler.stop()
         self._shutdown_step = "warm"
+        if self.periodic_warm is not None:
+            # TASK 46 ITEM 3, beside the two tasks below and for their reason:
+            # a warm in flight must not hold "Waiting for application
+            # shutdown" open. The cancel lands either in the tick's sleep or
+            # in the gateway stream, and `stop()` always returns.
+            await self.periodic_warm.stop()
         for task in (self._warm_task, self._warm_resume):
             # Task 18: the deferred warm's resume task is cancelled with the
             # startup warm, and for the same reason -- a warm in flight must

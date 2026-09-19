@@ -1,0 +1,383 @@
+"""TASK 46 ITEM 3. The periodic prefix warm: keep the stable prefix resident
+while a voice session is open, so Ryan's first word never pays for an eviction.
+
+THE EVIDENCE THAT ORDERED THIS. 2026-09-19T00:39:45Z: the first call after
+**70 minutes** of silence read **2,813 ms** at `prompt_tokens 16,300` against
+a **14,400-token seal** -- a volatile region of only ~1,900 tokens, so the
+history budget is not what was cold. What went cold in those 70 minutes was
+**the stable prefix itself**, evicted by the other consumers sharing this
+engine's KV pool (`appraiser` alone ran 156 calls in a day against a different
+prefix). `TTFT = 220 + 0.586 x uncached` (r=0.957, n=35, gx10-1, task 46
+sweep), so 16,300 uncached tokens is ~9.8 s of prefill at the fitted slope and
+2,813 ms is what a partially-resident prefix cost on the night.
+
+Part I measured the decay directly: a warm's gain was **intact at 101 s** and
+**gone by 757 s** (n=2 pairs, one box, one prefix -- the interval below is set
+from those two points and is expected to move when the measurement improves).
+Hence 120 s.
+
+WHY A WARM IS THE RIGHT INSTRUMENT AND NOT JUST A COST. Part J: when the
+prefix is already cached a warm is **377 ms** at the floor (n=1). When it is
+NOT cached the warm pays the prefill **in silence**, which is the whole
+trade -- it pays in a quiet room what Ryan would otherwise pay mid-sentence.
+
+WHY THIS CANNOT DELAY A TURN'S FIRST TOKEN. Four independent structures, none
+of them new here, and the first three are the reason this module reuses
+`Brain.warm_prefix` rather than writing a second warm path:
+
+  1. **It is not issued while a run is live.** `hold()` refuses to fire while
+     any session has an active or queued run (`RunEngine.active_run_id` /
+     `queued_run_id`), and the check fails CLOSED: a registry that cannot be
+     read counts as busy.
+  2. **A turn that arrives after it aborts it.** The request carries
+     `WARM_PRIORITY` (1) and `tags={"consumer": "warm"}`, so it is registered
+     in `ModelGateway._ambient`; `RunEngine.submit` calls
+     `gateway.abort_ambient` the moment a voice turn is admitted, which
+     cancels this call's future and raises `AmbientAborted` here. Task 14
+     Part F.6 measured what that abort is worth: 16 of 41 turns had been
+     waiting behind an in-flight priority-1 call at **TTFT p50 3,017 ms
+     against 571 ms**.
+  3. **A reply in progress holds it.** `warm_prefix` asks `_defer_warm`
+     first, and the gateway re-asks `ambient_hold` on the way out, so a warm
+     is never issued while the robot's audio is streaming.
+  4. **The engine outranks it even in the window between 1 and 2.** Both
+     units run `--scheduling-policy priority` and every call a person waits
+     on is `priority=0` by construction (`gateway/gateway.py:91`), so a turn
+     admitted a microsecond after this request left is scheduled ahead of it.
+
+The residual is the one case none of the four covers: a turn admitted while
+this call's own prefill is on the GPU, aborted at 2 but not yet preempted.
+That is `max_tokens=8` of decode on a prompt the turn is about to send
+anyway -- the prefill the turn would have paid for itself.
+
+WHY THE WARM IS ALSO A PROBE. `vllm:prefix_cache_queries_total` and
+`vllm:prefix_cache_hits_total` are read immediately before and after each
+periodic call, exactly as `bench/46/gx10-1/sweep.py` reads them:
+`uncached = queries_delta - hits_delta`. A warm completes, so unlike the
+aborted first call of the night its terminal `prompt_tokens`/`cached_tokens`
+are both on the row too. **The eviction rate stops being an inference**: every
+120 s of a quiet session leaves a row saying how much of a prefix that was
+resident 120 s ago had to be prefilled again.
+
+`uncached_clean` is the sweep's own guard: the counters are process-wide, so a
+delta taken around a call that shared its window with another consumer's
+request is not this call's. `queries_delta == prompt_tokens` is the test, and
+a dirty row is kept and flagged rather than dropped.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import logging
+import time
+from typing import Any, Callable
+
+from ..row_keys import (
+    WARM_CACHE_HITS,
+    WARM_CACHE_QUERIES,
+    WARM_PERIODIC,
+    WARM_UNCACHED,
+    WARM_UNCACHED_CLEAN,
+)
+
+log = logging.getLogger(__name__)
+
+#: Seconds between periodic warms, and equally the minimum gap since a warm of
+#: ANY kind -- the two are one number on purpose (see `hold`). From Part I's
+#: decay curve: the gain was intact at 101 s and gone by 757 s (n=2 pairs, one
+#: box, one prefix). 120 s is the first round number past the last point where
+#: the gain was still whole. `BRAIN_PREFIX_WARM_PERIOD_S`; 0 turns it off.
+PREFIX_WARM_PERIOD_S = 120.0
+
+#: How often the guards are re-asked. NOT how often a warm is sent. A tick is
+#: four comparisons and two integer reads, and a cadence shorter than the
+#: period is what stops "N seconds since the last warm of any kind" from
+#: rounding a 120 s interval up to 240 -- the same argument `rest_watch.py`
+#: makes for a 20 s tick under a 60 s keepalive.
+TICK_S = 5.0
+
+#: How long the `/metrics` scrape is given. It is one GET against the engine's
+#: own HTTP port on loopback, off the event loop, and a miss costs the row its
+#: `uncached` field and nothing else.
+METRICS_TIMEOUT_S = 2.0
+
+#: The reasons a tick did not warm, as `/health.prefix_warm_periodic.held`
+#: counts them. One constant each: this dict is read by a person asking "why
+#: has it never fired", and a typo in a key there is a silent zero.
+HELD_OFF = "off"
+HELD_NO_VOICE = "no voice session"
+HELD_RUN_IN_FLIGHT = "a run is in flight"
+HELD_INTERVAL = "within the interval"
+HELD_NOT_READY = "the brain is not warm yet"
+
+
+class PeriodicWarm:
+    """The timer, the three guards, and the counters around the call.
+
+    Holds no warm machinery of its own: the request, the seal, the deferral
+    and the abort are all `Brain.warm_prefix` (`app.py`), and what is here is
+    only WHEN to call it and WHAT to read around it.
+    """
+
+    def __init__(
+        self,
+        brain: Any,
+        *,
+        period_s: float = PREFIX_WARM_PERIOD_S,
+        tick_s: float = TICK_S,
+        clock: Callable[[], float] = time.monotonic,
+        counters: Callable[[], tuple[float, float] | None] | None = None,
+    ) -> None:
+        self.brain = brain
+        self.period_s = max(0.0, float(period_s))
+        self.tick_s = max(0.1, float(tick_s))
+        self.clock = clock
+        #: Injected by the tests; `None` means "scrape the configured Tier A".
+        self._counters = counters
+        self._started_at = clock()
+        self._task: asyncio.Task[None] | None = None
+        #: `/health.prefix_warm_periodic`.
+        self.ticks = 0
+        self.warms = 0
+        self.errors = 0
+        self.held: dict[str, int] = {}
+        self.last_hold: str | None = None
+        self.last: dict[str, Any] | None = None
+
+    # -- the guard ---------------------------------------------------------
+
+    def hold(self, now: float | None = None) -> str | None:
+        """Why this tick must NOT warm, or `None` if it may. Never raises.
+
+        The order is deliberate -- cheapest first, and `HELD_INTERVAL` last so
+        the counters say "there was a session and a quiet engine, it was just
+        too soon" rather than hiding that behind a timer.
+
+        **The interval is one number, not two.** The requirement is both "warm
+        every 120 s" and "at least 120 s since the last warm of ANY kind, so it
+        never piles onto the fold's own re-warm", and both are satisfied by
+        measuring from `Brain._warm_last_at` -- which every warm on every path
+        stamps, because they all go through `warm_prefix`. A fold that
+        re-warms at t+30 pushes this loop's next fire to t+150 for free.
+        """
+        at = self.clock() if now is None else float(now)
+        if self.period_s <= 0:
+            return HELD_OFF
+        if not getattr(self.brain, "ready", False):
+            # The startup warm has not landed. Nothing to keep resident yet,
+            # and a second warm beside it is contention for the same prefix.
+            return HELD_NOT_READY
+        if self.open_mics() <= 0:
+            return HELD_NO_VOICE
+        if self.runs_in_flight() > 0:
+            return HELD_RUN_IN_FLIGHT
+        last = getattr(self.brain, "_warm_last_at", None)
+        since = at - (self._started_at if last is None else float(last))
+        if since < self.period_s:
+            return HELD_INTERVAL
+        return None
+
+    def open_mics(self) -> int:
+        """Open microphone sockets, from the registry the gateway writes.
+
+        `IngestRegistry.open_mics` (`gateway_voice/ingest.py`) -- the
+        in-process object `/health.voice.mic_ingest` is a `snapshot()` OF, and
+        therefore the authoritative signal rather than the dict rendered from
+        it. It is armed in `VoiceSession.__init__` when the socket opens and
+        closed in the session's teardown, so it cannot outlive a socket.
+
+        `open_mics` and not `open`: the Pi opens one socket per REPLY as well
+        (`ingest.py`, `MAX_LISTED`'s note), and those never take a byte. A
+        counter with bytes on it is a microphone.
+        """
+        try:
+            from ..gateway_voice.ingest import INGEST
+
+            return int(INGEST.open_mics())
+        except Exception:  # noqa: BLE001 - a registry that cannot be read is no session
+            return 0
+
+    def runs_in_flight(self) -> int:
+        """Sessions with a run active or queued. **Fails closed.**
+
+        `RunEngine.active_run_id` is `session.active is not None and not
+        finalized` (`engine.py:4108`), which is the same test the floor gate's
+        `robot_busy` makes, and `queued_run_id` catches the turn that has been
+        admitted behind it. An engine that raises returns 1: the guard's job
+        is to keep a warm off a busy engine, so the unreadable case must be
+        the busy one.
+        """
+        engine = getattr(self.brain, "engine", None)
+        if engine is None:
+            return 0
+        try:
+            return sum(
+                1
+                for session_id in engine.sessions()
+                if engine.active_run_id(session_id) or engine.queued_run_id(session_id)
+            )
+        except Exception:  # noqa: BLE001 - see the docstring: unreadable is busy
+            log.debug("periodic warm: the engine's run registry could not be read",
+                      exc_info=True)
+            return 1
+
+    # -- one tick ----------------------------------------------------------
+
+    async def tick(self, now: float | None = None) -> dict[str, Any] | None:
+        """One guarded warm, or `None`. Never raises except `CancelledError`.
+
+        Returns the row `warm_prefix` wrote -- the same dict `/health
+        .prefix_warm` points at -- with this module's four keys added to it.
+        """
+        self.ticks += 1
+        reason = self.hold(now)
+        if reason is not None:
+            self.held[reason] = self.held.get(reason, 0) + 1
+            self.last_hold = reason
+            return None
+        self.last_hold = None
+        before = await self._read_counters()
+        row: dict[str, Any] | None = None
+        try:
+            row = await self.brain.warm_prefix()
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - `warm_prefix` swallows its own
+            self.errors += 1
+            log.warning("periodic warm: the warm raised (%s); the loop continues", exc)
+            return None
+        after = await self._read_counters()
+        if isinstance(row, dict):
+            row[WARM_PERIODIC] = True
+            self._annotate(row, before, after)
+            self.last = {
+                "at": time.time(),
+                "ok": bool(row.get("ok")),
+                "ms": row.get("ms"),
+                "prompt_tokens": row.get("prompt_tokens"),
+                "cached_tokens": row.get("cached_tokens"),
+                WARM_UNCACHED: row.get(WARM_UNCACHED),
+                WARM_UNCACHED_CLEAN: row.get(WARM_UNCACHED_CLEAN),
+            }
+        self.warms += 1
+        if isinstance(row, dict) and row.get("ok"):
+            log.info(
+                "periodic warm: %s ms, prompt %s / cached %s, uncached %s%s "
+                "(every %.0f s while a voice session is open)",
+                row.get("ms"), row.get("prompt_tokens"), row.get("cached_tokens"),
+                row.get(WARM_UNCACHED),
+                "" if row.get(WARM_UNCACHED_CLEAN) is not False else " DIRTY",
+                self.period_s,
+            )
+        return row
+
+    def _annotate(self, row: dict[str, Any], before: Any, after: Any) -> None:
+        """The prefix-cache deltas around the call, on the warm's own row.
+
+        Absent rather than zero when either scrape failed: a `0` here would be
+        a claim nobody made, which is the same rule `mic_ingest`'s `null`
+        follows.
+        """
+        if not before or not after:
+            return
+        queries = float(after[0]) - float(before[0])
+        hits = float(after[1]) - float(before[1])
+        if queries < 0 or hits < 0:
+            # The engine restarted between the two reads; its counters are
+            # monotonic within one process and nothing else.
+            return
+        row[WARM_CACHE_QUERIES] = int(queries)
+        row[WARM_CACHE_HITS] = int(hits)
+        row[WARM_UNCACHED] = int(queries - hits)
+        prompt = row.get("prompt_tokens")
+        # `bench/46/gx10-1/sweep.py`: "a row whose queries_delta does not equal
+        # its own prompt_tokens had another request in the window".
+        row[WARM_UNCACHED_CLEAN] = (
+            None if prompt is None else int(queries) == int(prompt)
+        )
+
+    async def _read_counters(self) -> tuple[float, float] | None:
+        """`(queries_total, hits_total)` from Tier A's `/metrics`, or `None`.
+
+        Off the event loop: it is a synchronous `httpx` GET, and the loop this
+        runs on is the one serving the microphone.
+        """
+        if self._counters is not None:
+            try:
+                return self._counters()
+            except Exception:  # noqa: BLE001 - a probe never costs a warm
+                return None
+        url = getattr(getattr(self.brain, "config", None), "tier_a_url", None)
+        if not url:
+            return None
+        from .align import prefix_cache_totals
+
+        try:
+            return await asyncio.to_thread(
+                prefix_cache_totals, url, timeout=METRICS_TIMEOUT_S)
+        except Exception:  # noqa: BLE001 - a probe never costs a warm
+            return None
+
+    # -- the loop ----------------------------------------------------------
+
+    async def run(self) -> None:
+        """Tick for ever. Cancellation is the only way out."""
+        while True:
+            try:
+                await self.tick()
+            except asyncio.CancelledError:
+                raise
+            except Exception:  # noqa: BLE001 - `tick` already swallows
+                self.errors += 1
+                log.exception("periodic warm: the tick raised; the loop continues")
+            await asyncio.sleep(self.tick_s)
+
+    def start(self) -> asyncio.Task[None] | None:
+        """Create the loop task on the running loop. Idempotent.
+
+        `None` when the period is 0: a loop that can never fire is not
+        started, so `/health` distinguishes "off" from "never due".
+        """
+        if self.period_s <= 0:
+            return None
+        if self._task is None or self._task.done():
+            self._task = asyncio.get_running_loop().create_task(
+                self.run(), name="prefix-warm-periodic")
+            log.info(
+                "periodic warm: every %.0f s while a voice session is open and "
+                "no run is in flight (tick %.0f s)", self.period_s, self.tick_s)
+        return self._task
+
+    async def stop(self) -> None:
+        """Cancel the loop and join it. Always returns."""
+        task, self._task = self._task, None
+        if task is None or task.done():
+            return
+        task.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await task
+
+    # -- what a reader sees ------------------------------------------------
+
+    def snapshot(self) -> dict[str, Any]:
+        """`/health.prefix_warm_periodic`."""
+        last = getattr(self.brain, "_warm_last_at", None)
+        return {
+            "running": self._task is not None and not self._task.done(),
+            "period_s": self.period_s,
+            "tick_s": self.tick_s,
+            "ticks": self.ticks,
+            "warms": self.warms,
+            "errors": self.errors,
+            #: Why the ticks that did nothing did nothing, by reason. This is
+            #: the field that answers "it has never fired" without a log dive.
+            "held": dict(self.held),
+            "last_hold": self.last_hold,
+            "since_last_warm_s": (
+                None if last is None else round(self.clock() - float(last), 1)
+            ),
+            #: The last periodic warm's own numbers, including what it
+            #: measured the eviction to be.
+            "last": self.last,
+        }

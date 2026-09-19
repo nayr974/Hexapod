@@ -1,0 +1,18 @@
+# task 46 arm 2 (gateway path, session bench-46-gx10-1)  2026-09-18T22:25:49.118Z
+warm-up (discarded) ...
+  warm-up wall=0.574s
+  run 0: wall=0.557s
+  run 1: wall=0.508s
+  run 2: wall=0.546s
+  run 3: wall=0.554s
+  run 4: wall=0.574s
+  run 5: wall=0.528s
+  run 6: wall=0.550s
+  run 7: wall=0.556s
+  run 8: wall=0.516s
+  run 9: wall=0.566s
+
+arm 2: n=10  p50=552 ms  p90=574  min=508  max=574
+gateway ledger ttft_ms (last 10): p50=552 ms
+engine histogram delta: n=10.0 mean=0.532 s buckets={'0.5': 1.0, '0.75': 9.0}
+brain first-token lines inside the window: 0

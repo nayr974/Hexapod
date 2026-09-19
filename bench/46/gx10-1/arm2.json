@@ -1,0 +1,206 @@
+{
+ "arm": "2",
+ "session": "bench-46-gx10-1",
+ "n": 10,
+ "walls_s": [
+  0.5567928520031273,
+  0.5076775000197813,
+  0.5457388260401785,
+  0.5540231289342046,
+  0.5738304029218853,
+  0.5283000889467075,
+  0.550297450972721,
+  0.5563602900365368,
+  0.5161355150630698,
+  0.5657708370126784
+ ],
+ "p50_s": 0.5521602899534628,
+ "p90_s": 0.5738304029218853,
+ "min_s": 0.5076775000197813,
+ "max_s": 0.5738304029218853,
+ "warmup_s": 0.5738088350044563,
+ "ledger_rows": [
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 573.793,
+   "total_ms": 574.511,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 556.763,
+   "total_ms": 557.275,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 507.615,
+   "total_ms": 507.961,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 545.699,
+   "total_ms": 546.25,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 553.991,
+   "total_ms": 554.583,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 573.805,
+   "total_ms": 574.5,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 528.271,
+   "total_ms": 528.996,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 550.268,
+   "total_ms": 551.004,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 556.332,
+   "total_ms": 557.041,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 516.103,
+   "total_ms": 516.888,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  },
+  {
+   "method": "stream_turn",
+   "tier": "a",
+   "ttft_ms": 565.729,
+   "total_ms": 566.338,
+   "prompt_tokens": null,
+   "cached_tokens": null,
+   "completion_tokens": null,
+   "status": null
+  }
+ ],
+ "engine_metric": {
+  "n": 10.0,
+  "sum_s": 5.316049098968506,
+  "mean_s": 0.5316049098968506,
+  "per_bucket": {
+   "0.5": 1.0,
+   "0.75": 9.0
+  }
+ },
+ "metrics_before": {
+  "buckets": {
+   "0.001": 0.0,
+   "0.005": 0.0,
+   "0.01": 0.0,
+   "0.02": 0.0,
+   "0.04": 0.0,
+   "0.06": 0.0,
+   "0.08": 0.0,
+   "0.1": 0.0,
+   "0.25": 13.0,
+   "0.5": 61.0,
+   "0.75": 83.0,
+   "1.0": 153.0,
+   "2.5": 266.0,
+   "5.0": 276.0,
+   "7.5": 278.0,
+   "10.0": 282.0,
+   "20.0": 282.0,
+   "40.0": 282.0,
+   "80.0": 282.0,
+   "160.0": 282.0,
+   "640.0": 282.0,
+   "2560.0": 282.0,
+   "+Inf": 282.0
+  },
+  "count": 282.0,
+  "sum": 336.80772733688354,
+  "running": 1.0,
+  "waiting": 0.0
+ },
+ "metrics_after": {
+  "buckets": {
+   "0.001": 0.0,
+   "0.005": 0.0,
+   "0.01": 0.0,
+   "0.02": 0.0,
+   "0.04": 0.0,
+   "0.06": 0.0,
+   "0.08": 0.0,
+   "0.1": 0.0,
+   "0.25": 13.0,
+   "0.5": 62.0,
+   "0.75": 93.0,
+   "1.0": 163.0,
+   "2.5": 276.0,
+   "5.0": 286.0,
+   "7.5": 288.0,
+   "10.0": 292.0,
+   "20.0": 292.0,
+   "40.0": 292.0,
+   "80.0": 292.0,
+   "160.0": 292.0,
+   "640.0": 292.0,
+   "2560.0": 292.0,
+   "+Inf": 292.0
+  },
+  "count": 292.0,
+  "sum": 342.12377643585205,
+  "running": 0.0,
+  "waiting": 0.0
+ },
+ "brain_turns_in_window": 0
+}
