@@ -83,6 +83,26 @@ of the stall separating from the clip path; (c) no restarts on any of
 its three units in the bracket (tts 2026-09-10T19:22:55Z, tier-b
 21:24:15Z, stt 2026-09-15T06:11:18Z, NRestarts 0), consistent with the
 client-side cause. Recorded 21:53Z.
+gx10-2 then found the same defect in its own verification script
+(r.read(65536), stamped on return): its "first PCM byte +1.556 s" was
+time to the first 64 KB, so its 21:24 point agreed with arm (6)'s
+1,625.7 because it shared the defect, not because two instruments saw
+one thing; the corroboration and the bracket are withdrawn (no
+transition existed) and corrected beside the original words in results
+28 and 50. Measured directly with read1(1) at 21:52:00.195Z: headers
++0.016, true first byte +0.551 s, first 64 KB +1.552, produce end
++3.268, 207,360 bytes at 63,448 B/s, the gap accounted for by 65,536
+over that rate. The server did not change, more firmly (a constant
+defect cancels in a before-and-after). Consequence for the
+correspondence read: the first audio byte leaves the TTS at about
+0.55 s and 64 KB is 1.365 s of audio at 24 kHz mono s16, so a reader
+waiting for its first 64 KB reports first sound a second after sound
+was available; if the gateway's own reader shares the defect, every
+first-word figure quoted from it tonight is overstated by about a
+second, checkable in tts.py against the shell's first_speech_out (the
+86 ms of results 44 bounds the shell side). Two instruments sharing a
+bug agreeing is not corroboration, the rule already in CLAUDE.md as
+instruments sharing an input. Recorded 21:54Z.
 
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
