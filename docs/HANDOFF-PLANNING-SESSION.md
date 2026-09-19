@@ -38,7 +38,29 @@ clip within 60 s) and was stopped by the voice gate on Ryan's turn at
 20:43:24.997Z; the armed re-run was killed at 20:46:26.987Z before any
 request; nothing backfilled; raw kept as attempt1_STOPPED_BY_TURN.
 Arm 1 (clear) planned for 20:55Z and forwarded to gx10-2 at 20:48Z; the
-send-time stamp follows; the load arm's minute comes separately.
+send-time stamp follows; the load arm's minute comes separately. gx10-2 armed at 20:48:16.551Z (label t50-rerun-clear)
+and confirmed the four-run mapping from its own access log (0, 0, 13,
+18 synthesis sends), two instruments on two boxes; its four-point
+picture across three tasks: quiet 12 percent of samples above 50,
+clips alone 36 to 44 and never pinned, synthesis alone 58 (results 28
+Part E), both together 100, held as correlation. The image-limit flag
+reconciled by gx10-1 at 20:51Z with the raising site: SEV's body is
+one video_url part and one text part (sev.py:1216-1230), vLLM counts
+parts per modality (chat_utils.py:1792-1795; parse.py:733-774), the
+check at multimodal/processing/context.py:445-450 compares 1 against
+the unnamed video modality's default 999 (config/multimodal.py:
+487-501), Qwen3.5-4B's video ceiling None; the recorded bodies confirm
+(ten clips, prompt_tokens 2,296, no error); the flag would bite a
+frame-list request, so the mp4 transport is load-bearing for Tier B.
+Two corrections: the eight-frame clips gx10-2 saw on :8004 were the
+bench's, not live SEV, which points at gx10-1's :18300 container whose
+launcher passes no limit (forwarded to gx10-2 for its section's
+attribution at 20:52Z); and the enforcing code was read at
+/home/ryan/venvs/vllm (0.28.0), the Tier B process's own binary per
+its unit's ExecStart, while the :18300 container's code is not on this
+filesystem and its conclusion rests on the absent flag plus the
+recorded 200s. The section is held at scratch and goes in with Part F
+in one commit, since two writers on one file caused the last conflict.
 
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
