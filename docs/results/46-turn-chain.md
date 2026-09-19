@@ -1506,3 +1506,60 @@ concurrent warms.
   pay 2 s", not "the budget change is proven".
 * **17 as the warm's usual cost.** It is the resting value with history sealed;
   `817` is the value while history is growing, and both are normal.
+
+## Part R.2 — the 4,903 ms first call, and Part R's failure mode recurring
+
+**16:22:02.380Z, session `reachy`, `burst=1`, `ttft 4,903 ms`, `prompt 17,992`,
+`cached` null (aborted).** Read the way Part R read the 3,963 ms row.
+
+```
+16:21:47.625  warm                       ttft   711 ms   p 17,617 / c 16,800
+16:21:52.346  mind.intent                ttft 1,938 ms
+16:21:55.408  appraiser                  ttft 5,006 ms   p  5,096 / c  4,800
+16:21:55.717  turn  reachy-iv            AmbientAborted
+16:21:56.061  reseal reachy-iv  FIRST    blocks 0 -> 1   prefix 14,400 -> 15,200
+16:22:01.463  mind.intent                ttft 1,051 ms
+16:22:01.820  warm                       ttft 4,919 ms   p 15,217 / c 14,400
+16:22:02.380  turn  reachy  burst 1      ttft 4,903 ms   p 17,992
+16:22:03.981  appraiser                  ttft 3,578 ms
+16:22:05.182  turn  reachy  burst 2      ttft   560 ms   p 18,011 / c 17,600
+```
+
+**`reachy-iv` woke and built its prefix from zero** — a `first` reseal at
+16:21:56, prefix 14,400 → 15,200 — and **the warm for that new prefix took
+4,919 ms** (`p 15,217 / c 14,400`: 817 uncached, the reseal-cold block plus the
+tail). **Ryan's turn arrived 560 ms later and took 4,903 ms — within 16 ms of the
+warm it was sharing the engine with**, which is the signature of two calls
+progressing together rather than one waiting for the other.
+
+**This is Part R's failure mode, second occurrence**: *a second session starting
+cold costs the live session's next first call.* Part R measured ~3.5 s on
+2026-09-19T02:06:22; this is **~4.9 s**, sixteen hours later, with the same
+shape — a `reachy-iv` first reseal, an aborted `reachy-iv` turn, an `appraiser`
+alongside, and Ryan's first call landing in the middle of it.
+
+**And it is the case the +70 ms contention measurement explicitly did not
+cover.** That measurement's own "must not be quoted" list reads: *"**'Speech never
+queues behind a describe' as proven.** It holds by batching, at
+`--max-num-seqs 8`. **A batch that is full would not behave this way, and that
+case was not measured.**"* **This is that case** — not a describe, but the same
+mechanism: at 16:22:02 the batch held a 15,217-token cold warm, an appraiser, a
+`mind.intent` and Ryan's turn.
+
+**The SEV stage is not implicated.** No `perception.sev` row overlaps the window
+at all; the motion side had woken, but no clip was in flight at this submit.
+
+**The continuation exonerates the prefix**: burst 2, 2.8 s later, read **560 ms**
+at `cached 17,600` — the same session, the same prompt, once the cold work
+cleared.
+
+## What must not be quoted from Part R.2
+
+* **"A second session costs 4.9 s."** n=2 across sixteen hours (3.5 s and 4.9 s),
+  and both had an `appraiser` alongside.
+* **The 16 ms agreement as proof of batching.** It is consistent with it and is
+  one pair.
+* **SEV as exonerated generally.** It is exonerated *here*, by the absence of any
+  overlapping clip row — and a filtered describe writes no row, so absence of a
+  row is not absence of a call. The engine metrics were not sampled at this
+  moment; that is the instrument this account lacks.
