@@ -1,0 +1,94 @@
+Hasher and decoder read, gx10-2, 2026-09-19T23:37-23:40Z.
+Read by `docker cp` FROM THE RUNNING CONTAINER.  Nothing executed inside it,
+nothing restarted, container up throughout, gate unchanged.
+
+Prompted by gx10-1's R3: token_ids match exactly across the two boxes and
+builds, but mm_hashes and blob_sha256 differ.
+
+COMMANDS (all on gx10-2; nothing run inside the container)
+
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/vllm/multimodal ./multimodal
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/cv2/version.py ./
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/torchcodec/version.py ./
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/torchvision/version.py ./
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/torch/version.py ./
+  docker cp t50-render:/usr/local/lib/python3.12/dist-packages/opencv_python_headless.libs ./cv2libs
+  docker cp t50-render:/usr/bin/ffmpeg ./ffmpeg && strings ./ffmpeg | grep Lavc
+
+  av/ and decord/ were attempted the SAME WAY and returned not-found.  Their
+  absence is established by a failed copy, not assumed from a missing import.
+
+WHAT mm_hash IS COMPUTED OVER -- THREE INPUTS, NOT ONE
+
+  vllm/multimodal/processing/inputs.py:56-60 and :69-73
+
+      hasher.hash_kwargs(hash_algorithm,
+                         model_id=model_id,
+                         **{modality: item},
+                         **hf_processor_mm_kwargs)
+
+  vllm/multimodal/processing/context.py:321-322
+
+      def model_id(self) -> str:
+          return self.ctx.model_config.model
+
+  model_id is the MODEL PATH AS PASSED ON THE COMMAND LINE.  On gx10-2 that
+  string is "/model" -- the plain directory the run script mounts read-only.
+  On gx10-1's engine it is whatever its --model is.  Different string,
+  byte-identical media, different mm_hash.
+
+VIDEO IS HASHED AS RAW BYTES, UNDER A SIZE CONDITION
+
+  vllm/multimodal/hasher.py:92-96
+
+      if isinstance(obj, MediaWithBytes) and isinstance(obj.media, np.ndarray):
+          frames = obj.media
+          if frames.nbytes < len(obj.original_bytes):
+              return cls.iter_item_to_bytes("video", frames)
+          return cls.iter_item_to_bytes("video", obj.original_bytes)
+
+  The grid implies 544x960 frames, so roughly 12.5 MB decoded against
+  0.14-0.57 MB of mp4.  The condition is false; the hash takes original_bytes.
+
+  ASYMMETRY: the IMAGE branch at hasher.py:85-89 folds io_config into the hash
+  ("decode settings that altered the media relative to original_bytes, so they
+  participate in cache hashing" -- media/base.py:33-34).  The VIDEO branch does
+  not fold io_config in at all.
+
+THE ALGORITHM IS CONFIGURABLE
+
+  vllm/multimodal/hasher.py:38-45, MMHasherAlgorithm from vllm.config.multimodal,
+  selected by mm_hasher_algorithm: blake3 (default), sha256, sha512.
+  Two boxes resolving it differently differ trivially.
+
+DECODE PATH AND VERSIONS
+
+  video_preprocessor_config.json video_processor_type = Qwen3VLVideoProcessor
+  -> backend "qwen3_vl", class Qwen3VLVideoBackend, vllm/multimodal/video.py:1265-1269
+  Codec chosen by a `backend` kwarg ("opencv", "pyav", "torchcodec",
+  "pynvvideocodec", "deepstream"), passable via --media-io-kwargs,
+  DEFAULTS TO "opencv" -- video.py:1026-1035.
+
+    opencv-python   5.0.0.93        cv2/version.py
+    torchcodec      0.16.0+cu130    torchcodec/version.py
+    torchvision     0.28.0+cu130    torchvision/version.py
+    torch           2.13.0+cu130    torch/version.py
+    PyAV (av)       ABSENT          copy returned not-found
+    decord          ABSENT          copy returned not-found
+
+  TWO DIFFERENT FFMPEGs IN ONE IMAGE.  OpenCV ships and uses its own bundled
+  libraries, not the system binary:
+
+    cv2 bundled     libavcodec 62.28.101, libavformat 62.12.101,
+                    libavutil 60.26.101, libswscale 9.5.101,
+                    libswresample 6.3.101
+    /usr/bin/ffmpeg present, aarch64, linked Lavc 60.31.102
+
+THE TWO MISMATCHES ARE SEPARATE AND MUST NOT TRAVEL AS ONE
+
+  mm_hashes differ    -- accounted for by model_id alone, with mm_hasher_algorithm
+                         and hf_processor_mm_kwargs as further candidates.  No
+                         decoder difference is needed to explain it.
+  blob_sha256 differ  -- NOT accounted for by model_id.  That is tensor content,
+                         and a decoder or resampling difference remains live.
+                         Deciding it needs the pixel tensor hashed alone.

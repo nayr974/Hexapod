@@ -2318,3 +2318,113 @@ establishes that the grid *implies* 2,040 rows and that the placeholder span
 embeddings; that would need the full 25–33 MB decode, which was not done.
 
 Raw: `bench/50/gx10-2/render-run/payload-placeholder-read.txt`.
+
+## The hasher and decoder read, 2026-09-19T23:37–23:40Z — why the hashes differ, and why that is two questions
+
+gx10-1's **R3** found that `token_ids` **match exactly** across the two boxes and
+builds, but `mm_hashes` and `blob_sha256` **differ** — so "the same work" is not
+yet licensed and the cache key would never hit across the two renderers. Read by
+`docker cp` **from the running container**; nothing executed inside it, nothing
+restarted, gate unchanged throughout.
+
+### `mm_hash` is computed over three inputs, not one
+
+`vllm/multimodal/processing/inputs.py:56-60` and `:69-73`:
+
+```python
+hasher.hash_kwargs(hash_algorithm,
+                   model_id=model_id,
+                   **{modality: item},
+                   **hf_processor_mm_kwargs)
+```
+
+and `vllm/multimodal/processing/context.py:321-322`:
+
+```python
+def model_id(self) -> str:
+    return self.ctx.model_config.model
+```
+
+**`model_id` is the model path exactly as passed on the command line.** On
+gx10-2 that string is **`/model`** — the plain directory the run script mounts
+read-only. On gx10-1's engine it is whatever its `--model` is. **Different
+string, byte-identical media, different `mm_hash`** — and a cache key that can
+never hit across two servers started with different `--model` paths, however
+identical everything else is.
+
+### For video the media is hashed as RAW BYTES, under a size condition
+
+`vllm/multimodal/hasher.py:92-96`:
+
+```python
+if isinstance(obj, MediaWithBytes) and isinstance(obj.media, np.ndarray):
+    frames = obj.media
+    if frames.nbytes < len(obj.original_bytes):
+        return cls.iter_item_to_bytes("video", frames)
+    return cls.iter_item_to_bytes("video", obj.original_bytes)
+```
+
+The grid implies 544×960 frames — roughly **12.5 MB decoded against 0.14–0.57 MB
+of mp4** — so the condition is false and the hash takes `original_bytes`, which
+are the bytes already shown identical to arm 7's.
+
+**An asymmetry worth noting:** the **image** branch at `hasher.py:85-89` folds
+`io_config` into the hash — *"decode settings that altered the media relative to
+`original_bytes`, so they participate in cache hashing"* (`media/base.py:33-34`).
+**The video branch does not fold `io_config` in at all.**
+
+### The algorithm is configurable
+
+`hasher.py:38-45`, `MMHasherAlgorithm` from `vllm.config.multimodal`, selected by
+`mm_hasher_algorithm`: **blake3** (default), `sha256`, `sha512`. Two boxes
+resolving that differently differ trivially.
+
+### Decode path and versions
+
+`video_processor_type` is `Qwen3VLVideoProcessor` → backend `qwen3_vl`,
+`Qwen3VLVideoBackend` at `video.py:1265-1269`. The codec is chosen by a
+`backend` kwarg (`opencv`, `pyav`, `torchcodec`, `pynvvideocodec`,
+`deepstream`), passable through `--media-io-kwargs`, and **defaults to
+`opencv`** (`video.py:1026-1035`).
+
+| | version | source |
+|---|---|---|
+| opencv-python | **5.0.0.93** | `cv2/version.py` |
+| torchcodec | 0.16.0+cu130 | `torchcodec/version.py` |
+| torchvision | 0.28.0+cu130 | `torchvision/version.py` |
+| torch | 2.13.0+cu130 | `torch/version.py` |
+| **PyAV (`av`)** | **ABSENT** | copy returned not-found |
+| **decord** | **ABSENT** | copy returned not-found |
+
+Both absences are established by a **failed copy**, not inferred from a missing
+import. PyAV not being installed matters: a `pyav` backend could not be selected
+here even if asked for.
+
+**Two different ffmpegs live in this one image**, and OpenCV uses its own
+bundled libraries rather than the system binary:
+
+    cv2 bundled      libavcodec 62.28.101, libavformat 62.12.101,
+                     libavutil 60.26.101, libswscale 9.5.101,
+                     libswresample 6.3.101
+    /usr/bin/ffmpeg  present, aarch64, linked Lavc 60.31.102
+
+### The two mismatches are separate and must not travel as one
+
+**`mm_hashes` differ** — accounted for by **`model_id` alone**, with
+`mm_hasher_algorithm` and `hf_processor_mm_kwargs` as further candidates. **No
+decoder difference is needed to explain it.**
+
+**`blob_sha256` differ** — **not** accounted for by `model_id`. That is tensor
+content, and a decoder or resampling difference remains live. Deciding it needs
+the **pixel tensor hashed alone**, which is gx10-1's read.
+
+Commands, all on gx10-2 with nothing run inside the container:
+
+```
+docker cp t50-render:/usr/local/lib/python3.12/dist-packages/vllm/multimodal ./multimodal
+docker cp t50-render:/usr/local/lib/python3.12/dist-packages/cv2/version.py ./
+docker cp t50-render:/usr/local/lib/python3.12/dist-packages/opencv_python_headless.libs ./cv2libs
+docker cp t50-render:/usr/bin/ffmpeg ./ffmpeg && strings ./ffmpeg | grep Lavc
+```
+
+Raw: `bench/50/gx10-2/render-run/hasher-and-decoder-read.txt`.
