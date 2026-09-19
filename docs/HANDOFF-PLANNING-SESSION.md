@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:03Z: the task 48 route fired on Ryan's live speech at 19:56Z and did what C.0 predicted: a five-fragment continuation gave five runs, four aborted as superseded, one spoken reply, against this morning's five replies for the same shape; since the publish turn_merged 8, run_aborted 11, speech_cancelled 25 (notified on 3), queued_run_dropped 0 with queue depth 0 on every cancel because the merge catches continuations before the queue; the joined text's read ordered; the 960 change committed (88534bd) and its perception restart held for the direct gate
+
+The sequence: 19:56:34.392 pending, streaming at 1,127 ms; 19:56:37.462
+merged and aborted superseded; the next pending 1 ms later, streaming
+at 636; again at 19:56:39.429 (656) and 19:56:40.964 (678); FINAL at
+19:56:46.526. The superseded path is distinct in the rows from the
+three barge_in aborts in the same minute. The barge's queue drop has
+had no occasion, the right kind of zero and not evidence. The joined
+text is not yet read (turn_merged carries no payload in the read);
+ordered: the fragments' texts with stamps, the joined text the last
+run carried, and the reply side by side, for the 19:56 sequence and
+the other seven merges; then Ryan's one judgement.
+
 ## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
 
 ## 2026-09-19 20:01Z: Ryan, for later: "I'd like the beeps to have a volume adjustment in the config, and I would like the 'thinking beeps' to be slowed by half"; recorded as next-slice item 24 for the next shell wheel
