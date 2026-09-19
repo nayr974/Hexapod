@@ -21,7 +21,21 @@ window's stamps to me; gx10-2's own session: the TTS's synthesis timing
 and underruns, the units' state and GPU utilisation at 1 Hz through
 that window against a quiet one, appended under its own heading in
 results 50; then the design paragraph with the TTS number deciding and
-the fail-safe stated. Clocks 22:15Z (gx10-1) and 22:45Z (gx10-2).
+the fail-safe stated. Clocks 22:15Z (gx10-1) and 22:45Z (gx10-2). Confirmed at 20:22Z: the "no worker touches the
+other box" rule is administrative access (ssh, config, argv, process
+state, restarts), and an inference request to Tier B, which the gist
+stage already makes every 60 s, is use of a service; the bench arm
+stands, gated (no live run and no voice turn in the last 60 s before
+each call; a turn starting mid-arm stops it and the partial is
+reported; every Tier B call's UTC start and end stamped for gx10-2's
+read). Results 42 A.1's 2.26 s at 720p is the reason to look, not a
+prediction for 960 clips on a different box. Task 51's first half is
+answered: the transcript duplicates are ours, four user rows for the
+19:56:34 utterance (each a longer prefix with its own stamp) plus the
+assistant rows of superseded runs, both persisting; Part C.1 had
+recorded the user-row half as the known partial without asking who
+reads those rows; the read continues for the console's fix options and
+their cost.
 
 ## 2026-09-19 20:18Z: Ryan reports two things, verbatim: "I'm seeing duplications in the transcript. It could be a UI issue, but the timestamps are different on some. I'm also noticing that the TTS doesn't seem to fire when the robot is using tools. A behavior we had in the original robot is the text would be spoken, such as "[EMOTION:thinking] Looking. [LOOK:ryan]" before or at the same time as a tool was called like the camera fetch. That's not happening, and I see the text appear in the UI's transcript long before it starts talking when any tool is used."; results 51 ordered, no change, 22:30Z
 
