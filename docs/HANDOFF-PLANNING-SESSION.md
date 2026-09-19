@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:57Z: results 48 Part E and results 51 Part C written and pushed with the Part H crash section (gx10-1 1db3b26); the gate opened 23:54:23Z and the one approved render is away with its payload retained; a merge conflict with gx10-2's Part H resolved by rebuilding both sections whole after a marker-deletion left a fence unterminated
+
+The twelve-turn read became results 48 Part E, not Part D, because
+Part D exists (`48-barge-and-queued-turns.md:567` covers the route on
+live speech with chain C's reply); Part E continues it and adds the
+second reason the twelve could not exercise the route: `_route_for`
+is reachable only while a run is in flight, and every prior run had
+hit FINAL with 18.9 to 199.1 s of slack. It leads with the empty set
+and both controls (0 against 11, 0 against 40), spells out the
+`strftime` form, and names `engine.py:3995` as the line that kept the
+superseded runs silent. Results 51 Part C leads with the sign flip in
+SQL (+1,668.9 / +1,916.8 / +2,348.9 / +1,347.3 / +2,280.3 ms before,
+−472.3 ms after, n=5 against n=1, t0 on the tool's dispatch
+millisecond), first audio from the first delta for all six against
+the 7,987.9 ms comparator with a paragraph on why the 8.0 s figure is
+not reused, the no-op given equal weight, three limits as limits; the
+non-tool sample moved 4/16 → 5/17 mid-write on Ryan's arrival turn
+("Hey again.", head_end 0, the gate holding), so the doc is stamped
+"store state as of 23:53:50Z" with a line telling the next reader to
+re-run rather than quote. The merge: both sessions had written the
+same `hasher.hash_kwargs` block, git matched the shared tail as
+context and interleaved the two sections; deleting the markers left
+a fence open; gx10-1 restored from the pre-merge copy and rebuilt
+mine-then-theirs with 26 fences balanced, checked. A conflict whose
+sides share a fragment is not resolved by removing markers.
+
 ## 2026-09-19 23:51Z: the twelve-turn reads (gx10-1, 23:49Z): task 48 is not exercised by the 22:07 to 22:13Z turns (five gaps 23.9 to 202.8 s, none inside the 12.0 s window, zero aborts against 11 and 40 at 19:56 on the same query form), and its live confirmation is the 19:56 chains (eight turn_merged rows in 33 s, every pair inside the window merged, chain C's reply answering both halves, no merge that should not have happened); Ryan's complaint does not reproduce in rows (queue_depth 0 on all four speech_dropped; none of the eight superseded runs produced an assistant row); the cutter fix confirmed with a sign flip (head to TTS the same millisecond the tool began, chunk 0 to the Pi 472 ms BEFORE the tool returned, against +1,347 to +2,349 ms after it on the five pre-fix tool turns); next-slice item 26: an empty voice final can buy a run
 
 Chat figures for results 48 and 51, ordered written after the render.
