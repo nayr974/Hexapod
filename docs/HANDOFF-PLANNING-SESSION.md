@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 09:59Z: task 48's route, merge and barge announced for publish at 09:29Z on f5f0250 (whole tree 5,657 passed, 12 skipped, 1 xfailed; gate 19 min clear, tree clean); C.0 scored point by point (four met, six aborts not seven because the prediction had counted the empty final against its own rule, "one turn not eight" partial because turns is append-only and the seven rows remain, a store-contract item); no confirmation line by 09:59Z, asked for at the check-in
+
+The build: 900 insertions across the turn path; the route with the
+veto ("not a different confirmed speaker"), a deliberate departure
+from RRRobot on a differing epoch (permit, since labels across an
+epoch are incomparable, not disagreeing; the module comment carries
+the numbers: RRRobot's positive-identity gate refuses 14 of 35 pairs,
+a cluster-equality gate wrongly refuses 2); the merge aborting the
+in-flight run and resending the joined text (merged_fragments on
+turn_admitted, a turn_merged row); the barge dropping the queue with
+a queued_run_dropped row and no promotion; the veto's witness on the
+arriving fragment walking back up to 8 seqs for its binding and
+permitting when unresolvable, weaker only in the permissive direction.
+Ryan's next conversation is the read.
+
 ## 2026-09-19 08:43Z: results 48 Part A (d849a1f): all three of Ryan's barge claims confirmed with three mechanisms (the first two finals of one utterance can never coalesce because the first is ACTIVE; abort covers the active run only and _finalize promotes the queued turn, so a barge starts it; the worst sequence eight commits in seventeen seconds, five replies); the old app's four-way route (NEW, MERGE, OVERHEAR, SUPERSEDE, MERGE_WINDOW_S 12.0) is the answer; task 48 written with the semantics ruled
 
 Claim 1: voice and web both priority 100 (states.py:67-83), a new
