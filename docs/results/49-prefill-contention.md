@@ -462,3 +462,102 @@ now has a qualifier it did not have when it was written.**
 * **The 28–60 ms as covering admission.** It covers receipt through render only.
 * **Part B's zero residual, unqualified.** See the 15,105-token disagreement
   above.
+
+---
+
+# Part E — the eviction hypothesis is refuted, and the idle engine is better evidenced than either of us thought
+
+Read 2026-09-19 18:36–18:50Z. Read-only, no engine calls. Raw:
+`bench/49/gx10-1/partE/buckets-vs-access.txt`.
+
+## First, a correction of a correction — and I accepted the wrong one
+
+Part C's idle reading was challenged on the grounds that `Running 0 / Waiting 0`
+were **two point samples ten seconds apart**, leaving room for a prefill between
+them. **I accepted that immediately and wrote it up as my own error.**
+
+**It is wrong.** The engine logged `Running 0 / Waiting 0 / KV 0.0 %` on **twelve
+consecutive lines from 16:20:48 to 16:22:38** — not two. **There is no ten-second
+hole.** The idle reading was **better** evidenced than either of us thought, and
+I gave it away because the objection was plausible and came from someone who had
+been right all evening.
+
+**Accepting a correction that is itself wrong is its own failure**, and it is the
+mirror of the one this task opened with: I stopped checking because the new
+account fitted, exactly as I had stopped checking when my own account fitted.
+
+## The ~15,000-token prefill cannot be placed anywhere
+
+Six consecutive 10 s buckets, 16:21:40 → 16:22:30, every token attributed:
+
+| bucket end | tok/s | tokens | attributed to | residual |
+|---|---|---|---|---|
+| 16:21:48 | 81.7 | 817 | warm, 817 uncached | **0** |
+| 16:21:58 | 407.2 | 4,072 | SEV clip 3,776 + appraiser 296 | **0** |
+| **16:22:08** | 263.1 | **2,631** | warm 817 + turn 392 + appraiser 1,011 + turn 411 | **0** |
+| 16:22:18 | 81.7 | 817 | warm | **0** |
+| 16:22:28 | 24.6 | 246 | appraiser | **0** |
+
+**8,583 tokens across the whole 50 s, all attributed, nothing left over.** No
+bucket anywhere in 16:10–16:30 exceeds 9,718 tokens. **And the uvicorn access log
+shows ZERO `/v1/chat/completions` lines between 16:21:56.113 and 16:22:02.929** —
+no request arrived during the gap to carry such a prefill.
+
+**Replicated independently**: the other stall row (02:06:21.895, excess 16,610)
+has the same problem — 02:06:05 → 02:06:45 totals **6,120 tokens.** **The same
+disagreement, twice, at different hours.**
+
+## `cached_tokens` is the usage block, so it is evidence
+
+`gateway.py:177-179` takes `usage["prompt_tokens_details"]["cached_tokens"]` in
+`_Call.take_usage` and writes it at `:214`. **The counters are a different
+instrument entirely** — a process-wide `/metrics` delta in
+`warm_loop.py:149-150`, **whose `uncached_clean` flag exists precisely to say
+"this delta is not this call's"** (`:162-164`) — **and it reads `false` on the
+stall row.**
+
+## Eviction is refuted by the counters that raised it
+
+Decomposing the counter window: warm 15,217/14,400 + turn 17,992/17,600 +
+appraiser 5,011/4,000 = **38,220 queries / 36,000 hits. The hits close to the
+token.**
+
+**Eviction of the iv prefix would appear as a hits shortfall of 14,400. There is
+none.** The excess is **13,702 queries with zero excess hits.** The prefix-cache
+hit rate **rises** monotonically 44.7 → 45.5 % across the stall, and no warm row's
+cached plateau drops across n=35 rows from 15:40 to 16:35.
+
+## And the calibration says what the excess queries are
+
+Over **n=579** counter-carrying warm rows across 16.9 hours, excess-uncached is
+**exactly 3,776 on 47 rows and exactly 4,664 on 10** — **the SEV clip's own two
+token counts.** Only 7 rows exceed 5,000, two of them Part D's own N=10,000 bench
+arm, **where a real cold prefill is reported correctly.**
+
+**So the excess is other requests' tokens landing inside a shared counter
+window** — which is exactly what `uncached_clean: false` was built to flag, and
+it flagged it. **INFERRED**, and it is the leading reading rather than a
+resolution.
+
+## Verdict
+
+**The eviction hypothesis is REFUTED.** The hits delta requires the iv prefix to
+have been resident, and the throughput buckets have no room for the prefill.
+
+**The instrument disagreement stands, and is narrower than it was**:
+`prefix_cache_queries` counts 13,702 tokens that `Avg prompt throughput`, the
+uvicorn access log and `prefix_cache_hits` all say were never computed and never
+arrived — with the calibration pointing at cross-window contamination the flag
+already marks.
+
+**Blocked, and named**: adjudicating it in vLLM's own source needs `docker exec`,
+**which this session's permission classifier refuses.** That read is the next
+step and it is not mine to take.
+
+## What must not be quoted from Part E
+
+* **"The engine was idle" as proven for the whole gap.** Twelve consecutive lines
+  is strong; it is still a 10 s log cadence.
+* **The disagreement as explained.** The calibration is a strong lead, not an
+  adjudication.
+* **Part D's evicted probe as evidence here.** Different hour, different prefix.

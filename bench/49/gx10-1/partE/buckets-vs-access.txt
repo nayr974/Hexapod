@@ -1,0 +1,47 @@
+Task 49 Part E -- raw. READ ONLY, no engine calls, no edits.
+
+Q1 source A: docker logs -t --since 2026-09-19T16:21:40Z --until 16:22:30Z qwen38-flash
+             | grep -a "loggers.py:310"   (also bench/49/gx10-1/reads/engine-window-1610-1630.log)
+Q1 source B: same logs | grep -a "INFO:  "  (uvicorn access, Part C)
+Q1 source C: same logs, all other lines  -> 0 preemption lines, 0 WARNING lines, n=50s span
+Q2 source:   brain/src/brain/gateway/gateway.py
+Q3 source:   sqlite3 'file:~/.local/share/hexapod/hexapod.db?mode=ro', ledger source=model_gateway
+
+10 s buckets, Running/Waiting/KV on EVERY line 16:20:48-16:22:38 = 0 / 0 / 0.0%  (n=12 consecutive)
+bucket end  tok/s  tokens  uvicorn stamps inside bucket                    attributed
+16:21:48     81.7     817  (none)                                          warm 16:21:47.625 unc 817        res 0
+16:21:58    407.2   4,072  55.206 SEV, 55.406 apprsr, 55.712, 55.775 turn, SEV clip 3,776 + apprsr 296  res 0
+                           9x /tokenize, 56.075 /metrics, 56.113 warm
+16:22:08    263.1   2,631  01.819 /metrics, 02.929 turn, 03.979 apprsr     warm 817 + turn 392
+                                                                          + apprsr 1,011 + turn 411  res 0
+16:22:18     81.7     817  05.197-05.401 9x /tokenize, 13.380 warm         warm 16:22:14.384 unc 817  res 0
+16:22:28     24.6     246  22.679 apprsr                                   apprsr 246                 res 0
+16:22:38      0.0       0  (none)                                          none                       res 0
+TOTAL 16:21:48-16:22:38 = 8,583 tokens computed; 3,776 = SEV clip; 4,807 = ledger rows, residual 0.
+NO 10 s bucket in 16:10-16:30 exceeds 971.8 t/s (9,718 tok); max over ANY 2 buckets spanning the
+stall (16:21:58 + 16:22:08) = 6,703 tokens.
+
+REPLICATION at the 02:06 incident (warm row 02:06:21.895, u=16,610, q 53,410/h 36,800):
+docker logs --since 02:05:30Z --until 02:07:40Z | grep Engine 000
+02:06:05 0.0 | 02:06:15 208.3 | 02:06:25 273.1 | 02:06:35 112.1 | 02:06:45 18.5 t/s
+= 6,120 tokens over 40 s. 16,610 does not fit there either.
+
+COUNTER DECOMPOSITION of the stall row (counter window = the two /metrics access lines,
+16:21:56.075 -> 16:22:01.819; warm_loop.cache_deltas:149-150):
+  q 51,922  h 36,000
+  warm      15,217 / 14,400   (its own row)
+  turn      17,992 / 17,600   (row 16:22:02.380; cached NULL on row, 17,600 from next turn
+                               16:22:05.182 AND forced by the hits closure)
+  appraiser  5,011 /  4,000   (row 16:22:03.981, started ~16:22:00.40)
+  sum       38,220 / 36,000   -> HITS CLOSE EXACTLY. queries excess 13,702, hits excess 0.
+
+EXCESS-UNCACHED POPULATION (n=579 warm rows carrying counters, span 01:47:05Z-18:39:48Z, 16.9 h):
+xs = uncached - (prompt - cached).  47 rows xs=3,776 exactly; 10 rows xs=4,664 exactly
+(= the SEV clip, results 42 A.1 / task 49 Part D's "stage's exact number").  7 rows xs>=5,000:
+  02:06:21.895  xs 14,696  ttft 3,729   <- the other known stall
+  04:08:29.700  xs  6,344  ttft 3,516
+  09:29:47.682  xs  8,429  ttft 10,159  \ the documented sealed-tail 400 retry: ONE counter
+  09:29:48.548  xs 20,593  ttft 10,085  / window spanning BOTH calls (warm_loop.py:187-190)
+  16:22:01.820  xs 15,105  ttft 4,919   <- this stall
+  18:17:37.858  xs 10,577  ttft 2,365   \ Part D's own bench, N=10,000-uncached load arm:
+  18:21:41.919  xs  9,010  ttft 3,258   / a REAL cold concurrent prefill reads correctly here
