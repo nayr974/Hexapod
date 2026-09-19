@@ -6,6 +6,49 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:21Z: task 50 Part C: nothing measured inside Tier A's front end meets Ryan's worst-case bound (the best shape, 960 at 5 frames with the describe aborted at voice onset, +0.85 s p50 and +2.21 s worst); the abort has no trigger today (the yield gate reads the store, its earliest signal a PENDING row after the utterance ends, first voiced frame to PENDING p50 2,638 ms, n=29) and a running apply cannot be cancelled (Future.cancel returns False once RUNNING); admission is about 835 ms fixed plus 108 ms a frame, so halving the clip buys about 0.48 s (Part B's 370 ms fixed was a cross-size fit, not to be reused across lengths); the token formula completed, ceil(F/2) × (W/32 × smart_resize(H)/32 + 8) + 224, exact on all four shapes, and the lever moves in twos; aborting would cost under one lost describe an hour; Part D ordered: clips to Tier B, measured on both boxes
+
+Two engine-side candidates were left unchosen by the worker (a second
+API-server process; the clip off this engine for a turn's duration).
+Ordered from here: describes to Tier B on gx10-2, the separate API
+Ryan said would make sense if self-contained; results 42 A.1 measured
+a 4 s clip there at 2.26 s and 3,615 tokens at 720p inside the 16k
+context, the risk being the TTS sharing gx10-2's GPU (results 33
+A.3.6). gx10-1: ten 960 eight-frame clips to Tier B on a bench session
+(admission, call_ms, tokens, text against Tier A's), the Tier A probe
+during a Tier B clip to show a turn's cost zero by construction, the
+window's stamps to me; gx10-2's own session: the TTS's synthesis timing
+and underruns, the units' state and GPU utilisation at 1 Hz through
+that window against a quiet one, appended under its own heading in
+results 50; then the design paragraph with the TTS number deciding and
+the fail-safe stated. Clocks 22:15Z (gx10-1) and 22:45Z (gx10-2). Confirmed at 20:22Z: the "no worker touches the
+other box" rule is administrative access (ssh, config, argv, process
+state, restarts), and an inference request to Tier B, which the gist
+stage already makes every 60 s, is use of a service; the bench arm
+stands, gated (no live run and no voice turn in the last 60 s before
+each call; a turn starting mid-arm stops it and the partial is
+reported; every Tier B call's UTC start and end stamped for gx10-2's
+read). Results 42 A.1's 2.26 s at 720p is the reason to look, not a
+prediction for 960 clips on a different box. Task 51's first half is
+answered: the transcript duplicates are ours, four user rows for the
+19:56:34 utterance (each a longer prefix with its own stamp) plus the
+assistant rows of superseded runs, both persisting; Part C.1 had
+recorded the user-row half as the known partial without asking who
+reads those rows; the read continues for the console's fix options and
+their cost. gx10-2 at 20:23Z, sampling since 20:22:33Z: per-request
+TTS timing is not observable on its box (the service exposes /health
+and /v1/models only, 405 is its catch-all; the container is
+port-mapped so its bytes are unattributable, task 28's finding; an
+underrun is a playback event the box never sees); it records GPU
+utilisation, power and temperature at 1 Hz, per-process GPU memory,
+Tier B and STT byte counters, the TTS completion cadence and request
+counts per window with client sockets, and the units' state. So at
+20:24Z Part D gained arm (5) on gx10-1: a fixed sentence synthesised
+through the TTS endpoint on a bench path the Pi does not speak, ten
+in clear air and ten with a Tier B clip in flight, first byte,
+produce_wall_s and real-time factor from the gateway's side, the same
+gating and stop-on-turn as the clip arm; gx10-2's record corroborates.
+
 ## 2026-09-19 20:18Z: Ryan reports two things, verbatim: "I'm seeing duplications in the transcript. It could be a UI issue, but the timestamps are different on some. I'm also noticing that the TTS doesn't seem to fire when the robot is using tools. A behavior we had in the original robot is the text would be spoken, such as "[EMOTION:thinking] Looking. [LOOK:ryan]" before or at the same time as a tool was called like the camera fetch. That's not happening, and I see the text appear in the UI's transcript long before it starts talking when any tool is used."; results 51 ordered, no change, 22:30Z
 
 The duplicates are likely task 48's rows: the fragment rows stay in
