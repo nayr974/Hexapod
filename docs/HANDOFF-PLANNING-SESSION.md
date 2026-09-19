@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 08:31Z: Ryan on barge, verbatim: "When the robot is interrupted, the barge logic doesn't work as I'd expect. It does cut off the current utterance, but when multiple phrases are said such that the VAD activates but then speech continues, it commits multiple turns that are both replied to. I've also observed respones queue up, even when the barge cuts it off it is still responding to the next, earlier, turn."; the read ordered as results 48, no change
+
+Two behaviours: continued speech after a VAD pause commits several
+turns each replied to (the 0.35 s silence path of results 47 at its
+front); and replies queue, so a barge cuts the current reply and the
+next queued reply to an earlier turn still speaks. Ordered against
+09:00Z: the session's consecutive-turn pairs with gaps under 2 s
+(texts, both replied, the second's speech during the first's reply,
+the cancel rows between); the rules as written on a final during a
+run in flight and on what a barge cancels; the code as it runs (the
+one-socket-many-replies admission, RunEngine on a new turn with a run
+in flight, what abort covers, file:line, the row of a cancelled reply
+followed by the next queued reply); and the candidates unchosen: a
+continuation window that aborts the previous run before its first
+audio and joins the texts, and barge semantics where the newest
+utterance cancels the current reply and every queued reply to
+earlier turns, with the numbers from the rows to size the window.
+The design is task 48's brief after the read.
+
 ## 2026-09-19 07:19Z: (3) in (eb8a51a): a clip in flight costs a turn +70 ms p50 (616 against 545, n=9 each, spans touching), not its remainder; three probes arriving on clips with 1.6 to 2.2 s left got first tokens in about 600 ms, so a priority-0 arrival joins the running batch (--scheduling-policy priority with --max-num-seqs 8) rather than waiting; rule (c) applies, nothing changed tonight; Ryan gets the choice in the morning
 
 Arm B reproduces task 46 arm 1's 558 ms, so the instrument is the
