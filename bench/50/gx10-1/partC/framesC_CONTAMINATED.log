@@ -1,0 +1,43 @@
+  nf=5   k=0 960x540 218533B adm=1624 tok=1778 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=7   k=0 960x540 344582B adm=6538 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=0 960x540 476889B adm=2073 tok=2814 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=10  k=0 960x540 682072B adm=2287 tok=2814 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=5   k=1 960x540 216420B adm=894 tok=1778 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=7   k=1 960x540 363570B adm=1610 tok=2296 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=9   k=1 960x540 435957B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=10  k=1 960x540 701867B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=2 960x540 209524B adm=1144 tok=1778 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=7   k=2 960x540 406744B adm=3494 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=2 960x540 441532B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=10  k=2 960x540 658480B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=3 960x540 213513B adm=- tok=1778 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=7   k=3 960x540 444508B adm=3264 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=3 960x540 486279B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=10  k=3 960x540 618448B adm=752 tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=5   k=4 960x540 222964B adm=- tok=1778 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=7   k=4 960x540 458064B adm=1465 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=4 960x540 549626B adm=2951 tok=2814 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=10  k=4 960x540 604968B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=5 960x540 235917B adm=- tok=1778 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=7   k=5 960x540 425274B adm=218 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=5 960x540 599255B adm=3544 tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=10  k=5 960x540 562459B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=6 960x540 245809B adm=2334 tok=1778 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=7   k=6 960x540 381880B adm=1919 tok=2296 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=9   k=6 960x540 627533B adm=1309 tok=2814 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=10  k=6 960x540 552891B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=7 960x540 249780B adm=290 tok=1778 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=7   k=7 960x540 321604B adm=1379 tok=2296 mmh=0.0 engn=2.0 idle=True KEEP=False
+  nf=9   k=7 960x540 649913B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=10  k=7 960x540 501461B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=5   k=8 960x540 264088B adm=308 tok=1778 mmh=0.0 engn=1.0 idle=True KEEP=True
+  nf=7   k=8 960x540 328264B adm=- tok=2296 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=9   k=8 960x540 596700B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+  nf=10  k=8 960x540 417484B adm=- tok=2814 mmh=0.0 engn=1.0 idle=True KEEP=False
+ARM  5 frames: kept 2/9  adm p50=299 span 290-308  tokens=[1778]
+ARM  7 frames: kept 2/9  adm p50=1764 span 1610-1919  tokens=[2296]
+ARM  9 frames: kept 1/9  adm p50=3544 span 3544-3544  tokens=[2814]
+ARM 10 frames: kept 1/9  adm p50=752 span 752-752  tokens=[2814]
+wrote framesC.json
+span ---  tokens=[2814]
+wrote framesC.json

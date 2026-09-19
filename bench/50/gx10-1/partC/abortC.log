@@ -1,0 +1,41 @@
+# probe-prefix warm-up (DISCARDED) ttft=8.007 prompt=19759
+  base [ 0] probe=  0.559 send@0.301 run@send=0.0 clip_first_run=0.866 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 0] probe=  2.752 send@0.302 run@send=0.0 clip_first_run=0.692 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 0] probe=  4.602 send@0.302 run@send=0.0 clip_first_run=3.873 clip_tok=None abort@0.302 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [ 1] probe=  0.566 send@0.302 run@send=0.0 clip_first_run=0.872 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 1] probe=  3.354 send@0.301 run@send=0.0 clip_first_run=2.763 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 1] probe=  3.546 send@0.302 run@send=0.0 clip_first_run=2.082 clip_tok=None abort@0.300 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [ 2] probe=  0.577 send@0.301 run@send=0.0 clip_first_run=- clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 2] probe=  3.494 send@0.301 run@send=0.0 clip_first_run=0.906 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 2] probe=  3.759 send@0.301 run@send=0.0 clip_first_run=1.836 clip_tok=None abort@0.300 mmh=0.0 engn=2.0 idle=True KEEP=True
+  base [ 3] probe=  0.545 send@0.302 run@send=0.0 clip_first_run=0.854 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 3] probe=  2.939 send@0.300 run@send=0.0 clip_first_run=0.874 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 3] probe=  0.887 send@0.301 run@send=0.0 clip_first_run=0.493 clip_tok=None abort@0.300 mmh=0.0 engn=2.0 idle=True KEEP=True
+  base [ 4] probe=  0.542 send@0.301 run@send=0.0 clip_first_run=0.850 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 4] probe=  2.104 send@0.301 run@send=0.0 clip_first_run=2.164 clip_tok=2814 abort@- mmh=0.0 engn=2.0 idle=True KEEP=True
+  abort[ 4] probe=  2.201 send@0.301 run@send=0.0 clip_first_run=2.190 clip_tok=None abort@0.300 mmh=0.0 engn=2.0 idle=True KEEP=True
+  base [ 5] probe=  0.543 send@0.301 run@send=0.0 clip_first_run=0.851 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 5] probe=  3.337 send@0.301 run@send=0.0 clip_first_run=1.052 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 5] probe=  1.758 send@0.301 run@send=0.0 clip_first_run=1.765 clip_tok=None abort@0.300 mmh=0.0 engn=2.0 idle=True KEEP=True
+  base [ 6] probe=  0.555 send@0.301 run@send=0.0 clip_first_run=0.860 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 6] probe=  4.243 send@0.302 run@send=0.0 clip_first_run=3.529 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[ 6] probe=  1.924 send@0.302 run@send=0.0 clip_first_run=2.035 clip_tok=None abort@0.300 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [ 7] probe=  0.552 send@0.301 run@send=0.0 clip_first_run=0.858 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 7] probe=  2.159 send@0.301 run@send=0.0 clip_first_run=2.208 clip_tok=2814 abort@- mmh=0.0 engn=2.0 idle=True KEEP=True
+  abort[ 7] probe=  1.889 send@0.301 run@send=0.0 clip_first_run=2.008 clip_tok=None abort@0.301 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [ 8] probe=  0.542 send@0.301 run@send=0.0 clip_first_run=0.849 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 8] probe=  2.203 send@0.302 run@send=0.0 clip_first_run=2.240 clip_tok=2814 abort@- mmh=0.0 engn=2.0 idle=True KEEP=True
+  abort[ 8] probe=  1.948 send@0.303 run@send=0.0 clip_first_run=1.931 clip_tok=None abort@0.303 mmh=0.0 engn=2.0 idle=True KEEP=True
+  base [ 9] probe=  0.599 send@0.301 run@send=0.0 clip_first_run=0.908 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [ 9] probe=  1.962 send@0.302 run@send=0.0 clip_first_run=2.020 clip_tok=2814 abort@- mmh=0.0 engn=2.0 idle=True KEEP=True
+  abort[ 9] probe=  3.024 send@0.301 run@send=0.0 clip_first_run=2.734 clip_tok=None abort@0.300 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [10] probe=  0.568 send@0.301 run@send=0.0 clip_first_run=0.875 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [10] probe=  2.138 send@0.302 run@send=0.0 clip_first_run=2.164 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[10] probe=  2.002 send@0.302 run@send=0.0 clip_first_run=2.103 clip_tok=None abort@0.301 mmh=0.0 engn=1.0 idle=True KEEP=True
+  base [11] probe=  0.540 send@0.301 run@send=0.0 clip_first_run=0.845 clip_tok=None abort@- mmh=0.0 engn=1.0 idle=True KEEP=True
+  hold [11] probe=  2.097 send@0.303 run@send=0.0 clip_first_run=2.115 clip_tok=2814 abort@- mmh=0.0 engn=3.0 idle=True KEEP=True
+  abort[11] probe=  1.910 send@0.303 run@send=0.0 clip_first_run=2.046 clip_tok=None abort@0.302 mmh=0.0 engn=1.0 idle=True KEEP=True
+ARM base  kept 12/12  p50=0.553 min=0.540 MAX=0.599 | all n=12 p50=0.553 MAX=0.599
+ARM hold  kept 12/12  p50=2.478 min=1.962 MAX=4.243 | all n=12 p50=2.478 MAX=4.243
+ARM abort kept 12/12  p50=1.975 min=0.887 MAX=4.602 | all n=12 p50=1.975 MAX=4.602
+wrote abortC.json

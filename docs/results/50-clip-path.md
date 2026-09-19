@@ -1871,3 +1871,217 @@ the record.
 first token and never runs the loaded shape, so the 2.51×'s mechanism is
 explanatory rather than decisive. **If a future design ever runs clips
 continuously beside speech, that arm runs with `cpuload.py` first.**
+
+---
+
+# Part G — the forceful abort is real, and it does not buy the second
+
+**Box:** gx10-1. **Raw:** `bench/50/gx10-1/partC/abortC.json`, `abortC5.json`
+(re-read, not re-run), plus reads of the live image and unit state. **Nothing
+was changed by this part and no new arm was run.**
+
+**The headline: the forceful abort Ryan asked for exists, does exactly what he
+described, and does not get him under a second on Tier A.**
+
+## (1) What the abort actually buys on Tier A
+
+`bench/50/gx10-1/partC/abortC5.py`, **5 frames at 960×540**, abort by socket
+shutdown at a 0.30 s lead, arms interleaved.
+
+| arm | n kept | p50 | worst |
+|---|---|---|---|
+| voice alone *(`abortC5.json`'s own base)* | **10**/12 | **0.576 s** | **0.646 s** |
+| clip held | 12/12 | 1.771 s | 3.059 s |
+| clip aborted | 12/12 | **1.427 s** | **2.788 s** |
+
+**The abort removes 344 ms at the median and 271 ms at the worst — a fifth to a
+quarter of a 1.2–2.5 s cost.**
+
+### A correction to how the delay columns were computed
+
+**Part C's "+0.85 / +2.21" and the table handed to this part are not
+worst-against-worst, and the base row is from a different file.** Checked
+against the rows:
+
+* Part C's *"voice alone 0.553 / 0.599, n=12"* is **`abortC.json`'s** base arm —
+  **the TEN-frame run** — while the 5-frame arms beside it come from
+  `abortC5.json`.
+* Its **delay worst** is *(arm worst − base **p50**)*: 3.059 − 0.578 = **+2.48**
+  and 2.788 − 0.578 = **+2.21**, where **0.578 is `abortC5.json`'s ALL-TWELVE
+  base p50** — the keep rule applied to the hold and abort arms but **not** to
+  the base.
+* **The definition moves the number by 0.8 s.** Worst against worst, same file,
+  same keep rule: **+2.41 (held) and +2.14 (aborted)**. Against the all-twelve
+  base worst of 1.361 s it is **+1.70 and +1.43**.
+
+**So "delay" is a derived quantity whose definition changes it by more than the
+abort saves, and Ryan's bound is about an absolute worst case.** The figure that
+carries the bound without a definition attached is the **absolute worst probe
+latency: 2.788 s with the clip aborted**, against a voice-alone worst of 0.646 s
+(kept) or 1.361 s (all twelve). **Every delay figure in this file should name its
+base arm, its file, and whether it is worst-against-worst or
+worst-against-median.**
+
+### Why Tier A gets a fifth where Tier B gets seven-eighths
+
+**Not a difference of degree — a different residual.** On **Tier B** the residual
+is **engine-side decode, which the server abandons**: Part D measured +699.6 ms
+unaborted against +65.1 ms aborted, and the abort removes about seven-eighths.
+On **Tier A** the residual is **the API-server process's own single-worker
+`apply()`, which no disconnect reaches**: `renderers/base.py:90` hardcodes
+`max_workers=1` (commented *"must stay single-worker per #38418"*), and
+`concurrent.futures.Future.cancel()` **returns False once RUNNING**. The abort
+drops what has not started and nothing else.
+
+### And the residual alone busts the bound
+
+**A five-frame `apply()` is ~1.37 s.** If the clip began just before voice
+onset, that residual **exceeds one second on its own** — before any detection
+latency — and **today's live clips are 7–9 frames at ~1.70 s.** At the bound at
+the median, **over it by 2.3× at worst.**
+
+> **Ryan conceded the event. He did not concede the second.**
+
+## (2) The three admission figures reconcile, and the drift has a cause
+
+**Part B's 1,945 ms is a TEN-frame figure.** Its own method line says *"10 frames
+at 2 fps"*, and its 2,814 tokens are **5 temporal groups = 10 frames** under Part
+C's formula. At ten frames all three agree:
+
+| source | ten-frame admission |
+|---|---|
+| Part B, measured, n=4 of 17 | **1,945 ms** |
+| Part C, measured, n=16 | **1,849 ms** |
+| Part C's fit, `835 + 108×10` | **1,915 ms** |
+
+**The "≈1,575 of the 1,945" that circulated is `1,945 − 370`, and the 370 ms is
+Part B's CROSS-SIZE two-point fit at fixed length** — which Part C explicitly
+forbids reusing across clip lengths, where the floor is ~835 ms. **Two orthogonal
+axes of one surface, subtracted as though they were one.**
+
+**How it drifted: `sev.py:245` quotes the 1,945 ms without its frame count.** A
+figure travels without its population and is then read at whatever length the
+reader has in mind. **The docstring should carry "10 frames" or the number
+should not be there.**
+
+## (3) Two corrections to this file's own Part A
+
+* **`:81-83` says `--api-server-count` distribution is "SO_REUSEPORT kernel
+  balancing". It is not.** One socket is created and bound **once**
+  (`cli/serve.py:290`), the **same object** is passed to every child
+  (`v1/utils.py:231-236`) and handed to uvicorn (`launcher.py:96`); a spawn test
+  reproduced it with both children holding the **same socket inode**, so the
+  reuseport hash never runs. It is **N uvicorn loops racing one accept queue —
+  per CONNECTION, not per request.** That weakens Part A's option 2 further: a
+  keep-alive client's requests all land on whichever process won its connection.
+* **`deploy/tier-a-vllm.service` is not what runs.** Verified on this box:
+  `systemctl --user show tier-a-vllm.service` reads **`ActiveState=inactive`,
+  `UnitFileState=disabled`**. Live Tier A is the **container**, and
+  `--api-server-count` is **not passed at all**. Any reasoning from that unit
+  file is reasoning about a unit that is not running — the mirror hazard this
+  repo already has a rule for.
+
+## (4) Part C's abort claim is narrowed, and one counter is struck
+
+Part C states *"all 24 abort rows returned no usage and produced no engine
+TTFT"*. **The rows support the first half only.** Pooled over both abort files,
+which is what "24 rows" means:
+
+| | base (n=24) | abort (n=24) | hold (n=24) |
+|---|---|---|---|
+| clip usage returned | 0 | **0** | 24 |
+| `engine_ttft_n_d == 2.0` | 2 | **8** | 9 |
+| `max_running ≥ 2` | 2 | **13** | 24 |
+
+**"No usage" holds. "No engine TTFT" does not** — 8 of 24 abort rows show a
+second engine TTFT and 13 of 24 show two requests running, against base-arm rates
+of 2 of 24 for both. **So "the abort keeps the clip out of the engine" is NOT
+established by these rows.** It does not change the bound, which is measured
+end-to-end and does not depend on where the residual sits.
+
+**And `mm_cache_queries` is struck as an instrument here: its delta is 0.0 on
+every row of every arm — including the hold arm, where the clip demonstrably
+ran.** A counter that reads zero when the thing happened discriminates nothing,
+and it must not be cited as evidence the clip did or did not reach the engine.
+This is the same striking as Part D's hit-rate condition, for the same reason.
+
+**What would settle it:** persist the poller's **per-sample** series rather than
+its extrema, and pair each trial against the engine's **access-log completion for
+the aborted request id.** Neither was recorded; both were free.
+
+## (5) What a forced abort costs in events, on Part E and F's axis
+
+**≈8.6 describes per hour lost (range ≈6.5–15) of 296.7/h attempted — about
+3 %.** Comparable in magnitude to Part F's 30 s hold at 4–9/h.
+
+**But they are not alternatives that buy the same thing:**
+
+| | what it prevents | what it costs |
+|---|---|---|
+| **the 30 s hold** | **14–29 % of collisions**, and **cannot reach the openers** | 4–9 describes/h |
+| **the forced abort** | **none** — it shortens the collisions that happen | ≈8.6 describes/h |
+
+**The abort shaves 0.18–0.34 s off a collision; it does not prevent one.**
+
+**Three caveats carried:** onsets ≥ turns and **the excess is recorded nowhere**
+(`VAD_TURNS` is exposed at `/health` and written to no ledger row); the
+row-derived cross-check is **unstable across the lag quantile** (8/3/8 of 79) and
+is **a reconstruction, not a record**; and the call-duration distribution comes
+from **rowed describes only**, so 4.90/h is conservative-high.
+
+**This must NOT be compared to Part C's "0.1–0.5 %".** That figure was the
+**front-end window only**; a forced abort kills during generation too, which is a
+different and much larger window.
+
+## (6) The design that does work — and it is in the running image
+
+**Verified by reading the image the engine actually serves**,
+`qwen38-flash-dgx:latest`, with the task-41 precedent: `docker create`,
+`docker cp`, `docker rm`, **never started**. This was flagged an hour earlier as
+the load-bearing assumption, so it was read rather than inferred.
+
+Present in that image:
+
+* `entrypoints/cli/launch.py:53` — `class RenderSubcommand`, `name = "render"`,
+  documented as *"a GPU-less rendering server for preprocessing and
+  postprocessing only"*;
+* `entrypoints/scale_out/render/api_router.py:27` — `/v1/chat/completions/render`;
+* `entrypoints/scale_out/token_in_token_out/api_router.py:46-47` —
+  `/inference/v1/generate`, with `serving.py:165-194` building `mm_input(...)`
+  **directly from `features.kwargs_data`**, so **`apply()` is never called on
+  that path**;
+* `factories.py:61-72` — render and derender registered **unconditionally**,
+  with only token-in-token-out gated on `"generate"`.
+
+> **So the clip's `apply()` moves to another process on another port by address.
+> The residual is not bounded — it is absent.**
+
+That is the one option on the table that removes the 1.37 s rather than
+shortening it, and unlike Part A's option C it needs **no `--enable-mm-embeds`
+and no tower of our own.** It is a deployment change, not a model change, and it
+has not been tested here. **Nothing is chosen.**
+
+## What must not be quoted from Part G
+
+* **"The abort costs +0.85 s at the median and +2.21 s at worst."** Those are
+  **worst-against-MEDIAN**, against an **all-twelve** base arm from a file whose
+  other arms had the keep rule applied, with a **voice-alone row taken from the
+  ten-frame run.** Worst against worst, same file and keep rule, it is **+2.14 s**.
+  **Quote the absolute worst probe latency, 2.788 s, or name the definition.**
+* **"The abort keeps the clip out of the engine."** **Not established** — 8 of 24
+  abort rows show a second engine TTFT and 13 of 24 show two running.
+* **`mm_cache_queries` as evidence of anything here.** Its delta is 0.0 on every
+  row of every arm, including the arm where the clip ran.
+* **"Admission is ≈1,575 ms at 960."** That is `1,945 − 370` with a **cross-size**
+  fit subtracted from a **cross-length** figure. At ten frames the measured
+  numbers are **1,945 and 1,849**, and the fit gives **1,915**.
+* **"1,945 ms" without "10 frames."** That is how the figure drifted, and
+  `sev.py:245` still quotes it bare.
+* **"`--api-server-count` load-balances requests."** It races **connections**, not
+  requests, on **one shared socket** — and the unit that would set it is
+  **inactive and disabled**; the container runs without it.
+* **"The abort loses 3 % of describes, like Part C's 0.1–0.5 %."** Different
+  windows: Part C measured the **front end only**; a forced abort kills during
+  generation as well.
+* **"The render server fixes it."** It is **read, not tested.** No arm here ran
+  against it, and it is a deployment change with its own risks.
