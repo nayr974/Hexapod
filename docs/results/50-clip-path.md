@@ -753,3 +753,369 @@ against clips gx10-1 describes as **eight frames**. **No rejection occurred** �
 clip being accepted. So the limit is **4 images per prompt** and the clips were
 served; how eight frames reconcile with that limit — four images, a grid, a video
 part — **is gx10-1's to state, and this box only reports the flag.**
+
+---
+
+# Part F — the hold, sized on both sides
+
+**Box:** gx10-1. **Raw:** `bench/50/gx10-1/partF/` (`hold.py`+`hold.txt`,
+`gaps.py`+`gaps.txt`). **Run** 2026-09-19 20:47–20:55Z, this box's own `date -u`.
+**Analysis only — nothing was started, stopped, restarted or configured, the
+store was opened `mode=ro`, and no turn or inference request was issued.**
+
+**The design being sized:** the SEV stage holds **every** describe, motion and
+low-fire alike, for **N seconds after any voice turn on the `reachy` session**.
+A describe whose start falls inside some `[turn_ts, turn_ts + N]` never happens.
+
+## The answer
+
+**Same population, same window and same range convention as Part E**, so the
+first row below reproduces Part E exactly.
+
+| N | collisions (floor – ceiling) | turns/h affected | describes suppressed/h | of all describes |
+|---|---|---|---|---|
+| **no hold (Part E)** | **7–20 / 79 = 8.9 – 25.3 %** | **1.51 – 4.31** | 0 | 0 % |
+| **30 s** | **6–9 / 79 = 7.6 – 11.4 %** | 1.29 – 1.94 | **4 – 9** | **1.3 – 3.1 %** |
+| **60 s** | **5–7 / 79 = 6.3 – 8.9 %** | 1.08 – 1.51 | **13 – 15** | **4.3 – 5.0 %** |
+| **120 s** | **5–6 / 79 = 6.3 – 7.6 %** | 1.08 – 1.29 | **23 – 31** | **7.9 – 10.3 %** |
+
+**n behind every cell: 79 first calls, 7 rowed collisions, 20 slow turns, 232
+`sev_event` rows, 1,378 describes attempted, 4.64 h of active time — one day.**
+**The benefit column rests on 7 rowed collisions and the differences between the
+three N values are one and two turns.** That is said here and not in a footnote.
+
+**Why the range exists — Part E's reason, restated rather than carried:**
+
+* **the FLOOR is row-derived**, and **a describe the salience filter drops writes
+  no `sev_event` row**, so a collision with a filtered describe is invisible to
+  the join;
+* **the CEILING is the first calls that were slow at all** (first-call
+  `ttft_ms` > 1,000 ms, **20 of 79**). A collision costs the same engine work
+  whether the clip was filtered or not, **so a collision cannot hide inside a
+  fast turn.** Under the hold the ceiling carries a **second** condition, which
+  is new to Part F: a slow turn whose opportunity window the hold has emptied
+  **cannot have collided with any describe, rowed or filtered** — see below.
+
+### Zero by construction, and it is most of them
+
+**At N = 30 s, 50 of 79 first calls have no opportunity window at all; at 60 s,
+66 of 79; at 120 s, 69 of 79.** For those calls the answer is not "small", it is
+**zero by construction**, and the construction is this:
+
+> His own `turns` row is written **53 ms (median) before his first call's
+> submit**, so from that instant on every describe is held. A describe can
+> therefore only still be in its front end at his submit if it **started before
+> his turn row was written** — within the ~1.9 s before it — and **the previous
+> turn's hold had already expired at that moment.**
+
+**So the calls that survive the hold are exactly the conversation openers**: the
+turns where his previous turn was more than N seconds ago. Everything else is
+protected by arithmetic, not by probability.
+
+**And the survivors are where the damage is.** Of Part E's seven rowed
+collisions, the gaps to the previous voice turn are **7.07 s, 45.59 s, 340.93 s,
+472.70 s, 550.44 s, 11,616 s and 28,430 s.** **Five of the seven are separated
+from the previous turn by more than 120 s**, so **no N in the range asked for
+touches them.** N = 30 s removes one (the 7.07 s one); N = 60 s removes a second
+(45.59 s); **N = 120 s removes nothing further.**
+
+The worst turn of the day is one of the survivors, and it was read by eye:
+**20:02:21.896Z, "I often do break.", first-call TTFT 4,630 ms** — a describe
+started **20:02:21.458Z, 0.44 s before his submit**, and his previous voice turn
+was **19:56:40.965Z, 340.9 s earlier**. The previous assistant turn was
+19:56:46.525Z, also beyond 120 s. **The hold is expired in every variant.**
+
+## (2) The turn-side framing — and the disagreement, which is the finding
+
+**Gaps between consecutive voice user turns, n = 78 gaps over 79 turns**
+(the span's first turn has no predecessor and is counted as an opener):
+
+| p5 | p10 | p25 | **p50** | p75 | p90 | p95 | max |
+|---|---|---|---|---|---|---|---|
+| 1.89 s | 2.62 s | 6.61 s | **22.19 s** | 36.92 s | **120.01 s** | 472.70 s | 28,430 s |
+
+```
+   [   0,   1) s   1   1.3 %     cum   1.3 %
+   [   1,   2) s   6   7.7 %     cum   9.0 %
+   [   2,   3) s   2   2.6 %     cum  11.5 %
+   [   3,   5) s   6   7.7 %     cum  19.2 %
+   [   5,  10) s  13  16.7 %     cum  35.9 %
+   [  10,  20) s   9  11.5 %     cum  47.4 %
+   [  20,  30) s  13  16.7 %     cum  64.1 %   <- N=30 s
+   [  30,  45) s  13  16.7 %     cum  80.8 %
+   [  45,  60) s   3   3.8 %     cum  84.6 %   <- N=60 s
+   [  60,  90) s   3   3.8 %     cum  88.5 %
+   [  90, 120) s   0   0.0 %     cum  88.5 %   <- N=120 s
+   [ 120, 300) s   3   3.8 %     cum  92.3 %
+   [ 300, 900) s   3   3.8 %     cum  96.2 %
+   [ 900,3600) s   1   1.3 %     cum  97.4 %
+   [3600,  inf) s   2   2.6 %     cum 100.0 %
+```
+
+| N | turns protected | **openers — the collisions that survive** |
+|---|---|---|
+| 30 s | 50/79 = **63.3 %** | 29/79 = **36.7 %** |
+| 60 s | 66/79 = **83.5 %** | 13/79 = **16.5 %** |
+| 120 s | 69/79 = **87.3 %** | 10/79 = **12.7 %** |
+
+**The knee is at 45 s and the curve is flat from 60 s to 120 s** — 84.6 % to
+87.3 %, three turns. **Past 60 s the hold buys almost nothing on this record,
+because his silences are either under a minute or several minutes long.**
+
+**The shape is bimodal, and the short mode is task 47's, not conversation.**
+15 of 78 gaps are **≤ 5 s**, and **7 of those 15 have a predecessor whose first
+16 characters are identical** — the same utterance re-committed, because the
+gateway commits a partial on a 0.35 s trailing window. Collapsing any run of
+turns separated by ≤ 5 s into one utterance gives **64 utterances**, gap p50
+**26.61 s**, and protection **54.7 % / 79.7 % / 84.4 %** — the conservative read,
+lower at every N, **and the opener count is unchanged at 29 / 13 / 10**, because
+collapsing only removes turns that were already protected.
+
+### The two framings do NOT agree, and the disagreement is the result
+
+| N | framing (2) says protected | framing (1) floor falls from 8.86 % to | (2)-style prediction |
+|---|---|---|---|
+| 30 s | 63.3 % | **7.59 %** (−14 %) | 3.25 % |
+| 60 s | 83.5 % | **6.33 %** (−29 %) | 1.46 % |
+| 120 s | 87.3 % | **6.33 %** (−29 %) | 1.12 % |
+
+**Framing (2) predicts a residual 2.3× smaller than the rows give at N = 30 s
+(3.25 % against 7.59 %), 4.3× at N = 60 s and 5.7× at N = 120 s**, and the reason
+is that **it assumes every turn is equally likely to collide.** The rows say
+they are not:
+
+| N | protected turns, share that collided | opener turns, share that collided | ratio |
+|---|---|---|---|
+| 30 s | 1/50 = 2.0 % | **6/29 = 20.7 %** | **10.3×** |
+| 60 s | 2/66 = 3.0 % | **5/13 = 38.5 %** | **12.7×** |
+| 120 s | 2/69 = 2.9 % | **5/10 = 50.0 %** | **17.2×** |
+
+**n on the numerators is 6 and 1, 5 and 2, 5 and 2 — this is seven collisions
+split three ways, and the ratios are not precision quantities.** What survives
+the small n is the sign and the size of the effect, and there is a mechanism for
+it rather than a coincidence:
+
+> **A describe fires on motion. A conversation opener is preceded by motion —
+> him walking in, turning to the robot, reaching for it — and that is exactly
+> what arms the detector. So the describe is already in flight when he speaks
+> the first thing he has said in five minutes.** The hold is keyed on the one
+> signal that is guaranteed absent in precisely the case it most needs to cover.
+
+**The ceiling framing agrees with (2) much better than the floor does** —
+25.3 % → 11.4 % / 8.9 % / 7.6 %, i.e. −55 % / −65 % / −70 % against (2)'s
+63 % / 84 % / 87 %. **The ceiling is a count of opportunity windows, so it
+inherits (2)'s uniformity assumption; the floor is the only one of the three
+that carries the joint distribution.** That is why they part, and **the floor is
+the one that is measured.**
+
+## (3) The cost
+
+**What is being reported: describes ATTEMPTED, not ledger rows.** Both bases
+below land on attempts, by two different routes, and **they are reported
+separately and not averaged:**
+
+* **A — rows × the filtered multiplier.** Rowed describes whose `started_at`
+  falls inside the hold, times **5.94×** (**1,378 describes attempted against
+  232 `sev_event` rows in the same five active hours**; Part E's 5.98×, the
+  0.7 % difference being Part F's exact `END` cut — see Method). **The
+  assumption it carries is that rowed and filtered describes are distributed the
+  same way around his speech, which they need not be.**
+* **B — the counter, apportioned.** The stage's own `described` delta per
+  `tick_summary` interval, weighted by the fraction of that interval the hold
+  covers. **No multiplier and no row filter**, but uniform inside each ~60 s
+  interval, **which is the same order as N**.
+
+| N | hold covers, of active time | rows inside | A: attempts/h | B: attempts/h | share of 1,378 |
+|---|---|---|---|---|---|
+| 30 s | **8.8 %** | 3/232 = 1.3 % | 3.8 | 9.1 | **1.3 – 3.1 %** |
+| 60 s | **11.9 %** | 10/232 = 4.3 % | 12.8 | 14.8 | **4.3 – 5.0 %** |
+| 120 s | **15.7 %** | 24/232 = 10.3 % | 30.7 | 23.3 | **7.9 – 10.3 %** |
+
+**A and B cross between N = 60 s and N = 120 s**, and at N = 30 s A rests on
+**three rowed describes**. Neither is quoted alone.
+
+### Describes are depleted near his speech, and there is already a gate there
+
+**At N = 30 s the hold covers 8.8 % of the clock but only 3.1 % of the describes
+(basis B) and 1.3 % of the rows** — a **2.8× depletion at the attempt level**,
+measured at minute resolution, so it is not an artefact of the salience filter.
+The reason is that **a gate is already standing in that time**:
+
+> `gist.SpeechProbe.busy()` (`gist.py:293-330`), called from `sev.py:1793-1798`,
+> refuses a clip while a `runs` row is QUEUED or STREAMING inside a 900 s
+> lookback, **and** while any assistant turn younger than
+> `UNSPOKEN_GRACE_S = 120 s` (`gist.py:180`) still has a NULL `speech_outcome`.
+> **It dropped 327 clips in these same five active hours — 70.4/h, 19.2 % of the
+> 1,705 clips that reached the yield.**
+
+**That gate is a while-busy gate, not a for-N-seconds hold** — it clears the
+moment `speech_outcome` is written — **but it already blanks part of the time
+the proposal would blank.** So **every cost figure above is the marginal cost on
+top of the gate that is already installed**, which is the number the decision
+needs, and it is also **why the rows thin out inside the hold window.**
+
+## The strongest form of the design, for completeness
+
+Anchoring the hold on **everything spoken in the room** — his voice turns plus
+the robot's replies whose `speech_outcome` is `spoken` or `cut` (**138 anchors:
+79 + 59**; excluded are 9 `cancelled`, 1 `silent`, 9 null-outcome assistant rows,
+and **7 brain-written `role='user'` camera-presence and impulse rows that nobody
+said out loud**):
+
+| N | collisions | zero by construction | hold covers | suppressed/h | of describes |
+|---|---|---|---|---|---|
+| 30 s | 4–6/79 = **5.1 – 7.6 %** | 60/79 | 10.0 % | 6 – 11 | 2.2 – 3.6 % |
+| 60 s | 3–4/79 = **3.8 – 5.1 %** | 71/79 | 12.7 % | 16 – 17 | 5.5 – 5.6 % |
+| 120 s | 3–3/79 = **3.8 %** | 73/79 | 16.3 % | 25 – 35 | 8.4 – 11.6 % |
+
+**It roughly halves the residual and it still does not reach the openers** — the
+20:02 turn above survives it too. The anchor used is the assistant **row** ts,
+not the end of its audio, **so this variant understates its own protection.**
+
+## Method
+
+**Part E's definitions, reused unchanged**, so the two parts sit on one axis:
+
+* span **2026-09-19T05:34:06Z (detector live) → 2026-09-19T20:40:00Z**;
+* describes with rows: `ledger.source='perception'`,
+  `json_extract(json,'$.event')='sev_event'`, start = `json.started_at`
+  (**n = 470 in span**);
+* front-end window: **Part C's fit, `835 + 108·frames` ms**, and the **flat
+  1.9 s** Part E led with. Both were computed; **the tables above quote the flat
+  1.9 s**, and the fit changes the floor by one turn at each N (7.59 % → 6.33 %
+  / 5.06 % / 5.06 %) and the ceiling not at all;
+* first calls: `ledger.source='model_gateway'` (**rows are double-encoded
+  JSON**), `tags.consumer='turn'`, **`tags.burst='1'`**, joined by `run_id` to
+  `turns(source='voice', role='user')`, **submit = `ts − total_ms`**;
+* active hours: UTC hours holding at least one such turn — **07, 08, 16, 19,
+  20**;
+* describes attempted: `tick_summary.stage_counters.sev.described`, summed
+  across process segments (**a decrease is a restart**). `described` is
+  incremented at `sev.py:2002`, **after a reply came back and before any
+  filter**, which is why it is the attempt count and the `sev_event` row is not.
+
+**Three things changed, and they are named:**
+
+1. **An exact `END` cut was added to the counter loop.** The store is live and
+   has grown since Part E ran; without the cut the active-hour totals drift.
+   With it, Part F reads **4.64 h / 1,378 describes / 5.94×** where Part E's
+   `sizing.txt` read 4.66 h / 1,388 / 5.98× — **and Part E's own `duty.txt`,
+   written minutes earlier, reads 16,722 s and 1,378 for the same five hours,
+   which is what Part F reproduces.** The two Part E scripts already disagreed
+   with each other by this amount for this reason.
+2. **The session filter was checked rather than assumed.** Part E's turn query
+   carries no `session_id`. Inside this span it is a no-op:
+   `select session_id, count(*) from turns where source='voice' and role='user'
+   and ts>='2026-09-19T05:34:06Z' and ts<='2026-09-19T20:40:00Z' group by 1`
+   → **`reachy|79`**, one row.
+3. **The hold anchor**, which Part E had no need of: **the voice turn's own
+   `turns` row `ts`.** That row is written after the utterance has ended, so
+   **a turn is never protected by its own hold, only by the previous one** —
+   and the hold inherits the lag Part C measured, **2,638 ms p50 from first
+   voiced frame to a `runs` PENDING row (n=29)**. Nothing here claims the hold
+   fires at speech onset. The describe's own decision point is its
+   `interval.end`, ~0.7 s before `started_at`; `started_at` is used for
+   consistency with Part E and 0.7 s against N = 30 s changes nothing.
+
+**Opportunity window.** For each first call, `[submit − W_max, submit]` minus the
+union of `[anchor, anchor + N]`. Empty ⇒ **no describe of any kind, rowed or
+filtered, could have been in its front end** ⇒ zero by construction. `W_max` is
+the widest front end in the population (1.9 s flat; 1.807 s under the fit),
+which is the conservative choice for a ceiling.
+
+**Checked by eye against rows, not trusted from counts.** All three describes
+the hold suppresses at N = 30 s were printed with `started_at`, `fired_at` and
+the anchoring turn and then re-read from the store — 08:27:28.947Z (29.67 s
+after turn 6739), 16:20:53.642Z (4.47 s after turn 6745), 19:56:28.174Z (6.51 s
+after turn 6792), all `trigger='motion'`. The surviving 20:02 collision was
+re-read the same way, with the `turns` rows either side of it.
+
+## What the rows cannot support, said rather than papered over
+
+* **The three N values cannot be separated on the floor.** 6, 5 and 5 collisions
+  of 79. **N = 60 s and N = 120 s give the identical floor**, and the ceiling
+  separates them by one turn.
+* **This is one day and 4.64 h of active time**, five UTC hours, **one speaker**.
+  Nothing here says how his conversation is spaced on a different day.
+* **Part E's understatement carries forward**: **six of the seven collisions hit
+  1280×720 clips**, whose front end is longer than the 1.9 s window used to
+  detect them. The floor is a floor for that reason too.
+* **The cost is sized on describes that happened.** It cannot see what a
+  *different* detector rate would do, for task 42 Part D's reason repeated in
+  Part E: **`motion_norm` at fire time is written on no row for the filtered
+  describes.**
+
+## What must not be quoted from Part F
+
+* **"The hold protects 63 / 84 / 87 % of his turns."** That is framing (2), and
+  **the rows refute it as a benefit**: the floor falls only 14 % / 29 % / 29 %,
+  because **collisions concentrate on the openers the hold cannot reach**
+  (10–17× enriched, on 7 collisions).
+* **"N = 120 s is the safe choice."** On this record it buys **nothing over
+  60 s on the floor and one turn on the ceiling**, and **roughly doubles the
+  describes it turns off** (4.3–5.0 % → 7.9–10.3 %).
+* **The suppressed-describe counts as the full cost of the design.** They are
+  the **marginal** cost on top of `SpeechProbe.busy()`, which already drops
+  **327 clips / 70.4 per hour** in the same hours.
+* **Either cost basis alone.** A and B cross between N = 60 s and N = 120 s;
+  A at N = 30 s is three rowed describes times a multiplier.
+* **The 10.3× / 12.7× / 17.2× enrichment as a measured ratio.** Seven
+  collisions split three ways. **Its sign and order are the finding; its value
+  is not a quantity.**
+* **"The hold fires when he starts speaking."** It fires when his turn row is
+  written, **after the utterance has ended** — Part C's 2.6 s, unchanged.
+
+---
+
+## The `--limit-mm-per-prompt image 4` flag, reconciled
+
+**SEV does not send eight image parts.** Its request body carries exactly two
+content parts — one `video_url` data-URI holding the whole mp4, and one `text`
+prompt (`perception/src/perception/sev.py:1216-1230`); there is no `image_url`
+anywhere in the production path. vLLM buckets a `video_url` part under the
+`video` modality (`entrypoints/chat_utils.py:1792-1795`) and counts **parts, not
+frames**: a single video, however many frames it holds, parses to one
+`VideoProcessorItems` entry (`multimodal/parse.py:733-774`), so the count checked
+is 1. `--limit-mm-per-prompt '{"image":4}'` (`deploy/tier-b-vllm.service:206`)
+names only the `image` key; an unnamed modality defaults to 999
+(`vllm/config/multimodal.py:487-501`), and Qwen3.5-4B's own ceiling for video is
+`None` = unlimited (`model_executor/models/qwen2_vl.py:863-864`, inherited via
+`qwen3_vl.py:891` and `qwen3_5.py:105`). The check that would have produced a 4xx
+— `if num_items > limit: raise VLLMValidationError(...)` at
+`vllm/multimodal/processing/context.py:445-450` — therefore compares 1 against
+999 and passes; **the `image` limit of 4 is never consulted, because the request
+contains zero image items.**
+
+The measured body confirms it rather than merely fitting it:
+`bench/50/gx10-1/partD/p1_clips.json` records ten eight-frame 960×540 clips
+posted to Tier B at `192.168.200.2:8004`, every one returning
+`prompt_tokens: 2296` with `err: null` — gx10-2's "~2,300 tokens per clip",
+accepted.
+
+**The limit is real and would bite.** The frame-list arm (10 × `image_url`,
+`bench/50/gx10-1/frontend.py:119-121`) was only ever pointed at the unlimited
+local engine. **The mp4 transport is load-bearing for Tier B, not merely a cost
+optimisation** — had Part D sent frames as images, it would have been rejected.
+
+### Two corrections to the premise as it was put to this box
+
+1. **`:18300` is not the engine carrying the flag.** `PERCEPTION_SEV_URL` points
+   at gx10-1's local `qwen38-flash` container serving Qwen3.8-Flash-Next
+   (`qwen3.8-Flash-DGX/scripts/serve.sh:57`), and **that launcher passes no
+   `--limit-mm-per-prompt` at all** (`serve.sh:140-158`), so every modality there
+   defaults to 999. gx10-2's `image 4` process is **Tier B, `Qwen/Qwen3.5-4B` on
+   `:8004`**. So the eight-frame clips gx10-2 observed were **bench/50 Part D's,
+   sent cross-box from gx10-1 to `:8004` — not live SEV traffic.** The
+   reconciliation is unaffected, since the video bucket is unlimited on both
+   engines, but the attribution in the gx10-2 section should read Tier B `:8004`,
+   not the SEV endpoint.
+
+2. **vLLM's source is not in `~/Repos/qwen3.8-Flash-DGX`.** That repo holds a
+   Dockerfile pinning `vllm/vllm-openai:qwen38-flash-next` plus patch scripts.
+   The enforcing code was read at
+   `/home/ryan/venvs/vllm/lib/python3.12/site-packages/vllm` (vLLM 0.28.0) —
+   which is not a substitute but **the actual code for the flagged process**,
+   since `deploy/tier-b-vllm.service:193` ExecStarts `/home/ryan/venvs/vllm/bin/vllm`.
+   The `:18300` container's own model code is not on this filesystem; for that
+   engine the conclusion rests on the launcher passing no limit flag, plus the
+   recorded 200s in `bench/50`.

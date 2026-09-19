@@ -1,0 +1,79 @@
+Part F / gaps.py  -- box gx10-1, UTC (date -u).  READ ONLY.
+span 2026-09-19T05:34:06Z .. 2026-09-19T20:40:00Z
+
+voice user turns n=79 ; sessions present: ['reachy']
+inter-turn gaps n=78  (the first turn of the span has no predecessor and is an opener by definition -- counted as unprotected in the fractions below)
+
+  quantiles of the gap to the previous voice user turn (seconds):
+     p5          1.89 s
+     p10         2.62 s
+     p25         6.61 s
+     p50        22.19 s
+     p75        36.92 s
+     p90       120.01 s
+     p95       472.70 s
+     p100    28429.89 s
+     min         0.99 s    mean     586.69 s
+
+  histogram of inter-turn gaps (n=78):
+     [     0,      1) s    1    1.3 %   cum   1    1.3 %
+     [     1,      2) s    6    7.7 %   cum   7    9.0 %
+     [     2,      3) s    2    2.6 %   cum   9   11.5 %
+     [     3,      5) s    6    7.7 %   cum  15   19.2 %
+     [     5,     10) s   13   16.7 %   cum  28   35.9 %
+     [    10,     20) s    9   11.5 %   cum  37   47.4 %
+     [    20,     30) s   13   16.7 %   cum  50   64.1 %
+     [    30,     45) s   13   16.7 %   cum  63   80.8 %
+     [    45,     60) s    3    3.8 %   cum  66   84.6 %
+     [    60,     90) s    3    3.8 %   cum  69   88.5 %
+     [    90,    120) s    0    0.0 %   cum  69   88.5 %
+     [   120,    300) s    3    3.8 %   cum  72   92.3 %
+     [   300,    900) s    3    3.8 %   cum  75   96.2 %
+     [   900,   3600) s    1    1.3 %   cum  76   97.4 %
+     [  3600,    inf) s    2    2.6 %   cum  78  100.0 %
+
+  THE THREE N VALUES, read off the same series.
+  "protected" = this turn arrived within N s of the previous voice user turn,
+  so the previous turn's hold was still standing when it spoke.
+     N= 30 s : protected 50/79 =  63.3 %  |  openers (survive) 29/79 =  36.7 %
+     N= 60 s : protected 66/79 =  83.5 %  |  openers (survive) 13/79 =  16.5 %
+     N=120 s : protected 69/79 =  87.3 %  |  openers (survive) 10/79 =  12.7 %
+  (denominator is all 79 turns; the span's first turn is in the opener count)
+
+  THE SHAPE IS BIMODAL AND THE REASON IS TASK 47.  The gateway commits a
+  partial on a 0.35 s trailing window, so one spoken utterance can write
+  several `turns` rows seconds apart.  Read by eye from the rows:
+  gaps <= 5 s: n=15.  The first eight, with both texts:
+       4.52 s  08:11:02.861 "Screen. / I'm on top. It"  ->  08:11:07.380 "I'm mine in the morning. Is that match? / Th"
+       3.01 s  08:11:07.380 "I'm mine in the morning. Is that match? / Th"  ->  08:11:10.390 "I mean that's not a bad guess. / No."
+       3.51 s  08:12:17.973 "Rich"  ->  08:12:21.485 ""
+       1.91 s  08:16:36.150 "You know what I probably would."  ->  08:16:38.063 ""
+       1.89 s  08:16:38.063 ""  ->  08:16:39.958 "Long period of time where it was just overhe"
+       4.59 s  08:25:42.560 "Rich."  ->  08:25:47.153 "Do you like Jello?"
+       3.23 s  19:56:03.978 "How did you find the eggs compared to your d"  ->  19:56:07.210 "How did you find the eggs compared to your d"
+       2.62 s  19:56:12.959 "How did you find the eggs compared to your d"  ->  19:56:15.576 ""
+
+  of those 15 short gaps, 7 have a predecessor whose first 16 characters are identical -- i.e. the same utterance re-committed.
+
+  UTTERANCE-LEVEL gaps: collapse any run of turns separated by <= 5 s into one
+  utterance, then measure gaps between utterances.  This is the conservative
+  read -- it removes the re-fires that flatter the hold.
+     utterances n=64 ; gaps n=63
+     p25        16.12 s
+     p50        26.61 s
+     p75        40.49 s
+     p90       286.93 s
+     N= 30 s : utterances protected 35/64 =  54.7 %  |  openers 29 =  45.3 %
+     N= 60 s : utterances protected 51/64 =  79.7 %  |  openers 13 =  20.3 %
+     N=120 s : utterances protected 54/64 =  84.4 %  |  openers 10 =  15.6 %
+
+  VARIANT: the hold anchored on everything SPOKEN in the room -- his voice
+  turns plus the robot's replies that were spoken or cut (52+7 of 78 assistant
+  rows; 9 cancelled, 1 silent and 9 null are excluded, and so are 7 brain-written
+  role=user camera-presence/impulse rows that nobody said).  Can only raise
+  protection.  The assistant anchor is its ROW ts, not the end of its speech,
+  so this variant is approximate in the direction of understating protection.
+     rows n=138 (user 79, assistant 59)
+     N= 30 s : user turns protected 61/79 =  77.2 %
+     N= 60 s : user turns protected 71/79 =  89.9 %
+     N=120 s : user turns protected 73/79 =  92.4 %

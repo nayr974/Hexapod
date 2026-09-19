@@ -1,0 +1,185 @@
+Part F / hold.py   box gx10-1, UTC (this box's own `date -u`).  READ ONLY.
+span 2026-09-19T05:34:06Z .. 2026-09-19T20:40:00Z
+ACTIVE HOURS ['2026-09-19T07', '2026-09-19T08', '2026-09-19T16', '2026-09-19T19', '2026-09-19T20']  (n=5)
+  coverage 4.64 h | describes ATTEMPTED (stage counter) 1378 (296.7/h) | sev_event ROWS 232 (49.9/h)
+  first calls n=79 (17.0/h) ; sessions ['reachy']
+  FILTERED MULTIPLIER attempted/rows = 1378/232 = 5.94 x  (Part E's, unchanged)
+  slow turns (first-call ttft > 1000 ms), Part E's ceiling population: 20/79
+  turn ts vs its own submit: median 0.053 s before submit (min 0.011, max 0.259)
+
+ANCHOR: the hold fires on a voice turn's OWN `turns` row ts.  That row is
+written when the utterance has already ended, so a turn is never protected by
+its own hold -- only by the previous one.  This is the same signal Part C
+measured as 2.6 s behind first voiced frame, so the hold inherits that lag and
+nothing here claims otherwise.  Anchor set = the 79 voice user turns above.
+
+==============================================================================
+WINDOW = flat 1.9 s (Part E headline)
+  BASELINE (no hold), Part E reproduced: 7/79 = 8.86 % row-derived
+    ceiling from slow turns: 20/79 = 25.3 %
+  -- N =  30 s
+     describes suppressed among the ROWED ones: 3/470 ; survivors 467
+     (1) FLOOR  row-derived collisions    6/79 =  7.59 %   (was 8.86 %)
+     (1) CEILING slow turns that can still collide   9/79 = 11.39 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 50/79 = 63.3 %
+     turns that keep one: 29 ; residual window median 1.83 s of 1.90 s
+       was-HIT 08:21:13.172 ttft= 2228.7 gap_to_prev=   45.59 s -> STILL COLLIDES  "It's a good theory reduce."
+       was-HIT 16:20:49.170 ttft= 1762.9 gap_to_prev=28429.89 s -> STILL COLLIDES  "Good morning. Reg"
+       was-HIT 19:44:06.354 ttft= 1377.3 gap_to_prev=11616.54 s -> STILL COLLIDES  "Yes, robot. Did you figure out the green"
+       was-HIT 19:56:03.978 ttft= 2159.4 gap_to_prev=  472.70 s -> STILL COLLIDES  "How did you find the eggs compared to yo"
+       was-HIT 19:56:28.735 ttft= 2795.6 gap_to_prev=    7.07 s -> suppressed  "Maybe okay all avoid salt next time. Yea"
+       was-HIT 20:02:21.896 ttft= 4630.1 gap_to_prev=  340.93 s -> STILL COLLIDES  "I often do break."
+       was-HIT 20:11:32.337 ttft= 1775.6 gap_to_prev=  550.44 s -> STILL COLLIDES  "Mm this coffee is good. Michi."
+  -- N =  60 s
+     describes suppressed among the ROWED ones: 10/470 ; survivors 460
+     (1) FLOOR  row-derived collisions    5/79 =  6.33 %   (was 8.86 %)
+     (1) CEILING slow turns that can still collide   7/79 =  8.86 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 66/79 = 83.5 %
+     turns that keep one: 13 ; residual window median 1.87 s of 1.90 s
+       was-HIT 08:21:13.172 ttft= 2228.7 gap_to_prev=   45.59 s -> suppressed  "It's a good theory reduce."
+       was-HIT 16:20:49.170 ttft= 1762.9 gap_to_prev=28429.89 s -> STILL COLLIDES  "Good morning. Reg"
+       was-HIT 19:44:06.354 ttft= 1377.3 gap_to_prev=11616.54 s -> STILL COLLIDES  "Yes, robot. Did you figure out the green"
+       was-HIT 19:56:03.978 ttft= 2159.4 gap_to_prev=  472.70 s -> STILL COLLIDES  "How did you find the eggs compared to yo"
+       was-HIT 19:56:28.735 ttft= 2795.6 gap_to_prev=    7.07 s -> suppressed  "Maybe okay all avoid salt next time. Yea"
+       was-HIT 20:02:21.896 ttft= 4630.1 gap_to_prev=  340.93 s -> STILL COLLIDES  "I often do break."
+       was-HIT 20:11:32.337 ttft= 1775.6 gap_to_prev=  550.44 s -> STILL COLLIDES  "Mm this coffee is good. Michi."
+  -- N = 120 s
+     describes suppressed among the ROWED ones: 24/470 ; survivors 446
+     (1) FLOOR  row-derived collisions    5/79 =  6.33 %   (was 8.86 %)
+     (1) CEILING slow turns that can still collide   6/79 =  7.59 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 69/79 = 87.3 %
+     turns that keep one: 10 ; residual window median 1.87 s of 1.90 s
+       was-HIT 08:21:13.172 ttft= 2228.7 gap_to_prev=   45.59 s -> suppressed  "It's a good theory reduce."
+       was-HIT 16:20:49.170 ttft= 1762.9 gap_to_prev=28429.89 s -> STILL COLLIDES  "Good morning. Reg"
+       was-HIT 19:44:06.354 ttft= 1377.3 gap_to_prev=11616.54 s -> STILL COLLIDES  "Yes, robot. Did you figure out the green"
+       was-HIT 19:56:03.978 ttft= 2159.4 gap_to_prev=  472.70 s -> STILL COLLIDES  "How did you find the eggs compared to yo"
+       was-HIT 19:56:28.735 ttft= 2795.6 gap_to_prev=    7.07 s -> suppressed  "Maybe okay all avoid salt next time. Yea"
+       was-HIT 20:02:21.896 ttft= 4630.1 gap_to_prev=  340.93 s -> STILL COLLIDES  "I often do break."
+       was-HIT 20:11:32.337 ttft= 1775.6 gap_to_prev=  550.44 s -> STILL COLLIDES  "Mm this coffee is good. Michi."
+
+==============================================================================
+WINDOW = fit 835+108*frames
+  BASELINE (no hold), Part E reproduced: 6/79 = 7.59 % row-derived
+    ceiling from slow turns: 20/79 = 25.3 %
+  -- N =  30 s
+     describes suppressed among the ROWED ones: 3/470 ; survivors 467
+     (1) FLOOR  row-derived collisions    5/79 =  6.33 %   (was 7.59 %)
+     (1) CEILING slow turns that can still collide   9/79 = 11.39 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 50/79 = 63.3 %
+     turns that keep one: 29 ; residual window median 1.74 s of 1.81 s
+  -- N =  60 s
+     describes suppressed among the ROWED ones: 10/470 ; survivors 460
+     (1) FLOOR  row-derived collisions    4/79 =  5.06 %   (was 7.59 %)
+     (1) CEILING slow turns that can still collide   7/79 =  8.86 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 66/79 = 83.5 %
+     turns that keep one: 13 ; residual window median 1.78 s of 1.81 s
+  -- N = 120 s
+     describes suppressed among the ROWED ones: 24/470 ; survivors 446
+     (1) FLOOR  row-derived collisions    4/79 =  5.06 %   (was 7.59 %)
+     (1) CEILING slow turns that can still collide   6/79 =  7.59 %   (was 25.3 %)
+     turns with NO opportunity window at all (zero by construction): 69/79 = 87.3 %
+     turns that keep one: 10 ; residual window median 1.78 s of 1.81 s
+
+==============================================================================
+(3) THE COST -- describes the hold would have SUPPRESSED, in active hours.
+    Two independent bases, reported separately and NOT averaged:
+      A. rowed describes inside the hold, x the filtered multiplier 5.94
+         -> converts LEDGER ROWS (survivors of the salience filter) into
+            describes ATTEMPTED.  Assumes rowed and filtered describes are
+            distributed the same way around his speech.  They need not be.
+      B. the `described` counter itself, apportioned over each tick_summary
+         interval by the fraction of that interval the hold covers.
+         -> describes ATTEMPTED directly, no multiplier, but uniform inside
+            each ~60 s interval, which is the same order as N.
+
+  N =  30 s   hold covers 1463 s of the 16722 s observed in active hours = 8.8 %
+     A  rowed describes inside the hold 3/232 rows = 1.3 % of rows
+        -> ATTEMPTED suppressed  18  = 3.8 /h  = 1.3 % of the 1378 attempted
+     B  counter-apportioned      42  = 9.1 /h  = 3.1 % of the 1378 attempted
+  N =  60 s   hold covers 1982 s of the 16722 s observed in active hours = 11.9 %
+     A  rowed describes inside the hold 10/232 rows = 4.3 % of rows
+        -> ATTEMPTED suppressed  59  = 12.8 /h  = 4.3 % of the 1378 attempted
+     B  counter-apportioned      69  = 14.8 /h  = 5.0 % of the 1378 attempted
+  N = 120 s   hold covers 2631 s of the 16722 s observed in active hours = 15.7 %
+     A  rowed describes inside the hold 24/232 rows = 10.3 % of rows
+        -> ATTEMPTED suppressed  143  = 30.7 /h  = 10.3 % of the 1378 attempted
+     B  counter-apportioned      108  = 23.3 /h  = 7.9 % of the 1378 attempted
+
+==============================================================================
+(2)-vs-(1): WHERE THE TWO FRAMINGS DISAGREE, and why.
+  Framing (2) counts turns the hold PROTECTS and assumes every turn is
+  equally likely to collide.  Framing (1) uses the joint distribution the
+  rows actually carry.  Split the rowed collisions by protection status:
+  N= 30 s  protected n=50, of which collided (no hold) 1 =   2.0 %
+           openers   n=29, of which collided (no hold) 6 =  20.7 %
+           -> a turn the hold does NOT protect was 10.3 x more likely to have
+              collided than one it does.  n on the numerator is 6 and 1.
+           naive (2)-style prediction of the new floor: 8.86 % x (1 - 0.633) = 3.25 %
+           what the rows give:                          7.59 %
+  N= 60 s  protected n=66, of which collided (no hold) 2 =   3.0 %
+           openers   n=13, of which collided (no hold) 5 =  38.5 %
+           -> a turn the hold does NOT protect was 12.7 x more likely to have
+              collided than one it does.  n on the numerator is 5 and 2.
+           naive (2)-style prediction of the new floor: 8.86 % x (1 - 0.835) = 1.46 %
+           what the rows give:                          6.33 %
+  N=120 s  protected n=69, of which collided (no hold) 2 =   2.9 %
+           openers   n=10, of which collided (no hold) 5 =  50.0 %
+           -> a turn the hold does NOT protect was 17.2 x more likely to have
+              collided than one it does.  n on the numerator is 5 and 2.
+           naive (2)-style prediction of the new floor: 8.86 % x (1 - 0.873) = 1.12 %
+           what the rows give:                          6.33 %
+
+==============================================================================
+BY-EYE CHECK.  Every rowed describe the hold suppresses at N=30 s, printed
+with the anchor turn that suppresses it, so the claim can be read against
+rows rather than trusted from a count.
+   describe started_at=2026-09-19T08:27:28.947Z  fired_at=2026-09-19T08:27:26.320Z
+     anchored by turn id=6739 ts=2026-09-19T08:26:59.276Z  (describe is 29.67 s after it)  "I find this like some very hilarious tha"
+   describe started_at=2026-09-19T16:20:53.642Z  fired_at=2026-09-19T16:20:50.988Z
+     anchored by turn id=6745 ts=2026-09-19T16:20:49.170Z  (describe is 4.47 s after it)  "Good morning. Reg"
+   describe started_at=2026-09-19T19:56:28.174Z  fired_at=2026-09-19T19:56:25.519Z
+     anchored by turn id=6792 ts=2026-09-19T19:56:21.664Z  (describe is 6.51 s after it)  "Okay, what else? Just. I Salt and pepper"
+
+  For scale: the EXISTING speech yield (`skipped_speech`, sev.py:1793-1798)
+  dropped 327 clips in the same active hours (70.4 /h), against 1378 attempted.
+  That gate is `gist.SpeechProbe.busy()` (gist.py:293-330): it refuses while a
+  `runs` row is QUEUED/STREAMING inside a 900 s lookback, and while ANY assistant
+  turn younger than UNSPOKEN_GRACE_S=120 s (gist.py:180) still has a NULL
+  speech_outcome.  It is a WHILE-BUSY gate, not a FOR-N-SECONDS hold -- it
+  clears the moment speech_outcome is written -- but it already blanks part of
+  the time the proposal would blank.  So every cost figure above is the
+  MARGINAL cost on top of that gate, which is the number the design decision
+  needs, and it is also why rowed describes are DEPLETED inside the hold window
+  relative to its share of the clock.
+
+==============================================================================
+SUMMARY TABLE -- benefit and cost side by side, flat 1.9 s window.
+  The range is Part E's and the reason is Part E's, restated:
+    FLOOR   = row-derived.  A describe that the salience filter dropped writes
+              no sev_event row, so a collision with one is invisible here.
+    CEILING = first calls that were slow at all.  A collision costs the same
+              engine work whether the clip was filtered or not, so it cannot
+              hide inside a fast turn.  Under the hold the ceiling carries a
+              second condition: a slow turn whose opportunity window the hold
+              has emptied cannot have collided with ANY describe, rowed or not.
+
+  N          collisions       turns/h affected suppressed/h   of all describes
+  none       7-20/79 = 8.9-25.3 % 1.51 - 4.31      0              0 %           
+  30 s       6-9/79 = 7.6-11.4 % 1.29 - 1.94      4 - 9          1.3 - 3.1 %   
+  60 s       5-7/79 = 6.3-8.9 % 1.08 - 1.51      13 - 15        4.3 - 5.0 %   
+  120 s      5-6/79 = 6.3-7.6 % 1.08 - 1.29      23 - 31        7.9 - 10.3 %  
+
+  n behind every cell: 79 first calls, 7 rowed collisions, 20 slow turns,
+  232 sev_event rows, 1378 describes attempted, 4.64 h of active time.
+
+==============================================================================
+VARIANT: anchor the hold on everything SPOKEN in the room -- his voice turns
+plus the robot's replies that were spoken or cut.  This is the strongest form
+of the design and it can only raise protection.  (Excluded: 9 cancelled, 1
+silent and 9 null-outcome assistant rows, and 7 brain-written role=user
+camera-presence/impulse rows that nobody said out loud.)  The anchor is the
+assistant ROW ts, not the end of its audio, so this understates protection.
+  anchors n=138 (79 voice user turns + 59 spoken/cut assistant turns)
+  N= 30 s  collisions 4-6/79 = 5.1-7.6 % | zero-by-construction 60/79 | hold covers 10.0 % of active time | suppressed 6-11 /h = 2.2-3.6 % of describes
+  N= 60 s  collisions 3-4/79 = 3.8-5.1 % | zero-by-construction 71/79 | hold covers 12.7 % of active time | suppressed 16-17 /h = 5.5-5.6 % of describes
+  N=120 s  collisions 3-3/79 = 3.8-3.8 % | zero-by-construction 73/79 | hold covers 16.3 % of active time | suppressed 25-35 /h = 8.4-11.6 % of describes
