@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 03:37Z: the embed fix and the sealed-tail warm published (7e377a9, announced 03:33Z, restarted 03:34:08Z); the tail shape accepted (sealed_tail true, 17-token floor real); the "17 when resident" claim corrected: uncached is the unsealed transcript plus 17, cleaner not binary; embeds verified by tests and not yet exercised live; Part S (0836a8e) on origin; the backfill read running under the repair rule
+
+First warm after the restart: 683 ms, prompt 15,853, cached 15,200,
+uncached 653, sealed_tail true, clean true; no 400, no latch-back. The
+653 is unsealed transcript above the seal inside the system message
+(it must stay, or the warm's prefix diverges from the turn's, Part H)
+plus the template's 17, so 17 occurs only when history sits exactly
+on a boundary; an evicted block now shows as 653 + 800k rather than
+310 plus transcript plus 800k, the signal cleaner. Not a regression
+against the 02:22Z warm's 330: a different history state two minutes
+after a restart. Embeds: zero failed lines and zero attempts since
+the restart (no turn since 02:23:47Z); the embedder loaded (BAAI/bge-
+small-en-v1.5 at 5c38ec7c, 200 ms); not called recovered until one
+runs. The full-tree run's two failures, neither tonight's and neither
+tidied: the secret scan uppercases before matching TOKEN and trips on
+"tokens" in prose at deploy/perception.env.example:276 (added by the
+worker's own 6ab54e8 at 08:28Z, red nineteen hours, no secret; the
+assertion not relaxed inside a restart window), and test_body_volume's
+converge order expecting mood where the code says mute (code/test
+drift for its own look). Part S carries the regression's window, the
+44 lines with their query, the three failures of method with evidence,
+and both failures.
+
 ## 2026-09-19 03:32Z: a live regression from the 23:29Z publish, found at 03:29Z: instrument B made system_sha a required LedgerRow field and updated one of two construction sites, so every embed has failed for four hours (44 lines, recall degraded); fixed, whole-tree tests running, restart at the gate with the tail item riding it; backfill ordered as a repair; the rule into CLAUDE.md
 
 `LedgerRow.__init__() missing 1 required positional argument:
