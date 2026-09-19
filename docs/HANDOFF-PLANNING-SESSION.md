@@ -56,7 +56,26 @@ evicted. Approved at 01:32Z as its own item after the fields fix: the
 warm's prompt ends at the sealed boundary, for the periodic, the
 fold's and the startup warm alike, after a read of what the tail
 carries that a turn also hits; then the series is the instrument it
-was meant to be.
+was meant to be. The tail read at 01:41Z qualified it and
+corrected the number: the tail is 291 to 318 tokens, all waste (0
+reused; the cache unit is 800, the gcd of all 144 Tier A cached
+counts today; the tail is under half a block and starts on-grid; the
+one sha-matched warm-to-turn pair cached exactly to the system
+message's boundary at 16,800); "## Self" byte-identical across
+renders and still unreusable because the room block above it changes
+length with its relative times; a system-only prompt is the same 400
+as the calibration defect, so the floor is system plus an empty user
+message, 17 tokens, and the item is built against 17, its value the
+probe reading 17 resident and 800k on eviction, the 290 ms
+incidental. The other term: 963 = 800 + 163, one whole block missing
+on a warm two minutes after the last with the prefix resident, so
+either eviction every two minutes or a re-rendered block inside the
+stable region (the room block's relative times, by the positional
+finding). Sent at 01:42Z as the read that precedes the tail item's
+code: which block misses, its offset and text, and whether Ryan's
+first calls show the same single-block miss; if it is a re-rendered
+block, moving its content to the tail or quantising its times is its
+own item worth about 800 tokens, 470 ms, on every first call.
 
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
