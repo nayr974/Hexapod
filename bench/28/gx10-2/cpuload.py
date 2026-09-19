@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+r"""Per-PROCESS CPU and per-core load on gx10-2, for the preprocessing hypothesis.
 
 HOW TO RUN IT, and the mistake already made once with it: start it the way
 arm-replay.sh starts its collectors, with the CHILD writing its own pid file --
@@ -13,7 +14,6 @@ and leaves the collector running. That is exactly how this file leaked a
 2-minute collector on 2026-09-19T21:59Z, and it is the same trap arm-replay.sh
 documents at its own start path. Verify with pgrep after stopping, never by
 trusting the kill's exit status.
-"""Per-PROCESS CPU and per-core load on gx10-2, for the preprocessing hypothesis.
 
 WHY THIS EXISTS: none of the five t50 captures can answer whether clips cost the
 voice through the CPU, because gpu.tsv carries GPU and system memory only,
