@@ -1316,3 +1316,77 @@ from tonight's four changes, and neither fixed here.**
 * **"The turn is unaffected" as meaning nothing was lost.** Recall lost four hours.
 * **The secret-scan failure as a leaked secret.** It is prose, verified in the file.
 * **"Two failures" as the tree's baseline.** Both are defects, merely older ones.
+
+## Part S.1 — what the embed outage actually cost, and why no backfill ran
+
+Read under the repair rule: store opened `mode=ro`, nothing written, no service
+touched, no embed call made.
+
+**34 turns lost a vector they should have had.** Population: `turns` rows with
+`ts` in the outage window and no row in `embeddings` for them.
+
+```sql
+SELECT count(*) FROM turns t
+WHERE t.ts>=? AND t.ts<=?
+  AND NOT EXISTS (SELECT 1 FROM embeddings e
+                  WHERE e.source_table='turns' AND e.source_id=t.id);
+```
+
+(run under `.venv/bin/python` with `sqlite_vec` loaded; plain `sqlite3` answers
+`no such module: vec0`.)
+
+* Turns in the window: **36**, ids **6513–6548, contiguous**, 18 user / 18
+  assistant, sessions `reachy` and `reachy-iv`.
+* With an embedding: **0**. Without: **36**.
+* Real turn activity spans **00:39:41Z → 02:23:49Z**, not the full 4 h 05 m — the
+  rest of the window was silence.
+
+**The 36-versus-44 reconciliation**: the 44 log lines are **34** `embed failed for
+turns row` plus **10** `recall: gateway.embed failed`. The two turns in the gap
+(ids 6537, 6539) have **blank text** and were skipped by `_embed_row`'s guard
+(`turn/engine.py:3469`) — never attempted, and correctly so. **34 lost a vector;
+2 were never eligible.**
+
+**The acceptance condition is settled: no partial rows are possible.** Three
+independent confirmations — the code path (`context/recall.py:445` awaits
+`gateway.embed` and only then calls `write_embeddings_for`; the `TypeError` was
+raised **inside** the gateway call, strictly before any write); the schema
+(`store/store.py:521` raises `ColumnError` without vector/`source_table`/
+`source_id`, and vec0 rejects NULL metadata, so a placeholder is not
+constructible); and the data (`source_ids with >1 embeddings row: 0`, `embeddings
+rows with null/blank text: 0`). **A missing embedding here is total absence, never
+a partial row, so the double-embed risk for this window is nil.**
+
+**No backfill path exists.** All 250 `jobs` rows, both `[project.scripts]` blocks
+and `tools/` were searched; `write_embeddings_for`/`embed_turn` are called only
+from the live turn path, the tests, and one bench script. **And the comments at
+`engine.py:3462` and `recall.py:452` both promise that "a re-embed job can find
+rows with no `embeddings` row" — that job was never written.** The design
+anticipated exactly this failure and left the recovery unbuilt.
+
+### The finding that stopped the repair
+
+**Scoping a backfill to "turns with no embedding row" selects 373 rows, not 36**:
+170 blank-text (correctly skipped, and must stay skipped) and **169 non-blank rows
+outside the window, spanning 2026-09-06T07:14:33Z → 2026-09-15T20:58:11Z.**
+
+Those 169 predate tonight's defect by days and their cause is **unknown**
+(INFERRED: earlier skips, pre-recall-era turns, or a second undiagnosed defect). A
+backfill written tonight against the natural predicate **would have silently swept
+them in** — the first tool ever to write vectors outside the turn path, encoding
+an unexamined predicate.
+
+### Why nothing was written tonight
+
+Not because the repair is wrong: the window is clean and precisely bounded (ids
+6513–6548 with `length(trim(text))>0`, n=34, an explicit id range rather than the
+general predicate). Because **no routine exists**, so repairing means writing new
+code against the live store at night; because **the 169 are undiagnosed**; and
+because the brain is live and writing to that store right now.
+
+**And the loss is bounded**: 34 turns over ~104 minutes are absent from *vector*
+recall. The turns themselves are intact in `turns` and `turns_fts`, so **FTS
+recall over that stretch still works.** Degraded recall, not corruption.
+
+**Recommendation carried forward: diagnose the 169 first, build the re-embed job
+the comments already promise, and run it against the id range in daylight.**
