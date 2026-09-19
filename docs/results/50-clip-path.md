@@ -297,3 +297,126 @@ Scratch clips were dropped with `posix_fadvise(DONTNEED)` and deleted.
 * **"The night's ten were re-described."** They were not, and they **cannot** be:
   **SEV never persists a clip.** The quality arm used a six-day-old golden
   sequence, n=5 windows, one person-event.
+
+---
+
+# Part C — nothing measured meets Ryan's one-second bound in the worst case
+
+**Ryan's standard**: *"A voice turn should absolutely interrupt or even cancel a
+SEV detection or video decode event if that is needed to avoid a second or longer
+delay and the loss of an event is acceptable."* **So the bound is a worst case,
+not a median.**
+
+## (1) The yield gate reads the STORE, and it is 2.6 s late
+
+`sev.py:1793-1798` → `_speech_busy` → `gist.SpeechProbe`, built from
+`store.query`. **It is not the gateway and not VAD.** `busy()`
+(`gist.py:293-330`) queries `runs` over a 900 s lookback and refuses while a
+run's newest row is PENDING/STREAMING, then refuses on an assistant `turns` row
+younger than 120 s with a null `speech_outcome`.
+
+> **The earliest signal it can see is a `runs` PENDING row — which requires the
+> utterance to have ENDED.**
+
+**Measured end to end, first voiced frame → PENDING: n=29, p50 2,638 ms, min
+1,123 ms, p95 7,148 ms.** Component medians compose to 2,019 ms; **the
+composition is not the measurement, and the measurement is 2,638 ms.**
+
+**And it only gates new clips.** `sev.py:1791-1792` says so: *"A call already in
+flight is not cancelled."* Rate: `skipped_speech` **58 of 566** assembled clips =
+**10.2 %**.
+
+## (2) Cancelling in flight — confirmed, with its limit
+
+Detection is `@with_cancellation` on the route, racing `listen_for_disconnect`
+against the handler task, and the handler is created **before** rendering — so
+**cancellation is deliverable during preprocessing.**
+
+**But the worker finishes.** Submission is `make_async(..., executor=self._mm_executor)`
+→ `loop.run_in_executor`; cancelling the asyncio future calls
+`concurrent.futures.Future.cancel()`, which **returns False once RUNNING**, so
+`mm_processor.apply()` runs to completion. **Grep across `multimodal/processing/`
+for cancel/abort/Event: zero hits — no cooperative abort, no chunking.**
+
+> **So the residual is the remaining `apply()`, not the whole clip — confirmed,
+> as posited.** Not-yet-started jobs drop cleanly. It never reaches the engine,
+> and **there is no abort metric at all.**
+
+## (3) The bench
+
+**Tokens and admission at 960×540**, production `build_clip`, n=16 per arm,
+interleaved:
+
+| frames | clip | tokens | admission p50 |
+|---|---|---|---|
+| 5 | 2.5 s | **1,778** | **1,367 ms** |
+| 7 | 3.5 s | 2,296 | 1,574 ms |
+| 9 | 4.5 s | 2,814 | 1,899 ms |
+| 10 | 5.0 s | 2,814 | 1,849 ms |
+
+**The token formula, which reproduces every shape we have seen**:
+`ceil(F/2) × (W/32 × smart_resize(H)/32 + 8) + 224` — verified here against all
+four production shapes (3,776 / 4,664 / 2,296 / 2,814) **and n=431 `sev_event`
+rows today.**
+
+**This resolves the eight-token discrepancy recorded earlier as unexplained**:
+the text constant is not 256-or-264, it is **224 plus 8 per temporal group.**
+**And 9 frames costs exactly what 10 does — the lever moves in steps of two.**
+
+**A correction to Part B's fit**: **admission ≈ 835 ms fixed + 108 ms/frame at
+960** (INFERRED, 4 points). **Part B's "≈370 ms fixed" was a cross-SIZE fit and
+must not be reused across clip LENGTHS** — the floor is **~0.83 s**, so halving
+the clip buys only ~0.48 s.
+
+### The abort arm — worst case, which is the bound
+
+| arm | n | probe p50 | **worst** | delay p50 | **delay worst** |
+|---|---|---|---|---|---|
+| voice alone | 12 | 0.553 s | 0.599 s | — | — |
+| 10 frames, no abort | 12 | 2.478 s | 4.243 s | +1.92 s | **+3.69 s** |
+| 10 frames, abort | 12 | 1.975 s | 4.602 s | +1.42 s | **+4.05 s** |
+| 5 frames, no abort | 12 | 1.771 s | 3.059 s | +1.20 s | **+2.48 s** |
+| **5 frames, abort** | 12 | 1.427 s | 2.788 s | **+0.85 s** | **+2.21 s** |
+
+Witness that the abort took: **all 24 abort rows returned no usage and produced
+no engine TTFT.**
+
+## (4) The design, and the honest answer
+
+**Nothing measured meets "under one second" in the worst case.**
+
+The best shape is **960×540 at 5 frames with the describe aborted at voice
+onset: +0.85 s at p50 — inside the bound — and +2.21 s at worst.**
+
+**Two things keep it above the bound, and neither is clip length.**
+
+**First, the abort has no trigger.** The only onset signal perception can see is
+**2.6 s late**, by which time the front end is over. **An abort policy needs a
+new direct gateway→perception onset signal before it can fire at all.**
+
+**Second, ~0.83 s of the 960 front end is a fixed floor no shortening touches**,
+and the worst cases are set by **the shared engine**, not by clip length.
+
+**The abort is nearly free in events**: a voice onset lands inside a describe's
+front end with probability **≈0.1–0.5 % of describes — well under one lost
+describe per hour, against the 58 (10.2 %) the existing gate already drops.**
+**So aborting costs essentially nothing and does not buy the bound.**
+
+**Unchosen, and both engine-side**: a second API-server process (INFERRED, needs
+a restart), or taking the clip off this engine for the duration of a turn.
+
+## Corrections carried forward
+
+* **Part A's vLLM path** `entrypoints/renderers/base.py` is **`renderers/base.py`**
+  (top-level). Line numbers `:90`, `:763` are exact.
+* **Part B's ≈370 ms fixed cost is cross-size and must not be reused across clip
+  lengths**, where it measures **≈835 ms**.
+
+## What must not be quoted from Part C
+
+* **"+0.85 s meets the bound."** That is the median. **The worst case is
+  +2.21 s** and the bound is about the bad case.
+* **"Abort the describe and we are done."** There is no onset signal fast enough
+  to fire it.
+* **The 0.1–0.5 % event loss as the cost of the design.** It is the cost of the
+  abort alone.
