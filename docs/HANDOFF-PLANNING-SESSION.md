@@ -24,7 +24,20 @@ bound; the levers left are a rarer and shorter collision (5 frames, a
 lower describe rate once the gate's motion is recorded, a second
 API-server process as the probabilistic halving) each with its number,
 and the alternative of the detector describing only while he is not
-conversing, a behaviour choice for him.
+conversing, a behaviour choice for him. gx10-2 at 20:38Z, from its own record: the same
+ten clips were sent to Tier B four times (20:25:27 to 20:26:21, 20:27:29
+to 20:28:02, 20:28:53 to 20:30:19, 20:31:00 to 20:32:50; byte-identical
+sizes), only run 4 inside the stated window; the TTS clear-air arm's
+first request (20:30:54.730Z) was in clear air and its other nine ran
+inside run 4, which began 5.3 s later, so the two TTS arms were both
+under load offset by five seconds; runs 3 and 4 pinned the GPU at 96
+percent (37 W) where runs 1 and 2 barely moved it (same payloads,
+unexplained); the true quiet is 20:22:34 to 20:25:26 and from 20:32:56.
+So Part D's TTS table is withdrawn as a comparison (the direction may
+hold, RTF 0.801 having been read under load, but the numbers are not
+what they say), the re-run ordered at 20:39Z with the arms separated in
+time and the four runs explained, 22:30Z. The independent instrument on
+the other box is what caught it.
 
 ## 2026-09-19 20:29Z: results 51: the transcript duplicates have three sources and task 48's is the smallest (the console's user_message frame carries no id at index.html:632 so the dedupe at :538 never fires and every utterance draws twice with two stamps, predating task 48; _finalize persists the assistant row before the terminal frame, engine.py:3944 against :3963, so the live streaming node is never removed and every reply draws twice; the four fragment rows are legitimate events); superseded assistant rows do not persist (engine.py:3941-3943 skips them; all eight merge aborts wrote zero), the persisted ones are barge_in replies Ryan spoke over; the tool gap measured: first_audio +7,988 ms from the first delta on the tool turn against 989 to 1,639 across ten non-tool turns, the afternoon's tool turn 7,705; the brain does not hold pre-tool text (RRRobot's flush-the-head rule ported and working); the delay is the clause cutter's release, the boundary after "Looking." never taken and the clause forced out at the 70-char ceiling after the tool returned; head_end unreachable on a tool turn because its trigger sits inside the decode-hold loop that never arms when request 1 ends in tool_calls; why the boundary was missed not established; the probe, the fix, the console fixes and one brain restart ordered
 
