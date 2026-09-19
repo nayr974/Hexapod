@@ -27,7 +27,33 @@ while a real clip preprocesses. To build regardless: per-request
 arrival-to-first-schedule (vllm:request_queue_time_seconds) and a
 gateway send-to-first-byte mark; if the front end holds, the levers
 are --api-server-count and the clip's preprocessing off the turn's
-path. No retrospective instrument can settle the 16:22 minute.
+path. No retrospective instrument can settle the 16:22 minute. Part B at 18:23Z: the clip candidate refuted three
+ways (exactly one describe ended in the window, 0.51 s before the
+turn's submit; fires_motion +9 with skipped_speech +8 and one
+submitted, then 8 fires and 0 submitted, since the yield gate sits
+before assembly and Ryan speaking is what stops the stage; DEADLINE_S
+25 puts the next describe's start at 16:23:39 at the earliest; the
+window's 2,631 prompt tokens close to exactly the four text rows,
+with the one residual of 3,776 an earlier window's clip, invisible
+because SEV writes no model_gateway row). The mechanism confirmed
+present in the code: multimodal preprocessing in the API-server
+process (renderers/base.py:762, the engine core doing a cache lookup
+only), both frontend pools single-worker (base.py:86, :90). The honest
+state: the place is established, the mechanism is not; two 18k text
+prompts on a single-worker pool cost hundreds of milliseconds, not
+five seconds. Instruments: the engine's prompt-throughput residual
+against the ledger locates unledgered traffic to ±10 s; arrival_time
+is stamped before fetch and decode, so TTFT less queue time less
+prefill isolates the frontend; --enable-mm-processor-stats recorded
+as a trap (unbounded accumulation). Sent from here at 18:24Z: the
+engine's own vllm:time_to_first_token_seconds sum and count deltas
+over the window against the gateway's four TTFTs; near 18 s puts the
+five seconds inside the API server after receipt, near 2 s before
+receipt, in the brain's own process (the iv session waking on the
+same loop at 16:21:55, its reseal's count() calls to /tokenize, the
+first turn's work after seven hours) or the hop; the instruments the
+build either way, the event-loop lag instrument if the engine's sum
+reads low.
 
 ## 2026-09-19 18:04Z: the 4,903 ms row accounted (Part R.2, b0af646): Part R's failure mode a second time, sixteen hours apart; an appraiser at 5,006 ms, the reachy-iv session's first reseal and an aborted iv turn, a warm for the new iv prefix at 4,919 ms (817 uncached, which the fit prices at about 700), and Ryan's first call 560 ms later at 4,903 ms, within 16 ms of the warm it shared the engine with; burst 2 at 560 ms 2.8 s later exonerates the prefix; the case the +70 ms measurement excluded (a fuller batch); no SEV row overlaps, with the limit that a filtered describe writes no row; a read ordered to size the collision
 
