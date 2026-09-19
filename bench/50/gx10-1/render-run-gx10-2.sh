@@ -90,6 +90,9 @@ MODEL_DIR="${MODEL_DIR:-/var/tmp/t50-render/config}"
 
 NAME="${NAME:-t50-render}"
 HOST_PORT=18310          # see PORTS above.  NEVER 18300.
+BIND_ADDR=192.168.200.2  # gx10-2's link address.  The published port is
+                         # bound to THIS ONLY -- never 0.0.0.0, which is
+                         # what a bare "-p 18310:8000" would do.
 
 [ -d "$MODEL_DIR" ] || { echo "no MODEL_DIR: $MODEL_DIR" >&2; exit 2; }
 [ -f "$MODEL_DIR/config.json" ] || { echo "no config.json in $MODEL_DIR" >&2; exit 2; }
@@ -112,7 +115,15 @@ docker run -d --name "$NAME" \
   `# Container 8000 matches the live engine's internal port (docker inspect` \
   `# qwen38-flash -> ExposedPorts {"8000/tcp"}), but the HOST port is 18310,` \
   `# NOT the engine's 18300.  The engine's host port must never be reused.` \
-  -p "${HOST_PORT}":8000 \
+  `#` \
+  `# BOUND TO THE LINK ADDRESS, NOT 0.0.0.0.  A bare -p HOST:CONTAINER` \
+  `# publishes on every interface, which would expose this server on` \
+  `# gx10-2's house-LAN addresses (10.0.0.45 / 10.0.0.46).  It has no API` \
+  `# key, accepts arbitrary bodies and decodes attacker-supplied mp4s, so` \
+  `# the only interface it may appear on is the point-to-point link to` \
+  `# gx10-1.  BIND_ADDR is gx10-2's own link address; change it only if the` \
+  `# link is re-addressed, never to 0.0.0.0.` \
+  -p "${BIND_ADDR}:${HOST_PORT}":8000 \
   \
   `# --- deterministic platform selection. ---------------------------------` \
   `# Source: vllm/platforms/__init__.py:223-227 -- an explicit CPU target is` \
