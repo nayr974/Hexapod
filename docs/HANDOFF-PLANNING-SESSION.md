@@ -27,7 +27,25 @@ question, a second on every utterance rather than on a colliding
 minority, fixable by the read form alone, its own announced restart
 at the gate with the shell's first_speech_out against the gateway's
 first_audio before and after as the proof; if no, the 4 KB arms are
-the right proxy and only the reporting needed correcting. 22:45Z.
+the right proxy and only the reporting needed correcting. 22:45Z. The CPU test at 21:58Z: none of gx10-2's five captures
+carries CPU, so the load arm's CPU is unrecorded and unrecoverable; it
+built bench/28/gx10-2/cpuload.py (the API-server pid 1022487, the
+EngineCore 1022615 and the TTS 765451 at 2 Hz per core, run queue and
+load1) and measured the victim's half alone: the TTS is single-core-
+bound at 92 to 102 percent of one core through its 3.27 s synthesis on
+a 20-core box at 5 to 6 percent utilisation with a run queue of 1 to
+3, so a few competing processes should not slow it, and the
+discriminator is whether anything waited for a core (run queue
+against 20) or the API-server process exceeded one core. Its aliasing
+point: the load arm differs from arms (7) and (8) in cache state and
+chain depth at once, so neither the GPU inversion nor a CPU result
+attributes to cache state alone; the decisive pair is the load shape
+with cold clips against arm (8)'s serial shape. Ruled here: the
+re-run is held, the load arm's mechanism recorded as open with that
+constraint and the aliasing, since the design aborts at the first
+token and never runs the loaded shape; a future continuous-clip
+design runs that arm with cpuload.py first. gx10-2 will not generate
+clip traffic itself; the clips are gx10-1's.
 
 ## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
 
