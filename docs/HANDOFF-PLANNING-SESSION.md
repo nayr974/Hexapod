@@ -103,6 +103,28 @@ second, checkable in tts.py against the shell's first_speech_out (the
 86 ms of results 44 bounds the shell side). Two instruments sharing a
 bug agreeing is not corroboration, the rule already in CLAUDE.md as
 instruments sharing an input. Recorded 21:54Z.
+gx10-1 at 21:56Z opened a hole in its own mechanism on gx10-2's tail
+data: the load arm's p99 power was 38.4 W against clear air's 36.4
+with zero samples above 40 W, yet it cost the voice 2.51x, while arms
+(7) and (8) reached 57 and 55 W and cost +90 and +700 ms; GPU load does
+not predict the TTS cost and inverts, so "clips contend with synthesis
+on the GPU" does not survive. Its hypothesis, with a test: task 49's
+multimodal preprocessing runs in the vLLM API-server process on a
+single-worker executor while the vision encoder runs in the engine
+core, a cache hit skips the GPU encode but not the CPU preprocessing,
+so the load arm's continuous chain loaded the CPU of the box the TTS
+lives on and the cold arms' GPU excursions are the half that costs the
+voice almost nothing (consistent with runs 1 and 2 barely moving the
+GPU on identical payloads). The test, sent to gx10-2 at 21:55Z: the
+tier-b API-server process's CPU during a clip chain against synthesis
+alone; saturation means preprocessing contention and the design gains
+"avoid the mp4 transport or move preprocessing off that box" beside
+the abort; no saturation leaves the 2.51x unexplained and labelled so.
+The abort verdict (+699.6 against +89.8, within-arm, baselines
+agreeing) is a measurement and stands either way; k5 and k8 are
+TTS-side events and stop being carried as clip caveats. Every sentence
+in Part D resting on the saturated-gauge phrasing gains "on util and
+median power".
 
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
