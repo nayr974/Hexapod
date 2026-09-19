@@ -23,7 +23,27 @@ instrument against 2.75 s; and what self-contained means for each
 (perception owning decode and resize; a standalone service owning the
 clip path in front of the engine; the encoder outside the engine).
 Candidates unchosen with their numbers, token cost and the 2.40 s a
-concurrent turn pays.
+concurrent turn pays. The gate published at 18:58Z's record: perception
+restarted 18:56:24Z (announced 18:56Z, gate clear, brain untouched;
+align.py modified on disk for the histogram build, not part of a
+perception restart), on 8c0a30d. The tick_started row describes the
+gate: lowfire_needs_presence true, the source people.Occupancy.
+n_present (people.py:356-358) via PersonsStage.n_present, the same
+pass room.RoomStage publishes as state.room_now.n_present; fails open
+(an unreadable presence signal fires as before); the old app's
+"regardless" cited at sev_detector.py:552; at startup why "failopen"
+because the persons stage had not ticked and absence is a duration;
+the counters skipped_lowmotion_absent, lowfire_failopen and
+lowfire_saved_per_min exist and read 0 where the key was absent from
+the process before. Baseline before the restart: described 3,228,
+emitted 296, fires_motion 2,319, fires_lowmotion 1,152. Confirmation
+not available yet and not implied: Ryan is up and the room is not
+empty; the test is the next quiet stretch's describe rate against 144
+an hour and the skipped counter incrementing. Task 50 Part A
+commissioned for 21:15Z with the encoder's location from the code at
+its centre and Ryan's criterion carried as a requirement (what crosses
+the boundary, what state it needs, what breaks if it is down; the
+robot must not go blind or mute because a clip service died).
 
 ## 2026-09-19 18:47Z: results 49 closed: the place established (28 to 60 ms to response-start, 4,843 ms after it with the engine idle on twelve consecutive lines), one mechanism measured (clip preprocessing on the single-worker frontend executor, 2.40 s to a concurrent turn), engine-side contention a chunk-boundary step, priority ordering admission and the preemption victim only; three mechanisms refuted each by its own instrument (the n-gram page cache, a clip at the incident, prefix eviction); the fourth unnamed, a class in the API-server process between add_request and admission scaling with neither tokens nor requests; the build list and the two levers recorded, neither proposed
 
