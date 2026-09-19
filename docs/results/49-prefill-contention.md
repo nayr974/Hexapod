@@ -561,3 +561,95 @@ step and it is not mine to take.
 * **The disagreement as explained.** The calibration is a strong lead, not an
   adjudication.
 * **Part D's evicted probe as evidence here.** Different hour, different prefix.
+
+---
+
+# Close — what was established, what was refuted, and what to build
+
+## Established
+
+**The place.** Ryan's 4,903 ms first call spent its time **after the renderer and
+before admission**: gateway send → engine response-start is **28–60 ms** (n=4,
+15k–18.4k-token prompts), and the remaining **4,843 ms** sits between
+response-start and first token, **with the engine logging `Running 0 / Waiting 0
+/ KV 0.0 %` on twelve consecutive lines spanning the whole interval.**
+
+**A real mechanism, measured.** A clip's multimodal preprocessing runs in the
+**API-server process on a single-worker executor** (`renderers/base.py:90,762`,
+with the engine core doing a cache lookup only), and **it blocks a priority-0
+voice turn by 2.40 s** — probe 2,924 ms against 521 ms in clear air, with
+`num_requests_running` **0.0 on every 15 ms sample for 2.6 s of the probe's
+2.9 s.**
+
+**Engine-side prefill contention is a step, not a slope.** 800 and 4,000 uncached
+are indistinguishable (+74, +69 ms); only 10,000 steps up (+476 ms), **and 10,000
+is the first N that cannot fit one 8,192-token batched step.** Nothing
+engine-side reaches seconds.
+
+**Priority orders admission and the preemption victim only** — `self.running` is
+scheduled first **by list index** and never sorted by priority.
+
+## Refuted — three mechanisms, each by its own instrument
+
+* **The n-gram table's page cache**: the loader logged continuously across the
+  stall and ran **faster** than baseline. 200 ms of gather in 30 s.
+* **A SEV clip at the incident**: exactly one describe, ending **0.51 s before
+  the turn was submitted**; no second clip was ever assembled, because
+  **`skipped_speech` +8 — Ryan speaking is what stops the stage.**
+* **Prefix eviction**: the hits close to the token (38,220 q / 36,000 h) where an
+  evicted prefix would show a 14,400 shortfall; hit rate **rises** across the
+  stall.
+
+**And two readings of the front end died too**: "two 18k text prompts on a
+single-worker pool" is inside the measured **28–60 ms**, and the ~15,000-token
+prefill the counters imply **cannot be placed in any throughput bucket** across
+twenty minutes.
+
+## Unresolved, and left that way
+
+**`prefix_cache_queries` counts 13,702 tokens that `Avg prompt throughput`, the
+uvicorn access log and `prefix_cache_hits` all say were never computed and never
+arrived.** The calibration is the strongest lead: across **579** warm rows the
+excess is **exactly 3,776 on 47 and exactly 4,664 on 10 — the SEV clip's own
+token counts** — so it reads as other requests' tokens inside a shared counter
+window, which is what `uncached_clean: false` exists to mark. **INFERRED.**
+
+**The incident's occupant is unnamed, and no fourth mechanism is named without a
+row.** What the evidence describes is a **class**: something in the API-server
+process, between `add_request` and the core's admission, **that scales with
+neither tokens nor requests.**
+
+## What to build, so the next occurrence names itself
+
+1. **The gateway's send → first-byte mark**, and **per-request queue time from
+   vLLM's own stamps** — `arrival_time` precedes fetch and decode, so
+   `time_to_first_token − (request_queue_time + prefill)` **isolates frontend
+   time with no engine-side change.**
+2. **`align.py` keeping the histogram bodies it already fetches** — they were
+   scraped **six times inside this stall**, twice bracketing a full TTFT, and
+   discarded at the point of reading. **Zero extra requests.**
+3. **A `model_gateway` row for SEV describes**, which today write none — the
+   reason a clip had to be located by a throughput residual.
+4. **A frontend-side witness for the class**: the API server's **event-loop lag**
+   or **gc pause statistics**, if the image exposes either **without a flag that
+   accumulates unbounded** (`--enable-mm-processor-stats` does, and is recorded
+   as a trap rather than a lever).
+
+## The two levers for Ryan, with their numbers
+
+* **`--api-server-count`** — addresses a single-worker frontend directly. Sized
+  by Part D: **2.40 s** of a voice turn, per clip preprocessed.
+* **Deferring the iv session's cold build out of his turn window** — sized by the
+  incident's own rows: a **first** reseal, 14,400 → 15,200, landing inside the
+  seconds after he started speaking.
+
+**Neither is proposed here.** They are different mechanisms with different fixes,
+and only the first has a measured cost.
+
+## What must not be quoted from task 49
+
+* **Any mechanism as the incident's cause.** Three were offered and all three are
+  refuted; the fourth would need a row.
+* **"The front end is the problem" as covering the incident.** Part D measured
+  the front end doing 2.4 s **on a clip that was not there that night.**
+* **The counter disagreement as resolved.** It is flagged, calibrated and open.
