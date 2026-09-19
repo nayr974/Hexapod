@@ -1247,3 +1247,72 @@ eviction family rather than to the fold or the seal.
 * **Any verdict on (2).** These turns do not span a fold.
 * **3,963 ms as an outlier.** It is accounted for, and the account names a failure
   mode nothing tonight fixes.
+
+# Part S — the regression: four hours with no embeddings
+
+## What broke, and when
+
+Instrument B added `system_sha` as a **required** field on `LedgerRow` and updated
+**one of its two** construction sites. `grep -n 'LedgerRow(' brain/src/brain/gateway/*.py`
+returns two lines: `gateway.py:204` (the call path, updated) and
+**`gateway.py:443` (the embed path, not updated)**. Every embed raised
+`TypeError: LedgerRow.__init__() missing 1 required positional argument: 'system_sha'`.
+
+**Window: 2026-09-18T23:29:37Z → 2026-09-19T03:34:08Z, 4 h 05 m.**
+`grep -ac 'embed failed' ~/.local/state/hexapod/log/brain.log` → **44**, including
+`recall: gateway.embed failed`. So **both** turn embedding and recall's own
+embedding failed, and every turn in that window may carry no embedding.
+
+The log line was `embed failed for turns row NNNN (run rXXXX); the turn is
+unaffected` — **and the turn was indeed unaffected, which is exactly why it stayed
+quiet.**
+
+## The three failures of method, with their evidence
+
+**1. A publish preceded by the changed module's tests instead of the whole tree's.**
+Every agent tonight was told *"run only your own tests — no `make test`, no
+whole-tree pytest"*, to keep a heavy run off a live box. **Five successive builds
+reported green while sixteen tests were failing.** The narrowing protected the
+regression, not the box.
+
+**2. A required field added to a shared type without checking its construction
+sites.** The check is one command and returns two lines.
+
+**3. A warning in the output used to confirm a restart healthy, not chased.** The
+`embed failed` lines were in the same read used to call the 23:29Z restart clean,
+and were noted at 00:39Z as *"two warnings I want to understand"* — then not
+pursued. **A log line says what it protected, not what it lost.**
+
+## The fix
+
+`system_sha=None` at the embed site, **spelled out rather than defaulted**, with
+the reason in a comment: a default is what would let the next required field land
+on one site and leave the other incomplete — the same failure with a new field.
+
+## The tree's true state, recorded rather than tidied
+
+Full `pytest tests` after the fix, run twice (the second with `-p no:randomly`, so
+the result is reproducible and not an ordering artefact): **2 failures, neither
+from tonight's four changes, and neither fixed here.**
+
+* **`tests/deploy/test_perception_unit.py::test_the_env_example_holds_no_secret`
+  is a FALSE POSITIVE.** `deploy/perception.env.example:276` reads *"bills 3,615
+  prompt tokens on both, in 3.54 s on Tier A and 2.26 s on Tier B"* — prose. The
+  test uppercases the file before matching `TOKEN`, so lowercase "tokens" trips
+  it. **No secret is exposed**; the file was read rather than the test's name
+  trusted. Added by `6ab54e8` at **08:28:32Z on 2026-09-18** — **red for nineteen
+  hours**, the same methodological failure with a longer fuse, and predating this
+  session's work.
+  **Deliberately not made to pass.** The fix is to reword the prose. **Relaxing a
+  secret scanner's assertion so the tree goes green is the wrong move**, and doing
+  it inside a restart window would be worse.
+* **`tests/rules/test_body_volume.py::test_the_converge_order_names_volume_last`** —
+  the converge order names `mute` where the test expects `mood`, and is short one
+  item. Genuine code/test drift, not tonight's, and it gets its own look rather
+  than a guess taken at 03:33Z.
+
+## What must not be quoted from Part S
+
+* **"The turn is unaffected" as meaning nothing was lost.** Recall lost four hours.
+* **The secret-scan failure as a leaked secret.** It is prose, verified in the file.
+* **"Two failures" as the tree's baseline.** Both are defects, merely older ones.
