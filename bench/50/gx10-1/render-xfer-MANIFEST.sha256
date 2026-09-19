@@ -1,0 +1,54 @@
+# Task 50 Part H -- gx10-2 render payload, sha256 of EVERY served file.
+# Built on gx10-1, 2026-09-19.  Paths are relative to the served root.
+# Verify on gx10-2 with:   sha256sum -c MANIFEST.sha256
+#
+# config/   the ten model config files, cp -L dereferenced from
+#           /var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/
+#           snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/
+#           NO weights, no *.safetensors*, no .bf16.bak, no symlinks.
+# clips/    twelve mp4s, six scenes x {8,5} frames, max_edge 960, 2.0 fps,
+#           muxed on gx10-1 by bench/50/gx10-1/partD/lib50d.py::clip_at ->
+#           perception.sev.build_clip.  Source frames:
+#           ~/bench-archive/31/34-c3-enter-dwell-leave, window starts
+#           2,10,18,26,34,42 s = scenes 1..6.  All six f8 clips reproduce
+#           the sha256 recorded in partD/cold_clips.json for the same
+#           offset; the f5 clips are new and have no prior record.
+# bodies/   twelve request bodies, one per mp4, base64 already embedded.
+#           POST each byte-for-byte to
+#           http://192.168.200.2:18310/v1/chat/completions/render
+#           Shape: bench/50/gx10-1/render-body-TEMPLATE.json (committed).
+#
+9c506cf017b0d0d095a8672e30a617c4cd62277263d2eceeadcf444b39dbf819  bodies/scene-1-f5.json
+4e94a988029d739de6f51dc53f44e7badc9b9dd0b24b41930649d35fcd1aa74c  bodies/scene-1-f8.json
+57a84ede4570aa569f1a562c021362d5e079c5fce73ca8593184b406c9ead9d5  bodies/scene-2-f5.json
+2398c4587af8b72add740733ed2b0f3ce52a205dc555e3dc3f18a1abce4b6740  bodies/scene-2-f8.json
+4fbda18f749cf3b2d65c3ce5d47b5f92ae867892c89654abb0b24c4bd4612a55  bodies/scene-3-f5.json
+60d1da7ac4cfbc845a34159c70804d51f295d99be4f4379609cfddbde79aaec6  bodies/scene-3-f8.json
+71ad7f2e035dada95dbe8df342fba8a248716ebf2dab8b0a334c226565922e09  bodies/scene-4-f5.json
+1330700e8569699423b242c9cc70657d2ecf9e4a6efe4271133ed3fa3eb80f04  bodies/scene-4-f8.json
+9c8247298513efcffebcf2ba4cf09a3ef26a39a4a46df924fdd6cccb777d8a2a  bodies/scene-5-f5.json
+6fc78e8448c37d4ed64f077ccbe6318ae43b0c65973418e8868c931554d19e37  bodies/scene-5-f8.json
+8bccec6b52dce3e933293e6da95d723b3b1354b636520f8c3cb03ab623165acc  bodies/scene-6-f5.json
+99795db30781bc21cbff1e9059cfd855ad99f251ad2fa06ed87d2a5c86dc4e38  bodies/scene-6-f8.json
+73bbd78b4d76d3631a2fe68908acf2a26683b192feadafa84a7bb70b448d9bdc  clips/scene-1-f5.mp4
+b827cc9702df7dcb626fe95e3b3ce8d52355af83873b361f0e01a266c4f2962a  clips/scene-1-f8.mp4
+909959c6fe960723f7c9f7fa679916784e1d9f9030983cf5e37c2289ddfd03eb  clips/scene-2-f5.mp4
+2a6e43aece0bb33bde84f47f42e5e8d9e437b3353ff8bbbcd114675c2f0dcc71  clips/scene-2-f8.mp4
+8d96b4b4c814d71f04399bf00bd7af079d821b52aa6677bae5ad7958021344a4  clips/scene-3-f5.mp4
+38b6f97ad8f8c2c9be86c62fa6d615ab0eb2f9e33aa6e2bb5027843e8c14b7ad  clips/scene-3-f8.mp4
+df1e1443b082f7eb9756faa637dd7f1a9550dc4d03c7a41cf5b9ef6d336ceee8  clips/scene-4-f5.mp4
+3ba61fd41bbd7dc1b0d5cc0cc038b60b3ae08e244c9d79d345ef1b23574e8fca  clips/scene-4-f8.mp4
+86e99edb2334725a439aa3b6af8b679cd9bf1dd551834e88bd8ea6170f41fdb1  clips/scene-5-f5.mp4
+f044704ca9440ad18c6048bde64abe75b9d10a9dab1905ca80ed65f4660c0148  clips/scene-5-f8.mp4
+a8b5f1a4215e444a0322c826968acbc1c8ec82b2670e7b3630d8f98063eb09d5  clips/scene-6-f5.mp4
+e125cd5a0624100c6c096f0ca8f3cf1d6932b3f4cd9c07e58cc0ced70a7d4ac8  clips/scene-6-f8.mp4
+c3cf9e34abf4f9e36c2d72165aa9c132d3e2a725b6c2586aaa3a8af9d7a81041  config/chat_template.jinja
+e765305daba0951974308f4d32c075b52a6a45974730d273f2216718a994d624  config/config.json
+e70c136c1b78ddc1fb0905bac8e733a4dc448d4f852a5dd75143fffc70be550e  config/generation_config.json
+7e69ef4b94302ae5b6f453b913621f698d5631a1d023d8b3e9e3b829721b98e8  config/hf_quant_config.json
+a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d  config/merges.txt
+27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516  config/preprocessor_config.json
+0997f410c57a1f4e53b09e4be8f4a172d90edd9564368fb0847030937229b9f3  config/tokenizer.json
+b11349aafa7cdc6a320767cf7ceb29ed82f7eda5d65e8e0819e76f0ce947bf27  config/tokenizer_config.json
+7768af27c1fafa9cc9011c1dc20067e03f8915e03b63504550e11d5066986d13  config/video_preprocessor_config.json
+ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003  config/vocab.json
