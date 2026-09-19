@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:31Z: Part G's two answers (22:29:59Z): the forceful abort on Tier A is real and does not buy the second (abortC5.py, 5 frames at 960, n=12 each: voice alone 0.578 s p50 and 1.361 worst; clip held +1.19 p50 and +2.48 worst; clip aborted +0.85 and +2.21, the abort removing a fifth to a quarter, not Tier B's seven-eighths; the 1.37 s five-frame apply alone busts the bound; today's clips 7 to 9 frames at about 1.70 s); and the render subcommand is confirmed in the live image by the throwaway container (RenderSubcommand at entrypoints/cli/launch.py:53; /v1/chat/completions/render at scale_out/render/api_router.py:27; /inference/v1/generate at token_in_token_out/api_router.py:46-47 with serving.py:165-194 building mm inputs from features.kwargs_data and never calling apply; render and derender routers registered unconditionally, the token-in-token-out router gated on "generate"); Part H ordered: the render process measured with no engine recreate
+
+The arithmetic reconciled: Part B's 1,945 ms is a ten-frame figure
+(50-clip-path.md:169; 2,814 tokens is five temporal groups), and at ten
+frames Part B 1,945, Part C 1,849 and the fit 1,915 agree; "1,575 of
+the 1,945" was 1,945 − 370 with 370 the cross-size fit Part C forbids
+across lengths; sev.py:245 quotes 1,945 without its frame count. The
+Part C claim narrowed: engine_ttft on 8 of 24 abort rows and
+max_running ≥ 2 on 13 of 24 against base rates of 2 of 24, so "the
+abort keeps the clip out of the engine" is not established (the bound
+is end to end and unchanged). Event loss about 8.6 describes an hour
+(6.5 to 15) of 296.7 attempted, about 3 percent; the hold prevents 14
+to 29 percent of collisions and cannot reach the openers, the abort
+prevents none and shaves 0.18 to 0.34 s. Part H (23:45Z): the render
+server as a second container from the same image on its own port with
+no GPU and the HF cache read-only, the engine container untouched;
+whether the live engine serves /inference/v1/generate today (what sets
+"generate"; a harmless probe on a bench session) or needs a flag and a
+recreate; one clip through render then generate on a bench session
+with the render's admission, the engine's TTFT, the memory, Part D's
+probe on Tier A during the render's work (zero collision by
+construction, shown) and the description against the direct path's;
+then the paragraph beside Tier B's with the fail-safe and the deploy
+shape.
+
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
 Attaching our own process to the running core: no, structurally; the
