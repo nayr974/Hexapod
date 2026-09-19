@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+
+HOW TO RUN IT, and the mistake already made once with it: start it the way
+arm-replay.sh starts its collectors, with the CHILD writing its own pid file --
+
+    setsid nohup bash -c 'echo $$ > "$2"; exec python3 "$1/cpuload.py"' \
+        _ "$PWD/bench/28/gx10-2" "$RUNDIR/cpu.pid" > "$RUNDIR/cpuload.tsv" 2>&1 &
+
+then stop it with `kill -TERM -$(cat "$RUNDIR/cpu.pid")`, killing the GROUP.
+`$!` after `setsid` is NOT this process's pid -- it is the pid of the
+intermediate shell, which exits immediately -- so a `kill $!` reports success
+and leaves the collector running. That is exactly how this file leaked a
+2-minute collector on 2026-09-19T21:59Z, and it is the same trap arm-replay.sh
+documents at its own start path. Verify with pgrep after stopping, never by
+trusting the kill's exit status.
 """Per-PROCESS CPU and per-core load on gx10-2, for the preprocessing hypothesis.
 
 WHY THIS EXISTS: none of the five t50 captures can answer whether clips cost the
