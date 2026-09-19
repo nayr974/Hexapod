@@ -75,7 +75,21 @@ finding). Sent at 01:42Z as the read that precedes the tail item's
 code: which block misses, its offset and text, and whether Ryan's
 first calls show the same single-block miss; if it is a re-rendered
 block, moving its content to the tail or quantising its times is its
-own item worth about 800 tokens, 470 ms, on every first call.
+own item worth about 800 tokens, 470 ms, on every first call. Refuted at 01:43Z by the six-point series:
+the last four warms (01:33 to 01:39Z) read uncached 318, 316, 309,
+306 with cached steady at 17,600 and zero whole blocks missed; the
+800 appeared twice while cached climbed 15,200 to 17,600 and prompt
+16,187 to 17,918, history still sealing blocks after the 01:27Z
+restart, then held. A re-rendered block inside the stable region
+would miss every render; this missed twice and stopped, so the 800
+was post-restart settling and the 470 ms prize is retired, pending
+the read's confirmation with n, span and transition, and the check
+that Ryan's own first calls (which carry recall and a speaker-
+prefixed user turn the warm does not) miss no whole block on the
+rows with cached_tokens. Recorded at 01:43Z. The series that retired
+the hypothesis exists only because the loop journals each warm; the
+dashboard's one `last` would have shown 306 and nothing else, which
+is the argument for the fields fix.
 
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
