@@ -64,3 +64,119 @@ to me for the third time today.
   happened.** **An impossible result is the instrument before it is a finding.**
 * **An absence a query manufactures is not a finding** — check the field exists
   and is named correctly before reporting a null.
+
+---
+
+# Part A — the stall is upstream of the scheduler
+
+Read 2026-09-19 18:05–18:15Z. Store `mode=ro`, running process read from
+`/proc/<pid>/cmdline`, nothing changed, no engine calls.
+Span **2026-09-17T02:05:26Z → 2026-09-19T18:09:33Z (64.07 h), n=2,998**
+`model_gateway` rows.
+
+## Four instrument corrections, before any number
+
+* **`uncached` exists only on `warm` rows** — 0 of 410 appraiser, 0 of 159
+  `mind.intent`, 0 of 490 `turn`. Every uncached figure below is **derived**
+  `prompt − cached`.
+* **`prefix_id` is NULL on all 2,998 rows, every consumer.** Prefix sharing is
+  answered from `system_sha` and the cached plateau — **never from that null.**
+* **`cached_tokens` is NULL on a time-correlated slice** (95/95 appraiser rows on
+  09-17), a telemetry build change, so scored n < call n.
+* **`mind.intent` is tier B, not tier A** — which corrects the premise in my own
+  brief. **It does not contend on `:18300` at all.**
+
+## (1) Who brings the cold prefill
+
+**appraiser** — n=410, tier a, priority 1, non-streaming. prompt p50 **5,010**,
+cached p50 **4,000**, **uncached p50 1,022**, latency p50 **2,879 ms**; 18 of 204
+scored calls fully cold, averaging 6,281 ms. **It fires every 37.4 s.** Results
+44's 2,997 ms p50 is **confirmed** (2,879 ms at n=376 against its n=8).
+
+**It does not share the turn's prefix**: one `system_sha` (`c1dbd9c5391948f0`)
+appearing on **no** `turn` and **no** `warm` row, with a cached plateau of
+4,000/4,800 against the turn's 14,400–28,800.
+
+**iv reseal** — a full cold build is **13,390–16,087 uncached, 6,474–7,504 ms**;
+17 post-idle iv entries in 64 h, ~1 per 3.8 h.
+
+**Across 64 h: ~1.63 M uncached tokens ≈ 25,400/h, and the appraiser is the
+largest single source at ~33 %** — re-prefilling ~1,000 novel tokens on its own
+private prefix every 37 seconds.
+
+## (2) The engine, read from the running argv
+
+vLLM **0.1.dev20073+g8e685d198**, up 35 h. **Chunked prefill ON**, from its own
+log line: `max_num_batched_tokens=8192`. **`max_num_seqs 8`,
+`--scheduling-policy priority`, `--enable-prefix-caching`,
+`--max-model-len 131072`**, and **one API-server process** (no
+`--api-server-count`).
+
+**Priority orders admission and the preemption victim — NOT the prefill chunk
+schedule. Verified from the running code, not inferred.** `scheduler.py:523-525`
+schedules `self.running` **first, by list index**, and `self.running` is only
+ever appended to (`:1127`) — never sorted by priority; each running request takes
+`token_budget -= num_new_tokens` (`:700`). Only afterwards (`:747`) does the
+waiting loop run, and **only that queue is the priority queue.** So **a
+priority-0 request shares the 8,192-token budget with an in-flight prefill's
+remaining chunks and takes the leftover**, and at `:757` cannot be admitted at
+all while 8 sequences run.
+
+> **And that rules chunk contention out for this window.** Only *uncached* tokens
+> are chunked. **Every request at 16:22 carried ≤1,011 uncached — they all fit in
+> a single 8,192-token step together.** Chunk contention cannot be the five
+> seconds.
+
+## Candidate A — n-gram page-cache eviction: REFUTED by its own instrument
+
+`vllm_ple_mmap.py:410` **logged continuously every 30–50 s from 08:00Z — there is
+no idle gap.** At 16:22:00 it read **1.42 µs/row**, *faster* than 16:18:59's
+2.67 µs/row. **Total gather across the stall's 30 seconds: 200 ms.**
+
+**The eviction hypothesis was the best one on the table and it is dead**, killed
+by the loader's own continuous log rather than by argument.
+
+## Candidate B — a SEV clip: visible, and it moves the appraiser, not the turn
+
+The stage's counters place a describe **completing at 16:21:55.21Z**. It spans
+the **appraiser's** whole call (16:21:50.402 → 16:21:55.408) and ends 0.2 s
+before it. **It does not overlap the turn (16:21:55.716 → 16:22:02.380) or the iv
+warm (16:21:56.078 → 16:22:01.807).** The next describe completed 16:24:38.
+
+**So the clip explains the appraiser's 5,006 ms and not Ryan's 4,903.**
+
+## What the engine says it was doing: nothing
+
+**The engine's own gauge read `Running: 0, Waiting: 0, KV 0.0 %` at both
+16:21:58 and 16:22:08 — while the turn and the iv warm were each mid-TTFT.**
+
+**If the scheduler is idle while a request is waiting for its first token, the
+request is not in the scheduler.** The stall is **upstream of it**: **one
+API-server process, rendering chat templates and tokenizing 15,000–18,000-token
+prompts on a single asyncio loop**, which is exactly where two large prompts
+arriving 400 ms apart would serialise — **and which `--scheduling-policy
+priority` cannot touch, because priority is a property of the queue the request
+has not reached yet.**
+
+**INFERRED**, and it is the strongest reading the rows permit rather than a
+measurement. **No retrospective instrument can settle it**: request tracing
+(`--otlp-traces-endpoint`) is not enabled, `abort_ambient` writes no row, and
+nothing sampled `/proc/meminfo`.
+
+## The instrument that would settle it, which is what to build
+
+**A per-request arrival → first-schedule time**: vLLM's
+`vllm:request_queue_time_seconds` sampled per window, **plus a gateway-side
+send → first-byte mark.** If the gateway's send-to-first-byte is large while the
+engine's queue time is near zero, the answer is the API server; if both are
+large, it is the engine.
+
+## What must not be quoted from Part A
+
+* **"The API server is the bottleneck."** It is INFERRED from an idle gauge
+  during a busy window, n=2 samples, one incident.
+* **Candidate A as merely unlikely.** It is **refuted** — the loader ran
+  continuously and faster than baseline.
+* **The clip as exonerated.** It explains the **appraiser**; it does not touch
+  the turn.
+* **`prefix_id` for anything.** It is NULL on every row in the store.
