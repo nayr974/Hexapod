@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 05:35Z: the SEV detector is live: perception restarted 05:34:06Z (announced 05:33Z, gate 19 min clear, brain untouched); two lines added to perception.env, not one (the model line was needed, since the stage would otherwise have asked the engine for a model named "tier-a"); the stage attached and described its first clip at 05:34:23Z, correctly not emitted
+
+The file: 303 to 314 lines, 11 added at the end, nothing else touched,
+read or quoted, stamped 2026-09-19T05:33:32Z from date -u in the
+writing call, a pre-edit copy in the scratchpad. The lines:
+PERCEPTION_SEV_URL=http://127.0.0.1:18300 and PERCEPTION_SEV_MODEL=
+qwen3.8-flash-next, the model name read from the engine's /v1/models,
+not the example file; sev.py:1166 reads the URL then BRAIN_TIER_A_URL,
+:1168 the model then BRAIN_TIER_A_MODEL then the literal "tier-a", and
+his file carried none of the four; PERCEPTION_SEV_KEY not added (falls
+back to BRAIN_TIER_A_KEY; the local engine takes no key). The
+tick_started row: eleven stages with sev among them, attached true,
+client url 127.0.0.1:18300, model qwen3.8-flash-next, tier a, priority
+1, max_tokens 256, timeout 25 s. First clip 05:34:23.526Z: text
+"moves his hand from his head down to his chin", doing "using a
+computer mouse with one hand while scratching his head with the
+other", actor Ryan at 0.53 from room_now; 9 frames at 2.0 fps, 4.4 s,
+1280x720, 690 kB, mux 87 ms; prompt 4,664, completion 40, 6,302 ms,
+tier a priority 1; salience 0.069 against the 0.3 threshold, not
+emitted; novelty 1.0 on the empty ring, motion 5.8, vl_score 0.1;
+egomotion 0.28 px at 0.98 confidence under the 50 px guard. Flagged
+not filed: 6,302 ms against A.1's 3.54 s for 4,664 against 3,615
+tokens, n=1 on a cold stage; no voice turn overlapped, so TTFT during
+a turn is unmeasured. The run_id fix (68fc4b2) is the brain's and
+waits for the brain's next restart. EGOMOTION_PX re-derivation owed:
+50 px carried from a 16-frame 0.25 s clip on another head against 9
+frames 0.5 s apart here. Part D's read runs over the evening and the
+night.
+
 ## 2026-09-19 05:33Z: Ryan: "yes, turn it on": his word on ~/.config/hexapod/perception.env, the thing results 42 recorded activation as waiting on; task 42 Part D ordered
 
 Asked "what config line?", told the line (PERCEPTION_SEV_URL=http://
