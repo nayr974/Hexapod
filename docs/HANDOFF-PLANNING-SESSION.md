@@ -6,6 +6,91 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
+
+No structural role signal exists at open (contract 1 has no hello;
+the Pi builds both sockets' URLs from one function, cortex_client.py
+:71, :123, :301; session.py:655 already said the role is knowable
+only from the first payload), so the fix is presumption then
+falsification: a socket is a mic from open, struck off by a `tts`
+on a socket that has never carried an audio frame (`is_mic() = frames
+> 0 or tts_requests == 0`, frames not bytes so keepalive zeros count;
+note_tts() first in on_tts); /health reports tts_requests and mic per
+socket. The sequence test: 840 ticks over the night's 70 minutes with
+a real VoiceSession and zero audio, 35 warms and no HELD_NO_VOICE
+under the fix, 0 warms and 840 holds under the shipped predicate;
+3 failed then 44 passed; the existing negative test had asserted the
+defect (a byteless socket asserted not a mic) and now opens a reply
+socket with the reason. Part N on origin with the rule as evidence
+("the periodic warm was tested, eleven ways, and it did not work"
+leads its must-not-quote list); Part M's stale sentence corrected.
+Confirmation: warms 1, ticks 27, errors 0, last ok in 1,122 ms,
+prompt 16,163, cached 15,200, uncached 963, uncached_clean true;
+/health open_mics 1 at bytes 0 frames 0, the hold reason now "within
+the interval". Set before it is read as a result: 963 is the first
+warm after a restart with the region freshly resealed; the series
+that matters is the next several (settling near the 280-token open
+block means the prefix stays resident; climbing back past 1,000
+every 120 s means the interval is too slow, and the rows say so).
+The 20-turn read starts here, classed by silence, (2)'s verdict on
+the warm class, its removal on the table. At 01:31Z the worker found the confirmation
+line's numbers are not on the ledger row: the warm's model_gateway row
+carries the ordinary keys only, while row_keys.py declares periodic,
+prefix_cache_queries, prefix_cache_hits, uncached and uncached_clean
+for it, five constants declared and never written, the task's own
+fault family, past the build, the mutants, the review and the
+confirmation; /health keeps one `last`, so the night's series would
+leave one number. Fix commissioned (the five fields on the row from
+the existing constants; the fold's re-warm and the startup warm
+covered if cheap; the test reads the row back out of the store).
+Ordered here to publish tonight at the gate rather than ride a later
+restart, since the night's series is the measurement; the journal's
+per-warm line is the labelled substitute until then. Clock 02:15Z. The journal does write the line: 01:28:57
+uncached 963, 01:30:58 uncached 987, cached 15,200 both times while
+prompt crept 16,163 to 16,187, so uncached is flat near 975, not
+falling to the 280-token open block: the warm's own volatile tail
+(the Now block's clock) is uncached on every warm and no turn reuses
+it (Part F's 769 to 778 remainder, live), about 960 ms of engine
+every 120 s, and at a flat 975 the probe cannot tell resident from
+evicted. Approved at 01:32Z as its own item after the fields fix: the
+warm's prompt ends at the sealed boundary, for the periodic, the
+fold's and the startup warm alike, after a read of what the tail
+carries that a turn also hits; then the series is the instrument it
+was meant to be. The tail read at 01:41Z qualified it and
+corrected the number: the tail is 291 to 318 tokens, all waste (0
+reused; the cache unit is 800, the gcd of all 144 Tier A cached
+counts today; the tail is under half a block and starts on-grid; the
+one sha-matched warm-to-turn pair cached exactly to the system
+message's boundary at 16,800); "## Self" byte-identical across
+renders and still unreusable because the room block above it changes
+length with its relative times; a system-only prompt is the same 400
+as the calibration defect, so the floor is system plus an empty user
+message, 17 tokens, and the item is built against 17, its value the
+probe reading 17 resident and 800k on eviction, the 290 ms
+incidental. The other term: 963 = 800 + 163, one whole block missing
+on a warm two minutes after the last with the prefix resident, so
+either eviction every two minutes or a re-rendered block inside the
+stable region (the room block's relative times, by the positional
+finding). Sent at 01:42Z as the read that precedes the tail item's
+code: which block misses, its offset and text, and whether Ryan's
+first calls show the same single-block miss; if it is a re-rendered
+block, moving its content to the tail or quantising its times is its
+own item worth about 800 tokens, 470 ms, on every first call. Refuted at 01:43Z by the six-point series:
+the last four warms (01:33 to 01:39Z) read uncached 318, 316, 309,
+306 with cached steady at 17,600 and zero whole blocks missed; the
+800 appeared twice while cached climbed 15,200 to 17,600 and prompt
+16,187 to 17,918, history still sealing blocks after the 01:27Z
+restart, then held. A re-rendered block inside the stable region
+would miss every render; this missed twice and stopped, so the 800
+was post-restart settling and the 470 ms prize is retired, pending
+the read's confirmation with n, span and transition, and the check
+that Ryan's own first calls (which carry recall and a speaker-
+prefixed user turn the warm does not) miss no whole block on the
+rows with cached_tokens. Recorded at 01:43Z. The series that retired
+the hypothesis exists only because the loop journals each warm; the
+dashboard's one `last` would have shown 306 and nothing else, which
+is the argument for the fields fix.
+
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
 The publish: `context/warm_loop.py` PeriodicWarm calling
