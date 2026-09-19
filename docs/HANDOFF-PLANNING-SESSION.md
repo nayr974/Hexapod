@@ -6,6 +6,38 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
+
+The publish: `context/warm_loop.py` PeriodicWarm calling
+Brain.warm_prefix, three guards failing closed (a voice session open,
+no run in flight with an unreadable registry counting as busy,
+BRAIN_PREFIX_WARM_PERIOD_S 120 s since any warm, re-asked every 5 s),
+the engine's prefix-cache counters and terminal usage around each
+warm with a shared-window flag; five mutants each caught by a named
+test. /health at 01:17:42Z: 44 ticks, 0 warms, held "no voice
+session" 43 times, mic_ingest open 1 bytes 0; the robot connected and
+not deaf, checked first. The defect: open_mics() counts counters with
+bytes_ > 0 (to exclude the Pi's per-reply sockets that never take a
+byte), and bytes_ starts at zero, so between open and first audio the
+guard reads zero; the 00:39:45Z call after 70 minutes from a fresh
+counter is exactly that window, so (3) as shipped would not have
+prevented the call that ordered it. The worker owns it (it approved
+the exclusion the guard was designed to make and did not ask what it
+does before the first byte). Fix commissioned: a mic socket identified
+structurally at open (the session's drive, speak, driven_ok, vad
+flags; the counter armed in VoiceSession.__init__), still excluding
+reply sockets, or a plain statement that no such distinction exists;
+the docstring rewritten with the 70-minute case; tests: a fresh mic
+socket with zero bytes counts, a reply socket does not, and the
+ordering sequence itself (fresh process, socket open, zero bytes,
+interval elapsed, the warm fires). (1) and (2) unaffected and live;
+(3) inert, not harmful. Trap for the read: the `runs` row carries the
+first call's ttft beside the last call's usage, so the 20-turn read
+comes off the ledger's per-call rows with tags.burst, never off runs.
+Both traps added to CLAUDE.md (the guard against the sequence that
+ordered it; a summary row read for which call wrote each column).
+Until the fix lands every first call is the uncovered cold case.
+
 ## 2026-09-19 01:02Z: Part L pushed (d68ab28); the first call since the restart, 00:39:45Z after 70 minutes of silence, read 2,813 ms (n=1, reported before explained); ruled not (2)'s doing (the region was 1,900 tokens, under either budget; the seal itself went cold); (3) the periodic warm ordered now against 02:00Z; the 20-turn read classed by silence
 
 The row: burst 1 ttft 2,813 ms, prompt 16,300, cached null (by
