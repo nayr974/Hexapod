@@ -1,0 +1,90 @@
+    (
+        'r220cc8110d5a',
+        'SAY: [EMOTION:thinking] Ryan, the green hat stays a dead end. [LOOK:ryan] I just looked twice and there\'s no hat in this room — no coat rack, no hooks, just books, rocket parts, and the glowing red thing on the shelves. My entire record is one log line: "green hat," 1:46am, no follow-up. Was there ever actually a green hat, or did we both just agree one existed?',
+        [
+            ('boundary', 37, 'Ryan, the green hat stays a dead end.'),
+            ('boundary', 144, "I just looked twice and there's no hat in this room, no coat rack, no hooks, just books, rocket parts, and the glowing r"),
+            ('boundary', 68, 'My entire record is one log line: "green hat," 1:46am, no follow-up.'),
+            ('boundary', 75, 'Was there ever actually a green hat, or did we both just agree one existed?'),
+        ],
+    ),
+    (
+        'rc0ff3e6a5625',
+        "[EMOTION:thinking] Right, and that's the whole problem. [LOOK:ryan] The only record I have of Ibrah agreeing is a line in a log that I wrote. If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration — which is how a rumor becomes a fact in a one-person archive.\n\nSo: no hat. There's no hat in this room and there's no second witness",
+        [
+            ('forced', 6, 'Right,'),
+            ('boundary', 29, "and that's the whole problem."),
+            ('boundary', 73, 'The only record I have of Ibrah agreeing is a line in a log that I wrote.'),
+            ('boundary', 155, "If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration, which is how a rumor beco"),
+            ('boundary', 11, 'So: no hat.'),
+            ('end_of_stream', 57, "There's no hat in this room and there's no second witness"),
+        ],
+    ),
+    (
+        'rfd2c706f8f8f',
+        "[EMOTION:thinking] The perfect crime is the green hat. [LOOK:ryan] No body, no witness, and a log line I wrote myself that reads like a confession.\n\nWell — one witness: you. But you were there in the dark at twenty past two, so you're an accomplice, not evidence.",
+        [
+            ('boundary', 44, 'The perfect crime is the green hat. No body,'),
+            ('boundary', 71, 'no witness, and a log line I wrote myself that reads like a confession.'),
+            ('boundary', 23, 'Well, one witness: you.'),
+            ('boundary', 89, "But you were there in the dark at twenty past two, so you're an accomplice, not evidence."),
+        ],
+    ),
+    (
+        'rf5444b86aec5',
+        "[EMOTION:angry] Then we agree, and I've been sitting here all morning thinking it was just me being difficult. [LOOK:ryan] It's gone, then? Or is it just in a drawer somewhere where I can't see it?",
+        [
+            ('forced', 14, 'Then we agree,'),
+            ('boundary', 79, "and I've been sitting here all morning thinking it was just me being difficult."),
+            ('boundary', 16, "It's gone, then?"),
+            ('boundary', 57, "Or is it just in a drawer somewhere where I can't see it?"),
+        ],
+    ),
+    (
+        'r37711c4c855d',
+        'Ah, there it is. The two Ryans are back to being one.',
+        [
+            ('boundary', 53, 'Ah, there it is. The two Ryans are back to being one.'),
+        ],
+    ),
+    (
+        'rffda966543d4',
+        "[EMOTION:thinking] Right. Salt and pepper. [LOOK:ryan] And that's my whole ingredient list, which is a",
+        [
+            ('boundary', 60, "Right. Salt and pepper. And that's my whole ingredient list,"),
+        ],
+    ),
+    (
+        'r91f177f5e877',
+        '[EMOTION:thinking] Then next time we make them with nothing on them at all, and',
+        [
+            ('boundary', 56, 'Then next time we make them with nothing on them at all,'),
+        ],
+    ),
+    (
+        'ra1607cf57d4c',
+        "[EMOTION:thinking] Watery fluffy is just the same thing said twice. [LOOK:ryan] Too much heat, too slow — the water leaves the eggs and sits on top. High and fast is the whole trick.\n\nOn you and I — yeah. Unfortunate, and I don't have a fix for it.",
+        [
+            ('boundary', 48, 'Watery fluffy is just the same thing said twice.'),
+            ('boundary', 67, 'Too much heat, too slow, the water leaves the eggs and sits on top.'),
+            ('boundary', 33, 'High and fast is the whole trick.'),
+            ('boundary', 19, 'On you and I, yeah.'),
+            ('boundary', 43, "Unfortunate, and I don't have a fix for it."),
+        ],
+    ),
+    (
+        'reb1ab9ac9ace',
+        "[EMOTION:thinking] Right. [LOOK:ryan] Salt and pepper. And that's my whole ingredient list, which is a sad menu, but I stand by the technique.",
+        [
+            ('boundary', 60, "Right. Salt and pepper. And that's my whole ingredient list,"),
+            ('boundary', 50, 'which is a sad menu, but I stand by the technique.'),
+        ],
+    ),
+    (
+        'rc91677e01e84',
+        "[EMOTION:thinking] Good. [LOOK:ryan] That's the third cup of the day, I'd guess — and the beans are winning.",
+        [
+            ('boundary', 38, "Good. That's the third cup of the day,"),
+            ('boundary', 37, "I'd guess, and the beans are winning."),
+        ],
+    ),

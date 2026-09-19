@@ -1,0 +1,228 @@
+{
+ "source": "gx10-1 ~/.local/share/hexapod/hexapod.db, read 2026-09-19T20:3xZ",
+ "query": "select json from ledger where json_extract(json,'$.event')='tts_trace' and ts>'2026-09-19T19:45' order by id;  -- joined to select text from turns where run_id=? and role='assistant'",
+ "window": "2026-09-19T19:56Z-20:13Z",
+ "note": "The ten non-tool turns of that window. `text` is the model's reply from the `turns` row; `clauses` is the tts_trace row's clause list as (emit_reason, chars, text), text capped at CLAUSE_TEXT_MAX_CHARS and post-shape_text. `prefix` marks a barge-in, whose trace ends at the clause Ryan spoke over while the turns row carries the text already released. Three runs of the window are absent: r8a217c38a3cf and r36da510ef25f wrote no assistant row, and r699908c10210's clause 1 was emitted by the mid-stream deadlock flush, a race with the speaker's drain rather than a function of the text.",
+ "turns": [
+  {
+   "run_id": "r220cc8110d5a",
+   "text": "SAY: [EMOTION:thinking] Ryan, the green hat stays a dead end. [LOOK:ryan] I just looked twice and there's no hat in this room — no coat rack, no hooks, just books, rocket parts, and the glowing red thing on the shelves. My entire record is one log line: \"green hat,\" 1:46am, no follow-up. Was there ever actually a green hat, or did we both just agree one existed?",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     37,
+     "Ryan, the green hat stays a dead end."
+    ],
+    [
+     "boundary",
+     144,
+     "I just looked twice and there's no hat in this room, no coat rack, no hooks, just books, rocket parts, and the glowing r"
+    ],
+    [
+     "boundary",
+     68,
+     "My entire record is one log line: \"green hat,\" 1:46am, no follow-up."
+    ],
+    [
+     "boundary",
+     75,
+     "Was there ever actually a green hat, or did we both just agree one existed?"
+    ]
+   ]
+  },
+  {
+   "run_id": "rc0ff3e6a5625",
+   "text": "[EMOTION:thinking] Right, and that's the whole problem. [LOOK:ryan] The only record I have of Ibrah agreeing is a line in a log that I wrote. If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration — which is how a rumor becomes a fact in a one-person archive.\n\nSo: no hat. There's no hat in this room and there's no second witness",
+   "prefix": false,
+   "clauses": [
+    [
+     "forced",
+     6,
+     "Right,"
+    ],
+    [
+     "boundary",
+     29,
+     "and that's the whole problem."
+    ],
+    [
+     "boundary",
+     73,
+     "The only record I have of Ibrah agreeing is a line in a log that I wrote."
+    ],
+    [
+     "boundary",
+     155,
+     "If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration, which is how a rumor beco"
+    ],
+    [
+     "boundary",
+     11,
+     "So: no hat."
+    ],
+    [
+     "end_of_stream",
+     57,
+     "There's no hat in this room and there's no second witness"
+    ]
+   ]
+  },
+  {
+   "run_id": "rfd2c706f8f8f",
+   "text": "[EMOTION:thinking] The perfect crime is the green hat. [LOOK:ryan] No body, no witness, and a log line I wrote myself that reads like a confession.\n\nWell — one witness: you. But you were there in the dark at twenty past two, so you're an accomplice, not evidence.",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     44,
+     "The perfect crime is the green hat. No body,"
+    ],
+    [
+     "boundary",
+     71,
+     "no witness, and a log line I wrote myself that reads like a confession."
+    ],
+    [
+     "boundary",
+     23,
+     "Well, one witness: you."
+    ],
+    [
+     "boundary",
+     89,
+     "But you were there in the dark at twenty past two, so you're an accomplice, not evidence."
+    ]
+   ]
+  },
+  {
+   "run_id": "rf5444b86aec5",
+   "text": "[EMOTION:angry] Then we agree, and I've been sitting here all morning thinking it was just me being difficult. [LOOK:ryan] It's gone, then? Or is it just in a drawer somewhere where I can't see it?",
+   "prefix": false,
+   "clauses": [
+    [
+     "forced",
+     14,
+     "Then we agree,"
+    ],
+    [
+     "boundary",
+     79,
+     "and I've been sitting here all morning thinking it was just me being difficult."
+    ],
+    [
+     "boundary",
+     16,
+     "It's gone, then?"
+    ],
+    [
+     "boundary",
+     57,
+     "Or is it just in a drawer somewhere where I can't see it?"
+    ]
+   ]
+  },
+  {
+   "run_id": "r37711c4c855d",
+   "text": "Ah, there it is. The two Ryans are back to being one.",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     53,
+     "Ah, there it is. The two Ryans are back to being one."
+    ]
+   ]
+  },
+  {
+   "run_id": "rffda966543d4",
+   "text": "[EMOTION:thinking] Right. Salt and pepper. [LOOK:ryan] And that's my whole ingredient list, which is a",
+   "prefix": true,
+   "clauses": [
+    [
+     "boundary",
+     60,
+     "Right. Salt and pepper. And that's my whole ingredient list,"
+    ]
+   ]
+  },
+  {
+   "run_id": "r91f177f5e877",
+   "text": "[EMOTION:thinking] Then next time we make them with nothing on them at all, and",
+   "prefix": true,
+   "clauses": [
+    [
+     "boundary",
+     56,
+     "Then next time we make them with nothing on them at all,"
+    ]
+   ]
+  },
+  {
+   "run_id": "ra1607cf57d4c",
+   "text": "[EMOTION:thinking] Watery fluffy is just the same thing said twice. [LOOK:ryan] Too much heat, too slow — the water leaves the eggs and sits on top. High and fast is the whole trick.\n\nOn you and I — yeah. Unfortunate, and I don't have a fix for it.",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     48,
+     "Watery fluffy is just the same thing said twice."
+    ],
+    [
+     "boundary",
+     67,
+     "Too much heat, too slow, the water leaves the eggs and sits on top."
+    ],
+    [
+     "boundary",
+     33,
+     "High and fast is the whole trick."
+    ],
+    [
+     "boundary",
+     19,
+     "On you and I, yeah."
+    ],
+    [
+     "boundary",
+     43,
+     "Unfortunate, and I don't have a fix for it."
+    ]
+   ]
+  },
+  {
+   "run_id": "reb1ab9ac9ace",
+   "text": "[EMOTION:thinking] Right. [LOOK:ryan] Salt and pepper. And that's my whole ingredient list, which is a sad menu, but I stand by the technique.",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     60,
+     "Right. Salt and pepper. And that's my whole ingredient list,"
+    ],
+    [
+     "boundary",
+     50,
+     "which is a sad menu, but I stand by the technique."
+    ]
+   ]
+  },
+  {
+   "run_id": "rc91677e01e84",
+   "text": "[EMOTION:thinking] Good. [LOOK:ryan] That's the third cup of the day, I'd guess — and the beans are winning.",
+   "prefix": false,
+   "clauses": [
+    [
+     "boundary",
+     38,
+     "Good. That's the third cup of the day,"
+    ],
+    [
+     "boundary",
+     37,
+     "I'd guess, and the beans are winning."
+    ]
+   ]
+  }
+ ]
+}

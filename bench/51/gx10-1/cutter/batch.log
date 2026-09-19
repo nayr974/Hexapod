@@ -1,0 +1,52 @@
+===== granularity: char
+r220cc8110d5a: calls=0 match=False
+  !! got=('SAY: Ryan, the green hat stays a dead end.', 42, 'boundary')
+  !! want=('Ryan, the green hat stays a dead end.', 37, 'boundary')
+rc0ff3e6a5625: calls=0 match=True
+rfd2c706f8f8f: calls=0 match=True
+rf5444b86aec5: calls=0 match=True
+r8a217c38a3cf: no assistant row -- skipped
+r37711c4c855d: calls=0 match=True
+rffda966543d4: calls=0 match=False
+  !! got=('which is a', 10, 'end_of_stream')
+  !! want=None
+r91f177f5e877: calls=0 match=False
+  !! got=('and', 3, 'end_of_stream')
+  !! want=None
+r36da510ef25f: no assistant row -- skipped
+ra1607cf57d4c: calls=0 match=True
+reb1ab9ac9ace: calls=0 match=True
+rc91677e01e84: calls=0 match=True
+r699908c10210: calls=0 match=False
+  !! got=("they're fresh, not just caffeinated.", 36, 'boundary')
+  !! want=("they're fresh,", 14, 'flush')
+  !! got=None
+  !! want=('not just caffeinated.', 21, 'boundary')
+r8e90d718c26f: calls=1 match=True
+EXACT[char]: 8 ['rc0ff3e6a5625', 'rfd2c706f8f8f', 'rf5444b86aec5', 'r37711c4c855d', 'ra1607cf57d4c', 'reb1ab9ac9ace', 'rc91677e01e84', 'r8e90d718c26f']
+
+===== granularity: word
+r220cc8110d5a: calls=0 match=True
+rc0ff3e6a5625: calls=0 match=True
+rfd2c706f8f8f: calls=0 match=True
+rf5444b86aec5: calls=0 match=True
+r8a217c38a3cf: no assistant row -- skipped
+r37711c4c855d: calls=0 match=True
+rffda966543d4: calls=0 match=False
+  !! got=('which is a', 10, 'end_of_stream')
+  !! want=None
+r91f177f5e877: calls=0 match=False
+  !! got=('and', 3, 'end_of_stream')
+  !! want=None
+r36da510ef25f: no assistant row -- skipped
+ra1607cf57d4c: calls=0 match=True
+reb1ab9ac9ace: calls=0 match=True
+rc91677e01e84: calls=0 match=True
+r699908c10210: calls=0 match=False
+  !! got=("they're fresh, not just caffeinated.", 36, 'boundary')
+  !! want=("they're fresh,", 14, 'flush')
+  !! got=None
+  !! want=('not just caffeinated.', 21, 'boundary')
+r8e90d718c26f: calls=1 match=True
+EXACT[word]: 9 ['r220cc8110d5a', 'rc0ff3e6a5625', 'rfd2c706f8f8f', 'rf5444b86aec5', 'r37711c4c855d', 'ra1607cf57d4c', 'reb1ab9ac9ace', 'rc91677e01e84', 'r8e90d718c26f']
+

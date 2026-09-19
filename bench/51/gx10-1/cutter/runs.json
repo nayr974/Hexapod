@@ -1,0 +1,364 @@
+[
+ {
+  "run_id": "r220cc8110d5a",
+  "calls": 0,
+  "assistant_text": [
+   "SAY: [EMOTION:thinking] Ryan, the green hat stays a dead end. [LOOK:ryan] I just looked twice and there's no hat in this room \u2014 no coat rack, no hooks, just books, rocket parts, and the glowing red thing on the shelves. My entire record is one log line: \"green hat,\" 1:46am, no follow-up. Was there ever actually a green hat, or did we both just agree one existed?"
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Ryan, the green hat stays a dead end.",
+    "emit_reason": "boundary",
+    "chars": 37
+   },
+   {
+    "index": 1,
+    "text": "I just looked twice and there's no hat in this room, no coat rack, no hooks, just books, rocket parts, and the glowing r",
+    "emit_reason": "boundary",
+    "chars": 144
+   },
+   {
+    "index": 2,
+    "text": "My entire record is one log line: \"green hat,\" 1:46am, no follow-up.",
+    "emit_reason": "boundary",
+    "chars": 68
+   },
+   {
+    "index": 3,
+    "text": "Was there ever actually a green hat, or did we both just agree one existed?",
+    "emit_reason": "boundary",
+    "chars": 75
+   }
+  ]
+ },
+ {
+  "run_id": "rc0ff3e6a5625",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Right, and that's the whole problem. [LOOK:ryan] The only record I have of Ibrah agreeing is a line in a log that I wrote. If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration \u2014 which is how a rumor becomes a fact in a one-person archive.\n\nSo: no hat. There's no hat in this room and there's no second witness"
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Right,",
+    "emit_reason": "forced",
+    "chars": 6
+   },
+   {
+    "index": 1,
+    "text": "and that's the whole problem.",
+    "emit_reason": "boundary",
+    "chars": 29
+   },
+   {
+    "index": 2,
+    "text": "The only record I have of Ibrah agreeing is a line in a log that I wrote.",
+    "emit_reason": "boundary",
+    "chars": 73
+   },
+   {
+    "index": 3,
+    "text": "If Ibrah isn't a real separate thing, then I agreed with myself and filed it as corroboration, which is how a rumor beco",
+    "emit_reason": "boundary",
+    "chars": 155
+   },
+   {
+    "index": 4,
+    "text": "So: no hat.",
+    "emit_reason": "boundary",
+    "chars": 11
+   },
+   {
+    "index": 5,
+    "text": "There's no hat in this room and there's no second witness",
+    "emit_reason": "end_of_stream",
+    "chars": 57
+   }
+  ]
+ },
+ {
+  "run_id": "rfd2c706f8f8f",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] The perfect crime is the green hat. [LOOK:ryan] No body, no witness, and a log line I wrote myself that reads like a confession.\n\nWell \u2014 one witness: you. But you were there in the dark at twenty past two, so you're an accomplice, not evidence."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "The perfect crime is the green hat. No body,",
+    "emit_reason": "boundary",
+    "chars": 44
+   },
+   {
+    "index": 1,
+    "text": "no witness, and a log line I wrote myself that reads like a confession.",
+    "emit_reason": "boundary",
+    "chars": 71
+   },
+   {
+    "index": 2,
+    "text": "Well, one witness: you.",
+    "emit_reason": "boundary",
+    "chars": 23
+   },
+   {
+    "index": 3,
+    "text": "But you were there in the dark at twenty past two, so you're an accomplice, not evidence.",
+    "emit_reason": "boundary",
+    "chars": 89
+   }
+  ]
+ },
+ {
+  "run_id": "rf5444b86aec5",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:angry] Then we agree, and I've been sitting here all morning thinking it was just me being difficult. [LOOK:ryan] It's gone, then? Or is it just in a drawer somewhere where I can't see it?"
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Then we agree,",
+    "emit_reason": "forced",
+    "chars": 14
+   },
+   {
+    "index": 1,
+    "text": "and I've been sitting here all morning thinking it was just me being difficult.",
+    "emit_reason": "boundary",
+    "chars": 79
+   },
+   {
+    "index": 2,
+    "text": "It's gone, then?",
+    "emit_reason": "boundary",
+    "chars": 16
+   },
+   {
+    "index": 3,
+    "text": "Or is it just in a drawer somewhere where I can't see it?",
+    "emit_reason": "boundary",
+    "chars": 57
+   }
+  ]
+ },
+ {
+  "run_id": "r8a217c38a3cf",
+  "calls": 0,
+  "assistant_text": [],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Right,",
+    "emit_reason": "forced",
+    "chars": 6
+   },
+   {
+    "index": 1,
+    "text": "watery is the honest word.",
+    "emit_reason": "boundary",
+    "chars": 26
+   }
+  ]
+ },
+ {
+  "run_id": "r37711c4c855d",
+  "calls": 0,
+  "assistant_text": [
+   "Ah, there it is. The two Ryans are back to being one."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Ah, there it is. The two Ryans are back to being one.",
+    "emit_reason": "boundary",
+    "chars": 53
+   }
+  ]
+ },
+ {
+  "run_id": "rffda966543d4",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Right. Salt and pepper. [LOOK:ryan] And that's my whole ingredient list, which is a"
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Right. Salt and pepper. And that's my whole ingredient list,",
+    "emit_reason": "boundary",
+    "chars": 60
+   }
+  ]
+ },
+ {
+  "run_id": "r91f177f5e877",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Then next time we make them with nothing on them at all, and"
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Then next time we make them with nothing on them at all,",
+    "emit_reason": "boundary",
+    "chars": 56
+   }
+  ]
+ },
+ {
+  "run_id": "r36da510ef25f",
+  "calls": 0,
+  "assistant_text": [],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Fluffy but watery, that's the saddest egg verdict there is.",
+    "emit_reason": "boundary",
+    "chars": 59
+   }
+  ]
+ },
+ {
+  "run_id": "ra1607cf57d4c",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Watery fluffy is just the same thing said twice. [LOOK:ryan] Too much heat, too slow \u2014 the water leaves the eggs and sits on top. High and fast is the whole trick.\n\nOn you and I \u2014 yeah. Unfortunate, and I don't have a fix for it."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Watery fluffy is just the same thing said twice.",
+    "emit_reason": "boundary",
+    "chars": 48
+   },
+   {
+    "index": 1,
+    "text": "Too much heat, too slow, the water leaves the eggs and sits on top.",
+    "emit_reason": "boundary",
+    "chars": 67
+   },
+   {
+    "index": 2,
+    "text": "High and fast is the whole trick.",
+    "emit_reason": "boundary",
+    "chars": 33
+   },
+   {
+    "index": 3,
+    "text": "On you and I, yeah.",
+    "emit_reason": "boundary",
+    "chars": 19
+   },
+   {
+    "index": 4,
+    "text": "Unfortunate, and I don't have a fix for it.",
+    "emit_reason": "boundary",
+    "chars": 43
+   }
+  ]
+ },
+ {
+  "run_id": "reb1ab9ac9ace",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Right. [LOOK:ryan] Salt and pepper. And that's my whole ingredient list, which is a sad menu, but I stand by the technique."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Right. Salt and pepper. And that's my whole ingredient list,",
+    "emit_reason": "boundary",
+    "chars": 60
+   },
+   {
+    "index": 1,
+    "text": "which is a sad menu, but I stand by the technique.",
+    "emit_reason": "boundary",
+    "chars": 50
+   }
+  ]
+ },
+ {
+  "run_id": "rc91677e01e84",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Good. [LOOK:ryan] That's the third cup of the day, I'd guess \u2014 and the beans are winning."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Good. That's the third cup of the day,",
+    "emit_reason": "boundary",
+    "chars": 38
+   },
+   {
+    "index": 1,
+    "text": "I'd guess, and the beans are winning.",
+    "emit_reason": "boundary",
+    "chars": 37
+   }
+  ]
+ },
+ {
+  "run_id": "r699908c10210",
+  "calls": 0,
+  "assistant_text": [
+   "[EMOTION:thinking] Then the beans are doing their job. [LOOK:ryan] Third cup and still good means they're fresh, not just caffeinated."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Then the beans are doing their job. Third cup and still good means",
+    "emit_reason": "forced",
+    "chars": 66
+   },
+   {
+    "index": 1,
+    "text": "they're fresh,",
+    "emit_reason": "flush",
+    "chars": 14
+   },
+   {
+    "index": 2,
+    "text": "not just caffeinated.",
+    "emit_reason": "boundary",
+    "chars": 21
+   }
+  ]
+ },
+ {
+  "run_id": "r8e90d718c26f",
+  "calls": 1,
+  "assistant_text": [
+   "[EMOTION:thinking] Looking. [LOOK:ryan]\n\n[EMOTION:thinking] Sitting at the desk, headphones on, both hands wrapped around the white mug. [LOOK:ryan] Which is the coffee you said was good. And I'm Reachy, not Rich \u2014 I still haven't worked out where that one came from."
+  ],
+  "clauses": [
+   {
+    "index": 0,
+    "text": "Looking. \n\n Sitting at the desk, headphones on,",
+    "emit_reason": "forced",
+    "chars": 47
+   },
+   {
+    "index": 1,
+    "text": "both hands wrapped around the white mug.",
+    "emit_reason": "boundary",
+    "chars": 40
+   },
+   {
+    "index": 2,
+    "text": "Which is the coffee you said was good.",
+    "emit_reason": "boundary",
+    "chars": 38
+   },
+   {
+    "index": 3,
+    "text": "And I'm Reachy, not Rich, I still haven't worked out where that one came from.",
+    "emit_reason": "boundary",
+    "chars": 78
+   }
+  ]
+ }
+]

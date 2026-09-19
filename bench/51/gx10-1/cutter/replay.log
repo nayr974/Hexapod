@@ -1,0 +1,22 @@
+PacingConfig(min_s=2.0).first_clause_min_chars = 37
+session cutter first_min_chars (driven, hold) = 37
+
+--- first_min_chars=0  (char-by-char deltas, n=267)
+  clause 0: reason='boundary' chars=8 text='Looking.'
+  clause 1: reason='boundary' chars=76 text='Sitting at the desk, headphones on, both hands wrapped around the white mug.'
+  clause 2: reason='boundary' chars=38 text='Which is the coffee you said was good.'
+  clause 3: reason='boundary' chars=79 text="And I'm Reachy, not Rich — I still haven't worked out where that one came from."
+
+--- first_min_chars=37  (char-by-char deltas, n=267)
+  clause 0: reason='forced' chars=47 text='Looking. \n\n Sitting at the desk, headphones on,'
+  clause 1: reason='boundary' chars=40 text='both hands wrapped around the white mug.'
+  clause 2: reason='boundary' chars=38 text='Which is the coffee you said was good.'
+  clause 3: reason='boundary' chars=79 text="And I'm Reachy, not Rich — I still haven't worked out where that one came from."
+
+
+# Command: uv run --project brain python bench/51/gx10-1/cutter/replay.py
+# Box: gx10-1, 2026-09-19T21:1xZ (date -u).
+# Source rows: ~/.local/share/hexapod/hexapod.db
+#   ledger id 332716 (tts_trace, r8e90d718c26f), 332675 (decode_pacing),
+#   332715 (turn_marks), turns id 6808 (assistant).
+# Deployed knob: BRAIN_FIRST_CLAUSE_MIN_S=2.0 in ~/.config/hexapod/brain.env.

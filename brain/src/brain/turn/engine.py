@@ -2819,6 +2819,7 @@ class RunEngine:
             # `produced` is an estimate and cannot be compared to the ceiling.
             done = not aborted and (not text or produced < take)
             if done or budget <= 0 or run.finalized or self._closed:
+                self._release_head_before_tools(run)
                 return self._terminal_for(session, run)
 
             progress = self._progress_for(run.session_id)
@@ -2842,6 +2843,59 @@ class RunEngine:
             self._disarm_watchdog(run)
             session.stream = None
         return self._terminal_for(session, run)
+
+    def _release_head_before_tools(self, run: Run) -> None:
+        """**Request 1 ended in `tool_calls`: speak the head NOW.** Task 51.
+
+        RRRobot's rule is already here -- "a tool call means this is a WORKING
+        turn ... flush it as speech NOW" (`_consume`'s `ToolCallDelta` branch,
+        `engine.py:1198-1206`) -- and this is the half of it the cutter's floor
+        took back.
+
+        **Run `r8e90d718c26f`, 2026-09-19T20:13:14Z** ("What am I doing right
+        now, Rich?", one `camera` call). The model opened
+        `"[EMOTION:thinking] Looking. [LOOK:ryan]"` in front of the call, as
+        the prompt asks. The session cutter is floored at 37 SPOKEN characters
+        (`BRAIN_FIRST_CLAUSE_MIN_S=2.0` through
+        `PacingConfig.first_cut_min_chars`), `"Looking."` is 8, so
+        `_first_boundary` skipped the period (`tts.py:1148-1150`) and the two
+        commas that followed were under `FIRST_CUT_MIN_WORDS`. Clause 0 went
+        out at the 70-character ceiling -- `emit_reason: "forced"`, 47
+        characters, `"Looking. \n\n Sitting at the desk, headphones on,"` --
+        and the ceiling was only reached by text the CONTINUATION streamed,
+        i.e. after the tool returned. First audio: **+7,988 ms**, against
+        989-1,639 ms on ten non-tool turns the same half hour.
+
+        The floor is not the defect and is not weakened here. `head_end` is
+        the rescue that already exists for exactly this -- "when the turn
+        engine's request 1 completes, the head is done ... emit what is held"
+        (`ClauseCutter.head_end`) -- and its only trigger was
+        `progress.note_head_end()` inside `_await_first_clause_hold`. A
+        request that ends in `tool_calls` returns above that hold and goes to
+        `_tool_loop`, so the hold never armed and the rescue was unreachable
+        on the one path that needs it most: both tool turns of 2026-09-19 show
+        `requests: 1, hold_s: 0.0, hold_release: ""` and `head_end: false`.
+
+        So the notification is made here too. It is the SAME notification --
+        "request 1 is over, there is no more text coming for now" -- and it is
+        true earlier on this path than on the hold's, because the tool, not a
+        decode, is what the head now sits in front of. `head_end` itself
+        decides whether anything is owed: `[]` once clause 0 has gone out by a
+        boundary, the ceiling or a flush, so a head at or above the floor is a
+        no-op and every non-tool turn is untouched by construction -- nothing
+        is pending there for this to release.
+
+        Gated on `run.pending_tool_calls` and nothing else: a request 1 that
+        merely finished short is a turn whose terminal frame is about to flush
+        the cutter whole (`_on_terminal`), and releasing its head early would
+        move a cut on a turn that has no tool in it.
+        """
+        if not run.pending_tool_calls:
+            return
+        progress = self._progress_for(run.session_id)
+        if progress is None:
+            return
+        run.head_end = progress.note_head_end()
 
     async def _one_request(
         self, session: _Session, run: Run, base: list[dict[str, Any]],
