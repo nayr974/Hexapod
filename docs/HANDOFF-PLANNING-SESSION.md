@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:01Z: Ryan, for later: "I'd like the beeps to have a volume adjustment in the config, and I would like the 'thinking beeps' to be slowed by half"; recorded as next-slice item 24 for the next shell wheel
+
 ## 2026-09-19 19:57Z: Ryan's rule for the detector against voice, verbatim: "I'm not sure the implimentation details we're moving towards but I will say that voice response is the priority for this part of the robot. A voice turn should absolutely interrupt or even cancel a SEV detection or video decode event if that is needed to avoid a second or longer delay and the loss of an event is acceptable when this happens."; task 50 Part C ordered against that bound
 
 The standard from here: a turn delayed less than a second by anything
@@ -6153,6 +6155,20 @@ a substitute set. Keep emitted events' clips for a bounded time (the
 keyframes' 1,800 s is the precedent; the ring is about 690 kB a clip
 at 720p, less at 960) so the ten highest events of a night can be
 re-described at a new size or prompt.
+(2026-09-19 20:01Z: 24, from Ryan, for the next shell wheel) Ryan, verbatim: "I'd
+like the beeps to have a volume adjustment in the config, and I would
+like the 'thinking beeps' to be slowed by half". Two changes in the
+shell: a volume knob for the beeps (the ack chirp and the thinking
+filler) in the shell's config, separate from the speech volume frame;
+and the thinking filler's cadence halved. This is the concrete form of
+his 2026-09-17 remark that the old app's thinking sequence "was slower
+and softer", which the next-wheel list already carried as "the
+filler's rendering carried in the old app's numbers": read the old
+app's filler cadence and level from docs/rules/body-audio.md first, so
+half of today's is compared with what shipped there. Rides the next
+body wheel with the other shell items (the eyes' idle cue, teardown
+step 5, the motion-fault rate limit, the gains block's first second,
+the touch poller, the sfx guard, the debug tap).
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
