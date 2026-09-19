@@ -59,6 +59,23 @@ are both on the row too. **The eviction rate stops being an inference**: every
 120 s of a quiet session leaves a row saying how much of a prefix that was
 resident 120 s ago had to be prefilled again.
 
+TASK 46, THE TAIL ITEM: WHAT MAKES THE PROBE READABLE. The warm's prompt now
+ends at the SEALED BOUNDARY -- stable prefix, sealed history, an empty user
+message, no `now`/`room`/`self`/recall tail (`Brain.warm_prefix`, and
+`ContextAssembler.build(sealed_only=True)`). Part P measured that tail at
+**291-318 tokens of which 0 were ever reused**: the cache unit is 800, the
+prefix and the history are both padded to 800, and the whole tail is under
+half a block, so it starts on-grid and can never join a hittable one.
+
+The ~290 ms that removing it saves per warm is incidental. **The probe is the
+point.** With the tail on, `uncached` read a flat ~310 every time -- which
+cannot distinguish "the prefix is still resident" from "a block was evicted
+and re-paid", the one question this loop exists to answer. With it off,
+`uncached` is `SEALED_TAIL_TOKENS` (17 on this template with thinking off)
+when the prefix is whole and `17 + 800k` when k blocks have gone. Every row
+carries `sealed_tail` beside the number, because the number means nothing
+without it.
+
 `uncached_clean` is the sweep's own guard: the counters are process-wide, so a
 delta taken around a call that shared its window with another consumer's
 request is not this call's. `queries_delta == prompt_tokens` is the test, and
@@ -77,6 +94,7 @@ from ..row_keys import (
     WARM_CACHE_HITS,
     WARM_CACHE_QUERIES,
     WARM_PERIODIC,
+    WARM_SEALED_TAIL,
     WARM_UNCACHED,
     WARM_UNCACHED_CLEAN,
 )
@@ -376,15 +394,22 @@ class PeriodicWarm:
                 "cached_tokens": row.get("cached_tokens"),
                 WARM_UNCACHED: row.get(WARM_UNCACHED),
                 WARM_UNCACHED_CLEAN: row.get(WARM_UNCACHED_CLEAN),
+                #: TASK 46, the tail item. Which SHAPE the number above was
+                #: measured in, beside the number itself. `uncached` is an
+                #: eviction signal only on `true`: with the turn tail on it is
+                #: `~310 + the eviction` and a resident prefix is
+                #: indistinguishable from an evicted one.
+                WARM_SEALED_TAIL: row.get(WARM_SEALED_TAIL),
             }
         self.warms += 1
         if isinstance(row, dict) and row.get("ok"):
             log.info(
-                "periodic warm: %s ms, prompt %s / cached %s, uncached %s%s "
+                "periodic warm: %s ms, prompt %s / cached %s, uncached %s%s%s "
                 "(every %.0f s while a voice session is open)",
                 row.get("ms"), row.get("prompt_tokens"), row.get("cached_tokens"),
                 row.get(WARM_UNCACHED),
                 "" if row.get(WARM_UNCACHED_CLEAN) is not False else " DIRTY",
+                "" if row.get(WARM_SEALED_TAIL) is not False else " FULL-TAIL",
                 self.period_s,
             )
         return row

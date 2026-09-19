@@ -99,7 +99,12 @@ from .context.history import SUMMARY_S_PER_INPUT_TOKEN as HISTORY_SUMMARY_S_PER_
 from .context.history import SUMMARY_S_PER_OUTPUT_TOKEN as HISTORY_SUMMARY_S_PER_OUTPUT
 from .context.recall import DEADLINE_S as _RECALL_DEADLINE_S
 from .gateway_voice import VoiceConfig
-from .row_keys import SYSTEM_SHA, system_sha
+from .row_keys import (
+    SYSTEM_SHA,
+    WARM_SEALED_TAIL,
+    WARM_TAIL_FALLBACK,
+    system_sha,
+)
 from .gateway_voice.ingest import INGEST
 from .gateway_voice.anchors import ANCHORS as VOICE_ANCHORS
 from .gateway_voice.playback import PLAYBACK as VOICE_PLAYBACK
@@ -1266,6 +1271,15 @@ class Brain:
         #: `None` until the first warm is ISSUED (a deferred warm sends
         #: nothing and does not stamp it).
         self._warm_last_at: float | None = None
+        #: TASK 46, the tail item. `True` while the warm's prompt ends at the
+        #: SEALED BOUNDARY (stable prefix + sealed history + an empty user
+        #: message, `SEALED_TAIL_TOKENS` above the seal and no more). Latched
+        #: to `False` -- for the life of the process, loudly, and on the
+        #: ledger row -- only if this engine answers `400 "No user query found
+        #: in messages."` to that shape, which is the one way it can be
+        #: rejected and the thing a silent fallback would hide. See
+        #: `warm_prefix`.
+        self._warm_sealed_tail: bool = True
         #: Task 18, the 2026-09-07 ruling on the per-turn seal's warm. One
         #: pending warm per session, latest wins: a session that seals ten
         #: times while the robot is talking owes one warm when the audio
@@ -2050,6 +2064,40 @@ class Brain:
         prefills the prefix the next real turn sends and `build` has nothing
         to signal.
 
+        **TASK 46, THE TAIL ITEM: THE WARM'S PROMPT ENDS AT THE SEALED
+        BOUNDARY.** The stable prefix plus the sealed history region plus an
+        empty user message -- no `now`, no `room`, no `self`, no recall, no
+        `Say ok.`. Part P, read 2026-09-19 on gx10-1: the warm's tail was
+        **291-318 tokens and 0 of them were ever reused by a turn**, because
+        the cache unit is **800**, prefix and history are both padded to 800,
+        and the whole tail is under half a block -- it starts on-grid and can
+        never join a hittable block. The one `system_sha`-matched warm/turn
+        pair cached exactly `14,400 + 3x800`, the system-message boundary,
+        with not one tail token carried. `## Self` was byte-identical across
+        three renders and still unreusable, because the room block above it
+        changes length and moves its offset: prefix caching is positional.
+
+        **The ~290 ms saved is incidental; the probe is the point.** With the
+        tail gone a warm's `uncached` reads `SEALED_TAIL_TOKENS` (17 on this
+        template, thinking off -- `context/assembly.sealed_tail_tokens`) while
+        the prefix is resident and `17 + 800k` when a block has been evicted.
+        A flat ~310 cannot tell "still resident" from "evicted and re-paid",
+        and that distinction is the whole reason the loop exists.
+
+        **`system_sha` and `tools` are untouched by this.** The tail was never
+        in the system message: `assembly.build` renders `now`/`room`/`self`/
+        `recall` into the USER message and only `system_context` (which a warm
+        never carries) reaches the system one. `row_keys.system_sha` hashes
+        the leading system message and the `tools` list and nothing else, so
+        the turn's own cache hit against this warm is bit-for-bit what it was.
+
+        **The floor is 17, not 0, and the code is written against 17.** A
+        system-only message list is REFUSED by this template -- `400 "No user
+        query found in messages."` from `/tokenize` and from the chat endpoint
+        both. See the `EngineError` handler below for what happens if an
+        engine refuses the empty-user shape as well: it latches, it retries
+        with the full tail, and it says so on the ledger row.
+
         **TASK 46 ITEM 3: every warm carries the prefix-cache probe, not only
         the periodic one.** The eviction question is about all warms. The
         periodic loop passes its own `ledger_extra` provider (it holds the
@@ -2064,7 +2112,13 @@ class Brain:
         absent, which is the rule for every reading this probe cannot take.
         """
         from .context.warm_loop import row_provider
-        from .gateway import AmbientAborted, AmbientHeld, TurnRequest, UsageDelta
+        from .gateway import (
+            AmbientAborted,
+            AmbientHeld,
+            EngineError,
+            TurnRequest,
+            UsageDelta,
+        )
 
         session = session_id or self.config.session_id
         if not resumed and self._defer_warm(session, seal_first=seal_first):
@@ -2097,18 +2151,34 @@ class Brain:
             before = await asyncio.to_thread(self._prefix_cache_totals)
             ledger_extra = row_provider(self._prefix_cache_totals, before,
                                         periodic=False, seen=probed)
-        try:
-            if seal_first:
-                result["sealed"] = await self._seal_before_warm(session)
-            specs = self.warm_tool_specs()
-            result["tools"] = len(specs) if specs else 0
+        #: TASK 46, the tail item: which SHAPE actually went on the wire, read
+        #: by the wrapper below at ledger-row time. A mutable box and not a
+        #: closed-over bool because the fallback rewrites it between the two
+        #: calls, and the row must say what its own request was.
+        shape: dict[str, Any] = {WARM_SEALED_TAIL: bool(self._warm_sealed_tail)}
+        inner_extra = ledger_extra
+
+        def _with_shape(row: Any) -> dict[str, Any]:
+            base = inner_extra(row) if callable(inner_extra) else (inner_extra or {})
+            out = dict(base or {})
+            out.update(shape)
+            return out
+
+        ledger_extra = _with_shape
+        result[WARM_SEALED_TAIL] = bool(self._warm_sealed_tail)
+
+        async def _issue(sealed: bool) -> None:
+            """Build at the chosen shape and stream it. One request."""
             # Task 13 Part E: the warm turn carries the session's history too,
             # or it would warm a prefix one region short of the one every real
             # turn sends -- exactly the mistake task 12 Part E found with the
             # `tools` field (`cached 0`, TTFT 7,366 ms). This is also what
             # makes a reseal's re-warm pay for the block the reseal just
             # added, rather than leaving the next person's turn to.
-            built = self.assembler.build(WARM_TEXT, session_id=session)
+            built = self.assembler.build(WARM_TEXT, session_id=session,
+                                         sealed_only=sealed)
+            shape[WARM_SEALED_TAIL] = sealed
+            result[WARM_SEALED_TAIL] = sealed
             result["history_turns"] = built.history_turns
             result["history_blocks"] = built.history_blocks
             # TASK 46 INSTRUMENT B: the fingerprint of the system message THIS
@@ -2148,6 +2218,13 @@ class Brain:
                     result["prompt_tokens"] = delta.prompt_tokens
                     result["cached_tokens"] = delta.cached_tokens
                     result["completion_tokens"] = delta.completion_tokens
+
+        try:
+            if seal_first:
+                result["sealed"] = await self._seal_before_warm(session)
+            specs = self.warm_tool_specs()
+            result["tools"] = len(specs) if specs else 0
+            await _issue(bool(self._warm_sealed_tail))
             result["ok"] = True
         except asyncio.CancelledError:
             raise
@@ -2167,6 +2244,54 @@ class Brain:
             result.update({"ran": False, "aborted": True, "reason": str(exc)})
             log.info("context: the prefix warm for session %s was %s (%s)",
                      session, AmbientAborted.REASON, exc)
+        except EngineError as exc:
+            # TASK 46, the tail item: THE ONE WAY THE SEALED SHAPE CAN FAIL,
+            # and it is not allowed to fail quietly.
+            #
+            # This template answers `400 "No user query found in messages."`
+            # to a system-only message list, so the sealed warm sends a system
+            # message AND AN EMPTY USER MESSAGE -- the 17-token floor
+            # (`assembly.SEALED_TAIL_TOKENS`), measured on this engine, not
+            # zero. If some other engine, template or vLLM version refuses
+            # that shape as well, the brain must keep warming rather than stop
+            # warming, so it latches back to the full turn tail for the life
+            # of the process and retries HERE, once.
+            #
+            # **THE FALLBACK IS LOUD AND IT IS ON THE LEDGER.** The same 400
+            # already produced one silent wrong answer on this box tonight --
+            # `context/tokenizer.py:_calibrate`, 2,096 tokens subtracted from
+            # every count for a day -- because a fallback wrote nothing
+            # durable. `WARM_SEALED_TAIL` goes `false` on the row and
+            # `WARM_TAIL_FALLBACK` carries the engine's own refusal string.
+            #
+            # The retry's probe window spans BOTH calls (the `before` counters
+            # were read once, above), so its `uncached` is the pair's and its
+            # `uncached_clean` will be `false`. Stated rather than hidden: it
+            # is a path that should never run twice in a process.
+            refused = (getattr(exc, "status_code", None) == 400
+                       and bool(result.get(WARM_SEALED_TAIL)))
+            if not refused:
+                result["error"] = f"{type(exc).__name__}: {exc}"
+                log.warning("context: prefix warm failed (%s); serving anyway", exc)
+            else:
+                self._warm_sealed_tail = False
+                shape[WARM_TAIL_FALLBACK] = str(exc)[:300]
+                result[WARM_TAIL_FALLBACK] = shape[WARM_TAIL_FALLBACK]
+                log.error(
+                    "context: the engine REFUSED the sealed-boundary warm (%s). "
+                    "Every warm from here carries the full turn tail, its ledger "
+                    "row says %s=false with the refusal on it, and `uncached` "
+                    "stops being an eviction signal until this is fixed.",
+                    exc, WARM_SEALED_TAIL)
+                try:
+                    await _issue(False)
+                    result["ok"] = True
+                except asyncio.CancelledError:
+                    raise
+                except Exception as retry_exc:  # noqa: BLE001 - see above
+                    result["error"] = f"{type(retry_exc).__name__}: {retry_exc}"
+                    log.warning("context: the fallback prefix warm failed too "
+                                "(%s); serving anyway", retry_exc)
         except Exception as exc:  # noqa: BLE001 - a tier that is down must not block readiness
             result["error"] = f"{type(exc).__name__}: {exc}"
             log.warning("context: prefix warm failed (%s); serving anyway", exc)
@@ -2184,7 +2309,7 @@ class Brain:
             log.info(
                 "context: prefix warm %d ms for session %s (prompt %s, cached %s, "
                 "%s completion token(s), %s tool spec(s) on the request, "
-                "history %s turn(s) / %s block(s))",
+                "history %s turn(s) / %s block(s), sealed tail %s)",
                 result["ms"],
                 session,
                 result.get("prompt_tokens"),
@@ -2193,6 +2318,7 @@ class Brain:
                 result.get("tools"),
                 result.get("history_turns"),
                 result.get("history_blocks"),
+                result.get(WARM_SEALED_TAIL),
             )
         return result
 

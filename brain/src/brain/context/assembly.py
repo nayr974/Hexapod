@@ -92,6 +92,46 @@ _LOG = logging.getLogger(__name__)
 SYSTEM_CONTEXT_HEADER = "--- system_context ---"
 SYSTEM_CONTEXT_DELIM = "\n\n" + SYSTEM_CONTEXT_HEADER + "\n"
 
+#: TASK 46, THE TAIL ITEM. What a prompt that ENDS AT THE SEALED BOUNDARY
+#: costs above that boundary -- the chat template's own remainder, and nothing
+#: else. Both numbers measured on gx10-1 against the live engine's
+#: `/tokenize` on 2026-09-19 (n=1 each, one box, one template,
+#: `unsloth/Qwen3.8-27B-NVFP4` as served on :18300), from
+#: `return_token_strs` on a two-character system body:
+#:
+#:   thinking OFF: `<|im_start|>system\n...<|im_end|>\n` **5**
+#:               + `<|im_start|>user\n<|im_end|>\n`      **5**
+#:               + `<|im_start|>assistant\n<think>\n\n</think>\n\n` **7** = **17**
+#:   thinking ON:  the same 5 + 5, and a generation prompt of
+#:               `<|im_start|>assistant\n<think>\n` **5** = **15**.
+#:               (The template's 38-token reasoning preamble is NOT here: it
+#:               renders at the HEAD of the system message, inside the region
+#:               the seal covers and the cache hits.)
+#:
+#: **THE NUMBER IS 17 AND NOT 0, AND THAT IS THE WHOLE REASON IT HAS A NAME.**
+#: This template REFUSES a system-only message list: `POST /tokenize` and the
+#: chat endpoint both answer `400 "No user query found in messages."`, measured
+#: twice on this engine. The floor a warm can reach is therefore a system
+#: message plus an **empty user message**, not a system message alone. An
+#: implementation written against 0 does not fail loudly -- it hits that 400
+#: and falls back, which is exactly how tonight's 2,096-token calibration
+#: defect happened (`context/tokenizer.py:_calibrate`).
+SEALED_TAIL_TOKENS = 17
+SEALED_TAIL_TOKENS_THINKING = 15
+
+
+def sealed_tail_tokens(thinking: bool = False) -> int:
+    """The template remainder above the seal, for the flag the call sends.
+
+    One function so writer and reader share the number: `Brain.warm_prefix`
+    puts it on the warm's row and the tests assert `prompt_tokens == seal +
+    sealed_tail_tokens(thinking)`. `thinking` is `chat_template_kwargs
+    .enable_thinking`, which is one of the four fields that change what the
+    template renders -- see `Brain.warm_prefix`.
+    """
+    return SEALED_TAIL_TOKENS_THINKING if thinking else SEALED_TAIL_TOKENS
+
+
 #: `brain/tools/enrolment.py:PROVISIONAL_STATE_KEY` -- the one `state` row the
 #: unconfirmed names live in (task 32 Part B.2). Named here rather than imported
 #: so `brain.context` does not depend on `brain.tools`; a test pins the two
@@ -569,7 +609,8 @@ class ContextAssembler:
     def build(self, user_text: str, *, recall: str = "", room: str | None = None,
               self_block: str | None = None, speaker: str | None = None,
               now: float | None = None, session_id: str | None = None,
-              system_context: str = "") -> AssembledContext:
+              system_context: str = "",
+              sealed_only: bool = False) -> AssembledContext:
         """One turn's `messages`, with the tail cut to the budget.
 
         The tail is the live blocks in the rules' order, then recall, then the
@@ -599,6 +640,31 @@ class ContextAssembler:
         held back until its run is terminal, so it appears once, in the tail,
         and joins the history on the turn after.
 
+        `sealed_only` is TASK 46's tail item and belongs to the prefix warm
+        and nothing else: the prompt ends at the SEALED BOUNDARY -- the stable
+        prefix plus the session's history region -- with no `now`, no `room`,
+        no `self`, no recall and no user words, and therefore no
+        `system_context` either. `user_text` is ignored on this path.
+
+        WHY A WARM MUST NOT RENDER A TAIL IT CANNOT CACHE (46 Part P, read
+        2026-09-19 on gx10-1): the warm's tail measured **291-318 tokens** and
+        **0 of them were ever reused by a turn**. The cache unit is **800**
+        (the gcd of all 144 tier-A `cached_tokens` that day), prefix and
+        history are both padded to 800, and the whole tail is under half a
+        block -- so it starts on-grid and can never join a hittable block. The
+        one `system_sha`-matched warm/turn pair cached exactly `14,400 +
+        3x800`, the system-message boundary, with not one tail token carried.
+        `## Self` was byte-identical across three renders and STILL
+        unreusable, because the room block above it changes length (`Seen 1 s
+        ago` -> `Seen 0 s ago`) and moves its offset: **prefix caching is
+        positional.**
+
+        The saved ~290 ms per warm is incidental. The point is the PROBE: with
+        the tail gone, a warm's `uncached` reads `SEALED_TAIL_TOKENS` while
+        the prefix is resident and 800xk when a block has been evicted -- a
+        clean eviction signal, where a flat ~310 every time cannot tell
+        "still resident" from "evicted and re-paid".
+
         `system_context` is the body's per-turn directive (contract 3.1). It
         is a tail slot -- budgeted, and trimmed with the rest -- but it is
         rendered into the *system* message, after the aligned prefix, as a
@@ -610,22 +676,30 @@ class ContextAssembler:
         goes last of all.
         """
         stamp = self.clock() if now is None else now
-        user = f"{speaker}: {user_text}" if speaker else user_text
-        if room is None:
-            room = self.live.room(stamp) if self.live is not None else ""
-        if self_block is None:
-            self_block = self.live.self_block(stamp) if self.live is not None else ""
-        slots = [
-            TailBlock("now", render_now(stamp, self.tz), protected=True),
-            TailBlock("room", room or ""),
-            TailBlock("self", self_block or ""),
-            TailBlock("recall", recall),
-            TailBlock("user", user, protected=True),
-            TailBlock("system_context", (system_context or "").strip(), protected=True),
-        ]
-        fitted, tail_tokens, truncated = fit_tail(
-            slots, budget=self.tail_budget, count_tokens=self.count_tokens)
-        directive = next(b.text for b in fitted if b.name == "system_context")
+        if sealed_only:
+            # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY.
+            # No live blocks are even rendered -- not trimmed to nothing,
+            # never read -- so this path takes no `state`/`entities` rows and
+            # cannot be made to differ by a clock that moved.
+            fitted: list[TailBlock] = []
+            tail_tokens, truncated, directive = 0, [], ""
+        else:
+            user = f"{speaker}: {user_text}" if speaker else user_text
+            if room is None:
+                room = self.live.room(stamp) if self.live is not None else ""
+            if self_block is None:
+                self_block = self.live.self_block(stamp) if self.live is not None else ""
+            slots = [
+                TailBlock("now", render_now(stamp, self.tz), protected=True),
+                TailBlock("room", room or ""),
+                TailBlock("self", self_block or ""),
+                TailBlock("recall", recall),
+                TailBlock("user", user, protected=True),
+                TailBlock("system_context", (system_context or "").strip(), protected=True),
+            ]
+            fitted, tail_tokens, truncated = fit_tail(
+                slots, budget=self.tail_budget, count_tokens=self.count_tokens)
+            directive = next(b.text for b in fitted if b.name == "system_context")
         prefix = self.prefix
         region = self.refresh_history(session_id or "")
         history_text = region.region_text() if region is not None else ""
@@ -636,9 +710,14 @@ class ContextAssembler:
             prefix_tokens += (region.sealed_blocks * self.block if region.sealed_blocks
                               else self.count_tokens(history_text))
         messages = apply_system_context([{"role": "system", "content": prefix}], directive)
+        # **THE EMPTY USER MESSAGE IS NOT AN OVERSIGHT AND MUST NOT BE
+        # "TIDIED" AWAY.** This template answers `400 "No user query found in
+        # messages."` to a system-only list (measured twice on this engine,
+        # `/tokenize` and the chat endpoint), so the floor is system + empty
+        # user, `SEALED_TAIL_TOKENS` above the boundary and not zero.
         messages.append({"role": "user",
-                         "content": render_tail([b for b in fitted
-                                                 if b.name != "system_context"])})
+                         "content": "" if sealed_only else render_tail(
+                             [b for b in fitted if b.name != "system_context"])})
         if region is not None and region.needs_reseal:
             self._signal_reseed(region)
         return AssembledContext(

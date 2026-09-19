@@ -43,6 +43,7 @@ from brain.context import ContextAssembler
 from brain.context.align import BlockSize
 from brain.context.tokenizer import tier_a_counter
 from brain.gateway import EngineError, UsageDelta
+from brain.row_keys import WARM_SEALED_TAIL
 from brain.tools import ToolRegistry
 from brain.tools.registry import Tool
 from brain.turn.engine import RunEngine
@@ -140,7 +141,15 @@ async def test_the_warm_turn_is_one_short_ambient_turn_on_the_prefix():
     # the assembler's own messages, so the aligned prefix is what Tier A caches
     assert [m["role"] for m in req.messages] == ["system", "user"]
     assert req.messages[0]["content"] == brain.assembler.prefix
-    assert req.messages[1]["content"].endswith(WARM_TEXT)
+    # TASK 46, the tail item: the prompt ENDS AT THE SEALED BOUNDARY. The user
+    # message is EMPTY -- not `WARM_TEXT`, not a live block -- because Part P
+    # measured the warm's 291-318-token tail and found 0 of it ever reused by
+    # a turn. It is empty and NOT ABSENT: this template answers 400 "No user
+    # query found in messages." to a system-only list, so the floor is
+    # `SEALED_TAIL_TOKENS` (17) above the seal, not 0.
+    assert req.messages[1] == {"role": "user", "content": ""}
+    assert WARM_TEXT not in req.messages[1]["content"]
+    assert result[WARM_SEALED_TAIL] is True
 
     assert result["ok"] is True and result["ran"] is True
     assert (result["prompt_tokens"], result["cached_tokens"]) == (14_407, 14_112)

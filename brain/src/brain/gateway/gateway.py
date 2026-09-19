@@ -454,6 +454,14 @@ class _EmbedCall:
             completion_tokens=self.n,
             reasoning_tokens=None,
             finish_reason=self.finish,
+            # An embed sends no system message, so there is no rendered prompt
+            # to hash. `None` is the honest value and the field is declared
+            # `str | None` for exactly this call site. It is spelled out rather
+            # than defaulted because a default would have let task 46's
+            # `system_sha` land on `_Call.row` alone and leave this one
+            # constructing an incomplete row -- which is what it did, for four
+            # hours of live embeds (task 46 Part S, 2026-09-19).
+            system_sha=None,
             error=None if error is None else type(error).__name__,
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
             tags=dict(self.tags),

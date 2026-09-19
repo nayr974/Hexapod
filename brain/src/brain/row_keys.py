@@ -202,6 +202,8 @@ __all__ = [
     "WARM_CACHE_HITS",
     "WARM_CACHE_QUERIES",
     "WARM_PERIODIC",
+    "WARM_SEALED_TAIL",
+    "WARM_TAIL_FALLBACK",
     "WARM_UNCACHED",
     "WARM_UNCACHED_CLEAN",
     "SYSTEM_SHA_CHARS",
@@ -783,6 +785,31 @@ WARM_UNCACHED = "uncached"
 #: and flags it; `null` means there was no terminal `prompt_tokens` to test
 #: against.
 WARM_UNCACHED_CLEAN = "uncached_clean"
+
+#: TASK 46, THE TAIL ITEM. `true` when this warm's prompt ENDED AT THE SEALED
+#: BOUNDARY -- stable prefix plus sealed history, an empty user message, and
+#: no `now`/`room`/`self`/recall tail. `false` when it carried the full turn
+#: tail, which after this part means one thing only: the engine REFUSED the
+#: sealed shape and the brain latched back (`Brain.warm_prefix`).
+#:
+#: A BOOLEAN ON EVERY WARM ROW, for `WARM_PERIODIC`'s reason -- and here it
+#: carries a second load. `WARM_UNCACHED` is only readable as an eviction
+#: signal on a row where this is `true`: with the tail on, `uncached` is
+#: `~310 + the eviction` and a resident prefix cannot be told from an evicted
+#: one; with it off, `uncached` is `SEALED_TAIL_TOKENS` when resident and
+#: `SEALED_TAIL_TOKENS + 800k` when not. A reader who cannot see which shape
+#: a row was measured in cannot use the number, so the two travel together.
+WARM_SEALED_TAIL = "sealed_tail"
+
+#: Why the sealed shape was not used, on the row that fell back: the engine's
+#: own refusal string, so a silent fallback is impossible. Absent on every row
+#: where `WARM_SEALED_TAIL` is `true` -- there is no reason to give.
+#:
+#: THIS KEY EXISTS BECAUSE OF THE 2,096-TOKEN CALIBRATION DEFECT. The same
+#: `400 "No user query found in messages."` fell back silently there and every
+#: token count on the box ran low for a day. A fallback that writes nothing to
+#: the durable series is how that happens twice.
+WARM_TAIL_FALLBACK = "sealed_tail_refused"
 
 
 # =====================================================================

@@ -789,6 +789,27 @@ class Wire:
     def issued(self, text_contains: str) -> list[dict]:
         return [row for row in self.sent if text_contains in row["text"]]
 
+    def warms(self) -> list[dict]:
+        """The prefix warms that actually left, identified by the REQUEST.
+
+        TASK 46, the tail item: these tests used to find the warm by looking
+        for `WARM_TEXT` in the last message. The warm's prompt now ends at the
+        sealed boundary and its user message is EMPTY, so a text match finds
+        nothing -- and, worse, `issued("")` matches every row, which would
+        make the negative assertions vacuous rather than failing.
+
+        A streamed Tier A request at `WARM_PRIORITY` is the warm on this wire
+        and nothing else is: the turn's own reply is priority 0 (`gateway
+        .py:91`, every call a person waits on) and the intent call is a
+        `JsonRequest`, which does not stream. `tags` are gateway accounting
+        and are never sent (`gateway._body`), so the consumer tag is not
+        available here to ask.
+        """
+        from brain.app import WARM_PRIORITY
+
+        return [row for row in self.sent
+                if row["stream"] and row["priority"] == WARM_PRIORITY]
+
 
 class _TurnStream(httpx.AsyncByteStream):
     """The reply a person is listening to: a first token, then a long pause."""
@@ -891,7 +912,7 @@ async def test_nothing_but_the_turns_own_request_is_issued_while_it_speaks():
     `Brain._defer_warm`, the intent by the gateway -- and both go out after
     the release, which is what "deferred, not skipped" means.
     """
-    from brain.app import WARM_PRIORITY, WARM_TEXT
+    from brain.app import WARM_PRIORITY
     from brain.gateway import AmbientHeld, JsonRequest, ModelGateway, TextDelta, TurnRequest
 
     wire = Wire()
@@ -935,9 +956,9 @@ async def test_nothing_but_the_turns_own_request_is_issued_while_it_speaks():
     wire.finish.set()
     await turn
     hold.release("audio.end")
-    assert await _until_true(lambda: bool(wire.issued(WARM_TEXT)))
+    assert await _until_true(lambda: bool(wire.warms()))
 
-    warms = wire.issued(WARM_TEXT)
+    warms = wire.warms()
     assert len(warms) == 1, "issued once when the valve opened, not once per seal"
     assert warms[0]["tier"] == "a" and warms[0]["priority"] == WARM_PRIORITY == 1
     assert brain.warm_deferrals() == {**brain.warm_deferrals(), "deferred": 1,
@@ -955,7 +976,6 @@ async def test_ten_seals_under_one_reply_owe_one_warm():
     """"One pending warm per session, latest wins". A minute of talk seals the
     region after every terminal turn; each seal owes a warm on the same
     prefix, and a pile of them is what a deferral must not become."""
-    from brain.app import WARM_TEXT
     from brain.gateway import ModelGateway
 
     wire = Wire()
@@ -971,8 +991,8 @@ async def test_ten_seals_under_one_reply_owe_one_warm():
     assert wire.sent == []
 
     hold.release("audio.end")
-    assert await _until_true(lambda: bool(wire.issued(WARM_TEXT)))
-    assert len(wire.issued(WARM_TEXT)) == 1
+    assert await _until_true(lambda: bool(wire.warms()))
+    assert len(wire.warms()) == 1
     assert brain.warm_deferrals()["resumed"] == 1
     await gw.aclose()
 
@@ -983,7 +1003,6 @@ async def test_a_turn_arriving_during_the_deferral_drops_the_pending_warm():
     moment a voice turn is admitted; a deferred warm is dropped there with
     the in-flight ambient calls, because the person's own prompt prefills
     exactly the prefix the warm was going to prefill."""
-    from brain.app import WARM_TEXT
     from brain.gateway import ModelGateway
 
     wire = Wire()
@@ -1005,7 +1024,7 @@ async def test_a_turn_arriving_during_the_deferral_drops_the_pending_warm():
 
     hold.release("audio.end")
     await asyncio.sleep(0.05)
-    assert wire.issued(WARM_TEXT) == [], "the turn's own prefill does the work"
+    assert wire.warms() == [], "the turn's own prefill does the work"
     await gw.aclose()
 
 
