@@ -24,7 +24,18 @@ Ryan moved, low once he settled) and the "2 in 5" was a lifetime
 average misapplied to a moment; +70 ms is the effect's size, not the
 odds of meeting it. Part D now holds the activation, the 40.5 percent
 correction, B.4 with the twenty quoted rows, the refractory read and
-this. Brain on c02acd1, perception on the new env, tree clean.
+this. Brain on c02acd1, perception on the new env, tree clean. Addendum 2adc0d2 at 07:20Z, recorded 07:21Z: the
+40.5 percent confirmed a second way off /metrics alone (07:14:45 to
+07:18:45Z, 20 requests, 77.5 s summed latency, 32.3 percent
+occupancy; 7 sev_event rows and 2 warms account for 31.9 s, 11
+requests and 44.6 s are describes that wrote no row; about 4,232
+prompt tokens a request, clip-shaped); the describe rate is bursty
+(4 in 214 s, then 18 in 240 s), occupancy swinging 8 to 32 percent
+across the night, and the 8.1 percent was a genuinely quiet stretch
+(gauge 17.4 s busy against rows 17.0 s), the sentence narrowed in the
+file. Seven of ten arm-A probes overlapped describes that wrote no
+row; a row-based in-flight check would have moved them to arm B and
+published "a clip costs a turn nothing". Nothing changed on the robot.
 
 ## 2026-09-19 07:02Z: the SEV detector's first 86 minutes (results 42 Part D, 1066831): 156 clips, 148 motion and 8 low-fire, 110 described and 81 emitted an hour (74 percent over the 0.30 threshold, median salience 0.345), median call 4,352 ms, 3,776 tokens a clip, 13.6 percent engine duty at priority 1, zero ego-motion drops (shift max 12.86 px against a 50 px guard), zero voice turns overlapping a clip; B.4, the refractory read and a bench measurement of the load's cost to a turn ordered against 08:00Z
 
