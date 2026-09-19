@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 07:19Z: (3) in (eb8a51a): a clip in flight costs a turn +70 ms p50 (616 against 545, n=9 each, spans touching), not its remainder; three probes arriving on clips with 1.6 to 2.2 s left got first tokens in about 600 ms, so a priority-0 arrival joins the running batch (--scheduling-policy priority with --max-num-seqs 8) rather than waiting; rule (c) applies, nothing changed tonight; Ryan gets the choice in the morning
+
+Arm B reproduces task 46 arm 1's 558 ms, so the instrument is the
+same; the probe's shape stated in full (19,797 prompt tokens, 561
+uncached, identical on both arms). "In flight" established three
+ways independent of sev_event rows (num_requests_running at 4 Hz, a
+per-call prefix-cache queried delta, started_at plus call_ms), and 7
+of 10 arm-A probes overlapped describes that wrote no row. sev.py:
+256's "speech never queues behind a describe" holds by batching, not
+by preemption; the full-batch case is unmeasured and on the must-not-
+quote list. The clip side pays about +500 ms when a probe overlaps it
+(n=2, size-controlled). The measurement's own caveat: the engine ran
+one or more requests 8.1 percent of the time during it against the
+lifetime 40.5, so the describe rate is activity-dependent (high while
+Ryan moved, low once he settled) and the "2 in 5" was a lifetime
+average misapplied to a moment; +70 ms is the effect's size, not the
+odds of meeting it. Part D now holds the activation, the 40.5 percent
+correction, B.4 with the twenty quoted rows, the refractory read and
+this. Brain on c02acd1, perception on the new env, tree clean.
+
 ## 2026-09-19 07:02Z: the SEV detector's first 86 minutes (results 42 Part D, 1066831): 156 clips, 148 motion and 8 low-fire, 110 described and 81 emitted an hour (74 percent over the 0.30 threshold, median salience 0.345), median call 4,352 ms, 3,776 tokens a clip, 13.6 percent engine duty at priority 1, zero ego-motion drops (shift max 12.86 px against a 50 px guard), zero voice turns overlapping a clip; B.4, the refractory read and a bench measurement of the load's cost to a turn ordered against 08:00Z
 
 The 6.3 s first call was the cold one; the median settled at 4,352
