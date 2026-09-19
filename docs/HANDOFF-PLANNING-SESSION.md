@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 13:09Z: the detector's night read for Ryan (results 42 Part D, 4b4714c): 1,812 describes, 291 events, 234 emitted, zero failures or drops, 29.3 percent duty (inferred); the last event 09:55:54Z and no motion fire since 10:59Z, yet the 11Z and 12Z hours each made exactly 144 low-motion clips, one every 25 s, all filtered: 144 VLM calls and about 544,000 prompt tokens an hour for nothing in an empty room; the three choices laid out with numbers; a presence gate on the low-fire ordered prepared, not published
+
+Findings for Ryan: the salience median over 291 rows is 0.390, so
+0.30 sits near the 22nd percentile, further inside the bulk than the
+first 85 minutes showed; all four candidate thresholds (0.25 to 0.40)
+keep all ten highest events, and what moves is a band where
+"Scratches his head with his right hand" is kept and "Touches nose
+with right hand" dropped by 0.007. Novelty 1.0 on three rows, only
+one an empty ring (the other two a null prior at zero similarity), a
+3x the agent caught. Choice 3 inverts: the twelve largest ego-motion
+shifts all emitted and four are in the top ten (sit-downs, stand-ups,
+head turns), since the head tracks a person who stands and the head
+motion is the event; a 15 px guard drops "Stands up from the chair"
+(rank 6), 6 px drops "Stands up and walks away from the desk" (rank
+1); shift_conf falls as shift rises (0.26 at 17 px against a median
+0.94), so a tight guard fires on the least confident estimates; no
+number proposed. Choice 2: the constants are module-level with no env
+key, and MOTION_THRESH cannot be sized from the rows (181 of 275
+motion-triggered rows carry a clip motion below the 8.0 that fired
+them, a different quantity). Two accountings close exactly (events +
+filtered = described; fires − skipped = 1,813 with one clip in
+flight). Ordered from here, prepared and tested but not restarted
+before Ryan's word since it changes a carried rule: the low-motion
+fire gated on the room row's presence (no low-fire while nobody is
+present; the first motion fire on return resumes it), the skipped
+fires counted on health, the old app's "regardless" recorded; one
+announced perception restart when he says yes. Clock 14:30Z. Still no
+turn since 09:10:09Z; the task 48 route unexercised.
+
 ## 2026-09-19 11:01Z: results 48 gains its publish section (dd0aeb1); the route unexercised (no turn since 09:10:09Z); the SEV stage's night at 10:59Z: 1,515 describes, 234 emits, 1,190 filtered (78.5 percent), 279 describes and 43 emits an hour, 33.8 percent engine duty, zero failures, zero drops, the ego-motion guard still never fired
 
 The emit rate halved from the first 85 minutes (81 to 43 an hour) and
