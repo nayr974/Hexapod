@@ -67,6 +67,29 @@ instrument accounting for 1.0790 of the 1.075 s; the section uses
 +74.9 with the footnote. gx10-2's server-side first content deltas
 are taken as a lower bound on a different quantity, with the caveats
 in the same sentence, never as the missing measurement. Recorded 21:41Z.
+The load arm's 0.733 s closed at 21:41Z: the 0.30 s lead reaches only
+the first clip, the chain keeps sending back to back while the request
+is outstanding, and the in-flight clip finishes after the synthesis
+ends, the last clip ending +0.945 s after the synthesis (p50 over k2
+to k9), so all four arms' pacing closes (clear +8 ms; abort (6) the
+lead; load the lead plus the tail; abort (7) the lead) and the 2.51x,
+produce against produce, is untouched; the fourth instance in the
+must-not-quote entry. gx10-2 armed for arm (8) at 21:40:23.263Z and
+raised, before the release, that three leading rows cannot be a
+baseline: its send-to-send gap series shows a head-of-arm transient in
+every non-load arm (clear 6.036, 6.746 then 4.38 to 4.40; abort (6)
+6.181, 7.257 then 4.75 to 4.77; arm (7) 5.244, 7.193, 5.368 then 5.45
+to 5.48), the second interval elevated 31.7 to 53.8 percent against
+each arm's settled median and the first unreliable in both directions,
+the load arm flat (buried by the 12 s synthesis, inferred); so arm
+(8)'s three-row baseline would read 1.5 to 2.5 s high and make the
+clipped trials look cheap; the options put to gx10-1 are five or six
+leading rows discarding the first two, or the three recorded as head
+rows and not used as a baseline; and the "first byte moved a second
+between 21:15 and 21:30" premise may be heads compared at different
+transient depths rather than drift, decided by gx10-1's settled
+first_byte rows against settled rows. Recorded 21:42Z; gx10-1's
+decision pending before the release.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 
