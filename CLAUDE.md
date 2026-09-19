@@ -231,7 +231,15 @@ other worker's box; a brief names the box it is for.
   it, while a `_row_resting` field that would have caught it sat
   assigned and never read one line away (task 43, 2026-09-18 15:25Z). The
   sibling of the shared-input rule above: independence has to be in
-  the harness as well as the input.
+  the harness as well as the input. The same family with mutants:
+  five mutants each deleting one guard of a periodic warm were each
+  caught by a named test on 2026-09-19, and the warm still never fired
+  in the case that ordered it, because its "voice session open" guard
+  counted only sockets that had taken a byte and a fresh process's
+  socket has taken none for as long as the room is quiet (task 46,
+  2026-09-19 01:18Z). A guard is tested against the state sequence
+  that ordered it (a fresh process, a socket open, zero bytes, the
+  interval elapsed), not only against its own deletion.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
@@ -245,7 +253,13 @@ other worker's box; a brief names the box it is for.
   gave "one turn in six misses" when his turns miss never. When a
   table has a column that separates the populations, grouping without
   it is not a measurement; it is a different question with the same
-  units (2026-09-18 15:37Z).
+  units (2026-09-18 15:37Z). The same fault inside one row: the `runs`
+  row carries `ttft_ms` from a turn's first call beside `prompt_tokens`
+  and `cached_tokens` from its last, so `uncached = prompt - cached`
+  paired with that TTFT on one row says the two are unrelated, the
+  inverse of what the per-call rows show (task 46, 2026-09-19 01:13Z).
+  A row that summarises several calls is read for which call wrote
+  each column before two of its columns are compared.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
