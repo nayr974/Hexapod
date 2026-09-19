@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:27Z: results 49 Part D, the bench: a clip's front-end preprocessing costs a concurrent priority-0 turn +2.40 s (2,924 against 521 ms p50, n=8 each), the engine's gauges reading zero running and zero waiting for 2.6 of the probe's 2.9 s, which is Part A's signature produced on demand; a clip's own latency is 93 percent front end (admitted at 2.75 s, first token 0.18 s later); the text arms flat at 800 and 4,000 uncached (+74, +69 ms) with a step at 10,000 (+476, the first N past one 8,192-token step), so engine-side contention is a chunk-boundary step and never seconds; the 16:22 stall's occupant still unnamed
+
+The arm was genuinely multimodal: real mp4v from sev.build_clip's own
+writer, the stage's 4,664 prompt tokens, 12 distinct clips so no
+mm-cache hit could flatter it; mid-prefill verified with two witnesses
+per trial and the probe gated reactively because a clip's admission
+varies 2.7 to 4.0 s. Sixteen of 60 probes dropped because a third
+request entered the window (the brain's ambient jobs), caught by a
+ttft_count delta or a prefix-cache inconsistency; brain_turns_in_window
+0 on all 60; one baseline probe dropped because its cached prefix had
+been evicted (uncached 4,344 not 566), its own small fact. What it does
+not settle: Part B killed the clip at the 16:22 incident three ways, so
+the frontend did something else for five seconds then, and Part C is
+the read that could name it. The levers now have a number: an
+--api-server-count above one addresses the single-worker frontend
+directly (a Tier A engine restart, 15 to 25 minutes without a brain by
+results 41); the clip's preprocessing moved off the turn's path
+addresses the same 2.4 s from the other end. Neither proposed; both
+go to Ryan with the presence gate.
+
 ## 2026-09-19 18:15Z: results 49 Part A: the engine's own gauge read Running 0, Waiting 0, KV 0 percent at 16:21:58 and 16:22:08 while the turn and the iv warm were mid-TTFT, so the requests were not in the scheduler; the inferred site is the single API-server process rendering and tokenizing 15 to 18k-token prompts on one asyncio loop, which priority cannot touch; the n-gram candidate refuted by the loader's own log (continuous, 1.42 µs a row at 16:22, 200 ms of gather in the window); the visible describe explains the appraiser's 5,006 ms and not the turn; chunk contention ruled out (every request under 1,011 uncached, all in one 8,192-token step); the scheduler schedules running first by list index and priority orders the waiting queue only; the clip's front-end preprocessing added as the candidate; the instruments to build named
 
 Four instrument corrections: uncached exists only on warm rows;
