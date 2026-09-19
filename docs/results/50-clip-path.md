@@ -1319,6 +1319,37 @@ implied.
 
 **A cold clip aborted at 1.0 s still costs 1.075 s over clear air.**
 
+> **CORRECTION 2026-09-19T21:36Z from gx10-1 — the interval is right, its
+> reading as a cost was wrong.**
+>
+> **The 1.0 s lead sits INSIDE the inter-request spacing by construction.** The
+> bench waits 1.0 s between starting each clip and sending its synthesis, so a
+> send-to-send interval in an arm with a lead carries that lead inside it, and
+> an arm with no lead does not. Comparing 5.462 s against 4.387 s therefore
+> compares *(produce + 1.000)* against *(produce + 0)*.
+>
+> **Decomposed on gx10-1's rows:** arm 4's inter-send **5.463 s** reconciles to
+> produce **4.4506 s** plus the 1.000 s lead (5.451, within 12 ms); the clear
+> arm's **4.388 s** to produce **4.3812 s** with no lead. **The residual is
+> +69 ms, +1.6 %** — the same order as the +77 ms TTFB residual.
+>
+> **So nothing in arm 4 shows a cold aborted clip costing a second.** The
+> "1.075 s over clear air" above is about 1.0 s of instrument pacing plus a
+> 69 ms effect, and must not be quoted as a cost.
+>
+> **And the same subtraction is owed by the other rows before any of them is
+> read as a cost**: the warm-abort arm carried a 0.30 s lead and the load arm a
+> 0.30 s lead, so neither 4.769 s nor 12.000 s is a produce time either. Those
+> two decompositions are **gx10-1's to supply** — this box measures send-to-send
+> and cannot see the lead, so deriving them here from an assumed lead would
+> repeat the error in the other direction. Until then the authoritative
+> engine-side figure for the load arm remains gx10-1's RTF, **1.85 against 0.74,
+> 2.51×**.
+>
+> *A correctly measured number in the wrong row survives review. This one was
+> measured correctly and read as something it was not.*
+
+
 Three independent lines agree the ten were **computed, not served**: the
 content-delta timing above; the prefix cache hit rate **falling monotonically
 38.7 → 37.1 %**, the first fall in any arm; and prompt throughput holding
