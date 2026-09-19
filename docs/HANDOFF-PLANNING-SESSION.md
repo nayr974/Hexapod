@@ -29,7 +29,18 @@ offered as corroboration for 4 KB numbers; 4 KB figures called first
 byte; the 3.20x TTFB ratio a ratio of two differently inflated
 quantities, flagged beside the clean 2.506x RTF); the load arm's
 4,948.9 ms TTFB marked unconvertible (no chunk list, no cadence). The
-design paragraph unblocked, 22:45Z.
+design paragraph unblocked, 22:45Z. At 22:02Z gx10-1 bounded the last unmeasured span
+from the live device (read-only, one cat of two paths): no
+/etc/asound.conf; ~/.asoundrc carries the dmix sink at period 1024 and
+buffer 4096 frames at 16 kHz, 64 ms and 256 ms, the patch in effect;
+the shell opens reachymini_audio_sink (audio.py:2070) while the default
+is plain hw:0,0 without dmix, so the 256 ms is in the path. The
+post-samples_out tail is bounded 64 to 256 ms and still unmeasured
+(capacity, not latency); the app's 50 ms constant is inconsistent by
+1.3x to 5x; the honest statement for Ryan is that the aborted-clip cost
+(+65 to +90 ms) is smaller than the uncertainty in his own speaker's
+buffer, an argument for the design but not "tens of milliseconds,
+therefore safe". Noted in body-audio.md beside :578 at 2026-09-19 22:03Z.
 
 ## 2026-09-19 21:56Z: the read-buffer finding becomes a possible production defect: the audio leaves the TTS at about 0.55 s (gx10-2's read1(1) measurement) and a reader waiting for 64 KB sees it at about 1.55 s, so if the brain's own TTS client reads the stream in large fixed chunks and forwards only on a complete chunk, Ryan waits a real extra second for his first word on every utterance; the correspondence read redirected to that question first, with the line, and the design paragraph held behind it
 
