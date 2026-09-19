@@ -738,6 +738,44 @@ caught synthesis already under way, and the clause timings across the hole are
 exact from the log. The general lesson is the asymmetry, not the outcome — a
 log-backed series tolerates late arming and a sampled series never does.
 
+> **CORRECTION 2026-09-19T21:20Z — these are ARRIVAL timestamps, not completions.**
+>
+> Throughout this box's TTS work I called the Qwen3-TTS access-log line a
+> *completion*. It is not. The line is **stamped when the request arrives** and
+> emitted when it finishes, so the timestamp marks **arrival**.
+>
+> **Settled by gx10-1 from data already in hand**, not by a new measurement: the
+> completion reading requires **two different offsets from one clock**
+> (−6.041 s and −4.398 s for the same arm), while the arrival reading gives a
+> consistent −5 ms and −12 ms. An explanation that needs a clock to be two things
+> at once is refuted without a new observation. Confirmed twice since on this
+> box, against a driver-side send stamp **and the same client port**: −4.9 ms at
+> 21:05:01 and −10.1 ms at 21:15:01.
+>
+> **Verified first-party on this box 2026-09-19T21:24Z**, with no cross-box
+> arithmetic: one timed synthesis, wall clock either side. Send
+> `21:24:24.951`, response headers `+0.015 s`, first PCM byte `+1.556 s`,
+> response complete `+3.271 s` at `21:24:28.222`. **The access-log line reads
+> `21:24:24.965705886Z` — 15 ms after the send and 3.257 s before completion.**
+> More precisely than "arrival": the line is stamped when the **response
+> begins**, which on this streaming endpoint is 15 ms after the request arrives
+> and long before the audio is finished. (Incidental: 207,360 PCM bytes is
+> 4.320 s of audio in 3.271 s wall, **RTF 0.757**, against gx10-1's clear-air
+> 0.74.)
+>
+> **What is unaffected: every interval, every duration, and every count.**
+> Inter-arrival equals inter-completion for back-to-back sequential requests, so
+> the medians, spans, cadences and the RTF agreements below all stand exactly as
+> written, and the counts were never in question.
+>
+> **What changes is the name, and any reading of a stamp as "the moment the audio
+> was ready".** A stamp here marks when the engine was *asked*, not when it had
+> something to play. Nothing in this section rests on that second reading; the
+> correction is recorded so that nothing later does.
+>
+> *The original wording is left as it was written, per the standing rule that a
+> dated correction beside the words beats a rewrite of them.*
+
 **Inter-clause cadence — the degradation is discrete, not smeared.** Medians of
 the intervals between my four synthesis completions, per cell:
 

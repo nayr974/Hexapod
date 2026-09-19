@@ -80,3 +80,34 @@ between HTTP completions at the engine. **Different quantities, different clocks
 no shared code** — equal only because back-to-back requests make the interval
 equal the wall time, which is itself the check that the requests really were
 back-to-back.
+
+
+## RESOLVED 2026-09-19T21:20Z — it was the access log's meaning, not the clocks
+
+The open question above is closed, and **not by this box**. gx10-1 settled it
+from data already in hand: the completion reading requires **two different
+offsets from one clock** (−6.041 s and −4.398 s within this one arm), while the
+arrival reading gives a consistent **−5 ms and −12 ms**. An explanation that
+needs one clock to be two things at once is refuted without a new observation.
+
+**The access-log line marks ARRIVAL** — stamped when the request arrives,
+emitted when it finishes.
+
+Confirmed twice since, against a driver-side send stamp **and the same client
+port**, which makes it an identity check rather than a timing coincidence:
+**−4.9 ms** on port 44998 at 21:05:01, and **−10.1 ms** on port 34566 at
+21:15:01.
+
+**Unaffected, as recorded above:** the **4.386 s** inter-arrival median and its
+2 ms agreement with RTF × 5.92 — both are durations within one clock.
+**Now resolved:** the 43.49 s span is an engine-side *arrival* span, and a
+cross-box per-request join pairs my line to gx10-1's **send**, ±12 ms. Nothing
+tighter than ~25 ms between these two boxes is resolvable tonight.
+
+**And verified first-party 2026-09-19T21:24Z**, which is what I owed this file:
+one timed synthesis with the wall clock either side, run while nothing was
+armed. Send `21:24:24.951`; response headers `+0.015 s`; first PCM byte
+`+1.556 s`; complete `+3.271 s`. The access-log line reads
+**`21:24:24.965705886Z`** — **15 ms after the send, 3.257 s before completion**.
+The line is stamped when the **response begins**. No cross-box clock is involved
+in that statement.

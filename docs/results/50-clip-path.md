@@ -698,6 +698,44 @@ first of each landing on the port and the millisecond gx10-1 stamped:
     arm B   n=10   span 110.39 s   inter-completion median 10.96 s (10.59–17.19)
     A→B offset within each pair: median 5.06 s, range 4.99–6.38
 
+> **CORRECTION 2026-09-19T21:20Z — these are ARRIVAL timestamps, not completions.**
+>
+> Throughout this box's TTS work I called the Qwen3-TTS access-log line a
+> *completion*. It is not. The line is **stamped when the request arrives** and
+> emitted when it finishes, so the timestamp marks **arrival**.
+>
+> **Settled by gx10-1 from data already in hand**, not by a new measurement: the
+> completion reading requires **two different offsets from one clock**
+> (−6.041 s and −4.398 s for the same arm), while the arrival reading gives a
+> consistent −5 ms and −12 ms. An explanation that needs a clock to be two things
+> at once is refuted without a new observation. Confirmed twice since on this
+> box, against a driver-side send stamp **and the same client port**: −4.9 ms at
+> 21:05:01 and −10.1 ms at 21:15:01.
+>
+> **Verified first-party on this box 2026-09-19T21:24Z**, with no cross-box
+> arithmetic: one timed synthesis, wall clock either side. Send
+> `21:24:24.951`, response headers `+0.015 s`, first PCM byte `+1.556 s`,
+> response complete `+3.271 s` at `21:24:28.222`. **The access-log line reads
+> `21:24:24.965705886Z` — 15 ms after the send and 3.257 s before completion.**
+> More precisely than "arrival": the line is stamped when the **response
+> begins**, which on this streaming endpoint is 15 ms after the request arrives
+> and long before the audio is finished. (Incidental: 207,360 PCM bytes is
+> 4.320 s of audio in 3.271 s wall, **RTF 0.757**, against gx10-1's clear-air
+> 0.74.)
+>
+> **What is unaffected: every interval, every duration, and every count.**
+> Inter-arrival equals inter-completion for back-to-back sequential requests, so
+> the medians, spans, cadences and the RTF agreements below all stand exactly as
+> written, and the counts were never in question.
+>
+> **What changes is the name, and any reading of a stamp as "the moment the audio
+> was ready".** A stamp here marks when the engine was *asked*, not when it had
+> something to play. Nothing in this section rests on that second reading; the
+> correction is recorded so that nothing later does.
+>
+> *The original wording is left as it was written, per the standing rule that a
+> dated correction beside the words beats a rewrite of them.*
+
 **Ten and ten exactly, with both stamped first requests in the right positions, is
 the evidence for the alternation** — not a port, which cannot carry it here.
 
@@ -721,6 +759,10 @@ the bench itself.**
   timing: `/metrics`, `/stats`, `/config` all return 405, and so does a path
   invented to test it, so 405 is this server's catch-all. The access log carries
   completion timestamps only;
+  **[corrected 2026-09-19T21:20Z: ARRIVAL timestamps only — see the correction
+  above. The limitation is unchanged and is in fact stronger: with an arrival
+  stamp and no completion stamp, this box cannot compute a per-request duration
+  at all, so no RTF and no first-byte figure can come from here.]**
 * **TTS byte rates** — the `tts_*` columns read **−1, not zero**: the container is
   port-mapped and bridged, so docker owns the socket and `ss` cannot attribute its
   bytes;
@@ -1108,3 +1150,121 @@ re-read the same way, with the `turns` rows either side of it.
   is not a quantity.**
 * **"The hold fires when he starts speaking."** It fires when his turn row is
   written, **after the utterance has ended** — Part C's 2.6 s, unchanged.
+---
+
+## gx10-2: the three-arm re-run — clear air, clips in flight, clips aborted
+
+Driven by gx10-1 on 2026-09-19 evening; this box armed ahead of each release and
+reported on its own clock. Three arms of ten syntheses of one fixed sentence.
+
+**Coverage, before any finding.** All three arms: `tts_posts_live=10`,
+`tts_posts_merged=10`, `backfilled_extra=0` — the container's own history adds
+nothing the live tail missed. Collectors 3/3 (arms 1–2) and 5/5 (arm 3) alive at
+stop with `pid == pgid`. Leads over first request: +404 s, +420 s, +307 s. Each
+arm verified empty at arm time.
+
+### The clock question, closed
+
+This box's access-log line is an **arrival** stamp, not a completion — see the
+correction above. Confirmed against gx10-1's send stamp **and the same client
+port** in both later arms: **−4.9 ms** on port 44998, **−10.1 ms** on port 34566.
+The port match makes it an identity check rather than a coincidence of timing.
+
+### The three arms
+
+| arm | settled inter-arrival | GPU util median | samples >50% | power median |
+|---|---|---|---|---|
+| clear air | **4.387 s** | 96% | 100% | 35.0 W |
+| clips in flight | **12.000 s** | 96% | 100% | 35.83 W |
+| clips aborted at 0.30 s | **4.769 s** | 96% | 96% | 35.43 W |
+| *idle floor* | — | 0% | 7–8% | **11.4–11.5 W** |
+
+Clip load moves the interval by **2.74×**. Aborting recovers nearly all of it
+and leaves **~0.38 s, 8.7 %,** above clear air. These are **driver-side**
+intervals — gx10-1 paces the requests — so the engine-side claim is gx10-1's
+RTF, which reads **1.85 against 0.74, two disjoint populations, 2.51×**.
+
+### The finding this box contributes: a saturated gauge reports the ceiling
+
+**The GPU is indistinguishable across all three arms** — 96 % utilisation, and
+power within 0.83 W on a floor of 11.4 W, well inside this box's ~5 W detection
+floor. `tierb_mib` sat at exactly 22038 in every arm, median *and* max.
+
+That is not a null result. **Utilisation was already saturated by synthesis
+alone**, so it had no room to report an increase, and a per-sample power reading
+is the wrong instrument for a *throughput* effect. The work took **2.5× longer
+at the same instantaneous draw** — energy per synthesis roughly 2.5×'d while
+every gauge this box owns sat still.
+
+This also revises results 28 Part E: *"58 % of samples above 50 %"* was a
+**duty-cycle property of that window**, not a property of synthesis. Synthesis
+alone pins this GPU at 100 %.
+
+### Arm 3 is moot, not unresolved — and the difference is the useful part
+
+Arm 3 opened each clip 0.30 s before its synthesis and shut it down at the send.
+Per-socket sampling at 5 Hz, joined to gx10-1's ten windows:
+
+- **Every clip was fully received within ~80 ms** of its send — 309–716 kB, with
+  `lastrcv` of 3–79 ms at first sight. The upload was never the blind spot the
+  design assumed.
+- **The engine had begun responding 83–264 ms BEFORE every abort instant**, in
+  all ten windows, 149–2276 bytes already sent.
+- **No clip socket was observed after its own abort**, and vLLM logged
+  `200 OK` for all ten.
+
+So at the 300 ms mark there was no work in flight to abort. **An unresolvable
+arm asks for a better instrument; a moot arm asks for a different arm.**
+
+Two readings remain, and this box cannot choose between them: either the engine
+completed each clip in under 300 ms — contradicting the load arm's 2.37 s
+`call_ms` p50 for the same payload — or the ten were **served from cache**. The
+engine's own cumulative counters show both arms hitting it: prefix
+**17.5 → 36.4 %** then **36.5 → 38.9 %**, MM cache **3.0 → 8.1 %** then
+**8.2 → 9.1 %**. The engine was busy in **13 of 13 consecutive** 10 s intervals
+during the load arm and **1 of 5** during the abort arm.
+
+### Tier B's weights, from the running process
+
+`/proc/1022487/cmdline`, not a self-report: **`Qwen/Qwen3.5-4B`**, revision
+**`851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`**, served as `tier-b`, bound
+`192.168.200.2:8004`, `--gpu-memory-utilization 0.20`, `--max-model-len 16384`,
+`--max-num-seqs 8`, prefix caching on, priority scheduling,
+`--limit-mm-per-prompt {"image":4}`. That revision **is on disk**, 5.0 GB +
+3.8 GB BF16, the snapshot carrying both `preprocessor_config.json` and
+`video_preprocessor_config.json`; the unit file's revision matches the running
+argv. Up since **2026-09-10T21:24:15Z**, no restart across any arm.
+
+`/v1/models` on `127.0.0.1:8004` does not answer — the engine binds
+`192.168.200.2` only. A property of the query, not a fault, recorded so a
+refused connection is not read as a dead engine.
+
+### Two instrument defects found during these arms, both recorded
+
+**1. `ports.tsv`'s `tierb_socks` is not a socket count — WITHDRAWN.**
+`portbytes.py` derives it from the number of `bytes_sent:` matches, and `ss`
+**omits `bytes_sent` entirely when it is zero**. Verified at the socket itself:
+a live `:8004` connection showing `bytes_received:64968` and **no `bytes_sent`
+field at all**, recorded as `tierb_rx=68560` beside `tierb_socks=0`. The column
+reads zero during exactly the phase these arms are about — a clip uploading
+before the engine has answered. **The non-concurrency claim built on it is
+withdrawn.** The byte figures survive: `tierb_rx` sums a field that is present
+whenever it is nonzero, and the reset-aware sum is a floor, which is safe in the
+direction it was used.
+
+**2. The replacement's peer column was off by one.** `ss -tinH` **with a state
+filter** drops the State column — the socket line is `Recv-Q Send-Q Local Peer`,
+four fields. `sockdetail.py` read field 5 and wrote `?` for every row of arm 3,
+costing that arm its per-socket identity and forcing a join by time rather than
+by clip port. Found and fixed the same evening.
+
+**The baseline is not quiet, either.** This box carries a **60-second
+heartbeat**: 62–74 kB inbound on `:8004` and ~2 s at 96 % util / 34.4 W every
+minute, visible in all three arms and in the engine's log as ~30.6 tok/s average
+prompt throughput with `Running: 0`. Calling an arm *"zero clip-sized
+receives"* was true; calling it *"empty"* would not have been.
+
+**All three are the same class**, and the one this week keeps producing: *a name
+reported **about** the thing, trusted in place of the thing.* Each was caught by
+going to the thing itself — raw `ss`, the process's own argv, the engine's own
+log.
