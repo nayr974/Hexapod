@@ -1444,3 +1444,65 @@ mind actually writes; **no production code changed.**
 
 Suites: `tests/deploy/` and `tests/rules/` — before, exactly those two failures;
 after, **3961 passed, 11 skipped**. The two files alone: **18 passed**.
+
+# Part T — a fold happened, and (2) has its first verdict
+
+**Ryan, on these turns, verbatim:** *"I didn't notice any issues with the
+conversation, no slow turns and no cut sentances"*.
+
+21 first calls, 05:03:48–05:13:58Z, off the per-call rows with `tags.burst="1"`,
+`consumer=turn`, `session=reachy`. **Median TTFT 523 ms** (n=21) against tonight's
+**1,463 ms** baseline. All but one fall in the `<2 min` class (n=20, median
+**523 ms**); no `2–10 min` or `>10 min` member in this window.
+
+## The fold, and what the turn after it cost
+
+**A fold fired at 05:11:31Z** — `blocks 16 → summary`, prefix **27,200 → 16,000**
+— the first fold under `max_blocks 16`. The reseal rows show the run-up: blocks
+grew **0 → 16** from 04:58:59Z, i.e. **about sixteen terminal turns between
+folds** where the old budget of 8 would have folded at eight.
+
+**The first call after that fold, 05:11:37Z, read 523 ms.**
+
+The comparison that matters, like-for-like on "the first call after a fold":
+
+| | prefix after | first call after | TTFT |
+|---|---|---|---|
+| **before (2)**, 22:42:24Z | 13,600 | uncached 1,886 | **2,118 ms** |
+| **after (2)**, 05:11:37Z | 16,000 | — | **523 ms** |
+
+**That is (2)'s first verdict row**: the fold still resets the prefix, but the
+turn that follows it no longer pays 2 s. **n=1 fold**, so it is a row and not a
+finding — but it is the row (2) was waiting for, and it falls on the right side.
+
+Uncached where the rows carry it: **445 and 381** (2 of 21 — the completed
+minority, per Part R's rule).
+
+## The periodic warm reaches 17, and a correction to my correction
+
+The sealed-tail warm at **05:16:16Z**: `prompt 21,617 / cached 21,600`,
+**`uncached 17`**, `clean=True`, `sealed_tail=True`.
+
+**So "uncached reads 17 when the prefix is resident" is true after all**, and my
+retraction of it was wrong. I saw **653** two minutes after a restart, reasoned
+that the unsealed transcript always sits above the seal, and concluded 17 was
+unreachable in practice. **It is reached whenever history is fully sealed**, which
+is the resting state between turns — the 653 was a process two minutes old with
+~640 tokens not yet sealed. **A number read once at an unrepresentative moment,
+generalised into a rule.**
+
+The rest of the series shows the other state plainly: `uncached 817` on warm after
+warm — **800 + 17**, one block short, which is Part Q's **reseal-cold** class
+appearing exactly where it should as history grows a block. And one row at
+`uncached 2,814, clean=FALSE` — the shared-counter-window guard firing again on
+concurrent warms.
+
+**Embeds over the same window: 59 rows, 0 errors.**
+
+## What must not be quoted from Part T
+
+* **523 ms as "the new number."** n=21, one conversation, one silence class.
+* **(2) as verdicted.** One fold. The claim is "the first post-fold call did not
+  pay 2 s", not "the budget change is proven".
+* **17 as the warm's usual cost.** It is the resting value with history sealed;
+  `817` is the value while history is growing, and both are normal.
