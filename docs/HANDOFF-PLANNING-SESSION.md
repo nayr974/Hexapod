@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
+
 ## 2026-09-19 20:01Z: Ryan, for later: "I'd like the beeps to have a volume adjustment in the config, and I would like the 'thinking beeps' to be slowed by half"; recorded as next-slice item 24 for the next shell wheel
 
 ## 2026-09-19 19:57Z: Ryan's rule for the detector against voice, verbatim: "I'm not sure the implimentation details we're moving towards but I will say that voice response is the priority for this part of the robot. A voice turn should absolutely interrupt or even cancel a SEV detection or video decode event if that is needed to avoid a second or longer delay and the loss of an event is acceptable when this happens."; task 50 Part C ordered against that bound
@@ -6168,7 +6170,15 @@ app's filler cadence and level from docs/rules/body-audio.md first, so
 half of today's is compared with what shipped there. Rides the next
 body wheel with the other shell items (the eyes' idle cue, teardown
 step 5, the motion-fault rate limit, the gains block's first second,
-the touch poller, the sfx guard, the debug tap).
+the touch poller, the sfx guard, the debug tap). Added 2026-09-19 20:02Z, verbatim: "the delay before the 'thinking beeps' start
+should be longer, it should not be audible for most turns, only for a
+turn that is longer running, maybe 2.5s+". So three changes in the
+item: the volume knob, the cadence halved, and the filler's onset
+delay raised to about 2.5 s from turn end so a turn whose first word
+arrives inside that (today's median first call is under a second and
+the felt turn-end to first sound about 3 s, results 46) never hears
+it; the onset delay read against the old app's value in body-audio.md
+and made settable with the other two.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
