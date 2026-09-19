@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 19:48Z: Ryan on the clip's long edge 1280 to 960, verbatim: "yes that sounds good, let's do that"; the publish ordered as one announced perception restart, confirmed by the first clip's prompt_tokens near 2,814 and the next hour's describe median against 4,352 ms and 3,776 tokens; the clip-retention item added to the list
+
 ## 2026-09-19 19:35Z: task 50 Part B: a smaller clip cuts tokens exactly with pixels (4,664 at 720p, 2,814 at 540p, 1,364 at 360p) and admission less than proportionally (2,904, 1,945, 1,002 ms; about 370 ms fixed plus 2,536 proportional, inferred); 540p tracked 720p on all five windows of a labelled substitute set, 360p invented a detail ("a mouse on a laptop") and disagreed at two of five, so 540p is put to Ryan and 360p held; clips are never kept (build_clip unlinks in a finally), so no past event can be re-described
 
 Visual tokens are 5 temporal groups times (W/32) times
@@ -6117,6 +6119,14 @@ attend", carried in docs/rules/body-motion.md, and AttentionVoice in
 its section 6). The plan's 6.4 drops the old "attention faculty";
 whatever it did for glancing is read before this is designed, so the
 brief lifts a rule rather than inventing one. Not ordered tonight.
+(2026-09-19 19:48Z: 23, from results 50 Part B) SEV never keeps a clip: build_clip
+writes to tmpfs and unlinks in a finally, and only one mid frame
+survives per event, so no past event can ever be re-described and a
+quality question (as the 640-edge one tonight) has to be answered on
+a substitute set. Keep emitted events' clips for a bounded time (the
+keyframes' 1,800 s is the precedent; the ring is about 690 kB a clip
+at 720p, less at 960) so the ten highest events of a night can be
+re-described at a new size or prompt.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
