@@ -102,7 +102,25 @@ write touches, MemAvailable and buff/cache and top RSS, free cores
 beside the TTS's one, docker without sudo, the processor config in its
 HF cache), 23:15Z; its own buff/cache and RSS around the container and
 the render's admission on its own clock are the two things the bench
-needs from its side.
+needs from its side. gx10-2's hosting read at 22:36:57Z (recorded 22:38Z): it
+can host. MemAvailable 57.6 GB, swap unused, top RSS the TTS 19.25 GB,
+EngineCore 7.05, vllm 2.44; 20 cores at loadavg 0.22 with the TTS
+taking exactly one while synthesising, 17 to 18 free; docker 29.2.1
+startable without sudo; disk 163 GB free of 917 on the one filesystem
+(docker 133.7 GB of images, 57 GB reclaimable); no engine's weights
+there are page-cache backed (zero mappings into the HF cache or
+safetensors in tier-b's, EngineCore's and nemo-speech's maps; the TTS's
+maps unreadable, its zero meaning cannot see), the engines having
+written almost nothing since start, so a 20.7 GB bulk write costs
+nothing live and sits under vm.dirty_ratio's 24.3 GB ceiling. The
+target image is absent there, but vllm/vllm-openai:qwen38-flash-next
+(fc120ece0a38, 30.6 GB, three weeks old, commit label unknown) is
+present and its equivalence to gx10-1's is gx10-1's to establish from
+labels and digest; the Flash-Next processor config is absent from its
+HF cache (a Qwen3.8-27B-NVFP4 config with the video processor keys
+exists; interchangeability is gx10-1's call, and copying the
+Flash-Next processor and tokenizer files, config not weights, is the
+likely answer). Both put to gx10-1.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
