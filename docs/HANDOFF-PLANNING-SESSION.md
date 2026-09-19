@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 04:07Z: Ryan: "I think the transcriber is cutting off the last half second or second of audio sometimes"; the read ordered, no change
+
+Ordered from gx10-1 against 05:00Z, nothing on the robot's session:
+per turn since 0.8.0 went live, the STT's last partial against the
+final (words present in the partial and absent from the final are the
+cut, measured), the turn-end path of the six that fired and the
+eos-to-final gap, the mic_ingest row's bytes and frames after eos and
+whether they were forwarded or dropped, the STT service's trailing-
+silence and endpointing settings on gx10-2 read from its config and
+start line with the old app's values where docs/rules carries them,
+and whether finals end mid-word or lose a short trailing word, three
+examples with run ids; then the candidates ranked by the rows (an
+endpoint firing on a within-utterance pause; a final taken before the
+STT's last chunk; audio after eos dropped at the gateway; the shell's
+capture). Ryan asked for an example utterance when he next notices
+it: what he said against what the console showed.
+
 ## 2026-09-19 03:53Z: the two red tests closed (74ad730, test-only, no restart): the secret scan matches an assignment and was blind to BRAIN_TOKEN all along; the converge test's fixture was stale from task 43 B.4, contract and code agree; 3,961 passed, 11 skipped; gx10-1 standing down
 
 The scan: a name ending TOKEN, KEY, SECRET or PASSWORD, then = or :,
