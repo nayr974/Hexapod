@@ -51,7 +51,24 @@ arm with a clip in flight turns the trigger side down tonight by the
 smallest env change that halves the describe rate, its own announced
 perception restart, Ryan choosing the resting point tomorrow); the
 contention agent told that a filtered clip writes no row, so
-occupancy is read independently of the stage.
+occupancy is read independently of the stage. Amended at 07:11Z on the worker's read: the stop
+rule's action did not exist as written. MOTION_THRESH 8.0 and
+LOWMOTION_INTERVAL_S 25.0 are module constants (sev.py:124-125) and
+tick.py:1227 constructs the stage with no trigger arguments, so
+turning the trigger down is a code edit plus a restart, not an env
+line; and the trigger compares the sliding window's gate.motion
+(:1443) while the row carries clip_score.motion (:1798), a different
+quantity (sev.py:1510-1512 says the clip is scored twice), so the row
+distribution (3.6 to 19.5, median 6.5) cannot size the trigger and
+the gate's distribution over the 441 fires is recorded nowhere,
+filtered clips writing no row. Rule now: (c), record (3)'s number,
+leave the stage running, put it to Ryan in the morning; (b), revert
+the two lines and restart perception, only if the with-clip arm's
+first-token p50 exceeds the no-clip arm by more than 2 s; no sev.py
+edit tonight. Items for tomorrow's brief: the gate's motion on every
+fire so the trigger is tuned from the column that governs it, the
+trigger constants settable with defaults stated; the non-event
+filter's cost (two thirds of calls) as the design question.
 
 ## 2026-09-19 05:35Z: the SEV detector is live: perception restarted 05:34:06Z (announced 05:33Z, gate 19 min clear, brain untouched); two lines added to perception.env, not one (the model line was needed, since the stage would otherwise have asked the engine for a model named "tier-a"); the stage attached and described its first clip at 05:34:23Z, correctly not emitted
 
