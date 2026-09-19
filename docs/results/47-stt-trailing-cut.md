@@ -338,3 +338,69 @@ required among them, the readbacks on *"no `turn_cut` row reached the store"*),
 **21/21 after**; every readback goes **out of the store**, one of them a second
 time through raw `sqlite3` + `json_extract`. Whole tree: **5626 passed, 12
 skipped, 1 xfailed, 0 failed.**
+
+## The first instrumented turns — and Ryan's own word beside them
+
+**Ryan, on these turns, verbatim:** *"I didn't notice any issues with the
+conversation, no slow turns and no cut sentances"*.
+
+**21 `turn_cut` rows, 05:03:47–05:13:56Z. `complete=True` on all 21, `pre_have_s`
+1.024 and `post_have_s` 0.512 on all 21** — so the spawned-waiter design holds on
+the live `drive=0` microphone, which was the part built against a finding rather
+than a spec.
+
+### The cut, counted for the first time: zero
+
+Pairing the last partial with the final (20 rows with a non-empty partial):
+**words in the partial absent from the final: 0 on 20 of 20.** In most rows the
+final is *longer* — `'Reach you'` → `'Reach you. Wake up.'`, `'Really'` →
+`'Really.'`. **The finalisation loses nothing.**
+
+**And a join error of mine nearly published the opposite.** The `turn_cut` row
+that carries the partial has **`run_id = None`**, so a first pass joining by
+`run_id` matched nothing, read every final as `''`, and produced *"median cut 6
+words, >0 on 20 of 21"* — a fabricated result that would have contradicted Ryan's
+own report with an artefact. The correct pairing is by timestamp (or
+`turn_marks_id`). **`run_id` being null on the row that matters is an instrument
+defect** and is the next small fix.
+
+### What this measurement can and cannot show
+
+**It cannot detect a cut in the audio.** The last partial and the final are both
+produced by the STT **from the same committed audio** — if speech was truncated
+before the engine ever heard it, **the partial lacks those words too**, and
+partial-minus-final is 0 whether or not a cut occurred. *Zero here means
+finalisation is clean, not that nothing was lost.*
+
+**The measure for audio truncation is the post-commit window**, and it reports:
+
+| | n | value |
+|---|---|---|
+| post-commit RMS, median | 20 | **0.0018** (pre-commit 0.0021) |
+| turns with **any** post-commit frame above `VAD_THRESHOLD 0.5` | 20 | **2** |
+
+The two: **05:08:54** (`'Depends on the attempt'`, post-RMS **0.0155**, 11 frames
+above threshold) and **05:12:24** (`'Yep, if you are a smart robot'`, post-RMS
+**0.0282**, 12 frames). **On those two turns the microphone was still delivering
+voiced speech that the detector had called silence** — the shell-versus-Silero
+discriminator, firing for the first time, **and it points at Silero**, not at the
+shell: the audio did not stop, the detector stopped counting it.
+
+**Both of those finals are complete** (`'Depends on the attempt.'`, `'Yep, if you
+are a smart robot.'`), so on this sample the commit fired early **without costing
+a word** — 0.512 s of window was enough for the STT to finish what it had.
+
+### What this does and does not settle
+
+* **It does not reproduce the cut.** Twenty turns, zero words lost, and Ryan
+  noticed nothing. **A cut the rows count that he did not notice would still be a
+  cut — but the rows count none.**
+* **It does not refute results 47's finding.** The gateway still commits while
+  speech is present (2 of 20 with voiced energy after the commit, and 91 % of
+  turns on the 0.35 s path). *"Sometimes"* means these twenty turns are not the
+  sample that shows it.
+* **It does narrow the cause**: on the two turns where audio continued past the
+  commit, **the audio was there** — so the shell was delivering. That is evidence
+  against candidate 4, from the column that was built to produce it.
+
+**Thirty rows are not yet reached (21). The replay is not run short.**
