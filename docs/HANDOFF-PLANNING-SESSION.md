@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:29Z: results 51: the transcript duplicates have three sources and task 48's is the smallest (the console's user_message frame carries no id at index.html:632 so the dedupe at :538 never fires and every utterance draws twice with two stamps, predating task 48; _finalize persists the assistant row before the terminal frame, engine.py:3944 against :3963, so the live streaming node is never removed and every reply draws twice; the four fragment rows are legitimate events); superseded assistant rows do not persist (engine.py:3941-3943 skips them; all eight merge aborts wrote zero), the persisted ones are barge_in replies Ryan spoke over; the tool gap measured: first_audio +7,988 ms from the first delta on the tool turn against 989 to 1,639 across ten non-tool turns, the afternoon's tool turn 7,705; the brain does not hold pre-tool text (RRRobot's flush-the-head rule ported and working); the delay is the clause cutter's release, the boundary after "Looking." never taken and the clause forced out at the 70-char ceiling after the tool returned; head_end unreachable on a tool turn because its trigger sits inside the decode-hold loop that never arms when request 1 ends in tool_calls; why the boundary was missed not established; the probe, the fix, the console fixes and one brain restart ordered
+
+Ordered against 23:00Z: the tool turn's delta sequence replayed through
+ClauseCutter with a test that fails today (the lookahead a period
+needs to be a sentence end, never arriving on a tool_calls end, the
+first shape to test; the abbreviation guard, the tag stripping and the
+newline rule the others); the fix releasing the pending boundary and
+the head at a tool_calls end with a second test that non-tool cuts are
+unchanged; the console's id on user_message and the live node removed
+on the turn event, checked as one bubble per utterance and per reply;
+one announced brain restart carrying align.py, the cutter and the
+console fixes, the whole tree before it; the read on his next tool
+turn. The console folding merged fragments stays a Phase 7 item.
+
 ## 2026-09-19 20:21Z: task 50 Part C: nothing measured inside Tier A's front end meets Ryan's worst-case bound (the best shape, 960 at 5 frames with the describe aborted at voice onset, +0.85 s p50 and +2.21 s worst); the abort has no trigger today (the yield gate reads the store, its earliest signal a PENDING row after the utterance ends, first voiced frame to PENDING p50 2,638 ms, n=29) and a running apply cannot be cancelled (Future.cancel returns False once RUNNING); admission is about 835 ms fixed plus 108 ms a frame, so halving the clip buys about 0.48 s (Part B's 370 ms fixed was a cross-size fit, not to be reused across lengths); the token formula completed, ceil(F/2) × (W/32 × smart_resize(H)/32 + 8) + 224, exact on all four shapes, and the lever moves in twos; aborting would cost under one lost describe an hour; Part D ordered: clips to Tier B, measured on both boxes
 
 Two engine-side candidates were left unchosen by the worker (a second
