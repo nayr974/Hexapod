@@ -61,3 +61,163 @@ Session `reachy` since **body 0.8.0 went live 2026-09-18T16:32Z**, plus tonight'
   queued reply to earlier turns**.
 
 **Neither is chosen here.** This file measures; Ryan decides.
+
+---
+
+# Part A — all three claims confirmed, with three different mechanisms
+
+Read 2026-09-19 08:32–08:55Z. Store `mode=ro`, nothing changed, no turn sent.
+Raw: `bench/48/gx10-1/`.
+
+## The instruments, before the numbers
+
+**`audio.cancelled` is not a ledger row** — it is a wire frame only
+(`session.py:2385`), sent only if audio had already started. The barge census is
+**`run_aborted` (n=12, all `why=barge_in`)** plus **`speech_dropped` (n=25)**.
+
+**All 25 `speech_dropped` rows are `role=speaking`, `queue_depth=0`. Not one
+`role=queued` row exists.** And what writes nothing at all: a barge on an empty
+floor (`floor.py:286-290`), a suppressed barge (`session.py:2491`), a
+`speech_dropped` whose `run_id` is falsy (`session.py:2042`), and — the one that
+matters most — **a coalesce (`engine.py:801-828`), whose only trace is a `" / "`
+inside the turn text.**
+
+**And a user turn row's `ts` is its admission time, not its commit time**: 31 of
+147 user rows sit >150 ms from any final. **So the pair population was built on
+`reason=final` `turn_marks`, not on turn rows.** Building it on turn rows would
+have mis-ordered the very sequences under study.
+
+## (1) The rows
+
+145 finals, session `reachy`, 2026-09-18T16:32Z → 08:32Z, 144 adjacent pairs.
+`reachy-iv` produced **zero** finals — nothing to pool, and nothing pooled.
+
+Gap, commit(n) → speech-start(n+1) (start INFERRED from eos − diarized
+`speaker.turn` width, n=135): **p5 0.47 · p10 0.76 · p25 11.4 · p50 21.1 s**.
+Fully-measured alternatives: commit→eos **p5 1.32 / p50 22.2**; commit→commit
+**min 0.96 / p5 1.92 / p50 22.6**.
+
+**n = 18 pairs under 2 s.** Seven are 2-chains; **two runs of three; one run of
+eight**:
+
+> **08:10:53.996 → 08:11:11.090, eight finals** —
+> `Reggie Reggie Reggie` / `Screen` / `I'm on top` / `I'm mine in the morning. Is
+> that` / `That's what he was gonna say` / `I mean that's not a bad` / `` / `Not`
+
+**One conversation shredded into eight commits**, producing **5 runs, 4 barge
+aborts and 5 replies**, four of them spoken aloud in part.
+
+**Coalescing fired four times in sixteen hours** — turn ids 6647, 6649, 6651,
+6717 carry `" / "`. **5 of 145 finals (3.4 %) were absorbed; 139 got their own
+run and their own reply.**
+
+## (2) The rules as written — documentation, not measurement
+
+* `docs/rules/voice-gateway.md:3,15-17` **declares itself a static read of
+  RRRobot and warns it may be stale.**
+* **On a final arriving during an in-flight run, `voice-gateway.md` is silent at
+  the run level.** Its only row (`:96`) is about TTS audio. The governing text is
+  `docs/rules/brain-core.md:24-26` — depth-1 queue, `" / "` coalesce, 800-char
+  cap — with `:52` *"never drop a real user turn"*. Supersede exists only if the
+  body sets `supersedes_run_id` (`brain-core.md:162-163`).
+* **On what a barge cancels: `voice-gateway.md:83` says the reply's audio only**;
+  `body-audio.md:215` adds the body's speech queue; and
+  `docs/contracts/body-protocol-v1.md:574-576` **states the hole outright** —
+  *"`chat.abort` cannot cancel a queued run."*
+
+**The old app had already solved this.** `RRRobot
+robot/src/rrrobot/voice/turn_route.py:46-50` carries a four-way speaker-aware
+route — **NEW / MERGE / OVERHEAR / SUPERSEDE** — with **`MERGE_WINDOW_S = 12.0`**
+and `MERGE_MAX_CHARS = 800` (`:39-40`); MERGE **aborted the in-flight run and
+resent the joined text** (`audio_coordinator.py:1536-1539`). Its own docstring
+(`turn_route.py:6-9`) says the speaker-blind version made *"ONE spoken utterance
+become many brain turns."* **That is Ryan's claim 1, named in the old app's
+source before this one was written.**
+
+## (3) The code — and claim 1's exact mechanism
+
+**`_barge_in` (`session.py:2502`) does four things** (`:2525-2532`): send
+`barge_in`, `clear_floor`, `_cancel_tts`, `_finish_turn`. **It never touches
+`RunEngine`.** The run dies only via a Pi round trip
+(`body/shell/audio.py:2491` → `_cancel_run` → `chat_abort` →
+`brain/body/server.py:532-546`).
+
+**Voice never preempts voice**: voice and web are both priority 100
+(`states.py:67-83`), so a new turn on a busy session takes the equal-priority
+path `_queue_locked` (`engine.py:743-782`) — empty slot → QUEUED; occupied slot
+with a queued turn under 30 s old → `_coalesce` (`:801-828`).
+
+> **So the first and second finals of a continuation can never coalesce: the
+> first is ACTIVE, not queued. Only the third and later merge.**
+
+**That is claim 1's mechanism, exactly.** It also explains the 3.4 % coalesce
+rate: coalescing only ever sees the overflow.
+
+**What `abort` actually covers.** `floor.barge` (`floor.py:329-370`) covers the
+speaking reply's audio and queued **speech**. `RunEngine.abort`
+(`engine.py:900-963`) covers **the active run only** — its own docstring at
+`:915-916`: *"an abort naming a queued run is a silent no-op and that turn still
+runs."* It covers neither engine-queued runs nor ambient work.
+
+**And the line that turns a hole into a behaviour**: `_finalize` defaults
+**`promote=True`** (`engine.py:906`, `3597`), and `body/server.py:541-546`
+**passes no override** — so **a barge does not merely fail to cancel the queued
+turn, it starts it.**
+
+## (4) Claim 3's row exists — six times
+
+**6 of the 12 barge aborts are followed 1 ms later by a `runs` PENDING row for
+the promoted queued turn.**
+
+```
+08:11:07.378  run_aborted r470181c02fc6  barge_in  heard='I mean'
+08:11:07.379  runs PENDING r8cdae8b65c7a  "I'm mine in the morning. Is that match? / That's what he was gonna say."
+08:11:08.188  runs STREAMING              -> spoke 640 ms, barged again at 08:11:10.382
+
+08:11:10.388  run_aborted r8cdae8b65c7a  barge_in  heard='No.'
+08:11:10.389  runs PENDING rfeb40a584a83  "I mean that's not a bad guess. / No."
+              -> outcome=spoken, spoken_ms=12320
+```
+
+**That second block is Ryan's sentence, literally**: *"even when the barge cuts it
+off it is still responding to the next, earlier, turn."* The 12.3 s of speech at
+08:11:15 answers material from five seconds earlier — and four seconds after
+that, the fragment `Not` gets its own run and its own reply: *"Not what? The
+sentence got cut off."*
+
+## (5) Candidates, sized — nothing chosen
+
+Coverage of a continuation window N on commit(n) → final(n+1), 144 pairs:
+
+| N | 1.0 | 1.25 | 1.5 | 2.0 | 3.0 | 4.0 | 5.0 | 8.0 | 12.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| caught | **0** | 3 | 4 | 9 | 18 | 22 | 25 | 30 | 35 |
+| % of 144 | 0.0 | 2.1 | 2.8 | 6.2 | 12.5 | 15.3 | 17.4 | 20.8 | 24.3 |
+
+Restricted to the 35 pairs plausibly one utterance (arrival ≤12 s): **25 % →
+1.98 s · 50 % → 2.99 s · 70 % → 4.67 s · 90 % → 8.98 s.**
+
+**N below 1.0 s catches nothing**, and that is structural: `eos → commit` is
+already 352 ms and the final lands ~470 ms after eos, so **the floor on any
+arrival gap is ~1 s.** RRRobot's own merge window was **12.0 s**.
+
+**The candidate's second clause — *"before that run's first audio"* — is the
+stronger filter, and it would have caught none of them.** In the run of eight,
+**every one of the four barges arrived after the previous run's first audio**. A
+window gated only on N ≤ 3 s would have caught five of the seven pair boundaries.
+
+**The barge-semantics candidate** ("cancel the current reply and every queued
+reply to earlier turns") changes exactly the six promotions above: it would have
+suppressed **12,320 + 640 + 21,000 + 18,360 ms** of speech answering overtaken
+turns. **It would not have reduced the number of committed turns** — that is
+claim 1's fix, not this one.
+
+## What must not be quoted from Part A
+
+* **"Coalescing handles continuations."** It absorbed **3.4 %**, and by
+  construction it cannot see the first-to-second boundary at all.
+* **Any N as chosen.** Ryan chooses; these are coverage levels.
+* **The 12 barge aborts as the barge count.** A barge on an empty floor, a
+  suppressed barge, and a coalesce all write nothing.
+* **`voice-gateway.md` as the rule.** It declares itself a possibly-stale static
+  read; `brain-core.md` and `body-protocol-v1.md` govern.

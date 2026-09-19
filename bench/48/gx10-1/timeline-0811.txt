@@ -1,0 +1,71 @@
+08:10:51.762 TURN assistant run=r38b5fb95f941 out=None ms=None "[EMOTION:thinking] Awake-ish. [LOOK:ryan] It's one in the morning and you're back, so better than ten minutes "
+08:10:51.763 RUN  r38b5fb95f941 FINAL     ttft=831 total=9027 prio=100
+08:10:52.651 SPEECH_DROPPED run=rfa8951c36154 role=speaking why=barge qd=0 spoke=True unspoken=0 clause=5 elapsed_ms=13867
+08:10:52.652 MARKS[barge] anchor=attach@08:10:36.958 run=rfa8951c36154 chars=0 marks={'attach': 0.0, 'floor': 0.0, 'first_delta': 0.0, 'first_clause': 571.0, 'first_audio': 1826.0, 'last_audio': 15695.0, 'first_heard': 1931.0}
+08:10:52.653 MARKS[barge] anchor=first_heard@08:10:38.889 run=None chars=0 marks={'first_heard': 0.0}
+08:10:52.653 MARKS[barge_in] anchor=first_heard@08:10:38.889 run=None chars=0 marks={'first_heard': 0.0}
+08:10:53.997 MARKS[final] anchor=speech_end@08:10:53.518 run=None chars=27 marks={'speech_end': 0.0, 'first_partial': -801.0, 'commit': 352.0, 'final': 479.0, 'first_heard': -14629.0}
+08:10:54.397 TURN_CUT partial='Reggie Reggie Reggie' commit_idx=31 recommits=0 reason=final marks_id=308259
+08:10:54.523 MARKS[tts_cancel] anchor=first_heard@08:10:38.889 run=None chars=0 marks={'first_heard': 0.0}
+08:10:54.524 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:name", "reason": "", "trace": ["presence:
+08:10:54.524 RUN  rd4d6010ca3a8 PENDING   ttft=None total=None prio=100
+08:10:54.524 TURN user      run=rd4d6010ca3a8 out=None ms=None 'Reachy Reachy Reachy. Look.'
+08:10:54.526 STT_NAME_FIXUP {"run_id": "rd4d6010ca3a8", "turn_id": 6645, "text_raw": "Reggie Reggie Reggie. Look.", "text": "Reachy Reachy Reachy. Look."}
+08:10:55.308 RUN  rd4d6010ca3a8 STREAMING ttft=783 total=None prio=100
+08:10:59.517 MARKS[final] anchor=speech_end@08:10:57.101 run=rd4d6010ca3a8 chars=7 marks={'speech_end': 0.0, 'first_partial': 678.0, 'commit': 2352.0, 'final': 2415.0, 'attach': -1470.0, 'floor': -1470.0, 'first_delta': -1470.0}
+08:10:59.520 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:10:59.958 TURN_CUT partial='Screen' commit_idx=31 recommits=0 reason=final marks_id=308286
+08:11:01.401 MARKS[final] anchor=speech_end@08:11:01.005 run=None chars=14 marks={'speech_end': 0.0, 'first_partial': -73.0, 'commit': 352.0, 'final': 395.0}
+08:11:01.404 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:01.883 TURN_CUT partial="I'm on top" commit_idx=31 recommits=0 reason=final marks_id=308297
+08:11:02.836 SPEECH_DROPPED run=rd4d6010ca3a8 role=speaking why=barge qd=0 spoke=True unspoken=37 clause=0 elapsed_ms=51
+08:11:02.838 MARKS[barge] anchor=first_clause@08:11:02.192 run=rd4d6010ca3a8 chars=0 marks={'first_delta': -206.0, 'first_clause': 0.0, 'first_audio': 592.0, 'last_audio': 646.0}
+08:11:02.858 TURN assistant run=rd4d6010ca3a8 out=cancelled ms=640 "[EMOTION:curious] I'm looking. [LOOK:ryan] What am I looking at?\n\n[EMOTION:happy] A mug. [LOOK:ryan] You've he"
+08:11:02.859 RUN  rd4d6010ca3a8 ABORTED   ttft=783 total=8334 prio=100
+08:11:02.859 RUN_ABORTED run=rd4d6010ca3a8 why=barge_in origin=body streamed=True heard="I'm on top. It" kind=final while_speaking=False
+08:11:02.860 RUN  r470181c02fc6 PENDING   ttft=None total=None prio=100
+08:11:02.861 TURN user      run=r470181c02fc6 out=None ms=None "Screen. / I'm on top. It"
+08:11:03.486 RUN  r470181c02fc6 STREAMING ttft=625 total=None prio=100
+08:11:04.101 MARKS[final] anchor=speech_end@08:11:03.628 run=r470181c02fc6 chars=39 marks={'speech_end': 0.0, 'first_partial': -682.0, 'commit': 352.0, 'final': 473.0, 'attach': 138.0, 'floor': 138.0, 'first_delta': 138.0}
+08:11:04.104 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:04.511 TURN_CUT partial="I'm mine in the morning. Is that" commit_idx=31 recommits=0 reason=final marks_id=308322
+08:11:06.908 MARKS[final] anchor=speech_end@08:11:06.443 run=r470181c02fc6 chars=29 marks={'speech_end': 0.0, 'first_partial': -287.0, 'commit': 352.0, 'final': 465.0, 'first_delta': -2285.0, 'first_clause': -1920.0, 'first_audio': 457.0}
+08:11:06.933 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:07.323 TURN_CUT partial="That's what he was gonna say" commit_idx=31 recommits=0 reason=final marks_id=308331
+08:11:07.371 SPEECH_DROPPED run=r470181c02fc6 role=speaking why=barge qd=0 spoke=False unspoken=4 clause=None elapsed_ms=None
+08:11:07.372 MARKS[barge] anchor=first_heard@08:11:07.000 run=None chars=0 marks={'first_partial': 371.0, 'last_audio': 372.0, 'first_heard': 0.0}
+08:11:07.373 MARKS[barge_in] anchor=first_heard@08:11:07.000 run=None chars=0 marks={'first_heard': 0.0}
+08:11:07.374 MARKS[tts_cancel] anchor=first_heard@08:11:07.000 run=None chars=0 marks={'first_heard': 0.0}
+08:11:07.377 TURN assistant run=r470181c02fc6 out=cancelled ms=0 "[EMOTION:thinking] The screen, yeah. [LOOK:ryan] You're on top of it, and"
+08:11:07.378 RUN  r470181c02fc6 ABORTED   ttft=625 total=4516 prio=100
+08:11:07.378 RUN_ABORTED run=r470181c02fc6 why=barge_in origin=body streamed=True heard='I mean' kind=partial while_speaking=False
+08:11:07.379 RUN  r8cdae8b65c7a PENDING   ttft=None total=None prio=100
+08:11:07.380 TURN user      run=r8cdae8b65c7a out=None ms=None "I'm mine in the morning. Is that match? / That's what he was gonna say."
+08:11:08.188 RUN  r8cdae8b65c7a STREAMING ttft=808 total=None prio=100
+08:11:08.894 MARKS[final] anchor=speech_end@08:11:08.428 run=r8cdae8b65c7a chars=30 marks={'speech_end': 0.0, 'first_partial': -756.0, 'commit': 352.0, 'final': 466.0, 'attach': 76.0, 'floor': 76.0, 'first_delta': 76.0}
+08:11:08.898 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:09.305 TURN_CUT partial="I mean that's not a bad" commit_idx=31 recommits=0 reason=final marks_id=308357
+08:11:09.914 MARKS[final] anchor=speech_end@08:11:09.451 run=r8cdae8b65c7a chars=3 marks={'speech_end': 0.0, 'commit': 352.0, 'final': 462.0, 'first_delta': -523.0, 'first_clause': -151.0}
+08:11:09.940 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:10.316 TURN_CUT partial='' commit_idx=31 recommits=0 reason=final marks_id=308362
+08:11:10.382 SPEECH_DROPPED run=r8cdae8b65c7a role=speaking why=barge qd=0 spoke=True unspoken=6 clause=None elapsed_ms=370
+08:11:10.384 MARKS[barge] anchor=first_audio@08:11:10.011 run=None chars=0 marks={'first_audio': 0.0, 'last_audio': 373.0, 'first_heard': 109.0}
+08:11:10.384 MARKS[barge_in] anchor=first_heard@08:11:10.120 run=None chars=0 marks={'first_heard': 0.0}
+08:11:10.385 MARKS[tts_cancel] anchor=first_heard@08:11:10.120 run=None chars=0 marks={'first_heard': 0.0}
+08:11:10.386 TURN assistant run=r8cdae8b65c7a out=cancelled ms=640 '[EMOTION:thinking] Matcha, yeah. [LOOK:ryan] Green, foamed on top, absurd'
+08:11:10.388 RUN  r8cdae8b65c7a ABORTED   ttft=808 total=3007 prio=100
+08:11:10.388 RUN_ABORTED run=r8cdae8b65c7a why=barge_in origin=body streamed=True heard='No.' kind=final while_speaking=False
+08:11:10.389 RUN  rfeb40a584a83 PENDING   ttft=None total=None prio=100
+08:11:10.390 TURN user      run=rfeb40a584a83 out=None ms=None "I mean that's not a bad guess. / No."
+08:11:11.091 MARKS[final] anchor=speech_end@08:11:10.603 run=None chars=3 marks={'speech_end': 0.0, 'first_partial': 283.0, 'commit': 352.0, 'final': 487.0, 'first_heard': -483.0}
+08:11:11.093 NONE {"kind": "gate", "speaker": "speaker_1", "trigger": "voice", "admit": true, "gate": "presence:present rest:awake floor:solo", "reason": "", "trace": ["presence:
+08:11:11.191 RUN  rfeb40a584a83 STREAMING ttft=801 total=None prio=100
+08:11:11.487 TURN_CUT partial='Not' commit_idx=31 recommits=0 reason=final marks_id=308382
+08:11:15.430 TURN assistant run=rfeb40a584a83 out=spoken ms=12320 '[EMOTION:happy] Matcha it is. [LOOK:ryan] At one in the morning, which is either a wellness moment or a mistak'
+08:11:15.432 RUN  rfeb40a584a83 FINAL     ttft=801 total=5041 prio=100
+08:11:15.433 RUN  r62d311013d44 PENDING   ttft=None total=None prio=100
+08:11:15.433 TURN user      run=r62d311013d44 out=None ms=None 'Not'
+08:11:16.012 RUN  r62d311013d44 STREAMING ttft=579 total=None prio=100
+08:11:21.888 TURN assistant run=r62d311013d44 out=None ms=None '[EMOTION:thinking] Not what? [LOOK:ryan] The sentence got cut off, or I missed the start of it.'
+08:11:21.889 RUN  r62d311013d44 FINAL     ttft=579 total=6455 prio=100
+08:11:22.320 MARKS[audio_end] anchor=attach@08:11:11.499 run=rfeb40a584a83 chars=0 marks={'attach': 0.0, 'floor': 0.0, 'first_delta': 0.0, 'first_clause': 703.0, 'first_audio': 1704.0, 'last_audio': 10821.0, 'first_heard': 1757.0}

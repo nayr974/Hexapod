@@ -1,0 +1,22 @@
+chains (consecutive finals each <2.0 s speech-start gap):
+Counter({2: 7, 3: 2, 8: 1})
+
+ RUN of 3, 22:00:08 .. 22:00:15
+    22:00:08.260  ''                                             chars=14
+    22:00:10.374  ''                                             chars=23
+    22:00:15.249  ''                                             chars=57
+
+ RUN of 8, 08:10:53 .. 08:11:11
+    08:10:53.996  'Reggie Reggie Reggie'                         chars=27
+    08:10:59.516  'Screen'                                       chars=7
+    08:11:01.400  "I'm on top"                                   chars=14
+    08:11:04.100  "I'm mine in the morning. Is that"             chars=39
+    08:11:06.907  "That's what he was gonna say"                 chars=29
+    08:11:08.893  "I mean that's not a bad"                      chars=30
+    08:11:09.913  ''                                             chars=3
+    08:11:11.090  'Not'                                          chars=3
+
+ RUN of 3, 08:16:36 .. 08:16:44
+    08:16:36.389  ''                                             chars=0
+    08:16:39.954  'Long period of time where it was just overhe' chars=58
+    08:16:44.514  'Like calls and stuff like that and interpret' chars=65

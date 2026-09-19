@@ -1,0 +1,172 @@
+PAIRS with commit(n)->speech-start(n+1) < 2.0 s   n=18  (of 144 adjacent pairs, 135 with a measurable start)
+
+  A 22:00:08.260 commit=22:00:08.217  partial=''  chars=14
+      admitted-> rb6a837c7517a  turn='No no no no no'
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=22:00:10.960
+  B 22:00:10.374 commit=22:00:10.331  partial=''  chars=23
+      admitted-> r779ebfe6fac1  turn='I said all those things'
+      reply    -> outcome=spoken spoken_ms=21000 first_audio=None
+      GAP commit(A)->speechstart(B)=0.642s   commit(A)->final(B)=2.156s   B_before_A_first_audio=True
+      EV 22:00:10.981 speech_dropped run=rb6a837c7517a barge heard='I said all those things' qd=0
+      EV 22:00:11.024 run_aborted run=rb6a837c7517a barge_in heard='I said all those things' qd=None
+
+  A 22:00:10.374 commit=22:00:10.331  partial=''  chars=23
+      admitted-> r779ebfe6fac1  turn='I said all those things'
+      reply    -> outcome=spoken spoken_ms=21000 first_audio=None
+  B 22:00:15.249 commit=22:00:15.129  partial=''  chars=57
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.526s   commit(A)->final(B)=4.917s   B_before_A_first_audio=True
+      EV 22:00:10.981 speech_dropped run=rb6a837c7517a barge heard='I said all those things' qd=0
+      EV 22:00:11.024 run_aborted run=rb6a837c7517a barge_in heard='I said all those things' qd=None
+
+  A 22:02:48.343 commit=22:02:48.278  partial=''  chars=0
+      admitted-> r3b11e466d0f5  turn=''
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=22:02:49.707
+  B 22:02:51.457 commit=22:02:51.414  partial=''  chars=10
+      admitted-> r606e33df10e2  turn='If I will.'
+      reply    -> outcome=spoken spoken_ms=1320 first_audio=22:02:53.187
+      GAP commit(A)->speechstart(B)=1.424s   commit(A)->final(B)=3.179s   B_before_A_first_audio=False
+      EV 22:02:49.759 speech_dropped run=r3b11e466d0f5 barge heard="You're way more retarded." qd=0
+
+  A 04:11:12.880 commit=04:11:12.758  partial=''  chars=36
+      admitted-> ra65172cc61b0  turn="That's right. The chicken is handled"
+      reply    -> outcome=spoken spoken_ms=5000 first_audio=04:11:15.675
+  B 04:11:14.720 commit=04:11:14.677  partial=''  chars=22
+      admitted-> rd586c3d82b0b  turn='And I was in the mini.'
+      reply    -> outcome=spoken spoken_ms=10320 first_audio=04:11:19.569
+      GAP commit(A)->speechstart(B)=-0.033s   commit(A)->final(B)=1.962s   B_before_A_first_audio=True
+
+  A 05:08:53.934 commit=05:08:53.878  partial='Depends on the attempt'  chars=23
+      admitted-> r1013d93f59ea  turn='Depends on the attempt.'
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=05:08:55.695
+  B 05:08:55.860 commit=05:08:55.860  partial='Was the person attempting a'  chars=33
+      admitted-> r941072e883c4  turn='Was the person attempting a joke?'
+      reply    -> outcome=spoken spoken_ms=18880 first_audio=05:08:59.007
+      GAP commit(A)->speechstart(B)=0.861s   commit(A)->final(B)=1.981s   B_before_A_first_audio=False
+      EV 05:08:55.716 speech_dropped run=r1013d93f59ea barge heard='Was the person attempting a' qd=0
+      EV 05:08:55.761 run_aborted run=r1013d93f59ea barge_in heard='Was the person attempting a' qd=None
+
+  A 08:10:53.996 commit=08:10:53.869  partial='Reggie Reggie Reggie'  chars=27
+      admitted-> rd4d6010ca3a8  turn='Reachy Reachy Reachy. Look.'
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=08:11:02.784
+  B 08:10:59.516 commit=08:10:59.453  partial='Screen'  chars=7
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=1.391s   commit(A)->final(B)=5.646s   B_before_A_first_audio=True
+
+  A 08:10:59.516 commit=08:10:59.453  partial='Screen'  chars=7
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:11:01.400 commit=08:11:01.356  partial="I'm on top"  chars=14
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.592s   commit(A)->final(B)=1.947s   B_before_A_first_audio=None
+      EV 08:11:02.836 speech_dropped run=rd4d6010ca3a8 barge heard="I'm on top. It" qd=0
+      EV 08:11:02.859 run_aborted run=rd4d6010ca3a8 barge_in heard="I'm on top. It" qd=None
+
+  A 08:11:01.400 commit=08:11:01.356  partial="I'm on top"  chars=14
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:11:04.100 commit=08:11:03.979  partial="I'm mine in the morning. Is that"  chars=39
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.671s   commit(A)->final(B)=2.744s   B_before_A_first_audio=None
+      EV 08:11:02.836 speech_dropped run=rd4d6010ca3a8 barge heard="I'm on top. It" qd=0
+      EV 08:11:02.859 run_aborted run=rd4d6010ca3a8 barge_in heard="I'm on top. It" qd=None
+
+  A 08:11:04.100 commit=08:11:03.979  partial="I'm mine in the morning. Is that"  chars=39
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:11:06.907 commit=08:11:06.794  partial="That's what he was gonna say"  chars=29
+      admitted-> r8cdae8b65c7a  turn="I'm mine in the morning. Is that match? / That's what he was gonna say"
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=None
+      GAP commit(A)->speechstart(B)=1.663s   commit(A)->final(B)=2.928s   B_before_A_first_audio=None
+      EV 08:11:07.371 speech_dropped run=r470181c02fc6 barge heard="That's what he was gonna say." qd=0
+      EV 08:11:07.378 run_aborted run=r470181c02fc6 barge_in heard='I mean' qd=None
+
+  A 08:11:06.907 commit=08:11:06.794  partial="That's what he was gonna say"  chars=29
+      admitted-> r8cdae8b65c7a  turn="I'm mine in the morning. Is that match? / That's what he was gonna say"
+      reply    -> outcome=cancelled spoken_ms=640 first_audio=None
+  B 08:11:08.893 commit=08:11:08.779  partial="I mean that's not a bad"  chars=30
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=-0.047s   commit(A)->final(B)=2.099s   B_before_A_first_audio=True
+      EV 08:11:07.371 speech_dropped run=r470181c02fc6 barge heard="That's what he was gonna say." qd=0
+      EV 08:11:07.378 run_aborted run=r470181c02fc6 barge_in heard='I mean' qd=None
+      EV 08:11:10.382 speech_dropped run=r8cdae8b65c7a barge heard='No.' qd=0
+      EV 08:11:10.388 run_aborted run=r8cdae8b65c7a barge_in heard='No.' qd=None
+
+  A 08:11:08.893 commit=08:11:08.779  partial="I mean that's not a bad"  chars=30
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:11:09.913 commit=08:11:09.802  partial=''  chars=3
+      admitted-> rfeb40a584a83  turn="I mean that's not a bad guess. / No."
+      reply    -> outcome=spoken spoken_ms=12320 first_audio=08:11:13.202
+      GAP commit(A)->speechstart(B)=0.351s   commit(A)->final(B)=1.133s   B_before_A_first_audio=None
+      EV 08:11:10.382 speech_dropped run=r8cdae8b65c7a barge heard='No.' qd=0
+      EV 08:11:10.388 run_aborted run=r8cdae8b65c7a barge_in heard='No.' qd=None
+
+  A 08:11:09.913 commit=08:11:09.802  partial=''  chars=3
+      admitted-> rfeb40a584a83  turn="I mean that's not a bad guess. / No."
+      reply    -> outcome=spoken spoken_ms=12320 first_audio=08:11:13.202
+  B 08:11:11.090 commit=08:11:10.954  partial='Not'  chars=3
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.720s   commit(A)->final(B)=1.287s   B_before_A_first_audio=True
+      EV 08:11:10.382 speech_dropped run=r8cdae8b65c7a barge heard='No.' qd=0
+      EV 08:11:10.388 run_aborted run=r8cdae8b65c7a barge_in heard='No.' qd=None
+
+  A 08:16:01.872 commit=08:16:01.829  partial="You're on the case of the missing green hat"  chars=44
+      admitted-> rf798fc721dc9  turn="You're on the case of the missing green hat."
+      reply    -> outcome=spoken spoken_ms=33960 first_audio=08:16:05.168
+  B 08:16:03.792 commit=08:16:03.750  partial='Call me and keep me informed'  chars=29
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.369s   commit(A)->final(B)=1.963s   B_before_A_first_audio=True
+
+  A 08:16:36.389 commit=08:16:36.325  partial=''  chars=0
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:16:39.954 commit=08:16:39.845  partial='Long period of time where it was just overhear'  chars=58
+      admitted-> r660d19599aac  turn='Long period of time where it was just overhearing like you'
+      reply    -> outcome=spoken spoken_ms=27760 first_audio=None
+      GAP commit(A)->speechstart(B)=0.048s   commit(A)->final(B)=3.628s   B_before_A_first_audio=None
+      EV 08:16:38.054 speech_dropped run=r1c282444a198 barge heard='Long period of time' qd=0
+      EV 08:16:38.062 run_aborted run=r1c282444a198 barge_in heard='Long period of time where it' qd=None
+      EV 08:16:40.750 speech_dropped run=rde66b09da4e1 barge heard='Long period of time where it was jus' qd=0
+
+  A 08:16:39.954 commit=08:16:39.845  partial='Long period of time where it was just overhear'  chars=58
+      admitted-> r660d19599aac  turn='Long period of time where it was just overhearing like you'
+      reply    -> outcome=spoken spoken_ms=27760 first_audio=None
+  B 08:16:44.514 commit=08:16:44.452  partial='Like calls and stuff like that and interpretin'  chars=65
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.495s   commit(A)->final(B)=4.668s   B_before_A_first_audio=True
+      EV 08:16:40.750 speech_dropped run=rde66b09da4e1 barge heard='Long period of time where it was jus' qd=0
+
+  A 08:21:13.167 commit=08:21:13.119  partial="It's a good theory reduce."  chars=26
+      admitted-> rc1795c494e13  turn="It's a good theory reduce."
+      reply    -> outcome=cut spoken_ms=3080 first_audio=None
+  B 08:21:14.762 commit=08:21:14.719  partial='Keep working on that one'  chars=25
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.208s   commit(A)->final(B)=1.643s   B_before_A_first_audio=True
+
+  A 08:21:30.954 commit=08:21:30.783  partial='Maybe'  chars=5
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+  B 08:21:33.834 commit=08:21:33.792  partial="Maybe Reggie's cousin took the"  chars=35
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.737s   commit(A)->final(B)=3.051s   B_before_A_first_audio=None
+      EV 08:21:33.258 speech_dropped run=rc1795c494e13 barge heard="Maybe Reggie's cous" qd=0
+
+  A 08:25:42.555 commit=08:25:42.489  partial=''  chars=5
+      admitted-> r0e37447a670a  turn='Rich.'
+      reply    -> outcome=spoken spoken_ms=12200 first_audio=None
+  B 08:25:44.844 commit=08:25:44.729  partial='Do you like Jell'  chars=18
+      admitted-> None  turn=None
+      reply    -> outcome=NONE spoken_ms=None first_audio=None
+      GAP commit(A)->speechstart(B)=0.768s   commit(A)->final(B)=2.354s   B_before_A_first_audio=True
+
