@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:18Z: Ryan reports two things, verbatim: "I'm seeing duplications in the transcript. It could be a UI issue, but the timestamps are different on some. I'm also noticing that the TTS doesn't seem to fire when the robot is using tools. A behavior we had in the original robot is the text would be spoken, such as "[EMOTION:thinking] Looking. [LOOK:ryan]" before or at the same time as a tool was called like the camera fetch. That's not happening, and I see the text appear in the UI's transcript long before it starts talking when any tool is used."; results 51 ordered, no change, 22:30Z
+
+The duplicates are likely task 48's rows: the fragment rows stay in
+place beside the joined row (the store is append-only) and the runs
+aborted as superseded may leave assistant rows; the read compares the
+console's rows for tonight's three merged utterances with their
+stamps (admission against commit) against what he sees, and names the
+candidates (a merged flag the console hides on, or the store marking
+them). The pre-tool speech: the old app's rule with its source; what
+this brain does with assistant text before a tool call (deltas spoken,
+or held until the tool result, file:line in the run engine and the
+driven path; results 12 Part E's tool-turn first-audio as the prior);
+tonight's tool turns measured (the text before the call, the tool's
+start and end, first_clause, first_audio, the console stamp) so the
+gap is a number; candidates unchosen. Part C keeps 21:45Z.
+
 ## 2026-09-19 20:12Z: the 960 clip live: perception restarted 20:07:57Z (announced 20:07Z, 297 s after the last run, brain untouched) on 88534bd; five clips since all 960x540 at 2,296 tokens against 3,776, −39.2 percent against Part B's predicted −39.7; the announcement's 2,814 was the ten-frame shape and the live clips are eight frames (the formula: 4 groups × 30 × 17 + 256; ten frames 5 × 30 × 17 + 264); call_ms median 4,138 over five against 4,767, claimed as nothing since he stopped talking at 20:02 and the engine is quieter; the hour's median is the number
 
 Recorded unexplained: the text constant is 256 on eight-frame shapes
