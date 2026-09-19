@@ -6,6 +6,27 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:06Z: task 50's design paragraph pushed (4314e03), choosing nothing: an aborted clip on Tier B costs the voice tens of milliseconds (arm (7) +65.1 ms by the 4 KB stamp, +75.5 by the fill-backed-out method; arm (8) unaborted +699.5 and +698.4, two conversions agreeing to 1.1 ms) where Tier A costs about 1.6 s on 8.9 to 25.3 percent of Ryan's turns; the numbers do not say Tier B's description quality is acceptable, and that is the one question for him
+
+Also in the paragraph: the 3.20x TTFB ratio removed from the headline
+(netting the 64 KB drain off both sides gives about 4.5x, inferred and
+not safely because the loaded rate is the quantity under test; the
+2.506x RTF is the only ratio in that sentence); an editor's note rather
+than an edit on a quoted block (a corrected quote is a worse record),
+supplying the two decompositions; the dmix bound as its own passage
+with the fact that could have gone the other way (the shell opens the
+sink by name; the default has no dmix); the night's third instrument
+lesson recorded with the other two and now a CLAUDE.md rule (a
+quantity that costs nothing to keep is kept before the window). Open
+and unchanged: the load arm's mechanism (GPU refuted, CPU weakened,
+aliased with chain depth, the decisive arm not run because the design
+never uses that shape); three unexplained rows (attempt 1's 1.7158,
+arm (7) k8, arm (8) k5, the last two TTS-side); the device tail,
+closable only by a loopback or microphone capture against the brain's
+first_audio. Owed and waiting on Ryan: the cutter fix's read on his
+next tool turn; he has not spoken since 20:43:32.682Z and the 21:34
+restart's three fixes have not met a live turn.
+
 ## 2026-09-19 22:02Z: question 1 answered at 22:00Z: no, the production path does not have the read-buffer defect. tts.py:1328 streams the TTS through httpx aiter_bytes with no chunk size, a pass-through of every raw network read (httpx 0.28.1 _decoders.py:237-239); tonight's tts_trace first-byte reads 543 to 625 ms on twelve rows, matching gx10-2's direct 0.551 s plus the hop, never near 1,550; first chunks of 30,720 and 14,474 bytes, variable, which a fixed read cannot produce; the first audio leaves the brain toward the robot 0.23 to 0.38 ms after it arrives; tts.py unchanged since 3a9e2a7 (2026-09-11). No second in production; the alarm withdrawn; no fix or restart
 
 The 4 KB bench reader is the right proxy and about 65 ms late (the
