@@ -187,9 +187,21 @@ class PeriodicWarm:
         it. It is armed in `VoiceSession.__init__` when the socket opens and
         closed in the session's teardown, so it cannot outlive a socket.
 
-        `open_mics` and not `open`: the Pi opens one socket per REPLY as well
-        (`ingest.py`, `MAX_LISTED`'s note), and those never take a byte. A
-        counter with bytes on it is a microphone.
+        **INCLUDING A SOCKET THAT HAS NEVER RECEIVED A BYTE, and that is the
+        whole of this guard's history.** It shipped counting only sockets with
+        `bytes_` on them, which is "audio has already arrived at some point",
+        and a fresh socket fails that until the moment someone speaks. The
+        session that ordered this module sat 70 minutes from restart to
+        Ryan's first word: this loop would have held "no voice session" for
+        every tick of it and the 2,813 ms first call would have happened
+        anyway. Measured on the shipped build at 01:17:42Z -- 44 ticks, 0
+        warms, 43 holds, one socket open the entire time.
+
+        `open_mics` and not `len(_open)`: the Pi opens one socket per REPLY as
+        well (contract 2.3), and the registry now tells the two apart by the
+        only thing that ever distinguishes them -- a `tts` request on a socket
+        that has carried no audio. `ingest.py:open_mics` has the argument, and
+        that is where it belongs: this method must stay a read.
         """
         try:
             from ..gateway_voice.ingest import INGEST

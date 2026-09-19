@@ -148,12 +148,27 @@ def open_mic(session: str = "robot", socket: str = "s1", *, bytes_: int = 640):
     """Arm a counter and put bytes on it, as `VoiceSession` does.
 
     `VoiceSession.__init__` calls `INGEST.open(...)` and `on_binary` calls
-    `note(...)`; a socket with no bytes is one of the Pi's per-reply TTS
-    sockets and is deliberately NOT a voice session for this guard.
+    `note(...)`. **Bytes are not what makes it a microphone** -- see
+    `open_reply_socket` and section 1b: a socket is a microphone from the
+    instant it opens, and only a `tts` on an audio-less socket unmakes it.
+    This helper puts bytes on because a speaking session is the ordinary case,
+    not because the guard needs them.
     """
     counter = INGEST.open(session, socket)
     if bytes_:
         counter.note(bytes_)
+    return counter
+
+
+def open_reply_socket(session: str = "robot", socket: str = "tts-1"):
+    """One of the Pi's per-reply sockets: no audio, ever, and one `tts`.
+
+    Contract 2.3. `CortexTtsSession._ensure_open` sends the `tts` in the same
+    block as the `connect` (`cortex_client.py:514-540`), so this pair is what
+    the registry sees a reply socket do, in that order, one RTT apart.
+    """
+    counter = INGEST.open(session, socket)
+    counter.note_tts()
     return counter
 
 
@@ -189,9 +204,14 @@ async def test_no_warm_without_an_open_voice_session():
     assert await loop.tick() is None
     assert brain.calls == 0
 
-    # NEGATIVE: a socket that has never taken a byte is not a microphone --
-    # the Pi opens one of those per reply.
-    silent = INGEST.open("robot", "tts-1")
+    # NEGATIVE: one of the Pi's per-reply sockets. **It was `INGEST.open(...)`
+    # with no bytes on it and nothing else**, and that is the assertion that
+    # let the defect through: it agreed with a guard that counted bytes, and a
+    # byteless socket is what EVERY microphone is for its first seconds --
+    # 70 minutes of them, on the session that ordered this module. What makes
+    # this one a reply socket is the `tts` it carries and the audio it never
+    # will, which is the only thing that ever separated the two.
+    silent = open_reply_socket()
     assert loop.open_mics() == 0
     assert loop.hold() == HELD_NO_VOICE
     assert await loop.tick() is None
@@ -235,6 +255,200 @@ async def test_no_warm_before_the_startup_warm_has_landed():
     assert loop.hold() is None
     assert await loop.tick() is not None
     assert brain.calls == 1
+
+
+# =====================================================================
+# 1b. THE GUARD THAT HELD IN EXACTLY THE SITUATION IT WAS BUILT FOR
+#
+# `open_mics()` shipped as `sum(1 for c in self._open if c.bytes_)`. `bytes_`
+# is cumulative and never subtracted, so the test reads "audio has arrived at
+# some point on this socket" -- and every socket is born failing it. The three
+# tests below are the three things that has to stop meaning.
+#
+# The sockets are the real ones: `VoiceSession.__init__` arms the counter and
+# `VoiceSession.on_tts` marks the role, so nothing here is a hand-built
+# registry agreeing with a hand-built predicate.
+# =====================================================================
+
+
+def pi_socket(session: str = "reachy") -> "object":
+    """A real `VoiceSession`, armed through the production `__init__`.
+
+    Byte-identical to the Pi's at this point, because the Pi's two sockets are
+    byte-identical to EACH OTHER at the handshake (contract 1: no hello, no
+    configuration message; one `_realtime_url()` builds both,
+    `robot/src/rrrobot/voice/cortex_client.py:71-77, 123, 301`). What it
+    becomes is decided by its first payload and by nothing else, which is the
+    finding this whole section rests on.
+    """
+    from brain.gateway_voice.config import VoiceConfig
+    from brain.gateway_voice.session import VoiceSession
+
+    sent: list = []
+
+    async def send_json(frame):
+        sent.append(frame)
+
+    async def send_bytes(_data):  # pragma: no cover - nothing speaks here
+        raise AssertionError("this session sends no audio")
+
+    s = VoiceSession(
+        send_json=send_json, send_bytes=send_bytes, config=VoiceConfig(),
+        stt_engine=None, tts_engine=None, session_id=session,
+    )
+    s.sent = sent  # type: ignore[attr-defined]
+    return s
+
+
+@pytest.mark.asyncio
+async def test_a_microphone_that_has_not_been_spoken_into_is_an_open_voice_session():
+    """**THE REGRESSION.** A socket opened and not yet spoken into IS a voice
+    session, and it is the only kind that exists for the first seconds --
+    70 minutes, on 2026-09-19 -- of every session the robot has.
+
+    The negative is in the same function and it is the old rule's own words:
+    the counter still reads zero bytes and zero frames throughout.
+    """
+    clock = FakeClock()
+    brain = FakeBrain(clock)
+    loop = loop_for(brain, clock)
+
+    assert loop.open_mics() == 0, "nothing is open yet"
+
+    session = pi_socket()
+    try:
+        # NOT ONE BYTE, and not one frame either -- this is `/health` at
+        # 01:17:42Z on the build that shipped: armed 1, open 1, bytes 0.
+        snap = session.ingest.snapshot()
+        assert snap["bytes"] == 0 and snap["frames"] == 0
+
+        assert loop.open_mics() == 1, "an open microphone, before its first byte"
+        assert snap["mic"] is True
+        clock.advance(1_000)
+        assert loop.hold() is None
+        row = await loop.tick()
+        assert brain.calls == 1 and row is not None
+
+        # SEEN TO FAIL: the shipped predicate, run against this same socket.
+        assert sum(1 for c in INGEST._open if c.bytes_) == 0, (
+            "the byte test reads zero here, which is why the loop never fired")
+
+        # AND IT IS STILL A MICROPHONE ONCE AUDIO ARRIVES: the new rule is
+        # wider than the old one, never narrower.
+        await session.on_binary(b"\x00" * 640)
+        assert loop.open_mics() == 1
+    finally:
+        INGEST.close(session.ingest)
+    assert loop.open_mics() == 0
+
+
+@pytest.mark.asyncio
+async def test_a_per_reply_socket_with_no_bytes_is_still_not_a_voice_session():
+    """**THE ORIGINAL BUG STAYS FIXED.** The Pi opens one socket per reply
+    (contract 2.3) and those carry no microphone audio. They must not warm.
+
+    Driven through the production path: the frame is the one
+    `CortexTtsSession._ensure_open` sends in the same block as its connect,
+    and it is refused here (no run watcher in this session, so
+    `tts_unavailable`) -- which is the point of putting `note_tts` ABOVE the
+    refusal. A socket that asked to speak is a reply socket whether or not
+    this brain let it.
+    """
+    clock = FakeClock()
+    brain = FakeBrain(clock)
+    loop = loop_for(brain, clock)
+    clock.advance(1_000)
+
+    reply = pi_socket()
+    try:
+        # Before its first payload it is indistinguishable from a microphone,
+        # and this test asserts that rather than hiding it: it is one loopback
+        # RTT wide, and a reply socket is open because a reply is happening.
+        assert loop.open_mics() == 1
+
+        await reply.on_tts({"type": "tts", "driven": True})
+        assert any(f.get("type") == "error" for f in reply.sent), (
+            "the request was refused, and it still named the socket's role")
+
+        assert reply.ingest.snapshot()["bytes"] == 0
+        assert reply.ingest.snapshot()["tts_requests"] == 1
+        assert reply.ingest.snapshot()["mic"] is False
+        assert loop.open_mics() == 0
+        assert loop.hold() == HELD_NO_VOICE
+        assert await loop.tick() is None
+        assert brain.calls == 0
+
+        # POSITIVE, so the assertion above is not vacuous: the microphone is
+        # open beside it and the loop fires with both in the registry.
+        mic = open_mic(bytes_=0)
+        assert loop.open_mics() == 1
+        assert loop.hold() is None
+        assert await loop.tick() is not None
+        assert brain.calls == 1
+        INGEST.close(mic)
+    finally:
+        INGEST.close(reply.ingest)
+
+
+@pytest.mark.asyncio
+async def test_the_seventy_minute_window_that_ordered_this_warms():
+    """**THE SEQUENCE, WALKED.** Not a predicate called with a hand-built
+    registry: a fresh process, a socket opened, no audio ever, and the clock
+    advanced tick by tick through the 70 minutes of 2026-09-18T23:29:37Z ->
+    2026-09-19T00:39:45Z that ended in a 2,813 ms first call.
+
+    Five mutants of the shipped build were all caught by the per-guard tests
+    above, and none of them walked this. The fault was never in one guard: it
+    was in the composition, where a guard correct in isolation read a counter
+    that is structurally zero at the START of a session and therefore for the
+    whole of the window the loop exists to cover. CLAUDE.md's rule about
+    tests that share a harness is the same rule -- a state a component only
+    observes is driven from outside it.
+
+    The negative is the shipped predicate, run over the identical sequence.
+    """
+    QUIET_S_TOTAL = 70 * 60  # 23:29:37Z -> 00:39:45Z, the night's own window
+
+    # -- the real loop, ticked for the real duration -----------------------
+    INGEST.clear()
+    clock = FakeClock()
+    brain = FakeBrain(clock)
+    loop = loop_for(brain, clock)
+    session = pi_socket()
+    try:
+        for _ in range(int(QUIET_S_TOTAL / loop.tick_s)):
+            clock.advance(loop.tick_s)
+            await loop.tick()
+        assert session.ingest.snapshot()["bytes"] == 0, "nobody spoke, all night"
+    finally:
+        INGEST.close(session.ingest)
+
+    assert loop.ticks == QUIET_S_TOTAL / loop.tick_s == 840
+    assert HELD_NO_VOICE not in loop.held, (
+        f"the voice guard held during the window it exists to cover: {loop.held}")
+    assert loop.warms == QUIET_S_TOTAL / PREFIX_WARM_PERIOD_S == 35, (
+        "70 minutes at one warm per 120 s")
+    assert brain.calls == 35
+
+    # -- SEEN TO FAIL: the same 70 minutes under the shipped predicate ------
+    INGEST.clear()
+    clock = FakeClock()
+    brain = FakeBrain(clock)
+    was = loop_for(brain, clock)
+    was.open_mics = lambda: sum(  # type: ignore[method-assign]
+        1 for c in INGEST._open if c.bytes_)
+    session = pi_socket()
+    try:
+        for _ in range(int(QUIET_S_TOTAL / was.tick_s)):
+            clock.advance(was.tick_s)
+            await was.tick()
+    finally:
+        INGEST.close(session.ingest)
+
+    assert was.warms == 0
+    assert was.held[HELD_NO_VOICE] == 840, (
+        "the instrument that was ordered by this window would not have fired "
+        "once inside it")
 
 
 # =====================================================================

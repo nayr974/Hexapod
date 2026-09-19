@@ -861,9 +861,14 @@ gain **intact at 101 s, gone by 757 s** (n=2 pairs, one box, one prefix).
 1. **A voice session is open**, from `IngestRegistry.open_mics()` on the process
    singleton `INGEST` — the object `/health.voice.mic_ingest` is a snapshot *of*,
    armed in `VoiceSession.__init__` and closed in its teardown, so it cannot
-   outlive a socket. **`open_mics`, not `len(_open)`**: the Pi opens one socket
-   per *reply* and those never take a byte, so the guard counts only open
-   counters with `bytes_ > 0`.
+   outlive a socket.
+
+   **The first form of this guard was wrong and shipped — see Part N.** It
+   counted only open counters with `bytes_ > 0`, which excluded the Pi's
+   per-reply sockets correctly and **also excluded a microphone that had not yet
+   been spoken into**, so the loop held for the entire window it exists to cover.
+   The guard now presumes a socket is a microphone from the instant it opens and
+   strikes it off only on proof.
 2. **No run in flight** — `RunEngine.active_run_id`/`queued_run_id`, **failing
    closed**: a registry that cannot be read counts as busy.
 3. **`BRAIN_PREFIX_WARM_PERIOD_S` seconds since a warm of any kind** (default
@@ -916,3 +921,88 @@ control in the same function, so none can pass against a loop that never warms.
   built to move.
 * **"The warm cannot cost anything."** It cannot delay a first token; it does
   spend engine time, and on a cold prefix that spend is the whole point.
+
+# Part N — the guard that held during the window it was built for
+
+Item (3) shipped at 01:14:03Z and **fired zero times.** `/health` at 01:19:48Z:
+socket open **341 s**, `bytes 0`, `frames 0`, the loop at **69 ticks, 0 warms,
+68 holds**, `last_hold "no voice session"`.
+
+**The defect.** `open_mics()` returned `sum(1 for c in self._open if c.bytes_)` —
+open counters that had **already taken a byte**. The exclusion was there for a
+real reason: the Pi opens one socket per *reply* as well as the microphone's, and
+those never take a byte, so `len(self._open)` would warm constantly. But `bytes_`
+is cumulative and starts at zero, so **between a socket opening and its first
+audio the guard reads zero.**
+
+**That window is the case that ordered item (3).** The brain restarted 23:29:37Z,
+a fresh counter started at zero, and Ryan's 00:39:45Z utterance was its first
+audio — **`open_mics()` was 0 for all 70 minutes, and the warm would not have
+fired once.** The instrument would not have prevented the 2,813 ms call that
+motivated it.
+
+## There is no structural signal at open time — checked, not assumed
+
+Three independent confirmations, which is why the fix is shaped as it is:
+
+* **Contract 1 has no hello, no version negotiation, no configuration message** —
+  "the first thing either side sends is payload".
+* **The Pi builds both sockets' URLs from one function**: `_realtime_url()` in
+  `~/Repos/RRRobot/robot/src/rrrobot/voice/cortex_client.py:71`, called at `:123`
+  for the microphone and `:301` for every reply socket — identical URL and
+  headers. The `drive/speak/driven_ok/vad` values on the log line are the
+  **brain's own defaults**, present on both. (RRRobot is read-only; cited only.)
+* **`VoiceSession.start` already says so** (`session.py:655`, task 10 A.2): *"There
+  is no role signal to pre-open on … The role is only knowable from the first
+  payload."*
+
+## The fix: presumption, then falsification
+
+A socket **is a microphone from the instant it opens**, and is struck off only by
+a `tts` request (contract 4.2) on a socket that has never carried an audio frame.
+`MicIngest.is_mic()` = `frames > 0 or tts_requests == 0` — **`frames`, not
+`bytes_`**, so 20 ms of keepalive zeros still counts as audio.
+`CortexTtsSession._ensure_open` sends its `tts` in the same block as its
+`connect`, so a reply socket falsifies the presumption **one loopback RTT after
+opening**. `session.py`'s `on_tts` calls `note_tts()` as its **first statement**,
+above the refusal paths.
+
+**Residual, stated rather than hidden**: that one RTT, during which a reply is
+being produced anyway and the no-run-in-flight guard covers it.
+
+`/health` now reports `tts_requests` and `mic` per socket and `open_mics` on the
+registry, so it can finally say **which kind** an open byteless socket is — the
+thing that made this defect invisible from outside the process.
+
+## Why five mutants missed it
+
+The original build ran five mutants, each deleting one thing: **5/5 caught, each
+by its own named test.** Every guard demonstrably existed and was individually
+asserted. **The bug was in the composition**, where one guard reads a counter
+that is structurally zero at the start of a session — and a test per guard cannot
+see that, because each mutant only removes one guard from a harness that hands it
+the state it wants.
+
+**The rule: agreement among tests that each build their own favourable state is
+not coverage. Test the sequence, not the predicates.** The evidence is this
+defect surviving 5/5 mutant detection and 11 passing tests.
+
+**And the existing negative test encoded the defect**: it opened a socket with no
+bytes and asserted *not a mic*. It now opens a **reply** socket (a `tts`, no
+audio), with a comment saying why.
+
+## The test that catches it
+
+A sequence test walking **840 real ticks over the night's own 70 minutes** with a
+real `VoiceSession` and zero audio: **35 warms, `HELD_NO_VOICE` absent.** The
+same walk under the shipped predicate gives **0 warms and 840 holds**.
+
+Before (shipped predicate restored in memory, nothing reverted on the live disk):
+3 failed, 11 passed, the sequence test reporting *"the voice guard held during
+the window it exists to cover: {'no voice session': 840}"*. After: **44 passed**.
+
+## What must not be quoted from Part N
+
+* **"The periodic warm was tested."** It was, eleven ways, and it did not work.
+  Only the sequence test distinguished the two.
+* **The one-RTT residual as zero.** It is small and it is not nothing.

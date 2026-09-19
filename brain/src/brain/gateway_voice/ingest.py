@@ -74,6 +74,17 @@ THE PI OPENS ONE SOCKET PER TTS REPLY (contract 2.3), and those sockets carry
 no microphone audio at all. Their counters are real and read zero, which is
 correct: `mic_sockets` counts the ones that have ever received a byte, so the
 zeros are visible as zeros and not mistaken for a broken microphone.
+
+**A ZERO IS NOT A ROLE, AND ONE READER OF THIS MODULE FORGOT THAT.** The two
+kinds of socket are byte-identical at the handshake (contract 1: no hello, no
+configuration message; the Pi builds both URLs with one `_realtime_url()`), so
+"has it received a byte" is the only thing that ever separated them here -- and
+it separates them only AFTER the microphone's first audio. Task 46 item 3 read
+`open_mics()` as "a voice session is open" and got 0 for the first 70 minutes
+of every session, which was exactly the window it existed to warm. The role is
+now taken where `VoiceSession.start` has always taken it, from the first
+payload, and as a negative: `MicIngest.note_tts` / `is_mic` / `IngestRegistry
+.open_mics` carry the argument.
 """
 
 from __future__ import annotations
@@ -144,6 +155,7 @@ class MicIngest:
     __slots__ = (
         "session_id", "socket_id", "armed_at", "armed_wall",
         "frames", "bytes_", "dropped_frames", "dropped_bytes",
+        "tts_requests",
         "first_byte_at", "last_byte_at", "_buckets", "closed_at",
     )
 
@@ -168,6 +180,10 @@ class MicIngest:
         self.bytes_ = 0
         self.dropped_frames = 0
         self.dropped_bytes = 0
+        #: `tts` requests (contract 4.2) this socket has carried. **The only
+        #: thing on the wire that names a socket's ROLE**, and the whole of
+        #: `is_mic`'s negative -- see it and `IngestRegistry.open_mics`.
+        self.tts_requests = 0
         self.first_byte_at: float | None = None
         self.last_byte_at: float | None = None
         self.closed_at: float | None = None
@@ -202,6 +218,35 @@ class MicIngest:
         """
         self.dropped_frames += 1
         self.dropped_bytes += int(n_bytes)
+
+    def note_tts(self) -> None:
+        """A `tts` request ARRIVED on this socket. The first statement of
+        `VoiceSession.on_tts`, for the same reason `note` is `on_binary`'s.
+
+        **This is the role signal.** The Pi opens one socket per reply
+        (contract 2.3) and that socket exists to carry a `tts`: `CortexTtsSession
+        ._ensure_open` sends `{"type":"tts",...}` in the same `async with` block
+        as the `websockets.connect` that opened it (`robot/src/rrrobot/voice/
+        cortex_client.py:514-540`), so it arrives one loopback RTT after the
+        handshake. The Pi's microphone socket never sends one at all.
+        """
+        self.tts_requests += 1
+
+    def is_mic(self) -> bool:
+        """Is this socket a MICROPHONE -- **including before its first byte**?
+
+        Read `IngestRegistry.open_mics` for why this is presumption-then-
+        falsification rather than a byte test. In one line: a socket is a
+        microphone until it proves otherwise, and the only proof is a `tts`
+        request on a socket that has never carried one audio frame.
+
+        `frames`, not `bytes_`: a frame of 20 ms of keepalive zeros (contract
+        2.1) is audio arriving on a microphone and adds nothing to `bytes_`.
+        A socket that has ever carried one is a microphone whatever else it
+        later does, which is what keeps a one-socket dev client -- Cortex's
+        original topology, where STT and TTS shared a session -- counted.
+        """
+        return self.frames > 0 or self.tts_requests == 0
 
     def close(self, *, now: float | None = None) -> None:
         """The socket is gone. Freezes `armed_s` so a closed counter's row does
@@ -314,6 +359,12 @@ class MicIngest:
             "quiet": self.silent_s(at) >= QUIET_S,
             "dropped_frames": self.dropped_frames,
             "dropped_bytes": self.dropped_bytes,
+            #: The role signal and the verdict it feeds, in the record. A
+            #: `/health` read that says "no voice session" while a socket is
+            #: open has to be able to say WHICH of the two this socket was;
+            #: without these the reading is `bytes: 0` and a guess.
+            "tts_requests": self.tts_requests,
+            "mic": self.is_mic(),
         }
 
 
@@ -363,8 +414,8 @@ class IngestRegistry:
                 self._closed_mic_sockets += 1
 
     def open_mics(self) -> int:
-        """Open counters that have taken at least one byte. **The in-process
-        "a voice session is open" signal.**
+        """Open MICROPHONE sockets, **byteless ones included**. The in-process
+        "a voice session is open" signal.
 
         TASK 46 ITEM 3, for `context/warm_loop.py:PeriodicWarm.open_mics`. The
         periodic prefix warm may only fire while a voice session is open, and
@@ -374,16 +425,60 @@ class IngestRegistry:
         outlive a socket, and a reader inside the process has it without an
         HTTP round trip.
 
-        **Not `len(self._open)`.** The Pi opens one socket per REPLY as well as
-        the microphone's, and those never receive a byte (see `MAX_LISTED`
-        above and `snapshot`'s `mic_sockets`). A socket with bytes on it is a
-        microphone; a socket with none is not yet evidence of one.
+        **IT WAS `sum(1 for c in self._open if c.bytes_)`, AND THAT TEST WAS
+        WRONG. DO NOT RESTORE IT.** `bytes_` is cumulative and never
+        subtracted, so the test reads "this socket has received audio AT SOME
+        POINT", and every socket is born failing it. Between the socket
+        opening and its first audio this returned 0, the warm loop held on
+        "no voice session", and the loop did nothing at all.
+
+        **That is exactly the 70 minutes that ordered the warm.** The 2,813 ms
+        first call of 2026-09-19T00:39:45Z came 70 minutes after the
+        23:29:37Z restart; the counter armed at that restart had taken no
+        audio, because Ryan's 00:39 utterance WAS its first audio -- so the
+        byte test read 0 for all 70 minutes and the instrument built to
+        prevent that call would not have fired once before it. Measured again
+        on the build that shipped: brain up 01:14:03Z, the socket open at
+        01:14:07, and at 01:17:42Z the loop stood at 44 ticks, **0 warms**,
+        held "no voice session" x43 with `bytes 0, frames 0` on an open
+        socket. A guard that holds in precisely the situation it was built
+        for is not a guard.
+
+        **Nor is it `len(self._open)`, and that is why this is not a revert.**
+        The Pi opens one socket per REPLY as well as the microphone's
+        (contract 2.3, `MAX_LISTED` above), and counting those would warm on
+        the reply path. The byte test was a wrong ANSWER to a real question.
+
+        **THERE IS NO ROLE SIGNAL AT OPEN TIME. Checked, not assumed.**
+        Contract 1 has no session hello, no version negotiation and no
+        configuration message -- "the first thing either side sends is
+        payload" -- and the Pi builds BOTH sockets' URLs from the one
+        `_realtime_url()` (`robot/src/rrrobot/voice/cortex_client.py:71-77`,
+        called at `:123` for the microphone and `:301` for each reply), so the
+        two are byte-identical at the handshake, headers and query alike.
+        `drive`/`speak`/`driven_ok`/`vad` on the socket-open log line are the
+        brain's own defaults on both. `VoiceSession.start` has carried the
+        same finding since task 10 Part A.2 and defers the STT open to the
+        first payload for it.
+
+        **So the role is taken from the first payload, as a NEGATIVE.** A
+        socket is presumed a microphone the instant it opens and is struck off
+        only by proving itself a reply socket -- a `tts` request (contract
+        4.2) on a socket that has never carried one audio frame
+        (`MicIngest.is_mic`). The presumption is right for the whole of a
+        quiet session, which is the case that matters here; a reply socket
+        falsifies it one loopback RTT after connect, because `CortexTtsSession
+        ._ensure_open` sends its `tts` in the same block as the `connect`
+        (`cortex_client.py:514-540`). The residual is that RTT, during which a
+        reply socket counts as a microphone -- and a reply socket is open
+        because a reply is being produced, which is a voice session by any
+        reading and which `runs_in_flight` guards immediately after this.
 
         Locked like every other read here: the writer is the gateway's task
         and this reader is the warm loop's.
         """
         with self._lock:
-            return sum(1 for counter in self._open if counter.bytes_)
+            return sum(1 for counter in self._open if counter.is_mic())
 
     def clear(self) -> None:
         """A test's reset. The process never calls it."""
@@ -421,6 +516,14 @@ class IngestRegistry:
             #: sockets never do, so this separates "no microphone" from "several
             #: sockets, none of them the microphone".
             "mic_sockets": mic_sockets,
+            #: **The number the periodic prefix warm's "a voice session is
+            #: open" guard reads** (`open_mics`), on the open sockets only.
+            #: It is NOT `mic_sockets`: that one is cumulative and needs a
+            #: byte, this one is live and needs only a socket that has not
+            #: identified itself as a reply. Both are here because a reader
+            #: asking "why has the warm never fired" was left with `bytes: 0`
+            #: and no way to tell a silent microphone from a TTS socket.
+            "open_mics": sum(1 for r in rows if r["mic"]),
             "bytes": total_bytes,
             "frames": base_frames + sum(r["frames"] for r in rows),
             "seconds": round(total_bytes / (2.0 * SAMPLE_RATE), 3),

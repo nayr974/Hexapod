@@ -1506,7 +1506,16 @@ class VoiceSession:
         """Contract 4.2, plus the word-boundary hold of rules 7.
 
         Contract v1.1: `driven: true` is not a clause, it is an attachment.
+
+        **The `note_tts` is first, and that ordering is `on_binary`'s.** It is
+        the only thing on the wire that says what this socket IS: the Pi's
+        per-reply socket carries a `tts` and no audio, its microphone carries
+        audio and no `tts`, and the two are identical at the handshake. The
+        periodic prefix warm's "a voice session is open" guard is the reader
+        (`IngestRegistry.open_mics`), and a `note_tts` one guard lower would
+        leave a refused or malformed request looking like a microphone.
         """
+        self.ingest.note_tts()
         # **The driven branch is FIRST, and that ordering is Part F.2.**
         # `driven: true` is not a clause, it is the start of a new reply, so a
         # flag that belongs to the LAST reply must not answer for it. Before
