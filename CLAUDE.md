@@ -230,7 +230,15 @@ other worker's box; a brief names the box it is for.
   (task 50 Part D, 20:38Z). A load placed on another box is read from
   that box's own record before the arms are compared, and the other
   box is told the first request's stamp before the run, since its
-  counters cannot be backfilled.
+  counters cannot be backfilled. And an instrument's definition is read
+  before its number is compared across a rebuild of the instrument:
+  on 2026-09-19 a bench stamped "TTFB" when `r.read(n)` returned, and
+  n went from 65,536 to 4,096 bytes between two arms, so the number
+  went from time-to-1.37-seconds-of-audio to time-to-85-milliseconds
+  and a one-second "drift" in the speech engine was chased across two
+  boxes for half an hour before the diff was read (task 50, 21:51Z;
+  gx10-2's matched repeat on an unrestarted process had already
+  cleared the server). A stopwatch is named by what it stops on.
 - Tests that share a harness are not coverage of the paths the
   harness does not drive; a state a component only observes is
   changed from outside it in at least one test. On 2026-09-18 the
