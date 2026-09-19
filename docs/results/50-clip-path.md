@@ -483,7 +483,17 @@ One fixed sentence, `POST /v1/audio/speech` pcm, **5.92 s of audio on every call
 REAL TIME.** Source: **this bench client's own records** — the gateway is not in
 this path, so no `tts_trace` row exists for any of these calls.
 
-| arm | n | RTF k2–k9 min / p50 / max | TTFB k2–k9 p50 |
+**READ THE TTFB COLUMN WITH ITS INSTRUMENT.** It is **not** time to first byte.
+Every arm stamps it when the first `read(n)` *returns*, and a blocking
+`http.client` read returns when it has *n* bytes — so the column measures **time
+to the first `n` bytes of PCM**. The bench's read buffer changed between arm (6)
+and arm (7), in our own source: `p5b_arm.py:72` and `p6_abort.py:125` read
+**65,536 B = 1,365 ms of audio**; `p7_abort_mid.py:146` and `p8_control.py:161`
+read **4,096 B = 85 ms of audio**. **So TTFB figures are comparable WITHIN an arm
+and WITHIN an instrument generation, never across the rebuild.** Clear, load and
+arm (6) are the 64 KB generation; arms (7) and (8) are the 4 KB generation.
+
+| arm | n | RTF k2–k9 min / p50 / max | TTFB k2–k9 p50 *(64 KB reader)* |
 |---|---|---|---|
 | **clear** (20:55Z) | 8 | **0.7380 / 0.7391 / 0.7429** | 1,548.8 ms |
 | **clips in flight** (21:05Z) | 8 | **1.7727 / 1.8523 / 1.8827** | 4,948.9 ms |
@@ -561,12 +571,16 @@ clip ended *at* the abort (elapsed 1,000.5–1,001.2 ms against a 1,000.2–1,00
 send-to-abort); none finished early. Fewer than six would have made it
 inconclusive.
 
-**k2–k9, in-flight rows only, n=8: TTFB 613.4 / 624.0 / 635.6 ms;
+**k2–k9, in-flight rows only, n=8: TTFB 613.4 / 624.0 / 635.6 ms (4 KB reader);
 RTF 0.7498 / 0.7518 / 1.1927** — the max is one streaming excursion at a normal
 625.2 ms first byte; the other seven span 0.7498–0.7562. Against the three
 reference bands: **arm (6)'s 0.7501–0.7545 — it lands here**; clear
 0.7380–0.7429 — just above, not overlapping; loaded 1.7727–1.8827 — nowhere
-near. **Residual +77 ms of first byte against its own leading baseline.**
+near. **Residual +89.8 ms against its own leading baseline, and +100.9 ms of produce**
+— but **that baseline has n=1.** Of its three leading rows (558.9 ms / 5.2376 s,
+3,254.6 ms / 7.184 s, 534.2 ms / 4.3497 s) only the third is settled in *both*
+quantities; the first is settled in TTFB and elevated in produce, and the second
+is a stall. **n=1 is n=1**, and it is why arm (8) was given six.
 
 **Coldness is attested per clip by gx10-2, not by this box** — clip send to
 first response byte at 5 Hz, under ~300 ms meaning served rather than computed,
@@ -577,22 +591,73 @@ bytes — consistent with real generation and inconsistent with the arm (6)
 pattern, **but description length varies, so it is an indication, not a
 certificate.**
 
-## The design question, framed the way it actually arises
+## (8) The unaborted control — the abort does about seven-eighths of the work
 
-**In production the abort happens once, at the first token — not before every
-synthesis request, as the bench does.** So the voice's exposure is the clip's
-last ~200 ms of decode, which is gx10-2's own sampling floor and cannot separate
-"stopped at the abort" from "stopped 150 ms after it", plus whatever the GPU
-carries beyond that.
+Identical to (7) — ten cache-cold clips (offsets 6–78 s, refused against **both**
+the 0–72 s and 2–74 s sets, the refusal exercised against a known repeat from
+each), one per request, each started **1.0 s before** its synthesis — **except
+the clip is left to complete.** Six leading baseline rows, **first two
+discarded**, same 4 KB reader.
 
-**The question for Ryan's one-second bound is what a SINGLE aborted cold clip
-costs the FIRST CLAUSE's synthesis.** The honest current answer is **+74.9 ms of
-produce and +77 ms of first byte**, both measured against the right baselines.
-**What is still unmeasured:** the server-side stop time is bounded only to
-within 200 ms; the one-clip **unaborted** control has not been run, so this arm
-cannot separate "the abort was honoured" from "one clip is lighter than four";
-and the production path aborts at first token, which this bench never did.
-**That is not the same as safe, and it is not rounded to safe here.**
+**The discard is visible, not assumed.** Baseline produce ran **5.3988, 7.1521,
+4.3669, 4.3970, 4.3708, 4.4091 s**: row 0 the cold start (+1.00 s over settled),
+row 1 a stall (7.1521 s absolute), **rows 2–5 settled inside a 0.042 s span**
+with TTFB 555.7 / 557.7 / 534.7 / 561.7 ms. Three rows would have kept exactly
+the cold start and the stall — **and would have made the clipped trials look
+cheap.**
+
+**The baselines agree, so this is not drift**: arm (8) settled TTFB 534.7–561.7 ms
+(n=4, p50 556.7) against arm (7)'s single settled row at 534.2 ms, same reader.
+
+| | trials k2–k9 (n=8) | its own settled baseline (n=4) | residual |
+|---|---|---|---|
+| **TTFB** *(4 KB reader)* | **1,256.2 ms** | 556.7 ms | **+699.6 ms** |
+| **produce** | **5.1598 s** | 4.3839 s | **+0.776 s** |
+| **RTF** | **0.8716** | 0.7405 | +0.1311 |
+
+**Against arm (7)'s +89.8 ms and +100.9 ms from the same instrument generation:
+the abort removes about seven-eighths of the cost.** The rule was fixed in
+writing before the arm ran — *in arm (7)'s band means one clip is simply light;
+well above means the abort did the work* — and it landed **well above**.
+
+**This box certified its own coldness for the first time tonight.**
+`clip_first_byte_s`, stamped **on arrival** rather than reconstructed, is
+**1.0836–1.1136 s, p50 1.0952 (k2–k9)** — against the **<300 ms** that means
+served from cache. **Ten of ten.** That is the gap arm (7) had to leave to
+gx10-2, closed from this side. It also yields a **second cold-call set**:
+`clip_call_ms` **p50 1,673.4 ms (k2–k9)**, beside arm 1's 1,843.5 ms, so the
+cold figure this file has been borrowing all evening is now independently
+measured.
+
+**And the overlap is only 12.5 %** — `clip_overlap_frac` p50 **0.1254**, range
+0.089–0.206, less than the 19 % estimated in advance, with
+`clip_finished_before_send` **False on all ten** (the inverted trap never fired).
+**A clip present for an eighth of the synthesis costs +700 ms.** That is closer
+to the production shape than the loaded arm's 99.9–100 % ever was.
+
+**k5 is anomalous and stays flagged:** produce **9.1902 s** against a settled
+5.16 — **+4.03 s, above the stall's +2.36 to +2.73 s band.** **Unexplained.** Not
+a clip cost, not a stall as characterised. It joins attempt 1's 1.7158 and arm
+(7)'s k8 on the list of rows this bench cannot account for.
+
+## The design question — HELD, pending what Ryan actually hears
+
+**This paragraph is deliberately not written yet.** Its headline number is a
+first-word latency, and **we do not currently know which of our two readers
+corresponds to the first sample leaving the speaker.** The 4 KB reader returns
+after 85 ms of audio and the 64 KB reader after 1,365 ms; the gateway's
+`tts_trace` and the shell's own `first_speech_out` are the ground truth, and
+that read is in progress. **Writing the paragraph now would put a number in
+front of Ryan whose meaning is unsettled**, which is the fault this file already
+documents three times over.
+
+What the arms support in the meantime, stated without the design conclusion:
+**a cold clip left to complete costs +699.6 ms of first-`n`-bytes and +0.776 s
+of produce; aborted mid-decode it costs +89.8 ms and +100.9 ms.** In production
+the abort happens **once, at the first token**, not before every synthesis as
+the bench does, so the exposure is the clip's last ~200 ms of decode — gx10-2's
+own sampling floor, which cannot separate "stopped at the abort" from "stopped
+150 ms after it".
 
 ## What must not be quoted from Part D
 
@@ -636,13 +701,49 @@ and the production path aborts at first token, which this bench never did.
   stamped a first byte on arrival and the count was reconstructed at the end.
   **That is a limitation of our instrument, not of the boundary** — next time
   the clip socket stamps on arrival.
-* **"TTFB improved by a second."** **It drifted.** The TTS's own first-byte time
-  fell from ~1.55 s to ~0.54 s between 21:15Z and 21:30Z with no clip involved.
-  **RTF is comparable across the evening; TTFB is not.** Arm (7)'s first byte is
-  read only against its own leading baseline. Audited: no TTFB figure written
-  above crosses the break — 20:55Z 1,548.8 ms, 21:15Z 1,625.7 ms, 21:30Z 624.0 ms,
-  so the ~1.55 s regime held across the clear/load/arm-(6) comparisons, **with
-  arm (6)'s own near-clear rows as the witness that it still held at 21:15Z.**
+* **"The TTS's first-byte time drifted by a second between 21:15Z and 21:30Z."**
+  **It did not. The drift was ours, and it was the stopwatch.** `p6_abort.py:125`
+  reads `r.read(65536)`; `p7_abort_mid.py:146` reads `r.read(4096)`. Both stamp
+  on the first *return*, and a blocking read returns when it has *n* bytes — so
+  the column went from **time to 1,365 ms of audio** to **time to 85 ms of
+  audio** when we rebuilt the bench between the two arms. From our own chunk
+  records: arm (6) first arrival 1.6246 s at 65,536-byte chunks against arm (7)'s
+  0.6287 s at 4,096, **identical 284,160-byte totals**, steady rate 74,762 B/s —
+  so 0.877 s against 0.055 s accounts for **0.822 of the 0.996 s**, the remainder
+  being the stream's slower opening (arm (7)'s first four chunks arrive
+  together, ~16 KB buffered). gx10-2 closed it independently from the server
+  side — a matched controlled repeat spanning the whole bracket reading **1.550 s
+  against 1.556 s** with identical composition, the TTS container at
+  `RestartCount 0` and nine days on the same pid. **It was never a risk to
+  Ryan's first word.** **Every within-arm residual stands** — +76.9 ms (6),
+  +89.8 ms (7), +699.6 ms (8) — each comparing like instrument to like inside one
+  arm. **Every cross-arm TTFB comparison is instrument-relative** and must say so.
+  The earlier audit finding that no written figure crossed the 21:15→21:30 break
+  now has **a cause rather than a coincidence**: clear, load and arm (6) are all
+  the 64 KB generation, arms (7) and (8) both the 4 KB one.
+* **"A row above ~6.5 s is a clip cost."** There is an **intermittent ~7 s
+  synthesis stall**, about one per arm, that appears with **no clip anywhere**:
+  clear row 1 (6.741 s), arm (6) row 1 (6.944 s), arm (7) baseline row 1
+  (7.184 s), arm (7) trial k8 (7.061 s), arm (8) baseline row 1 (7.152 s). It is
+  **+2.36 to +2.73 s over each arm's own settled median, remarkably constant in
+  size**. Five of six sit at index 1 and arm (7)'s k8 refutes strict
+  positionality; **n=6 cannot settle the clustering, so it is recorded as
+  unresolved** — neither a warm-up nor demonstrably random. Two consequences:
+  **report the median, never the mean** (arm (7)'s trials mean 4.714 against
+  median 4.451 is entirely k8; removing k8 gives 4.453), and **the absolute
+  "≥6.5 s" flag must not be applied to the loaded arm**, whose settled level is
+  11.0 s and every row of which would trip it — the robust form is **+2.4 to
+  +2.7 s over the arm's own settled median**.
+* **"The leading baseline absorbs the head transient."** It absorbs the **cold
+  start** — arm (7)'s trials ran 629 / 629 / 620 / 629 ms with no head elevation
+  where every other arm has one — and it prevents calibrating on the phenomenon
+  under test. **It does not defend against the stall**, which simply landed in
+  the baseline in arms (7) and (8) and could as easily have landed mid-trials.
+  **Only the median and enough rows defend against that.** The head elevation is
+  **two distinct phenomena**: a first-request cold start of **+0.79 to +1.66 s**,
+  and the stall above. They are **different depths in different quantities** —
+  one row in TTFB, two in produce — which k2–k9 happens to clear; **that is a
+  fact checked against the rows, not a convention that worked.**
 * **"The clear band is clear air."** It is a **repeated-input baseline** — ten
   repetitions of one fixed sentence have their own warm state, which is very
   likely why k2–k9 sat inside a 0.005 band. It remains the right comparator for

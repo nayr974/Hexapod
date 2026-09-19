@@ -1,0 +1,192 @@
+{
+ "note": "join on PORT, exact. Baseline rows carry NO clip and NO Tier B traffic. Rows 0-1 of the baseline are the DISCARDED head (cold start, stall).",
+ "lead_s": 1.0,
+ "clip_offsets_s": [
+  6.0,
+  14.0,
+  22.0,
+  30.0,
+  38.0,
+  46.0,
+  54.0,
+  62.0,
+  70.0,
+  78.0
+ ],
+ "baseline": [
+  {
+   "k": 100,
+   "discarded_head": true,
+   "tts_port": 59700,
+   "tts_send_utc": "2026-09-19T21:45:03.493Z",
+   "tts_end_utc": "2026-09-19T21:45:08.892Z"
+  },
+  {
+   "k": 101,
+   "discarded_head": true,
+   "tts_port": 46930,
+   "tts_send_utc": "2026-09-19T21:45:08.897Z",
+   "tts_end_utc": "2026-09-19T21:45:16.049Z"
+  },
+  {
+   "k": 102,
+   "discarded_head": false,
+   "tts_port": 46946,
+   "tts_send_utc": "2026-09-19T21:45:16.064Z",
+   "tts_end_utc": "2026-09-19T21:45:20.431Z"
+  },
+  {
+   "k": 103,
+   "discarded_head": false,
+   "tts_port": 44474,
+   "tts_send_utc": "2026-09-19T21:45:20.439Z",
+   "tts_end_utc": "2026-09-19T21:45:24.836Z"
+  },
+  {
+   "k": 104,
+   "discarded_head": false,
+   "tts_port": 44482,
+   "tts_send_utc": "2026-09-19T21:45:24.847Z",
+   "tts_end_utc": "2026-09-19T21:45:29.218Z"
+  },
+  {
+   "k": 105,
+   "discarded_head": false,
+   "tts_port": 47828,
+   "tts_send_utc": "2026-09-19T21:45:29.230Z",
+   "tts_end_utc": "2026-09-19T21:45:33.639Z"
+  }
+ ],
+ "trials": [
+  {
+   "k": 0,
+   "clip_offset_s": 6.0,
+   "clip_port": 48454,
+   "clip_send_utc": "2026-09-19T21:45:33.650Z",
+   "clip_end_utc": "2026-09-19T21:45:35.794Z",
+   "clip_first_byte_utc": "2026-09-19T21:45:34.738Z",
+   "clip_call_ms": 2143.9,
+   "clip_overlap_frac": 0.2055,
+   "tts_port": 47830,
+   "tts_send_utc": "2026-09-19T21:45:34.651Z",
+   "tts_end_utc": "2026-09-19T21:45:40.213Z"
+  },
+  {
+   "k": 1,
+   "clip_offset_s": 14.0,
+   "clip_port": 49760,
+   "clip_send_utc": "2026-09-19T21:45:40.226Z",
+   "clip_end_utc": "2026-09-19T21:45:41.926Z",
+   "clip_first_byte_utc": "2026-09-19T21:45:41.315Z",
+   "clip_call_ms": 1700.1,
+   "clip_overlap_frac": 0.1364,
+   "tts_port": 33906,
+   "tts_send_utc": "2026-09-19T21:45:41.227Z",
+   "tts_end_utc": "2026-09-19T21:45:46.351Z"
+  },
+  {
+   "k": 2,
+   "clip_offset_s": 22.0,
+   "clip_port": 49768,
+   "clip_send_utc": "2026-09-19T21:45:46.360Z",
+   "clip_end_utc": "2026-09-19T21:45:48.227Z",
+   "clip_first_byte_utc": "2026-09-19T21:45:47.449Z",
+   "clip_call_ms": 1866.6,
+   "clip_overlap_frac": 0.1599,
+   "tts_port": 33922,
+   "tts_send_utc": "2026-09-19T21:45:47.362Z",
+   "tts_end_utc": "2026-09-19T21:45:52.772Z"
+  },
+  {
+   "k": 3,
+   "clip_offset_s": 30.0,
+   "clip_port": 35358,
+   "clip_send_utc": "2026-09-19T21:45:52.783Z",
+   "clip_end_utc": "2026-09-19T21:45:54.317Z",
+   "clip_first_byte_utc": "2026-09-19T21:45:53.872Z",
+   "clip_call_ms": 1534.0,
+   "clip_overlap_frac": 0.1072,
+   "tts_port": 57084,
+   "tts_send_utc": "2026-09-19T21:45:53.784Z",
+   "tts_end_utc": "2026-09-19T21:45:58.757Z"
+  },
+  {
+   "k": 4,
+   "clip_offset_s": 38.0,
+   "clip_port": 49428,
+   "clip_send_utc": "2026-09-19T21:45:58.766Z",
+   "clip_end_utc": "2026-09-19T21:46:00.308Z",
+   "clip_first_byte_utc": "2026-09-19T21:45:59.863Z",
+   "clip_call_ms": 1541.4,
+   "clip_overlap_frac": 0.1084,
+   "tts_port": 38236,
+   "tts_send_utc": "2026-09-19T21:45:59.768Z",
+   "tts_end_utc": "2026-09-19T21:46:04.749Z"
+  },
+  {
+   "k": 5,
+   "clip_offset_s": 46.0,
+   "clip_port": 49442,
+   "clip_send_utc": "2026-09-19T21:46:04.759Z",
+   "clip_end_utc": "2026-09-19T21:46:06.581Z",
+   "clip_first_byte_utc": "2026-09-19T21:46:05.853Z",
+   "clip_call_ms": 1821.7,
+   "clip_overlap_frac": 0.0892,
+   "tts_port": 38238,
+   "tts_send_utc": "2026-09-19T21:46:05.761Z",
+   "tts_end_utc": "2026-09-19T21:46:14.951Z"
+  },
+  {
+   "k": 6,
+   "clip_offset_s": 54.0,
+   "clip_port": 60334,
+   "clip_send_utc": "2026-09-19T21:46:14.962Z",
+   "clip_end_utc": "2026-09-19T21:46:16.659Z",
+   "clip_first_byte_utc": "2026-09-19T21:46:16.070Z",
+   "clip_call_ms": 1697.2,
+   "clip_overlap_frac": 0.1346,
+   "tts_port": 51456,
+   "tts_send_utc": "2026-09-19T21:46:15.963Z",
+   "tts_end_utc": "2026-09-19T21:46:21.135Z"
+  },
+  {
+   "k": 7,
+   "clip_offset_s": 62.0,
+   "clip_port": 43804,
+   "clip_send_utc": "2026-09-19T21:46:21.142Z",
+   "clip_end_utc": "2026-09-19T21:46:22.791Z",
+   "clip_first_byte_utc": "2026-09-19T21:46:22.225Z",
+   "clip_call_ms": 1649.6,
+   "clip_overlap_frac": 0.1259,
+   "tts_port": 40616,
+   "tts_send_utc": "2026-09-19T21:46:22.143Z",
+   "tts_end_utc": "2026-09-19T21:46:27.291Z"
+  },
+  {
+   "k": 8,
+   "clip_offset_s": 70.0,
+   "clip_port": 43806,
+   "clip_send_utc": "2026-09-19T21:46:27.302Z",
+   "clip_end_utc": "2026-09-19T21:46:29.003Z",
+   "clip_first_byte_utc": "2026-09-19T21:46:28.416Z",
+   "clip_call_ms": 1700.6,
+   "clip_overlap_frac": 0.1334,
+   "tts_port": 43184,
+   "tts_send_utc": "2026-09-19T21:46:28.304Z",
+   "tts_end_utc": "2026-09-19T21:46:33.545Z"
+  },
+  {
+   "k": 9,
+   "clip_offset_s": 78.0,
+   "clip_port": 57852,
+   "clip_send_utc": "2026-09-19T21:46:33.564Z",
+   "clip_end_utc": "2026-09-19T21:46:35.198Z",
+   "clip_first_byte_utc": "2026-09-19T21:46:34.667Z",
+   "clip_call_ms": 1634.4,
+   "clip_overlap_frac": 0.1248,
+   "tts_port": 43196,
+   "tts_send_utc": "2026-09-19T21:46:34.565Z",
+   "tts_end_utc": "2026-09-19T21:46:39.636Z"
+  }
+ ]
+}
