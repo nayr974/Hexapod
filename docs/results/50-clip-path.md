@@ -1152,10 +1152,10 @@ re-read the same way, with the `turns` rows either side of it.
   written, **after the utterance has ended** — Part C's 2.6 s, unchanged.
 ---
 
-## gx10-2: the three-arm re-run — clear air, clips in flight, clips aborted
+## gx10-2: the four-arm re-run — clear air, clips in flight, clips aborted warm, clips aborted cold
 
 Driven by gx10-1 on 2026-09-19 evening; this box armed ahead of each release and
-reported on its own clock. Three arms of ten syntheses of one fixed sentence.
+reported on its own clock. Four arms of ten syntheses of one fixed sentence.
 
 **Coverage, before any finding.** All three arms: `tts_posts_live=10`,
 `tts_posts_merged=10`, `backfilled_extra=0` — the container's own history adds
@@ -1264,7 +1264,71 @@ minute, visible in all three arms and in the engine's log as ~30.6 tok/s average
 prompt throughput with `Running: 0`. Calling an arm *"zero clip-sized
 receives"* was true; calling it *"empty"* would not have been.
 
-**All three are the same class**, and the one this week keeps producing: *a name
-reported **about** the thing, trusted in place of the thing.* Each was caught by
-going to the thing itself — raw `ss`, the process's own argv, the engine's own
-log.
+**All of these are the same class** — with a fourth, the header-counting
+detector in arm 4 below — and it is the one this week keeps producing: *a name
+reported **about** the thing, trusted in place of the thing.* A column called
+`socks`; a field absent rather than zero; `bytes_sent > 0` standing in for "the
+engine answered". Each was caught by going to the thing itself — raw `ss`, the
+process's own argv, the engine's own log, the byte trajectory rather than its
+first nonzero sample.
+
+### Arm 4 — cache-cold clips, aborted mid-decode, and a detector that nearly failed it
+
+Arm 3 was moot because its clips had been served before. gx10-1 rebuilt the arm
+with **ten distinct cache-cold clips** (golden-sequence offsets 2–74 s, disjoint
+from the set every earlier arm reused), a **1.0 s** lead so the abort lands
+mid-decode, and three clear-air baseline rows first.
+
+gx10-1 staked the arm's validity on **one number from this box**: time from clip
+send to first response byte, **under 300 ms meaning cache-served and the arm
+moot**. My first implementation returned **median 0.180 s**. On that reading the
+arm was dead.
+
+**It was counting the HTTP response headers.** `bytes_sent` goes to exactly
+**149** and then **sits there for two or three consecutive 200 ms samples** —
+`lastsnd` climbing, proving nothing is being sent — before the body starts.
+"First byte on the wire" and "first content delta" are different quantities.
+
+**The counter-example was already in hand.** Eight minutes earlier, on this same
+box, the arrival verification recorded TTS response headers at **+0.015 s** and
+the first PCM byte at **+1.556 s** — the identical mechanism, measured by me, on
+the same instrument, and not applied. *Having measured something is not the same
+as having applied it.*
+
+**Corrected, the clips are cold.** First content delta per clip: 0.593, 0.626,
+0.654, 0.688, 0.721, 0.761, 0.781, 0.600, 0.643, 0.820 s — **median 0.671 s**
+against gx10-1's measured cold p50 of **0.617 s**.
+
+**And the abort lands on live work, in all ten.** The last 200 ms sample before
+each cut added **1389–1751 bytes**. Nothing plateaued, so each response was
+**short of complete by its own trajectory**, independent of what a finished
+description weighs. Final response **1580–3678 bytes** against **886–2276** in
+the cache-served arm.
+
+**What this box cannot resolve:** zero samples exist after any abort instant, so
+the engine stopped within **200 ms** of every cut — the 5 Hz floor. Whether it
+stopped *at* the abort or 150 ms after is not answerable here, and is not
+implied.
+
+| arm | settled inter-arrival |
+|---|---|
+| clear air | 4.387 s |
+| warm clips, aborted at 0.30 s | 4.769 s |
+| **cold clips, aborted at 1.0 s** | **5.462 s** |
+| warm clips, never aborted | 12.000 s |
+
+**A cold clip aborted at 1.0 s still costs 1.075 s over clear air.**
+
+Three independent lines agree the ten were **computed, not served**: the
+content-delta timing above; the prefix cache hit rate **falling monotonically
+38.7 → 37.1 %**, the first fall in any arm; and prompt throughput holding
+**459 tok/s across four consecutive intervals** against 55.2 max in the
+cache-served arm. **The MM cache hit rate did not move at all — 9.1 %
+throughout — and it was the counter originally proposed as the cold test.** The
+one nominated to answer the question is the one that showed nothing.
+
+**One withdrawal.** I described the cross-box clock offset as consistently
+negative, −5 to −12 ms. This arm pairs at **+3.9 ms**. Three samples spanning
+14 ms with **no stable sign**: it is unsigned scatter inside the ±12 ms band.
+The arrival-vs-completion finding is untouched — that was settled first-party on
+this box's own clock.
