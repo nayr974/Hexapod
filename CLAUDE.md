@@ -271,7 +271,15 @@ other worker's box; a brief names the box it is for.
   against was 15,200 and the warm cached exactly 15,200, so no block
   was missed and the two terms were produced by nothing in the system
   (task 46 Part Q, 01:49Z). A split is checked against the quantity it
-  claims to split before it is called a mechanism.
+  claims to split before it is called a mechanism. And a correction is
+  checked like the claim it corrects: on 2026-09-19 the planning
+  session objected that an engine's idle reading across a stall was
+  two samples ten seconds apart and could hide a prefill, the worker
+  adopted the objection inside one message because it fitted, and the
+  log held twelve consecutive idle lines across the whole interval;
+  neither side had counted them (task 49 Part E, 18:44Z). A plausible
+  correction from a reader who has been right all evening is still a
+  claim, with a query.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its

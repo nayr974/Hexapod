@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:47Z: results 49 closed: the place established (28 to 60 ms to response-start, 4,843 ms after it with the engine idle on twelve consecutive lines), one mechanism measured (clip preprocessing on the single-worker frontend executor, 2.40 s to a concurrent turn), engine-side contention a chunk-boundary step, priority ordering admission and the preemption victim only; three mechanisms refuted each by its own instrument (the n-gram page cache, a clip at the incident, prefix eviction); the fourth unnamed, a class in the API-server process between add_request and admission scaling with neither tokens nor requests; the build list and the two levers recorded, neither proposed
+
+Build list with reasons: the send-to-first-byte mark and the frontend
+residual from vLLM's own stamps; align.py keeping the histogram bodies
+it already fetches (scraped six times inside the stall, twice
+bracketing a full TTFT, discarded at the point of reading); a
+model_gateway row for SEV describes; a frontend-side witness for the
+class, with --enable-mm-processor-stats recorded as a trap. Levers:
+--api-server-count at 2.40 s per clip preprocessed (an engine restart,
+15 to 25 minutes without a brain); the iv session's cold build
+deferred, sized by the incident's reseal rows, its cost unmeasured.
+The source read via task 41's throwaway-container method is available
+and not taken, since the counter disagreement is flagged and
+calibrated and the prospective instruments settle it without touching
+the image. The unchecked correction (two samples that were twelve) is
+now a CLAUDE.md clause beside the decomposition rule. The align.py
+build running; the presence gate on Ryan's word; nothing restarted.
+
 ## 2026-09-19 18:27Z: results 49 Part D, the bench: a clip's front-end preprocessing costs a concurrent priority-0 turn +2.40 s (2,924 against 521 ms p50, n=8 each), the engine's gauges reading zero running and zero waiting for 2.6 of the probe's 2.9 s, which is Part A's signature produced on demand; a clip's own latency is 93 percent front end (admitted at 2.75 s, first token 0.18 s later); the text arms flat at 800 and 4,000 uncached (+74, +69 ms) with a step at 10,000 (+476, the first N past one 8,192-token step), so engine-side contention is a chunk-boundary step and never seconds; the 16:22 stall's occupant still unnamed
 
 The arm was genuinely multimodal: real mp4v from sev.build_clip's own
