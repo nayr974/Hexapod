@@ -51,11 +51,78 @@ from this box**, and no gx10-1 section may claim otherwise.
 
 ## gx10-2: the STT's live configuration
 
-*Reserved for the gx10-2 session (`gx10-2-composed-quokka`), read-only on its own
-box: the endpointing and trailing-silence values as the running process has them,
-each value's source, the model and revision, and the service version.*
+Read-only, 2026-09-19T04:08–04:14Z from this box's `date -u` (the box is UTC;
+local PDT is −0700). Nothing was started, stopped, restarted or configured. The
+service has been running unchanged since 2026-09-14 23:11:18 PDT.
 
-*(pending)*
+### The finding first: this engine does not cut the tail, and it cannot end a turn
+
+**Measured, not inferred.** Same clip (`bench/05/ref/other-7021.wav`, 10.31 s),
+same session settings, three tail treatments, two runs each
+(`bench/47/gx10-2/trailing_cut.py`):
+
+| tail treatment | words | `audio_processed` | transcript ends |
+|---|---:|---:|---|
+| commit on the last sample | **26** | 10.3149995803833 | `…to the piazza. There` |
+| 250 ms silence, then commit | **26** | 10.5649995803833 | `…to the piazza. There` |
+| 1000 ms silence, then commit | **26** | 11.3149995803833 | `…to the piazza there.` |
+
+**Identical word counts in all three arms**, and `audio_processed` equals exactly
+what was sent each time. **Committing immediately after the last audio sample
+loses no words.** The only difference padding makes is *punctuation* — with a
+second of trailing silence the capitaliser closes the sentence (`There` →
+`there.`), which changes no word.
+
+**And the engine never finalises by itself.** Fed voice, then **4 s of silence
+frames**, with `endpointing_ms: 500` and **no commit**: **zero finals**. Control on
+the same probe path with a commit: a final, 26 words, first partial 236.1 ms. This
+reproduces task 34 D.1g on the current build.
+
+**So every turn boundary is the client's decision.** If the last half-second of
+Ryan's speech is missing, this engine was not sent it, or was not given a commit
+after it — the cut is upstream of `:18801`.
+
+### The values, each with its source
+
+| value | as the running process has it | source |
+|---|---|---|
+| VAD threshold | **none — no VAD model is loaded** | argv has no `--vad-model`; `tr '\0' '\n' < /proc/1440173/cmdline` matches 0 for `vad\|endpoint\|silence\|pad` |
+| min silence to end an utterance | **not configured and not effective** | no flag in argv; and measured above — 4 s of silence with `endpointing_ms: 500` produced no final |
+| max-utterance / padding values | **none set** | argv, as above |
+| chunk the engine consumes | **160 ms encoder-frame step**, `left=70 center=1 right=1 attention=72` | the engine's own start line, `~/.local/state/hexapod/log/stt-nemo-speech.log`, `[asr] mode=streaming …` |
+| emits a final on its own endpoint? | **No. Only on `input_audio_buffer.commit`** | measured above; zero finals from silence, a final from a commit |
+| ASR model | `nemotron-speech-streaming-en-0.6b.q8_0.gguf` | argv `--asr-model` |
+| ASR revision | **`ebe59e5a817142986528bbbee5dba8db7b38ed50`** | the revision directory in that same argv path |
+| diarizer | `diar_streaming_sortformer_4spk-v2.q8_0.gguf`, rev `5240a64075176943f677d30fa2171c780229f341` | argv `--diar-model` |
+| batching | `--asr.batching.enabled=false` | argv |
+| service version | **0.1.0** | `GET /health` → `{"status":"ok","version":"0.1.0"}` and `GET /version` |
+| service commit | **not exposed** | no endpoint returns one; see below |
+
+### What is NOT exposed, said rather than inferred
+
+The service publishes **no configuration endpoint.** Probed:
+
+    /health      200   {"status":"ok","version":"0.1.0"}
+    /version     200   {"version":"0.1.0"}
+    /v1/models   200   the two model ids and their devices
+    /config      404     /v1/config  404     /v1/version  404     /metrics  404
+
+**So the engine's internal defaults for anything not passed on the command line —
+`asr.diar.*` aside, which argv sets — are not readable from the running process at
+all.** They exist in the shipped documentation, and this section does not quote
+them as live values, because documentation is not a measurement of a live system.
+Where a value mattered it was **measured through the socket instead**, which is
+what the table above reports.
+
+Two consequences worth stating:
+
+* **a build commit cannot be recovered from this service.** `0.1.0` is all it
+  publishes, from a vendor tarball; there is no `/metrics` and no build metadata;
+* **the settings that would matter most to a trailing cut — a VAD threshold and a
+  minimum-silence value — do not exist here to be misconfigured.** No VAD model is
+  loaded (the unit says so at its own line 480+: *"No VAD"*), so `endpointing_ms`
+  on the wire is accepted and has nothing to act on. That is a measurement, not a
+  reading of the docs: 4 s of silence produced no final.
 
 ## Rules this task is held to
 
