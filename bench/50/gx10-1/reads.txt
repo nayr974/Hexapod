@@ -1,0 +1,80 @@
+Task 50 Part A -- reads, gx10-1, 2026-09-19 19:00-19:45Z.
+Image vLLM 0.1.dev20073+g8e685d198 read via the task-41 precedent:
+  docker create --name t50-probe-a qwen38-flash-dgx:latest /bin/true
+  docker cp t50-probe-a:/usr/local/lib/python3.12/dist-packages/vllm <scratch>/img/vllm
+  docker rm t50-probe-a
+Never started, no engine entered, no gx10-2, no Pi.  714 MB, kept in session
+scratch only (not in this tree).  The classifier did NOT refuse it.
+
+PER-CLIP FRONTEND PIPELINE (all in the API-server process, PID 1)
+  entrypoints/chat_utils.py:1076   parse_video (async parser)
+  multimodal/media/connector.py:403  load_from_url -> global_thread_pool
+  multimodal/media/connector.py:40   global_thread_pool = ThreadPoolExecutor(
+                                     max_workers=VLLM_MEDIA_LOADING_THREAD_COUNT)
+  envs.py:78                         VLLM_MEDIA_LOADING_THREAD_COUNT = 8
+      -> demux/decode is EIGHT-WAY, not the single-worker step.
+  multimodal/video.py:1265-1267      @VIDEO_LOADER_REGISTRY.register("qwen3_vl",
+                                     video_processor=("Qwen3VLVideoProcessor",...))
+  multimodal/video.py:1300-1302      decode backend default "opencv"
+  multimodal/video.py:1285-1288      sampling int(total/original_fps*fps),
+                                     clamp [min_frames 4, max_frames 768, total]
+  renderers/base.py:108              _process_multimodal_async on self._mm_executor
+  renderers/base.py:90               self._mm_executor = ThreadPoolExecutor(
+                                     max_workers=1)   # hardcoded, NO knob;
+                                     comment: "must stay single-worker per #38418"
+  renderers/base.py:763              mm_inputs = mm_processor.apply(...)
+                                     <- resize / normalise / patchify, SERIAL
+  renderers/base.py:85-86            separate text pool, renderer_num_workers
+  config/model.py:356                renderer_num_workers: int = 1
+  v1/engine/core.py:977-980          mm_receiver_cache.get_and_update_features()
+                                     <- CACHE LOOKUP ONLY.  Part B CONFIRMED.
+
+WHERE THE VISION ENCODER RUNS -> THE ENGINE CORE (PID 280), NOT THE FRONTEND
+  served config.json architectures = ["Qwen4ExpForConditionalGeneration"]
+  model_executor/models/registry.py:609  -> vllm.models.qwen3_8_flash_next
+                                            Qwen3_8FlashNextForConditionalGeneration
+  models/qwen3_8_flash_next/nvidia/model.py:820  the class
+  models/qwen3_8_flash_next/nvidia/model.py:871  self.visual =
+                                                 Qwen3_VisionTransformer(...)
+  models/qwen3_8_flash_next/nvidia/model.py:814-818  @MULTIMODAL_REGISTRY
+                                     .register_processor(Qwen3VLMultiModalProcessor)
+  model_executor/models/qwen3_vl.py:2279   video_embeds = self.visual(
+                                           pixel_values_videos, grid_thw=grid_thw)
+  model_executor/models/qwen3_vl.py:2254   image path, same
+  v1/worker/gpu_model_runner.py:3959       encoder_outputs =
+                                           self._execute_mm_encoder(scheduler_output)
+  v1/worker/gpu_model_runner.py:3353       batch_outputs = model.embed_multimodal(...)
+      -> inside execute_model, in the GPU worker.  Only demux/decode and the
+         processor's geometry are in the frontend and therefore movable.
+
+INPUT FORMS
+  chat_utils.py:150-156, 994-1018   image_embeds content part EXISTS
+  chat_utils.py:1000-1003           refused unless --enable-mm-embeds
+  config/multimodal.py:121          enable_mm_embeds: bool = False  (NOT in argv)
+  engine/arg_utils.py:1303          --enable-mm-embeds flag
+  chat_utils.py:408-416             ModalityStr: image, audio, video,
+                                    image_embeds, audio_embeds, vision_chunk,
+                                    prompt_embeds  -- NO video_embeds
+  grep "video_embeds" entrypoints/chat_utils.py -> 0 hits (the absence is the
+  grammar's, not the query's: image_embeds IS there in the same file)
+  multimodal/processing/context.py:476-482  EmbeddingItems gated the same way
+  distributed/ec_transfer/, v1/worker/gpu/ec_connector.py, context.py
+    embeds_from_ec_connector   -- encoder-cache disaggregation exists
+
+SECOND API SERVER
+  entrypoints/cli/serve.py:261-274  run_multi_api_server, num_api_servers
+  entrypoints/cli/serve.py:109-111  api_server_count default 1
+  entrypoints/openai/api_server.py:565  SO_REUSEPORT  -> kernel accept balancing,
+                                        NOT content-aware routing
+  renderers/base.py:74              self.api_process_rank -> one renderer, and
+                                    therefore one 1-worker _mm_executor, PER
+                                    api-server process
+
+MODEL PROCESSOR CONFIG (served snapshot, host path, read-only)
+  preprocessor_config.json        size {shortest_edge 65536, longest_edge 16777216}
+                                  patch 16, temporal_patch 2, merge 2
+                                  -> 1280x720 = 921,600 px is INSIDE the bounds,
+                                     so smart_resize only rounds to the 32-px
+                                     grid (1280x704).  Resize is not the token
+                                     driver; the temporal patch merge is.
+  video_preprocessor_config.json  same patch/temporal/merge, no fps/min/max

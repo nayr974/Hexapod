@@ -1,0 +1,92 @@
+{
+ "started": "2026-09-19T19:01:47.078Z",
+ "arms": {
+  "video": {
+   "rows": [
+    {
+     "i": 0,
+     "clip": 0,
+     "t": "2026-09-19T19:01:53.419Z",
+     "arm": "video",
+     "admission_s": 5.351415968034416,
+     "ttft_s": 6.324063313892111,
+     "headers_s": 0.18267096090130508,
+     "engine_s": 0.9726473458576947,
+     "prompt_tokens": 4664,
+     "cached_tokens": null,
+     "body_bytes": 468104,
+     "pc_queries_d": 8440.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 1.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 401,
+     "error": null
+    },
+    {
+     "i": 1,
+     "clip": 1,
+     "t": "2026-09-19T19:01:59.151Z",
+     "arm": "video",
+     "admission_s": 3.011429356993176,
+     "ttft_s": 3.216687343083322,
+     "headers_s": 0.216192152001895,
+     "engine_s": 0.205257986090146,
+     "prompt_tokens": 4664,
+     "cached_tokens": null,
+     "body_bytes": 508640,
+     "pc_queries_d": 4664.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 1.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 1.0,
+     "poll_n": 192,
+     "error": null
+    },
+    {
+     "i": 2,
+     "clip": 2,
+     "t": "2026-09-19T19:02:06.143Z",
+     "arm": "video",
+     "admission_s": 3.185667256009765,
+     "ttft_s": 4.473119562026113,
+     "headers_s": 0.3821756620891392,
+     "engine_s": 1.2874523060163483,
+     "prompt_tokens": 4664,
+     "cached_tokens": null,
+     "body_bytes": 468240,
+     "pc_queries_d": 8440.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 2.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 273,
+     "error": null
+    }
+   ],
+   "kept_n": 2,
+   "admission_p50_s": 4.181422662513796,
+   "admission_span_s": [
+    3.011429356993176,
+    5.351415968034416
+   ],
+   "ttft_p50_s": 4.770375328487717,
+   "prompt_tokens_p50": 4664.0,
+   "prompt_tokens_span": [
+    4664,
+    4664
+   ]
+  }
+ },
+ "runs": 3,
+ "clips_dir": "/tmp/claude-1000/-home-ryan/0587eb79-1f2f-4bc5-b4df-45970c33dd57/scratchpad/clips50"
+}

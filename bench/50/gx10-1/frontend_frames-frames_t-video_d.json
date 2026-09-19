@@ -1,0 +1,188 @@
+{
+ "started": "2026-09-19T19:06:16.615Z",
+ "arms": {
+  "frames": {
+   "rows": [
+    {
+     "i": 0,
+     "clip": 0,
+     "t": "2026-09-19T19:06:25.589Z",
+     "arm": "frames",
+     "admission_s": 0.8924668020335957,
+     "ttft_s": 8.943436317029409,
+     "headers_s": 0.5860723039368168,
+     "engine_s": 8.050969514995813,
+     "prompt_tokens": 9042,
+     "cached_tokens": null,
+     "body_bytes": 419961,
+     "pc_queries_d": 12818.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 2.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 559,
+     "error": null
+    },
+    {
+     "i": 1,
+     "clip": 1,
+     "t": "2026-09-19T19:06:36.370Z",
+     "arm": "frames",
+     "admission_s": 6.982315851026215,
+     "ttft_s": 8.261315544019453,
+     "headers_s": 0.3284096560673788,
+     "engine_s": 1.2789996929932386,
+     "prompt_tokens": 9042,
+     "cached_tokens": null,
+     "body_bytes": 416093,
+     "pc_queries_d": 12818.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 2.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 548,
+     "error": null
+    }
+   ],
+   "kept_n": 0,
+   "admission_p50_s": null,
+   "admission_span_s": null,
+   "ttft_p50_s": null,
+   "prompt_tokens_p50": null,
+   "prompt_tokens_span": null
+  },
+  "frames_t": {
+   "rows": [
+    {
+     "i": 0,
+     "clip": 2,
+     "t": "2026-09-19T19:06:48.056Z",
+     "arm": "frames_t",
+     "admission_s": 6.21672619599849,
+     "ttft_s": 9.172015839023516,
+     "headers_s": 0.27710222895257175,
+     "engine_s": 2.9552896430250257,
+     "prompt_tokens": 9042,
+     "cached_tokens": null,
+     "body_bytes": 401085,
+     "pc_queries_d": 12818.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 1.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 592,
+     "error": null
+    },
+    {
+     "i": 1,
+     "clip": 3,
+     "t": "2026-09-19T19:06:58.666Z",
+     "arm": "frames_t",
+     "admission_s": 5.588995225029066,
+     "ttft_s": 8.083649410051294,
+     "headers_s": 0.34506770002190024,
+     "engine_s": 2.4946541850222275,
+     "prompt_tokens": 9042,
+     "cached_tokens": null,
+     "body_bytes": 397905,
+     "pc_queries_d": 12818.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 2.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 2.0,
+     "poll_n": 530,
+     "error": null
+    }
+   ],
+   "kept_n": 1,
+   "admission_p50_s": 6.21672619599849,
+   "admission_span_s": [
+    6.21672619599849,
+    6.21672619599849
+   ],
+   "ttft_p50_s": 9.172015839023516,
+   "prompt_tokens_p50": 9042,
+   "prompt_tokens_span": [
+    9042,
+    9042
+   ]
+  },
+  "video": {
+   "rows": [
+    {
+     "i": 0,
+     "clip": 4,
+     "t": "2026-09-19T19:07:06.029Z",
+     "arm": "video",
+     "admission_s": 3.1153301029698923,
+     "ttft_s": 4.850056639988907,
+     "headers_s": 0.2951076780445874,
+     "engine_s": 1.7347265370190144,
+     "prompt_tokens": 4664,
+     "cached_tokens": null,
+     "body_bytes": 471908,
+     "pc_queries_d": 8440.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 1.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 1.0,
+     "poll_n": 308,
+     "error": null
+    },
+    {
+     "i": 1,
+     "clip": 5,
+     "t": "2026-09-19T19:07:13.290Z",
+     "arm": "video",
+     "admission_s": 2.9964593440527096,
+     "ttft_s": 4.746408667997457,
+     "headers_s": 0.2305512799648568,
+     "engine_s": 1.7499493239447474,
+     "prompt_tokens": 4664,
+     "cached_tokens": null,
+     "body_bytes": 472820,
+     "pc_queries_d": 8440.0,
+     "pc_hits_d": 0.0,
+     "mm_q_d": 0.0,
+     "mm_h_d": 0.0,
+     "engine_ttft_n_d": 1.0,
+     "prefill_sum_d": 0.0,
+     "idle_before": true,
+     "max_running": 1.0,
+     "poll_n": 300,
+     "error": null
+    }
+   ],
+   "kept_n": 2,
+   "admission_p50_s": 3.055894723511301,
+   "admission_span_s": [
+    2.9964593440527096,
+    3.1153301029698923
+   ],
+   "ttft_p50_s": 4.798232653993182,
+   "prompt_tokens_p50": 4664.0,
+   "prompt_tokens_span": [
+    4664,
+    4664
+   ]
+  }
+ },
+ "runs": 2,
+ "clips_dir": "./clips50d",
+ "tag": "_d"
+}

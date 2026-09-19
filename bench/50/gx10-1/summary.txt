@@ -1,0 +1,21 @@
+n rows 21 (excluding 6 repeat-content rows in batch _c)
+
+--- STRICT (sole request: eng_n==1, maxrun==1, idle before)
+arm         n  admit p50 admit span               ttft p50 engine p50   prompt
+video       4      3011 ms [  2996,   3115] ms    3982 ms     970 ms   [4664]
+frames      1      5634 ms [  5634,   5634] ms    6156 ms     523 ms   [9042]
+frames_t    0
+
+--- LOOSE  (eng_n==1 only; a second request may have joined after admission)
+arm         n  admit p50 admit span               ttft p50 engine p50   prompt
+video       5      3011 ms [  2996,   5351] ms    4746 ms     973 ms   [4664]
+frames      1      5634 ms [  5634,   5634] ms    6156 ms     523 ms   [9042]
+frames_t    2      5837 ms [  5458,   6217] ms    8798 ms    2961 ms   [9042]
+
+--- repeat-content rows (frontend mm cache HIT, batch _c)
+  frames    clip00 ttft=0.470 admit=0.478 prompt=9042
+  frames    clip01 ttft=0.473 admit=- prompt=9042
+  frames    clip02 ttft=0.456 admit=- prompt=9042
+  frames_t  clip03 ttft=1.167 admit=0.529 prompt=9042
+  frames_t  clip04 ttft=0.485 admit=- prompt=9042
+  frames_t  clip05 ttft=2.854 admit=2.645 prompt=9042

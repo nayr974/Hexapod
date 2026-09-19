@@ -1,0 +1,74 @@
+[
+ {
+  "clip": "clip00.mp4",
+  "frames": 10,
+  "mp4_bytes": 350211,
+  "decode_ms": 88.5,
+  "geom_ms": 1928.3,
+  "sev_mux_ms": 30.9,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip01.mp4",
+  "frames": 10,
+  "mp4_bytes": 380611,
+  "decode_ms": 28.9,
+  "geom_ms": 1047.1,
+  "sev_mux_ms": 29.6,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip02.mp4",
+  "frames": 10,
+  "mp4_bytes": 350312,
+  "decode_ms": 17.3,
+  "geom_ms": 2678.9,
+  "sev_mux_ms": 26.7,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip03.mp4",
+  "frames": 10,
+  "mp4_bytes": 355934,
+  "decode_ms": 11.2,
+  "geom_ms": 1719.9,
+  "sev_mux_ms": 28.1,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip04.mp4",
+  "frames": 10,
+  "mp4_bytes": 367836,
+  "decode_ms": 12.1,
+  "geom_ms": 1978.9,
+  "sev_mux_ms": 25.6,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip05.mp4",
+  "frames": 10,
+  "mp4_bytes": 359321,
+  "decode_ms": 9.4,
+  "geom_ms": 1018.1,
+  "sev_mux_ms": 28.3,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip06.mp4",
+  "frames": 10,
+  "mp4_bytes": 360039,
+  "decode_ms": 11.3,
+  "geom_ms": 963.4,
+  "sev_mux_ms": 23.1,
+  "pix": 27033600
+ },
+ {
+  "clip": "clip07.mp4",
+  "frames": 10,
+  "mp4_bytes": 354094,
+  "decode_ms": 10.9,
+  "geom_ms": 81.3,
+  "sev_mux_ms": 22.6,
+  "pix": 27033600
+ }
+]
