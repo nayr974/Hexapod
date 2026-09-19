@@ -6,6 +6,30 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:20Z: Ryan, on the breakdown: "shouldn't that likely be reversed? the GX10-2 dedicated to the large main model, since that pins GPU at interface for longer instances? The lighter loads on GX10-1? Another question, is there any way to use the main engine to describe clips but forcefully abort as soon as any main turn is detected? Again, I said I don't mind loss here - the robot can't react to a visual event at the same time it's reacting to a question, the miss is some marginal context only."; task 50 Part G ordered (23:00Z); the box reversal recorded as next-slice item 25 for a measured brief before Phase 6
+
+Earlier in the exchange Ryan had said he thought gx10-2 was dedicated
+to the LLM; told that gx10-1 runs the main model (84 of 122 GiB) with
+the brain and head perception, gx10-2 the 4B Tier B, STT and TTS, since
+the robot went single-box on Qwen on 2026-09-11 and the pair work was
+set aside; the placement is fixed and the model movable. Part G: whether
+this vLLM's --api-server-count spawns frontends behind one port with
+connection-level distribution only, or a frontend can be bound to its
+own port so clips and turns use different frontends deterministically
+(the collision gone by construction with the main model kept); the
+onset-triggered abort's plumbing and latency (the gateway's VAD onset
+signalled to perception directly, against today's 2.6 s via the PENDING
+row) and what it frees (the engine side, not the running apply); the
+worst case under own frontend plus onset abort plus 5 frames at 960
+against the 1 s bound, and the event loss it implies from Part E's
+rows. On the reversal: plausible and not tonight; the risks to
+measure are the main engine sharing a GPU with the TTS (synthesis
+saturates it; results 33 A.3.6) unless speech moves too, the brain to
+engine hop across the direct link (task 19's remote arms), the n-gram
+table's page cache on a new box, the 15 to 25 minute outage to move
+the engine, and gx10-1 then carrying perception, speech, Tier B and
+the depth and lidar work on one GPU.
+
 ## 2026-09-19 22:06Z: task 50's design paragraph pushed (4314e03), choosing nothing: an aborted clip on Tier B costs the voice tens of milliseconds (arm (7) +65.1 ms by the 4 KB stamp, +75.5 by the fill-backed-out method; arm (8) unaborted +699.5 and +698.4, two conversions agreeing to 1.1 ms) where Tier A costs about 1.6 s on 8.9 to 25.3 percent of Ryan's turns; the numbers do not say Tier B's description quality is acceptable, and that is the one question for him
 
 Also in the paragraph: the 3.20x TTFB ratio removed from the headline
@@ -7084,6 +7108,18 @@ arrives inside that (today's median first call is under a second and
 the felt turn-end to first sound about 3 s, results 46) never hears
 it; the onset delay read against the old app's value in body-audio.md
 and made settable with the other two.
+(2026-09-19 22:20Z: 25, from Ryan, for a measured brief before Phase 6) Ryan asked
+whether the boxes should be reversed: gx10-2 dedicated to the large
+main model, the lighter loads (brain, perception, speech, Tier B, and
+the coming depth camera and lidar) on gx10-1. The plan puts body
+perception and ROS 2 on the brain's box, which today also holds the
+84 GiB main engine. The brief measures, on bench sessions: the brain
+to engine hop across the direct link; the main engine's TTFT and
+decode beside the TTS on one GPU (synthesis saturates util; results 33
+A.3.6) or with speech moved; perception's tick and the TTS's RTF on
+one GPU; the n-gram page cache on the new box under the depth
+pipeline's memory pressure; and the outage and way back for moving a
+517 s weight load. Not tonight; before the depth camera's slice.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
