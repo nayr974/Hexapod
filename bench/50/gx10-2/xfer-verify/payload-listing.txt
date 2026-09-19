@@ -1,0 +1,50 @@
+bodies:
+total 4940
+drwxrwxr-x 2 ryan ryan   4096 Sep 19 15:58 .
+drwxrwxr-x 5 ryan ryan   4096 Sep 19 15:58 ..
+-rw-rw-r-- 1 ryan ryan 293564 Sep 19 15:58 scene-1-f5.json
+-rw-rw-r-- 1 ryan ryan 449888 Sep 19 15:58 scene-1-f8.json
+-rw-rw-r-- 1 ryan ryan 333384 Sep 19 15:58 scene-2-f5.json
+-rw-rw-r-- 1 ryan ryan 589808 Sep 19 15:58 scene-2-f8.json
+-rw-rw-r-- 1 ryan ryan 325704 Sep 19 15:58 scene-3-f5.json
+-rw-rw-r-- 1 ryan ryan 501920 Sep 19 15:58 scene-3-f8.json
+-rw-rw-r-- 1 ryan ryan 441444 Sep 19 15:58 scene-4-f5.json
+-rw-rw-r-- 1 ryan ryan 766256 Sep 19 15:58 scene-4-f8.json
+-rw-rw-r-- 1 ryan ryan 354500 Sep 19 15:58 scene-5-f5.json
+-rw-rw-r-- 1 ryan ryan 494380 Sep 19 15:58 scene-5-f8.json
+-rw-rw-r-- 1 ryan ryan 189176 Sep 19 15:58 scene-6-f5.json
+-rw-rw-r-- 1 ryan ryan 289924 Sep 19 15:58 scene-6-f8.json
+
+clips:
+total 3704
+drwxrwxr-x 2 ryan ryan   4096 Sep 19 15:58 .
+drwxrwxr-x 5 ryan ryan   4096 Sep 19 15:58 ..
+-rw-rw-r-- 1 ryan ryan 219309 Sep 19 15:58 scene-1-f5.mp4
+-rw-rw-r-- 1 ryan ryan 336551 Sep 19 15:58 scene-1-f8.mp4
+-rw-rw-r-- 1 ryan ryan 249174 Sep 19 15:58 scene-2-f5.mp4
+-rw-rw-r-- 1 ryan ryan 441491 Sep 19 15:58 scene-2-f8.mp4
+-rw-rw-r-- 1 ryan ryan 243412 Sep 19 15:58 scene-3-f5.mp4
+-rw-rw-r-- 1 ryan ryan 375575 Sep 19 15:58 scene-3-f8.mp4
+-rw-rw-r-- 1 ryan ryan 330219 Sep 19 15:58 scene-4-f5.mp4
+-rw-rw-r-- 1 ryan ryan 573826 Sep 19 15:58 scene-4-f8.mp4
+-rw-rw-r-- 1 ryan ryan 265010 Sep 19 15:58 scene-5-f5.mp4
+-rw-rw-r-- 1 ryan ryan 369920 Sep 19 15:58 scene-5-f8.mp4
+-rw-rw-r-- 1 ryan ryan 141016 Sep 19 15:58 scene-6-f5.mp4
+-rw-rw-r-- 1 ryan ryan 216579 Sep 19 15:58 scene-6-f8.mp4
+
+config:
+total 22420
+drwxrwxr-x 2 ryan ryan     4096 Sep 19 15:58 .
+drwxrwxr-x 5 ryan ryan     4096 Sep 19 15:58 ..
+-rw-rw-r-- 1 ryan ryan     8952 Sep 19 15:58 chat_template.jinja
+-rw-rw-r-- 1 ryan ryan     4983 Sep 19 15:58 config.json
+-rw-rw-r-- 1 ryan ryan      202 Sep 19 15:58 generation_config.json
+-rw-rw-r-- 1 ryan ryan      504 Sep 19 15:58 hf_quant_config.json
+-rw-rw-r-- 1 ryan ryan  3353259 Sep 19 15:58 merges.txt
+-rw-rw-r-- 1 ryan ryan      390 Sep 19 15:58 preprocessor_config.json
+-rw-rw-r-- 1 ryan ryan    17928 Sep 19 15:58 tokenizer_config.json
+-rw-rw-r-- 1 ryan ryan 12809320 Sep 19 15:58 tokenizer.json
+-rw-rw-r-- 1 ryan ryan      385 Sep 19 15:58 video_preprocessor_config.json
+-rw-rw-r-- 1 ryan ryan  6722759 Sep 19 15:58 vocab.json
+
+symlinks in config: 0

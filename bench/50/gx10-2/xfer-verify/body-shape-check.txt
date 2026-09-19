@@ -1,0 +1,17 @@
+Independent check of gx10-1's claims about the twelve bodies.
+Run on gx10-2, 2026-09-19T23:00Z. Claims are gx10-1's; the checks are this box's.
+
+bodies: 12
+key set identical across all twelve: True
+keys: ['chat_template_kwargs', 'max_tokens', 'messages', 'model', 'priority', 'temperature']
+any 'stream' field: False
+model='qwen3.8-flash-next' priority=1 max_tokens=256 temperature=0.2 chat_template_kwargs={'enable_thinking': False}
+content parts: ['video_url', 'text']
+
+f8 vs f5 per scene, base64 stripped from both:
+  scene-1  identical apart from base64: True   b64 len f5=292434 f8=448758
+  scene-2  identical apart from base64: True   b64 len f5=332254 f8=588678
+  scene-3  identical apart from base64: True   b64 len f5=324574 f8=500790
+  scene-4  identical apart from base64: True   b64 len f5=440314 f8=765126
+  scene-5  identical apart from base64: True   b64 len f5=353370 f8=493250
+  scene-6  identical apart from base64: True   b64 len f5=188046 f8=288794
