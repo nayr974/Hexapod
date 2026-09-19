@@ -32,7 +32,26 @@ stopped 21:31:59.860Z, before the restart. Arm (8) ordered: the one-clip
 unaborted control on fresh cold clips at a 1.0 s lead, left to
 complete, separating "the abort worked" from "one clip is light";
 then the design paragraph with both arms' numbers against the Tier A
-alternative. Clock 22:15Z.
+alternative. Clock 22:15Z. Arm (8)'s specifications at 21:39Z, accepted 21:40Z: its
+own leading baseline, with the arm (7) comparison conditional on the
+two baselines agreeing (the TTS's first byte moved a full second
+between 21:15 and 21:30 with no clip in the path, so arm (7)'s band is
+not assumed valid fifteen minutes later; a disagreement means a regime
+change and is said so); a partial-overlap experiment (a cold clip of
+about 1,843 ms started 1.0 s early completes about 843 ms into a
+roughly 4,450 ms synthesis, about 19 percent of it, the production
+shape, not the loaded arm's axis), coverage per row with the clip's
+true completion; and the pacing sentence (inter-arrival above clear
+air by a second or more by construction) written into the section
+before gx10-2 reads its counters. Arm (8) also lets gx10-1 certify
+coldness itself, since a completing clip stamps first_byte_s, and
+yields a second independent set of cold call_ms figures. The
+paragraph will state the 200 ms unmeasured tail (gx10-2's 5 Hz floor
+cannot separate the engine stopping at the abort from 150 ms after) as
+a component of the voice's exposure. Part D's rewrite keeps the
+withdrawal visible and carries the pacing correction into the
+must-not-quote list as the third instance of the fault. Minute
+suggested 21:45Z, after the write-up; gx10-2 pre-warned.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 
