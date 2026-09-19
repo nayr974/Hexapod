@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
+
+The TTS arm: one fixed sentence, fresh unpooled connection per
+request (the service sends Connection: close; 6 of 20 failed on a
+keep-alive first attempt and are kept as a failed artefact), RTF as
+produce_wall_s over audio_seconds from the bench client's own records
+(no gateway in the path, no tts_trace row, stated); first request per
+arm 20:30:54.737Z port 40816 and 20:30:59.785Z port 44424; the gate
+held, zero turns and runs from 20:24Z. Stamps forwarded to gx10-2 for
+its section. Ordered from gx10-1 against 22:30Z: the fraction of his
+voice turns since the 960 change (and since the detector went live)
+whose submit fell inside a clip's front-end window, with their TTFT
+against the rest, so the residual collision is sized from the rows;
+then the paragraph to Ryan: no measured design meets the worst-case
+bound; the levers left are a rarer and shorter collision (5 frames, a
+lower describe rate once the gate's motion is recorded, a second
+API-server process as the probabilistic halving) each with its number,
+and the alternative of the detector describing only while he is not
+conversing, a behaviour choice for him.
+
 ## 2026-09-19 20:29Z: results 51: the transcript duplicates have three sources and task 48's is the smallest (the console's user_message frame carries no id at index.html:632 so the dedupe at :538 never fires and every utterance draws twice with two stamps, predating task 48; _finalize persists the assistant row before the terminal frame, engine.py:3944 against :3963, so the live streaming node is never removed and every reply draws twice; the four fragment rows are legitimate events); superseded assistant rows do not persist (engine.py:3941-3943 skips them; all eight merge aborts wrote zero), the persisted ones are barge_in replies Ryan spoke over; the tool gap measured: first_audio +7,988 ms from the first delta on the tool turn against 989 to 1,639 across ten non-tool turns, the afternoon's tool turn 7,705; the brain does not hold pre-tool text (RRRobot's flush-the-head rule ported and working); the delay is the clause cutter's release, the boundary after "Looking." never taken and the clause forced out at the 70-char ceiling after the tool returned; head_end unreachable on a tool turn because its trigger sits inside the decode-hold loop that never arms when request 1 ends in tool_calls; why the boundary was missed not established; the probe, the fix, the console fixes and one brain restart ordered
 
 Ordered against 23:00Z: the tool turn's delta sequence replayed through
