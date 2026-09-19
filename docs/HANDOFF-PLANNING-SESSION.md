@@ -81,7 +81,23 @@ clear arm's 0.74. Its dated corrections are in results 28 and 50,
 cadence.py's docstring and the rerun README; its earlier claim that
 the naming mattered for task 47 was withdrawn on checking the file
 (47 and 34 never use the TTS log). A scripted insert that left
-cadence.py unparseable was caught by an ast.parse in the same command.
+cadence.py unparseable was caught by an ast.parse in the same command. Re-anchored before the arm at 21:27Z, from gx10-1's
+cold rows: first response byte on a cold clip lands at about 617 ms
+(arm 1's send to first delta p50) and 1,843.5 ms is the whole call, so
+gx10-2's "around 1.8 s means cold" would have put every genuinely cold
+clip far below its mark; and with a 1.0 s lead the abort lands about
+383 ms after the first byte by design, so arm (6)'s mootness criterion
+("the engine had begun responding before the abort") would have voided
+arm (7) for the property that makes it valid. The criterion sent: work
+remaining at the abort, not whether output had begun (arm (6): the
+clip received in about 80 ms, the response begun 83 to 264 ms before a
+300 ms abort, 886 to 2,276 bytes essentially complete; arm (7) valid if
+at 1,000 ms the response is still arriving and short of a completed
+description, about 843 ms of generation outstanding); per clip, time
+to first byte, bytes still arriving at the abort, response bytes short
+of complete, lastrcv after the abort. gx10-1 dropped its hit-rate
+request; gx10-2's first-party arrival result supersedes the cross-box
+arithmetic.
 
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
