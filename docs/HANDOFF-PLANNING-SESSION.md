@@ -52,7 +52,22 @@ every warm row. All four items live on deb2376. Ordered at 01:51Z for
 the rest of the night, at the gate's pace: why the 01:32Z first calls
 carry cached_tokens; the tail item against 17; the 20-turn read as
 his turns arrive, classed by silence, off the per-call rows, the
-uncached column as wide as the first answer allows.
+uncached column as wide as the first answer allows. Answered at 01:51Z by perfect separation
+over 44 first calls since 21:00Z: cached_tokens is present if and
+only if error is None (9 completed with it, 35 GeneratorExit without),
+so the bound stands; the 01:32Z rows completed (finish_reason stop).
+Instrument A recovered its half: aborted first calls now carry
+prompt_tokens (16,300; 16,227; 17,922) where the 30 before tonight
+carried neither. The read's uncached column is therefore about 20
+percent of its TTFT column and biased toward short replies and tool
+calls (completion 4 to 87), so its medians are not to be quoted as
+his first calls. Live rows while Ryan speaks: 01:32:44 1,522 ms (after
+silence, 1,139 uncached); 01:32:58 444 (324); 01:50:12 971 (aborted);
+01:50:23 781 (326); 01:50:30 708 (aborted): four of the last five
+first calls at 443 to 970 ms against 1,463, the median of the four
+about 780, the middle of the stated 700 to 800 band; n=5 mixed
+classes, not the verdict. Recorded at 01:52Z; (2) the tail item next,
+(3) held until enough turns accumulate to class.
 
 ## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
 
