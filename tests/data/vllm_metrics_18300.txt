@@ -1,0 +1,664 @@
+# HELP python_gc_objects_collected_total Objects collected during gc
+# TYPE python_gc_objects_collected_total counter
+python_gc_objects_collected_total{generation="0"} 578753.0
+python_gc_objects_collected_total{generation="1"} 88352.0
+python_gc_objects_collected_total{generation="2"} 493.0
+# HELP python_gc_objects_uncollectable_total Uncollectable objects found during GC
+# TYPE python_gc_objects_uncollectable_total counter
+python_gc_objects_uncollectable_total{generation="0"} 0.0
+python_gc_objects_uncollectable_total{generation="1"} 0.0
+python_gc_objects_uncollectable_total{generation="2"} 0.0
+# HELP python_gc_collections_total Number of times this generation was collected
+# TYPE python_gc_collections_total counter
+python_gc_collections_total{generation="0"} 5337.0
+python_gc_collections_total{generation="1"} 485.0
+python_gc_collections_total{generation="2"} 11.0
+# HELP python_info Python platform information
+# TYPE python_info gauge
+python_info{implementation="CPython",major="3",minor="12",patchlevel="3",version="3.12.3"} 1.0
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 2.866409472e+010
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 2.891481088e+09
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.78971674272e+09
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 1306.31
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 75.0
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 65535.0
+# HELP vllm:estimated_flops_per_gpu_total Estimated number of floating point operations per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_flops_per_gpu_total counter
+vllm:estimated_flops_per_gpu_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:estimated_flops_per_gpu_created Estimated number of floating point operations per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_flops_per_gpu_created gauge
+vllm:estimated_flops_per_gpu_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866677196e+09
+# HELP vllm:estimated_read_bytes_per_gpu_total Estimated number of bytes read from memory per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_read_bytes_per_gpu_total counter
+vllm:estimated_read_bytes_per_gpu_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:estimated_read_bytes_per_gpu_created Estimated number of bytes read from memory per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_read_bytes_per_gpu_created gauge
+vllm:estimated_read_bytes_per_gpu_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866677425e+09
+# HELP vllm:estimated_write_bytes_per_gpu_total Estimated number of bytes written to memory per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_write_bytes_per_gpu_total counter
+vllm:estimated_write_bytes_per_gpu_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:estimated_write_bytes_per_gpu_created Estimated number of bytes written to memory per GPU (for Model Flops Utilization calculations).
+# TYPE vllm:estimated_write_bytes_per_gpu_created gauge
+vllm:estimated_write_bytes_per_gpu_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386667757e+09
+# HELP vllm:num_requests_running Number of requests in model execution batches.
+# TYPE vllm:num_requests_running gauge
+vllm:num_requests_running{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:num_requests_waiting Number of requests waiting to be processed.
+# TYPE vllm:num_requests_waiting gauge
+vllm:num_requests_waiting{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:num_requests_waiting_by_reason Number of waiting requests by reason. Reason labels: 'capacity' = waiting for scheduling capacity; 'deferred' = deferred by transient constraints (LoRA budget, KV transfer, blocked status). Sum of all reasons equals vllm:num_requests_waiting.
+# TYPE vllm:num_requests_waiting_by_reason gauge
+vllm:num_requests_waiting_by_reason{engine="0",model_name="qwen3.8-flash-next",reason="capacity"} 0.0
+vllm:num_requests_waiting_by_reason{engine="0",model_name="qwen3.8-flash-next",reason="deferred"} 0.0
+# HELP vllm:engine_sleep_state Engine sleep state; awake = 0 means engine is sleeping; awake = 1 means engine is awake; weights_offloaded = 1 means sleep level 1; discard_all = 1 means sleep level 2.
+# TYPE vllm:engine_sleep_state gauge
+vllm:engine_sleep_state{engine="0",model_name="qwen3.8-flash-next",sleep_state="awake"} 1.0
+vllm:engine_sleep_state{engine="0",model_name="qwen3.8-flash-next",sleep_state="weights_offloaded"} 0.0
+vllm:engine_sleep_state{engine="0",model_name="qwen3.8-flash-next",sleep_state="discard_all"} 0.0
+# HELP vllm:kv_cache_usage_perc KV-cache usage. 1 means 100 percent usage.
+# TYPE vllm:kv_cache_usage_perc gauge
+vllm:kv_cache_usage_perc{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:prefix_cache_queries_total Prefix cache queries, in terms of number of queried tokens.
+# TYPE vllm:prefix_cache_queries_total counter
+vllm:prefix_cache_queries_total{engine="0",model_name="qwen3.8-flash-next"} 3.8113021e+07
+# HELP vllm:prefix_cache_queries_created Prefix cache queries, in terms of number of queried tokens.
+# TYPE vllm:prefix_cache_queries_created gauge
+vllm:prefix_cache_queries_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866679301e+09
+# HELP vllm:prefix_cache_hits_total Prefix cache hits, in terms of number of cached tokens.
+# TYPE vllm:prefix_cache_hits_total counter
+vllm:prefix_cache_hits_total{engine="0",model_name="qwen3.8-flash-next"} 2.42208e+07
+# HELP vllm:prefix_cache_hits_created Prefix cache hits, in terms of number of cached tokens.
+# TYPE vllm:prefix_cache_hits_created gauge
+vllm:prefix_cache_hits_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866679432e+09
+# HELP vllm:external_prefix_cache_queries_total External prefix cache queries from KV connector cross-instance cache sharing, in terms of number of queried tokens.
+# TYPE vllm:external_prefix_cache_queries_total counter
+vllm:external_prefix_cache_queries_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:external_prefix_cache_queries_created External prefix cache queries from KV connector cross-instance cache sharing, in terms of number of queried tokens.
+# TYPE vllm:external_prefix_cache_queries_created gauge
+vllm:external_prefix_cache_queries_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866679552e+09
+# HELP vllm:external_prefix_cache_hits_total External prefix cache hits from KV connector cross-instance cache sharing, in terms of number of cached tokens.
+# TYPE vllm:external_prefix_cache_hits_total counter
+vllm:external_prefix_cache_hits_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:external_prefix_cache_hits_created External prefix cache hits from KV connector cross-instance cache sharing, in terms of number of cached tokens.
+# TYPE vllm:external_prefix_cache_hits_created gauge
+vllm:external_prefix_cache_hits_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866679688e+09
+# HELP vllm:mm_cache_queries_total Multi-modal cache queries, in terms of number of queried items.
+# TYPE vllm:mm_cache_queries_total counter
+vllm:mm_cache_queries_total{engine="0",model_name="qwen3.8-flash-next"} 3221.0
+# HELP vllm:mm_cache_queries_created Multi-modal cache queries, in terms of number of queried items.
+# TYPE vllm:mm_cache_queries_created gauge
+vllm:mm_cache_queries_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866679804e+09
+# HELP vllm:mm_cache_hits_total Multi-modal cache hits, in terms of number of cached items.
+# TYPE vllm:mm_cache_hits_total counter
+vllm:mm_cache_hits_total{engine="0",model_name="qwen3.8-flash-next"} 16.0
+# HELP vllm:mm_cache_hits_created Multi-modal cache hits, in terms of number of cached items.
+# TYPE vllm:mm_cache_hits_created gauge
+vllm:mm_cache_hits_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386667992e+09
+# HELP vllm:num_preemptions_total Cumulative number of preemption from the engine.
+# TYPE vllm:num_preemptions_total counter
+vllm:num_preemptions_total{engine="0",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:num_preemptions_created Cumulative number of preemption from the engine.
+# TYPE vllm:num_preemptions_created gauge
+vllm:num_preemptions_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866680038e+09
+# HELP vllm:prompt_tokens_total Number of prefill tokens processed.
+# TYPE vllm:prompt_tokens_total counter
+vllm:prompt_tokens_total{engine="0",model_name="qwen3.8-flash-next"} 3.7717642e+07
+# HELP vllm:prompt_tokens_created Number of prefill tokens processed.
+# TYPE vllm:prompt_tokens_created gauge
+vllm:prompt_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386668015e+09
+# HELP vllm:prompt_tokens_by_source_total Number of prompt tokens by source.
+# TYPE vllm:prompt_tokens_by_source_total counter
+vllm:prompt_tokens_by_source_total{engine="0",model_name="qwen3.8-flash-next",source="local_compute"} 1.3800842e+07
+vllm:prompt_tokens_by_source_total{engine="0",model_name="qwen3.8-flash-next",source="local_cache_hit"} 2.39168e+07
+vllm:prompt_tokens_by_source_total{engine="0",model_name="qwen3.8-flash-next",source="external_kv_transfer"} 0.0
+# HELP vllm:prompt_tokens_by_source_created Number of prompt tokens by source.
+# TYPE vllm:prompt_tokens_by_source_created gauge
+vllm:prompt_tokens_by_source_created{engine="0",model_name="qwen3.8-flash-next",source="local_compute"} 1.78971738666803e+09
+vllm:prompt_tokens_by_source_created{engine="0",model_name="qwen3.8-flash-next",source="local_cache_hit"} 1.7897173866680355e+09
+vllm:prompt_tokens_by_source_created{engine="0",model_name="qwen3.8-flash-next",source="external_kv_transfer"} 1.7897173866680405e+09
+# HELP vllm:prompt_tokens_cached_total Number of cached prompt tokens (local + external).
+# TYPE vllm:prompt_tokens_cached_total counter
+vllm:prompt_tokens_cached_total{engine="0",model_name="qwen3.8-flash-next"} 2.39168e+07
+# HELP vllm:prompt_tokens_cached_created Number of cached prompt tokens (local + external).
+# TYPE vllm:prompt_tokens_cached_created gauge
+vllm:prompt_tokens_cached_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866680515e+09
+# HELP vllm:generation_tokens_total Number of generation tokens processed.
+# TYPE vllm:generation_tokens_total counter
+vllm:generation_tokens_total{engine="0",model_name="qwen3.8-flash-next"} 118831.0
+# HELP vllm:generation_tokens_created Number of generation tokens processed.
+# TYPE vllm:generation_tokens_created gauge
+vllm:generation_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386668064e+09
+# HELP vllm:request_success_total Count of successfully processed requests.
+# TYPE vllm:request_success_total counter
+vllm:request_success_total{engine="0",finished_reason="stop",model_name="qwen3.8-flash-next"} 3939.0
+vllm:request_success_total{engine="0",finished_reason="length",model_name="qwen3.8-flash-next"} 332.0
+vllm:request_success_total{engine="0",finished_reason="abort",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_success_total{engine="0",finished_reason="error",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_success_total{engine="0",finished_reason="repetition",model_name="qwen3.8-flash-next"} 0.0
+# HELP vllm:request_success_created Count of successfully processed requests.
+# TYPE vllm:request_success_created gauge
+vllm:request_success_created{engine="0",finished_reason="stop",model_name="qwen3.8-flash-next"} 1.7897173866680846e+09
+vllm:request_success_created{engine="0",finished_reason="length",model_name="qwen3.8-flash-next"} 1.7897173866680915e+09
+vllm:request_success_created{engine="0",finished_reason="abort",model_name="qwen3.8-flash-next"} 1.789717386668098e+09
+vllm:request_success_created{engine="0",finished_reason="error",model_name="qwen3.8-flash-next"} 1.789717386668104e+09
+vllm:request_success_created{engine="0",finished_reason="repetition",model_name="qwen3.8-flash-next"} 1.78971738666811e+09
+# HELP vllm:request_prompt_tokens Number of prefill tokens processed.
+# TYPE vllm:request_prompt_tokens histogram
+vllm:request_prompt_tokens_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prompt_tokens_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prompt_tokens_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prompt_tokens_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prompt_tokens_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 2.0
+vllm:request_prompt_tokens_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 7.0
+vllm:request_prompt_tokens_bucket{engine="0",le="100.0",model_name="qwen3.8-flash-next"} 7.0
+vllm:request_prompt_tokens_bucket{engine="0",le="200.0",model_name="qwen3.8-flash-next"} 9.0
+vllm:request_prompt_tokens_bucket{engine="0",le="500.0",model_name="qwen3.8-flash-next"} 18.0
+vllm:request_prompt_tokens_bucket{engine="0",le="1000.0",model_name="qwen3.8-flash-next"} 27.0
+vllm:request_prompt_tokens_bucket{engine="0",le="2000.0",model_name="qwen3.8-flash-next"} 39.0
+vllm:request_prompt_tokens_bucket{engine="0",le="5000.0",model_name="qwen3.8-flash-next"} 3256.0
+vllm:request_prompt_tokens_bucket{engine="0",le="10000.0",model_name="qwen3.8-flash-next"} 3405.0
+vllm:request_prompt_tokens_bucket{engine="0",le="20000.0",model_name="qwen3.8-flash-next"} 3923.0
+vllm:request_prompt_tokens_bucket{engine="0",le="50000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prompt_tokens_bucket{engine="0",le="100000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prompt_tokens_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prompt_tokens_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prompt_tokens_sum{engine="0",model_name="qwen3.8-flash-next"} 2.9691487e+07
+# HELP vllm:request_prompt_tokens_created Number of prefill tokens processed.
+# TYPE vllm:request_prompt_tokens_created gauge
+vllm:request_prompt_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866681514e+09
+# HELP vllm:request_generation_tokens Number of generation tokens processed.
+# TYPE vllm:request_generation_tokens histogram
+vllm:request_generation_tokens_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_generation_tokens_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 31.0
+vllm:request_generation_tokens_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 273.0
+vllm:request_generation_tokens_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 686.0
+vllm:request_generation_tokens_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 1380.0
+vllm:request_generation_tokens_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4162.0
+vllm:request_generation_tokens_bucket{engine="0",le="100.0",model_name="qwen3.8-flash-next"} 4242.0
+vllm:request_generation_tokens_bucket{engine="0",le="200.0",model_name="qwen3.8-flash-next"} 4260.0
+vllm:request_generation_tokens_bucket{engine="0",le="500.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:request_generation_tokens_bucket{engine="0",le="1000.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_generation_tokens_bucket{engine="0",le="2000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="5000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="10000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="20000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="50000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="100000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_generation_tokens_sum{engine="0",model_name="qwen3.8-flash-next"} 114510.0
+# HELP vllm:request_generation_tokens_created Number of generation tokens processed.
+# TYPE vllm:request_generation_tokens_created gauge
+vllm:request_generation_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866682038e+09
+# HELP vllm:iteration_tokens_total Histogram of number of tokens per engine_step.
+# TYPE vllm:iteration_tokens_total histogram
+vllm:iteration_tokens_total_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 106232.0
+vllm:iteration_tokens_total_bucket{engine="0",le="8.0",model_name="qwen3.8-flash-next"} 109968.0
+vllm:iteration_tokens_total_bucket{engine="0",le="16.0",model_name="qwen3.8-flash-next"} 109974.0
+vllm:iteration_tokens_total_bucket{engine="0",le="32.0",model_name="qwen3.8-flash-next"} 110314.0
+vllm:iteration_tokens_total_bucket{engine="0",le="64.0",model_name="qwen3.8-flash-next"} 110332.0
+vllm:iteration_tokens_total_bucket{engine="0",le="128.0",model_name="qwen3.8-flash-next"} 110346.0
+vllm:iteration_tokens_total_bucket{engine="0",le="256.0",model_name="qwen3.8-flash-next"} 110385.0
+vllm:iteration_tokens_total_bucket{engine="0",le="512.0",model_name="qwen3.8-flash-next"} 110611.0
+vllm:iteration_tokens_total_bucket{engine="0",le="1024.0",model_name="qwen3.8-flash-next"} 111129.0
+vllm:iteration_tokens_total_bucket{engine="0",le="2048.0",model_name="qwen3.8-flash-next"} 111376.0
+vllm:iteration_tokens_total_bucket{engine="0",le="4096.0",model_name="qwen3.8-flash-next"} 114199.0
+vllm:iteration_tokens_total_bucket{engine="0",le="8192.0",model_name="qwen3.8-flash-next"} 114616.0
+vllm:iteration_tokens_total_bucket{engine="0",le="16384.0",model_name="qwen3.8-flash-next"} 114637.0
+vllm:iteration_tokens_total_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 114644.0
+vllm:iteration_tokens_total_count{engine="0",model_name="qwen3.8-flash-next"} 114644.0
+vllm:iteration_tokens_total_sum{engine="0",model_name="qwen3.8-flash-next"} 1.3919673e+07
+# HELP vllm:iteration_tokens_total_created Histogram of number of tokens per engine_step.
+# TYPE vllm:iteration_tokens_total_created gauge
+vllm:iteration_tokens_total_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866682389e+09
+# HELP vllm:request_max_num_generation_tokens Histogram of maximum number of requested generation tokens.
+# TYPE vllm:request_max_num_generation_tokens histogram
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 31.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 273.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 686.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 1380.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4162.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="100.0",model_name="qwen3.8-flash-next"} 4242.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="200.0",model_name="qwen3.8-flash-next"} 4260.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="500.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="1000.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="2000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="5000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="10000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="20000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="50000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="100000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_max_num_generation_tokens_sum{engine="0",model_name="qwen3.8-flash-next"} 114510.0
+# HELP vllm:request_max_num_generation_tokens_created Histogram of maximum number of requested generation tokens.
+# TYPE vllm:request_max_num_generation_tokens_created gauge
+vllm:request_max_num_generation_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173866682763e+09
+# HELP vllm:request_params_n Histogram of the n request parameter.
+# TYPE vllm:request_params_n histogram
+vllm:request_params_n_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_n_sum{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+# HELP vllm:request_params_n_created Histogram of the n request parameter.
+# TYPE vllm:request_params_n_created gauge
+vllm:request_params_n_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867333698e+09
+# HELP vllm:request_params_max_tokens Histogram of the max_tokens request parameter.
+# TYPE vllm:request_params_max_tokens histogram
+vllm:request_params_max_tokens_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_params_max_tokens_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_params_max_tokens_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 8.0
+vllm:request_params_max_tokens_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 667.0
+vllm:request_params_max_tokens_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 669.0
+vllm:request_params_max_tokens_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 677.0
+vllm:request_params_max_tokens_bucket{engine="0",le="100.0",model_name="qwen3.8-flash-next"} 883.0
+vllm:request_params_max_tokens_bucket{engine="0",le="200.0",model_name="qwen3.8-flash-next"} 893.0
+vllm:request_params_max_tokens_bucket{engine="0",le="500.0",model_name="qwen3.8-flash-next"} 4186.0
+vllm:request_params_max_tokens_bucket{engine="0",le="1000.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:request_params_max_tokens_bucket{engine="0",le="2000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="5000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="10000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="20000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="50000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="100000.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_params_max_tokens_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_max_tokens_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_params_max_tokens_sum{engine="0",model_name="qwen3.8-flash-next"} 1.202818e+06
+# HELP vllm:request_params_max_tokens_created Histogram of the max_tokens request parameter.
+# TYPE vllm:request_params_max_tokens_created gauge
+vllm:request_params_max_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867333934e+09
+# HELP vllm:time_to_first_token_seconds Histogram of time to first token in seconds.
+# TYPE vllm:time_to_first_token_seconds histogram
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.001",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.005",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.01",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.02",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.04",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.06",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.08",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.1",model_name="qwen3.8-flash-next"} 0.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.25",model_name="qwen3.8-flash-next"} 353.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 606.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="0.75",model_name="qwen3.8-flash-next"} 946.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 1194.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 2769.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4704.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="7.5",model_name="qwen3.8-flash-next"} 4733.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4741.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="80.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="160.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="640.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="2560.0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4746.0
+vllm:time_to_first_token_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 9969.41342163086
+# HELP vllm:time_to_first_token_seconds_created Histogram of time to first token in seconds.
+# TYPE vllm:time_to_first_token_seconds_created gauge
+vllm:time_to_first_token_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867334137e+09
+# HELP vllm:inter_token_latency_seconds Histogram of inter-token latency in seconds.
+# TYPE vllm:inter_token_latency_seconds histogram
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.01",model_name="qwen3.8-flash-next"} 0.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.025",model_name="qwen3.8-flash-next"} 20.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.05",model_name="qwen3.8-flash-next"} 80009.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.075",model_name="qwen3.8-flash-next"} 113354.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.1",model_name="qwen3.8-flash-next"} 113647.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.15",model_name="qwen3.8-flash-next"} 113764.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.2",model_name="qwen3.8-flash-next"} 113843.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 113875.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.4",model_name="qwen3.8-flash-next"} 113936.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 113973.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="0.75",model_name="qwen3.8-flash-next"} 113989.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 114028.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 114081.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="7.5",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="80.0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 114085.0
+vllm:inter_token_latency_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 5483.927265955601
+# HELP vllm:inter_token_latency_seconds_created Histogram of inter-token latency in seconds.
+# TYPE vllm:inter_token_latency_seconds_created gauge
+vllm:inter_token_latency_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867334394e+09
+# HELP vllm:request_time_per_output_token_seconds Histogram of time_per_output_token_seconds per request.
+# TYPE vllm:request_time_per_output_token_seconds histogram
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.01",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.025",model_name="qwen3.8-flash-next"} 4.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.05",model_name="qwen3.8-flash-next"} 3818.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.075",model_name="qwen3.8-flash-next"} 4200.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.1",model_name="qwen3.8-flash-next"} 4237.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.15",model_name="qwen3.8-flash-next"} 4256.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.2",model_name="qwen3.8-flash-next"} 4260.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 4264.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.4",model_name="qwen3.8-flash-next"} 4268.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="0.75",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="7.5",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="80.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_time_per_output_token_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 203.41881374192647
+# HELP vllm:request_time_per_output_token_seconds_created Histogram of time_per_output_token_seconds per request.
+# TYPE vllm:request_time_per_output_token_seconds_created gauge
+vllm:request_time_per_output_token_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386733462e+09
+# HELP vllm:e2e_request_latency_seconds Histogram of e2e request latency in seconds.
+# TYPE vllm:e2e_request_latency_seconds histogram
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 104.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 302.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="0.8",model_name="qwen3.8-flash-next"} 400.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 469.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="1.5",model_name="qwen3.8-flash-next"} 626.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 692.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 745.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4120.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4252.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="15.0",model_name="qwen3.8-flash-next"} 4264.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4266.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="30.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4268.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="60.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="120.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="240.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="480.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="960.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="1920.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="7680.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:e2e_request_latency_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 14623.068320274353
+# HELP vllm:e2e_request_latency_seconds_created Histogram of e2e request latency in seconds.
+# TYPE vllm:e2e_request_latency_seconds_created gauge
+vllm:e2e_request_latency_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.789717386733484e+09
+# HELP vllm:request_queue_time_seconds Histogram of time spent in WAITING phase for request.
+# TYPE vllm:request_queue_time_seconds histogram
+vllm:request_queue_time_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="0.8",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="1.5",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="15.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="30.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="60.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="120.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="240.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="480.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="960.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="1920.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="7680.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_queue_time_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 2.783392127719708
+# HELP vllm:request_queue_time_seconds_created Histogram of time spent in WAITING phase for request.
+# TYPE vllm:request_queue_time_seconds_created gauge
+vllm:request_queue_time_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867335029e+09
+# HELP vllm:request_inference_time_seconds Histogram of time spent in RUNNING phase for request.
+# TYPE vllm:request_inference_time_seconds histogram
+vllm:request_inference_time_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 122.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 348.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="0.8",model_name="qwen3.8-flash-next"} 430.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 501.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="1.5",model_name="qwen3.8-flash-next"} 662.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 727.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 769.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4153.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4255.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="15.0",model_name="qwen3.8-flash-next"} 4264.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4266.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="30.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4268.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="60.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="120.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="240.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="480.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="960.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="1920.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="7680.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_inference_time_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 13867.968331158627
+# HELP vllm:request_inference_time_seconds_created Histogram of time spent in RUNNING phase for request.
+# TYPE vllm:request_inference_time_seconds_created gauge
+vllm:request_inference_time_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867335255e+09
+# HELP vllm:request_prefill_time_seconds Histogram of time spent in PREFILL phase for request.
+# TYPE vllm:request_prefill_time_seconds histogram
+vllm:request_prefill_time_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 366.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 575.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="0.8",model_name="qwen3.8-flash-next"} 726.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 913.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="1.5",model_name="qwen3.8-flash-next"} 1028.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 1067.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 3340.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4252.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4269.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="15.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="30.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="60.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="120.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="240.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="480.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="960.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="1920.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="7680.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_time_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 8587.142187671037
+# HELP vllm:request_prefill_time_seconds_created Histogram of time spent in PREFILL phase for request.
+# TYPE vllm:request_prefill_time_seconds_created gauge
+vllm:request_prefill_time_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867335515e+09
+# HELP vllm:request_decode_time_seconds Histogram of time spent in DECODE phase for request.
+# TYPE vllm:request_decode_time_seconds histogram
+vllm:request_decode_time_seconds_bucket{engine="0",le="0.3",model_name="qwen3.8-flash-next"} 377.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="0.5",model_name="qwen3.8-flash-next"} 670.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="0.8",model_name="qwen3.8-flash-next"} 1322.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 1510.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="1.5",model_name="qwen3.8-flash-next"} 3458.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 3973.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="2.5",model_name="qwen3.8-flash-next"} 4132.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 4239.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 4260.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="15.0",model_name="qwen3.8-flash-next"} 4265.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 4266.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="30.0",model_name="qwen3.8-flash-next"} 4267.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="40.0",model_name="qwen3.8-flash-next"} 4268.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="60.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="120.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="240.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="480.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="960.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="1920.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="7680.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_decode_time_seconds_sum{engine="0",model_name="qwen3.8-flash-next"} 5280.826143487589
+# HELP vllm:request_decode_time_seconds_created Histogram of time spent in DECODE phase for request.
+# TYPE vllm:request_decode_time_seconds_created gauge
+vllm:request_decode_time_seconds_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867335722e+09
+# HELP vllm:request_prefill_kv_computed_tokens Histogram of new KV tokens computed during prefill (excluding cached tokens).
+# TYPE vllm:request_prefill_kv_computed_tokens histogram
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="1.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="2.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="5.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="10.0",model_name="qwen3.8-flash-next"} 0.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="20.0",model_name="qwen3.8-flash-next"} 370.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="50.0",model_name="qwen3.8-flash-next"} 385.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="100.0",model_name="qwen3.8-flash-next"} 390.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="200.0",model_name="qwen3.8-flash-next"} 409.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="500.0",model_name="qwen3.8-flash-next"} 571.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="1000.0",model_name="qwen3.8-flash-next"} 838.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="2000.0",model_name="qwen3.8-flash-next"} 1065.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="5000.0",model_name="qwen3.8-flash-next"} 4237.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="10000.0",model_name="qwen3.8-flash-next"} 4261.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="20000.0",model_name="qwen3.8-flash-next"} 4270.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="50000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="100000.0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_kv_computed_tokens_bucket{engine="0",le="+Inf",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_kv_computed_tokens_count{engine="0",model_name="qwen3.8-flash-next"} 4271.0
+vllm:request_prefill_kv_computed_tokens_sum{engine="0",model_name="qwen3.8-flash-next"} 1.3126687e+07
+# HELP vllm:request_prefill_kv_computed_tokens_created Histogram of new KV tokens computed during prefill (excluding cached tokens).
+# TYPE vllm:request_prefill_kv_computed_tokens_created gauge
+vllm:request_prefill_kv_computed_tokens_created{engine="0",model_name="qwen3.8-flash-next"} 1.7897173867335951e+09
+# HELP vllm:cache_config_info Information of the LLMEngine CacheConfig
+# TYPE vllm:cache_config_info gauge
+vllm:cache_config_info{_block_size_resolved="True",block_size="4",cache_dtype="auto",enable_prefix_caching="True",engine="0",gpu_memory_utilization="0.7",is_attention_free="False",kv_cache_dtype_skip_layers="[]",kv_cache_max_concurrency="2.739884393063584",kv_cache_memory_bytes="None",kv_cache_size_tokens="359122",kv_offloading_backend="native",kv_offloading_size="None",kv_sharing_fast_prefill="False",mamba_block_size="16",mamba_cache_dtype="auto",mamba_cache_mode="align",mamba_page_size_padded="None",mamba_ssm_cache_dtype="auto",num_cpu_blocks="None",num_gpu_blocks="474",num_gpu_blocks_override="None",prefix_caching_hash_algo="sha256",prefix_match_unit="None",replayssm_buffer_len="16",skip_page_size_padded="None",sliding_window="None",use_replayssm="False",user_specified_block_size="False",user_specified_mamba_block_size="False"} 1.0
+# HELP http_requests_total Total number of requests by method, status and handler.
+# TYPE http_requests_total counter
+http_requests_total{handler="/v1/models",method="GET",status="2xx"} 147.0
+http_requests_total{handler="/v1/chat/completions",method="POST",status="2xx"} 4777.0
+http_requests_total{handler="/v1/chat/completions",method="POST",status="4xx"} 1.0
+http_requests_total{handler="/tokenize",method="POST",status="4xx"} 257.0
+http_requests_total{handler="/tokenize",method="POST",status="2xx"} 2749.0
+# HELP http_requests_created Total number of requests by method, status and handler.
+# TYPE http_requests_created gauge
+http_requests_created{handler="/v1/models",method="GET",status="2xx"} 1.7897174296834073e+09
+http_requests_created{handler="/v1/chat/completions",method="POST",status="2xx"} 1.7897174487975266e+09
+http_requests_created{handler="/v1/chat/completions",method="POST",status="4xx"} 1.7897181332654748e+09
+http_requests_created{handler="/tokenize",method="POST",status="4xx"} 1.7897292000215425e+09
+http_requests_created{handler="/tokenize",method="POST",status="2xx"} 1.7897292000353212e+09
+# HELP http_request_size_bytes Content length of incoming requests by handler. Only value of header is respected. Otherwise ignored. No percentile calculated. 
+# TYPE http_request_size_bytes summary
+http_request_size_bytes_count{handler="/v1/models"} 147.0
+http_request_size_bytes_sum{handler="/v1/models"} 0.0
+http_request_size_bytes_count{handler="/v1/chat/completions"} 4778.0
+http_request_size_bytes_sum{handler="/v1/chat/completions"} 1.873566764e+09
+http_request_size_bytes_count{handler="/tokenize"} 3006.0
+http_request_size_bytes_sum{handler="/tokenize"} 1.32889164e+08
+# HELP http_request_size_bytes_created Content length of incoming requests by handler. Only value of header is respected. Otherwise ignored. No percentile calculated. 
+# TYPE http_request_size_bytes_created gauge
+http_request_size_bytes_created{handler="/v1/models"} 1.7897174296834428e+09
+http_request_size_bytes_created{handler="/v1/chat/completions"} 1.7897174487975457e+09
+http_request_size_bytes_created{handler="/tokenize"} 1.7897292000215788e+09
+# HELP http_response_size_bytes Content length of outgoing responses by handler. Only value of header is respected. Otherwise ignored. No percentile calculated. 
+# TYPE http_response_size_bytes summary
+http_response_size_bytes_count{handler="/v1/models"} 147.0
+http_response_size_bytes_sum{handler="/v1/models"} 83055.0
+http_response_size_bytes_count{handler="/v1/chat/completions"} 4778.0
+http_response_size_bytes_sum{handler="/v1/chat/completions"} 3.039641e+06
+http_response_size_bytes_count{handler="/tokenize"} 3006.0
+http_response_size_bytes_sum{handler="/tokenize"} 1.32074862e+08
+# HELP http_response_size_bytes_created Content length of outgoing responses by handler. Only value of header is respected. Otherwise ignored. No percentile calculated. 
+# TYPE http_response_size_bytes_created gauge
+http_response_size_bytes_created{handler="/v1/models"} 1.789717429683468e+09
+http_response_size_bytes_created{handler="/v1/chat/completions"} 1.7897174487975714e+09
+http_response_size_bytes_created{handler="/tokenize"} 1.7897292000216005e+09
+# HELP http_request_duration_highr_seconds Latency with many buckets but no API specific labels. Made for more accurate percentile calculations. 
+# TYPE http_request_duration_highr_seconds histogram
+http_request_duration_highr_seconds_bucket{le="0.01"} 1471.0
+http_request_duration_highr_seconds_bucket{le="0.025"} 2110.0
+http_request_duration_highr_seconds_bucket{le="0.05"} 3099.0
+http_request_duration_highr_seconds_bucket{le="0.075"} 3152.0
+http_request_duration_highr_seconds_bucket{le="0.1"} 3158.0
+http_request_duration_highr_seconds_bucket{le="0.25"} 3213.0
+http_request_duration_highr_seconds_bucket{le="0.5"} 3516.0
+http_request_duration_highr_seconds_bucket{le="0.75"} 3751.0
+http_request_duration_highr_seconds_bucket{le="1.0"} 3851.0
+http_request_duration_highr_seconds_bucket{le="1.5"} 4069.0
+http_request_duration_highr_seconds_bucket{le="2.0"} 4196.0
+http_request_duration_highr_seconds_bucket{le="2.5"} 4283.0
+http_request_duration_highr_seconds_bucket{le="3.0"} 4500.0
+http_request_duration_highr_seconds_bucket{le="3.5"} 5294.0
+http_request_duration_highr_seconds_bucket{le="4.0"} 6724.0
+http_request_duration_highr_seconds_bucket{le="4.5"} 7550.0
+http_request_duration_highr_seconds_bucket{le="5.0"} 7754.0
+http_request_duration_highr_seconds_bucket{le="7.5"} 7880.0
+http_request_duration_highr_seconds_bucket{le="10.0"} 7907.0
+http_request_duration_highr_seconds_bucket{le="30.0"} 7927.0
+http_request_duration_highr_seconds_bucket{le="60.0"} 7930.0
+http_request_duration_highr_seconds_bucket{le="+Inf"} 7931.0
+http_request_duration_highr_seconds_count 7931.0
+http_request_duration_highr_seconds_sum 15588.114647123264
+# HELP http_request_duration_highr_seconds_created Latency with many buckets but no API specific labels. Made for more accurate percentile calculations. 
+# TYPE http_request_duration_highr_seconds_created gauge
+http_request_duration_highr_seconds_created 1.7897173868820844e+09
+# HELP http_request_duration_seconds Latency with only few buckets by handler. Made to be only used if aggregation by handler is important. 
+# TYPE http_request_duration_seconds histogram
+http_request_duration_seconds_bucket{handler="/v1/models",le="0.1",method="GET"} 147.0
+http_request_duration_seconds_bucket{handler="/v1/models",le="0.5",method="GET"} 147.0
+http_request_duration_seconds_bucket{handler="/v1/models",le="1.0",method="GET"} 147.0
+http_request_duration_seconds_bucket{handler="/v1/models",le="+Inf",method="GET"} 147.0
+http_request_duration_seconds_count{handler="/v1/models",method="GET"} 147.0
+http_request_duration_seconds_sum{handler="/v1/models",method="GET"} 0.07590689894277602
+http_request_duration_seconds_bucket{handler="/v1/chat/completions",le="0.1",method="POST"} 6.0
+http_request_duration_seconds_bucket{handler="/v1/chat/completions",le="0.5",method="POST"} 363.0
+http_request_duration_seconds_bucket{handler="/v1/chat/completions",le="1.0",method="POST"} 698.0
+http_request_duration_seconds_bucket{handler="/v1/chat/completions",le="+Inf",method="POST"} 4778.0
+http_request_duration_seconds_count{handler="/v1/chat/completions",method="POST"} 4778.0
+http_request_duration_seconds_sum{handler="/v1/chat/completions",method="POST"} 15536.281604937627
+http_request_duration_seconds_bucket{handler="/tokenize",le="0.1",method="POST"} 3005.0
+http_request_duration_seconds_bucket{handler="/tokenize",le="0.5",method="POST"} 3006.0
+http_request_duration_seconds_bucket{handler="/tokenize",le="1.0",method="POST"} 3006.0
+http_request_duration_seconds_bucket{handler="/tokenize",le="+Inf",method="POST"} 3006.0
+http_request_duration_seconds_count{handler="/tokenize",method="POST"} 3006.0
+http_request_duration_seconds_sum{handler="/tokenize",method="POST"} 51.75713528669439
+# HELP http_request_duration_seconds_created Latency with only few buckets by handler. Made to be only used if aggregation by handler is important. 
+# TYPE http_request_duration_seconds_created gauge
+http_request_duration_seconds_created{handler="/v1/models",method="GET"} 1.7897174296834996e+09
+http_request_duration_seconds_created{handler="/v1/chat/completions",method="POST"} 1.7897174487976117e+09
+http_request_duration_seconds_created{handler="/tokenize",method="POST"} 1.789729200021627e+09
+# HELP vllm:tool_call_parser_invocations_total Total number of ToolParser invocations. Non-streaming increments once per choice; streaming increments once per delta.
+# TYPE vllm:tool_call_parser_invocations_total counter
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="chat_completions"} 0.0
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="responses"} 0.0
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="other"} 0.0
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="chat_completions"} 0.0
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="responses"} 0.0
+vllm:tool_call_parser_invocations_total{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="other"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="chat_completions"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="responses"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="other"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="chat_completions"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="responses"} 0.0
+vllm:tool_call_parser_invocations_total{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="other"} 0.0
+# HELP vllm:tool_call_parser_invocations_created Total number of ToolParser invocations. Non-streaming increments once per choice; streaming increments once per delta.
+# TYPE vllm:tool_call_parser_invocations_created gauge
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="chat_completions"} 1.789717386882345e+09
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="responses"} 1.7897173868823497e+09
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="other"} 1.7897173868823538e+09
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="chat_completions"} 1.789717386882357e+09
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="responses"} 1.78971738688236e+09
+vllm:tool_call_parser_invocations_created{mode="streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="other"} 1.789717386882363e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="chat_completions"} 1.7897173868823662e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="responses"} 1.7897173868823693e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="tool_call",request_type="other"} 1.7897173868823721e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="chat_completions"} 1.7897173868823752e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="responses"} 1.7897173868823783e+09
+vllm:tool_call_parser_invocations_created{mode="non_streaming",model_name="qwen3.8-flash-next",outcome="no_tool_call",request_type="other"} 1.7897173868823812e+09

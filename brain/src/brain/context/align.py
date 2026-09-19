@@ -177,6 +177,178 @@ def block_size_from_metrics(base_url: str, *, timeout: float = 2.0) -> tuple[int
 PREFIX_CACHE_QUERIES = "vllm:prefix_cache_queries_total"
 PREFIX_CACHE_HITS = "vllm:prefix_cache_hits_total"
 
+#: TASK 49 PART C. The two histograms that separate front-end time from engine
+#: time with no code change on the engine side: what the engine itself measured
+#: from its own accept to its own first token, and how much of that was spent
+#: WAITING. Part C found `/metrics` scraped six times inside a five-second
+#: stall, two of those scrapes bracketing a request's whole TTFT, and this
+#: histogram fetched twice and discarded at the point of reading. Spelled once
+#: here, for the same reason the two counters above are: two spellings of a
+#: metric name are two readers with no writer.
+TTFT_HISTOGRAM = "vllm:time_to_first_token_seconds"
+QUEUE_TIME_HISTOGRAM = "vllm:request_queue_time_seconds"
+
+#: What `metrics_totals` keeps by default. A caller wanting another series
+#: passes its bare name; nothing else on the page is parsed.
+DEFAULT_HISTOGRAMS = (TTFT_HISTOGRAM, QUEUE_TIME_HISTOGRAM)
+
+
+@dataclasses.dataclass(frozen=True)
+class HistogramTotals:
+    """A Prometheus histogram's `_sum` and `_count`, as the engine published.
+
+    Both halves or neither: a sum with no count is a number with no divisor,
+    which is exactly the "reader whose key has no writer" this module refuses
+    elsewhere, so `parse_metrics_totals` drops a half-series rather than
+    reporting it.
+    """
+
+    sum: float
+    count: float
+
+    @property
+    def mean(self) -> float | None:
+        """Seconds per observation, or `None` when nothing was observed."""
+        return self.sum / self.count if self.count > 0 else None
+
+    def as_dict(self) -> dict[str, float | None]:
+        return {"sum": self.sum, "count": self.count, "mean": self.mean}
+
+
+@dataclasses.dataclass(frozen=True)
+class MetricsTotals:
+    """Everything one `/metrics` scrape was asked to keep. Never raises.
+
+    ADDITIVE. `counters` is byte-for-byte what `prefix_cache_totals` has
+    always returned -- that function is now this one's `.counters`, over the
+    same single GET -- and `histograms` is the part task 49 Part C found was
+    already on the wire and thrown away at the point of reading.
+    """
+
+    queries: float | None
+    hits: float | None
+    histograms: dict[str, HistogramTotals]
+
+    @property
+    def counters(self) -> tuple[float, float] | None:
+        """`(queries_total, hits_total)`, or `None` if either is absent.
+
+        `None` rather than a zero, because a zero is a reading and an absence
+        is not -- the contract `prefix_cache_totals` has had since task 46.
+        """
+        if self.queries is None or self.hits is None:
+            return None
+        return self.queries, self.hits
+
+    def histogram(self, name: str) -> HistogramTotals | None:
+        """One retained histogram, or `None` if this body did not carry it."""
+        return self.histograms.get(name)
+
+
+def _metrics_url(base_url: str) -> str:
+    """`{root}/metrics` -- the root app, not under `/v1`."""
+    return base_url.rstrip("/").removesuffix("/v1") + "/metrics"
+
+
+def _scrape_metrics(base_url: str, *, timeout: float, what: str) -> str | None:
+    """The body of `GET {root}/metrics`, or `None`. Never raises.
+
+    The ONE place this module opens that URL for counters. An engine that is
+    down is not an error here.
+    """
+    import httpx
+
+    url = _metrics_url(base_url)
+    try:
+        with httpx.Client(timeout=timeout) as client:
+            response = client.get(url)
+        response.raise_for_status()
+        return response.text
+    except Exception as exc:  # noqa: BLE001 - an engine that is down is not an error here
+        _LOG.debug("%s: %s did not answer (%s)", what, url, exc)
+        return None
+
+
+def parse_metrics_totals(body: str, *,
+                         histograms: tuple[str, ...] | None = None
+                         ) -> MetricsTotals:
+    """Parse ONE already-fetched `/metrics` body. Pure, and never raises.
+
+    Cost: one pass over the body, one `str.rpartition` and at most one
+    `str.split("{")` per non-comment line, and -- for the histogram halves --
+    a `_sum`/`_count` suffix test that only runs on lines whose bare name ends
+    in one of those two suffixes. The `_bucket` lines, which are the bulk of a
+    histogram (24 of the 27 lines each of these two occupies on gx10-1's
+    page), are rejected by that suffix test without any further work. Nothing
+    outside the counters and the requested `histograms` is parsed at all.
+
+    FAIL SOFT, and deliberately: a body that is empty, truncated, HTML, or
+    simply missing the histogram yields a `MetricsTotals` with whatever it
+    *did* carry and no exception. Alignment runs on the startup path, and a
+    raise there is an outage.
+
+    The name is matched EXACTLY on the metric, so `vllm:gpu_prefix_cache_*`
+    cannot be read as the counters and `vllm:time_to_first_token_seconds_created`
+    -- a gauge sharing the histogram's prefix -- cannot be read as its sum.
+    Labelled series (`name{...} value`) are accepted.
+    """
+    wanted = DEFAULT_HISTOGRAMS if histograms is None else tuple(histograms)
+    keep = frozenset(wanted)
+    sums: dict[str, float] = {}
+    counts: dict[str, float] = {}
+    queries = hits = None
+    for line in body.splitlines():
+        if not line or line.startswith("#") or " " not in line:
+            continue
+        name, _, value = line.rpartition(" ")
+        name = name.split("{", 1)[0].strip()
+        if name in (PREFIX_CACHE_QUERIES, PREFIX_CACHE_HITS):
+            try:
+                number = float(value)
+            except ValueError:
+                continue
+            if name == PREFIX_CACHE_QUERIES:
+                queries = number
+            else:
+                hits = number
+            continue
+        if name.endswith("_sum"):
+            base, into = name[:-4], sums
+        elif name.endswith("_count"):
+            base, into = name[:-6], counts
+        else:
+            continue
+        if base not in keep:
+            continue
+        try:
+            into[base] = float(value)
+        except ValueError:
+            continue
+    kept = {name: HistogramTotals(sum=sums[name], count=counts[name])
+            for name in wanted if name in sums and name in counts}
+    return MetricsTotals(queries=queries, hits=hits, histograms=kept)
+
+
+def metrics_totals(base_url: str, *, timeout: float = 2.0,
+                   histograms: tuple[str, ...] | None = None
+                   ) -> MetricsTotals | None:
+    """One scrape of `GET {root}/metrics`, keeping counters AND histograms.
+
+    TASK 49 PART C's fix: **keep what is already being fetched.** This costs
+    exactly the HTTP request `prefix_cache_totals` was already making -- it IS
+    that request, with the histogram lines no longer discarded -- so a caller
+    that wants the engine's own TTFT alongside the cache counters reads both
+    from one body and adds nothing to the wire.
+
+    `None` only when the engine did not answer. A body that answered but
+    carried no histogram returns a `MetricsTotals` whose `histograms` is
+    empty, not `None`: the engine was reachable, and that is itself a reading.
+    """
+    body = _scrape_metrics(base_url, timeout=timeout, what="metrics totals")
+    if body is None:
+        return None
+    return parse_metrics_totals(body, histograms=histograms)
+
 
 def prefix_cache_totals(base_url: str, *, timeout: float = 2.0
                         ) -> tuple[float, float] | None:
@@ -194,35 +366,17 @@ def prefix_cache_totals(base_url: str, *, timeout: float = 2.0
     cannot be read as these. Labelled series (`name{...} value`) are accepted:
     this engine publishes these two bare today, and a build that starts
     labelling them should not silently stop being measurable.
-    """
-    import httpx
 
-    url = base_url.rstrip("/").removesuffix("/v1") + "/metrics"
-    try:
-        with httpx.Client(timeout=timeout) as client:
-            response = client.get(url)
-        response.raise_for_status()
-        body = response.text
-    except Exception as exc:  # noqa: BLE001 - an engine that is down is not an error here
-        _LOG.debug("prefix cache: %s did not answer (%s)", url, exc)
+    TASK 49 PART C: unchanged in signature, return shape and every `None`
+    case -- it is now `metrics_totals(...).counters` over the SAME single GET,
+    so the histogram lines this used to discard are available to callers that
+    want them without a second scrape, and callers that do not want them see
+    no difference at all.
+    """
+    totals = metrics_totals(base_url, timeout=timeout)
+    if totals is None:
         return None
-    queries = hits = None
-    for line in body.splitlines():
-        if not line or line.startswith("#") or " " not in line:
-            continue
-        name, _, value = line.rpartition(" ")
-        name = name.split("{", 1)[0].strip()
-        try:
-            number = float(value)
-        except ValueError:
-            continue
-        if name == PREFIX_CACHE_QUERIES:
-            queries = number
-        elif name == PREFIX_CACHE_HITS:
-            hits = number
-    if queries is None or hits is None:
-        return None
-    return queries, hits
+    return totals.counters
 
 
 def block_size_from_log(path: str | pathlib.Path) -> tuple[int, str] | None:
