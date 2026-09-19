@@ -37,7 +37,27 @@ chunk-level rate recovery against clear-air 1.353x and loaded 0.540x;
 Part C's Tier A behaviour (a running apply finishing regardless) is a
 named prior the arm tests, not a result imported across boxes; and
 whether Tier B abandoned the decode needs gx10-2's counters per
-request window, which it has been told to read. Planned 21:15Z.
+request window, which it has been told to read. Planned 21:15Z. gx10-2's record of the load arm: ten arrivals at a
+12.0 s inter-arrival median, Tier B receive floor 11.49 MiB over the
+ten windows (about 1.15 MiB a clip), GPU util 96 percent median and
+35.8 W median in both arms, so the same utilisation and power while
+the work took 2.5x longer (a per-sample gauge is the wrong instrument
+for a throughput effect; energy per synthesis roughly 2.5x'd while
+every gauge sat still); its first line 21:05:01.254Z on port 44998
+against the send 21:05:01.259Z, 4.9 ms and the same port, the arrival
+reading confirmed. Two corrections from gx10-2: its socket-count
+column came from bytes_sent matches that ss omits when zero, reading
+zero during the upload phase, so "never more than one concurrent
+socket" is withdrawn (the byte floor survives, undercounting safely);
+and the quiet baseline carries a 60 s heartbeat on :8004 (62 to 74 kB
+inbound, about 2 s at 96 percent util a minute), so "empty" was not
+the word. For arm (6) it runs a 5 Hz per-socket collector (lastrcv
+the discriminator for a receive that stopped) joined by time while
+one clip is in flight, and follows Tier B's own log for Running at
+10 s rather than polling /metrics. Arm (6) first request
+21:15:01.903Z on port 34566 (the first clip opened about 21:15:01.60Z
+and was shut down at the send), relayed at 21:16Z; Ryan's last row
+20:43:32.682Z, thirty-one minutes of quiet behind the arm.
 
 ## 2026-09-19 21:02Z: task 50 Part F (61c5934): a hold on describes after any voice turn reaches little of the collision that matters; collisions fall from 8.9 to 25.3 percent to 7.6 to 11.4 at 30 s, 6.3 to 8.9 at 60 s, 6.3 to 7.6 at 120 s, while the inter-turn gaps say the hold covers 63 to 87 percent of his turns, because a conversation opener is preceded by motion (walking in, turning to the robot) and the describe of that motion is already in flight when he says the first thing in five minutes; five of the seven known collisions have gaps over 120 s, including the day's worst (TTFT 4,630 ms, the previous turn 340.9 s earlier); a gate already stands in that time (SpeechProbe.busy dropped 327 clips, 70.4 an hour, in the same five hours) so every Part F cost is marginal on it; past 60 s the hold buys three turns while its cost doubles; the cross-box clock question decided
 
