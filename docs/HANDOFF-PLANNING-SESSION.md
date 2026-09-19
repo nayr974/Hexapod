@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
+
+Windows (no abort instant; each clip ends 0.53 to 1.14 s after its
+synthesis send) sent to gx10-2 joined on clip port. The design now
+has both numbers: clips on Tier B under the brain's existing speech
+hold and aborted at the first token cost the voice about +90 ms; left
+to run about +700 ms; the Tier A collision they replace is Part E's
+8.9 to 25.3 percent at about 1.6 s; the abort is what makes the design
+viable. The decisive test for the TTS drift sent to gx10-2 before its
+persistence probe: the TTS unit's ActiveEnterTimestamp (a restart of
+that unit between 21:24:24.951 and 21:30:02.276 would explain the
+one-second first-flush change completely as a dated configuration
+change; no restart leaves the flush-envelope observation and the
+dated unexplained risk to Ryan's first word); then the probe with
+produce beside the first byte. The stall's robust form is "+2.4 to
++2.7 s over the arm's own settled median" (an absolute threshold
+misfires on the 11 s load arm). The design paragraph follows from
+gx10-1 with the 200 ms unmeasured server-side tail and the
+description-quality cost.
+
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
 gx10-1's own instrument gap recorded: first_byte_s None on all ten clip
