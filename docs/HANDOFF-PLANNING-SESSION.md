@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 19:57Z: Ryan's rule for the detector against voice, verbatim: "I'm not sure the implimentation details we're moving towards but I will say that voice response is the priority for this part of the robot. A voice turn should absolutely interrupt or even cancel a SEV detection or video decode event if that is needed to avoid a second or longer delay and the loss of an event is acceptable when this happens."; task 50 Part C ordered against that bound
+
+The standard from here: a turn delayed less than a second by anything
+the detector does; a dropped clip an acceptable cost. Part C (22:00Z),
+a read and a design, after the 960 publish: what the yield gate reads
+and its latency from Ryan's first voiced frame to refusing a new clip;
+whether a describe in flight can be cancelled at speech onset
+(perception aborting its request on the gateway's voice-onset signal;
+what vLLM does on a client disconnect during mm_processor.apply, the
+awaiting task cancelled but the single worker's current apply running
+to completion, so the residual is the remaining apply time); the
+worst case at 960 against 1 s; the levers that shrink it (a shorter
+clip, 5 frames at 2 fps for 2.5 s; the second API-server process as
+the probabilistic halving, untested, an engine restart); the
+measurement that decides (Part D's probe against a real 960 clip with
+the abort wired, worst case and p50, ten each); the design paragraph
+with the worst case stated against 1 s and the event-loss rate it
+implies. No change on the robot from Part C until the paragraph is
+read here. Also from the worker at 19:48Z: the 960 confirmation
+baseline corrected to the current hour's describe median 4,767 ms
+(span 4,027 to 12,138) rather than the night's 4,352, since Ryan is up
+and the engine busier; and the presence gate's seven low-motion fires
+in 52 minutes are his presence suppressing the path by the ordinary
+mechanism, not the gate, whose skip counter reads 0 with nothing to
+skip; its confirmation still needs an empty stretch.
+
 ## 2026-09-19 19:48Z: Ryan on the clip's long edge 1280 to 960, verbatim: "yes that sounds good, let's do that"; the publish ordered as one announced perception restart, confirmed by the first clip's prompt_tokens near 2,814 and the next hour's describe median against 4,352 ms and 3,776 tokens; the clip-retention item added to the list
 
 ## 2026-09-19 19:35Z: task 50 Part B: a smaller clip cuts tokens exactly with pixels (4,664 at 720p, 2,814 at 540p, 1,364 at 360p) and admission less than proportionally (2,904, 1,945, 1,002 ms; about 370 ms fixed plus 2,536 proportional, inferred); 540p tracked 720p on all five windows of a labelled substitute set, 360p invented a detail ("a mouse on a laptop") and disagreed at two of five, so 540p is put to Ryan and 360p held; clips are never kept (build_clip unlinks in a finally), so no past event can be re-described
