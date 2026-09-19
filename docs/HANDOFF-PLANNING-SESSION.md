@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
+
+Attaching our own process to the running core: no, structurally; the
+frontend's input socket is a bound ROUTER (core_client.py:551-562) and
+the core connects out with one DEALER per address in a list fixed at
+launch (core.py:1667-1674; engine/utils.py:1047-1050 mints exactly
+num_api_servers random ipc paths, not configurable or discoverable), so
+there is no listener for a late client; AsyncLLM.from_vllm_config with
+client_addresses exists only if we replace vllm serve with our own
+launcher, which would build the voice path on internals inside an
+already patched image, not put before Ryan. --api-server-count N is
+probabilistic and results 50:81-83's "SO_REUSEPORT kernel balancing"
+is wrong: cli/serve.py:290 binds one socket once and passes the same
+object to every child (v1/utils.py:231-236; launcher.py:96), reproduced
+by a spawn test showing both children on one socket inode, so
+distribution is N uvicorn loops racing one accept queue, per
+connection not per request, a pooled connection pinning a client to an
+unknown frontend; the worst case unchanged. Live state verified:
+deploy/tier-a-vllm.service is inactive; Tier A is the container
+qwen38-flash (up 39 h, vllm serve pid 1059511, core 1070696), no
+--api-server-count passed (one in-process API server), one published
+port (-p 18300:8000), so a second frontend port needs a container
+recreate. docker exec is refused here and stays refused; the throwaway
+container (docker create from qwen38-flash-dgx:latest 92f31d96618b,
+docker cp, docker rm, never started) is the permitted read and is
+running. If the image lacks the render subcommand, the deterministic
+design needs an engine image upgrade (task 41's own item) and the
+fallback is probabilistic N with Read B's residual.
+
 ## 2026-09-19 22:20Z: Ryan, on the breakdown: "shouldn't that likely be reversed? the GX10-2 dedicated to the large main model, since that pins GPU at interface for longer instances? The lighter loads on GX10-1? Another question, is there any way to use the main engine to describe clips but forcefully abort as soon as any main turn is detected? Again, I said I don't mind loss here - the robot can't react to a visual event at the same time it's reacting to a question, the miss is some marginal context only."; task 50 Part G ordered (23:00Z); the box reversal recorded as next-slice item 25 for a measured brief before Phase 6
 
 Earlier in the exchange Ryan had said he thought gx10-2 was dedicated
