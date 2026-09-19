@@ -6,6 +6,63 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:56Z: Ryan's two decisions, verbatim: "1. Putting a presence gate on the detector makes sense to me. 2. Moving it to the perception service or it's own standalone API makes some sense to me, if it's self contained"; the gate ordered published; the clip's decode out of the engine ordered as a design read (task 50 Part A, 21:30Z)
+
+The gate: one announced perception restart at the quiet gate,
+confirmed by the skipped-fire counter on health and the describe rate
+over the next empty stretch against 144 an hour. The design read, no
+code: what the engine's frontend does per clip (demux, decode, frame
+extraction, the processor's resize and normalise, and where the vision
+encoder runs, from the code); what inputs skip frontend decode
+(pre-extracted frames as images at the processor's size, priced by
+results 42 A.1 at 3.9x the tokens as a frame list, and whether
+pre-resizing changes that; precomputed embeddings if the model's path
+accepts them; a second API-server process as the comparison lever);
+each path's frontend cost measured with Part D's send-to-admission
+instrument against 2.75 s; and what self-contained means for each
+(perception owning decode and resize; a standalone service owning the
+clip path in front of the engine; the encoder outside the engine).
+Candidates unchosen with their numbers, token cost and the 2.40 s a
+concurrent turn pays. The gate published at 18:58Z's record: perception
+restarted 18:56:24Z (announced 18:56Z, gate clear, brain untouched;
+align.py modified on disk for the histogram build, not part of a
+perception restart), on 8c0a30d. The tick_started row describes the
+gate: lowfire_needs_presence true, the source people.Occupancy.
+n_present (people.py:356-358) via PersonsStage.n_present, the same
+pass room.RoomStage publishes as state.room_now.n_present; fails open
+(an unreadable presence signal fires as before); the old app's
+"regardless" cited at sev_detector.py:552; at startup why "failopen"
+because the persons stage had not ticked and absence is a duration;
+the counters skipped_lowmotion_absent, lowfire_failopen and
+lowfire_saved_per_min exist and read 0 where the key was absent from
+the process before. Baseline before the restart: described 3,228,
+emitted 296, fires_motion 2,319, fires_lowmotion 1,152. Confirmation
+not available yet and not implied: Ryan is up and the room is not
+empty; the test is the next quiet stretch's describe rate against 144
+an hour and the skipped counter incrementing. Task 50 Part A
+commissioned for 21:15Z with the encoder's location from the code at
+its centre and Ryan's criterion carried as a requirement (what crosses
+the boundary, what state it needs, what breaks if it is down; the
+robot must not go blind or mute because a clip service died).
+
+## 2026-09-19 18:47Z: results 49 closed: the place established (28 to 60 ms to response-start, 4,843 ms after it with the engine idle on twelve consecutive lines), one mechanism measured (clip preprocessing on the single-worker frontend executor, 2.40 s to a concurrent turn), engine-side contention a chunk-boundary step, priority ordering admission and the preemption victim only; three mechanisms refuted each by its own instrument (the n-gram page cache, a clip at the incident, prefix eviction); the fourth unnamed, a class in the API-server process between add_request and admission scaling with neither tokens nor requests; the build list and the two levers recorded, neither proposed
+
+Build list with reasons: the send-to-first-byte mark and the frontend
+residual from vLLM's own stamps; align.py keeping the histogram bodies
+it already fetches (scraped six times inside the stall, twice
+bracketing a full TTFT, discarded at the point of reading); a
+model_gateway row for SEV describes; a frontend-side witness for the
+class, with --enable-mm-processor-stats recorded as a trap. Levers:
+--api-server-count at 2.40 s per clip preprocessed (an engine restart,
+15 to 25 minutes without a brain); the iv session's cold build
+deferred, sized by the incident's reseal rows, its cost unmeasured.
+The source read via task 41's throwaway-container method is available
+and not taken, since the counter disagreement is flagged and
+calibrated and the prospective instruments settle it without touching
+the image. The unchecked correction (two samples that were twelve) is
+now a CLAUDE.md clause beside the decomposition rule. The align.py
+build running; the presence gate on Ryan's word; nothing restarted.
+
 ## 2026-09-19 18:27Z: results 49 Part D, the bench: a clip's front-end preprocessing costs a concurrent priority-0 turn +2.40 s (2,924 against 521 ms p50, n=8 each), the engine's gauges reading zero running and zero waiting for 2.6 of the probe's 2.9 s, which is Part A's signature produced on demand; a clip's own latency is 93 percent front end (admitted at 2.75 s, first token 0.18 s later); the text arms flat at 800 and 4,000 uncached (+74, +69 ms) with a step at 10,000 (+476, the first N past one 8,192-token step), so engine-side contention is a chunk-boundary step and never seconds; the 16:22 stall's occupant still unnamed
 
 The arm was genuinely multimodal: real mp4v from sev.build_clip's own
