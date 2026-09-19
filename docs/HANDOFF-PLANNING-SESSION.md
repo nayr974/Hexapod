@@ -97,7 +97,25 @@ description, about 843 ms of generation outstanding); per clip, time
 to first byte, bytes still arriving at the abort, response bytes short
 of complete, lastrcv after the abort. gx10-1 dropped its hit-rate
 request; gx10-2's first-party arrival result supersedes the cross-box
-arithmetic.
+arithmetic. Arm (7) fired: the first main-arm synthesis request
+21:30:20.075Z on port 44446, relayed at 21:30:26Z; the three leading
+clear-air baseline rows ran 21:30:00 to 21:30:20 with no clip and no
+Tier B traffic (excluded from every band, existing to establish the
+chunk cadence the 4,096-byte buffer differences against), the ten
+trials from 21:30:20.075Z; the clip set is golden-sequence offsets 2,
+10 to 74 s, disjoint from the 0 to 72 s set every earlier arm reused,
+one per request, hashes in cold_clips.json. gx10-1 withdrew explicitly
+the condition it had put on the cumulative hit rates (a test whose
+pass and fail are both unreachable validates nothing); validity rests
+on byte novelty certified by sha256 on gx10-1 and per-clip first-byte
+timing on gx10-2 (under about 300 ms served, about 617 ms cold), or
+coldness is not established. gx10-2's column correction: lastrcv is
+milliseconds since the engine last received (the upload), so whether
+the engine kept sending after the abort is lastsnd plus bytes_sent
+growth; both at 5 Hz, 200 ms granularity, so a 617 ms first byte
+against a 1,000 ms abort is resolvable and anything under about 200 ms
+is only "under 300". Recorded 21:34Z; the windows and the restart follow
+the arm.
 
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
