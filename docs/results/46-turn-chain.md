@@ -1084,8 +1084,71 @@ the one that retired a wrong hypothesis.
 
 ## What must not be quoted from Part O
 
-* **The 800-block miss as a defect.** It was post-restart settling, n=2, and it
-  stopped.
+* **The 800-block miss as a defect, OR the `963 = 800 + 163` decomposition as a
+  mechanism.** Part Q establishes there was never a missing block at all: every
+  warm's `cached_tokens` equals the contemporaneous seal **exactly**, so the 963
+  has no 800 in it. The split I wrote was **an arithmetic coincidence presented as
+  a decomposition** — 963 happens to be 800 + 163, and nothing in the system
+  produced those two terms.
 * **"The tail is ~975 tokens."** It is **291–318**. The 975 was a sum of the tail
   and that settling block — a number attributed to one term when it was two.
 * **`/health.prefix_warm_periodic.last` as a series.** It is one entry.
+
+# Part Q — the prize was never there, and the decomposition was a coincidence
+
+The 470 ms prize rested on `963 = 800 + 163`: one whole cache block missing on a
+warm two minutes after the last. **There was no missing block.**
+
+`brain.context.history` writes a reseal row per seal carrying `prefix_tokens_after`
+— the block-aligned system prefix. Against those rows, **every warm's
+`cached_tokens` equals the contemporaneous seal exactly**:
+
+| ts | reseal | seal after | warm `cached` | verdict |
+|---|---|---|---|---|
+| 01:26:51 | first, 0→2 | **15,200** | 14,400 at 01:26:53 | the just-added block had never been computed — cold once |
+| — | — | 15,200 | **15,200** at 01:28:57 and 01:30:58 | **full seal hit, zero blocks missed** |
+| 01:32:44 | grew, 2→3 | 16,800 | 15,200 / 16,800 | the same one-reseal-cold pattern, twice |
+| 01:32:58 | grew, 3→4 | **17,600** | **17,600** ×6, 01:35→01:45 | uncached 306–318, n=6, span 10m03s |
+
+**The base aligned prefix is 13,600, not the 14,400 I quoted** (15,200 = 13,600 +
+2×800). So `963` decomposes a quantity that **has no 800 in it**: the whole
+963/987 sat *above* the seal, as unsealed transcript plus directive plus tail, and
+it shrank to ~310 because the 01:32 reseals absorbed ~650 tokens of unsealed
+transcript into blocks 3 and 4 (INFERRED split; the reseal rows support it).
+
+**The error to record: an arithmetic coincidence presented as a decomposition.**
+963 is 800 + 163, and 800 is the block size, so the split looked like a mechanism.
+Nothing in the system produced those two terms. A decomposition that *fits* is not
+a decomposition that *happened* — and the check that distinguishes them is the one
+not run: read the seal the cache was actually measured against.
+
+## And the re-render hypothesis is refuted structurally, not merely by "it stopped"
+
+* **`system_sha` is identical** across the 01:26:53, 01:28:57 and 01:30:58 warms
+  (`816004abf1d75585`) — the hash covers tools plus the **whole** rendered system
+  message, so **nothing inside it re-rendered.**
+* **The relative-time strings cannot reach a sealed block.** `assembly.py:618-641`
+  puts `room`, `now`, `self` and `recall` in `TailBlock`s rendered into the
+  **user** message; only `system_context` reaches the system message. `ago()`
+  (`blocks.py:191`), `_gist_line` and `_entity_line` are structurally confined to
+  the tail. `prompt_tokens` varying 17,906–17,921 under one constant `sha` **is**
+  that tail moving.
+
+## Ryan's own first calls
+
+74 of 254 tier-A `consumer=turn` rows since 2026-09-17 carry `cached_tokens`, and
+**all 74 are exact multiples of 800.** Split by a >10 s gap (INFERRED proxy for a
+first call, since the paced path nulls most true firsts): n=20, 17 above one
+block, 3 tail-only — but the excess is **766–2,204 tokens, wildly variable**, each
+tracing to a just-added seal block or a long idle (784 s / 1,497 s / 1,757 s /
+14,417 s). **There is no single-block-miss population.** n is adequate to rule the
+800 out and too small to characterise first calls otherwise.
+
+## The two genuine miss classes
+
+* **Reseal-cold** — deterministic, exactly one block, one call, then gone. Seen
+  4× tonight, including on cue at the 01:47Z restart.
+* **Idle eviction** — intermittent, correlated with the gap, seen at ≥784 s.
+
+**Fix shape: none. The prize is retired.** The only remaining above-seal cost is
+the ~310-token tail already queued for removal.
