@@ -45,7 +45,18 @@ the existing constants; the fold's re-warm and the startup warm
 covered if cheap; the test reads the row back out of the store).
 Ordered here to publish tonight at the gate rather than ride a later
 restart, since the night's series is the measurement; the journal's
-per-warm line is the labelled substitute until then. Clock 02:15Z.
+per-warm line is the labelled substitute until then. Clock 02:15Z. The journal does write the line: 01:28:57
+uncached 963, 01:30:58 uncached 987, cached 15,200 both times while
+prompt crept 16,163 to 16,187, so uncached is flat near 975, not
+falling to the 280-token open block: the warm's own volatile tail
+(the Now block's clock) is uncached on every warm and no turn reuses
+it (Part F's 769 to 778 remainder, live), about 960 ms of engine
+every 120 s, and at a flat 975 the probe cannot tell resident from
+evicted. Approved at 01:32Z as its own item after the fields fix: the
+warm's prompt ends at the sealed boundary, for the periodic, the
+fold's and the startup warm alike, after a read of what the tail
+carries that a turn also hits; then the series is the instrument it
+was meant to be.
 
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
