@@ -221,3 +221,56 @@ claim 1's fix, not this one.
   suppressed barge, and a coalesce all write nothing.
 * **`voice-gateway.md` as the rule.** It declares itself a possibly-stale static
   read; `brain-core.md` and `body-protocol-v1.md` govern.
+
+---
+
+# Part C.0 — the run of eight, predicted BEFORE the build exists
+
+**Written 2026-09-19 08:41Z, with no route, no merge and no barge change on
+disk.** Pre-registered so it cannot be fitted to whatever gets built.
+
+**The semantics ruled** (from Ryan's words and the old app): **the newest
+utterance wins** — a barge cancels the current reply *and every queued reply to
+earlier turns*, and `_finalize` does **not** promote on a barge — and **a
+continuation is one turn**: a final from the same speaker inside the merge window
+aborts the in-flight run and resends the joined text, **regardless of whether
+audio has started**. Defaults carried from RRRobot: **12.0 s**, **800 chars**.
+
+## The input, unchanged, from Part A's rows
+
+08:10:53.996 → 08:11:11.090, **eight finals in 17.09 s** (mean gap 2.44 s, every
+gap well inside 12.0 s):
+
+`Reggie Reggie Reggie` / `Screen` / `I'm on top` / `I'm mine in the morning. Is
+that` / `That's what he was gonna say` / `I mean that's not a bad` / `` / `Not`
+
+**What it actually did:** 5 runs, 4 barge aborts, **5 replies**, four spoken
+aloud in part — including 12,320 ms answering material five seconds overtaken.
+
+## What the ruled semantics must produce
+
+1. **One turn, not eight.** Every gap is inside the window, so each final merges
+   into the live turn.
+2. **Seven aborted runs and one spoken reply** — each arriving final aborts the
+   in-flight run and resends; only the last survives to speak.
+3. **Zero promoted replies.** No `runs PENDING` row 1 ms after a `run_aborted`.
+4. **Zero replies to overtaken turns.** The single reply answers the **joined**
+   text, and no reply answers a fragment that a later fragment superseded.
+5. **The joined text contains all eight fragments in order**, under the 800-char
+   cap (these total far below it).
+6. **The empty final (`''`) must not create or extend a turn**, and must not be
+   joined as an empty segment.
+
+**If the build produces eight turns, or any promoted reply, or a reply to a
+superseded fragment, it has not implemented the ruling** — whatever the unit
+tests say.
+
+## The thing this prediction cannot settle
+
+**Same-speaker.** The old app's route was **speaker-aware**; this one has a
+diarizer label. **Every merge above assumes all eight fragments carry the same
+speaker label.** If the diarizer splits them, the route will not merge them and
+the prediction fails **for a reason that is not the route's logic**. Part A must
+read what same-speaker meant in `turn_route.py` against what the label means
+here, and **OVERHEAR and SUPERSEDE are lifted only where the label decides them
+and recorded untested where it does not.**
