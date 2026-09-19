@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:12Z: H(3) step 2 done on gx10-2 (container up 23:06:47Z, GPU-less by nvidia-smi's unchanged process set, twelve renders twelve 200s, wall 0.162 to 0.335 s median about 0.22 s); payloads served on the link at 192.168.200.2:18806 (335 MiB); every f5 payload exactly 25,080,452 bytes and every f8 exactly 33,439,908, so payload = 2,084 + 8,359,456 × ceil(N/2); token_ids counts 2,296 (f8) and 1,778 (f5) on the unpatched build; TTS beside it unaffected; gx10-1's window opens
+
+Chat figures, not results until Part H's file holds them. gx10-2 ran
+DRY_RUN=1 itself with its inputs and checked the argv item by item
+before the real start at 23:06:13Z; the server's own start line
+("Multi-modal warmup completed in 12.077s", "Application startup
+complete", /health 200, /v1/models qwen3.8-flash-next) is the
+witness; its route table mounts render and both derender routes and
+no /inference/v1/generate, as the `supported_tasks` conditional
+predicted for a server with no generate task. The payload finding:
+size depends on frame count only, never content, and the temporal
+patch is 2 (video preprocessor config), so 5 and 6 frames cost the
+same three patches and 8→6 saves one patch while 6→5 saves nothing;
+against the clips (141,016 to 573,826 bytes) the rendered bytes are
+58× to 178×. The count half of R3 is done: all six f8 carry exactly
+2,296 ids and all six f5 exactly 1,778, matching partC's Tier A
+counts (1,778 measured at five frames; 2,296 the seven-frame count
+and derived for eight); the id equality is gx10-1's. TTS on :8013,
+two runs each, continuous renders against idle (one 0.22 s render
+cannot overlap a 3.3 s synthesis, stated because it changes the
+comparison): first byte 0.575 → 0.561 s, produce 3.293 → 3.324 s,
+both under one percent; true first byte and first-4096 coincide for
+that stream because its first chunk exceeds 4 KB, so the 64 KB buffer
+alone made tonight's phantom. The container ran at 118 percent CPU
+under sustained renders (the first direct evidence the preprocessing
+exceeds one core), RSS 2.49 to 2.68 GiB with no trend. Noted for the
+write-up: 0.22 s per render there against gx10-1's measured 835 + 108
+per frame ms for `mm_processor.apply()` on the live front end is the
+same work at about a fifth of the cost, and R3's equality is what
+says it is the same work. The container stays up until gx10-1
+reports its arms done. gx10-1 fetches to /dev/shm, verifies against
+PAYLOAD-MANIFEST.sha256, finishes its dry run and the deliberate R3
+failure, then R0 to R3 in one window at the quiet gate.
+
 ## 2026-09-19 23:06Z: the run script failed at docker's argument parsing on gx10-2 (nested backticks in four comment lines; bash -n exits 0; nothing created), fixed and dry-run by its author (ed8896c, sha256 3ee6a0b7…11fa) and forwarded; gx10-2's transfer evidence pushed (22ceea6); the unrun-script rule added to CLAUDE.md; step 2 running
 
 70f48d5 hashed and diffed correctly on gx10-2 and did not run: lines
