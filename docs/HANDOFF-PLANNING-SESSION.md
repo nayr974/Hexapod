@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 03:01Z: fourteen first calls since 01:50Z, median 489 ms against 1,463; the cold class after 13 to 17 minutes of silence reads 418 to 971 ms, indistinguishable from the warm class (493 against 486), which is the periodic warm measured on Ryan's own turns; one 3,963 ms outlier in the warm class unaccounted for; the rows ordered into results 46 with the outlier's read; the tail item late by an hour, due 03:35Z
+
+Classes: under 2 min, n=11, 781, 708, 436, 624, 534, 438, 3,963, 460,
+460, 486, 465, median 486; over 10 min, n=3 (after 774, 963 and 1,034
+s), 971, 493, 418, median 493, against 2,813 ms at 00:39:45Z before
+the warm's guard worked. Uncached on the rows that carry it: 324,
+326, 323, 429, 341 against 1,084, the fit predicting 410 at 324
+against 438 to 465 observed. Not claimed: (2)'s verdict, which needs
+turns spanning a fold; the 3,963 ms row at 02:06:22, 31 s after its
+predecessor, kept in the table untrimmed, no account. The worker
+reported plainly that the tail item was not started at 01:51Z as
+announced and the hour went to the rows; commissioned now against
+17, due 03:35Z. Ordered: the section into results 46 by 03:15Z (the
+table with its query, the classes, the uncached values, the
+before-and-after of (3), the fold caveat) with the outlier read in
+it (its tokens, what was in flight at submit from the warm rows, the
+ambient rows and the reseal rows, the engine's counters, the journal
+lines with stamps). Tree clean at deb2376; nothing restarted since
+01:47:01Z.
+
 ## 2026-09-19 01:50Z: the ledger-fields fix published (40656b9, announced 01:46Z, restarted 01:47:01Z, healthy); Ryan's two turns at 01:32Z are the first evidence on the fix (1,522 ms cold after the silence, then 444 ms warm 14 s later, the fit predicting 410); Part Q (deb2376) shows the 800-block miss never happened, an arithmetic coincidence, and names the two real miss classes
 
 The 01:32Z rows: burst 1 at 01:32:44 ttft 1,521.8 ms, prompt 16,339,
