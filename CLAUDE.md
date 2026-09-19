@@ -221,7 +221,16 @@ other worker's box; a brief names the box it is for.
   socket ever detached and a closed one went on being offered its
   session's tags; the sibling registry two files away used `==`
   (task 44, d7379d5). When two registries do one job, the second is
-  read against the first.
+  read against the first. And a reading that is constant across arms
+  in which the measured thing demonstrably changed is a broken
+  reader, not agreement: on 2026-09-19 a keep-rule clause matched
+  `vllm:mm_cache_hits` by prefix, which also took the `_created`
+  series (the process start time, emitted second, last assignment
+  wins), so the delta read 0.0 on every row of Parts B to G including
+  a hold arm where the clip ran, rejected nothing for a night, and
+  was struck once as "non-discriminating" before the parser was
+  read (task 50 Part H, 23:17Z). Metric names are matched exactly,
+  and a constant is chased before it is filed as a null result.
 - A tool that runs under an environment overlay is run with the
   overlay in the command, never assumed, and a run that could not do
   its work fails loudly instead of reporting zero. Task 35: two
