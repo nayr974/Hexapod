@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:47Z: task 50 Part E (d85df4c): the residual sized from Ryan's rows, 8.9 to 25.3 percent of his first calls land inside a describe's front-end window (the range being the filtered-clip correction's bounds), colliding first calls p50 2,159 ms against 583 clear; only 20 of 79 first calls exceeded 1,000 ms at all, so the 5.98x multiplier was being applied to a population it does not govern and is refuted; the levers move 1.50 to 4.28 affected turns an hour at today's rate, 1.21 to 3.46 at five frames; the conversation-hold lever ordered sized as Part F
+
+The re-run's arm-stamp protocol: the planned minute reported before
+each arm, my acknowledgement awaited, the actual first-request stamp
+reported at the send, each relayed to gx10-2 to arm its label; an arm
+already started restarts under the protocol rather than being
+backfilled. The image-limit flag is with an agent reading the request
+body at the SEV posting site and where vLLM raises on the limit
+(including the video key's default when only image is named), with
+file:line, and if the body is eight image parts the absence of a 4xx
+is the finding. Ordered at 2026-09-19 20:47Z: for a hold on every describe for N
+seconds after any voice turn on reachy (N 30, 60, 120), the fraction
+of his first calls that would still collide (the conversation openers
+after a silence) against 8.9 to 25.3 percent, and the describes per
+hour the hold would suppress while he converses, so both sides of the
+behavioural lever are numbers before Ryan chooses.
+
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
 The TTS arm: one fixed sentence, fresh unpooled connection per
