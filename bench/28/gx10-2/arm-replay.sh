@@ -90,6 +90,12 @@ stop)
   fi
   LIVE=$(wc -l < "$P/tts-posts.txt" 2>/dev/null || echo 0)
   MERGED=$(wc -l < "$P/tts-posts-merged.txt" 2>/dev/null || echo "$LIVE")
+  # A DELIBERATE STOP LEAVES A MARKER, so a watcher can tell it from a death.
+  # Without this, "the pid is gone" and "the pid file is gone" both read as DEAD:
+  # on 2026-09-19 a watcher on this window fired "A COLLECTOR DIED" seven seconds
+  # after a clean teardown, which is the same no-instrument/no-signal confusion
+  # this tool already warns about for a quiet rig.
+  date -u +%Y-%m-%dT%H:%M:%S.%3NZ > "$P/stopped.utc"
   echo "$(date -u +%Y-%m-%dT%H:%M:%S.%3NZ) STOPPED $LBL  tts_posts_live=$LIVE tts_posts_merged=$MERGED backfilled_extra=$((MERGED-LIVE)) gpu_rows=$(wc -l < "$P/gpu.tsv" 2>/dev/null || echo 0) port_rows=$(wc -l < "$P/ports.tsv" 2>/dev/null || echo 0)"
   echo "  NOTE: gpu.tsv and ports.tsv are point-in-time reads and CANNOT be backfilled."
   ;;
