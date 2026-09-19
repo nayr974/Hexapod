@@ -1,6 +1,17 @@
 #!/usr/bin/env python3
 """Per-cell clause-arrival cadence from the TTS access log, with socket attribution.
 
+NAMING CORRECTION 2026-09-19T21:20Z: this tool says "completions" in its output
+labels and column headers. The Qwen3-TTS access log line it reads is stamped on
+ARRIVAL, not on completion -- settled by gx10-1, because the completion reading
+needs two different offsets from one clock while arrival gives a consistent -5
+and -12 ms, and confirmed twice on this box against a driver send stamp AND the
+same client port (-4.9 ms, -10.1 ms). Every interval and span this tool computes
+is UNAFFECTED: inter-arrival equals inter-completion for back-to-back sequential
+requests. Only the word is wrong. The labels are deliberately left alone so that
+already-published output still matches this tool's output verbatim -- read
+"completion" as "arrival" throughout.
+
 Made an explicit deliverable for task 31 C.2 after task 28 Part E.2, where this
 measurement matched gx10-1's own produce_wall_s stretch to about 10 ms -- a
 figure neither box could produce alone -- but was noticed rather than planned.

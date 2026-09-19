@@ -6,6 +6,147 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
+
+gx10-1's own instrument gap recorded: first_byte_s None on all ten clip
+sockets because the read raised before any read returned, so coldness
+was attestable only from gx10-2. The MM cache rate's stillness (9.1
+throughout arm (7)) struck from the section as a cold test with the
+reason. Windows at bench/50/gx10-1/partD/arm7_windows.json, three
+baseline rows flagged no clip and ten trials, sent to gx10-2 for the
+exact join at 2026-09-19 21:36Z with the pacing correction for its section. What
+the design paragraph now carries: a cold clip aborted at the first
+token costs the voice tens of milliseconds, not seconds, and the
+one-clip unaborted control is the second question.
+
+## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
+
+Background counters agreeing but not deciding: the prefix hit rate
+fell monotonically 38.7 to 37.1 percent across the arm, the first fall
+in any arm; prompt throughput held 459 tokens a second over four
+intervals against 55 max in arm (6); the MM cache rate did not move
+(9.1 throughout), the counter first proposed as the cold test showing
+nothing. The three baselines (21:30:02.274, 07.519, 14.711) carried
+zero Tier B traffic; the arm is 13 live requests; the clock pairing
+this arm +3.9 ms against −4.9 and −10.1 before, unsigned scatter
+inside ±12 ms. Sent to gx10-1: its k2 to k9 RTF and TTFB against the
+bands, the abort delivery per row, and the design paragraph framed on
+production's shape (one abort at the first token, the voice exposed to
+the clip's last 200 ms of decode, against Ryan's 1 s bound), the
+one-clip unaborted control as the second question; the windows to
+gx10-2 for the exact join; then the restart.
+
+## 2026-09-19 21:22Z: task 51's cutter fix done and the premise corrected: first_min_chars is 37 on this box, not 0 (BRAIN_FIRST_CLAUSE_MIN_S=2.0 in brain.env inverts results 29's affine fit at its p5 bound), so the period after "Looking." cleared every guard and was rejected by the floor (spoken head 8 against 37), the two following commas by FIRST_CUT_MIN_WORDS (7 words against 8), and the forced cut took the last comma in the window at index 46; the hinge 8 against 9; the fix is two hunks in engine.py only (note_head_end() when request 1 leaves the hold path early with pending tool calls, ClauseCutter.head_end deciding what is owed; gated on the pending calls, not on done); tts.py untouched; whole tree 5,694 passed; committed by named path, riding the one restart with align.py and the console fixes
+
+Reproduced rather than reasoned: a replay of run r8e90d718c26f through
+the real session path reproduces all four live tts_trace clauses byte
+for byte at floor 37 and cuts ('boundary', 8, 'Looking.') at floor 0;
+all four hypotheses refuted individually in a test. The non-tool
+regression covered on live rows: 10 turns and 30 clauses from 19:56 to
+20:13Z, every cut reproducing, three runs excluded and named. One
+earlier whole-tree run showed a single failure in the real-socket
+reconnect test whose docstring records the same flake on 2026-09-14,
+passing on three isolated re-runs; recorded, not called clean. Also
+from the same message: arm (6)'s socket evidence withdrawn including
+the convenient half (IncompleteRead.partial carries bytes consumed by
+the raising read, so "bytes after abort = 0" is as untrustworthy as
+bytes_before_abort 0); what survives is that the abort was delivered
+(200 at about 300.6 ms, the read raising 0.2 to 0.5 ms after the
+shutdown, the clip incomplete against a 2,369 ms natural call), and
+delivery is not honouring, which is arm (7)'s whole question; arm (7)
+carries a leading three-request clear baseline, moved to the front
+because a trailing one would be loaded by exactly the phenomenon under
+test. Arm (7) proposed for 21:24Z and held here pending confirmation
+that its clips are cache-cold. Killed by gx10-1 at 21:21:21Z before it fired
+(no request, no stamp; the 21:24Z label on gx10-2 discarded), because
+as specified it would have repeated the moot result more slowly.
+Three consequences recorded at 21:23Z: arm (7) needs ten distinct
+cache-cold clips, one per request, used once; the load arm's 2.51x is
+a floor on the cold penalty (its own hit rates climbed through it) and
+must not stand as a point estimate anywhere, including for Ryan; the
+lead for arm (7) is taken from a cold estimate with its rows named,
+or from arm (7)'s own first timing, not from the cache-warmed 2,369
+ms. gx10-1 declines to hand gx10-2 a call_ms for arm (6)'s clips,
+since the only elapsed figure is its own 300 ms abort instant. No new
+minute until the fresh clips are built. Arm (7) planned for 21:30Z (forwarded 21:25Z):
+three leading clear requests after the 60 s margin, then ten synthesis
+requests each with one cache-cold clip started 1.0 s before the send
+and shut down at the send. The clips are byte-novel by construction
+(fresh windows at offsets 2, 10 to 74 s, disjoint from the 0, 8 to 72 s
+set every earlier arm reused; each mp4's sha256 refused on collision
+with anything sent tonight; the check seen to refuse a sent clip). The
+lead is 1.0 s not 1.5, from arm 1's own rows (the first-ever send of
+the earlier set, cold by construction: call_ms p50 1,843.5, min
+1,496.3, max 2,584.9; send to first delta p50 617 ms), so the abort
+lands about 54 percent through a cold call and about 380 ms into
+decode and below the fastest cold call observed; the load arm's chain
+does not warm monotonically (2,494, 2,404, 2,638 over first, middle and
+last ten), so no warming curve can be read from it. Arm 1's 1,843.5 ms
+also answers gx10-2's question: arm (6)'s clips were cheap because they
+had been served before. gx10-2's prefix and MM hit rates across arm
+(7) are its first-class result, since novelty of bytes is verifiable
+from gx10-1 and coldness of cache only from gx10-2; if the hit rate
+does not fall, the arm has not established what it set out to. Caution
+recorded beside the clear band wherever quoted: it is a repeated-input
+baseline (one sentence ten times, the synthesis path's own warm state),
+valid as the comparator because the loaded arm repeated the same
+sentence. The one brain restart (align.py, the cutter at 446b851, the
+console) is held until after arm (7), since a restart puts the gist's
+traffic on :8004, the engine the arm measures. gx10-2 armed at 21:24:48.228Z (label
+t50-arm7-cold, the peer port now captured so the join is on the clip
+port; baseline prefix 38.7 and MM 9.1 percent at 21:24:44Z), with two
+instrument findings recorded 21:26Z: the engine's hit rates are
+cumulative over a nine-day lifetime, move by fractions of a point per
+ten requests and rose even on the first-ever send of a set because one
+video is many MM items, so they cannot carry the conclusion and are
+reported with before and after only; the per-clip cold detector is
+send-to-first-response-byte on the clip's socket at 5 Hz (under 300 ms
+served, around 1.8 s cold), the measurement that made arm (6) moot,
+and it leads the section. First-party on its own clock: a timed
+synthesis (send 21:24:24.951, headers +15 ms, first PCM +1.556 s,
+complete +3.271 s) against the access-log line at +15 ms establishes
+the line is stamped when the response begins, arrival not completion,
+with no cross-box arithmetic; RTF 0.757 on that request against the
+clear arm's 0.74. Its dated corrections are in results 28 and 50,
+cadence.py's docstring and the rerun README; its earlier claim that
+the naming mattered for task 47 was withdrawn on checking the file
+(47 and 34 never use the TTS log). A scripted insert that left
+cadence.py unparseable was caught by an ast.parse in the same command. Re-anchored before the arm at 21:27Z, from gx10-1's
+cold rows: first response byte on a cold clip lands at about 617 ms
+(arm 1's send to first delta p50) and 1,843.5 ms is the whole call, so
+gx10-2's "around 1.8 s means cold" would have put every genuinely cold
+clip far below its mark; and with a 1.0 s lead the abort lands about
+383 ms after the first byte by design, so arm (6)'s mootness criterion
+("the engine had begun responding before the abort") would have voided
+arm (7) for the property that makes it valid. The criterion sent: work
+remaining at the abort, not whether output had begun (arm (6): the
+clip received in about 80 ms, the response begun 83 to 264 ms before a
+300 ms abort, 886 to 2,276 bytes essentially complete; arm (7) valid if
+at 1,000 ms the response is still arriving and short of a completed
+description, about 843 ms of generation outstanding); per clip, time
+to first byte, bytes still arriving at the abort, response bytes short
+of complete, lastrcv after the abort. gx10-1 dropped its hit-rate
+request; gx10-2's first-party arrival result supersedes the cross-box
+arithmetic. Arm (7) fired: the first main-arm synthesis request
+21:30:20.075Z on port 44446, relayed at 21:30:26Z; the three leading
+clear-air baseline rows ran 21:30:00 to 21:30:20 with no clip and no
+Tier B traffic (excluded from every band, existing to establish the
+chunk cadence the 4,096-byte buffer differences against), the ten
+trials from 21:30:20.075Z; the clip set is golden-sequence offsets 2,
+10 to 74 s, disjoint from the 0 to 72 s set every earlier arm reused,
+one per request, hashes in cold_clips.json. gx10-1 withdrew explicitly
+the condition it had put on the cumulative hit rates (a test whose
+pass and fail are both unreachable validates nothing); validity rests
+on byte novelty certified by sha256 on gx10-1 and per-clip first-byte
+timing on gx10-2 (under about 300 ms served, about 617 ms cold), or
+coldness is not established. gx10-2's column correction: lastrcv is
+milliseconds since the engine last received (the upload), so whether
+the engine kept sending after the abort is lastsnd plus bytes_sent
+growth; both at 5 Hz, 200 ms granularity, so a 617 ms first byte
+against a 1,000 ms abort is resolvable and anything under about 200 ms
+is only "under 300". Recorded 21:34Z; the windows and the restart follow
+the arm.
+
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
 Must not be quoted from it: it is not the production collision (a
