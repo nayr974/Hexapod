@@ -6,6 +6,21 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:03Z: the task 48 route fired on Ryan's live speech at 19:56Z and did what C.0 predicted: a five-fragment continuation gave five runs, four aborted as superseded, one spoken reply, against this morning's five replies for the same shape; since the publish turn_merged 8, run_aborted 11, speech_cancelled 25 (notified on 3), queued_run_dropped 0 with queue depth 0 on every cancel because the merge catches continuations before the queue; the joined text's read ordered; the 960 change committed (88534bd) and its perception restart held for the direct gate
+
+The sequence: 19:56:34.392 pending, streaming at 1,127 ms; 19:56:37.462
+merged and aborted superseded; the next pending 1 ms later, streaming
+at 636; again at 19:56:39.429 (656) and 19:56:40.964 (678); FINAL at
+19:56:46.526. The superseded path is distinct in the rows from the
+three barge_in aborts in the same minute. The barge's queue drop has
+had no occasion, the right kind of zero and not evidence. The joined
+text is not yet read (turn_merged carries no payload in the read);
+ordered: the fragments' texts with stamps, the joined text the last
+run carried, and the reply side by side, for the 19:56 sequence and
+the other seven merges; then Ryan's one judgement.
+
+## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
+
 ## 2026-09-19 20:01Z: Ryan, for later: "I'd like the beeps to have a volume adjustment in the config, and I would like the 'thinking beeps' to be slowed by half"; recorded as next-slice item 24 for the next shell wheel
 
 ## 2026-09-19 19:57Z: Ryan's rule for the detector against voice, verbatim: "I'm not sure the implimentation details we're moving towards but I will say that voice response is the priority for this part of the robot. A voice turn should absolutely interrupt or even cancel a SEV detection or video decode event if that is needed to avoid a second or longer delay and the loss of an event is acceptable when this happens."; task 50 Part C ordered against that bound
@@ -6168,7 +6183,15 @@ app's filler cadence and level from docs/rules/body-audio.md first, so
 half of today's is compared with what shipped there. Rides the next
 body wheel with the other shell items (the eyes' idle cue, teardown
 step 5, the motion-fault rate limit, the gains block's first second,
-the touch poller, the sfx guard, the debug tap).
+the touch poller, the sfx guard, the debug tap). Added 2026-09-19 20:02Z, verbatim: "the delay before the 'thinking beeps' start
+should be longer, it should not be audible for most turns, only for a
+turn that is longer running, maybe 2.5s+". So three changes in the
+item: the volume knob, the cadence halved, and the filler's onset
+delay raised to about 2.5 s from turn end so a turn whose first word
+arrives inside that (today's median first call is under a second and
+the felt turn-end to first sound about 3 s, results 46) never hears
+it; the onset delay read against the old app's value in body-audio.md
+and made settable with the other two.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
