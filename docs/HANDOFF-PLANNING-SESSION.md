@@ -45,7 +45,24 @@ breath. The probe is gated on no reachy turn in five minutes and its
 request shape proved against a known route so a 404 is a finding. The
 image read: docker create from qwen38-flash-dgx:latest, docker cp of
 vllm/entrypoints, docker rm, never started, gone from docker ps -a;
-docker exec neither attempted nor routed.
+docker exec neither attempted nor routed. Memory baseline on gx10-1 at 22:33:05Z: MemTotal 121.6
+GB, MemFree 2.9, MemAvailable 13.5, buff/cache 12 GB (Buffers 1.8,
+Cached 9.6), used 108; top RSS the engine core 9.75 GB, the vLLM
+frontend 2.94, gnome-shell 1.29, perception 0.65. So a render process's
+resident size comes out of the same 13.5 GB the n-gram table's page
+cache lives in, and free would have looked comfortable and been
+wrong. H(3) reads buff/cache and the loader's ms/op before, during and
+after, the container's settled RSS against the frontend's 2.94 GB, and
+any bulk read at start (touching the safetensors even for a header is
+the damage most likely on this box), and stops and removes the
+container if either moves the wrong way. The design's memory cost on
+this box is part of the trade for Ryan. Sent at 22:34Z: the render
+server loads no weights and no GPU and speaks HTTP both ways, so H(1)
+also reads whether anything couples it to the engine's host and the
+processed payload's size per clip; if nothing does, it runs on gx10-2,
+where memory and cores are idle and no future load is planned, and the
+clip's front-end work leaves the brain's box entirely, gx10-2's
+session starting that container on its box under its own gating.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
