@@ -563,3 +563,112 @@ on the other. **An instrument cannot establish the quiet of a machine it cannot
 observe** — which is the two-box form of a rule this project already carries, and
 the reason gx10-2's 1 Hz record was worth asking for **before** the numbers were
 used rather than after.
+
+## gx10-2: the TTS under Tier B clip load
+
+Read-only, 2026-09-19T20:22:33.530Z–20:36:26Z from this box's own `date -u` (the
+box is UTC; local PDT is −0700). One continuous capture, armed **eight minutes
+before** the bench so the baseline and the load window come out of one unbroken
+record. Nothing started, stopped, restarted or configured; both engine units
+`active` before and after.
+
+### The clips: four runs of ten, not one
+
+Tier B's receive counter at 1 Hz. **Ten large payloads, four times over, with
+byte-for-byte identical sizes in every run:**
+
+    452,446 / 529,402 / 577,414 / 715,590 / 610,606 / 308,966 / 311,514 /
+    314,770 / 417,306 / 394,162 bytes
+
+| run | span | GPU util median | samples >50 % | power median |
+|---|---|---:|---:|---:|
+| — true quiet | 20:22:34–20:25:26 | **5 %** | 12 % | **13.1 W** |
+| 1 | 20:25:27–20:26:21 | 5 % | 36 % | 17.9 W |
+| 2 | 20:27:29–20:28:02 | 17 % | 44 % | 22.2 W |
+| 3 | 20:28:53–20:30:19 | **96 %** | **100 %** | 35.8 W |
+| 4 | 20:31:00–20:32:50 | **96 %** | **100 %** | 37.0 W |
+| — after | 20:32:56–20:36:26 | 5 % | 10 % | 13.8 W |
+
+**Only run 4 falls inside the 20:30–20:35 window I was given.** Runs 1 and 2 fall
+inside what I had been treating as the quiet baseline, so **the only clip-free
+stretch in the capture is 20:22:34–20:25:26**, and that is the baseline reported
+above.
+
+**Runs 3 and 4 pinned this GPU at 96 % for their whole duration; runs 1 and 2 did
+not** (36 % and 44 % of samples above 50 %). Same payload sizes, very different
+GPU cost. That is gx10-1's to explain; from here it is only evidence that the four
+runs were not equivalent.
+
+### The two TTS arms, and how they were separated
+
+**The ports in the stamps identify one request each, not an arm.** The service
+sends `Connection: close`, so every request gets a fresh ephemeral port: `:40816`
+and `:44424` appear **once each** in the capture, among **20 distinct ports** in
+the bench window.
+
+**So the split is an inference from ordering, labelled as one.** Twenty requests
+fall after 20:30:54; taking them alternately gives **exactly ten and ten**, the
+first of each landing on the port and the millisecond gx10-1 stamped:
+
+    arm A  first 20:30:54.730Z on :40816   (stamped clear-air, 20:30:54.737, :40816)
+    arm B  first 20:30:59.781Z on :44424   (stamped under load, 20:30:59.785, :44424)
+
+    arm A   n=10   span 110.37 s   inter-completion median 11.73 s (10.68–15.80)
+    arm B   n=10   span 110.39 s   inter-completion median 10.96 s (10.59–17.19)
+    A→B offset within each pair: median 5.06 s, range 4.99–6.38
+
+**Ten and ten exactly, with both stamped first requests in the right positions, is
+the evidence for the alternation** — not a port, which cannot carry it here.
+
+**And the comparison these arms were meant to support does not exist**, for the
+reason now recorded in the withdrawal above: **nine of arm A's ten requests ran
+inside clip run 4**, which began 5.3 s after A's first request. Only that first
+request was in clear air. The two arms differ by five seconds of offset, not by
+load.
+
+### Live traffic in the window
+
+**Fifteen further synthesis requests** fall between 20:28:48 and 20:30:19,
+before the bench — Ryan's robot, on the same engine. None falls inside the bench
+window; the twenty bench requests are contiguous from 20:30:54.730 to
+20:32:50.171 with no foreign request among them. **The robot did not speak during
+the bench itself.**
+
+### What this box could not measure, said rather than inferred
+
+* **per-request first-byte and real-time factor** — the TTS service exposes no
+  timing: `/metrics`, `/stats`, `/config` all return 405, and so does a path
+  invented to test it, so 405 is this server's catch-all. The access log carries
+  completion timestamps only;
+* **TTS byte rates** — the `tts_*` columns read **−1, not zero**: the container is
+  port-mapped and bridged, so docker owns the socket and `ss` cannot attribute its
+  bytes;
+* **underruns** — a playback event. This box synthesises and hands bytes over; it
+  plays nothing and can see nothing of the kind.
+
+### Tier B's weights, confirmed from the running process
+
+`deploy/gx10-2/tier-b-vllm.service:183` names `Qwen/Qwen3.5-4B`, and **that is
+what is serving.** Three sources agree:
+
+| source | value |
+|---|---|
+| `/proc/1022487/cmdline` | `vllm serve Qwen/Qwen3.5-4B --served-model-name tier-b --revision 851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a` |
+| `GET :8004/v1/models` | `id: tier-b`, **`root: Qwen/Qwen3.5-4B`**, `max_model_len: 16384` |
+| the unit file | the same repo id |
+
+**The revision is pinned: `851bf6e806efd8d0a36b00ddf55e13ccb7b8cd0a`.** Other live
+flags: `--gpu-memory-utilization 0.20`, `--max-num-seqs 8`,
+`--enable-prefix-caching`, `--scheduling-policy priority`,
+`--enable-prompt-tokens-details`.
+
+**One flag to reconcile, flagged and not concluded.** The running process carries
+
+    --limit-mm-per-prompt {"image":4}
+
+against clips gx10-1 describes as **eight frames**. **No rejection occurred** — no
+4xx on `/v1/chat/completions` anywhere in the window, and prompt throughput ran at
+**459–490 tokens/s** through both heavy runs, consistent with ~2,300 tokens per
+clip being accepted. So the limit is **4 images per prompt** and the clips were
+served; how eight frames reconcile with that limit — four images, a grid, a video
+part — **is gx10-1's to state, and this box only reports the flag.**
