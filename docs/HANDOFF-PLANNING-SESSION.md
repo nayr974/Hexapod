@@ -17,7 +17,23 @@ had no occasion, the right kind of zero and not evidence. The joined
 text is not yet read (turn_merged carries no payload in the read);
 ordered: the fragments' texts with stamps, the joined text the last
 run carried, and the reply side by side, for the 19:56 sequence and
-the other seven merges; then Ryan's one judgement.
+the other seven merges; then Ryan's one judgement. Part D at 20:04Z: the content holds. The
+19:56:34 fragment "Yeah, we're good. We're fluffy, but they were like
+W a little bit watery.", then "... Yeah, I'm just curious. So much"
+(merged 1), "... On you and I." (2), "... Unfortunate." (3), and one
+reply answering the whole utterance ("Watery fluffy is just the same
+thing said twice... On you and I — yeah. Unfortunate, and I don't
+have a fix for it."); the join is a space, the old app's MERGE form;
+merged_fragments and fragment_seq agree; all eight merges across
+three utterances each collapsed to one reply. The finding beside it:
+the fragments are themselves cut mid-phrase ("like W a little bit
+watery", "So much", "Okay, what else? Just. I", "Ah, wha"), which is
+results 47's 0.35 s commit and not this task's; 48 stopped the robot
+answering four times, 47 is still shredding the sentence before 48
+sees it, so Ryan's answer is read against the fragments rather than
+as a verdict on the merge alone. Ordered at 20:05Z: the turn_cut count
+toward the thirty and, if met, the replay into results 47 with the
+dominating pairs to Ryan.
 
 ## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
 
