@@ -29,7 +29,29 @@ it costs (threshold, refractory, low-fire cadence) are Ryan's to set
 tomorrow with the numbers. Open otherwise: task 47's replay (21 of
 30 rows, the denominator from rows after the brain's next restart),
 (2)'s verdict beyond one fold, the 169 rows, the second session's
-cold start.
+cold start. Corrected by the worker at 07:08Z: the 110 an hour and
+13.6 percent counted sev_event ledger rows, the survivors; the
+stage's own counters (tick_summary 304977, uptime 5,344 s) read
+described 497, filtered_non_event 326, events 158 (116 emitted),
+fires 441 motion and 59 low-fire, calls_failed 0: about 335
+describes an hour and 40.5 percent engine duty at priority 1, two
+thirds of the VLM calls describing a clip the non-event filter then
+discards, the cost paid before the filter because the filter reads
+the description. The salience threshold governs emission not spend;
+the levers on spend are the trigger side (motion threshold, cooldown,
+low-motion cadence) and the filter. (1) landed: motion_norm never
+exceeds 0.195 (motion_ref 100 against a metric max of 19.5), the
+motion term 2.9 percent of salience and inert (renormalised
+drop-outs: novelty 44 flips, vl 18 or 19, motion 0 of 12); the old
+app's emit rate does not exist (sev-detector.md section 16, and
+RRRobot grepped), so 81 an hour compares to nothing. Ruled at 07:09Z:
+the stage stays on for the night's read; (3) carries a stop rule (a
+priority-0 turn at the live shape more than 300 ms above the no-clip
+arm with a clip in flight turns the trigger side down tonight by the
+smallest env change that halves the describe rate, its own announced
+perception restart, Ryan choosing the resting point tomorrow); the
+contention agent told that a filtered clip writes no row, so
+occupancy is read independently of the stage.
 
 ## 2026-09-19 05:35Z: the SEV detector is live: perception restarted 05:34:06Z (announced 05:33Z, gate 19 min clear, brain untouched); two lines added to perception.env, not one (the model line was needed, since the stage would otherwise have asked the engine for a model named "tier-a"); the stage attached and described its first clip at 05:34:23Z, correctly not emitted
 
