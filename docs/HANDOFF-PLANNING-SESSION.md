@@ -120,7 +120,16 @@ labels and digest; the Flash-Next processor config is absent from its
 HF cache (a Qwen3.8-27B-NVFP4 config with the video processor keys
 exists; interchangeability is gx10-1's call, and copying the
 Flash-Next processor and tokenizer files, config not weights, is the
-likely answer). Both put to gx10-1.
+likely answer). Both put to gx10-1. At 22:39Z gx10-2 asked, independently of gx10-1's
+lineage comparison and by task 41's method (docker create from
+fc120ece0a38 never started, docker cp of vllm/entrypoints and the
+version file, docker rm, docker ps -a confirming removal), whether its
+own local image carries the render subcommand (class RenderSubcommand
+in entrypoints/cli/launch.py; the render router at scale_out/render/
+api_router.py; the token-in-token-out router; factories.py registering
+render unconditionally) and what vLLM version and build commit it
+records, for comparison against the live 0.1.dev20073+g8e685d198.
+Clock 23:15Z.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
