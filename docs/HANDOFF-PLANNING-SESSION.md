@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
+
+No structural role signal exists at open (contract 1 has no hello;
+the Pi builds both sockets' URLs from one function, cortex_client.py
+:71, :123, :301; session.py:655 already said the role is knowable
+only from the first payload), so the fix is presumption then
+falsification: a socket is a mic from open, struck off by a `tts`
+on a socket that has never carried an audio frame (`is_mic() = frames
+> 0 or tts_requests == 0`, frames not bytes so keepalive zeros count;
+note_tts() first in on_tts); /health reports tts_requests and mic per
+socket. The sequence test: 840 ticks over the night's 70 minutes with
+a real VoiceSession and zero audio, 35 warms and no HELD_NO_VOICE
+under the fix, 0 warms and 840 holds under the shipped predicate;
+3 failed then 44 passed; the existing negative test had asserted the
+defect (a byteless socket asserted not a mic) and now opens a reply
+socket with the reason. Part N on origin with the rule as evidence
+("the periodic warm was tested, eleven ways, and it did not work"
+leads its must-not-quote list); Part M's stale sentence corrected.
+Confirmation: warms 1, ticks 27, errors 0, last ok in 1,122 ms,
+prompt 16,163, cached 15,200, uncached 963, uncached_clean true;
+/health open_mics 1 at bytes 0 frames 0, the hold reason now "within
+the interval". Set before it is read as a result: 963 is the first
+warm after a restart with the region freshly resealed; the series
+that matters is the next several (settling near the 280-token open
+block means the prefix stays resident; climbing back past 1,000
+every 120 s means the interval is too slow, and the rows say so).
+The 20-turn read starts here, classed by silence, (2)'s verdict on
+the warm class, its removal on the table.
+
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
 The publish: `context/warm_loop.py` PeriodicWarm calling
