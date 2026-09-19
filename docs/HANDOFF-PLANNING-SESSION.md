@@ -6,6 +6,20 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:03Z: the 2,296 cross-check retracted by gx10-1 itself: no arm 6, 7 or 8 row carries a prompt_tokens (they aborted, no usage returned); the 2,296 offered was Tier B's (arms 1, 2 and the load arm) and on Tier A it is the seven-frame count; R2's f5 rows carry the measured check (1,778, partC/framesC.json n=16, engine-direct, edge 960) and R1's f8 rows a derived one (2,296 by the ceil(nf/2) group structure, eight frames never measured on Tier A)
+
+Grep of every partD file for `"prompt_tokens": 2296`: p1_clips 20,
+p2_probe 20, p5b_load 51 (all Tier B), p6_abort 0, p7_abort_mid 0,
+p8_control 0. `cold_clips.json` carries `sent_offsets` [0, 8, …72]
+and `new` [2, 10, …], so the six recovered clips are arm 7's alone.
+The Tier A record is `partC/framesC.json`: nf 5 → 1,778; 7 → 2,296;
+9 → 2,814; 10 → 2,814, n=16 each, the pairs sharing a count because
+the temporal group is ceil(nf/2). A check handed to R1 as "free"
+would have compared a Tier A render against a Tier B token count;
+gx10-1 traced it before the window and the f5 equality is the one
+measured on the right engine at the right shape. The f8 equality is
+reported as derived.
+
 ## 2026-09-19 23:02Z: the transfer verified on gx10-2 (34 of 34 against the committed manifest, 22:58:47Z) and gx10-1's server closed (22:59:57Z, 35 requests, 34 from the peer); gx10-2 stopped on the run script's port publish (no host address, so 0.0.0.0 on its house-LAN interfaces) and gx10-1 amended it (70f48d5, `-p ${BIND_ADDR}:${HOST_PORT}:8000`, BIND_ADDR 192.168.200.2); the f8 clips are arm 7's, not arms 7 and 8's, by gx10-2's own wire record; step 2 running
 
 The stop: `render-run-gx10-2.sh:115` read `-p "${HOST_PORT}":8000`,
