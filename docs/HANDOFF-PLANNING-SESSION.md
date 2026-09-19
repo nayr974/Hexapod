@@ -6,6 +6,40 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:58Z: H(3) step 1 landed (gx10-1 1d2621b, serving on the link at 192.168.200.1:18805, 22:57Z); the f8 clips are byte-identical to arms 7 and 8's (sha256 matched 6 of 12 against cold_clips.json), the f5 clips new; twelve ready bodies, no substitution; gx10-2 fetching (its harness at 1261c51/a52bb37)
+
+The body form settled after two crossed rounds: twelve mp4s (six
+scenes at 8 and at 5 frames, muxed by task 50's own builder on
+gx10-1, never re-encoded on gx10-2) and twelve complete request
+bodies served beside the ten config files; committed are the run
+script, `bench/50/gx10-1/render-xfer-MANIFEST.sha256` over all 34
+files, and one `render-body-TEMPLATE.json` as the record of the
+shape. gx10-2 sends each body as the bytes on disk (no parse, no
+re-serialise), records `req_bytes` and `req_sha256` per row for a
+diff against the manifest, writes no payload file on a failed render
+(an empty file's hash would look like a result), and its earlier
+substitution harness is recorded unused. Frame count is a property of
+the file: `sev.py` posts one `video_url` data URI and one text part,
+no `media_io_kwargs`, `mm_processor_kwargs`, `num_frames` or `fps`
+field; `build_clip()` muxes at `SAMPLE_HZ = 2.0`. The body is six keys
+off `TierAClient.complete` (model, messages, priority 1,
+chat_template_kwargs enable_thinking false, max_tokens 256,
+temperature 0.2), no `stream`. Provenance: the arms' mp4s were never
+written to disk (every arm base64s from memory; a scan of 49 mp4s
+found none), but re-muxing the same source frames reproduces them
+exactly, so R1's f8 rows carry a free equality against arms 7/8's
+recorded prompt_tokens 2,296; no continuity is claimed for f5. The
+script states its own narrowings (image tag unconfirmable from
+gx10-1, the build confirmed by `_version.py`; engine flags not
+carried argued from `launch.py:141-144`, not measured; of the three
+parser flags only `--enable-auto-tool-choice` has an argued path to
+`token_ids`). Ports: render 18310 on gx10-2, serve 18805 on gx10-1,
+the wifi side refusing. The served tree scanned for secrets and
+symlinks (none; the only hits are the vocabulary entries "password"
+and "secret"). gx10-1 was ordered to build and dry-run step 3's
+harness against its 32x32 render payload now, the equality check seen
+to fail once, and not to run R0 ahead of the window.
+
 ## 2026-09-19 22:46Z: Part H (1) and (2) in: the live engine already serves /inference/v1/generate and /v1/chat/completions/render (405/400 against a 404 control, 22:42Z), no host coupling, no weights read, so the render server runs on gx10-2 with no recreate; gx10-2's image is the pinned base (RepoDigests fc120ece…05bf8 verbatim, 32 layers a prefix of gx10-1's 58, vLLM 0.1.dev20073+g8e685d198 in both; the "30.6 GB" was the `docker images` column against `.Size` 9.70 GB); the new risk is the generate route's inline decode of a 33.4 MB payload on the engine's event loop; H(3) ordered on both boxes
 
 gx10-1 (22:42Z, 22:43Z) and gx10-2 (22:40Z, 22:43Z) reported within
