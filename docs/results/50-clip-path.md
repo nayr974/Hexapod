@@ -1426,9 +1426,22 @@ the first PCM byte at **+1.556 s** — the identical mechanism, measured by me, 
 the same instrument, and not applied. *Having measured something is not the same
 as having applied it.*
 
-**Corrected, the clips are cold.** First content delta per clip: 0.593, 0.626,
-0.654, 0.688, 0.721, 0.761, 0.781, 0.600, 0.643, 0.820 s — **median 0.671 s**
-against gx10-1's measured cold p50 of **0.617 s**.
+**Corrected, the clips are cold.** First content delta per clip, joined on
+gx10-1's exact clip sends and ports (`arm7_windows.json`, origin `9e444cc`, so
+*measured* rather than derived from the stated lead): 0.599, 0.629, 0.654,
+0.689, 0.722, 0.762, 0.782, 0.602, 0.646, 0.824 s — **median 0.672 s** against
+gx10-1's measured cold p50 of **0.617 s**. gx10-1's `clip_in_flight_at_abort` is
+**true on all ten**, agreeing with these ten socket records independently.
+
+**And the ~7 s stall is on the TTS side, not the clip path.** gx10-1's produce
+times show **k8 at 7.061 s** against a trials median of 4.451 s, while k8's clip
+was entirely ordinary — 0.646 s first delta, 2623 bytes. Every long synthesis
+tonight (clear 6.746, warm-abort 7.257, this arm's baseline row 2 at 7.184, k8
+at 7.061) clusters 6.7–7.3 s against a 4.35–4.45 s normal, about **one per
+arm**, at row 2 in three arms and k8 in the fourth — **intermittent, not a
+head-of-arm ramp**. A mean over this arm's ten trials reads 4.714 s against a
+median of 4.451 s entirely because of k8, so few-row estimators are not safe
+against it. Mechanism unknown.
 
 **And the abort lands on live work, in all ten.** The last 200 ms sample before
 each cut added **1389–1751 bytes**. Nothing plateaued, so each response was
