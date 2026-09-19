@@ -51,7 +51,22 @@ cannot separate the engine stopping at the abort from 150 ms after) as
 a component of the voice's exposure. Part D's rewrite keeps the
 withdrawal visible and carries the pacing correction into the
 must-not-quote list as the third instance of the fault. Minute
-suggested 21:45Z, after the write-up; gx10-2 pre-warned.
+suggested 21:45Z, after the write-up; gx10-2 pre-warned. Confirmed 21:45Z at 21:40Z; arm7_windows.json and
+Part D's rewrite pushed at 9e444cc with every arm's raw rows. The
+produce table from gx10-1's rows (inter-send p50, produce k2 to k9,
+lead, unaccounted): clear 4.388, 4.3757, 0, +0.012; abort (6) 4.771,
+4.4515, 0.30, +0.020; load 11.999, 10.9660, 0.30, +0.733; abort (7)
+5.463, 4.4506, 1.00, +0.012. So neither 4.769 nor 12.000 is a produce
+time, arm (6) closes to 20 ms, and the load arm's 0.733 s is the clip
+chain running 4 to 6 deep past each synthesis, reported unsmoothed as
+the one row the pacing does not fully explain; the load arm's
+authoritative figure stays the RTF 1.85 against 0.74. Matched
+statistics: the +69 ms residual paired arm (7)'s k2 to k9 against the
+clear arm's all ten; matched it is +74.9 ms (+1.71 percent), the
+instrument accounting for 1.0790 of the 1.075 s; the section uses
++74.9 with the footnote. gx10-2's server-side first content deltas
+are taken as a lower bound on a different quantity, with the caveats
+in the same sentence, never as the missing measurement. Recorded 21:41Z.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 
