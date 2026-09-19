@@ -1,0 +1,65 @@
+Payload read, gx10-2, 2026-09-19T23:26-23:28Z.  ON DISK ONLY -- nothing started,
+nothing removed, nothing touched on gx10-1, and the 25-33 MB blob was NOT decoded.
+
+Prompted by gx10-1's live engine dying at 23:21:06Z on its first real R1 row with
+a shape mismatch in _merge_multimodal_embeddings.  Its diagnosis: the
+token-in-token-out protocol carries placeholder offset and length only and drops
+Qwen-VL's sparse is_embed mask.  This is that diagnosis checked against the
+artefact these payloads actually are.
+
+THE COMMAND THAT READ THE PREFIX (8 KB of a 33 MB base64 string, not the blob):
+
+    python3 - <<'PY'
+    import json, base64
+    d = json.load(open("scene-1-f8.payload.json"))
+    s = d["features"]["kwargs_data"]["video"][0]
+    pre = base64.b64decode(s[:8192] + "=" * ((-len(s[:8192])) % 4), validate=False)
+    i = pre.find(b"video_grid_thw")
+    print(pre[i:i+120].hex())
+    PY
+
+  msgpack: 93 a5 "int64" 91 03 c7 18 03 <24 bytes> = fixarray(3), dtype "int64",
+  ext8 length 0x18 carrying three little-endian int64s.
+
+WHAT mm_placeholders CARRIES
+
+  f8  features.mm_placeholders.video[0] = {"offset": 4, "length": 2072}
+  f5  features.mm_placeholders.video[0] = {"offset": 4, "length": 1554}
+
+  EXACTLY TWO KEYS.  There is no is_embed field -- absent, not null and not
+  empty.  features itself holds only mm_hashes, mm_placeholders, kwargs_data.
+  kwargs_data.video[0] is base64 msgpack carrying timestamps, video_grid_thw
+  (int64) and pixel_values_videos (bfloat16).
+
+THE ROW ARITHMETIC, from video_grid_thw and merge_size 2
+
+  f8  grid_thw = (T=4, H=34, W=60)   T*H*W = 8160   rows = 8160/4 = 2040
+  f5  grid_thw = (T=3, H=34, W=60)   T*H*W = 6120   rows = 6120/4 = 1530
+
+  f8: 2072 placeholder positions against 2040 embedding rows -- exactly what
+      gx10-1 reported, now from the artefact rather than the traceback.
+  f5: 1554 against 1530.
+
+THE GAP HAS STRUCTURE
+
+  f8  2072 - 2040 = 32  ->  32/4 = 8 per temporal patch
+  f5  1554 - 1530 = 24  ->  24/3 = 8 per temporal patch
+
+  Not a constant.  Exactly EIGHT POSITIONS PER TEMPORAL PATCH that are
+  placeholders but not embedding rows.  A fix that carries is_embed must
+  reproduce that per-patch structure; a fix assuming a constant offset passes
+  one frame count and fails the other.
+
+TWO UNRELATED FIELDS AGREE ON THE PATCH COUNT
+
+  T=4 and T=3 match ceil(N/2) at temporal_patch_size 2 -- the same decomposition
+  the payload BYTE sizes gave independently (2,084 + 8,359,456 * ceil(N/2)).  A
+  msgpack tensor shape and a total serialised length are different fields, so
+  neither reading rests on the other.
+
+THE LIMIT
+
+  This read the DECLARED grid, not the tensor.  It establishes that the grid
+  implies 2040 rows and that the placeholder span declares 2072.  It does NOT
+  establish that the blob contains 2040 rows of embeddings; that needs the full
+  25-33 MB decode, which was not done.
