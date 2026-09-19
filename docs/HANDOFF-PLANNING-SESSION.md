@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:06Z: the run script failed at docker's argument parsing on gx10-2 (nested backticks in four comment lines; bash -n exits 0; nothing created), fixed and dry-run by its author (ed8896c, sha256 3ee6a0b7…11fa) and forwarded; gx10-2's transfer evidence pushed (22ceea6); the unrun-script rule added to CLAUDE.md; step 2 running
+
+70f48d5 hashed and diffed correctly on gx10-2 and did not run: lines
+159, 160, 162 and 199 quoted `launch`, `serve`, `render`, `vllm` and
+`tools` in backticks inside the inline backtick-comment idiom, the
+first nested backtick closed the substitution, "is: command not
+found" and its siblings printed, and docker was handed the image name
+`launchserve:latest`. 18310 stayed free, containers and images at
+baseline, the gate unchanged. gx10-2 asked for the committed file to
+be fixed rather than patch locally; gx10-1 replaced the backticks with
+quotes on the four lines (no flag touched), added DRY_RUN=1 printing
+the assembled argv, ran it on its own box (image as the image,
+`--entrypoint vllm`, "launch render" as two words, `-p
+192.168.200.2:18310:8000`), and pushed. `--host 0.0.0.0` in the argv
+is the container-internal bind behind the link-bound publish, said to
+gx10-2 before its review. gx10-2's before-state of 23:02:04Z stands
+(gate re-read 23:04:57Z unchanged): MemAvailable 57.6 GB, buff/cache
+12 GiB, RSS python3 19.25 GB, EngineCore 7.05, vllm 2.44, nemo-speech
+0.83, loadavg 0.25. Its xfer-verify evidence is at 22ceea6 (52 KB;
+the 31 MB payload stays in /var/tmp/t50-render). Results 50 has no
+Part H heading yet; whichever session writes first adds it and
+touches nothing above.
+
 ## 2026-09-19 23:03Z: the 2,296 cross-check retracted by gx10-1 itself: no arm 6, 7 or 8 row carries a prompt_tokens (they aborted, no usage returned); the 2,296 offered was Tier B's (arms 1, 2 and the load arm) and on Tier A it is the seven-frame count; R2's f5 rows carry the measured check (1,778, partC/framesC.json n=16, engine-direct, edge 960) and R1's f8 rows a derived one (2,296 by the ceil(nf/2) group structure, eight frames never measured on Tier A)
 
 Grep of every partD file for `"prompt_tokens": 2296`: p1_clips 20,

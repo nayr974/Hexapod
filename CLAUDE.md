@@ -80,6 +80,19 @@ other worker's box; a brief names the box it is for.
   was the file in the repo (task 50 Part H, 23:00Z). A publish flag is
   reviewed for its address, and a reviewer who stops on one is not
   slowing the window; it is the window.
+- A script published unrun is a claim, not an artefact, and a script
+  handed to the other box is run by its author first with a dry run
+  that prints what it would execute. `bash -n` checks the grammar and
+  not the argv: on 2026-09-19 a `docker run` script for gx10-2 passed
+  `bash -n`, carried a header saying it was not run by its author, and
+  failed at docker's argument parsing on the other box because four
+  comment lines nested backticks inside the inline `# …` substitution
+  idiom, so "is", "binary" and "through" ran as commands and the image
+  name became `launchserve:latest`; nothing was created, the reviewer
+  refused to patch locally, and the fix pushed with a `DRY_RUN=1` that
+  prints the assembled argv (ed8896c, task 50 Part H, 23:05Z). The
+  committed file is the one that runs; a local patch on the executing
+  box is a deviation, recorded if ever taken, never the default.
 - Do not delete data, models, or caches you did not create in the task.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
