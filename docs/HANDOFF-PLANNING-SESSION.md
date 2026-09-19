@@ -6,6 +6,16 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:12Z: the 960 clip live: perception restarted 20:07:57Z (announced 20:07Z, 297 s after the last run, brain untouched) on 88534bd; five clips since all 960x540 at 2,296 tokens against 3,776, −39.2 percent against Part B's predicted −39.7; the announcement's 2,814 was the ten-frame shape and the live clips are eight frames (the formula: 4 groups × 30 × 17 + 256; ten frames 5 × 30 × 17 + 264); call_ms median 4,138 over five against 4,767, claimed as nothing since he stopped talking at 20:02 and the engine is quieter; the hour's median is the number
+
+Recorded unexplained: the text constant is 256 on eight-frame shapes
+and 264 on ten-frame ones, consistent across sizes, eight tokens that
+move with frame count in a part of the prompt that should not. The
+presence gate still untested (skipped_lowmotion_absent 0; fires_motion
+17 and fires_lowmotion 1 in three minutes, Ryan still moving in
+frame). Whether the change helped a concurrent turn is Part C's
+measurement.
+
 ## 2026-09-19 20:03Z: the task 48 route fired on Ryan's live speech at 19:56Z and did what C.0 predicted: a five-fragment continuation gave five runs, four aborted as superseded, one spoken reply, against this morning's five replies for the same shape; since the publish turn_merged 8, run_aborted 11, speech_cancelled 25 (notified on 3), queued_run_dropped 0 with queue depth 0 on every cancel because the merge catches continuations before the queue; the joined text's read ordered; the 960 change committed (88534bd) and its perception restart held for the direct gate
 
 The sequence: 19:56:34.392 pending, streaming at 1,127 ms; 19:56:37.462
