@@ -1,0 +1,52 @@
+==============================================================================
+SPAN A detector live   since 2026-09-19T05:34:06Z   ACTIVE HOURS = ['2026-09-19T07', '2026-09-19T08', '2026-09-19T16', '2026-09-19T19', '2026-09-19T20']
+  coverage in active hours 4.66 h ; described (stage counter) 1388 (297.8/h) ; sev_event rows 232 (49.8/h) ; voice first-calls 79 (16.9/h)
+  ROW BLINDNESS: multiplier described/rows = 1388/232 = 5.98 x
+  -- window 8f fit (835+108*8)    
+     (1) row-derived collisions          7/79 =  8.86 %   LOWER BOUND
+     (2) row-only duty (random timing)    2.35 %   -> enrichment (1)/(2) = 3.77 x
+     (3) all-describe duty (no rows)     14.05 %   <- floor under random timing
+     (4) corrected = (3) x enrichment    53.01 %   INFERRED
+     turns affected / h : lower bound 1.50  |  random-timing floor 2.38  |  corrected 8.98
+     TTFT colliding  n= 7 p50=   2159 p90=   2796 max=   4630
+     TTFT other      n=72 p50=    583 p90=   1072 max=  12931
+  -- window flat 1.9 s (task)     
+     (1) row-derived collisions          7/79 =  8.86 %   LOWER BOUND
+     (2) row-only duty (random timing)    2.63 %   -> enrichment (1)/(2) = 3.37 x
+     (3) all-describe duty (no rows)     15.71 %   <- floor under random timing
+     (4) corrected = (3) x enrichment    53.01 %   INFERRED
+     turns affected / h : lower bound 1.50  |  random-timing floor 2.66  |  corrected 8.98
+  -- window 5f fit (835+108*5)    
+     (1) row-derived collisions          4/79 =  5.06 %   LOWER BOUND
+     (2) row-only duty (random timing)    1.90 %   -> enrichment (1)/(2) = 2.66 x
+     (3) all-describe duty (no rows)     11.37 %   <- floor under random timing
+     (4) corrected = (3) x enrichment    30.29 %   INFERRED
+     turns affected / h : lower bound 0.86  |  random-timing floor 1.93  |  corrected 5.13
+  offset submit-minus-nearest-preceding-describe-start (rowed describes only), n=29:
+     p10=1.16s p25=2.11s p50=9.73s p75=17.43s
+==============================================================================
+SPAN B 960 change   since 2026-09-19T20:07:57Z   ACTIVE HOURS = ['2026-09-19T20']
+  coverage in active hours 0.66 h ; described (stage counter) 249 (378.2/h) ; sev_event rows 30 (45.6/h) ; voice first-calls 3 (4.6/h)
+  ROW BLINDNESS: multiplier described/rows = 249/30 = 8.30 x
+  -- window 8f fit (835+108*8)    
+     (1) row-derived collisions          1/3 = 33.33 %   LOWER BOUND
+     (2) row-only duty (random timing)    2.15 %   -> enrichment (1)/(2) = 15.50 x
+     (3) all-describe duty (no rows)     17.85 %   <- floor under random timing
+     (4) corrected = (3) x enrichment    100.00 %   INFERRED
+     turns affected / h : lower bound 1.52  |  random-timing floor 0.81  |  corrected 4.56
+     TTFT colliding  n= 1 p50=   1776 p90=   1776 max=   1776
+     TTFT other      n= 2 p50=    500 p90=   1940 max=   1940
+  -- window flat 1.9 s (task)     
+     (1) row-derived collisions          1/3 = 33.33 %   LOWER BOUND
+     (2) row-only duty (random timing)    2.40 %   -> enrichment (1)/(2) = 13.86 x
+     (3) all-describe duty (no rows)     19.96 %   <- floor under random timing
+     (4) corrected = (3) x enrichment    100.00 %   INFERRED
+     turns affected / h : lower bound 1.52  |  random-timing floor 0.91  |  corrected 4.56
+  -- window 5f fit (835+108*5)    
+     (1) row-derived collisions          0/3 =  0.00 %   LOWER BOUND
+     (2) row-only duty (random timing)    1.74 %   -> enrichment (1)/(2) = 0.00 x
+     (3) all-describe duty (no rows)     14.45 %   <- floor under random timing
+     (4) corrected = (3) x enrichment     0.00 %   INFERRED
+     turns affected / h : lower bound 0.00  |  random-timing floor 0.66  |  corrected 0.00
+  offset submit-minus-nearest-preceding-describe-start (rowed describes only), n=3:
+     p10=1.57s p25=1.57s p50=2.11s p75=24.08s

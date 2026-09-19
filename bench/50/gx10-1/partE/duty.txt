@@ -1,0 +1,36 @@
+hour(UTC)  voice_turns  sev_rows  described  covered_s  desc/h
+2026-09-19T05        21        60        168       1441     419.6
+2026-09-19T06         0        95        306       3603     305.8
+2026-09-19T07         2        45        194       3603     193.9
+2026-09-19T08        49        44        266       3603     265.8
+2026-09-19T09         0        47        371       3603     370.7
+2026-09-19T10         0         0        204       3603     203.8
+2026-09-19T11         0         0        144       3603     143.9
+2026-09-19T12         0         0        144       3603     143.9
+2026-09-19T13         0         0        144       3603     143.9
+2026-09-19T14         0         0        143       3603     142.9
+2026-09-19T15         0         0        144       3603     143.9
+2026-09-19T16         7        35        258       3603     257.8
+2026-09-19T17         0        14        520       3603     519.6
+2026-09-19T18         0        22        231       3518     236.4
+2026-09-19T19        17        68        421       3603     420.7
+2026-09-19T20         4        40        239       2310     372.5
+
+A detector live ALL hours in span                    hours=16 covered=15.03 h  described=3897 (259.3/h)  sev_rows=470 (31.3/h)  voice_turns=100 (6.7/h)
+     window 8f fit 1.699s    duty(all describes)=12.24 %  duty(rows only)=1.48 %  -> turns/h affected(all)=0.81
+     window flat 1.9s        duty(all describes)=13.68 %  duty(rows only)=1.65 %  -> turns/h affected(all)=0.91
+     window 5f fit 1.375s    duty(all describes)=9.90 %  duty(rows only)=1.19 %  -> turns/h affected(all)=0.66
+A detector live ACTIVE hours only (>=1 voice turn)   hours= 6 covered=5.05 h  described=1546 (306.4/h)  sev_rows=292 (57.9/h)  voice_turns=100 (19.8/h)
+     window 8f fit 1.699s    duty(all describes)=14.46 %  duty(rows only)=2.73 %  -> turns/h affected(all)=2.87
+     window flat 1.9s        duty(all describes)=16.17 %  duty(rows only)=3.05 %  -> turns/h affected(all)=3.21
+     window 5f fit 1.375s    duty(all describes)=11.70 %  duty(rows only)=2.21 %  -> turns/h affected(all)=2.32
+
+B 960 change   ALL hours in span                    hours= 1 covered=0.64 h  described=239 (372.5/h)  sev_rows=40 (62.3/h)  voice_turns=4 (6.2/h)
+     window 8f fit 1.699s    duty(all describes)=17.58 %  duty(rows only)=2.94 %  -> turns/h affected(all)=1.10
+     window flat 1.9s        duty(all describes)=19.66 %  duty(rows only)=3.29 %  -> turns/h affected(all)=1.23
+     window 5f fit 1.375s    duty(all describes)=14.23 %  duty(rows only)=2.38 %  -> turns/h affected(all)=0.89
+B 960 change   ACTIVE hours only (>=1 voice turn)   hours= 1 covered=0.64 h  described=239 (372.5/h)  sev_rows=40 (62.3/h)  voice_turns=4 (6.2/h)
+     window 8f fit 1.699s    duty(all describes)=17.58 %  duty(rows only)=2.94 %  -> turns/h affected(all)=1.10
+     window flat 1.9s        duty(all describes)=19.66 %  duty(rows only)=3.29 %  -> turns/h affected(all)=1.23
+     window 5f fit 1.375s    duty(all describes)=14.23 %  duty(rows only)=2.38 %  -> turns/h affected(all)=0.89
+

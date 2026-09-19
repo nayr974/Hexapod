@@ -563,3 +563,82 @@ on the other. **An instrument cannot establish the quiet of a machine it cannot
 observe** — which is the two-box form of a rule this project already carries, and
 the reason gx10-2's 1 Hz record was worth asking for **before** the numbers were
 used rather than after.
+
+---
+
+# Part E — the residual, sized and bounded
+
+**How often does this actually reach Ryan?** Window = `sev_event.started_at` →
+`+(835 + 108·frames)` ms (Part C's fit; **8 frames is 1,699 ms — the ≈1.9 s in
+circulation is the 9-frame measured figure**, and both were computed: the choice
+moves nothing). Submit = `ts − total_ms`, first calls only (`tags.burst="1"`),
+joined to voice `turns`.
+
+**Active hours** = UTC hours holding at least one voice turn: **07, 08, 16, 19,
+20 — 4.66 h, 79 first calls (16.9/h), 1,388 describes (297.8/h), 232 `sev_event`
+rows (49.8/h).**
+
+## The rate, and why the obvious correction is wrong
+
+**Row-derived: 7 of 79 = 8.86 % — a LOWER BOUND**, because a filtered describe
+occupies the front end and writes no row.
+
+**The blindness multiplier looks like 5.98×** (1,388 describes against 232 rows
+over the same hours — 83 % filtered here, against 66 % and 65 % in tasks 49 and
+42). **Naively that gives ~53 %.**
+
+> **And the data refutes it.** Only **20 of 79** first calls exceeded 1,000 ms at
+> all, and **7 of 7** rowed collisions did (min 1,377 ms). **A collision costs the
+> same engine work whether the clip is filtered or not — so the corrected rate
+> cannot exceed 20/79 = 25.3 %.**
+
+**So the residual is 8.9 %–25.3 %, and the multiplier is at most 2.9×, not
+5.98×.** **Bounded by the ceiling of slow turns that exist, rather than by
+applying a ratio to a number it does not govern.**
+
+**Still understated**: **6 of the 7 collisions hit 1280×720 clips** (3,776
+tokens), whose front end is **longer** than the 960 window used to detect them.
+
+**Span B, since the 960 change: n=3 first calls in 0.66 h, 1 collided.
+UNUSABLE — reported as a count and nothing else.**
+
+## What a collision costs him
+
+| | n | over 1 s | p50 | p90 | max |
+|---|---|---|---|---|---|
+| **colliding** | 7 | **7 (100 %)** | **2,159 ms** | 2,796 | 4,630 |
+| other | 72 | 13 (18 %) | **583 ms** | 1,072 | 12,931 |
+
+**+1.58 s at p50.** **The 12.9 s outlier is not a clip** — 28,547 prompt tokens
+with no cache — and is excluded from the reading rather than left to inflate it.
+
+## The levers, in turns affected per hour
+
+At 16.9 first calls an hour in his active hours:
+
+| | affected/h | cost when it collides |
+|---|---|---|
+| **today, 8 frames @ 960** | **1.50 – 4.28** | +1.92 s p50 / **+3.69 s worst** |
+| **5 frames** (window ×0.809) | **1.21 – 3.46** | +1.20 s p50 / +2.48 s worst |
+| **second API-server process** | 0.75 – 2.14 | unchanged — **INFERRED, untested, needs a restart** |
+
+**A lower describe rate cannot be sized today**, and the reason is task 42 Part
+D's: **the gate's own motion value is recorded on no row.** It would take **one
+field — `motion_norm` at fire time — written on the fire path for every describe
+including the filtered ones**; about five hours of his active time then gives a
+threshold-against-rate curve.
+
+## How much of his experience this is
+
+> **Between 1.5 and 4.3 turns an hour while he is talking.** Seven of the twenty
+> slow turns we can see — **at least 35 %, at most all of them.** The rest are
+> prompt growth and cache misses, **not clips.**
+
+## What must not be quoted from Part E
+
+* **8.9 % as the collision rate.** It is the floor; the range is 8.9–25.3 %.
+* **53 %.** That is the naive multiplier applied to a population it does not
+  govern, and the slow-turn ceiling refutes it.
+* **Span B's 1 of 3.** n=3.
+* **"Clips are why his turns are slow."** They are **at least a third** of the
+  slow ones and **not** the rest.

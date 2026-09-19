@@ -1,0 +1,35 @@
+========================================================================
+SPAN A  detector live  since 2026-09-19T05:34:06Z   (15.10 h wall to 20:40Z)
+  sev_event rows n=470   shapes(frames,wh): {(9, (1280, 720)): 58, (8, (1280, 720)): 336, (7, (1280, 720)): 46, (8, (960, 540)): 26, (9, (960, 540)): 4}
+  stage counter `described` summed over 3 process segment(s) from 905 tick_summary rows: 3914
+  MULTIPLIER described/sev_event rows = 3914/470 = 8.33 x
+  voice user turns n=79 ; with a burst="1" gateway row n=79
+  -- window = fit 835+108*frames    collisions 6/79 = 7.59 % (ROW-DERIVED LOWER BOUND)
+     corrected for filtered describes (x8.33): ~63.2 %  [INFERRED]
+     TTFT colliding n=6  p50=2159 ms  p90=2796 ms  max=4630 ms  mean=2494 ms
+     TTFT other     n=73  p50=583 ms  p90=1072 ms  max=12931 ms  mean=952 ms
+       HIT run=rc1795c494e13 2026-09-19T08:21:16.652+00:00 ttft=2228.692  "It's a good theory reduce."
+       HIT run=r4a39720a760a 2026-09-19T19:44:08.628+00:00 ttft=1377.291  "Yes, robot. Did you figure out the green"
+       HIT run=r91f7cc713540 2026-09-19T19:56:07.206+00:00 ttft=2159.356  "How did you find the eggs compared to yo"
+       HIT run=r91f177f5e877 2026-09-19T19:56:32.588+00:00 ttft=2795.643  "Maybe okay all avoid salt next time. Yea"
+       HIT run=reb1ab9ac9ace 2026-09-19T20:02:28.028+00:00 ttft=4630.06  "I often do break."
+       HIT run=rc91677e01e84 2026-09-19T20:11:35.563+00:00 ttft=1775.6  "Mm this coffee is good. Michi."
+  -- window = flat 1.9 s            collisions 7/79 = 8.86 % (ROW-DERIVED LOWER BOUND)
+     corrected for filtered describes (x8.33): ~73.8 %  [INFERRED]
+     TTFT colliding n=7  p50=2159 ms  p90=2796 ms  max=4630 ms  mean=2390 ms
+     TTFT other     n=72  p50=583 ms  p90=1072 ms  max=12931 ms  mean=941 ms
+========================================================================
+SPAN B  960 change  since 2026-09-19T20:07:57Z   (0.53 h wall to 20:40Z)
+  sev_event rows n=30   shapes(frames,wh): {(8, (960, 540)): 26, (9, (960, 540)): 4}
+  stage counter `described` summed over 1 process segment(s) from 31 tick_summary rows: 193
+  MULTIPLIER described/sev_event rows = 193/30 = 6.43 x
+  voice user turns n=3 ; with a burst="1" gateway row n=3
+  -- window = fit 835+108*frames    collisions 1/3 = 33.33 % (ROW-DERIVED LOWER BOUND)
+     corrected for filtered describes (x6.43): ~214.4 %  [INFERRED]
+     TTFT colliding n=1  p50=1776 ms  p90=1776 ms  max=1776 ms  mean=1776 ms
+     TTFT other     n=2  p50=500 ms  p90=1940 ms  max=1940 ms  mean=1220 ms
+       HIT run=rc91677e01e84 2026-09-19T20:11:35.563+00:00 ttft=1775.6  "Mm this coffee is good. Michi."
+  -- window = flat 1.9 s            collisions 1/3 = 33.33 % (ROW-DERIVED LOWER BOUND)
+     corrected for filtered describes (x6.43): ~214.4 %  [INFERRED]
+     TTFT colliding n=1  p50=1776 ms  p90=1776 ms  max=1776 ms  mean=1776 ms
+     TTFT other     n=2  p50=500 ms  p90=1940 ms  max=1940 ms  mean=1220 ms

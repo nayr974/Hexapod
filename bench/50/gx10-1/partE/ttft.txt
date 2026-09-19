@@ -1,0 +1,21 @@
+colliding  n=7  over 1000 ms: 7 (100%)  min=1377  p50=2159  max=4630
+other      n=72  over 1000 ms: 13 (18%)  min=417  p50=583  max=12931
+
+other-group TTFT tail (the non-clip causes):
+   2026-09-19T08:14:18.727+00:00 ttft=12931 prompt=28547 cached=None
+   2026-09-19T16:22:02.380+00:00 ttft=4903 prompt=17992 cached=None
+   2026-09-19T07:30:36.533+00:00 ttft=2952 prompt=22727 cached=None
+   2026-09-19T08:22:00.949+00:00 ttft=1957 prompt=17243 cached=None
+   2026-09-19T20:13:18.665+00:00 ttft=1940 prompt=17282 cached=16800
+   2026-09-19T08:13:35.351+00:00 ttft=1127 prompt=28384 cached=None
+   2026-09-19T19:56:36.575+00:00 ttft=1072 prompt=23705 cached=None
+   2026-09-19T08:16:39.641+00:00 ttft=1072 prompt=19507 cached=19200
+
+shape of the clips the collisions hit:
+   turn 2026-09-19T08:21:16.652+00:00 ttft=   2229  clip frames=8 wh=(1280, 720)  offset=1.16 s
+   turn 2026-09-19T16:20:52.320+00:00 ttft=   1763  clip frames=7 wh=(1280, 720)  offset=1.60 s
+   turn 2026-09-19T19:44:08.628+00:00 ttft=   1377  clip frames=8 wh=(1280, 720)  offset=1.68 s
+   turn 2026-09-19T19:56:07.206+00:00 ttft=   2159  clip frames=8 wh=(1280, 720)  offset=0.76 s
+   turn 2026-09-19T19:56:32.588+00:00 ttft=   2796  clip frames=7 wh=(1280, 720)  offset=0.62 s
+   turn 2026-09-19T20:02:28.028+00:00 ttft=   4630  clip frames=9 wh=(1280, 720)  offset=0.45 s
+   turn 2026-09-19T20:11:35.563+00:00 ttft=   1776  clip frames=8 wh=(960, 540)  offset=1.57 s
