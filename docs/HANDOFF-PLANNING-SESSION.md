@@ -6,6 +6,177 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:31Z: Part G's two answers (22:29:59Z): the forceful abort on Tier A is real and does not buy the second (abortC5.py, 5 frames at 960, n=12 each: voice alone 0.578 s p50 and 1.361 worst; clip held +1.19 p50 and +2.48 worst; clip aborted +0.85 and +2.21, the abort removing a fifth to a quarter, not Tier B's seven-eighths; the 1.37 s five-frame apply alone busts the bound; today's clips 7 to 9 frames at about 1.70 s); and the render subcommand is confirmed in the live image by the throwaway container (RenderSubcommand at entrypoints/cli/launch.py:53; /v1/chat/completions/render at scale_out/render/api_router.py:27; /inference/v1/generate at token_in_token_out/api_router.py:46-47 with serving.py:165-194 building mm inputs from features.kwargs_data and never calling apply; render and derender routers registered unconditionally, the token-in-token-out router gated on "generate"); Part H ordered: the render process measured with no engine recreate
+
+The arithmetic reconciled: Part B's 1,945 ms is a ten-frame figure
+(50-clip-path.md:169; 2,814 tokens is five temporal groups), and at ten
+frames Part B 1,945, Part C 1,849 and the fit 1,915 agree; "1,575 of
+the 1,945" was 1,945 − 370 with 370 the cross-size fit Part C forbids
+across lengths; sev.py:245 quotes 1,945 without its frame count. The
+Part C claim narrowed: engine_ttft on 8 of 24 abort rows and
+max_running ≥ 2 on 13 of 24 against base rates of 2 of 24, so "the
+abort keeps the clip out of the engine" is not established (the bound
+is end to end and unchanged). Event loss about 8.6 describes an hour
+(6.5 to 15) of 296.7 attempted, about 3 percent; the hold prevents 14
+to 29 percent of collisions and cannot reach the openers, the abort
+prevents none and shaves 0.18 to 0.34 s. Part H (23:45Z): the render
+server as a second container from the same image on its own port with
+no GPU and the HF cache read-only, the engine container untouched;
+whether the live engine serves /inference/v1/generate today (what sets
+"generate"; a harmless probe on a bench session) or needs a flag and a
+recreate; one clip through render then generate on a bench session
+with the render's admission, the engine's TTFT, the memory, Part D's
+probe on Tier A during the render's work (zero collision by
+construction, shown) and the description against the direct path's;
+then the paragraph beside Tier B's with the fail-safe and the deploy
+shape. Boundary agreed at 22:33Z: H(1) and (2) are reads;
+H(3) starts a second long-running container on the robot's box (a
+tokenizer, an HF multimodal processor, a sender cache with a 4 GiB
+default bound on metadata, not a resident size), so it is treated as a
+restart is: gated on the direct read, announced at the time, the way
+back the container's removal when the bench is done, the engine
+container untouched, not run until (1) says what it loads, and read
+against buff/cache and the loader's ms/op rather than free, as a
+container never a harness task. The trap in (2): factories.py
+registers the render router unconditionally, so the live engine may
+already expose /v1/chat/completions/render on 18300, which is the
+same process and executor and solves nothing; recorded in the same
+breath. The probe is gated on no reachy turn in five minutes and its
+request shape proved against a known route so a 404 is a finding. The
+image read: docker create from qwen38-flash-dgx:latest, docker cp of
+vllm/entrypoints, docker rm, never started, gone from docker ps -a;
+docker exec neither attempted nor routed. Memory baseline on gx10-1 at 22:33:05Z: MemTotal 121.6
+GB, MemFree 2.9, MemAvailable 13.5, buff/cache 12 GB (Buffers 1.8,
+Cached 9.6), used 108; top RSS the engine core 9.75 GB, the vLLM
+frontend 2.94, gnome-shell 1.29, perception 0.65. So a render process's
+resident size comes out of the same 13.5 GB the n-gram table's page
+cache lives in, and free would have looked comfortable and been
+wrong. H(3) reads buff/cache and the loader's ms/op before, during and
+after, the container's settled RSS against the frontend's 2.94 GB, and
+any bulk read at start (touching the safetensors even for a header is
+the damage most likely on this box), and stops and removes the
+container if either moves the wrong way. The design's memory cost on
+this box is part of the trade for Ryan. Sent at 22:34Z: the render
+server loads no weights and no GPU and speaks HTTP both ways, so H(1)
+also reads whether anything couples it to the engine's host and the
+processed payload's size per clip; if nothing does, it runs on gx10-2,
+where memory and cores are idle and no future load is planned, and the
+clip's front-end work leaves the brain's box entirely, gx10-2's
+session starting that container on its box under its own gating.
+
+## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
+
+Attaching our own process to the running core: no, structurally; the
+frontend's input socket is a bound ROUTER (core_client.py:551-562) and
+the core connects out with one DEALER per address in a list fixed at
+launch (core.py:1667-1674; engine/utils.py:1047-1050 mints exactly
+num_api_servers random ipc paths, not configurable or discoverable), so
+there is no listener for a late client; AsyncLLM.from_vllm_config with
+client_addresses exists only if we replace vllm serve with our own
+launcher, which would build the voice path on internals inside an
+already patched image, not put before Ryan. --api-server-count N is
+probabilistic and results 50:81-83's "SO_REUSEPORT kernel balancing"
+is wrong: cli/serve.py:290 binds one socket once and passes the same
+object to every child (v1/utils.py:231-236; launcher.py:96), reproduced
+by a spawn test showing both children on one socket inode, so
+distribution is N uvicorn loops racing one accept queue, per
+connection not per request, a pooled connection pinning a client to an
+unknown frontend; the worst case unchanged. Live state verified:
+deploy/tier-a-vllm.service is inactive; Tier A is the container
+qwen38-flash (up 39 h, vllm serve pid 1059511, core 1070696), no
+--api-server-count passed (one in-process API server), one published
+port (-p 18300:8000), so a second frontend port needs a container
+recreate. docker exec is refused here and stays refused; the throwaway
+container (docker create from qwen38-flash-dgx:latest 92f31d96618b,
+docker cp, docker rm, never started) is the permitted read and is
+running. If the image lacks the render subcommand, the deterministic
+design needs an engine image upgrade (task 41's own item) and the
+fallback is probabilistic N with Read B's residual.
+
+## 2026-09-19 22:20Z: Ryan, on the breakdown: "shouldn't that likely be reversed? the GX10-2 dedicated to the large main model, since that pins GPU at interface for longer instances? The lighter loads on GX10-1? Another question, is there any way to use the main engine to describe clips but forcefully abort as soon as any main turn is detected? Again, I said I don't mind loss here - the robot can't react to a visual event at the same time it's reacting to a question, the miss is some marginal context only."; task 50 Part G ordered (23:00Z); the box reversal recorded as next-slice item 25 for a measured brief before Phase 6
+
+Earlier in the exchange Ryan had said he thought gx10-2 was dedicated
+to the LLM; told that gx10-1 runs the main model (84 of 122 GiB) with
+the brain and head perception, gx10-2 the 4B Tier B, STT and TTS, since
+the robot went single-box on Qwen on 2026-09-11 and the pair work was
+set aside; the placement is fixed and the model movable. Part G: whether
+this vLLM's --api-server-count spawns frontends behind one port with
+connection-level distribution only, or a frontend can be bound to its
+own port so clips and turns use different frontends deterministically
+(the collision gone by construction with the main model kept); the
+onset-triggered abort's plumbing and latency (the gateway's VAD onset
+signalled to perception directly, against today's 2.6 s via the PENDING
+row) and what it frees (the engine side, not the running apply); the
+worst case under own frontend plus onset abort plus 5 frames at 960
+against the 1 s bound, and the event loss it implies from Part E's
+rows. On the reversal: plausible and not tonight; the risks to
+measure are the main engine sharing a GPU with the TTS (synthesis
+saturates it; results 33 A.3.6) unless speech moves too, the brain to
+engine hop across the direct link (task 19's remote arms), the n-gram
+table's page cache on a new box, the 15 to 25 minute outage to move
+the engine, and gx10-1 then carrying perception, speech, Tier B and
+the depth and lidar work on one GPU. Part G split at gx10-1 into two independent
+reads: A, whether a client can address a specific frontend (what
+--api-server-count spawns, the distribution granularity per connection
+or per request, since a pooled long-lived connection pins a client to
+one frontend for its lifetime, a form of determinism worth naming; a
+headless engine with separately bound API servers; N's memory cost
+from the tokenizer and processor construction sites; the live engine
+verified as one API server); B, the onset abort's plumbing (the VAD
+onset call site, the channel to the stage, the latency bounded from the
+code against 2.6 s), the worst case at 5 frames and 960, and the event
+loss per hour on Parts E and F's definitions. Correction sent at 22:21Z
+before the read could declare its central number missing: the apply's
+duration is on the record from this engine's own front end (Part A's
+3,011 ms admission at 720p with decode 11.7 ms, so admission is the
+apply; Part B's 1,945 ms at 960; Part C's fit of 835 ms fixed plus 108
+a frame, about 1,375 ms at five frames), and it is the worst-case
+residual under a forceful abort, up to about 1.5 s at eight frames or
+1.2 s at five; Tier B's +70 ms is a different engine and not carried
+across. Also flagged: the message reporting Part G carried "Clock
+22:07Z" while replying to an order sent about 22:19Z, a typed stamp,
+the third tonight; the stamps in results 50 since 22:04Z to be checked
+against commit times. Checked by gx10-1 at 22:21:21Z: the message stamp
+was twelve minutes wrong and typed; the file's stamps are clean (:718's
+22:02Z against a date -u of 22:01:58Z in the same ssh call; the 22:04Z
+against commits cf627bf and 4314e03 at 22:04:26 and :28; :687, :1075
+and :1540 carry 21:52Z, which is gx10-2's stamp for its read1(1)
+measurement, another host's clock, UTC, now flagged as such in the
+text). Its arithmetic query on my retelling of the apply, sent to the
+rows to settle rather than inherited: 835 + 108 × 5 = 1,375 matches the
+five-frame figure, but 835 + 108 × 8 = 1,699 not 1,945, and "1,575 of
+the 1,945" implies a fixed term near 370 (Part B's retracted
+cross-size fit) rather than Part C's 835; the read states which
+reading Parts A to C's rows support, with the fit's n and range,
+before Part G's central number rests on it. The consequence if the
+five-frame figure survives: about 1.2 s of remaining apply alone
+exceeds the 1 s bound when a clip began just before onset, so the
+residual is the finding, and a dedicated frontend removes it by
+construction rather than bounding it, a different design, not a
+better number. Ryan has conceded the event and not the second.
+Recorded 22:23Z.
+
+## 2026-09-19 22:06Z: task 50's design paragraph pushed (4314e03), choosing nothing: an aborted clip on Tier B costs the voice tens of milliseconds (arm (7) +65.1 ms by the 4 KB stamp, +75.5 by the fill-backed-out method; arm (8) unaborted +699.5 and +698.4, two conversions agreeing to 1.1 ms) where Tier A costs about 1.6 s on 8.9 to 25.3 percent of Ryan's turns; the numbers do not say Tier B's description quality is acceptable, and that is the one question for him
+
+Also in the paragraph: the 3.20x TTFB ratio removed from the headline
+(netting the 64 KB drain off both sides gives about 4.5x, inferred and
+not safely because the loaded rate is the quantity under test; the
+2.506x RTF is the only ratio in that sentence); an editor's note rather
+than an edit on a quoted block (a corrected quote is a worse record),
+supplying the two decompositions; the dmix bound as its own passage
+with the fact that could have gone the other way (the shell opens the
+sink by name; the default has no dmix); the night's third instrument
+lesson recorded with the other two and now a CLAUDE.md rule (a
+quantity that costs nothing to keep is kept before the window). Open
+and unchanged: the load arm's mechanism (GPU refuted, CPU weakened,
+aliased with chain depth, the decisive arm not run because the design
+never uses that shape); three unexplained rows (attempt 1's 1.7158,
+arm (7) k8, arm (8) k5, the last two TTS-side); the device tail,
+closable only by a loopback or microphone capture against the brain's
+first_audio. Owed and waiting on Ryan: the cutter fix's read on his
+next tool turn; he has not spoken since 20:43:32.682Z and the 21:34
+restart's three fixes have not met a live turn.
+
 ## 2026-09-19 22:02Z: question 1 answered at 22:00Z: no, the production path does not have the read-buffer defect. tts.py:1328 streams the TTS through httpx aiter_bytes with no chunk size, a pass-through of every raw network read (httpx 0.28.1 _decoders.py:237-239); tonight's tts_trace first-byte reads 543 to 625 ms on twelve rows, matching gx10-2's direct 0.551 s plus the hop, never near 1,550; first chunks of 30,720 and 14,474 bytes, variable, which a fixed read cannot produce; the first audio leaves the brain toward the robot 0.23 to 0.38 ms after it arrives; tts.py unchanged since 3a9e2a7 (2026-09-11). No second in production; the alarm withdrawn; no fix or restart
 
 The 4 KB bench reader is the right proxy and about 65 ms late (the
@@ -7063,6 +7234,18 @@ arrives inside that (today's median first call is under a second and
 the felt turn-end to first sound about 3 s, results 46) never hears
 it; the onset delay read against the old app's value in body-audio.md
 and made settable with the other two.
+(2026-09-19 22:20Z: 25, from Ryan, for a measured brief before Phase 6) Ryan asked
+whether the boxes should be reversed: gx10-2 dedicated to the large
+main model, the lighter loads (brain, perception, speech, Tier B, and
+the coming depth camera and lidar) on gx10-1. The plan puts body
+perception and ROS 2 on the brain's box, which today also holds the
+84 GiB main engine. The brief measures, on bench sessions: the brain
+to engine hop across the direct link; the main engine's TTFT and
+decode beside the TTS on one GPU (synthesis saturates util; results 33
+A.3.6) or with speech moved; perception's tick and the TTS's RTF on
+one GPU; the n-gram page cache on the new box under the depth
+pipeline's memory pressure; and the outage and way back for moving a
+517 s weight load. Not tonight; before the depth camera's slice.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 

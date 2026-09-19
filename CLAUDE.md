@@ -423,6 +423,17 @@ other worker's box; a brief names the box it is for.
   to confirm a restart healthy is chased before the health is claimed,
   because a log line says what it protected ("the turn is
   unaffected"), not what it lost.
+- A quantity that costs nothing to keep is kept before the window, not
+  wanted after it. Three times on 2026-09-19 a bench threw away what it
+  later needed: the load arm's per-chunk list (never kept, so its TTFB
+  could not be converted when the stopwatch's meaning changed), the
+  clip socket's first byte (reconstructed after the fact instead of
+  stamped on arrival, so coldness had to be borrowed from the other
+  box), and the CPU during the load arm (never sampled, so the arm's
+  mechanism is open for want of a column). Per-request stamps, chunk
+  lists and the box's own load are recorded on every bench arm
+  whether or not the brief asks, because the question they answer is
+  usually asked once the window has closed (task 50).
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
