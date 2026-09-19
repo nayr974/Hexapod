@@ -78,6 +78,20 @@ clips alone 36 to 44; synthesis alone 100; both 100), revising results
 28's 58 percent, which was a window with gaps between clauses; its
 first two inter-completion gaps (6.04, 6.75 s against 4.386 steady)
 match the warm-up. A fresh label for the load arm, recorded 20:57Z.
+Two corrections from gx10-1 at 20:57Z: the clear arm's last response
+completed 20:55:48.845Z (20:55:44.459Z was the last send), so the 60 s
+margin ends 20:56:48.8Z; and attempt 1's worst of 1.7158 was not a
+cold start, since that attempt carried a discarded warm-up and its
+first measured row opened at 0.7909, so the excursion came mid-run in
+clear air with no clip within 60 s, a real excursion not explained
+away, and clear air already produces excursions larger than the
+withdrawn "loaded" arm's 1.826; the prior going into the load arm is
+that clips do not move the TTS. The load arm (planned 21:02Z,
+forwarded to gx10-2 at 20:58Z): ten requests each with one clip
+genuinely in flight for the whole request, a sequential chain started
+0.30 s before the request and stopped after it, coverage recorded per
+row so the zero-overlap failure cannot repeat; both arms on the same
+runner with no warm-up, compared on k2 to k9.
 
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
