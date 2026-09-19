@@ -27,7 +27,18 @@ delivery is not honouring, which is arm (7)'s whole question; arm (7)
 carries a leading three-request clear baseline, moved to the front
 because a trailing one would be loaded by exactly the phenomenon under
 test. Arm (7) proposed for 21:24Z and held here pending confirmation
-that its clips are cache-cold.
+that its clips are cache-cold. Killed by gx10-1 at 21:21:21Z before it fired
+(no request, no stamp; the 21:24Z label on gx10-2 discarded), because
+as specified it would have repeated the moot result more slowly.
+Three consequences recorded at 21:23Z: arm (7) needs ten distinct
+cache-cold clips, one per request, used once; the load arm's 2.51x is
+a floor on the cold penalty (its own hit rates climbed through it) and
+must not stand as a point estimate anywhere, including for Ryan; the
+lead for arm (7) is taken from a cold estimate with its rows named,
+or from arm (7)'s own first timing, not from the cache-warmed 2,369
+ms. gx10-1 declines to hand gx10-2 a call_ms for arm (6)'s clips,
+since the only elapsed figure is its own 300 ms abort instant. No new
+minute until the fresh clips are built.
 
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
