@@ -40,40 +40,96 @@ def container_rss_mb(name):
 ap = argparse.ArgumentParser()
 ap.add_argument("--url", required=True)
 ap.add_argument("--model", required=True)
-ap.add_argument("--clips", required=True, help="directory of .mp4 clips")
+ap.add_argument("--clips", help="directory of .mp4 clips (used with --frames)")
+ap.add_argument("--set", action="append", default=[], metavar="FRAMES=DIR",
+                help="a directory of clips ALREADY MUXED at that frame count, e.g. "
+                     "--set 8=clips8 --set 5=clips5. Use this when the frame count "
+                     "is a property of the file (SEV muxes N frames before "
+                     "encoding), which is the production shape. Repeatable.")
 ap.add_argument("--frames", default="8,5")
 ap.add_argument("--out", required=True, help="directory for payloads")
 ap.add_argument("--container", default="t50-render")
 ap.add_argument("--prompt", default="Describe what happens in this video.")
 ap.add_argument("--kwargs-mode", choices=["media_io", "mm_processor"], default="media_io")
+ap.add_argument("--body", action="append", default=[], metavar="FRAMES=FILE",
+                help="send gx10-1's request body VERBATIM for that frame count, e.g. "
+                     "--body 8=bodies/render_8.json --body 5=bodies/render_5.json. "
+                     "The clip's data URI is substituted into every video_url part "
+                     "and nothing else is touched. Overrides --kwargs-mode.")
 ap.add_argument("--timeout", type=float, default=300.0)
 a = ap.parse_args()
 
 os.makedirs(a.out, exist_ok=True)
-clips = sorted(f for f in os.listdir(a.clips) if f.lower().endswith(".mp4"))
-if not clips:
-    sys.exit("no .mp4 clips in %s" % a.clips)
-frames = [int(x) for x in a.frames.split(",")]
+
+# WORK LIST. Two shapes, because the frame count can live in either place:
+#   --set 8=dirA --set 5=dirB   the count is a property of the FILE (production)
+#   --clips dir --frames 8,5    the count is a request kwarg (not production)
+# Never both, and never inferred -- an empty directory is a hard error, not an
+# empty run, because a silent zero here would read as "rendered nothing" rather
+# than "found nothing".
+work = []
+if a.set:
+    if a.clips: sys.exit("use --set OR --clips, not both")
+    for spec in a.set:
+        k, _, d = spec.partition("=")
+        n = int(k)
+        fs = sorted(f for f in os.listdir(d) if f.lower().endswith(".mp4"))
+        if not fs: sys.exit("no .mp4 in %s (declared as the %d-frame set)" % (d, n))
+        for f in fs: work.append((os.path.join(d, f), f, n))
+elif a.clips:
+    fs = sorted(f for f in os.listdir(a.clips) if f.lower().endswith(".mp4"))
+    if not fs: sys.exit("no .mp4 clips in %s" % a.clips)
+    for n in (int(x) for x in a.frames.split(",")):
+        for f in fs: work.append((os.path.join(a.clips, f), f, n))
+else:
+    sys.exit("need --set or --clips")
+print("# %d renders queued: %s" % (len(work),
+      ", ".join("%dx%df" % (sum(1 for w in work if w[2] == n), n)
+                for n in sorted({w[2] for w in work}))), file=sys.stderr)
+
+# gx10-1 publishes the two request bodies in production's own clip shape; we send
+# them verbatim rather than choosing among media_io_kwargs / mm_processor_kwargs /
+# a pre-built mp4. The ONLY edit is the clip bytes.
+TEMPLATES = {}
+for spec in a.body:
+    k, _, fn = spec.partition("=")
+    TEMPLATES[int(k)] = json.load(open(fn))
+
+def inject(node, uri, counter):
+    """Replace every video_url part's url with this clip's data URI, in place."""
+    if isinstance(node, dict):
+        if node.get("type") == "video_url" and isinstance(node.get("video_url"), dict):
+            node["video_url"]["url"] = uri; counter[0] += 1
+        for v in node.values(): inject(v, uri, counter)
+    elif isinstance(node, list):
+        for v in node: inject(v, uri, counter)
 
 print("utc\tclip\tframes\tstatus\twall_s\tpayload_bytes\trss_mb_before\trss_mb_after\tsha256\tfile",
       flush=True)
-for clip in clips:
-    raw = open(os.path.join(a.clips, clip), "rb").read()
-    b64 = base64.b64encode(raw).decode()
-    for n in frames:
-        body = {
-            "model": a.model,
-            "messages": [{"role": "user", "content": [
-                {"type": "video_url",
-                 "video_url": {"url": "data:video/mp4;base64," + b64}},
-                {"type": "text", "text": a.prompt},
-            ]}],
-            "max_tokens": 1,
-        }
-        if a.kwargs_mode == "media_io":
-            body["media_io_kwargs"] = {"video": {"num_frames": n}}
+for path, clip, n in work:
+    if True:
+        raw = open(path, "rb").read()
+        b64 = base64.b64encode(raw).decode()
+        uri = "data:video/mp4;base64," + b64
+        if n in TEMPLATES:
+            body = json.loads(json.dumps(TEMPLATES[n]))   # deep copy per render
+            c = [0]; inject(body, uri, c)
+            if c[0] == 0:
+                sys.exit("body template for %d frames has no video_url part to "
+                         "substitute -- refusing to guess where the clip goes" % n)
         else:
-            body["mm_processor_kwargs"] = {"num_frames": n}
+            body = {
+                "model": a.model,
+                "messages": [{"role": "user", "content": [
+                    {"type": "video_url", "video_url": {"url": uri}},
+                    {"type": "text", "text": a.prompt},
+                ]}],
+                "max_tokens": 1,
+            }
+            if a.kwargs_mode == "media_io":
+                body["media_io_kwargs"] = {"video": {"num_frames": n}}
+            else:
+                body["mm_processor_kwargs"] = {"num_frames": n}
         data = json.dumps(body).encode()
         rss0 = container_rss_mb(a.container)
         req = urllib.request.Request(a.url, data=data,
@@ -90,7 +146,16 @@ for clip in clips:
         rss1 = container_rss_mb(a.container)
         h = hashlib.sha256(payload).hexdigest()
         fn = "%s.f%d.json" % (os.path.splitext(clip)[0], n)
-        open(os.path.join(a.out, fn), "wb").write(payload)
+        # Only a 200 produces a payload file. A failed render used to write a
+        # 0-byte file whose sha256 is the empty-string hash
+        # (e3b0c44298fc1c14...), which would be served to gx10-1 looking exactly
+        # like a result. An absent file cannot be mistaken for an empty one.
+        if status == "200" and payload:
+            open(os.path.join(a.out, fn), "wb").write(payload)
+        else:
+            fn = "(no file: status %s, %d bytes)" % (status, len(payload))
+            if payload:
+                open(os.path.join(a.out, fn.replace("/", "_") + ".error"), "wb").write(payload)
         print("%s\t%s\t%d\t%s\t%.3f\t%d\t%s\t%s\t%s\t%s" % (
             ts(t0), clip, n, status, (t1 - t0).total_seconds(), len(payload),
             "" if rss0 is None else "%.1f" % rss0,
