@@ -19,6 +19,11 @@ WHAT IS ASSERTED HERE AND WHY EACH ONE IS A TEST AND NOT A COMMENT.
      passes the first assertion perfectly.
   4. **The emit threshold** is 0.3 and `emitted` is a FIELD, not a filter
      (section 6): the sub-threshold row is still written.
+  5. **The clip's long edge is 960 and its token count predicts** -- results
+     50 Part B's measured downscale from the 1280 that shipped. The token half
+     is the point: it is re-derived from the built clip (groups from the frame
+     count, grid from the 32-px factor), so a silent change to the size or to
+     the frame count moves the number and the test says so.
 
 Every test runs offline. `cv2` is the one overlay dependency and the file is
 run with it in the command, never assumed:
@@ -44,6 +49,8 @@ from perception.row_keys import (
     SEV_SKIPPED_LOWMOTION_ABSENT,
 )
 from perception.sev import (
+    CLIP_JPEG_Q,
+    CLIP_MAX_EDGE,
     DROP_EGOMOTION,
     DROP_SHORT,
     EGOMOTION_PX,
@@ -302,6 +309,81 @@ def test_the_clip_is_one_mp4_at_two_fps():
     parts = [p["type"] for p in __import__(
         "perception.sev", fromlist=["x"]).clip_messages(clip.mp4)[0]["content"]]
     assert parts == ["video_url", "text"]
+
+
+def _camera_jpegs(n: int = 10, w: int = 1920, h: int = 1080) -> list[tuple[float, bytes]]:
+    """The moving-block sequence at the HEAD CAMERA's own 1920x1080, which is
+    the shape results 50 Part B's arms were built from. Only the geometry is
+    under test here, so the content is the same synthetic world as above."""
+    out = []
+    for ts, gray in person_moves(n=n):
+        bgr = cv2.cvtColor(cv2.resize(gray, (w, h), interpolation=cv2.INTER_NEAREST),
+                           cv2.COLOR_GRAY2BGR)
+        ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), CLIP_JPEG_Q])
+        assert ok
+        out.append((ts, bytes(buf)))
+    return out
+
+
+def test_the_clip_long_edge_is_960_and_its_token_count_predicts():
+    """Results 50 Part B: 960 is the licensed size, and the prompt it makes
+    costs 2,814 tokens. BOTH HALVES, because "the long edge is 960" alone does
+    not say what was bought -- the saving is a token count, and the token count
+    is ARITHMETIC here, re-derived from the clip that was actually built.
+    640 is NOT licensed by that result (it invented a forbidden detail and
+    disagreed at 2 of 5 quality windows), so this asserts 960 exactly.
+    """
+    clip = build_clip(_camera_jpegs(n=10))
+    # the BUILT clip, first -- what shipped puts (1280, 720) here
+    assert (clip.width, clip.height) == (960, 540), (clip.width, clip.height)
+    assert CLIP_MAX_EDGE == 960
+    assert max(clip.width, clip.height) == CLIP_MAX_EDGE
+
+    # ---- the visual-token model, DERIVED, not recalled -------------------
+    # The served snapshot's own `video_preprocessor_config.json` carries
+    # patch_size 16, merge_size 2, temporal_patch_size 2 (results 42, "Sampling
+    # rate -- VERIFIED"), so one visual token covers 16*2 = 32 px of each edge
+    # and temporal_patch_size frames.
+    PATCH, MERGE, TEMPORAL_PATCH = 16, 2, 2
+    factor = PATCH * MERGE                                  # 32
+
+    # FRAME -> GROUP, and this is the part that must not be hard-coded: the
+    # "5" in results 50 Part B is this clip's frame count, not a constant.
+    # `Qwen3VLVideoProcessor.patchify` pads the frame count UP to a multiple of
+    # temporal_patch_size by repeating the last frame
+    # (`if pad := -num_frames % temporal_patch_size`) and then takes
+    # `grid_t = num_frames // temporal_patch_size` --
+    # transformers 5.16.1, `models/qwen3_vl/video_processing_qwen3_vl.py:236-242`
+    # (the copy this tree resolves, `~/.cache/uv/archive-v0/.../qwen3_vl/`).
+    # So groups = ceil(frames / 2): a 10-frame clip gives 5 AND SO DOES A
+    # 9-FRAME ONE (9 pads to 10). THIS TEST ASSERTS THE 10-FRAME CASE, which
+    # is what SEV sends and what Part B measured.
+    frames_sent = len(clip.frames)
+    assert frames_sent == 10, frames_sent
+    groups = -(-frames_sent // TEMPORAL_PATCH)              # ceil(10 / 2)
+    assert groups == 5, groups
+
+    # Each edge rounds to the nearest multiple of `factor`
+    # (`h_bar = round(height / factor) * factor`, same file, :95-96), which is
+    # Python's round -- 540/32 = 16.875 -> 17, i.e. 544 px, the whole of Part
+    # B's "540p excess" over the pixel ratio.
+    grid_w = round(clip.width / factor)                     # 960/32 = 30
+    grid_h = round(clip.height / factor)                    # 540/32 -> 17
+    assert (grid_w, grid_h) == (30, 17), (grid_w, grid_h)
+
+    # Part B's text constant, measured on a 10-frame clip with SEV's own PROMPT
+    # -- hence the frame-count assertion above, which is what makes it apply.
+    TEXT_TOKENS = 264
+    predicted = groups * grid_w * grid_h + TEXT_TOKENS
+    assert predicted == 5 * 30 * 17 + 264
+    assert predicted == 2814, predicted          # results 50 Part B, measured
+
+    # and the same arithmetic reproduces WHAT SHIPPED, 1280x720 -> 4,664
+    # (round(720/32) = round(22.5) = 22, i.e. 704 px), so the model is not a
+    # fit to one point: the change is 4,664 -> 2,814, -39.7 %.
+    was = groups * round(1280 / factor) * round(720 / factor) + TEXT_TOKENS
+    assert was == 5 * 40 * 22 + 264 == 4664
+    assert round(1 - predicted / was, 3) == 0.397
 
 
 # =====================================================================

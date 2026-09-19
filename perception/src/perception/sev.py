@@ -236,7 +236,22 @@ MIN_BILLED_FRAMES = 4
 #: Section 2's live values, RE-DERIVED against this engine's cost model: at
 #: 1280x720 a sampled frame bills 444 tokens (results 42 A.1), which is the
 #: measurement the clip's long edge is chosen against. Quality 65 is carried.
-CLIP_MAX_EDGE = 1280
+#:
+#: **1280 IS WHAT SHIPPED** -- the old app's value, carried through this port
+#: and served until now. It is 960 here on a MEASUREMENT, not on drift:
+#: results 50 Part B (2026-09-19, `docs/results/50-clip-path.md`) sent the same
+#: frames at three sizes, interleaved, distinct clips per call, and found
+#: 960x540 costs **2,814 prompt tokens against 1280x720's 4,664 (-39.7 %)** and
+#: is **admitted in 1,945 ms against 2,904 (-33 %)**, while its descriptions
+#: **tracked 720p in all five quality windows** -- same subject, same EVENT,
+#: SIGNIFICANCE within 0.1. 640 was measured in the same run and is **NOT
+#: licensed**: it invented a detail the prompt forbids ("a laptop" for a mouse)
+#: and disagreed with the larger sizes at 2 of 5 windows. Do not go below 960
+#: on that evidence.
+#:
+#: DEFAULT 960, and settable: this is the default of `build_clip(max_edge=...)`,
+#: which any caller may override per clip.
+CLIP_MAX_EDGE = 960
 CLIP_JPEG_Q = 65
 
 #: Section 9, CARRIED: `sev_ring_size` 40, `sev_ring_decay_s` 1800 ("30 min
@@ -1137,7 +1152,9 @@ def build_clip(frames: list[tuple[float, bytes]], *, fps: float = SAMPLE_HZ,
 
     The downscale to `max_edge` is the only place the clip's token cost is
     decided: results 42 A.1 measured 444 tokens per sampled frame at 1280x720.
-    Even dimensions are forced because h264 requires them.
+    `max_edge` defaults to `CLIP_MAX_EDGE` (960 -- see the measurement recorded
+    there) and is settable per call. Even dimensions are forced because h264
+    requires them.
 
     A FILE, BRIEFLY, BECAUSE `cv2.VideoWriter` TAKES A PATH. It goes on tmpfs
     (see `default_scratch_dir`) and is unlinked in a `finally`. `bench/42/gx10-1/

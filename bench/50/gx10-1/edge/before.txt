@@ -1,0 +1,24 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_________ test_the_clip_long_edge_is_960_and_its_token_count_predicts __________
+
+    def test_the_clip_long_edge_is_960_and_its_token_count_predicts():
+        """Results 50 Part B: 960 is the licensed size, and the prompt it makes
+        costs 2,814 tokens. BOTH HALVES, because "the long edge is 960" alone does
+        not say what was bought -- the saving is a token count, and the token count
+        is ARITHMETIC here, re-derived from the clip that was actually built.
+        640 is NOT licensed by that result (it invented a forbidden detail and
+        disagreed at 2 of 5 quality windows), so this asserts 960 exactly.
+        """
+        clip = build_clip(_camera_jpegs(n=10))
+        # the BUILT clip, first -- what shipped puts (1280, 720) here
+>       assert (clip.width, clip.height) == (960, 540), (clip.width, clip.height)
+E       AssertionError: (1280, 720)
+E       assert (1280, 720) == (960, 540)
+E         
+E         At index 0 diff: 1280 != 960
+E         Use -v to get more diff
+
+tests/rules/test_perception_sev.py:338: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_perception_sev.py::test_the_clip_long_edge_is_960_and_its_token_count_predicts
