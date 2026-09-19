@@ -282,3 +282,91 @@ prefill) isolates frontend preprocessing with no code change at all.** Plus **a
 * **The 3,776-token residual as a measurement of the clip.** It is INFERRED from
   a window residual and matches 8 × 444 from results 42 A.1.
 * **Part A's reading as explained.** The place survives; the magnitude does not.
+
+---
+
+# Part D — the bench: the front end blocks a turn for 2.4 s, and the engine reads idle throughout
+
+Engine-direct, bench sessions the Pi does not speak. **Probe identical in all six
+arms**: task 46 arm 1's shape, **19,766–19,771 prompt tokens, cached 19,200,
+uncached 566–570**, verified CLEAN from `prefix_cache_queries/hits` in every arm.
+
+| arm | n | probe p50 | span | load's own time |
+|---|---|---|---|---|
+| **no load** | 8 | **521 ms** | 509–538 | — |
+| N=800 uncached | 7 | 595 ms | 551–1,020 | 649 ms |
+| N=4,000 | 8 | 590 ms | 561–886 | 1,876 ms |
+| N=10,000 | 4 | 997 ms | 979–1,017 | 4,870 ms |
+| clip, **mid-prefill** | 7 | 676 ms | 648–684 | 2,936 ms |
+| **clip, pre-admission** | 8 | **2,924 ms** | 2,875–2,955 | 3,223 ms |
+
+## The curve against prefill size is nearly flat — and that is a finding
+
+**800 and 4,000 uncached are indistinguishable** (+74 and +69 ms over baseline).
+**Only 10,000 steps up** (+476 ms) — **and 10,000 is the first N that cannot fit
+one 8,192-token batched step.** So **engine-side contention is a chunk-boundary
+step, not a slope**, and **nothing on this curve reaches seconds.**
+
+That independently confirms Part A: every request in the incident carried ≤1,011
+uncached, all fitting one step, **so chunk contention could not have been it.**
+
+## The arm that reproduces the incident
+
+**A clip's own time splits: admitted to the scheduler at 2.75 s, first token
+0.18 s later. ~93 % of a clip's latency is front end.**
+
+So the probe was sent **during preprocessing, at 0.302 s** — and read
+**2,924 ms against 521 ms in clear air: +2.40 s.**
+
+> **And the discriminator is decisive: `num_requests_running` and
+> `num_requests_waiting` both read 0.0 on every 15 ms sample from the probe's
+> send until 2.90 s. The probe was not in the engine for 2.6 s of its 2.9 s.**
+
+**That is Part A's signature, reproduced on demand**: a request mid-TTFT while
+the engine's own gauge says it is doing nothing. The mechanism Part B confirmed
+in the code — `mm_processor.apply` in the API-server process, on a **single-worker**
+executor — is now measured at **2.4 seconds of a priority-0 turn.**
+
+**The clip arm is genuinely multimodal**: real mp4v containers from
+`sev.build_clip`'s own writer, 10 frames at 2 fps, 1280×720, the stage's own
+`PROMPT`, a `video_url` data URI, priority 1 — **4,664 prompt tokens, the stage's
+exact number.** Only the frame *content* is synthetic, and 12 distinct clips were
+used so no mm-cache hit could flatter the result.
+
+**"Mid-prefill" was verified, not hoped**: two witnesses required per trial — a
+25–60 Hz `num_requests_running` poller reading ≥1 immediately before the send,
+**and** the send preceding the load's own first token. The probe is gated
+**reactively**, because a clip's admission varies 2.7–4.0 s and no fixed delay
+can hit it.
+
+## What this does and does not settle
+
+**It settles the mechanism**: **front-end preprocessing on a single-worker pool
+blocks a priority-0 voice turn, by seconds, while the engine reads idle.** That
+is no longer inferred from one incident — it is reproducible.
+
+**It does not settle the incident.** Part B established, three independent ways,
+that **no clip was in flight at 16:21:55–16:22:03** — the stage had been stopped
+by Ryan's own speech. **So the frontend did something else for five seconds
+there**, and this bench cannot say what. **The place is now measured; that
+window's occupant is still unnamed.**
+
+## Hygiene worth recording
+
+**16 of 60 probes were dropped**, every one because a third request entered the
+window — **the brain's own ambient jobs**, caught by a `ttft_count` delta or a
+prefix-cache inconsistency rather than by judgement. **`brain_turns_in_window`
+was 0 on all 60: no voice turn of Ryan's was contaminated or contaminating.**
+One baseline probe was dropped separately because **its cached prefix had been
+evicted** (uncached 4,344, not 566) — a different shape, not a slow call. Arm
+800's first run was self-contaminated by the harness's own smoke test and was
+re-run with a fresh seed, the bad file renamed rather than deleted.
+
+## What must not be quoted from Part D
+
+* **"A clip costs a turn 2.4 s" as the incident's explanation.** No clip was
+  present at the incident.
+* **The flat N curve as "prefill size is free".** 10,000 uncached costs +476 ms,
+  and the step is at the chunk boundary.
+* **Load uncached counts as measured.** They are **DERIVED** from a prefix-cache
+  delta minus the probe's idle-measured shape.

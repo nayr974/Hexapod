@@ -1,0 +1,24 @@
+# task 49 item (3) arm=clippre runs=10 started 2026-09-19T18:22:48.282Z
+# probe-prefix warm-up (DISCARDED): ttft=0.514 prompt=19759 cached=None
+# probe shape (idle, one call): prompt=19770 cached=19200 uncached=570  queries_d=19770 CLEAN  ttft=0.509
+# SEV prompt from perception.sev.PROMPT (parsed), 773 chars
+# 12 DISTINCT clips, 10 frames @2 fps 1280x720, mp4v (sev.build_clip's own container); mp4 bytes 543521..565683
+# calibrating on 2 load-only clips (not part of the arm)
+  calib[0]: admitted@3.941  first_token@4.820  polls=318
+  calib[1]: admitted@2.747  first_token@2.924  polls=189
+  calibration: admit p50=3.344 s, first-token p50=3.872 s -> probe lead 3.476 s
+# FRONT-END arm: probe sent at a fixed 0.30 s, vs clip admission p50 3.344 s
+  N=clippre[ 0] probe=2.875  load=3.174 (unc 4662.0)  send@0.302 run_at_send=0.0 load_first@3.178  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 1] probe=2.889  load=3.190 (unc 4662.0)  send@0.302 run_at_send=0.0 load_first@3.191  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 2] probe=2.935  load=3.233 (unc 4664.0)  send@0.300 run_at_send=0.0 load_first@3.236  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 3] probe=5.347  load=5.814 (unc None)  send@0.302 run_at_send=0.0 load_first@5.816  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=clippre[ 4] probe=2.919  load=3.217 (unc 4665.0)  send@0.302 run_at_send=0.0 load_first@3.220  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 5] probe=2.930  load=3.228 (unc 4661.0)  send@0.302 run_at_send=0.0 load_first@3.231  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 6] probe=2.955  load=3.255 (unc 4664.0)  send@0.301 run_at_send=0.0 load_first@3.257  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 7] probe=6.266  load=6.732 (unc None)  send@0.302 run_at_send=0.0 load_first@6.734  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=clippre[ 8] probe=2.929  load=3.228 (unc 4661.0)  send@0.302 run_at_send=0.0 load_first@3.231  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=clippre[ 9] probe=2.906  load=3.206 (unc 4661.0)  send@0.302 run_at_send=0.0 load_first@3.208  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+
+arm clippre: kept n=8/10  p50=2924 ms  span=[2875, 2955] ms
+  load own time: n=8 p50=3223 ms span=[3174, 3255]  uncached span [4661.0, 4665.0]
+  probe shape: prompt_tokens [19767, 19768, 19769, 19770, 19771]  uncached [570.0]
