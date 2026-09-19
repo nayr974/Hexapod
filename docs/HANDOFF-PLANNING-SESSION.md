@@ -33,7 +33,19 @@ that matters is the next several (settling near the 280-token open
 block means the prefix stays resident; climbing back past 1,000
 every 120 s means the interval is too slow, and the rows say so).
 The 20-turn read starts here, classed by silence, (2)'s verdict on
-the warm class, its removal on the table.
+the warm class, its removal on the table. At 01:31Z the worker found the confirmation
+line's numbers are not on the ledger row: the warm's model_gateway row
+carries the ordinary keys only, while row_keys.py declares periodic,
+prefix_cache_queries, prefix_cache_hits, uncached and uncached_clean
+for it, five constants declared and never written, the task's own
+fault family, past the build, the mutants, the review and the
+confirmation; /health keeps one `last`, so the night's series would
+leave one number. Fix commissioned (the five fields on the row from
+the existing constants; the fold's re-warm and the startup warm
+covered if cheap; the test reads the row back out of the store).
+Ordered here to publish tonight at the gate rather than ride a later
+restart, since the night's series is the measurement; the journal's
+per-warm line is the labelled substitute until then. Clock 02:15Z.
 
 ## 2026-09-19 01:20Z: (3) published (d2ce299, announced 01:13Z, restarted 01:14:03Z) and found inert in the case it was built for within four minutes: the "voice session open" guard counts sockets that have taken a byte, so a fresh process's socket reads closed until the first audio; the fix commissioned against 02:00Z; two traps into CLAUDE.md
 
