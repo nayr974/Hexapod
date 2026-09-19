@@ -6,6 +6,151 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:46Z: Part H (1) and (2) in: the live engine already serves /inference/v1/generate and /v1/chat/completions/render (405/400 against a 404 control, 22:42Z), no host coupling, no weights read, so the render server runs on gx10-2 with no recreate; gx10-2's image is the pinned base (RepoDigests fc120ece…05bf8 verbatim, 32 layers a prefix of gx10-1's 58, vLLM 0.1.dev20073+g8e685d198 in both; the "30.6 GB" was the `docker images` column against `.Size` 9.70 GB); the new risk is the generate route's inline decode of a 33.4 MB payload on the engine's event loop; H(3) ordered on both boxes
+
+gx10-1 (22:42Z, 22:43Z) and gx10-2 (22:40Z, 22:43Z) reported within
+four minutes of each other, and the design's open questions closed:
+
+- **The live engine serves both routes today.** On :18300, quiet box
+  (0 turns in five minutes by a `strftime` cutoff, control at −60 min
+  returning 12): OPTIONS on `/inference/v1/generate` and
+  `/v1/chat/completions/render` answer 405, an unregistered path 404,
+  and empty POSTs to each answer 400 naming their own required fields
+  (`body.token_ids`, `body.sampling_params`; `body.messages`). No
+  container recreate anywhere in the design; nothing here is Ryan's
+  call except the choice at the end. The runner's first quiet check
+  used `datetime('now', ...)` and read 288 rows in a window that held
+  none, the `T`-above-space fault CLAUDE.md records; corrected before
+  the report. gx10-2's read of factories.py says the token-in-token-out
+  router mounts only under `if "generate" in supported_tasks:`; the
+  route answering is the better witness and stands.
+- **No host coupling.** No shared path (a container-private `mkstemp`
+  for video decode only), no socket or IPC (`init_render_app_state`
+  needs no `EngineClient`; no zmq or engine_core reference under
+  `vllm/renderers/`), no weights read even for a header (the only
+  `*.safetensors` strings are in the RunAI puller for `runai://`
+  URIs), entrypoint `vllm`. KV cache zeroed at `launch.py:148`,
+  quantization cleared at `:144`, GPU IPC pool 0. Two cautions:
+  `mm_processor_cache_type: "shm"` would pin render and engine to one
+  host, so the `"lru"` default stays; platform selection lands on
+  `UnspecifiedPlatform` on a CUDA image, so `-e
+  VLLM_TARGET_DEVICE=cpu` makes it deterministic.
+- **gx10-2's image is the pinned base.** RepoDigests
+  `vllm/vllm-openai@sha256:fc120ece0a388cc0aa1caad4a9f1cd92113484ab7ec2fd0efadd62585be05bf8`
+  verbatim, the digest `~/Repos/qwen3.8-Flash-DGX/Dockerfile:22` pins
+  in its FROM; RootFS 32 layers whose first four are gx10-1's first
+  four in order; `vllm/_version.py` inside reads
+  `0.1.dev20073+g8e685d198`, character for character gx10-1's live
+  image, with the four code paths at the same lines (launch.py:53/66,
+  render/api_router.py:27/53, token_in_token_out/api_router.py:47/79,
+  factories.py:65-73). The 30.6 GB against 20.7 GB contradiction was
+  two fields: `docker images` SIZE reads 30.6 GB, `inspect .Size`
+  reads 9,702,911,168 bytes, and a 20.7 GB child on a 9.70 GB base is
+  one FROM plus 26 layers. gx10-2's read used task 41's method
+  (container 8a651f24aec1 created, never started, removed; `docker
+  system df` identical before and after). No image transfer.
+- **The model config is what gx10-2 needs**: ten files, 21.86 MB, no
+  weights, from
+  `/var/tmp/hf-qwen28/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid/`
+  (config.json 4,983; preprocessor_config.json 390;
+  video_preprocessor_config.json 385; tokenizer_config.json 17,928;
+  tokenizer.json 12,809,320; vocab.json 6,722,759; merges.txt
+  3,353,259; chat_template.jinja 8,952; generation_config.json 202;
+  hf_quant_config.json 504). `model_type: qwen4_exp` with a
+  `quantization_config` and `deepstack_visual_indexes`; the 27B config
+  on gx10-2 is the wrong model and not interchangeable. The snapshot
+  is symlinks into `../../blobs/`, so the files are copied dereferenced
+  into a plain directory on gx10-2, not the cache layout.
+- **The new risk.** `/inference/v1/generate` base64- and
+  msgpack-decodes the payload inline on the engine's API server's
+  event loop (`token_in_token_out/serving.py:177-183`, no
+  `make_async`), after FastAPI has parsed the JSON body there. The
+  payload for an 8-frame 960 clip is 33.4 MB (measured constants: 2
+  bytes per element, bfloat16 named in the blob, base64 1.3333, one
+  real render through the live route n=1; the 8,160-patch grid from
+  this file's own token count); 5 frames is about 25.1 MB. Render
+  never hits a cache (`skip_mm_cache=True`, `render/serving.py:83`),
+  so every clip pays it. The link is `enp1s0f0np0` 192.168.200.x /30
+  at 200 Gb/s, about 1.3 ms of wire; the destination's loop is the
+  constraint. The design is won only if that decode is small against
+  the front-end collision it replaces, and the bench that would show
+  the front-end collision gone without measuring the loop stall would
+  miss the collision that replaced it. Cross-host requirements, each a
+  silent failure: `--served-model-name qwen3.8-flash-next`; the
+  rendering flags equal to the engine's (`--enable-auto-tool-choice
+  --tool-call-parser qwen3_coder --reasoning-parser qwen3
+  --max-model-len 131072`) or the token_ids differ silently;
+  `--mm-processor-cache-gb 0` on a render-only server. The `docker
+  run` is written in both variants and not run; the live container's
+  flags were read from `docker inspect`, not `serve.sh`.
+
+**H(3) ordered at 2026-09-19 22:46Z**, one arm on one clock wherever a number is
+compared:
+
+1. gx10-1: commit the gx10-2 variant of the `docker run` as
+   `bench/50/gx10-1/render-run-gx10-2.sh` with every flag's source;
+   serve the ten config files and six of task 50's bench clips (the
+   frame sets `mkclips50.py` produced, named) over HTTP on the link
+   address for a bounded window, with a sha256 manifest committed
+   beside the script; nothing else in the served directory; close the
+   server when gx10-2 confirms the hashes. Clock 23:15Z.
+2. gx10-2: pull, fetch, verify hashes; start the render container on
+   its box under its own gating (TTS and Tier B keep serving; RSS,
+   CPU and `buff/cache` read before and after; the render's own start
+   line as the witness; port checked free first); render each clip at
+   8 and at 5 frames; record per render the wall time, the payload
+   bytes, the container's RSS, and one direct TTS timing (:8013,
+   read(4096), the task 50 method) taken during a render against one
+   taken beside none; serve the payloads and their sha256s over HTTP
+   for gx10-1; the container stays up until gx10-1 reports its arms
+   done, then is removed and the removal read. Clock 23:45Z.
+3. gx10-1, at the quiet gate, bench session direct to the engine, the
+   Pi never spoken to, payloads held in `/dev/shm` or dropped with
+   `posix_fadvise(DONTNEED)`, `buff/cache` before and after:
+   R0 the text probe alone (task 49's shape, send→first-byte and TTFT,
+   n=12, the keep rule stated before the run); R1 each 8-frame payload
+   POSTed to `/inference/v1/generate` with the probe fired at +0, +20
+   and +50 ms after the POST begins, the probe's latency and the
+   generate's own send→first-byte per row; R2 the same with the
+   5-frame payloads; R3 one clip rendered on gx10-1's own live render
+   route, its token_ids and blob sha256 compared for equality with
+   gx10-2's payload for the same clip (the direct test that the config
+   copy and the flags match; one front-end render of about 1.4 s,
+   announced); one generate's description decoded and quoted for
+   sense; the repeat-payload caveat stated (identical token_ids hit
+   the prefix cache, so TTFT on a repeated clip is not the production
+   number; the decode cost is). The verdict figure is the probe's
+   absolute worst during R1 and R2 against R0's worst and against Part
+   G's 2.788 s aborted / 3.059 s held, every delta named by base, file,
+   keep rule and statistic. Ryan's bound is under one second worst
+   case.
+4. Then the design paragraph beside Tier B's: fail-safe (render or
+   link unreachable ⇒ describe dropped and counted, never the engine's
+   own front end; render path state on health), deploy shape (unit on
+   gx10-2, config directory versioned as a manifest under `deploy/`,
+   the flags one constant with the engine's), and the frame count the
+   numbers justify. Ryan chooses.
+
+SEV keeps describing through Tier B throughout; nothing in H(3)
+touches the robot's session.
+
+## 2026-09-19 22:36Z: Part G pushed (6f116ac) and the abort table relayed at 22:29Z retracted as defective: its "voice alone 0.578 / 1.361, n=12" was the base with two kept=False rows not applied while the hold and abort arms were kept-12 (the kept ten read 0.576 / 0.646); Part C's own base 0.553 / 0.599 was the ten-frame file beside five-frame arms; and the delay columns were arm-worst minus base-p50, not worst against worst (same file and keep rule: +2.41 and +2.14; against the all-twelve base worst: +1.70 and +1.43), so the definition moves the number by 0.8 s, more than the abort saves; Part G leads with the figure carrying no definition, the absolute worst probe latency, 2.788 s aborted against 3.059 held, every delta named by base, file and definition, and the bare "+0.85 / +2.21" on the must-not-quote list
+
+The headline is unchanged: the abort removes 344 ms at the median and
+271 at the worst, a fifth to a quarter, against Tier B's seven-eighths;
+a five-frame apply of about 1.37 s (today's 7 to 9 frames about 1.70)
+busts the bound before detection; Ryan conceded the event, not the
+second. Also in Part G: the Part C narrowing (0 of 24 usage, 8 of 24
+engine TTFT, 13 of 24 two-running against base rates of 2 and 2;
+mm_cache_queries struck as discriminating nothing); the 1,945
+reconciled as ten frames with sev.py:245 as how it travelled; both
+results 50 corrections with tier-a-vllm.service verified inactive and
+disabled; the render subcommand written as read on the running image,
+not tested. The fail-safe taken as ruled (a dropped, counted describe;
+never the engine's own front end; the render path's state on health,
+since a silently degraded detector once cost 25 hours on a wedged
+presence consumer). The delta rule added to CLAUDE.md.
+
 ## 2026-09-19 22:31Z: Part G's two answers (22:29:59Z): the forceful abort on Tier A is real and does not buy the second (abortC5.py, 5 frames at 960, n=12 each: voice alone 0.578 s p50 and 1.361 worst; clip held +1.19 p50 and +2.48 worst; clip aborted +0.85 and +2.21, the abort removing a fifth to a quarter, not Tier B's seven-eighths; the 1.37 s five-frame apply alone busts the bound; today's clips 7 to 9 frames at about 1.70 s); and the render subcommand is confirmed in the live image by the throwaway container (RenderSubcommand at entrypoints/cli/launch.py:53; /v1/chat/completions/render at scale_out/render/api_router.py:27; /inference/v1/generate at token_in_token_out/api_router.py:46-47 with serving.py:165-194 building mm inputs from features.kwargs_data and never calling apply; render and derender routers registered unconditionally, the token-in-token-out router gated on "generate"); Part H ordered: the render process measured with no engine recreate
 
 The arithmetic reconciled: Part B's 1,945 ms is a ten-frame figure
@@ -62,7 +207,57 @@ also reads whether anything couples it to the engine's host and the
 processed payload's size per clip; if nothing does, it runs on gx10-2,
 where memory and cores are idle and no future load is planned, and the
 clip's front-end work leaves the brain's box entirely, gx10-2's
-session starting that container on its box under its own gating.
+session starting that container on its box under its own gating. gx10-1's four couplings to rule out for the
+cross-host placement: a shared filesystem path (cache, temp, lock), any
+socket or IPC (init_render_app_state builds no engine client, to be
+verified), model path resolution (weights present, or only config.json,
+preprocessor_config.json and the tokenizer; reading the safetensors
+even for a header is decisive against gx10-1), and any entrypoint
+assumption of a GPU or a local engine. The cost the move carries: the
+render server returns token_ids plus base64 processed kwargs,
+plausibly several MB for eight frames at 960x540 before the 4/3
+expansion, against a 290 to 766 kB mp4, so remote rendering may ship
+more bytes the other way over the link (the interface named, since
+BRAIN_TIER_B_URL is 192.168.200.2, not the 10.0.0.x path); the work
+leaving the brain's box is not the same as the cost leaving it. Ruled
+at 22:35Z for the paragraph, from Ryan's own rule: if the render server
+or the link is unreachable the describe is dropped and counted
+(calls_failed, the stage continuing), never routed through the
+engine's own front end, and the stage's health shows the render path's
+state. gx10-2 asked, read-only, whether it can host the container at
+all (the image present or its 20.7 GB to bring over and what that
+write touches, MemAvailable and buff/cache and top RSS, free cores
+beside the TTS's one, docker without sudo, the processor config in its
+HF cache), 23:15Z; its own buff/cache and RSS around the container and
+the render's admission on its own clock are the two things the bench
+needs from its side. gx10-2's hosting read at 22:36:57Z (recorded 22:38Z): it
+can host. MemAvailable 57.6 GB, swap unused, top RSS the TTS 19.25 GB,
+EngineCore 7.05, vllm 2.44; 20 cores at loadavg 0.22 with the TTS
+taking exactly one while synthesising, 17 to 18 free; docker 29.2.1
+startable without sudo; disk 163 GB free of 917 on the one filesystem
+(docker 133.7 GB of images, 57 GB reclaimable); no engine's weights
+there are page-cache backed (zero mappings into the HF cache or
+safetensors in tier-b's, EngineCore's and nemo-speech's maps; the TTS's
+maps unreadable, its zero meaning cannot see), the engines having
+written almost nothing since start, so a 20.7 GB bulk write costs
+nothing live and sits under vm.dirty_ratio's 24.3 GB ceiling. The
+target image is absent there, but vllm/vllm-openai:qwen38-flash-next
+(fc120ece0a38, 30.6 GB, three weeks old, commit label unknown) is
+present and its equivalence to gx10-1's is gx10-1's to establish from
+labels and digest; the Flash-Next processor config is absent from its
+HF cache (a Qwen3.8-27B-NVFP4 config with the video processor keys
+exists; interchangeability is gx10-1's call, and copying the
+Flash-Next processor and tokenizer files, config not weights, is the
+likely answer). Both put to gx10-1. At 22:39Z gx10-2 asked, independently of gx10-1's
+lineage comparison and by task 41's method (docker create from
+fc120ece0a38 never started, docker cp of vllm/entrypoints and the
+version file, docker rm, docker ps -a confirming removal), whether its
+own local image carries the render subcommand (class RenderSubcommand
+in entrypoints/cli/launch.py; the render router at scale_out/render/
+api_router.py; the token-in-token-out router; factories.py registering
+render unconditionally) and what vLLM version and build commit it
+records, for comparison against the live 0.1.dev20073+g8e685d198.
+Clock 23:15Z.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 

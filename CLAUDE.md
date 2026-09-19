@@ -282,7 +282,17 @@ other worker's box; a brief names the box it is for.
   paired with that TTFT on one row says the two are unrelated, the
   inverse of what the per-call rows show (task 46, 2026-09-19 01:13Z).
   A row that summarises several calls is read for which call wrote
-  each column before two of its columns are compared. And a
+  each column before two of its columns are compared. And a delta
+  is reported with its base arm, file, keep rule and statistic named:
+  on 2026-09-19 a table of abort costs set a base arm with the keep
+  rule withheld beside arms with it applied, a ten-frame base beside
+  five-frame arms, and "worst" columns that were arm-worst minus
+  base-p50, so the same intervention read +2.21, +2.14 or +1.43 s by
+  definition alone, a spread larger than what the intervention saved
+  (task 50 Part G, 22:35Z). A delta that moves more with its base's
+  definition than with the intervention is not a measurement of the
+  intervention; the figure that carries no definition, the absolute
+  worst, leads. And a
   decomposition that fits is not a decomposition that happened: on
   2026-09-19 a warm's 963 uncached tokens were read as 800 + 163, one
   missed block plus a tail, because 800 is the block size, and a
