@@ -1,0 +1,19 @@
+  720p [0] clip00 admit=4.475 ttft=5.341 prompt=4664 mmhit=0.0 body=487kB eng_n=2 maxrun=2.0
+  540p [0] clip01 admit=1.866 ttft=2.003 prompt=2814 mmhit=0.0 body=218kB eng_n=1 maxrun=1.0
+  360p [0] clip02 admit=1.009 ttft=1.177 prompt=1364 mmhit=0.0 body=94kB eng_n=2 maxrun=2.0
+  720p [1] clip03 admit=3.918 ttft=4.806 prompt=4664 mmhit=0.0 body=462kB eng_n=2 maxrun=2.0
+  540p [1] clip04 admit=1.762 ttft=1.909 prompt=2814 mmhit=0.0 body=206kB eng_n=2 maxrun=2.0
+  360p [1] clip05 admit=1.017 ttft=2.572 prompt=1364 mmhit=0.0 body=96kB eng_n=3 maxrun=3.0
+  720p [2] clip06 admit=2.615 ttft=3.753 prompt=4664 mmhit=0.0 body=462kB eng_n=2 maxrun=2.0
+  540p [2] clip07 admit=0.247 ttft=2.318 prompt=2814 mmhit=0.0 body=226kB eng_n=2 maxrun=2.0
+  360p [2] clip08 admit=1.022 ttft=1.179 prompt=1364 mmhit=0.0 body=101kB eng_n=2 maxrun=2.0
+  720p [3] clip09 admit=2.972 ttft=4.135 prompt=4664 mmhit=0.0 body=460kB eng_n=2 maxrun=2.0
+  540p [3] clip10 admit=1.809 ttft=1.954 prompt=2814 mmhit=0.0 body=212kB eng_n=2 maxrun=2.0
+  360p [3] clip11 admit=2.059 ttft=2.801 prompt=1364 mmhit=0.0 body=103kB eng_n=2 maxrun=2.0
+  720p [4] clip12 admit=0.914 ttft=4.145 prompt=4664 mmhit=0.0 body=463kB eng_n=2 maxrun=2.0
+  540p [4] clip13 admit=0.237 ttft=2.302 prompt=2814 mmhit=0.0 body=204kB eng_n=2 maxrun=2.0
+  360p [4] clip14 admit=0.997 ttft=1.166 prompt=1364 mmhit=0.0 body=104kB eng_n=1 maxrun=1.0
+arm 720p  kept n=0/5  admission p50=None ms span=None  prompt_tokens p50=None span=None
+arm 540p  kept n=1/5  admission p50=1866 ms span=[1866, 1866]  prompt_tokens p50=2814 span=[2814, 2814]
+arm 360p  kept n=1/5  admission p50=997 ms span=[997, 997]  prompt_tokens p50=1364 span=[1364, 1364]
+wrote frontendB.json

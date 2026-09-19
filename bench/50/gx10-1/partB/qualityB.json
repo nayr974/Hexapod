@@ -1,0 +1,316 @@
+{
+ "started": "2026-09-19T19:30:50Z",
+ "sequence": "/home/ryan/bench-archive/31/34-c3-enter-dwell-leave",
+ "set": "LABELLED SUBSTITUTE -- NOT the night's ten events",
+ "sample_hz": 2.0,
+ "clip_max_edge_today": 1280,
+ "frames_per_clip": 10,
+ "windows": [
+  {
+   "start_s": 4.0,
+   "span_s": 5.376,
+   "recv": [
+    "2026-09-13T07:10:58.785Z",
+    "2026-09-13T07:11:04.155Z"
+   ],
+   "files": [
+    "frames/000033-j125209.jpg",
+    "frames/000037-j125213.jpg",
+    "frames/000042-j125217.jpg",
+    "frames/000049-j125227.jpg",
+    "frames/000053-j125233.jpg",
+    "frames/000058-j125237.jpg",
+    "frames/000063-j125243.jpg",
+    "frames/000068-j125251.jpg",
+    "frames/000072-j125255.jpg",
+    "frames/000076-j125258.jpg"
+   ],
+   "sizes": {
+    "720p": {
+     "call_ms": 5591.7,
+     "text": "DOING: sitting shirtless at a desk wearing headphones and using a computer mouse\nEVENT: turns head from the left to face the camera\nSIGNIFICANCE: 0.5",
+     "prompt_tokens": 4664,
+     "completion_tokens": 38,
+     "wh": [
+      1280,
+      720
+     ],
+     "mp4_bytes": 739548,
+     "mux_ms": 142.9,
+     "at": "2026-09-19T19:30:56Z"
+    },
+    "540p": {
+     "call_ms": 5773.5,
+     "text": "DOING: sitting at a desk wearing headphones and using a computer mouse\nEVENT: turns head to face the camera\nSIGNIFICANCE: 0.5",
+     "prompt_tokens": 2814,
+     "completion_tokens": 33,
+     "wh": [
+      960,
+      540
+     ],
+     "mp4_bytes": 426273,
+     "mux_ms": 63.2,
+     "at": "2026-09-19T19:31:04Z"
+    },
+    "360p": {
+     "call_ms": 4766.0,
+     "text": "DOING: using a mouse on a laptop\nEVENT: turns head to look at camera\nSIGNIFICANCE: 0.6",
+     "prompt_tokens": 1364,
+     "completion_tokens": 28,
+     "wh": [
+      640,
+      360
+     ],
+     "mp4_bytes": 145435,
+     "mux_ms": 57.9,
+     "at": "2026-09-19T19:31:11Z"
+    }
+   }
+  },
+  {
+   "start_s": 28.0,
+   "span_s": 6.0,
+   "recv": [
+    "2026-09-13T07:11:22.659Z",
+    "2026-09-13T07:11:28.661Z"
+   ],
+   "files": [
+    "frames/000224-j125402.jpg",
+    "frames/000228-j125407.jpg",
+    "frames/000234-j125412.jpg",
+    "frames/000239-j125417.jpg",
+    "frames/000245-j125423.jpg",
+    "frames/000251-j125427.jpg",
+    "frames/000256-j125431.jpg",
+    "frames/000263-j125433.jpg",
+    "frames/000268-j125438.jpg",
+    "frames/000272-j125443.jpg"
+   ],
+   "sizes": {
+    "720p": {
+     "call_ms": 6411.5,
+     "text": "DOING: The camera is panning across a room with a record collection and a fan.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 4664,
+     "completion_tokens": 33,
+     "wh": [
+      1280,
+      720
+     ],
+     "mp4_bytes": 936178,
+     "mux_ms": 102.1,
+     "at": "2026-09-19T19:31:19Z"
+    },
+    "540p": {
+     "call_ms": 2993.9,
+     "text": "DOING: panning across a room with shelves and records\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 2814,
+     "completion_tokens": 26,
+     "wh": [
+      960,
+      540
+     ],
+     "mp4_bytes": 591312,
+     "mux_ms": 68.3,
+     "at": "2026-09-19T19:31:24Z"
+    },
+    "360p": {
+     "call_ms": 3530.8,
+     "text": "DOING: The camera pans across a room filled with vinyl records and framed posters.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 1364,
+     "completion_tokens": 31,
+     "wh": [
+      640,
+      360
+     ],
+     "mp4_bytes": 253303,
+     "mux_ms": 65.1,
+     "at": "2026-09-19T19:31:30Z"
+    }
+   }
+  },
+  {
+   "start_s": 52.0,
+   "span_s": 5.375,
+   "recv": [
+    "2026-09-13T07:11:46.653Z",
+    "2026-09-13T07:11:52.029Z"
+   ],
+   "files": [
+    "frames/000416-j125587.jpg",
+    "frames/000421-j125590.jpg",
+    "frames/000425-j125595.jpg",
+    "frames/000431-j125599.jpg",
+    "frames/000435-j125601.jpg",
+    "frames/000439-j125607.jpg",
+    "frames/000444-j125612.jpg",
+    "frames/000448-j125619.jpg",
+    "frames/000454-j125626.jpg",
+    "frames/000459-j125629.jpg"
+   ],
+   "sizes": {
+    "720p": {
+     "call_ms": 6077.4,
+     "text": "DOING: standing still in a room facing an open doorway\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 4664,
+     "completion_tokens": 26,
+     "wh": [
+      1280,
+      720
+     ],
+     "mp4_bytes": 513906,
+     "mux_ms": 84.8,
+     "at": "2026-09-19T19:31:38Z"
+    },
+    "540p": {
+     "call_ms": 4132.5,
+     "text": "DOING: Standing in a room facing an open door leading to a kitchen.\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 2814,
+     "completion_tokens": 30,
+     "wh": [
+      960,
+      540
+     ],
+     "mp4_bytes": 309235,
+     "mux_ms": 70.0,
+     "at": "2026-09-19T19:31:44Z"
+    },
+    "360p": {
+     "call_ms": 2967.9,
+     "text": "DOING: standing in a room facing an open door\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 1364,
+     "completion_tokens": 25,
+     "wh": [
+      640,
+      360
+     ],
+     "mp4_bytes": 147862,
+     "mux_ms": 59.4,
+     "at": "2026-09-19T19:31:49Z"
+    }
+   }
+  },
+  {
+   "start_s": 76.0,
+   "span_s": 5.875,
+   "recv": [
+    "2026-09-13T07:12:10.657Z",
+    "2026-09-13T07:12:16.531Z"
+   ],
+   "files": [
+    "frames/000607-j125800.jpg",
+    "frames/000613-j125807.jpg",
+    "frames/000620-j125811.jpg",
+    "frames/000624-j125814.jpg",
+    "frames/000630-j125818.jpg",
+    "frames/000634-j125824.jpg",
+    "frames/000638-j125832.jpg",
+    "frames/000644-j125837.jpg",
+    "frames/000648-j125842.jpg",
+    "frames/000654-j125848.jpg"
+   ],
+   "sizes": {
+    "720p": {
+     "call_ms": 5098.0,
+     "text": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 4664,
+     "completion_tokens": 18,
+     "wh": [
+      1280,
+      720
+     ],
+     "mp4_bytes": 639657,
+     "mux_ms": 100.5,
+     "at": "2026-09-19T19:31:56Z"
+    },
+    "540p": {
+     "call_ms": 3386.3,
+     "text": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 2814,
+     "completion_tokens": 18,
+     "wh": [
+      960,
+      540
+     ],
+     "mp4_bytes": 404597,
+     "mux_ms": 71.6,
+     "at": "2026-09-19T19:32:02Z"
+    },
+    "360p": {
+     "call_ms": 3868.8,
+     "text": "DOING: The camera is panning across a room with a large fan and framed pictures.\nEVENT: The camera pans from right to left.\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 1364,
+     "completion_tokens": 40,
+     "wh": [
+      640,
+      360
+     ],
+     "mp4_bytes": 193978,
+     "mux_ms": 60.6,
+     "at": "2026-09-19T19:32:08Z"
+    }
+   }
+  },
+  {
+   "start_s": 100.0,
+   "span_s": 5.375,
+   "recv": [
+    "2026-09-13T07:12:34.775Z",
+    "2026-09-13T07:12:40.160Z"
+   ],
+   "files": [
+    "frames/000800-j125993.jpg",
+    "frames/000805-j126001.jpg",
+    "frames/000811-j126008.jpg",
+    "frames/000816-j126010.jpg",
+    "frames/000821-j126016.jpg",
+    "frames/000825-j126018.jpg",
+    "frames/000829-j126025.jpg",
+    "frames/000834-j126029.jpg",
+    "frames/000838-j126033.jpg",
+    "frames/000843-j126039.jpg"
+   ],
+   "sizes": {
+    "720p": {
+     "call_ms": 5777.7,
+     "text": "DOING: Camera pans across a room with a bookshelf and speaker.\nEVENT: NONE\nSIGNIFICANCE: 0.1",
+     "prompt_tokens": 4664,
+     "completion_tokens": 29,
+     "wh": [
+      1280,
+      720
+     ],
+     "mp4_bytes": 630851,
+     "mux_ms": 105.0,
+     "at": "2026-09-19T19:32:16Z"
+    },
+    "540p": {
+     "call_ms": 3369.4,
+     "text": "DOING: The camera pans across a room with a bookshelf and a view into a kitchen.\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 2814,
+     "completion_tokens": 34,
+     "wh": [
+      960,
+      540
+     ],
+     "mp4_bytes": 398194,
+     "mux_ms": 59.8,
+     "at": "2026-09-19T19:32:21Z"
+    },
+    "360p": {
+     "call_ms": 2238.7,
+     "text": "DOING: NONE\nEVENT: NONE\nSIGNIFICANCE: 0.0",
+     "prompt_tokens": 1364,
+     "completion_tokens": 18,
+     "wh": [
+      640,
+      360
+     ],
+     "mp4_bytes": 186358,
+     "mux_ms": 60.1,
+     "at": "2026-09-19T19:32:25Z"
+    }
+   }
+  }
+ ],
+ "finished": "2026-09-19T19:32:27Z"
+}

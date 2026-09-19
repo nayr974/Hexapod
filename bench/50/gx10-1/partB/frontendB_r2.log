@@ -1,0 +1,40 @@
+  720p [0] clip00 admit=3.953 ttft=4.857 prompt=4664 mmhit=0.0 body=449kB eng_n=2 maxrun=2.0
+  540p [0] clip01 admit=0.300 ttft=2.368 prompt=2814 mmhit=0.0 body=203kB eng_n=2 maxrun=2.0
+  360p [0] clip02 admit=1.002 ttft=1.172 prompt=1364 mmhit=0.0 body=100kB eng_n=1 maxrun=1.0
+  720p [1] clip03 admit=0.478 ttft=3.635 prompt=4664 mmhit=0.0 body=486kB eng_n=2 maxrun=2.0
+  540p [1] clip04 admit=1.793 ttft=1.938 prompt=2814 mmhit=0.0 body=208kB eng_n=2 maxrun=2.0
+  360p [1] clip05 admit=2.359 ttft=3.086 prompt=1364 mmhit=0.0 body=98kB eng_n=2 maxrun=2.0
+  720p [2] clip06 admit=0.530 ttft=3.759 prompt=4664 mmhit=0.0 body=457kB eng_n=2 maxrun=2.0
+  540p [2] clip07 admit=1.777 ttft=1.916 prompt=2814 mmhit=0.0 body=219kB eng_n=2 maxrun=2.0
+  360p [2] clip08 admit=2.286 ttft=3.030 prompt=1364 mmhit=0.0 body=97kB eng_n=2 maxrun=2.0
+  720p [3] clip09 admit=0.406 ttft=3.676 prompt=4664 mmhit=0.0 body=450kB eng_n=2 maxrun=2.0
+  540p [3] clip10 admit=1.789 ttft=1.929 prompt=2814 mmhit=0.0 body=222kB eng_n=2 maxrun=2.0
+  360p [3] clip11 admit=2.188 ttft=2.932 prompt=1364 mmhit=0.0 body=106kB eng_n=2 maxrun=2.0
+  720p [4] clip12 admit=0.461 ttft=3.685 prompt=4664 mmhit=0.0 body=456kB eng_n=2 maxrun=2.0
+  540p [4] clip13 admit=1.765 ttft=1.907 prompt=2814 mmhit=0.0 body=227kB eng_n=2 maxrun=2.0
+  360p [4] clip14 admit=2.854 ttft=4.273 prompt=1364 mmhit=0.0 body=111kB eng_n=3 maxrun=3.0
+  720p [5] clip15 admit=2.897 ttft=3.109 prompt=4664 mmhit=0.0 body=475kB eng_n=1 maxrun=1.0
+  540p [5] clip16 admit=1.976 ttft=2.131 prompt=2814 mmhit=0.0 body=208kB eng_n=1 maxrun=1.0
+  360p [5] clip17 admit=2.408 ttft=3.346 prompt=1364 mmhit=0.0 body=96kB eng_n=2 maxrun=2.0
+  720p [6] clip18 admit=2.991 ttft=4.704 prompt=4664 mmhit=0.0 body=471kB eng_n=2 maxrun=2.0
+  540p [6] clip19 admit=1.971 ttft=2.123 prompt=2814 mmhit=0.0 body=218kB eng_n=1 maxrun=1.0
+  360p [6] clip20 admit=0.377 ttft=1.794 prompt=1364 mmhit=0.0 body=100kB eng_n=2 maxrun=2.0
+  720p [7] clip21 admit=1.137 ttft=4.623 prompt=4664 mmhit=0.0 body=472kB eng_n=2 maxrun=2.0
+  540p [7] clip22 admit=1.976 ttft=2.115 prompt=2814 mmhit=0.0 body=211kB eng_n=2 maxrun=2.0
+  360p [7] clip23 admit=1.080 ttft=1.271 prompt=1364 mmhit=0.0 body=104kB eng_n=2 maxrun=2.0
+  720p [8] clip24 admit=2.997 ttft=4.240 prompt=4664 mmhit=0.0 body=462kB eng_n=2 maxrun=2.0
+  540p [8] clip25 admit=1.918 ttft=2.070 prompt=2814 mmhit=0.0 body=223kB eng_n=1 maxrun=1.0
+  360p [8] clip26 admit=1.089 ttft=1.274 prompt=1364 mmhit=0.0 body=102kB eng_n=1 maxrun=1.0
+  720p [9] clip27 admit=3.189 ttft=4.536 prompt=4664 mmhit=0.0 body=465kB eng_n=3 maxrun=3.0
+  540p [9] clip28 admit=1.036 ttft=3.178 prompt=2814 mmhit=0.0 body=222kB eng_n=2 maxrun=2.0
+  360p [9] clip29 admit=0.325 ttft=1.792 prompt=1364 mmhit=0.0 body=94kB eng_n=2 maxrun=2.0
+  720p [10] clip30 admit=2.927 ttft=3.105 prompt=4664 mmhit=0.0 body=445kB eng_n=2 maxrun=2.0
+  540p [10] clip31 admit=3.357 ttft=4.385 prompt=2814 mmhit=0.0 body=211kB eng_n=2 maxrun=2.0
+  360p [10] clip32 admit=1.850 ttft=2.626 prompt=1364 mmhit=0.0 body=98kB eng_n=2 maxrun=2.0
+  720p [11] clip33 admit=2.910 ttft=3.109 prompt=4664 mmhit=0.0 body=484kB eng_n=1 maxrun=1.0
+  540p [11] clip34 admit=0.328 ttft=2.483 prompt=2814 mmhit=0.0 body=212kB eng_n=2 maxrun=2.0
+  360p [11] clip35 admit=2.568 ttft=3.387 prompt=1364 mmhit=0.0 body=102kB eng_n=2 maxrun=2.0
+arm 720p  kept n=2/12  admission p50=2904 ms span=[2897, 2910]  prompt_tokens p50=4664.0 span=[4664, 4664]
+arm 540p  kept n=3/12  admission p50=1971 ms span=[1918, 1976]  prompt_tokens p50=2814 span=[2814, 2814]
+arm 360p  kept n=2/12  admission p50=1046 ms span=[1002, 1089]  prompt_tokens p50=1364.0 span=[1364, 1364]
+wrote frontendB.json

@@ -1,0 +1,21 @@
+  win@  4.0s 720p  1280x720 739548B prompt=4664 5591.7ms :: DOING: sitting shirtless at a desk wearing headphones and using a computer mouse EVENT: turns head from the le
+  win@  4.0s 540p  960x540 426273B prompt=2814 5773.5ms :: DOING: sitting at a desk wearing headphones and using a computer mouse EVENT: turns head to face the camera SI
+  win@  4.0s 360p  640x360 145435B prompt=1364 4766.0ms :: DOING: using a mouse on a laptop EVENT: turns head to look at camera SIGNIFICANCE: 0.6
+
+  win@ 28.0s 720p  1280x720 936178B prompt=4664 6411.5ms :: DOING: The camera is panning across a room with a record collection and a fan. EVENT: NONE SIGNIFICANCE: 0.1
+  win@ 28.0s 540p  960x540 591312B prompt=2814 2993.9ms :: DOING: panning across a room with shelves and records EVENT: NONE SIGNIFICANCE: 0.1
+  win@ 28.0s 360p  640x360 253303B prompt=1364 3530.8ms :: DOING: The camera pans across a room filled with vinyl records and framed posters. EVENT: NONE SIGNIFICANCE: 0
+
+  win@ 52.0s 720p  1280x720 513906B prompt=4664 6077.4ms :: DOING: standing still in a room facing an open doorway EVENT: NONE SIGNIFICANCE: 0.0
+  win@ 52.0s 540p  960x540 309235B prompt=2814 4132.5ms :: DOING: Standing in a room facing an open door leading to a kitchen. EVENT: NONE SIGNIFICANCE: 0.0
+  win@ 52.0s 360p  640x360 147862B prompt=1364 2967.9ms :: DOING: standing in a room facing an open door EVENT: NONE SIGNIFICANCE: 0.1
+
+  win@ 76.0s 720p  1280x720 639657B prompt=4664 5098.0ms :: DOING: NONE EVENT: NONE SIGNIFICANCE: 0.0
+  win@ 76.0s 540p  960x540 404597B prompt=2814 3386.3ms :: DOING: NONE EVENT: NONE SIGNIFICANCE: 0.0
+  win@ 76.0s 360p  640x360 193978B prompt=1364 3868.8ms :: DOING: The camera is panning across a room with a large fan and framed pictures. EVENT: The camera pans from r
+
+  win@100.0s 720p  1280x720 630851B prompt=4664 5777.7ms :: DOING: Camera pans across a room with a bookshelf and speaker. EVENT: NONE SIGNIFICANCE: 0.1
+  win@100.0s 540p  960x540 398194B prompt=2814 3369.4ms :: DOING: The camera pans across a room with a bookshelf and a view into a kitchen. EVENT: NONE SIGNIFICANCE: 0.0
+  win@100.0s 360p  640x360 186358B prompt=1364 2238.7ms :: DOING: NONE EVENT: NONE SIGNIFICANCE: 0.0
+
+wrote qualityB.json

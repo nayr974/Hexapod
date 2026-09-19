@@ -128,3 +128,172 @@ free, untested) and **moving the tower out** (large, and INFERRED).
 * **The 0.456 s repeat-clip figure as a lever.** SEV never repeats a clip.
 * **Option 2's 1.2 s as measured.** It is arithmetic from SO_REUSEPORT balancing.
 * **"Decode is the cost."** Decode is **11.7 ms of 3,011 ms.**
+
+---
+
+# Part B — a smaller clip: what it costs and what it costs you
+
+**Box:** gx10-1. **Raw:** `bench/50/gx10-1/partB/`. **Run** 2026-09-19 19:16–19:32Z
+(this box's `date -u`). **Nothing was changed by this part.** The live brain was
+serving Ryan throughout and shares this engine.
+
+## (1) The cost arm
+
+Part A's instrument verbatim (`bench/50/gx10-1/partB/frontendB.py`, a copy of
+Part A's `frontend.py`): **admission = wall from the POST to the first 25 Hz
+`/metrics` sample with `vllm:num_requests_running >= 1`.** Engine-direct
+`127.0.0.1:18300`, priority 1, `enable_thinking` off, SEV's own `PROMPT`,
+10 frames at 2 fps, one `video_url` mp4v — **SEV's transport, unchanged.**
+
+The three sizes are the **same rendered frames**, downscaled by
+**perception's own rule** (`build_clip`'s `INTER_AREA` fit to `max_edge`,
+`sev.py:1163-1168`) before its mux — i.e. this is the `CLIP_MAX_EDGE` knob
+(`sev.py:239`, **1280 today**) and nothing else. **The three arms were
+INTERLEAVED round-robin** so engine drift could not land on one arm, and
+**every call used a distinct clip** (51 clips, two seed bases), so no mm-cache
+hit can flatter any arm.
+
+**Keep rule = Part A's, unchanged:** idle before the send (`running==0` and
+`waiting==0`), `mm_cache_hits` delta 0, and **exactly one engine TTFT over the
+whole call.**
+
+| arm | pixels | n kept | admission p50 | span | prompt tokens | span |
+|---|---|---|---|---|---|---|
+| **1280×720** (today) | 1.0000× | **2**/17 | **2,904 ms** | 2,897–2,910 | **4,664** | 4,664 (all) |
+| **960×540** | 0.5625× | **4**/17 | **1,945 ms** | 1,866–1,976 | **2,814** | 2,814 (all) |
+| **640×360** | 0.2500× | **3**/17 | **1,002 ms** | 997–1,089 | **1,364** | 1,364 (all) |
+| *Part A, same arm, 19:1xZ* | 1.0000× | *4* | *3,011 ms* | — | *4,664* | — |
+
+**Population:** 51 pooled rows, 17 per arm, span 19:16:13–19:23:58Z;
+`bench/50/gx10-1/partB/frontendB.json` + `frontendB_r2.json`, pooled by
+`analyseB.py`. **n is small because Ryan was using the robot**: 42 of 51 rows
+were dropped for contention, not for their numbers. The 720p arm's two
+survivors bracket Part A's independent 3,011 ms, and **`prompt_tokens` was a
+constant inside every arm** (span zero, 17/17 rows each), so the token column
+does not depend on the keep rule at all.
+
+### They do NOT fall together, and they must not be averaged
+
+* **Tokens fall with pixel count, essentially exactly.** Visual tokens are
+  **5 temporal groups × (W/32) × (smart_resize(H)/32)**, plus **264** for the
+  text prompt — this predicts all three arms to the token:
+  720p `5×40×22+264 = 4,664`; 540p `5×30×17+264 = 2,814`;
+  360p `5×20×11+264 = 1,364`. Visual-token ratios **1.000 / 0.580 / 0.250**
+  against pixel ratios **1.000 / 0.5625 / 0.250** — the 540p excess is
+  540→544 rounding up onto the 32-px grid, nothing else.
+* **Admission does NOT.** **1.00 / 0.67 / 0.35** against pixels
+  **1.00 / 0.5625 / 0.25.** A line through the 720p and 360p points gives
+  **≈370 ms fixed + ≈2,536 ms proportional** — i.e. **a floor of roughly a
+  third of a second that no downscale removes.** INFERRED (a two-point fit;
+  540p sits ~150 ms above it).
+
+**So the saving is two different numbers paid by two different parties, and
+this result deliberately does not average them:**
+
+| | tokens (the engine's budget) | admission (what a concurrent turn pays) |
+|---|---|---|
+| 960×540 | **−39.7 %** (4,664 → 2,814) | **−959 ms** (−33 %) |
+| 640×360 | **−70.8 %** (4,664 → 1,364) | **−1,902 ms** (−65 %) |
+
+**What a concurrent voice turn would pay is NOT measured here.** Part D
+measured **+2.40 s** at 1280×720. Scaling it by the admission ratio gives
+≈1.6 s at 540p and ≈0.84 s at 360p — **arithmetic, INFERRED, and in the same
+class as Part A's option-2 "1.2 s", which Part A forbade quoting as measured.**
+
+## (2) The quality arm — and the set it actually used
+
+### The night's ten CANNOT be re-described, and age is not the reason
+
+**The clip is never persisted at all.** `build_clip` writes its mp4 to tmpfs
+and **unlinks it in a `finally`** (`sev.py:1176-1195`). What survives an event
+is **one mid frame as a JPEG** (`write_keyframe`, `sev.py:1283`), pruned at
+`KEYFRAME_KEEP_S = 1800 s`. **So no clip exists for a SEV event at any age —
+not the night's ten, not one from a minute ago.**
+
+The single keyframes are gone for most of them too. Query
+(`~/.local/share/hexapod/hexapod.db`, read-only):
+
+```sql
+select ts, json_extract(json,'$.id'), json_extract(json,'$.salience'),
+       json_extract(json,'$.keyframe')
+from ledger where source='perception'
+  and json_extract(json,'$.event')='sev_event' and ts >= '2026-09-19T00:00:00Z'
+order by json_extract(json,'$.salience') desc limit 10;
+```
+
+**n = 379 `sev_event` rows, span 05:34:23Z–19:11:18Z.** Of the top ten by
+salience (0.7663 down to 0.6963): **4 keyframes still on disk, 6 gone.** The
+keyframe directory held **35 JPEGs spanning 18:46:22Z–19:11:18Z** — 25 minutes,
+consistent with the 1,800 s window. **And a keyframe is one frame, so even the
+four survivors cannot make a clip.**
+
+### What was used instead — a LABELLED SUBSTITUTE
+
+**`~/bench-archive/31/34-c3-enter-dwell-leave`** — a recorded golden sequence,
+**real head-camera frames**, 682 fresh frames of 1920×1080 pulled at 8 Hz,
+recorded **2026-09-13T07:10:53Z–07:12:59Z**, note: *"Ryan out of frame at the
+start, walks in, dwells past 20 s, leaves."*
+
+**THIS IS NOT THE NIGHT'S TEN EVENTS.** It is a six-day-old recording of one
+scene, chosen because it is the only real multi-frame camera footage that still
+exists on this box. **n = 5 windows**, at t = 4, 28, 52, 76 and 100 s,
+decimated to `SAMPLE_HZ = 2.0` exactly as `ClipBuffer.push_jpeg` does, 10 frames
+each. **Only one of the five (t=4 s) contains a person-event**; the rest are
+pans of an empty room. **That is a thin quality read and it is not a
+substitute for ten salient events.**
+
+**The three texts per window come from the same underlying frames**, built
+three times through the production `sev.build_clip` at `max_edge` 1280/960/640
+and sent through the production `sev.clip_messages`. Full texts:
+`bench/50/gx10-1/partB/qualityB.json`.
+
+| window | 1280×720 (4,664 tok) | 960×540 (2,814 tok) | 640×360 (1,364 tok) |
+|---|---|---|---|
+| **t=4 s** *(the only person-event)* | DOING: sitting **shirtless** at a desk wearing headphones and using a **computer mouse** / EVENT: **turns head from the left to face the camera** / SIG 0.5 | DOING: sitting at a desk wearing headphones and using a **computer mouse** / EVENT: **turns head to face the camera** / SIG 0.5 | DOING: using a mouse on **a laptop** / EVENT: **turns head to look at camera** / SIG 0.6 |
+| **t=28 s** | camera panning across a room with a record collection and a fan / NONE / 0.1 | panning across a room with shelves and records / NONE / 0.1 | camera pans across a room filled with **vinyl records and framed posters** / NONE / 0.1 |
+| **t=52 s** | standing still in a room facing an open doorway / NONE / 0.0 | standing in a room facing an open door **leading to a kitchen** / NONE / 0.0 | standing in a room facing an open door / NONE / 0.1 |
+| **t=76 s** | **DOING: NONE** / NONE / 0.0 | **DOING: NONE** / NONE / 0.0 | camera panning across a room with a large fan and framed pictures / **EVENT: camera pans right to left** / 0.1 |
+| **t=100 s** | camera pans across a room with a bookshelf and speaker / NONE / 0.1 | camera pans across a room with a bookshelf and **a view into a kitchen** / NONE / 0.0 | **DOING: NONE** / NONE / 0.0 |
+
+### Do the texts hold at the smaller sizes?
+
+**960×540 tracked 1280×720 in all five windows** — same subject, same EVENT,
+SIGNIFICANCE within 0.1 everywhere. On this set there is **no visible
+degradation at 540p.**
+
+**640×360 is not a clean pass.** The one thing that matters most held — **the
+EVENT line at t=4 s survived all three sizes** ("turns head to face the
+camera"), which is what SEV's salience is built on. But:
+
+* **the specific noun degraded**: "using a **computer mouse**" at 720p and 540p
+  became "a mouse on **a laptop**" at 360p — a detail the prompt explicitly
+  forbids inventing;
+* **t=76 s**: 720p and 540p both answered `DOING: NONE`; **360p produced a
+  description and an EVENT** where the larger clips saw nothing;
+* **t=100 s**: the inverse — 720p and 540p described the room, **360p answered
+  `DOING: NONE`.**
+
+Degradation is **not monotone** — at t=28 s the 360p text was the *most*
+specific of the three ("vinyl records and framed posters"). **With n=5 windows
+and one person-event, this arm cannot separate resolution from ordinary
+sampling variance at temperature 0.2**, and no repeat runs were done. **It is
+enough to say 540p looks safe and 360p visibly disagrees with the larger sizes
+in 2 of 5 windows; it is not enough to license 360p.**
+
+## Nothing was chosen
+
+No source was edited, nothing was restarted, no turn went to `reachy` or
+`/robot`, gx10-2 and the Pi were not touched, and the store was read read-only.
+Scratch clips were dropped with `posix_fadvise(DONTNEED)` and deleted.
+
+## What must not be quoted from Part B
+
+* **"A smaller clip saves X %."** There is no single X: **tokens −70.8 % and
+  admission −65 % at 360p are different costs paid by different parties.**
+* **"Admission scales with pixels."** It does not — **≈370 ms of it is a floor**
+  (INFERRED, two-point fit).
+* **"The concurrent turn pays 0.84 s at 360p."** **Not measured.** It is Part D's
+  2.40 s times an admission ratio.
+* **"The night's ten were re-described."** They were not, and they **cannot** be:
+  **SEV never persists a clip.** The quality arm used a six-day-old golden
+  sequence, n=5 windows, one person-event.
