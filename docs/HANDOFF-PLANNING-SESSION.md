@@ -6,6 +6,104 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
+
+Windows (no abort instant; each clip ends 0.53 to 1.14 s after its
+synthesis send) sent to gx10-2 joined on clip port. The design now
+has both numbers: clips on Tier B under the brain's existing speech
+hold and aborted at the first token cost the voice about +90 ms; left
+to run about +700 ms; the Tier A collision they replace is Part E's
+8.9 to 25.3 percent at about 1.6 s; the abort is what makes the design
+viable. The decisive test for the TTS drift sent to gx10-2 before its
+persistence probe: the TTS unit's ActiveEnterTimestamp (a restart of
+that unit between 21:24:24.951 and 21:30:02.276 would explain the
+one-second first-flush change completely as a dated configuration
+change; no restart leaves the flush-envelope observation and the
+dated unexplained risk to Ryan's first word); then the probe with
+produce beside the first byte. The stall's robust form is "+2.4 to
++2.7 s over the arm's own settled median" (an absolute threshold
+misfires on the 11 s load arm). The design paragraph follows from
+gx10-1 with the 200 ms unmeasured server-side tail and the
+description-quality cost. gx10-2 answered the drift at 21:5xZ (recorded 21:50Z):
+not the server. A matched repeat of its 21:24:24 synthesis at 21:48:15
+(same client, text, body and reader) reads first byte +1.550 against
++1.556, produce +3.263 against +3.271, bytes identical, composition
+unchanged; the TTS container never restarted (StartedAt 2026-09-10T
+19:22:55Z, RestartCount 0, NRestarts 0, pid 765451 at 9 days, same
+image and model path); its log between 21:20 and 21:32Z holds 15
+access lines and nothing else; its arm (8) settled baseline inter-send
+4.384 s against the 20:55 clear arm's 4.387, the produce total
+unchanged across the evening on its instrument. Its reading, shared
+here: the bracket is the interval in which gx10-1 rebuilt the bench
+between arms (6) and (7), and a change in the request body, the stream
+reader or the first-byte stopwatch moves client-side TTFB by this
+order with the server untouched and produce fixed, the fixed-envelope
+signature. Two tests sent to gx10-1: diff the TTS request body and
+reader between the arm (6) and arm (7) bench revisions, and re-run arm
+(6)'s exact shape now (about 1.6 s today means it was never the
+server). If they hold, the within-arm residuals stand, the cross-arm
+TTFB values are instrument-relative, the "dated unexplained risk to
+Ryan's first word" line leaves Part D for an instrument change dated
+to the rebuild, and the question becomes which reader corresponds to
+the gateway's tts_trace. gx10-2's produce total is a shorter sentence
+and not comparable, only self-consistent. The stall landed at index 1
+again in arm (8) (7.166 s), five of six arms, k8 the lone counterexample. Closed by gx10-1 at 21:51Z at the line: p6_abort.py:125
+read(65536) against p7_abort_mid.py:146 read(4096), the stopwatch
+stamped when read(n) returns, so arms to (6) measured time to the
+first 64 KB (about 1.37 s of audio at the stream's 74,762 B/s, 0.877 s
+to fill) and arm (7) on time to the first 4 KB (0.055 s), 0.822 of the
+0.996 s, the stream's slower opening the rest; total bytes 284,160 in
+both. The drift line leaves Part D for an instrument change dated to
+the rebuild; the within-arm residuals stand (+76.9, +89.8, +699.6);
+cross-arm TTFB is instrument-relative. No re-run of the old shape.
+Ordered against 22:45Z with the design paragraph: which reader
+corresponds to what the gateway's tts_trace stamps as first audio and
+to the shell's first_speech_out, and every first-word figure quoted
+tonight restated in that quantity. The rule added to CLAUDE.md (the
+commit before this one carried the rule alone; its message overclaims
+the handoff, which lands here): a stopwatch is named by what it stops
+on. gx10-2 at 21:5xZ: (a) a withdrawal that is a positive result: its
+GPU power gauge does separate cold-clip arms from warm ones on the
+tail, not the median (p99 and max: clear 36.2 and 36.4 W; load 37.5
+and 38.4; warm-abort 36.4 and 36.6; cold-abort (7) 53.3 and 57.3;
+cold-complete (8) 52.0 and 54.5; zero samples above 40 W in any warm
+arm, seven in (7) and nine in (8), one excursion per trial on the
+cadence, 0.55 to 1.45 s after each clip send, the vision prefill
+window), a fourth independent coldness attestation; any sentence
+resting on "the GPU could not separate the arms" gains "on util and
+median power"; (b) its arm (8) per-clip join on the ports: first
+content delta median 0.667 s (0.615 to 0.767), cold on ten of ten; its
+last socket sample within −0.191 to +0.007 s of gx10-1's clip_end on
+all ten; final responses 6,108 to 10,655 bytes against the aborted
+arm's 1,580 to 3,678, so aborted responses carried about 35 percent of
+a complete one, "the abort did the work" from its side; the clip
+socket outlived its synthesis send by +0.391 to +1.125 s as designed;
+k5's anomaly TTS-side (its clip ordinary), the second clean instance
+of the stall separating from the clip path; (c) no restarts on any of
+its three units in the bracket (tts 2026-09-10T19:22:55Z, tier-b
+21:24:15Z, stt 2026-09-15T06:11:18Z, NRestarts 0), consistent with the
+client-side cause. Recorded 21:53Z.
+gx10-2 then found the same defect in its own verification script
+(r.read(65536), stamped on return): its "first PCM byte +1.556 s" was
+time to the first 64 KB, so its 21:24 point agreed with arm (6)'s
+1,625.7 because it shared the defect, not because two instruments saw
+one thing; the corroboration and the bracket are withdrawn (no
+transition existed) and corrected beside the original words in results
+28 and 50. Measured directly with read1(1) at 21:52:00.195Z: headers
++0.016, true first byte +0.551 s, first 64 KB +1.552, produce end
++3.268, 207,360 bytes at 63,448 B/s, the gap accounted for by 65,536
+over that rate. The server did not change, more firmly (a constant
+defect cancels in a before-and-after). Consequence for the
+correspondence read: the first audio byte leaves the TTS at about
+0.55 s and 64 KB is 1.365 s of audio at 24 kHz mono s16, so a reader
+waiting for its first 64 KB reports first sound a second after sound
+was available; if the gateway's own reader shares the defect, every
+first-word figure quoted from it tonight is overstated by about a
+second, checkable in tts.py against the shell's first_speech_out (the
+86 ms of results 44 bounds the shell side). Two instruments sharing a
+bug agreeing is not corroboration, the rule already in CLAUDE.md as
+instruments sharing an input. Recorded 21:54Z.
+
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
 gx10-1's own instrument gap recorded: first_byte_s None on all ten clip
@@ -17,7 +115,153 @@ baseline rows flagged no clip and ten trials, sent to gx10-2 for the
 exact join at 2026-09-19 21:36Z with the pacing correction for its section. What
 the design paragraph now carries: a cold clip aborted at the first
 token costs the voice tens of milliseconds, not seconds, and the
-one-clip unaborted control is the second question.
+one-clip unaborted control is the second question. gx10-2 published the pacing correction beside its
+figure (2b7cc7a) and extended it one step, flagged for checking: arm
+(6) and the load arm both carried a 0.30 s lead inside their spacing,
+so 4.769 s and 12.000 s are not produce times either, and those two
+produce figures are gx10-1's to supply from its rows (gx10-2 measures
+send to send and cannot see the lead); the load arm's authoritative
+figure stays gx10-1's RTF 1.85 against 0.74. arm7_windows.json was not
+on origin at eaae938, so gx10-2's join stays labelled derived until it
+is pushed; gx10-1 told at 21:39Z. gx10-2 offered its server-side first
+content deltas (median 0.671 s) as a lower bound for gx10-1's None
+first_byte_s, with the return-path and 200 ms caveats. Its capture
+stopped 21:31:59.860Z, before the restart. Arm (8) ordered: the one-clip
+unaborted control on fresh cold clips at a 1.0 s lead, left to
+complete, separating "the abort worked" from "one clip is light";
+then the design paragraph with both arms' numbers against the Tier A
+alternative. Clock 22:15Z. Arm (8)'s specifications at 21:39Z, accepted 21:40Z: its
+own leading baseline, with the arm (7) comparison conditional on the
+two baselines agreeing (the TTS's first byte moved a full second
+between 21:15 and 21:30 with no clip in the path, so arm (7)'s band is
+not assumed valid fifteen minutes later; a disagreement means a regime
+change and is said so); a partial-overlap experiment (a cold clip of
+about 1,843 ms started 1.0 s early completes about 843 ms into a
+roughly 4,450 ms synthesis, about 19 percent of it, the production
+shape, not the loaded arm's axis), coverage per row with the clip's
+true completion; and the pacing sentence (inter-arrival above clear
+air by a second or more by construction) written into the section
+before gx10-2 reads its counters. Arm (8) also lets gx10-1 certify
+coldness itself, since a completing clip stamps first_byte_s, and
+yields a second independent set of cold call_ms figures. The
+paragraph will state the 200 ms unmeasured tail (gx10-2's 5 Hz floor
+cannot separate the engine stopping at the abort from 150 ms after) as
+a component of the voice's exposure. Part D's rewrite keeps the
+withdrawal visible and carries the pacing correction into the
+must-not-quote list as the third instance of the fault. Minute
+suggested 21:45Z, after the write-up; gx10-2 pre-warned. Confirmed 21:45Z at 21:40Z; arm7_windows.json and
+Part D's rewrite pushed at 9e444cc with every arm's raw rows. The
+produce table from gx10-1's rows (inter-send p50, produce k2 to k9,
+lead, unaccounted): clear 4.388, 4.3757, 0, +0.012; abort (6) 4.771,
+4.4515, 0.30, +0.020; load 11.999, 10.9660, 0.30, +0.733; abort (7)
+5.463, 4.4506, 1.00, +0.012. So neither 4.769 nor 12.000 is a produce
+time, arm (6) closes to 20 ms, and the load arm's 0.733 s is the clip
+chain running 4 to 6 deep past each synthesis, reported unsmoothed as
+the one row the pacing does not fully explain; the load arm's
+authoritative figure stays the RTF 1.85 against 0.74. Matched
+statistics: the +69 ms residual paired arm (7)'s k2 to k9 against the
+clear arm's all ten; matched it is +74.9 ms (+1.71 percent), the
+instrument accounting for 1.0790 of the 1.075 s; the section uses
++74.9 with the footnote. gx10-2's server-side first content deltas
+are taken as a lower bound on a different quantity, with the caveats
+in the same sentence, never as the missing measurement. Recorded 21:41Z.
+The load arm's 0.733 s closed at 21:41Z: the 0.30 s lead reaches only
+the first clip, the chain keeps sending back to back while the request
+is outstanding, and the in-flight clip finishes after the synthesis
+ends, the last clip ending +0.945 s after the synthesis (p50 over k2
+to k9), so all four arms' pacing closes (clear +8 ms; abort (6) the
+lead; load the lead plus the tail; abort (7) the lead) and the 2.51x,
+produce against produce, is untouched; the fourth instance in the
+must-not-quote entry. gx10-2 armed for arm (8) at 21:40:23.263Z and
+raised, before the release, that three leading rows cannot be a
+baseline: its send-to-send gap series shows a head-of-arm transient in
+every non-load arm (clear 6.036, 6.746 then 4.38 to 4.40; abort (6)
+6.181, 7.257 then 4.75 to 4.77; arm (7) 5.244, 7.193, 5.368 then 5.45
+to 5.48), the second interval elevated 31.7 to 53.8 percent against
+each arm's settled median and the first unreliable in both directions,
+the load arm flat (buried by the 12 s synthesis, inferred); so arm
+(8)'s three-row baseline would read 1.5 to 2.5 s high and make the
+clipped trials look cheap; the options put to gx10-1 are five or six
+leading rows discarding the first two, or the three recorded as head
+rows and not used as a baseline; and the "first byte moved a second
+between 21:15 and 21:30" premise may be heads compared at different
+transient depths rather than drift, decided by gx10-1's settled
+first_byte rows against settled rows. Recorded 21:42Z; gx10-1's
+decision pending before the release. Resolved at 21:42Z to 21:43Z: gx10-1 takes six
+leading rows with the first two discarded (rebuilt for 21:45Z if
+clean, else 21:52Z), and gx10-2 corrected its own reading from
+arm7_windows.json: not a warm-up but an intermittent synthesis stall of
+about 7 s landing roughly once per arm (clear 6.746, abort 7.257, arm
+(7) baseline row 2 at 7.184 and k8 at 7.061 fifty seconds in), three
+of four on row 2, so the fix is for robustness and the estimator is
+stated as a median (arm (7) mean 4.714 against median 4.451, all k8);
+its within-arm +101 ms (trials median 4.451 against unstalled baseline
+row 3 at 4.350, n=1) offered beside gx10-1's +74.9, not in place. The
+drift claim holds on gx10-1's raw rows, settled against settled: arm
+(6) TTFB k2 to k9 p50 1,625.7 ms (k1 4,106.7, a 2.5x head transient),
+arm (7) trials 624.0 ms with k0 and k1 at 628.9 indistinguishable
+from settled, so the one-second move is real and arm (7)'s TTFB reads
+only against its own baseline (n=2 once the first row is discarded).
+The finding neither was looking for: arm (7)'s leading baseline
+absorbed the head transient, so its trials started settled where every
+other arm's k0 and k1 are unusable; a leading baseline both calibrates
+against the phenomenon under test and warms the client, a design
+property for every future arm. The transient is one row deep in TTFB
+and two deep in the send-to-send interval, and the k2 to k9 convention
+clears both as a checked fact. Recorded 21:44Z.
+At 21:44Z to 21:45Z: arm (8) stands at 21:45Z with six leading rows
+(0 and 1 flagged baseline_discarded_head, 2 to 5 the settled baseline;
+the held process untouched, its script edited in place; clips at
+offsets 6 to 78 s refused against both prior sets). gx10-1's produce
+rows separate the head effect into two things: a first-request cold
+start of +0.8 to +1.6 s at row 0 of every arm, and gx10-2's
+intermittent stall at 6.7 to 7.2 s absolute wherever it lands (four of
+five at index 1, k8 refuting strict positionality, clustering
+unresolved at n=5); median never mean. Two corrections by gx10-1 to
+its own messages: arm (7)'s baseline order was 558.9, 3,254.6, 534.2
+ms, so the TTFB transient is the second row (the gap series is the
+produce series shifted by one, checked), and arm (7)'s +77 ms residual
+rests on one fully settled baseline row, not two or three; the leading
+baseline defends against the cold start and against calibrating on the
+phenomenon, not against the stall, which only the median and enough
+rows do. gx10-2 withdrew its depth objection and added an independent
+point: its 21:24:24.951Z verification synthesis (no clip, quiet box,
+its own 50-character text, n=1) read first PCM at +1.556 s, with arm
+(6)'s before regime and nowhere near arm (7)'s 624 ms, so the TTS's
+first-byte change brackets to 21:24:24.951 to 21:30:07.521Z, unexplained
+(nothing of ours ran on gx10-2 then; the brain restart was 21:34); it
+will take one timed synthesis after arm (8) stops to test whether the
+after-state persists (about 0.6 s predicted; near 1.6 s re-dates the
+comparison). Its arm (7) exact-port join is at 6cbb243 (first content
+delta median 0.672 s measured; k8's stall TTS-side, its clip ordinary
+at 0.646 s and 2,623 bytes). Recorded 21:46Z.
+Arm (8) fired: six baseline rows 21:45:00 to 21:45:34.6 with no clip,
+the first main-arm request 21:45:34.651Z on port 47830 (relayed
+21:45:40Z), ten cache-cold clips each opening its own connection
+about 1.0 s before the synthesis send and running to completion
+(finishing about 843 ms into the synthesis), the stall watched for
+wherever it lands (any row above about 6.5 s absolute is the stall),
+the pacing sentence in the section first; gx10-1 certifies its own
+coldness this arm with first_byte_s stamped on arrival. gx10-2's
+bracket tightens to 21:24:24.951 to 21:30:02.276 (the after-state at
+arm (7)'s row 0), with nothing of its own on the box between. gx10-1's
+observation on the change: the produce total did not move while its
+composition moved by a second (clear 4.3757 s = TTFB 1.549 + 2.83
+streaming; arm (7) 4.3497 = 0.534 + 3.82), a fixed envelope with the
+first-byte boundary moving inside it, the signature of a change in the
+TTS's chunking or first-flush policy rather than a faster machine; put
+to gx10-2 to look for a restart, config reload or engine event on its
+box in the window, and the persistence synthesis to record produce
+beside the first byte. Consequences: produce and RTF comparisons
+across the evening stand (the 2.51x, Part E), every TTFB comparison is
+within-arm (arm (6) +76.9 and arm (7) +74.9 each against its own
+baseline; no written figure crosses the boundary), and the drift goes
+in Part D as a dated unexplained change, a live risk to Ryan's first
+word since a flush threshold that moved by a second can move back.
+gx10-2's two further points recorded: absolute against multiplicative
+for the stall is indistinguishable here (a longer-sentence arm would
+discriminate); the clustering fits an elevated hazard early plus a
+low background, five events. Recorded 21:48Z.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 

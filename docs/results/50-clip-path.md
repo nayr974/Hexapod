@@ -968,6 +968,21 @@ first of each landing on the port and the millisecond gx10-1 stamped:
 > *The original wording is left as it was written, per the standing rule that a
 > dated correction beside the words beats a rewrite of them.*
 
+> **CORRECTION 2026-09-19T21:52Z — `+1.556 s` is NOT the first PCM byte.**
+> My verification script read `r.read(65536)` and stamped the clock when that
+> call returned, so the figure is **time to the first 64 KB**, not time to the
+> first byte. Measured directly with `read1(1)`, same text, same body:
+> **true first byte `+0.551 s`**, first 64 KB `+1.552 s`, produce end
+> `+3.268 s` — a gap of 1.001 s that 65,536 B ÷ 63,448 B/s = 1.033 s accounts
+> for. gx10-1 found the identical defect in its own bench (`read(65536)` through
+> arm (6), `read(4096)` from arm (7)), which is why my number agreed with its
+> arm (6) figure: **two instruments sharing one bug, not two instruments
+> agreeing.** I had offered it as independent corroboration; it was not.
+> **Nothing about the arrival-vs-completion finding changes** — that rests on
+> the log line at `21:24:24.9657` against the send at `21:24:24.951` and the
+> completion at `+3.271 s`, and both of those are unaffected.
+
+
 **Ten and ten exactly, with both stamped first requests in the right positions, is
 the evidence for the alternation** — not a port, which cannot carry it here.
 
@@ -1418,6 +1433,21 @@ RTF, which reads **1.85 against 0.74, two disjoint populations, 2.51×**.
 
 ### The finding this box contributes: a saturated gauge reports the ceiling
 
+> **WITHDRAWN 2026-09-19T21:52Z — the gauge is not blind; the STATISTIC was.**
+> Power **p99** separates the arms completely, with no overlap: clear 36.17 W,
+> warm clips 37.52 W, warm-abort 36.35 W — against **cold-abort 53.32 W** and
+> **cold-complete 52.00 W** (maxima 36.43 / 38.35 / 36.63 vs **57.31 / 54.53**).
+> Zero samples above 40 W in any warm arm; **seven and nine** in the two cold
+> arms, falling **one per clip**, 0.55–1.45 s after each clip send — the vision
+> prefill window. So this box's power gauge **does** detect Tier B clip work,
+> and is a fourth coldness attestation independent of both timing and vLLM's
+> counters. What is true is narrower than what I wrote: **util and median power
+> cannot separate the arms**, because synthesis pins util at 96 % and the median
+> near 35 W in every arm, and a median cannot see a ~2 s excursion once per
+> 5–6 s cycle. I chose a summary that could not show the effect and concluded
+> the instrument was blind; the tail of the same data had it throughout.
+
+
 **The GPU is indistinguishable across all three arms** — 96 % utilisation, and
 power within 0.83 W on a floor of 11.4 W, well inside this box's ~5 W detection
 floor. `tierb_mib` sat at exactly 22038 in every arm, median *and* max.
@@ -1527,9 +1557,22 @@ the first PCM byte at **+1.556 s** — the identical mechanism, measured by me, 
 the same instrument, and not applied. *Having measured something is not the same
 as having applied it.*
 
-**Corrected, the clips are cold.** First content delta per clip: 0.593, 0.626,
-0.654, 0.688, 0.721, 0.761, 0.781, 0.600, 0.643, 0.820 s — **median 0.671 s**
-against gx10-1's measured cold p50 of **0.617 s**.
+**Corrected, the clips are cold.** First content delta per clip, joined on
+gx10-1's exact clip sends and ports (`arm7_windows.json`, origin `9e444cc`, so
+*measured* rather than derived from the stated lead): 0.599, 0.629, 0.654,
+0.689, 0.722, 0.762, 0.782, 0.602, 0.646, 0.824 s — **median 0.672 s** against
+gx10-1's measured cold p50 of **0.617 s**. gx10-1's `clip_in_flight_at_abort` is
+**true on all ten**, agreeing with these ten socket records independently.
+
+**And the ~7 s stall is on the TTS side, not the clip path.** gx10-1's produce
+times show **k8 at 7.061 s** against a trials median of 4.451 s, while k8's clip
+was entirely ordinary — 0.646 s first delta, 2623 bytes. Every long synthesis
+tonight (clear 6.746, warm-abort 7.257, this arm's baseline row 2 at 7.184, k8
+at 7.061) clusters 6.7–7.3 s against a 4.35–4.45 s normal, about **one per
+arm**, at row 2 in three arms and k8 in the fourth — **intermittent, not a
+head-of-arm ramp**. A mean over this arm's ten trials reads 4.714 s against a
+median of 4.451 s entirely because of k8, so few-row estimators are not safe
+against it. Mechanism unknown.
 
 **And the abort lands on live work, in all ten.** The last 200 ms sample before
 each cut added **1389–1751 bytes**. Nothing plateaued, so each response was
@@ -1595,3 +1638,58 @@ negative, −5 to −12 ms. This arm pairs at **+3.9 ms**. Three samples spannin
 14 ms with **no stable sign**: it is unsigned scatter inside the ±12 ms band.
 The arrival-vs-completion finding is untouched — that was settled first-party on
 this box's own clock.
+
+### Arm 5 — the unaborted control, and the gauge that was not blind
+
+Ten cache-cold clips **run to completion**, six leading clear-air rows (0 and 1
+discarded head, 2–5 the settled baseline). Joined on gx10-1's clip ports.
+
+**Cold on ten of ten**, first content delta **median 0.667 s** (0.615–0.767),
+agreeing with arm 4's 0.672 s and gx10-1's cold p50 of 0.617 s.
+
+**Ten completion times agreeing across two boxes.** My last socket sample sits
+**−0.191 s to +0.007 s** of gx10-1's `clip_end`, median −0.090 s — every one
+inside the 5 Hz sampler's own 200 ms interval. Two clocks, two instruments, no
+shared code.
+
+**The abort truncated real output.** Complete responses run **6,108–10,655
+bytes** against arm 4's aborted **1,580–3,678** — an aborted response carried
+about **35 %** of a complete one. That is gx10-1's *"the abort did the work"*
+measured from this side, by a different quantity.
+
+**Produce has not moved all evening.** The settled baseline rows give inter-send
+4.375, 4.407, 4.384 — **median 4.384 s against the 20:55 clear arm's 4.387 s**,
+fifty minutes apart.
+
+**The stall, twice more.** It hit **index 1 again** (7.166 s), making it five of
+six arms; and gx10-1's flagged **k5** anomaly is TTS-side again — k5's clip was
+ordinary at 0.620 s, 284,163 rx, 7,866 tx. That is the second clean separation
+of the stall from the clip path, after arm 4's k8. Strict positionality is
+refuted by k8, and pure intermittency is poorly supported too (four or five
+landings on one index out of ~10–13 slots is of order 1e-3), so the shape
+fitting both is an elevated early hazard plus a low background rate — **an
+inference at n≈6, not a model.**
+
+#### The gauge was not blind; the statistic was
+
+| arm | median | p90 | **p99** | max |
+|---|---|---|---|---|
+| clear air | 11.47 | 34.50 | 36.17 | 36.43 |
+| warm clips | 11.45 | 35.87 | 37.52 | 38.35 |
+| warm-abort | 11.57 | 34.92 | 36.35 | 36.63 |
+| **cold-abort** | 11.45 | 35.01 | **53.32** | **57.31** |
+| **cold-complete** | 11.39 | 35.55 | **52.00** | **54.53** |
+
+**Complete separation at p99, no overlap.** Zero samples above 40 W in any warm
+arm; seven and nine in the two cold arms, falling **one per clip**, 0.55–1.45 s
+after each clip send — the vision prefill window.
+
+So gx10-2's power gauge **does** detect Tier B clip work, and is a **fourth
+coldness attestation** independent of both timing and vLLM's counters. What
+holds is narrower than what this section said for three arms: **util and median
+power cannot separate the arms**, because synthesis pins util at 96 % and the
+median near 35 W regardless, and a median cannot see a ~2 s excursion once per
+5–6 s cycle sampled every 2.1 s.
+
+*The same error in a new dress: a summary statistic that could not show the
+effect, mistaken for an instrument that could not see it.*

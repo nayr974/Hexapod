@@ -46,19 +46,42 @@ First **content** delta, header plateau excluded:
 
 | k | clip port | 1st content delta | final tx before abort | bytes added in the last 200 ms |
 |---|---|---|---|---|
-| 0 | 41894 | **0.593 s** | 2280 | 1394 |
-| 1 | 41902 | **0.626 s** | 2280 | 1394 |
+| 0 | 41894 | **0.599 s** | 2280 | 1394 |
+| 1 | 41902 | **0.629 s** | 2280 | 1394 |
 | 2 | 50134 | **0.654 s** | 2626 | 1392 |
-| 3 | 50150 | **0.688 s** | 2985 | 1751 |
-| 4 | 36250 | **0.721 s** | 2980 | 1400 |
-| 5 | 36252 | **0.761 s** | 3325 | 1397 |
-| 6 | 37238 | **0.781 s** | 3678 | 1750 |
-| 7 | 37244 | **0.600 s** | 2281 | 1395 |
-| 8 | 38320 | **0.643 s** | 2623 | 1389 |
-| 9 | 55954 | **0.820 s** | 1580 | 1431 |
+| 3 | 50150 | **0.689 s** | 2985 | 1751 |
+| 4 | 36250 | **0.722 s** | 2980 | 1400 |
+| 5 | 36252 | **0.762 s** | 3325 | 1397 |
+| 6 | 37238 | **0.782 s** | 3678 | 1750 |
+| 7 | 37244 | **0.602 s** | 2281 | 1395 |
+| 8 | 38320 | **0.646 s** | 2623 | 1389 |
+| 9 | 55954 | **0.824 s** | 1580 | 1431 |
 
-**Median 0.671 s**, range 0.593–0.820, against gx10-1's measured cold p50 of
+**Median 0.672 s**, range 0.599–0.824, against gx10-1's measured cold p50 of
 **0.617 s**. Cold, per clip, by gx10-1's own criterion.
+
+> **Joined on gx10-1's exact clip sends and ports** from
+> `bench/50/gx10-1/partD/arm7_windows.json` (origin `9e444cc`), replacing the
+> figures first derived from the stated 1.0 s lead. The exact join moved each
+> value by **1–6 ms** and the median by **1 ms**, so these are now *measured*
+> rather than derived. gx10-1's `clip_in_flight_at_abort` is **true on all
+> ten**, agreeing with these ten socket records from the other side of the wire.
+
+### The ~7 s stall is on the TTS side, not the clip path
+
+gx10-1's produce times show **k8 taking 7.061 s** against a trials median of
+4.451 s. **k8's clip was entirely normal** — first content delta 0.646 s, 2623
+response bytes, both mid-range. So the stall is a **synthesis** event, not clip
+contention, and the two paths separate cleanly on this one row.
+
+Every long synthesis tonight: clear arm **6.746**, abort arm **7.257**, this
+arm's baseline row 2 **7.184**, this arm's k8 **7.061** — four occurrences,
+about one per arm, clustered 6.7–7.3 s against a 4.35–4.45 s normal. Position is
+row 2 in three arms and k8 in the fourth, **so it is intermittent rather than a
+head-of-arm ramp**, and an estimator over few rows is not safe against it: a
+mean over this arm's ten trials reads **4.714 s** against a median of
+**4.451 s**, entirely because of k8. Mechanism unknown; this box's GPU gauge
+cannot separate it, because synthesis saturates the gauge either way.
 
 ## gx10-1's validity criterion is met in all ten
 

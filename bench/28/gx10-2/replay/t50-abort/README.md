@@ -110,6 +110,21 @@ quiet, as in every arm. The GPU gauge cannot separate any of the three arms
 (96% / 35.0 W clear, 96% / 35.83 W load, 96% / 35.43 W abort): synthesis alone
 saturates it.
 
+> **WITHDRAWN 2026-09-19T21:52Z — the gauge is not blind; the STATISTIC was.**
+> Power **p99** separates the arms completely, with no overlap: clear 36.17 W,
+> warm clips 37.52 W, warm-abort 36.35 W — against **cold-abort 53.32 W** and
+> **cold-complete 52.00 W** (maxima 36.43 / 38.35 / 36.63 vs **57.31 / 54.53**).
+> Zero samples above 40 W in any warm arm; **seven and nine** in the two cold
+> arms, falling **one per clip**, 0.55–1.45 s after each clip send — the vision
+> prefill window. So this box's power gauge **does** detect Tier B clip work,
+> and is a fourth coldness attestation independent of both timing and vLLM's
+> counters. What is true is narrower than what I wrote: **util and median power
+> cannot separate the arms**, because synthesis pins util at 96 % and the median
+> near 35 W in every arm, and a median cannot see a ~2 s excursion once per
+> 5–6 s cycle. I chose a summary that could not show the effect and concluded
+> the instrument was blind; the tail of the same data had it throughout.
+
+
 ## Instrument notes
 
 **The new per-socket collector resolved concurrency the old column could not.**

@@ -107,7 +107,9 @@ tighter than ~25 ms between these two boxes is resolvable tonight.
 **And verified first-party 2026-09-19T21:24Z**, which is what I owed this file:
 one timed synthesis with the wall clock either side, run while nothing was
 armed. Send `21:24:24.951`; response headers `+0.015 s`; first PCM byte
-`+1.556 s`; complete `+3.271 s`. The access-log line reads
+`+1.556 s` (**corrected 21:52Z: that is time to the first 64 KB, because the
+probe read `r.read(65536)`; the true first byte is `+0.551 s`, measured with
+`read1(1)`**); complete `+3.271 s`. The access-log line reads
 **`21:24:24.965705886Z`** — **15 ms after the send, 3.257 s before completion**.
 The line is stamped when the **response begins**. No cross-box clock is involved
 in that statement.
