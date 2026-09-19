@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 03:32Z: a live regression from the 23:29Z publish, found at 03:29Z: instrument B made system_sha a required LedgerRow field and updated one of two construction sites, so every embed has failed for four hours (44 lines, recall degraded); fixed, whole-tree tests running, restart at the gate with the tail item riding it; backfill ordered as a repair; the rule into CLAUDE.md
+
+`LedgerRow.__init__() missing 1 required positional argument:
+'system_sha'` at gateway/gateway.py:443, the embed path; 44 "embed
+failed" lines including "recall: gateway.embed failed"; every turn
+since 23:29Z logged "embed failed for turns row NNNN; the turn is
+unaffected". The worker saw two of the warnings at 00:39Z in the same
+output it used to confirm the restart healthy and did not chase them.
+Its three failures of method, in its words: agents told to run only
+their own tests (five builds green while sixteen tests were red); a
+required field added to a shared type without checking its
+construction sites (grep returns two lines); "the turn is unaffected"
+read as nothing affected. Fix: system_sha=None spelled out at the
+embed site with the reason, not a default. Ordered here: the restart
+at the gate once the full run reports, the tail item riding it; a
+backfill of the missing embeddings since 23:29Z read as a repair
+(dry-run, plan, archive, counts with queries) or its cost stated if
+no path exists; the regression as its own section in results 46. The
+rule added to CLAUDE.md in three parts (the whole tree's tests before
+a publish, a grep for every construction site of a changed shared
+type, a warning in the health output chased before health is
+claimed). Ryan last spoke 02:23:47Z.
+
 ## 2026-09-19 03:01Z: fourteen first calls since 01:50Z, median 489 ms against 1,463; the cold class after 13 to 17 minutes of silence reads 418 to 971 ms, indistinguishable from the warm class (493 against 486), which is the periodic warm measured on Ryan's own turns; one 3,963 ms outlier in the warm class unaccounted for; the rows ordered into results 46 with the outlier's read; the tail item late by an hour, due 03:35Z
 
 Classes: under 2 min, n=11, 781, 708, 436, 624, 534, 438, 3,963, 460,

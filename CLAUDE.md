@@ -375,6 +375,21 @@ other worker's box; a brief names the box it is for.
   as starting at 01:53Z stood at zero bytes an hour later because the
   announcement was the only thing that had started (task 41, 2026-09-18 03:01Z),
   the third such report from one worker in a week.
+- A publish is preceded by the whole tree's tests, never only the
+  changed module's. On 2026-09-18 23:29Z an instrument added
+  `system_sha` as a required field on `LedgerRow` and updated one of
+  its two construction sites; the embed path at `gateway/gateway.py:443`
+  raised on every call for four hours, recall was degraded, sixteen
+  tests were red, and five successive builds reported green because
+  every agent had been told to run only its own tests to spare the
+  live box (task 46, 2026-09-19 03:29Z). Three parts, one rule: the
+  full run before the restart, with the box's load named as the reason
+  if a run is ever narrowed and the narrowing recorded; a required
+  field added to a shared type is followed in the same commit by a
+  grep for every construction site; and a warning in the output used
+  to confirm a restart healthy is chased before the health is claimed,
+  because a log line says what it protected ("the turn is
+  unaffected"), not what it lost.
 - Prefer the smallest change that produces the measurement. Tuning comes
   after the baseline is recorded, never instead of it.
 - No file over 5 MB goes under `bench/`. SQLite snapshots and other large
