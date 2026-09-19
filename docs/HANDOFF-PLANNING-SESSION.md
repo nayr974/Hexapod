@@ -60,7 +60,24 @@ attribution at 20:52Z); and the enforcing code was read at
 its unit's ExecStart, while the :18300 container's code is not on this
 filesystem and its conclusion rests on the absent flag plus the
 recorded 200s. The section is held at scratch and goes in with Part F
-in one commit, since two writers on one file caused the last conflict.
+in one commit, since two writers on one file caused the last conflict. The re-run's clear arm ran 20:55:00.961Z to
+20:55:44.459Z (the stamp relayed at the send and gx10-2's first
+completion 5 ms from it): ten of ten, TTFB p50 1,550 ms, RTF p50 0.7400,
+the first two requests elevated (k0 1.0196, k1 1.1387 at 3,920 ms
+TTFB) and k2 to k9 flat at 0.7380 to 0.7429, a warm-up inside the arm
+in clear air, so attempt 1's "worst 1.7158" is to be re-read for its
+position before it is called a tail and the load arm is compared
+against k2 to k9; ten ports for ten requests, no pooling. gx10-2's
+record of the same arm: zero clip-sized receives on Tier B, the 60 s
+guard verified from its counters; synthesis alone reads util median 96
+percent, 100 percent of samples above 50, 35.0 W against 11.4 W with
+nothing running, so synthesis alone saturates that GPU and synthesis
+with clips (runs 3 and 4, 35.8 to 37.0 W) is indistinguishable on that
+instrument; the four conditions now measured (neither 8 to 12 percent;
+clips alone 36 to 44; synthesis alone 100; both 100), revising results
+28's 58 percent, which was a window with gaps between clauses; its
+first two inter-completion gaps (6.04, 6.75 s against 4.386 steady)
+match the warm-up. A fresh label for the load arm, recorded 20:57Z.
 
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
