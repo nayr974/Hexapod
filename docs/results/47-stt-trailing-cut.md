@@ -257,8 +257,29 @@ shell stopped sending voiced audio early.** Both produce trail ≈ 0. The shell 
 *constrained* — frames kept arriving for ≥0.35 s — but **not excluded**.
 
 **The instrument that would settle it**: per turn, record the last partial, the
-per-frame VAD probability across the 0.5 s straddling the commit, and the PCM RMS
+per-frame VAD probability across the window straddling the commit, and the PCM RMS
 of that window.
+
+**This stays open until the RMS column can show voiced energy after the commit.**
+Until then the shell is *constrained* — frames demonstrably kept arriving for
+≥0.35 s — and **not excluded**, and no section of this file may treat it as
+excluded. The instrument is being built (task 47 item 1); the question is answered
+when its rows exist, not before.
+
+## No fix is proposed here, and the reason is a cost
+
+Every candidate lever spends what task 46 just bought. **A longer silence window
+pays on every turn. A post-trigger grace pays on every turn.** Only a **threshold
+hysteresis** — once speaking, a lower probability required to call silence, so
+soft trailing syllables stay speech — adds **no wait at all**, and whether it
+catches *his* syllables is unknown until the recorded probability series exist.
+
+So the order is: instrument, then **offline replay** of the recorded series
+against candidate `(threshold, min_silence)` pairs and the hysteresis variant —
+**cut rate against added wait per turn**, with the old app's values from
+`docs/rules/voice-gateway.md` among the candidates, since parity is Ryan's
+standard — then **the trade-off table goes to Ryan and he chooses the point.**
+**Nothing changes on the robot until he does.**
 
 ## What must not be quoted from this section
 
