@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:15Z: results 49 Part A: the engine's own gauge read Running 0, Waiting 0, KV 0 percent at 16:21:58 and 16:22:08 while the turn and the iv warm were mid-TTFT, so the requests were not in the scheduler; the inferred site is the single API-server process rendering and tokenizing 15 to 18k-token prompts on one asyncio loop, which priority cannot touch; the n-gram candidate refuted by the loader's own log (continuous, 1.42 µs a row at 16:22, 200 ms of gather in the window); the visible describe explains the appraiser's 5,006 ms and not the turn; chunk contention ruled out (every request under 1,011 uncached, all in one 8,192-token step); the scheduler schedules running first by list index and priority orders the waiting queue only; the clip's front-end preprocessing added as the candidate; the instruments to build named
+
+Four instrument corrections: uncached exists only on warm rows;
+prefix_id is NULL on all 2,998 rows (prefix sharing answered from
+system_sha and the cached plateau); cached_tokens NULL on a time-
+correlated slice; mind.intent is Tier B, not Tier A (a premise the
+worker had put in the brief). The appraiser is the largest single
+cold-prefill source, about a third of 25,400 uncached tokens an hour,
+re-prefilling about 1,000 novel tokens on its own private prefix every
+37 s. Sent from here: a video clip's multimodal preprocessing (decode,
+frame extraction, resize, the vision processor) runs in the API server
+process on this vLLM, on the same loop as the turn's tokenization, and
+takes seconds where two text prompts would serialise for hundreds of
+milliseconds; a filtered describe leaves no row while its
+preprocessing is as heavy; the read takes the stage's own describe
+timestamps for the window, where this vLLM does the preprocessing from
+its code, and a bench arm of a text probe's send-to-first-schedule
+while a real clip preprocesses. To build regardless: per-request
+arrival-to-first-schedule (vllm:request_queue_time_seconds) and a
+gateway send-to-first-byte mark; if the front end holds, the levers
+are --api-server-count and the clip's preprocessing off the turn's
+path. No retrospective instrument can settle the 16:22 minute.
+
 ## 2026-09-19 18:04Z: the 4,903 ms row accounted (Part R.2, b0af646): Part R's failure mode a second time, sixteen hours apart; an appraiser at 5,006 ms, the reachy-iv session's first reseal and an aborted iv turn, a warm for the new iv prefix at 4,919 ms (817 uncached, which the fit prices at about 700), and Ryan's first call 560 ms later at 4,903 ms, within 16 ms of the warm it shared the engine with; burst 2 at 560 ms 2.8 s later exonerates the prefix; the case the +70 ms measurement excluded (a fuller batch); no SEV row overlaps, with the limit that a filtered describe writes no row; a read ordered to size the collision
 
 The observation sent back: the shared cost is not the iv's own
