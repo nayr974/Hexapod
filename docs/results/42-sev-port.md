@@ -388,13 +388,13 @@ that proves the threshold from the *wrong* side is worth more than one that emit
 | | |
 |---|---|
 | rows (all `sev_event`) | **156** |
-| triggers | motion **148**, lowmotion **8** |
-| describe rate | **110.1/h** |
+| triggers **on the rows** | motion **148**, lowmotion **8** |
+| ~~describe rate~~ **rows per hour** | **110.1/h** — see the correction below |
 | emit rate | **81.2/h** — 115 of 156, **74 %** |
 | salience | p10 0.233, median **0.345**, p90 0.552, max 0.709 (threshold 0.30) |
 | call_ms | median **4,352**, p90 4,928, max 8,712 |
 | prompt tokens | **610,368** total, 3,776 median per clip |
-| **engine duty** | **13.6 % of wall clock at priority 1** |
+| ~~engine duty~~ | ~~13.6 %~~ — **wrong by 3.2×, see the correction below** |
 | clips dropped for ego-motion | **0** |
 
 ## Two findings, one of them the re-derivation this part owed
@@ -423,3 +423,45 @@ bulk of the distribution, not at its tail.**
 * **"Ego-motion dropping works."** It has never fired; 0 drops is not a pass.
 * **The 74 % emit rate as tuned.** The threshold is mid-distribution, and the
   weights re-run the brief owes ("the first fifty real clips") now has 156 to use.
+
+## CORRECTION, 07:07Z — the describe rate and the engine duty were 3.2× low
+
+**The table above counted `sev_event` ledger rows. Those are only the clips that
+survive filtering.** The stage's own counters (`tick_summary` id **304977**,
+07:03:12Z, stage uptime 5,344 s) say what it actually did:
+
+```
+described            497      <- the VLM calls it made
+filtered_non_event   326      <- described, then discarded
+events               158
+emitted              116
+fires_motion         441      fires_lowmotion 59
+calls_failed           0      clips_dropped 0      dropped_egomotion 0
+skipped_cooldown  17,605      (ticks, not fires)
+```
+
+| | published | **true** |
+|---|---|---|
+| describes | 110.1/h | **≈335/h** |
+| engine duty at priority 1 | 13.6 % | **≈40.5 %** |
+
+**So roughly two-thirds of every VLM call this stage makes — 326 of 497 — is
+spent describing a clip that is then thrown away as a non-event.** The cost is
+paid before the filter runs, because the filter reads the description.
+
+**The error was mine and it is the same shape as tonight's others**: I measured
+the population the *ledger* records rather than the population the *stage*
+processes, and the two differ by everything the filter removes. A row is written
+when something survives; the engine is occupied whether or not anything does.
+**The instrument's output is not the instrument's cost.**
+
+This also moves a number Part D leaned on: the salience threshold governs
+**emission**, not **spend**. Lowering the emit rate would not reduce the engine
+load at all — **the levers that touch the 40.5 % are the trigger side** (the
+motion threshold, the cooldown, the low-motion cadence) and the non-event filter,
+not the salience threshold.
+
+**And it changes what "no voice turn overlapped a clip" is worth.** At 13.6 %
+occupancy an unmeasured overlap was plausible bad luck. At **40.5 %**, a turn
+arriving at a random moment has a ~2-in-5 chance of landing on a call already
+decoding — so the contention measurement is not a formality.
