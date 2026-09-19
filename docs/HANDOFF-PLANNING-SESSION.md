@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 19:13Z: task 50 Part A: the vision encoder runs in the engine core (qwen3_vl.py:2279 from gpu_model_runner.py:3959 in the GPU worker), so only demux, decode and the processor's geometry can move; decode is not the cost (eight-way pool, our cv2 decode 11.7 ms against a 3,011 ms admission); the single-worker step is mm_processor.apply (resize, normalise, patchify; max_workers=1 hardcoded per vLLM #38418, no knob); a frame list is worse on both axes (5,634 ms, 9,042 tokens); pre-resizing to the target changes nothing at 720p; so moving decode to perception does not help; the align.py fix's first run reads queue mean 0.652 ms, the engine's queue ruled out; a smaller-clip arm ordered as the lever perception owns
+
+A correction to how results 42 A.1's 3.9x has been quoted: it
+decomposes as 2x temporal-patch merge times 2x fps decimation, so at
+matched sampled frames a frame list costs 1.94x. Self-contained is
+satisfiable and fails safely (a failed complete() is calls_failed and
+the stage continues; the robot neither blind nor mute) but such a
+service would not own the 2.75 s; only a second API-server process
+(probabilistic, untested, an engine restart) or the tower outside the
+engine (--enable-mm-embeds, 1.94x tokens, inferred) touches it, and
+video_embeds does not exist in the grammar. Ordered from here at the
+same time: the same clip at 960x540 and 640x360 (perception's own
+resize before its mux), admission and tokens beside 3,011 ms and
+4,664, and the night's ten highest events re-described at each size
+on a bench session with the texts side by side for Ryan; if the cost
+falls with pixels and the texts hold, that is the self-contained
+change in perception with no engine change, cutting the concurrent
+turn's 2.40 s by the same fraction. align.py: the histogram bodies
+kept from the one GET, +21 µs parse, fail-soft, the _created gauge
+rejected by exact name with a test; 12 failed then 14 passed; whole
+tree 5,674; one unreproduced failure in one of four runs recorded as
+an unidentified flake; rides the brain's next restart. Clock 20:30Z.
+
 ## 2026-09-19 18:56Z: Ryan's two decisions, verbatim: "1. Putting a presence gate on the detector makes sense to me. 2. Moving it to the perception service or it's own standalone API makes some sense to me, if it's self contained"; the gate ordered published; the clip's decode out of the engine ordered as a design read (task 50 Part A, 21:30Z)
 
 The gate: one announced perception restart at the quiet gate,
