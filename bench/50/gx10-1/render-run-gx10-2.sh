@@ -97,7 +97,20 @@ BIND_ADDR=192.168.200.2  # gx10-2's link address.  The published port is
 [ -d "$MODEL_DIR" ] || { echo "no MODEL_DIR: $MODEL_DIR" >&2; exit 2; }
 [ -f "$MODEL_DIR/config.json" ] || { echo "no config.json in $MODEL_DIR" >&2; exit 2; }
 
-docker run -d --name "$NAME" \
+# DRY_RUN=1 prints the docker argv this script assembles and starts nothing.
+# It exists because the first version of this file was pushed unrun: four
+# comment lines carried backticks nested inside the `# ...` substitution
+# idiom, the inner backtick closed the substitution early, and docker was
+# handed the image name "launchserve:latest".  `bash -n` passes on that --
+# it is valid substitution -- so syntax checking cannot catch it and only
+# assembling the argv can.  The author runs DRY_RUN=1 before every push.
+if [ "${DRY_RUN:-0}" = "1" ]; then
+  DOCKER=(echo "DRY-RUN argv:" docker)
+else
+  DOCKER=(docker)
+fi
+
+"${DOCKER[@]}" run -d --name "$NAME" \
   --restart no \
   \
   `# --- NO --gpus, ON PURPOSE. -------------------------------------------` \
@@ -156,10 +169,10 @@ docker run -d --name "$NAME" \
   \
   `# --- entrypoint override. ----------------------------------------------` \
   `# Source: docker inspect qwen38-flash -> Config.Entrypoint ["vllm","serve"].` \
-  `# `launch` is a sibling subcommand of `serve` (entrypoints/cli/launch.py:73,` \
-  `# LaunchSubcommand.name = "launch"), and `render` is its sub-subcommand` \
+  `# "launch" is a sibling subcommand of "serve" (entrypoints/cli/launch.py:73,` \
+  `# LaunchSubcommand.name = "launch"), and "render" is its sub-subcommand` \
   `# (RenderSubcommand.name = "render", launch.py:66).  So the entrypoint has` \
-  `# to drop back to the bare `vllm` binary and the args supply the rest.` \
+  `# to drop back to the bare "vllm" binary and the args supply the rest.` \
   --entrypoint vllm \
   "$IMAGE" \
   launch render \
@@ -196,7 +209,7 @@ docker run -d --name "$NAME" \
   `#   --enable-auto-tool-choice  --tool-call-parser qwen3_coder` \
   `#   --reasoning-parser qwen3` \
   `# Why they belong on a server that does no generation: --enable-auto-tool-` \
-  `# choice is what lets a request's `tools` through instead of being rejected,` \
+  `# choice is what lets a request's "tools" through instead of being rejected,` \
   `# and tools are rendered INTO the prompt by the chat template -- so with it` \
   `# missing, a tool-carrying request either errors or renders to DIFFERENT` \
   `# token_ids than the engine would have produced, with nothing in the reply` \
