@@ -6,6 +6,32 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:18Z: Ryan reports two things, verbatim: "I'm seeing duplications in the transcript. It could be a UI issue, but the timestamps are different on some. I'm also noticing that the TTS doesn't seem to fire when the robot is using tools. A behavior we had in the original robot is the text would be spoken, such as "[EMOTION:thinking] Looking. [LOOK:ryan]" before or at the same time as a tool was called like the camera fetch. That's not happening, and I see the text appear in the UI's transcript long before it starts talking when any tool is used."; results 51 ordered, no change, 22:30Z
+
+The duplicates are likely task 48's rows: the fragment rows stay in
+place beside the joined row (the store is append-only) and the runs
+aborted as superseded may leave assistant rows; the read compares the
+console's rows for tonight's three merged utterances with their
+stamps (admission against commit) against what he sees, and names the
+candidates (a merged flag the console hides on, or the store marking
+them). The pre-tool speech: the old app's rule with its source; what
+this brain does with assistant text before a tool call (deltas spoken,
+or held until the tool result, file:line in the run engine and the
+driven path; results 12 Part E's tool-turn first-audio as the prior);
+tonight's tool turns measured (the text before the call, the tool's
+start and end, first_clause, first_audio, the console stamp) so the
+gap is a number; candidates unchosen. Part C keeps 21:45Z.
+
+## 2026-09-19 20:12Z: the 960 clip live: perception restarted 20:07:57Z (announced 20:07Z, 297 s after the last run, brain untouched) on 88534bd; five clips since all 960x540 at 2,296 tokens against 3,776, −39.2 percent against Part B's predicted −39.7; the announcement's 2,814 was the ten-frame shape and the live clips are eight frames (the formula: 4 groups × 30 × 17 + 256; ten frames 5 × 30 × 17 + 264); call_ms median 4,138 over five against 4,767, claimed as nothing since he stopped talking at 20:02 and the engine is quieter; the hour's median is the number
+
+Recorded unexplained: the text constant is 256 on eight-frame shapes
+and 264 on ten-frame ones, consistent across sizes, eight tokens that
+move with frame count in a part of the prompt that should not. The
+presence gate still untested (skipped_lowmotion_absent 0; fires_motion
+17 and fires_lowmotion 1 in three minutes, Ryan still moving in
+frame). Whether the change helped a concurrent turn is Part C's
+measurement.
+
 ## 2026-09-19 20:03Z: the task 48 route fired on Ryan's live speech at 19:56Z and did what C.0 predicted: a five-fragment continuation gave five runs, four aborted as superseded, one spoken reply, against this morning's five replies for the same shape; since the publish turn_merged 8, run_aborted 11, speech_cancelled 25 (notified on 3), queued_run_dropped 0 with queue depth 0 on every cancel because the merge catches continuations before the queue; the joined text's read ordered; the 960 change committed (88534bd) and its perception restart held for the direct gate
 
 The sequence: 19:56:34.392 pending, streaming at 1,127 ms; 19:56:37.462
@@ -33,7 +59,23 @@ answering four times, 47 is still shredding the sentence before 48
 sees it, so Ryan's answer is read against the fragments rather than
 as a verdict on the merge alone. Ordered at 20:05Z: the turn_cut count
 toward the thirty and, if met, the replay into results 47 with the
-dominating pairs to Ryan.
+dominating pairs to Ryan. Count at 20:05Z: 25 turn_cut rows since the fix,
+24 with a run_id (the fix working, against 0 before), 23 with a
+non-empty partial, 22 joinable, of which 20 are reason=final and 2
+are aborted mid-reply re-commits, so the usable population is 20
+against a gate of 30; the count and nothing else. A rule broken and
+fixed by the worker: `git add -A` over bench/50 in the 960 commit
+swept a live agent's throwaway copy of the engine image's vLLM
+source, 601 files and 212,829 lines, into the repo and to origin
+(88534bd); removed from the index in 2485a7f with an ignore under
+bench/; the history keeps them, since the repo never rewrites or
+force-pushes (recorded 20:07Z; vLLM is Apache-2.0, so the copy in
+history carries no licence problem, only size). The worker names
+paths rather than -A a tree while an agent is live in it. The 960
+restart's gate is open (newest run FINAL 20:02:31Z) but the mic shows
+1,704 s of audio on an open socket after heavy barging at 19:56, so
+the restart waits a little longer; it costs about 20 s of blindness
+and nothing else.
 
 ## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
 
