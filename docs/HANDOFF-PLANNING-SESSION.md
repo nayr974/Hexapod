@@ -6,6 +6,36 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:18Z: gx10-1's dry run and deliberate failures on disk (R3 FAIL on blob_sha256 for one altered byte; the prompt_tokens assert fired on the 32x32 dry payload; the keep rule rejected a row on K4; buff/cache +4 kB); a keep-rule clause found inert since Part B (`startswith('vllm:mm_cache_hits')` also matched the `_created` series, delta identically zero, so the "mm cache delta == 0" clause of Parts B, C, D and G rejected no row); a wrong-box gate read not relayed; the window opened 23:17Z with the engine idle
+
+The inert clause: vLLM emits `vllm:mm_cache_hits_total` and
+`vllm:mm_cache_hits_created` (the process start time), `_created`
+second; `partC/framesC.py` and `partC/abortC5.py` matched by prefix,
+the last assignment won, and the value was the constant
+1.7897173866679e9 in every sample, so the delta was 0.0 on every row,
+including Part D's hold arm where the clip demonstrably ran (struck
+there as non-discriminating; the cause is the parser). No number is
+corrupted; the filters are weaker than their text says. gx10-1 owes
+a dated correction note in results 50 under each affected part after
+the window, naming any pooled count whose text leans on the clause;
+Part H matches metric names exactly. The wrong-box artefact: an agent
+ran `bench/50/gx10-2/gate.sh` on gx10-1, where those three unit files
+exist and are inactive because the services run on gx10-2, and
+reported an outage; resolved on gx10-1 before it was relayed, and
+gx10-2's own 23:13:49Z read is the only reading of its units. K4
+(engine TTFT delta equal to the row's own requests) rejected 0 of 3
+dry R1 rows while the engine ran 7,283 → 7,389 first tokens in four
+minutes on the detector's own describes (SEV posts to :18300), so the
+window may starve it; ruled with gx10-1: open on the idle read
+(`num_requests_running 0`, `num_requests_waiting 0` at 23:17Z), keep
+the rule, report STRICT beside WIDE at analysis from the
+metrics_before/after every row carries, never loosen before the run.
+Also found in the dry run: a payload's file sha256 is not stable
+across renders (a fresh request_id each time), which is why R3
+compares `token_ids` and `blob_sha256` and never the file; the wire
+body is the payload bytes with a suffix spliced (no 33 MB parse), and
+all three dry R1 rows echoed gx10-1's own request_id.
+
 ## 2026-09-19 23:15Z: gx10-2's Part H written (results 50 at 9ddcfc6, 170 insertions, zero deletions, heading added); its render wall is defined as client send-to-last-byte including the 25 to 33 MB response's serialisation and transfer, so it is an upper bound on decode plus apply (the server logs no per-stage timing); gx10-1 fetched the payloads into /dev/shm (12 OK, 0.62 s, 23:12:41Z) and holds the id equality as the only licence for "the same work"
 
 The step 2 figures of 23:12Z are now in the results file and may be
