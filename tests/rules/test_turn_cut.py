@@ -65,6 +65,7 @@ from brain.row_keys import (
     CUT_PROB,
     CUT_RECOMMITS,
     CUT_RMS,
+    CUT_RUN_ID,
     CUT_SHORT,
     CUT_TURN_MARKS_ID,
     CUT_VAD,
@@ -156,6 +157,17 @@ async def settle(times: int = 8) -> None:
         await asyncio.sleep(0)
 
 
+class _Observer:
+    """`driven.RunObserver` as the session reads it for this row: the
+    SESSION's current run, which is set on `user_message_ack` and is the only
+    place a `drive=0` socket can learn the run its final produced."""
+
+    def __init__(self, run_id: str | None = None) -> None:
+        self.run_id = run_id
+        self.speaker = None
+        self.progress = None
+
+
 async def one_turn(
     store,
     *,
@@ -165,6 +177,8 @@ async def one_turn(
     post_prob: float = 0.9,
     words: tuple[SpeakerWord, ...] = (),
     close_after_post: bool = False,
+    observer: "_Observer | None" = None,
+    acks: str | None = None,
 ) -> VoiceSession:
     """Speech, a partial, the commit, then `post` frames of whatever the
     caller says was on the microphone afterwards -- which is the span that
@@ -177,6 +191,8 @@ async def one_turn(
     do on the robot, which is the case the deferred write is for.
     """
     session, vad = session_on(store)
+    if observer is not None:
+        session._observer = observer  # type: ignore[assignment]
     await feed(session, vad, pre, amplitude=SPEECH, prob=0.9)
     stream = session.stt
     assert stream is not None
@@ -189,6 +205,14 @@ async def one_turn(
     # path ends in `_finalize` -> `send_commit` -> `_request_commit`.
     session.endpointer.client_commit()
     await settle()
+    if acks is not None:
+        # THE PI'S ROUND TRIP. The `final` frame went out above and the turn
+        # is already over; the Pi posts it to `/robot`, the run is created and
+        # the session's `user_message_ack` lands here -- live, five
+        # milliseconds after the marks row and half a second before the cut
+        # row (2026-09-19, 05:12:24.292Z / .297Z / .761Z).
+        assert observer is not None
+        observer.run_id = acks
     await feed(session, vad, post, amplitude=post_amplitude, prob=post_prob)
     if close_after_post:
         # The socket went away under the waiter. One of the three bounds on
@@ -655,3 +679,88 @@ def test_the_byte_cost_of_one_turn_is_about_a_kilobyte(tmp_path):
     size = len(json.dumps(row, separators=(",", ":")).encode())
     assert 700 <= size <= 1600, size
     assert row[CUT_FRAMES] == 48
+
+
+# =========================================================================
+# 6. the row joins to its turn's final -- out of the store, by `run_id`
+# =========================================================================
+
+
+def a_user_turn(store, run_id: str, text: str) -> int:
+    """The `turns` row the brain writes when the Pi's `/robot` submission
+    becomes a run. It is the row the cut is measured AGAINST: `partial` is
+    what the commit cut, `turns.text` is what came back."""
+    return store.append(
+        "turns",
+        {"session_id": "reachy", "role": "user", "text": text, "run_id": run_id},
+        writer="brain.turn",
+    )
+
+
+def final_of(store, row: dict) -> str | None:
+    """**The join the replay runs**, and nothing else: `turn_cut.run_id ->
+    turns.run_id`. None when the row's id matches no turn, which is what 20 of
+    the 21 live rows did."""
+    run_id = row[CUT_RUN_ID]
+    if not run_id:
+        return None
+    rows = store.query("turns", where={"run_id": run_id, "role": "user"})
+    return rows[0]["text"] if rows else None
+
+
+@pytest.mark.asyncio
+async def test_the_row_joins_to_its_turns_final_by_run_id(tmp_path):
+    """**THE DEFECT, AND THE ONLY ASSERTION THAT WOULD HAVE CAUGHT IT.** The
+    row carries a partial, so it is a row the cut is measured from; the join
+    by `run_id` must land on that turn's final and the final must have words
+    in it.
+
+    Asserting the field is merely PRESENT is what let this through: `run_id`
+    was on every row, spelled right, and null on all 20 rows with a partial --
+    the join matched nothing, every final read as `''`, and "median cut 6
+    words" came out of an empty right-hand side. An impossible result is the
+    instrument before it is a finding, so this test joins and then asserts the
+    final is non-empty.
+    """
+    run = "r9ff11d3043e7"
+    with Store.open(tmp_path / "hexapod.db") as store:
+        a_user_turn(store, run, FINAL)
+        await one_turn(store, observer=_Observer(), acks=run)
+        row = rows_of(store, TURN_CUT_EVENT)[0]
+        assert row[CUT_PARTIAL] == PARTIAL, "this is a row the cut is measured from"
+        final = final_of(store, row)
+        assert final, (
+            f"the join by run_id={row[CUT_RUN_ID]!r} found no final; the cut "
+            "cannot be measured against a turn it cannot reach"
+        )
+        assert final == FINAL
+        # And the measurement the replay's denominator is: the partial's words
+        # against the final's, both of them real.
+        assert len(row[CUT_PARTIAL].split()) > len(final.split())
+
+
+@pytest.mark.asyncio
+async def test_no_run_came_of_the_final_so_the_id_stays_null(tmp_path):
+    """The other half, and what keeps the fix honest: the Pi did not submit
+    the final (or a gate dropped it), so the session's run never changed and
+    the field stays null. Null means "no run", never "the run is elsewhere"."""
+    with Store.open(tmp_path / "hexapod.db") as store:
+        await one_turn(store, observer=_Observer())
+        assert rows_of(store, TURN_CUT_EVENT)[0][CUT_RUN_ID] is None
+
+
+@pytest.mark.asyncio
+async def test_a_reply_still_current_is_not_claimed_as_this_turns_run(tmp_path):
+    """**The hazard the baseline exists for.** The observer's `run_id` is the
+    SESSION's current run, and a reply from the PREVIOUS turn is still current
+    while Ryan speaks over it. Taking it here would stamp this row with the
+    previous turn's run -- the `bench/10/runs/c3-continuous` fault, a join
+    that lands silently on the wrong turn, which is worse than the null it
+    replaces. Only a CHANGE is taken."""
+    previous = "rprevious0001"
+    with Store.open(tmp_path / "hexapod.db") as store:
+        a_user_turn(store, previous, "something Ryan said a minute ago")
+        await one_turn(store, observer=_Observer(previous))
+        row = rows_of(store, TURN_CUT_EVENT)[0]
+        assert row[CUT_RUN_ID] is None
+        assert final_of(store, row) is None

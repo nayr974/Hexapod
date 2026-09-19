@@ -3315,10 +3315,56 @@ class VoiceSession:
             "dropped": self.anchors_dropped,
         }
 
+    def _run_acked_since(self, before: str | None) -> str | None:
+        """**The run this turn's final produced, when the socket that took the
+        final never gets to name it.** Task 47's null `run_id`.
+
+        On the DEPLOYED microphone `drive=0`: `_emit_final` sends the `final`
+        frame and ends the turn on the spot ("nothing further happens on this
+        socket for this turn"), and it is the Pi that turns that transcript
+        into a turn over `/robot`. So `_turn_run_id` is None at `_finish_turn`
+        -- the run does not exist yet -- and the `turn_cut` row (and the
+        `turn_marks` row beside it) went out with `run_id: null` on **exactly
+        the rows that carry a partial**, which are the rows the cut is
+        measured from. A reader joining those rows to `turns` by `run_id`
+        matched nothing and read every final as empty.
+
+        The run does exist by the time the row is WRITTEN: `_write_cut_row`
+        waits `post_s` plus slack for the window to close, and the ack for
+        this final comes back through the hub in a few milliseconds (live,
+        2026-09-19: marks row at 05:12:24.292Z, the run at 05:12:24.297Z, the
+        cut row at 05:12:24.761Z). `RunObserver.run_id` is the SESSION's
+        current run and is set on `user_message_ack`, so it is read twice --
+        once at `_finish_turn`, once here -- and only a CHANGE is taken. That
+        is what keeps the previous reply's run off this row: the observer's
+        run id on its own is the hazard `bench/10/runs/c3-continuous/NOTES.md`
+        recorded, where reply *n*'s socket stamped `turn_marks` with run
+        *n+1*. Unchanged means no turn came of this final (the Pi did not
+        submit it, or a gate dropped it) and the row stays null rather than
+        naming somebody else's run -- a miss the reader can see, never a join
+        that silently lands on the wrong turn.
+
+        **WHAT IS STILL ASSUMED, AND ITS SIZE.** Any run acked on THIS session
+        inside the row's wait (`CUT_WAIT_S`, 0.75 s) would be taken as this
+        final's. On the deployed session that window holds the Pi's own
+        submission of this very final and nothing else -- an ambient turn on
+        another session (`reachy-iv`) has its own observer and cannot reach
+        this one -- but a second run raised on `reachy` from elsewhere in that
+        three-quarters of a second would be named here. The reader's check is
+        the one the row already carries: `turns.text` joined this way must be
+        a superset of the partial, and `turn_marks_id` is the per-row identity
+        when two rows share a run.
+        """
+        now = self._observer.run_id if self._observer is not None else None
+        if not now or now == before:
+            return None
+        return str(now)
+
     async def _write_cut_row(
         self,
         *,
         run_id: str | None,
+        acked_before: str | None,
         client_msg_id: str | None,
         reason: str,
         turn_marks_id: int | None,
@@ -3352,6 +3398,7 @@ class VoiceSession:
             await asyncio.sleep(CUT_POLL_S)
         self._emit_cut_row(
             run_id=run_id,
+            acked_before=acked_before,
             client_msg_id=client_msg_id,
             reason=reason,
             turn_marks_id=turn_marks_id,
@@ -3362,6 +3409,7 @@ class VoiceSession:
         self,
         *,
         run_id: str | None,
+        acked_before: str | None,
         client_msg_id: str | None,
         reason: str,
         turn_marks_id: int | None,
@@ -3379,7 +3427,7 @@ class VoiceSession:
                     cut,
                     session_id=self.session_id,
                     socket_id=self.socket_id,
-                    run_id=run_id,
+                    run_id=run_id or self._run_acked_since(acked_before),
                     client_msg_id=client_msg_id,
                     reason=reason,
                     turn_marks_id=turn_marks_id,
@@ -3525,6 +3573,12 @@ class VoiceSession:
             # `_write_cut_row` has the deadline.
             fields = {
                 "run_id": run_id,
+                #: The session's run as it stands BEFORE this final can have
+                #: produced one -- the baseline `_run_acked_since` compares
+                #: against. Read here, at the turn's end, and never later.
+                "acked_before": (
+                    self._observer.run_id if self._observer is not None else None
+                ),
                 "client_msg_id": self._client_msg_id,
                 "reason": reason,
                 "turn_marks_id": marks_id,

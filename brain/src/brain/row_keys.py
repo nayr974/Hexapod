@@ -945,6 +945,19 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
 #: `gateway`, so a partial recorded here is never put in front of the model.
 TURN_CUT_EVENT = "turn_cut"
 
+#: **THE JOIN TO `turns`**, and the same spelling `MARKS_RUN_ID` uses on the
+#: sibling row: `turn_cut.run_id = turns.run_id` is what puts this row's
+#: partial beside the final the commit cut it down to.
+#:
+#: On the DEPLOYED microphone (`drive=0`) the run does not exist when the turn
+#: ends -- `_emit_final` closes the turn as the `final` frame goes out and it
+#: is the Pi that submits it over `/robot` -- so this was null on **every row
+#: carrying a partial** (live 2026-09-19, 20 of 21 rows, 05:03:47Z-05:13:56Z),
+#: and a reader joining by it read all 20 finals as empty. It is now resolved
+#: at WRITE time, after the row's wait, from the session's newly acked run:
+#: `session._run_acked_since`, which takes only a CHANGE in
+#: `RunObserver.run_id` and leaves the field null when no run came of the
+#: final. So null still means "no run", never "the run is elsewhere".
 CUT_RUN_ID = "run_id"
 CUT_SESSION_ID = "session_id"
 CUT_SOCKET_ID = "socket_id"
