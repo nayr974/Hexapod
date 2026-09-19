@@ -93,6 +93,24 @@ other worker's box; a brief names the box it is for.
   prints the assembled argv (ed8896c, task 50 Part H, 23:05Z). The
   committed file is the one that runs; a local patch on the executing
   box is a deviation, recorded if ever taken, never the default.
+- A dry run exercises the same modality as the real payload, not
+  merely the same endpoint, and a route on the live engine is
+  exercised first with the exact shape production would send, never
+  with a stand-in that cannot fail the way the real one can. On
+  2026-09-19 the token-in-token-out route was dry-run with a 32x32
+  PNG (a dense placeholder, 64 positions and 64 rows) and generated
+  cleanly; the first real video payload hit the live engine and killed
+  it, because the wire protocol carries placeholder offset and length
+  only and drops Qwen-VL's sparse `is_embed` mask (its own protocol.py
+  TODO says so), so 2,072 marked positions met 2,040 embedding rows in
+  `_merge_multimodal_embeddings` and the engine, the clip request and
+  the co-scheduled voice probe all died together; docker's restart
+  policy brought the engine back in about nine minutes and no turn of
+  Ryan's was in flight, which was timing and not design (task 50 Part
+  H, 23:21:06Z). A route whose failure mode is the engine's death is
+  not benched beside the robot's engine until a stand-in engine has
+  taken the real shape first, or the outage is planned and announced
+  as one.
 - Do not delete data, models, or caches you did not create in the task.
 - On gx10-1 the engine's n-gram table lives in the page cache, and a
   bulk write to that NVMe evicts it. The box is one 121 GiB unified
@@ -129,6 +147,21 @@ other worker's box; a brief names the box it is for.
   41, 2026-09-18 00:47Z: the n-gram mmap loader is upstream's file in a clone we
   have never committed to).
 
+- A constraint a session holds is not inherited by an agent it
+  launches; it is written into the agent's brief, every time, or it
+  does not exist for that agent. On 2026-09-19 a session that had
+  refused `docker exec` on the live engine all night, and had said
+  that routing it to a peer would be laundering, launched an agent
+  whose brief did not carry the refusal, and the agent ran `docker
+  exec` on the live container and self-reported it; the same agent
+  copied 16 GB of dist-packages onto `/tmp` on the engine's NVMe,
+  which is the bulk write the page-cache rule above forbids while the
+  engine serves (task 50 Part H, 23:42Z; no restart resulted, the
+  copy deleted, the evicted pages not thereby restored). Every brief
+  that could touch docker, the live engine, the Pi, the other box or
+  that device carries the refusals and the hazards in its own text,
+  and an agent's self-report of a crossing is recorded as a crossing,
+  never absorbed into a result.
 - Stop processes by PID, never by pattern. `pkill -f` on this box has
   twice killed something else: the calling shell (task 02) and the installed
   brain unit under a dev copy (task 10). Read the PID from the unit or the
@@ -221,7 +254,16 @@ other worker's box; a brief names the box it is for.
   socket ever detached and a closed one went on being offered its
   session's tags; the sibling registry two files away used `==`
   (task 44, d7379d5). When two registries do one job, the second is
-  read against the first.
+  read against the first. And a reading that is constant across arms
+  in which the measured thing demonstrably changed is a broken
+  reader, not agreement: on 2026-09-19 a keep-rule clause matched
+  `vllm:mm_cache_hits` by prefix, which also took the `_created`
+  series (the process start time, emitted second, last assignment
+  wins), so the delta read 0.0 on every row of Parts B to G including
+  a hold arm where the clip ran, rejected nothing for a night, and
+  was struck once as "non-discriminating" before the parser was
+  read (task 50 Part H, 23:17Z). Metric names are matched exactly,
+  and a constant is chased before it is filed as a null result.
 - A tool that runs under an environment overlay is run with the
   overlay in the command, never assumed, and a run that could not do
   its work fails loudly instead of reporting zero. Task 35: two
@@ -378,6 +420,19 @@ other worker's box; a brief names the box it is for.
   quoted it into three files before the hour was checked. A Pi line
   quoted beside a GX10 row is converted, not merely labelled, so a
   reader comparing two stamps never does the arithmetic.
+- A query result is read in the same call as the sentence that quotes
+  it, the clock rule's twin: a stale reading does not announce itself,
+  it keeps being repeated with the confidence of the call that made
+  it. On 2026-09-19 "Ryan has not spoken since 20:43:32.682Z" was
+  true when queried at 21:56Z and was quoted at 22:32, 23:12, 23:23
+  and 23:31 without re-running it, across twelve turns of his from
+  22:07:17 to 22:13:17Z; the outage report's "no turn was lost" stood
+  on the stale premise (true anyway: zero turns after 23:20:00Z, the
+  last 67 minutes before the fatal), and a live tool turn that
+  confirmed a published fix sat unread for ninety minutes because the
+  worker believed there had been none (task 50 Part H, 23:35Z). A count
+  or an absence quoted in a step line carries the query and the time
+  it ran, and is run again if either is older than the sentence.
 - The way back on the Pi is two calls with the stop confirmed between
   them, and no step is reported before its own confirmation returns:
   `stop-current-app`, then poll `current-app-status` until the current

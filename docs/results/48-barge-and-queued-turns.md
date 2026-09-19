@@ -645,3 +645,165 @@ fragments are not what he said.
 * **The joined text as what Ryan said.** It is what the STT gave us, and 47's
   cut is in it.
 * **n=3 utterances** as a rate of anything.
+
+# Part E — the confirmation read after the 21:34 restart, and the empty set in it
+
+**Continues Part D; it does not replace it.** Part D is still the route's live
+evidence. This part exists because the **twelve turns of
+2026-09-19T22:07:17.366Z–22:13:17.858Z** were read as task 48's confirmation,
+and they are not one. Read-only, `sqlite3 -readonly`, every number beside its
+query.
+
+**Why those twelve were read at all:** the brain was restarted at
+**21:34:11.042Z** — `select key, ts, updated_at, writer from state where
+updated_at>='2026-09-19T21:33:00Z' and updated_at<='2026-09-19T21:36:00Z"` →
+`schema_version | … | 2026-09-19T21:34:11.042Z | brain.store.migrate`. The twelve
+are the first live turns after it.
+
+## The honest half first: the twelve exercise the route not at all
+
+**Adjacent utterance gaps.** `with u as (select id, ts, row_number() over (order
+by ts) rn from turns where session_id='reachy' and role='user' and
+ts>='2026-09-19T22:07:00Z' and ts<='2026-09-19T22:14:00Z') select a.id||'->'||
+b.id, round((julianday(…b.ts…)-julianday(…a.ts…))*86400.0,3) from u a join u b on
+b.rn=a.rn+1`:
+
+| pair | gap |
+|---|---|
+| 6815→6817 | **23.932 s** |
+| 6817→6819 | **23.750 s** |
+| 6819→6822 | **62.271 s** |
+| 6822→6825 | **29.183 s** |
+| 6825→6827 | **202.763 s** |
+
+**n = 5 adjacent pairs, zero inside the 12.0 s window.** The tightest is
+23.750 s — **1.98× the window**.
+
+And the window is not the only condition. `engine._route_for` is reached only
+from inside `if turn.priority <= active.priority`, i.e. **only while a run is
+still in flight**. Every previous run had reached FINAL first: slack between
+FINAL and the next final was **18.939 / 20.414 / 50.834 / 23.467 / 199.053 s**.
+Ryan did not speak over the audio either — reconstructing playback end as
+`anchor_ts + marks_ms.first_audio + pcm_seconds` from `turn_marks`, the silence
+before each next utterance was **3.514 / 11.232 / 20.763 / 7.135 / 187.683 s**.
+
+`select json_extract(json,'$.run_id'), json_extract(json,'$.merged_fragments')
+from ledger where source='gateway' and json_extract(json,'$.event')=
+'turn_admitted' and json_extract(json,'$.session_id')='reachy' and
+ts>='2026-09-19T22:05:00Z'` → **`merged_fragments: 0` on all six.**
+
+## Both controls, beside their zeros
+
+A zero that cannot fail is not a measurement. Both of these were run twice, the
+second time on a window known to contain the thing:
+
+```
+select count(*) from runs
+ where ts >= strftime('%Y-%m-%dT%H:%M:%SZ','2026-09-19 22:07:17')
+   and ts <= strftime('%Y-%m-%dT%H:%M:%SZ','2026-09-19 22:13:18')
+   and state='ABORTED';
+```
+→ **window = 0**, **control at 19:56:00–19:57:00 = 11**.
+
+```
+select count(*) from ledger where source='gateway'
+ and json_extract(json,'$.event') in ('run_aborted','speech_dropped','speech_cancelled')
+ and ts >= '2026-09-19T22:07:00Z' and ts <= '2026-09-19T22:14:00Z';
+```
+→ **window = 0**, **control at 19:56:00–19:57:10 = 40**.
+
+(`turns.ts` is ISO-8601 with a `T`; the `strftime('%Y-%m-%dT%H:%M:%SZ', …)` form
+is load-bearing. `datetime('now', …)` matches every row of the day, because
+`'T'` (0x54) sorts above `' '` (0x20).)
+
+**So: reading the twelve turns as a confirmation of task 48 is reading an empty
+set.** Six well-spaced exchanges, no collision, no barge, no merge. They confirm
+only that the route stayed out of the way of speech that never needed it. That
+is worth knowing and it is not what it was taken for.
+
+## What the store does confirm, and where it lives
+
+`select count(*) from ledger where json_extract(json,'$.event')='turn_merged'` →
+**8, all time**, spanning **19:56:07.205Z .. 19:56:40.961Z** — 33 seconds,
+**pre-restart**. Control on the same extractor: `turn_admitted` → 48 rows. **All
+eight merges in the store's entire history are Part D's burst**, and task 51's
+cutter fix and the console fix were not yet running under them.
+
+Every merge sat well inside the window — `inflight_age_s` **3.227, 5.742, 1.204,
+1.719, 0.978, 3.069, 1.964, 1.531 s** against `window_s: 12.0`, `veto: null`,
+`n_present: 1` on all eight. **Every pair inside the window merged; none was
+vetoed.**
+
+## Ryan's complaint, and that it does not reproduce
+
+> *"I've also observed responses queue up, even when the barge cuts it off it is
+> still responding to the next, earlier, turn."*
+
+**The queue was empty at every barge.** `select ts, run_id, why, queue_depth,
+unspoken_chars from ledger where source='gateway' and event='speech_dropped' and
+ts>='2026-09-19T19:56:00Z' and ts<='2026-09-19T19:57:10Z'` → 4 rows, **all
+`queue_depth: 0`**:
+
+```
+19:56:15.394Z rda6483c5aa41 barge queue_depth=0 unspoken=39
+19:56:18.522Z r37711c4c855d barge queue_depth=0 unspoken=0
+19:56:25.301Z rffda966543d4 barge queue_depth=0 unspoken=11
+19:56:33.173Z r91f177f5e877 barge queue_depth=0 unspoken=4
+```
+
+**And not one superseded fragment-run ever produced a reply.** `select run_id,
+count(*) from turns where role='assistant' and run_id in ('r91f7cc713540',
+'r8a217c38a3cf','r50663ef49f33','r2338c551f159','r1e0770766e94','r36da510ef25f',
+'r2f3162a86c84','r27cbb1058cc4') group by 1` → **empty**. Control, identical
+form on the three runs that survived their chains → **`rda6483c5aa41=1`,
+`rffda966543d4=1`, `ra1607cf57d4c=1`**. Eight superseded runs, eight assistant
+rows that do not exist; three surviving runs, one row each.
+
+**The line doing it is `engine.py:3995`** —
+`if state is not RunState.ABORTED or reason != MERGE_REASON:` — which skips
+`_persist_assistant_turn` on a `superseded-merge` abort. `why.py:156` maps that
+reason to the `run_aborted` row's `why=superseded`, which is what the eight
+engine-origin aborts of the burst carry; the three `why=barge_in, origin=body`
+aborts **do** write their partial rows, and that asymmetry is deliberate.
+
+**The complaint does not reproduce in these rows.** Every barge found an empty
+queue, every supersede wrote no reply, and each reply that was spoken belonged to
+the newest turn at that instant.
+
+## The merge-quality question — the failure mode worse than the problem
+
+Two genuinely separate questions welded into one answer is the way this route
+fails badly. **Zero instances in the eight.**
+
+* **Chain B** — *"Okay, what else? Just. I Salt and pepper. All"* — is an ugly
+  join, and it is **STT shredding one breath-run**, not two thoughts: the gaps
+  are **1.204 / 1.719 / 0.978 s**. Merging is the right call and the ugliness is
+  task 47's, as Part D already says.
+* **Chain C** is the arguable one. *"…a little bit watery."* and *"Yeah, I'm just
+  curious. So much On you and I. Unfortunate."* can be read as two thoughts, and
+  a strict reading would call them two turns. Gaps **3.069 / 1.964 / 1.531 s**,
+  `n_present: 1`, bound name `Ryan` where present — and **the weld cost nothing**,
+  because the reply answered both halves (Part D quotes it in full).
+
+## One thing in these rows that is NOT the route working
+
+Turn **6787** was admitted with `text = ''`, `speaker: null`, `trigger: "voice"`,
+`via: "voice"` (`turn_admitted` 19:56:15.577Z, run `r37711c4c855d`) and bought a
+full run **and a spoken-then-cut reply** — *"Ah, there it is. The two Ryans are
+back to being one."* `route_final` refuses an empty final (Part C.0 point 6) —
+but **only on the collision path**. Here the previous run had been barge-aborted
+176 ms earlier (`run_aborted` rda6483c5aa41 at 19:56:15.401Z), so nothing was in
+flight and the ordinary NEW path admitted it.
+
+**An empty voice final can still buy a run and a reply when the slot happens to
+be free.** Outside the ruling as written. Recorded, not chased.
+
+## What must not be quoted from Part E
+
+* **"The twelve turns confirm the route."** They contain no collision at all.
+  This is the part that says so.
+* **"The barge queue-drop is proven."** `queue_depth: 0` at every barge means
+  **the queue never filled**, which is the merge catching continuations upstream.
+  It is the right kind of zero and it is still not evidence that the drop works.
+* **n=8 merges / 3 chains / 33 seconds** as a rate of anything.
+* **The 19:56 rows as post-restart evidence.** They are two hours before it.

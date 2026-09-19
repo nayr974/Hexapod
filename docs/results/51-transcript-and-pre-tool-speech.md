@@ -180,3 +180,207 @@ better.**
 * **"Superseded replies persist."** They do not; the rows seen were barge-ins.
 * **Candidate 1 as the cause.** It explains why the *rescue* never fires, not why
   the *boundary* was missed.
+
+# Part C — the confirmation read on live turns, after the 21:34 publish
+
+**Read-only, `sqlite3 -readonly`, 2026-09-19, store state as of 23:53:50Z.**
+The brain was restarted at **21:34:11.042Z** (`select key, ts, updated_at, writer
+from state where updated_at>='2026-09-19T21:33:00Z' and
+updated_at<='2026-09-19T21:36:00Z'` → `schema_version | … |
+2026-09-19T21:34:11.042Z | brain.store.migrate`), publishing the fix. The twelve
+turns of **22:07:17.366Z–22:13:17.858Z** are the first live turns under it.
+Every number sits beside the query that produced it.
+
+## The sign flip — the single sharpest result in the read
+
+`_record_tool_call`'s docstring states the row is written **after** the call with
+`ms` the duration, so the call's start is `ts − ms`. Pairing that against
+`tts_trace.t0_ts` and `chunks[0][3]` (`t_sent_to_pi_ms`), computed in SQL rather
+than by hand:
+
+| run | tool | tool ran | audio out | **vs tool END** |
+|---|---|---|---|---|
+| r18b6003fefdc | camera | 01:50:23.688→:26.070 | 01:50:27.739 | **+1,668.9 ms** |
+| r84b0906dedf8 | camera | 02:05:52.235→:54.946 | 02:05:56.863 | **+1,916.8 ms** |
+| r7bb24dc30c35 | camera | 04:16:15.937→:19.664 | 04:16:22.013 | **+2,348.9 ms** |
+| r072ef92dc700 | camera | 16:21:06.010→:10.029 | 16:21:11.376 | **+1,347.3 ms** |
+| r8e90d718c26f | camera | 20:13:18.667→:22.088 | 20:13:24.368 | **+2,280.3 ms** |
+| **rae32c07b673c** | **web_search** | **22:08:08.013→:09.069** | **22:08:08.597** | **−472.3 ms** |
+
+**n = 5 before the publish, n = 1 after.** Every pre-fix tool turn put its first
+audio on the wire **after** the tool had already returned, by 1.3–2.3 s. The one
+post-fix tool turn put it on the wire **472 ms before the tool returned** — and
+`tts_trace.t0_ts` for that run is `2026-09-19T22:08:08.013Z`, **the same
+millisecond the tool call began**. The head was handed to the TTS as the tool
+was dispatched, which is precisely what `_release_head_before_tools` exists to
+do.
+
+The pacing rows either side (`select … where event='decode_pacing' and run_id
+in (…)`):
+
+```
+r8e90d718c26f  req=1 head_end=0 hold_s=0.0 hold_release=""  fc_chars=41 fc_spoken=8
+rae32c07b673c  req=1 head_end=1 hold_s=0.0 hold_release=""  fc_chars=30 fc_spoken=28
+```
+
+Same path — `requests: 1`, hold never armed — and `head_end` flipped `false` →
+`true`. Nothing else about the path changed.
+
+## The clause texts are the mechanism
+
+`select json_extract(json,'$.clauses[0].emit_reason'), …chars, …text from ledger
+where event='tts_trace' and run_id in (…)`:
+
+```
+r8e90d718c26f  forced/47ch    "Looking. \n\n Sitting at the desk, headphones on,"
+r18b6003fefdc  boundary/56ch  "Let me go look.\n\n Checked. No chicken anywhere in frame,"
+r84b0906dedf8  boundary/65ch  "Let me look.\n\n Not the chicken, nothing cooked anywhere in frame."
+rae32c07b673c  head_end/28ch  "One moment, looking that up."
+```
+
+**Pre-fix, clause 0 is welded across the tool call.** `"Looking."` is 8 spoken
+characters, `"Let me go look."` is 15, `"Let me look."` is 12 — all under the
+floor, so the cutter held them, and the clause only reached a boundary or the
+ceiling once the **continuation** streamed, i.e. *after* the tool returned. The
+preamble and the answer went out as one clause. That is the defect, visible as
+text.
+
+**Post-fix, clause 0 stands alone** — `"One moment, looking that up."`, and
+clause 1 is `"Right."`, the post-tool opener. The two are no longer welded.
+
+**And the 28 characters are themselves the proof of the floor.** That clause ends
+in a full stop. A cutter with no floor would have emitted it at its own
+boundary; instead it was *held* until `head_end` released it. **A clause being
+withheld at its own sentence mark is row-level evidence it was under the
+spoken-character floor** (`pacing.first_clause_min_chars` — 37 at
+`BRAIN_FIRST_CLAUSE_MIN_S=2.0`, by the affine fit documented on that property).
+This also bears on Part B candidate 2's open question — why the boundary after
+`"Looking."` never fired — since `first_cut_min_chars` returns
+`max(session_min_chars, first_clause_min_chars)`, a set knob makes the effective
+floor 37 rather than 0. **Consistent with, not proof of:** confirming it needs
+the live value of `BRAIN_FIRST_CLAUSE_MIN_S`, which lives in
+`/home/ryan/.config/hexapod/*.env` and which this read is not permitted to open.
+**Candidate 2 stays open.**
+
+## `first_audio`, measured from the FIRST DELTA
+
+**The 8.0 s figure is not used here and must not be reused.** It came from a
+different instrument generation; comparing a number from one marks schema
+against another is the mistake this section exists to avoid. The measurement
+below is `turn_marks.marks_ms.first_audio − …first_delta`, both fields from the
+same row, so the subtraction is internally consistent whatever the anchor.
+
+`select json_extract(json,'$.run_id'), json_extract(json,'$.marks_ms') from
+ledger where source='gateway' and event='turn_marks' and …`:
+
+| run | tools | first_delta | first_audio | **Δ** |
+|---|---|---|---|---|
+| rc00cae65463b | 0 | 0.100 | 1613.667 | **1,613.6 ms** |
+| rc53bbf74a6c2 | 0 | 0.075 | 1295.445 | **1,295.4 ms** |
+| rae32c07b673c | 1 `web_search` | 0.085 | 2804.405 | **2,804.3 ms** |
+| r0eb738bfb2b5 | 0 | 0.043 | 1098.402 | **1,098.4 ms** |
+| r619662248865 | 0 | 0.065 | 1393.535 | **1,393.5 ms** |
+| r1328d5e182f7 | 2 `web_search`,`web_fetch` | 0.053 | 1098.940 | **1,098.9 ms** |
+
+**Pre-fix comparator, same field, same run:** `r8e90d718c26f` → `first_delta
+0.095`, `first_audio 7988.003` → **7,987.9 ms**. The tool turn that used to cost
+**~8.0 s** to first audio now costs **2.80 s**, and the other tool turn of the
+night costs **1.10 s**.
+
+## The no-op, which matters as much as the success
+
+The second tool turn, **`r1328d5e182f7`** (two calls, `web_search` then
+`web_fetch`), reads `req=2 head_end=0 hold_s=0.552 hold_release="audio_sent"`.
+
+**`head_end: false` is correct here, not a failure.** Request 1 was aborted at a
+clause boundary, and clause 0 — `"Let me check what's happening in Sidney
+today."`, **46 characters, `emit_reason: boundary`** — was already **above** the
+floor and already out. `note_head_end()` had nothing pending and returned `[]`.
+This is the "no-op by construction" the docstring promises: a head at or above
+the floor is untouched.
+
+The ordering confirms it independently: `web_search` started **22:13:03.640**
+(`tool_calls` ts 22:13:06.276, ms 2636) and chunk 0 reached the Pi at
+`t0 22:13:00.557 + 597.523 ms =` **22:13:01.155** — **2,485 ms before the tool
+even started.**
+
+**So: zero turns in the twelve where the head did not go out before the tool.**
+Two tool turns, two different mechanisms (`head_end` release, and an ordinary
+boundary), both with the head out first.
+
+## Three limits, stated as limits
+
+**1. The live non-tool sample is 5 turns / 17 clauses against the fixture's
+10 / 30.** `with tr as (… event='tts_trace' … session_id='reachy' …), tc as
+(select run_id,count(*) n from tool_calls group by run_id) select case when
+tr.ts<'2026-09-19T21:34:11Z' then 'before' else 'after' end, count(*), sum(c) …
+where coalesce(tc.n,0)=0 group by 1` → **before: 115 turns / 367 clauses;
+after: 5 turns / 17 clauses.** Clause-0 reasons in the after-era: `forced` 2,
+`boundary` 1, `head_end` 1, `end_of_stream` 1 — the same repertoire as the 115
+before it, nothing new and nothing missing that five turns could reveal. First
+audio, non-tool, `Δ>0`: **before n=102, min 352.2 / mean 1469.4 / max 8103.8 ms;
+after n=5, min 1098.4 / mean 1534.0 / max 2269.0 ms**, all inside the prior
+range.
+
+No non-tool turn shows the misfire signature — `head_end: true` with
+`requests: 1, hold_s: 0.0` on a turn with no tool call. The one post-restart
+non-tool `head_end` (`rc53bbf74a6c2`) reads `requests: 2, hold_s: 0.577`, i.e.
+the pre-existing hold path (task 32, `engine.py:3105`), not this fix. The gate
+`if not run.pending_tool_calls: return` held.
+
+**Five turns are consistent with the fixture; they do not replace it.** What
+would settle it: the next 10+ non-tool live turns, or re-running the offline
+fixture against the deployed commit. **This sample grew under this very read** —
+turn 6830 (`rda8906116abd`, 23:49:20.276Z, the arrival-wake *"Hey again."*,
+`req=1 head_end=0 hold_s=0.0`, clause 0 `end_of_stream`/10ch) landed mid-analysis
+and moved the count from 4/16 to 5/17. **Re-run these queries rather than quoting
+the table; it is still moving.**
+
+**2. The console fix is necessary-not-sufficient from a store.** `select run_id,
+role, count(*) from turns where session_id='reachy' and
+ts>='2026-09-19T22:00:00Z' and ts<='2026-09-19T22:20:00Z' group by run_id, role`
+→ **twelve groups, `count = 1` in every one**: six utterances → six user rows,
+six replies → six assistant rows, `merged_fragments: 0` throughout, and no
+duplicate text (`… group by text having count(*)>1` → empty; **control**, same
+form over all sessions and all time → `reachy|2026-09-06|"Mother dear father, do
+you hear me?"|20` and seven more, so the query does find duplicates when they
+exist).
+
+**But the console is a browser and a row is not a rendered bubble.** Both fixed
+sources were console-side and left **no store trace whatever**: source 2, the
+id-less `user_message` frame, never wrote a row — it was a websocket frame the
+old `frame` handler passed to `addTurn`, so the store looks identical before and
+after; source 3 is a DOM node left beside the persisted row, and
+`_finalize` persisting before the terminal frame is visible in the code, not in
+the data. **Nothing in these twelve rows can distinguish a browser drawing one
+bubble from one drawing two.** What settles it: the quickjs harness in
+`tests/contract/test_console_spa.py`, or counting rendered `.turn` nodes in the
+console for turn_seq 5497–5508. **Neither was run here** — no pytest, and the
+browser was not touched.
+
+**3. `align.py` is unconfirmable from these rows at all.** `git show --stat
+0837e02` → `brain/src/brain/context/align.py` plus two test files; the change is
+to `metrics_totals` / `prefix_cache_totals`, the vLLM `/metrics` scrape.
+`grep -rn "prefix_cache_totals|metrics_totals" --include=*.py` outside tests and
+align.py → only `brain/src/brain/app.py:2151/2325/2342` and
+`brain/src/brain/context/warm_loop.py:434/437`. **Nothing on the turn path calls
+it, and it writes no ledger row of its own.** The most the twelve turns say is
+an absence of damage: `history_reseed` fired 8 times in the window with
+`prefix_tokens_after` climbing 16800 → 20800 and `dropped: 0`, and
+`runs.cached_tokens` rose 16000 → 20000 at ttft 480–976 ms. **That is not a
+confirmation.** Confirming 0837e02 needs a `/metrics` scrape count on gx10-2,
+which this read did not touch.
+
+## What must not be quoted from Part C
+
+* **"First audio on tool turns is 2.8 s now."** n=1. The sign flip is
+  unambiguous; the magnitude is one observation against five.
+* **"The 8.0 s figure improved to 2.8 s."** Different instrument generations.
+  The comparison that holds is 7,987.9 ms → 2,804.3 ms on the **same** field of
+  the **same** row schema, which is what the table above uses.
+* **"`head_end: false` means the fix failed."** On `r1328d5e182f7` it means the
+  head was already out, 2,485 ms before the tool started.
+* **"The regression fixture is confirmed live."** 5 turns / 17 clauses against
+  10 / 30.
+* **"The console duplicates are fixed."** The store supports the necessary
+  condition only; the sufficient one is a rendered-node count.

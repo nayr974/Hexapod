@@ -6,6 +6,300 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:51Z: the twelve-turn reads (gx10-1, 23:49Z): task 48 is not exercised by the 22:07 to 22:13Z turns (five gaps 23.9 to 202.8 s, none inside the 12.0 s window, zero aborts against 11 and 40 at 19:56 on the same query form), and its live confirmation is the 19:56 chains (eight turn_merged rows in 33 s, every pair inside the window merged, chain C's reply answering both halves, no merge that should not have happened); Ryan's complaint does not reproduce in rows (queue_depth 0 on all four speech_dropped; none of the eight superseded runs produced an assistant row); the cutter fix confirmed with a sign flip (head to TTS the same millisecond the tool began, chunk 0 to the Pi 472 ms BEFORE the tool returned, against +1,347 to +2,349 ms after it on the five pre-fix tool turns); next-slice item 26: an empty voice final can buy a run
+
+Chat figures for results 48 and 51, ordered written after the render.
+Cutter: first_audio from the first delta on the six turns 1,613.6 /
+1,295.4 / 2,804.3 / 1,098.4 / 1,393.5 / 1,098.9 ms against the
+pre-fix comparator 7,987.9 ms on the same field; clause 0 "One
+moment, looking that up." (28 chars, under the 37-char floor,
+emit_reason head_end) where pre-fix the head was welded to the
+post-tool text under the floor; the other tool turn correctly
+head_end false (46-char clause 0 already out by boundary 2,485 ms
+before the tool), the docstring's no-op seen live. Limits stated as
+limits: the console fix cannot be confirmed from the store (twelve
+groups count 1, control 20 duplicates on 2026-09-06; a turns row is
+not a rendered bubble and both fixed sources were console-side; the
+quickjs contract test or a browser count settles it); the non-tool
+sample is 4 turns / 16 clauses against the fixture's 10 / 30,
+consistent with it, not replacing it; align.py writes no row and is
+unconfirmable from turns. Item 26 (flagged, not chased): at
+19:56:15.577Z a voice final with text '' and speaker null was admitted
+on the ordinary NEW path (the previous run barge-aborted 176 ms
+earlier, so nothing was in flight) and bought a full run and a spoken
+reply; `turn_route.route_final` refuses an empty final only on the
+collision path.
+
+## 2026-09-19 23:45Z: the 16 GB write's eviction measured on gx10-1 (Buffers 1.82 → 0.18 GB, Cached 10.23 → 17.90 GB, MemAvailable 13.56 → 21.91 GB rising while the table was thrown away; PLE mmap loader 25.07 → 31.85 ms/op and gather 1.10 → 4.97 ms/op in the 23:40:17Z interval, falling back after), the confound on (2) stated; EngineCore RSS 2.92 GB after the restart against 9.75 GB before, so the engine's speed now depends on exactly the pages evicted; the R3 render being taken at the quiet gate
+
+Chat figures, gx10-1's, for its results file. The loader logs every
+121 s: 23:36:16 25.07 ms/op gather 1.10; 23:38:17 27.08 / 1.36;
+23:40:17 31.85 / 4.97; 23:42:18 30.15 / 2.40. gx10-1 states it as
+measured with the confound named (the engine was also warming after
+23:21) and reads the one-interval 4.5× gather spike that falls back
+as a page-cache signature rather than a warm-up curve, which decays;
+no stronger claim without a quiet interval to compare. (2) is
+therefore a compound measurement: a 206-shard reload and a 16 GB
+eviction, the whole not attributable to the restart; the record says
+so. The RSS observation: after the restart the PLE mmap path serves
+from page cache rather than resident memory, the strongest argument
+yet for the bulk-write rule.
+
+## 2026-09-19 23:44Z: two boundary crossings self-reported by gx10-1's agent (a `docker exec` on the live engine before the throwaway pattern was in its brief; a 16 GB `docker cp` of dist-packages onto /tmp on the engine's NVMe, deleted); no restart resulted (RestartCount still 1); the page-cache eviction from the write is a confound on the post-restart cold-cost read and is ordered read; R3 narrowed to outcome 3 (cannot tell from the artefacts: gx10-1 did not retain its render's payload) and one fresh front-end render approved at the quiet gate with the payload kept; gx10-2's hasher and decoder read in results 50 at 3c3c49c
+
+The exec: refused in gx10-1's session all night, and the refusal did
+not live in the agent's instructions until later; gx10-1 surfaced it
+rather than bury it and now writes the refusal into every docker
+brief. Rule added to CLAUDE.md. The write: gx10-1 read it as "disk,
+not tmpfs, so no page-cache eviction", which is wrong on this box by
+the rule's own mechanism (dirty pages through the cache; the
+2026-09-18 seven GiB in 43 s); corrected in the same message, with
+Buffers and Cached against the 23:12Z before-reading (1.82 + 10.23
+GB) and the loader's ms/op ordered, and (2) recorded as reload plus a
+16 GB eviction, never the restart alone. `df` 598 GB used, 271 GB
+free after the delete.
+
+R3's anatomy: gx10-1's blob_sha256 covers the whole base64
+kwargs_data (pixels, timestamps, grid, msgpack framing), so it cannot
+speak to the pixels; f8 is 8,160 × 1,536 = 12,533,760 elements =
+25,067,520 B of bfloat16 against a blob of 25,067,785 B, a 265-byte
+non-pixel remainder; mm_placeholders came back EQUAL at length 2,072,
+fixing the grid at (4,34,60) on both sides, so the +150 B cannot be in
+the tensor and sits where timestamps sit; but equal length is not
+equal bytes, and R3 compared in memory and discarded the body. The
+one render (bodies/scene-1-f8.json, payload to /dev/shm, pixel tensor
+byte-compared alone, the 265-byte remainder diffed field by field) is
+approved at the quiet gate, announced; last cost 3.923 s cold at 87 s
+after the restart, about 1.70 s warm by the front-end model. mm_hashes
+is closed from both sides: gx10-1's --model is
+/hf/hub/models--RadixArk--Qwen3.8-Flash-Next-NVFP4/snapshots/7b719225242aacd3dbd3f9407468c2ee9a9d2594-fp8hybrid
+against gx10-2's /model, no --mm-hasher-algorithm passed on either
+(blake3 default), decoders identical (opencv_python_headless
+5.0.0.93, torchvision 0.28.0+cu130, torchcodec 0.16.0+cu130, no PyAV,
+no decord). Design constraint for any split front end, stated in the
+design section not the diagnosis: both servers start with the same
+--model string or the multimodal cache never hits across them.
+gx10-2's paragraph (3c3c49c, 110 insertions, zero deletions) keeps
+the two mismatches apart; raw at
+bench/50/gx10-2/render-run/hasher-and-decoder-read.txt.
+
+## 2026-09-19 23:42Z: R3's mm_hashes divergence explained without a decoder: mm_hash covers model_id (the command-line --model string, "/model" on gx10-2), the media, and the processor kwargs (inputs.py:56-60, 69-73; context.py:321-322), and for video the media half is the raw mp4 bytes (hasher.py:92-96, decoded frames used only when smaller than the original, never at 544x960); blob_sha256 is the open question, decided by hashing the pixel tensor alone on both sides; the payloads differ by 150 bytes at identical grids (4,34,60), a clue pointing at metadata such as timestamps
+
+gx10-2's read by docker cp from its own running container (nothing
+executed inside it): the hash algorithm is configurable (blake3
+default, `mm_hasher_algorithm`, hasher.py:38-45), a second trivial
+cause; the image branch folds io_config into the hash and the video
+branch does not. Decode path: `Qwen3VLVideoBackend` (video.py:1265-
+1269), backend default "opencv" (video.py:1026-1035); opencv-python
+5.0.0.93 with bundled libavcodec 62.28.101; torchcodec 0.16.0+cu130,
+torchvision 0.28.0+cu130, torch 2.13.0+cu130; PyAV and decord absent
+(docker cp not-found); /usr/bin/ffmpeg is Lavc 60.31.102 and is not
+the library cv2 decodes with. gx10-1's Dockerfile adds no decoder
+layer (26 layers of COPY, sed and python patches to vLLM's own
+sources: PLE mmap, FLA shmem constants, mamba utils and block size,
+QSA exact top-k, FP8 hybrid modelopt, QSA FP8 KV, a checksum-pinned
+kernel-determinism fetch), so the decoders should match and the
+version read turns "should" into "is". Three outcomes gx10-1 holds
+apart: tensors equal and metadata differs (the same work; the
+mm_hashes divergence a cache-key fact, and the cost claim licensed
+with that caveat, the design still refuted by the fatal route);
+tensors differ at the same shape (numerics or decode); shapes differ
+(upstream). No front-end render is spent for the comparison; both
+payloads are on disk. The consequence for any cross-box render
+design, whatever the tensor says: the engine and the render server
+must be started with the same --model string and hasher algorithm or
+the multimodal cache never hits across them. The twelve-turn reads
+(task 48 Part D, console duplicates, cutter) are with a second agent.
+
+## 2026-09-19 23:36Z: CORRECTION: Ryan did speak after the 21:34 publish, twelve turns 22:07:17 to 22:13:17Z (gx10-1's "not since 20:43:32.682Z" was a 21:56Z query quoted stale four times; this record repeated it); the cutter fix is confirmed on a live tool turn (run rae32c07b673c, web_search at 22:08:09Z, head_end true, "One moment, looking that up." spoken before the search); R3 ran and is decisive against the design (token_ids match across boxes and builds, mm_hashes and blob_sha256 differ; full report awaited); outage 9 min 58 s (23:21:07 to 23:31:05Z), log 98,363 lines
+
+The six exchanges: 22:07:17 "Why are there spiders?", 22:07:41 "There
+is no bugs.", 22:08:05 "Can you look up tips for keeping the spiders
+out of the house?", 22:09:07 "How do we funnel all the spiders towards
+one person and…", 22:09:36 "But I want them to pick a victim",
+22:12:59 "Reachy, what's going on in Sidney today?". The cutter read:
+decode_pacing for the 22:08:05 tool turn reads requests 1,
+first_clause_chars 30, first_clause_spoken_chars 28, abort_used false,
+head_end TRUE, hold_s 0.0, against the row the fix was built on (id
+332675, same shape, head_end FALSE); `_release_head_before_tools`
+released the head with pending tool calls and body.emotion thinking
+was dispatched in the same millisecond; the 22:12:59 tool turn has the
+same shape ("Let me check what's happening in Sidney today."). Ordered
+from gx10-1: task 48 Part D's read on the twelve turns (pairs inside
+the window, merges, barge aborts and what followed, replies per
+utterance, join shape) and the console-duplicate read (one bubble per
+utterance, first_audio from the first delta, emit_reason), queries in
+the message; then the R3 report with what each differing hash is
+computed over, since a hash over metadata (timestamps, request id)
+differing is not a tensor differing and only the tensor decides "the
+same work". Two of this record's own statements stand corrected by
+this entry: "Ryan has still not spoken since 20:43Z" (23:06Z entry's
+relay) and the outage 9 min 53 s (23:32Z heading). Rule added to
+CLAUDE.md: a query result is read in the same call as the sentence
+quoting it.
+
+## 2026-09-19 23:32Z: the engine is serving again (200 at 23:30:58.993Z; outage 23:21:06Z to 23:30:58Z, 9 min 53 s; docker unless-stopped, RestartCount 1, nobody restarted it); it came back still mounting /inference/v1/generate on a port published to 0.0.0.0; brain rode the outage (MainPID 3111318 unchanged since 21:34), first warm ok 23:31:17.852Z; orphan check clean; 62 sev_dropped and 6 sev_silent between fatal and return; R3 approved at the quiet gate, announced
+
+The start line lists the five scale-out routes (render, completions
+render, both derender, generate) and "Application startup complete";
+nothing about a restart closes the fatal route, and nothing will until
+the publish is narrowed or the build carries is_embed. The runs table
+has no row whose newest state is PENDING or STREAMING, so the killed
+request left no orphan and the quiet-gate queries stay honest. Pending
+from gx10-1: (2) the post-restart cold cost as results 41 read it
+against Buffers 1.82 + Cached 10.23 GB, MemAvailable 13.56 GB at
+23:12Z; (3) Part H step 3 with gx10-2's artefact-side confirmation
+beside the traceback; R3; the ss sampling with its limitation; (6) the
+mm_cache note. Memory written: render-route-fatal.
+
+## 2026-09-19 23:30Z: the outage's cost in the ledger: 54 sev_dropped, 6 sev_silent, 9 gist_call since 23:21:00Z (the detector kept firing with no engine to send to); a correction of this record: the 22:46Z entry's "SEV keeps describing through Tier B throughout" was wrong, production SEV posts to Tier A at 127.0.0.1:18300 (PERCEPTION_SEV_URL, set 05:34Z) and Tier B was task 50's measured alternative, so the crash blinded the robot to described events for the whole outage; a tripwire in gx10-1's harness refuses any features payload without is_embed, seen to fire on scene-1-f8; engine at 174 of 206 shards at 23:28:56Z, restart docker's own (unless-stopped, RestartCount 1, StartedAt 23:21:11Z)
+
+gx10-1's words for the outage paragraph: no turn was lost because
+Ryan was not speaking; fifty-four events were lost because the engine
+was down; both are true and only one of them is luck. The tripwire is
+keyed on the absence of the mask, not on a filename, frame count or
+flag, so a build that carries `is_embed` passes it with nothing to
+edit; it was tested against the real payloads in /dev/shm (exit 1, 0
+rows, nothing sent) before being reported as a guard. The `is_embed`
+fix, if ever briefed, has its acceptance criterion from gx10-2's
+read: eight non-embed positions per temporal group (32 at T=4, 24 at
+T=3), a constant-offset fix failing one frame count.
+
+## 2026-09-19 23:29Z: the crash diagnosis confirmed from the artefact by gx10-2 (payloads read on disk: mm_placeholders.video is one dict with offset and length only, is_embed absent; grid_thw f8 (4,34,60) → 2,040 rows against length 2,072, f5 (3,34,60) → 1,530 against 1,554; the gap is 8 per temporal patch, not a constant); :18300 is published on 0.0.0.0 and [::] through docker-proxy, so the engine's log sees only 172.17.0.1 (930 of 930) and no reading available can say whether an off-box client has ever reached it; the question put to Ryan; engine still reloading at 23:27Z
+
+The per-patch gap means the dropped mask marks eight non-embed
+positions inside the placeholder span per temporal group (the
+timestamp text the processor interleaves per group), so an `is_embed`
+fix must reproduce that structure; a constant-offset fix would pass
+one frame count and fail the other. T=4 and T=3 agree with ceil(N/2)
+from the byte-size model, two unrelated fields. Limit: the grid was
+read from the msgpack prefix, the tensor's first dimension not
+decoded; ruled enough. On the exposure: two docker-proxy processes
+hold 18300 on 0.0.0.0 and ::, forwarding to 172.17.0.2:8000; the
+proxy terminates the caller and opens its own connection, so the
+access log records the bridge gateway for every request and a
+loopback call from the brain is indistinguishable from one from the
+house LAN; `ss` shows only the listeners (the engine is down);
+conntrack is unavailable without sudo. gx10-1 will sample `ss -tn`
+established peers once the engine serves, with the limitation stated
+(a sampler that saw nothing did not establish that nothing happened).
+The question to Ryan, put at 23:28Z: does he point anything at
+10.0.0.44:18300 from his Windows box or elsewhere; if not, the bind
+goes to 127.0.0.1 in `scripts/serve.sh` with a restart, his call, and
+`BRAIN_TIER_A_URL` and `PERCEPTION_SEV_URL` already use loopback.
+gx10-2 holds its container and payload server and pushes its payload
+read as a dated paragraph in its Part H section.
+
+## 2026-09-19 23:26Z: THE LIVE ENGINE CRASHED at 23:21:06Z on H(3)'s first real R1 row and is reloading under docker's restart policy (about seven minutes from 23:23Z; the brain untouched, MainPID 3111318; zero turns of Ryan's since 20:43:32.682Z, none in flight); the cause refutes the render-on-gx10-2 design as tested: /inference/v1/generate drops Qwen-VL's sparse is_embed placeholder mask, so a video payload is fatal to the engine, not slow; bench stopped, gx10-2 told to hold, R3 alone approved once the engine is idle
+
+The traceback: `vllm/model_executor/models/utils.py:657
+_merge_multimodal_embeddings`, `inputs_embeds[is_multimodal] =
+mm_embeds_flat.to(dtype=input_dtype)`, RuntimeError shape mismatch
+[444, 2560] against [476, 2560]. The protocol's own TODO
+(token_in_token_out/protocol.py): "add `is_embed: list[bool] | None`
+once the /generate side consumes features — some models (e.g.
+Qwen-VL) use sparse placeholder masks that cannot be recomputed from
+offset+length alone." `PlaceholderRangeInfo` carries offset and
+length only; `serving.py:167-176` rebuilds `PlaceholderRange` with no
+`is_embed`. The f8 payload declares offset 4, length 2,072, against
+2,040 embedding rows (the 32 are the non-embed separators inside the
+span); the deficit lands in the final prefill chunk. The co-scheduled
+voice probe (`chatcmpl-a886eaaf8228518b`, mid-prefill at 19,200 of
+19,769 tokens) died in the same step: both requests got a 199-byte
+terminal chunk and no usage at +903 and +889 ms. So a clip describe on
+this route does not delay a voice turn; it kills it and the engine
+under it. The design's premise (the front-end work leaves the box,
+the engine consumes rendered features) cannot hold for this model in
+this build (0.1.dev20073+g8e685d198, both boxes); it could only hold
+with `is_embed` carried on the wire, a change to the render side, the
+protocol and `serving.py`, and a test of it needs an engine that is
+not the robot's.
+
+Why the dry run did not catch it: the dry payload was a 32x32 PNG,
+whose placeholder is dense (64 positions, 64 rows), so it exercised
+the same route with a different modality, the one shape that could
+not fail this way. gx10-1's words: a check that could not have failed
+in the way that mattered. Rule added to CLAUDE.md. What was banked
+before the crash: R3's input is provably the served request
+(`scene-1-f8.mp4` rebuilt on gx10-1 reproduces sha b827cc97…,
+matching the transfer manifest and cold_clips.json offset 2.0, the
+body byte for byte); every f8 and f5 payload carries the right token
+count; gx10-2's render server is GPU-less and cheap and its box's
+speech unaffected. Decisions: all 46 remaining rows would reproduce
+the crash, so the bench is stopped and no f8 or f5 payload goes to
+this engine again; gx10-2 holds its container and payload server
+(the payloads are not at fault); R3 alone (a front-end render plus
+two local digests, no generate call) runs once the engine is serving
+and idle, announced. Ordered from gx10-1: the return time with the
+engine's start line, the brain's health and first warm, the run field
+read for an orphan; the post-restart cold cost as results 41 read it;
+the crash written into results 50 Part H step 3 before R3 with the
+"no turn lost" query; the address :18300 is published on (a fatal
+route any client can reach is its own finding; read, change nothing);
+the dry-run gap in its words; the mm_cache note after R3; the
+/dev/shm payloads dropped after R3 with buff/cache read.
+
+Ryan's decision changes shape. The clip path's options are now: stay
+on Tier B (measured in Parts A to G: turn cost zero, abort removes
+about seven eighths of the collision, the description quality of a
+4B model); or carry `is_embed` over the wire as a `deploy/` patch on
+the pinned commit and test it on an engine that is not the robot's
+before it goes near gx10-1, which is a brief of its own with an
+outage window at the end; or the forceful-abort variant on Tier A's
+own front end, which Part F measured at removing a fifth to a quarter.
+The one ruled out tonight is the rendered-input route as the image
+ships it.
+
+## 2026-09-19 23:18Z: gx10-1's dry run and deliberate failures on disk (R3 FAIL on blob_sha256 for one altered byte; the prompt_tokens assert fired on the 32x32 dry payload; the keep rule rejected a row on K4; buff/cache +4 kB); a keep-rule clause found inert since Part B (`startswith('vllm:mm_cache_hits')` also matched the `_created` series, delta identically zero, so the "mm cache delta == 0" clause of Parts B, C, D and G rejected no row); a wrong-box gate read not relayed; the window opened 23:17Z with the engine idle
+
+The inert clause: vLLM emits `vllm:mm_cache_hits_total` and
+`vllm:mm_cache_hits_created` (the process start time), `_created`
+second; `partC/framesC.py` and `partC/abortC5.py` matched by prefix,
+the last assignment won, and the value was the constant
+1.7897173866679e9 in every sample, so the delta was 0.0 on every row,
+including Part D's hold arm where the clip demonstrably ran (struck
+there as non-discriminating; the cause is the parser). No number is
+corrupted; the filters are weaker than their text says. gx10-1 owes
+a dated correction note in results 50 under each affected part after
+the window, naming any pooled count whose text leans on the clause;
+Part H matches metric names exactly. The wrong-box artefact: an agent
+ran `bench/50/gx10-2/gate.sh` on gx10-1, where those three unit files
+exist and are inactive because the services run on gx10-2, and
+reported an outage; resolved on gx10-1 before it was relayed, and
+gx10-2's own 23:13:49Z read is the only reading of its units. K4
+(engine TTFT delta equal to the row's own requests) rejected 0 of 3
+dry R1 rows while the engine ran 7,283 → 7,389 first tokens in four
+minutes on the detector's own describes (SEV posts to :18300), so the
+window may starve it; ruled with gx10-1: open on the idle read
+(`num_requests_running 0`, `num_requests_waiting 0` at 23:17Z), keep
+the rule, report STRICT beside WIDE at analysis from the
+metrics_before/after every row carries, never loosen before the run.
+Also found in the dry run: a payload's file sha256 is not stable
+across renders (a fresh request_id each time), which is why R3
+compares `token_ids` and `blob_sha256` and never the file; the wire
+body is the payload bytes with a suffix spliced (no 33 MB parse), and
+all three dry R1 rows echoed gx10-1's own request_id.
+
+## 2026-09-19 23:15Z: gx10-2's Part H written (results 50 at 9ddcfc6, 170 insertions, zero deletions, heading added); its render wall is defined as client send-to-last-byte including the 25 to 33 MB response's serialisation and transfer, so it is an upper bound on decode plus apply (the server logs no per-stage timing); gx10-1 fetched the payloads into /dev/shm (12 OK, 0.62 s, 23:12:41Z) and holds the id equality as the only licence for "the same work"
+
+The step 2 figures of 23:12Z are now in the results file and may be
+quoted from it. The definition that matters for the comparison with
+gx10-1's front-end measurement: the 0.16 to 0.34 s wall contains the
+body upload, the decode, the apply, the JSON serialisation of the
+payload and its transfer back (if the response alone filled the wall
+that is 100 to 155 MB/s), so decode plus apply is at most that and
+"a fifth of the cost" is a conservative reading, still licensed only
+by R3's `token_ids` and blob equality; a matching count with
+differing ids is the failure the check exists for and is invisible
+in the counts, so the phrasing until R3 lands is "the same number of
+tokens", not "the same prompt". Raw under `bench/50/gx10-2/xfer-verify/`
+and `render-run/` (renders.tsv with req_sha256 per row, TTS jsonl,
+PAYLOAD-MANIFEST.sha256, server-startup.txt with the route table,
+wall-time-bound.txt). gx10-1's tmpfs placement is 335 MB against
+MemAvailable 13.56 GB, buff/cache Buffers 1.82 + Cached 10.23 GB
+before the fetch. Container and payload server stay up on gx10-2's
+gate (23:13:49Z unchanged) until gx10-1's arms-done line.
+
 ## 2026-09-19 23:12Z: H(3) step 2 done on gx10-2 (container up 23:06:47Z, GPU-less by nvidia-smi's unchanged process set, twelve renders twelve 200s, wall 0.162 to 0.335 s median about 0.22 s); payloads served on the link at 192.168.200.2:18806 (335 MiB); every f5 payload exactly 25,080,452 bytes and every f8 exactly 33,439,908, so payload = 2,084 + 8,359,456 × ceil(N/2); token_ids counts 2,296 (f8) and 1,778 (f5) on the unpatched build; TTS beside it unaffected; gx10-1's window opens
 
 Chat figures, not results until Part H's file holds them. gx10-2 ran
