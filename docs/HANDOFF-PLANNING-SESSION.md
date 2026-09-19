@@ -33,7 +33,23 @@ answering four times, 47 is still shredding the sentence before 48
 sees it, so Ryan's answer is read against the fragments rather than
 as a verdict on the merge alone. Ordered at 20:05Z: the turn_cut count
 toward the thirty and, if met, the replay into results 47 with the
-dominating pairs to Ryan.
+dominating pairs to Ryan. Count at 20:05Z: 25 turn_cut rows since the fix,
+24 with a run_id (the fix working, against 0 before), 23 with a
+non-empty partial, 22 joinable, of which 20 are reason=final and 2
+are aborted mid-reply re-commits, so the usable population is 20
+against a gate of 30; the count and nothing else. A rule broken and
+fixed by the worker: `git add -A` over bench/50 in the 960 commit
+swept a live agent's throwaway copy of the engine image's vLLM
+source, 601 files and 212,829 lines, into the repo and to origin
+(88534bd); removed from the index in 2485a7f with an ignore under
+bench/; the history keeps them, since the repo never rewrites or
+force-pushes (recorded 20:07Z; vLLM is Apache-2.0, so the copy in
+history carries no licence problem, only size). The worker names
+paths rather than -A a tree while an agent is live in it. The 960
+restart's gate is open (newest run FINAL 20:02:31Z) but the mic shows
+1,704 s of audio on an open socket after heavy barging at 19:56, so
+the restart waits a little longer; it costs about 20 s of blindness
+and nothing else.
 
 ## 2026-09-19 20:02Z: Ryan adds to item 24, verbatim: "the delay before the 'thinking beeps' start should be longer, it should not be audible for most turns, only for a turn that is longer running, maybe 2.5s+"
 
