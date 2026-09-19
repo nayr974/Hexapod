@@ -6,6 +6,89 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 03:01Z: fourteen first calls since 01:50Z, median 489 ms against 1,463; the cold class after 13 to 17 minutes of silence reads 418 to 971 ms, indistinguishable from the warm class (493 against 486), which is the periodic warm measured on Ryan's own turns; one 3,963 ms outlier in the warm class unaccounted for; the rows ordered into results 46 with the outlier's read; the tail item late by an hour, due 03:35Z
+
+Classes: under 2 min, n=11, 781, 708, 436, 624, 534, 438, 3,963, 460,
+460, 486, 465, median 486; over 10 min, n=3 (after 774, 963 and 1,034
+s), 971, 493, 418, median 493, against 2,813 ms at 00:39:45Z before
+the warm's guard worked. Uncached on the rows that carry it: 324,
+326, 323, 429, 341 against 1,084, the fit predicting 410 at 324
+against 438 to 465 observed. Not claimed: (2)'s verdict, which needs
+turns spanning a fold; the 3,963 ms row at 02:06:22, 31 s after its
+predecessor, kept in the table untrimmed, no account. The worker
+reported plainly that the tail item was not started at 01:51Z as
+announced and the hour went to the rows; commissioned now against
+17, due 03:35Z. Ordered: the section into results 46 by 03:15Z (the
+table with its query, the classes, the uncached values, the
+before-and-after of (3), the fold caveat) with the outlier read in
+it (its tokens, what was in flight at submit from the warm rows, the
+ambient rows and the reseal rows, the engine's counters, the journal
+lines with stamps). Tree clean at deb2376; nothing restarted since
+01:47:01Z.
+
+## 2026-09-19 01:50Z: the ledger-fields fix published (40656b9, announced 01:46Z, restarted 01:47:01Z, healthy); Ryan's two turns at 01:32Z are the first evidence on the fix (1,522 ms cold after the silence, then 444 ms warm 14 s later, the fit predicting 410); Part Q (deb2376) shows the 800-block miss never happened, an arithmetic coincidence, and names the two real miss classes
+
+The 01:32Z rows: burst 1 at 01:32:44 ttft 1,521.8 ms, prompt 16,339,
+cached 15,200, uncached 1,139 (the cold class after the silence, and
+the history still sealing); burst 1 at 01:32:58 ttft 443.8 ms, prompt
+17,124, cached 16,800, uncached 324, against the fit's 220 + 0.586 ×
+324 = 410; n=1 in the warm class, the first row that could have
+refuted the account and did not. Both rows carry cached_tokens, so
+instrument A's bound is narrower than stated or those calls completed
+before the abort; to be established before the 20-turn read, since it
+decides whether uncached is computable on the whole population. The
+fields fix: a row-time hook (the gateway writes the row in
+stream_turn's finally before warm_prefix regains control), extra
+merged top level, the scrape 0.5 s and no I/O on an errored row, the
+fold's re-warm and the startup warm probed too, WARM_PERIODIC a
+boolean on every warm row so an absent key cannot pass for a build
+that never wrote it; 5 failed then 54 passed, the test reading the
+row back out of the SQLite file. Part Q: every warm's cached_tokens
+equals the contemporaneous seal from the reseal rows' prefix_tokens
+_after (15,200 twice, 17,600 six times over 10m03s), zero blocks
+missed throughout; the base aligned prefix is 13,600 and 15,200 =
+13,600 + 2 × 800, so 963 had no 800 in it; the 963 and 987 sat above
+the seal as unsealed transcript, directive and tail, absorbed by the
+01:32 reseals. The re-render hypothesis refuted structurally too:
+system_sha identical across the three warms, and assembly.py:618-641
+renders room, now, self and recall as TailBlocks in the user message,
+so relative times cannot break a sealed block. Ryan's own first
+calls: 74 of 254 Tier A turn rows since 09-17 carry cached_tokens and
+all 74 are multiples of 800; the excess where present is 766 to
+2,204, each tracing to a just-added seal block or an idle of 784 s or
+more. Two real miss classes carried forward: reseal-cold (one block,
+once, after a seal grows; seen four times tonight; nothing needs to
+address it) and idle eviction (intermittent, gaps of 784 s and up;
+the periodic warm's case). The coincidence is now a CLAUDE.md clause. Confirmation at 01:50Z, read back out of
+the store: the two startup warms at 01:47:05 flagged clean=False
+because they ran concurrently and scraped one counter window
+(queries 31,662 = 15,513 + 16,149 exactly), the guard flagging
+rather than dropping; the periodic warm at 01:49:09 clean=True with
+its two instruments agreeing from different sources (queries less
+hits 1,752; prompt less cached 1,752), cached 14,400 against a seal
+of 15,200, the reseal-cold class on cue, the first row where a
+prediction and a measurement met. periodic present as a boolean on
+every warm row. All four items live on deb2376. Ordered at 01:51Z for
+the rest of the night, at the gate's pace: why the 01:32Z first calls
+carry cached_tokens; the tail item against 17; the 20-turn read as
+his turns arrive, classed by silence, off the per-call rows, the
+uncached column as wide as the first answer allows. Answered at 01:51Z by perfect separation
+over 44 first calls since 21:00Z: cached_tokens is present if and
+only if error is None (9 completed with it, 35 GeneratorExit without),
+so the bound stands; the 01:32Z rows completed (finish_reason stop).
+Instrument A recovered its half: aborted first calls now carry
+prompt_tokens (16,300; 16,227; 17,922) where the 30 before tonight
+carried neither. The read's uncached column is therefore about 20
+percent of its TTFT column and biased toward short replies and tool
+calls (completion 4 to 87), so its medians are not to be quoted as
+his first calls. Live rows while Ryan speaks: 01:32:44 1,522 ms (after
+silence, 1,139 uncached); 01:32:58 444 (324); 01:50:12 971 (aborted);
+01:50:23 781 (326); 01:50:30 708 (aborted): four of the last five
+first calls at 443 to 970 ms against 1,463, the median of the four
+about 780, the middle of the stated 700 to 800 band; n=5 mixed
+classes, not the verdict. Recorded at 01:52Z; (2) the tail item next,
+(3) held until enough turns accumulate to class.
+
 ## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
 
 No structural role signal exists at open (contract 1 has no hello;

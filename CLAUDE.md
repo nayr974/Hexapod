@@ -263,7 +263,15 @@ other worker's box; a brief names the box it is for.
   paired with that TTFT on one row says the two are unrelated, the
   inverse of what the per-call rows show (task 46, 2026-09-19 01:13Z).
   A row that summarises several calls is read for which call wrote
-  each column before two of its columns are compared.
+  each column before two of its columns are compared. And a
+  decomposition that fits is not a decomposition that happened: on
+  2026-09-19 a warm's 963 uncached tokens were read as 800 + 163, one
+  missed block plus a tail, because 800 is the block size, and a
+  470 ms prize was reasoned from it; the seal the cache was measured
+  against was 15,200 and the warm cached exactly 15,200, so no block
+  was missed and the two terms were produced by nothing in the system
+  (task 46 Part Q, 01:49Z). A split is checked against the quantity it
+  claims to split before it is called a mechanism.
 - A repair is dry-run against the live table and its plan is read
   before it is believed, because a fixture cannot contain the state
   that makes a repair wrong. Task 35's one-bank repair, green on its
