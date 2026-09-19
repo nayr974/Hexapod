@@ -38,6 +38,7 @@ import jsonschema
 import pytest
 from body.shell import audio as audiomod
 from brain.body import BrainIdentity, ConvergeState, Hub, build_app, v2
+from brain.row_keys import MOOD_STATE_KEY
 from brain.console import EventBus, mount_console
 from brain.store import Store
 from fastapi import FastAPI
@@ -282,10 +283,23 @@ def test_the_converge_order_names_volume_last(store: Store) -> None:
     the frames the socket really queues are a SUBSEQUENCE of the declared
     order -- with every conditional frame present, so the check is not trivially
     satisfied by an empty push.
+
+    THE MOOD ROW. `docs/contracts/body-protocol-v2.md:274` makes step 1
+    conditional on "enabled and the stored mood is younger than 35 minutes",
+    so this test has to make it fire, and the row it writes is the row the
+    MIND writes: key `brain.row_keys.MOOD_STATE_KEY` (`mind.mood`), stamped
+    `updated_at`, tagged `suggested_emotion`, with the intensity inside the
+    episode. Task 43 Part B.4 moved all four (`brain/body/server.py:230-258`);
+    this fixture still held the pre-B.4 shape -- `state`/`mood`, `dominant`,
+    `at`, a top-level `intensity` -- which `_mood_frame` cannot read, so the
+    push had no `mood` in it and the order assertion was red. The same row,
+    written the same way, is `tests/rules/test_body_mood_converge.py:36`.
     """
-    store.set("state", "mood", {"json": {
-        "dominant": "curious", "intensity": 0.6, "valence": 0.2, "arousal": 0.3,
-        "at": 1_000.0,
+    store.set("state", MOOD_STATE_KEY, {"json": {
+        "suggested_emotion": "curious",
+        "episodes": {"curious": {"intensity": 0.6, "nuance": "", "at": 1_000.0}},
+        "valence": 0.2, "arousal": 0.3,
+        "updated_at": 1_000.0, "version": 1,
     }}, writer="test")
     store.set("state", "rest", {"json": {"depth": 0.4, "resting": False}}, writer="test")
     store.set("state", "volume", {"json": 55}, writer="test")

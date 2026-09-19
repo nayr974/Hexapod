@@ -1390,3 +1390,57 @@ recall over that stretch still works.** Degraded recall, not corruption.
 
 **Recommendation carried forward: diagnose the 169 first, build the re-embed job
 the comments already promise, and run it against the id range in daylight.**
+
+## Part S.2 — the two older failures closed
+
+Both were red while the tree looked green, and neither was tonight's regression.
+
+### The secret scan, made precise rather than relaxed
+
+The old assertion uppercased the whole file and substring-matched, so prose tripped
+it. The new one matches **an assignment**: a name *ending* in `TOKEN`/`KEY`/
+`SECRET`/`PASSWORD`, then `=` or `:`, then a **non-empty** value
+(`tests/deploy/test_perception_unit.py:134-215`).
+
+**A commented-out key still matches, deliberately** — `#API_KEY=live` is a leaked
+key, not a comment. An empty declaration (`PERCEPTION_SEV_KEY=`) is a template and
+does not.
+
+**The planted case was seen to fail the real test**: `X_TOKEN=abc123` appended to
+`deploy/perception.env.example` gave `AssertionError: assert ['X_TOKEN=abc123'] ==
+[]`; the file was then restored, and `git diff -- deploy/perception.env.example`
+is empty. **A scanner made precise without that demonstration is only a scanner
+made quieter.** Verified independently here: prose → `[]`, `X_TOKEN=abc123` →
+caught, `#API_KEY=live` → caught, `PERCEPTION_SEV_KEY=` → `[]`.
+
+**The prose at `:276` is unchanged** and is asserted verbatim in the new test, read
+off disk so it cannot drift. Rewording it to dodge the scanner was the wrong fix
+and was not done.
+
+**And the old `.replace("BRAIN_TOKEN", "")` was worse than it looked.**
+`BRAIN_TOKEN` has never appeared in `perception.env.example`
+(`git log -S'BRAIN_TOKEN'` over all history is empty; the `.replace` is in the
+file's birth commit `460a5edc`) — **INFERRED**: carried in from the brain's
+template. Deleting that one spelling **blinded the scan to a real
+`BRAIN_TOKEN=<secret>`** and did nothing for `CONSOLE_TOKEN=`
+(`brain.env.example:931`) or `BRAIN_VOICE_TOKEN=` (`:490`). The new rule covers all
+three on their merits, and `BRAIN_PREFIX_WARM_MAX_TOKENS=8` is a count, not a
+credential.
+
+### The converge order: the fixture was the drift, not the order
+
+**Neither side's order was wrong.** The contract
+(`docs/contracts/body-protocol-v2.md:270-278`) names `mood` (conditional), `mute`,
+`beeps`, `rest` (conditional), `volume` — exactly `body/v2.py:142`'s
+`CONVERGE_ORDER`.
+
+The failure was the **test's fixture**. Task 43 Part B.4 moved the mood row to
+`row_keys.MOOD_STATE_KEY = "mind.mood"` with `updated_at` / `suggested_emotion` /
+per-episode `intensity` (`body/server.py:230-258`), and `test_body_volume.py` still
+wrote the **pre-B.4 shape**, which `_mood_frame` cannot read — so contract step 1
+never fired and `mood` never entered the order. **A test asserting against a shape
+the code stopped writing**, silently, since task 43. Fixture updated to what the
+mind actually writes; **no production code changed.**
+
+Suites: `tests/deploy/` and `tests/rules/` — before, exactly those two failures;
+after, **3961 passed, 11 skipped**. The two files alone: **18 passed**.

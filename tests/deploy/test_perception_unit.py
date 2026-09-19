@@ -131,10 +131,86 @@ def test_the_committed_template_ships_the_restart_disarmed():
     # which may import perception; this file deliberately imports nothing.
 
 
+#: A secret-shaped NAME assigned a NON-EMPTY value: `X_TOKEN=abc123`,
+#: `api-key: hunter2`, or the same line commented out -- a commented-out key
+#: is still a leaked key. The name must END in one of the four words, so
+#: `..._MAX_TOKENS=8` is a count, not a credential.
+#:
+#: WHY THIS IS A REGEX AND NOT `key in env.upper()`. The old scan uppercased
+#: the whole file and substring-matched, so the PROSE tripped it:
+#: `perception.env.example:276` says "bills 3,615 prompt tokens on both",
+#: and "TOKENS" contains "TOKEN". There is no secret in that file. A scan that
+#: fires on the word `tokens` in a comment teaches the reader to reword
+#: comments, which leaves it exactly as blind to a real key as it was.
+#:
+#: The old scan also carried `.replace("BRAIN_TOKEN", "")`. That exempted ONE
+#: spelling of one legitimately-named variable -- `deploy/brain.env.example:55`,
+#: `BRAIN_TOKEN=`, which ships EMPTY -- by deleting the string, which also
+#: blinded the scan to a real `BRAIN_TOKEN=<secret>` and did nothing for
+#: `CONSOLE_TOKEN=` (`brain.env.example:931`) or `BRAIN_VOICE_TOKEN=`
+#: (`:490`). This rule covers all three on their merits: a declared-but-empty
+#: key is a template, a key with a value is a secret. (INFERRED: `BRAIN_TOKEN`
+#: has never appeared in `perception.env.example` -- `git log -S` over its
+#: whole history is empty -- so the `.replace` was carried in from the brain's
+#: template at birth, task 31 A, and has been dead here ever since.)
+SECRET_ASSIGNMENT = re.compile(
+    r"^[ \t]*#?[ \t]*([A-Za-z0-9_.-]*(?:TOKEN|KEY|SECRET|PASSWORD))"
+    r"[ \t]*[=:][ \t]*(\S[^\n]*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
+
+#: The real prose of `deploy/perception.env.example:276`, verbatim. The
+#: negative case: this must NOT be read as a secret, and the comment is not to
+#: be reworded to suit a scanner.
+PROSE_WITH_THE_WORD_TOKENS = (
+    "# bills 3,615 prompt tokens on both, in 3.54 s on Tier A and 2.26 s on Tier B\n"
+)
+
+#: The positive case: a scanner that cannot catch a planted secret is worse
+#: than the one it replaced.
+PLANTED_SECRET = "X_TOKEN=abc123\n"
+
+
+def secret_assignments(text: str) -> list[str]:
+    """Every line of `text` that assigns a secret-shaped name a value."""
+    return [m.group(0).strip() for m in SECRET_ASSIGNMENT.finditer(text)]
+
+
 def test_the_env_example_holds_no_secret():
-    env = ENV_EXAMPLE.read_text()
-    for key in ("TOKEN", "SECRET", "PASSWORD", "API_KEY"):
-        assert key not in env.upper().replace("BRAIN_TOKEN", ""), key
+    """The committed template declares its keys; it must never carry a value.
+
+    Read the file, not the test's name: `perception.env.example` names exactly
+    one secret-shaped key, `#PERCEPTION_SEV_KEY=` at :283, commented out and
+    empty. Nothing in it is assigned a credential.
+    """
+    assert secret_assignments(ENV_EXAMPLE.read_text()) == []
+
+
+def test_seen_to_fail_the_scan_catches_a_planted_secret_and_spares_the_prose():
+    """Both halves of the scan, each shown doing its job once.
+
+    The planted line is a secret the OLD scan would also have caught; the
+    prose is the line the old scan caught WRONGLY, and it is the real text of
+    `deploy/perception.env.example:276`, read back off disk so it cannot drift
+    from the file it is quoting.
+    """
+    # The positive: a planted secret is found, in a file that is otherwise clean.
+    planted = ENV_EXAMPLE.read_text() + PLANTED_SECRET
+    assert secret_assignments(planted) == ["X_TOKEN=abc123"]
+
+    # The negative: the prose is not a secret, and is still in the file.
+    assert PROSE_WITH_THE_WORD_TOKENS in ENV_EXAMPLE.read_text(), "line 276 moved"
+    assert secret_assignments(PROSE_WITH_THE_WORD_TOKENS) == []
+    # ... and it is exactly what the old scan died on.
+    assert "TOKEN" in PROSE_WITH_THE_WORD_TOKENS.upper()
+
+    # A legitimately-named key that ships EMPTY is a template, not a secret --
+    # which is what `.replace("BRAIN_TOKEN", "")` was reaching for.
+    assert secret_assignments("BRAIN_TOKEN=\nCONSOLE_TOKEN=\n#PERCEPTION_SEV_KEY=\n") == []
+    # ... and the same name WITH a value is caught, which the `.replace` was not.
+    assert secret_assignments("BRAIN_TOKEN=s3cr3t\n") == ["BRAIN_TOKEN=s3cr3t"]
+    # A token COUNT is not a credential.
+    assert secret_assignments("BRAIN_PREFIX_WARM_MAX_TOKENS=8\n") == []
 
 
 def test_the_unit_logs_beside_the_others_and_says_the_directory_must_exist():
