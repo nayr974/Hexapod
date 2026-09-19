@@ -22,7 +22,22 @@ clip's state after the abort from gx10-2's counters; a clear band
 makes the design clips on Tier B held under the speech hold and
 aborted at first token, the Tier A collision gone by construction and
 the description quality the remaining cost; a loaded band kills Tier B
-for clips while the robot speaks.
+for clips while the robot speaks. Corrected at 21:12Z, on the worker's own
+correction of its caution: arm (6) is one clip per request, and the
+heavy profile (4 to 6 clips covering every request) is in the
+comparator, so the asymmetry runs the other way: a loaded band is
+nearly unambiguous (one aborted clip reproducing the depth-4-to-6
+penalty cannot be depth, so the abort was not honoured, and that case
+does establish that a single aborted clip is fatal to a turn), while a
+clear band is confounded (the abort honoured, or one clip simply
+lighter than four); the one-clip unaborted control is the follow-up
+to a clear result, not a loaded one. The abort is a raw-socket
+shutdown at a stamped instant; abort latency is reported as
+chunk-level rate recovery against clear-air 1.353x and loaded 0.540x;
+Part C's Tier A behaviour (a running apply finishing regardless) is a
+named prior the arm tests, not a result imported across boxes; and
+whether Tier B abandoned the decode needs gx10-2's counters per
+request window, which it has been told to read. Planned 21:15Z.
 
 ## 2026-09-19 21:02Z: task 50 Part F (61c5934): a hold on describes after any voice turn reaches little of the collision that matters; collisions fall from 8.9 to 25.3 percent to 7.6 to 11.4 at 30 s, 6.3 to 8.9 at 60 s, 6.3 to 7.6 at 120 s, while the inter-turn gaps say the hold covers 63 to 87 percent of his turns, because a conversation opener is preceded by motion (walking in, turning to the robot) and the describe of that motion is already in flight when he says the first thing in five minutes; five of the seven known collisions have gaps over 120 s, including the day's worst (TTFT 4,630 ms, the previous turn 340.9 s earlier); a gate already stands in that time (SpeechProbe.busy dropped 327 clips, 70.4 an hour, in the same five hours) so every Part F cost is marginal on it; past 60 s the hold buys three turns while its cost doubles; the cross-box clock question decided
 
