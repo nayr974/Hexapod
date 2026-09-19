@@ -6,6 +6,41 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 01:50Z: the ledger-fields fix published (40656b9, announced 01:46Z, restarted 01:47:01Z, healthy); Ryan's two turns at 01:32Z are the first evidence on the fix (1,522 ms cold after the silence, then 444 ms warm 14 s later, the fit predicting 410); Part Q (deb2376) shows the 800-block miss never happened, an arithmetic coincidence, and names the two real miss classes
+
+The 01:32Z rows: burst 1 at 01:32:44 ttft 1,521.8 ms, prompt 16,339,
+cached 15,200, uncached 1,139 (the cold class after the silence, and
+the history still sealing); burst 1 at 01:32:58 ttft 443.8 ms, prompt
+17,124, cached 16,800, uncached 324, against the fit's 220 + 0.586 ×
+324 = 410; n=1 in the warm class, the first row that could have
+refuted the account and did not. Both rows carry cached_tokens, so
+instrument A's bound is narrower than stated or those calls completed
+before the abort; to be established before the 20-turn read, since it
+decides whether uncached is computable on the whole population. The
+fields fix: a row-time hook (the gateway writes the row in
+stream_turn's finally before warm_prefix regains control), extra
+merged top level, the scrape 0.5 s and no I/O on an errored row, the
+fold's re-warm and the startup warm probed too, WARM_PERIODIC a
+boolean on every warm row so an absent key cannot pass for a build
+that never wrote it; 5 failed then 54 passed, the test reading the
+row back out of the SQLite file. Part Q: every warm's cached_tokens
+equals the contemporaneous seal from the reseal rows' prefix_tokens
+_after (15,200 twice, 17,600 six times over 10m03s), zero blocks
+missed throughout; the base aligned prefix is 13,600 and 15,200 =
+13,600 + 2 × 800, so 963 had no 800 in it; the 963 and 987 sat above
+the seal as unsealed transcript, directive and tail, absorbed by the
+01:32 reseals. The re-render hypothesis refuted structurally too:
+system_sha identical across the three warms, and assembly.py:618-641
+renders room, now, self and recall as TailBlocks in the user message,
+so relative times cannot break a sealed block. Ryan's own first
+calls: 74 of 254 Tier A turn rows since 09-17 carry cached_tokens and
+all 74 are multiples of 800; the excess where present is 766 to
+2,204, each tracing to a just-added seal block or an idle of 784 s or
+more. Two real miss classes carried forward: reseal-cold (one block,
+once, after a seal grows; seen four times tonight; nothing needs to
+address it) and idle eviction (intermittent, gaps of 784 s and up;
+the periodic warm's case). The coincidence is now a CLAUDE.md clause.
+
 ## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
 
 No structural role signal exists at open (contract 1 has no hello;
