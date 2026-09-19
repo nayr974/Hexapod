@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
+
+Background counters agreeing but not deciding: the prefix hit rate
+fell monotonically 38.7 to 37.1 percent across the arm, the first fall
+in any arm; prompt throughput held 459 tokens a second over four
+intervals against 55 max in arm (6); the MM cache rate did not move
+(9.1 throughout), the counter first proposed as the cold test showing
+nothing. The three baselines (21:30:02.274, 07.519, 14.711) carried
+zero Tier B traffic; the arm is 13 live requests; the clock pairing
+this arm +3.9 ms against −4.9 and −10.1 before, unsigned scatter
+inside ±12 ms. Sent to gx10-1: its k2 to k9 RTF and TTFB against the
+bands, the abort delivery per row, and the design paragraph framed on
+production's shape (one abort at the first token, the voice exposed to
+the clip's last 200 ms of decode, against Ryan's 1 s bound), the
+one-clip unaborted control as the second question; the windows to
+gx10-2 for the exact join; then the restart.
+
 ## 2026-09-19 21:22Z: task 51's cutter fix done and the premise corrected: first_min_chars is 37 on this box, not 0 (BRAIN_FIRST_CLAUSE_MIN_S=2.0 in brain.env inverts results 29's affine fit at its p5 bound), so the period after "Looking." cleared every guard and was rejected by the floor (spoken head 8 against 37), the two following commas by FIRST_CUT_MIN_WORDS (7 words against 8), and the forced cut took the last comma in the window at index 46; the hinge 8 against 9; the fix is two hunks in engine.py only (note_head_end() when request 1 leaves the hold path early with pending tool calls, ClauseCutter.head_end deciding what is owed; gated on the pending calls, not on done); tts.py untouched; whole tree 5,694 passed; committed by named path, riding the one restart with align.py and the console fixes
 
 Reproduced rather than reasoned: a replay of run r8e90d718c26f through
