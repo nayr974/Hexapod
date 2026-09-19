@@ -21,7 +21,24 @@ seconds after any voice turn on reachy (N 30, 60, 120), the fraction
 of his first calls that would still collide (the conversation openers
 after a silence) against 8.9 to 25.3 percent, and the describes per
 hour the hold would suppress while he converses, so both sides of the
-behavioural lever are numbers before Ryan chooses.
+behavioural lever are numbers before Ryan chooses. At 20:49Z gx10-1 mapped its thirty Tier B calls onto
+gx10-2's four runs, one arm per run: run 1 the ten clips' own sends,
+run 2 the probe-load arm, run 3 the discarded keep-alive TTS attempt,
+run 4 the interleaved TTS run; TTS sends inside each: 0, 0, 13, 18,
+and the two runs that pinned the GPU at 96 percent are the two that
+carried synthesis, so synthesis pins that GPU and clips alone barely
+move it (held as a correlation across four windows, not a traced
+mechanism). A further correction: computing overlap of every
+clear-arm request against every Tier B call gives zero seconds on all
+ten, so the two arms shared a window but never an in-flight clip; the
+headings described neither arm and the separated re-run is the only
+instrument. Attempt 1 of the re-run ran nine clear requests
+(20:42:40.543 to 20:43:29.432Z, RTF p50 0.7962, worst 1.7158 with no
+clip within 60 s) and was stopped by the voice gate on Ryan's turn at
+20:43:24.997Z; the armed re-run was killed at 20:46:26.987Z before any
+request; nothing backfilled; raw kept as attempt1_STOPPED_BY_TURN.
+Arm 1 (clear) planned for 20:55Z and forwarded to gx10-2 at 20:48Z; the
+send-time stamp follows; the load arm's minute comes separately.
 
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
