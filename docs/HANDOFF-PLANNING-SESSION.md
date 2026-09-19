@@ -32,7 +32,19 @@ is the old path), 33 after; the whole tree 5,694 under the unit's cv2
 overlay (a plain run reports 5,660 and skips test_perception_sev.py
 itself, so the plain number is not this change's number). One
 announced perception restart when Ryan says yes. Still no turn since
-09:10:09Z.
+09:10:09Z. At 16:00Z (recorded 16:01Z): still no turn, approaching
+seven hours; the task 48 route has never run. Task 47's replay gate is
+not met despite 78 turn_cut rows (69 with a partial): only 16 carry a
+run_id, all written before the 09:29:31Z fix, and those 16 are the
+mid-reply re-commit rows with empty partials, so the joinable
+population is effectively zero and the replay needs new speech. The
+SEV stage since 13:06:31Z: 414 describes, all low-motion fires, all
+filtered, zero events; fires_motion unchanged at 1,414 since 10:59Z;
+the last real event 09:55:54Z; about 1.56 million more prompt tokens
+and 17.4 percent of the engine in three hours; the empty-room pattern
+is the stage's steady state, and the prepared gate would have taken
+those 414 calls to zero without touching a motion fire. The gate stays
+unpublished until Ryan's word.
 
 ## 2026-09-19 13:09Z: the detector's night read for Ryan (results 42 Part D, 4b4714c): 1,812 describes, 291 events, 234 emitted, zero failures or drops, 29.3 percent duty (inferred); the last event 09:55:54Z and no motion fire since 10:59Z, yet the 11Z and 12Z hours each made exactly 144 low-motion clips, one every 25 s, all filtered: 144 VLM calls and about 544,000 prompt tokens an hour for nothing in an empty room; the three choices laid out with numbers; a presence gate on the low-fire ordered prepared, not published
 
