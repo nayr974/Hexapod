@@ -516,3 +516,48 @@ clean on every file touched.
 * **The epoch permit as RRRobot's behaviour.** It is a deliberate departure.
 * **The veto as symmetric.** Its arriving-side witness is weaker, and permissive
   when it fails.
+
+## The publish
+
+**Restart taken 2026-09-19 09:29:31Z, announced before it was taken; brain up at
+09:29:34Z on `f5f0250`.** The shell reattached 1.7 s later —
+`robot robot-89091e99 connected to session reachy` at 09:29:35.748 — with the
+voice socket open (`drive=False, speak=True, driven_ok=True, vad=True`) and the
+gaze relay up. `/health`: `prefix_tokens 14400`, `max_blocks 16`, `open_mics 1`,
+periodic warm running with **0 errors**. Body telemetry live, **0 errors**. Run
+field clean.
+
+**101 lines since startup-complete, zero ERROR, CRITICAL or Traceback.**
+
+### And the route is still entirely unexercised
+
+**No turn has arrived since the restart.** Ryan last spoke at **09:10:09Z**,
+nineteen minutes *before* it. As of 10:59Z: **0 turns, 0 runs, and zero rows on
+every one of `turn_merged`, `queued_run_dropped`, `turn_coalesced`,
+`speech_cancelled` and `turn_admitted`.**
+
+**So nothing here is evidence that the route works on real speech.** Its first
+evidence is his next utterance. The build satisfies C.0's replay from recorded
+rows; **it has never run against a live microphone.**
+
+### Two readings of my own that were wrong, recorded because the pattern is one thing
+
+Shortly after the restart I reported tracebacks and nearly chased them. They were
+the **old process tearing down**. The filter was
+`awk '$0 >= "2026-09-19 09:29:40"'`, and a continuation line reading `Traceback
+(most recent call last):` **starts with `T`, which sorts after `2`** — so **every
+traceback in the file passed it.**
+
+Minutes later, checking the shell, I read `body: {connected: null, robot: null,
+version: null, session: null}` and was about to report it detached. **Those four
+keys do not exist**; `body` carries `brain_id`, `instance_id`, `telemetry`,
+`gaze_relay`, `rest_watch`, `sfx`, `look_at`, `emotion`, `gesture`, `source`.
+
+**Both are the same error as this task's own "median cut 6 words": an absence my
+query manufactured, read as a fact about the system.** The rule that catches all
+three is already in this file — **an impossible result is the instrument before
+it is a finding** — and *"the robot silently detached at the exact moment of a
+clean restart"* should have failed it on sight.
+
+**One item recorded, not chased**: `sqlite3.ProgrammingError: Cannot operate on a
+closed database` on the shutdown path — a writer outliving its reader.
