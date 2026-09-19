@@ -35,7 +35,19 @@ answered: the transcript duplicates are ours, four user rows for the
 assistant rows of superseded runs, both persisting; Part C.1 had
 recorded the user-row half as the known partial without asking who
 reads those rows; the read continues for the console's fix options and
-their cost.
+their cost. gx10-2 at 20:23Z, sampling since 20:22:33Z: per-request
+TTS timing is not observable on its box (the service exposes /health
+and /v1/models only, 405 is its catch-all; the container is
+port-mapped so its bytes are unattributable, task 28's finding; an
+underrun is a playback event the box never sees); it records GPU
+utilisation, power and temperature at 1 Hz, per-process GPU memory,
+Tier B and STT byte counters, the TTS completion cadence and request
+counts per window with client sockets, and the units' state. So at
+20:24Z Part D gained arm (5) on gx10-1: a fixed sentence synthesised
+through the TTS endpoint on a bench path the Pi does not speak, ten
+in clear air and ten with a Tier B clip in flight, first byte,
+produce_wall_s and real-time factor from the gateway's side, the same
+gating and stop-on-turn as the clip arm; gx10-2's record corroborates.
 
 ## 2026-09-19 20:18Z: Ryan reports two things, verbatim: "I'm seeing duplications in the transcript. It could be a UI issue, but the timestamps are different on some. I'm also noticing that the TTS doesn't seem to fire when the robot is using tools. A behavior we had in the original robot is the text would be spoken, such as "[EMOTION:thinking] Looking. [LOOK:ryan]" before or at the same time as a tool was called like the camera fetch. That's not happening, and I see the text appear in the UI's transcript long before it starts talking when any tool is used."; results 51 ordered, no change, 22:30Z
 
