@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 05:33Z: Ryan: "yes, turn it on": his word on ~/.config/hexapod/perception.env, the thing results 42 recorded activation as waiting on; task 42 Part D ordered
+
+Asked "what config line?", told the line (PERCEPTION_SEV_URL=http://
+127.0.0.1:18300, or the brain's BRAIN_TIER_A_URL copied across, per
+deploy/perception.env.example:266-283), why it waited on his word
+(the file carries a Tier B secret; the edit switches on a new
+consumer of his engine; the Pi delegation was about the Pi), the cost
+(about 3,600 prompt tokens and 3.5 s of engine time per clip at
+ambient priority, a low-rate clip every 25 s) and what he gets (the
+old app's temporal events with novelty into the room block and the
+activity-novelty faculty). Ordered: the one line added with the
+edit's time, nothing else in the file touched or quoted; perception
+restarted at the quiet gate as its own announced restart; the stage's
+tick_started row attached with the URL resolved; health's describe
+and emit rates; the first clip's cost and any overlapping turn's
+TTFT; then Part D's evening and night read as briefed, the
+EGOMOTION_PX re-derivation, the ten highest-salience events against
+what Ryan says he did, results 42 Part D with queries. Clock 06:15Z
+for the stage attached.
+
 ## 2026-09-19 05:20Z: Part T (2f28ec0) and results 47's turn section on Ryan's 21 turns: the cut instrument complete on 21 of 21, the cut counts zero on 20 of 20 (finalisation is clean), two turns carry voiced frames above threshold after the commit (the mic still delivering speech the detector called silence: evidence against the shell); the first fold under 16 fired at 05:11:31Z after about sixteen turns and the call after it read 523 ms against 2,118 before; median first call 523 ms over 21; the sealed-tail warm reaches 17 at rest after all; embeds 59 rows 0 errors; Ryan: no slow turns, no cut sentences, and the rows agree
 
 The zero is bounded in the file: the last partial and the final are

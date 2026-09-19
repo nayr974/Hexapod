@@ -160,6 +160,14 @@ first night of events is read.
 
 ## Part D: the first night
 
+Activation (2026-09-19 05:33Z): Ryan's word on the env file, verbatim: "yes,
+turn it on". The line is `PERCEPTION_SEV_URL=http://127.0.0.1:18300`
+in `~/.config/hexapod/perception.env` on gx10-1 (the example block at
+`deploy/perception.env.example:266-283`), nothing else in that file
+touched; perception restarted at the quiet gate as its own announced
+restart; the stage's attached row and the first clip's cost read
+before the night.
+
 1. Publish at the quiet gate; run for one evening with Ryan in the
    room doing ordinary things, and one night with the room empty.
 2. Read: events per hour, the trigger split (motion against low-fire),
