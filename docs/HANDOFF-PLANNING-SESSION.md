@@ -62,7 +62,30 @@ also reads whether anything couples it to the engine's host and the
 processed payload's size per clip; if nothing does, it runs on gx10-2,
 where memory and cores are idle and no future load is planned, and the
 clip's front-end work leaves the brain's box entirely, gx10-2's
-session starting that container on its box under its own gating.
+session starting that container on its box under its own gating. gx10-1's four couplings to rule out for the
+cross-host placement: a shared filesystem path (cache, temp, lock), any
+socket or IPC (init_render_app_state builds no engine client, to be
+verified), model path resolution (weights present, or only config.json,
+preprocessor_config.json and the tokenizer; reading the safetensors
+even for a header is decisive against gx10-1), and any entrypoint
+assumption of a GPU or a local engine. The cost the move carries: the
+render server returns token_ids plus base64 processed kwargs,
+plausibly several MB for eight frames at 960x540 before the 4/3
+expansion, against a 290 to 766 kB mp4, so remote rendering may ship
+more bytes the other way over the link (the interface named, since
+BRAIN_TIER_B_URL is 192.168.200.2, not the 10.0.0.x path); the work
+leaving the brain's box is not the same as the cost leaving it. Ruled
+at 22:35Z for the paragraph, from Ryan's own rule: if the render server
+or the link is unreachable the describe is dropped and counted
+(calls_failed, the stage continuing), never routed through the
+engine's own front end, and the stage's health shows the render path's
+state. gx10-2 asked, read-only, whether it can host the container at
+all (the image present or its 20.7 GB to bring over and what that
+write touches, MemAvailable and buff/cache and top RSS, free cores
+beside the TTS's one, docker without sudo, the processor config in its
+HF cache), 23:15Z; its own buff/cache and RSS around the container and
+the render's admission on its own clock are the two things the bench
+needs from its side.
 
 ## 2026-09-19 22:29Z: task 50 Read A (22:28Z): a deterministic answer exists and it is vLLM's own `vllm launch render`, a GPU-less preprocessing server on its own port (entrypoints/cli/launch.py:53-71, :125-157) exposing POST /v1/chat/completions/render (scale_out/render/api_router.py:26-49) that returns token_ids plus processed multimodal kwargs, which the main engine consumes at POST /inference/v1/generate (scale_out/token_in_token_out/api_router.py:46-73) without ever calling mm_processor.apply (serving.py:167-194); so the clip's 1.2 to 2.75 s apply moves to another process on another port chosen by address, the voice turn's frontend never queues behind it, and clips serialise only against each other; no --enable-mm-embeds and none of the image_embeds path's 1.94x tokens; load-bearing caveat: read from vLLM 0.28.0 in the venv while the live engine runs 0.1.dev20073 in a container whose filesystem is not readable as ryan, so its presence in the live image is inferred until the throwaway-container read (task 41's method) confirms it, which gx10-1 is taking now
 
