@@ -561,3 +561,87 @@ clean restart"* should have failed it on sight.
 
 **One item recorded, not chased**: `sqlite3.ProgrammingError: Cannot operate on a
 closed database` on the shutdown path — a writer outliving its reader.
+
+---
+
+# Part D — the route on Ryan's live speech, content and all
+
+**19:56Z, 2026-09-19.** The first real exercise of the route, and the first
+evidence that is not a replay.
+
+## The sequence, with its text
+
+```
+19:56:34.392  user   "Yeah, we're good. We're fluffy, but they were like W a little bit watery."
+19:56:37.461  turn_merged fragment_seq 1
+19:56:37.463  user   "... Yeah, I'm just curious. So much"                 merged_fragments 1
+19:56:39.426  turn_merged fragment_seq 2
+19:56:39.431  user   "... On you and I."                                   merged_fragments 2
+19:56:40.961  turn_merged fragment_seq 3
+19:56:40.965  user   "... Unfortunate."                                    merged_fragments 3
+19:56:46.525  assistant — ONE reply
+```
+
+**The joined text the last run carried:**
+
+> *"Yeah, we're good. We're fluffy, but they were like W a little bit watery.
+> Yeah, I'm just curious. So much On you and I. Unfortunate."*
+
+**And the reply answered both halves of it:**
+
+> *"[EMOTION:thinking] Watery fluffy is just the same thing said twice.
+> [LOOK:ryan] Too much heat, too slow — the water leaves the eggs and sits on
+> top. High and fast is the whole trick.*
+> *On you and I — yeah. Unfortunate, and I don't have a fix for it."*
+
+**Four fragments, one turn, one reply, and the reply addresses the whole
+utterance rather than its first fragment.** The runs behind it: five started,
+four aborted `why=superseded`, **one FINAL.**
+
+**The join is a space, not `" / "`** — matching RRRobot's MERGE
+(`text = f"{prev} {text}"`) rather than the queue's coalesce separator, which is
+what Part A specified.
+
+## All eight merges of the evening
+
+| at | fragments | outcome |
+|---|---|---|
+| 19:56:07 → :12 | 2 | one reply — *"Ryan, I don't have eggs…"* |
+| 19:56:18 → :21 | 3 | one reply — *"Right. Salt and pepper…"* |
+| 19:56:37 → :40 | 3 | one reply — the sequence above |
+
+**Eight `turn_merged` rows across three utterances, each collapsing to a single
+reply.** `merged_fragments` increments 0→1→2→3 within each, and `fragment_seq`
+matches.
+
+## What this shows, and what it does not
+
+**It shows the control flow and the content.** Against this morning's untreated
+run of eight — **five runs, four barge aborts, five replies, four spoken aloud in
+part** — the same shape of speech now produces **one reply that answers what he
+actually said.**
+
+**It does not show the barge's queue-drop working.** `queued_run_dropped` is **0**
+and `queue_depth` is **0 on all 25 `speech_cancelled` rows** — **nothing has
+queued**, because the merge catches continuations before they reach the queue.
+**That is the right kind of zero and it is not evidence.**
+
+## And the fragments show task 47's defect, unchanged
+
+Read the fragments as text: **"like W a little bit watery"**, **"So much"**,
+**"Okay, what else? Just. I"**, **"Ah, wha"**. **The merge is joining fragments
+that are themselves cut mid-phrase** — which is exactly the **0.35 s eager
+commit** results 47 measured, and it is untouched by this task.
+
+**So 47 and 48 are visibly separate problems in the same rows**: task 48 stopped
+the robot answering four times; **task 47's cut is still shredding the sentence
+before 48 ever sees it.** The joined text is right *given the fragments*; the
+fragments are not what he said.
+
+## What must not be quoted from Part D
+
+* **"The barge semantics are proven."** Only the merge path fired; the queue-drop
+  has had no occasion.
+* **The joined text as what Ryan said.** It is what the STT gave us, and 47's
+  cut is in it.
+* **n=3 utterances** as a rate of anything.
