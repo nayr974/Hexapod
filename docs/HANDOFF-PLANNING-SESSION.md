@@ -39,7 +39,16 @@ per turn, with the old app's values from docs/rules/voice-gateway.md
 as a candidate; (3) the dominating pairs to Ryan, who chooses the
 point; nothing changes on the robot until he does. The shell question
 stays open until the RMS column can show voiced energy after the
-commit.
+commit. Embeds proven live at 04:18Z: Ryan spoke 04:05 to
+04:11Z; since the 03:34:08Z restart 34 turns, 48 embed ledger rows
+all error None, zero failures, zero non-blank turns without an
+embedding; the outage window still reads 34 unembedded, the boundary
+intact for the daylight backfill. Practical note for that backfill:
+plain sqlite3 cannot read the embeddings table (no such module:
+vec0); it needs .venv/bin/python with sqlite_vec.load(), and Part
+S.1's count query carries the same caveat. Recorded 04:18Z. Open
+tonight: (2)'s verdict across a fold; item 21 (the 169 and the job);
+item 20 (a second session's cold start); task 47's instrument, 05:25Z.
 
 ## 2026-09-19 04:07Z: Ryan: "I think the transcriber is cutting off the last half second or second of audio sometimes"; the read ordered, no change
 
