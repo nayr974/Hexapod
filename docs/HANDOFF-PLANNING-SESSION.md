@@ -6,6 +6,53 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:01Z: Ryan, for later: "I'd like the beeps to have a volume adjustment in the config, and I would like the 'thinking beeps' to be slowed by half"; recorded as next-slice item 24 for the next shell wheel
+
+## 2026-09-19 19:57Z: Ryan's rule for the detector against voice, verbatim: "I'm not sure the implimentation details we're moving towards but I will say that voice response is the priority for this part of the robot. A voice turn should absolutely interrupt or even cancel a SEV detection or video decode event if that is needed to avoid a second or longer delay and the loss of an event is acceptable when this happens."; task 50 Part C ordered against that bound
+
+The standard from here: a turn delayed less than a second by anything
+the detector does; a dropped clip an acceptable cost. Part C (22:00Z),
+a read and a design, after the 960 publish: what the yield gate reads
+and its latency from Ryan's first voiced frame to refusing a new clip;
+whether a describe in flight can be cancelled at speech onset
+(perception aborting its request on the gateway's voice-onset signal;
+what vLLM does on a client disconnect during mm_processor.apply, the
+awaiting task cancelled but the single worker's current apply running
+to completion, so the residual is the remaining apply time); the
+worst case at 960 against 1 s; the levers that shrink it (a shorter
+clip, 5 frames at 2 fps for 2.5 s; the second API-server process as
+the probabilistic halving, untested, an engine restart); the
+measurement that decides (Part D's probe against a real 960 clip with
+the abort wired, worst case and p50, ten each); the design paragraph
+with the worst case stated against 1 s and the event-loss rate it
+implies. No change on the robot from Part C until the paragraph is
+read here. Also from the worker at 19:48Z: the 960 confirmation
+baseline corrected to the current hour's describe median 4,767 ms
+(span 4,027 to 12,138) rather than the night's 4,352, since Ryan is up
+and the engine busier; and the presence gate's seven low-motion fires
+in 52 minutes are his presence suppressing the path by the ordinary
+mechanism, not the gate, whose skip counter reads 0 with nothing to
+skip; its confirmation still needs an empty stretch.
+
+## 2026-09-19 19:48Z: Ryan on the clip's long edge 1280 to 960, verbatim: "yes that sounds good, let's do that"; the publish ordered as one announced perception restart, confirmed by the first clip's prompt_tokens near 2,814 and the next hour's describe median against 4,352 ms and 3,776 tokens; the clip-retention item added to the list
+
+## 2026-09-19 19:35Z: task 50 Part B: a smaller clip cuts tokens exactly with pixels (4,664 at 720p, 2,814 at 540p, 1,364 at 360p) and admission less than proportionally (2,904, 1,945, 1,002 ms; about 370 ms fixed plus 2,536 proportional, inferred); 540p tracked 720p on all five windows of a labelled substitute set, 360p invented a detail ("a mouse on a laptop") and disagreed at two of five, so 540p is put to Ryan and 360p held; clips are never kept (build_clip unlinks in a finally), so no past event can be re-described
+
+Visual tokens are 5 temporal groups times (W/32) times
+(smart_resize(H)/32) plus 264 text, predicting all three counts to the
+token. The two costs reported separately: 540p is −39.7 percent
+tokens and −959 ms admission; 360p −70.8 percent and −1,902 ms; what a
+concurrent turn pays is not measured (scaling Part D's 2.40 s gives
+about 1.6 and 0.84 s, arithmetic, inferred). The quality set is a
+labelled substitute (five windows of real head-camera frames from
+bench-archive/31, one with a person-event), because SEV never persists
+a clip and only one mid frame survives per event; with n=5 and
+temperature 0.2 the arm can say 540p looks safe and cannot license
+360p. To Ryan: CLIP_MAX_EDGE 1280 to 960, perception only, one
+announced restart. Its own small finding, an item: keep emitted
+events' clips for a bounded time (the keyframes keep 1,800 s) so a
+past event can be re-described when a quality question comes up.
+
 ## 2026-09-19 19:13Z: task 50 Part A: the vision encoder runs in the engine core (qwen3_vl.py:2279 from gpu_model_runner.py:3959 in the GPU worker), so only demux, decode and the processor's geometry can move; decode is not the cost (eight-way pool, our cv2 decode 11.7 ms against a 3,011 ms admission); the single-worker step is mm_processor.apply (resize, normalise, patchify; max_workers=1 hardcoded per vLLM #38418, no knob); a frame list is worse on both axes (5,634 ms, 9,042 tokens); pre-resizing to the target changes nothing at 720p; so moving decode to perception does not help; the align.py fix's first run reads queue mean 0.652 ms, the engine's queue ruled out; a smaller-clip arm ordered as the lever perception owns
 
 A correction to how results 42 A.1's 3.9x has been quoted: it
@@ -6100,6 +6147,28 @@ attend", carried in docs/rules/body-motion.md, and AttentionVoice in
 its section 6). The plan's 6.4 drops the old "attention faculty";
 whatever it did for glancing is read before this is designed, so the
 brief lifts a rule rather than inventing one. Not ordered tonight.
+(2026-09-19 19:48Z: 23, from results 50 Part B) SEV never keeps a clip: build_clip
+writes to tmpfs and unlinks in a finally, and only one mid frame
+survives per event, so no past event can ever be re-described and a
+quality question (as the 640-edge one tonight) has to be answered on
+a substitute set. Keep emitted events' clips for a bounded time (the
+keyframes' 1,800 s is the precedent; the ring is about 690 kB a clip
+at 720p, less at 960) so the ten highest events of a night can be
+re-described at a new size or prompt.
+(2026-09-19 20:01Z: 24, from Ryan, for the next shell wheel) Ryan, verbatim: "I'd
+like the beeps to have a volume adjustment in the config, and I would
+like the 'thinking beeps' to be slowed by half". Two changes in the
+shell: a volume knob for the beeps (the ack chirp and the thinking
+filler) in the shell's config, separate from the speech volume frame;
+and the thinking filler's cadence halved. This is the concrete form of
+his 2026-09-17 remark that the old app's thinking sequence "was slower
+and softer", which the next-wheel list already carried as "the
+filler's rendering carried in the old app's numbers": read the old
+app's filler cadence and level from docs/rules/body-audio.md first, so
+half of today's is compared with what shipped there. Rides the next
+body wheel with the other shell items (the eyes' idle cue, teardown
+step 5, the motion-fault rate limit, the gains block's first second,
+the touch poller, the sfx guard, the debug tap).
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
