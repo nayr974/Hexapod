@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:56Z: Ryan's two decisions, verbatim: "1. Putting a presence gate on the detector makes sense to me. 2. Moving it to the perception service or it's own standalone API makes some sense to me, if it's self contained"; the gate ordered published; the clip's decode out of the engine ordered as a design read (task 50 Part A, 21:30Z)
+
+The gate: one announced perception restart at the quiet gate,
+confirmed by the skipped-fire counter on health and the describe rate
+over the next empty stretch against 144 an hour. The design read, no
+code: what the engine's frontend does per clip (demux, decode, frame
+extraction, the processor's resize and normalise, and where the vision
+encoder runs, from the code); what inputs skip frontend decode
+(pre-extracted frames as images at the processor's size, priced by
+results 42 A.1 at 3.9x the tokens as a frame list, and whether
+pre-resizing changes that; precomputed embeddings if the model's path
+accepts them; a second API-server process as the comparison lever);
+each path's frontend cost measured with Part D's send-to-admission
+instrument against 2.75 s; and what self-contained means for each
+(perception owning decode and resize; a standalone service owning the
+clip path in front of the engine; the encoder outside the engine).
+Candidates unchosen with their numbers, token cost and the 2.40 s a
+concurrent turn pays.
+
 ## 2026-09-19 18:47Z: results 49 closed: the place established (28 to 60 ms to response-start, 4,843 ms after it with the engine idle on twelve consecutive lines), one mechanism measured (clip preprocessing on the single-worker frontend executor, 2.40 s to a concurrent turn), engine-side contention a chunk-boundary step, priority ordering admission and the preemption victim only; three mechanisms refuted each by its own instrument (the n-gram page cache, a clip at the incident, prefix eviction); the fourth unnamed, a class in the API-server process between add_request and admission scaling with neither tokens nor requests; the build list and the two levers recorded, neither proposed
 
 Build list with reasons: the send-to-first-byte mark and the frontend
