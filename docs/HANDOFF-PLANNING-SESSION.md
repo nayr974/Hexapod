@@ -6,6 +6,35 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-18 23:31Z: the counter fix, the fold budget 16 and the two instruments published (ed7a144, merged as b0d910b; announced 23:29Z, restarted 23:29:37Z, healthy 23:29:51Z); the seal now lands on a boundary (14,400 mod 800 = 0) and the fix proves itself in the startup line; the after-read is Ryan's next turns
+
+Gate: last first token 22:42:20Z, 46 minutes earlier, no run in
+flight, tree clean, read in one call. What published: the calibration
+against a like body (overhead 2,106 to 10); DEFAULT_MAX_BLOCKS 16
+and BRAIN_HISTORY_MAX_BLOCKS=16 at ~/.config/hexapod/brain.env:103,
+outside the repo; stream_options.continuous_usage_stats (probed:
+usage on 8 of 8 chunks with it, 1 of 8 without) so prompt_tokens
+survives the first-clause abort; row_keys.system_sha on the warm's
+row and every gateway row, tools inside the digest since the template
+renders them at the head. The startup line: old `prefix 10923 ->
+12000 (+1077 padding); bootstrap sealed at 11200`, new `prefix 13019
+-> 14400 (+1381); bootstrap sealed at 13600`, and 10,923 + 2,096 =
+13,019 exactly; the true seal was 14,096 (496 past 13,600) and is
+14,400. /health: prefix_tokens 14,400 (truthful for the first time
+since task 28), prefix_block 800 from env, history.max_blocks 16,
+prefix_warm.system_sha writing. Three bounds on the after-read, stated
+before the numbers: cached_tokens is still not recoverable on an
+aborted first call (prompt_tokens_details is not honoured before the
+terminal chunk on this engine, probed), so the primary number is
+first-call TTFT, uncached stays a read on the completed minority, and
+the seal's alignment is checked from the startup log; the hash went on
+the gateway row rather than the turn's marks because the marks' writer
+has no channel from the engine (a departure from the brief, accepted
+here); the first warm after start reads 3,366 uncached, a cold-start
+artefact not to be read as a result. Comparison for his next turns:
+1,463 ms first call and 1,084 uncached, target 700 to 800 ms. Part L
+being written.
+
 ## 2026-09-18 23:20Z: (1) and (2) built and tested (3 failed before, 108 passed after); the live budget lives in ~/.config/hexapod/brain.env:103, outside the repo; every prefix_tokens figure since task 28 reads 2,096 low; brain-core.md corrected; four live tests had been skipping on the old engine's port
 
 The fix: `_body(text, with_user, *, with_tools=True)` with the
