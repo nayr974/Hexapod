@@ -466,7 +466,7 @@ the camera"* SIG 0.3, Tier B *"camera pans away from the man"* SIG 0.5.
 > including the emit threshold Ryan is being asked to choose, would have to be
 > re-derived.
 
-## (5) And the TTS — the risk is not retired, it is confirmed
+## (5) The TTS — **THIS TABLE IS WITHDRAWN AS A COMPARISON. See the note below it.**
 
 One fixed sentence, **5.92 s of audio every call**, fresh connection per request,
 **no pooling, never shared with the robot's traffic** (the service sends
@@ -510,3 +510,56 @@ Ryan's to judge, and **the 4.89 s worst-case deficit is the number he reads.**
   the gateway's own `tts_trace` was not in the path.
 * **`tier-b` as Qwen3.5-4B here.** The token count says otherwise and it is
   unresolved from this box.
+
+## WITHDRAWAL — Part D's TTS comparison is not what it says
+
+**Recorded 2026-09-19 20:4xZ, from gx10-2's own session, which held the record
+this box could not.**
+
+**The two TTS arms were not clear air against load. Both were under load.**
+
+Tier B's receive counter on gx10-2 shows **the same ten clips (byte-identical
+sizes) sent four times**, in runs at **20:25:27–20:26:21, 20:27:29–20:28:02,
+20:28:53–20:30:19 and 20:31:00–20:32:50.**
+
+**The "clear air" arm's first request at 20:30:54.730Z was genuinely clear — and
+its other nine ran inside run 4, which began 5.3 s later.** So the two arms were
+**both under load, offset by about five seconds and interleaved request for
+request.**
+
+**So the table above does not measure what its column headings claim**, and
+**"the risk is confirmed" was published on that basis and is withdrawn with it.**
+
+**The direction may well survive** — **even the mislabelled arm read RTF 0.801
+while under load**, which is hard to explain if load did nothing — **but the
+numbers are not what they say, and a result that is right by luck is not a
+result.**
+
+**Also on their record, and ours to explain**: runs 3 and 4 **pinned that GPU at
+96 % utilisation for their whole duration** (37 W), where runs 1 and 2 barely
+moved it (36 % and 44 % of samples above 50 %) — **the same payloads.** The
+four-run accounting (arm 1's sends, the probe arm's load, the discarded
+keep-alive attempt, the real TTS arm) **is owed and is not yet given.**
+
+**The true quiet window on their record is 20:22:34–20:25:26**, and it is clear
+again **from 20:32:56.**
+
+**What survives Part D unchanged**: **(2), the turn's cost on Tier A is zero** —
+that arm was probe-against-probe on this box with its own idle verification, and
+gx10-2's record does not bear on it. **And (1)'s description quality** — the lost
+person detail, the invented "laptop" in 2 of 10, the disagreeing EVENT, and the
+salience that does not travel — **is a content finding, not a timing one.**
+
+**The re-run is separated in time rather than interleaved**: ten TTS requests
+with **no clip within a minute either side**, then ten **with clips in flight**,
+fresh unpooled connection per arm, first request of each stamped to the
+millisecond for gx10-2's join, same gating and stop-on-turn.
+
+## The rule this earned
+
+**Two arms that share a window are one arm.** The bench verified *its own*
+idleness on *this* box and had no way to see the load it had itself left running
+on the other. **An instrument cannot establish the quiet of a machine it cannot
+observe** — which is the two-box form of a rule this project already carries, and
+the reason gx10-2's 1 Hz record was worth asking for **before** the numbers were
+used rather than after.
