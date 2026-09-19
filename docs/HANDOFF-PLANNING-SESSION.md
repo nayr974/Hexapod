@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:56Z: the read-buffer finding becomes a possible production defect: the audio leaves the TTS at about 0.55 s (gx10-2's read1(1) measurement) and a reader waiting for 64 KB sees it at about 1.55 s, so if the brain's own TTS client reads the stream in large fixed chunks and forwards only on a complete chunk, Ryan waits a real extra second for his first word on every utterance; the correspondence read redirected to that question first, with the line, and the design paragraph held behind it
+
+Part D with arm (8) is on origin (a71f1e1) with p8_control.json,
+arm8_windows.json and every stamp; the buffer cause confirmed in all
+four bench scripts (p5b_arm.py:72 and p6_abort.py:125 read(65536);
+p7_abort_mid.py:146 and p8_control.py:161 read(4096); 65,536 B is
+1,365.3 ms of audio at 24 kHz mono s16, 4,096 B is 85.3 ms), the note at
+the head of the first TTFB table: comparable within an arm and within
+a generation, never across the rebuild. The redirected read, in order:
+(1) the production TTS client's read call and forwarding in tts.py or
+playback.py (a blocking read(n) returning only on n bytes, or
+accumulation before forwarding, with file:line), said loudly with the
+line number the moment it is known if yes; (2) whether tts_trace's
+first_audio stamp shares the defect, in which case every first-word
+figure quoted tonight from it is overstated by about a second.
+Results 44's 86 ms from audio sent to heard bounds the shell side, so
+a second cannot hide there. If (1) is yes it outranks the clip
+question, a second on every utterance rather than on a colliding
+minority, fixable by the read form alone, its own announced restart
+at the gate with the shell's first_speech_out against the gateway's
+first_audio before and after as the proof; if no, the 4 KB arms are
+the right proxy and only the reporting needed correcting. 22:45Z.
+
 ## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
 
 Windows (no abort instant; each clip ends 0.53 to 1.14 s after its
