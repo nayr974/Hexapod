@@ -24,7 +24,30 @@ produce beside the first byte. The stall's robust form is "+2.4 to
 +2.7 s over the arm's own settled median" (an absolute threshold
 misfires on the 11 s load arm). The design paragraph follows from
 gx10-1 with the 200 ms unmeasured server-side tail and the
-description-quality cost.
+description-quality cost. gx10-2 answered the drift at 21:5xZ (recorded 21:50Z):
+not the server. A matched repeat of its 21:24:24 synthesis at 21:48:15
+(same client, text, body and reader) reads first byte +1.550 against
++1.556, produce +3.263 against +3.271, bytes identical, composition
+unchanged; the TTS container never restarted (StartedAt 2026-09-10T
+19:22:55Z, RestartCount 0, NRestarts 0, pid 765451 at 9 days, same
+image and model path); its log between 21:20 and 21:32Z holds 15
+access lines and nothing else; its arm (8) settled baseline inter-send
+4.384 s against the 20:55 clear arm's 4.387, the produce total
+unchanged across the evening on its instrument. Its reading, shared
+here: the bracket is the interval in which gx10-1 rebuilt the bench
+between arms (6) and (7), and a change in the request body, the stream
+reader or the first-byte stopwatch moves client-side TTFB by this
+order with the server untouched and produce fixed, the fixed-envelope
+signature. Two tests sent to gx10-1: diff the TTS request body and
+reader between the arm (6) and arm (7) bench revisions, and re-run arm
+(6)'s exact shape now (about 1.6 s today means it was never the
+server). If they hold, the within-arm residuals stand, the cross-arm
+TTFB values are instrument-relative, the "dated unexplained risk to
+Ryan's first word" line leaves Part D for an instrument change dated
+to the rebuild, and the question becomes which reader corresponds to
+the gateway's tts_trace. gx10-2's produce total is a shorter sentence
+and not comparable, only self-consistent. The stall landed at index 1
+again in arm (8) (7.166 s), five of six arms, k8 the lone counterexample.
 
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 
