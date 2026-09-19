@@ -6,6 +6,29 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:22Z: task 51's cutter fix done and the premise corrected: first_min_chars is 37 on this box, not 0 (BRAIN_FIRST_CLAUSE_MIN_S=2.0 in brain.env inverts results 29's affine fit at its p5 bound), so the period after "Looking." cleared every guard and was rejected by the floor (spoken head 8 against 37), the two following commas by FIRST_CUT_MIN_WORDS (7 words against 8), and the forced cut took the last comma in the window at index 46; the hinge 8 against 9; the fix is two hunks in engine.py only (note_head_end() when request 1 leaves the hold path early with pending tool calls, ClauseCutter.head_end deciding what is owed; gated on the pending calls, not on done); tts.py untouched; whole tree 5,694 passed; committed by named path, riding the one restart with align.py and the console fixes
+
+Reproduced rather than reasoned: a replay of run r8e90d718c26f through
+the real session path reproduces all four live tts_trace clauses byte
+for byte at floor 37 and cuts ('boundary', 8, 'Looking.') at floor 0;
+all four hypotheses refuted individually in a test. The non-tool
+regression covered on live rows: 10 turns and 30 clauses from 19:56 to
+20:13Z, every cut reproducing, three runs excluded and named. One
+earlier whole-tree run showed a single failure in the real-socket
+reconnect test whose docstring records the same flake on 2026-09-14,
+passing on three isolated re-runs; recorded, not called clean. Also
+from the same message: arm (6)'s socket evidence withdrawn including
+the convenient half (IncompleteRead.partial carries bytes consumed by
+the raising read, so "bytes after abort = 0" is as untrustworthy as
+bytes_before_abort 0); what survives is that the abort was delivered
+(200 at about 300.6 ms, the read raising 0.2 to 0.5 ms after the
+shutdown, the clip incomplete against a 2,369 ms natural call), and
+delivery is not honouring, which is arm (7)'s whole question; arm (7)
+carries a leading three-request clear baseline, moved to the front
+because a trailing one would be loaded by exactly the phenomenon under
+test. Arm (7) proposed for 21:24Z and held here pending confirmation
+that its clips are cache-cold.
+
 ## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
 
 Must not be quoted from it: it is not the production collision (a
