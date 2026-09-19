@@ -498,11 +498,23 @@ arm (6) are the 64 KB generation; arms (7) and (8) are the 4 KB generation.
 | **clear** (20:55Z) | 8 | **0.7380 / 0.7391 / 0.7429** | 1,548.8 ms |
 | **clips in flight** (21:05Z) | 8 | **1.7727 / 1.8523 / 1.8827** | 4,948.9 ms |
 
-**2.506× on RTF and on wall, 3.20× on TTFB. The bands are disjoint**, and across
+**2.506× on RTF and on wall. The bands are disjoint**, and across
 all twenty rows the **worst clear (1.1387) is below the best loaded (1.7727)** —
 two populations, no row of either inside the other's range. Coverage held:
 **4–6 clips in flight per request, 99.9–100 % of every request's wall time**, 51
 clip calls, zero errors, every one `prompt_tokens` 2296.
+
+**The "3.20× on TTFB" that stood here is flagged, not quoted bare.** Both sides
+are 64 KB-generation, so the doc's own rule is satisfied — **but the 65,536-byte
+drain term is 2.5× larger in the loaded numerator than in the clear
+denominator**, because the drain is paid at each arm's own rate: clear
+64,941 B/s drains 65,536 B in **1.009 s of its 1.549 s**; loaded 25,913 B/s
+drains it in **2.529 s of its 4.949 s**. **So 3.20× is a ratio of two
+differently-inflated quantities, not of first-audio delays**, and it happens to
+**understate** them — netting the drain off both sides gives 2.420/0.540 ≈
+**4.5×, INFERRED**, and not safely, since under load the rate used to estimate
+the drain is itself the quantity under test. **The 2.506× on RTF beside it is
+clean.**
 
 **The decision rule was fixed in writing before this arm ran, and the arm
 falsified the expectation it was written against.**
@@ -573,11 +585,15 @@ inconclusive.
 
 **k2–k9, in-flight rows only, n=8: TTFB 613.4 / 624.0 / 635.6 ms (4 KB reader);
 RTF 0.7498 / 0.7518 / 1.1927** — the max is one streaming excursion at a normal
-625.2 ms first byte; the other seven span 0.7498–0.7562. Against the three
+625.2 ms first-4 KB time; the other seven span 0.7498–0.7562. Against the three
 reference bands: **arm (6)'s 0.7501–0.7545 — it lands here**; clear
 0.7380–0.7429 — just above, not overlapping; loaded 1.7727–1.8827 — nowhere
-near. **Residual +89.8 ms against its own leading baseline, and +100.9 ms of produce**
-— but **that baseline has n=1.** Of its three leading rows (558.9 ms / 5.2376 s,
+near. **Residual, first-4 KB time, and the statistic matters: +89.8 ms against
+the FASTEST of its three baseline rows, +65.1 ms against their p50** (558.9 /
+3,254.6 / 534.2 ms — the fastest is 534.2, the p50 is 558.9). **Produce residual
++100.9 ms.** The +89.8 ms quoted elsewhere rests on the fastest row; **+65.1 ms
+against the p50 is the fairer figure and both are reported.** And **that baseline
+has n=1** settled in both quantities. Of its three leading rows (558.9 ms / 5.2376 s,
 3,254.6 ms / 7.184 s, 534.2 ms / 4.3497 s) only the third is settled in *both*
 quantities; the first is settled in TTFB and elevated in produce, and the second
 is a stall. **n=1 is n=1**, and it is why arm (8) was given six.
@@ -620,6 +636,21 @@ the abort removes about seven-eighths of the cost.** The rule was fixed in
 writing before the arm ran — *in arm (7)'s band means one clip is simply light;
 well above means the abort did the work* — and it landed **well above**.
 
+**THE RESIDUALS SURVIVE THE INSTRUMENT CHANGE, AND THAT WAS VERIFIED RATHER
+THAN ASSUMED.** Recomputing each arm's residual on a **true first byte** — the
+4 KB stamp with the 4,096-byte fill backed out at each row's own steady rate —
+against the residual on the raw 4 KB stamp: **arm (7) +65.1 ms against +75.5 ms;
+arm (8) +699.5 ms against +698.4 ms**, agreeing to **10.4 ms and 1.1 ms**. The
+opening burst is ~28,672 B arriving together at ~72–74 kB/s, which is why the
+fill term is small. **The conclusion does not depend on the reader.**
+
+**The load arm's 4,948.9 ms is UNCONVERTIBLE and is not converted.**
+`p5b_load.json` carries **no chunk list**, so the burst cadence under load is
+unknown and the ~1.0 s drain constant cannot safely be applied there. **Keeping
+the chunk list would have cost nothing** — the third instrument lesson of the
+night, beside the clip first-byte stamp that was reconstructed instead of
+stamped on arrival, and the CPU that was never recorded.
+
 **This box certified its own coldness for the first time tonight.**
 `clip_first_byte_s`, stamped **on arrival** rather than reconstructed, is
 **1.0836–1.1136 s, p50 1.0952 (k2–k9)** — against the **<300 ms** that means
@@ -640,24 +671,89 @@ to the production shape than the loaded arm's 99.9–100 % ever was.
 a clip cost, not a stall as characterised. It joins attempt 1's 1.7158 and arm
 (7)'s k8 on the list of rows this bench cannot account for.
 
-## The design question — HELD, pending what Ryan actually hears
+## The design question — clips on Tier B, aborted at the first token
 
-**This paragraph is deliberately not written yet.** Its headline number is a
-first-word latency, and **we do not currently know which of our two readers
-corresponds to the first sample leaving the speaker.** The 4 KB reader returns
-after 85 ms of audio and the 64 KB reader after 1,365 ms; the gateway's
-`tts_trace` and the shell's own `first_speech_out` are the ground truth, and
-that read is in progress. **Writing the paragraph now would put a number in
-front of Ryan whose meaning is unsettled**, which is the fault this file already
-documents three times over.
+**The held question is closed, and the answer is that neither of our readers is
+what Ryan hears — but the 4 KB arm is the right proxy and errs the safe way.**
+The production path has **no read-buffer defect**: `gateway_voice/tts.py:1328`
+iterates `response.aiter_bytes()` with **no `chunk_size`**, which in httpx 0.28.1
+(`_decoders.py:237-239`) is a pure pass-through of every raw network read. Live
+`tts_trace.t_engine_first_byte_ms` reads **543–625 ms**, never ~1,550, and
+chunk 0 is **30,720 B on one row and 14,474 B on the next** — variable, which a
+fixed-size read cannot produce. The first audio leaves the brain **0.23–0.38 ms**
+after it arrives. **So the 64 KB reader is a proxy for nothing, and the 4 KB
+reader is ~65 ms LATE rather than early**, since production stamps true first
+byte plus ~20 ms for the hop while the bench must still fill 4,096 bytes.
+*(This supersedes the earlier held note; the 21:52Z instrument correction later
+in this file is the same finding from the other side.)*
 
-What the arms support in the meantime, stated without the design conclusion:
-**a cold clip left to complete costs +699.6 ms of first-`n`-bytes and +0.776 s
-of produce; aborted mid-decode it costs +89.8 ms and +100.9 ms.** In production
-the abort happens **once, at the first token**, not before every synthesis as
-the bench does, so the exposure is the clip's last ~200 ms of decode — gx10-2's
-own sampling floor, which cannot separate "stopped at the abort" from "stopped
-150 ms after it".
+**The design.** Clips run on Tier B under the brain's **existing** speech hold —
+first token to audio end — and are **aborted at the first token**.
+
+**What the voice pays: +65 to +90 ms of first audio** — **+65.1 ms against arm
+(7)'s baseline p50, +89.8 ms against its fastest row**, produce +100.9 ms —
+against **+699.6 ms of first-4 KB time and +0.776 s of produce if the clip is
+left to run** (arm (8), against a four-row settled baseline). **At only 12.5 %
+overlap.** The abort does about seven-eighths of the work, and the rule saying so
+was fixed in writing before the arm ran.
+
+**Against the Tier A alternative**, which is Part E's **8.9–25.3 % of turns
+colliding at about 1.6 s.** Two orders of magnitude apart, and that is the whole
+case for the move.
+
+**What is unmeasured, and it is not rounded to safe:**
+
+* **The server-side stop is bounded only to ~200 ms.** That is gx10-2's 5 Hz
+  sampling floor; it **cannot separate "stopped at the abort" from "stopped
+  150 ms after it."** Whether Tier B abandons the decode is still not
+  established from either box.
+* **The device tail is unmeasured by any instrument on either box.** Brain
+  `first_audio` → shell `first_heard` is 64–111 ms on tonight's rows, and
+  `PREFILL_MS = 80.0` is usually not paid after filler (`filler_ahead_ms: 0.0`
+  on every `body_stamp` row) — **but everything after `samples_out` is
+  unspanned: PortAudio's ring plus the 256 ms ALSA dmix buffer.** A 256 ms
+  device buffer is a quarter of Ryan's bound and nothing here measures it.
+  **The 256 ms is now confirmed from the robot's live configuration rather
+  than from the patch script** — `docs/rules/body-audio.md:578` required that
+  and recorded it as not done. Read read-only on the Pi at 2026-09-19T22:02Z:
+  there is no `/etc/asound.conf`, the live file is `~/.asoundrc`, and
+  `pcm.reachymini_audio_sink` is `period_size 1024` / `buffer_size 4096` at
+  16 kHz — **64 ms / 256 ms**, so `patch_asoundrc.py:54-55` is in effect and
+  has not been overwritten by the SDK (`body-audio.md:120`'s hazard, checked
+  rather than assumed). **And the shell really does open that device**
+  (`body/src/body/shell/audio.py:2070`), which mattered: `pcm.!default` on the
+  Pi is plain `hw:0,0` with no dmix at all, so had the shell taken the default
+  the 256 ms would not be in the path.
+  **This bounds the tail; it does not measure it.** 256 ms is the ring's
+  capacity, not a fixed latency — what is actually paid is how much sits ahead
+  of the first speech sample when it is written, which nothing observes. So the
+  span is **bounded 64–256 ms from the device's own configuration** and remains
+  unmeasured. It also gives `body-audio.md:138`'s objection its arithmetic: the
+  app's fixed `_SPEAKER_PIPELINE_LATENCY_S = 0.050` is low by between 1.3× and
+  5×. **The aborted clip's +65 to +90 ms is smaller than the uncertainty in
+  Ryan's own speaker buffer** — which argues for the design, but is not the
+  same argument as "tens of milliseconds, therefore safe".
+* **The description quality is worse and that cost is real.** Tier B **invented
+  a noun in 2 of 10** clips, its **salience does not travel** — it scored a
+  camera pan 0.5 against Tier A's 0.1 — and **results 42's thresholds would need
+  re-deriving** on this model before SEV could act on its numbers.
+* **The unaborted control is a partial-overlap measurement.** 12.5 % is closer to
+  production than the loaded arm's 99.9–100 %, but it is not production, where
+  the abort fires **once at the first token** rather than before every synthesis.
+* **Three rows tonight are unexplained** — attempt 1's 1.7158, arm (7)'s k8, arm
+  (8)'s k5 at +4.03 s — none of them attributable to a clip.
+
+**What fails safe if Tier B is unreachable.** Already handled and unchanged:
+SEV treats a failed `complete()` as `calls_failed` plus a drop and continues
+(`sev.py:1966-1977`). **The robot stops describing; it does not go blind or
+mute**, and the voice path is a separate consumer of `:18300`. That is the same
+property Part A's option B was judged on, and it is why this move is
+self-contained in Ryan's sense.
+
+**Nothing is chosen here.** The measurement says the Tier B path with an abort
+at first token costs the voice tens of milliseconds where Tier A costs it about
+1.6 s on 8.9–25.3 % of turns; **it does not say the description quality is
+acceptable, and that is Ryan's call, not a number.**
 
 ## What must not be quoted from Part D
 
@@ -668,8 +764,9 @@ own sampling floor, which cannot separate "stopped at the abort" from "stopped
   reconciling to **12 ms**; the clear arm's inter-send **4.3840 s** = produce
   **4.3757 s**, no lead. **The instrument accounts for 1.0790 s of the 1.075 s.**
   The real residual is **produce 4.4506 s against 4.3757 s = +74.9 ms, +1.71 %**,
-  the same order as the +77 ms first-byte residual and consistent with the RTF
-  landing in arm (6)'s band. **Nothing in arm (7) shows a cold aborted clip
+  the same order as arm (6)'s +77 ms residual — **which is CROSS-ARM and
+  64 KB-generation, offered here only as a coarse sanity check and not as
+  corroboration** — and consistent with the RTF landing in arm (6)'s band. **Nothing in arm (7) shows a cold aborted clip
   costing a second.** This is the **third** time tonight an inter-arrival or a
   gauge has been read as a cost when it was a property of the bench — the
   saturated GPU gauge, the ledger counting survivors, and now this.
@@ -715,9 +812,16 @@ own sampling floor, which cannot separate "stopped at the abort" from "stopped
   side — a matched controlled repeat spanning the whole bracket reading **1.550 s
   against 1.556 s** with identical composition, the TTS container at
   `RestartCount 0` and nine days on the same pid. **It was never a risk to
-  Ryan's first word.** **Every within-arm residual stands** — +76.9 ms (6),
-  +89.8 ms (7), +699.6 ms (8) — each comparing like instrument to like inside one
-  arm. **Every cross-arm TTFB comparison is instrument-relative** and must say so.
+  Ryan's first word.** **The residuals stand, but the earlier claim that each
+  "compares like instrument to like inside one arm" was WRONG TWICE and is
+  corrected here rather than softened.** `p6_abort.json` **has no baseline rows
+  at all**, so arm (6)'s **+76.9 ms is CROSS-ARM** — arm (6)'s p50 against the
+  *clear arm's* p50 — and it is the **only 64 KB entry** in a list otherwise
+  4 KB. Only **+65.1/+89.8 ms (7)** and **+699.6 ms (8)** are within-arm, and
+  both are 4 KB. **So the +77 ms figure must never be offered as corroboration
+  for a 4 KB-era delta without that label** — it is cross-arm and
+  cross-generation, and it was so offered twice in this file before this
+  correction. **Every cross-arm TTFB comparison is instrument-relative** and must say so.
   The earlier audit finding that no written figure crossed the 21:15→21:30 break
   now has **a cause rather than a coincidence**: clear, load and arm (6) are all
   the 64 KB generation, arms (7) and (8) both the 4 KB one.
@@ -1620,6 +1724,26 @@ implied.
 > repeat the error in the other direction. Until then the authoritative
 > engine-side figure for the load arm remains gx10-1's RTF, **1.85 against 0.74,
 > 2.51×**.
+
+**Editor's note on the quoted block above, added after the instrument fault was
+found.** Two figures in it are superseded and the quote is kept verbatim rather
+than rewritten, because a corrected quote is a worse record than a corrected
+one:
+
+* **"+69 ms"** paired arm (7)'s **k2–k9** produce against the clear arm's
+  **all-ten** produce. Matched on k2–k9 both sides it is **4.4506 − 4.3757 =
+  +74.9 ms, +1.71 %.**
+* **"the same order as the +77 ms TTFB residual"** offers a **64 KB-generation,
+  CROSS-ARM** figure as corroboration for a 4 KB-era delta, which this file's own
+  rule forbids. Arm (6) has no baseline rows; its +77 ms is arm (6)'s p50 against
+  the *clear arm's* p50. **The within-arm, within-generation figures are +65.1 ms
+  (arm 7, against its baseline p50) and +699.6 ms (arm 8).**
+* The two decompositions the block says are **gx10-1's to supply** were supplied:
+  **arm (6) 4.769 s = produce 4.4515 + 0.30 lead (+0.018 residual); load arm
+  11.999 s = produce 10.9660 + 0.30 lead leaves +0.733 s unaccounted**, which is
+  **the clip chain's tail** — its last clip ends **+0.945 s after the synthesis
+  ends** (p50, k2–k9, n=8). Neither 4.769 s nor 12.000 s is a produce time, as
+  the block correctly anticipated.
 >
 > *A correctly measured number in the wrong row survives review. This one was
 > measured correctly and read as something it was not.*
