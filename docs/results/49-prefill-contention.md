@@ -180,3 +180,105 @@ large, it is the engine.
 * **The clip as exonerated.** It explains the **appraiser**; it does not touch
   the turn.
 * **`prefix_id` for anything.** It is NULL on every row in the store.
+
+---
+
+# Part B — the clip candidate is refuted, and the mechanism it named is real
+
+Read 2026-09-19 18:15–18:35Z. Store `mode=ro`, vLLM's own source read in the
+container, no engine calls, nothing changed.
+
+## There was exactly one describe, and it had already ended
+
+`described`/`_last_describe_at` are stamped **after `client.complete()` returns**
+(`sev.py:1985-1986`, `:1778`), so `since_describe_s` dates a describe's **end**.
+
+| | value | how |
+|---|---|---|
+| describes ending 16:21:50–16:22:10 | **1**, ending **16:21:55.207Z** | `described` 2290→2291; `16:22:41.554 − 46.347` |
+| next describe end | **16:24:38.335Z** | `16:24:41.654 − 3.319` |
+| independent check | `sev_silent` at 16:23:10.226Z: `silent_s 75.02` → last end **16:21:55.206Z** | **a ledger row, not a delta** |
+
+**Three independent facts kill a second clip:**
+
+* **No clip was ever assembled.** Across 16:21:41→16:22:41: `fires_motion` **+9**,
+  `yield_checks` **+9**, **`skipped_speech` +8**, one submitted. The next minute:
+  8 fires, 8 speech-yields, **0 submitted**. **Ryan speaking is precisely what
+  stopped the stage** (`sev.py:1775-1780`, the gate sits before assembly).
+* **`DEADLINE_S = 25.0`** with `calls_failed` +0 across 16:10–16:29 puts the next
+  describe's **start** no earlier than ~16:23:39. **A clip submitted at 16:21:57
+  is arithmetically impossible.**
+* **Token accounting closes to zero.** The window ending **16:22:08** — which
+  contains the whole of the turn's and the iv warm's TTFT — carries **2,631
+  prompt tokens = 817 + 1,011 + 392 + 411, exactly the four text rows, zero
+  residual.** Four of six windows close to exactly zero, which is what validates
+  the method. The one non-zero residual, **3,776 tokens in the window ending
+  16:21:58**, is ≈ 8 frames × 444 — **the single clip, invisible to the ledger
+  because SEV writes no `model_gateway` row.** Its reply was complete at
+  16:21:55.207, **0.51 s before Ryan's turn was even submitted.**
+
+## The mechanism the candidate named is real — it simply was not running
+
+vLLM runs **two processes**: PID 1 the frontend, PID 280 the EngineCore. A
+multimodal request's path is
+`chat_completion/serving.py:258` → `renderers/hf.py:1075` → `chat_utils.py:1290`
+`parse_video` → `multimodal/media/connector.py:559` (opencv decode) →
+**`renderers/base.py:762-763` `mm_processor.apply(...)` — the vision processor,
+in PID 1.** `v1/engine/core.py:977-980` does a **cache lookup only, never
+`apply()`**.
+
+**And both frontend pools are single-worker**: `renderers/base.py:90`
+`self._mm_executor = ThreadPoolExecutor(max_workers=1)`, deliberately; text
+tokenization and template rendering use a **separate** pool also defaulting to
+**1 worker** (`base.py:86`, `config/model.py:356`).
+
+> **So clip preprocessing and 18k-prompt rendering each serialise, in the
+> API-server process, beyond the scheduler's reach. The candidate's mechanism is
+> confirmed to exist. The clip that would have driven it was not there.**
+
+## What is measured, and what is not
+
+**Measured**: `mux_ms` **54–92 ms** (n=8) — *our* cv2 decode and mux, not
+vLLM's; and `call_ms` **4,136–5,533 ms** (n=8, 7–9 frames, 1280×720) — **the
+whole round trip, undecomposed.** So a clip's cost **is** seconds, which is
+magnitude-compatible with the stall; it simply did not occur in this window.
+
+**Not measured**: nothing separates frontend decode and vision-processing from
+prefill and decode. `MultiModalTimingRegistry` needs `--enable-mm-processor-stats`
+and **is never exported — do not enable it, it accumulates unbounded.** Prometheus
+carries only `vllm:mm_cache_queries/hits`; **there is no preprocessing
+histogram.** And **a *filtered* describe's `call_ms` goes only to an in-memory
+list (`sev.py:1366`) and never reaches `tick_summary`** — unrecoverable.
+
+## The verdict, and what it leaves open
+
+**REFUTED.** No second clip existed; the speech gate had already stopped the
+stage. **The clip that did run explains the appraiser and nothing else.**
+
+**Part A's upstream-of-the-scheduler reading survives** — the engine was idle
+while two requests were mid-TTFT, and that is not in question. **But its
+magnitude problem is now unexplained.** Video preprocessing was going to be the
+answer and is not, and **two 18k-token text prompts on a single-worker pool
+should cost hundreds of milliseconds, not five seconds.**
+
+**That is the honest state: the place is established, the mechanism is not.**
+
+## The instruments, and one costs nothing
+
+**Retrospective**: the engine's `Avg prompt throughput` residual against the
+ledger **locates unledgered tier-A traffic to ±10 s** — it worked here and costs
+nothing.
+
+**Prospective, and this is the one to build**: `arrival_time` is stamped
+**before** fetch and decode (`renderers/base.py:1080` → `input_processor.py:392`),
+so **`vllm:time_to_first_token_seconds` − (`vllm:request_queue_time_seconds` +
+prefill) isolates frontend preprocessing with no code change at all.** Plus **a
+`model_gateway` row for SEV describes**, which today write none.
+
+## What must not be quoted from Part B
+
+* **"Clip preprocessing is not a problem."** The mechanism is **confirmed
+  present and single-worker**; it did not fire *here*.
+* **The 3,776-token residual as a measurement of the clip.** It is INFERRED from
+  a window residual and matches 8 × 444 from results 42 A.1.
+* **Part A's reading as explained.** The place survives; the magnitude does not.

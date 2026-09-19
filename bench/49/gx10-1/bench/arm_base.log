@@ -1,0 +1,16 @@
+# task 49 item (3) arm=base runs=10 started 2026-09-19T18:14:46.246Z
+# probe-prefix warm-up (DISCARDED): ttft=0.611 prompt=19759 cached=None
+# probe shape (idle, one call): prompt=19766 cached=19200 uncached=566  queries_d=19766 CLEAN  ttft=0.518
+  base[ 0] ttft=0.511  prompt=19770 cached=19200 unc=570  engine_ttft_n=1  brain=0
+  base[ 1] ttft=0.515  prompt=19766 cached=19200 unc=566  engine_ttft_n=1  brain=0
+  base[ 2] ttft=0.535  prompt=19767 cached=19200 unc=567  engine_ttft_n=1  brain=0
+  base[ 3] ttft=1.924  prompt=19768 cached=19200 unc=4344  engine_ttft_n=1  brain=0
+  base[ 4] ttft=0.527  prompt=19771 cached=19200 unc=571  engine_ttft_n=1  brain=0
+  base[ 5] ttft=0.509  prompt=19768 cached=19200 unc=568  engine_ttft_n=1  brain=0
+  base[ 6] ttft=1.305  prompt=19768 cached=19200 unc=4344  engine_ttft_n=2  brain=0
+  base[ 7] ttft=0.538  prompt=19770 cached=19200 unc=570  engine_ttft_n=1  brain=0
+  base[ 8] ttft=0.511  prompt=19768 cached=19200 unc=568  engine_ttft_n=1  brain=0
+  base[ 9] ttft=0.531  prompt=19769 cached=19200 unc=569  engine_ttft_n=1  brain=0
+
+arm base: kept n=9/10  p50=527 ms  span=[509, 1924] ms
+  probe shape: prompt_tokens [19766, 19767, 19768, 19769, 19770, 19771]  uncached [566.0, 567.0, 568.0, 569.0, 570.0, 571.0, 4344.0]

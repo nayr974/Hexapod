@@ -1,0 +1,23 @@
+# task 49 item (3) arm=10000 runs=10 started 2026-09-19T18:17:00.748Z
+# probe-prefix warm-up (DISCARDED): ttft=0.511 prompt=19759 cached=None
+# probe shape (idle, one call): prompt=19768 cached=19200 uncached=568  queries_d=19768 CLEAN  ttft=0.529
+# load-prefix warm-up (DISCARDED): ttft=0.215 prompt=12040 cached=None
+# 10 load bodies built, history bare tokens 9970..9970
+# calibrating the probe lead on 2 load-only calls (not part of the arm)
+  calib[0]: admitted@3.649  first_token@6.154  polls=384
+  calib[1]: admitted@4.015  first_token@7.037  polls=446
+  calibration: admit p50=3.832 s, first-token p50=6.595 s -> probe lead 4.523 s
+  N=10000 [ 0] probe=1.795  load=6.934 (unc None)  send@5.309 run_at_send=2.0 load_first@6.935  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=10000 [ 1] probe=1.034  load=5.013 (unc None)  send@4.139 run_at_send=2.0 load_first@5.014  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=10000 [ 2] probe=1.785  load=6.939 (unc None)  send@5.312 run_at_send=2.0 load_first@6.941  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=10000 [ 3] probe=1.002  load=4.872 (unc 10011.0)  send@4.034 run_at_send=1.0 load_first@4.873  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=10000 [ 4] probe=1.017  load=4.952 (unc 10012.0)  send@4.099 run_at_send=1.0 load_first@4.953  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=10000 [ 5] probe=1.776  load=6.949 (unc None)  send@5.327 run_at_send=2.0 load_first@6.950  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=10000 [ 6] probe=0.979  load=4.868 (unc 10008.0)  send@4.059 run_at_send=1.0 load_first@4.868  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=10000 [ 7] probe=3.049  load=6.808 (unc None)  send@4.024 run_at_send=1.0 load_first@6.809  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=10000 [ 8] probe=0.991  load=4.866 (unc 10008.0)  send@4.030 run_at_send=1.0 load_first@4.867  mid=True (a=True b=True)  maxrun=2.0 eng_n=2 brain=0
+  N=10000 [ 9] probe=3.078  load=7.170 (unc None)  send@4.370 run_at_send=1.0 load_first@7.170  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+
+arm 10000: kept n=4/10  p50=997 ms  span=[979, 1017] ms
+  load own time: n=4 p50=4870 ms span=[4866, 4952]  uncached span [10008.0, 10012.0]
+  probe shape: prompt_tokens [19767, 19768, 19769, 19770, 19771]  uncached [568.0]

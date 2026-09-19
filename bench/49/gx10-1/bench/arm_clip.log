@@ -1,0 +1,23 @@
+# task 49 item (3) arm=clip runs=10 started 2026-09-19T18:21:00.587Z
+# probe-prefix warm-up (DISCARDED): ttft=0.519 prompt=19759 cached=None
+# probe shape (idle, one call): prompt=19769 cached=19200 uncached=569  queries_d=19769 CLEAN  ttft=0.516
+# SEV prompt from perception.sev.PROMPT (parsed), 773 chars
+# 12 DISTINCT clips, 10 frames @2 fps 1280x720, mp4v (sev.build_clip's own container); mp4 bytes 542842..564500
+# calibrating the probe lead on 2 load-only clips (not part of the arm)
+  calib[0]: admitted@2.736  first_token@2.912  polls=178
+  calib[1]: admitted@2.744  first_token@2.919  polls=179
+  calibration: admit p50=2.740 s, first-token p50=2.915 s -> probe lead 2.783 s
+  N=clip  [ 0] probe=3.488  load=3.921 (unc None)  send@0.437 run_at_send=1.0 load_first@3.925  mid=True (a=True b=True)  maxrun=3.0 eng_n=3 brain=0  PC-DIRTY
+  N=clip  [ 1] probe=0.682  load=2.910 (unc 4662.0)  send@2.722 run_at_send=1.0 load_first@2.912  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 2] probe=0.681  load=2.945 (unc 4663.0)  send@2.766 run_at_send=1.0 load_first@2.948  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 3] probe=0.666  load=2.927 (unc 4663.0)  send@2.749 run_at_send=1.0 load_first@2.929  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 4] probe=1.539  load=4.847 (unc None)  send@3.945 run_at_send=2.0 load_first@4.850  mid=True (a=True b=True)  maxrun=3.0 eng_n=4 brain=0  PC-DIRTY
+  N=clip  [ 5] probe=0.648  load=3.229 (unc 4662.0)  send@3.051 run_at_send=1.0 load_first@3.231  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 6] probe=0.684  load=2.936 (unc 4663.0)  send@2.756 run_at_send=1.0 load_first@2.939  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 7] probe=0.670  load=2.972 (unc 4665.0)  send@2.791 run_at_send=1.0 load_first@2.974  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+  N=clip  [ 8] probe=2.849  load=4.365 (unc None)  send@2.787 run_at_send=1.0 load_first@4.368  mid=True (a=True b=True)  maxrun=2.0 eng_n=3 brain=0  PC-DIRTY
+  N=clip  [ 9] probe=0.676  load=2.908 (unc 4664.0)  send@2.727 run_at_send=1.0 load_first@2.910  mid=True (a=True b=True)  maxrun=1.0 eng_n=2 brain=0
+
+arm clip: kept n=7/10  p50=676 ms  span=[648, 684] ms
+  load own time: n=7 p50=2936 ms span=[2908, 3229]  uncached span [4662.0, 4665.0]
+  probe shape: prompt_tokens [19767, 19768, 19769, 19770]  uncached [569.0]

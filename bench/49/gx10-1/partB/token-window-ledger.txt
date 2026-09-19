@@ -1,0 +1,21 @@
+Task 49 Part B -- engine prompt-token accounting, 10 s windows
+source A: bench/49/gx10-1/reads/engine-window-1610-1630.log  (loggers.py:310, APIServer pid=1)
+source B: ledger writer=model_gateway, store mode=ro, 16:21:20Z-16:22:45Z, n=24 rows
+tokens_in_window = Avg_prompt_throughput * 10 s   (consecutive log lines exactly 10 s apart)
+uncached = prompt_tokens - cached_tokens (derived; `uncached` field exists only on `warm`)
+
+window end   tok/s   tokens  attributed to tier-a ledger rows                      residual
+16:21:48      81.7      817  warm 16:21:47.625 unc=817                                   0
+16:21:58     407.2    4,072  appraiser 16:21:55.408 unc=296                           3,776  <-- SEV clip
+16:22:08     263.1    2,631  warm 16:22:01.820 unc=817 + appraiser 16:22:03.981
+                             unc=1,011 + turn 16:22:02.380 unc=392 (17,992-17,600)
+                             + turn 16:22:05.182 unc=411                                  0  <-- NO clip
+16:22:18      81.7      817  warm 16:22:14.384 unc=817                                    0
+16:22:28      24.6      246  appraiser 16:22:22.681 unc=246                               0
+16:22:38       0.0        0  (none)                                                       0
+  then NO log line at all until 16:24:08 -- engine wholly idle 16:22:38-16:24:00.
+
+Four of six windows close to EXACTLY zero residual, which validates the method.
+The one non-zero residual is 3,776 tokens in the window ending 16:21:58 ~= 8 frames
+x 444 tok/frame (results 42 A.1) + ~220 template/prompt tokens -- one SEV clip, and
+SEV writes no model_gateway row, so it is invisible to the ledger by construction.
