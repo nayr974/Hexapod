@@ -23,7 +23,20 @@ and the iv sharing the stable prefix; ambient submissions held while a
 voice turn is plausible, not only from the first token; the chunk
 size if it is a knob; the iv's first build deferred out of the seconds
 after his arrival). Held as not established: "a second session costs
-4.9 s" is n=2, both with an appraiser alongside.
+4.9 s" is n=2, both with an appraiser alongside. The worker opened results 49 (40f2a87,
+"what four requests waited on together") and corrected Part R.2's
+attribution itself on the same arithmetic. Added from here at 18:05Z:
+the appraiser in that window carried 296 uncached (5,096 prompt,
+4,800 cached) and took 5,006 ms, so four requests with small
+uncached counts waited five seconds together, the signature of a
+shared stall; two candidates added to (2) with their instruments: the
+n-gram table's page-cache residency (results 41's buff/cache and the
+loader's ms/op; seven hours idle plus the SEV clips may have evicted
+the hot pages, Ryan's first turns paging them back), and a
+clip-shaped video prefill in the batch as the SEV motion side woke at
+16:20 (the stage's describe timestamps or the engine's request log,
+since a filtered describe writes no row); the bench gains an arm with
+a clip-shaped request prefilling.
 
 ## 2026-09-19 18:02Z: Ryan back at 16:20Z; the task 48 route ran for the first time on seven voice turns and did nothing, correctly (every gap 13 to 283 s, outside the 12 s window; no continuation and no barge occurred, so the reported mechanism is untested, not fixed); the instruments live (commit_to_admit 49 to 278 ms, n_present 1, turn_cut with run_id on 7 of 7, 7 of 30 toward task 47's replay); his first calls median 690 ms (n=8, reachy only) with two outliers, 2,740 ms after seven hours of silence and 4,903 ms at 16:22:02Z unexplained; the SEV motion side woke with him (762 motion fires, 49 events); the 4,903 ms row's read ordered
 
