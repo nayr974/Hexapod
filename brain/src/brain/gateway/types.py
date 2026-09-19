@@ -130,6 +130,28 @@ class _Header:
     #: `docs/results/12-brain-slice-3.md`, "deep_think (6.1 additions)".
     thinking_budget: int | None = None
     tags: Mapping[str, str] = field(default_factory=dict)
+    #: TASK 46 ITEM 3. Extra fields for THIS call's ledger row, merged in at
+    #: the top level beside `prompt_tokens` (`ledger.py:LedgerRow.extra`).
+    #:
+    #: Either a mapping, or a callable resolved AT ROW TIME and handed the row
+    #: the gateway has just built -- `provider(row) -> Mapping | None`. The
+    #: callable form exists because the prefix warm's probe cannot answer
+    #: before the call is over: it reads `vllm:prefix_cache_*` around the
+    #: request and needs the call's own terminal `prompt_tokens` to say
+    #: whether the window was clean. At row time both are in hand, and the row
+    #: has not been written yet.
+    #:
+    #: It is a hook and not a feature: the gateway spells none of these keys,
+    #: never lets one overwrite a declared column, and a provider that raises
+    #: costs the row its extras and the call nothing (`_Call.row`). Omitted by
+    #: every caller but `app.py:warm_prefix`, so no other request's shape
+    #: changes.
+    #:
+    #: A provider is called on the FAILED path too (`row.error` is set), which
+    #: is how an aborted warm still says it was a periodic one. Providers must
+    #: therefore be cheap when `row.error is not None` -- that is the moment a
+    #: person started speaking.
+    ledger_extra: Any = None
 
 
 @dataclass(kw_only=True, slots=True)

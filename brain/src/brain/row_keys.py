@@ -732,19 +732,37 @@ def system_sha(messages: Any, tools: Any = None) -> str | None:
 # the periodic prefix warm -- `context/warm_loop.py`, task 46 item 3
 # =====================================================================
 
-#: TASK 46 ITEM 3. The four keys the PERIODIC warm adds to the warm's own row
-#: (`/health.prefix_warm`, `app.py:Brain.warm_prefix`'s result dict) on top of
-#: the `prompt_tokens`/`cached_tokens`/`system_sha` every warm already writes.
+#: TASK 46 ITEM 3. The five keys the warm's probe adds to the warm's own row,
+#: on top of the `prompt_tokens`/`cached_tokens`/`system_sha` every warm
+#: already writes.
 #:
-#: THEY ARE HERE FOR THIS MODULE'S ONE REASON. The writer is
-#: `context/warm_loop.py:PeriodicWarm._annotate`; the readers are `/health`, a
-#: person running `curl .../health | jq .prefix_warm`, and whatever measures
-#: the eviction rate next -- which is precisely the shape of reader that has
-#: five times this week asked for a key nobody wrote.
+#: THE WRITER IS `context/warm_loop.py:row_provider`, ONE FUNCTION, AND IT
+#: WRITES TWO PLACES AT ONCE: the gateway's `ledger` row for the warm's call
+#: (`gateway/ledger.py:LedgerRow.extra`, merged at the top level, so
+#: `json_extract(json,'$.uncached')`) and, from the same resolved dict,
+#: `/health.prefix_warm` and `/health.prefix_warm_periodic.last`.
+#:
+#: THE LEDGER IS THE POINT AND IT WAS MISSING UNTIL 2026-09-19. These keys
+#: were declared when the loop shipped and written only to `/health`, which
+#: keeps a single `last`: thirty-five warms in a night left ONE readable
+#: number, so "what did `uncached` do over the night" -- the question that
+#: sets the 120 s interval -- stayed a reconstruction, which is the whole
+#: thing the probe existed to end. The ledger keeps one row per call for ever;
+#: that is the durable series.
+#:
+#: The readers are that series, `/health`, and a person running
+#: `curl .../health | jq .prefix_warm`.
 
-#: `true` on a warm the periodic loop issued, absent on every other warm
+#: `true` on a warm the periodic loop issued, `false` on every other warm
 #: (startup, the fold's re-warm, a tools realign). One field separates "this
 #: prefix was kept resident on a timer" from "something else warmed it".
+#:
+#: A BOOLEAN ON EVERY WARM ROW, NOT A KEY THAT IS SOMETIMES ABSENT. On
+#: `/health` the distinction could be carried by presence, because there is
+#: one snapshot per kind of warm. On the ledger it cannot: a row with no
+#: `periodic` key is indistinguishable from a row written by a build that did
+#: not write the key at all, and that ambiguity is exactly the fault this
+#: module exists to prevent. `false` is a reading; absent is not.
 WARM_PERIODIC = "periodic"
 
 #: `vllm:prefix_cache_queries_total` across the call, and the hits with it.

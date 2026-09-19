@@ -69,10 +69,35 @@ class LedgerRow:
     error: str | None
     error_message: str | None
     tags: Mapping[str, str] = field(default_factory=dict)
+    #: TASK 46 ITEM 3. Fields the CALLER put on this row, resolved at row time
+    #: from `_Header.ledger_extra` and merged into `as_dict` at the TOP level,
+    #: beside `prompt_tokens` -- not nested under `tags`, because `tags` is
+    #: `Mapping[str, str]` and these are ints and bools, and because a reader
+    #: asking "what did `uncached` do over the night" should write
+    #: `json_extract(json,'$.uncached')` and not `$.tags.uncached`.
+    #:
+    #: WHY THE ROW NEEDS THIS AT ALL. The prefix warm's probe
+    #: (`context/warm_loop.py`) reads `vllm:prefix_cache_queries_total` around
+    #: the call, and until this field the five numbers it produced were
+    #: written ONLY to `/health`, which keeps a single `last`. Thirty-five
+    #: warms in a night left one readable number, so every "the warm decayed"
+    #: claim stayed a reconstruction. The ledger is the durable series and the
+    #: fields belong on it.
+    #:
+    #: The keys are `row_keys`' constants (`WARM_PERIODIC`,
+    #: `WARM_CACHE_QUERIES`, `WARM_CACHE_HITS`, `WARM_UNCACHED`,
+    #: `WARM_UNCACHED_CLEAN`); the gateway never spells one. A key that
+    #: collides with a declared column above is DROPPED rather than allowed to
+    #: overwrite it -- the columns are the contract, an extra is a guest.
+    extra: Mapping[str, Any] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         row = asdict(self)
         row["tags"] = dict(self.tags)
+        extra = row.pop("extra", None) or {}
+        for key, value in extra.items():
+            if key not in row:
+                row[key] = value
         return row
 
 

@@ -23,6 +23,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator, Mapping, Sequence
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
@@ -197,6 +198,9 @@ class _Call:
         )
 
     def row(self, error: BaseException | None) -> LedgerRow:
+        return _with_extra(self.req, self._row(error))
+
+    def _row(self, error: BaseException | None) -> LedgerRow:
         return LedgerRow(
             ts=_now_iso(),
             method=self.method,
@@ -223,6 +227,33 @@ class _Call:
             error_message=None if error is None else str(error)[:BODY_SNIPPET],
             tags=dict(self.req.tags),
         )
+
+
+def _with_extra(req: Any, row: LedgerRow) -> LedgerRow:
+    """`req.ledger_extra` resolved onto `row`. TASK 46 ITEM 3.
+
+    A mapping is taken as it is; a callable is handed the row the gateway has
+    just built -- which carries this call's `prompt_tokens`, `cached_tokens`
+    and `error` -- and must return a mapping or `None`. Resolved HERE, at row
+    time and inside `stream_turn`'s `finally`, because a probe whose subject
+    is the call cannot be evaluated before the call is over.
+
+    Never raises and never costs a call: a provider that fails leaves the row
+    exactly as it was, which is the row every caller has always got. The same
+    rule `write_row` follows one line later.
+    """
+    provider = getattr(req, "ledger_extra", None)
+    if provider is None:
+        return row
+    try:
+        extra = provider(row) if callable(provider) else provider
+    except Exception:  # noqa: BLE001 - an extra never breaks a model call
+        log.exception("model gateway: a ledger_extra provider raised for a %s call",
+                      row.method)
+        return row
+    if not extra:
+        return row
+    return replace(row, extra=dict(extra))
 
 
 class _Ambient:

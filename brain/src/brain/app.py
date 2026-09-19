@@ -1991,7 +1991,8 @@ class Brain:
 
     async def warm_prefix(self, session_id: str | None = None, *,
                           seal_first: bool = False,
-                          resumed: bool = False) -> dict[str, Any]:
+                          resumed: bool = False,
+                          ledger_extra: Any = None) -> dict[str, Any]:
         """One synthetic turn on the aligned prefix, then `/health` is ready.
 
         Task 10 Part A.3, from task 09 finding 11: the first turn after a
@@ -2048,7 +2049,21 @@ class Brain:
         padded to its block boundary before the request is built, so the warm
         prefills the prefix the next real turn sends and `build` has nothing
         to signal.
+
+        **TASK 46 ITEM 3: every warm carries the prefix-cache probe, not only
+        the periodic one.** The eviction question is about all warms. The
+        periodic loop passes its own `ledger_extra` provider (it holds the
+        injected counter reader its tests drive); every other caller -- the
+        startup warm, the fold's re-warm, a tools realign -- gets the one
+        built here, from the same `warm_loop.cache_deltas` and the same five
+        `row_keys` constants, and its row says `periodic: false`. The cost is
+        two `/metrics` GETs on loopback: one off the event loop before the
+        request, one inside the gateway's `finally` bounded by
+        `ROW_TIME_TIMEOUT_S` and skipped entirely when the call failed or was
+        aborted. A brain with no `tier_a_url` reads nothing and the fields are
+        absent, which is the rule for every reading this probe cannot take.
         """
+        from .context.warm_loop import row_provider
         from .gateway import AmbientAborted, AmbientHeld, TurnRequest, UsageDelta
 
         session = session_id or self.config.session_id
@@ -2075,6 +2090,13 @@ class Brain:
             "max_tokens": self.config.prefix_warm_max_tokens,
             "priority": WARM_PRIORITY,
         }
+        #: What the ledger row carried, so `/health.prefix_warm` shows the
+        #: reading the row shows and not a second one from another window.
+        probed: dict[str, Any] = {}
+        if ledger_extra is None:
+            before = await asyncio.to_thread(self._prefix_cache_totals)
+            ledger_extra = row_provider(self._prefix_cache_totals, before,
+                                        periodic=False, seen=probed)
         try:
             if seal_first:
                 result["sealed"] = await self._seal_before_warm(session)
@@ -2116,6 +2138,10 @@ class Brain:
                 tools=specs,
                 max_tokens=self.config.prefix_warm_max_tokens,
                 tags={"consumer": "warm"},
+                # TASK 46 ITEM 3. Resolved by the gateway at ledger-row time,
+                # which is the only moment at which this call is over and its
+                # row is not yet written. See `context/warm_loop.row_provider`.
+                ledger_extra=ledger_extra,
             )
             async for delta in self.gateway.stream_turn(req):
                 if isinstance(delta, UsageDelta):
@@ -2146,6 +2172,7 @@ class Brain:
             log.warning("context: prefix warm failed (%s); serving anyway", exc)
         finally:
             result["ms"] = int((time.monotonic() - t0) * 1000)
+            result.update(probed)
             self.warm = result
             self.ready = True
             # TASK 46 ITEM 3: the interval the periodic loop measures from.
@@ -2168,6 +2195,28 @@ class Brain:
                 result.get("history_blocks"),
             )
         return result
+
+    def _prefix_cache_totals(self, timeout: float | None = None
+                             ) -> tuple[float, float] | None:
+        """`(queries_total, hits_total)` from Tier A's `/metrics`. Never raises.
+
+        TASK 46 ITEM 3, the warm's probe. Blocking by design -- its two
+        callers are `asyncio.to_thread` before the request and the ledger-row
+        provider inside the gateway's `finally` -- and `None` rather than a
+        zero whenever the engine did not answer, because a zero is a reading
+        and an absence is not (`context/align.prefix_cache_totals`).
+        """
+        from .context.align import prefix_cache_totals
+        from .context.warm_loop import ROW_TIME_TIMEOUT_S
+
+        url = getattr(self.config, "tier_a_url", None)
+        if not url:
+            return None
+        try:
+            return prefix_cache_totals(
+                url, timeout=ROW_TIME_TIMEOUT_S if timeout is None else timeout)
+        except Exception:  # noqa: BLE001 - a probe never costs a warm
+            return None
 
     async def _seal_before_warm(self, session_id: str) -> dict[str, Any]:
         """Seal `session_id`'s region, if it has one, before the warm builds.

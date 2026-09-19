@@ -102,6 +102,99 @@ TICK_S = 5.0
 #: `uncached` field and nothing else.
 METRICS_TIMEOUT_S = 2.0
 
+#: The budget for the scrape that closes the window AT LEDGER-ROW TIME, which
+#: is the one place this probe runs ON the event loop (`stream_turn`'s
+#: `finally`, before the row is written -- see `row_provider`). Short on
+#: purpose: the loop it would block is the one serving the microphone, and a
+#: reading that costs more than this is worth less than the audio it delays.
+#: Absent beats late, the same rule the 2 s scrape above follows.
+ROW_TIME_TIMEOUT_S = 0.5
+
+
+def cache_deltas(before: Any, after: Any, prompt: Any) -> dict[str, Any]:
+    """The four probe fields from a pair of `(queries, hits)` readings.
+
+    THE ONE SPELLING OF THESE KEYS' ARITHMETIC. `PeriodicWarm` calls it and so
+    does `app.py:Brain.warm_prefix` for the warms this loop does not issue
+    (the startup warm, the fold's re-warm, a tools realign) -- two callers,
+    one function, because two call sites each doing `queries - hits` is how a
+    reader ends up with two numbers that disagree and no way to say which is
+    the eviction.
+
+    `{}` -- absent, never zero -- when either scrape failed or when the engine
+    restarted between the two reads and a counter went backwards. A `0` here
+    would be a claim nobody made, which is the rule `mic_ingest`'s `null`
+    follows.
+    """
+    if not before or not after:
+        return {}
+    queries = float(after[0]) - float(before[0])
+    hits = float(after[1]) - float(before[1])
+    if queries < 0 or hits < 0:
+        # The engine restarted between the two reads; its counters are
+        # monotonic within one process and nothing else.
+        return {}
+    out: dict[str, Any] = {
+        WARM_CACHE_QUERIES: int(queries),
+        WARM_CACHE_HITS: int(hits),
+        WARM_UNCACHED: int(queries - hits),
+    }
+    # `bench/46/gx10-1/sweep.py`: "a row whose queries_delta does not equal
+    # its own prompt_tokens had another request in the window".
+    out[WARM_UNCACHED_CLEAN] = (
+        None if prompt is None else int(queries) == int(prompt)
+    )
+    return out
+
+
+def row_provider(counters: Callable[[], tuple[float, float] | None],
+                 before: Any,
+                 *,
+                 periodic: bool,
+                 seen: dict[str, Any]) -> Callable[[Any], dict[str, Any]]:
+    """A `TurnRequest.ledger_extra` provider: the probe, closed at row time.
+
+    TASK 46 ITEM 3, the half that was missing. The probe's numbers were
+    written only to `/health`, which keeps a single `last`; thirty-five warms
+    in a night left one readable number, so "what did `uncached` do over the
+    night" -- the question that sets the 120 s interval -- could only be
+    answered by reconstruction. The gateway writes one ledger row per call and
+    that row is the durable series, so the fields go on it.
+
+    WHY THE WINDOW CLOSES HERE AND NOT AFTER `warm_prefix` RETURNS. The row is
+    written in `stream_turn`'s `finally`, which runs before the caller gets
+    its result back; a provider is the only point at which the call is over
+    and the row is not yet written. It is also the tighter window of the two:
+    the reading is taken with the call's last token in hand rather than after
+    the caller's epilogue, and `uncached_clean` -- `queries_delta ==
+    prompt_tokens` -- is tested against that same row's terminal usage.
+
+    **It does no I/O on a failed or aborted call.** `row.error` is set the
+    moment a voice turn aborts the warm (`AmbientAborted`), which is exactly
+    when a person has started speaking, and this runs on the loop serving the
+    microphone. The row still says it was a periodic warm; it just does not
+    say what the eviction was, which is honest -- an aborted call has no
+    terminal `prompt_tokens` to test the window against either.
+
+    `seen` is the caller's dict and is filled with whatever was resolved, so
+    `/health` carries the same reading the ledger row does rather than a
+    second one taken from a different window.
+    """
+    def provide(row: Any) -> dict[str, Any]:
+        extra: dict[str, Any] = {WARM_PERIODIC: bool(periodic)}
+        if getattr(row, "error", None) is None:
+            try:
+                after = counters()
+            except Exception:  # noqa: BLE001 - a probe never costs a warm
+                after = None
+            extra.update(cache_deltas(before, after,
+                                      getattr(row, "prompt_tokens", None)))
+        seen.clear()
+        seen.update(extra)
+        return extra
+
+    return provide
+
 #: The reasons a tick did not warm, as `/health.prefix_warm_periodic.held`
 #: counts them. One constant each: this dict is read by a person asking "why
 #: has it never fired", and a typo in a key there is a silent zero.
@@ -250,19 +343,31 @@ class PeriodicWarm:
             return None
         self.last_hold = None
         before = await self._read_counters()
+        #: What the gateway resolved from the provider below, at ledger-row
+        #: time. Empty means the row was never built -- a warm that was
+        #: deferred or held and therefore made no call at all -- and the
+        #: fallback under `after` closes the window here instead.
+        seen: dict[str, Any] = {}
+        provider = row_provider(self._counters_now, before,
+                                periodic=True, seen=seen)
         row: dict[str, Any] | None = None
         try:
-            row = await self.brain.warm_prefix()
+            row = await self.brain.warm_prefix(ledger_extra=provider)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 - `warm_prefix` swallows its own
             self.errors += 1
             log.warning("periodic warm: the warm raised (%s); the loop continues", exc)
             return None
-        after = await self._read_counters()
         if isinstance(row, dict):
-            row[WARM_PERIODIC] = True
-            self._annotate(row, before, after)
+            if not seen:
+                # No ledger row was built for this warm, so nothing resolved
+                # the provider: the window closes here, around the call,
+                # exactly as it did before the row carried these fields.
+                after = await self._read_counters()
+                seen[WARM_PERIODIC] = True
+                seen.update(cache_deltas(before, after, row.get("prompt_tokens")))
+            row.update(seen)
             self.last = {
                 "at": time.time(),
                 "ok": bool(row.get("ok")),
@@ -284,36 +389,14 @@ class PeriodicWarm:
             )
         return row
 
-    def _annotate(self, row: dict[str, Any], before: Any, after: Any) -> None:
-        """The prefix-cache deltas around the call, on the warm's own row.
+    def _counters_now(self, timeout: float = ROW_TIME_TIMEOUT_S
+                      ) -> tuple[float, float] | None:
+        """`(queries_total, hits_total)`, read on THIS thread. Never raises.
 
-        Absent rather than zero when either scrape failed: a `0` here would be
-        a claim nobody made, which is the same rule `mic_ingest`'s `null`
-        follows.
-        """
-        if not before or not after:
-            return
-        queries = float(after[0]) - float(before[0])
-        hits = float(after[1]) - float(before[1])
-        if queries < 0 or hits < 0:
-            # The engine restarted between the two reads; its counters are
-            # monotonic within one process and nothing else.
-            return
-        row[WARM_CACHE_QUERIES] = int(queries)
-        row[WARM_CACHE_HITS] = int(hits)
-        row[WARM_UNCACHED] = int(queries - hits)
-        prompt = row.get("prompt_tokens")
-        # `bench/46/gx10-1/sweep.py`: "a row whose queries_delta does not equal
-        # its own prompt_tokens had another request in the window".
-        row[WARM_UNCACHED_CLEAN] = (
-            None if prompt is None else int(queries) == int(prompt)
-        )
-
-    async def _read_counters(self) -> tuple[float, float] | None:
-        """`(queries_total, hits_total)` from Tier A's `/metrics`, or `None`.
-
-        Off the event loop: it is a synchronous `httpx` GET, and the loop this
-        runs on is the one serving the microphone.
+        The blocking form, for the one caller that has no `await` available:
+        `row_provider`, inside the gateway's `finally`. `ROW_TIME_TIMEOUT_S`
+        rather than `METRICS_TIMEOUT_S` because that caller is on the event
+        loop -- see the constant.
         """
         if self._counters is not None:
             try:
@@ -326,8 +409,21 @@ class PeriodicWarm:
         from .align import prefix_cache_totals
 
         try:
-            return await asyncio.to_thread(
-                prefix_cache_totals, url, timeout=METRICS_TIMEOUT_S)
+            return prefix_cache_totals(url, timeout=timeout)
+        except Exception:  # noqa: BLE001 - a probe never costs a warm
+            return None
+
+    async def _read_counters(self) -> tuple[float, float] | None:
+        """`(queries_total, hits_total)` from Tier A's `/metrics`, or `None`.
+
+        Off the event loop: it is a synchronous `httpx` GET, and the loop this
+        runs on is the one serving the microphone. Called BEFORE the request
+        goes out, where a thread hop costs the warm nothing.
+        """
+        if self._counters is not None:
+            return self._counters_now()
+        try:
+            return await asyncio.to_thread(self._counters_now, METRICS_TIMEOUT_S)
         except Exception:  # noqa: BLE001 - a probe never costs a warm
             return None
 

@@ -999,10 +999,93 @@ same walk under the shipped predicate gives **0 warms and 840 holds**.
 
 Before (shipped predicate restored in memory, nothing reverted on the live disk):
 3 failed, 11 passed, the sequence test reporting *"the voice guard held during
-the window it exists to cover: {'no voice session': 840}"*. After: **44 passed**.
+the window it exists to cover: {'no voice session': 840}"*. After: **44 passed
+across the three suites** (`test_prefix_warm_periodic.py` holds **14** of them,
+not 44 — the larger figure is the run, not the file).
 
 ## What must not be quoted from Part N
 
 * **"The periodic warm was tested."** It was, eleven ways, and it did not work.
   Only the sequence test distinguished the two.
 * **The one-RTT residual as zero.** It is small and it is not nothing.
+
+# Part O — the probe made durable, and a prize retired
+
+## Five declared keys that were never written
+
+`row_keys.py` declared `WARM_PERIODIC`, `WARM_CACHE_QUERIES`, `WARM_CACHE_HITS`,
+`WARM_UNCACHED`, `WARM_UNCACHED_CLEAN`, and **none of them reached the ledger
+row.** The values went only to `/health.prefix_warm_periodic.last`, which keeps a
+**single** entry. Verified by pulling the row for the 01:28:57Z warm: its keys are
+`cached_tokens, completion_tokens, deadline_s, error, error_message,
+finish_reason, method, prefix_id, priority, prompt_tokens, reasoning_tokens,
+system_sha, tags, tier, total_ms, ts, ttft_ms` — and nothing else.
+
+**This is the fault family the task exists to close**, and it survived the build,
+five mutants, a review and a confirmation line quoted to the planning session off
+the dashboard. The number was real; the instrument was not durable.
+
+**Why the writer could not have worked**: the gateway writes the warm's ledger row
+in `stream_turn`'s `finally`, **before `warm_prefix` gets control back** — so
+annotating the returned dict could never have reached it. The fix is a row-time
+hook: `_Header.ledger_extra` (a mapping, or a `provider(row) -> Mapping` resolved
+at row time), `LedgerRow.extra` merged **top-level** in `as_dict()` so a reader
+can ask `json_extract(json,'$.uncached')` rather than digging in `tags`, and a key
+colliding with a declared column is dropped.
+
+Two guards worth naming: the row-time scrape uses a **0.5 s** timeout, and it does
+**no I/O at all when `row.error` is set** — an aborted warm is exactly the moment
+Ryan started speaking, and that is the loop serving the microphone rather than
+measuring itself.
+
+**The fold's re-warm and the startup warm carry the probe too**, cheaply: every
+warm is one `warm_prefix` call. And **`WARM_PERIODIC` is a boolean on every warm
+row, not a sometimes-absent key** — on a ledger an absent key cannot be told from
+a build that never wrote it, which is precisely how five keys came to be declared
+and unwritten.
+
+**The test reads the row back out of the store** — `store.query("ledger", …)` off
+the SQLite file and `json.loads` of the column, never `warm_prefix`'s return
+value, never the sink's argument, never `/health`. A test asserting on the
+writer's return would have passed against this defect all night. Before, at
+`1da8901`: **5 failed, 49 passed**, first failure `KeyError: 'periodic'` at the
+read-back. After: **54 passed**, and 270 passed / 1 skipped with the gateway and
+row-key suites.
+
+## The 470 ms prize, retired
+
+The warm's uncached decomposed as `963 = 800 + 163` and `987 = 800 + 187`, and one
+whole 800-block missing two minutes after the previous warm suggested a
+re-rendered block inside the stable region — which would have been **800 of
+Ryan's 1,084 uncached p50, ~470 ms on every first call.**
+
+**It is not that.** The series continued:
+
+```
+01:28:57  uncached 963 = 800 + 163   cached 15200
+01:30:58  uncached 987 = 800 + 187   cached 15200
+01:33     uncached 318               cached 17600
+01:35     uncached 316               cached 17600
+01:37     uncached 309               cached 17600
+01:39     uncached 306               cached 17600
+```
+
+**The last four are the tail alone, zero whole blocks missed.** A re-rendered
+block would miss **deterministically, every render**. This one missed twice and
+stopped, while `cached` climbed 15,200 → 17,600 — **history still sealing after
+the 01:27Z restart, then holding.** The 800 was settling, not a defect, and the
+prize is retired rather than left in the task for someone to chase.
+
+**What caught it was the six-point series**, which exists only because the loop
+writes a per-warm journal line. `/health` keeps one `last`: it would have shown
+~306 and nothing about the two anomalous warms, and the hypothesis would have been
+**unfalsifiable from the dashboard**. The instrument that did not yet persist is
+the one that retired a wrong hypothesis.
+
+## What must not be quoted from Part O
+
+* **The 800-block miss as a defect.** It was post-restart settling, n=2, and it
+  stopped.
+* **"The tail is ~975 tokens."** It is **291–318**. The 975 was a sum of the tail
+  and that settling block — a number attributed to one term when it was two.
+* **`/health.prefix_warm_periodic.last` as a series.** It is one entry.

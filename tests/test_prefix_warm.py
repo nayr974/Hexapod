@@ -623,8 +623,14 @@ async def test_the_deferred_warm_is_issued_once_when_the_last_chunk_is_out():
     assert gateway.requests == []
 
     hold.release("audio.end")
-    for _ in range(20):
-        await asyncio.sleep(0)
+    # A real sleep, not `sleep(0)`: TASK 46 ITEM 3 gave the warm its
+    # prefix-cache probe, whose first `/metrics` reading is taken off the
+    # event loop (`asyncio.to_thread`) BEFORE the request goes out, so the
+    # resume is now a thread round trip rather than a handful of loop turns.
+    # What this loop asserts -- one warm owed, not one per seal -- is
+    # unchanged; only the budget it waits within is.
+    for _ in range(200):
+        await asyncio.sleep(0.005)
         if gateway.requests:
             break
 
