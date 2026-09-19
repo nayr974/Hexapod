@@ -6,6 +6,23 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:36Z: Part G pushed (6f116ac) and the abort table relayed at 22:29Z retracted as defective: its "voice alone 0.578 / 1.361, n=12" was the base with two kept=False rows not applied while the hold and abort arms were kept-12 (the kept ten read 0.576 / 0.646); Part C's own base 0.553 / 0.599 was the ten-frame file beside five-frame arms; and the delay columns were arm-worst minus base-p50, not worst against worst (same file and keep rule: +2.41 and +2.14; against the all-twelve base worst: +1.70 and +1.43), so the definition moves the number by 0.8 s, more than the abort saves; Part G leads with the figure carrying no definition, the absolute worst probe latency, 2.788 s aborted against 3.059 held, every delta named by base, file and definition, and the bare "+0.85 / +2.21" on the must-not-quote list
+
+The headline is unchanged: the abort removes 344 ms at the median and
+271 at the worst, a fifth to a quarter, against Tier B's seven-eighths;
+a five-frame apply of about 1.37 s (today's 7 to 9 frames about 1.70)
+busts the bound before detection; Ryan conceded the event, not the
+second. Also in Part G: the Part C narrowing (0 of 24 usage, 8 of 24
+engine TTFT, 13 of 24 two-running against base rates of 2 and 2;
+mm_cache_queries struck as discriminating nothing); the 1,945
+reconciled as ten frames with sev.py:245 as how it travelled; both
+results 50 corrections with tier-a-vllm.service verified inactive and
+disabled; the render subcommand written as read on the running image,
+not tested. The fail-safe taken as ruled (a dropped, counted describe;
+never the engine's own front end; the render path's state on health,
+since a silently degraded detector once cost 25 hours on a wedged
+presence consumer). The delta rule added to CLAUDE.md.
+
 ## 2026-09-19 22:31Z: Part G's two answers (22:29:59Z): the forceful abort on Tier A is real and does not buy the second (abortC5.py, 5 frames at 960, n=12 each: voice alone 0.578 s p50 and 1.361 worst; clip held +1.19 p50 and +2.48 worst; clip aborted +0.85 and +2.21, the abort removing a fifth to a quarter, not Tier B's seven-eighths; the 1.37 s five-frame apply alone busts the bound; today's clips 7 to 9 frames at about 1.70 s); and the render subcommand is confirmed in the live image by the throwaway container (RenderSubcommand at entrypoints/cli/launch.py:53; /v1/chat/completions/render at scale_out/render/api_router.py:27; /inference/v1/generate at token_in_token_out/api_router.py:46-47 with serving.py:165-194 building mm inputs from features.kwargs_data and never calling apply; render and derender routers registered unconditionally, the token-in-token-out router gated on "generate"); Part H ordered: the render process measured with no engine recreate
 
 The arithmetic reconciled: Part B's 1,945 ms is a ten-frame figure
