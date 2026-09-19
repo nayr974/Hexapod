@@ -6,6 +6,98 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 22:02Z: question 1 answered at 22:00Z: no, the production path does not have the read-buffer defect. tts.py:1328 streams the TTS through httpx aiter_bytes with no chunk size, a pass-through of every raw network read (httpx 0.28.1 _decoders.py:237-239); tonight's tts_trace first-byte reads 543 to 625 ms on twelve rows, matching gx10-2's direct 0.551 s plus the hop, never near 1,550; first chunks of 30,720 and 14,474 bytes, variable, which a fixed read cannot produce; the first audio leaves the brain toward the robot 0.23 to 0.38 ms after it arrives; tts.py unchanged since 3a9e2a7 (2026-09-11). No second in production; the alarm withdrawn; no fix or restart
+
+The 4 KB bench reader is the right proxy and about 65 ms late (the
+engine delivers its first burst whole, 14 to 31 KB in one yield, which
+httpx hands over at once while read(4096) waits to fill); the 64 KB
+reader is a proxy for nothing on the production path. The shell is
+confirmed not to hide a second: brain first_audio to shell first_heard
+64 to 111 ms on tonight's rows, PREFILL_MS 80 not paid after filler,
+filler_ahead_ms 0.0 on every body_stamp; the one unmeasured span is
+after samples_out (PortAudio's ring plus the 256 ms ALSA dmix buffer),
+already flagged in body-audio.md:138. Two corrections by gx10-1 to
+figures it asserted: arm (6)'s +76.9 ms was cross-arm within a
+generation, not within-arm, and the only 64 KB entry in a list
+described as 4 KB; arm (7)'s +89.8 rested on the fastest of three
+baseline rows and is +65 ms against the baseline p50; arm (8)'s +698.6
+applies a stated discard policy and stands. The residuals survive the
+instrument change, recomputed in both quantities from the same chunk
+lists (arm (7) +65.1 at 4 KB against +64.9 at 64 KB; arm (8) +698.6
+against +707.2). Three more Part D defects being fixed (a 64 KB delta
+offered as corroboration for 4 KB numbers; 4 KB figures called first
+byte; the 3.20x TTFB ratio a ratio of two differently inflated
+quantities, flagged beside the clean 2.506x RTF); the load arm's
+4,948.9 ms TTFB marked unconvertible (no chunk list, no cadence). The
+design paragraph unblocked, 22:45Z. At 22:02Z gx10-1 bounded the last unmeasured span
+from the live device (read-only, one cat of two paths): no
+/etc/asound.conf; ~/.asoundrc carries the dmix sink at period 1024 and
+buffer 4096 frames at 16 kHz, 64 ms and 256 ms, the patch in effect;
+the shell opens reachymini_audio_sink (audio.py:2070) while the default
+is plain hw:0,0 without dmix, so the 256 ms is in the path. The
+post-samples_out tail is bounded 64 to 256 ms and still unmeasured
+(capacity, not latency); the app's 50 ms constant is inconsistent by
+1.3x to 5x; the honest statement for Ryan is that the aborted-clip cost
+(+65 to +90 ms) is smaller than the uncertainty in his own speaker's
+buffer, an argument for the design but not "tens of milliseconds,
+therefore safe". Noted in body-audio.md beside :578 at 2026-09-19 22:03Z.
+
+## 2026-09-19 21:56Z: the read-buffer finding becomes a possible production defect: the audio leaves the TTS at about 0.55 s (gx10-2's read1(1) measurement) and a reader waiting for 64 KB sees it at about 1.55 s, so if the brain's own TTS client reads the stream in large fixed chunks and forwards only on a complete chunk, Ryan waits a real extra second for his first word on every utterance; the correspondence read redirected to that question first, with the line, and the design paragraph held behind it
+
+Part D with arm (8) is on origin (a71f1e1) with p8_control.json,
+arm8_windows.json and every stamp; the buffer cause confirmed in all
+four bench scripts (p5b_arm.py:72 and p6_abort.py:125 read(65536);
+p7_abort_mid.py:146 and p8_control.py:161 read(4096); 65,536 B is
+1,365.3 ms of audio at 24 kHz mono s16, 4,096 B is 85.3 ms), the note at
+the head of the first TTFB table: comparable within an arm and within
+a generation, never across the rebuild. The redirected read, in order:
+(1) the production TTS client's read call and forwarding in tts.py or
+playback.py (a blocking read(n) returning only on n bytes, or
+accumulation before forwarding, with file:line), said loudly with the
+line number the moment it is known if yes; (2) whether tts_trace's
+first_audio stamp shares the defect, in which case every first-word
+figure quoted tonight from it is overstated by about a second.
+Results 44's 86 ms from audio sent to heard bounds the shell side, so
+a second cannot hide there. If (1) is yes it outranks the clip
+question, a second on every utterance rather than on a colliding
+minority, fixable by the read form alone, its own announced restart
+at the gate with the shell's first_speech_out against the gateway's
+first_audio before and after as the proof; if no, the 4 KB arms are
+the right proxy and only the reporting needed correcting. 22:45Z. The CPU test at 21:58Z: none of gx10-2's five captures
+carries CPU, so the load arm's CPU is unrecorded and unrecoverable; it
+built bench/28/gx10-2/cpuload.py (the API-server pid 1022487, the
+EngineCore 1022615 and the TTS 765451 at 2 Hz per core, run queue and
+load1) and measured the victim's half alone: the TTS is single-core-
+bound at 92 to 102 percent of one core through its 3.27 s synthesis on
+a 20-core box at 5 to 6 percent utilisation with a run queue of 1 to
+3, so a few competing processes should not slow it, and the
+discriminator is whether anything waited for a core (run queue
+against 20) or the API-server process exceeded one core. Its aliasing
+point: the load arm differs from arms (7) and (8) in cache state and
+chain depth at once, so neither the GPU inversion nor a CPU result
+attributes to cache state alone; the decisive pair is the load shape
+with cold clips against arm (8)'s serial shape. Ruled here: the
+re-run is held, the load arm's mechanism recorded as open with that
+constraint and the aliasing, since the design aborts at the first
+token and never runs the loaded shape; a future continuous-clip
+design runs that arm with cpuload.py first. gx10-2 will not generate
+clip traffic itself; the clips are gx10-1's. gx10-2 wrote the 2.51x into results 50 as open
+(75daebf) with the inversion table, the hypothesis, its constraint,
+the run-queue discriminator, the aliasing and the standing condition,
+and reported two faults of its own: a collector leaked because
+`kill $!` killed the intermediate shell, not the child (the trap
+arm-replay.sh already documents, now in cpuload.py's docstring with
+pgrep verification; CLAUDE.md's PID rule), and a file pushed
+unparseable for about three minutes (b45d892, the docstring insert
+landing outside the quotes, the identical cadence.py mistake) because
+the parse check and the commit were chained with a semicolon and the
+failure was read past; repaired at 84fea7f with the parse gating the
+commit and the origin copy verified; all its tools re-checked. The
+semicolon case added to CLAUDE.md beside the commit-message rule at
+22:01Z. Its flag stands: "the GPU could not separate the arms" is true
+only of util and median power, and any unqualified quotation of it
+now says the opposite of the data.
+
 ## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
 
 Windows (no abort instant; each clip ends 0.53 to 1.14 s after its
@@ -103,6 +195,28 @@ second, checkable in tts.py against the shell's first_speech_out (the
 86 ms of results 44 bounds the shell side). Two instruments sharing a
 bug agreeing is not corroboration, the rule already in CLAUDE.md as
 instruments sharing an input. Recorded 21:54Z.
+gx10-1 at 21:56Z opened a hole in its own mechanism on gx10-2's tail
+data: the load arm's p99 power was 38.4 W against clear air's 36.4
+with zero samples above 40 W, yet it cost the voice 2.51x, while arms
+(7) and (8) reached 57 and 55 W and cost +90 and +700 ms; GPU load does
+not predict the TTS cost and inverts, so "clips contend with synthesis
+on the GPU" does not survive. Its hypothesis, with a test: task 49's
+multimodal preprocessing runs in the vLLM API-server process on a
+single-worker executor while the vision encoder runs in the engine
+core, a cache hit skips the GPU encode but not the CPU preprocessing,
+so the load arm's continuous chain loaded the CPU of the box the TTS
+lives on and the cold arms' GPU excursions are the half that costs the
+voice almost nothing (consistent with runs 1 and 2 barely moving the
+GPU on identical payloads). The test, sent to gx10-2 at 21:55Z: the
+tier-b API-server process's CPU during a clip chain against synthesis
+alone; saturation means preprocessing contention and the design gains
+"avoid the mp4 transport or move preprocessing off that box" beside
+the abort; no saturation leaves the 2.51x unexplained and labelled so.
+The abort verdict (+699.6 against +89.8, within-arm, baselines
+agreeing) is a measurement and stands either way; k5 and k8 are
+TTS-side events and stop being carried as clip caveats. Every sentence
+in Part D resting on the saturated-gauge phrasing gains "on util and
+median power".
 
 ## 2026-09-19 21:36Z: the 1.075 s "cost" of arm (7) retracted before it reached Ryan: it is the bench's own 1.0 s lead inside the inter-request spacing (inter-send 5.463 s = produce 4.4506 + 1.000, within 12 ms; the clear arm's 4.388 = produce 4.3812 with no lead), so the residual of a cold clip aborted at 1.0 s is about +69 ms of produce (+1.6 percent) and +77 ms of TTFB, in arm (6)'s band and nowhere near the loaded one; the third time tonight an interval or a gauge was read as a cost when it was a property of the bench, into the must-not-quote list in that form; the brain restarted 21:34:10.713Z (align.py 0837e02, the cutter fix 098af6b, the console fixes a1f6fd5), healthy by evidence (MainPID 3111318, brain_started 21:34:11.853Z, 50 body.pose rows, a history_reseed, a gist call ok, 3 sev_event and a person.enter by 21:34:46Z); the app's own logs do not reach the journal so "no warnings" is not evidence; the cutter fix is not called good until Ryan's next tool turn
 

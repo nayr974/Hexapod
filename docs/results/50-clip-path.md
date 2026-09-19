@@ -1817,3 +1817,57 @@ median near 35 W regardless, and a median cannot see a ~2 s excursion once per
 
 *The same error in a new dress: a summary statistic that could not show the
 effect, mistaken for an instrument that could not see it.*
+
+### The 2.51× is unexplained, and the GPU story does not survive the tail data
+
+gx10-1 named the hole the p99 finding opened. **GPU load does not predict the
+TTS cost, and it inverts:**
+
+| arm | p99 power | cost to the voice |
+|---|---|---|
+| warm clips, 4–6 deep | 38.4 W | **2.51×** |
+| cold clips, aborted | 53.3 W | +89.8 ms |
+| cold clips, complete | 52.0 W | +699.6 ms |
+
+The arm that cost the voice most touched the GPU least. So *"clips contend with
+synthesis on the GPU"* does not survive.
+
+**gx10-1's hypothesis, offered with a test rather than as a mechanism:** task 49
+established that multimodal preprocessing (mp4 decode, tensor building) runs in
+the vLLM **API-server** process on a single-worker executor, while the vision
+encoder runs in the **engine core**. A cache hit skips the GPU encode but *not*
+the CPU preprocessing — so the load arm's continuously-running clips would have
+loaded the CPU of the box the TTS lives on, and the cold arms' GPU excursions
+are the half that costs the voice almost nothing.
+
+**No capture on gx10-2 can answer it.** `gpu.tsv` carries GPU and memory,
+`ports.tsv` byte counters, `sockdetail.tsv` socket state. No field carries CPU,
+load or run queue, and both sampled streams are point-in-time reads that cannot
+be backfilled. `bench/28/gx10-2/cpuload.py` now exists for the next clip window
+and watches the two halves separately, because they are two different pids here
+— `vllm` (API server) and `VLLM::EngineCore`.
+
+**The victim's half is measured, and it constrains the hypothesis rather than
+supporting it.** During a synthesis the TTS holds **one full core** — 91.8,
+99.7, 99.8, 101.8, 99.9, 99.8, 57.9 % across 3.272 s — with the box at **5–6 %
+of twenty cores**, one core above 50 %, and a **run queue of 1–3**. A
+single-core-bound victim on a 20-core box at 5 % should not wait: nineteen cores
+are free. So the mechanism needs either the **run queue to exceed the core
+count**, or the preprocessing to be **multi-threaded** enough to saturate the
+box rather than 4–6 cores of it (`apiserver_pct` above 100 shows that directly).
+**The discriminator is not "is the CPU busy" but "was anything waiting for a
+core".**
+
+**And the arms already run cannot settle it, because of an aliasing.** The load
+arm differs from arms 4 and 5 in **two** ways: its clips were cache-**warm**
+*and* its chain ran **4–6 deep**, where both cold arms had exactly **one** clip
+in flight. Cold-vs-warm and concurrent-vs-serial are confounded across them, so
+neither the GPU inversion nor any CPU result can be attributed to cache state
+from what has been run. The cheapest decisive pair is **the load arm's 4–6-deep
+shape with cold clips, against arm 5's serial cold shape**, which is already on
+the record.
+
+**Held, not answered.** The design under consideration aborts a clip at the
+first token and never runs the loaded shape, so the 2.51×'s mechanism is
+explanatory rather than decisive. **If a future design ever runs clips
+continuously beside speech, that arm runs with `cpuload.py` first.**

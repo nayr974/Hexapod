@@ -579,6 +579,23 @@ than an omission, because it gets copied.
 | `robot/tests/` is runnable (section 18) | that every test builds `_AudioSubprocess` via `__new__`, that `audio/io.py` is imported only inside `run()`, that three files stub `librosa`/`fastrtc`/`dotenv` in `sys.modules`, and that no CI config, `conftest.py`, `pytest.ini` or `[tool.pytest]` exists | **that they pass.** I did not run them: the brief forbids whole-tree pytest and running them would write `__pycache__` into Ryan's read-only repo |
 | `_TTS_PROGRESS_CHARS_PER_SEC = 17.0` is "a little above a natural English pace" | the constant and the comment (`audio_subprocess.py:138-148`) | nothing — quoted as the comment says it. Listed because the *derivation* of 17 is not recorded anywhere and the value is about to be dropped |
 
+Confirmed on the device 2026-09-19 22:03Z (gx10-1, read-only over ssh, a single
+`cat`): there is no `/etc/asound.conf`; the live file is `~/.asoundrc`
+and it carries `pcm.reachymini_audio_sink { type dmix; slave { pcm
+"hw:0,0"; channels 2; period_size 1024; buffer_size 4096; rate 16000 } }`,
+so 64 ms per period and a 256 ms ring, the patch from
+`robot/tools/patch_asoundrc.py:54-55` in effect rather than overwritten
+by the SDK; the shell opens that device (`body/src/body/shell/audio.py:
+2070`, `speaker_device = "reachymini_audio_sink"`), while `pcm.!default`
+is plain `hw:0,0` with no dmix. So the post-`samples_out` tail is
+bounded 64 to 256 ms from the device's own configuration; it is still
+unmeasured, since 256 ms is the ring's capacity rather than a fixed
+latency and nothing observes how much sits ahead of the first speech
+sample; the app's `_SPEAKER_PIPELINE_LATENCY_S = 0.050` is inconsistent
+with it by 1.3x to 5x (results 50, task 50). A loopback or microphone
+capture of the speaker against the brain's first_audio is the
+measurement that closes it.
+
 ### 19.8 Two honest notes
 
 **`audio/head_wobbler.py` yielded almost nothing for this section.** It is one thread, one
