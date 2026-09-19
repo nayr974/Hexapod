@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:02Z: task 50 Part F (61c5934): a hold on describes after any voice turn reaches little of the collision that matters; collisions fall from 8.9 to 25.3 percent to 7.6 to 11.4 at 30 s, 6.3 to 8.9 at 60 s, 6.3 to 7.6 at 120 s, while the inter-turn gaps say the hold covers 63 to 87 percent of his turns, because a conversation opener is preceded by motion (walking in, turning to the robot) and the describe of that motion is already in flight when he says the first thing in five minutes; five of the seven known collisions have gaps over 120 s, including the day's worst (TTFT 4,630 ms, the previous turn 340.9 s earlier); a gate already stands in that time (SpeechProbe.busy dropped 327 clips, 70.4 an hour, in the same five hours) so every Part F cost is marginal on it; past 60 s the hold buys three turns while its cost doubles; the cross-box clock question decided
+
+Part F's cost side: describes suppressed 4 to 9 an hour at 30 s (1.3 to
+3.1 percent), 13 to 15 at 60 s, 23 to 31 at 120 s; turns affected an
+hour 1.51 to 4.31 today, 1.29 to 1.94 at 30 s, 1.08 to 1.51 at 60 s,
+1.08 to 1.29 at 120 s. The clock: gx10-2's access-log line marks the
+request's arrival (stamped at start, emitted at completion), since the
+completion hypothesis needs offsets of −6.041 and −4.398 s in one
+44 s span while arrival gives −5 and −12 ms; the clocks agree to 5 to
+12 ms; per-request pairing pairs gx10-2's line to gx10-1's send with
+±12 ms tolerance, nothing under about 25 ms resolvable; k2 to k9
+send-to-response p50 4.376 s. Part F merged with my reconciliation
+block kept beside the flag it amends and the worker's duplicate
+dropped, adding the measured-body confirmation and the narrow
+statement of where the enforcing code was read. The load arm released
+on the go at about 21:05Z; its result decides whether the Tier B path
+is live, and Ryan's choice follows it.
+
 ## 2026-09-19 20:47Z: task 50 Part E (d85df4c): the residual sized from Ryan's rows, 8.9 to 25.3 percent of his first calls land inside a describe's front-end window (the range being the filtered-clip correction's bounds), colliding first calls p50 2,159 ms against 583 clear; only 20 of 79 first calls exceeded 1,000 ms at all, so the 5.98x multiplier was being applied to a population it does not govern and is refuted; the levers move 1.50 to 4.28 affected turns an hour at today's rate, 1.21 to 3.46 at five frames; the conversation-hold lever ordered sized as Part F
 
 The re-run's arm-stamp protocol: the planned minute reported before
