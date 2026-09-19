@@ -1090,7 +1090,12 @@ def build_stages(
     from .people import PersonsStage
     from .persons_store import LedgerStore
     from .room import RoomStage
-    from .sev import SevStage, TierAClient
+    from .sev import (
+        LOWFIRE_NEEDS_PRESENCE,
+        LOWFIRE_PRESENCE_ENV,
+        SevStage,
+        TierAClient,
+    )
     from .track import TrackManager
 
     # THE STORE'S READ LEG, THREADED IN. `FaceStage` used to call
@@ -1224,8 +1229,19 @@ def build_stages(
     if _env_on(SEV_ENV):
         sev_client = TierAClient()
         if sev_client.url:
+            # TASK 47: THE FIRST TRIGGER ARGUMENT THIS CALL HAS EVER PASSED.
+            # Results 42 Part D recorded that the trigger constants were
+            # "constructor kwargs, but `tick.py` passes no trigger arguments
+            # and no env key exists", so changing one was a code edit and a
+            # restart. `PERCEPTION_SEV_LOWFIRE_PRESENCE` is the first of them
+            # to become a config line, and it DEFAULTS ON
+            # (`sev.LOWFIRE_NEEDS_PRESENCE` True): an absent variable is the
+            # gate running, and `=0` is the A/B cell that restores RRRobot's
+            # "every 25 s regardless of presence".
             sev = SevStage(faces, client=sev_client, pose=pose, persons=persons,
-                           store=sink, clock=clock, wall=wall)
+                           store=sink, clock=clock, wall=wall,
+                           lowfire_needs_presence=_env_on(
+                               LOWFIRE_PRESENCE_ENV, LOWFIRE_NEEDS_PRESENCE))
             sev_record = {"attached": True, **sev.describe()}
         else:
             sev_record = {"attached": False,

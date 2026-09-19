@@ -1,0 +1,13 @@
+
+==================================== ERRORS ====================================
+_____________ ERROR collecting tests/rules/test_perception_sev.py ______________
+ImportError while importing test module '/home/ryan/Repos/Hexapod/tests/rules/test_perception_sev.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+tests/rules/test_perception_sev.py:37: in <module>
+    from perception.row_keys import (
+E   ImportError: cannot import name 'SEV_LOWFIRE_FAILOPEN' from 'perception.row_keys' (/home/ryan/Repos/Hexapod/perception/src/perception/row_keys.py)
+=========================== short test summary info ============================
+ERROR tests/rules/test_perception_sev.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.08s

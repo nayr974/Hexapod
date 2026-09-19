@@ -1,0 +1,8 @@
+E        +  where 10 = SevCounters(ticks=2000, grays=2000, described=0, emitted=0, events=0, calls_failed=0, fires_motion=0, fires_lowmotion=...'mux_failed': 0}, by_filter={'non_event': 0, 'camera_narration': 0, 'ego_narration': 0, 'static_onset': 0}, call_ms=[]).fires_lowmotion
+E        +  where 0 = SevCounters(ticks=2000, grays=2000, described=0, emitted=0, events=0, calls_failed=0, fires_motion=0, fires_lowmotion=...'mux_failed': 0}, by_filter={'non_event': 0, 'camera_narration': 0, 'ego_narration': 0, 'static_onset': 0}, call_ms=[]).lowfire_failopen
+FAILED tests/rules/test_perception_sev.py::test_an_empty_room_takes_no_low_fire_clip_across_ten_intervals
+FAILED tests/rules/test_perception_sev.py::test_the_transition_both_ways - As...
+FAILED tests/rules/test_perception_sev.py::test_an_unreadable_presence_signal_fires_as_it_did_before_the_gate
+FAILED tests/rules/test_perception_sev.py::test_the_skipped_low_fire_counter_reaches_health_under_its_declared_key
+FAILED tests/rules/test_perception_sev.py::test_an_empty_room_does_not_make_the_silence_watcher_scream
+5 failed, 28 passed in 20.15s

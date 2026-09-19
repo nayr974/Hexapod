@@ -86,8 +86,10 @@ from .ingest_head import FrameSlot, _iso, _split_url
 from .row_keys import (
     SEV_DROPPED,
     SEV_EVENT,
+    SEV_LOWFIRE_FAILOPEN,
     SEV_RECOVERED,
     SEV_SILENT,
+    SEV_SKIPPED_LOWMOTION_ABSENT,
 )
 
 log = logging.getLogger(__name__)
@@ -123,6 +125,67 @@ BUFFER_S = 8.0
 #: sustained state a continuous stream rather than a motion-gated one.
 MOTION_THRESH = 8.0
 LOWMOTION_INTERVAL_S = 25.0
+
+#: TASK 47, AND IT IS A DELIBERATE DIVERGENCE FROM THE OLD APP RATHER THAN
+#: DRIFT. **WHAT SHIPPED IN RRRobot: the low-motion trigger fired every
+#: `sev_lowmotion_interval_s` 25 s REGARDLESS OF PRESENCE** -- `low_fire =
+#: (t0 - last_low) >= low_iv` with no other term
+#: (`~/Repos/RRRobot workspace-engines/scripts/sev_detector.py:552`, and the
+#: buffered path the same way at `sev_capture.py:114`; the knob's default is
+#: `sev_common.py:42`). `docs/rules/sev-detector.md:195` carries the pair as a
+#: rule: "the periodic trigger is what lets the detector see a person sitting
+#: still". That reason is kept for an OCCUPIED room and dropped for an empty
+#: one, because results 42 Part D measured what "regardless" costs here:
+#:
+#:   the 11Z and 12Z hours of 2026-09-19 were EXACTLY 144 lowmotion fires
+#:   each -- one per 25.0 s -- all described, all filtered, ZERO events; the
+#:   last event was 09:55:54Z and `fires_motion` had not moved since 10:59Z.
+#:   144 VLM calls an hour, ~544,000 prompt tokens an hour, 17.4 % of the
+#:   engine, for nothing, in an empty room.
+#:
+#: RRRobot never paid that bill because its detector ran on a Mac against a
+#: metered nothing; ours shares one GB10 with the robot's own speech.
+#: ON by default: the gate is the behaviour we want, and the switch exists so
+#: it can be turned OFF for a measurement, not so it has to be turned on.
+LOWFIRE_NEEDS_PRESENCE = True
+
+#: THE SETTING, and it is named HERE rather than in `tick.py` beside
+#: `PERCEPTION_SEV` because results 42 Part D's finding about the trigger
+#: constants was that they were "constructor kwargs, but `tick.py:1227-1229`
+#: passes no trigger arguments and no env key exists -- changing either is a
+#: code edit and a restart, not a config line". The knob and its default live
+#: with the code that obeys them; `tick.py` reads this name and passes the
+#: answer in. **Default ON** -- `_env_on(LOWFIRE_PRESENCE_ENV,
+#: LOWFIRE_NEEDS_PRESENCE)`, so an absent or empty variable is the gate ON,
+#: and `PERCEPTION_SEV_LOWFIRE_PRESENCE=0` is the A/B cell that restores
+#: RRRobot's "every 25 s regardless".
+LOWFIRE_PRESENCE_ENV = "PERCEPTION_SEV_LOWFIRE_PRESENCE"
+
+#: Why a low-fire was allowed or refused, on `describe()` and on the skip
+#: record. Strings, not booleans, because "it fired" and "it fired because
+#: nothing could read presence" are the two cases a reader must not confuse.
+LOWFIRE_PRESENT = "present"
+LOWFIRE_ABSENT = "absent"
+LOWFIRE_GATE_OFF = "gate_off"
+LOWFIRE_FAILOPEN = "failopen"
+
+#: Where the presence number came from, for the same reason.
+PRESENCE_OCCUPANCY = "occupancy.n_present"
+PRESENCE_SNAPSHOT = "snapshot.n_present"
+PRESENCE_NO_PERSONS = "no_persons"
+PRESENCE_UNREADABLE = "unreadable"
+
+#: The one sentence that says which signal this is, quoted onto `describe()`
+#: so a reader of the running stage never has to take it from a comment.
+PRESENCE_SOURCE_IS = (
+    "people.Occupancy.n_present (perception/people.py:356-358), reached by "
+    "PersonsStage.n_present -> PeopleModel.occupancy (people.py:859), the "
+    "SAME single pass room.RoomStage publishes one stage later as "
+    "state.room_now.n_present -- the value brain/turn/gates.py:512-524 "
+    "re-derives and brain/mind_loop/residents.py:139-143 stops the appraise "
+    "spin on. The pre-`room` sibling gist._room_active (gist.py:786-791) "
+    "already reads the same number the same way."
+)
 
 #: Section 2's `sev_cooldown_s` 6.0, the refractory period. CARRIED.
 COOLDOWN_S = 6.0
@@ -1280,6 +1343,13 @@ class SevCounters:
     calls_failed: int = 0
     fires_motion: int = 0
     fires_lowmotion: int = 0
+    #: TASK 47. One count per LOW-FIRE the presence gate refused, never per
+    #: tick -- `row_keys.SEV_SKIPPED_LOWMOTION_ABSENT` carries the argument
+    #: and `skipped_cooldown` is the cautionary sibling.
+    skipped_lowmotion_absent: int = 0
+    #: Low-fires taken because presence could not be read. Fail-open is
+    #: silent by construction; this number is the only evidence of it.
+    lowfire_failopen: int = 0
     clips_dropped: int = 0
     skipped_stale: int = 0
     skipped_cooldown: int = 0
@@ -1336,6 +1406,7 @@ class SevStage:
                  confirmer: Confirmer | None = None,
                  motion_thresh: float = MOTION_THRESH,
                  lowmotion_interval_s: float = LOWMOTION_INTERVAL_S,
+                 lowfire_needs_presence: bool = LOWFIRE_NEEDS_PRESENCE,
                  cooldown_s: float = COOLDOWN_S,
                  egomotion_px: float = EGOMOTION_PX,
                  preroll_s: float = PREROLL_S, postroll_s: float = POSTROLL_S,
@@ -1357,6 +1428,7 @@ class SevStage:
         self.confirmer = confirmer if confirmer is not None else Confirmer()
         self.motion_thresh = float(motion_thresh)
         self.lowmotion_interval_s = float(lowmotion_interval_s)
+        self.lowfire_needs_presence = bool(lowfire_needs_presence)
         self.cooldown_s = float(cooldown_s)
         self.egomotion_px = float(egomotion_px)
         self.preroll_s = float(preroll_s)
@@ -1381,6 +1453,24 @@ class SevStage:
         self._silent_since: float | None = None
         self._cv2: bool | None = None
         self._last_fire_at: float | None = None
+        #: TASK 47, AND IT IS A SECOND TIMER ON PURPOSE. A refused low-fire
+        #: must restart the low-motion interval without touching
+        #: `_last_fire_at`, which is ALSO the cooldown's clock
+        #: (`poll`, the `skipped_cooldown` branch): stamping that one would
+        #: suppress MOTION fires for `cooldown_s` after every skip, and the
+        #: motion path is the half of the trigger this change must not touch.
+        #: RRRobot kept the two apart for the same reason and by the same
+        #: means -- `last_low` beside `last_dispatch_t`
+        #: (`sev_capture.py:113-116`).
+        self._last_lowfire_skip_at: float | None = None
+        #: The tick's own presence stamp: the last `poll` at which the signal
+        #: said somebody is in view. Read only by the low-fire gate.
+        self._last_present_at: float | None = None
+        self._first_tick_at: float | None = None
+        self._presence_readable = True
+        self._presence_why = PRESENCE_NO_PERSONS
+        self._presence_n = 0
+        self.last_lowfire_skip: dict[str, Any] | None = None
         self._armed: tuple[float, str, MotionScore] | None = None
         # The yield, and it is `gist.SpeechProbe` itself rather than a second
         # copy of the question: results 33's rule is one rule, and two
@@ -1424,6 +1514,16 @@ class SevStage:
             c.skipped_stale += 1
             return
         c.grays += 1
+        if self._first_tick_at is None:
+            self._first_tick_at = now
+        # TASK 47. STAMPED ON EVERY TICK THAT HAS A FRAME, and not at the
+        # moment a low-fire falls due, because the gate asks "how long has
+        # the room been empty" and a stamp that stopped advancing during the
+        # 8.5 s of post-roll and cooldown after every fire would answer that
+        # question with a number manufactured by the detector's own
+        # refractory -- which fails CLOSED, and the failure a closed gate
+        # produces is the robot going blind with a person present.
+        self._note_presence(now)
         self.buffer.push_gray(now, gray)
         payload = getattr(slot.frame, "payload", None) if slot.frame is not None else None
         self.buffer.push_jpeg(now, payload)
@@ -1441,15 +1541,168 @@ class SevStage:
         window = self.buffer.window(MOTION_WINDOW)
         gate = score_sequence(window, pose_px=self._pose_px)
         if gate.motion >= self.motion_thresh:
+            # THE MOTION PATH IS NOT GATED, and that is what makes the
+            # presence gate safe rather than merely cheap. Presence LAGS a
+            # person walking in -- `persons.MINT_FRAMES` 8 consistent hits
+            # inside `MINT_WINDOW_S` 5 s before the room model admits an
+            # entity at all (`people.py:1418-1421`) -- and a person walking
+            # in is motion. So the arrival fires this branch while
+            # `n_present` is still 0, and `_last_fire_at` restarts the
+            # low-motion interval from it: **the first motion fire when
+            # somebody returns is what resumes the low-fire.**
             trigger = TRIGGER_MOTION
             c.fires_motion += 1
-        elif (self._last_fire_at is None
-              or (now - self._last_fire_at) >= self.lowmotion_interval_s):
+        elif self._lowfire_due(now):
+            allowed, why, absent_s = self._lowfire_allowed(now)
+            if not allowed:
+                c.skipped_lowmotion_absent += 1
+                self._last_lowfire_skip_at = now
+                self.last_lowfire_skip = {
+                    "at": _iso(now), "why": why,
+                    "absent_s": None if absent_s is None else round(absent_s, 3),
+                    "n_present": self._presence_n,
+                    "source": self._presence_why,
+                }
+                return
+            if why == LOWFIRE_FAILOPEN:
+                c.lowfire_failopen += 1
             trigger = TRIGGER_LOWMOTION
             c.fires_lowmotion += 1
         else:
             return
         self._armed = (now, trigger, gate)
+
+    # ---- task 47: the presence gate on the low-motion fire --------------
+
+    def _note_presence(self, now: float) -> None:
+        """One presence read per tick, onto `_last_present_at`.
+
+        `_presence_readable` is STICKY UNTIL THE NEXT READ and not latched:
+        a signal that comes back answers the next tick, and a signal that
+        stops answering leaves the gate open (see `_lowfire_allowed`).
+        """
+        n, why = self._presence()
+        self._presence_why = why
+        if n is None:
+            self._presence_readable = False
+            return
+        self._presence_readable = True
+        self._presence_n = n
+        if n > 0:
+            self._last_present_at = now
+
+    def _presence(self) -> tuple[int | None, str]:
+        """`room_now.n_present`, live, one stage before `room` publishes it.
+
+        `None` means UNREADABLE, which is not the same as zero and must never
+        be collapsed into it -- that collapse is the whole risk this gate
+        carries, and `residents.present_now` makes the same choice at the
+        brain's seam ("an unreadable row is `present`",
+        `brain/mind_loop/residents.py:127-130`).
+
+        `PRESENCE_SOURCE_IS` names the signal and says why it is the same one
+        every other consumer reads. The fallback rung is `snapshot()`, which
+        is what `gist._room_active` and this stage's own `_actor` call, so a
+        `persons` double carrying only `snapshot` still gates correctly -- and
+        both rungs return `Occupancy.n_present`, never a second number.
+        """
+        persons = self.persons
+        if persons is None:
+            return None, PRESENCE_NO_PERSONS
+        direct = getattr(persons, "n_present", None)
+        if callable(direct):
+            try:
+                return int(direct()), PRESENCE_OCCUPANCY
+            except Exception:  # noqa: BLE001 -- presence never costs a tick
+                return None, PRESENCE_UNREADABLE
+        snapshot = getattr(persons, "snapshot", None)
+        if not callable(snapshot):
+            return None, PRESENCE_NO_PERSONS
+        try:
+            value = snapshot(self._clock()).get("n_present")
+        except Exception:  # noqa: BLE001
+            return None, PRESENCE_UNREADABLE
+        if value is None:
+            return None, PRESENCE_UNREADABLE
+        try:
+            return int(value), PRESENCE_SNAPSHOT
+        except (TypeError, ValueError):
+            return None, PRESENCE_UNREADABLE
+
+    def _lowfire_due(self, now: float) -> bool:
+        """Has a low-motion interval elapsed since the last fire OR skip?
+
+        A skip advances the interval, so an empty room costs ONE presence
+        read and ONE count per `lowmotion_interval_s` -- not one per tick.
+        That is the difference between this counter and `skipped_cooldown`,
+        which results 42 Part D found at 17,605 and unusable.
+        """
+        base = self._last_fire_at
+        skip = self._last_lowfire_skip_at
+        if skip is not None and (base is None or skip > base):
+            base = skip
+        return base is None or (now - base) >= self.lowmotion_interval_s
+
+    def _lowfire_allowed(self, now: float) -> tuple[bool, str, float | None]:
+        """FAIL OPEN. The only case that refuses a low-fire is a presence
+        signal that was READ and said the room has been empty for at least
+        one whole `lowmotion_interval_s`.
+
+        THE ABSENCE IS A DURATION, NOT AN INSTANT, and the duration is the
+        fire interval itself because that is the brief's own rule: "a person
+        absent for longer than the fire interval means no low-fire". Two
+        things follow, and they are the answer to "does this starve a person
+        who simply sits still":
+
+          * the room model already holds a still person for
+            `IN_VIEW_GRACE_S` 4.0 s past their last sighting
+            (`people.py:287-290`), so a face lost for a moment is still
+            present;
+          * the gate is re-asked every interval and NEVER latches, so the
+            worst case for a returning-and-motionless person is ONE interval
+            (25 s) of no low-fire, after which presence reads present and the
+            cadence resumes with no motion required at all.
+
+        `_first_tick_at` is the floor for a stage that has never seen anybody:
+        absence is measured from the first tick with a frame, so a restart
+        into an empty room still takes exactly one clip -- which is also the
+        only proof the engine is reachable -- and then stops.
+        """
+        if not self.lowfire_needs_presence:
+            return True, LOWFIRE_GATE_OFF, None
+        if not self._presence_readable:
+            return True, LOWFIRE_FAILOPEN, None
+        since = self._last_present_at
+        if since is None:
+            since = self._first_tick_at
+        if since is None:
+            return True, LOWFIRE_FAILOPEN, None
+        absent_s = now - since
+        if absent_s >= self.lowmotion_interval_s:
+            return False, LOWFIRE_ABSENT, absent_s
+        return True, LOWFIRE_PRESENT, absent_s
+
+    def presence(self, now: float | None = None) -> dict[str, Any]:
+        """What the gate would decide right now, for `describe()` and a test."""
+        when = float(self._wall() if now is None else now)
+        allowed, why, absent_s = self._lowfire_allowed(when)
+        return {
+            "enabled": self.lowfire_needs_presence,
+            "source": PRESENCE_SOURCE_IS,
+            "read": self._presence_why,
+            "readable": self._presence_readable,
+            "n_present": self._presence_n,
+            "absent_s": None if absent_s is None else round(absent_s, 3),
+            "absent_needed_s": self.lowmotion_interval_s,
+            "lowfire_allowed": allowed,
+            "why": why,
+            "fails": "OPEN -- an unreadable presence signal fires as it did "
+                     "before the gate (RRRobot's behaviour)",
+            "old_app": ("RRRobot fired every sev_lowmotion_interval_s 25 s "
+                        "regardless of presence: sev_detector.py:552, "
+                        "sev_capture.py:114"),
+            "last_skip": self.last_lowfire_skip,
+        }
 
     def _gray(self, slot: FrameSlot) -> Any:
         """The 160x90 gray the motion signal runs on, off the host BGR array
@@ -1567,8 +1820,29 @@ class SevStage:
         yielded slot, two is bad luck, and three in a row is a producer that
         has stopped. The clock starts at construction, so a detector that never
         described ONCE faults exactly like one that stopped.
+
+        TASK 47 REMOVED THAT FLOOR IN AN EMPTY ROOM, AND THIS IS THE LINE
+        THAT HAD TO MOVE WITH IT. "Fires every 25 s regardless of the world"
+        was the premise of the whole fault; with the presence gate on, an
+        empty room describes nothing and this watcher would have written a
+        `sev_silent` row every 60 s all night -- an instrument screaming
+        about a producer that is working exactly as designed, which is how an
+        instrument stops being read. So a DELIBERATE low-fire skip resets the
+        silence clock the same way a describe does: it is proof the tick ran,
+        the gate was asked and the stage chose not to call.
+
+        WHAT THAT COSTS, SAID RATHER THAN HIDDEN: while the room is empty
+        this watcher can no longer see a broken engine, because nothing is
+        asking the engine anything. It still sees a dead TICK (the skip stamp
+        stops advancing too), and the first low-fire or motion fire after
+        somebody returns restores the full check. An empty room's unreachable
+        engine is a fault with no consequence until there is something to
+        describe.
         """
-        since = now - (self._last_describe_at or self._started_at)
+        floor = self._last_describe_at or self._started_at
+        if self._last_lowfire_skip_at is not None and self._last_lowfire_skip_at > floor:
+            floor = self._last_lowfire_skip_at
+        since = now - floor
         if since > self.silent_after_s:
             if not self._silent or (now - self._silent_reported_at) >= SILENT_REPORT_EVERY_S:
                 self.counters.silences += 1
@@ -1585,6 +1859,8 @@ class SevStage:
                     "describes": self.counters.described,
                     "emits": self.counters.emitted,
                     "last_error": self.last_error,
+                    "lowfire_gated": self.lowfire_needs_presence,
+                    "last_lowfire_skip": self.last_lowfire_skip,
                     "why": ("the describe rate, not the emit rate: a producer "
                             "that emits nothing is indistinguishable from a "
                             "quiet room (sev-detector.md 15.9)"),
@@ -1624,6 +1900,14 @@ class SevStage:
                              else round(when - self._last_emit_at, 3)),
             "silent_after_s": self.silent_after_s,
             "fault": bool(since_describe > self.silent_after_s),
+            # TASK 47. THE SAVING, ON THE SURFACE CALLED `health`, so it is
+            # measured rather than assumed. The keys are
+            # `row_keys.SEV_PRESENCE_COUNTERS` -- one constant, two readers.
+            SEV_SKIPPED_LOWMOTION_ABSENT: self.counters.skipped_lowmotion_absent,
+            SEV_LOWFIRE_FAILOPEN: self.counters.lowfire_failopen,
+            "lowfire_saved_per_min": round(
+                self.counters.skipped_lowmotion_absent / minutes, 4),
+            "presence": self.presence(now=when),
             "rule": ("a describe rate of zero for longer than three trigger "
                      "intervals is a fault; the emit rate is reported beside it "
                      "and is never the thing watched (sev-detector.md 15.9)"),
@@ -1935,7 +2219,13 @@ class SevStage:
                         "lowmotion_interval_s": self.lowmotion_interval_s,
                         "cooldown_s": self.cooldown_s,
                         "metric": MOTION_METRIC, "window": MOTION_WINDOW,
-                        "gray": [GRAY_W, GRAY_H]},
+                        "gray": [GRAY_W, GRAY_H],
+                        # TASK 47: the setting, its default and the old app's
+                        # behaviour, on the row the running stage writes.
+                        "lowfire_needs_presence": self.lowfire_needs_presence,
+                        "lowfire_needs_presence_default": LOWFIRE_NEEDS_PRESENCE,
+                        "lowfire_env": LOWFIRE_PRESENCE_ENV,
+                        "lowfire_presence": self.presence()},
             "clip": {"sample_hz": SAMPLE_HZ, "preroll_s": self.preroll_s,
                      "postroll_s": self.postroll_s, "max_edge": CLIP_MAX_EDGE,
                      "min_frames": MIN_CLIP_FRAMES,
@@ -1983,6 +2273,8 @@ class SevStage:
                 "events": c.events, "calls_failed": c.calls_failed,
                 "fires_motion": c.fires_motion,
                 "fires_lowmotion": c.fires_lowmotion,
+                SEV_SKIPPED_LOWMOTION_ABSENT: c.skipped_lowmotion_absent,
+                SEV_LOWFIRE_FAILOPEN: c.lowfire_failopen,
                 "clips_dropped": c.clips_dropped,
                 "skipped_stale": c.skipped_stale,
                 "skipped_cooldown": c.skipped_cooldown,
@@ -2025,7 +2317,9 @@ __all__ = [
     "DROP_REASONS", "DROP_SHORT", "EGOMOTION_MIN_CONF", "EGOMOTION_PX",
     "EMIT_THRESHOLD", "FILTERS", "FILTER_CAMERA", "FILTER_EGO",
     "FILTER_NON_EVENT", "FILTER_STATIC_ONSET", "GRAY_H", "GRAY_W",
-    "KEYFRAME_KEEP_S", "LOWMOTION_INTERVAL_S", "MARGIN_MAX_PX", "MAX_TOKENS",
+    "KEYFRAME_KEEP_S", "LOWFIRE_ABSENT", "LOWFIRE_FAILOPEN",
+    "LOWFIRE_GATE_OFF", "LOWFIRE_NEEDS_PRESENCE", "LOWFIRE_PRESENCE_ENV",
+    "LOWFIRE_PRESENT", "LOWMOTION_INTERVAL_S", "MARGIN_MAX_PX", "MAX_TOKENS",
     "MIN_BILLED_FRAMES", "MIN_CLIP_FRAMES", "MOTION_METRIC", "MOTION_REF",
     "MOTION_THRESH", "MOTION_WINDOW", "NOVELTY_FLOOR", "POSTROLL_S",
     "PREROLL_S", "PRIORITY", "PROMPT", "RING_DECAY_S", "RING_SIZE",

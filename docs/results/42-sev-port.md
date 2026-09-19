@@ -907,3 +907,97 @@ confidently measured estimates.**
   **+70 ms** measured at 07:05–07:10Z stands and nothing since extends it.
 * **Whether the large shifts were ego-motion or subject motion.** The rows record
   the shift, not its cause.
+
+---
+
+# Part E — the presence-gated low-fire: prepared, not published
+
+**Built 2026-09-19 13:09–14:09Z. Committed and NOT restarted. This does not
+publish until Ryan says yes** — it changes a carried rule.
+
+**What it does**: the low-motion fire takes a clip every `LOWMOTION_INTERVAL_S`
+**only while the room shows someone present.** The motion branch is **untouched**.
+
+## A premise in the brief did not survive the read
+
+The brief said to use *"the same presence signal the sleeping watcher and the
+arrival wake read"*. **Neither reads presence.**
+
+* **`brain/body/rest_watch.py` reads no presence at all** — wakefulness decays on
+  wall clock. Verified: **zero** matches for `presence`, `n_present`, `room_now`
+  or `in_view` in the whole file.
+* **The arrival wake reads a different signal**: `people.py:844-849`, the
+  in-memory `identity_last_seen`/`prior_seen` map against `REGREET_AFTER_SECONDS`
+  — **a re-greet clock, not an occupancy reading.**
+
+**That instruction came to me from the planning session and I passed it into the
+brief without checking it.** The agent checked and it was false.
+
+**What was used instead, and why it is genuinely the same signal**:
+`people.Occupancy.n_present` (`perception/people.py:356-358`), from task 35 B.3's
+single pass `PeopleModel.occupancy()` (`:859-877`) over `entity.in_view(now)` —
+because **every other consumer is downstream of that one object**:
+`room.RoomStage` publishes it as `state.room_now.n_present`;
+`brain/turn/gates.py:512-524` re-derives it; `brain/mind_loop/residents.py:139-143`
+is the real presence-gated idle consumer; and **the sibling stage
+`gist._room_active` (`gist.py:786-791`) already reads the identical number the
+identical way — and already fails open.** The precedent existed; it just was not
+where the brief said.
+
+## The setting, and fail-open
+
+**`PERCEPTION_SEV_LOWFIRE_PRESENCE`**, default **ON**
+(`LOWFIRE_NEEDS_PRESENCE = True`, `sev.py:150`); `=0` restores RRRobot's
+behaviour. **This is the first trigger argument `tick.py` has ever passed.**
+
+**`_lowfire_allowed` refuses a low-fire only when presence was *read* and says the
+room has been empty for ≥ one whole interval.** `persons is None`, no accessor, a
+raise, or a null all return **fire as today**.
+
+* **Absence is a duration, not an instant** — 25 s, and the room model already
+  holds a still person `IN_VIEW_GRACE_S` past their last sighting.
+* **The gate never latches**: a returning motionless person waits at most one
+  interval.
+* **Presence lags an entry** (8 mint frames / ~5 s), so **the motion branch is
+  deliberately ungated** — a person walking in fires it while `n_present` is
+  still 0, and that fire restarts the cadence.
+
+## One interaction that had to be designed around
+
+**`SILENT_AFTER_S` is 3 × 25 s, and its premise was "the low-fire fires
+regardless of the world".** Left alone, **an empty room would have written
+`sev_silent` every 60 s all night.** A deliberate skip now resets the silence
+clock; **a dead tick still faults.** Both directions tested.
+
+## The counter
+
+`skipped_lowmotion_absent` and `lowfire_failopen`, **one constant each** in
+`perception/row_keys.py`, mirrored into `brain/row_keys.py` — **the whole-tree run
+caught that the two modules must agree.** Counted **per refused fire, not per
+tick**; `skipped_cooldown`'s 17,605 is the cautionary sibling, a counter that
+cannot answer the question it looks like it answers. Visible on `health` and on
+every `tick_summary`.
+
+## The saving, if the 11Z–12Z pattern recurred
+
+**144 → 0 calls/hour**; **≈544,000 prompt tokens/hour** (144 × 3,776 median;
+the n=291 mean gives 561,000 — **both INFERRED**, rowed clips applied to unrowed
+describes); **17.4 % of the engine → ~0** (144 × 4,358 ms of 3,600 s). **Motion
+hours are untouched.**
+
+## Tests
+
+Fail-before was run two ways, and the second is the honest one: against HEAD it
+is a collection `ImportError` (weak evidence); with `LOWFIRE_NEEDS_PRESENCE =
+False`, **which is the old code path by construction**, **5 failed / 28 passed** —
+empty-room, transition-both-ways, fail-open, counter-reaches-health, silence
+watcher. **After: 33 passed.**
+
+**Whole tree: `5694 passed, 10 skipped, 1 xfailed` with the unit's cv2 overlay.**
+A plain run reports 5,660 **but skips `test_perception_sev.py` itself**, which
+needs that overlay — so the plain number is not the number for this change.
+
+One flake recorded rather than hidden: a `gateway_voice` websocket-deadline test
+failed once in four whole-tree runs, passed 3/3 alone and in three subsequent
+runs, and no file in this diff is on its path. **INFERRED load flake, not
+reproduced at HEAD under the same load.**

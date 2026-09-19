@@ -127,6 +127,7 @@ __all__ = [
     "SEV_INTERVAL",
     "SEV_KEYFRAME",
     "SEV_KIND",
+    "SEV_LOWFIRE_FAILOPEN",
     "SEV_MOTION",
     "SEV_MOTION_METRIC",
     "SEV_MOTION_NORM",
@@ -135,11 +136,13 @@ __all__ = [
     "SEV_NOVELTY_PRIOR",
     "SEV_NOVELTY_SIM",
     "SEV_PASSED_FLOOR",
+    "SEV_PRESENCE_COUNTERS",
     "SEV_PRIORITY",
     "SEV_PROMPT_TOKENS",
     "SEV_RECOVERED",
     "SEV_SALIENCE",
     "SEV_SILENT",
+    "SEV_SKIPPED_LOWMOTION_ABSENT",
     "SEV_STARTED_AT",
     "SEV_TEXT",
     "SEV_TIER",
@@ -658,6 +661,38 @@ SEV_EGOMOTION = "egomotion"
 #: rather than a parse error: "the model stopped answering in the requested
 #: shape" has to be visible BEFORE the describes stop.
 SEV_FORM = "form"
+
+
+# ---- the stage's counters -- `sev.py:SevStage.describe()["counters"]` ----
+#
+# TASK 47. THESE TWO ARE HERE, AND THE OTHER NINETEEN COUNTERS ARE NOT, FOR
+# ONE REASON: they are the only ones a reader outside `sev.py` is meant to
+# query, and CLAUDE.md's rule is that "a reader and a writer share the key as
+# one constant, never as two strings" -- `pcm_sec` against `pcm_seconds`
+# (task 34) and `present_duration_s` against `present_s` (task 35) are what
+# the rule is made of. The saving the presence gate buys is exactly
+# `SEV_SKIPPED_LOWMOTION_ABSENT` x one VLM call, so a reader whose key has no
+# writer would report a null and be read as "it never skipped".
+#
+# COUNTED PER SKIPPED FIRE, NOT PER TICK. `skipped_cooldown` is the
+# cautionary sibling: results 42 Part D found it at 17,605 and unusable,
+# because it counts TICKS the cooldown swallowed and returns before scoring,
+# so it cannot say how many FIRES were suppressed. This one advances its own
+# interval clock on a skip, so one count is one low-fire that would have
+# happened -- directly comparable to the 144/hour the night read measured.
+SEV_SKIPPED_LOWMOTION_ABSENT = "skipped_lowmotion_absent"
+#: Every low-fire taken because the presence signal could not be read. It is a
+#: counter and not a log line because fail-open is silent by construction: the
+#: stage behaves exactly as it did before the gate, so the ONLY evidence that
+#: the gate is inert is this number rising.
+SEV_LOWFIRE_FAILOPEN = "lowfire_failopen"
+
+#: The presence gate's two counters, named once. `describe()["counters"]`
+#: (which `tick.stage_counters` puts on every `tick_summary`) and
+#: `describe()["health"]` (`SevStage.rates()`) both write exactly these.
+SEV_PRESENCE_COUNTERS: frozenset[str] = frozenset({
+    SEV_SKIPPED_LOWMOTION_ABSENT, SEV_LOWFIRE_FAILOPEN,
+})
 
 SEV_EVENT_WRITES: frozenset[str] = frozenset({
     EVENT, "at", SEV_ID, SEV_TS, SEV_KIND, SEV_TEXT, SEV_DOING, SEV_ACTOR,

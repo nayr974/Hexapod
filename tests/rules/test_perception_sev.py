@@ -34,7 +34,15 @@ import time
 
 import numpy as np
 import pytest
-from perception.row_keys import SEV_DROPPED, SEV_EVENT, SEV_RECOVERED, SEV_SILENT
+from perception.row_keys import (
+    SEV_DROPPED,
+    SEV_EVENT,
+    SEV_LOWFIRE_FAILOPEN,
+    SEV_PRESENCE_COUNTERS,
+    SEV_RECOVERED,
+    SEV_SILENT,
+    SEV_SKIPPED_LOWMOTION_ABSENT,
+)
 from perception.sev import (
     DROP_EGOMOTION,
     DROP_SHORT,
@@ -42,10 +50,14 @@ from perception.sev import (
     EMIT_THRESHOLD,
     GRAY_H,
     GRAY_W,
+    LOWFIRE_FAILOPEN,
+    LOWMOTION_INTERVAL_S,
+    PRESENCE_OCCUPANCY,
     MIN_CLIP_FRAMES,
     MOTION_THRESH,
     NOVELTY_MIN_RING,
     SAMPLE_HZ,
+    SILENT_AFTER_S,
     W_MOTION,
     W_NOVELTY,
     ClipBuffer,
@@ -640,3 +652,355 @@ def test_the_tick_side_is_cheap_and_the_trigger_arms(tmp_path):
     assert stage._armed is not None
     assert per_tick_ms < 10.0, f"{per_tick_ms:.2f} ms on the tick thread"
     print(f"SEV TICK MS: {per_tick_ms:.3f}")
+
+
+# =====================================================================
+# 6. TASK 47: THE LOW-MOTION FIRE IS GATED ON PRESENCE
+#
+# WHY EACH OF THESE FIVE IS A TEST. Results 42 Part D's night read measured
+# the 11Z and 12Z hours at exactly 144 lowmotion fires each -- one per 25.0 s,
+# all described, all filtered, ZERO events -- in an empty room. The gate that
+# removes them makes the detector STOP LOOKING when it believes the room is
+# empty, so the tests are written in pairs around that risk rather than around
+# the saving: the empty room (1) is worthless without the occupied room (2),
+# which is the control that separates "the gate works" from "the low-fire is
+# broken"; the transition (3) is the only test that can see a gate that
+# latches; and the fail-open case (4) is the one that decides whether a
+# failure of the presence signal costs a clip or costs the night.
+#
+# (5) is the CLAUDE.md rule that a reader and a writer share the key as one
+# constant: the counter is read back off the same surface a health reader
+# uses, through `row_keys.SEV_SKIPPED_LOWMOTION_ABSENT`, never off the
+# writer's own return value.
+# =====================================================================
+
+
+class _Persons:
+    """A `PersonsStage` double with the one method the gate reads.
+
+    `n_present()` is `PersonsStage.n_present` (`people.py`), which is
+    `PeopleModel.occupancy(now).n_present` -- the single pass `room` publishes
+    as `state.room_now.n_present` one stage later. `raises` is the unreadable
+    case; `calls` proves the gate asked at all.
+    """
+
+    def __init__(self, n: int = 0, raises: bool = False) -> None:
+        self.n = n
+        self.raises = raises
+        self.calls = 0
+
+    def n_present(self, now=None) -> int:
+        self.calls += 1
+        if self.raises:
+            raise RuntimeError("the room model is unreadable")
+        return self.n
+
+
+def _quiet_stage(tmp_path, persons, *, store=None, wall=None, **kw):
+    """A stage whose gate scores BELOW `MOTION_THRESH` on every tick, so the
+    only trigger that can fire is the low-motion one."""
+    frame = cv2.cvtColor(cv2.resize(_canvas(), (1920, 1080)), cv2.COLOR_GRAY2BGR)
+    if wall is not None:
+        kw["wall"] = wall
+    return SevStage(_Faces(frame), client=_Client(),
+                    store=store if store is not None else _Store(),
+                    persons=persons, start=False, yield_to_speech=False,
+                    keyframe_dir=str(tmp_path / "kf"), **kw)
+
+
+def _run_intervals(stage, now, *, intervals: int, hz: float = 8.0):
+    """Tick a still scene for `intervals` x LOWMOTION_INTERVAL_S.
+
+    The clip is assembled on the tick thread, so a fire that arms also has to
+    be allowed to disarm; `_armed` is cleared by the post-roll exactly as it
+    is in production.
+    """
+    slot = type("S", (), {"frame": type("F", (), {"payload": b"\xff\xd8jpeg"})()})()
+    ticks = int(intervals * LOWMOTION_INTERVAL_S * hz)
+    for _ in range(ticks):
+        stage(slot)
+        now[0] += 1.0 / hz
+    return stage.counters
+
+
+def test_an_empty_room_takes_no_low_fire_clip_across_ten_intervals(tmp_path):
+    """THE FINDING, INVERTED. 144 fires an hour became this many."""
+    now = [1000.0]
+    persons = _Persons(n=0)
+    stage = _quiet_stage(tmp_path, persons, wall=lambda: now[0])
+    c = _run_intervals(stage, now, intervals=10)
+    # ONE clip, and it is the restart's own: absence is measured from the
+    # first tick with a frame, so the stage always takes exactly one -- which
+    # is the only thing that proves the engine is reachable -- and then stops.
+    assert c.fires_lowmotion == 1, f"{c.fires_lowmotion} low fires in an empty room"
+    assert c.fires_motion == 0
+    # Nine intervals refused, counted once each and NEVER once per tick.
+    assert c.skipped_lowmotion_absent == 9, c.skipped_lowmotion_absent
+    assert c.lowfire_failopen == 0
+    assert persons.calls > 0, "the gate never asked the presence signal"
+
+
+def test_a_present_person_takes_one_low_fire_per_interval(tmp_path):
+    """THE CONTROL, and without it test (1) cannot tell a working gate from a
+    low-motion trigger that has simply stopped firing."""
+    now = [1000.0]
+    persons = _Persons(n=1)
+    stage = _quiet_stage(tmp_path, persons, wall=lambda: now[0])
+    c = _run_intervals(stage, now, intervals=10)
+    assert c.skipped_lowmotion_absent == 0
+    assert c.fires_motion == 0, "the scene must be still, or this proves nothing"
+    # Ten intervals, ten fires (the tenth lands on the last tick of the run).
+    assert c.fires_lowmotion >= 10, f"{c.fires_lowmotion} low fires with a person present"
+
+
+def test_the_transition_both_ways(tmp_path):
+    """present -> absent STOPS it, absent -> present RESUMES it.
+
+    The only test here that can see a gate that latches: a gate that refused
+    for ever after the first absence passes (1) and (2) perfectly.
+    """
+    now = [1000.0]
+    persons = _Persons(n=1)
+    stage = _quiet_stage(tmp_path, persons, wall=lambda: now[0])
+
+    _run_intervals(stage, now, intervals=4)
+    fired_while_present = stage.counters.fires_lowmotion
+    assert fired_while_present >= 4, fired_while_present
+    assert stage.counters.skipped_lowmotion_absent == 0
+
+    persons.n = 0                      # the room empties
+    _run_intervals(stage, now, intervals=6)
+    # The first interval after they leave still fires: presence is a DURATION,
+    # and they were in view less than one interval ago.
+    stopped_at = stage.counters.fires_lowmotion
+    assert stopped_at - fired_while_present <= 1, "the gate did not stop it"
+    skipped = stage.counters.skipped_lowmotion_absent
+    assert skipped >= 4, skipped
+
+    persons.n = 1                      # and they come back, sitting still
+    _run_intervals(stage, now, intervals=3)
+    assert stage.counters.fires_lowmotion >= stopped_at + 3, (
+        "the gate latched: it never resumed")
+    # And it resumed with NO motion at all -- a returning person who simply
+    # sits down is never starved for more than one interval.
+    assert stage.counters.fires_motion == 0
+    assert stage.counters.skipped_lowmotion_absent == skipped, (
+        "it went on counting skips after the room filled")
+
+
+def test_an_unreadable_presence_signal_fires_as_it_did_before_the_gate(tmp_path):
+    """FAIL OPEN, and it is the requirement this whole change stands on.
+
+    A closed failure is the robot going blind with a person present, which is
+    exactly the state the presence signal is least able to contradict. The
+    assertion is against the SAME still scene test (1) reduced to one fire:
+    with presence unreadable the count goes back to one per interval, which is
+    RRRobot's behaviour (`sev_detector.py:552`).
+    """
+    now = [1000.0]
+    persons = _Persons(raises=True)
+    stage = _quiet_stage(tmp_path, persons, wall=lambda: now[0])
+    c = _run_intervals(stage, now, intervals=10)
+    assert c.skipped_lowmotion_absent == 0, "an unreadable signal must not gate"
+    assert c.fires_lowmotion >= 10, f"{c.fires_lowmotion} low fires when blind"
+    assert c.lowfire_failopen >= 10, c.lowfire_failopen
+    assert stage.presence()["readable"] is False
+    assert stage.presence()["why"] == LOWFIRE_FAILOPEN
+
+    # And the same stage with NO presence signal at all -- `persons=None`,
+    # which is every replay and every other test in this file -- behaves
+    # identically. A stage that cannot ask is a stage that fires.
+    now2 = [1000.0]
+    blind = _quiet_stage(tmp_path, None, wall=lambda: now2[0])
+    c2 = _run_intervals(blind, now2, intervals=10)
+    assert c2.skipped_lowmotion_absent == 0
+    assert c2.fires_lowmotion >= 10
+
+
+def test_the_skipped_low_fire_counter_reaches_health_under_its_declared_key(tmp_path):
+    """READ BACK OFF THE SURFACE, not off the writer's return value.
+
+    task 34's `pcm_sec` against `pcm_seconds` and task 35's
+    `present_duration_s` against `present_s` are what this test is made of: a
+    reader whose key has no writer reports a null for ever and passes. Both
+    surfaces are asserted -- `describe()["health"]`, which is what the stage
+    calls health, and `describe()["counters"]`, which `tick.stage_counters`
+    puts on every `tick_summary` row -- and both are addressed through the
+    constant in `row_keys`, never through a string spelled here.
+    """
+    now = [1000.0]
+    stage = _quiet_stage(tmp_path, _Persons(n=0), wall=lambda: now[0])
+    _run_intervals(stage, now, intervals=10)
+
+    described = stage.describe()
+    health = described["health"]
+    counters = described["counters"]
+
+    # The writer must exist. A key absent from the surface is the failure this
+    # test is for, and `.get(...) or 0` would hide it.
+    assert SEV_SKIPPED_LOWMOTION_ABSENT in health, sorted(health)
+    assert SEV_SKIPPED_LOWMOTION_ABSENT in counters, sorted(counters)
+    assert SEV_LOWFIRE_FAILOPEN in health
+    assert SEV_LOWFIRE_FAILOPEN in counters
+    for key in SEV_PRESENCE_COUNTERS:
+        assert key in health and key in counters, key
+
+    assert health[SEV_SKIPPED_LOWMOTION_ABSENT] == 9
+    assert counters[SEV_SKIPPED_LOWMOTION_ABSENT] == 9
+    # `tick.stage_counters` takes SCALARS from `counters` and drops the rest,
+    # so a counter that is not a number never reaches a `tick_summary` row.
+    assert all(isinstance(counters[k], (int, float)) for k in SEV_PRESENCE_COUNTERS)
+
+    # And the gate says what it is, where a reader of the running stage sees
+    # it: the setting, its default, and the old app's behaviour.
+    trigger = described["trigger"]
+    assert trigger["lowfire_needs_presence"] is True
+    assert trigger["lowfire_needs_presence_default"] is True
+    assert trigger["lowfire_env"] == "PERCEPTION_SEV_LOWFIRE_PRESENCE"
+    assert "regardless of presence" in trigger["lowfire_presence"]["old_app"]
+
+
+def test_the_setting_off_restores_the_old_apps_behaviour(tmp_path):
+    """The A/B cell, asserted rather than assumed.
+
+    This is also the mutant test for the gate itself: with the switch off the
+    empty-room run must produce EXACTLY what results 42 Part D measured -- one
+    low fire per interval, nobody in the room -- so test (1)'s result cannot
+    be an artefact of the harness's still scene.
+    """
+    now = [1000.0]
+    stage = _quiet_stage(tmp_path, _Persons(n=0), wall=lambda: now[0],
+                         lowfire_needs_presence=False)
+    c = _run_intervals(stage, now, intervals=10)
+    assert c.skipped_lowmotion_absent == 0
+    assert c.fires_lowmotion >= 10, f"{c.fires_lowmotion} with the gate off"
+    assert stage.describe()["trigger"]["lowfire_needs_presence"] is False
+
+
+def test_an_empty_room_does_not_make_the_silence_watcher_scream(tmp_path):
+    """THE INTERACTION, and it is the one a test had to find rather than a
+    reader.
+
+    `SILENT_AFTER_S` is three low-motion intervals and its premise, written
+    into `_check_silence`'s own docstring, was that the low-motion trigger
+    "fires every 25 s regardless of the world". The gate removes that floor,
+    so without this change an empty room would write a `sev_silent` row every
+    60 s all night about a stage working exactly as designed.
+    """
+    now = [1000.0]
+    store = _Store()
+    stage = _quiet_stage(tmp_path, _Persons(n=0), store=store,
+                         wall=lambda: now[0])
+    _run_intervals(stage, now, intervals=10)
+    assert store.rows(SEV_SILENT) == [], "the gate made the heartbeat scream"
+
+    # THE CONTROL, and it is what stops this from asserting "silence rows are
+    # never written": a stage whose tick has STOPPED still faults, because the
+    # skip stamp stops advancing with it.
+    now[0] += 4 * SILENT_AFTER_S
+    stage._check_silence(now[0])
+    assert len(store.rows(SEV_SILENT)) == 1, "a dead tick must still fault"
+
+    # THE SECOND CONTROL, and it is the one that stops the first from being an
+    # artefact of a harness with no worker thread: the SAME stage, the same
+    # absent describes, with a person in the room. Nothing is skipped, so
+    # nothing resets the clock, and a producer that has stopped describing
+    # while somebody is present faults exactly as it did before task 47.
+    busy_now = [1000.0]
+    busy_store = _Store()
+    busy = _quiet_stage(tmp_path, _Persons(n=1), store=busy_store,
+                        wall=lambda: busy_now[0])
+    _run_intervals(busy, busy_now, intervals=10)
+    assert busy.counters.skipped_lowmotion_absent == 0
+    assert busy_store.rows(SEV_SILENT), (
+        "an occupied room that describes nothing must still fault")
+
+
+def test_the_gate_reads_the_real_persons_stage_and_not_only_a_double(tmp_path):
+    """THE PRODUCTION SEAM, because every test above injects its own fake.
+
+    CLAUDE.md, task 38's pre-flight: "the production entry point is run once
+    against the target's shape, because every test injects its own fake and
+    the production path is the only one never exercised". The object
+    `tick.build_stages` hands `SevStage` is a `PersonsStage`, not `_Persons`
+    -- so this test drives the real one, over the real `PeopleModel`, and the
+    assertion is that the two answers move together.
+
+    It is also the only test here that can see the CLOCK fault: the room
+    model's `in_view` is measured on `PersonsStage.now`, the ONE monotonic
+    reading the tick took, while the SEV tick counts in wall time. A gate that
+    read a fresh `time.monotonic()` instead would call a person present or
+    absent by an interval nobody took.
+    """
+    from perception.people import PeopleModel, PersonEntity, PersonsStage
+
+    people = PeopleModel()
+    persons = PersonsStage(_Faces(), people=people, clock=lambda: 500.0)
+    persons._now = 500.0
+
+    # Empty room: the real object's answer, and `room_now.n_present`'s.
+    assert persons.n_present() == 0
+    assert persons.snapshot(500.0)["n_present"] == 0
+
+    stage = _quiet_stage(tmp_path, persons)
+    assert stage._presence() == (0, PRESENCE_OCCUPANCY)
+
+    # One entity, sighted now, inside the 4 s in-view grace.
+    people.entities["k1"] = PersonEntity(key="k1", track_id="t1",
+                                         first_seen=498.0, last_seen=500.0,
+                                         identity="Ryan")
+    assert persons.n_present() == 1
+    assert persons.snapshot(500.0)["n_present"] == 1, (
+        "the two accessors must return the SAME Occupancy value")
+    assert stage._presence() == (1, PRESENCE_OCCUPANCY)
+
+    # And out of it: the grace is `people.IN_VIEW_GRACE_S`, read from the
+    # module rather than spelled here, so this test moves when it does.
+    from perception.people import IN_VIEW_GRACE_S
+
+    persons._now = 500.0 + IN_VIEW_GRACE_S + 0.1
+    assert persons.n_present() == 0
+    assert stage._presence() == (0, PRESENCE_OCCUPANCY)
+
+
+def test_a_moving_person_fires_while_the_room_model_still_reads_empty(tmp_path):
+    """THE CLAIM THE WHOLE DESIGN RESTS ON, and it was a comment until here.
+
+    "The motion path is unaffected -- a moving person still fires it." That
+    matters most in the case the gate is worst at: somebody has just walked in
+    and `n_present` is STILL 0, because the room model wants
+    `persons.MINT_FRAMES` 8 consistent hits inside `MINT_WINDOW_S` 5 s before
+    it admits an entity at all. If the gate had been put on the trigger rather
+    than on the low-motion branch, that person would be invisible for the
+    seconds it takes presence to catch up -- and those are the seconds an
+    arrival happens in.
+
+    So: presence pinned at 0, a MOVING scene, and the motion branch must fire
+    anyway -- and the fire must restart the low-motion interval, which is what
+    "the first motion fire when someone returns resumes it" means.
+    """
+    now = [1000.0]
+    persons = _Persons(n=0)
+    frames = person_moves(n=40, step=16)
+    faces = _Faces(cv2.cvtColor(cv2.resize(frames[0][1], (1920, 1080)),
+                                cv2.COLOR_GRAY2BGR))
+    stage = SevStage(faces, client=_Client(), store=_Store(), persons=persons,
+                     start=False, yield_to_speech=False, wall=lambda: now[0],
+                     keyframe_dir=str(tmp_path / "kf"))
+    slot = type("S", (), {"frame": type("F", (), {"payload": b"\xff\xd8jpeg"})()})()
+    # 20 s of wall clock, so the run outlives the restart's own first
+    # low-motion clip and the `COOLDOWN_S` 6.0 s refractory behind it -- a
+    # five-second run would assert nothing but the cooldown.
+    for i in range(int(20 * 8)):
+        gray = frames[i % len(frames)][1]
+        faces._frame = cv2.cvtColor(cv2.resize(gray, (1920, 1080)),
+                                    cv2.COLOR_GRAY2BGR)
+        stage(slot)
+        now[0] += 1.0 / 8.0
+    assert stage.counters.fires_motion >= 1, (
+        "a moving person did not fire the motion branch with n_present 0")
+    # And the motion fire is what resumes the cadence: `_last_fire_at` moved,
+    # so the low-motion interval is measured from it and not from the skip.
+    assert stage._last_fire_at is not None
+    assert stage._lowfire_due(stage._last_fire_at + LOWMOTION_INTERVAL_S) is True
+    assert stage._lowfire_due(stage._last_fire_at + LOWMOTION_INTERVAL_S - 1) is False

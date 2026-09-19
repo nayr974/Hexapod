@@ -1385,6 +1385,34 @@ class PersonsStage:
         """
         return self._now
 
+    def n_present(self, now: float | None = None) -> int:
+        """TASK 47. `room_now.n_present`, for a stage that runs BEFORE `room`.
+
+        THE ONE PRESENCE NUMBER, REACHED BY A SHORTER PATH AND NOT BY A SECOND
+        ONE. `PeopleModel.occupancy` (`people.py:859`) is task 35 Part B.3's
+        single pass; `Occupancy.n_present` (`:356-358`) is the value
+        `PeopleModel.snapshot` publishes under that key (`:963`), which
+        `room.RoomStage.payload` writes to `state.room_now.n_present`, which
+        `brain/turn/gates.py:512-524` re-derives as `people + unknowns` and
+        `brain/mind_loop/residents.py:139-143` reads to stop the mind loop's
+        appraise spin in an empty room. One object, four readers.
+
+        WHY THIS EXISTS RATHER THAN `snapshot(...)["n_present"]`, which is what
+        `gist._room_active` (`gist.py:786-791`) and `sev._actor`
+        (`sev.py:1857`) already call: `PersonsStage.snapshot` also builds the
+        tracker's and the anon ledger's snapshots. Those two callers pay it
+        once a minute and once a clip; the SEV presence stamp is read on every
+        tick at 8 Hz, and the extra dicts are the whole cost. The VALUE is the
+        same object either way -- `snapshot` returns `occupancy(at).n_present`.
+
+        `now` defaults to `self.now`, THE ONE MONOTONIC READING THIS TICK TOOK,
+        which is the reading `room.RoomStage` uses one stage later
+        (`room.py:577`, `:593`) -- so a stage before `room` gets byte-for-byte
+        the number `room` is about to publish, not a fresh clock's answer to a
+        slightly different question.
+        """
+        return self.people.occupancy(self._now if now is None else now).n_present
+
     def stages(self) -> list[Any]:
         return [self.assign_stage, self.update_stage]
 

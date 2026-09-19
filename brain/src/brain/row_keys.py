@@ -221,6 +221,7 @@ __all__ = [
     "SEV_INTERVAL",
     "SEV_KEYFRAME",
     "SEV_KIND",
+    "SEV_LOWFIRE_FAILOPEN",
     "SEV_MOTION",
     "SEV_MOTION_METRIC",
     "SEV_MOTION_NORM",
@@ -229,11 +230,13 @@ __all__ = [
     "SEV_NOVELTY_PRIOR",
     "SEV_NOVELTY_SIM",
     "SEV_PASSED_FLOOR",
+    "SEV_PRESENCE_COUNTERS",
     "SEV_PRIORITY",
     "SEV_PROMPT_TOKENS",
     "SEV_RECOVERED",
     "SEV_SALIENCE",
     "SEV_SILENT",
+    "SEV_SKIPPED_LOWMOTION_ABSENT",
     "SEV_STARTED_AT",
     "SEV_TEXT",
     "SEV_TIER",
@@ -1305,6 +1308,21 @@ SEV_EGOMOTION = "egomotion"
 #: rather than a parse error: "the model stopped answering in the requested
 #: shape" has to be visible BEFORE the describes stop.
 SEV_FORM = "form"
+
+
+# ---- the stage's counters -- `perception/sev.py:SevStage.describe()` ----
+#
+# TASK 47, MIRRORED HERE BECAUSE `test_the_two_keys_modules_agree` HOLDS THE
+# TWO MODULES EQUAL and because the reader of these two is on this side: the
+# saving the SEV presence gate buys is `skipped_lowmotion_absent` x one VLM
+# call, read off `tick_summary.stage_counters.sev` and off the stage's own
+# `health` block. `perception/row_keys.py` carries the argument in full.
+SEV_SKIPPED_LOWMOTION_ABSENT = "skipped_lowmotion_absent"
+SEV_LOWFIRE_FAILOPEN = "lowfire_failopen"
+
+SEV_PRESENCE_COUNTERS: frozenset[str] = frozenset({
+    SEV_SKIPPED_LOWMOTION_ABSENT, SEV_LOWFIRE_FAILOPEN,
+})
 
 SEV_EVENT_WRITES: frozenset[str] = frozenset({
     EVENT, "at", SEV_ID, SEV_TS, SEV_KIND, SEV_TEXT, SEV_DOING, SEV_ACTOR,
