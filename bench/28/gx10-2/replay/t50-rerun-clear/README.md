@@ -10,9 +10,30 @@ it independently: zero clip-sized receives on Tier B anywhere in the window.**
 
 | | |
 |---|---|
-| first request, gx10-1's clock | 20:55:00.961Z |
-| first completion, this box | 20:55:00.956Z |
-| agreement | **5 ms** |
+| first request SEND, gx10-1's clock | 20:55:00.961Z |
+| first access-log line, this box | 20:55:00.956Z |
+| difference | **−5 ms** (this box's line precedes gx10-1's send) |
+
+> **Corrected 2026-09-19T20:58Z: these are not shown to be the same event, and
+> the first version of this row called the 5 ms "agreement".** gx10-1 then
+> reported the arm's **last response completed 20:55:48.845Z** while
+> **20:55:44.459Z was its last send** — and this box's last access-log line is
+> **20:55:44.447Z**, i.e. **12 ms before gx10-1's last send and 4.40 s before its
+> last response.**
+>
+> **An engine's completion cannot precede the client's send of that request**, so
+> at least one of these is true and this box cannot tell which: the two clocks
+> differ by 5–12 ms; or the access-log line marks something other than the
+> response completing. The 4.40 s to gx10-1's last response is **one whole
+> inter-completion interval**, which is suggestive and is not evidence.
+>
+> **What is unaffected:** the inter-completion **median of 4.386 s** and the
+> agreement with `RTF × 5.92 s = 4.384 s`. Both are **durations measured within
+> one clock**, and a constant offset cancels in a difference. **What is affected:**
+> the **span** of 43.49 s below is an engine-side span and must not be differenced
+> against a gx10-1 span, and any per-request join between the two boxes needs the
+> offset settled first. **Left as an open question for gx10-1**, which holds both
+> its send and its response times.
 | completions | **10**, 20:55:00.956Z .. 20:55:44.447Z, span 43.49 s |
 | inter-completion | median **4.387 s**, min 4.379, max 6.746 |
 
