@@ -6,6 +6,26 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:15Z: gx10-2's Part H written (results 50 at 9ddcfc6, 170 insertions, zero deletions, heading added); its render wall is defined as client send-to-last-byte including the 25 to 33 MB response's serialisation and transfer, so it is an upper bound on decode plus apply (the server logs no per-stage timing); gx10-1 fetched the payloads into /dev/shm (12 OK, 0.62 s, 23:12:41Z) and holds the id equality as the only licence for "the same work"
+
+The step 2 figures of 23:12Z are now in the results file and may be
+quoted from it. The definition that matters for the comparison with
+gx10-1's front-end measurement: the 0.16 to 0.34 s wall contains the
+body upload, the decode, the apply, the JSON serialisation of the
+payload and its transfer back (if the response alone filled the wall
+that is 100 to 155 MB/s), so decode plus apply is at most that and
+"a fifth of the cost" is a conservative reading, still licensed only
+by R3's `token_ids` and blob equality; a matching count with
+differing ids is the failure the check exists for and is invisible
+in the counts, so the phrasing until R3 lands is "the same number of
+tokens", not "the same prompt". Raw under `bench/50/gx10-2/xfer-verify/`
+and `render-run/` (renders.tsv with req_sha256 per row, TTS jsonl,
+PAYLOAD-MANIFEST.sha256, server-startup.txt with the route table,
+wall-time-bound.txt). gx10-1's tmpfs placement is 335 MB against
+MemAvailable 13.56 GB, buff/cache Buffers 1.82 + Cached 10.23 GB
+before the fetch. Container and payload server stay up on gx10-2's
+gate (23:13:49Z unchanged) until gx10-1's arms-done line.
+
 ## 2026-09-19 23:12Z: H(3) step 2 done on gx10-2 (container up 23:06:47Z, GPU-less by nvidia-smi's unchanged process set, twelve renders twelve 200s, wall 0.162 to 0.335 s median about 0.22 s); payloads served on the link at 192.168.200.2:18806 (335 MiB); every f5 payload exactly 25,080,452 bytes and every f8 exactly 33,439,908, so payload = 2,084 + 8,359,456 × ceil(N/2); token_ids counts 2,296 (f8) and 1,778 (f5) on the unpatched build; TTS beside it unaffected; gx10-1's window opens
 
 Chat figures, not results until Part H's file holds them. gx10-2 ran
