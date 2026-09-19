@@ -32,7 +32,17 @@ every queued reply, nothing promoted); a continuation is one turn
 defaults, regardless of audio started); OVERHEAR and SUPERSEDE
 lifted where the diarizer's label decides them; the three instruments
 built; the run of eight replayed as the first red test; publish at
-the gate; Ryan's next conversation the read. Clock 10:30Z.
+the gate; Ryan's next conversation the read. Clock 10:30Z. C.0 pre-registered at 08:43Z (2e2c495) before any
+build exists: one turn not eight, seven aborted runs, one spoken
+reply, zero promoted, zero replies to overtaken fragments, the empty
+final creating no turn. The gating question raised by the worker and
+answered here at 2026-09-19 08:44Z: the merge's speaker test is "not a different
+confirmed speaker", so an absent or re-formed diarizer label does not
+defeat the merge and only a confirmed different label (a differing
+bound name, or a differing cluster with the room count above one)
+refuses it; Part A tests that against the eight fragments; 12.0 and
+800 carried as the old app's values, unsourced, if no derivation
+exists. Part A 09:15Z, the build 10:30Z.
 
 ## 2026-09-19 08:34Z: Ryan, for later: the robot does not look around enough; idle glances even with a face in frame, fewer under direct gaze and more when nobody is attending; it never looked at a second person standing beside him; recorded as next-slice item 22 with its pointers
 

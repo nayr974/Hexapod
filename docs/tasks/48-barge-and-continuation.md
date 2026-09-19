@@ -60,6 +60,21 @@ barge hole, with the instruments that made Part A's read hard.
 
 ## Part A: the old route, read verbatim
 
+Gating question (added 2026-09-19 08:44Z, from the worker's C.0): the merge assumes
+one speaker across the fragments, and this system's diarizer label may
+be a per-session cluster rather than an enrolled identity. The merge's
+speaker test is therefore "not a different confirmed speaker", never
+"the same speaker": an absent, uncertain or re-formed label does not
+defeat a merge; a merge is refused only when the second final's label
+is confirmed different (a differing bound name, or a differing cluster
+with the room row's presence count above one as the second witness).
+Part A reports what that test does to the eight fragments of 08:10:53
+to 08:11:11Z and to the 35 plausibly-one-utterance pairs; where the
+label is the only signal and unstable, the rule falls to the window
+and the room count and the label is recorded untested. The window
+12.0 s and cap 800 are carried as the old app's values, unsourced, if
+no derivation is found; Part A's sizing is what Ryan reads.
+
 The four cases of `turn_route.py` with their conditions, the window, the
 cap, and what each did to the in-flight run, the queue and the text, with
 source lines; what "same speaker" meant there and what the diarizer gives
