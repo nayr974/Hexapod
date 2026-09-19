@@ -6,6 +6,24 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
+
+Must not be quoted from it: it is not the production collision (a
+saturated chain of 4 to 6 clips against a real turn's one describe;
+Part E's colliding first calls p50 2,159 against 583 ms remains the
+production number), and it does not rescue the withdrawn table (a
+number landing in the right place for the wrong reason). Attempt 1's
+unexplained 1.7158, taken in air, sits exactly at the loaded band's
+floor and is recorded beside its STT confound as the second thing
+tonight pointing at a load the box could not see. Arm (6), 21:45Z: ten
+synthesis requests each with one Tier B clip started 0.30 s before and
+aborted at the send, RTF and TTFB on k2 to k9 against both bands, the
+clip's state after the abort from gx10-2's counters; a clear band
+makes the design clips on Tier B held under the speech hold and
+aborted at first token, the Tier A collision gone by construction and
+the description quality the remaining cost; a loaded band kills Tier B
+for clips while the robot speaks.
+
 ## 2026-09-19 21:02Z: task 50 Part F (61c5934): a hold on describes after any voice turn reaches little of the collision that matters; collisions fall from 8.9 to 25.3 percent to 7.6 to 11.4 at 30 s, 6.3 to 8.9 at 60 s, 6.3 to 7.6 at 120 s, while the inter-turn gaps say the hold covers 63 to 87 percent of his turns, because a conversation opener is preceded by motion (walking in, turning to the robot) and the describe of that motion is already in flight when he says the first thing in five minutes; five of the seven known collisions have gaps over 120 s, including the day's worst (TTFT 4,630 ms, the previous turn 340.9 s earlier); a gate already stands in that time (SpeechProbe.busy dropped 327 clips, 70.4 an hour, in the same five hours) so every Part F cost is marginal on it; past 60 s the hold buys three turns while its cost doubles; the cross-box clock question decided
 
 Part F's cost side: describes suppressed 4 to 9 an hour at 30 s (1.3 to
