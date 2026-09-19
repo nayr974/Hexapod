@@ -6,6 +6,25 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 08:31Z: Ryan on barge, verbatim: "When the robot is interrupted, the barge logic doesn't work as I'd expect. It does cut off the current utterance, but when multiple phrases are said such that the VAD activates but then speech continues, it commits multiple turns that are both replied to. I've also observed respones queue up, even when the barge cuts it off it is still responding to the next, earlier, turn."; the read ordered as results 48, no change
+
+Two behaviours: continued speech after a VAD pause commits several
+turns each replied to (the 0.35 s silence path of results 47 at its
+front); and replies queue, so a barge cuts the current reply and the
+next queued reply to an earlier turn still speaks. Ordered against
+09:00Z: the session's consecutive-turn pairs with gaps under 2 s
+(texts, both replied, the second's speech during the first's reply,
+the cancel rows between); the rules as written on a final during a
+run in flight and on what a barge cancels; the code as it runs (the
+one-socket-many-replies admission, RunEngine on a new turn with a run
+in flight, what abort covers, file:line, the row of a cancelled reply
+followed by the next queued reply); and the candidates unchosen: a
+continuation window that aborts the previous run before its first
+audio and joins the texts, and barge semantics where the newest
+utterance cancels the current reply and every queued reply to
+earlier turns, with the numbers from the rows to size the window.
+The design is task 48's brief after the read.
+
 ## 2026-09-19 07:19Z: (3) in (eb8a51a): a clip in flight costs a turn +70 ms p50 (616 against 545, n=9 each, spans touching), not its remainder; three probes arriving on clips with 1.6 to 2.2 s left got first tokens in about 600 ms, so a priority-0 arrival joins the running batch (--scheduling-policy priority with --max-num-seqs 8) rather than waiting; rule (c) applies, nothing changed tonight; Ryan gets the choice in the morning
 
 Arm B reproduces task 46 arm 1's 558 ms, so the instrument is the
@@ -24,7 +43,18 @@ Ryan moved, low once he settled) and the "2 in 5" was a lifetime
 average misapplied to a moment; +70 ms is the effect's size, not the
 odds of meeting it. Part D now holds the activation, the 40.5 percent
 correction, B.4 with the twenty quoted rows, the refractory read and
-this. Brain on c02acd1, perception on the new env, tree clean.
+this. Brain on c02acd1, perception on the new env, tree clean. Addendum 2adc0d2 at 07:20Z, recorded 07:21Z: the
+40.5 percent confirmed a second way off /metrics alone (07:14:45 to
+07:18:45Z, 20 requests, 77.5 s summed latency, 32.3 percent
+occupancy; 7 sev_event rows and 2 warms account for 31.9 s, 11
+requests and 44.6 s are describes that wrote no row; about 4,232
+prompt tokens a request, clip-shaped); the describe rate is bursty
+(4 in 214 s, then 18 in 240 s), occupancy swinging 8 to 32 percent
+across the night, and the 8.1 percent was a genuinely quiet stretch
+(gauge 17.4 s busy against rows 17.0 s), the sentence narrowed in the
+file. Seven of ten arm-A probes overlapped describes that wrote no
+row; a row-based in-flight check would have moved them to arm B and
+published "a clip costs a turn nothing". Nothing changed on the robot.
 
 ## 2026-09-19 07:02Z: the SEV detector's first 86 minutes (results 42 Part D, 1066831): 156 clips, 148 motion and 8 low-fire, 110 described and 81 emitted an hour (74 percent over the 0.30 threshold, median salience 0.345), median call 4,352 ms, 3,776 tokens a clip, 13.6 percent engine duty at priority 1, zero ego-motion drops (shift max 12.86 px against a 50 px guard), zero voice turns overlapping a clip; B.4, the refractory read and a bench measurement of the load's cost to a turn ordered against 08:00Z
 
