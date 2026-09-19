@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 18:02Z: Ryan back at 16:20Z; the task 48 route ran for the first time on seven voice turns and did nothing, correctly (every gap 13 to 283 s, outside the 12 s window; no continuation and no barge occurred, so the reported mechanism is untested, not fixed); the instruments live (commit_to_admit 49 to 278 ms, n_present 1, turn_cut with run_id on 7 of 7, 7 of 30 toward task 47's replay); his first calls median 690 ms (n=8, reachy only) with two outliers, 2,740 ms after seven hours of silence and 4,903 ms at 16:22:02Z unexplained; the SEV motion side woke with him (762 motion fires, 49 events); the 4,903 ms row's read ordered
+
+Two readings the worker checked rather than sent: route=None on all
+ten admitted rows because the key is via, not route; and a 260 ms
+"missed continuation" at 16:21:55 that was two sessions (reachy
+turn_seq 5443 by voice, reachy-iv turn_seq 133 by iv_proposal); ten
+admitted rows are seven voice, two iv_proposal, one presence. Task 46
+by class: under 2 min n=5 median 729 ms; 2 to 10 min n=2 median 529.
+Ordered: the 4,903 ms row read the way Part R read the 3,963 (tokens,
+reseals, the iv session's rows beside it, the SEV clips in flight as
+the motion side woke, any warm, the engine's metrics), into results
+46 beside Part R, clock 19:00Z. SEV since 16:00Z: described +778,
+events +49, emitted +44, zero failures, zero drops after 3,012 clips;
+the empty-room pattern was the room being empty. The presence gate
+still unpublished, awaiting Ryan's word.
+
 ## 2026-09-19 14:12Z: the low-fire presence gate prepared, tested and committed, not restarted (8c0a30d), waiting on Ryan's word; my premise corrected: neither the sleeping watcher nor the arrival wake reads presence, and the gate uses people.Occupancy.n_present the way the gist stage already does, failing open
 
 The correction: rest_watch.py has no presence read (wakefulness
