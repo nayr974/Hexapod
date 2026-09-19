@@ -49,7 +49,25 @@ residual under a forceful abort, up to about 1.5 s at eight frames or
 across. Also flagged: the message reporting Part G carried "Clock
 22:07Z" while replying to an order sent about 22:19Z, a typed stamp,
 the third tonight; the stamps in results 50 since 22:04Z to be checked
-against commit times.
+against commit times. Checked by gx10-1 at 22:21:21Z: the message stamp
+was twelve minutes wrong and typed; the file's stamps are clean (:718's
+22:02Z against a date -u of 22:01:58Z in the same ssh call; the 22:04Z
+against commits cf627bf and 4314e03 at 22:04:26 and :28; :687, :1075
+and :1540 carry 21:52Z, which is gx10-2's stamp for its read1(1)
+measurement, another host's clock, UTC, now flagged as such in the
+text). Its arithmetic query on my retelling of the apply, sent to the
+rows to settle rather than inherited: 835 + 108 × 5 = 1,375 matches the
+five-frame figure, but 835 + 108 × 8 = 1,699 not 1,945, and "1,575 of
+the 1,945" implies a fixed term near 370 (Part B's retracted
+cross-size fit) rather than Part C's 835; the read states which
+reading Parts A to C's rows support, with the fit's n and range,
+before Part G's central number rests on it. The consequence if the
+five-frame figure survives: about 1.2 s of remaining apply alone
+exceeds the 1 s bound when a clip began just before onset, so the
+residual is the finding, and a dedicated frontend removes it by
+construction rather than bounding it, a different design, not a
+better number. Ryan has conceded the event and not the second.
+Recorded 22:23Z.
 
 ## 2026-09-19 22:06Z: task 50's design paragraph pushed (4314e03), choosing nothing: an aborted clip on Tier B costs the voice tens of milliseconds (arm (7) +65.1 ms by the 4 KB stamp, +75.5 by the fill-backed-out method; arm (8) unaborted +699.5 and +698.4, two conversions agreeing to 1.1 ms) where Tier A costs about 1.6 s on 8.9 to 25.3 percent of Ryan's turns; the numbers do not say Tier B's description quality is acceptable, and that is the one question for him
 
