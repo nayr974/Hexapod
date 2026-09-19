@@ -83,6 +83,7 @@ PREFIX = {
     "tick_summary": "TICK_",
     "health": "HEALTH_",
     "turn_marks": "MARKS_",
+    "turn_cut": "CUT_",
     "speech_outcome": "SPEECH_",
     "body_pose": "POSE_",
 }
@@ -148,6 +149,15 @@ REGISTRY: dict[str, Reg] = {
         "task 38 Part B.2: the WRITER of `state.body_pose`, which perception "
         "reads over the store socket in Part E; the three `body.*` ledger "
         "event names are written here and nowhere else"),
+
+    "brain/src/brain/gateway_voice/cut.py": Reg(
+        BRAIN_KEYS, ("turn_cut",),
+        "task 47: the WRITER of the `turn_cut` ledger row, the gateway's "
+        "fourth event on `source='gateway'`. Registered for the surface and "
+        "not only the event name, unlike `ingest.py`: `turn_cut`'s payload IS "
+        "a declared surface, because the analysis that reads it is the whole "
+        "reason the row exists and a reader whose key has no writer is what "
+        "task 36 Part J was written about"),
 
     "brain/src/brain/gateway_voice/ingest.py": Reg(
         BRAIN_KEYS, (),

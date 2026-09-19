@@ -1,0 +1,26 @@
+timeout = 3.0
+
+    async def wait_for_row(store, session: VoiceSession, timeout: float = 3.0) -> None:
+        """The `turn_cut` row is written by a spawned task, not by `_finish_turn`.
+        Wait for it the way a reader would -- by looking in the store."""
+        deadline = asyncio.get_running_loop().time() + timeout
+        while asyncio.get_running_loop().time() < deadline:
+            if rows_of(store, TURN_CUT_EVENT):
+                return
+            await asyncio.sleep(0.01)
+>       raise AssertionError("no turn_cut row reached the store")
+E       AssertionError: no turn_cut row reached the store
+
+tests/rules/test_turn_cut.py:209: AssertionError
+=========================== short test summary info ============================
+FAILED tests/rules/test_turn_cut.py::test_the_row_carries_the_last_partial_and_its_word_count
+FAILED tests/rules/test_turn_cut.py::test_the_row_is_in_the_store_under_the_query_the_analysis_runs
+FAILED tests/rules/test_turn_cut.py::test_the_series_cover_one_second_before_and_half_after
+FAILED tests/rules/test_turn_cut.py::test_the_rms_covers_the_post_commit_span_and_is_the_column_that_decides
+FAILED tests/rules/test_turn_cut.py::test_the_word_end_stamp_is_on_the_row_beside_the_commit
+FAILED tests/rules/test_turn_cut.py::test_no_timed_words_leaves_the_stamp_null_rather_than_zero
+FAILED tests/rules/test_turn_cut.py::test_a_turn_that_ends_early_records_what_it_has_and_says_so
+FAILED tests/rules/test_turn_cut.py::test_a_turn_that_commits_before_the_pre_window_fills_says_so
+FAILED tests/rules/test_turn_cut.py::test_the_mark_is_the_last_statement_of_request_commit
+FAILED tests/rules/test_turn_cut.py::test_the_turn_marks_row_is_unchanged_by_the_instrument
+....................                                                     [100%]

@@ -76,6 +76,7 @@ from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
 from .gates import BargeInput, decide_barge
 from .ingest import INGEST, build_mic_ingest_row
+from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
 from .playback import PLAYBACK
 from .stt import (
@@ -106,7 +107,7 @@ from .tts import (
     strip_reasoning_tags,
     trace_enabled,
 )
-from .turn_end import EouVote, HallucinationFilter, TurnEndpointer
+from .turn_end import VAD_THRESHOLD, EouVote, HallucinationFilter, TurnEndpointer
 from .vad import VadVote
 
 log = logging.getLogger(__name__)
@@ -408,6 +409,21 @@ class VoiceSession:
             eou_grace_s=config.eou_grace_s,
             commit_timeout_s=config.commit_timeout_s,
         )
+        #: TASK 47's instrument: the 1.0 s-before / 0.5 s-after window around
+        #: the commit, per turn. `cut.py`'s header is the whole argument for
+        #: why it cannot perturb the path it sits on; the two lines below are
+        #: the only wiring it has on this socket, and the third is
+        #: `_request_commit`.
+        #:
+        #: The VAD is the tap's source because the per-frame probability
+        #: exists nowhere else and the RMS must be the SAME 512 samples it was
+        #: computed from. A build with no VAD (`load_vad` returns None when
+        #: the model or onnxruntime is missing) leaves `on_frame` unset, the
+        #: series empty, and the row saying `vad: false` -- which is a
+        #: measured absence and not an inferred one.
+        self.cut = CutTap(threshold=VAD_THRESHOLD)
+        if vad is not None and hasattr(vad, "on_frame"):
+            vad.on_frame = self.cut.note
 
         # -- TTS state (contract 4.2, 4.3, 5.4-5.6)
         self._queue: asyncio.Queue[_TtsItem | None] = asyncio.Queue()
@@ -2522,6 +2538,15 @@ class VoiceSession:
         back through `commit_failed` and a hang through the watchdog."""
         self.marks["commit"] = time.monotonic()
         self._spawn(self._commit(), "voice:commit")
+        # TASK 47, AND IT IS THE LAST STATEMENT ON PURPOSE. The commit
+        # coroutine is already on the loop's ready queue by the line above, so
+        # nothing this instrument does can delay the commit, the final, or the
+        # first token. `mark_commit` itself copies nothing and counts nothing:
+        # it stores the partial by reference and reads one deque index. This
+        # is the only place `TurnEndpointer.latest_text` is still intact --
+        # `_reset_turn` clears it inside `_emit`, before `emit_final` runs --
+        # so the last partial the commit CUT is captured here or nowhere.
+        self.cut.mark_commit(self.endpointer.latest_text)
 
     async def _commit(self) -> None:
         if self.stt is None:
@@ -3290,6 +3315,80 @@ class VoiceSession:
             "dropped": self.anchors_dropped,
         }
 
+    async def _write_cut_row(
+        self,
+        *,
+        run_id: str | None,
+        client_msg_id: str | None,
+        reason: str,
+        turn_marks_id: int | None,
+        word_span: tuple[float, float] | None,
+    ) -> None:
+        """TASK 47: the `turn_cut` sibling row, written once the window the
+        measurement is made of actually exists.
+
+        **The whole of the instrument's work is here**, on a task that starts
+        after `_finish_turn` has already written the marks row: the wait, the
+        slice, the rounding, the word count and the row. Nothing about it is
+        on the audio path and nothing about it is on the turn path.
+
+        THE WAIT IS BOUNDED THREE WAYS and takes the row whichever comes
+        first: the tap closes the window (the ordinary case, and the earliest
+        instant the measurement exists); the socket closes under it; or
+        `CUT_WAIT_S` of wall time passes, which is `post_s` plus a quarter of
+        a second of slack for a socket whose audio is late. A window that is
+        still short is written short, saying which end fell short -- **it is
+        never padded with zeros, because a zero in the RMS series is a claim
+        that the microphone went silent, which is the very thing being
+        measured.**
+        """
+        deadline = time.monotonic() + CUT_WAIT_S
+        while (
+            not self.cut.ready
+            and self.cut.pending
+            and not self.closed
+            and time.monotonic() < deadline
+        ):
+            await asyncio.sleep(CUT_POLL_S)
+        self._emit_cut_row(
+            run_id=run_id,
+            client_msg_id=client_msg_id,
+            reason=reason,
+            turn_marks_id=turn_marks_id,
+            word_span=word_span,
+        )
+
+    def _emit_cut_row(
+        self,
+        *,
+        run_id: str | None,
+        client_msg_id: str | None,
+        reason: str,
+        turn_marks_id: int | None,
+        word_span: tuple[float, float] | None,
+    ) -> None:
+        """Take the window and write the row. The synchronous half, so a
+        socket that is closing writes its last turn's row inline rather than
+        losing it to `aclose`'s cancel of every spawned task."""
+        cut = self.cut.take()
+        if cut is None or self.ledger is None:
+            return
+        try:
+            self.ledger(
+                build_turn_cut_row(
+                    cut,
+                    session_id=self.session_id,
+                    socket_id=self.socket_id,
+                    run_id=run_id,
+                    client_msg_id=client_msg_id,
+                    reason=reason,
+                    turn_marks_id=turn_marks_id,
+                    word_span=word_span,
+                )
+            )
+        except Exception:  # noqa: BLE001 - the ledger never breaks a turn
+            log.exception("voice: writing the turn_cut row failed")
+
     def _finish_turn(self, reason: str) -> None:
         """One `ledger` row, `source='gateway'`, event `turn_marks`, then reset
         -- and, with `BRAIN_TTS_TRACE=1`, a second one, event `tts_trace`.
@@ -3405,6 +3504,45 @@ class VoiceSession:
                 )
             except Exception:  # noqa: BLE001 - the ledger never breaks a turn
                 log.exception("voice: writing the tts_trace row failed")
+        if marks and (self.cut.ready or self.cut.pending):
+            # TASK 47's SIBLING ROW. Written after the marks row so the
+            # `turn_marks_id` on it is this turn's and not the previous
+            # turn's -- `why.build_null_run_row` below joins the same way and
+            # for the same reason. It is a sibling and not four more fields on
+            # `turn_marks` because the payload is two ~48-element series plus
+            # a partial's text (about a kilobyte a turn) and none of
+            # `bench/10/turn_chain.py`, `bench/19/partC`, `bench/21/partB` or
+            # `turn/why.py` wants it. `marks` keeps it to turns: a socket with
+            # no marks writes no `turn_marks` row either.
+            #
+            # **IT IS SPAWNED AND NOT AWAITED**, because on the deployed
+            # `drive=0` microphone this function runs a few hundred ms after
+            # the commit -- `_emit_final` ends such a turn as soon as the
+            # engine's final comes back -- and the 0.5 s of post-commit audio
+            # the measurement is made of has not arrived yet. The turn, the
+            # final and the reply are all over by here, so the wait costs the
+            # voice path nothing; `cut.py`'s header has the whole argument and
+            # `_write_cut_row` has the deadline.
+            fields = {
+                "run_id": run_id,
+                "client_msg_id": self._client_msg_id,
+                "reason": reason,
+                "turn_marks_id": marks_id,
+                #: The STT's own word-end stamp, beside the commit.
+                #: `speakers.turn` is `[first start, last end]` and is already
+                #: on the marks row as `speaker.turn`; it is repeated on the
+                #: cut row so the reader comparing the engine's last word
+                #: against the commit needs no join.
+                "word_span": None if speakers is None else speakers.turn,
+            }
+            if self.cut.ready or self.closed:
+                # The window has already closed, or the socket is going away
+                # and `aclose` is about to cancel every spawned task (`:776`)
+                # -- so the last turn of a socket writes its row HERE, short
+                # and saying so, rather than losing it to the cancel.
+                self._emit_cut_row(**fields)
+            else:
+                self._spawn(self._write_cut_row(**fields), "voice:turn-cut")
         if null_run is not None:
             # Task 30 Part B.1: the turn ended and no run came of it. One row,
             # written LAST, so the `turn_marks` row it names already exists and

@@ -288,3 +288,53 @@ standard — then **the trade-off table goes to Ryan and he chooses the point.**
 * **The shell exonerated.** It is unsupported as a cause and not excluded.
 * **Any measured value for the cut.** Partials are not retained; no one has
   measured how many words are lost.
+
+## Item 1 — the instrument, built
+
+`gateway_voice/cut.py` (new): `CutTap` — a ring buffer, a commit mark, and a read
+— plus `build_turn_cut_row`. The tap is hooked as `vad.on_frame` **inside**
+`SileroVad.feed`'s 512-sample loop, on a frame the ONNX session has already run.
+
+**A sibling `turn_cut` row, not four more `turn_marks` fields**: `turn/why.py`,
+`bench/10`, `bench/19/partC` and `bench/21/partB` all read `turn_marks`, and
+widening it would have reached all of them. Joined by `ledger.id`,
+`source='gateway'` — which `context/recall.py:LEDGER_SOURCES` **excludes, so a
+retained partial never reaches the model.** 29 `CUT_*` constants in
+`row_keys.py`, registered with `row_keys_lint` under a `turn_cut` surface.
+
+**It cannot perturb the voice path, measured rather than argued.** Per frame: one
+`deque.append`, one compare, and that frame's RMS over the same 512 float32 the
+probability came from — **68.24 µs → 72.19 µs, +3.95 µs, 0.0123 % of one 32 ms
+frame's budget** (n=1000 per arm, real model, `bench/47/gx10-1/01-*.txt`). Per
+commit: five assignments **after** the commit is already scheduled, with an `ast`
+test asserting `mark_commit` is the last statement of `_request_commit`.
+Everything else runs after `_finish_turn`. The buffer cannot grow
+(`deque(maxlen=50)`, 1.6 s).
+
+**A finding that changed the design.** The deployed microphone is **`drive=0`**,
+so `_emit_final` ends the turn the moment the engine's final returns and
+`_finish_turn` runs a few hundred ms after the commit. **A window taken there
+would have carried ~0.1 s of post-commit audio on every turn** — a whole
+population too short to show anything, looking exactly like evidence that nothing
+follows the commit. The row is instead written by a spawned task that waits for
+the tap to close the window; a closing socket writes inline, because `aclose`
+cancels spawned tasks.
+
+**Short windows are recorded, never padded**: `pre_have_s`, `post_have_s`,
+`complete`, and `short: ["pre"|"post"|"vad"]`. **A zero in the RMS series would be
+a claim that the microphone went silent — the exact thing under measurement** —
+and there is a seen-to-fail test showing that zero-padding *inverts* the answer.
+
+**The test that is the point**: two arms, same commit, same trail; one row's
+post-commit RMS holds at **0.244**, the other collapses to **0.0012**. That is the
+shell-versus-Silero discriminator, as far as it can be taken before real turns
+exist.
+
+Cost **1,300 B/turn** (48 frames: 32 pre at 1.024 s, 16 post at 0.512 s); 452 kB
+over this task's whole 356-turn population.
+
+Tests: `tests/rules/test_turn_cut.py`, 21 tests, **10 failing before** (all four
+required among them, the readbacks on *"no `turn_cut` row reached the store"*),
+**21/21 after**; every readback goes **out of the store**, one of them a second
+time through raw `sqlite3` + `json_extract`. Whole tree: **5626 passed, 12
+skipped, 1 xfailed, 0 failed.**

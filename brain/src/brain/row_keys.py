@@ -235,6 +235,37 @@ __all__ = [
     "TURN_MARKS_EVENT",
     "TURN_MARKS_READS",
     "TURN_MARKS_WRITES",
+    "TURN_CUT_EVENT",
+    "TURN_CUT_READS",
+    "TURN_CUT_WRITES",
+    "CUT_COMMIT_INDEX",
+    "CUT_COMPLETE",
+    "CUT_FIRST_AT_S",
+    "CUT_FRAMES",
+    "CUT_FRAME_S",
+    "CUT_PARTIAL",
+    "CUT_PARTIAL_CHARS",
+    "CUT_PARTIAL_WORDS",
+    "CUT_POST_S",
+    "CUT_POST_HAVE_S",
+    "CUT_PRE_S",
+    "CUT_PRE_HAVE_S",
+    "CUT_PROB",
+    "CUT_RECOMMITS",
+    "CUT_RMS",
+    "CUT_RMS_SCALE",
+    "CUT_SAMPLE_RATE",
+    "CUT_SHORT",
+    "CUT_TURN_MARKS_ID",
+    "CUT_VAD",
+    "CUT_VAD_THRESHOLD",
+    "CUT_WORD_END_S",
+    "CUT_WORD_START_S",
+    "CUT_RUN_ID",
+    "CUT_SESSION_ID",
+    "CUT_SOCKET_ID",
+    "CUT_CLIENT_MSG_ID",
+    "CUT_REASON",
     "WAKE",
     "Surface",
 ]
@@ -883,6 +914,136 @@ TURN_MARKS_READS: frozenset[str] = frozenset({
 
 
 # =====================================================================
+# the `turn_cut` ledger row -- `gateway_voice/cut.py`
+# =====================================================================
+
+#: TASK 47's instrument, and the gateway's FOURTH event on `source='gateway'`.
+#:
+#: WHY IT IS A SIBLING ROW AND NOT FOUR MORE `MARKS_*` FIELDS. Results 47
+#: established that the gateway commits while speech is still present -- 91 %
+#: of Ryan's turns end on the `silence:0.35` path, `eos -> commit` is 352.0 ms
+#: (the window itself), and across 356 turns not one shows a second of
+#: trailing silence. But **the cut has never been measured**: partials are
+#: retained nowhere (`turn_end.py:313-330` keeps `latest_text` and a word
+#: count and `:527-541` clears both per turn), so nothing on disk says how
+#: many words the commit cut off. And two causes remain indistinguishable --
+#: Silero calling silence early, versus the SHELL stopping voiced audio early.
+#: Both give trail ~= 0. **Only voiced energy after the commit separates
+#: them**, which is why `CUT_RMS` exists and why the window runs 0.5 s PAST a
+#: commit that has already gone out.
+#:
+#: It is a sibling for the reason `stt_diarization` and `mic_ingest` are: the
+#: payload is a pair of ~47-element series plus the partial's text, about a
+#: kilobyte a turn, and `turn_marks` is read by `bench/10/turn_chain.py`,
+#: `bench/19/partC`, `bench/21/partB` and `turn/why.py`, none of which wants
+#: it. `CUT_TURN_MARKS_ID` is the join, the same one
+#: `why.build_null_run_row` already uses, so nothing has to be matched on
+#: four columns.
+#:
+#: It wears `gateway` for `BODY_POSE_EVENT`'s reason (`ledger.source` is
+#: CHECK-constrained), and `context/recall.py:LEDGER_SOURCES` excludes
+#: `gateway`, so a partial recorded here is never put in front of the model.
+TURN_CUT_EVENT = "turn_cut"
+
+CUT_RUN_ID = "run_id"
+CUT_SESSION_ID = "session_id"
+CUT_SOCKET_ID = "socket_id"
+CUT_CLIENT_MSG_ID = "client_msg_id"
+CUT_REASON = "reason"
+#: `ledger.id` of this turn's `turn_marks` row, or None when that row could
+#: not be written. The only join a reader needs.
+CUT_TURN_MARKS_ID = "turn_marks_id"
+
+#: **THE LAST PARTIAL, AS IT STOOD WHEN THE COMMIT WENT OUT.** Not the final:
+#: the final is `MARKS_TRANSCRIPT_WORDS` on the sibling row, and the whole
+#: measurement is the difference between the two. Captured in
+#: `session._request_commit`, which is the endpointer's `send_commit` and
+#: therefore the one place `TurnEndpointer.latest_text` is still intact.
+CUT_PARTIAL = "partial"
+CUT_PARTIAL_WORDS = "partial_words"
+CUT_PARTIAL_CHARS = "partial_chars"
+
+#: The frame period the two series are sampled at, in seconds: 512 samples at
+#: 16 kHz = 0.032 s, "fixed by the model" (`vad.py:21`). Stated on the row
+#: because the series carry no per-frame timestamps -- two parallel arrays and
+#: one period is what makes them aligned by construction.
+CUT_FRAME_S = "frame_s"
+CUT_SAMPLE_RATE = "sample_rate"
+#: The window asked for, either side of the commit. 1.0 s before, 0.5 s after.
+CUT_PRE_S = "pre_s"
+CUT_POST_S = "post_s"
+#: The window actually covered, in the same seconds. Less than the ask when
+#: the turn ended before the window filled, or when the socket had not been
+#: open a second. `CUT_COMPLETE` is the one-bit read of the pair and
+#: `CUT_SHORT` names which end fell short -- **a window that is short says so
+#: rather than padding with zeros, which would read as silence and is the
+#: exact wrong answer to the question this row is asked.**
+CUT_PRE_HAVE_S = "pre_have_s"
+CUT_POST_HAVE_S = "post_have_s"
+CUT_COMPLETE = "complete"
+CUT_SHORT = "short"
+
+#: Silero's per-frame speech probability across the window, oldest first.
+CUT_PROB = "prob"
+#: The PCM RMS of the SAME frames, index for index -- the column that settles
+#: the shell question. Silero's probability can only say what Silero thought;
+#: RMS says whether there was energy at the microphone at all. Full scale is
+#: 1.0 (`CUT_RMS_SCALE`), i.e. the PCM16 sample divided by 32768.
+CUT_RMS = "rms"
+CUT_RMS_SCALE = "rms_scale"
+#: How many frames are in each series, and which index is the commit's own
+#: frame -- `prob[commit_index]` is the last frame the VAD saw before the
+#: commit went out, and everything after it is the post-commit span.
+CUT_FRAMES = "frames"
+CUT_COMMIT_INDEX = "commit_index"
+#: The VAD's audio clock at the first frame of the series, in seconds of PCM
+#: consumed on this socket. Carried so two turns on one socket can be placed
+#: relative to each other without a wall clock.
+CUT_FIRST_AT_S = "first_at_s"
+#: Was a VAD feeding the tap at all? False degrades the two series to empty
+#: (`vad.py:load_vad` returns None when the model or onnxruntime is missing)
+#: and is recorded rather than inferred from an empty list.
+CUT_VAD = "vad"
+#: The threshold the frames were judged against, so "prob stayed above the
+#: threshold after the commit" is a comparison a reader can make on the row.
+CUT_VAD_THRESHOLD = "vad_threshold"
+#: More than one commit landed in this window before the turn was recorded --
+#: a barge-in during a reply is how. 0 on every ordinary turn.
+CUT_RECOMMITS = "recommits"
+
+#: **THE STT's OWN WORD-END STAMP, BESIDE THE COMMIT.** `speaker.turn[1]` on
+#: the `turn_marks` row is the source and it is already there; it is repeated
+#: here so the reader comparing it with `CUT_COMMIT_INDEX` finds both on one
+#: row and needs no join at all. In the STT engine's own utterance timebase,
+#: which is not the VAD's audio clock -- the two are compared as spans, not as
+#: instants. None when the engine tagged no words with timings.
+CUT_WORD_START_S = "word_start_s"
+CUT_WORD_END_S = "word_end_s"
+
+TURN_CUT_WRITES: frozenset[str] = frozenset({
+    EVENT, CUT_RUN_ID, CUT_SESSION_ID, CUT_SOCKET_ID, CUT_CLIENT_MSG_ID,
+    CUT_REASON, CUT_TURN_MARKS_ID,
+    CUT_PARTIAL, CUT_PARTIAL_WORDS, CUT_PARTIAL_CHARS,
+    CUT_FRAME_S, CUT_SAMPLE_RATE, CUT_PRE_S, CUT_POST_S,
+    CUT_PRE_HAVE_S, CUT_POST_HAVE_S, CUT_COMPLETE, CUT_SHORT,
+    CUT_PROB, CUT_RMS, CUT_RMS_SCALE, CUT_FRAMES, CUT_COMMIT_INDEX,
+    CUT_FIRST_AT_S, CUT_VAD, CUT_VAD_THRESHOLD, CUT_RECOMMITS,
+    CUT_WORD_START_S, CUT_WORD_END_S,
+})
+
+#: What task 47's analysis reads. Every one of them is written above -- the
+#: rule this module exists for, and the one five keys broke in a week.
+TURN_CUT_READS: frozenset[str] = frozenset({
+    EVENT, CUT_RUN_ID, CUT_SESSION_ID, CUT_TURN_MARKS_ID,
+    CUT_PARTIAL, CUT_PARTIAL_WORDS,
+    CUT_FRAME_S, CUT_PRE_HAVE_S, CUT_POST_HAVE_S, CUT_COMPLETE, CUT_SHORT,
+    CUT_PROB, CUT_RMS, CUT_FRAMES, CUT_COMMIT_INDEX, CUT_VAD_THRESHOLD,
+    CUT_WORD_END_S,
+})
+
+
+
+# =====================================================================
 # the speech outcome -- migration 0009's three columns on `turns`
 # =====================================================================
 
@@ -1112,6 +1273,9 @@ SURFACES: dict[str, Surface] = {
     "turn_marks": Surface("turn_marks",
                           "brain/gateway_voice/marks.py:build_turn_marks_row",
                           TURN_MARKS_WRITES, TURN_MARKS_READS),
+    "turn_cut": Surface("turn_cut",
+                        "brain/gateway_voice/cut.py:build_turn_cut_row",
+                        TURN_CUT_WRITES, TURN_CUT_READS),
     "speech_outcome": Surface("turns.speech_outcome",
                               "brain/store/store.py:set_speech_outcome",
                               SPEECH_OUTCOME_WRITES, SPEECH_OUTCOME_READS),
@@ -1131,7 +1295,7 @@ SURFACES: dict[str, Surface] = {
 #: everything" failure in miniature, on the very first run. It stays declared
 #: and stays out of the lint.
 LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
-    TURN_MARKS_EVENT, DIARIZATION_EVENT, MIC_INGEST_EVENT,
+    TURN_MARKS_EVENT, DIARIZATION_EVENT, MIC_INGEST_EVENT, TURN_CUT_EVENT,
 } | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,

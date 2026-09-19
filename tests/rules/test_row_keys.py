@@ -50,6 +50,7 @@ import perception.row_keys as pk
 import pytest
 from brain.app import Brain, Config
 from brain.body.telemetry import body_pose_row
+from brain.gateway_voice.cut import CutTap, build_turn_cut_row
 from brain.gateway_voice.marks import MARK_NAMES, build_turn_marks_row
 from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
 from perception.ingest_head import FrameSlot
@@ -112,6 +113,22 @@ def turn_marks_row() -> dict:
         pcm_bytes=48_000, sample_rate=24_000,
         now_monotonic=100.0, now_wall=1_789_000_000.0,
         speaker={"tag": "speaker_0"},
+    )
+
+
+def turn_cut_row() -> dict:
+    """TASK 47. The REAL tap, fed real frames, taken the way `_finish_turn`
+    takes it -- not a hand-written dict, because a hand-written dict is a
+    second spelling of the row and this file exists about second spellings."""
+    tap = CutTap()
+    for i in range(60):
+        tap.note((i + 1) * tap.frame_s, 0.9, 0.05)
+        if i == 40:
+            tap.mark_commit("the last partial before the commit")
+    return build_turn_cut_row(
+        tap.take(), session_id="s1", socket_id="k1", run_id="r1",
+        client_msg_id="c1", reason="silence:0.35", turn_marks_id=99,
+        word_span=(0.12, 1.84),
     )
 
 
@@ -219,6 +236,7 @@ FIXTURES = {
     "sev_event": sev_event_row,
     "health": health_row,
     "turn_marks": turn_marks_row,
+    "turn_cut": turn_cut_row,
     "speech_outcome": lambda: {k: v for k, v in speech_outcome_row().items()
                                if k in bk.SPEECH_OUTCOME_WRITES},
 }

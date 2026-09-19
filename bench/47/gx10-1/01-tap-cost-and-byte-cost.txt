@@ -1,0 +1,20 @@
+host    gx10-1 6.17.0-1032-nvidia
+date    2026-09-19T04:33:24Z
+python  3.12.14
+onnxrt  1.29.0
+model   /home/ryan/build/silero-vad/silero_vad.onnx
+frame   0.032 s   ring capacity 50 frames
+
+n = 1000 frames per arm, population = synthetic 220 Hz tone at 9000/32768,
+span = one 512-sample (32 ms) VAD window per measurement
+  tap OFF      68.24 us per frame   (SileroVad.feed, model in the loop)
+  tap ON       72.19 us per frame   (+ CutTap.note + the frame RMS)
+  delta        +3.95 us per frame
+  = 0.0123% of one 32 ms frame's real-time budget
+
+one turn's row, built from the REAL model's probabilities:
+  frames 48  pre_have_s 1.024  post_have_s 0.512  complete True  commit_index 31
+  prob[:6] [0.045, 0.0316, 0.0235, 0.0184, 0.015, 0.0124]
+  rms[:3]  [0.19366, 0.19366, 0.19366]
+  BYTES PER TURN (compact json, as the store encodes it): 1300
+  at 356 turns (results 47's population): 452 kB

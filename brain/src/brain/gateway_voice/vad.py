@@ -43,10 +43,14 @@ paths -- `realtime.py:59-61`, "degrade to engine-EOU-driven turns", carried.
 
 from __future__ import annotations
 
+import array
 import dataclasses
 import logging
+import math
 import os
 import pathlib
+import sys
+from collections.abc import Callable
 from typing import Protocol, runtime_checkable
 
 log = logging.getLogger(__name__)
@@ -110,6 +114,19 @@ class ScriptedVad:
         self._queued: list[VadEvent] = []
         self._speaking = False
         self.fed_s = 0.0
+        #: TASK 47: the test double's half of the cut tap. `SileroVad` calls
+        #: `on_frame(at_s, prob, rms)` once per 512-sample window from inside
+        #: its own loop; this does the same so `tests/rules/test_turn_cut.py`
+        #: can drive `cut.CutTap` through the REAL wiring
+        #: (`session.__init__` sets `vad.on_frame`) without onnxruntime, a
+        #: model file, or synthesised speech. `prob` is whatever the test set
+        #: last -- there is no model here to ask -- and `rms` is the real
+        #: root-mean-square of the bytes fed, so the column that settles the
+        #: shell question is never a value the double invented.
+        self.on_frame: Callable[[float, float, float], None] | None = None
+        self.prob = 0.0
+        self._samples = 0
+        self._pcm = bytearray()
 
     def emit(self, kind: str, *, silence_s: float = 0.0, source: str = "") -> None:
         """Queue one event for the next `feed`."""
@@ -118,11 +135,38 @@ class ScriptedVad:
     def feed(self, pcm16: bytes) -> list[VadEvent]:
         self._t += len(pcm16) / (2.0 * self.sample_rate)
         self.fed_s = self._t
+        self._tap(pcm16)
         out, self._queued = self._queued, []
         out = [dataclasses.replace(e, at_s=self._t) for e in out]
         for event in out:
             self._speaking = event.kind == "speech_start"
         return out
+
+    def _tap(self, pcm16: bytes) -> None:
+        """One `on_frame` per whole 512-sample window, as the model would.
+
+        The windowing is the real one -- a partial window is carried to the
+        next `feed` -- so a test that pushes the contract's 32 ms frames gets
+        one tap frame per socket frame, and one that pushes a long buffer gets
+        the same series it would have got from the model.
+        """
+        tap = self.on_frame
+        if tap is None:
+            return
+        self._pcm += pcm16
+        step = WINDOW * 2
+        while len(self._pcm) >= step:
+            chunk, self._pcm = self._pcm[:step], self._pcm[step:]
+            self._samples += WINDOW
+            samples = array.array("h")
+            samples.frombytes(bytes(chunk))
+            if sys.byteorder == "big":  # pragma: no cover - contract 2.1 is LE
+                samples.byteswap()
+            total = 0
+            for value in samples:
+                total += value * value
+            rms = math.sqrt(total / len(samples)) / 32768.0
+            tap(self._samples / self.sample_rate, float(self.prob), rms)
 
     @property
     def speaking(self) -> bool:
@@ -144,6 +188,7 @@ class SileroVad:
         strong_threshold: float = 0.70,
         max_turn_s: float = 12.0,
         num_threads: int = 1,
+        on_frame: Callable[[float, float, float], None] | None = None,
     ) -> None:
         import numpy as np
         import onnxruntime as ort
@@ -165,6 +210,15 @@ class SileroVad:
         self.max_silence_samples = int(max_silence_s * sample_rate)
         self.max_turn_samples = int(max_turn_s * sample_rate)
         self._sr = np.array(sample_rate, dtype=np.int64)
+        #: TASK 47's tap, and the ONLY thing this module gained for it.
+        #: `None` -- the default, and every build that is not the voice
+        #: session's -- makes the whole instrument one attribute load and one
+        #: `is not None` per frame. `cut.CutTap.note` is what
+        #: `session.__init__` puts here; see `cut.py`'s header for why the
+        #: tap is inside this loop and not around it (the probability exists
+        #: only here, and the RMS must be the SAME 512 samples the
+        #: probability was computed from or the two series are not aligned).
+        self.on_frame = on_frame
         self.reset()
 
     def reset(self) -> None:
@@ -207,6 +261,16 @@ class SileroVad:
             self._t += WINDOW
             now = self._t / self.sample_rate
             prob = self._prob(window)
+            tap = self.on_frame
+            if tap is not None:
+                # TASK 47. The frame's own root-mean-square, in the full-scale
+                # units `window` is already in -- no second copy of the audio
+                # and no second conversion. It is ~1 us of numpy over 512
+                # float32 against the tens of microseconds `self._prob` has
+                # just spent on the same 512, and it is the column that tells
+                # "Silero called silence early" from "the shell stopped
+                # sending voiced audio early", which nothing else can.
+                tap(now, prob, float(np.sqrt(np.mean(window * window))))
             if prob >= self.threshold:
                 self._silence_run = 0
                 self._speech_run += WINDOW

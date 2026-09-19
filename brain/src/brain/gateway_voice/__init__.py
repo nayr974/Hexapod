@@ -47,6 +47,7 @@ from .marks import (
     build_turn_marks_row,
     store_marks_sink,
 )
+from .cut import CutTap, build_turn_cut_row
 from .protocol import (
     ENGINE_UNAVAILABLE_CLOSE_CODE,
     ERROR_CODES,
@@ -109,6 +110,7 @@ __all__ = [
     "VAD_MIN_SILENCE_S",
     "VAD_MIN_TURN_S",
     "ClauseCutter",
+    "CutTap",
     "FrameSchemaError",
     "NemoSpeechWsEngine",
     "NoHallucinationFilter",
@@ -131,6 +133,7 @@ __all__ = [
     "VadVote",
     "VoiceConfig",
     "VoiceSession",
+    "build_turn_cut_row",
     "build_turn_marks_row",
     "load_vad",
     "validate_in",
