@@ -6,6 +6,31 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 07:02Z: the SEV detector's first 86 minutes (results 42 Part D, 1066831): 156 clips, 148 motion and 8 low-fire, 110 described and 81 emitted an hour (74 percent over the 0.30 threshold, median salience 0.345), median call 4,352 ms, 3,776 tokens a clip, 13.6 percent engine duty at priority 1, zero ego-motion drops (shift max 12.86 px against a 50 px guard), zero voice turns overlapping a clip; B.4, the refractory read and a bench measurement of the load's cost to a turn ordered against 08:00Z
+
+The 6.3 s first call was the cold one; the median settled at 4,352
+against A.1's 3.54 s, the longer clips billing 4,664 tokens. The
+guard has never fired: shift_px min 0.06, median 0.23, max 12.86,
+so 50 is loose by 4x against the largest real shift and 200x against
+the median; no new number tonight, since 12.86 was a real clip that
+may have been ego-motion and a guard just under it would drop genuine
+events; the ten-highest read against what Ryan did comes first. The
+number to put before Ryan: 81 emits an hour with nobody talking, the
+threshold inside the bulk of the distribution, and TTFT during a turn
+unmeasured since he last spoke at 05:14Z. Ordered: B.4 on the 156
+(each term dropped and the flipped emits counted, the distribution
+per term, the ten highest and ten straddling the threshold quoted,
+the old app's emit rate if recorded; no weights chosen); the
+refractory and confirmation rules as running against one trigger
+every 35 s, with the old app's value; and the cost a turn arrives
+into, measured on the engine direct at the live shape on a bench
+session with a clip in flight against none, ten each. The levers if
+it costs (threshold, refractory, low-fire cadence) are Ryan's to set
+tomorrow with the numbers. Open otherwise: task 47's replay (21 of
+30 rows, the denominator from rows after the brain's next restart),
+(2)'s verdict beyond one fold, the 169 rows, the second session's
+cold start.
+
 ## 2026-09-19 05:35Z: the SEV detector is live: perception restarted 05:34:06Z (announced 05:33Z, gate 19 min clear, brain untouched); two lines added to perception.env, not one (the model line was needed, since the stage would otherwise have asked the engine for a model named "tier-a"); the stage attached and described its first clip at 05:34:23Z, correctly not emitted
 
 The file: 303 to 314 lines, 11 added at the end, nothing else touched,
