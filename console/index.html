@@ -604,7 +604,24 @@ VIEWS.push({ id: "live", label: "Live", render(root) {
   const handlers = {
     hello: () => showInfo(),
     heartbeat: () => showInfo(),
-    turn: e => { addTurn(e.data); },
+    // Task 51 item (3), the assistant drawn twice (results 51 Part A
+    // source 3): the row REPLACES its streamed node. `_finalize`
+    // persists the assistant row (`engine.py:3944`) BEFORE the terminal frame
+    // (`:3963`), so this event lands first and `run_state` used to find a node
+    // it could only un-`live` (`:615`) -- leaving the streamed copy and the row
+    // side by side, two bubbles with two stamps. Dropping it HERE and not in
+    // `run_state` is the whole point: the node goes only when the row that
+    // supersedes it actually arrives. A merge abort writes no assistant row
+    // (`engine.py:3941-3943`), and its partial text must stay on screen -- so
+    // that run keeps its node and `run_state` still only clears the class.
+    turn: e => {
+      const row = e.data || {};
+      if (row.role === "assistant" && row.run_id) {
+        const node = live.get(row.run_id);
+        if (node) { if (node.parentNode) node.parentNode.removeChild(node); live.delete(row.run_id); }
+      }
+      addTurn(row);
+    },
     run_state: e => {
       const d = e.data || {};
       const id = d.run_id || d.run || "?";
@@ -628,8 +645,14 @@ VIEWS.push({ id: "live", label: "Live", render(root) {
       turnsBox.scrollTop = turnsBox.scrollHeight;
     },
     frame: e => {
-      const d = e.data || {};
-      if (d.type === "user_message" && d.text) addTurn({ ts: e.ts, role: "user", text: d.text, speaker: d.speaker, run_id: d.run_id });
+      // Task 51 item (3), the utterance drawn twice (results 51 Part A
+      // source 2): NOT drawn in the transcript. The engine
+      // persists the user row before it emits this frame
+      // (`engine.py:2259` then `:2276-2292`), so the `turn` event above has
+      // already drawn the same utterance -- from the row, with an `id` the
+      // dedupe at `:538` can key on and the row's own `ts`. Drawing the frame
+      // too gave every utterance two bubbles with two stamps. It stays in the
+      // Events pane below, where the frame is the point.
       logEvent(e);
     },
     knob: e => logEvent(e), job: e => logEvent(e), mood: e => logEvent(e),
