@@ -133,3 +133,137 @@ Two consequences worth stating:
 * **An arithmetic coincidence is not a mechanism, and a decomposition that fits is
   not one that happened.** A stage named as the cause must be shown saying so in
   its own row. *(Earned in task 46 Part Q.)*
+
+---
+
+# gx10-1: the gateway commits while speech is still present
+
+Read 2026-09-19 04:1xZ–04:5xZ. Store `mode=ro`; nothing changed; no turn sent;
+gx10-2 untouched. Raw: `bench/47/gx10-1/`.
+
+## 1. The cut cannot be measured as last-partial-minus-final
+
+**Partials are not retained anywhere.** `gateway_voice/session.py:1457-1471` does
+three things with a partial — stamps `marks["first_partial"]`, calls
+`endpointer.note_partial`, relays it to the client. `turn_end.py:313-330` keeps
+only `latest_text` and a high-water word count, cleared per turn at `:527-541`.
+No ledger row, no file, no log line carries partial text. Confirmed against the
+store: since 16:32Z the only rows matching `%partial%` are `turn_marks`' key
+`eos_to_first_partial_ms`, **null on all 56**.
+
+**So the cut is not directly measurable today.** To measure it, the last partial
+(text and word count) must be recorded on the `turn_marks` row, together with the
+count and VAD probability of frames fed between `speech_end` and `commit`.
+
+## 2. Which path ends the turn
+
+From `session.py:2549`, the only place the path string is persisted:
+
+| path | POST 16:32Z (n=66) | PRE 09-15→09-18T16:32Z (n=1309) |
+|---|---|---|
+| **`silence:0.35`** | **60 (91 %)** | 898 (69 %) |
+| `partial_stall` | 5 | 338 |
+| `fallback_timer` | 1 | 72 |
+| `max_speech` | 0 | 1 |
+
+`engine_eou`, `max_silence` and `client_commit` fire **zero** times in either era.
+
+`eos → commit` is **352.0 ms on 51 of 52** VAD-path turns; `eos → final` median
+**394.6 ms**. `marks["speech_end"] = monotonic() - event.silence_s`
+(`session.py:1281`), so the anchor is **back-dated to the last above-threshold
+frame** — the 352 ms *is* the 0.35 s window.
+
+## 3. The settings, read from the running process
+
+`/proc/<pid>/environ` carries `BRAIN_VOICE_VAD_MODEL`, `_STT_URL`,
+`_STT_MAX_SESSION_S`, `_DRIVE_TURNS` — **and no override for
+`BRAIN_VOICE_MIN_SILENCE_S`, `_VAD_THRESHOLD`, `_PARTIAL_STALL_S` or
+`_EOU_GRACE_S`.** The live values are therefore `turn_end.py:80-101`'s defaults:
+**`VAD_MIN_SILENCE_S 0.35`, `VAD_THRESHOLD 0.5`**, `VAD_MIN_SPEECH_S 0.10`,
+`VAD_STRONG_THRESHOLD 0.70`, `TURN_MAX_SILENCE_S 2.0`,
+`TURN_MAX_PARTIAL_STALL_S 2.0`, `EOU_GRACE_S 0.35`, `COMMIT_TIMEOUT_S 3.0`.
+
+Corroborated **from the process's own output**, not from the same file:
+`eos_to_commit_ms = 352.0` on 897 PRE + 51 POST rows, and
+`/health voice.vad_per_turn.reasons`.
+
+## 4. Nothing is dropped after the commit
+
+`session.py:1245-1273` forwards **every** frame to the STT socket
+unconditionally; `endpointer.committing` is referenced nowhere on the audio path.
+`dropped_frames` and `dropped_bytes` are **0 on all 56 POST turns** and on live
+`/health`. Post-commit frames land in the *next* segment.
+
+**And this is the row the caution demands, as a class**: the `silence:0.35` path
+can only fire after ≥0.35 s of sub-threshold frames have been **fed to** the VAD
+(`turn_end.py:417`). **So in 60 of 66 POST turns the mic socket was still
+delivering audio when the commit went out.**
+
+## 5. The measurement that names the stage — with its control
+
+`turn_marks.speaker.turn[1]` is **the STT's own end-of-last-word stamp**, measured
+against the audio delivered in that segment:
+
+| path / era | n | median trail | <0.1 s | >1.0 s |
+|---|---|---|---|---|
+| `speech_end` POST | 51 | **+0.048 s** | 61 % | **0 %** |
+| `speech_end` PRE | 305 | **−0.048 s** | 79 % | **0 %** |
+| commit-anchored PRE (**control**) | 146 | +0.016 s | 73 % | **14 %**, p90 **+2.05 s** |
+
+**The control is what makes this a finding rather than an artefact.** If word-end
+stamps were simply snapped to the commit boundary, every path would read trail
+≈ 0. The stall path's 2.0 s constant shows up plainly in the same metric, so they
+are not snapped. **On the VAD path, across 356 turns, not one shows a second of
+trailing silence: the STT is still emitting word content at the instant the
+gateway commits.**
+
+## 6. The shape of the loss — three examples
+
+No last partial exists to place beside these; the final is all that was recorded.
+
+* `ra5c071d540b0` 01:50:10 — **"How's the chicken doing? Would"** — a trailing
+  function word left dangling.
+* `ra65172cc61b0` 04:11:12 — **"That's right. The chicken is handled"** — trail
+  +0.416 s, no terminal punctuation.
+* `rb16a170893f1` 22:29:14 — **"Rich"** — trail +0.912 s, **mid-word truncation of
+  *Richie*/*Reachy***. Compare `r1eb233c9ea07` **"Y."** (80 ms of speech) and
+  `r456d080b603c` **"No mystery. R."**
+
+Mostly a **short trailing word or the closing punctuation**; mid-word truncation
+is the minority and clusters on one-word turns. Finals with no terminal
+punctuation: **11/55 POST (20 %)**, 155/451 PRE (34 %).
+
+## 7. The candidates, ranked by the rows
+
+1. **SUPPORTED — the gateway's own 0.35 s silence window commits while speech is
+   still present.** The commit leaves 352 ms after Silero's last frame above
+   `VAD_THRESHOLD 0.5`; audio is still arriving at that moment (the path that
+   fired *requires* it); and the STT's last word ends at the edge of the committed
+   audio in **100 %** of VAD-path turns. **Soft trailing syllables fall below 0.5
+   and are counted as silence.**
+2. **RULED OUT — a final taken before the STT's last chunk (engine-side).**
+   gx10-2's section: the engine never finalises on its own.
+3. **RULED OUT — audio dropped at the gateway after `eos`.** Zero dropped frames
+   or bytes on every row, and no post-commit gate exists in the code.
+4. **UNSUPPORTED — the shell's capture (body 0.8.0).** Across 16:32Z: PRE median
+   −0.048 s / 79 % under 0.1 s (n=305) against POST +0.048 s / 61 % (n=51). **No
+   degradation; marginally more margin after.** Ryan's report is not of a new
+   regression.
+
+## What the rows cannot distinguish
+
+**Whether the tail is lost because Silero called silence early, or because the
+shell stopped sending voiced audio early.** Both produce trail ≈ 0. The shell is
+*constrained* — frames kept arriving for ≥0.35 s — but **not excluded**.
+
+**The instrument that would settle it**: per turn, record the last partial, the
+per-frame VAD probability across the 0.5 s straddling the commit, and the PCM RMS
+of that window.
+
+## What must not be quoted from this section
+
+* **"0.35 s is too short."** It is too short *against Ryan's pauses and his soft
+  syllables*; the number alone is not the finding, the 100 %-at-the-edge is.
+* **The shell exonerated.** It is unsupported as a cause and not excluded.
+* **Any measured value for the cut.** Partials are not retained; no one has
+  measured how many words are lost.
