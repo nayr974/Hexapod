@@ -6,6 +6,93 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 20:47Z: task 50 Part E (d85df4c): the residual sized from Ryan's rows, 8.9 to 25.3 percent of his first calls land inside a describe's front-end window (the range being the filtered-clip correction's bounds), colliding first calls p50 2,159 ms against 583 clear; only 20 of 79 first calls exceeded 1,000 ms at all, so the 5.98x multiplier was being applied to a population it does not govern and is refuted; the levers move 1.50 to 4.28 affected turns an hour at today's rate, 1.21 to 3.46 at five frames; the conversation-hold lever ordered sized as Part F
+
+The re-run's arm-stamp protocol: the planned minute reported before
+each arm, my acknowledgement awaited, the actual first-request stamp
+reported at the send, each relayed to gx10-2 to arm its label; an arm
+already started restarts under the protocol rather than being
+backfilled. The image-limit flag is with an agent reading the request
+body at the SEV posting site and where vLLM raises on the limit
+(including the video key's default when only image is named), with
+file:line, and if the body is eight image parts the absence of a 4xx
+is the finding. Ordered at 2026-09-19 20:47Z: for a hold on every describe for N
+seconds after any voice turn on reachy (N 30, 60, 120), the fraction
+of his first calls that would still collide (the conversation openers
+after a silence) against 8.9 to 25.3 percent, and the describes per
+hour the hold would suppress while he converses, so both sides of the
+behavioural lever are numbers before Ryan chooses. At 20:49Z gx10-1 mapped its thirty Tier B calls onto
+gx10-2's four runs, one arm per run: run 1 the ten clips' own sends,
+run 2 the probe-load arm, run 3 the discarded keep-alive TTS attempt,
+run 4 the interleaved TTS run; TTS sends inside each: 0, 0, 13, 18,
+and the two runs that pinned the GPU at 96 percent are the two that
+carried synthesis, so synthesis pins that GPU and clips alone barely
+move it (held as a correlation across four windows, not a traced
+mechanism). A further correction: computing overlap of every
+clear-arm request against every Tier B call gives zero seconds on all
+ten, so the two arms shared a window but never an in-flight clip; the
+headings described neither arm and the separated re-run is the only
+instrument. Attempt 1 of the re-run ran nine clear requests
+(20:42:40.543 to 20:43:29.432Z, RTF p50 0.7962, worst 1.7158 with no
+clip within 60 s) and was stopped by the voice gate on Ryan's turn at
+20:43:24.997Z; the armed re-run was killed at 20:46:26.987Z before any
+request; nothing backfilled; raw kept as attempt1_STOPPED_BY_TURN.
+Arm 1 (clear) planned for 20:55Z and forwarded to gx10-2 at 20:48Z; the
+send-time stamp follows; the load arm's minute comes separately. gx10-2 armed at 20:48:16.551Z (label t50-rerun-clear)
+and confirmed the four-run mapping from its own access log (0, 0, 13,
+18 synthesis sends), two instruments on two boxes; its four-point
+picture across three tasks: quiet 12 percent of samples above 50,
+clips alone 36 to 44 and never pinned, synthesis alone 58 (results 28
+Part E), both together 100, held as correlation. The image-limit flag
+reconciled by gx10-1 at 20:51Z with the raising site: SEV's body is
+one video_url part and one text part (sev.py:1216-1230), vLLM counts
+parts per modality (chat_utils.py:1792-1795; parse.py:733-774), the
+check at multimodal/processing/context.py:445-450 compares 1 against
+the unnamed video modality's default 999 (config/multimodal.py:
+487-501), Qwen3.5-4B's video ceiling None; the recorded bodies confirm
+(ten clips, prompt_tokens 2,296, no error); the flag would bite a
+frame-list request, so the mp4 transport is load-bearing for Tier B.
+Two corrections: the eight-frame clips gx10-2 saw on :8004 were the
+bench's, not live SEV, which points at gx10-1's :18300 container whose
+launcher passes no limit (forwarded to gx10-2 for its section's
+attribution at 20:52Z); and the enforcing code was read at
+/home/ryan/venvs/vllm (0.28.0), the Tier B process's own binary per
+its unit's ExecStart, while the :18300 container's code is not on this
+filesystem and its conclusion rests on the absent flag plus the
+recorded 200s. The section is held at scratch and goes in with Part F
+in one commit, since two writers on one file caused the last conflict. The re-run's clear arm ran 20:55:00.961Z to
+20:55:44.459Z (the stamp relayed at the send and gx10-2's first
+completion 5 ms from it): ten of ten, TTFB p50 1,550 ms, RTF p50 0.7400,
+the first two requests elevated (k0 1.0196, k1 1.1387 at 3,920 ms
+TTFB) and k2 to k9 flat at 0.7380 to 0.7429, a warm-up inside the arm
+in clear air, so attempt 1's "worst 1.7158" is to be re-read for its
+position before it is called a tail and the load arm is compared
+against k2 to k9; ten ports for ten requests, no pooling. gx10-2's
+record of the same arm: zero clip-sized receives on Tier B, the 60 s
+guard verified from its counters; synthesis alone reads util median 96
+percent, 100 percent of samples above 50, 35.0 W against 11.4 W with
+nothing running, so synthesis alone saturates that GPU and synthesis
+with clips (runs 3 and 4, 35.8 to 37.0 W) is indistinguishable on that
+instrument; the four conditions now measured (neither 8 to 12 percent;
+clips alone 36 to 44; synthesis alone 100; both 100), revising results
+28's 58 percent, which was a window with gaps between clauses; its
+first two inter-completion gaps (6.04, 6.75 s against 4.386 steady)
+match the warm-up. A fresh label for the load arm, recorded 20:57Z.
+Two corrections from gx10-1 at 20:57Z: the clear arm's last response
+completed 20:55:48.845Z (20:55:44.459Z was the last send), so the 60 s
+margin ends 20:56:48.8Z; and attempt 1's worst of 1.7158 was not a
+cold start, since that attempt carried a discarded warm-up and its
+first measured row opened at 0.7909, so the excursion came mid-run in
+clear air with no clip within 60 s, a real excursion not explained
+away, and clear air already produces excursions larger than the
+withdrawn "loaded" arm's 1.826; the prior going into the load arm is
+that clips do not move the TTS. The load arm (planned 21:02Z,
+forwarded to gx10-2 at 20:58Z): ten requests each with one clip
+genuinely in flight for the whole request, a sequential chain started
+0.30 s before the request and stopped after it, coverage recorded per
+row so the zero-overlap failure cannot repeat; both arms on the same
+runner with no warm-up, compared on k2 to k9.
+
 ## 2026-09-19 20:37Z: task 50 Part D, a clean no: clips on Tier B cost a Tier A turn nothing (probe p50 0.552 s clear against 0.547 loaded, the loaded worst 0.779 below clear air's 1.350, shown not assumed) and cost the robot's voice its margin (TTS RTF p50 0.801 clear against 1.006 with a clip in flight, over real time on 1 of 10 against 6 of 10, produce worst 10.81 s for 5.92 s of audio, a 4.89 s deficit, TTFB +1.23 s at p50; results 33 A.3.6 confirmed on purpose); Tier B's descriptions faster (1,844 against 3,149 ms) but worse (invented "laptop" in 2 of 10, disagreed on the one event window, salience not travelling: a pan at 0.5 against Tier A's 0.1, so every results 42 Part D number would need re-deriving); the Tier B weights question sent to gx10-2 (the endpoint billed Tier A's exact 2,296 while the unit file names Qwen3.5-4B); the collision rate on Ryan's own turns ordered before the choice goes to him
 
 The TTS arm: one fixed sentence, fresh unpooled connection per
