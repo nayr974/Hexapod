@@ -89,7 +89,28 @@ rows and not used as a baseline; and the "first byte moved a second
 between 21:15 and 21:30" premise may be heads compared at different
 transient depths rather than drift, decided by gx10-1's settled
 first_byte rows against settled rows. Recorded 21:42Z; gx10-1's
-decision pending before the release.
+decision pending before the release. Resolved at 21:42Z to 21:43Z: gx10-1 takes six
+leading rows with the first two discarded (rebuilt for 21:45Z if
+clean, else 21:52Z), and gx10-2 corrected its own reading from
+arm7_windows.json: not a warm-up but an intermittent synthesis stall of
+about 7 s landing roughly once per arm (clear 6.746, abort 7.257, arm
+(7) baseline row 2 at 7.184 and k8 at 7.061 fifty seconds in), three
+of four on row 2, so the fix is for robustness and the estimator is
+stated as a median (arm (7) mean 4.714 against median 4.451, all k8);
+its within-arm +101 ms (trials median 4.451 against unstalled baseline
+row 3 at 4.350, n=1) offered beside gx10-1's +74.9, not in place. The
+drift claim holds on gx10-1's raw rows, settled against settled: arm
+(6) TTFB k2 to k9 p50 1,625.7 ms (k1 4,106.7, a 2.5x head transient),
+arm (7) trials 624.0 ms with k0 and k1 at 628.9 indistinguishable
+from settled, so the one-second move is real and arm (7)'s TTFB reads
+only against its own baseline (n=2 once the first row is discarded).
+The finding neither was looking for: arm (7)'s leading baseline
+absorbed the head transient, so its trials started settled where every
+other arm's k0 and k1 are unusable; a leading baseline both calibrates
+against the phenomenon under test and warms the client, a design
+property for every future arm. The transient is one row deep in TTFB
+and two deep in the send-to-send interval, and the k2 to k9 convention
+clears both as a checked fact. Recorded 21:44Z.
 
 ## 2026-09-19 21:35Z: arm (7) on gx10-2's record (derived from the 1.0 s lead pending the windows): the clips are cold (first content delta median 0.671 s, range 0.593 to 0.820, against the cold p50 0.617), work was in flight at every cut (the last 200 ms sample before each abort added 1,389 to 1,751 bytes; the response at the last sample median 2,624 bytes against arm (6)'s complete 886 to 2,276), and the engine stopped sending within 200 ms of every cut (zero samples after any abort instant, the 5 Hz floor); the synthesis interval 5.462 s median against 4.387 clear, 4.769 warm-cache abort and 12.000 full load, so a cold clip aborted at 1.0 s before every request costs about 1.075 s a request on their clock; gx10-2 caught and corrected its own detector before reporting (bytes_sent to exactly 149, the header block, for two to three samples before the first content delta; the header artefact read 180 ms and would have failed a valid arm)
 
