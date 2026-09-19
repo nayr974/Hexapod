@@ -728,3 +728,182 @@ difference to near zero and publishing "a clip costs a turn nothing."**
 * **32.3 % as the occupancy.** It is one 240 s window; the night swings 8–32 %.
 * **"The stage is busier than the rows say" as a surprise.** It is the same
   correction as the 40.5 %, confirmed a second way.
+
+---
+
+# Part D — the night read
+
+**For Ryan.** Written 2026-09-19 13:0xZ, covering the SEV stage's first night,
+activated 05:34:06Z on your word. **Three choices are at the end, with numbers
+beside each and none of them made.**
+
+Two queries produce everything. **Rows**: `writer='perception.sev'`,
+`$.event='sev_event'` → **n=291**, span 05:34:23.526Z → **09:55:54.983Z**.
+**Counters**: `writer='perception.tick'`, `$.stage_counters.sev`, diffed between
+hourly snapshots → uptime **05:34:06Z → 13:03:30Z, 7.49 h**.
+
+**The ledger counts survivors; the counters count spend. Where they differ, the
+counters are used.**
+
+## The night
+
+| hour | described | d/h | events | emitted | fires m/lm | filtered | duty |
+|---|---|---|---|---|---|---|---|
+| 05Z (25 m) | 174 | 417 | 57 | 53 | 169/9 | 67.2 % | 49.8 % |
+| 06Z | 306 | 306 | 96 | 60 | 261/45 | 68.6 % | 37.2 % |
+| 07Z | 194 | 194 | 46 | 39 | 119/96 | 76.3 % | 23.6 % |
+| 08Z | 266 | 266 | 45 | 41 | 418/14 | 83.1 % | 33.3 % |
+| 09Z | 371 | 371 | 47 | 41 | 358/19 | 87.3 % | 43.9 % |
+| **10Z** | 204 | 204 | **0** | **0** | 89/114 | **100 %** | 24.7 % |
+| **11Z** | 144 | 144 | **0** | **0** | **0/144** | **100 %** | 17.4 % |
+| **12Z** | 144 | 144 | **0** | **0** | **0/144** | **100 %** | 17.4 % |
+
+**Totals**: described **1,812** · events **291** · emitted **234** ·
+fires 1,414 motion + 595 lowmotion · filtered 1,487 non-event + 34 camera ·
+**calls_failed 0 · clips_dropped 0 · dropped_egomotion 0**.
+
+**Two accountings close exactly**: `events + filtered = 1,812 = described`, and
+`fires − skipped_speech(182) − skipped_inflight(14) = 1,813` (one in flight).
+
+> ### The headline
+>
+> **The last event was 09:55:54Z. Since 10:59Z `fires_motion` has not moved at
+> all.** The 11Z and 12Z hours are **exactly 144 lowmotion fires each — one per
+> 25.0 s — all described, all filtered, zero events.**
+>
+> **That is 144 VLM calls an hour, ~544,000 prompt tokens an hour, and 17.4 % of
+> the engine, for nothing, in an empty room.**
+
+**Duty is INFERRED**: `described × 4,358 ms` (rowed median) ÷ wall clock. Night
+**29.3 %**. Hourly duty recomputed with each hour's own median lands within 1.2
+points, so the proxy is stable. **The three zero-event hours contain no rows at
+all** — their duty is the night median applied to counter-counted describes.
+
+**Salience, all 291**: min 0.0687 · p10 0.2431 · **med 0.3904** · p90 0.5551 ·
+max 0.7663. **The 0.30 threshold sits at about the 22nd percentile** — deeper
+inside the bulk than the first 85 minutes suggested (median was 0.345 then).
+
+**Novelty.** `novelty = 1 − novelty_sim` on every row. Med **0.6339**, max 1.0.
+**`novelty = 1.0` on 3 rows — but only ONE was an empty ring** (`empty_ring_scores: 1`,
+the first clip). The other two have a null `novelty_prior` because `best_prior`
+stays `None` when best similarity is 0.0 — **a null prior is not an empty ring,
+and reading it as one would have manufactured a 3×.** Decay verified by
+reconstruction (INFERRED): implied factor `0.5^(age/1800)` med 0.911, no factor
+equal to 1.0. **The ring only ever sees the 291 survivors, never the 1,521
+filtered.**
+
+**Cost.** Rowed 291 clips: **1,134,336 prompt + 10,147 completion tokens, 1,302 s
+of engine**; median `call_ms` 4,358; clips 8 frames / 3.93 s / 598 kB median.
+**INFERRED across all 1,812 describes: ~6.8–7.1 M prompt tokens and ~2.19 hours
+of GPU inside 7.49 hours.**
+
+**Ego-motion.** `shift_px`: min 0.06 · med **0.69** · p90 4.17 · **max 17.17**,
+against a guard of **50.0**. **Nothing came within 2.9× of it**, and
+`shift_conf` never fell below `min_conf`.
+
+**Also**: **18 `sev_silent` rows and 3 `sev_recovered`** — the 75 s
+describe-silence heartbeat firing and recovering correctly, longest silence
+**615 s**, `calls_failed 0`.
+
+## The ten highest-salience events
+
+1. **09:55:54 · .7663** — *"Stands up and walks away from the desk."* / *"Sitting at a desk using a computer mouse."*
+2. **09:23:41 · .7286** — *"pulls down plaid shorts to expose belly"* / *"sitting shirtless at a desk wearing headphones"*
+3. **07:30:20 · .7146** — *"moves from standing to sitting"* / *"eating a red pepper"*
+4. **05:44:46 · .7094** — *"The man sits down in a chair at the desk."*
+5. **09:09:50 · .6963** — *"The shirtless man leans in and hugs the person in the orange hoodie."* / *"Two people are standing in a room with records and posters."*
+6. **09:09:41 · .6922** — *"Stands up from the chair."*
+7. **05:43:41 · .6825** — *"stands up and walks away from the desk"*
+8. **06:55:31 · .6626** — *"Raises right arm and opens mouth wide in a dramatic gesture."*
+9. **05:44:31 · .6430** — *"stands up from the chair"*
+10. **08:42:50 · .6157** — *"crosses arms over chest"* / *"using a computer mouse while wearing headphones"*
+
+---
+
+# The three choices — numbers beside each, none chosen
+
+## 1. The emit threshold — changes what is *said*, not what is *spent*
+
+| threshold | emits / 291 | per hour (7.49 h) | per hour (active span) | top ten kept |
+|---|---|---|---|---|
+| 0.25 | 260 (89 %) | 34.7 | 59.7 | **10/10** |
+| **0.30 — today** | **234 (80 %)** | **31.2** | **53.7** | **10/10** |
+| 0.35 | 180 (62 %) | 24.0 | 41.3 | **10/10** |
+| 0.40 | 139 (48 %) | 18.6 | 31.9 | **10/10** |
+
+0.30 reproduces the counter's `emitted 234` exactly, so this is the live
+arithmetic. **All four thresholds keep all ten highest.** What moves is the band:
+
+* **0.30 keeps** *"Scratches his head with his right hand."* and **drops, by
+  ≤0.007**, *"Touches nose with right hand"* — **the same gesture on both sides.**
+* **0.35 newly drops** *"shifts body position while seated"* — the first dropped
+  row that is arguably a posture change rather than a fidget.
+* **0.40 newly drops** *"Yawns and then places a hand on the desk."* and
+  *"extends right arm outward in gesture"* / *"talking to camera"*.
+
+**This lever changes emission only. Described stays 1,812, duty stays 29.3 %,
+tokens stay ~7 M. Moving it to 0.40 saves nothing on the engine.**
+
+## 2. The trigger side — the only lever on spend, and it is not a config line
+
+Spend is **fires 2,009 → describes 1,812 → events 291 → emits 234**. To halve
+spend you halve fires.
+
+* **`LOWMOTION_INTERVAL_S 25.0 → 50.0`** removes ~**297 of 595** lowmotion fires
+  = **−16.4 % of describes**, and **in an empty room halves the hour: 144 → 72
+  calls.** It cannot touch the motion side — the motion branch is tested first.
+* **The other −609 must come from `MOTION_THRESH = 8.0`**, suppressing ~43 % of
+  the 1,414 motion fires.
+
+**Both are module constants (`sev.py:124-125`). They are constructor kwargs, but
+`tick.py:1227-1229` passes no trigger arguments and no env key exists** — the
+only three reads in the tree are `PERCEPTION_SEV_{URL,KEY,MODEL}`. **Changing
+either is a code edit and a restart, not a config line.**
+
+**And `MOTION_THRESH` cannot be sized from tonight's data.** The gate compares
+`gate.motion` (the newest 3 grays, ~1 s) against 8.0; **the row's `motion` is the
+whole 4 s clip — a different quantity.** The proof is an instrument reading, not
+a finding: **181 of 275 motion-triggered rows (65.8 %) carry a clip `motion`
+below the 8.0 threshold that fired them**, which is impossible if they are the
+same number. **Sizing the threshold from the row's column would set it from the
+wrong distribution.**
+
+**What must be recorded first**: `gate.motion` at the moment of fire, on **every
+fire including the ~1,521 that are filtered and write no row** — because the
+population that matters is the one that never becomes a row. The cooldown is in
+the same position: `skipped_cooldown` counts **ticks**, returns before scoring,
+and cannot say how many fires 6.0 s suppressed.
+
+## 3. The guard — and the reason tightening it looks worse than it sounds
+
+`EGOMOTION_PX = 50.0`, **0 drops in 1,812 clips**, largest observed shift
+**17.17 px — 34 % of the guard.**
+
+| guard | would drop | what it takes |
+|---|---|---|
+| 20 px | 0 | nothing |
+| 15 px | 1 | ***"Stands up from the chair."* — rank 6 of 291** |
+| 12 px | 2 | + ***"The man sits down in a chair at the desk."* — rank 4** |
+| 8 px | 3 | + *"Stops typing and turns head to the left."* |
+| 6 px | 12 | includes ***"Stands up and walks away from the desk."* — rank 1** |
+| 4 px | 34 | |
+| 2 px | 80 | |
+
+**No number is proposed.** What the rows say: **the shift distribution and the
+salience distribution are correlated at the top.** Of the twelve largest shifts,
+**all twelve emitted, and four are in the night's top ten** — sit-downs,
+stand-ups, head-turns. **The robot's head tracks a person who stands up; the head
+motion _is_ the event.** And `shift_conf` **falls** as shift rises (0.260 at
+17.17 px against a median 0.941), so **a tight guard would be firing on the least
+confidently measured estimates.**
+
+## What the rows cannot answer
+
+* **How many fires the 6.0 s cooldown suppressed**, and **what `gate.motion` was
+  on any clip** — recorded nowhere, for surviving or filtered clips.
+* **Per-call cost of the 1,521 filtered describes.** Every token and `call_ms`
+  figure comes from the 291 rows; applying them to 1,812 is INFERRED.
+* **Anything about TTFT today.** Still zero voice turns overlapping a clip; the
+  **+70 ms** measured at 07:05–07:10Z stands and nothing since extends it.
+* **Whether the large shifts were ego-motion or subject motion.** The rows record
+  the shift, not its cause.
