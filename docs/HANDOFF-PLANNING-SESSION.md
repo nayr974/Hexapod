@@ -45,7 +45,22 @@ re-run is held, the load arm's mechanism recorded as open with that
 constraint and the aliasing, since the design aborts at the first
 token and never runs the loaded shape; a future continuous-clip
 design runs that arm with cpuload.py first. gx10-2 will not generate
-clip traffic itself; the clips are gx10-1's.
+clip traffic itself; the clips are gx10-1's. gx10-2 wrote the 2.51x into results 50 as open
+(75daebf) with the inversion table, the hypothesis, its constraint,
+the run-queue discriminator, the aliasing and the standing condition,
+and reported two faults of its own: a collector leaked because
+`kill $!` killed the intermediate shell, not the child (the trap
+arm-replay.sh already documents, now in cpuload.py's docstring with
+pgrep verification; CLAUDE.md's PID rule), and a file pushed
+unparseable for about three minutes (b45d892, the docstring insert
+landing outside the quotes, the identical cadence.py mistake) because
+the parse check and the commit were chained with a semicolon and the
+failure was read past; repaired at 84fea7f with the parse gating the
+commit and the origin copy verified; all its tools re-checked. The
+semicolon case added to CLAUDE.md beside the commit-message rule at
+22:01Z. Its flag stands: "the GPU could not separate the arms" is true
+only of util and median power, and any unqualified quotation of it
+now says the opposite of the data.
 
 ## 2026-09-19 21:49Z: arm (8) decides the Tier B question: the abort did the work. Against each arm's own settled baseline (k2 to k9, n=8), a clip left to complete costs the voice +699.6 ms of first byte and +0.774 s of produce (arm (8) trials TTFB 1,256.3 ms and produce 5.1598 s against a baseline of 556.7 ms and about 4.386 s, RTF 0.8716); a clip aborted at the synthesis send costs +89.8 ms and +100.9 ms (arm (7), 624.0 ms and 4.4506 s); the abort removes about seven-eighths of the cost; the two baselines agree (556.7 n=4 against 534.2), so the comparison is within one regime; gx10-1 certified its own coldness this arm (clip first byte 1.08 to 1.11 s on ten of ten, call_ms p50 1,673 ms); the clip overlapped only 12.5 percent of the synthesis, the production shape; k5 anomalous (+4.03 s, above the stall band) and flagged, the median unaffected
 

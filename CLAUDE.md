@@ -395,7 +395,13 @@ other worker's box; a brief names the box it is for.
   raised on its end marker, the next command in the same shell still
   ran, `git add` staged only the file that had changed, and 4fefceb
   went up saying "item (14) replaced" with the handoff untouched
-  (task 40, 2026-09-17 22:01Z). The wrong commit stays in the log and the next
+  (task 40, 2026-09-17 22:01Z). The same shape with a check instead of
+  an edit: on 2026-09-19 gx10-2 ran a parse check on a tool and
+  committed anyway, because the check and the commit were chained
+  with a semicolon rather than `&&`, so the failure printed into the
+  same output as a successful push and was read past; a verification
+  that does not gate the action is not a verification (task 50,
+  21:5xZ, repaired the same hour). The wrong commit stays in the log and the next
   commit says what happened; a rewritten log is a worse record. The same rule for any step line:
   "starting X" is written after X exists (the process, the download's
   first bytes, the file), never before; on 2026-09-18 a pull announced
