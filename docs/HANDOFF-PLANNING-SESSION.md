@@ -6,6 +6,34 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 08:43Z: results 48 Part A (d849a1f): all three of Ryan's barge claims confirmed with three mechanisms (the first two finals of one utterance can never coalesce because the first is ACTIVE; abort covers the active run only and _finalize promotes the queued turn, so a barge starts it; the worst sequence eight commits in seventeen seconds, five replies); the old app's four-way route (NEW, MERGE, OVERHEAR, SUPERSEDE, MERGE_WINDOW_S 12.0) is the answer; task 48 written with the semantics ruled
+
+Claim 1: voice and web both priority 100 (states.py:67-83), a new
+turn on a busy session goes to _queue_locked (engine.py:743-782)
+which coalesces only a QUEUED slot, so coalescing absorbed 5 of 145
+finals. Claim 3: RunEngine.abort's docstring (engine.py:915-916) says
+an abort naming a queued run is a silent no-op; _finalize promote=True
+by default (:906) and body/server.py:541-546 passes no override; six
+of twelve barge aborts were followed 1 ms later by a PENDING row for
+the promoted turn, one speaking 12,320 ms on material five seconds
+overtaken. Instruments Part A worked around: audio.cancelled is a
+wire frame not a row; a coalesce writes nothing; the user turn row's
+ts is admission not commit (31 of 147 more than 150 ms from any
+final), so pairs were built on final turn_marks. Sizing: N 3.0 s
+catches 12.5 percent of 144 pairs and half of the 35 plausibly one
+utterance, 12.0 s 24.3 percent, nothing under 1.0 s by construction
+(eos to commit 352 ms plus about 470 ms to the final); a "before first
+audio" clause would have caught none of the run of eight; the barge
+candidate would have suppressed 12,320 + 640 + 21,000 + 18,360 ms of
+overtaken speech. Task 48 (docs/tasks/48-barge-and-continuation.md):
+the newest utterance wins (a barge cancels the current reply and
+every queued reply, nothing promoted); a continuation is one turn
+(the old app's MERGE lifted, window 12.0 s and cap 800 as settable
+defaults, regardless of audio started); OVERHEAR and SUPERSEDE
+lifted where the diarizer's label decides them; the three instruments
+built; the run of eight replayed as the first red test; publish at
+the gate; Ryan's next conversation the read. Clock 10:30Z.
+
 ## 2026-09-19 08:34Z: Ryan, for later: the robot does not look around enough; idle glances even with a face in frame, fewer under direct gaze and more when nobody is attending; it never looked at a second person standing beside him; recorded as next-slice item 22 with its pointers
 
 ## 2026-09-19 08:31Z: Ryan on barge, verbatim: "When the robot is interrupted, the barge logic doesn't work as I'd expect. It does cut off the current utterance, but when multiple phrases are said such that the VAD activates but then speech continues, it commits multiple turns that are both replied to. I've also observed respones queue up, even when the barge cuts it off it is still responding to the next, earlier, turn."; the read ordered as results 48, no change
