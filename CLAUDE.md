@@ -405,6 +405,19 @@ other worker's box; a brief names the box it is for.
   quoted it into three files before the hour was checked. A Pi line
   quoted beside a GX10 row is converted, not merely labelled, so a
   reader comparing two stamps never does the arithmetic.
+- A query result is read in the same call as the sentence that quotes
+  it, the clock rule's twin: a stale reading does not announce itself,
+  it keeps being repeated with the confidence of the call that made
+  it. On 2026-09-19 "Ryan has not spoken since 20:43:32.682Z" was
+  true when queried at 21:56Z and was quoted at 22:32, 23:12, 23:23
+  and 23:31 without re-running it, across twelve turns of his from
+  22:07:17 to 22:13:17Z; the outage report's "no turn was lost" stood
+  on the stale premise (true anyway: zero turns after 23:20:00Z, the
+  last 67 minutes before the fatal), and a live tool turn that
+  confirmed a published fix sat unread for ninety minutes because the
+  worker believed there had been none (task 50 Part H, 23:35Z). A count
+  or an absence quoted in a step line carries the query and the time
+  it ran, and is run again if either is older than the sentence.
 - The way back on the Pi is two calls with the stop confirmed between
   them, and no step is reported before its own confirmation returns:
   `stop-current-app`, then poll `current-app-status` until the current

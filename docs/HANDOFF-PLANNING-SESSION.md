@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:36Z: CORRECTION: Ryan did speak after the 21:34 publish, twelve turns 22:07:17 to 22:13:17Z (gx10-1's "not since 20:43:32.682Z" was a 21:56Z query quoted stale four times; this record repeated it); the cutter fix is confirmed on a live tool turn (run rae32c07b673c, web_search at 22:08:09Z, head_end true, "One moment, looking that up." spoken before the search); R3 ran and is decisive against the design (token_ids match across boxes and builds, mm_hashes and blob_sha256 differ; full report awaited); outage 9 min 58 s (23:21:07 to 23:31:05Z), log 98,363 lines
+
+The six exchanges: 22:07:17 "Why are there spiders?", 22:07:41 "There
+is no bugs.", 22:08:05 "Can you look up tips for keeping the spiders
+out of the house?", 22:09:07 "How do we funnel all the spiders towards
+one person and…", 22:09:36 "But I want them to pick a victim",
+22:12:59 "Reachy, what's going on in Sidney today?". The cutter read:
+decode_pacing for the 22:08:05 tool turn reads requests 1,
+first_clause_chars 30, first_clause_spoken_chars 28, abort_used false,
+head_end TRUE, hold_s 0.0, against the row the fix was built on (id
+332675, same shape, head_end FALSE); `_release_head_before_tools`
+released the head with pending tool calls and body.emotion thinking
+was dispatched in the same millisecond; the 22:12:59 tool turn has the
+same shape ("Let me check what's happening in Sidney today."). Ordered
+from gx10-1: task 48 Part D's read on the twelve turns (pairs inside
+the window, merges, barge aborts and what followed, replies per
+utterance, join shape) and the console-duplicate read (one bubble per
+utterance, first_audio from the first delta, emit_reason), queries in
+the message; then the R3 report with what each differing hash is
+computed over, since a hash over metadata (timestamps, request id)
+differing is not a tensor differing and only the tensor decides "the
+same work". Two of this record's own statements stand corrected by
+this entry: "Ryan has still not spoken since 20:43Z" (23:06Z entry's
+relay) and the outage 9 min 53 s (23:32Z heading). Rule added to
+CLAUDE.md: a query result is read in the same call as the sentence
+quoting it.
+
 ## 2026-09-19 23:32Z: the engine is serving again (200 at 23:30:58.993Z; outage 23:21:06Z to 23:30:58Z, 9 min 53 s; docker unless-stopped, RestartCount 1, nobody restarted it); it came back still mounting /inference/v1/generate on a port published to 0.0.0.0; brain rode the outage (MainPID 3111318 unchanged since 21:34), first warm ok 23:31:17.852Z; orphan check clean; 62 sev_dropped and 6 sev_silent between fatal and return; R3 approved at the quiet gate, announced
 
 The start line lists the five scale-out routes (render, completions
