@@ -333,3 +333,93 @@ and the measurement has not been taken.
 **On the Phase 4 next-slice list as a scheduling item, beside perception's GPU share** — the two are
 the same shape: *a background consumer competing with the robot's responsiveness, with nothing
 arbitrating between them.*
+
+---
+
+# Part D — activation, and the first eighty-five minutes
+
+**Ryan's word, relayed 2026-09-19, verbatim: *"yes, turn it on"*** — the thing
+results 42 recorded activation as waiting on.
+
+## The edit
+
+`~/.config/hexapod/perception.env`, **303 → 314 lines, 11 appended, nothing else
+touched and no other line read or quoted** (the file carries a Tier B key; it was
+only ever grepped for the specific keys, never dumped). Stamped
+**`2026-09-19T05:33:32Z`** from `date -u` in the writing call. A pre-edit copy was
+taken first.
+
+```
+PERCEPTION_SEV_URL=http://127.0.0.1:18300
+PERCEPTION_SEV_MODEL=qwen3.8-flash-next
+```
+
+**Two lines, and the second is not optional.** `sev.py:1166` reads
+`PERCEPTION_SEV_URL` then `BRAIN_TIER_A_URL`, and his file carried neither — the
+absence Part A predicted. But `:1168` resolves the model as
+`PERCEPTION_SEV_MODEL` → `BRAIN_TIER_A_MODEL` → the literal **`"tier-a"`**, and
+his file carried neither of those either. **With only the URL the stage would have
+attached and asked the engine for a model called `tier-a` on every clip.** The
+served name was read from the engine — `/v1/models` → `qwen3.8-flash-next` — not
+from the example file. `PERCEPTION_SEV_KEY` was deliberately not added: it falls
+back to `BRAIN_TIER_A_KEY`, and the local engine takes no key.
+
+## The stage attached
+
+`perception.service` restarted **05:34:06Z** at the quiet gate (last turn
+05:14:00Z), announced as perception's own restart, not the brain's. The
+`tick_started` row:
+
+```
+stages: [pose, detect, identify, assign, update, objects, gist, sev, room, gaze, faces_feed]
+sev.attached: true
+sev.client: {"url": "http://127.0.0.1:18300", "model": "qwen3.8-flash-next",
+             "keyed": false, "tier": "a", "priority": 1, "max_tokens": 256}
+```
+
+**The first clip landed 17 s later**, 05:34:23.526Z: *"moves his hand from his
+head down to his chin"*, actor Ryan (0.5313, `room_now`), 9 frames / 4.412 s /
+1280×720 / 690 kB, **4,664 prompt + 40 completion, 6,302 ms, priority 1**,
+salience **0.0687** against a threshold of 0.30 → **`emitted: false`**. A first row
+that proves the threshold from the *wrong* side is worth more than one that emits.
+
+## Eighty-five minutes, 05:34:23 → 07:00:07Z
+
+| | |
+|---|---|
+| rows (all `sev_event`) | **156** |
+| triggers | motion **148**, lowmotion **8** |
+| describe rate | **110.1/h** |
+| emit rate | **81.2/h** — 115 of 156, **74 %** |
+| salience | p10 0.233, median **0.345**, p90 0.552, max 0.709 (threshold 0.30) |
+| call_ms | median **4,352**, p90 4,928, max 8,712 |
+| prompt tokens | **610,368** total, 3,776 median per clip |
+| **engine duty** | **13.6 % of wall clock at priority 1** |
+| clips dropped for ego-motion | **0** |
+
+## Two findings, one of them the re-derivation this part owed
+
+**1. `EGOMOTION_PX = 50` never fires, and the rows say by how much.** Observed
+`shift_px` across 156 clips: **min 0.06, median 0.23, max 12.86** — **not one
+reaches the 50 px guard.** The `tick_started` row flags the constant as owed
+("50 px is carried from a 16-frame 0.25 s clip on another head; this clip is ~9
+frames 0.5 s apart"), and the first night's data says it is **loose by roughly a
+factor of four against the largest real shift, and a factor of 200 against the
+median.** The guard as it stands cannot drop anything. **What it should be is not
+settled here** — 12.86 px was a real clip that may or may not have been
+ego-motion, and a guard set just under it would start dropping genuine events.
+
+**2. The emit rate is 81/h with nobody in the conversation.** Ryan last spoke at
+05:14:00Z and **no voice turn overlapped any of these 156 clips**, so **the
+TTFT-during-a-turn question is entirely unmeasured** and nothing here may be read
+as answering it. But **13.6 % engine duty at priority 1** is the load a turn would
+be arriving into, and the stage is emitting 74 % of what it describes at a median
+salience of 0.345 against a 0.30 threshold — **the threshold is sitting inside the
+bulk of the distribution, not at its tail.**
+
+## What must not be quoted from Part D
+
+* **Any TTFT claim.** Zero voice turns overlapped these clips.
+* **"Ego-motion dropping works."** It has never fired; 0 drops is not a pass.
+* **The 74 % emit rate as tuned.** The threshold is mid-distribution, and the
+  weights re-run the brief owes ("the first fifty real clips") now has 156 to use.
