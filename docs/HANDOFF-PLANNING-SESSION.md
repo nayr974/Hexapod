@@ -6,6 +6,22 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 03:40Z: the backfill read (Part S.1, a0049f5) says no: 34 turns (ids 6513 to 6548 with non-blank text) lost a vector, missing is total absence never a partial row, no re-embed job exists though engine.py:3462 and recall.py:452 promise one, and the natural predicate selects 373 rows including 169 non-blank turns from 2026-09-06 to 09-15 of unknown cause; nothing written tonight, agreed
+
+The 44 lines reconcile as 34 turn embeds plus 10 recall embeds; turn
+activity in the window spans 00:39:41Z to 02:23:49Z; 2 blank-text rows
+were skipped by the guard at engine.py:3469. The double-embed gate
+settled three ways (the TypeError raised inside the gateway call
+before any write; store.py:521 and vec0 cannot construct a placeholder;
+zero duplicate or blank embedding rows), and a different hazard
+stopped the repair: "turns with no embedding row" is 373 rows, 170
+blank and 169 non-blank predating tonight by days, which a backfill
+against the natural predicate would have swept in as the first tool
+ever to write vectors outside the turn path. Loss is degraded vector
+recall over 34 turns; turns and turns_fts intact. Plan for daylight:
+diagnose the 169, build the promised job, run it against the explicit
+id range (n=34). Added to the next-slice list as item 21.
+
 ## 2026-09-19 03:37Z: the embed fix and the sealed-tail warm published (7e377a9, announced 03:33Z, restarted 03:34:08Z); the tail shape accepted (sealed_tail true, 17-token floor real); the "17 when resident" claim corrected: uncached is the unsealed transcript plus 17, cleaner not binary; embeds verified by tests and not yet exercised live; Part S (0836a8e) on origin; the backfill read running under the repair rule
 
 First warm after the restart: 683 ms, prompt 15,853, cached 15,200,
@@ -5286,6 +5302,16 @@ family, not the fold's or the seal's; one occurrence; unaddressed by
 anything built in task 46. The candidates when it is taken: the
 inner voice's cold build deferred while a voice turn is possible, or
 its prefix warmed at a quiet moment rather than at wake.
+(2026-09-19 03:40Z: 21, added from results 46 Part S.1) The re-embed job that
+engine.py:3462 and recall.py:452 promise ("a re-embed job can find
+rows with no embeddings row") was never written; the 23:29Z embed
+regression left 34 turns (ids 6513 to 6548, non-blank text) without
+a vector, and the natural predicate for a backfill selects 373 rows,
+of which 169 are non-blank turns from 2026-09-06T07:14Z to
+2026-09-15T20:58Z whose cause is unknown. Order: diagnose the 169
+first, then build the job under the repair rule, then run it against
+the explicit id range only. FTS recall over the stretch is intact;
+the vector half is missing.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
