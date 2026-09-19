@@ -465,3 +465,135 @@ not the salience threshold.
 occupancy an unmeasured overlap was plausible bad luck. At **40.5 %**, a turn
 arriving at a random moment has a ~2-in-5 chance of landing on a call already
 decoding — so the contention measurement is not a formality.
+
+## B.4 — the salience method re-run, on 156 clips instead of fifty
+
+Population for every number: `ledger WHERE writer='perception.sev' AND
+json_extract(json,'$.event')='sev_event'`, store `mode=ro`, **n=156**, span
+05:34:23.526Z → 07:00:07.574Z (5,144 s). All 156 `compose:"blend"`, no null
+`vl_score`. **No weights and no threshold are chosen here.**
+
+**Sources agree three ways** — `sev.py:189-238` (code), the `tick_started` row
+(running stage), `docs/rules/sev-detector.md` §10/§11 (documentation).
+
+### Drop each term, count the emits that flip
+
+| term dropped | no-renorm: emit→no / no→emit | **renormalised**: emit→no / no→emit |
+|---|---|---|
+| novelty | 55 / 0 | **44 / 0** |
+| motion | 8 / 0 | **0 / 12** |
+| vl | 115 / 0 | **18 / 19** |
+
+**Renormalised is primary because the code itself renormalises when a term is
+missing** (`blend_no_vl`, `sev.py:765-767`); un-renormalised measures a term's
+absolute contribution against a fixed bar, which for `w_vl 0.6` mechanically
+fails everything and says more about the arithmetic than the term.
+
+### The distributions, and the term that is inert
+
+| | min | p10 | med | p90 | max |
+|---|---|---|---|---|---|
+| salience | 0.0687 | 0.2374 | **0.3455** | 0.5501 | 0.7094 |
+| novelty (raw) | 0.0052 | 0.2527 | 0.6025 | 0.8347 | 1.0000 |
+| **motion_norm** | 0.0358 | 0.0511 | 0.0646 | 0.1025 | **0.1949** |
+| motion (raw) | 3.6 | 5.1 | 6.5 | 10.2 | 19.5 |
+| vl_score | 0.10 | 0.20 | 0.30 | 0.60 | 0.80 |
+
+**The motion term is inert.** `MOTION_REF = 100.0` sits against a gradient metric
+whose observed maximum is **19.5**, so `motion_norm` never exceeds **0.195** and
+the term's entire range is **0–0.029 of salience — 2.9 % of the mean**. Its
+renormalised drop-out flips **zero** emits off. Mean weighted contributions:
+novelty **0.1370**, vl **0.2254**, motion **0.0109**. **`MOTION_REF` is a
+re-derive item, against the metric's own distribution.**
+
+`vl_score` takes only **seven** distinct values (0.1×9, 0.2×35, 0.3×41, 0.4×11,
+0.5×28, 0.6×28, 0.8×4) — no 0.7, no 0.9.
+
+### Ten highest
+
+1. 05:44:46 · **.7094** — *"The man sits down in a chair at the desk."* / *"A shirtless man sits down at a desk with a keyboard and coffee mug."*
+2. 05:43:41 · **.6825** — *"stands up and walks away from the desk"* / *"sitting at a desk with a keyboard and mugs"*
+3. 06:55:31 · **.6626** — *"Raises right arm and opens mouth wide in a dramatic gesture."*
+4. 05:44:31 · **.6430** — *"stands up from the chair"*
+5. 05:38:33 · **.6052** — *"Crosses his right arm over his chest."*
+6. 06:00:06 · **.5892** — *"room lights dim and shift to a red hue."*
+7. 06:08:33 · **.5890** — *"raises both arms outward in a shrugging motion"*
+8. 06:30:29 · **.5887** — *"raises a finger while talking"*
+9. 06:48:35 · **.5862** — *"Raises right arm and points toward the wall."*
+10. 06:38:24 · **.5837** — *"Spreads arms wide in a gesture."*
+
+### Ten straddling 0.30 — the band that decides the emit rate
+
+**Just above (emitted):** .3019 *"Scratches his head with his right hand."* ·
+.3021 *"Scratches his head with his left hand."* · .3022 *"Scratches behind his
+ear with his right hand."* · .3030 *"Turns head to the left."* · .3046 *"moves
+hand from forehead to beard"*
+
+**Just below (not emitted):** .2961 *"moves hand away from desk surface"* ·
+.2957 *"Touches nose with right hand"* · .2937 *"Scratches nose and then moves
+hand to rest on the desk."* · .2894 *"lowers his right hand"* · .2890 *"Touches
+his chest with his left hand."*
+
+**Both sides are scratches, nose-touches and head-turns, separated by ≤0.016.**
+The threshold is not dividing events from non-events; it is cutting through the
+middle of one kind of thing. **That is Ryan's read to make, and these twenty rows
+are why it is his and not ours.**
+
+### The old app's emit rate does not exist
+
+`docs/rules/sev-detector.md` §16, verbatim: *"**Any measured emit rate,
+false-positive rate or AUC from production.** `sev_eval.py` is the instrument …
+but **no results file, build note or commit in this tree reports a run of it
+against a production corpus.**"* `~/Repos/RRRobot` was grepped independently:
+nothing. The one production figure anywhere is a 2026-07-02 ablation ("16 % of
+emits flip without `vl_score`"), a different corpus — tonight's renormalised vl
+drop-out is 24 %.
+
+**So 81/h is compared to nothing.** The hypothesis that it is "the old app's
+behaviour" is **resolved by absence, not by evidence**, and the threshold must be
+set from tonight's rows and Ryan's read.
+
+## The refractory, and the count I gave was the wrong population
+
+**"148 motion triggers in 86 minutes" was the row count, not the trigger count.**
+Counters at 07:03:12Z: **`fires_motion 441`, `fires_lowmotion 59` = 500 fires**,
+`described 497`. **The real cadence is one fire per 10.7 s**, not one per 35 s.
+
+Gaps between consecutive `fired_at` on the 156 rows (n=155 — **a filtered subset,
+so these overstate the true inter-fire gap**): min **6.00**, p25 6.66, med 19.48,
+p90 74.85, max 215.70.
+
+| bin (s) | <6.0 | 6.0–6.5 | 6.5–7 | 7–10 | 10–25 | 25–26 | 26–60 | ≥60 |
+|---|---|---|---|---|---|---|---|---|
+| n | **0** | **32** | 9 | 7 | 38 | 2 | 48 | 19 |
+
+**The 6.0 s cooldown is hard and visible**: zero gaps below 6.00 and 20.6 % pinned
+into the first half-second above it. It binds past the post-roll too —
+`_last_fire_at` is set at the *fire* (`sev.py:1517`) while `_armed` only blocks
+for `postroll_s 2.5 s` (`:1433-1436`), so it adds **3.5 s** of suppression beyond.
+
+**How many fires it suppressed is not recorded.** `skipped_cooldown 17,605`
+counts **ticks**, and `sev.py:1438-1440` returns **before** `score_sequence` — so
+those ticks were never scored and the counter cannot say how many would have
+passed `motion_thresh`. **Any "n suppressed" figure would be INFERRED and there
+is none.**
+
+**The old app had no refractory at all.** `RRRobot
+workspace-engines/scripts/sev_common.py:52` carries `sev_cooldown_s: 6.0`, but the
+2026-07-10 dossier records the deployed detector running the **legacy**
+grab-per-cycle loop with `sev_cooldown_s` **absent from the live knobs file**:
+16 frames × 0.25 s then `time.sleep(3.0)`, **a ~7.0 s fixed cycle**, the motion
+gate only deciding whether to dispatch. **6.0 is documentation from a dormant
+path**; the old floor was ~7.0 s by construction.
+
+## Two items recorded for tomorrow
+
+* **The gate's motion is on no row.** The trigger compares `gate.motion` (the
+  sliding window) against `MOTION_THRESH`; the row carries `clip_score.motion`,
+  a different quantity by the code's own account (`sev.py:1510-1512`, *"the clip
+  is scored twice"*). **The column that governs the trigger is recorded nowhere,
+  for surviving or filtered clips, so the trigger cannot be tuned from data.**
+  With it: `sev.py:124-125`'s constants made settable, defaults stated.
+* **The non-event filter's cost**: 326 of 497 calls, **two-thirds**, paid before
+  the filter runs because the filter reads the description. A cheaper pre-filter
+  on the trigger side is a design question, not a knob.
