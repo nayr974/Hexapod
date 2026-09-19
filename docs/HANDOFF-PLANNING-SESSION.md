@@ -6,6 +6,19 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 23:30Z: the outage's cost in the ledger: 54 sev_dropped, 6 sev_silent, 9 gist_call since 23:21:00Z (the detector kept firing with no engine to send to); a correction of this record: the 22:46Z entry's "SEV keeps describing through Tier B throughout" was wrong, production SEV posts to Tier A at 127.0.0.1:18300 (PERCEPTION_SEV_URL, set 05:34Z) and Tier B was task 50's measured alternative, so the crash blinded the robot to described events for the whole outage; a tripwire in gx10-1's harness refuses any features payload without is_embed, seen to fire on scene-1-f8; engine at 174 of 206 shards at 23:28:56Z, restart docker's own (unless-stopped, RestartCount 1, StartedAt 23:21:11Z)
+
+gx10-1's words for the outage paragraph: no turn was lost because
+Ryan was not speaking; fifty-four events were lost because the engine
+was down; both are true and only one of them is luck. The tripwire is
+keyed on the absence of the mask, not on a filename, frame count or
+flag, so a build that carries `is_embed` passes it with nothing to
+edit; it was tested against the real payloads in /dev/shm (exit 1, 0
+rows, nothing sent) before being reported as a guard. The `is_embed`
+fix, if ever briefed, has its acceptance criterion from gx10-2's
+read: eight non-embed positions per temporal group (32 at T=4, 24 at
+T=3), a constant-offset fix failing one frame count.
+
 ## 2026-09-19 23:29Z: the crash diagnosis confirmed from the artefact by gx10-2 (payloads read on disk: mm_placeholders.video is one dict with offset and length only, is_embed absent; grid_thw f8 (4,34,60) → 2,040 rows against length 2,072, f5 (3,34,60) → 1,530 against 1,554; the gap is 8 per temporal patch, not a constant); :18300 is published on 0.0.0.0 and [::] through docker-proxy, so the engine's log sees only 172.17.0.1 (930 of 930) and no reading available can say whether an off-box client has ever reached it; the question put to Ryan; engine still reloading at 23:27Z
 
 The per-patch gap means the dropped mask marks eight non-embed
