@@ -24,7 +24,21 @@ before-and-after of (3), the fold caveat) with the outlier read in
 it (its tokens, what was in flight at submit from the warm rows, the
 ambient rows and the reseal rows, the engine's counters, the journal
 lines with stamps). Tree clean at deb2376; nothing restarted since
-01:47:01Z.
+01:47:01Z. Part R on origin at 03:01Z (e16af4d) with the rows, the
+classes, the fit comparison, the before-and-after of (3), and the
+outlier accounted for: at 02:05:59 the reachy seal grew a block; at
+02:06:16 to 02:06:18 a second session, reachy-iv (the inner voice),
+woke and built its whole prefix from zero, resealing twice and
+prefilling about 16k tokens of a different prefix with two ambient
+calls aborted around it; its warm at 02:06:21 read ttft 3,728 ms and
+flagged itself clean=FALSE (uncached 16,610 above its own prompt of
+16,314, the shared-window case); Ryan's turn at 02:06:22 arrived into
+that at 3,963 ms. Reseal-cold plus a second session's cold build: a
+failure mode on nobody's list, rare, in the eviction family, not
+addressed tonight and not proposed; recorded here and on the
+next-slice list at 03:02Z. Part R's own limits: uncached 4 of 14 and
+biased; the 2 to 10 min class empty; (2)'s verdict not read; "489 ms
+as the new TTFT" leads its must-not-quote list.
 
 ## 2026-09-19 01:50Z: the ledger-fields fix published (40656b9, announced 01:46Z, restarted 01:47:01Z, healthy); Ryan's two turns at 01:32Z are the first evidence on the fix (1,522 ms cold after the silence, then 444 ms warm 14 s later, the fit predicting 410); Part Q (deb2376) shows the 800-block miss never happened, an arithmetic coincidence, and names the two real miss classes
 
@@ -5216,6 +5230,16 @@ sent; the shell handles it at consumer.py:265-277 and it is the only
 caller of eyes.set_idle(), so the eyes stay on the last colour
 (last_emotion angry nineteen minutes after the last utterance) while
 the head's emotion pulls decay on their own.
+(2026-09-19 03:03Z: 20, added from results 46 Part R) A second session
+starting cold costs the live session's next first call about 3.5 s:
+at 02:06Z the inner voice's session (reachy-iv) woke and built its
+whole prefix from zero, two reseals and about 16k tokens of a
+different prefix in six seconds, and Ryan's turn arriving into it
+read 3,963 ms where its neighbours read 440 to 780. In the eviction
+family, not the fold's or the seal's; one occurrence; unaddressed by
+anything built in task 46. The candidates when it is taken: the
+inner voice's cold build deferred while a voice turn is possible, or
+its prefix warmed at a quiet moment rather than at wake.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
