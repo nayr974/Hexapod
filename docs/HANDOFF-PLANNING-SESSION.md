@@ -6,6 +6,33 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 01:02Z: Part L pushed (d68ab28); the first call since the restart, 00:39:45Z after 70 minutes of silence, read 2,813 ms (n=1, reported before explained); ruled not (2)'s doing (the region was 1,900 tokens, under either budget; the seal itself went cold); (3) the periodic warm ordered now against 02:00Z; the 20-turn read classed by silence
+
+The row: burst 1 ttft 2,813 ms, prompt 16,300, cached null (by
+design on an aborted first call); burst 2 501 ms, 320 uncached; two
+ambient calls overlapped (mind.predict, appraiser), costed by Part I
+at 450 to 550 ms, not the gap; about 3,500 uncached implied at the
+fit's slope. The worker read it as a trade (2) had not costed (a
+larger region costs more to re-prefill when evicted) and proposed the
+warm-session read as a test with a real chance of failing, with (2)
+coming out if warm turns do not come in at or under 1,463. Ruled
+here: (2) is not implicated in this row, since 16,300 less a 14,400
+seal is a 1,900-token region under both ceilings; what was evicted in
+the silence was the stable prefix, by the ambient consumers' other
+prefixes, and that is (3)'s case, Ryan's own ask. (3) ordered: a warm
+on a quiet interval while a voice session is open and no run is in
+flight (120 s to start, moved by measurement; Part I's gain intact at
+101 s, gone by 757 s), each warm's uncached read from the engine's
+prefix-cache counters around the call so eviction is measured as a
+by-product; yields to voice turns; tests seen to fail; its own
+announced restart at the gate. The 20-turn read stays a test, rows
+classed by silence before the turn (under 2 min, 2 to 10, over 10) so
+cold and warm first calls are never pooled; (2)'s verdict on the warm
+class only, its removal on the table. Verified in Part L: the same
+bootstrap content 10,923 to 13,019 (+2,096 exactly); the seal 14,400
+on a boundary; prompt_tokens on an aborted first call for the first
+time; one system_sha across burst 1 and 2.
+
 ## 2026-09-18 23:31Z: the counter fix, the fold budget 16 and the two instruments published (ed7a144, merged as b0d910b; announced 23:29Z, restarted 23:29:37Z, healthy 23:29:51Z); the seal now lands on a boundary (14,400 mod 800 = 0) and the fix proves itself in the startup line; the after-read is Ryan's next turns
 
 Gate: last first token 22:42:20Z, 46 minutes earlier, no run in
