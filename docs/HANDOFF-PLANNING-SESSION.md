@@ -6,6 +6,118 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 21:09Z: the re-run's load arm (21:05:01.259Z to 21:07:00.608Z, ten of ten) refutes the prior: clips on Tier B move the TTS 2.51x on the steady state (k2 to k9 RTF p50 1.8523 against 0.7391, TTFB 4,949 against 1,549 ms, the worst clear row 1.1387 below the best load row 1.7727, two disjoint populations), with coverage verified per request (4 to 6 clips in flight during each, 51 clip calls, zero errors, prompt_tokens 2,296, call p50 2,369 ms); the prior's fault named (gx10-2's gauge saturates at synthesis alone, so its silence on the clips was the instrument's ceiling mistaken for the world's); arm (6) ordered: the clip aborted at the synthesis request's send, to test whether the Tier B path can live under the brain's existing speech hold
+
+Must not be quoted from it: it is not the production collision (a
+saturated chain of 4 to 6 clips against a real turn's one describe;
+Part E's colliding first calls p50 2,159 against 583 ms remains the
+production number), and it does not rescue the withdrawn table (a
+number landing in the right place for the wrong reason). Attempt 1's
+unexplained 1.7158, taken in air, sits exactly at the loaded band's
+floor and is recorded beside its STT confound as the second thing
+tonight pointing at a load the box could not see. Arm (6), 21:45Z: ten
+synthesis requests each with one Tier B clip started 0.30 s before and
+aborted at the send, RTF and TTFB on k2 to k9 against both bands, the
+clip's state after the abort from gx10-2's counters; a clear band
+makes the design clips on Tier B held under the speech hold and
+aborted at first token, the Tier A collision gone by construction and
+the description quality the remaining cost; a loaded band kills Tier B
+for clips while the robot speaks. Corrected at 21:12Z, on the worker's own
+correction of its caution: arm (6) is one clip per request, and the
+heavy profile (4 to 6 clips covering every request) is in the
+comparator, so the asymmetry runs the other way: a loaded band is
+nearly unambiguous (one aborted clip reproducing the depth-4-to-6
+penalty cannot be depth, so the abort was not honoured, and that case
+does establish that a single aborted clip is fatal to a turn), while a
+clear band is confounded (the abort honoured, or one clip simply
+lighter than four); the one-clip unaborted control is the follow-up
+to a clear result, not a loaded one. The abort is a raw-socket
+shutdown at a stamped instant; abort latency is reported as
+chunk-level rate recovery against clear-air 1.353x and loaded 0.540x;
+Part C's Tier A behaviour (a running apply finishing regardless) is a
+named prior the arm tests, not a result imported across boxes; and
+whether Tier B abandoned the decode needs gx10-2's counters per
+request window, which it has been told to read. Planned 21:15Z. gx10-2's record of the load arm: ten arrivals at a
+12.0 s inter-arrival median, Tier B receive floor 11.49 MiB over the
+ten windows (about 1.15 MiB a clip), GPU util 96 percent median and
+35.8 W median in both arms, so the same utilisation and power while
+the work took 2.5x longer (a per-sample gauge is the wrong instrument
+for a throughput effect; energy per synthesis roughly 2.5x'd while
+every gauge sat still); its first line 21:05:01.254Z on port 44998
+against the send 21:05:01.259Z, 4.9 ms and the same port, the arrival
+reading confirmed. Two corrections from gx10-2: its socket-count
+column came from bytes_sent matches that ss omits when zero, reading
+zero during the upload phase, so "never more than one concurrent
+socket" is withdrawn (the byte floor survives, undercounting safely);
+and the quiet baseline carries a 60 s heartbeat on :8004 (62 to 74 kB
+inbound, about 2 s at 96 percent util a minute), so "empty" was not
+the word. For arm (6) it runs a 5 Hz per-socket collector (lastrcv
+the discriminator for a receive that stopped) joined by time while
+one clip is in flight, and follows Tier B's own log for Running at
+10 s rather than polling /metrics. Arm (6) first request
+21:15:01.903Z on port 34566 (the first clip opened about 21:15:01.60Z
+and was shut down at the send), relayed at 21:16Z; Ryan's last row
+20:43:32.682Z, thirty-one minutes of quiet behind the arm. Arm (6) in at 21:17Z (21:15:01.903Z to 21:15:53.1Z, ten
+of ten): k2 to k9 RTF 0.7501 to 0.7545, p50 0.7519, +1.73 percent
+against clear and not overlapping it, so the third branch, reported
+as such; TTFB 1,625.7 against 1,548.8 ms (+76.8 ms, +5.0 percent), the
+figure Ryan would feel; all ten clips aborted at 300.5 to 301.0 ms,
+the call returning 0.2 to 0.5 ms after shutdown(SHUT_RDWR), zero bytes
+after the abort on every row. Must not be quoted: the runner's
+recovery_from_abort_s p50 2.576 s equals the second chunk's arrival on
+every row (first byte 1.626 s plus one cadence 0.879 s), the metric's
+own floor, so the reading is "no delay measurable with this
+instrument"; and bytes_before_abort reads 0 where the same row's
+exception says IncompleteRead(2,085 bytes read), two accumulators
+disagreeing, the row not quotable until resolved. The confound that
+decides: a 0.30 s lead aborts about 300 ms into a 2,369 ms call, inside
+upload and preprocessing, the window Part C found cancellation
+reaches; so arm (6) does not license the Tier B design, and arm (7)
+with a 1.5 to 2.0 s lead (the abort landing mid-decode) is the arm that
+does, ordered at 21:18Z against 21:45Z, the one-clip unaborted control
+after it; gx10-2's lastrcv and running gauge are the instruments that
+can see whether the decode stopped, and its receive counters may be
+blind in exactly the upload phase arm (6) tested. gx10-2's per-window read at 21:2xZ (recorded 21:21Z): arm
+(6) is moot, not unanswerable; in all ten windows the engine had begun
+responding before the abort (first response bytes at −0.083 to −0.264
+s, responses 886 to 2,276 bytes, all 200), every clip fully received
+within about 80 ms of its send, no clip socket seen after its abort,
+so at 300 ms nothing was in flight to cut; Tier B's log shows
+Running=1 in 13 of 13 intervals through the load arm against 1 of 5 in
+arm (6); the engine's cumulative counters say cache (prefix hit rate
+36.5 to 38.9 percent and MM cache 8.2 to 9.1 across arm (6), having
+climbed 17.5 to 36.4 and 3.0 to 8.1 across the load arm, the same ten
+clips reused in every arm), and gx10-1's client-side call_ms decides
+it (about 200 ms means cache-served). Consequences: arm (7) needs
+cache-cold input, ten distinct clips never sent before, or a longer
+lead repeats the moot result by more; and the load arm's 2.51x is a
+floor on the cold penalty, its hit rates having climbed through it.
+gx10-2's own arm (6) figures: inter-arrival settled 4.769 s over the
+last seven (against 12.0 loaded and 4.387 clear, about 0.38 s above
+clear); first line −10.1 ms from the send on the same port; its
+per-socket collector resolved two concurrent sockets (a clip beside
+the heartbeat), so concurrency is now measurable there; its peer-port
+parse fixed (field 4 under a state filter) so arm (7) joins on the
+clip port.
+
+## 2026-09-19 21:02Z: task 50 Part F (61c5934): a hold on describes after any voice turn reaches little of the collision that matters; collisions fall from 8.9 to 25.3 percent to 7.6 to 11.4 at 30 s, 6.3 to 8.9 at 60 s, 6.3 to 7.6 at 120 s, while the inter-turn gaps say the hold covers 63 to 87 percent of his turns, because a conversation opener is preceded by motion (walking in, turning to the robot) and the describe of that motion is already in flight when he says the first thing in five minutes; five of the seven known collisions have gaps over 120 s, including the day's worst (TTFT 4,630 ms, the previous turn 340.9 s earlier); a gate already stands in that time (SpeechProbe.busy dropped 327 clips, 70.4 an hour, in the same five hours) so every Part F cost is marginal on it; past 60 s the hold buys three turns while its cost doubles; the cross-box clock question decided
+
+Part F's cost side: describes suppressed 4 to 9 an hour at 30 s (1.3 to
+3.1 percent), 13 to 15 at 60 s, 23 to 31 at 120 s; turns affected an
+hour 1.51 to 4.31 today, 1.29 to 1.94 at 30 s, 1.08 to 1.51 at 60 s,
+1.08 to 1.29 at 120 s. The clock: gx10-2's access-log line marks the
+request's arrival (stamped at start, emitted at completion), since the
+completion hypothesis needs offsets of −6.041 and −4.398 s in one
+44 s span while arrival gives −5 and −12 ms; the clocks agree to 5 to
+12 ms; per-request pairing pairs gx10-2's line to gx10-1's send with
+±12 ms tolerance, nothing under about 25 ms resolvable; k2 to k9
+send-to-response p50 4.376 s. Part F merged with my reconciliation
+block kept beside the flag it amends and the worker's duplicate
+dropped, adding the measured-body confirmation and the narrow
+statement of where the enforcing code was read. The load arm released
+on the go at about 21:05Z; its result decides whether the Tier B path
+is live, and Ryan's choice follows it.
+
 ## 2026-09-19 20:47Z: task 50 Part E (d85df4c): the residual sized from Ryan's rows, 8.9 to 25.3 percent of his first calls land inside a describe's front-end window (the range being the filtered-clip correction's bounds), colliding first calls p50 2,159 ms against 583 clear; only 20 of 79 first calls exceeded 1,000 ms at all, so the 5.98x multiplier was being applied to a population it does not govern and is refuted; the levers move 1.50 to 4.28 affected turns an hour at today's rate, 1.21 to 3.46 at five frames; the conversation-hold lever ordered sized as Part F
 
 The re-run's arm-stamp protocol: the planned minute reported before
