@@ -97,6 +97,24 @@ class Turn:
     #: Set by the engine like `enqueued_at`; typed `Any` because `gates.py`
     #: imports this module and not the other way round.
     gate_outcome: Any = None
+    #: TASK 48 PART B, instrument 4. `gates.GateStack.decide` stamps the room
+    #: it read on EVERY decision, admitted as well as dropped -- until this
+    #: task only a DROP carried one (`gate_outcome`), which is why `n_present`
+    #: is recorded nowhere after 01:57Z (16 rows in the whole store) and the
+    #: merge veto's second witness was unauditable. A `why.RoomSeen`, typed
+    #: `Any` for the same import-direction reason as `gate_outcome`.
+    room_seen: Any = None
+    #: TASK 48 PART B, instrument 3. Wall-clock seconds at which the
+    #: endpointer COMMITTED this turn, when the submitter knows it. A turn
+    #: row's `ts` is its ADMISSION time and 31 of 147 user rows sit >150 ms
+    #: from any final (results 48 Part A), so sequences cannot be ordered from
+    #: turn rows. `None` when the submitter did not supply one -- the engine
+    #: then falls back to `committed.COMMITS` and records which answered.
+    committed_at: float | None = None
+    #: TASK 48 PART B. How many later fragments have been merged into this
+    #: turn (`engine._merge_locked`). 0 on every turn that is not a
+    #: continuation; the run of eight would reach 7.
+    merged_fragments: int = 0
 
     @property
     def priority(self) -> int:

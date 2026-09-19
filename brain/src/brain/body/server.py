@@ -528,6 +528,17 @@ async def dispatch(
         # instead of eleven days of "Richie". `fix_turn` parks the original on
         # `turn.text_raw`; the engine writes it to the ledger.
         fixups.fix_turn(turn)
+        # TASK 48 PART B, INSTRUMENT 3. The submitter's own commit time, when
+        # it has one. **The Pi does not send this field today**, so on the
+        # deployed path this is None and the engine falls back to the
+        # gateway's own commit mark (`turn/committed.py`); `commit_source` on
+        # the `turn_admitted` row records which of the two answered, and
+        # `none` when neither did. Named rather than left silent: a turn row
+        # whose `ts` is its admission time is what made 31 of 147 rows
+        # unorderable in the first place.
+        with contextlib.suppress(TypeError, ValueError):
+            committed = frame.get("committed_at")
+            turn.committed_at = None if committed is None else float(committed)
         await engine.submit(turn)
     elif kind == "chat.abort":
         # `app.py:420-425`: a missing run id means the session's active run,
@@ -538,10 +549,33 @@ async def dispatch(
         # supersede merge -- so `user` here means "the body asked and did not
         # say why", which is what `why.abort_why` records rather than guessing
         # a barge-in.
+        #
+        # TASK 48 PART B, AND THIS IS THE LINE RYAN'S THIRD CLAIM LANDS ON.
+        # Until this task this call passed NO override, so `_finalize`'s
+        # `promote=True` default ran: results 48 Part A section 4 found **6 of
+        # the 12 barge aborts followed 1 ms later by a `runs` PENDING row for
+        # the promoted queued turn**, and one of those replies then spoke for
+        # 12,320 ms answering material the person had talked past five seconds
+        # earlier. The barge did not merely fail to cancel the queued turn --
+        # it started it.
+        #
+        # The ruling is "the newest utterance wins", so a barge cancels the
+        # current reply AND every queued reply to earlier turns, and does not
+        # promote. `why.is_body_barge` is the existing test for which reasons
+        # on this socket are a person interrupting (`barge`, `barge_in`,
+        # `barge-in`, and the bare `user` RRRobot's `brain_bridge.abort` sends
+        # with no reason at all) as against the engine naming its own cause --
+        # `preempt`, `stall-timeout`, `robot-overflow`, `queue-age-cap`,
+        # `shutdown`, `reset`, where nobody spoke and the queue is nobody's to
+        # clear.
+        abort_reason = frame.get("reason") or "user"
+        barge = why.is_body_barge(abort_reason)
         await engine.abort(
             session_id,
             frame.get("run_id"),
-            reason=frame.get("reason") or "user",
+            reason=abort_reason,
+            promote=not barge,
+            drop_queued=barge,
             origin=why.ORIGIN_BODY,
         )
     elif kind == "chat.overheard":

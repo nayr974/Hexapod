@@ -49,6 +49,55 @@ from collections.abc import Mapping
 from typing import Any, NamedTuple
 
 __all__ = [
+    "ADMITTED_TS",
+    "BARGE_RUN_ID",
+    "CANCEL_NOTIFIED",
+    "CANCEL_QUEUE_DEPTH",
+    "CANCEL_UNSPOKEN_CHARS",
+    "CANCEL_WAS_SPEAKING",
+    "COALESCE_ACTIVE_RUN_ID",
+    "COALESCE_CAPPED",
+    "COALESCE_INCOMING_CHARS",
+    "COALESCE_QUEUED_AGE_S",
+    "COALESCE_QUEUED_RUN_ID",
+    "COMMIT_SOURCE",
+    "COMMIT_TO_ADMIT_MS",
+    "COMMIT_TS",
+    "DROPPED_RUN_ID",
+    "DROPPED_TEXT_CHARS",
+    "DROPPED_TEXT_WORDS",
+    "MERGED_FRAGMENTS",
+    "MERGE_AUDIBLE",
+    "MERGE_BOUND_NAME",
+    "MERGE_FRAGMENT_CHARS",
+    "MERGE_FRAGMENT_SEQ",
+    "MERGE_INFLIGHT_AGE_S",
+    "MERGE_JOINED_CHARS",
+    "MERGE_JOINED_WORDS",
+    "MERGE_MAX_CHARS_KEY",
+    "MERGE_SUPERSEDES_RUN_ID",
+    "MERGE_VETO",
+    "MERGE_WINDOW_S_KEY",
+    "N_PRESENT",
+    "N_PRESENT_FRESH",
+    "QUEUED_DROPPED_EVENT",
+    "QUEUED_DROPPED_READS",
+    "QUEUED_DROPPED_WRITES",
+    "ROOM_AGE_S",
+    "SPEECH_CANCELLED_EVENT",
+    "SPEECH_CANCELLED_READS",
+    "SPEECH_CANCELLED_WRITES",
+    "TURN_ADMITTED_EVENT",
+    "TURN_ADMITTED_READS",
+    "TURN_ADMITTED_WRITES",
+    "TURN_COALESCED_EVENT",
+    "TURN_COALESCED_READS",
+    "TURN_COALESCED_WRITES",
+    "TURN_ID",
+    "TURN_MERGED_EVENT",
+    "TURN_MERGED_READS",
+    "TURN_MERGED_WRITES",
+    "TURN_SEQ",
     "APP_RESTART_REQUESTED",
     "BODY_EVENTS",
     "BODY_IMU_EVENT",
@@ -1181,6 +1230,15 @@ GENERIC_KEYS: frozenset[str] = frozenset({
     "tier", "priority", "motion", "salience", "compose", "novelty",
     "emitted", "confirmed", "call_ms", "started_at", "prompt_tokens",
     "completion_tokens", "trigger",
+    # TASK 48 PART B. `via`, `speaker_epoch`, `turn_id`, `turn_seq`, `audible`,
+    # `capped` and `notified` are bare common words or columns elsewhere in the
+    # tree: `turn_id` and `turn_seq` are columns on `turns` and are read by
+    # name in four views, `via` is a column on `runs`, `speaker_epoch` rides
+    # every diarization row and every `chat.send` frame, and `reason` is
+    # already generic above. Linting them would be the "fires on everything"
+    # failure this module's header warns about. They stay in the `*_WRITES`
+    # sets, so the round trip still catches a writer that drops one.
+    "via", "speaker_epoch", "turn_id", "turn_seq",
     # `schema_version` is on `/health` AND on `console/health.py`'s own
     # store-health dict, three lines apart in the same function
     # (`_versions` reads it off `store`, not off `brain_health`). One
@@ -1271,6 +1329,138 @@ SEV_EVENT_READS: frozenset[str] = frozenset({
     SEV_TRIGGER,
 })
 
+
+# =====================================================================
+# TASK 48 PART B -- the four instruments results 48 Part A worked around
+# =====================================================================
+#
+# `brain/turn/rows.py` is the writer of all five rows below. They are `ledger`
+# rows, `source='gateway'`, and they are declared here for the same reason
+# every other surface is: **a reader whose key has no writer is a test
+# failure, not a null.** Five keys were declared and unwritten earlier tonight
+# and the round trip in `tests/rules/test_row_keys.py` is what catches that --
+# `set(row) == WRITES`, equality and not containment, in both directions.
+
+#: `audio.cancelled`, which was a WIRE FRAME ONLY (`gateway_voice/session.py`,
+#: `_cancel_tts`) and sent only when audio had already started. Part A's barge
+#: census had to be built from `run_aborted` (n=12) plus `speech_dropped`
+#: (n=25) because of it.
+SPEECH_CANCELLED_EVENT = "speech_cancelled"
+#: The field that is the whole point: did the FRAME go out, on a row that is
+#: written whether it did or not.
+CANCEL_NOTIFIED = "notified"
+CANCEL_WAS_SPEAKING = "was_speaking"
+CANCEL_QUEUE_DEPTH = "queue_depth"
+CANCEL_UNSPOKEN_CHARS = "unspoken_chars"
+
+SPEECH_CANCELLED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", "run_id", "socket_id", "reason", "driven",
+    CANCEL_WAS_SPEAKING, CANCEL_NOTIFIED, CANCEL_QUEUE_DEPTH,
+    CANCEL_UNSPOKEN_CHARS,
+})
+SPEECH_CANCELLED_READS: frozenset[str] = frozenset({
+    EVENT, "run_id", "reason", CANCEL_WAS_SPEAKING, CANCEL_NOTIFIED,
+})
+
+#: A continuation folded into the turn already in flight. Before this task a
+#: merge had no row because there were no merges, and its nearest ancestor --
+#: a coalesce -- left `" / "` in the turn text as its only trace.
+TURN_MERGED_EVENT = "turn_merged"
+MERGE_SUPERSEDES_RUN_ID = "supersedes_run_id"
+MERGE_FRAGMENT_SEQ = "fragment_seq"
+MERGE_INFLIGHT_AGE_S = "inflight_age_s"
+MERGE_WINDOW_S_KEY = "window_s"
+MERGE_MAX_CHARS_KEY = "max_chars"
+MERGE_JOINED_CHARS = "joined_chars"
+MERGE_JOINED_WORDS = "joined_words"
+MERGE_FRAGMENT_CHARS = "fragment_chars"
+MERGE_AUDIBLE = "audible"
+MERGE_BOUND_NAME = "bound_name"
+MERGE_VETO = "veto"
+#: THE VETO'S SECOND WITNESS, and it is on three of these rows because Part
+#: A.2 found it recorded nowhere after 01:57Z -- 16 rows in the whole store --
+#: which made the veto unauditable.
+N_PRESENT = "n_present"
+
+TURN_MERGED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", "run_id", "speaker", MERGE_SUPERSEDES_RUN_ID,
+    MERGE_FRAGMENT_SEQ, MERGE_INFLIGHT_AGE_S, MERGE_WINDOW_S_KEY,
+    MERGE_MAX_CHARS_KEY, MERGE_JOINED_CHARS, MERGE_JOINED_WORDS,
+    MERGE_FRAGMENT_CHARS, MERGE_AUDIBLE, "speaker_epoch", MERGE_BOUND_NAME,
+    N_PRESENT, MERGE_VETO,
+})
+TURN_MERGED_READS: frozenset[str] = frozenset({
+    EVENT, MERGE_SUPERSEDES_RUN_ID, MERGE_FRAGMENT_SEQ, MERGE_JOINED_CHARS,
+    MERGE_AUDIBLE, N_PRESENT, MERGE_VETO,
+})
+
+#: The coalesce, which still exists and which still absorbed only 3.4 % of
+#: finals (5 of 145, sixteen hours) because by construction it never sees the
+#: first-to-second boundary at all.
+TURN_COALESCED_EVENT = "turn_coalesced"
+COALESCE_QUEUED_RUN_ID = "queued_run_id"
+COALESCE_ACTIVE_RUN_ID = "active_run_id"
+COALESCE_QUEUED_AGE_S = "queued_age_s"
+COALESCE_INCOMING_CHARS = "incoming_chars"
+#: The one thing the `" / "` could never say: the cap dropped the HEAD of the
+#: join, and what it dropped is not in the text it left behind.
+COALESCE_CAPPED = "capped"
+
+TURN_COALESCED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", COALESCE_QUEUED_RUN_ID, COALESCE_ACTIVE_RUN_ID,
+    COALESCE_QUEUED_AGE_S, MERGE_JOINED_CHARS, MERGE_JOINED_WORDS,
+    COALESCE_INCOMING_CHARS, COALESCE_CAPPED, "speaker", "speaker_epoch",
+})
+TURN_COALESCED_READS: frozenset[str] = frozenset({
+    EVENT, COALESCE_QUEUED_RUN_ID, MERGE_JOINED_CHARS, COALESCE_CAPPED,
+})
+
+#: A queued reply to an EARLIER turn, killed by the newest utterance. Part A
+#: section 4: 6 of 12 barge aborts PROMOTED the queued turn instead.
+QUEUED_DROPPED_EVENT = "queued_run_dropped"
+DROPPED_RUN_ID = "dropped_run_id"
+#: The run the person interrupted, which the dropped run's own `run_aborted`
+#: row cannot carry.
+BARGE_RUN_ID = "barge_run_id"
+DROPPED_TEXT_CHARS = "text_chars"
+DROPPED_TEXT_WORDS = "text_words"
+
+QUEUED_DROPPED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", DROPPED_RUN_ID, BARGE_RUN_ID, "reason",
+    COALESCE_QUEUED_AGE_S, DROPPED_TEXT_CHARS, DROPPED_TEXT_WORDS,
+    "trigger", "via", "client_msg_id",
+})
+QUEUED_DROPPED_READS: frozenset[str] = frozenset({
+    EVENT, DROPPED_RUN_ID, BARGE_RUN_ID, "reason",
+})
+
+#: The user turn row's missing two halves. A turn row's `ts` is its ADMISSION
+#: time -- 31 of 147 user rows sit >150 ms from any final -- and it carries no
+#: presence count at all.
+TURN_ADMITTED_EVENT = "turn_admitted"
+TURN_ID = "turn_id"
+TURN_SEQ = "turn_seq"
+ADMITTED_TS = "admitted_ts"
+COMMIT_TS = "commit_ts"
+#: `gateway`, `body` or `none`. `none` is the deployed path today: the Pi's
+#: `chat.send` carries no commit time. A null that says why it is null.
+COMMIT_SOURCE = "commit_source"
+COMMIT_TO_ADMIT_MS = "commit_to_admit_ms"
+N_PRESENT_FRESH = "n_present_fresh"
+ROOM_AGE_S = "room_age_s"
+MERGED_FRAGMENTS = "merged_fragments"
+
+TURN_ADMITTED_WRITES: frozenset[str] = frozenset({
+    EVENT, "session_id", "run_id", TURN_ID, TURN_SEQ, ADMITTED_TS, COMMIT_TS,
+    COMMIT_SOURCE, COMMIT_TO_ADMIT_MS, N_PRESENT, N_PRESENT_FRESH,
+    ROOM_AGE_S, "trigger", "via", "speaker", "speaker_epoch",
+    MERGED_FRAGMENTS,
+})
+TURN_ADMITTED_READS: frozenset[str] = frozenset({
+    EVENT, TURN_ID, COMMIT_TS, COMMIT_SOURCE, COMMIT_TO_ADMIT_MS, N_PRESENT,
+    N_PRESENT_FRESH, MERGED_FRAGMENTS,
+})
+
 SURFACES: dict[str, Surface] = {
     "room_now": Surface("room_now", "perception/room.py:RoomStage.payload",
                         ROOM_NOW_WRITES, ROOM_NOW_READS),
@@ -1298,6 +1488,21 @@ SURFACES: dict[str, Surface] = {
     "sev_event": Surface("sev_event",
                          "perception/sev.py:SevStage._event_row",
                          SEV_EVENT_WRITES, SEV_EVENT_READS),
+    "speech_cancelled": Surface("speech_cancelled",
+                                "brain/turn/rows.py:build_speech_cancelled_row",
+                                SPEECH_CANCELLED_WRITES, SPEECH_CANCELLED_READS),
+    "turn_merged": Surface("turn_merged",
+                           "brain/turn/rows.py:build_turn_merged_row",
+                           TURN_MERGED_WRITES, TURN_MERGED_READS),
+    "turn_coalesced": Surface("turn_coalesced",
+                              "brain/turn/rows.py:build_turn_coalesced_row",
+                              TURN_COALESCED_WRITES, TURN_COALESCED_READS),
+    "queued_run_dropped": Surface("queued_run_dropped",
+                                  "brain/turn/rows.py:build_queued_dropped_row",
+                                  QUEUED_DROPPED_WRITES, QUEUED_DROPPED_READS),
+    "turn_admitted": Surface("turn_admitted",
+                             "brain/turn/rows.py:build_turn_admitted_row",
+                             TURN_ADMITTED_WRITES, TURN_ADMITTED_READS),
 }
 
 #: WHICH EVENT NAMES THE LINT FIRES ON, AND THE ONE IT MUST NOT. Every event
@@ -1309,6 +1514,10 @@ SURFACES: dict[str, Surface] = {
 #: and stays out of the lint.
 LINTED_EVENTS: frozenset[str] = (PERCEPTION_EVENTS - {WAKE}) | {
     TURN_MARKS_EVENT, DIARIZATION_EVENT, MIC_INGEST_EVENT, TURN_CUT_EVENT,
+    # TASK 48 PART B's five. Each is unique in the tree and each is the key a
+    # reader selects on.
+    SPEECH_CANCELLED_EVENT, TURN_MERGED_EVENT, TURN_COALESCED_EVENT,
+    QUEUED_DROPPED_EVENT, TURN_ADMITTED_EVENT,
 } | BODY_EVENTS
 
 #: What the lint actually fires on: every declared key of every surface above,

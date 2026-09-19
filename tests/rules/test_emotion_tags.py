@@ -221,6 +221,7 @@ class _ScriptedGateway:
 def _run_one(store: Store, parts: list[str]) -> list[dict]:
     async def go() -> None:
         engine = RunEngine(
+            merge_window_s=0.0,  # task 48 Part B: the queue path, not the route
             store=store,
             gateway=_ScriptedGateway(parts),
             broadcast=lambda session_id, frame: None,
@@ -232,7 +233,13 @@ def _run_one(store: Store, parts: list[str]) -> list[dict]:
 
     asyncio.run(go())
     rows = store.query("ledger", order="id asc")
-    return [row["json"] for row in rows if row["source"] == "gateway"]
+    # TASK 48 PART B: every admitted turn now writes a `turn_admitted`
+    # row on this same source (the commit time and `n_present` the user
+    # turn row has nowhere to put). It is not this module's row and is
+    # filtered out here rather than making "no row" mean "one row".
+    return [row["json"] for row in rows
+            if row["source"] == "gateway"
+            and row["json"].get("event") != "turn_admitted"]
 
 
 def test_the_run_engine_records_stripped_cues_in_the_ledger(tmp_path) -> None:

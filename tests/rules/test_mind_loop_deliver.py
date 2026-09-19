@@ -62,6 +62,9 @@ class ScriptedGateway:
 
 
 def make_engine(store, gateway, sink=None, **kw):
+    # TASK 48 PART B: the route is off here -- a delivery colliding with an
+    # active run is not a continuation of it, and these tests hold the drop.
+    kw.setdefault("merge_window_s", 0.0)
     return RunEngine(
         store=store,
         gateway=gateway,

@@ -104,8 +104,10 @@ from ..tools import ToolContext, error_result, parse_arguments
 from ..tools import enrolment as _enrolment
 from . import binder as _binder
 from . import enrolment_wake as _enrolment_wake
+from . import rows as turn_rows
 from . import why
 from .clock import Clock, LoopClock
+from .committed import COMMITS
 from .gate import AdmitEveryTurn, Gate, GateDecision, mark_queued
 from .heard import HEARD
 from .pacing import (
@@ -118,6 +120,13 @@ from .pacing import (
     cut_at_sentence_end,
 )
 from .states import Admission, RunState
+from .turn_route import (
+    MERGE_MAX_CHARS,
+    MERGE_WINDOW_S,
+    Route,
+    RouteInputs,
+    route_final,
+)
 from .turns import Run, Turn, new_run_id
 
 log = logging.getLogger(__name__)
@@ -177,6 +186,30 @@ PREEMPT_READMIT_ATTEMPTS = 8
 #: `\"preempt\"` first"), 4.5's observed-values list and invariant 8 -- and the
 #: one `docs/rules/brain-core.md:30` carries as verbatim.
 PREEMPT_REASON = "preempt"
+
+#: TASK 48 PART B. The reason a run is aborted BY A CONTINUATION of its own
+#: turn. It is the string `_finalize` already special-cases -- "a
+#: superseded-merge abort writes no assistant row, its half-reply stub is
+#: noise" -- and it is a constant here rather than a literal in two places
+#: because a reader and a writer share the key as one constant.
+MERGE_REASON = "superseded-merge"
+
+#: What the model is told when the merge cancelled a reply the person had
+#: already begun to HEAR. RRRobot renders a cutoff note with how much landed;
+#: this brain has no such renderer, so the directive says the one thing that
+#: is certainly true and nothing that is not.
+MERGE_CUTOFF_DIRECTIVE = (
+    "[System: your previous reply was cut off partway through while the "
+    "person kept speaking. Their whole utterance is the message above. "
+    "Answer it; do not assume the earlier reply was heard in full.]"
+)
+
+#: The reason on a queued run a BARGE dropped. Distinct from
+#: `queue-age-cap` -- that one is the slot ageing out, this one is the newest
+#: utterance winning -- and results 48 Part A section 4 is why they must not
+#: share a string: six of twelve barge aborts promoted the queued turn
+#: instead, and "promoted" and "aged out" read identically without it.
+BARGE_DROP_REASON = "barge-drop-queued"
 #: The priority at or above which a turn is a real user turn and is queued
 #: rather than dropped on a collision (`engine.py:743-748`; the table is
 #: `states.PRIORITY`, where `voice` and `web` are the only 100s).
@@ -444,6 +477,13 @@ class RunEngine:
         stall_timeout_s: float = STALL_TIMEOUT_S,
         queue_age_cap_s: float = QUEUE_AGE_CAP_S,
         coalesce_max_chars: int = COALESCE_MAX_CHARS,
+        # TASK 48 PART B. Both UNSOURCED -- carried from the old app, no
+        # derivation exists (`turn_route.MERGE_WINDOW_S`). Settable here
+        # BECAUSE they are unsourced: results 48 Part A section 5's coverage
+        # table is the only sizing evidence and Ryan reads it, so the number
+        # has to be changeable without a code edit.
+        merge_window_s: float = MERGE_WINDOW_S,
+        merge_max_chars: int = MERGE_MAX_CHARS,
         writer: str = WRITER,
         pacing: PacingConfig | None = None,
         speech_progress: Callable[[str], SpeechProgress | None] | None = None,
@@ -476,6 +516,8 @@ class RunEngine:
         self.stall_timeout_s = stall_timeout_s
         self.queue_age_cap_s = queue_age_cap_s
         self.coalesce_max_chars = coalesce_max_chars
+        self.merge_window_s = merge_window_s
+        self.merge_max_chars = merge_max_chars
         self.writer = writer
         #: Task 10 Part D, `turn.decode_pacing`. Default `off`, and `off` is
         #: the continuous path this module has always taken, unchanged.
@@ -679,7 +721,37 @@ class RunEngine:
                     return run.run_id, (Admission.PREEMPT if preempted else Admission.RUN_NOW)
 
                 if turn.priority <= active.priority:
-                    return self._queue_locked(session, turn, decision)
+                    # TASK 48 PART B. **THE ROUTE.** Before this task every
+                    # equal-priority collision went to the depth-1 queue, and
+                    # results 48 Part A named the cost exactly: the first and
+                    # second finals of a continuation can NEVER coalesce,
+                    # because the first is ACTIVE and not queued -- only the
+                    # third and later merge, which is why coalescing absorbed
+                    # 5 of 145 finals (3.4 %) in sixteen hours while one
+                    # conversation was shredded into eight commits, 5 runs and
+                    # 5 replies. MERGE is the route that sees the boundary the
+                    # queue cannot.
+                    route = self._route_for(session, active, turn)
+                    if route is Route.NEW:
+                        # PART C.0 POINT 6. Inside this branch a run IS in
+                        # flight, so `route_final` can only answer NEW for an
+                        # EMPTY final -- and an empty final "must not create or
+                        # extend a turn, and must not be joined as an empty
+                        # segment". Queueing it would do the first; merging it
+                        # would do the second and cost a live reply for no
+                        # words. The run of eight contains exactly one
+                        # (position 7, between "I mean that's not a bad" and
+                        # "Not"). Dropped with the null-run ack, which is the
+                        # shape contract 4.1 already gives a gated turn.
+                        self._emit_raw(
+                            turn.session_id,
+                            frames.user_message_ack(turn.client_msg_id, None),
+                        )
+                        return None, Admission.DROPPED
+                    if route is not Route.MERGE:
+                        return self._queue_locked(session, turn, decision)
+                    victim = self._merge_locked(session, active, turn)
+                    break
 
                 # `engine.py:738-739`: PREEMPT returns the victim and does NOT
                 # claim the slot.
@@ -690,13 +762,233 @@ class RunEngine:
             # the slot in front of the turn that just preempted for it.
             await self.abort(turn.session_id, victim, reason=PREEMPT_REASON, promote=False)
 
-        # `engine.py:791`: lost too many preempt races.
-        log.warning(
-            "submit: %d preempt attempts on session %s did not free the slot",
-            PREEMPT_READMIT_ATTEMPTS,
-            turn.session_id,
+        else:
+            # `engine.py:791`: lost too many preempt races.
+            log.warning(
+                "submit: %d preempt attempts on session %s did not free the slot",
+                PREEMPT_READMIT_ATTEMPTS,
+                turn.session_id,
+            )
+            return None, Admission.BUSY
+
+        # -- the merge's cancel, OUTSIDE the admission lock ---------------
+        # RRRobot's order of operations, `audio_coordinator.py:1515-1539`, and
+        # the pieces of it that live above in `_merge_locked`: the
+        # `supersedes_run_id` is captured BEFORE the cancel clears it, the
+        # cutoff directive is rendered only if the reply was audible, the text
+        # is joined, and the speaker/epoch/timestamp are re-stamped so the
+        # window re-extends per fragment. This is the cancel itself: it bumps
+        # the generation, records the dropped run, and spawns the abort.
+        #
+        # `promote=False` AND `drop_queued=True` together are the newest-
+        # utterance-wins ruling: the slot is being freed *for* the joined turn
+        # this call is holding, and anything already queued answers a fragment
+        # the person has since talked past.
+        await self.abort(
+            turn.session_id, victim, reason=MERGE_REASON,
+            promote=False, drop_queued=True,
         )
-        return None, Admission.BUSY
+        async with self._admit:
+            session = self._session(turn.session_id)
+            if session.active is not None and session.active.finalized:
+                session.active = None
+            if session.active is None:
+                run = self._start_run(session, turn, decision)
+                session.task = self._spawn(self._drive(session, run), f"drive:{run.run_id}")
+                return run.run_id, Admission.RUN_NOW
+            # A third turn landed between the abort and here. It is newer than
+            # this one, so it wins: this joined text goes to the queue rather
+            # than preempting it, which is the "never worse than today" floor.
+            return self._queue_locked(session, turn, decision)
+
+    def _route_for(self, session: _Session, active: Run, turn: Turn) -> Route:
+        """Which route this turn takes past the run already in flight.
+
+        Pure decision in `turn_route.route_final`; this is the part that has
+        to read the store and the clock. MUST be called under `self._admit`.
+        """
+        try:
+            inflight_name = self._bound_name(
+                active.turn.speaker, active.turn.speaker_epoch, active.user_seq)
+            # The ARRIVING fragment has no `turn_seq` yet -- one is minted in
+            # `_drive` -- so it can have no `speaker_bindings` row of its own,
+            # and the authoritative witness has to be resolved another way.
+            # `Turn.bound_name` is not a field: a submitter that knows the name
+            # sets `turn.speaker` and the binder does the rest. So the
+            # fragment's name is looked up against the RECENT bindings for its
+            # own `(epoch, speaker_N)` on this session -- the same table, the
+            # same key shape, read backwards from the in-flight turn's seq.
+            # **This is the one place the veto's first witness is weaker than
+            # Part A.2 describes**, and it is weaker in the permissive
+            # direction: an unresolvable name is None, None is not a
+            # difference, and not a difference merges.
+            name = self._recent_bound_name(
+                turn.speaker, turn.speaker_epoch, active.user_seq)
+            seen = getattr(turn, "room_seen", None) or getattr(
+                active.turn, "room_seen", None)
+            n_present = int(getattr(seen, "n_present", 1) or 1)
+            return route_final(
+                RouteInputs(
+                    phase_idle=False,
+                    inflight_text=active.turn.text or "",
+                    inflight_age_s=max(0.0, self.clock.now() - active.started_at),
+                    text=turn.text or "",
+                    inflight_bound_name=inflight_name,
+                    bound_name=name,
+                    inflight_speaker=active.turn.speaker,
+                    inflight_epoch=active.turn.speaker_epoch,
+                    speaker=turn.speaker,
+                    speaker_epoch=turn.speaker_epoch,
+                    n_present=n_present,
+                ),
+                window_s=self.merge_window_s,
+                max_chars=self.merge_max_chars,
+            )
+        except Exception:  # noqa: BLE001 - a route never costs a turn
+            log.exception("route: failed; falling back to the queue")
+            return Route.SUPERSEDE
+
+    def _bound_name(self, speaker: Any, epoch: Any, turn_seq: Any) -> str | None:
+        """The `speaker_bindings` NAME, or None -- never the raw tag.
+
+        `label_for` answers the tag when nothing is bound, and the merge veto
+        must be able to tell "this voice is Ryan" from "this voice is
+        `speaker_1`". A tag is not an identity and must never veto.
+        """
+        if not speaker:
+            return None
+        label = self.label_for(speaker, epoch, turn_seq)
+        return None if not label or label == speaker else str(label)
+
+    #: How far back `_recent_bound_name` looks for a binding on the arriving
+    #: fragment's own tag. Bindings are per-turn and are never inherited, so
+    #: this walks turns, not time; 8 covers the whole of the worst observed
+    #: run (eight finals, five committed turns).
+    BOUND_NAME_LOOKBACK = 8
+
+    def _recent_bound_name(self, speaker: Any, epoch: Any, turn_seq: Any) -> str | None:
+        """The most recent name bound to this `(epoch, speaker_N)`, if any."""
+        if not speaker or not epoch or not turn_seq:
+            return None
+        try:
+            seq = int(turn_seq)
+        except (TypeError, ValueError):
+            return None
+        for back in range(self.BOUND_NAME_LOOKBACK):
+            name = self._bound_name(speaker, epoch, seq - back)
+            if name:
+                return name
+        return None
+
+    def _merge_locked(self, session: _Session, active: Run, turn: Turn) -> str:
+        """Fold this fragment into the turn already in flight. Returns the
+        run id to cancel. MUST be called under `self._admit`.
+
+        **THE ORDER OF OPERATIONS LIFTS VERBATIM FROM RRRobot
+        `audio_coordinator.py:1515-1539`**, and each step is here for the
+        reason it is there:
+
+        1. `supersedes_run_id` is captured **before** the cancel clears it, so
+           the brain revises the one row in place instead of opening a second.
+        2. The cutoff directive is rendered **only if the reply was audible**.
+           A reply the person never heard was not interrupted, and telling the
+           model it was cut off is a lie about the room.
+        3. The text is joined, oldest first.
+        4. The speaker, the epoch and the timestamp are **re-stamped**, so the
+           window RE-EXTENDS per fragment rather than being measured from the
+           first one. The timestamp re-stamp is `_start_run`'s `started_at` on
+           the run this merge is about to create -- a merged turn always gets
+           a new run, so the age the next fragment is measured against is the
+           age of the LAST fragment, which is RRRobot's `_inflight_sent_t`
+           re-stamp by another name.
+        5. No chirp. RRRobot passes `play_chirp=False` because the user
+           already got the ack chirp for the utterance; this brain has no
+           chirp at all, so the equivalent is that a merge emits **no ack of
+           its own** -- the joined turn keeps the incoming fragment's
+           `client_msg_id` and is acked once, by the run it starts.
+        6. Batched finals park until the ack. RRRobot needs that because its
+           `chat.send` is fire-and-forget and `_inflight_run_id` may still be
+           unknown; here `submit` is awaited and the run id is in hand under
+           the lock, so the park has nothing to protect and is not ported.
+           **Recorded, not silently dropped.**
+
+        The cancel itself (step 3 of RRRobot's list -- bump the generation,
+        record the dropped run, spawn the abort, and call `interrupt()` only
+        when the reply was audible) is `submit`'s `await self.abort(...)`
+        outside the lock; `interrupt()`'s equivalent here is the floor barge
+        that `_finalize`'s terminal already drives, and it is driven by the
+        same `audible` reading taken at 2.
+        """
+        supersedes = active.run_id                      # (1) BEFORE the cancel
+        audible = self._reply_audible(session.session_id)   # (2)
+        prev = active.turn.text or ""
+        fragment = turn.text
+        joined = f"{prev} {fragment}".strip() if prev else fragment     # (3)
+        if len(joined) > self.merge_max_chars:
+            joined = joined[-self.merge_max_chars:]
+        turn.text = joined
+        turn.supersedes_run_id = supersedes
+        turn.merged_fragments = int(active.turn.merged_fragments) + 1
+        turn.speaker = turn.speaker or active.turn.speaker               # (4)
+        turn.speaker_epoch = turn.speaker_epoch or active.turn.speaker_epoch
+        turn.committed_at = turn.committed_at or active.turn.committed_at
+        if active.turn.system_context:
+            # "COMBINE directives, never replace" (`_coalesce`, same rule).
+            turn.system_context = (
+                f"{active.turn.system_context}\n{turn.system_context}"
+                if turn.system_context else active.turn.system_context
+            )
+        if audible:
+            directive = MERGE_CUTOFF_DIRECTIVE
+            turn.system_context = (
+                f"{turn.system_context}\n{directive}"
+                if turn.system_context else directive
+            )
+        seen = getattr(turn, "room_seen", None) or getattr(active.turn, "room_seen", None)
+        why.write_row(
+            self.store,
+            turn_rows.build_turn_merged_row(
+                session_id=session.session_id,
+                run_id=None,
+                supersedes_run_id=supersedes,
+                fragment_seq=turn.merged_fragments,
+                inflight_age_s=max(0.0, self.clock.now() - active.started_at),
+                window_s=self.merge_window_s,
+                max_chars=self.merge_max_chars,
+                joined_text=joined,
+                fragment_text=fragment,
+                audible=audible,
+                speaker=turn.speaker,
+                speaker_epoch=turn.speaker_epoch,
+                bound_name=self._bound_name(
+                    active.turn.speaker, active.turn.speaker_epoch, active.user_seq),
+                n_present=int(getattr(seen, "n_present", 1) or 1),
+            ),
+            writer=self.writer,
+        )
+        log.info(
+            "merge: fragment %d folded into run %s on session %s (%d chars, "
+            "audible=%s)",
+            turn.merged_fragments, supersedes, session.session_id,
+            len(joined), audible,
+        )
+        return supersedes
+
+    def _reply_audible(self, session_id: str) -> bool:
+        """Had any of the reply been heard? RRRobot's `ReplyPhase.SPEAKING`.
+
+        **It is NOT a gate on the merge** and must not become one: results 48
+        Part A measured that in the worst observed run every one of the four
+        barges arrived AFTER the previous run's first audio, so a
+        first-audio gate would have caught none of them (n=4, population = the
+        eight-final run, span 17.09 s). It decides one thing only -- whether
+        the model is told it was cut off.
+        """
+        try:
+            return bool(HEARD.snapshot(session_id).speaking.playing)
+        except Exception:  # noqa: BLE001
+            return False
+
 
     def _abort_ambient_for(self, turn: Turn) -> list[str]:
         """A voice turn takes the engine slot back. Task 14 Part F.6.
@@ -763,7 +1055,28 @@ class RunEngine:
 
         age = self.clock.now() - session.queued.enqueued_at
         if age <= self.queue_age_cap_s:
+            before = session.queued.text
             session.queued = self._coalesce(session.queued, turn)
+            # TASK 48 PART B, INSTRUMENT 2. **A coalesce's only trace was the
+            # `" / "` inside the turn text** -- which is how results 48 Part A
+            # had to count them (4 in sixteen hours, turn ids 6647, 6649,
+            # 6651, 6717; 5 of 145 finals absorbed, 3.4 %) and which says
+            # nothing at all when the cap drops the head of the join.
+            why.write_row(
+                self.store,
+                turn_rows.build_turn_coalesced_row(
+                    session_id=session.session_id,
+                    queued_run_id=session.queued_run_id,
+                    active_run_id=None if session.active is None else session.active.run_id,
+                    queued_age_s=age,
+                    joined_text=session.queued.text,
+                    incoming_text=turn.text or "",
+                    capped=len(before) + len(turn.text or "") > self.coalesce_max_chars,
+                    speaker=session.queued.speaker,
+                    speaker_epoch=session.queued.speaker_epoch,
+                ),
+                writer=self.writer,
+            )
             # The incoming turn's ids win a coalesce (`_coalesce`), so its
             # gate trace does too: the promoted run is answering the text
             # that arrived last, under the room the gates saw last.
@@ -774,7 +1087,7 @@ class RunEngine:
         # dropped by the age cap here rather than at promotion, so the new
         # turn is not made to wait behind it; the terminal frame is the
         # same one promotion would have sent (`engine.py:1521-1531`).
-        self._drop_by_age_cap(session)
+        self._drop_queued(session)
         turn.enqueued_at = self.clock.now()
         session.queued = turn
         session.queued_decision = decision
@@ -827,7 +1140,10 @@ class RunEngine:
             )
         return queued
 
-    def _drop_by_age_cap(self, session: _Session) -> None:
+    def _drop_queued(
+        self, session: _Session, reason: str = "queue-age-cap",
+        *, barge_run_id: str | None = None,
+    ) -> str | None:
         """The age-cap terminal: a `runs` pair and one `run_state` frame.
 
         `engine.py:1525-1532`: "dropped queued turn gets `start_run` +
@@ -836,11 +1152,14 @@ class RunEngine:
         the first and only one carrying that run id.
         """
         turn, run_id = session.queued, session.queued_run_id
+        queued_age_s = (
+            0.0 if turn is None else max(0.0, self.clock.now() - turn.enqueued_at)
+        )
         session.queued = None
         session.queued_run_id = None
         session.queued_decision = None
         if turn is None or run_id is None:
-            return
+            return None
         for state in (RunState.PENDING, RunState.ABORTED):
             self.store.append(
                 "runs",
@@ -849,7 +1168,7 @@ class RunEngine:
                     "session_id": session.session_id,
                     "state": state.stored,
                     "admission_priority": turn.priority,
-                    "gate": "queue-age-cap" if state is RunState.ABORTED else None,
+                    "gate": reason if state is RunState.ABORTED else None,
                 },
                 writer=self.writer,
             )
@@ -862,13 +1181,13 @@ class RunEngine:
             why.build_aborted_row(
                 run_id=run_id,
                 session_id=session.session_id,
-                reason="queue-age-cap",
+                reason=reason,
                 origin=why.ORIGIN_ENGINE,
                 streamed=False,
                 trigger=turn.trigger,
                 via=turn.via,
                 client_msg_id=turn.client_msg_id,
-                gate="queue-age-cap",
+                gate=reason,
                 # Part B.3's follow-up is on EVERY aborted run, this one
                 # included. A turn that aged out of the slot has no audio of
                 # its own, so `speaking` here is the *previous* reply still
@@ -878,10 +1197,32 @@ class RunEngine:
             ),
             writer=self.writer,
         )
+        # TASK 48 PART B, INSTRUMENT 2. **A queue-drop had no row of its own.**
+        # `run_aborted` above is about the DROPPED run and cannot carry the
+        # run the person interrupted, so a barge-drop and an age-cap drop were
+        # the same row with a different reason string and Part A section 4's
+        # pair -- abort at 08:11:07.378, promotion at 08:11:07.379 -- was
+        # reconstructable only from two adjacent rows and a millisecond.
+        why.write_row(
+            self.store,
+            turn_rows.build_queued_dropped_row(
+                session_id=session.session_id,
+                dropped_run_id=run_id,
+                barge_run_id=barge_run_id,
+                reason=reason,
+                queued_age_s=queued_age_s,
+                text=turn.text or "",
+                trigger=turn.trigger,
+                via=turn.via,
+                client_msg_id=turn.client_msg_id,
+            ),
+            writer=self.writer,
+        )
         self._emit_raw(
             session.session_id,
-            frames.run_state(run_id, RunState.ABORTED.wire, "queue-age-cap"),
+            frames.run_state(run_id, RunState.ABORTED.wire, reason),
         )
+        return run_id
 
     def _start_run(self, session: _Session, turn: Turn, decision: GateDecision) -> Run:
         run = Run(
@@ -904,6 +1245,7 @@ class RunEngine:
         reason: str = "user",
         *,
         promote: bool = True,
+        drop_queued: bool = False,
         origin: str = why.ORIGIN_ENGINE,
     ) -> bool:
         """`chat.abort`. Authoritative, idempotent, and the only reply is the
@@ -919,6 +1261,24 @@ class RunEngine:
         is about to re-admit the preempting turn into the slot this abort
         frees, and a queued turn promoted here would take it first. Every
         other caller wants the default.
+
+        TASK 48 PART B: `drop_queued=True` IS THE BARGE'S, AND IT IS THE HALF
+        THIS ABORT NEVER HAD. The docstring above -- "an abort naming a queued
+        run is a silent no-op and that turn still runs" -- describes a hole,
+        and `_finalize`'s `promote=True` default turned that hole into a
+        behaviour: results 48 Part A section 4 found **6 of the 12 barge
+        aborts followed 1 ms later by a `runs` PENDING row for the promoted
+        queued turn**, one of which then spoke for 12,320 ms answering
+        material the person had talked past five seconds earlier. Ryan's own
+        words: *"even when the barge cuts it off it is still responding to the
+        next, earlier, turn."*
+
+        So a barge now cancels the current reply AND every queued reply to
+        earlier turns, and does not promote. The two flags are independent on
+        purpose -- `promote=False` alone leaves the queued turn in the slot
+        for the NEXT terminal to start, which is the same reply arriving
+        later -- and `body/server.py` sets both together for exactly the
+        reasons `why.is_body_barge` recognises.
 
         `origin` is task 30 Part B.2's: WHO asked. It is not the reason and it
         does not replace it -- it is the half of the cause that the reason
@@ -957,6 +1317,13 @@ class RunEngine:
         if stream is not None:
             with contextlib.suppress(Exception):
                 await stream.aclose()
+        if drop_queued:
+            # BEFORE `_finalize`, which ends in `_promote`. A queue drained
+            # first and cleared second is a reply that already started. Under
+            # the admission lock and released again before `_finalize`, which
+            # takes the same non-reentrant lock in `_promote`.
+            async with self._admit:
+                self._drop_queued(session, BARGE_DROP_REASON, barge_run_id=run.run_id)
         await self._finalize(
             session, run, RunState.ABORTED, reason, promote=promote, origin=origin
         )
@@ -3571,7 +3938,7 @@ class RunEngine:
         run.reason = reason
         run.total_ms = int((self.clock.now() - run.started_at) * 1000)
         self._disarm_watchdog(run)
-        if state is not RunState.ABORTED or reason != "superseded-merge":
+        if state is not RunState.ABORTED or reason != MERGE_REASON:
             # `engine.py:1471-1477`: a superseded-merge abort writes no
             # assistant row -- "its half-reply stub is noise".
             assistant_turn_id = self._persist_assistant_turn(run)
@@ -3633,7 +4000,7 @@ class RunEngine:
         if session.queued is None:
             return
         if self.clock.now() - session.queued.enqueued_at > self.queue_age_cap_s:
-            self._drop_by_age_cap(session)
+            self._drop_queued(session)
             return
         turn, run_id = session.queued, session.queued_run_id
         decision = session.queued_decision
@@ -3759,7 +4126,56 @@ class RunEngine:
             },
             writer=self.writer,
         )
+        self._record_turn_admitted(run, seq, row_id)
         return seq, row_id
+
+    def _record_turn_admitted(self, run: Run, seq: int, turn_id: int) -> None:
+        """TASK 48 PART B, INSTRUMENTS 3 AND 4, on one id-joinable row.
+
+        The `turns` row above carries the turn's ADMISSION time as its `ts`
+        and carries no presence count at all. Results 48 Part A: **31 of 147
+        user rows sit >150 ms from any final**, so the sequences this task is
+        about could not be ordered from turn rows and the pair population had
+        to be built on `reason=final` `turn_marks` instead. Results 48
+        Part A.2: **`n_present` is on no row after 01:57Z**, 16 in the whole
+        store, so the merge veto's second witness is unauditable.
+
+        A `turns` COLUMN for either would be a full table rebuild under
+        migration 0002's rule (`turns_fts` dropped, three triggers recreated,
+        the index refilled) for two fields, so this takes the cheaper place
+        that already has four tenants -- `ledger`, `source='gateway'` -- and
+        keys on the `turns` row id, exactly as `_record_name_fixup` does, so
+        the join is on an id and not on a timestamp guess.
+
+        Never raises: a bookkeeping row must not cost the turn.
+        """
+        turn = run.turn
+        committed, source = turn.committed_at, "body"
+        if committed is None:
+            committed = COMMITS.take(run.session_id)
+            source = "gateway" if committed is not None else "none"
+        seen = getattr(turn, "room_seen", None)
+        why.write_row(
+            self.store,
+            turn_rows.build_turn_admitted_row(
+                session_id=run.session_id,
+                run_id=run.run_id,
+                turn_id=turn_id,
+                turn_seq=seq,
+                admitted_ts=time.time(),
+                commit_ts=committed,
+                commit_source=source,
+                n_present=int(getattr(seen, "n_present", 1) or 1),
+                n_present_fresh=bool(getattr(seen, "fresh", False)),
+                room_age_s=getattr(seen, "age_s", None),
+                trigger=turn.trigger,
+                via=turn.via,
+                speaker=turn.speaker,
+                speaker_epoch=turn.speaker_epoch,
+                merged_fragments=int(turn.merged_fragments),
+            ),
+            writer=self.writer,
+        )
 
     def _persist_assistant_turn(self, run: Run) -> int:
         turn_id = self.store.append(

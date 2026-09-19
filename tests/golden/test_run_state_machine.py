@@ -119,6 +119,16 @@ def clock():
 
 
 def make_engine(store, clock, scripts, **kwargs):
+    # TASK 48 PART B. **THE ROUTE IS OFF IN THIS HELPER, ON PURPOSE.** Same-
+    # speaker voice collisions inside the merge window now MERGE into one turn
+    # (`brain/turn/turn_route.py`) instead of queueing; these golden sequences
+    # predate that ruling and hold the depth-1 QUEUE, which is still the path
+    # every collision outside the window, every vetoed one and every
+    # non-continuation takes. `merge_window_s=0.0` is "no final is ever a
+    # continuation", which is the pre-task admission path byte for byte. The
+    # route's own sequence is `tests/rules/test_turn_route.py`, including
+    # results 48 Part C.0's replay of the run of eight.
+    kwargs.setdefault("merge_window_s", 0.0)
     """RRRobot's `_engine(scripts)`: engine, store, sink, gateway."""
     gateway = ScriptedGateway(scripts)
     sink = Sink()

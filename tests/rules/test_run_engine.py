@@ -132,6 +132,16 @@ def clock():
 
 def make_engine(store, gateway, clock, **kwargs) -> tuple[RunEngine, Sink]:
     sink = Sink()
+    # TASK 48 PART B. **THE ROUTE IS OFF IN THIS HELPER, ON PURPOSE.**
+    # Same-speaker voice collisions inside the merge window now MERGE
+    # (`turn/turn_route.py`) instead of queueing, and these tests predate
+    # that ruling: they hold the depth-1 QUEUE, which is still the path
+    # every collision outside the window, every vetoed one and every
+    # non-continuation takes. `merge_window_s=0.0` is "no final is ever a
+    # continuation", which is byte for byte the pre-task admission path.
+    # The route's own behaviour is held by
+    # `tests/rules/test_turn_route.py`, including Part C.0's replay.
+    kwargs.setdefault("merge_window_s", 0.0)
     engine = RunEngine(
         store=store,
         gateway=gateway,

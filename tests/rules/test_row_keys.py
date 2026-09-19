@@ -53,6 +53,13 @@ from brain.body.telemetry import body_pose_row
 from brain.gateway_voice.cut import CutTap, build_turn_cut_row
 from brain.gateway_voice.marks import MARK_NAMES, build_turn_marks_row
 from brain.mind_loop.speech_outcome import SpeechOutcomeRecorder
+from brain.turn.rows import (
+    build_queued_dropped_row,
+    build_speech_cancelled_row,
+    build_turn_admitted_row,
+    build_turn_coalesced_row,
+    build_turn_merged_row,
+)
 from perception.ingest_head import FrameSlot
 from perception.objects import ObjectEntity, ObjectModel
 from perception.people import PeopleModel, PersonEntity, PersonsStage
@@ -226,6 +233,47 @@ def body_pose_state_row() -> dict:
                          seq=1)
 
 
+def speech_cancelled_row() -> dict:
+    """TASK 48 PART B instrument 1, from its real writer."""
+    return build_speech_cancelled_row(
+        session_id="reachy", run_id="rabc", socket_id="0a1b", reason="barge_in",
+        driven=True, was_speaking=True, notified=True, queue_depth=1,
+        unspoken_chars=42)
+
+
+def turn_merged_row() -> dict:
+    return build_turn_merged_row(
+        session_id="reachy", run_id=None, supersedes_run_id="r470181c02fc6",
+        fragment_seq=3, inflight_age_s=2.44, window_s=12.0, max_chars=800,
+        joined_text="I'm mine in the morning. Is that / That's what he was gonna say",
+        fragment_text="That's what he was gonna say", audible=True,
+        speaker="speaker_1", speaker_epoch="e1", bound_name="Ryan", n_present=1)
+
+
+def turn_coalesced_row() -> dict:
+    return build_turn_coalesced_row(
+        session_id="reachy", queued_run_id="r8cdae8b65c7a", active_run_id="rfeb4",
+        queued_age_s=1.2, joined_text="one / two", incoming_text="two",
+        capped=False, speaker="speaker_1", speaker_epoch="e1")
+
+
+def queued_dropped_row() -> dict:
+    return build_queued_dropped_row(
+        session_id="reachy", dropped_run_id="r8cdae8b65c7a",
+        barge_run_id="r470181c02fc6", reason="barge-drop-queued",
+        queued_age_s=0.8, text="I'm mine in the morning.", trigger="voice",
+        via="voice", client_msg_id="m2")
+
+
+def turn_admitted_row() -> dict:
+    return build_turn_admitted_row(
+        session_id="reachy", run_id="rabc", turn_id=81421, turn_seq=6647,
+        admitted_ts=1_789_298_174.5, commit_ts=1_789_298_174.1,
+        commit_source="gateway", n_present=2, n_present_fresh=True,
+        room_age_s=0.4, trigger="voice", via="voice", speaker="speaker_1",
+        speaker_epoch="e1", merged_fragments=7)
+
+
 #: surface name -> (the module that declares it, the row it produces)
 FIXTURES = {
     "body_pose": body_pose_state_row,
@@ -239,6 +287,11 @@ FIXTURES = {
     "turn_cut": turn_cut_row,
     "speech_outcome": lambda: {k: v for k, v in speech_outcome_row().items()
                                if k in bk.SPEECH_OUTCOME_WRITES},
+    "speech_cancelled": speech_cancelled_row,
+    "turn_merged": turn_merged_row,
+    "turn_coalesced": turn_coalesced_row,
+    "queued_run_dropped": queued_dropped_row,
+    "turn_admitted": turn_admitted_row,
 }
 
 

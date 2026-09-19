@@ -413,3 +413,106 @@ That is the line.**
   speaker test**; the original would have failed this case too.
 * **12.0 s or 800 chars as validated.** Both unsourced.
 * **Any presence count as recorded.** `n_present` is not on the rows.
+
+---
+
+# Part C.1 — the replay, scored against the prediction
+
+Built 2026-09-19 08:49–09:28Z. The prediction in C.0 was published **before any
+route existed**; this is what the build actually produced, point by point.
+
+| C.0's prediction | outcome |
+|---|---|
+| 1. One turn, not eight | **PARTIAL** — one reply, one assistant row, one joined text, `merged_fragments=6` — **but 7 user `turns` rows** |
+| 2. Seven aborted runs, one spoken reply | **SIX aborted, one spoken** |
+| 3. Zero promoted replies | **met** |
+| 4. Zero replies to overtaken turns | **met** |
+| 5. Joined text, all fragments in order, under the cap | **met** |
+| 6. The empty final creates no turn and joins no empty segment | **met** |
+
+## Point 2: the prediction was internally inconsistent, and the build found it
+
+**C.0 predicted seven aborts. Six is correct, and the reason is C.0's own point
+6.** Seven counts an abort for the empty final — which point 6 forbids. **Eight
+finals, one of them empty, give seven runs, six aborted, one spoken.** The
+prediction contradicted itself and the replay is what exposed it.
+
+**That is the value of pre-registering.** A prediction written afterwards would
+have said six, matched, and taught nobody anything.
+
+## Point 1: partial, and the remainder is not the route's to fix
+
+One reply, one joined text — **but `turns` is append-only**, and "revise the row
+in place" needs an `UPDATE` this store has only for `speech_outcome`. So the
+fragments each leave a row even though they produce one turn. **That is a store
+contract change, not a route change**, and it is recorded here rather than
+asserted away or quietly dropped from the prediction.
+
+## The route as built
+
+`route_final`: idle → NEW; **empty final → NEW** (point 6 as a *route condition*,
+not a caller's courtesy); veto → SUPERSEDE; `age ≥ window` or `joined ≥ cap` →
+SUPERSEDE; else MERGE.
+
+**`merge_veto` is "NOT a different confirmed speaker", never "the same
+speaker"**, ranked: both bound names present and differing → **refuse**; **bound
+names agree → permit, cluster not consulted** (the 08:16:01Z case); `n_present ≤
+1` → permit; absent label → permit; **differing epoch → permit**; cluster differs
+**and** `n_present > 1` → refuse.
+
+**The differing-epoch permit is a documented departure from RRRobot**, which
+vetoed on it. The reasoning: across an epoch the labels are **incomparable, not
+disagreeing** — and a veto needs a *confirmed difference*. The module comment
+carries the numbers: **RRRobot's positive-identity gate refuses 14 of 35 pairs; a
+cluster-equality gate wrongly refuses 2.**
+
+**OVERHEAR is not built and is recorded UNTESTED** in the docstring with its
+reason. **SUPERSEDE's speaker-discriminating sense is likewise UNTESTED**; it is
+lifted as the fallback only.
+
+**Not ported, and recorded as such**: the batched-final park, because `submit` is
+awaited here and the run id is in hand.
+
+## The barge
+
+`abort(..., drop_queued=)`; `body/server.py` computes `barge = why.is_body_barge(reason)`
+and passes **`promote=not barge, drop_queued=barge`** — so a barge no longer
+*starts* the queued earlier turn, and the drop **writes a row** carrying the
+barging run's id.
+
+## The instruments Part A had to work around
+
+`speech_cancelled` (`audio.cancelled` as a row, written on **every** cancel, with
+`notified` recording whether the frame went), `turn_merged`, `turn_coalesced`
+(with `capped`), `queued_run_dropped`, and `turn_admitted` carrying **`commit_ts`,
+`commit_source`, `commit_to_admit_ms`, `n_present`, `n_present_fresh`,
+`merged_fragments`**. Five surfaces, five fixtures, `row_keys_lint` clean on 20
+files.
+
+## One thing weaker than specified, said out loud
+
+**The veto's first witness on the *arriving* fragment.** A fragment has no
+`turn_seq` yet, so it can carry no `speaker_bindings` row of its own;
+`_recent_bound_name` resolves it by walking back up to 8 turn seqs for its
+`(epoch, speaker_N)`. **Unresolvable → None → not a difference → merge.** It is
+weaker **only in the permissive direction**, and it is commented as such at the
+call site.
+
+## Tests
+
+`tests/rules/test_turn_route.py`, 13 tests. **Before** (pre-build configuration —
+`merge_window_s=0.0`, barge abort with no override): C.0 gives `aborted=0,
+spoken=2, assistant_rows=2`, and the barge issues **2 stream requests** — the
+queued earlier turn promoted — with **zero** `queued_run_dropped` rows.
+**After**: 13/13.
+
+**Whole tree: `5657 passed, 12 skipped, 1 xfailed`** (`-p no:randomly`), ruff
+clean on every file touched.
+
+## What must not be quoted from Part C.1
+
+* **"One turn, not eight" as met.** One *reply* and one joined text; **seven turn
+  rows remain**, pending a store-contract change.
+* **The epoch permit as RRRobot's behaviour.** It is a deliberate departure.
+* **The veto as symmetric.** Its arriving-side witness is weaker, and permissive
+  when it fails.

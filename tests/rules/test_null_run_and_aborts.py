@@ -820,7 +820,8 @@ async def test_an_aborted_run_records_the_cause_the_run_id_and_that_it_streamed(
     deliberately not another field of that kind.
     """
     gateway = ScriptedGateway([TextDelta(text="half a sent"), ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="hello", client_msg_id="m1", via="voice"))
     await engine.drain()
 
@@ -854,7 +855,8 @@ async def test_a_run_aborted_before_its_first_token_says_it_never_streamed(store
     mid-sentence" are different faults with the same terminal.
     """
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="hello"))
     await engine.drain()
 
@@ -872,7 +874,8 @@ async def test_a_terminal_that_is_not_an_abort_writes_no_row(store, clock):
     """[Part B.2] `FINAL`, `SILENT` and `ERROR` all leave their evidence on the
     `runs` row already. A row per run for a fact that is a column is noise."""
     gateway = ScriptedGateway([TextDelta(text="all done")])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="hello"))
     await engine.drain()
 
@@ -888,7 +891,8 @@ async def test_an_abort_that_is_a_silent_no_op_records_nothing(store, clock):
     also write nothing, or the breakdown counts aborts that never happened.
     """
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     await engine.submit(Turn(text="one"))
     await engine.drain()
 
@@ -902,7 +906,8 @@ async def test_aborting_twice_still_records_one_row(store, clock):
     """[Part B.2] `_finalize` is idempotent and so is its record: a second
     abort of the same run is a no-op, not a second row in the breakdown."""
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="one"))
     await engine.drain()
 
@@ -925,7 +930,8 @@ async def test_a_superseded_merge_abort_is_counted_even_though_it_persists_no_tu
     branch.
     """
     gateway = ScriptedGateway([TextDelta(text="half "), ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="hello"))
     await engine.drain()
 
@@ -945,7 +951,8 @@ async def test_a_queued_turn_that_ages_out_is_recorded_without_a_run(store, cloc
     `streamed` is structurally False and there is nothing else to report.
     """
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     await engine.submit(Turn(text="one", client_msg_id="m1"))
     await engine.drain()
     await engine.submit(Turn(text="two", client_msg_id="m2"))
@@ -1003,7 +1010,8 @@ def speaker(**fields):
 async def abort_one(store, clock, *, reason="user", origin=ORIGIN_BODY, text="half a sent"):
     """One run, aborted. Returns its `run_aborted` row."""
     gateway = ScriptedGateway([TextDelta(text=text), ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     run_id, _ = await engine.submit(Turn(text="hello", via="voice"))
     await engine.drain()
     await engine.abort("reachy", run_id, reason=reason, origin=origin)
@@ -1303,7 +1311,8 @@ async def test_the_queue_age_cap_row_carries_them_too(store, clock):
     HEARD.note_heard("reachy", text="and another thing", final=True, socket_id="s1")
 
     gateway = ScriptedGateway([ScriptedGateway.Hang()])
-    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock)
+    engine = RunEngine(store=store, gateway=gateway, broadcast=Sink(), clock=clock,
+                       merge_window_s=0.0)  # task 48 Part B: the queue path
     await engine.submit(Turn(text="one", client_msg_id="m1"))
     await engine.drain()
     await engine.submit(Turn(text="two", client_msg_id="m2"))

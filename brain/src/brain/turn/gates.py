@@ -1271,6 +1271,17 @@ class GateStack:
             decision = GateDecision.admitted("gates:fail-open")
         decision = dataclasses.replace(decision, frames=tuple(frames_out))
         ms = (self.clock.now() - t0) * 1000.0
+        # TASK 48 PART B, instrument 4, AND IT IS ONE LINE BECAUSE THE VALUE
+        # WAS ALREADY COMPUTED. `_decide` reads the room once and appends a
+        # `RoomSeen` to `seen`; until this task only the DROP path consumed it
+        # (`_record_null_run`), so an ADMITTED turn -- which is every turn
+        # that produces a run -- carried no record of how many people the gate
+        # saw. Results 48 Part A.2: `n_present` is on no row after 01:57Z, 16
+        # in the whole store, and the merge veto's second witness is
+        # unauditable without it. Stamped on the turn here; written to the
+        # `turn_admitted` row by `engine._persist_user_turn`.
+        with contextlib.suppress(Exception):
+            turn.room_seen = seen[0] if seen else None
         self._record(turn, decision, trace, ms)
         if not decision.admit:
             # Task 30 Part B: the drop's own row. AFTER `_record`, so a

@@ -65,18 +65,20 @@ from typing import Any
 
 from ..context.emotion_tags import EmotionSpan, parse_tags
 from ..mind_loop.speech_outcome import RECORDER
-from ..turn import why
+from ..turn import rows as turn_rows
+from ..turn import why  # noqa: F401
 from ..turn.clock import Clock
+from ..turn.committed import COMMITS
 from ..turn.heard import HEARD, Speaking
 from . import protocol
 from .anchors import ANCHORS
 from .config import VoiceConfig
+from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .diarization import SpeakerWord, TurnSpeaker, frame_fields, reduce_words
 from .driven import RunObserver
 from .floor import FLOOR, ROLE_QUEUED, ROLE_SPEAKING
 from .gates import BargeInput, decide_barge
 from .ingest import INGEST, build_mic_ingest_row
-from .cut import CUT_POLL_S, CUT_WAIT_S, CutTap, build_turn_cut_row
 from .marks import FIRST_HEARD, build_diarization_row, build_turn_marks_row
 from .playback import PLAYBACK
 from .stt import (
@@ -2381,8 +2383,34 @@ class VoiceSession:
             current.cancel()
             with contextlib.suppress(asyncio.CancelledError, Exception):
                 await current
-        if notify and was_speaking:
+        notified = bool(notify and was_speaking)
+        if notified:
             await self.send(protocol.audio_cancelled())
+        # TASK 48 PART B, INSTRUMENT 1. **`audio.cancelled` WAS A WIRE FRAME
+        # ONLY** -- sent only when audio had already started, recorded
+        # nowhere. Results 48 Part A had to assemble the barge census out of
+        # `run_aborted` (n=12, all `why=barge_in`) plus `speech_dropped`
+        # (n=25, every one `role=speaking, queue_depth=0`, not one
+        # `role=queued`), and a barge on an empty floor, a suppressed barge
+        # and a `speech_dropped` with a falsy `run_id` still wrote nothing at
+        # all. The row goes out on EVERY cancel, and `notified` is the field
+        # that says whether the frame did -- so a cancel of a reply whose
+        # audio never started stops being invisible.
+        if self.ledger is not None:
+            try:
+                self.ledger(turn_rows.build_speech_cancelled_row(
+                    session_id=self.session_id,
+                    run_id=self._speech_run_id(),
+                    socket_id=self.socket_id,
+                    reason=reason,
+                    driven=bool(self.driven),
+                    was_speaking=bool(was_speaking),
+                    notified=notified,
+                    queue_depth=FLOOR.depth(self.session_id),
+                    unspoken_chars=len(self._held_text or ""),
+                ))
+            except Exception:  # noqa: BLE001 - the ledger never breaks a cancel
+                log.exception("voice: writing the speech_cancelled row failed")
         # Task 30 Part C: every other way a driven reply ends -- a barge, an
         # aborted run, the socket closing -- reaches the floor here, so the
         # reply waiting behind it starts rather than waiting for a speaker that
@@ -2607,6 +2635,20 @@ class VoiceSession:
                 (f"bound to {speakers.speaker}" if speakers.speaker
                  else "it binds nobody"),
             )
+        # TASK 48 PART B, INSTRUMENT 3. The commit time, handed across the
+        # submit boundary. On the DEPLOYED topology this socket is `drive=0`:
+        # it runs the endpointer and emits the `final`, and the **Pi** then
+        # submits that transcript back as `chat.send` over `/robot` -- so the
+        # commit time is known in this process and the object that reaches the
+        # engine is not this one. `turn/committed.py` is where the two are
+        # joined, and it is the same shape `heard.HEARD` already uses for the
+        # same problem. Results 48 Part A: a turn row's `ts` is its ADMISSION
+        # time and 31 of 147 user rows sit >150 ms from any final, so the
+        # sequences this task is about cannot be ordered from turn rows.
+        commit_mark = self.marks.get("commit")
+        if commit_mark is not None:
+            COMMITS.note(
+                self.session_id, time.time() - (time.monotonic() - commit_mark))
         await self.send(protocol.final(text, fields))
         await self.send(protocol.turn_end(fields))
         if not self.drive or rejected or not has_speech(text):
@@ -2701,6 +2743,10 @@ class VoiceSession:
             # `turn_null_run` row -- it is the only submitter that will have
             # the `turn_marks` row id to join it to.
             records_null_run=True,
+            # This submitter is in the same object as the endpointer, so it
+            # does not need the registry: it hands the commit time over on the
+            # turn and `commit_source` reads `body`.
+            committed_at=COMMITS.take(self.session_id),
         )
         # TASK 45: the other voice submitter. `body/server.py`'s `chat.send`
         # is the deployed path today (the microphone is `drive=0`), but this

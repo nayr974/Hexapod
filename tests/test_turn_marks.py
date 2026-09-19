@@ -159,9 +159,20 @@ def test_a_stubbed_turn_writes_one_turn_marks_row(tmp_path) -> None:
     # that row IS the measured zero the mute claim is made of -- so it is here
     # on a stub turn too, written last, when the socket closes.
     events = [r["json"].get("event") for r in raw]
-    assert events == ["turn_marks", "stt_diarization", "mic_ingest"]
-    diar = raw[1]["json"]
-    mic = raw[2]["json"]
+    # TASK 48 PART B added a FOURTH event on this source: `speech_cancelled`.
+    # Until this task `audio.cancelled` was a wire frame only -- sent only when
+    # audio had already started, recorded nowhere -- which is why results 48
+    # Part A's barge census had to be assembled out of `run_aborted` (n=12)
+    # plus `speech_dropped` (n=25) and still missed a barge on an empty floor,
+    # a suppressed barge and a falsy-`run_id` drop entirely. It is written on
+    # EVERY cancel, this stub's included, when the socket cancels.
+    assert events == ["turn_marks", "speech_cancelled", "stt_diarization",
+                      "mic_ingest"]
+    # Indexed by EVENT rather than by position, now that a fourth event shares
+    # the source and lands between them.
+    by_event = {r["json"].get("event"): r["json"] for r in raw}
+    diar = by_event["stt_diarization"]
+    mic = by_event["mic_ingest"]
     assert mic["frames"] == 1 and mic["bytes"] == len(PCM_FRAME), (
         "the counter is armed at the socket and counts the one frame this "
         "harness sent")

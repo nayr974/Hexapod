@@ -169,6 +169,10 @@ def make_engine(store, gateway, clock, *, progress=None, session="reachy", **kwa
     if progress is not None:
         registry.attach(session, progress)
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store,
         gateway=gateway,
         broadcast=sink,
@@ -369,6 +373,10 @@ async def test_a_hook_attached_mid_run_is_honoured_from_the_next_burst(store, cl
     registry.attach("reachy", opening)
     sink = Sink()
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store,
         gateway=gateway,
         broadcast=sink,
@@ -462,7 +470,9 @@ async def test_paced_degrades_to_continuous_without_a_progress_hook(store, clock
     assert gateway.requests[0].continue_final_message is False
     assert gateway.requests[0].max_tokens == 512, "the reply cap, not the burst size"
     assert sink.reply() == "The whole reply in one go."
-    assert store.query("ledger", where={"source": "gateway"}) == []
+    # TASK 48 PART B: `turn_admitted` rides this source on every turn now.
+    assert [r for r in store.query("ledger", where={"source": "gateway"})
+            if r["json"].get("event") != "turn_admitted"] == []
 
 
 @asyncio_test
@@ -473,6 +483,10 @@ async def test_a_lookup_that_raises_degrades_to_continuous(store, clock):
     gateway = BurstGateway([("Still answered.", 4)])
     sink = Sink()
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store,
         gateway=gateway,
         broadcast=sink,
@@ -527,7 +541,9 @@ async def test_the_knob_off_is_the_continuous_path_unchanged(store, clock, pacin
     assert gateway.opened == 1, "off is one request"
     assert gateway.requests[0].continue_final_message is False
     assert gateway.requests[0].max_tokens == 512
-    assert store.query("ledger", where={"source": "gateway"}) == []
+    # TASK 48 PART B: `turn_admitted` rides this source on every turn now.
+    assert [r for r in store.query("ledger", where={"source": "gateway"})
+            if r["json"].get("event") != "turn_admitted"] == []
 
 
 @asyncio_test
@@ -799,6 +815,10 @@ def speaking_engine(store, gateway, clock, **kwargs):
             speaker.end()
 
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store,
         gateway=gateway,
         broadcast=broadcast,
@@ -1339,6 +1359,10 @@ async def test_the_hold_releases_at_once_when_the_session_is_gone(store, clock):
     lookup = VanishingLookup(SpeechProgress(), alive=1)
     sink = Sink()
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store, gateway=gateway, broadcast=sink, clock=clock,
         speech_progress=lookup, pacing=hold(burst_tokens=40, hold_max_s=60.0),
         max_tokens=40,
@@ -1969,6 +1993,10 @@ async def test_the_event_release_still_gives_up_when_the_session_goes(store, clo
     progress = SpeechProgress()
     sink = Sink()
     engine = RunEngine(
+        # TASK 48 PART B: the route is off here -- these hold the depth-1
+        # QUEUE, which is still every non-continuation's path. The route's own
+        # behaviour is `tests/rules/test_turn_route.py`.
+        merge_window_s=0.0,
         store=store, gateway=gateway, broadcast=sink, clock=clock,
         speech_progress=VanishingLookup(progress, alive=1),
         pacing=hold(burst_tokens=40, hold_max_s=4.0, hold_release="event"),
