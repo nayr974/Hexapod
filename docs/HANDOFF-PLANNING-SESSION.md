@@ -6,6 +6,8 @@ session-to-session messaging tool and is being replaced. Read this, then
 `~/.claude/projects/C--/memory/hexapod-robot-project.md` has the same facts
 in short form.
 
+## 2026-09-19 08:34Z: Ryan, for later: the robot does not look around enough; idle glances even with a face in frame, fewer under direct gaze and more when nobody is attending; it never looked at a second person standing beside him; recorded as next-slice item 22 with its pointers
+
 ## 2026-09-19 08:31Z: Ryan on barge, verbatim: "When the robot is interrupted, the barge logic doesn't work as I'd expect. It does cut off the current utterance, but when multiple phrases are said such that the VAD activates but then speech continues, it commits multiple turns that are both replied to. I've also observed respones queue up, even when the barge cuts it off it is still responding to the next, earlier, turn."; the read ordered as results 48, no change
 
 Two behaviours: continued speech after a VAD pause commits several
@@ -5650,6 +5652,23 @@ of which 169 are non-blank turns from 2026-09-06T07:14Z to
 first, then build the job under the repair rule, then run it against
 the explicit id range only. FTS recall over the stretch is intact;
 the vector half is missing.
+(2026-09-19 08:34Z: 22, from Ryan, for a later brief) Ryan, verbatim: "I don't
+think the robot looks around enough. It should "naturally" glance
+around sometimes, even when a person is in frame. I had somebody
+else standing beside me, and the robot never looked away from my
+face to see them. This might be dynamic based on the gaze directed
+at the robot. Direct gaze should have minimal (but still some)
+glances, but when no attention is being paid to the robot it should
+probably look around more, even if a face is in frame." Two facets:
+idle glances while a face is in frame, their rate modulated by
+whether that person is looking at the robot (the store already
+carries each identity's last gaze at the robot, store.md:615, read by
+the floor gate's 4 s window); and target selection when a second
+person is present (the old app's `wide_attention.py`, "which face to
+attend", carried in docs/rules/body-motion.md, and AttentionVoice in
+its section 6). The plan's 6.4 drops the old "attention faculty";
+whatever it did for glancing is read before this is designed, so the
+brief lifts a rule rather than inventing one. Not ordered tonight.
 
 ## 2026-09-14 02:53Z: a clock question between the boxes, settled; task 37 A and B.1 running, B.2 held for Ryan's word or a decent hour
 
