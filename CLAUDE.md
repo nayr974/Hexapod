@@ -239,7 +239,11 @@ other worker's box; a brief names the box it is for.
   socket has taken none for as long as the room is quiet (task 46,
   2026-09-19 01:18Z). A guard is tested against the state sequence
   that ordered it (a fresh process, a socket open, zero bytes, the
-  interval elapsed), not only against its own deletion.
+  interval elapsed), not only against its own deletion. A test
+  per guard cannot see a fault in their composition, because each
+  mutant removes one guard from a harness that hands it the state it
+  wants; agreement among tests that each build their own favourable
+  state is not coverage. Test the sequence, not the predicates.
 - A set of rows is grouped by its identity column before it is read
   as a series; a number that changes because the next row belongs to
   a different thing is not a number that changed. On 2026-09-18 a
