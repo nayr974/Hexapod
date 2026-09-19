@@ -420,3 +420,93 @@ a restart), or taking the clip off this engine for the duration of a turn.
   to fire it.
 * **The 0.1–0.5 % event loss as the cost of the design.** It is the cost of the
   abort alone.
+
+---
+
+# Part D — Tier B costs Ryan's voice: the risk is NOT retired
+
+Bench **20:25:26Z–20:32:56Z**, gx10-1. **Gate held the whole time** — zero `turns`
+and zero `runs` rows from 20:24:00Z, so no arm was stopped and nothing of his was
+disturbed. Raw and all 51 window stamps: `bench/50/gx10-1/partD/`.
+
+**Tier B, from config** (`gist.py:467-470`): `http://192.168.200.2:8004`, model
+`tier-b`, keyed. **Flagged, not assumed**: `deploy/gx10-2/tier-b-vllm.service:183`
+names `Qwen/Qwen3.5-4B`, but the endpoint billed a clip at **exactly 2,296 prompt
+tokens — Tier A's own count for this shape.** **Which weights are loaded is not
+knowable from gx10-1 inside the boundary; gx10-2's session should confirm.**
+
+## (2) first, because it is the good news: the turn's cost is zero
+
+| arm | n | p50 | worst |
+|---|---|---|---|
+| clear air | 10 | **0.552 s** | 1.350 s |
+| **Tier B clip in flight** | 8 | **0.547 s** | **0.779 s** |
+
+**p50 delta −0.005 s, and the loaded arm's worst is below clear air's.** **Shown
+rather than assumed**, which was the point of the arm.
+
+## (1) The clip itself is faster on Tier B, and worse
+
+| | n | p50 | worst | tokens |
+|---|---|---|---|---|
+| Tier B, send→first delta | 10 | 618 ms | 700 ms | 2,296 |
+| Tier B `call_ms` | 10 | **1,844 ms** | 2,585 ms | — |
+| Tier A admission | 7 | 1,625 ms | 1,754 ms | 2,296 |
+| Tier A `call_ms` | 7 | 3,149 ms | 4,480 ms | — |
+
+**But the descriptions degrade.** Tier B is terser and **loses person detail**
+("A man with headphones sits at a desk" against Tier A's "sitting shirtless at a
+desk, using a computer mouse"); **it invented "laptop" in 2 of 10** — Part B's
+forbidden-noun failure, the same one that disqualified 640×360; and on the single
+EVENT window **the two boxes disagreed**: Tier A *"turns head to look directly at
+the camera"* SIG 0.3, Tier B *"camera pans away from the man"* SIG 0.5.
+
+> **SEV's salience thresholds do not travel to Tier B.** It scored a camera pan
+> **0.5** against Tier A's **0.1** — so every number in results 42's Part D,
+> including the emit threshold Ryan is being asked to choose, would have to be
+> re-derived.
+
+## (5) And the TTS — the risk is not retired, it is confirmed
+
+One fixed sentence, **5.92 s of audio every call**, fresh connection per request,
+**no pooling, never shared with the robot's traffic** (the service sends
+`Connection: close`; the first keep-alive attempt failed 6 of 20 and was kept as
+a failed artefact rather than discarded). First request per arm: clear
+**20:30:54.737Z port 40816**, loaded **20:30:59.785Z port 44424**.
+
+**RTF = `produce_wall_s / audio_seconds`; below 1 is faster than real time.**
+Source: **this bench's own client records — no gateway, so no `tts_trace` row.**
+
+| arm | n | TTFB p50 / worst | produce p50 / worst | **RTF p50** | **RTF worst** | over 1 |
+|---|---|---|---|---|---|---|
+| clear | 10 | 1,677 / 3,014 ms | 4.743 / 6.067 s | **0.801** | 1.025 | **1/10** |
+| **Tier B in flight** | 10 | 2,908 / 4,304 ms | 5.958 / **10.810 s** | **1.006** | **1.826** | **6/10** |
+
+> **Synthesis falls from 25 % faster than real time to exactly real time at p50,
+> and at worst takes 10.81 s to produce 5.92 s of audio — a 4.89 s deficit.**
+> **TTFB alone rises +1.23 s at p50.**
+
+**Results 33 A.3.6's warning is confirmed, on purpose rather than off Ryan's
+cadence.**
+
+## What this means for the design
+
+**The candidate that met Ryan's bound by construction breaks the thing the bound
+exists to protect.** Moving clips to Tier B costs a voice turn **nothing on Tier
+A** — and costs **the robot's speech**, which is what "voice response is the
+priority" was about.
+
+**So the trade is not "clips off Tier A for free". It is: a turn's first token
+stops waiting on a clip, and the robot's voice starts arriving late.** That is
+Ryan's to judge, and **the 4.89 s worst-case deficit is the number he reads.**
+
+## What must not be quoted from Part D
+
+* **"Tier B is faster."** Its `call_ms` is lower and its **descriptions are
+  worse** — lost detail, invented nouns, and salience that does not transfer.
+* **"The turn's cost is zero, so move the clips."** True and insufficient: the
+  cost moved to the TTS.
+* **The RTF figures as the gateway's.** They are this bench's client records;
+  the gateway's own `tts_trace` was not in the path.
+* **`tier-b` as Qwen3.5-4B here.** The token count says otherwise and it is
+  unresolved from this box.
