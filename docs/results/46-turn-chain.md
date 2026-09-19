@@ -1152,3 +1152,98 @@ tracing to a just-added seal block or a long idle (784 s / 1,497 s / 1,757 s /
 
 **Fix shape: none. The prize is retired.** The only remaining above-seal cost is
 the ~310-token tail already queued for removal.
+
+# Part R — Ryan's own turns after the four changes
+
+Fourteen first calls, 01:50:12Z to 02:23:47Z, 2026-09-19. Population:
+`source=model_gateway`, `tags.consumer=turn`, `tags.session=reachy`,
+`tags.burst="1"`, `priority=0` — **per-call rows, never the `runs` table**, whose
+row pairs the first call's `ttft_ms` with the last call's usage. Classed by the
+gap from the previous first call: **`<2 min` / `2–10 min` / `>10 min`**.
+
+| ts | ttft ms | uncached | gap s | class |
+|---|---|---|---|---|
+| 01:50:12 | 971 | — | 1034 | >10 min |
+| 01:50:23 | 781 | 326 | 11 | <2 min |
+| 01:50:30 | 708 | — | 7 | <2 min |
+| 01:52:05 | 436 | — | 95 | <2 min |
+| 01:52:13 | 624 | — | 8 | <2 min |
+| 01:52:38 | 534 | — | 25 | <2 min |
+| 01:52:57 | 438 | 323 | 19 | <2 min |
+| 02:05:52 | 493 | 429 | 774 | >10 min |
+| 02:06:22 | **3963** | — | 31 | <2 min |
+| 02:22:26 | 418 | — | 963 | >10 min |
+| 02:22:34 | 460 | 341 | 8 | <2 min |
+| 02:22:54 | 460 | — | 21 | <2 min |
+| 02:23:16 | 486 | — | 22 | <2 min |
+| 02:23:47 | 465 | — | 31 | <2 min |
+
+**Median 489 ms, n=14, against tonight's baseline of 1,463 ms (n=18).**
+
+| class | n | median |
+|---|---|---|
+| `<2 min` | 11 | **486 ms** |
+| `>10 min` | 3 | **493 ms** |
+
+**The `>10 min` column is the result.** Those three followed **774 s, 963 s and
+1,034 s of silence** — the class that produced **2,813 ms at 00:39:45Z**, after 70
+minutes of silence, while the periodic warm was inert. They now read **418, 493,
+971 ms**, and **the cold class is indistinguishable from the warm class** (493 vs
+486). That is item (3) measured on Ryan's own turns, before and after, rather than
+on a bench.
+
+Uncached where the rows carry it: **326, 323, 429, 341** against the 1,084
+baseline. The fit predicts `220 + 0.586 × 324 = 410 ms`; those rows read
+**438–465 ms**.
+
+**The uncached column is 4 of 14 and it is biased**, per Part R's own rule: a row
+carries `cached_tokens` **iff `error is None`** (verified 9/9 and 0/35 over 44
+first calls), and the calls that complete are the ones that **finish before the
+first-clause abort** — short replies and tool calls. **Uncached medians off that
+subset must never be quoted as "his first calls."**
+
+**(2)'s verdict is NOT read here.** The silence classes are the right classing for
+(3) and the wrong one for (2): the fold-frequency question needs turns **spanning
+a fold**, and these do not. Held rather than declared.
+
+## The 3,963 ms row, read rather than trimmed
+
+02:06:22.875, `<2 min` class, 31 s after its predecessor, `prompt 22,796`,
+`cached` null (aborted). **It has a specific account, and it is not the fix
+misfiring.**
+
+```
+02:05:59.146  reseal  reachy      grew   blocks  9 -> 10   prefix 21,600 -> 22,400
+02:06:16.778  reseal  reachy-iv   first  blocks  0 ->  1   prefix 14,400 -> 15,200
+02:06:17.989  reseal  reachy-iv   grew   blocks  1 ->  2   prefix 15,200 -> 16,000
+02:06:17.6    turn + warm         AmbientAborted (two rows)
+02:06:21.895  warm    reachy-iv   ttft 3,728 ms  p 16,314  c 14,400  clean=FALSE
+02:06:22.875  turn    reachy      ttft 3,963 ms  p 22,796  aborted
+02:06:25.753  reseal  reachy      grew   blocks 10 -> 11   prefix 22,400 -> 23,200
+```
+
+**A second session — `reachy-iv` — woke and built its entire prefix from zero in
+the six seconds before Ryan's turn**, resealing twice and prefilling ~16k tokens
+of a *different* prefix, with two ambient calls aborted around it. Ryan's turn
+arrived into that, on a seal that had itself grown one block 23 s earlier.
+
+So: **reseal-cold plus a second session's cold prefix build.** Both are named, and
+the `reachy-iv` warm's own row flags itself `clean=FALSE` — its `uncached` of
+16,610 **exceeds its own `prompt_tokens` of 16,314**, which is arithmetically
+impossible for one call and is exactly the shared-counter-window case the guard
+exists to catch. The instrument declared its own reading untrustworthy.
+
+**The failure mode this names, which is real and was not on anyone's list**: a
+second session starting cold costs the live session's next first call **~3.5 s**.
+It is rare, it is not addressed by anything built tonight, and it belongs to the
+eviction family rather than to the fold or the seal.
+
+## What must not be quoted from Part R
+
+* **489 ms as "the new TTFT."** n=14, one evening, one speaker, and `2–10 min` is
+  an empty class.
+* **The uncached column as representative** — 4 of 14 rows, biased toward calls
+  that complete.
+* **Any verdict on (2).** These turns do not span a fold.
+* **3,963 ms as an outlier.** It is accounted for, and the account names a failure
+  mode nothing tonight fixes.
