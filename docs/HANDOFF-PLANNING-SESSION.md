@@ -39,7 +39,20 @@ all 74 are multiples of 800; the excess where present is 766 to
 more. Two real miss classes carried forward: reseal-cold (one block,
 once, after a seal grows; seen four times tonight; nothing needs to
 address it) and idle eviction (intermittent, gaps of 784 s and up;
-the periodic warm's case). The coincidence is now a CLAUDE.md clause.
+the periodic warm's case). The coincidence is now a CLAUDE.md clause. Confirmation at 01:50Z, read back out of
+the store: the two startup warms at 01:47:05 flagged clean=False
+because they ran concurrently and scraped one counter window
+(queries 31,662 = 15,513 + 16,149 exactly), the guard flagging
+rather than dropping; the periodic warm at 01:49:09 clean=True with
+its two instruments agreeing from different sources (queries less
+hits 1,752; prompt less cached 1,752), cached 14,400 against a seal
+of 15,200, the reseal-cold class on cue, the first row where a
+prediction and a measurement met. periodic present as a boolean on
+every warm row. All four items live on deb2376. Ordered at 01:51Z for
+the rest of the night, at the gate's pace: why the 01:32Z first calls
+carry cached_tokens; the tail item against 17; the 20-turn read as
+his turns arrive, classed by silence, off the per-call rows, the
+uncached column as wide as the first answer allows.
 
 ## 2026-09-19 01:29Z: the guard fix published (1da8901, announced 01:26Z, restarted 01:27Z); the first periodic warm fired with its own count, uncached 963 clean, the first measured eviction figure in the task; all four items live; the 20-turn read starts from a clean population
 
