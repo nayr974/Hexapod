@@ -32,7 +32,24 @@ results 47 under the name gx10-1 gives the file. Documentation values
 gx10-1 cites stay labelled as documentation until that section
 lands. Two cautions carried: never pool reachy with reachy-iv or
 pre-16:32Z with post; a cut attributed to a stage shows that stage's
-own row.
+own row. gx10-2's section at 04:14Z (5485b94, read-only,
+measured through the socket): the same clip committed on the last
+sample, after 250 ms and after 1,000 ms of silence yields 26 words
+each time with audio_processed equal to what was sent, so an
+immediate commit loses no words (padding changes punctuation only);
+voice then 4 s of silence with endpointing_ms 500 and no commit gives
+zero finals, so the engine finalises only on the client's commit
+(task 34 D.1g reproduced); no VAD model is loaded, so no threshold or
+minimum silence exists on gx10-2 to be wrong; nemotron-speech-
+streaming-en-0.6b q8 at ebe59e5a, diarizer sortformer 4spk v2,
+service 0.1.0, its config endpoints 404. Candidate 1 as a gx10-2
+setting is ruled out; every turn boundary is the gateway's decision
+and the cut is upstream of :18801. Forwarded to gx10-1 at 04:12Z: the
+read narrows to which turn-end path sent the commit, the gateway's
+own silence settings as the running process has them, the interval
+from the mic socket's last audio frame to the commit, frames after
+the commit and their fate, and the shell's capture before and after
+16:32Z. Probe at bench/47/gx10-2/trailing_cut.py.
 
 ## 2026-09-19 03:53Z: the two red tests closed (74ad730, test-only, no restart): the secret scan matches an assignment and was blind to BRAIN_TOKEN all along; the converge test's fixture was stale from task 43 B.4, contract and code agree; 3,961 passed, 11 skipped; gx10-1 standing down
 
