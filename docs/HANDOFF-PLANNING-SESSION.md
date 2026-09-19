@@ -19,7 +19,23 @@ turn_admitted, a turn_merged row); the barge dropping the queue with
 a queued_run_dropped row and no promotion; the veto's witness on the
 arriving fragment walking back up to 8 seqs for its binding and
 permitting when unresolvable, weaker only in the permissive direction.
-Ryan's next conversation is the read.
+Ryan's next conversation is the read. Confirmed at 09:59Z, recorded 10:01Z: the brain
+started 09:29:34Z on f5f0250, /health prefix_tokens 14,400, max_blocks
+16, open_mics 1, periodic warm 14 warms 0 errors; the shell reattached
+1.7 s after startup with the voice socket open and the gaze relay up;
+0 runs since, none pending; Ryan last spoke 09:10:09Z, so turn_merged,
+queued_run_dropped, turn_coalesced, speech_cancelled and turn_admitted
+are all zero and the route is live and unexercised. The confirmation
+line's absence was the worker's, not a failed publish. Two self-
+corrections of the same shape as the "median cut 6 words": an awk
+filter comparing log lines as strings against a timestamp literal
+passed every "Traceback" line (T sorts after 2), so the old process's
+teardown tracebacks read as post-restart faults (read properly: 101
+lines since startup-complete, zero ERROR or Traceback); and a query
+for body.connected, robot, version and session, keys that do not
+exist, read as the shell detached. Small item recorded: a
+sqlite3.ProgrammingError "Cannot operate on a closed database" on the
+shutdown path, a writer outliving its reader.
 
 ## 2026-09-19 08:43Z: results 48 Part A (d849a1f): all three of Ryan's barge claims confirmed with three mechanisms (the first two finals of one utterance can never coalesce because the first is ACTIVE; abort covers the active run only and _finalize promotes the queued turn, so a barge starts it; the worst sequence eight commits in seventeen seconds, five replies); the old app's four-way route (NEW, MERGE, OVERHEAR, SUPERSEDE, MERGE_WINDOW_S 12.0) is the answer; task 48 written with the semantics ruled
 
